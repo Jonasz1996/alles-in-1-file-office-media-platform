@@ -1,7 +1,7 @@
 """torrents: de pagina Torrents (zelf zoeken via Prowlarr, downloaden via qBittorrent)
 
-Revision ID: 0023
-Revises: 0022
+Revision ID: 0024
+Revises: 0023
 Create Date: 2026-11-29 19:00:00.000000
 
 Twee nieuwe tabellen, op SQLite en PostgreSQL gelijk: torrent_request
@@ -9,14 +9,14 @@ Twee nieuwe tabellen, op SQLite en PostgreSQL gelijk: torrent_request
 (app.models.TorrentDownload, een release die een beheerder zelf koos, met zijn staat). Niets
 bestaands verandert; de downgrade haalt de twee tabellen weg.
 
-Keten: ... -> 0021 (Sport) -> 0022 (live tv) -> 0023 (deze).
+Keten: ... -> 0021 (Sport) -> 0022 (live tv) -> 0023 (Nextcloud, PR #3) -> 0024 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0023"
-down_revision = "0022"
+revision = "0024"
+down_revision = "0023"
 branch_labels = None
 depends_on = None
 
