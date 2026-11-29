@@ -1,0 +1,53 @@
+// De lijst van tools op /tools. Elke tool laadt pas als je hem opent (een eigen chunk per groep),
+// zodat de overzichtspagina klein blijft. Een nieuwe tool: een regel hier, een component en
+// tools.items.<id> in de woordenboeken.
+
+import type { ComponentType } from "react";
+import type { IconName } from "../ui/Icon";
+
+export type ToolCategory = "text" | "data" | "security" | "numbers" | "network";
+export const CATEGORIES: readonly ToolCategory[] = ["text", "data", "security", "numbers", "network"];
+
+export interface ToolDef {
+  id: string;
+  cat: ToolCategory;
+  icon: IconName;
+  /** Extra zoekwoorden (naast de naam en de omschrijving) */
+  keywords: string;
+  load(): Promise<ComponentType>;
+  /** Niet voor een gast (heeft eigen bestanden nodig) */
+  own?: boolean;
+}
+
+const text = () => import("./dev/TextTools");
+const data = () => import("./dev/DataTools");
+const sec = () => import("./dev/SecurityTools");
+const num = () => import("./dev/NumberTools");
+
+export const TOOLS: readonly ToolDef[] = [
+  { id: "base64", cat: "data", icon: "file", keywords: "base64 encode decode data-url", load: () => text().then((m) => m.Base64) },
+  { id: "url", cat: "data", icon: "link", keywords: "url uri percent encode decode query", load: () => text().then((m) => m.Url) },
+  { id: "entities", cat: "data", icon: "document", keywords: "html entities escape", load: () => text().then((m) => m.Entities) },
+  { id: "json", cat: "data", icon: "document", keywords: "json format pretty minify validate", load: () => data().then((m) => m.Json) },
+  { id: "csv", cat: "data", icon: "grid", keywords: "csv json tabel excel", load: () => data().then((m) => m.Csv) },
+  { id: "jwt", cat: "security", icon: "info", keywords: "jwt token decode bearer", load: () => data().then((m) => m.Jwt) },
+  { id: "regex", cat: "text", icon: "search", keywords: "regex regexp patroon match replace", load: () => data().then((m) => m.Regex) },
+  { id: "case", cat: "text", icon: "rename", keywords: "case hoofdletters camel snake kebab slug", load: () => text().then((m) => m.Case) },
+  { id: "lines", cat: "text", icon: "list", keywords: "regels sorteren dubbel uniek sort unique", load: () => text().then((m) => m.Lines) },
+  { id: "stats", cat: "text", icon: "info", keywords: "tellen woorden tekens count words", load: () => text().then((m) => m.Stats) },
+  { id: "diff", cat: "text", icon: "history", keywords: "diff vergelijken compare verschil", load: () => text().then((m) => m.Diff) },
+  { id: "lorem", cat: "text", icon: "document", keywords: "lorem ipsum opvultekst placeholder", load: () => text().then((m) => m.Lorem) },
+  { id: "hash", cat: "security", icon: "check", keywords: "hash md5 sha1 sha256 sha512 hmac checksum", load: () => sec().then((m) => m.Hash) },
+  { id: "uuid", cat: "security", icon: "tag", keywords: "uuid guid ulid id", load: () => sec().then((m) => m.Uuid) },
+  { id: "password", cat: "security", icon: "settings", keywords: "wachtwoord password generator", load: () => sec().then((m) => m.Password) },
+  { id: "qr", cat: "security", icon: "grid", keywords: "qr code wifi", load: () => sec().then((m) => m.Qr) },
+  { id: "time", cat: "numbers", icon: "history", keywords: "tijd unix epoch timestamp datum", load: () => num().then((m) => m.Time) },
+  { id: "base", cat: "numbers", icon: "list", keywords: "binair hex octaal decimaal base radix", load: () => num().then((m) => m.Base) },
+  { id: "color", cat: "numbers", icon: "image", keywords: "kleur color hex rgb hsl contrast", load: () => num().then((m) => m.Color) },
+  { id: "subnet", cat: "network", icon: "share", keywords: "ip ipv4 subnet cidr netmask", load: () => num().then((m) => m.Subnet) },
+  { id: "chmod", cat: "network", icon: "settings", keywords: "chmod rechten permissions linux", load: () => num().then((m) => m.Chmod) },
+];
+
+export function findTool(id: string): ToolDef | undefined {
+  return TOOLS.find((x) => x.id === id);
+}
