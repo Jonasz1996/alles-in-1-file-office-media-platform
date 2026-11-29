@@ -21,7 +21,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -196,6 +200,8 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
 
 @Composable
 fun ShowScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Loaded(id, { app.api.get("/api/v1/media/shows/$id", ShowDetail.serializer()) }) { detail, _ ->
         LazyColumn(Modifier.fillMaxSize()) {
             item {
@@ -217,6 +223,13 @@ fun ShowScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
                         headlineContent = { Text(e.title) },
                         supportingContent = {
                             e.episode?.let { n -> Text("E%02d".format(n) + if (e.watched) " ✓" else "") }
+                        },
+                        trailingContent = {
+                            if (e.node_id != null) {
+                                IconButton(onClick = { scope.launch { Offline.download(app, context, e) } }) {
+                                    Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.offline_download))
+                                }
+                            }
                         },
                         modifier = Modifier.clickable { target(e)?.let(open) },
                     )

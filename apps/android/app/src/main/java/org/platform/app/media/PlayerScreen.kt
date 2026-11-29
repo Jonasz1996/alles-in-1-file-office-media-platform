@@ -1,23 +1,39 @@
 package org.platform.app.media
 
 import android.app.Activity
+import android.content.Context
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,44 +42,111 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.net.Uri
+import androidx.media3.cast.CastPlayer
+import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.platform.app.PlatformApp
 import org.platform.app.R
+import org.platform.app.api.AudioTrack
+import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ProgressIn
+import org.platform.app.api.SubtitleTrack
 import org.platform.app.ui.errorText
+
+/** Wat de kijker laatst koos (taal van audio en ondertitels), voor de volgende film. */
+class PlayerPrefs(context: Context) {
+    private val prefs = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+
+    /** De taal van het audiospoor, of null: wat het bestand als standaard heeft. */
+    var audioLang: String?
+        get() = prefs.getString("audio_lang", null)
+        set(v) = prefs.edit().putString("audio_lang", v).apply()
+
+    /** De taal van de ondertitels, "off" (uit) of null: zoals het bestand zegt. */
+    var subLang: String?
+        get() = prefs.getString("sub_lang", null)
+        set(v) = prefs.edit().putString("sub_lang", v).apply()
+}
+
+/** Het adres van een sessie: relatief aan /api/v1/stream/{sid}/ ("file", "master.m3u8"). */
+fun streamUrl(app: PlatformApp, out: PlayOut): String {
+    val url = out.urls.master ?: out.urls.file ?: out.urls.audio ?: error("Geen adres om af te spelen")
+    return if (url.startsWith("/") || url.startsWith("http")) app.api.url(url)
+    else app.api.url("/api/v1/stream/${out.sid}/$url")
+}
+
+fun audioLabel(t: AudioTrack, n: Int): String = buildString {
+    append(t.title?.takeIf { it.isNotBlank() } ?: t.lang?.let { java.util.Locale(it).displayLanguage } ?: "Spoor $n")
+    val ch = when (t.channels) {
+        null -> null
+        1 -> "mono"
+        2 -> "stereo"
+        6 -> "5.1"
+        8 -> "7.1"
+        else -> "${t.channels} kan."
+    }
+    val extra = listOfNotNull(t.codec.uppercase().takeIf { it.isNotBlank() }, ch).joinToString(" ")
+    if (extra.isNotEmpty()) append(" ($extra)")
+}
 
 /**
  * Afspelen met Media3/ExoPlayer. POST /api/v1/media/{node}/play geeft de sessie: direct (het
  * bestand) of HLS (remux of transcode, master.m3u8). Het profiel "android-exo" staat op de
  * server; de stream-adressen hebben de sleutel in het pad en hebben geen login nodig.
+ *
+ * 0.2: de knop rechtsboven kiest het audiospoor en de ondertitels. Bij direct afspelen kiest
+ * ExoPlayer zelf in het bestand; bij HLS (één audiospoor per sessie) vraagt de app een nieuwe
+ * sessie met dat spoor (replace: de oude gaat dicht) op dezelfde plek. Een ondertitel als beeld
+ * (PGS, VobSub: state "burn") brandt de server in. De keuze (taal) geldt ook voor de volgende
+ * film. De cast-knop stuurt de film naar een Chromecast (Cast.kt).
+ *
  * De voortgang gaat elke 10 s naar het platform, en bij pauze, stoppen en het einde.
  */
 @OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { PlayerPrefs(context) }
     var play by remember(node) { mutableStateOf<PlayOut?>(null) }
     var error by remember(node) { mutableStateOf<Throwable?>(null) }
     var showSkip by remember { mutableStateOf(false) }
+    var showTracks by remember { mutableStateOf(false) }
+    // Wat er nu gekozen is: audio (index in het bestand), ingebrande ondertitel, losse ondertitel
+    var audio by remember { mutableStateOf<Int?>(null) }
+    var burned by remember { mutableStateOf<String?>(null) }
+    var textId by remember { mutableStateOf<String?>(null) }
     val player = remember { ExoPlayer.Builder(context).build() }
     val seq = remember { java.util.concurrent.atomic.AtomicLong(0) }
+    // Chromecast: null zonder Google Play-services
+    val castContext = remember { Cast.context(context) }
+    val cast = remember { castContext?.let { CastPlayer(it) } }
+    var casting by remember { mutableStateOf(false) }
+    var castPlay by remember { mutableStateOf<PlayOut?>(null) }
+
+    fun active(): Player = if (casting && cast != null) cast else player
+    fun session(): PlayOut? = if (casting) castPlay else play
 
     fun report(event: String) {
-        val p = play ?: return
-        val pos = player.currentPosition.coerceAtLeast(0)
-        val dur = if (player.duration > 0) player.duration else p.duration_ms
+        val p = session() ?: return
+        val pl = active()
+        val pos = pl.currentPosition.coerceAtLeast(0)
+        val dur = if (pl.duration > 0) pl.duration else p.duration_ms
         val body = ProgressIn(pos, dur, event, app.session.deviceId, seq.getAndIncrement(), p.started_at)
         // Bij stoppen kan het scherm al weg zijn: dan in een eigen draad, kort
         Thread {
@@ -73,43 +156,148 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         }.start()
     }
 
+    /** De losse ondertitel `id` tonen (null: uit). Ingebrande blijven tot een nieuwe sessie. */
+    fun selectText(id: String?) {
+        val b = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        if (id == null) {
+            player.trackSelectionParameters = b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            return
+        }
+        b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+        val t = play?.tracks?.subtitles?.firstOrNull { it.id == id }
+        var found = false
+        for (g in player.currentTracks.groups) {
+            if (g.type != C.TRACK_TYPE_TEXT || found) continue
+            for (i in 0 until g.length) {
+                val f = g.getTrackFormat(i)
+                val same = f.id == id || f.id?.endsWith(":$id") == true ||
+                    (t != null && f.label == t.label && f.language == t.lang)
+                if (same) {
+                    b.setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+                    found = true
+                    break
+                }
+            }
+        }
+        if (!found) t?.lang?.let { b.setPreferredTextLanguage(it) }
+        player.trackSelectionParameters = b.build()
+    }
+
+    /** Bij direct afspelen: het audiospoor in het bestand (de zoveelste audiogroep). */
+    fun selectAudioInFile(track: AudioTrack): Boolean {
+        val list = play?.tracks?.audio ?: return false
+        val k = list.indexOf(track)
+        val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        val b = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+        if (groups.size == list.size && k in groups.indices) {
+            b.setOverrideForType(TrackSelectionOverride(groups[k].mediaTrackGroup, 0))
+        } else {
+            track.lang?.let { b.setPreferredAudioLanguage(it) } ?: return false
+        }
+        player.trackSelectionParameters = b.build()
+        return true
+    }
+
+    /** Een (nieuwe) sessie op de telefoon, vanaf `startMs`. */
+    suspend fun startLocal(startMs: Long?, replace: String?) {
+        val out = app.api.send(
+            "POST", "/api/v1/media/$node/play", PlayIn.serializer(),
+            PlayIn(audio = audio, subtitle = burned, start_ms = startMs ?: 0, replace = replace),
+            PlayOut.serializer(),
+        )!!
+        // Losse ondertitels als WebVTT (subs/{id}.vtt); alleen wat klaar is (pending geeft 202)
+        val subs = out.tracks.subtitles.filter { it.state == "ready" }.map { t ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(app.api.url("/api/v1/stream/${out.sid}/subs/${t.id}.vtt")))
+                .setId(t.id)
+                .setMimeType(MimeTypes.TEXT_VTT)
+                .setLanguage(t.lang)
+                .setLabel(t.label)
+                .setSelectionFlags(if (t.default || t.forced) C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
+        }
+        val item = MediaItem.Builder().setUri(streamUrl(app, out)).setSubtitleConfigurations(subs).apply {
+            if (out.urls.master != null) setMimeType(MimeTypes.APPLICATION_M3U8)
+        }.build()
+        // De taal van de vorige keer
+        val b = player.trackSelectionParameters.buildUpon()
+        prefs.audioLang?.let { b.setPreferredAudioLanguage(it) }
+        when (val s = prefs.subLang) {
+            null -> {}
+            "off" -> b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            else -> b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguage(s)
+        }
+        player.trackSelectionParameters = b.build()
+        play = out
+        player.setMediaItem(item, startMs ?: out.start_ms)
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    /** Naar de Chromecast: een sessie met het profiel voor de cast, op dezelfde plek. */
+    suspend fun startCast() {
+        val c = cast ?: return
+        // Al op de cast (ander spoor): vanaf de plek daar; anders vanaf de plek op de telefoon
+        val pos = when {
+            casting -> c.currentPosition.coerceAtLeast(0)
+            play != null -> player.currentPosition.coerceAtLeast(0)
+            else -> 0
+        }
+        val replace = if (casting) castPlay?.sid else play?.sid
+        player.pause()
+        val out = app.api.send(
+            "POST", "/api/v1/media/$node/play", PlayIn.serializer(),
+            PlayIn(profile = ClientProfile.chromecast(), audio = audio, subtitle = burned, start_ms = pos, replace = replace),
+            PlayOut.serializer(),
+        )!!
+        castPlay = out
+        casting = true
+        val item = MediaItem.Builder()
+            .setUri(streamUrl(app, out))
+            .setMimeType(if (out.urls.master != null) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(context.getString(R.string.app_name)).build())
+            .build()
+        c.setMediaItem(item, if (pos > 0) pos else out.start_ms)
+        c.playWhenReady = true
+        c.prepare()
+    }
+
     LaunchedEffect(node) {
         try {
-            val out = app.api.send("POST", "/api/v1/media/$node/play", PlayIn.serializer(), PlayIn(), PlayOut.serializer())!!
-            play = out
-            val url = out.urls.master ?: out.urls.file ?: out.urls.audio ?: error("Geen adres om af te spelen")
-            // Ondertitels als aparte WebVTT (subs/{id}.vtt); de knop CC van de speler kiest
-            val subs = out.tracks.subtitles.filter { it.state == "ready" || it.state == "pending" }.map { t ->
-                MediaItem.SubtitleConfiguration.Builder(Uri.parse(app.api.url("/api/v1/stream/${out.sid}/subs/${t.id}.vtt")))
-                    .setMimeType(MimeTypes.TEXT_VTT)
-                    .setLanguage(t.lang)
-                    .setLabel(t.label)
-                    .setSelectionFlags(if (t.default || t.forced) C.SELECTION_FLAG_DEFAULT else 0)
-                    .build()
-            }
-            // De adressen van de sessie zijn relatief aan /api/v1/stream/{sid}/ ("file", "master.m3u8")
-            val stream = if (url.startsWith("/") || url.startsWith("http")) app.api.url(url)
-            else app.api.url("/api/v1/stream/${out.sid}/$url")
-            val item = MediaItem.Builder().setUri(stream).setSubtitleConfigurations(subs).apply {
-                if (out.urls.master != null) setMimeType(MimeTypes.APPLICATION_M3U8)
-            }.build()
-            player.setMediaItem(item, out.start_ms)
-            player.prepare()
-            player.playWhenReady = true
+            if (cast?.isCastSessionAvailable == true) startCast() else startLocal(null, null)
         } catch (e: Exception) {
             error = e
         }
     }
 
+    // De cast begint of stopt (ook vanuit de melding van de Chromecast)
+    DisposableEffect(cast) {
+        cast?.setSessionAvailabilityListener(object : SessionAvailabilityListener {
+            override fun onCastSessionAvailable() {
+                scope.launch { runCatching { startCast() }.onFailure { error = it } }
+            }
+
+            override fun onCastSessionUnavailable() {
+                if (!casting) return
+                val pos = cast?.currentPosition?.coerceAtLeast(0) ?: 0
+                val old = castPlay?.sid
+                casting = false
+                castPlay = null
+                scope.launch { runCatching { startLocal(pos, old) }.onFailure { error = it } }
+            }
+        })
+        onDispose { cast?.setSessionAvailabilityListener(null) }
+    }
+
     // Elke 10 s de voortgang; en de knop "Intro overslaan" tijdens de intro
-    LaunchedEffect(play) {
-        val p = play ?: return@LaunchedEffect
+    LaunchedEffect(play, casting) {
         var last = 0L
         while (isActive) {
             delay(1000)
+            val p = session() ?: continue
+            val pl = active()
             val intro = p.intro_ms
-            showSkip = intro != null && intro.size == 2 && player.currentPosition in intro[0]..(intro[1] - 1000)
-            if (player.isPlaying && System.currentTimeMillis() - last >= 10_000) {
+            showSkip = intro != null && intro.size == 2 && pl.currentPosition in intro[0]..(intro[1] - 1000)
+            if (pl.isPlaying && System.currentTimeMillis() - last >= 10_000) {
                 last = System.currentTimeMillis()
                 report("tick")
             }
@@ -122,21 +310,31 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!isPlaying && player.playbackState == Player.STATE_READY) report("pause")
+                if (!casting && !isPlaying && player.playbackState == Player.STATE_READY) report("pause")
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) {
+                if (!casting && state == Player.STATE_ENDED) {
                     report("end")
                     onDone()
                 }
             }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                // Welke losse ondertitel ExoPlayer nu toont (voor het vinkje in het menu)
+                if (burned != null) return
+                textId = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
+                    ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it).id } }
+                    ?.substringAfterLast(':')
+            }
         }
         player.addListener(listener)
         onDispose {
-            if (player.playbackState != Player.STATE_ENDED) report("stop")
+            // Op de Chromecast loopt de film door als de speler hier dichtgaat
+            if (!casting && player.playbackState != Player.STATE_ENDED) report("stop")
             player.removeListener(listener)
             player.release()
+            cast?.release()
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
@@ -146,17 +344,136 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         val err = error
         when {
             err != null -> Text(errorText(err), color = Color.White, modifier = Modifier.align(Alignment.Center).padding(24.dp))
-            play == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            play == null && castPlay == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> AndroidView(
-                factory = { ctx -> PlayerView(ctx).apply { this.player = player; setShowSubtitleButton(true) } },
+                factory = { ctx -> PlayerView(ctx).apply { this.player = player; setShowSubtitleButton(false) } },
+                update = { view ->
+                    val want = active()
+                    if (view.player !== want) view.player = want
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (casting) {
+            Text(
+                stringResource(R.string.cast_playing),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.align(Alignment.Center).padding(bottom = 120.dp),
+            )
+        }
+        Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (play != null || castPlay != null) {
+                IconButton(onClick = { showTracks = true }) {
+                    Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.tracks_title), tint = Color.White)
+                }
+            }
+            if (cast != null) {
+                AndroidView(factory = { ctx -> Cast.button(ctx) }, modifier = Modifier.size(48.dp))
+            }
+        }
         if (showSkip) {
             Button(
-                onClick = { play?.intro_ms?.getOrNull(1)?.let { player.seekTo(it) } },
+                onClick = { session()?.intro_ms?.getOrNull(1)?.let { active().seekTo(it) } },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(32.dp),
             ) { Text(stringResource(R.string.player_skip_intro), style = MaterialTheme.typography.labelLarge) }
         }
     }
+
+    val p = session()
+    if (showTracks && p != null) {
+        TracksDialog(
+            audioTracks = p.tracks.audio,
+            subtitles = p.tracks.subtitles,
+            audio = audio ?: p.tracks.audio.firstOrNull { it.default }?.index,
+            subtitle = burned ?: textId,
+            onClose = { showTracks = false },
+            onAudio = { t ->
+                showTracks = false
+                prefs.audioLang = t.lang
+                audio = t.index
+                val direct = !casting && play?.mode == "direct"
+                if (!(direct && selectAudioInFile(t))) {
+                    // HLS: één spoor per sessie; een nieuwe op dezelfde plek
+                    scope.launch {
+                        runCatching {
+                            if (casting) startCast() else startLocal(player.currentPosition, play?.sid)
+                        }.onFailure { error = it }
+                    }
+                }
+            },
+            onSubtitle = { t ->
+                showTracks = false
+                prefs.subLang = t?.lang ?: if (t == null) "off" else null
+                // Een nieuwe sessie als de server iets moet doen: een beeld-ondertitel inbranden
+                // (of een ingebrande weghalen), een ondertitel die nog niet klaar was, of op de cast
+                val fresh = casting || burned != null || (t != null && t.state != "ready")
+                if (!fresh) {
+                    selectText(t?.id)
+                } else {
+                    burned = t?.takeIf { it.state == "burn" }?.id
+                    val wanted = t?.takeIf { it.state != "burn" }?.id
+                    scope.launch {
+                        runCatching {
+                            if (casting) {
+                                startCast()
+                            } else {
+                                startLocal(player.currentPosition, play?.sid)
+                                selectText(wanted)
+                            }
+                        }.onFailure { error = it }
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TracksDialog(
+    audioTracks: List<AudioTrack>,
+    subtitles: List<SubtitleTrack>,
+    audio: Int?,
+    subtitle: String?,
+    onClose: () -> Unit,
+    onAudio: (AudioTrack) -> Unit,
+    onSubtitle: (SubtitleTrack?) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.tracks_title)) },
+        text = {
+            LazyColumn {
+                if (audioTracks.size > 1) {
+                    item { Text(stringResource(R.string.tracks_audio), style = MaterialTheme.typography.titleSmall) }
+                    items(audioTracks, key = { "a${it.index}" }) { t ->
+                        ListItem(
+                            headlineContent = { Text(audioLabel(t, audioTracks.indexOf(t) + 1) + if (t.index == audio) " ✓" else "") },
+                            modifier = Modifier.clickable { onAudio(t) },
+                        )
+                    }
+                    item { HorizontalDivider() }
+                }
+                item { Text(stringResource(R.string.tracks_subtitles), style = MaterialTheme.typography.titleSmall) }
+                item {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.tracks_off) + if (subtitle == null) " ✓" else "") },
+                        modifier = Modifier.clickable { onSubtitle(null) },
+                    )
+                }
+                items(subtitles, key = { "s${it.id}" }) { t ->
+                    val note = when (t.state) {
+                        "pending" -> " · " + stringResource(R.string.tracks_pending)
+                        "failed" -> " · " + stringResource(R.string.tracks_failed)
+                        else -> ""
+                    }
+                    ListItem(
+                        headlineContent = { Text(t.label + (if (t.forced) " (forced)" else "") + note + if (t.id == subtitle) " ✓" else "") },
+                        modifier = if (t.state == "failed") Modifier else Modifier.clickable { onSubtitle(t) },
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
 }

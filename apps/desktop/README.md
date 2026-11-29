@@ -10,6 +10,12 @@ van het systeem (WebView2 op Windows, WebKitGTK op Linux). Dezelfde functies als
   twee richtingen gelijk met een map op het platform (zelfde naam), zoals de Nextcloud-client.
   Elke 15 minuten (instelbaar) en een paar seconden na een wijziging in de map. Conflicten
   worden een kopie ("naam (conflict …)"), weggooien gaat naar de prullenbak van het platform.
+- **Updates** (0.2, `src-tauri/src/update.rs`): een minuut na de start en elke 6 uur vraagt de
+  app aan het platform welke versie het heeft (`GET /api/v1/apps/versions`). Is die nieuwer,
+  dan vraagt ze "Nu bijwerken?". Windows: het installatieprogramma downloaden en starten (de app
+  sluit en komt bijgewerkt terug). Linux en macOS: het pakket (.deb, .dmg) downloaden en openen.
+  Niet ingelogd voor het synchroniseren: het venster opent `/apps`. Met de hand: "Op updates
+  controleren" in het systeemvak of op de pagina Instellingen.
 - **Systeemvak:** het venster sluiten laat de app doorlopen; het menu daar heeft Platform openen,
   Instellingen, Nu synchroniseren en Afsluiten.
 
