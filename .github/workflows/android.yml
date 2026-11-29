@@ -57,7 +57,9 @@ jobs:
           gh release view clients >/dev/null 2>&1 || gh release create clients --prerelease \
             --title "Client-apps" --notes "De gebouwde apps; het platform haalt ze zelf op voor /apps." \
             --target "${{ github.sha }}" || true
-          gh release upload clients out/platform-android.apk --clobber
+          # Het label is de versie (versionName): het platform toont die op /apps
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+          gh release upload clients "out/platform-android.apk#${version}" --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: platform-android

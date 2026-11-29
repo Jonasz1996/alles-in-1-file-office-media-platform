@@ -7,12 +7,15 @@
 //! - **Synchroniseren** (sync.rs) loopt op de achtergrond: elke `interval_min` minuten, en een
 //!   paar seconden na een wijziging in de map. Het venster sluiten laat de app in het systeemvak
 //!   doorlopen; Afsluiten in het menu daar stopt ze.
+//! - **Updates** (update.rs, 0.2): het platform zegt welke versie het heeft; is die nieuwer,
+//!   dan vraagt de app of ze moet bijwerken.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
 mod config;
 mod sync;
+mod update;
 
 use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
@@ -30,6 +33,8 @@ struct App {
     last: Mutex<Option<sync::Counts>>,
     now: Mutex<String>,
     watcher: std::sync::Mutex<Option<notify::RecommendedWatcher>>,
+    /// De versie waarvoor de update-check al vroeg (Later: niet opnieuw tot de volgende start)
+    update_asked: Mutex<Option<String>>,
 }
 
 type Shared = Arc<App>;
@@ -167,6 +172,23 @@ async fn sync_now(app: State<'_, Shared>) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn check_update(app: State<'_, Shared>) -> Result<update::Check, String> {
+    update::check(&app).await.map_err(err)
+}
+
+#[tauri::command]
+async fn update_now(handle: AppHandle, app: State<'_, Shared>) -> Result<(), String> {
+    let shared = app.inner().clone();
+    tauri::async_runtime::spawn(update::ask(handle, shared, false));
+    Ok(())
+}
+
+#[tauri::command]
+fn app_version() -> &'static str {
+    update::CURRENT
+}
+
+#[tauri::command]
 async fn open_platform(window: WebviewWindow) -> Result<(), String> {
     open_remote(&window)
 }
@@ -291,6 +313,7 @@ fn main() {
         last: Mutex::new(None),
         now: Mutex::new(String::new()),
         watcher: std::sync::Mutex::new(None),
+        update_asked: Mutex::new(None),
     });
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|handle, args, _| {
@@ -311,14 +334,19 @@ fn main() {
             clear_folder,
             set_interval,
             sync_now,
-            open_platform
+            open_platform,
+            check_update,
+            update_now,
+            app_version
         ])
         .setup(move |app| {
             let open = MenuItem::with_id(app, "open", "Platform openen", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "Instellingen", true, None::<&str>)?;
             let now = MenuItem::with_id(app, "sync", "Nu synchroniseren", true, None::<&str>)?;
+            let upd =
+                MenuItem::with_id(app, "update", "Op updates controleren", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &settings, &now, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &settings, &now, &upd, &quit])?;
             let tray_app = shared.clone();
             let tray = TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("icoon"))
@@ -336,6 +364,13 @@ fn main() {
                         }
                     }
                     "sync" => tray_app.wake.notify_one(),
+                    "update" => {
+                        tauri::async_runtime::spawn(update::ask(
+                            handle.clone(),
+                            tray_app.clone(),
+                            false,
+                        ));
+                    }
                     "quit" => handle.exit(0),
                     _ => {}
                 })
@@ -348,6 +383,7 @@ fn main() {
             let handle = app.handle().clone();
             let loop_app = shared.clone();
             tauri::async_runtime::spawn(async move { sync_loop(handle, loop_app).await });
+            tauri::async_runtime::spawn(update::auto(app.handle().clone(), shared.clone()));
             // Ingelogd en een adres: meteen naar het platform
             let cfg = config::load();
             let args: Vec<String> = std::env::args().collect();

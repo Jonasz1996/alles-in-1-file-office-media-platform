@@ -137,6 +137,20 @@ impl Api {
         Ok(())
     }
 
+    /// De versie van elke app op het platform (zonder login), voor de update-check.
+    pub async fn versions(&self) -> Result<std::collections::HashMap<String, String>> {
+        let res = self
+            .http
+            .get(format!("{}/api/v1/apps/versions", Self::base()?))
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Err(error_of(res).await);
+        }
+        Ok(res.json().await?)
+    }
+
     pub async fn login(&self, email: &str, password: &str, code: Option<&str>) -> Result<String> {
         let dev = device();
         let res = self
@@ -362,9 +376,13 @@ impl Api {
     /// De inhoud van een bestand van het platform naar `target` (eerst naar een tijdelijk
     /// bestand ernaast, dan in één keer op zijn plaats).
     pub async fn download(&self, id: &str, target: &Path) -> Result<()> {
-        let res = self
-            .call(Method::GET, &format!("/api/v1/files/{id}/content"), || None)
-            .await?;
+        self.download_path(&format!("/api/v1/files/{id}/content"), target)
+            .await
+    }
+
+    /// Een GET met login naar `target` (zoals download), bv. een app van /api/v1/apps/file/.
+    pub async fn download_path(&self, path: &str, target: &Path) -> Result<()> {
+        let res = self.call(Method::GET, path, || None).await?;
         let tmp = target.with_file_name(format!(
             ".{}.platform-tmp",
             target
