@@ -33,3 +33,22 @@ API (`api/app/routers/tools.py`):
 
 Een nieuwe tool: een regel in `web/src/tools/registry.ts`, een component, en
 `tools.items.<id>` in `web/src/i18n/areas/tools.{nl,en}.ts`.
+
+## Deel 2: PDF-tools (Stirling-achtig)
+
+Twaalf bewerkingen in de groep **PDF** op /tools: samenvoegen (ook met afbeeldingen ertussen),
+splitsen (per pagina, per aantal, per bereik), pagina's kiezen of herschikken, pagina's weghalen,
+draaien, kleiner maken, afbeeldingen naar PDF (A4, Letter of zo groot als de foto), PDF naar
+afbeeldingen (PNG/JPG), paginanummers, watermerk, wachtwoord eraf en de tekst eruit.
+
+- Bronnen: van je computer (uploaden) of uit Bestanden: kies PDF's of foto's en dan
+  **PDF-tools…** in het actiemenu (`/tools/pdf-…?ids=`).
+- Resultaat: downloaden, of (met bestanden uit Bestanden) **Opslaan in Bestanden**: naast het
+  eerste bestand, met de bewerking in de naam ("rapport (gedraaid).pdf"); het origineel blijft.
+- Het werk doet `api/app/pdftools/work.py` in een eigen proces (geheugen hooguit 2 GB, 10 min),
+  met alleen pypdfium2 en Pillow die er al waren. Hooguit 2 tegelijk (anders 429), samen 500 MB.
+- Kleiner maken zet elke pagina opnieuw als JPEG (sterk bij scans en foto's; tekst wordt beeld).
+  Wordt het niet kleiner, dan komt het origineel terug.
+
+API: `POST /api/v1/tools/pdf/{op}` (multipart: `files`, `ids`, `opts` als JSON, `save`) en
+`POST /api/v1/tools/pdf/info` (aantal pagina's).

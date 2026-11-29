@@ -24,6 +24,7 @@ import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
 import type { MenuItem } from "../ui/menu";
+import { navigate } from "../router";
 import { toast } from "../ui/toast";
 import type { Clip } from "./clipboard";
 
@@ -89,6 +90,10 @@ export const MAX_SHARE = MAX_MULTI_SHARE;
 
 /** Wat Sport kan lezen: GPX, TCX (ook met gzip) en een zip met een export. */
 const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
+
+/** De PDF-tools (/tools): PDF's, en afbeeldingen (die worden een PDF). */
+const PDF_FILE = /\.pdf$/i;
+const IMAGE_FILE = /\.(jpe?g|png|webp|gif|bmp|tiff?|heic|heif)$/i;
 
 const HIDDEN: Availability = { visible: false, enabled: false };
 const OK: Availability = { visible: true, enabled: true };
@@ -319,6 +324,26 @@ const BUILT_IN: BrowserAction[] = [
       } catch (e) {
         toast(errorText(e), { kind: "error" });
       }
+    },
+  },
+  {
+    // Tools: de PDF-tools met deze bestanden (samenvoegen bij meer dan één, afbeeldingen naar PDF)
+    id: "pdfTools",
+    labelKey: "browser.actions.pdfTools",
+    icon: "pdf",
+    group: "convert",
+    when: (sel) =>
+      sel.length > 0 &&
+      sel.length <= 100 &&
+      sel.every((n) => n.kind === "file") &&
+      (sel.every((n) => PDF_FILE.test(n.name)) || sel.every((n) => IMAGE_FILE.test(n.name) || PDF_FILE.test(n.name)))
+        ? OK
+        : HIDDEN,
+    run: (sel) => {
+      const ids = encodeURIComponent(sel.map((n) => n.id).join(","));
+      const allPdf = sel.every((n) => PDF_FILE.test(n.name));
+      const tool = allPdf ? (sel.length > 1 ? "pdf-merge" : "pdf-pages") : sel.every((n) => IMAGE_FILE.test(n.name)) ? "pdf-images" : "pdf-merge";
+      navigate(`/tools/${tool}?ids=${ids}`);
     },
   },
   {

@@ -39,3 +39,60 @@ async def test_qr(client, admin):
     assert b"<svg" in r.content
     r = await client.post("/api/v1/tools/qr", json={"text": ""}, headers=jonas)
     assert r.status_code == 422
+
+
+async def test_pdf_tools(client, admin):
+    from tests.test_files import put, root
+    from tests.tools.test_pdf_work import make_pdf
+
+    jonas, _ = admin
+    import pathlib
+    import tempfile
+
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    data = make_pdf(tmp / "a.pdf", 4).read_bytes()
+
+    # Van de computer: het resultaat als download
+    r = await client.post(
+        "/api/v1/tools/pdf/pages",
+        files=[("files", ("rapport.pdf", data, "application/pdf"))],
+        data={"opts": '{"spec": "4,1"}'},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert r.content.startswith(b"%PDF")
+    assert (
+        "rapport (pagina" in r.headers["content-disposition"]
+        or "rapport%20%28pagina" in (r.headers["content-disposition"])
+    )
+
+    # Splitsen: meerdere bestanden -> een zip
+    r = await client.post(
+        "/api/v1/tools/pdf/split",
+        files=[("files", ("rapport.pdf", data, "application/pdf"))],
+        data={"opts": '{"mode": "each"}'},
+        headers=jonas,
+    )
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+
+    # Uit Bestanden en opslaan naast het origineel
+    home = (await root(client, jonas))["folder"]["id"]
+    node = (await put(client, jonas, home, "rapport.pdf", data)).json()
+    r = await client.post(
+        "/api/v1/tools/pdf/rotate",
+        data={"ids": node["id"], "opts": '{"angle": 90}', "save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    [made] = r.json()["nodes"]
+    assert made["name"] == "rapport (gedraaid).pdf" and made["parent_id"] == home
+
+    r = await client.post("/api/v1/tools/pdf/info", data={"ids": node["id"]}, headers=jonas)
+    assert r.json() == {"pages": 4}
+
+    r = await client.post(
+        "/api/v1/tools/pdf/pages",
+        files=[("files", ("x.pdf", b"geen pdf", "application/pdf"))],
+        headers=jonas,
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "pdf_unreadable"
