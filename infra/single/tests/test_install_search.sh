@@ -2082,10 +2082,10 @@ stappen_081() {
     tail -n 20 "$WORK/logs/3-downgrade.log"
   fi
   # Op SQLite doen 0013 en 0014 niets (PG_LOST en PG_SEARCH_LOST alleen op PostgreSQL); wat 0.8.3
-  # bijbracht (0019, 0018, 0016), Sport (0021) en live tv (0022) wel: de vraag, precies die vijf regels (de teksten van
+  # bijbracht (0019, 0018, 0016), Sport (0021), live tv (0022) en Torrents (0024) wel: de vraag, precies die zes regels (de teksten van
   # api/app/cli.py, de nieuwste eerst) en niets anders dat weggaat. Zonder terminal staat de
   # uitkomst op de regel van de vraag
-  lost081=$(lost_texts IPTV_LOST SPORT_LOST COPIES_LOST RESET_LOST ARR_LOST)
+  lost081=$(lost_texts TORRENTS_LOST IPTV_LOST SPORT_LOST COPIES_LOST RESET_LOST ARR_LOST)
   check "3.4: het commando vraagt om \"ja\", noemt precies wat 0.8.3 bijbracht als wat weggaat, en zegt dat het schema op $from_head staat" eval \
     'grep -qxF "De database gaat van revisie $schema_head terug naar $from_head. Wat alleen in de nieuwere kolommen en tabellen staat, is daarna weg. Is de app gestopt?" "$WORK/logs/3-downgrade.log" &&
       grep -qxF "Typ \"ja\" om door te gaan: De database staat nu op revisie $from_head." "$WORK/logs/3-downgrade.log" &&
