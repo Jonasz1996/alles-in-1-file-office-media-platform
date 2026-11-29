@@ -48,6 +48,7 @@ import org.platform.app.sync.SyncScreen
 import org.platform.app.ui.FilesScreen
 import org.platform.app.ui.LoginScreen
 import org.platform.app.ui.ServerScreen
+import org.platform.app.ui.UpdateCheck
 
 // AppCompatActivity (een FragmentActivity): de cast-knop opent zijn keuzevenster als fragment
 class MainActivity : AppCompatActivity() {
@@ -90,6 +91,7 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "media"
+    UpdateCheck(app)
     Scaffold(
         bottomBar = {
             if (!route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/")) {

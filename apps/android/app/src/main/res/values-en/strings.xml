@@ -85,4 +85,9 @@
     <string name="offline_busy">Downloading: %1$d %%</string>
     <string name="offline_cancel">Stop</string>
     <string name="offline_download">Download for offline</string>
+    <string name="update_title">New version</string>
+    <string name="update_text">Version %1$s of the app is on the platform (you have %2$s). Download now? Then tap the notification to install.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_started">Downloading the new version; tap the notification to install.</string>
 </resources>

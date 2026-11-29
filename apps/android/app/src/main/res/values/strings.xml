@@ -90,4 +90,10 @@
     <string name="offline_busy">Bezig: %1$d %%</string>
     <string name="offline_cancel">Stoppen</string>
     <string name="offline_download">Downloaden voor offline</string>
+    <!-- 0.2: update-check -->
+    <string name="update_title">Nieuwe versie</string>
+    <string name="update_text">Versie %1$s van de app staat op het platform (je hebt %2$s). Nu downloaden? Tik daarna op de melding om te installeren.</string>
+    <string name="update_download">Downloaden</string>
+    <string name="update_later">Later</string>
+    <string name="update_started">De nieuwe versie wordt gedownload; tik op de melding om te installeren.</string>
 </resources>
