@@ -61,7 +61,9 @@ hier. Wat erbij moet:
 Allemaal standaard uit; aanzetten wanneer je wil:
 
 - **Mediabeheer:** qBittorrent en Prowlarr zijn gekoppeld door arr-koppel. Voeg torrentsites toe
-  in Prowlarr (`http://<VIP>:9696`) en kies de bibliotheken voor films en series.
+  op `/beheer` → Film/serie downloaden → Torrentsites (via de API van Prowlarr; de pagina van
+  Prowlarr op `http://<VIP>:9696` mag nog, maar is niet meer nodig) en kies de bibliotheken voor
+  films en series.
 - **Ondertitels:** de sleutel van OpenSubtitles invullen.
 - **Verzoeken:** wie vanzelf goedkeuring krijgt (standaard niemand: Jonas keurt goed).
 - **AI-upscaling:** zie hieronder.
@@ -160,3 +162,14 @@ De templatekant staat in ClusterForge PR #166 (branch `claude/project-thread-gyh
 4. De CSP van de web-app laat nu de speler van `youtube-nocookie.com` en de miniaturen van
    `i.ytimg.com` toe. Zet Nginx Proxy Manager een eigen Content-Security-Policy, dan moet die
    hetzelfde toelaten (standaard zet NPM er geen).
+
+**Pagina Torrents** (migratie 0023, geen nieuwe container of instelling):
+
+1. Niets extra in de template: de app gebruikt de bestaande koppeling met Prowlarr en
+   qBittorrent. De migratie 0023 (twee tabellen, `torrent_request` en `torrent_download`) loopt
+   vanzelf bij de start, zoals elke migratie.
+2. Downloads komen in dezelfde categorie en downloadmap van qBittorrent als de keten
+   (`import/torrents`), met de tag `hand-<id>`; de import gaat via `import/arr/<id>/` naar de
+   bibliotheek die de beheerder kiest.
+3. Poort 9696 hoeft niet meer open te staan in het eigen netwerk; de app praat met Prowlarr over
+   het Docker-netwerk.

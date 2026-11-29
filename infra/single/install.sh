@@ -155,7 +155,7 @@ arr_start() {
     echo "Let op: qBittorrent, Prowlarr of Lidarr kon niet starten (de melding van Docker staat hierboven)."
     return 0
   fi
-  echo "Prowlarr: voeg je torrentsites toe op http://<ip-van-deze-container>:9696"
+  echo "Prowlarr: voeg je torrentsites toe op /beheer -> Film/serie downloaden -> Torrentsites"
   echo "Lidarr: volg artiesten en albums op http://<ip-van-deze-container>:8686"
 }
 

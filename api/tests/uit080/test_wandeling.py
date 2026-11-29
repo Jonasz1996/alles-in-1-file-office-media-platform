@@ -55,6 +55,9 @@ NIEUW = {
     "iptv_favorite": 0,
     # Sport (0021): de wandeling importeert geen activiteiten
     "sport_activity": 0,
+    # De pagina Torrents (0023): de wandeling zoekt en downloadt niets
+    "torrent_request": 0,
+    "torrent_download": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)

@@ -1617,3 +1617,69 @@ class SportActivity(Base):
     source_sha: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class TorrentRequest(Base):
+    """De pagina Torrents (migratie 0023): een gezinslid vraagt iets in eigen woorden (een film,
+    serie, album of iets anders); een beheerder zoekt het en kiest een release. state: pending
+    (wacht) | downloading (er loopt een download voor) | done (geïmporteerd) | declined (reason)."""
+
+    __tablename__ = "torrent_request"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('pending', 'downloading', 'done', 'declined')",
+            name="ck_torrent_request_state",
+        ),
+        CheckConstraint(
+            "kind IN ('movie', 'show', 'music', 'other')", name="ck_torrent_request_kind"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(String(300))
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    state: Mapped[str] = mapped_column(String(12), default="pending")
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TorrentDownload(Base):
+    """De pagina Torrents (migratie 0023): een release die een beheerder zelf koos uit de
+    zoekresultaten van Prowlarr, met zijn staat. qBittorrent kent hem aan de tag hand-<id>.
+    state: downloading | importing | imported | failed | stopped. Na het downloaden zet de app hem
+    klaar in import/arr/<id>/ en verplaatst de import van fase 5 hem naar library_id; request_id:
+    het verzoek waarvoor hij is (die persoon krijgt een melding)."""
+
+    __tablename__ = "torrent_download"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('downloading', 'importing', 'imported', 'failed', 'stopped')",
+            name="ck_torrent_download_state",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    release: Mapped[str] = mapped_column(String(500))
+    indexer: Mapped[str] = mapped_column(String(200))
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    library_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("media_library.id", ondelete="SET NULL"), nullable=True
+    )
+    request_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("torrent_request.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    started_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    state: Mapped[str] = mapped_column(String(12), default="downloading")
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    staged: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    progress: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

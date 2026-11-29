@@ -109,7 +109,7 @@ async def test_de_kopie_van_0012_zonder_gezichten_en_beeld(tmp_path, hoe):
         assert kopie.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert kopie.execute("PRAGMA foreign_key_check").fetchall() == []
         assert kopie.execute("SELECT version_num FROM alembic_version").fetchall() == [
-            ("0022",)
+            ("0023",)
         ]  # de head
 
     # De database zelf: precies wat er was, met de merktekens
