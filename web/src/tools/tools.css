@@ -404,3 +404,8 @@
 .tools-pdf-saved {
   margin: 0;
 }
+
+.tools-translate-out {
+  width: 100%;
+  resize: vertical;
+}

@@ -71,6 +71,7 @@ export default {
     sport: "Importeren in Sport",
     // Tools: de PDF-tools met de gekozen bestanden
     pdfTools: "PDF-tools…",
+    translate: "Vertalen…",
     open: "Openen",
     download: "Downloaden",
     downloadZip: "Downloaden als zip",
