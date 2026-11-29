@@ -44,6 +44,7 @@ from app.media import (
     client,
     decide,
     keyframes,
+    playlog,
     runtime,
     sessions,
     streams,
@@ -496,11 +497,18 @@ async def start(
     # Een wissel (replace): de plaats van de oude sessie telt niet mee, want die gaat in
     # dezelfde beurt dicht (na-controle golf 2). Alles hierin is synchroon.
     replaced = sessions.replaced_grant(body.replace, viewer.user.id, viewer.link_id)
+    audio = decide.pick_audio(probe, choice.audio) or decide.default_audio(probe)
     with admission.replacing(replaced):
         budget = admission.view(viewer.user.id, viewer.link_id)
-        plan = decide_or_worker(state, probe, profile, choice, policy, budget)
-        need_worker(state, plan)
-        need_tonemap(state, plan)
+        try:
+            plan = decide_or_worker(state, probe, profile, choice, policy, budget)
+            need_worker(state, plan)
+            need_tonemap(state, plan)
+        except HTTPException as exc:
+            code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
+            playlog.write(node.id, profile, probe, audio, error=code or str(exc.status_code))
+            raise
+        playlog.write(node.id, profile, probe, audio, plan=plan)
         try:
             grant = admission.reserve(plan, viewer.user.id, viewer.link_id)
         except media_errors.MediaBusy as exc:
@@ -522,7 +530,6 @@ async def start(
     except BaseException:
         admission.release(grant)
         raise
-    audio = decide.pick_audio(probe, choice.audio) or decide.default_audio(probe)
     mime = decide.mime(probe, plan, audio)
     duration = probe.duration_ms or 0
     s.mime = file_mime(mime)
@@ -590,6 +597,7 @@ async def start(
             options=quality_options(probe, policy.max_height, policy.transcode),
         ),
         gapless=gapless(probe) if probe.video() is None else None,
+        source=playlog.source_info(probe, audio),
         started_at=s.created_at,
         expires_at=s.created_at + timedelta(seconds=sessions.MAX_AGE),
     )

@@ -11,7 +11,7 @@
 import { getCodecs, play } from "../media/api";
 import type { ClientProfile, PlayOut, Quality } from "../media/types";
 import { buildProfile, type Size } from "./caps";
-import { type AnyEngine, createEngine, engineKind } from "./engine";
+import { type AnyEngine, createEngine, type EngineKind, engineKind } from "./engine";
 import { Stalls } from "./mse";
 import {
   type Choice,
@@ -95,8 +95,18 @@ export class Controller {
   private hidden = false;
   private started = false;
   private last = 0;
+  // Afspeeldiagnose (i-knop): de laatste play, de engine die hij kreeg, de fout van de <video>
+  // en de laatste fout die de kijker zag; ook als het afspelen mislukte
+  lastPlay: PlayOut | null = null;
+  lastKind: EngineKind | null = null;
+  mediaError: { code: number; message: string } | null = null;
+  lastError: unknown = null;
   private readonly onTime = () => {
     if (this.video.readyState >= 1 && !this.video.seeking) this.last = this.video.currentTime;
+  };
+  private readonly onMediaError = () => {
+    const e = this.video.error;
+    if (e) this.mediaError = { code: e.code, message: (e.message || "").slice(0, 200) };
   };
 
   constructor(
@@ -107,6 +117,12 @@ export class Controller {
     private readonly deps: ControllerDeps = DEFAULT_DEPS,
   ) {
     video.addEventListener("timeupdate", this.onTime);
+    video.addEventListener("error", this.onMediaError);
+  }
+
+  /** Het gemeten profiel (afspeeldiagnose), of null als het er nog niet is. */
+  get measuredProfile(): ClientProfile | null {
+    return this.profile;
   }
 
   /** De positie van nu (ook als de video net leeg is na een fout of een wissel). */
@@ -154,7 +170,9 @@ export class Controller {
       closeQuietly(out.sid);
       throw ABORT();
     }
+    this.lastPlay = out;
     const kind = engineKind(out);
+    this.lastKind = kind;
     if (kind === null) {
       closeQuietly(out.sid);
       throw new StreamError(415, "Deze browser kan deze video niet afspelen", "media_decode");
@@ -253,6 +271,7 @@ export class Controller {
       this.ev.stopped(outcome.stop);
       return;
     }
+    this.lastError = outcome.error;
     this.ev.failed(outcome.error, {
       unreachable: "unreachable" in outcome,
       loop: "loop" in outcome && outcome.loop === true,
@@ -306,6 +325,7 @@ export class Controller {
     this.closed = true;
     this.seq++;
     this.video.removeEventListener("timeupdate", this.onTime);
+    this.video.removeEventListener("error", this.onMediaError);
     this.engine?.destroy();
     this.engine = null;
     closeQuietly(this.out?.sid);

@@ -440,6 +440,19 @@
   padding-inline-start: 1.1rem;
 }
 
+.player-diag-head {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-s);
+}
+
+.player-info .player-diag {
+  font-size: var(--text-s);
+}
+
+.player-info > .btn {
+  margin-top: var(--space-2);
+}
+
 .player-mono {
   font-family: var(--mono);
   font-size: var(--text-s);
