@@ -56,6 +56,12 @@ const AREAS: Area[] = [
   "ocr",
   // Fase 6 (I2)
   "about",
+  // Kan niet inloggen? (reset-account)
+  "reset",
+  // Live tv (IPTV)
+  "live",
+  // Sport (de Strava-vervanger)
+  "sport",
 ];
 
 /** Elke tekst met zijn pad; een meervoud ({one, other}) is één blad met al zijn vormen. */

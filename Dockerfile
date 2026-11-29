@@ -25,7 +25,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY api/pyproject.toml api/uv.lock ./
-RUN uv sync --frozen --no-dev
+# --no-cache: anders blijft de cache van uv (de wheels en hun uitgepakte kopie, ±146 MiB) in
+# /root/.cache/uv in het image staan (a0.md, Open 9). /opt/venv zelf is er niet anders door
+RUN uv sync --frozen --no-dev --no-cache
 
 # Analyse (fase 6, Keuze 57): de extra `analyse` staat NIET in /opt/venv, maar in /opt/analyse
 # (0750 root:analyse). Alleen de kinderen van de worker zetten die map in sys.path. Voor 10001 en
@@ -66,6 +68,8 @@ COPY api/migrations ./migrations
 # de standaardbibliotheek; hij maakt zijn boom in /data/cache en ruimt hem weer op
 COPY tools/zoekbench/bench.py ./tools/zoekbench/bench.py
 COPY --from=web /src/dist ./web
+# De app voor de LG webOS-tv (fase 11, stap 9): de downloadpagina maakt er het .ipk van
+COPY apps/webos ./clients/webos
 
 RUN useradd --system --uid 10001 platform && install -d -o platform -g platform /data
 

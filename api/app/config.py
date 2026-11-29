@@ -40,6 +40,22 @@ class Settings(BaseSettings):
     database_url: str = ""
     # Gebouwde web-app die de API zelf serveert (leeg of niet aanwezig = alleen API)
     web_dist: Path = Path("web")
+    # De client-apps die de downloadpagina aanbiedt (fase 11, stap 9): de bron van de webOS-app
+    # (apps/webos in het repo); een gebouwde app (bijv. android.apk) in data_dir/apps
+    clients_dir: Path = Path("clients")
+    # Waar GitHub de gebouwde apps zet (release "clients"); leeg: niet ophalen (app.client_fetch)
+    clients_repo: str = "Jonasz1996/alles-in-1-file-office-media-platform"
+    # De YouTube-module (fixlijst 26-11, punt 7): het adres van de helper (container youtube, met
+    # yt-dlp en ffmpeg, zonder /data; app/youtube/helper.py) en zijn gedeelde sleutel. Leeg: uit
+    youtube_url: str = ""
+    youtube_key: str = ""
+    # Replicatie per bibliotheek (app/blobsplit.py, docs/runbooks/replicatie.md): inhoud met een
+    # ander aantal kopieën dan de standaard naar blobs-r1/, blobs-r2/ of blobs-r3/. Alleen voor
+    # het cluster, waar SeaweedFS per map een eigen replicatie heeft
+    blob_split: bool = False
+    # Hoeveel kopieën het cluster zelf geeft voor blobs/ (de replicatie van master en filer);
+    # een bibliotheek zonder eigen keuze krijgt dit aantal
+    blob_default_copies: int = Field(default=3, ge=1, le=3)
 
     # Poorten in de container. https start pas zodra er een certificaat is; het domein
     # stel je in op /beheer.
@@ -158,7 +174,8 @@ class Settings(BaseSettings):
     # Zoeken en foto's (fase 6, bouwontwerp §3.2). "uit" zet LikeFallback terug (Keuze 10)
     search_index: Literal["aan", "uit"] = "aan"
     search_deadline_ms: int = 120  # grens van ronde A; ronde B heeft 40 ms (Keuze 9)
-    search_inflight: int = 2  # FTS-vragen tegelijk voor de hele app (Keuze 13)
+    # FTS-vragen tegelijk voor de hele app (Keuze 13); leeg: search_slots kiest (2 of 4)
+    search_inflight: int | None = None
     search_queue: int = 20  # wachtenden; daarboven 429 search_busy
     search_max_text: int = 1_048_576  # tekens per blob
     search_timing: bool = False  # Server-Timing op /search (alleen tests en metingen)
@@ -246,6 +263,16 @@ class Settings(BaseSettings):
     @property
     def db_url(self) -> str:
         return self.database_url or f"sqlite+aiosqlite:///{self.data_dir / 'platform.db'}"
+
+    @property
+    def search_slots(self) -> int:
+        """Hoeveel zoekvragen tegelijk (Keuze 13): search_inflight, of anders 2 op SQLite en 4 op
+        PostgreSQL. Op SQLite deelt alles één bestand en de app één event loop (S12); PostgreSQL
+        is een eigen proces met eigen cores, en daar hield de grens van 2 vragen vooral in de rij:
+        bij 100.000 bestanden 4 tegelijk p95 364 ms, met 4 plekken 207 ms (W4R-2, 0.8.3)."""
+        if self.search_inflight is not None:
+            return self.search_inflight
+        return 4 if self.db_url.startswith("postgresql") else 2
 
     def analyse_pg_block(self) -> str | None:
         """Waarom de analyse op deze database uit blijft, of None. SQLite: altijd None (zoals

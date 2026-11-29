@@ -9,6 +9,7 @@ import type beeld from "./areas/beeld.nl";
 import type browser from "./areas/browser.nl";
 import type common from "./areas/common.nl";
 import type dupes from "./areas/dupes.nl";
+import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
 import type ocr from "./areas/ocr.nl";
@@ -19,10 +20,12 @@ import type photosMap from "./areas/photos_map.nl";
 import type photosPeople from "./areas/photos_people.nl";
 import type player from "./areas/player.nl";
 import type publicArea from "./areas/public.nl";
+import type reset from "./areas/reset.nl";
 import type pwa from "./areas/pwa.nl";
 import type search from "./areas/search.nl";
 import type sharing from "./areas/sharing.nl";
 import type shell from "./areas/shell.nl";
+import type sport from "./areas/sport.nl";
 import type trash from "./areas/trash.nl";
 import type upload from "./areas/upload.nl";
 import type versions from "./areas/versions.nl";
@@ -61,7 +64,13 @@ export type Area =
   // Fase 6 (X1): tekst in beeld (OCR)
   | "ocr"
   // Fase 6 (I2): de pagina /over (bronnen en licenties)
-  | "about";
+  | "about"
+  // "Kan niet inloggen?" (app.cli reset-account)
+  | "reset"
+  // Live tv (IPTV): de pagina /live
+  | "live"
+  // Sport: de Strava-vervanger (sport/)
+  | "sport";
 
 /** Meervoudsvormen (Intl.PluralRules); "other" is altijd nodig. Een object met de sleutel
  * "other" is daarom altijd een meervoud, nooit een groep sleutels. */
@@ -118,6 +127,7 @@ export interface Dictionaries {
   player: typeof player;
   music: typeof music;
   search: typeof search;
+  reset: typeof reset;
   photos_map: typeof photosMap;
   dupes: typeof dupes;
   photos_people: typeof photosPeople;
@@ -125,6 +135,8 @@ export interface Dictionaries {
   beeld: typeof beeld;
   ocr: typeof ocr;
   about: typeof about;
+  live: typeof live;
+  sport: typeof sport;
 }
 
 /** "browser.title", "common.close", "shell.nav.files": gebied, dan het pad in het woordenboek. */

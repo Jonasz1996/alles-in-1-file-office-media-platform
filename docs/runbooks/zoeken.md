@@ -10,7 +10,7 @@ zoeken op beeld)" in dezelfde README); die hebben hun eigen runbooks: [analyse.m
 en [gezichten.md](gezichten.md).
 Dit runbook gaat over wat het script doet, de reservekopie, de plaatsnamen, de stand lezen, de
 wekelijkse controle, de index herbouwen, zoeken meten, zoeken naast media en office meten,
-terug naar 0.8.0 van `59e0250` en terug naar 0.7.1.
+terug naar 0.8.1 van `ae163ac`, terug naar 0.8.0 van `59e0250` en terug naar 0.7.1.
 
 Alles hieronder gebeurt in de Console van de container (de LXC), als root. `dc` is de functie uit
 de README (Handige commando's): `docker compose` met precies de bestanden van het
@@ -440,6 +440,67 @@ map: media weigert anders elke start (`503 media_busy`, reden `disk`; `DISK_MIN`
 poort van media faalt. Met `--analyse` gebruikte de meting tot 2,6 GiB, dus begin met ≥ 13 GiB
 vrij. In de sandbox brak de eerste run daarop af (11,69 GiB bij de start, 9,63 GiB in stap 1).
 
+## Terug naar 0.8.1 van `ae163ac`
+
+Werkt 0.8.2 niet goed, ga dan eerst hierheen terug: alles van 0.8.1 blijft, ook de gezichten en
+de beeldindex. Dat gaat ook met de analyse aan. Het zijn deze commando's, in deze volgorde, met de
+volledige commit van 0.8.1 (`ae163ac`):
+
+```bash
+git -C /opt/platform/src fetch -q origin
+git -C /opt/platform/src cat-file -e 'ae163ac69470343de7bc8d876db1a48e7da9331e^{commit}' && echo "goed: 0.8.1 is er"
+curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "goed: het script is er"
+dc stop platform media
+dc run --rm --no-deps platform python -m app.cli db-backup
+dc run --rm --no-deps platform python -m app.cli db-downgrade 0012
+PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=ae163ac69470343de7bc8d876db1a48e7da9331e bash < /root/platform-install-0.8.1.sh
+```
+
+Per stap (zoals bij 0.7.1 hieronder):
+
+1. **Kijken of 0.8.1 er is, en het script in een bestand, vóór je iets stopt.** Zeggen de tweede
+   en de derde regel niet allebei "goed", stop dan.
+2. **Stoppen** (`dc stop platform media`). De container `analyse` mag blijven draaien: die komt
+   niet aan de database.
+3. **Een verse kopie** met het image van nu. Hij zegt
+   `De reservekopie staat in /data/backup/platform-0023-<tijd>.db (… MB).` Zegt hij iets anders,
+   stop dan: zonder deze kopie geen downgrade.
+4. **Het schema terug naar `0012`** met het image van nu, want alleen dat kent 0013 tot en met
+   0022. Op SQLite doen 0013, 0014 en 0020 niets; wat sinds 0.8.3 (0016, 0018 en 0019), met Sport (0021) en met live tv (0022) bijkwam, gaat
+   weg. `db-downgrade` zegt:
+
+   > Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids)
+   > blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.
+   > Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze
+   > eerst als je ze wilt houden; wat in Bestanden staat, blijft.
+   > De keuze voor kopieën in het cluster per bibliotheek gaat weg. Staat er inhoud in blobs-r1/,
+   > blobs-r2/ of blobs-r3/ (PLATFORM_BLOB_SPLIT), zet dan eerst elke bibliotheek op Standaard en
+   > laat een ronde lopen: een oudere versie kijkt daar niet.
+   > Het logboek van de account-resets en de openstaande reset-codes gaan weg. Een tijdelijk
+   > wachtwoord dat nog niet gewijzigd is, blijft werken als gewoon wachtwoord: reset dat account
+   > daarna opnieuw.
+   > De gevolgde films en series, de verzoeken en de geschiedenis van de downloads en ondertitels
+   > gaan weg. Je bibliotheken en bestanden blijven.
+
+   en vraagt om "ja". Aan het eind: `De database staat nu op revisie 0012.` Zegt het
+   daarna `De WAL is niet leeg: …` (exitcode 3), draai dan
+   `dc run --rm --no-deps platform python -m app.cli db-checkpoint` tot het `De WAL is leeg.` zegt.
+   Zegt `db-downgrade` iets anders, stop dan, zet de kopie van stap 3 terug
+   (`backup/platform-0023-<tijd>.db`, zie "Een kopie terugzetten" hierboven) en draai het gewone
+   script van de branch.
+5. **0.8.1 installeren** met het script van `ae163ac`. Het maakt eerst nog een kopie (nu van
+   `0012`; die vervangt de kopie van `0012` van de update naar 0.8.2, en die van `0019` uit stap 3
+   blijft), bouwt het image van 0.8.1 en start het, met de analyse zoals hij stond.
+
+Lukt de downgrade niet, dan kan het ook met de kopie van `0012` die de update naar 0.8.2 maakte
+(`backup/platform-0012-<tijd>.db`, zie "Een kopie terugzetten" hierboven): wat sinds die update in
+de database kwam, is dan weg. Daarna de laatste regel van het blok hierboven (het script van
+0.8.1).
+
+**Weer vooruit.** Het script van de branch, zonder `PLATFORM_SRC_REF` (hetzelfde commando als bij
+"Terug naar 0.7.1" hieronder). De database gaat bij de start weer naar `0014`; op SQLite verandert
+daarbij niets.
+
 ## Terug naar 0.8.0 van `59e0250`
 
 Sinds 0.8.0 kwamen er gezichten en zoeken op beeld bij (migratie 0011 en 0012, en de container
@@ -464,11 +525,23 @@ Per stap (zoals bij 0.7.1 hieronder):
    en de derde regel niet allebei "goed", stop dan.
 2. **Stoppen** (`dc stop platform media`).
 3. **Een verse kopie** met het image van nu. Hij zegt
-   `De reservekopie staat in /data/backup/platform-0015-<tijd>.db (… MB).` Zegt hij iets anders,
+   `De reservekopie staat in /data/backup/platform-0023-<tijd>.db (… MB).` Zegt hij iets anders,
    stop dan: zonder deze kopie geen downgrade.
-4. **Het schema terug naar `0010`** met het image van nu, want alleen dat kent 0011 tot en met 0014.
+4. **Het schema terug naar `0010`** met het image van nu, want alleen dat kent 0011 tot en met 0022.
    `db-downgrade` zegt wat er weggaat:
 
+   > Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids)
+   > blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.
+   > Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze
+   > eerst als je ze wilt houden; wat in Bestanden staat, blijft.
+   > De keuze voor kopieën in het cluster per bibliotheek gaat weg. Staat er inhoud in blobs-r1/,
+   > blobs-r2/ of blobs-r3/ (PLATFORM_BLOB_SPLIT), zet dan eerst elke bibliotheek op Standaard en
+   > laat een ronde lopen: een oudere versie kijkt daar niet.
+   > Het logboek van de account-resets en de openstaande reset-codes gaan weg. Een tijdelijk
+   > wachtwoord dat nog niet gewijzigd is, blijft werken als gewoon wachtwoord: reset dat account
+   > daarna opnieuw.
+   > De gevolgde films en series, de verzoeken en de geschiedenis van de downloads en ondertitels
+   > gaan weg. Je bibliotheken en bestanden blijven.
    > De beeldindex gaat weg. Je foto's blijven.
    > De gezichten gaan weg: wat de analyse vond, met de voorstellen en de groepen, en wie welk
    > bestand uploadde. Je foto's blijven.
@@ -480,7 +553,7 @@ Per stap (zoals bij 0.7.1 hieronder):
    met `docker ps` of platform en media echt stilstaan, en draai dan
    `dc run --rm --no-deps platform python -m app.cli db-checkpoint` tot het `De WAL is leeg.` zegt.
    Zegt `db-downgrade` iets anders, stop dan, zet de kopie van stap 3 terug
-   (`backup/platform-0015-<tijd>.db`, zie "Een kopie terugzetten" hierboven) en draai het gewone
+   (`backup/platform-0023-<tijd>.db`, zie "Een kopie terugzetten" hierboven) en draai het gewone
    script van de branch.
 5. **0.8.0 installeren** met het script van `59e0250`. Het maakt eerst nog een kopie (nu van
    `0010`; die vervangt de kopie van `0010` van de update naar de branch, en die van `0014` uit
@@ -524,16 +597,28 @@ Per stap:
 2. **Stoppen** (`dc stop platform media`), zodat niets meer naar de nieuwe tabellen schrijft.
 3. **Een verse kopie** van de database zoals hij nu is, op `0014`, met het image van nu
    (`db-backup`, dezelfde kopie als die van het script). Hij zegt
-   `De reservekopie staat in /data/backup/platform-0015-<tijd>.db (… MB).` (in de Console is dat
+   `De reservekopie staat in /data/backup/platform-0023-<tijd>.db (… MB).` (in de Console is dat
    `$DATA_ROOT/backup/…`). Zegt hij iets anders, stop dan: zonder deze kopie geen downgrade. Hij
    vervangt de vorige kopie van `0014`; die van `0009`, `0010`, `0012` en `0013` (als die er is)
    blijven.
-4. **Het schema terug** met het image van nu, want alleen dat kent 0010 tot en met 0014.
+4. **Het schema terug** met het image van nu, want alleen dat kent 0010 tot en met 0022.
    `db-downgrade` vraagt eerst, als die er zijn, naar album-items die uit een regel van een slim
    album komen en niet gedeeld worden: in 0.7.1 deelt een album elk item, dus die items zouden
    ineens gedeeld zijn. Enter of "ja" haalt ze eerst uit het album (de standaard). Dan zegt het
    wat er weggaat:
 
+   > Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids)
+   > blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.
+   > Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze
+   > eerst als je ze wilt houden; wat in Bestanden staat, blijft.
+   > De keuze voor kopieën in het cluster per bibliotheek gaat weg. Staat er inhoud in blobs-r1/,
+   > blobs-r2/ of blobs-r3/ (PLATFORM_BLOB_SPLIT), zet dan eerst elke bibliotheek op Standaard en
+   > laat een ronde lopen: een oudere versie kijkt daar niet.
+   > Het logboek van de account-resets en de openstaande reset-codes gaan weg. Een tijdelijk
+   > wachtwoord dat nog niet gewijzigd is, blijft werken als gewoon wachtwoord: reset dat account
+   > daarna opnieuw.
+   > De gevolgde films en series, de verzoeken en de geschiedenis van de downloads en ondertitels
+   > gaan weg. Je bibliotheken en bestanden blijven.
    > De beeldindex gaat weg. Je foto's blijven.
    > De gezichten gaan weg: wat de analyse vond, met de voorstellen en de groepen, en wie welk
    > bestand uploadde. Je foto's blijven.
@@ -545,7 +630,7 @@ Per stap:
    `De database staat nu op revisie 0009.` Zegt het daarna `De WAL is niet leeg: …` (exitcode 3),
    draai dan eerst `dc run --rm --no-deps platform python -m app.cli db-checkpoint`, zoals bij
    0.8.0 hierboven. Zegt `db-downgrade` iets anders, stop dan, en zet de kopie van
-   stap 3 terug (`backup/platform-0015-<tijd>.db`, zie "Een kopie terugzetten" hierboven). Blijf
+   stap 3 terug (`backup/platform-0023-<tijd>.db`, zie "Een kopie terugzetten" hierboven). Blijf
    dan op 0.8.0: het gewone script van de branch ("Weer vooruit" hieronder), niet dat van 0.7.1.
    Zo ben je niets kwijt.
 5. **0.7.1 installeren** met het script van 0.7.1. Het bouwt het image van 0.7.1 en start het.

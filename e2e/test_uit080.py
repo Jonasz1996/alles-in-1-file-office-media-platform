@@ -130,7 +130,14 @@ UIT_BEHEER = (
     "daar ANALYSE=uit, draai het script dan opnieuw met ANALYSE=aan; daarna zet ieder het zelf aan "
     "bij Account → Foto's. Zie docs/runbooks/analyse.md."
 )
+# Wat de web van 0.8.3 anders toont: in Bestanden is de knop Nieuwe map het menu Nieuw, ook zonder
+# office (Map en Tekstbestand; web/src/office/newItems.ts)
+NIEUWE_MAP_080 = '    - button "Nieuwe map"'
+NIEUW = '    - button "Nieuw"'
 ANDERS: dict[str, list[tuple[str, str]]] = {
+    "eva /": [(NIEUWE_MAP_080, NIEUW)],
+    "eva /map/{map}": [(NIEUWE_MAP_080, NIEUW)],
+    "jonas /": [(NIEUWE_MAP_080, NIEUW)],
     "eva /zoeken?q=strand&mode=image": [(LATER_080, LATER)],
     "gijs /zoeken?q=strand&mode=image": [(LATER_080, LATER)],
     "jonas /zoeken?q=strand&mode=image": [(LATER_080, LATER)],
@@ -154,6 +161,10 @@ OVER = [
     "    - paragraph:",
     '      - link "Bronnen en licenties":',
     "        - /url: /over",
+    # Fase 11: de downloadpagina van de client-apps (web/src/Account.tsx)
+    "    - paragraph:",
+    '      - link "Apps voor je tv en telefoon":',
+    "        - /url: /apps",
 ]
 ERIN: dict[str, tuple[str, list[str]]] = {
     "eva /account": ('- region "Meldingen"', OVER),
@@ -192,6 +203,10 @@ APPS_ERIN = {"eva /account": apps("eva@voorbeeld.nl"), "jonas /account": apps("j
 # elke pagina met het hoofdmenu precies één keer; de viewer van Eva is alleen het dialoog.
 PRULLENBAK = ['    - link "Prullenbak":', "      - /url: /prullenbak"]
 DUBBEL = ['    - link "Dubbel":', "      - /url: /dubbel"]
+# Sport (de Strava-vervanger): de link Sport direct voor "Gedeeld met mij" (na Muziek als media
+# aan staat), voor dezelfde mensen als Dubbel
+GEDEELD = '    - link "Gedeeld met mij":'
+SPORT = ['    - link "Sport":', "      - /url: /sport"]
 MENU_082 = {f"{wie} {pad}" for wie in ("eva", "jonas") for pad in (*PAGINAS, VIEWER)}
 MENU_082.discard(f"eva {VIEWER}")
 
@@ -439,9 +454,18 @@ def viewer(page: Page, verkeer: Verkeer) -> dict[str, Any]:
     return {"boom": boom(dialoog), "api": verkeer.neem()}
 
 
+# Onder het inlogformulier staat sinds reset-account (app.cli) de knop "Wachtwoord vergeten of
+# kan niet inloggen?" in plaats van de zin van 0.8.0; op elke inlogpagina hetzelfde.
+VERGETEN_080 = "  - paragraph: Wachtwoord vergeten? Vraag je beheerder om een nieuw wachtwoord."
+KAN_NIET = ["  - paragraph:", '    - button "Wachtwoord vergeten of kan niet inloggen?"']
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
-    wat 0.8.2 erbij toont (MENU_082)."""
+    wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport)."""
+    if VERGETEN_080 in boom:
+        i = boom.index(VERGETEN_080)
+        boom = boom[:i] + KAN_NIET + boom[i + 1 :]
     for regel, nieuw in ANDERS.get(key, []):
         assert boom.count(regel) == 1, (key, regel)
         boom = [nieuw if r == regel else r for r in boom]
@@ -455,6 +479,10 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in MENU_082:
         i = plekken[0] + 2
         boom = boom[:i] + DUBBEL + boom[i:]
+        # Het eerste "Gedeeld met mij" is dat van het menu (op /gedeeld staat er nog een in de tabs)
+        assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
+        i = boom.index(GEDEELD)
+        boom = boom[:i] + SPORT + boom[i:]
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]

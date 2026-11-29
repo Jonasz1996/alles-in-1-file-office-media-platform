@@ -2,6 +2,9 @@
 
 Een bestaande verzameling komt zo de boom in, alsof hij geüpload werd: elk bestand gaat de
 BlobStore in (ontdubbeld, met quotum, versies en prullenbak), en daarna doet de scanner de rest.
+Elke map tot INDEX_DEPTH diep zet na afloop zelf zijn scan klaar, en op het eind nog eens alles
+wat direct in de doelmap kwam (fixlijst 26-11, punt 9): wat binnen is, staat al tijdens de
+import in de bibliotheek.
 
 - **Kopiëren** (standaard): de bytes gaan via een tijdelijk bestand de BlobStore in; de bron blijft
   staan.
@@ -21,7 +24,10 @@ BlobStore in (ontdubbeld, met quotum, versies en prullenbak), en daarna doet de 
 - **Wat nog geschreven wordt, komt er niet in** (per bestand, op de fd van de import zelf):
   `fstat` vóór het tellen (een gewoon bestand, minstens MIN_AGE_S oud, bij verplaatsen
   `st_nlink == 1`), de sha uit die fd, opnieuw `fstat` (grootte, `mtime_ns` en `ctime_ns`
-  gelijk), en bij verplaatsen na de `linkat` hetzelfde `st_ino` met precies twee namen. Klopt
+  gelijk), en bij verplaatsen na de `linkat` hetzelfde `st_dev`, `st_ino` en `st_size` met
+  precies twee namen. Na de link worden mtime en ctime niet meer vergeleken: de SeaweedFS-mount
+  (FUSE) zet die bij een `linkat` op "nu", en dan kwam elk bestand in "in gebruik". De inhoud is
+  dan al zeker: de sha komt uit dezelfde fd, met de volledige vergelijking vóór de link. Klopt
   iets niet, dan komt het in "overgeslagen" met de reden "in gebruik"; een volgende import pakt
   het op.
 - **Hervatbaar en idempotent:** een map die er al is, wordt hergebruikt; dezelfde naam met dezelfde
@@ -30,6 +36,11 @@ BlobStore in (ontdubbeld, met quotum, versies en prullenbak), en daarna doet de 
   versie, zoals bij uploaden.
 - **Quotum:** dat van de eigenaar, zoals een upload (place_file). Vol: de import stopt (staat
   stopped, reden no_room); wat binnen is, blijft.
+- **De mount valt even weg** (het cluster: SeaweedFS via FUSE, die herstart na een crash of de
+  OOM-killer): een fout als ENOTCONN, of een datamap die niet meer antwoordt, maakt van een bestand
+  geen "niet leesbaar". De import stopt dan en staat na MOUNT_RETRY_S opnieuw in de rij, zonder
+  dat de poging telt (jobs.Defer); de volgende ronde slaat over wat al binnen is (fixlijst 26-11,
+  punt 5). Het cluster herstart de app na een nieuwe mount (platform-ctl.sh check).
 - Hooguit één import tegelijk (409 media_import_busy). De voortgang staat in de payload van de
   job (view() geeft ImportView) en gaat als event media.import naar de beheerders.
 
@@ -77,6 +88,10 @@ KEY = "media.import"  # één tegelijk
 LANE = "import"
 TIMEOUT = 86_400
 MIN_AGE_S = 60  # jonger: misschien wordt hij nog geschreven
+# Een map op deze diepte of hoger (0 = direct in de bron) laat na afloop meteen scannen: een
+# film, een serie of een seizoen, een artiest of een album (fixlijst 26-11, punt 9)
+INDEX_DEPTH = 2
+MAX_FRESH = 5000  # meer nieuwe dingen direct in de doelmap: op het eind de hele doelmap scannen
 CHUNK = 1024 * 1024
 MAX_LISTED = 1000  # zoveel overgeslagen bestanden staan met naam in de payload
 MAX_DEPTH = 64
@@ -101,6 +116,36 @@ BAD_NAME = "ongeldige naam"
 NAME_TAKEN = "de naam is al van een map of bestand"
 OTHER_FS = "ander bestandssysteem"
 TOO_DEEP = "te diep"
+
+# De mount is weg (FUSE van SeaweedFS): opnieuw proberen in plaats van overslaan
+MOUNT_RETRY_S = 60.0
+GONE_ERRNOS = frozenset(
+    {errno.ENOTCONN, errno.ECONNABORTED, errno.ECONNREFUSED, errno.ESHUTDOWN, errno.ENODEV}
+)
+
+
+class MountGone(Exception):
+    """De datamap antwoordt niet meer (de mount viel weg): later opnieuw, niets overslaan."""
+
+
+def _data_gone(settings: Settings) -> bool:
+    """Antwoordt de datamap (en de importmap) niet? Blokkeert: in een thread."""
+    try:
+        os.statvfs(settings.data_dir)
+        os.stat(import_root(settings))
+    except OSError:
+        return True
+    return False
+
+
+def mount_gone(settings: Settings, exc: BaseException) -> bool:
+    """Komt deze fout van een mount die wegviel? Een EIO of ENOENT van één bestand telt niet,
+    tenzij de datamap zelf ook niet meer antwoordt."""
+    if isinstance(exc, MountGone):
+        return True
+    if not isinstance(exc, OSError):
+        return False
+    return exc.errno in GONE_ERRNOS or _data_gone(settings)
 
 
 def import_root(settings: Settings) -> Path:
@@ -442,10 +487,19 @@ def _copy(fd: int, tmp_dir: Path) -> tuple[Path, str, int]:
     return Path(name), digest.hexdigest(), offset
 
 
-def _unchanged(a: os.stat_result, b: os.stat_result, *, ctime: bool = True) -> bool:
-    """Is dit nog hetzelfde bestand, zonder wijziging? (Na een rename verandert ctime.)"""
-    keys = ("st_dev", "st_ino", "st_size", "st_mtime_ns") + (("st_ctime_ns",) if ctime else ())
+def _unchanged(a: os.stat_result, b: os.stat_result) -> bool:
+    """Is dit nog hetzelfde bestand, zonder wijziging? Alleen vóór een link: daarna veranderen
+    mtime en ctime (zie _same_inode)."""
+    keys = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
     return all(getattr(a, k) == getattr(b, k) for k in keys)
+
+
+def _same_inode(a: os.stat_result, b: os.stat_result) -> bool:
+    """Is dit nog hetzelfde bestand, na een link? Alleen apparaat, inode en grootte: een link
+    verandert ctime, en de SeaweedFS-mount (FUSE) zet er ook mtime en ctime op "nu" (gemeten:
+    mtime +2636 s, zelfde inode en grootte). De inhoud is dan al nagekeken (de sha uit de fd,
+    met _unchanged vóór de link)."""
+    return all(getattr(a, k) == getattr(b, k) for k in ("st_dev", "st_ino", "st_size"))
 
 
 def _open_file(name: str, dir_fd: int) -> int:
@@ -472,9 +526,12 @@ def _seal(fd: int) -> None:
         os.removexattr(fd, "system.posix_acl_access")
 
 
-def _remove_source(name: str, dir_fd: int, before: os.stat_result, *, ctime: bool) -> None:
-    """De bron weg, als het nog hetzelfde bestand is. OSError als dat niet lukt."""
-    if not _unchanged(before, os.stat(name, dir_fd=dir_fd, follow_symlinks=False), ctime=ctime):
+def _remove_source(name: str, dir_fd: int, before: os.stat_result, *, linked: bool) -> None:
+    """De bron weg, als het nog hetzelfde bestand is. OSError als dat niet lukt. Is de bron ook
+    de blob (linked), dan alleen dezelfde inode en grootte: na de link veranderden mtime en ctime
+    (_same_inode). Na een kopie moet hij helemaal onveranderd zijn."""
+    now = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+    if not (_same_inode(before, now) if linked else _unchanged(before, now)):
         raise OSError(errno.ESTALE, "een ander bestand")
     os.unlink(name, dir_fd=dir_fd)
 
@@ -528,6 +585,16 @@ class Run:
     admins: list[uuid.UUID]
     progress: Progress = field(default_factory=Progress)
     saved_at: float = 0.0
+    # De doelmap, en wat de import er direct in zette (mappen en losse bestanden): die scannen
+    # op het eind nog eens, zodat zeker alles in de bibliotheek staat (punt 9)
+    top: uuid.UUID | None = None
+    fresh: list[uuid.UUID] = field(default_factory=list)
+    fresh_all: bool = False  # meer dan MAX_FRESH: op het eind de hele doelmap
+
+    def check_mount(self, exc: OSError) -> None:
+        """Viel de mount weg? Dan MountGone (opnieuw proberen), niet overslaan."""
+        if mount_gone(self.settings, exc):
+            raise MountGone(str(exc)) from exc
 
     async def save(self, force: bool = False) -> None:
         """De voortgang in de payload van de job, en als event naar de beheerders."""
@@ -550,6 +617,38 @@ class Run:
             bytes=p.bytes,
         )
         events.publish(self.admins, EVENT_IMPORT, event.model_dump(mode="json"))
+
+    async def index(self, *node_ids: uuid.UUID) -> None:
+        """De scan van deze nodes (een map met alles eronder) nu klaarzetten, in de database
+        (fixlijst 26-11, punt 9). files.notify meldt elk bestand ook aan de scanner, maar alleen
+        in het geheugen van dit proces; zo staat wat binnen is al tijdens de import in de
+        bibliotheek, ook als dat geheugen verloren ging. Faalt nooit: de import gaat voor."""
+        from app.media import scanner
+
+        try:
+            async with _maker(self.settings)() as session:
+                if await scanner.queue_touched(session, node_ids):
+                    await session.commit()
+        except Exception:  # noqa: BLE001 - de scan komt dan bij de volgende map of op het eind
+            log.exception("import %s: de scan klaarzetten", self.job_id)
+
+    def placed(self, parent_id: uuid.UUID, node_id: uuid.UUID) -> None:
+        """Iets direct in de doelmap: onthouden voor de scan op het eind. Te veel: dan de hele
+        doelmap."""
+        if parent_id != self.top or self.fresh_all:
+            return
+        if len(self.fresh) >= MAX_FRESH:
+            self.fresh_all = True
+            self.fresh.clear()
+        else:
+            self.fresh.append(node_id)
+
+    async def index_fresh(self) -> None:
+        """Op het eind (ook gestopt): wat direct in de doelmap kwam, nog eens laten scannen."""
+        if self.fresh_all and self.top is not None:
+            await self.index(self.top)
+        for start in range(0, len(self.fresh), 500):
+            await self.index(*self.fresh[start : start + 500])
 
     async def folder(self, parent_id: uuid.UUID, name: str) -> uuid.UUID | None:
         """De map `name` in de doelmap: hergebruikt als hij er al is, anders nieuw. None als de
@@ -596,7 +695,7 @@ class Run:
             if parent is None or owner is None:
                 raise jobs.JobError("de doelmap of de eigenaar is weg")
             try:
-                await place_file(
+                node = await place_file(
                     session,
                     self.blobs,
                     owner,
@@ -610,6 +709,7 @@ class Run:
                     client_mtime=datetime.fromtimestamp(mtime, UTC),
                     tz=self.settings.timezone,
                 )
+                self.placed(parent_id, node.id)
             except HTTPException as exc:
                 code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
                 if code in ("no_room", "no_room_owner"):
@@ -632,21 +732,19 @@ class Run:
         try:
             _link(name, staged, dir_fd, self.tmp_fd)
         except OSError as exc:
+            self.check_mount(exc)
             if exc.errno != errno.EXDEV:
                 p.skip(path, UNMOVABLE)
                 return None
             return await self.copy_for_move(fd, before, sha, path)
         try:
             now = os.stat(staged, dir_fd=self.tmp_fd, follow_symlinks=False)
-            if (
-                not stat.S_ISREG(now.st_mode)
-                or now.st_nlink != 2
-                or not _unchanged(before, now, ctime=False)
-            ):
+            if not stat.S_ISREG(now.st_mode) or now.st_nlink != 2 or not _same_inode(before, now):
                 # Tussen het tellen en de link kwam er iets anders, of een derde naam: overslaan
                 raise OSError(errno.ESTALE, "een ander bestand")
             _seal(fd)
         except OSError as exc:
+            self.check_mount(exc)
             os.unlink(staged, dir_fd=self.tmp_fd)
             p.skip(path, IN_USE if exc.errno == errno.ESTALE else UNMOVABLE)
             return None
@@ -669,6 +767,7 @@ class Run:
         try:
             fd = _open_file(name, dir_fd)
         except OSError as exc:
+            self.check_mount(exc)
             p.skip(path, SYMLINK if exc.errno == errno.ELOOP else UNREADABLE)
             return
         try:
@@ -685,8 +784,9 @@ class Run:
                     # Een vorige import stopte na place_file en vóór het weghalen: de bron is
                     # de blob al (dezelfde inode). Alleen de naam in de bron moet nog weg.
                     try:
-                        _remove_source(name, dir_fd, before, ctime=True)
-                    except OSError:
+                        _remove_source(name, dir_fd, before, linked=True)
+                    except OSError as exc:
+                        self.check_mount(exc)
                         p.skip(path, NOT_REMOVED)
                         return
                     p.same += 1
@@ -719,7 +819,8 @@ class Run:
                     sha, size = await anyio.to_thread.run_sync(_hash, fd)
                 else:
                     copy, sha, size = await anyio.to_thread.run_sync(_copy, fd, self.blobs.tmp)
-            except OSError:
+            except OSError as exc:
+                self.check_mount(exc)
                 p.skip(path, UNREADABLE)
                 return
             if size != before.st_size or not _unchanged(before, os.fstat(fd)):
@@ -757,9 +858,9 @@ class Run:
         p.bytes += size
         if self.move:
             try:
-                # Na een link veranderde ctime (de link en de modus); na een kopie niet
-                _remove_source(name, dir_fd, before, ctime=not staged.linked)
-            except OSError:
+                _remove_source(name, dir_fd, before, linked=staged.linked)
+            except OSError as exc:
+                self.check_mount(exc)
                 p.skip(path, NOT_REMOVED)
 
     async def walk(self, dir_fd: int, parent_id: uuid.UUID, rel: str, depth: int) -> None:
@@ -771,14 +872,16 @@ class Run:
 
         try:
             names = await anyio.to_thread.run_sync(listing)
-        except OSError:
+        except OSError as exc:
+            self.check_mount(exc)
             p.skip(rel or ".", UNREADABLE)
             return
         for name in names:
             path = f"{rel}/{name}" if rel else name
             try:
                 st = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
-            except OSError:
+            except OSError as exc:
+                self.check_mount(exc)
                 p.skip(path, UNREADABLE)
                 continue
             if stat.S_ISLNK(st.st_mode):
@@ -805,6 +908,7 @@ class Run:
         try:
             sub = os.open(name, DIR_FLAGS, dir_fd=dir_fd)
         except OSError as exc:
+            self.check_mount(exc)
             p.skip(path, SYMLINK if exc.errno == errno.ELOOP else UNREADABLE)
             return
         try:
@@ -812,15 +916,35 @@ class Run:
             if folder is None:
                 p.skip(path, NAME_TAKEN)
             else:
+                self.placed(parent_id, folder)
                 await self.walk(sub, folder, path, depth + 1)
+                if depth <= INDEX_DEPTH:
+                    # Een film-, serie- of albummap is binnen: nu al in de bibliotheek
+                    await self.index(folder)
         finally:
             os.close(sub)
 
 
 async def run(settings: Settings, payload: dict[str, Any]) -> None:
+    """De taak: viel de mount weg, dan later opnieuw (Defer, de poging telt niet)."""
+    try:
+        await _run(settings, payload)
+    except (MountGone, OSError) as exc:
+        if not await anyio.to_thread.run_sync(mount_gone, settings, exc):
+            raise
+        log.warning(
+            "import %s: de datamap antwoordt niet (%s); opnieuw over %g s",
+            payload.get("job"), exc, MOUNT_RETRY_S,
+        )  # fmt: skip
+        raise jobs.Defer(MOUNT_RETRY_S) from exc
+
+
+async def _run(settings: Settings, payload: dict[str, Any]) -> None:
     from app.routers.files import trashed_among
 
     job_id = uuid.UUID(payload["job"])
+    if await anyio.to_thread.run_sync(_data_gone, settings):
+        raise MountGone("de datamap antwoordt niet")
     base = {k: payload[k] for k in ("job", "source", "target_id", "owner_id", "move")}
     try:
         parts = parts_of(settings, payload["source"])
@@ -853,6 +977,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
                 tmp_fd=tmp_fd,
                 root_dev=os.fstat(source_fd).st_dev,
                 admins=admins,
+                top=target.id,
             )
             counted = await anyio.to_thread.run_sync(_survey, source_fd, job.move)
             job.progress.total = counted.files
@@ -863,6 +988,14 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
             except Stop as stop:
                 job.progress.state = "stopped"
                 job.progress.reason = stop.reason
+            except MountGone:
+                # De voortgang tot hier blijft zichtbaar; de volgende ronde gaat verder
+                job.progress.reason = "mount"
+                with contextlib.suppress(Exception):
+                    await job.save(force=True)
+                raise
+            # Op het eind (ook gestopt): wat in de doelmap kwam nog eens, zeker geïndexeerd
+            await job.index_fresh()
             await job.save(force=True)
             p = job.progress
             log.info(

@@ -1,7 +1,7 @@
 """nextcloud-clients: app-wachtwoorden en de inlogflow v2
 
-Revision ID: 0015
-Revises: 0014
+Revision ID: 0023
+Revises: 0022
 Create Date: 2026-11-17 06:30:00.000000
 
 Twee nieuwe tabellen, verder niets. app_password: één rij per gekoppeld apparaat (Nextcloud
@@ -9,14 +9,14 @@ desktop, Android, iOS, rclone); alleen de SHA-256 van het wachtwoord staat erin.
 een lopende inlogflow v2 (hooguit 20 minuten). Gewone tabellen, dus gelijk op SQLite en
 PostgreSQL.
 
-Volgt op 0014 (de zoekindex op PostgreSQL, fase 6).
+Volgt op 0022 (live tv). Was eerst 0015 op de Nextcloud-branch; nooit uitgerold.
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0015"
-down_revision = "0014"
+revision = "0023"
+down_revision = "0022"
 branch_labels = None
 depends_on = None
 
