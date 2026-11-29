@@ -46,10 +46,17 @@ interface FakeEngine {
   ahead: () => number;
   destroy: ReturnType<typeof vi.fn>;
   stall?: () => void;
+  fail?: (e: unknown) => void;
 }
 
 function setup(
-  o: { mode?: PlayOut["mode"]; video?: ReturnType<typeof fakeVideo>; opts?: ControllerOptions; sizes?: unknown[] } = {},
+  o: {
+    mode?: PlayOut["mode"];
+    video?: ReturnType<typeof fakeVideo>;
+    opts?: ControllerOptions;
+    sizes?: unknown[];
+    profile?: ClientProfile;
+  } = {},
 ) {
   const bodies: PlayIn[] = [];
   const engines: FakeEngine[] = [];
@@ -60,7 +67,7 @@ function setup(
     codecs: async () => ({ candidates: [], item: [] }) as never,
     profile: async (_codecs, size) => {
       o.sizes?.push(size);
-      return PROFILE;
+      return o.profile ?? PROFILE;
     },
     play: async (_node, body) => {
       bodies.push(body);
@@ -77,6 +84,7 @@ function setup(
         ahead: () => 10,
         destroy: vi.fn(),
         stall: () => ev.stall?.(),
+        fail: (e) => ev.error(e),
       };
       engines.push(e);
       return e as unknown as AnyEngine;
@@ -183,6 +191,40 @@ describe("Controller", () => {
     engines[0].stall?.();
     engines[0].stall?.();
     await Promise.resolve();
+    expect(bodies).toHaveLength(1);
+  });
+
+  it("het bestand speelt toch niet (media_decode, Android-Chrome): één keer opnieuw zonder bestand", async () => {
+    const profile = {
+      v: 1,
+      base: "web",
+      engines: { mse: true, mms: false, native_hls: true },
+      file: ["video/mp4"],
+      codecs: { "ec-3": { mse: false, file: true } },
+    } as unknown as ClientProfile;
+    const { c, bodies, engines } = setup({ profile });
+    await c.open(0);
+    const decode = { status: 422, code: "media_decode" };
+    engines[0].fail?.(decode);
+    await vi.waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1].replace).toBe("film.1");
+    expect(bodies[1].profile.file).toEqual([]);
+    expect(bodies[1].profile.engines.native_hls).toBe(false);
+    expect(bodies[1].profile.codecs["ec-3"]).toEqual({ mse: false, file: false });
+    expect(c.fellBack).toBe(true);
+    // Een tweede keer niet opnieuw terugvallen
+    await vi.waitFor(() => expect(c.out?.sid).toBe("film.2"));
+    engines.at(-1)?.fail?.(decode);
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(bodies.filter((b) => b.profile.file?.length === 0)).toHaveLength(1);
+  });
+
+  it("zonder MSE geen terugval (er is niets anders)", async () => {
+    const { c, bodies, engines } = setup();
+    await c.open(0);
+    engines[0].fail?.({ status: 422, code: "media_decode" });
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(c.fellBack).toBe(false);
     expect(bodies).toHaveLength(1);
   });
 

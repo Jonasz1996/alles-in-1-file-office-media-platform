@@ -1134,6 +1134,7 @@ export default function Player(props: PlayerProps): JSX.Element {
           mediaError: c?.mediaError ?? null,
           error: failure?.e ?? c?.lastError ?? null,
           picture: v ? { width: v.videoWidth, height: v.videoHeight } : null,
+          fellBack: c?.fellBack ?? false,
         },
         browserDiagEnv(v),
       )

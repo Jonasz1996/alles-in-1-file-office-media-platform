@@ -130,6 +130,7 @@ export default {
     engines: "Profiel-engines",
     client: "Client",
     sw: "Service worker",
+    fallback: "Terugval",
     error: "Foutcode",
     mediaError: "Videofout",
     picture: "Beeld",

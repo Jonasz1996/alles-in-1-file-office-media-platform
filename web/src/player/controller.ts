@@ -10,7 +10,7 @@
 
 import { getCodecs, play } from "../media/api";
 import type { ClientProfile, PlayOut, Quality } from "../media/types";
-import { buildProfile, type Size } from "./caps";
+import { buildProfile, type Size, withoutFile } from "./caps";
 import { type AnyEngine, createEngine, type EngineKind, engineKind } from "./engine";
 import { Stalls } from "./mse";
 import {
@@ -101,6 +101,8 @@ export class Controller {
   lastKind: EngineKind | null = null;
   mediaError: { code: number; message: string } | null = null;
   lastError: unknown = null;
+  /** De browser kon het bestand of native HLS niet spelen: verder zonder (withoutFile) */
+  fellBack = false;
   private readonly onTime = () => {
     if (this.video.readyState >= 1 && !this.video.seeking) this.last = this.video.currentTime;
   };
@@ -243,6 +245,7 @@ export class Controller {
   /** Een fout tijdens het spelen, van de engine die nu speelt. */
   private async onError(e: unknown, from: AnyEngine): Promise<void> {
     if (this.closed || from !== this.engine) return;
+    if (this.fallBack(e, from)) return;
     const my = this.seq;
     if (this.healing === my) return;
     this.healing = my;
@@ -259,6 +262,21 @@ export class Controller {
     } finally {
       if (this.healing === my) this.healing = -1;
     }
+  }
+
+  /** Speelt de browser het bestand of native HLS toch niet (media_decode, terwijl canPlayType
+   * ja zei: Android-Chrome), en kan hij MSE of MMS, dan één keer opnieuw zonder bestand en
+   * zonder native HLS: de server kiest dan remux of transcode voor MSE. */
+  private fallBack(e: unknown, from: AnyEngine): boolean {
+    const profile = this.profile;
+    if (this.fellBack || from.kind === "mse" || !profile) return false;
+    if (!(profile.engines?.mse || profile.engines?.mms)) return false;
+    if ((e as { code?: unknown } | null)?.code !== "media_decode") return false;
+    this.fellBack = true;
+    this.profile = withoutFile(profile);
+    this.mediaError = null;
+    void this.change({});
+    return true;
   }
 
   private finish(outcome: Outcome): void {

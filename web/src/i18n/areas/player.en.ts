@@ -131,6 +131,7 @@ const en: Translation<typeof nl> = {
     engines: "Profile engines",
     client: "Client",
     sw: "Service worker",
+    fallback: "Fallback",
     error: "Error code",
     mediaError: "Video error",
     picture: "Picture",
