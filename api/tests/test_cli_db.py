@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0023"
+HEAD = "0024"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -122,11 +122,11 @@ def test_welke_revisies_een_downgrade_weghaalt():
     """Alleen een downgrade die 0010 weghaalt, raakt zoeken en foto's (fase 6, §3.1); 0011 de
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
-    chain = ["0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013", "0012", "0011"]
-    chain += ["0010", "0009", "0008"]
-    for target, n in [("0022", 1), ("0021", 2), ("0020", 3), ("0019", 4), ("0018", 5),
-                      ("0016", 6), ("0014", 7), ("0013", 8), ("0012", 9), ("0011", 10),
-                      ("0010", 11), ("0009", 12), ("0007", 14)]:  # fmt: skip
+    chain = ["0024", "0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013"]
+    chain += ["0012", "0011", "0010", "0009", "0008"]
+    for target, n in [("0023", 1), ("0022", 2), ("0021", 3), ("0020", 4), ("0019", 5),
+                      ("0018", 6), ("0016", 7), ("0014", 8), ("0013", 9), ("0012", 10),
+                      ("0011", 11), ("0010", 12), ("0009", 13), ("0007", 15)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -141,8 +141,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0022", "0019"]) == [cli.IPTV_LOST, cli.COPIES_LOST]
     assert cli.lost_lines(["0021", "0020", "0019"]) == [cli.SPORT_LOST, cli.COPIES_LOST]
     assert cli.lost_lines(["0022", "0021"]) == [cli.IPTV_LOST, cli.SPORT_LOST]
-    assert cli.lost_lines(["0023", "0022"]) == [cli.TORRENTS_LOST, cli.IPTV_LOST]
-    assert cli.TORRENTS_REVISION == "0023"
+    assert cli.lost_lines(["0024", "0023", "0022"]) == [cli.TORRENTS_LOST, cli.IPTV_LOST]
+    assert cli.TORRENTS_REVISION == "0024"
     assert cli.SPORT_REVISION == "0021"
     assert cli.RESET_REVISION == "0018"
     assert cli.ARR_REVISION == "0016"

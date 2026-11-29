@@ -163,10 +163,10 @@ De templatekant staat in ClusterForge PR #166 (branch `claude/project-thread-gyh
    `i.ytimg.com` toe. Zet Nginx Proxy Manager een eigen Content-Security-Policy, dan moet die
    hetzelfde toelaten (standaard zet NPM er geen).
 
-**Pagina Torrents** (migratie 0023, geen nieuwe container of instelling):
+**Pagina Torrents** (migratie 0024, geen nieuwe container of instelling):
 
 1. Niets extra in de template: de app gebruikt de bestaande koppeling met Prowlarr en
-   qBittorrent. De migratie 0023 (twee tabellen, `torrent_request` en `torrent_download`) loopt
+   qBittorrent. De migratie 0024 (twee tabellen, `torrent_request` en `torrent_download`) loopt
    vanzelf bij de start, zoals elke migratie.
 2. Downloads komen in dezelfde categorie en downloadmap van qBittorrent als de keten
    (`import/torrents`), met de tag `hand-<id>`; de import gaat via `import/arr/<id>/` naar de

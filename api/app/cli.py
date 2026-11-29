@@ -470,7 +470,7 @@ COPIES_REVISION = "0019"
 # Live tv (IPTV): kanalen, gids en favorieten
 IPTV_REVISION = "0022"
 # De pagina Torrents: verzoeken in eigen woorden en zelf gekozen downloads
-TORRENTS_REVISION = "0023"
+TORRENTS_REVISION = "0024"
 # De revisie van sport (de activiteiten uit GPX en TCX)
 SPORT_REVISION = "0021"
 # De zoekindex op PostgreSQL (0.8.2, P5): op SQLite doet hij niets
