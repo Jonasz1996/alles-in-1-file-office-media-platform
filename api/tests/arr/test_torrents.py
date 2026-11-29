@@ -341,3 +341,27 @@ async def test_manage_sites(client, admin, settings, world):
     assert r.json() == {"id": site["id"], "ok": False, "reasons": ["Uit"]}
     assert (await client.delete(f"{ADMIN}/{site['id']}", headers=headers)).status_code == 204
     assert world.sites == {}
+
+
+async def test_leftovers_are_imported_again(client, admin, settings, world):
+    import datetime as dt
+
+    headers, _ = admin
+    lib = await make_library(client, headers, settings, "videos", "Video")
+    old = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
+    async with maker(settings)() as session:
+        row = TorrentDownload(release="x", indexer="Site", size=1, library_id=uuid.UUID(lib),
+                              state="imported", staged="arr/rest", progress=1.0,
+                              created_at=old, updated_at=old, done_at=old)  # fmt: skip
+        session.add(row)
+        await session.commit()
+        row.staged = f"arr/{row.id}"
+        await session.commit()
+        row_id = row.id
+    folder = settings.data_dir / "import" / "arr" / str(row_id) / "x"
+    folder.mkdir(parents=True)
+    (folder / "rest.mkv").write_bytes(b"x")
+    await torrents.tick(settings)
+    assert world.imports == [(f"arr/{row_id}", lib)]
+    await torrents.tick(settings)  # niet meteen nog eens
+    assert len(world.imports) == 1

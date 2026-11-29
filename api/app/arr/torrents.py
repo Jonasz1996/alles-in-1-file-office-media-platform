@@ -15,7 +15,8 @@ downloaden via qBittorrent, de voortgang volgen en daarna vanzelf importeren.
   Wie het vroeg, krijgt een melding.
 
 Een vastgelopen download haalt de app niet zelf weg (een mens koos hem): de pagina toont het en
-de beheerder kan hem stoppen.
+de beheerder kan hem stoppen. Laat de import iets in de staging staan, dan probeert `leftovers`
+het elk uur opnieuw, een dag lang.
 """
 
 from __future__ import annotations
@@ -380,6 +381,36 @@ async def follow(
         await _import(session, row)
 
 
+async def leftovers(session: AsyncSession, settings: Settings) -> None:
+    """Wat de import in de staging liet staan (bv. "in gebruik"), elk uur opnieuw importeren, een
+    dag lang (zoals engine.leftovers voor de keten); hooguit één per ronde."""
+    now = _now()
+    since = now - engine.LEFTOVER_GIVE_UP
+    rows = await session.scalars(
+        select(TorrentDownload).where(
+            TorrentDownload.state == "imported", TorrentDownload.done_at >= since
+        )
+    )
+    for row in rows:
+        tried = engine._aware(row.updated_at) or now
+        if now - tried < engine.LEFTOVER_RETRY or not row.staged:
+            continue
+        folder = engine.staging_dir(settings) / str(row.id)
+        if not folder.is_dir() or not await asyncio.to_thread(engine._files, folder):
+            continue
+        library = await session.get(MediaLibrary, row.library_id) if row.library_id else None
+        if library is None:
+            continue
+        try:
+            await engine.start_import(row.staged, library)
+        except HTTPException:
+            return  # er loopt een import: volgende ronde
+        row.updated_at = now
+        await session.commit()
+        log.info("torrents: rest van %s opnieuw naar de import", row.release)
+        return
+
+
 async def tick(settings: Settings) -> None:
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     async with maker() as session, arr_settings.http_client() as client:
@@ -391,6 +422,7 @@ async def tick(settings: Settings) -> None:
             await follow(session, settings, conf, q)
         except qbit.QBitError as exc:
             log.warning("torrents: qBittorrent: %s", exc)
+        await leftovers(session, settings)
 
 
 async def live(conf: arr_settings.QBitConf, ids: list[uuid.UUID]) -> dict[uuid.UUID, qbit.Torrent]:
