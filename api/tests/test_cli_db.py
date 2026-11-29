@@ -239,7 +239,14 @@ def test_de_downgrade_vraagt_met_de_regel_van_postgresql(tmp_path, monkeypatch, 
             cli.PG_LOST,
         ]
         if postgres
-        else [cli.IPTV_LOST, cli.SPORT_LOST, cli.COPIES_LOST, cli.RESET_LOST, cli.ARR_LOST]
+        else [
+            cli.TORRENTS_LOST,
+            cli.IPTV_LOST,
+            cli.SPORT_LOST,
+            cli.COPIES_LOST,
+            cli.RESET_LOST,
+            cli.ARR_LOST,
+        ]
     ]
 
 
