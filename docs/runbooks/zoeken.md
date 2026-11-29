@@ -466,9 +466,11 @@ Per stap (zoals bij 0.7.1 hieronder):
    `De reservekopie staat in /data/backup/platform-0024-<tijd>.db (… MB).` Zegt hij iets anders,
    stop dan: zonder deze kopie geen downgrade.
 4. **Het schema terug naar `0012`** met het image van nu, want alleen dat kent 0013 tot en met
-   0022. Op SQLite doen 0013, 0014 en 0020 niets; wat sinds 0.8.3 (0016, 0018 en 0019), met Sport (0021) en met live tv (0022) bijkwam, gaat
+   0024. Op SQLite doen 0013, 0014 en 0020 niets; wat sinds 0.8.3 (0016, 0018 en 0019), met Sport (0021), met live tv (0022) en met Torrents (0024) bijkwam, gaat
    weg. `db-downgrade` zegt:
 
+   > De pagina Torrents gaat leeg: de verzoeken in eigen woorden en de lijst van zelf gekozen
+   > downloads. Wat al in een bibliotheek staat, blijft.
    > Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids)
    > blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.
    > Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze
@@ -527,9 +529,11 @@ Per stap (zoals bij 0.7.1 hieronder):
 3. **Een verse kopie** met het image van nu. Hij zegt
    `De reservekopie staat in /data/backup/platform-0024-<tijd>.db (… MB).` Zegt hij iets anders,
    stop dan: zonder deze kopie geen downgrade.
-4. **Het schema terug naar `0010`** met het image van nu, want alleen dat kent 0011 tot en met 0022.
+4. **Het schema terug naar `0010`** met het image van nu, want alleen dat kent 0011 tot en met 0024.
    `db-downgrade` zegt wat er weggaat:
 
+   > De pagina Torrents gaat leeg: de verzoeken in eigen woorden en de lijst van zelf gekozen
+   > downloads. Wat al in een bibliotheek staat, blijft.
    > Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids)
    > blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.
    > Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze
@@ -601,12 +605,14 @@ Per stap:
    `$DATA_ROOT/backup/…`). Zegt hij iets anders, stop dan: zonder deze kopie geen downgrade. Hij
    vervangt de vorige kopie van `0014`; die van `0009`, `0010`, `0012` en `0013` (als die er is)
    blijven.
-4. **Het schema terug** met het image van nu, want alleen dat kent 0010 tot en met 0022.
+4. **Het schema terug** met het image van nu, want alleen dat kent 0010 tot en met 0024.
    `db-downgrade` vraagt eerst, als die er zijn, naar album-items die uit een regel van een slim
    album komen en niet gedeeld worden: in 0.7.1 deelt een album elk item, dus die items zouden
    ineens gedeeld zijn. Enter of "ja" haalt ze eerst uit het album (de standaard). Dan zegt het
    wat er weggaat:
 
+   > De pagina Torrents gaat leeg: de verzoeken in eigen woorden en de lijst van zelf gekozen
+   > downloads. Wat al in een bibliotheek staat, blijft.
    > Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids)
    > blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.
    > Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze
