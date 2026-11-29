@@ -61,6 +61,7 @@ from app.routers import (
     batch,
     beeld,
     client_apps,
+    convert_tools,
     duplicates,
     files,
     folder_tree,
@@ -685,6 +686,7 @@ app.include_router(sport.router)
 app.include_router(tools.router)
 app.include_router(pdf_tools.router)
 app.include_router(translate_routes.router)
+app.include_router(convert_tools.router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,

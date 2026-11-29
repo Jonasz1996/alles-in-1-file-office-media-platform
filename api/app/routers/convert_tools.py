@@ -1,0 +1,216 @@
+"""Omzetten en bewerken van afbeeldingen op /tools (fase 10, eerste stuk). Het werk doet
+app/convert/work.py in een eigen proces.
+
+POST /api/v1/tools/convert/image    multipart: file óf id, opts (JSON, zie work.py), mode
+    mode download (standaard): het resultaat als download;
+    mode copy (met id): als nieuw bestand naast het origineel, "<stam>.<ext>" (bestaat dat al,
+        dan een nieuwe naam) -> 201 NodeOut;
+    mode replace (met id): als nieuwe versie van het bestand zelf (de oude blijft als versie);
+        alleen als het formaat hetzelfde blijft (anders 422 convert_ext) en met schrijfrecht.
+Eén bestand per verzoek: de web-app loopt een selectie af en toont zo de voortgang.
+
+Fouten: 403 read_only; 404 not_found; 413 too_large; 422 invalid_input, not_a_file, trashed,
+convert_unreadable, convert_too_big, convert_failed, convert_ext; 429 rate_limited; 504
+pdf_timeout.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import uuid
+from pathlib import Path, PurePosixPath
+from typing import Annotated
+from urllib.parse import quote
+
+import anyio
+import anyio.to_thread
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
+
+from app import errors
+from app.config import Settings, get_settings
+from app.db import Session
+from app.models import Blob, Node, User
+from app.routers.files import (
+    Store,
+    get_access,
+    get_tree_access,
+    is_trashed,
+    one_out,
+    place_file,
+    writable,
+)
+from app.routers.office_saveas import copy_target
+from app.routers.pdf_tools import SLOTS, WorkerCrash, _digest, run_worker
+from app.security import CurrentUser
+
+router = APIRouter(prefix="/api/v1/tools/convert", tags=["tools"])
+
+MAX_BYTES = 200 * 1024 * 1024
+MIME = {
+    "jpg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "avif": "image/avif",
+    "gif": "image/gif",
+    "bmp": "image/bmp",
+    "tiff": "image/tiff",
+    "ico": "image/x-icon",
+    "pdf": "application/pdf",
+}
+
+
+def _fail(code: str):
+    if code == "convert_unreadable":
+        return errors.fail(422, "convert_unreadable", "Deze afbeelding kon niet worden gelezen")
+    if code == "convert_too_big":
+        return errors.fail(422, "convert_too_big", "Deze afbeelding heeft te veel pixels")
+    if code == "convert_failed":
+        return errors.fail(422, "convert_failed", "Opslaan in dit formaat lukte niet")
+    return errors.fail(422, "invalid_input", "Ongeldige invoer")
+
+
+@router.post("/image")
+async def convert_image(
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile | None, File()] = None,
+    id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - zo heet het veld
+    opts: Annotated[str, Form(max_length=2000)] = "{}",
+    mode: Annotated[str, Form(pattern="^(download|copy|replace)$")] = "download",
+):
+    if (file is None) == (id is None) or (mode != "download" and id is None):
+        raise _fail("invalid_input")
+    try:
+        options = json.loads(opts or "{}")
+        if not isinstance(options, dict):
+            raise ValueError
+    except ValueError:
+        raise _fail("invalid_input") from None
+
+    await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
+    try:
+        node: Node | None = None
+        if file is not None:
+            name = (file.filename or "afbeelding").rsplit("/", 1)[-1]
+            source = work / "in"
+            total = 0
+            async with await anyio.open_file(source, "wb") as out:
+                while chunk := await file.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
+                    await out.write(chunk)
+        else:
+            need = "write" if mode == "replace" else "read"
+            found = await (get_tree_access if mode == "replace" else get_access)(
+                session, user, id, need
+            )
+            node = found.node
+            if node.kind != "file" or not node.blob_id:
+                raise errors.fail(422, "not_a_file", "Alleen bestanden")
+            if mode == "replace" and found.owner and await is_trashed(session, node):
+                raise errors.fail(422, "trashed", "Zet het bestand eerst terug uit de prullenbak")
+            blob = await session.get(Blob, node.blob_id)
+            if blob is None:
+                raise errors.fail(404, "not_found", "Niet gevonden")
+            if blob.size > MAX_BYTES:
+                raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
+            name = node.name
+            source = blobs.path(blob.sha256)
+        folder = await copy_target(session, user, node) if mode == "copy" and node else None
+        await session.commit()
+
+        if SLOTS.locked():
+            raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+        async with SLOTS:
+            out_dir = work / "out"
+            out_dir.mkdir()
+            try:
+                answer = await run_worker(
+                    {
+                        "source": str(source),
+                        "out": str(out_dir),
+                        "opts": options,
+                        "max_pixels": settings.preview_max_pixels,
+                        "memory_mb": 2048,
+                    },
+                    "app.convert.work",
+                )
+            except WorkerCrash:
+                raise _fail("convert_unreadable") from None
+        if "error" in answer:
+            raise _fail(answer["error"])
+        path = Path(answer["path"])
+        ext = str(answer["ext"])
+        if path.parent != out_dir or ext not in MIME:
+            raise _fail("invalid_input")
+        stem = PurePosixPath(name).stem or "afbeelding"
+        result = f"{stem}.{ext}"
+
+        if mode == "download":
+            ascii_name = result.encode("ascii", "replace").decode().replace('"', "'")
+            return FileResponse(
+                path,
+                media_type=MIME[ext],
+                headers={
+                    "Content-Disposition": f'attachment; filename="{ascii_name}"; '
+                    f"filename*=UTF-8''{quote(result)}",
+                    "Cache-Control": "no-store",
+                },
+                background=BackgroundTask(shutil.rmtree, work, True),
+            )
+
+        sha, size = await _digest(path)
+        if mode == "copy":
+            placed = await place_file(
+                session,
+                blobs,
+                folder.owner,
+                folder.parent,
+                result,
+                "rename",
+                sha,
+                size,
+                path,
+                actor=user,
+                guard=folder.guard,
+                tz=settings.timezone,
+            )
+        else:
+            if PurePosixPath(name).suffix.lower().lstrip(".").replace("jpeg", "jpg") != ext:
+                raise errors.fail(
+                    422,
+                    "convert_ext",
+                    "Vervangen kan alleen in hetzelfde formaat; kies anders een kopie",
+                )
+            node = await session.get(Node, id)
+            parent = await session.get(Node, node.parent_id)
+            owner = user if node.owner_id == user.id else await session.get(User, node.owner_id)
+            placed = await place_file(
+                session,
+                blobs,
+                owner,
+                parent,
+                node.name,
+                "replace",
+                sha,
+                size,
+                path,
+                actor=user,
+                guard=None if node.owner_id == user.id else writable(user.id, node.id),
+                only=node.id,
+                tz=settings.timezone,
+            )
+        out = await one_out(session, user, placed)
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+        return Response(out.model_dump_json(), status_code=201, media_type="application/json")
+    except BaseException:
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+        raise

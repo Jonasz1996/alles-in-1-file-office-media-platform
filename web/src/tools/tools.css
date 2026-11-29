@@ -5,7 +5,6 @@
   flex-direction: column;
   gap: var(--space-3);
   padding-bottom: var(--space-6);
-  max-width: 72rem;
 }
 
 .tools-intro {
@@ -38,11 +37,15 @@
   gap: var(--space-2);
 }
 
+.tools-grid > li {
+  display: flex;
+}
+
 .tools-card {
+  flex: 1;
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
-  height: 100%;
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
@@ -123,8 +126,13 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  flex: 1 1 16rem;
   min-width: 0;
+}
+
+/* Naast elkaar (in een rij) mogen ze delen; onder elkaar nemen ze alleen hun eigen hoogte */
+.tools-two > .tools-box,
+.tools-row > .tools-box {
+  flex: 1 1 16rem;
 }
 
 .tools-box textarea {
@@ -310,8 +318,18 @@
   display: inline-flex;
 }
 
+/* Het label van een bestandskeuze ziet eruit als een knop (zoals button in base.css) */
 .tools-file label.btn {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
   cursor: pointer;
+}
+
+.tools-file label.btn:hover {
+  border-color: var(--accent);
 }
 
 .tools-offscreen {
@@ -408,4 +426,23 @@
 .tools-translate-out {
   width: 100%;
   resize: vertical;
+}
+
+.tools-chip {
+  padding: 0.25rem var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.tools-chip:hover {
+  border-color: var(--accent);
+}
+
+.tools-progress {
+  width: min(28rem, 100%);
 }

@@ -95,7 +95,7 @@ const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
 const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
-const IMAGE_FILE = /\.(jpe?g|png|webp|gif|bmp|tiff?|heic|heif)$/i;
+const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
 
 const HIDDEN: Availability = { visible: false, enabled: false };
 const OK: Availability = { visible: true, enabled: true };
@@ -347,6 +347,16 @@ const BUILT_IN: BrowserAction[] = [
       const tool = allPdf ? (sel.length > 1 ? "pdf-merge" : "pdf-pages") : sel.every((n) => IMAGE_FILE.test(n.name)) ? "pdf-images" : "pdf-merge";
       navigate(`/tools/${tool}?ids=${ids}`);
     },
+  },
+  {
+    // Omzetten (fase 10): afbeeldingen naar een ander formaat, kleiner, zonder locatie
+    id: "convertImages",
+    labelKey: "browser.actions.convertImages",
+    icon: "image",
+    group: "convert",
+    when: (sel) =>
+      sel.length > 0 && sel.length <= 500 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN,
+    run: (sel) => navigate(`/tools/image?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
   },
   {
     // Tools: een tekst of ondertitel vertalen (opslaan naast het origineel kan daar)
