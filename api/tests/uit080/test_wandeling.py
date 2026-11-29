@@ -85,6 +85,8 @@ FASE11 = (
     "/api/v1/admin/iptv",
     # Sport (vervangt Endurain): activiteiten uit GPX en TCX
     "/api/v1/sport/",
+    # Tools (/tools): snelkoppelingen, QR, PDF-tools, vertalen en omzetten
+    "/api/v1/tools/",
 )
 
 
