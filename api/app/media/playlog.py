@@ -135,7 +135,7 @@ class PlayReport(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    event: Literal["failed", "fallback"]
+    event: Literal["failed", "fallback", "started"]
     engine: Literal["file", "mse", "mms", "hls", "none"] = "none"
     mode: Literal["direct", "remux", "transcode", "audio"] | None = None
     error: Code | None = None
@@ -143,6 +143,8 @@ class PlayReport(BaseModel):
     media_error: int | None = Field(default=None, ge=0, le=4)
     missing: Literal["audio", "picture"] | None = None
     at_s: float | None = Field(default=None, ge=0, le=1e6)
+    # Bij started: tijd van open() tot het eerste beeld (backlog 21)
+    ttff_ms: int | None = Field(default=None, ge=0, le=600_000)
 
 
 def allow_report(user_id: uuid.UUID, now: float | None = None) -> bool:
@@ -173,6 +175,8 @@ def report_line(node_id: object, client: str, r: PlayReport) -> str:
         parts.append(f"ontbrak={r.missing}")
     if r.at_s is not None:
         parts.append(f"op={r.at_s:.1f}s")
+    if r.ttff_ms is not None:
+        parts.append(f"eerste_beeld={r.ttff_ms}ms")
     return " ".join(parts)
 
 

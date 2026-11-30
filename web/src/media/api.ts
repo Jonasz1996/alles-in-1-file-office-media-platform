@@ -156,7 +156,7 @@ export function play(nodeId: string, body: PlayIn): Promise<PlayOut> {
 
 /** Wat de speler meldt bij een mislukte start of een terugval (afspeeldiagnose). */
 export interface PlayReport {
-  event: "failed" | "fallback";
+  event: "failed" | "fallback" | "started";
   engine: "file" | "mse" | "mms" | "hls" | "none";
   mode?: PlayOut["mode"] | null;
   error?: string | null;
@@ -164,6 +164,8 @@ export interface PlayReport {
   media_error?: number | null;
   missing?: "audio" | "picture" | null;
   at_s?: number | null;
+  /** Bij started: tijd van open() tot het eerste beeld (backlog 21) */
+  ttff_ms?: number | null;
 }
 
 /** POST /media/{node_id}/play-report: één regel in de log van de server; fouten stil. */

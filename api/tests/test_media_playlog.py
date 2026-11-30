@@ -51,3 +51,13 @@ def test_line_geweigerd_en_source() -> None:
         "ec-3",
         6,
     )
+
+
+def test_report_line_started_met_eerste_beeld() -> None:
+    """Backlog 21: bij started de tijd tot het eerste beeld in de regel."""
+    from app.media.playlog import PlayReport, report_line
+
+    r = PlayReport(event="started", engine="mse", mode="remux", ttff_ms=1234)
+    line = report_line("n1", "Chrome", r)
+    assert line.startswith("afspeelmelding node=n1 client='Chrome' started engine=mse mode=remux")
+    assert line.endswith("eerste_beeld=1234ms")

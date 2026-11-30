@@ -64,6 +64,12 @@ describe("diagRows", () => {
     expect(rows.mseMime).toBeUndefined();
   });
 
+  it("toont de tijd tot het eerste beeld als die er is", () => {
+    const base = { out: null, kind: null, profile: null, mediaError: null, error: null, picture: null };
+    expect(map(diagRows({ ...base, ttffMs: 1234 }, env())).ttff).toBe("1.2 s");
+    expect(map(diagRows(base, env())).ttff).toBeUndefined();
+  });
+
   it("zet nooit de sid in de tekst", () => {
     const rows = diagRows({ out, kind: "mse", profile, mediaError: null, error: null, picture: { width: 1920, height: 1080 } }, env());
     const text = diagText(rows, (k) => k);

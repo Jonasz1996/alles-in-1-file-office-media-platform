@@ -37,7 +37,7 @@ Gestapeld op #52, elk op de vorige.
 | 18 | Beeld-in-beeld vanzelf als je de app verlaat tijdens het spelen (Android-Chrome) | UX | PR (pip) |
 | 19 | Beheer → Media: de laatste afspeelmeldingen, zonder `docker logs` | diagnose | PR (beheer) |
 | 20 | Ondertitels: grootte en achtergrond kiezen | feature (zoals Plex/Jellyfin) | open |
-| 21 | Tijd tot het eerste beeld meten en in de logregel zetten | performance/diagnose | open |
+| 21 | Tijd tot het eerste beeld meten en in de logregel zetten | performance/diagnose | PR (ttff) |
 | 22 | e2e: snelheid en dubbeltik in een Android-context | tests | open |
 | 23 | Security: grenzen op het clientprofiel van play (aantal codecs, lengte van strings) nalopen en testen | security | PR (profiel) |
 
