@@ -7,7 +7,8 @@ GET /health/details   JSON: status (ok | degraded | down), versie, node, modus, 
                       (schrijfbaar, vrije ruimte), mediaworker. 200 bij ok en degraded, 503 bij
                       down, zodat een check van ClusterForge alleen op de statuscode kan letten.
 GET /metrics          Dezelfde metingen als Prometheus-tekst (text/plain; version=0.0.4), plus
-                      tellers: gebruikers, bestanden en gebruikte opslag.
+                      tellers: gebruikers, bestanden, gebruikte opslag, en de zware tools (nu
+                      bezig, gestart per soort, geweigerd met 429).
 
 Allebei alleen met `Authorization: Bearer <PLATFORM_HEALTH_TOKEN>` (uit de .env). Zonder token in
 de .env bestaan ze niet (404): niemand kan dan aftasten wat er draait. Geen geheimen of namen van
@@ -182,6 +183,20 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
         "gauge",
         "1 als de mediaworker antwoordt (0 als hij uit staat).",
         int(wk.state == "ok"),
+    )
+    # Zware tools (pdf_tools.SLOTS): wat er nu loopt, en sinds de start van dit proces
+    from app.routers.pdf_tools import SLOTS
+
+    metric("tools_running", "gauge", "Zware tools die nu lopen.", sum(SLOTS.users.values()))
+    lines.append("# HELP platform_tools_runs_total Gestarte zware tools per soort, sinds de start.")
+    lines.append("# TYPE platform_tools_runs_total counter")
+    for kind in sorted(SLOTS.runs):
+        lines.append(f'platform_tools_runs_total{{kind="{_label(kind)}"}} {SLOTS.runs[kind]}')
+    metric(
+        "tools_refused_total",
+        "counter",
+        "Hoe vaak een zware tool 429 (te druk) gaf, sinds de start.",
+        SLOTS.refused,
     )
     if db.state != "down":
         users = await session.scalar(select(func.count()).select_from(User)) or 0

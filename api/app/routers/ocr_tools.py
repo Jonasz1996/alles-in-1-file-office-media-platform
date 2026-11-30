@@ -89,7 +89,7 @@ async def ocr_image(
         source = blobs.path(blob.sha256)
     await session.commit()  # niets openhouden tijdens het herkennen
 
-    async with SLOTS.hold(user.id):
+    async with SLOTS.hold(user.id, "ocr"):
         if source is not None:
             return await recognise(settings, source)
         assert file is not None

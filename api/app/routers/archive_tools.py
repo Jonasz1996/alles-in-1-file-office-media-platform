@@ -223,8 +223,7 @@ async def extract(
     name = ARCHIVE.sub("", node.name) or PurePosixPath(node.name).stem or "archief"
     await session.commit()
 
-    if SLOTS.busy(user.id):
-        raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+    SLOTS.check(user.id)
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     # Uitpakken staat even dubbel op de schijf (tijdelijk en daarna in de opslag)
     disk = await anyio.to_thread.run_sync(free_space, Path(blobs.tmp)) // 2
@@ -232,7 +231,7 @@ async def extract(
         limit, room = disk, None
     work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
     try:
-        async with SLOTS.hold(user.id):
+        async with SLOTS.hold(user.id, "extract"):
             try:
                 members = await anyio.to_thread.run_sync(
                     unpack, blobs.path(blob.sha256), work, limit
@@ -376,13 +375,12 @@ async def pack(
         base = base[:-7]
     await session.commit()
 
-    if SLOTS.busy(user.id):
-        raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+    SLOTS.check(user.id)
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
     try:
         path = work / f"out.{ext}"
-        async with SLOTS.hold(user.id):
+        async with SLOTS.hold(user.id, "pack"):
             await anyio.to_thread.run_sync(pack_into, entries, path, body.format)
         sha, size = await _digest(path)
         placed = await place_file(
