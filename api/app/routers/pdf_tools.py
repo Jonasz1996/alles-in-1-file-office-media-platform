@@ -102,6 +102,7 @@ class ToolSlots:
         self.users: dict[uuid.UUID, int] = {}
         self.runs: dict[str, int] = {}
         self.refused = 0
+        self.refused_kind: dict[str, int] = {}
         # soort -> (aantal per bucket, niet opgeteld; som in seconden; aantal)
         self.seconds: dict[str, tuple[list[int], float, int]] = {}
 
@@ -116,15 +117,16 @@ class ToolSlots:
     def busy(self, user_id: uuid.UUID) -> bool:
         return sum(self.users.values()) >= self.total or self.users.get(user_id, 0) >= self.per_user
 
-    def check(self, user_id: uuid.UUID) -> None:
+    def check(self, user_id: uuid.UUID, kind: str = "other") -> None:
         """429 als er nu geen plek is (vóór het werk begint: geen werkmap voor niets)."""
         if self.busy(user_id):
             self.refused += 1
+            self.refused_kind[kind] = self.refused_kind.get(kind, 0) + 1
             raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
 
     @asynccontextmanager
     async def hold(self, user_id: uuid.UUID, kind: str = "other") -> AsyncIterator[None]:
-        self.check(user_id)
+        self.check(user_id, kind)
         self.users[user_id] = self.users.get(user_id, 0) + 1
         self.runs[kind] = self.runs.get(kind, 0) + 1
         started = time.monotonic()
@@ -444,7 +446,7 @@ async def pdf_tool(
         target_folder = await copy_target(session, user, first_node) if save else None
         await session.commit()  # niets openhouden tijdens het rekenen
 
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "pdf")
         async with SLOTS.hold(user.id, "pdf"):
             out_dir = work / "out"
             out_dir.mkdir()

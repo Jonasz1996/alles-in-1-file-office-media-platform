@@ -147,7 +147,7 @@ async def convert_image(
         folder = await copy_target(session, user, node) if mode == "copy" and node else None
         await session.commit()
 
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "convert")
         async with SLOTS.hold(user.id, "convert"):
             out_dir = work / "out"
             out_dir.mkdir()
@@ -370,7 +370,7 @@ async def favicon_pack(
                     if total > MAX_BYTES:
                         raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
                     await out.write(chunk)
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "favicon")
         async with SLOTS.hold(user.id, "favicon"):
             out_dir = work / "out"
             out_dir.mkdir()
@@ -473,7 +473,7 @@ async def collage(
                 raise _fail("invalid_input")
             sources = [sources[i] for i in order]
 
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "collage")
         async with SLOTS.hold(user.id, "collage"):
             out_dir = work / "out"
             out_dir.mkdir()
