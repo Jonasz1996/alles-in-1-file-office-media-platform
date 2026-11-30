@@ -8,9 +8,7 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zesde ronde (30-11), op volgorde van prioriteit:
 
-1. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
-   map op het platform synchroniseren.
-2. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -84,3 +82,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.42: widget "Verder kijken" (branch `claude/project-thread-krh9f8-widget`)
 - Android 0.2.43: app-vergrendeling met BiometricPrompt en FLAG_SECURE (branch `claude/project-thread-krh9f8-vergrendeling`)
 - /apps voor de beheerder: laatste ronde van het ophalen (ook de fout) en per app sinds wanneer, `GET /api/v1/apps/status` (branch `claude/project-thread-krh9f8-beheerapps`). Per node hoeft niet: de map is gedeeld.
+- Desktop 0.2.8: meer dan één map synchroniseren (branch `claude/project-thread-krh9f8-mappen`)

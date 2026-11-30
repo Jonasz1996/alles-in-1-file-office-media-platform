@@ -93,6 +93,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.8** — Meer dan één map: "Nog een map" in het venster; elke map krijgt een eigen map op
+  het platform en een eigen stand.
 - **0.2.7** — Bandbreedte beperken: in het venster een grens in KB/s voor uploaden en
   downloaden (0 = geen grens), voor een trage verbinding.
 - **0.2.6** — Een melding van het systeem als de synchronisatie een conflict vindt, met de

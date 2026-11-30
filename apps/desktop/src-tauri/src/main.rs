@@ -48,6 +48,7 @@ struct Status {
     user: Option<String>,
     logged_in: bool,
     folder: Option<String>,
+    extra: Vec<String>,
     interval_min: u64,
     last_run: Option<u64>,
     last_error: Option<String>,
@@ -72,6 +73,11 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
         server: cfg.server,
         user: cfg.user,
         folder: cfg.folder.map(|p| p.display().to_string()),
+        extra: cfg
+            .extra
+            .iter()
+            .map(|e| e.folder.display().to_string())
+            .collect(),
         interval_min: cfg.interval_min,
         last_run: cfg.last_run,
         last_error: cfg.last_error,
@@ -172,6 +178,46 @@ async fn choose_folder(
     Ok(Some(path.display().to_string()))
 }
 
+/// Nog een map synchroniseren (0.2.8), met een eigen map op het platform.
+#[tauri::command]
+async fn add_folder(handle: AppHandle, app: State<'_, Shared>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(picked) = handle.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(err)?;
+    let cfg = config::load();
+    let mut taken: Vec<&std::path::Path> = cfg.extra.iter().map(|e| e.folder.as_path()).collect();
+    if let Some(main) = cfg.folder.as_deref() {
+        taken.push(main);
+    }
+    if config::overlaps(&path, &taken) {
+        return Err("Deze map (of een map erin of erboven) synchroniseert al.".into());
+    }
+    let keep = path.clone();
+    config::update(|c| {
+        c.extra.push(config::Extra {
+            folder: keep,
+            remote_folder: None,
+        })
+    })
+    .map_err(err)?;
+    sync::forget_extra(&path);
+    watch(&app);
+    app.wake.notify_one();
+    Ok(Some(path.display().to_string()))
+}
+
+/// Een extra map niet meer synchroniseren (de bestanden blijven aan beide kanten staan).
+#[tauri::command]
+async fn remove_folder(app: State<'_, Shared>, folder: String) -> Result<(), String> {
+    let path = std::path::PathBuf::from(&folder);
+    config::update(|c| c.extra.retain(|e| e.folder != path)).map_err(err)?;
+    sync::forget_extra(&path);
+    watch(&app);
+    Ok(())
+}
+
 #[tauri::command]
 async fn clear_folder(app: State<'_, Shared>) -> Result<(), String> {
     let mut cfg = config::load();
@@ -256,9 +302,16 @@ fn show(handle: &AppHandle) -> Option<WebviewWindow> {
 fn watch(app: &Shared) {
     let mut slot = app.watcher.lock().unwrap();
     *slot = None;
-    let Some(folder) = config::load().folder else {
+    // De hoofdmap en de extra mappen (0.2.8), met één watcher
+    let cfg = config::load();
+    let folders: Vec<std::path::PathBuf> = cfg
+        .folder
+        .into_iter()
+        .chain(cfg.extra.into_iter().map(|e| e.folder))
+        .collect();
+    if folders.is_empty() {
         return;
-    };
+    }
     let me = app.clone();
     let made = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         if let Ok(ev) = res {
@@ -273,7 +326,11 @@ fn watch(app: &Shared) {
         }
     });
     if let Ok(mut w) = made {
-        if w.watch(&folder, RecursiveMode::Recursive).is_ok() {
+        let mut any = false;
+        for folder in &folders {
+            any |= w.watch(folder, RecursiveMode::Recursive).is_ok();
+        }
+        if any {
             *slot = Some(w);
         }
     }
@@ -460,6 +517,8 @@ fn main() {
             logout,
             choose_folder,
             clear_folder,
+            add_folder,
+            remove_folder,
             set_interval,
             set_limit,
             sync_now,

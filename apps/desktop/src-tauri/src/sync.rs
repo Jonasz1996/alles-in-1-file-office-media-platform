@@ -43,21 +43,27 @@ pub struct Counts {
 
 type State = BTreeMap<String, Seen>;
 
-fn load_state() -> State {
-    std::fs::read(config::state_path())
+fn load_state(path: &Path) -> State {
+    std::fs::read(path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
 }
 
-fn save_state(s: &State) -> Result<()> {
+fn save_state(path: &Path, s: &State) -> Result<()> {
     std::fs::create_dir_all(config::dir())?;
-    std::fs::write(config::state_path(), serde_json::to_vec(s)?)?;
+    std::fs::write(path, serde_json::to_vec(s)?)?;
     Ok(())
 }
 
+/// De stand van de hoofdmap vergeten (een andere map gekozen).
 pub fn forget_state() {
     let _ = std::fs::remove_file(config::state_path());
+}
+
+/// De stand van een extra map vergeten (weggehaald).
+pub fn forget_extra(folder: &Path) {
+    let _ = std::fs::remove_file(config::extra_state_path(folder));
 }
 
 fn skip(name: &str) -> bool {
@@ -144,17 +150,49 @@ fn conflict_name(name: &str) -> String {
     }
 }
 
-/// Eén ronde. `progress`: het pad dat nu aan de beurt is.
+/// Eén ronde over alle mappen (de hoofdmap en de extra mappen, 0.2.8). `progress`: het pad dat
+/// nu aan de beurt is.
 pub async fn run(api: &Api, progress: &(dyn Fn(&str) + Sync)) -> Result<Option<Counts>> {
     let cfg = config::load();
-    let Some(folder) = cfg.folder.clone() else {
-        return Ok(None);
-    };
     if cfg.refresh_token.is_none() {
         return Ok(None);
     }
-    std::fs::create_dir_all(&folder)?;
-    let remote = match cfg.remote_folder.clone() {
+    // (map hier, map op het platform, standbestand, extra map of niet)
+    let mut pairs: Vec<(PathBuf, Option<String>, PathBuf, bool)> = Vec::new();
+    if let Some(folder) = cfg.folder.clone() {
+        pairs.push((
+            folder,
+            cfg.remote_folder.clone(),
+            config::state_path(),
+            false,
+        ));
+    }
+    for e in &cfg.extra {
+        let state = config::extra_state_path(&e.folder);
+        pairs.push((e.folder.clone(), e.remote_folder.clone(), state, true));
+    }
+    if pairs.is_empty() {
+        return Ok(None);
+    }
+    let mut counts = Counts::default();
+    for (folder, remote, state, extra) in pairs {
+        one(api, &folder, remote, &state, extra, &mut counts, progress).await?;
+    }
+    Ok(Some(counts))
+}
+
+/// Eén map: de map op het platform zo nodig maken (en onthouden), dan vergelijken.
+async fn one(
+    api: &Api,
+    folder: &Path,
+    remote: Option<String>,
+    state: &Path,
+    extra: bool,
+    counts: &mut Counts,
+    progress: &(dyn Fn(&str) + Sync),
+) -> Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let remote = match remote {
         Some(id) => id,
         None => {
             let name = folder
@@ -165,26 +203,22 @@ pub async fn run(api: &Api, progress: &(dyn Fn(&str) + Sync)) -> Result<Option<C
             let root = api.root().await?;
             let id = api.folder(&root.folder.id, &name).await?.id;
             let keep = id.clone();
-            config::update(|c| c.remote_folder = Some(keep))?;
+            let here = folder.to_owned();
+            config::update(|c| {
+                if !extra {
+                    c.remote_folder = Some(keep);
+                } else if let Some(e) = c.extra.iter_mut().find(|e| e.folder == here) {
+                    e.remote_folder = Some(keep);
+                }
+            })?;
             id
         }
     };
-    let old = load_state();
+    let old = load_state(state);
     let mut next = State::new();
-    let mut counts = Counts::default();
-    walk(
-        api,
-        &folder,
-        &remote,
-        "",
-        &old,
-        &mut next,
-        &mut counts,
-        progress,
-    )
-    .await?;
-    save_state(&next)?;
-    Ok(Some(counts))
+    walk(api, folder, &remote, "", &old, &mut next, counts, progress).await?;
+    save_state(state, &next)?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
