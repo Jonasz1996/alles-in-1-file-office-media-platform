@@ -207,10 +207,20 @@ class CodecSupport(_Loose):
     power: bool | None = None
 
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
 class ProfileClient(_Loose):
     kind: Literal["web", "tv", "android", "windows", "other"] = "web"
     name: Annotated[str, Field(max_length=64)] = ""
     app: Annotated[str, Field(max_length=32)] = ""
+
+    @field_validator("name", "app", mode="after")
+    @classmethod
+    def _geen_stuurtekens(cls, value: str) -> str:
+        """Vrije tekst van de client komt in de logregel `afspelen …` en op /beheer: geen
+        regeleinden of andere stuurtekens (een valse logregel), backlog 23."""
+        return _CONTROL.sub(" ", value).strip()
 
 
 class ProfileEngines(_Loose):
