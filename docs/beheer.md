@@ -56,12 +56,40 @@ Op **/beheer → Beveiliging**:
 - **Beveiligingslog**: aanmeldingen (gelukt, mislukt, op slot), wachtwoorden en 2FA, accounts en
   links, 180 dagen bewaard. Veel "mislukt" bij één account betekent dat iemand een wachtwoord
   probeert te raden; het account gaat dan vanzelf even op slot.
+- **Agenda-abonnementen**: alle iCal-adressen die gebruikers als agenda volgen, met eigenaar, het
+  aantal items en de laatste ophaling of de fout; de fouten staan bovenaan. **Weghalen** haalt
+  het abonnement bij de gebruiker weg. De server haalt elk adres elk uur op, zelf (niet de
+  browser van de gebruiker). Daarom geldt:
+  - alleen `http(s)://` en `webcal://`, geen adres met een wachtwoord erin, hooguit 10 MB en
+    20 seconden, en elke doorverwijzing wordt opnieuw nagekeken;
+  - een adres in het **eigen netwerk** (192.168.…, 10.…) kan alleen een beheerder kiezen, zodat
+    een gebruiker via de server geen diensten in het LAN kan aftasten; loopback (127.0.0.1) en
+    link-local (169.254.…) kunnen nooit;
+  - hooguit 20 abonnementen per gebruiker.
 
 ## Taken en meldingen
 
 - **/beheer → Taken**: wat het platform op de achtergrond doet (voorbeelden maken, indexeren,
   media). Mislukte taken kun je in één keer opnieuw starten.
 - Wie een upscaling of ondertitels startte, krijgt een melding als dat klaar of mislukt is.
+- Herinneringen bij afspraken: een kwartier voor het begin (of op de tijd van de herinnering in
+  de agenda-app) een melding, voor de eigenaar en wie de agenda gedeeld kreeg. Een cluster stuurt
+  er ook maar één.
+
+## Samenwerken
+
+- **Activiteit** (/activiteit): wie wat toevoegde, wijzigde, verplaatste, weggooide of deelde,
+  in je eigen bestanden en in wat met je gedeeld is. De regels blijven **90 dagen** staan en gaan
+  daarna vanzelf weg (elk uur opgeruimd). Een bulkactie op veel bestanden geeft hooguit 200
+  regels; de laatste zegt hoeveel er nog bij hoorden.
+- **Opmerkingen** bij mappen en bestanden: wie het mag zien, mag meepraten; de schrijver of de
+  eigenaar haalt een opmerking weg. Hooguit 30 per minuut per gebruiker (elke opmerking geeft
+  meldingen). Opmerkingen gaan mee weg met het bestand; van een verwijderd account blijft de
+  tekst staan zonder naam.
+- **Gedeelde agenda's en adresboeken**: een gebruiker deelt ze zelf onder Agenda → Verbinden, om
+  te lezen of te bewerken, met iemand of een groep. Wie een agenda kreeg, kan hem zelf
+  **verlaten**, behalve als hij via een groep kwam: haal de gebruiker dan uit de groep of vraag
+  de eigenaar. Meer in [agenda-contacten.md](agenda-contacten.md).
 
 ## Back-up
 
@@ -69,7 +97,8 @@ Op **/beheer → Beveiliging**:
   Een **ZFS-snapshot** daarvan op de Proxmox-host is een geldige back-up.
 - Vóór elke update maakt het installatiescript een kopie van de database in de map `backup`
   ernaast. Dat is een vangnet voor de update, geen back-up: hij staat op dezelfde schijf.
-- Agenda's, contacten en taken zitten in de database, dus ook in de snapshot. Een gebruiker kan
+- Agenda's, contacten, taken, opmerkingen en de activiteit zitten in de database, dus ook in de
+  snapshot. Een abonnement wordt na een herstel gewoon weer opgehaald. Een gebruiker kan
   zijn agenda en contacten ook zelf exporteren op /agenda → Verbinden.
 - In het cluster: zie [runbooks/cluster.md](runbooks/cluster.md).
 
