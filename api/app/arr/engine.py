@@ -695,6 +695,14 @@ async def loop(settings: Settings) -> None:
         except Exception:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
             log.exception("arr: een ronde mislukte")
         try:
+            from app.arr import torrents  # hier: torrents gebruikt zelf engine
+
+            await torrents.tick(settings)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            log.exception("arr: een ronde van de pagina Torrents mislukte")
+        try:
             await lidarr.tick(settings)
         except asyncio.CancelledError:
             raise

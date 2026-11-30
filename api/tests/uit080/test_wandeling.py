@@ -58,6 +58,9 @@ NIEUW = {
     # Fase 7, migratie 0023 (de Nextcloud-apps): de wandeling koppelt niets
     "app_password": 0,
     "nc_login_flow": 0,
+    # De pagina Torrents (0024): de wandeling zoekt en downloadt niets
+    "torrent_request": 0,
+    "torrent_download": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
