@@ -40,6 +40,12 @@
     <string name="next_episode_now">Nu afspelen</string>
     <string name="loading">Laden…</string>
     <string name="error_network">Geen verbinding met het platform.</string>
+    <string name="play_err_session">De sessie is verlopen (bv. na een failover). Druk op Opnieuw.</string>
+    <string name="play_err_access">Geen toegang meer tot deze film. Log opnieuw in.</string>
+    <string name="play_err_server">Het platform heeft een probleem. Probeer het zo opnieuw.</string>
+    <string name="play_err_format">Dit toestel kan dit formaat niet afspelen. Kies een lagere kwaliteit of een ander audiospoor.</string>
+    <string name="play_err_decoder">Het toestel kon de video niet decoderen. Kies een lagere kwaliteit.</string>
+    <string name="play_err_other">Afspelen lukte niet.</string>
     <string name="media_off">Media staat uit op dit platform.</string>
     <string name="empty_folder">Deze map is leeg.</string>
     <string name="download">Downloaden</string>

@@ -29,6 +29,7 @@ import org.platform.app.music.queueIndex
 import org.platform.app.music.sleepMinutesLeft
 import org.platform.app.ui.challengeOf
 import org.platform.app.ui.imageKey
+import org.platform.app.ui.playbackError
 import org.platform.app.ui.randomToken
 import org.platform.app.ui.startUrl
 import org.platform.app.ui.insecureServer
@@ -267,5 +268,16 @@ class PureTest {
         assertEquals(3, queueIndex(current = 2, count = 5, next = true))
         assertEquals(5, queueIndex(current = 2, count = 5, next = false))
         assertEquals(0, queueIndex(current = -1, count = 0, next = true))
+    }
+
+    @Test
+    fun foutenVanDeSpeler() {
+        val bad = androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        assertEquals(R.string.play_err_session, playbackError(bad, 410))
+        assertEquals(R.string.play_err_access, playbackError(bad, 403))
+        assertEquals(R.string.play_err_server, playbackError(bad, 502))
+        assertEquals(R.string.error_network, playbackError(androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, null))
+        assertEquals(R.string.play_err_format, playbackError(androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, null))
+        assertEquals(R.string.play_err_other, playbackError(1000, null))
     }
 }

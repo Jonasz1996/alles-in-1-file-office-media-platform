@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.30** — Fouten van de speler in gewone taal (sessie verlopen, geen toegang, formaat niet
+  ondersteund, …) met wat je kunt doen; de technische code staat erachter.
 - **0.2.29** — Bibliotheek sorteren op titel, nieuw (laatst toegevoegd) of jaar; de app onthoudt
   de keuze per bibliotheek.
 - **0.2.28** — Muziek: een album "Hierna afspelen" of "Achteraan toevoegen" aan de wachtrij.

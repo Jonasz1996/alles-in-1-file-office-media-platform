@@ -49,6 +49,7 @@ installeer het installatiebestand uit de release `clients`.
 | 40 | wachtrij | Android 0.2.28 | muziek hierna of achteraan |
 | 41 | sorteren | Android 0.2.29 | sorteren in een bibliotheek |
 | 42 | pauze | desktop 0.2.5 | synchronisatie pauzeren |
+| 43 | foutmeldingen | Android 0.2.30 | fouten van de speler in gewone taal |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -193,3 +194,7 @@ keuze blijft. (5) Zoeken werkt samen met de volgorde.
 **42. pauze (desktop 0.2.5).** (1) Systeemvak → vinkje "Synchronisatie pauzeren". (2) Een bestand
 in de map zetten: het gaat niet naar het platform; tooltip "gepauzeerd". (3) Vinkje uit: meteen een
 ronde, het bestand staat op het platform.
+
+**43. foutmeldingen.** (1) Film spelen, wifi en data uit tot de 3 pogingen op zijn: "Geen verbinding
+met het platform. (ERROR_CODE_IO_…)". (2) Een bestand dat het toestel niet kan afspelen: de tekst
+zegt een lagere kwaliteit te kiezen.

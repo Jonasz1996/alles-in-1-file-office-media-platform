@@ -8,15 +8,13 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Vierde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: foutmeldingen van de speler in gewone taal** (UX). Netwerk weg, formaat niet
-   ondersteund, sessie verlopen, in plaats van een technische code.
-2. **Android: offline opslag** (UX). Grootte per film en "Alles wissen" op de offline-pagina.
-3. **Android: delen naar het platform** (feature). "Delen" vanuit een andere app (foto, pdf)
+1. **Android: offline opslag** (UX). Grootte per film en "Alles wissen" op de offline-pagina.
+2. **Android: delen naar het platform** (feature). "Delen" vanuit een andere app (foto, pdf)
    uploadt naar een map op het platform.
-4. **Tests: contract live tv en item** (tests). `LiveChannels` en `Item` in de contracttests.
-5. **Android: muziek zoeken** (feature). Zoekveld bij de albums (server `?q=` zoals bij media).
-6. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
-7. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
+3. **Tests: contract live tv en item** (tests). `LiveChannels` en `Item` in de contracttests.
+4. **Android: muziek zoeken** (feature). Zoekveld bij de albums (server `?q=` zoals bij media).
+5. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
+6. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
 
 ## Klaar
 
@@ -62,3 +60,4 @@ Vierde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.28: muziek hierna of achteraan in de wachtrij (branch `claude/project-thread-krh9f8-wachtrij`)
 - Android 0.2.29: sorteren in een bibliotheek (branch `claude/project-thread-krh9f8-sorteren`)
 - Desktop 0.2.5: synchronisatie pauzeren (branch `claude/project-thread-krh9f8-pauze`)
+- Android 0.2.30: fouten van de speler in gewone taal (branch `claude/project-thread-krh9f8-foutmeldingen`)
