@@ -612,6 +612,28 @@ mod tests {
     }
 
     #[test]
+    fn tooltip_alle_tellers() {
+        let c = sync::Counts {
+            up: 1,
+            down: 2,
+            conflicts: 0,
+            removed: 3,
+            conflict_paths: vec![],
+        };
+        assert_eq!(
+            tray_text(Tray::Done(&c)),
+            "Platform: gesynchroniseerd (1 naar het platform, 2 binnengehaald, 3 weg)"
+        );
+        assert_eq!(tray_text(Tray::Idle), "Platform");
+        assert!(tray_text(Tray::Paused).contains("gepauzeerd"));
+        assert!(tray_text(Tray::Running).contains("bezig"));
+        assert_eq!(
+            tray_text(Tray::Failed("")),
+            "Platform: synchroniseren mislukt: "
+        );
+    }
+
+    #[test]
     fn melding_bij_conflicten() {
         assert!(conflict_note(&[]).is_none());
         let (title, body) = conflict_note(&["Docs/plan.odt".to_owned()]).unwrap();

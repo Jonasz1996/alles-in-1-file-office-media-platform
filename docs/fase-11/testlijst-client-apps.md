@@ -68,6 +68,7 @@ installeer het installatiebestand uit de release `clients`.
 | 58 | bekijken | Android 0.2.39 | pdf en tekst in de app |
 | 59 | uploads | Android 0.2.40 | uploads met voortgang |
 | 60 | auto | Android 0.2.41 | muziek in Android Auto |
+| 61 | rusttests | — | meer tests voor de desktop-app |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -75,7 +76,7 @@ Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat o
 
 Alles in één keer testen hoeft niet. Na het mergen kun je in rondes testen; per ronde één APK (die
 van de laatste branch van de ronde) en het platform met alles tot daar. Rijen met alleen tests of
-documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54) vragen niets: groen in Actions is genoeg.
+documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54, 61) vragen niets: groen in Actions is genoeg.
 
 | Ronde | Rijen | Wat installeren | Waar vooral op letten |
 |---|---|---|---|

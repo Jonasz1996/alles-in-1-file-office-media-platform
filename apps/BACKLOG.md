@@ -16,13 +16,11 @@ Zesde ronde (30-11), op volgorde van prioriteit:
    map op het platform synchroniseren.
 4. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
    instellingen, voor trage verbindingen.
-5. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
-   teksten van het systeemvak.
-6. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
+5. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
     (installeren, inloggen, offline), los van het runbook voor de beheerder.
-7. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
+6. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
     zijn, welke versie en wanneer ze opgehaald zijn, per node.
-8. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+7. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -90,3 +88,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.39: pdf en tekst bekijken in de app (branch `claude/project-thread-krh9f8-bekijken`)
 - Android 0.2.40: uploads met voortgang en stoppen (branch `claude/project-thread-krh9f8-uploads`)
 - Android 0.2.41: muziek in Android Auto (branch `claude/project-thread-krh9f8-auto`)
+- Tests: desktop (overslaan, conflictnaam, zelfde bestand, tooltip), clippy zonder waarschuwing (branch `claude/project-thread-krh9f8-rusttests`)

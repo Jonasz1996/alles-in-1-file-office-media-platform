@@ -144,16 +144,6 @@ fn conflict_name(name: &str) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn stamp() {
-        assert_eq!(super::stamp(0), "1970-01-01 0000");
-        assert_eq!(super::stamp(1_795_457_440), "2026-11-23 1810");
-        assert_eq!(super::stamp(951_782_400), "2000-02-29 0000");
-    }
-}
-
 /// Eén ronde. `progress`: het pad dat nu aan de beurt is.
 pub async fn run(api: &Api, progress: &(dyn Fn(&str) + Sync)) -> Result<Option<Counts>> {
     let cfg = config::load();
@@ -329,4 +319,60 @@ fn walk<'a>(
         }
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn stamp() {
+        assert_eq!(super::stamp(0), "1970-01-01 0000");
+        assert_eq!(super::stamp(1_795_457_440), "2026-11-23 1810");
+        assert_eq!(super::stamp(951_782_400), "2000-02-29 0000");
+    }
+
+    #[test]
+    fn overslaan() {
+        for name in [
+            ".git",
+            ".DS_Store",
+            "~$rapport.docx",
+            "x.platform-tmp",
+            "desktop.ini",
+            "Thumbs.db",
+        ] {
+            assert!(super::skip(name), "{name} moet overgeslagen worden");
+        }
+        for name in ["rapport.docx", "foto.jpg", "Map", "a~$b"] {
+            assert!(!super::skip(name), "{name} hoort erbij");
+        }
+    }
+
+    #[test]
+    fn naam_bij_een_conflict() {
+        let n = super::conflict_name("plan.odt");
+        assert!(n.starts_with("plan (conflict "), "{n}");
+        assert!(n.ends_with(").odt"), "{n}");
+        // Zonder extensie, en een naam die met een punt begint: achteraan
+        assert!(super::conflict_name("LEESMIJ").starts_with("LEESMIJ (conflict "));
+        assert!(super::conflict_name(".env").starts_with(".env (conflict "));
+        // Alleen de laatste extensie blijft achteraan
+        assert!(super::conflict_name("archief.tar.gz").ends_with(").gz"));
+        // De kopie wordt nooit zelf overgeslagen
+        assert!(!super::skip(&super::conflict_name("plan.odt")));
+    }
+
+    #[test]
+    fn zelfde_bestand() {
+        let dir = std::env::temp_dir().join(format!("platform-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.txt");
+        std::fs::write(&f, b"hallo").unwrap();
+        let seen = super::local_seen(&f, "e1").unwrap();
+        assert_eq!(seen.size, 5);
+        assert!(super::same(&f, &seen));
+        std::fs::write(&f, b"hallo wereld").unwrap();
+        assert!(!super::same(&f, &seen));
+        assert!(!super::same(&dir.join("weg.txt"), &seen));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
