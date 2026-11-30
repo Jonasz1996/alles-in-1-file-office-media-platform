@@ -280,4 +280,16 @@ class PureTest {
         assertEquals(R.string.play_err_format, playbackError(androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, null))
         assertEquals(R.string.play_err_other, playbackError(1000, null))
     }
+
+    @Test
+    fun geldigeNaam() {
+        assertTrue(org.platform.app.ui.validName("Foto's 2026"))
+        assertTrue(org.platform.app.ui.validName("  rapport.pdf "))
+        assertFalse(org.platform.app.ui.validName("   "))
+        assertFalse(org.platform.app.ui.validName(".."))
+        assertFalse(org.platform.app.ui.validName("a/b"))
+        assertFalse(org.platform.app.ui.validName("a\\b"))
+        assertFalse(org.platform.app.ui.validName("tab\tnaam"))
+        assertFalse(org.platform.app.ui.validName("x".repeat(256)))
+    }
 }

@@ -251,6 +251,10 @@ data class DownloadLink(val url: String)
 @Serializable
 data class NewFolder(val name: String)
 
+// PATCH /api/v1/files/{id}: hernoemen (0.2.34)
+@Serializable
+data class Rename(val name: String)
+
 // --- profielen (fase 11, stap 7) ---
 
 @Serializable

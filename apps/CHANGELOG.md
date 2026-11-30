@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.34** — Bestanden beheren: een nieuwe map (knop naast het pad), en lang drukken op een
+  bestand of map om te hernoemen of naar de prullenbak te zetten.
 - **0.2.33** — Muziek: zoekveld boven de albums, zoekt in de titel en de artiest (vraagt de
   server van deze branch: `?q=` op de albums).
 - **0.2.32** — Delen naar het platform: kies "Naar het platform" bij Delen in een andere app

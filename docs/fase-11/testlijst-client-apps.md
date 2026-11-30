@@ -213,3 +213,8 @@ de foto. (3) Drie foto's tegelijk delen: alle drie komen erbij. (4) Uitgelogd de
 **47. muziekzoeken.** (Platform op deze branch.) (1) Muziek → typ een deel van een albumtitel: alleen
 die albums. (2) Typ een artiest: zijn albums. (3) Iets dat niet bestaat: "Niets gevonden". (4) Kruisje:
 alles terug.
+
+**48. bestanden.** (1) Bestanden → map-icoon naast het pad → "Test": de map staat er. (2) Lang drukken
+op de map → Hernoemen → "Test 2". (3) Nog eens "Test 2" als naam bij een andere map: "Er bestaat al
+iets met deze naam". (4) Lang drukken → Naar de prullenbak → bevestigen: weg, en op de website in de
+prullenbak.
