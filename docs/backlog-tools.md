@@ -96,7 +96,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | #?? | klaar: vier getallen en "Vak toevoegen", met e2e |
 | 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | #?? | klaar: nieuwe JSON-bewerking `thumbs` (tot 300 pagina's), klikken zet het nummer in het bereik; ook bij weghalen; met e2e |
 | 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | #?? | klaar: `test_streepjescode` |
-| 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | | |
+| 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | #?? | klaar: `docs/tools-containers.md` bijgewerkt (stand 30/11 laat, tabel per container) |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 
