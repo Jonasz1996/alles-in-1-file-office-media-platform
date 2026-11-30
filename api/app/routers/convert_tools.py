@@ -1,6 +1,7 @@
 """Omzetten en bewerken van afbeeldingen op /tools (fase 10, eerste stuk). Het werk doet
 app/convert/work.py in een eigen proces.
 
+POST /api/v1/tools/convert/collage  multipart: files en/of ids (2 tot 20), opts -> JPG of PNG
 POST /api/v1/tools/convert/favicon  multipart: file óf id, opts (fit, background, name) -> zip
 POST /api/v1/tools/convert/image    multipart: file óf id, opts (JSON, zie work.py), mode
     mode download (standaard): het resultaat als download;
@@ -45,7 +46,7 @@ from app.routers.files import (
     writable,
 )
 from app.routers.office_saveas import copy_target
-from app.routers.pdf_tools import SLOTS, WorkerCrash, _digest, run_worker
+from app.routers.pdf_tools import SLOTS, WorkerCrash, _digest, _ids, run_worker
 from app.security import CurrentUser
 
 IMAGE_RESPONSES = {
@@ -370,5 +371,90 @@ async def favicon_pack(
         path,
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{name}.zip"'},
+        background=BackgroundTask(shutil.rmtree, work, True),
+    )
+
+
+@router.post("/collage", responses=IMAGE_RESPONSES)
+async def collage(
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+    files: Annotated[list[UploadFile], File()] = [],  # noqa: B006 - FastAPI leest dit zo
+    ids: Annotated[str, Form(max_length=40 * 20)] = "",
+    opts: Annotated[str, Form(max_length=500)] = "{}",
+):
+    """Collage: 2 tot 20 afbeeldingen naast elkaar, onder elkaar of in een raster, als JPG of
+    PNG. opts: layout (row, column, grid), size (hoogte, breedte of vakje in px), gap, cols,
+    background (#rrggbb), format (jpg, png). Uploads (`files`) en/of uit Bestanden (`ids`)."""
+    try:
+        options = json.loads(opts or "{}")
+        if not isinstance(options, dict):
+            raise ValueError
+    except ValueError:
+        raise _fail("invalid_input") from None
+    node_ids = _ids(ids)
+    if not 2 <= len(files) + len(node_ids) <= 20:
+        raise _fail("invalid_input")
+
+    await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
+    try:
+        sources: list[str] = []
+        total = 0
+        for i, f in enumerate(files):
+            target = work / f"in-{i}"
+            async with await anyio.open_file(target, "wb") as out:
+                while chunk := await f.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        raise errors.fail(413, "too_large", "Samen te groot (hooguit 200 MB)")
+                    await out.write(chunk)
+            sources.append(str(target))
+        for node_id in node_ids:
+            node = (await get_access(session, user, node_id, "read")).node
+            if node.kind != "file" or not node.blob_id:
+                raise errors.fail(422, "not_a_file", "Alleen bestanden")
+            blob = await session.get(Blob, node.blob_id)
+            if blob is None:
+                raise errors.fail(404, "not_found", "Niet gevonden")
+            total += blob.size
+            if total > MAX_BYTES:
+                raise errors.fail(413, "too_large", "Samen te groot (hooguit 200 MB)")
+            sources.append(str(blobs.path(blob.sha256)))
+        await session.commit()
+
+        SLOTS.check(user.id)
+        async with SLOTS.hold(user.id, "collage"):
+            out_dir = work / "out"
+            out_dir.mkdir()
+            try:
+                answer = await run_worker(
+                    {
+                        "op": "collage",
+                        "sources": sources,
+                        "out": str(out_dir),
+                        "opts": options,
+                        "max_pixels": settings.preview_max_pixels,
+                        "memory_mb": 2048,
+                    },
+                    "app.convert.work",
+                )
+            except WorkerCrash:
+                raise _fail("convert_unreadable") from None
+        if "error" in answer:
+            raise _fail(answer["error"])
+        path = Path(answer["path"])
+        ext = str(answer["ext"])
+        if path.parent != out_dir or ext not in ("jpg", "png"):
+            raise _fail("invalid_input")
+    except BaseException:
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+        raise
+    return FileResponse(
+        path,
+        media_type=MIME[ext],
+        headers={"Content-Disposition": f'attachment; filename="collage.{ext}"'},
         background=BackgroundTask(shutil.rmtree, work, True),
     )

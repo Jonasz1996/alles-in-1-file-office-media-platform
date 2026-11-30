@@ -175,6 +175,29 @@ def test_favicon_pakket(context_as, user_factory):
     )
 
 
+def test_collage(context_as, user_factory):
+    """Twee afbeeldingen naast elkaar: de collage verschijnt en is samen zo breed als beide."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Collage")
+    page = context_as(user).new_page()
+    page.goto("/tools/collage")
+    files = []
+    for name, color in (("a.png", (255, 0, 0)), ("b.png", (0, 0, 255))):
+        buf = io.BytesIO()
+        Image.new("RGB", (100, 100), color).save(buf, "PNG")
+        files.append({"name": name, "mimeType": "image/png", "buffer": buf.getvalue()})
+    page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    page.get_by_label("Tussenruimte (px)").fill("0")
+    page.get_by_label("Hoogte (px)").fill("100")
+    page.get_by_role("button", name="Collage maken").click()
+    img = page.get_by_role("img", name="De collage")
+    expect(img).to_be_visible()
+    assert img.evaluate("i => i.naturalWidth") == 200
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 

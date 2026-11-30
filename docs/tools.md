@@ -366,3 +366,12 @@ Tools → Omzetten → **Favicon-pakket** maakt van één afbeelding een zip voo
 in beeld). Een niet-vierkante afbeelding wordt aangevuld (doorzichtig) of in het midden
 bijgesneden. Het werk doet de omzetwerker (`favicon()` in `app/convert/work.py`) in een eigen
 proces, met dezelfde grenzen als omzetten; route `POST /api/v1/tools/convert/favicon`.
+
+## Collage (backlog-tools punt 46)
+
+Tools → Omzetten → **Collage** zet 2 tot 20 afbeeldingen naast elkaar (zelfde hoogte), onder
+elkaar (zelfde breedte) of in een raster (elke afbeelding past in een vierkant vakje, het aantal
+kolommen vanzelf of zelf gekozen), met tussenruimte en achtergrondkleur, als JPG of PNG. Van je
+computer of uit Bestanden (`?ids=`). Het werk doet de omzetwerker (`collage()` in
+`app/convert/work.py`); het geheel blijft onder 40 megapixel. Route
+`POST /api/v1/tools/convert/collage`.

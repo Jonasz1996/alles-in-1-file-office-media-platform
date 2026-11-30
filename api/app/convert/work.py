@@ -19,6 +19,7 @@ Alleen Pillow en pillow-heif (al in de app).
 from __future__ import annotations
 
 import json
+import math
 import resource
 import sys
 import warnings
@@ -405,6 +406,98 @@ def info(source: Path, max_pixels: int = 100_000_000) -> dict:
     }
 
 
+COLLAGE_MAX_PIXELS = 40_000_000
+COLLAGE_MAX_IMAGES = 20
+
+
+def collage(
+    sources: list[Path], out: Path, opts: dict, max_pixels: int = 100_000_000
+) -> tuple[Path, str]:
+    """Afbeeldingen naast elkaar (row: zelfde hoogte), onder elkaar (column: zelfde breedte) of in
+    een raster (grid: vakjes van gelijke maat, elke afbeelding past erin). Met een tussenruimte en
+    achtergrond; het geheel blijft onder COLLAGE_MAX_PIXELS."""
+    Image = _pillow(max_pixels)
+    from PIL import ImageOps
+
+    if not 2 <= len(sources) <= COLLAGE_MAX_IMAGES:
+        raise ValueError("aantal")
+    layout = opts.get("layout") or "row"
+    if layout not in ("row", "column", "grid"):
+        raise ValueError("layout")
+    size = max(50, min(4000, int(opts.get("size") or 1000)))
+    gap = max(0, min(200, int(opts.get("gap") or 0)))
+    fmt = opts.get("format") or "jpg"
+    if fmt not in ("jpg", "png"):
+        raise ValueError("formaat")
+    background = _hex_color(opts.get("background"), "#ffffff")
+
+    images = []
+    for source in sources:
+        try:
+            img = Image.open(source)
+            img.draft("RGB", (size * 2, size * 2))  # JPEG: meteen kleiner inlezen
+            img = ImageOps.exif_transpose(img)
+            img = img.convert("RGBA")
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+            raise Fail("convert_too_big") from None
+        except Exception:  # noqa: BLE001 - alles wat Pillow niet leest
+            raise Fail("convert_unreadable") from None
+        images.append(img)
+
+    def scaled(img, w: int, h: int):
+        return img.resize((max(1, w), max(1, h)), Image.Resampling.LANCZOS)
+
+    if layout == "row":
+        parts = [scaled(i, round(i.width * size / i.height), size) for i in images]
+        width = sum(p.width for p in parts) + gap * (len(parts) + 1)
+        height = size + 2 * gap
+        spots = []
+        x = gap
+        for p in parts:
+            spots.append((x, gap))
+            x += p.width + gap
+    elif layout == "column":
+        parts = [scaled(i, size, round(i.height * size / i.width)) for i in images]
+        width = size + 2 * gap
+        height = sum(p.height for p in parts) + gap * (len(parts) + 1)
+        spots = []
+        y = gap
+        for p in parts:
+            spots.append((gap, y))
+            y += p.height + gap
+    else:
+        cols = int(opts.get("cols") or 0) or math.ceil(math.sqrt(len(images)))
+        cols = max(1, min(len(images), cols))
+        rows = math.ceil(len(images) / cols)
+        parts, spots = [], []
+        for n, i in enumerate(images):
+            k = min(size / i.width, size / i.height)
+            p = scaled(i, round(i.width * k), round(i.height * k))
+            col, row = n % cols, n // cols
+            spots.append(
+                (
+                    gap + col * (size + gap) + (size - p.width) // 2,
+                    gap + row * (size + gap) + (size - p.height) // 2,
+                )
+            )
+            parts.append(p)
+        width = cols * size + gap * (cols + 1)
+        height = rows * size + gap * (rows + 1)
+
+    sheet = Image.new("RGBA", (width, height), (*background, 255))
+    for p, spot in zip(parts, spots, strict=True):
+        sheet.alpha_composite(p, spot)
+    if width * height > COLLAGE_MAX_PIXELS:
+        k = math.sqrt(COLLAGE_MAX_PIXELS / (width * height))
+        sheet = scaled(sheet, int(width * k), int(height * k))
+    path = out / f"collage.{fmt}"
+    if fmt == "jpg":
+        sheet.convert("RGB").save(path, "JPEG", quality=90)
+    else:
+        sheet.save(path, "PNG", optimize=True)
+    return path, fmt
+
+
 FAVICON_PNGS = (
     ("favicon-16x16.png", 16),
     ("favicon-32x32.png", 32),
@@ -493,6 +586,19 @@ def favicon(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
 
 
 def run(request: dict) -> dict:
+    if request.get("op") == "collage":
+        try:
+            path, ext = collage(
+                [Path(p) for p in request["sources"]],
+                Path(request["out"]),
+                request.get("opts") or {},
+                int(request.get("max_pixels") or 100_000_000),
+            )
+        except Fail as e:
+            return {"error": e.code}
+        except (ValueError, KeyError, TypeError):
+            return {"error": "invalid_input"}
+        return {"path": str(path), "ext": ext}
     if request.get("op") == "favicon":
         try:
             path = favicon(

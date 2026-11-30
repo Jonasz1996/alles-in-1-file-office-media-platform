@@ -237,3 +237,63 @@ async def test_favicon_route(client, admin):
         headers=jonas,
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "convert_unreadable"
+
+
+def test_collage(tmp_path):
+    """Naast elkaar: zelfde hoogte en tussenruimte; raster: vakjes; te weinig: ValueError."""
+    paths = []
+    for n, (size, color) in enumerate((((200, 100), (255, 0, 0)), ((100, 100), (0, 0, 255)))):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", size, color).save(p)
+        paths.append(p)
+    path, ext = work.collage(
+        paths, tmp_path, {"layout": "row", "size": 100, "gap": 10, "format": "png"}
+    )
+    img = Image.open(path)
+    assert ext == "png" and img.size == (200 + 100 + 30, 120)
+    assert img.getpixel((5, 5))[:3] == (255, 255, 255)
+    assert img.getpixel((50, 50))[:3] == (255, 0, 0) and img.getpixel((260, 50))[:3] == (0, 0, 255)
+
+    path, _ = work.collage(paths, tmp_path, {"layout": "column", "size": 100, "format": "png"})
+    assert Image.open(path).size == (100, 50 + 100)
+
+    path, _ = work.collage(
+        paths * 2,
+        tmp_path,
+        {"layout": "grid", "size": 50, "background": "#000000", "format": "png"},
+    )
+    grid = Image.open(path)
+    assert grid.size == (100, 100)
+    assert grid.getpixel((25, 2))[:3] == (0, 0, 0)  # liggend beeld in een vierkant vakje: rand
+    assert grid.getpixel((75, 25))[:3] == (0, 0, 255)
+
+    with pytest.raises(ValueError):
+        work.collage(paths[:1], tmp_path, {})
+
+
+async def test_collage_route(client, admin):
+    jonas, _ = admin
+
+    def png(color):
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), color).save(buf, "PNG")
+        return buf.getvalue()
+
+    r = await client.post(
+        "/api/v1/tools/convert/collage",
+        files=[
+            ("files", ("a.png", png("red"), "image/png")),
+            ("files", ("b.png", png("blue"), "image/png")),
+        ],
+        data={"opts": json.dumps({"size": 50})},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(r.content)).size == (100, 50)
+    r = await client.post(
+        "/api/v1/tools/convert/collage",
+        files=[("files", ("a.png", png("red"), "image/png"))],
+        headers=jonas,
+    )
+    assert r.status_code == 422
