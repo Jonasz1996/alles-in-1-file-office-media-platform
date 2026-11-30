@@ -89,6 +89,7 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
     let found = match check(&app).await {
         Ok(c) => c,
         Err(e) => {
+            crate::log::line(&format!("update-check mislukte: {e:#}"));
             if !quiet {
                 handle
                     .dialog()
@@ -137,6 +138,7 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
             if yes {
                 tauri::async_runtime::spawn(async move {
                     if let Err(e) = install(&h, &app).await {
+                        crate::log::line(&format!("bijwerken mislukte: {e:#}"));
                         h.dialog()
                             .message(format!("Bijwerken mislukte: {e}"))
                             .title("Update")

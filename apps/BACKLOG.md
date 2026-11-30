@@ -8,15 +8,13 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Achtste ronde (30-11), op volgorde van prioriteit:
 
-1. **Desktop: logboek** (beheer). Een logbestand per dag (hooguit 7) en *Logboek openen* in het
-    venster, zodat je bij een fout iets kunt doorsturen; op Windows is de console onzichtbaar.
-2. **Desktop: voortgang per bestand** (UX). In het venster hoe ver de upload of download van het
+1. **Desktop: voortgang per bestand** (UX). In het venster hoe ver de upload of download van het
     huidige bestand is.
-3. **Runbook bijwerken** (docs). Uploaddienst, `.platformignore`, deellinks en logboek in
+2. **Runbook bijwerken** (docs). Uploaddienst, `.platformignore`, deellinks en logboek in
     `docs/runbooks/client-apps.md`.
-4. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
+3. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
     op de JVM testen.
-5. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+4. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -106,3 +104,4 @@ Achtste ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.51: prullenbak met terugzetten (branch `claude/project-thread-krh9f8-prullenbak`)
 - Android 0.2.52: links beheren (opnieuw delen, intrekken) en een vervaldatum kiezen (branch `claude/project-thread-krh9f8-links`)
 - Android 0.2.53: bestanden zoeken met de zoekfunctie van het platform (branch `claude/project-thread-krh9f8-bestandenzoeken`)
+- Desktop 0.2.12: logboek per dag en *Logboek openen* (branch `claude/project-thread-krh9f8-logboek`)

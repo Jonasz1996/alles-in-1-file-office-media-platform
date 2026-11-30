@@ -115,7 +115,7 @@ fn same(path: &Path, seen: &Seen) -> bool {
 }
 
 /// "2026-11-23 1910" (UTC) uit de seconden sinds 1970, zonder extra crate.
-fn stamp(secs: u64) -> String {
+pub(crate) fn stamp(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rest = secs % 86_400;
     // De kalender van Howard Hinnant (civil_from_days)

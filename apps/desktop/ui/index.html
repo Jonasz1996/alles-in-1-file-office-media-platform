@@ -68,7 +68,7 @@
       <ul id="conflicts"></ul>
       <div class="row"><button id="conflicts-clear">Lijst wissen</button></div>
     </div>
-    <div class="row"><button id="logout">Uitloggen</button></div>
+    <div class="row"><button id="logout">Uitloggen</button><button id="logs">Logboek openen</button></div>
   </section>
 
   <section id="about-box">
@@ -167,6 +167,7 @@ $("sso").onclick = async () => {
   finally { $("sso").disabled = false; }
 };
 $("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
+$("logs").onclick = () => invoke("open_logs").catch(() => {});
 $("conflicts-clear").onclick = async () => { await invoke("clear_conflicts"); await refresh(); };
 $("reveal").onclick = () => invoke("open_folder", { folder: null }).catch(() => {});
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };

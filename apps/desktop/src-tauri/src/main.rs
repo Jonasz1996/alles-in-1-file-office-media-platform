@@ -16,6 +16,7 @@ mod api;
 mod autostart;
 mod config;
 mod ignore;
+mod log;
 mod sso;
 mod sync;
 mod update;
@@ -152,6 +153,7 @@ async fn login(
                     return Err("totp_required".into());
                 }
             }
+            log::line(&format!("inloggen mislukte: {e}"));
             Err(err(e))
         }
     }
@@ -303,6 +305,14 @@ fn reveal(dir: &std::path::Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// De map met het logboek openen (0.2.12)
+#[tauri::command]
+fn open_logs() -> Result<(), String> {
+    let dir = log::dir();
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    reveal(&dir).map_err(err)
+}
+
 #[tauri::command]
 fn app_version() -> &'static str {
     update::CURRENT
@@ -414,6 +424,13 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
         match result {
             Ok(Some(c)) => {
+                // Logboek (0.2.12): alleen rondes waarin iets veranderde
+                if c.up + c.down + c.conflicts + c.removed > 0 {
+                    log::line(&tray_text(Tray::Done(&c)));
+                }
+                for x in &c.conflict_paths {
+                    log::line(&format!("conflict: {} (in {})", x.path, x.dir));
+                }
                 // Een conflict (0.2.6): een melding van het systeem, met de naam
                 let paths: Vec<String> = c.conflict_paths.iter().map(|x| x.path.clone()).collect();
                 if let Some((title, body)) = conflict_note(&paths) {
@@ -437,6 +454,7 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
             }
             Ok(None) => {}
             Err(e) => {
+                log::line(&format!("synchroniseren mislukte: {e:#}"));
                 let _ = config::update(|cfg| cfg.last_error = Some(e.to_string()));
             }
         }
@@ -585,9 +603,11 @@ fn main() {
             update_now,
             app_version,
             open_folder,
-            clear_conflicts
+            clear_conflicts,
+            open_logs
         ])
         .setup(move |app| {
+            log::line(&format!("start, versie {}", update::CURRENT));
             let open = MenuItem::with_id(app, "open", "Platform openen", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "Instellingen", true, None::<&str>)?;
             let now = MenuItem::with_id(app, "sync", "Nu synchroniseren", true, None::<&str>)?;
@@ -656,7 +676,7 @@ fn main() {
                         // Het vinkje is al omgezet; lukt het niet, dan terugzetten en melden
                         let want = !autostart::enabled();
                         if let Err(e) = autostart::set(want) {
-                            eprintln!("starten bij aanmelden: {e:#}");
+                            log::line(&format!("starten bij aanmelden: {e:#}"));
                         }
                         let _ = login_item.set_checked(autostart::enabled());
                     }
@@ -677,7 +697,7 @@ fn main() {
                 .build(app);
             if let Err(e) = tray {
                 // Zonder systeemvak (bv. op een telefoon) werkt de app gewoon verder
-                eprintln!("geen systeemvak: {e}");
+                log::line(&format!("geen systeemvak: {e}"));
             }
             watch(&shared);
             let handle = app.handle().clone();

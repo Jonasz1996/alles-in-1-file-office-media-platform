@@ -101,4 +101,5 @@ als een app.
 - **Inloggen lukt niet:** klopt het adres (met `https://`)? Werkt het in de browser?
 - **Een film speelt niet:** kies in de speler een lagere kwaliteit; de foutmelding zegt wat er mis
   is en wat je kunt doen.
-- **Iets anders:** stuur de beheerder wat je deed en wat de app zei.
+- **Iets anders:** stuur de beheerder wat je deed en wat de app zei. Op de computer: venster →
+  *Logboek openen* en het bestand van vandaag meesturen.
