@@ -8,6 +8,9 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +24,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -161,6 +167,18 @@ object Offline {
 
     private fun safe(name: String) = name.replace(Regex("""[\\/:*?"<>|]"""), "_").take(120)
 
+    private fun settings(context: Context) = context.getSharedPreferences("offline", Context.MODE_PRIVATE)
+
+    /** Alleen via wifi downloaden (0.2.3; standaard aan: een film is gauw een paar GB). */
+    fun wifiOnly(context: Context): Boolean = settings(context).getBoolean("wifi_only", true)
+
+    fun setWifiOnly(context: Context, on: Boolean) {
+        settings(context).edit().putBoolean("wifi_only", on).apply()
+    }
+
+    /** Vrije ruimte op de plek van de downloads. */
+    fun free(context: Context): Long = runCatching { dir(context).usableSpace }.getOrDefault(0)
+
     private fun positions(context: Context) = context.getSharedPreferences("offline_pos", Context.MODE_PRIVATE)
 
     fun position(context: Context, name: String): Long = positions(context).getLong(name, 0)
@@ -186,6 +204,8 @@ object Offline {
                 .setTitle(title)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationUri(Uri.fromFile(target))
+                .setAllowedOverMetered(!wifiOnly(context))
+                .setAllowedOverRoaming(!wifiOnly(context))
             (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
             Toast.makeText(context, context.getString(R.string.offline_started), Toast.LENGTH_SHORT).show()
             runCatching {
@@ -262,13 +282,26 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
             files = Offline.files(context)
         }
     }
+    var wifi by remember { mutableStateOf(Offline.wifiOnly(context)) }
     val busy = running.map { it.name }.toSet()
     val ready = files.filter { it.name !in busy }
-    if (ready.isEmpty() && running.isEmpty()) {
-        Text(stringResource(R.string.offline_empty), modifier = Modifier.padding(16.dp))
-        return
-    }
     LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "settings") {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.offline_wifi_only), modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Switch(checked = wifi, onCheckedChange = { wifi = it; Offline.setWifiOnly(context, it) })
+                }
+                Text(
+                    stringResource(R.string.offline_free, size(Offline.free(context))),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        if (ready.isEmpty() && running.isEmpty()) {
+            item(key = "empty") { Text(stringResource(R.string.offline_empty), modifier = Modifier.padding(16.dp)) }
+        }
         items(running, key = { "r${it.id}" }) { r ->
             ListItem(
                 headlineContent = { Text(r.name.substringBeforeLast('.')) },
