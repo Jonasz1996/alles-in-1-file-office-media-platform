@@ -794,6 +794,9 @@ jobs:
       - name: Productie-build van de web-app (die serveert python -m app.serve)
         working-directory: web
         run: npm ci && npm run build
+      # Hier staat web/node_modules (tsc); in de job api slaat deze test zich over
+      - name: TypeScript-client uit de OpenAPI-spec door tsc --strict (fase 2)
+        run: uv run pytest -q -rs tests/test_openapi_ts.py
       # Playwright op 1.65.2 in de hele job: e2e/test_uit080.py vergelijkt de boom van
       # aria_snapshot met een opname van 1.65.2 (x3b.md, De review G6-6). Elke stap dezelfde
       # versie, anders past de Chromium van de installatie niet bij de Playwright van de tests
