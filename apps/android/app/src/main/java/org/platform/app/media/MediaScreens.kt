@@ -146,7 +146,7 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
                     ProfileButton(app) { reloadHome() }
                     TextButton(onClick = { open("live") }) { Text(stringResource(R.string.live)) }
                     TextButton(onClick = { open("media/offline") }) { Text(stringResource(R.string.offline)) }
-                    TextButton(onClick = { scope.launch { app.api.logout(); onLoggedOut() } }) {
+                    TextButton(onClick = { scope.launch { app.signOut(); onLoggedOut() } }) {
                         Text(stringResource(R.string.logout))
                     }
                 }

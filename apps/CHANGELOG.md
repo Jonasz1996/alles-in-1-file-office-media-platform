@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.19** — Uitloggen ruimt op: de muziek stopt, de slaaptimer gaat uit en de posters gaan
+  uit de cache.
 - **0.2.18** — Geen zichtbare wijziging: contracttests met de server (dezelfde JSON getest in
   de app en op de server), zodat een wijziging aan de API die de app breekt meteen opvalt.
 - **0.2.17** — Snelkoppelingen: lang drukken op het icoon geeft Muziek, Offline en Live tv.

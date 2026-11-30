@@ -6,9 +6,24 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Tweede ronde (30-11), op volgorde van prioriteit:
+Derde ronde (30-11), op volgorde van prioriteit:
 
-1. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
+1. **Testlijst per branch** (docs). Eén bestand met per branch van de stapel wat er veranderde en
+   hoe je het test (hooguit 5 stappen), voor de lijst van dinsdag.
+2. **Android: kwaliteit kiezen** (perf/feature). Auto, 1080, 720, 480 in de speler; op mobiele
+   data standaard 720 (instelbaar).
+3. **Android: aftiteling** (UX). Het aftellen voor de volgende aflevering begint bij de aftiteling
+   (credits_ms van de server), niet pas aan het einde.
+4. **Android: hoofdstukken** (feature). De hoofdstukken van een film in een lijst, tik om te
+   springen.
+5. **Android: seizoen offline** (feature). Een heel seizoen in één keer downloaden.
+6. **Android: toegankelijkheid** (UX). TalkBack-labels voor posters, albums en knoppen zonder
+   tekst.
+7. **Desktop: laatste synchronisatie in het systeemvak** (UX). De tooltip zegt wanneer en hoe het
+   ging.
+8. **Tests: desktop-API** (tests). Rust-tests voor het lezen van de antwoorden van de server.
+9. **Android: tv-gids per zender** (feature). Wat er straks komt, onder de zender.
+10. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
     OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
     gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
@@ -41,3 +56,4 @@ Tweede ronde (30-11), op volgorde van prioriteit:
 - Desktop 0.2.2: starten bij aanmelden (branch `claude/project-thread-krh9f8-autostart`)
 - Tests: contract app ↔ server, `api/tests/test_app_contract.py` en `ContractTest.kt` (branch `claude/project-thread-krh9f8-contract`)
 - Runbook: Android TV, ondertitelstijl, posters, back-up, volgende aflevering, desktop autostart (branch `claude/project-thread-krh9f8-runbook2`)
+- Android 0.2.19: uitloggen stopt de muziek en wist de posters (branch `claude/project-thread-krh9f8-uitloggen`)
