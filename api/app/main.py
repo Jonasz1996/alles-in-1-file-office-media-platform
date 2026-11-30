@@ -63,6 +63,7 @@ from app.routers import (
     beeld,
     client_apps,
     convert_tools,
+    dav,
     duplicates,
     files,
     folder_tree,
@@ -81,6 +82,7 @@ from app.routers import (
     media_subs,
     memories,
     myshares,
+    nc_ocs,
     ocr,
     office,
     office_internal,
@@ -681,6 +683,10 @@ app.include_router(media_subs.router)
 app.include_router(youtube_routes.router)
 app.include_router(stream_audio.router)
 app.include_router(stream_file.router)
+# Nextcloud-clients en WebDAV (app/nc/)
+app.include_router(nc_ocs.router)
+app.include_router(nc_ocs.api)
+app.include_router(dav.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)

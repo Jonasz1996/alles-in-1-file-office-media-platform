@@ -27,8 +27,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import lock_tree
 from app.models import Node
 
-# Keuze 11: zoveel nodes per stuk, met een commit ertussen (de aanroeper)
-CHUNK = 2000
+# Keuze 11: zoveel nodes per stuk, met een commit ertussen (de aanroeper). 1000 en niet 2000:
+# op PostgreSQL (CI, cluster) kostte een stuk van 2000 rond 1 s, en zo lang wachtte een upload
+# ernaast (test_een_upload_wacht_niet_op_het_hele_wissen, 1,02-1,07 s op PR #16)
+CHUNK = 1000
 # Zoveel ids per IN-lijst: SQLite heeft een grens op het aantal parameters
 IN_LIMIT = 500
 
