@@ -156,7 +156,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 99 | /metrics: de grenzen van de zware tools als gauge | ClusterForge | #186 | klaar: `platform_tools_slots_total` en `platform_tools_slots_per_user` naast `platform_tools_running`; runbook gezondheid |
 | 100 | e2e: animatie en collage opslaan in Bestanden | tests | #186 | klaar: `test_collage_animatie_en_favicon_opslaan_uit_bestanden` (naam, mime en grootte van animatie.gif) |
 | 101 | Downloadnamen op één plek veilig maken (aanhalingstekens, backslash, stuurtekens, lange namen) | security | #183 | klaar: `app/disposition.py` (`attachment()`), gebruikt door PDF, omzetten, favicon, collage, animatie, vertalen en archief; `tests/test_disposition.py` |
-| 102 | Elke tool heeft een kop en alle invoer een label (e2e loopt alle tools af) | toegankelijkheid | | |
+| 102 | Elke tool heeft een kop en alle invoer een label (e2e loopt alle tools af) | toegankelijkheid | #186 | klaar: `test_elke_tool_heeft_een_kop_en_labels` (één h1 per tool, elk invoerveld een naam); alle tools waren al in orde, de test bewaakt het |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

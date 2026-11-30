@@ -44,6 +44,34 @@ def test_elke_tool_opent(context_as, user_factory):
         expect(main.locator(".tools-tool > p[role=alert]"), tool).to_have_count(0)
 
 
+UNLABELED = """root => [...root.querySelectorAll('input, select, textarea')]
+  .filter((e) => {
+    if (e.type === 'hidden') return false;
+    if (e.getAttribute('aria-label')?.trim() || e.getAttribute('aria-labelledby')) return false;
+    if (e.labels && e.labels.length > 0) return false;
+    return !e.title;
+  })
+  .map((e) => e.outerHTML.slice(0, 120))"""
+
+
+def test_elke_tool_heeft_een_kop_en_labels(context_as, user_factory):
+    """Toegankelijkheid (backlog-tools punt 102): elke tool heeft één kop op niveau 1 en elk
+    invoerveld een naam (label, aria-label of aria-labelledby), ook de verborgen bestandskiezers."""
+    user = user_factory(name="Tools Labels")
+    page = context_as(user).new_page()
+    problems = {}
+    for tool in TOOL_IDS:
+        page.goto(f"/tools/{tool}")
+        main = page.locator("#inhoud")
+        expect(main.locator(".tools-tool")).to_be_visible()
+        expect(main.locator(".tools-tool > .spinner-wrap")).to_have_count(0)
+        expect(main.get_by_role("heading", level=1), tool).to_have_count(1)
+        bad = main.evaluate(UNLABELED)
+        if bad:
+            problems[tool] = bad
+    assert not problems, problems
+
+
 def test_favoriet_bovenaan(context_as, user_factory):
     user = user_factory(name="Tools Ster")
     page = context_as(user).new_page()
