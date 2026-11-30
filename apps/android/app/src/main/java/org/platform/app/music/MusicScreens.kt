@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,8 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -36,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -112,7 +118,7 @@ object Music {
     }
 }
 
-/** De muziekbalk onderaan (boven de tabs) zolang er iets in de wachtrij staat. */
+/** De muziekbalk onderaan (boven de tabs) zolang er iets in de wachtrij staat. Tik erop voor de wachtrij. */
 @Composable
 fun MusicBar() {
     val context = LocalContext.current
@@ -122,6 +128,9 @@ fun MusicBar() {
     var playing by remember { mutableStateOf(false) }
     var hasNext by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+    // Telt bij elke gebeurtenis van de speler: de wachtrij tekent dan opnieuw
+    var tick by remember { mutableStateOf(0) }
     DisposableEffect(Unit) {
         val f = Music.controller(context)
         fun sync(player: Player) {
@@ -131,6 +140,7 @@ fun MusicBar() {
             playing = player.isPlaying
             hasNext = player.hasNextMediaItem()
             visible = player.mediaItemCount > 0
+            tick++
         }
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = sync(player)
@@ -145,7 +155,7 @@ fun MusicBar() {
     }
     val c = controller
     if (!visible || c == null) return
-    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth().clickable { showQueue = true }) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
@@ -159,6 +169,76 @@ fun MusicBar() {
             }
         }
     }
+    if (showQueue) QueueDialog(c, tick) { showQueue = false }
+}
+
+/** De volgende stand van herhalen: uit → alles → dit nummer → uit. */
+fun nextRepeat(mode: Int): Int = when (mode) {
+    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+    else -> Player.REPEAT_MODE_OFF
+}
+
+/** De wachtrij (0.2.8): vorige/volgende, herhalen, willekeurig, en een nummer kiezen. */
+@Composable
+private fun QueueDialog(c: MediaController, tick: Int, onClose: () -> Unit) {
+    // tick: opnieuw lezen na elke gebeurtenis van de speler
+    val current = remember(tick) { c.currentMediaItemIndex }
+    val items = remember(tick) {
+        (0 until c.mediaItemCount).map { i ->
+            val m = c.getMediaItemAt(i).mediaMetadata
+            Triple(i, m.title?.toString().orEmpty(), m.artist?.toString())
+        }
+    }
+    val repeat = remember(tick) { c.repeatMode }
+    val shuffle = remember(tick) { c.shuffleModeEnabled }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.music_queue)) },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { c.seekToPrevious() }) {
+                        Icon(Icons.Filled.SkipPrevious, contentDescription = stringResource(R.string.music_previous))
+                    }
+                    IconButton(onClick = { c.seekToNextMediaItem() }, enabled = c.hasNextMediaItem()) {
+                        Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.music_next))
+                    }
+                    IconButton(onClick = { c.repeatMode = nextRepeat(c.repeatMode) }) {
+                        Icon(
+                            if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                            contentDescription = stringResource(R.string.music_repeat),
+                            tint = if (repeat == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = { c.shuffleModeEnabled = !c.shuffleModeEnabled }) {
+                        Icon(
+                            Icons.Filled.Shuffle,
+                            contentDescription = stringResource(R.string.music_shuffle),
+                            tint = if (shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(items, key = { it.first }) { (i, t, a) ->
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    t,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            },
+                            supportingContent = if (a != null) { { Text(a, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else null,
+                            modifier = Modifier.clickable { c.seekTo(i, 0); c.play() },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 /** Muziek: de bibliotheken met muziek en hun albums. */

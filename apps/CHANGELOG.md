@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.8** — Muziek: wachtrij met vorige/volgende, herhalen en willekeurig (tik op de
+  muziekbalk).
 - **0.2.7** — Waarschuwing op het inlogscherm als het platform http gebruikt naar een publiek
   adres (je wachtwoord gaat dan leesbaar over het internet).
 - **0.2.6** — Zoeken in een mediabibliotheek (zoekveld boven de posters).

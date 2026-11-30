@@ -11,6 +11,7 @@ import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
+import org.platform.app.music.nextRepeat
 import org.platform.app.ui.insecureServer
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
@@ -103,5 +104,15 @@ class PureTest {
         assertTrue(Offline.dropAfter(410))
         assertFalse(Offline.dropAfter(500))
         assertFalse(Offline.dropAfter(401))
+    }
+
+    @Test
+    fun herhalenRondgaan() {
+        val off = androidx.media3.common.Player.REPEAT_MODE_OFF
+        val all = androidx.media3.common.Player.REPEAT_MODE_ALL
+        val one = androidx.media3.common.Player.REPEAT_MODE_ONE
+        assertEquals(all, nextRepeat(off))
+        assertEquals(one, nextRepeat(all))
+        assertEquals(off, nextRepeat(one))
     }
 }

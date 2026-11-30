@@ -57,6 +57,8 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 - **Waarschuwing bij http (0.2.7):** is het platform-adres http (geen https) en geen adres in
   je eigen netwerk (192.168.x.x, 10.x, localhost, .lan, …), dan zegt het inlogscherm dat je
   wachtwoord leesbaar over het internet gaat.
+- **Wachtrij van de muziek (0.2.8):** tik op de muziekbalk voor de wachtrij: vorige/volgende,
+  herhalen (uit, alles, dit nummer), willekeurig, en een nummer kiezen.
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
   vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 

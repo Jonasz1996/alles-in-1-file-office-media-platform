@@ -79,6 +79,9 @@
     <string name="music_play">Afspelen</string>
     <string name="music_shuffle">Willekeurig</string>
     <string name="music_next">Volgende</string>
+    <string name="music_previous">Vorige</string>
+    <string name="music_queue">Wachtrij</string>
+    <string name="music_repeat">Herhalen</string>
     <!-- 0.2: profielen beheren -->
     <string name="profiles_no_limit">Geen grens</string>
     <string name="profiles_age_all">Alle leeftijden</string>

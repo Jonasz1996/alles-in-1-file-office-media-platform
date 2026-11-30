@@ -76,6 +76,9 @@
     <string name="music_play">Play</string>
     <string name="music_shuffle">Shuffle</string>
     <string name="music_next">Next</string>
+    <string name="music_previous">Previous</string>
+    <string name="music_queue">Queue</string>
+    <string name="music_repeat">Repeat</string>
     <string name="profiles_no_limit">No limit</string>
     <string name="profiles_age_all">All ages</string>
     <string name="profiles_age">Up to %1$d years</string>
