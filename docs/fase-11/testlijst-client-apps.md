@@ -78,6 +78,7 @@ installeer het installatiebestand uit de release `clients`.
 | 68 | deellink | Android 0.2.44 | link delen vanuit Bestanden |
 | 69 | bewaren | Android 0.2.45 | opslaan op telefoon |
 | 70 | mapopenen | desktop 0.2.9 | map openen |
+| 71 | overslaan | desktop 0.2.10 | .platformignore |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -348,3 +349,8 @@ download, daarna staat hij in Downloads. (2) Lang drukken op een map: geen "Opsl
 **70. mapopenen.** (Desktop 0.2.9.) (1) Systeemvak → "Map openen": de gesynchroniseerde map opent
 in Verkenner (of Bestanden/Finder). (2) Venster → knop "Map openen": idem. (3) Zonder gekozen map:
 "Map openen" in het systeemvak opent het venster.
+
+**71. overslaan.** (Desktop 0.2.10.) (1) In de gesynchroniseerde map een tekstbestand
+`.platformignore` met de regel `*.tmp`. (2) `test.tmp` en `test.txt` in de map zetten → Nu
+synchroniseren: alleen `test.txt` komt op het platform. (3) Op het platform een `x.tmp` uploaden: hij
+komt niet naar de computer. (4) De regel weghalen: beide `.tmp`-bestanden gaan weer mee.

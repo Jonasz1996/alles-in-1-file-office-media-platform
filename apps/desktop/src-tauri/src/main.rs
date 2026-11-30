@@ -15,6 +15,7 @@
 mod api;
 mod autostart;
 mod config;
+mod ignore;
 mod sso;
 mod sync;
 mod update;

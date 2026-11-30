@@ -97,6 +97,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.10** — Bestanden overslaan: een `.platformignore` in de map met patronen (`*.tmp`,
+  `node_modules/`, `Werk/oud/*`). Wat overgeslagen wordt, blijft aan beide kanten staan.
 - **0.2.9** — *Map openen* in het systeemvak en in het venster: de gesynchroniseerde map in
   Verkenner, Bestanden of Finder.
 - **0.2.8** — Meer dan één map: "Nog een map" in het venster; elke map krijgt een eigen map op

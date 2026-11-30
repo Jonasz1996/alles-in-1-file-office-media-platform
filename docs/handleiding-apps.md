@@ -77,6 +77,10 @@ gesynchroniseerd werd.
 map op het platform. *Niet meer* stopt alleen het synchroniseren: de bestanden blijven staan, op je
 computer en op het platform.
 
+**Iets overslaan.** Zet in de map een tekstbestand `.platformignore` met één patroon per regel,
+bijvoorbeeld `*.tmp`, `node_modules/` (een map) of `Werk/oud/*`. Wat erop past, blijft staan waar
+het staat en gaat niet mee. Tijdelijke bestanden van Office (`~$…`) slaat de app altijd over.
+
 **Trage verbinding.** Vul bij *Hooguit zoveel KB/s* een grens in (bijvoorbeeld 500), dan houdt de
 synchronisatie de rest van je verbinding vrij. 0 is geen grens.
 

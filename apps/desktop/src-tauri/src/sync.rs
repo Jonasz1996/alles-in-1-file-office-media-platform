@@ -14,6 +14,7 @@
 //! Verborgen bestanden (die met een punt beginnen) en tijdelijke bestanden van
 //! kantoorprogramma's (~$…, .~lock…) gaan niet mee.
 
+use crate::ignore::Ignore;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -216,7 +217,11 @@ async fn one(
     };
     let old = load_state(state);
     let mut next = State::new();
-    walk(api, folder, &remote, "", &old, &mut next, counts, progress).await?;
+    let ignore = Ignore::load(folder);
+    walk(
+        api, folder, &remote, "", &old, &mut next, &ignore, counts, progress,
+    )
+    .await?;
     save_state(state, &next)?;
     Ok(())
 }
@@ -229,6 +234,7 @@ fn walk<'a>(
     prefix: &'a str,
     old: &'a State,
     next: &'a mut State,
+    ignore: &'a Ignore,
     counts: &'a mut Counts,
     progress: &'a (dyn Fn(&str) + Sync),
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
@@ -237,7 +243,8 @@ fn walk<'a>(
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
             if let Some(name) = entry.file_name().to_str() {
-                if !skip(name) {
+                let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+                if !skip(name) && !ignore.skips(&format!("{prefix}{name}"), name, is_dir) {
                     locals.insert(name.to_owned(), entry.path());
                 }
             }
@@ -246,7 +253,10 @@ fn walk<'a>(
             .children(remote)
             .await?
             .into_iter()
-            .filter(|n| !skip(&n.name))
+            .filter(|n| {
+                !skip(&n.name)
+                    && !ignore.skips(&format!("{prefix}{}", n.name), &n.name, n.kind == "dir")
+            })
             .map(|n| (n.name.clone(), n))
             .collect();
         let names: BTreeSet<String> = locals.keys().chain(remotes.keys()).cloned().collect();
@@ -281,6 +291,7 @@ fn walk<'a>(
                     &sub,
                     old,
                     next,
+                    ignore,
                     counts,
                     progress,
                 )
