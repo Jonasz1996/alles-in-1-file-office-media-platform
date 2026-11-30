@@ -60,6 +60,7 @@ from app.routers import (
     arr_upscale,
     arr_wanted,
     auth,
+    auth_oidc,
     batch,
     beeld,
     client_apps,
@@ -619,6 +620,7 @@ app.add_middleware(StreamHeaders)
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
 app.include_router(auth.router)
+app.include_router(auth_oidc.router)
 app.include_router(files.router)
 app.include_router(trash.router)
 app.include_router(batch.router)
