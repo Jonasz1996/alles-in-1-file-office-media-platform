@@ -39,6 +39,9 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
   er geen cast-knop.
 - **Update-check:** bij de start vraagt de app het platform welke versie het heeft; is die
   nieuwer, dan één keer per versie de vraag om ze te downloaden (melding → installeren).
+- **Offline voortgang (0.2.1):** wat je offline kijkt, gaat naar het platform zodra er weer
+  verbinding is (bij het sluiten van de speler, de start van de app of de offline-pagina). Alleen
+  voor films die met 0.2.1 of later gedownload zijn (die hebben een `.json` met de node-id).
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
   vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 

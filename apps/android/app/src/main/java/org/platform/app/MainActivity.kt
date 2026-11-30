@@ -92,6 +92,9 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "media"
     UpdateCheck(app)
+    // Voortgang van offline kijken die nog niet op het platform staat
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
     Scaffold(
         bottomBar = {
             if (!route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/")) {
@@ -146,9 +149,9 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
             composable("media/show/{id}") { e ->
                 ShowScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
             }
-            composable("media/offline") { OfflineScreen(open = { nav.navigate(it) }) }
+            composable("media/offline") { OfflineScreen(app, open = { nav.navigate(it) }) }
             composable("offline/{name}") { e ->
-                OfflinePlayer(android.net.Uri.decode(e.arguments?.getString("name").orEmpty()))
+                OfflinePlayer(app, android.net.Uri.decode(e.arguments?.getString("name").orEmpty()))
             }
             composable("play/{node}") { e ->
                 PlayerScreen(app, e.arguments?.getString("node").orEmpty(), onDone = { nav.popBackStack() })
