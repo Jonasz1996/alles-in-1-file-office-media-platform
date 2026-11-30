@@ -15,7 +15,7 @@ Alles draait in de browser: wat je invult, gaat niet naar de server. Uitzonderin
 |-------|-------|
 | Tekst | regex, schrijfwijze (camelCase, slug, …), regels bewerken, tekst tellen, tekstverschil, lorem ipsum |
 | Data en formaten | Base64 (ook bestanden), URL coderen en in stukken, HTML-entities, JSON, CSV ↔ JSON |
-| Beveiliging | JWT lezen, hashes (MD5, SHA-1, SHA-256, SHA-512, HMAC), UUID v4/v7 en ULID, wachtwoord, QR-code (ook wifi) |
+| Beveiliging | JWT lezen, hashes (MD5, SHA-1, SHA-256, SHA-512, HMAC), UUID v4/v7 en ULID, wachtwoord, QR-code (ook wifi), streepjescode (Code 128, EAN-13) |
 | Getallen, tijd en kleur | tijdstempel, talstelsels, kleur (hex/rgb/hsl en contrast), rekenmachine, eenheden, datums (verschil, werkdagen, weeknummer), cron, Romeinse cijfers |
 | Netwerk en systeem | IPv4-subnet, chmod, docker run → compose, IPv6 (kort/lang, soort, ULA-prefix), MAC-adressen, HTTP-statuscodes |
 
@@ -347,3 +347,12 @@ Het voorbeeld bij **Vrij** bijsnijden is te focussen (Tab): de pijltjes verschui
 `createImageBitmap(file, { resizeWidth: 200 })` laat de browser de foto meteen klein decoderen,
 in plaats van eerst alle pixels van bijv. 48 MP (bijna 200 MB RGBA) en dan te verkleinen. Kent
 de browser die optie niet, dan valt hij terug op gewoon inlezen.
+
+## Streepjescode (backlog-tools punt 47)
+
+Tools → Beveiliging → **Streepjescode** maakt een Code 128 (letters, cijfers en leestekens,
+ASCII) of een EAN-13 als SVG, helemaal in de browser (`web/src/tools/lib/barcode.ts`, geen
+bibliotheek). Code 128 gebruikt set B en schakelt voor reeksen van minstens 4 cijfers naar set C
+(twee cijfers per symbool). Bij EAN-13 geef je 12 cijfers en komt het controlecijfer erbij, of 13
+en dan wordt het nagekeken. Hoogte, streepdikte en tekst eronder zijn in te stellen; de stille
+zone (10 modules) zit er altijd bij. De uitvoer is vergeleken met python-barcode (zie de test).

@@ -39,7 +39,7 @@ meteen in Bestanden opslaan, naast het origineel.
 | PDF | samenvoegen, pagina's invoegen, splitsen, pagina's kiezen of draaien, kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg, formulier vastzetten, weglakken (bijv. een IBAN), metadata wissen, PDF-info, twee PDF's vergelijken |
 | Tekst | tekst uit een afbeelding (OCR), numeronym, tekst verbergen, tekens bekijken (Unicode), lijsten vergelijken, vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
 | Data en formaten | JSON, JSON vergelijken, SQL opmaken, Markdown naar HTML, CSV naar JSON, JSON naar YAML, TOML, XML, Base64, URL coderen, MIME-types |
-| Beveiliging | wachtwoord maken, wachtwoordsterkte, hash, QR-code (ook voor wifi), TOTP-codes, JWT lezen, UUID |
+| Beveiliging | wachtwoord maken, wachtwoordsterkte, hash, QR-code (ook voor wifi), streepjescode (Code 128, EAN-13), TOTP-codes, JWT lezen, UUID |
 | Getallen, tijd en kleur | rekenmachine, percentage, IBAN controleren, eenheden, datums en weeknummers, cron, tijdstempel, kleur en contrast, kleuren uit een afbeelding |
 | Netwerk en systeem | IPv4-subnet, IPv6, MAC-adressen, user-agent lezen, toetscodes, chmod, HTTP-statuscodes, docker run naar compose |
 
