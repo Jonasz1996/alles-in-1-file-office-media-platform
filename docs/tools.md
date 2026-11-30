@@ -281,3 +281,9 @@ Bij **Afbeeldingen omzetten**: **Zwart-wit** en **Helderheid**, **Contrast** en 
 procenten (0 tot 300, 100 = zoals het is). De werker gebruikt `ImageEnhance` van Pillow na het
 bijsnijden en kleiner maken; de doorzichtigheid (alfa) blijft zoals ze was. Opties `gray`,
 `brightness`, `contrast`, `sharpness`; ook als snelkeuze "Zwart-wit".
+
+## Exact formaat (backlog-tools punt 34)
+
+Bij **Afbeeldingen omzetten** kies je bij **Formaat** naast "Langste zijde" ook een exacte
+breedte en hoogte: passend bijsnijden (het midden blijft, `ImageOps.fit`), opvullen met wit of
+doorzichtig (`ImageOps.pad`) of uitrekken. Optie `size: {w, h, fit}`; dan telt `max_side` niet.

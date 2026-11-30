@@ -30,17 +30,20 @@ interface Opts {
   brightness: number;
   contrast: number;
   sharpness: number;
+  fit: "" | "crop" | "pad" | "stretch";
+  w: number;
+  h: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080 };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
-  { key: "heic", opts: { format: "jpg", quality: 90, max_side: 0, strip: "" } },
-  { key: "small", opts: { format: "jpg", quality: 80, max_side: 1600, strip: "gps" } },
-  { key: "noGps", opts: { format: "", strip: "gps", max_side: 0 } },
-  { key: "noMeta", opts: { format: "", strip: "all", max_side: 0 } },
+  { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
+  { key: "small", opts: { format: "jpg", quality: 80, fit: "", max_side: 1600, strip: "gps" } },
+  { key: "noGps", opts: { format: "", strip: "gps", fit: "", max_side: 0 } },
+  { key: "noMeta", opts: { format: "", strip: "all", fit: "", max_side: 0 } },
   { key: "gray", opts: { gray: true } },
-  { key: "web", opts: { format: "webp", quality: 80, max_side: 2048, strip: "all" } },
+  { key: "web", opts: { format: "webp", quality: 80, fit: "", max_side: 2048, strip: "all" } },
 ];
 
 const IMAGE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif|ico)$/i;
@@ -62,7 +65,8 @@ function fileName(res: Response, fallback: string): string {
 
 function payload(o: Opts): string {
   const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
-  if (o.max_side > 0) out.max_side = o.max_side;
+  if (o.fit) out.size = { w: o.w, h: o.h, fit: o.fit };
+  else if (o.max_side > 0) out.max_side = o.max_side;
   if (o.gray) out.gray = true;
   for (const key of ["brightness", "contrast", "sharpness"] as const) if (o[key] !== 100) out[key] = o[key];
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
@@ -221,9 +225,27 @@ export function ImageConvert(): JSX.Element {
           {(o.format === "jpg" || o.format === "webp" || o.format === "avif" || o.format === "") && (
             <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
           )}
-          <NumberInput label={t("tools.convert.maxSide")} value={o.max_side} min={0} max={20000} onChange={(v) => set({ max_side: v })} />
+          <Pick
+            label={t("tools.convert.size")}
+            value={o.fit}
+            options={[
+              ["", t("tools.convert.sizeMax")],
+              ["crop", t("tools.convert.fitCrop")],
+              ["pad", t("tools.convert.fitPad")],
+              ["stretch", t("tools.convert.fitStretch")],
+            ]}
+            onChange={(v) => set({ fit: v })}
+          />
+          {o.fit ? (
+            <>
+              <NumberInput label={t("tools.convert.width")} value={o.w} min={1} max={20000} onChange={(v) => set({ w: v })} />
+              <NumberInput label={t("tools.convert.height")} value={o.h} min={1} max={20000} onChange={(v) => set({ h: v })} />
+            </>
+          ) : (
+            <NumberInput label={t("tools.convert.maxSide")} value={o.max_side} min={0} max={20000} onChange={(v) => set({ max_side: v })} />
+          )}
         </Row>
-        <p className="muted">{t("tools.convert.maxSideHint")}</p>
+        <p className="muted">{o.fit ? t("tools.convert.sizeHint") : t("tools.convert.maxSideHint")}</p>
         <Row>
           <Pick
             label={t("tools.pdf.angle")}

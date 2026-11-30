@@ -83,6 +83,21 @@ def test_bewerken(tmp_path):
     }
 
 
+def test_exact_formaat(tmp_path):
+    src = tmp_path / "foto.png"
+    Image.new("RGB", (400, 200), (0, 0, 255)).save(src)
+    for fit in ("crop", "pad", "stretch"):
+        path, _ = work.convert(src, tmp_path, {"size": {"w": 100, "h": 100, "fit": fit}})
+        img = Image.open(path)
+        assert img.size == (100, 100)
+        top = img.getpixel((50, 2))
+        assert top == ((255, 255, 255) if fit == "pad" else (0, 0, 255))  # opvullen: wit erboven
+    for bad in ({"w": 0, "h": 10}, {"w": 10, "h": 10, "fit": "x"}, "100x100"):
+        assert work.run({"source": str(src), "out": str(tmp_path), "opts": {"size": bad}}) == {
+            "error": "invalid_input"
+        }
+
+
 async def test_route(client, admin):
     from tests.test_files import put, root
 

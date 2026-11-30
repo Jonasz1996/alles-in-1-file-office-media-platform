@@ -58,7 +58,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
 | 33 | Foto's bewerken bij Afbeeldingen omzetten: zwart-wit, helderheid, contrast, scherpte | feature |#?? | klaar, wacht op CI |
-| 34 | Exact formaat (breedte x hoogte): passend bijsnijden of opvullen | feature | | |
+| 34 | Exact formaat (breedte x hoogte): passend bijsnijden of opvullen | feature |#?? | klaar, wacht op CI |
 | 35 | Afbeeldingen naar één PDF (een pagina per foto, uit Bestanden of de computer) | feature | | |
 | 36 | Tekst-watermerk op foto's (zoals bij PDF), met de ingebouwde letter van Pillow | feature | | |
 | 37 | TOML naar JSON en terug (eigen kleine lezer en schrijver) | feature | | |
