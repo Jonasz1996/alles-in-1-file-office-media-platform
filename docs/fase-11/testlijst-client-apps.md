@@ -100,6 +100,7 @@ installeer het installatiebestand uit de release `clients`.
 | 90 | bewerken | Android 0.2.58 | bewerken in de browser |
 | 91 | foutmelding | desktop 0.2.14 | melding als synchroniseren mislukt |
 | 92 | docs9 | docs | handleiding en runbook bijgewerkt |
+| 93 | pakketten | docs | testen per pakket |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -123,6 +124,25 @@ documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54, 61) vragen niets: groen in 
 
 De laatste APK (`…-zoekalles` of later) bevat alles: wie maar één keer wil installeren, neemt die en
 loopt de rondes af.
+
+## Testen per pakket
+
+De stapel gaat als zes PR's naar GitHub (elk op de vorige), plus één PR voor SSO op de server. Test
+per pakket de rijen hieronder; de testrondes A–I hierboven blijven gelden als je liever per
+onderwerp test.
+
+| Pakket | Branch (PR) | Rijen | Wat |
+|---|---|---|---|
+| 1 | `claude/project-thread-krh9f8-pakket-1` (op #37) | 7–30 | speler, updates met sha256, muziek, Android TV, desktop autostart |
+| 2 | `claude/project-thread-krh9f8-pakket-2` | 31–45 (zonder 37) | hoofdstukken, seizoen, live tv, SSO in de app, wachtrij, delen |
+| 3 | `claude/project-thread-krh9f8-pakket-3` | 46–56 (zonder 52) | muziek zoeken en offline, bestanden, foto's, webOS-update |
+| 4 | `claude/project-thread-krh9f8-pakket-4` | 57–66 | grote mappen, pdf/tekst, uploads, Android Auto, widget, slot, meer mappen |
+| 5 | `claude/project-thread-krh9f8-pakket-5` | 67–85 (zonder 75) | link delen, sorteren, uploaddienst, gedeeld, prullenbak, zoeken, logboek |
+| 6 | `claude/project-thread-krh9f8-pakket-6` | 86–93 | verplaatsen, openen met, miniaturen, versies, bewerken in de browser |
+| SSO | `claude/project-thread-krh9f8-sso-pakket` (op #46) | 37, 52, 75 | app-code op de server, werkt op elke node, limiet |
+
+Per pakket hoef je alleen de apps te installeren die erin veranderden (welke versie, staat in
+`apps/CHANGELOG.md`). Rijen met "Alleen tekst" of "Alleen een test" sla je over.
 
 ## Testen
 
@@ -463,3 +483,5 @@ goede ronde, dan weer uit: opnieuw één melding.
 
 **92. docs9.** Alleen tekst: handleiding (Bestanden, desktop "Hoe ver is het?") en runbook (verplaatsen,
 openen met, bewerken in de browser, miniaturen). Niets te testen.
+
+**93. pakketten.** Alleen tekst: "Testen per pakket" bovenaan dit bestand. Niets te testen.

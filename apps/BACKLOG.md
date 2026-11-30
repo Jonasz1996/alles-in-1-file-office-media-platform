@@ -6,10 +6,10 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, op volgorde:
+Geen nieuwe rondes meer: de stapel gaat eerst als zes pakketten naar GitHub (zie
+`docs/fase-11/testlijst-client-apps.md`, "Testen per pakket"). Wat overblijft:
 
-1. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
-2. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -110,3 +110,4 @@ Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, o
 - Android 0.2.58: bewerken in de browser voor Office-bestanden (branch `claude/project-thread-krh9f8-bewerken`)
 - Desktop 0.2.14: melding bij de eerste mislukte ronde (branch `claude/project-thread-krh9f8-foutmelding`)
 - Handleiding en runbook: verplaatsen, kopiëren, versies, openen met, bewerken in de browser, miniaturen, voortgang (branch `claude/project-thread-krh9f8-docs9`)
+- Testlijst per pakket (zes PR's in plaats van een PR per branch) (branch `claude/project-thread-krh9f8-pakketten`)
