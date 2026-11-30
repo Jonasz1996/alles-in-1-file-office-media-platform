@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.32** — Delen naar het platform: kies "Naar het platform" bij Delen in een andere app
+  (foto, pdf, …); het bestand komt in de map "Gedeeld vanaf Android".
 - **0.2.31** — Offline: hoeveel ruimte de films samen innemen, en "Alles wissen" (met een
   vraag vooraf).
 - **0.2.30** — Fouten van de speler in gewone taal (sessie verlopen, geen toegang, formaat niet

@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Platform</string>
+    <string name="share_label">Naar het platform</string>
+    <string name="share_login_first">Log eerst in in de Platform-app.</string>
+    <plurals name="share_busy">
+        <item quantity="one">%d bestand gaat naar het platform…</item>
+        <item quantity="other">%d bestanden gaan naar het platform…</item>
+    </plurals>
+    <plurals name="share_done">
+        <item quantity="one">%1$d bestand staat op het platform in „%2$s”.</item>
+        <item quantity="other">%1$d bestanden staan op het platform in „%2$s”.</item>
+    </plurals>
+    <string name="share_failed">Delen naar het platform lukte niet: %1$s</string>
     <string name="shortcut_music">Muziek</string>
     <string name="shortcut_offline">Offline</string>
     <string name="shortcut_live">Live tv</string>

@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="share_label">To the platform</string>
+    <string name="share_login_first">Sign in to the Platform app first.</string>
+    <plurals name="share_busy">
+        <item quantity="one">Sending %d file to the platform…</item>
+        <item quantity="other">Sending %d files to the platform…</item>
+    </plurals>
+    <plurals name="share_done">
+        <item quantity="one">%1$d file is on the platform in \"%2$s\".</item>
+        <item quantity="other">%1$d files are on the platform in \"%2$s\".</item>
+    </plurals>
+    <string name="share_failed">Sharing to the platform failed: %1$s</string>
     <string name="shortcut_music">Music</string>
     <string name="shortcut_offline">Offline</string>
     <string name="shortcut_live">Live TV</string>

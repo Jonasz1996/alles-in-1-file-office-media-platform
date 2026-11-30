@@ -202,3 +202,7 @@ zegt een lagere kwaliteit te kiezen.
 
 **44. opslag.** (1) Offline-pagina met minstens 2 films: "In gebruik: … (2 films)". (2) "Alles
 wissen": vraag met het aantal en de grootte. (3) Annuleren: niets weg. (4) Wissen: de lijst is leeg.
+
+**45. delen.** (1) In Galerij een foto → Delen → "Naar het platform": melding "1 bestand gaat naar
+het platform…", daarna "staat op het platform". (2) Op de website: map "Gedeeld vanaf Android" met
+de foto. (3) Drie foto's tegelijk delen: alle drie komen erbij. (4) Uitgelogd delen: "Log eerst in".
