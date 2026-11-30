@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed as listItemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -393,7 +394,23 @@ private fun duration(ms: Long?): String {
 @Composable
 fun AlbumScreen(app: PlatformApp, id: String) {
     val context = LocalContext.current
-    Loaded(id, { app.api.get("/api/v1/media/albums/$id", AlbumDetail.serializer()) }) { d, _ ->
+    val scope = rememberCoroutineScope()
+    // Zonder verbinding: het album zoals het offline staat (0.2.36)
+    Loaded(id, {
+        try {
+            app.api.get("/api/v1/media/albums/$id", AlbumDetail.serializer())
+        } catch (e: Exception) {
+            MusicOffline.album(context, id) ?: throw e
+        }
+    }) { d, _ ->
+        var offline by remember(id) { mutableStateOf(MusicOffline.isOffline(context, id)) }
+        var ready by remember(id) { mutableStateOf(MusicOffline.ready(context, d)) }
+        LaunchedEffect(id, offline) {
+            while (offline && ready < d.tracks.size) {
+                delay(3000)
+                ready = MusicOffline.ready(context, d)
+            }
+        }
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -422,6 +439,36 @@ fun AlbumScreen(app: PlatformApp, id: String) {
                                 Music.enqueue(app, context, d.tracks, d.album, next = false)
                                 android.widget.Toast.makeText(context, added, android.widget.Toast.LENGTH_SHORT).show()
                             }, enabled = d.tracks.isNotEmpty()) { Text(stringResource(R.string.music_add_end)) }
+                        }
+                        // Offline (0.2.36): het hele album op het toestel, of weer weg
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (offline) {
+                                Text(
+                                    stringResource(R.string.music_offline_ready, ready, d.tracks.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                TextButton(onClick = {
+                                    MusicOffline.delete(context, id)
+                                    offline = false
+                                    ready = 0
+                                }) { Text(stringResource(R.string.music_offline_delete)) }
+                            } else {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            MusicOffline.download(app, context, d)
+                                            offline = true
+                                            ready = MusicOffline.ready(context, d)
+                                            android.widget.Toast.makeText(context, context.getString(R.string.offline_started), android.widget.Toast.LENGTH_SHORT).show()
+                                        } catch (e: Exception) {
+                                            android.widget.Toast.makeText(context, e.message ?: e.toString(), android.widget.Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }, enabled = d.tracks.isNotEmpty()) {
+                                    Icon(Icons.Filled.Download, contentDescription = null)
+                                    Text(stringResource(R.string.music_offline))
+                                }
+                            }
                         }
                     }
                 }

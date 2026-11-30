@@ -8,22 +8,21 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Vijfde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: een album offline** (feature). Muziek downloaden voor onderweg, zoals films.
-2. **Android: zoeken over alles** (feature). Eén zoekveld op de start dat films, series en
+1. **Android: zoeken over alles** (feature). Eén zoekveld op de start dat films, series en
    muziek samen doorzoekt.
-3. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
+2. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
    release-build, met de regels voor kotlinx.serialization en Media3.
-4. **Security: SSO-code in het cluster** (security). De eenmalige app-code staat in het geheugen
+3. **Security: SSO-code in het cluster** (security). De eenmalige app-code staat in het geheugen
    van één proces; bij een failover binnen 60 s faalt de login. In de database of ondertekend.
-5. **Desktop: meldingen bij conflicten** (UX). Een melding als de synchronisatie een
+4. **Desktop: meldingen bij conflicten** (UX). Een melding als de synchronisatie een
    conflictkopie maakt, met de naam.
-6. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
+5. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
    contracttests.
-7. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
+6. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
    staat.
-8. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
+7. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
     bestanden heeft (`client_fetch` per node of op SeaweedFS), en in het runbook zetten.
-9. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
+8. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
     na het mergen weet wat samen te testen.
 
 ## Klaar
@@ -79,3 +78,4 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 - Runbook: inloggen via Authentik in de apps (branch `claude/project-thread-krh9f8-runbook-sso`)
 - Android 0.2.34: bestanden beheren, nieuwe map, hernoemen, prullenbak (branch `claude/project-thread-krh9f8-bestanden`)
 - Android 0.2.35: foto's bekijken met vegen en zoomen (branch `claude/project-thread-krh9f8-fotos`)
+- Android 0.2.36: muziek offline per album (branch `claude/project-thread-krh9f8-muziekoffline`)

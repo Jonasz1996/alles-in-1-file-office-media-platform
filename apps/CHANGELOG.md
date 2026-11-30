@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.36** — Muziek offline: knop "Offline" op een album; de nummers spelen daarna van het
+  toestel, ook zonder verbinding. De albums staan op de offline-pagina (spelen, verwijderen).
 - **0.2.35** — Foto's bekijken: een afbeelding in Bestanden opent in de app; vegen naar de
   volgende foto van de map, knijpen of dubbeltikken om te zoomen, knop om te downloaden.
 - **0.2.34** — Bestanden beheren: een nieuwe map (knop naast het pad), en lang drukken op een

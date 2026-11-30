@@ -301,4 +301,12 @@ class PureTest {
         assertFalse(org.platform.app.ui.isPhoto("application/pdf"))
         assertFalse(org.platform.app.ui.isPhoto(null))
     }
+
+    @Test
+    fun mapVanEenAlbum() {
+        val id = "0000-aaaa-1111"
+        assertEquals(id, org.platform.app.music.MusicOffline.safeId(id))
+        // Nooit een pad uit een id
+        assertEquals("etcpasswd", org.platform.app.music.MusicOffline.safeId("../etc/passwd"))
+    }
 }

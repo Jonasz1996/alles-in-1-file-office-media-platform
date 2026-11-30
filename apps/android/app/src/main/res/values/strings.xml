@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="music_offline">Offline</string>
+    <string name="music_offline_ready">Offline: %1$d van %2$d</string>
+    <string name="music_offline_delete">Van het toestel</string>
+    <string name="offline_music">Muziek</string>
+    <string name="offline_music_album">%1$s · %2$d nummers</string>
     <string name="photos_none">Geen foto\'s in deze map.</string>
     <string name="photos_failed">Deze foto lukte niet.</string>
     <string name="files_new_folder">Nieuwe map</string>
