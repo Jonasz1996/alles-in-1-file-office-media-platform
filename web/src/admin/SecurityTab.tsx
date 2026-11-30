@@ -8,6 +8,7 @@ import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { adminApi, type HttpsDetails } from "./api";
 import { httpsErrors } from "./format";
+import SecurityLogBlock from "./SecurityLogBlock";
 import { usePolling } from "./usePolling";
 
 export function SecurityTab(): JSX.Element {
@@ -15,6 +16,7 @@ export function SecurityTab(): JSX.Element {
     <>
       <TwoFactor />
       <Https />
+      <SecurityLogBlock />
     </>
   );
 }

@@ -106,6 +106,26 @@ class LoginGuard(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class SecurityEvent(Base):
+    """Het beveiligingslog (BACKLOG punt 2): wie wanneer inlogde of het probeerde, en wat aan
+    accounts, 2FA en publieke links veranderde. Bewust zonder foreign keys: een rij blijft als
+    het account weg is. Alleen via app.securitylog.record; ouder dan KEEP gaat weg."""
+
+    __tablename__ = "security_event"
+    __table_args__ = (Index("ix_security_event_at", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    kind: Mapped[str] = mapped_column(String(32))
+    # Over wie het gaat, en wie het deed (een beheerder; None = de gebruiker zelf of niemand)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    # Het e-mailadres zoals getypt (ook als er geen account bij hoort), ingekort
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
 class AccountReset(Base):
     """Logboek van de resets met `app.cli reset-account`: één rij per reset. Bewust zonder
     foreign key, zodat de rij blijft als het account later verwijderd wordt."""

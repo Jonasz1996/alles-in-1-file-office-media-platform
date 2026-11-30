@@ -51,6 +51,7 @@ from app.routers import (
     admin_media,
     admin_office,
     admin_search,
+    admin_securitylog,
     albums,
     albums_rule,
     archive,
@@ -674,6 +675,7 @@ app.include_router(client_apps.router)
 app.include_router(arr_upscale.router)
 app.include_router(arr_upscale.admin_router)
 app.include_router(arr_upscale.worker_router)
+app.include_router(admin_securitylog.router)
 app.include_router(arr_whisper.router)
 app.include_router(arr_whisper.admin_router)
 app.include_router(arr_whisper.worker_router)

@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 
-from app import errors, jobs, loginguard, resetcode, totp, userdelete
+from app import errors, jobs, loginguard, resetcode, securitylog, totp, userdelete
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media import sessions as media_sessions
@@ -591,13 +591,25 @@ async def login(
     password_ok = await check_password(user.password_hash if user else None, body.password)
     # Teller per account (app/loginguard.py): op slot telt ook het juiste wachtwoord niet, maar
     # dat hoort alleen wie het juiste wachtwoord gaf
+    ip = client_ip(request)
     if user is not None and (until := await loginguard.locked_until(session, user)):
+        await session.commit()
+        await securitylog.record(session, "login_locked", user_id=user.id, email=body.email, ip=ip)
         if password_ok:
             raise loginguard.locked_error(until)
         raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
     if user is not None and not password_ok:
-        await loginguard.failed(session, user, client_ip(request))
+        await loginguard.failed(session, user, ip)
     if user is None or not password_ok:
+        await session.commit()
+        await securitylog.record(
+            session,
+            "login_failed",
+            user_id=user.id if user is not None else None,
+            email=body.email,
+            ip=ip,
+            detail=None if user is not None else "geen account met dit adres",
+        )
         raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
     await loginguard.succeeded(session, user)
     # Een tijdelijk wachtwoord (reset-account) werkt maar even. Pas na het juiste wachtwoord
@@ -624,7 +636,13 @@ async def login(
         raise errors.fail(403, "account_disabled", ACCOUNT_DISABLED)
     # Zonder naam van de app: een label als "Firefox op Windows" voor het sessie-overzicht
     device = body.device.strip() or device_label(request.headers.get("user-agent"))
-    return await issue_tokens(session, settings, request, response, user, device, verified=verified)
+    tokens = await issue_tokens(
+        session, settings, request, response, user, device, verified=verified
+    )
+    await securitylog.record(
+        session, "login_ok", user_id=tokens.user.id, email=body.email, ip=ip, detail=device
+    )
+    return tokens
 
 
 # "Wachtwoord vergeten of kan niet inloggen?": per IP 5 verzoeken per kwartier, en hoogstens
@@ -979,6 +997,13 @@ async def change_user(
             raise email_taken() from None
     if blocked:
         log.warning("Beheerder %s heeft gebruiker %s geblokkeerd", admin_id, user_id)
+    changed = ", ".join(sorted(body.model_dump(exclude_unset=True)))
+    kind = "user_blocked" if blocked else "user_changed"
+    if body.disabled is False:
+        kind = "user_unblocked"
+    await securitylog.record(
+        session, kind, user_id=user_id, actor_id=admin_id, detail=changed or None
+    )
     return await user_out(session, user, policy)
 
 
@@ -1006,22 +1031,32 @@ async def remove_user(user_id: uuid.UUID, admin: AdminUser, session: Session) ->
         job_id = await userdelete.start(session, user.id)
         await session.commit()
     log.warning("Beheerder %s verwijdert gebruiker %s (taak %s)", admin_id, user_id, job_id)
+    await securitylog.record(session, "user_deleted", user_id=user_id, actor_id=admin_id)
     return DeleteStarted(job_id=job_id)
 
 
 @router.post("/users", tags=["beheer"], status_code=201)
 async def add_user(
     body: NewUser,
-    _: AdminUser,
+    admin: AdminUser,
     session: Session,
     settings: Annotated[Settings, Depends(get_settings)],
     policy: Policy,
 ) -> UserOut:
     quota = settings.default_quota_bytes if body.quota_bytes is None else body.quota_bytes
+    admin_id = admin.id
     user = await create_user(
         session, body.email, body.display_name, body.password, body.role, quota
     )
     await session.commit()
+    await securitylog.record(
+        session,
+        "user_created",
+        user_id=user.id,
+        actor_id=admin_id,
+        email=body.email,
+        detail=f"rol {body.role}",
+    )
     return await user_out(session, user, policy)
 
 
@@ -1056,6 +1091,7 @@ async def totp_enable(
     codes = await new_recovery_codes(session, user)
     await revoke_other_logins(session, user.id, family)
     await session.commit()
+    await securitylog.record(session, "totp_on", user_id=user.id, ip=client_ip(request))
     return RecoveryCodes(recovery_codes=codes)
 
 
@@ -1088,6 +1124,7 @@ async def totp_disable(
     if not await second_factor(session, user, request, body.code, body.password):
         raise errors.fail(400, "bad_password_or_code", "Wachtwoord of code klopt niet")
     await reset_totp(session, user, family)
+    await securitylog.record(session, "totp_off", user_id=user.id, ip=client_ip(request))
 
 
 async def reset_totp(session: AsyncSession, user: User, keep: uuid.UUID | None) -> None:
@@ -1113,14 +1150,16 @@ async def reset_totp(session: AsyncSession, user: User, keep: uuid.UUID | None) 
 
 @router.delete("/users/{user_id}/2fa", tags=["beheer"], status_code=204)
 async def admin_reset_totp(
-    user_id: uuid.UUID, _: AdminUser, family: TokenFamily, session: Session
+    user_id: uuid.UUID, admin: AdminUser, family: TokenFamily, session: Session
 ) -> None:
     """Voor wie de telefoon en de herstelcodes kwijt is: de beheerder zet 2FA uit. Dat heft
     ook een blokkade op en trekt de logins van die gebruiker in."""
     user = await session.get(User, user_id)
     if user is None:
         raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
+    admin_id = admin.id
     await reset_totp(session, user, family)
+    await securitylog.record(session, "totp_reset_by_admin", user_id=user_id, actor_id=admin_id)
 
 
 # --- Account: wachtwoord wijzigen en sessies per apparaat ---
@@ -1300,6 +1339,7 @@ async def change_password(
     await revoke_other_logins(session, user.id, family)
     await session.commit()
     log.info("Gebruiker %s heeft het wachtwoord gewijzigd vanaf %s", user.id, client_ip(request))
+    await securitylog.record(session, "password_changed", user_id=user.id, ip=client_ip(request))
 
 
 @router.put("/users/{user_id}/password", tags=["beheer"], status_code=204)
@@ -1341,4 +1381,7 @@ async def admin_set_password(
         admin_id,
         user_id,
         client_ip(request),
+    )
+    await securitylog.record(
+        session, "password_set_by_admin", user_id=user_id, actor_id=admin_id, ip=client_ip(request)
     )

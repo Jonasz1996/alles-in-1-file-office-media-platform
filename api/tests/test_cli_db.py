@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0026"
+HEAD = "0027"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -122,12 +122,12 @@ def test_welke_revisies_een_downgrade_weghaalt():
     """Alleen een downgrade die 0010 weghaalt, raakt zoeken en foto's (fase 6, §3.1); 0011 de
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
-    chain = ["0026", "0025", "0024", "0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013"]
+    chain = ["0027", "0026", "0025", "0024", "0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013"]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0025", 1), ("0024", 2), ("0023", 3), ("0022", 4), ("0021", 5),
-                      ("0020", 6), ("0019", 7), ("0018", 8), ("0016", 9), ("0014", 10),
-                      ("0013", 11), ("0012", 12), ("0011", 13), ("0010", 14), ("0009", 15),
-                      ("0007", 17)]:  # fmt: skip
+    for target, n in [("0026", 1), ("0025", 2), ("0024", 3), ("0023", 4), ("0022", 5),
+                      ("0021", 6), ("0020", 7), ("0019", 8), ("0018", 9), ("0016", 10),
+                      ("0014", 11), ("0013", 12), ("0012", 13), ("0011", 14), ("0010", 15),
+                      ("0009", 16), ("0007", 18)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -148,6 +148,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0025"]) == []
     # 0026 (de teller van foute wachtwoorden) ook niet: daarna staan alle tellers op nul
     assert cli.lost_lines(["0026", "0025"]) == []
+    # 0027 (het beveiligingslog) ook niet: alleen het log gaat weg, de accounts blijven
+    assert cli.lost_lines(["0027", "0026"]) == []
     assert cli.SPORT_REVISION == "0021"
     assert cli.RESET_REVISION == "0018"
     assert cli.ARR_REVISION == "0016"
