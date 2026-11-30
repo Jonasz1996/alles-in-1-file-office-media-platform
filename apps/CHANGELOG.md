@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.11** — Posters laden sneller: ze blijven in een vaste cache (250 MB) en worden niet
+  opnieuw gehaald als het platform een nieuw ondertekend adres geeft.
 - **0.2.10** — Android TV: de app staat in de tv-launcher (met banner) en is met de
   afstandsbediening te gebruiken; wat de focus heeft, krijgt een rand.
 - **0.2.9** — Ondertitels: grootte (klein tot heel groot) en een donker vlak kiezen in de

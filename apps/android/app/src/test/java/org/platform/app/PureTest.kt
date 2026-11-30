@@ -12,6 +12,7 @@ import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
 import org.platform.app.music.nextRepeat
+import org.platform.app.ui.imageKey
 import org.platform.app.ui.insecureServer
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
@@ -114,5 +115,17 @@ class PureTest {
         assertEquals(all, nextRepeat(off))
         assertEquals(one, nextRepeat(all))
         assertEquals(off, nextRepeat(one))
+    }
+
+    @Test
+    fun posterSleutelZonderHandtekening() {
+        // exp en sig wisselen, het plaatje (sha in het pad) niet: dezelfde sleutel
+        val a = "https://p.example/api/v1/media/art/ab12/w512.webp?exp=100&sig=xyz"
+        val b = "https://p.example/api/v1/media/art/ab12/w512.webp?exp=200&sig=klm"
+        assertEquals(imageKey(a), imageKey(b))
+        assertEquals("https://p.example/api/v1/media/art/ab12/w512.webp", imageKey(a))
+        // v (PDF-generatie) hoort bij de inhoud en blijft
+        assertEquals("/api/v1/previews/ab/256.webp?v=3", imageKey("/api/v1/previews/ab/256.webp?exp=1&v=3&sig=s"))
+        assertEquals("/zonder/query.png", imageKey("/zonder/query.png"))
     }
 }

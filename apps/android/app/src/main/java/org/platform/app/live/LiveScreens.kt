@@ -56,10 +56,11 @@ import org.platform.app.R
 import org.platform.app.api.Api
 import org.platform.app.api.LiveChannel
 import org.platform.app.api.LiveChannels
+import org.platform.app.ui.Loaded
 import org.platform.app.ui.Pip
 import org.platform.app.ui.PipVideo
-import org.platform.app.ui.Loaded
 import org.platform.app.ui.errorText
+import org.platform.app.ui.imageRequest
 
 /**
  * Live tv (IPTV): de kanalen met wat er nu op is, zoeken en alleen favorieten. Een kanaal
@@ -106,7 +107,7 @@ fun LiveScreen(app: PlatformApp, open: (String) -> Unit) {
                             Box(Modifier.width(56.dp).height(36.dp)) {
                                 c.logo?.let {
                                     AsyncImage(
-                                        model = app.api.url(it),
+                                        model = imageRequest(LocalContext.current, app.api.url(it)),
                                         contentDescription = null,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize(),

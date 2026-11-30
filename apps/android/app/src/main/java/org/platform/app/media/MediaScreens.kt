@@ -62,6 +62,7 @@ import org.platform.app.api.CardPage
 import org.platform.app.api.MediaHome
 import org.platform.app.api.ShowDetail
 import org.platform.app.ui.Loaded
+import org.platform.app.ui.imageRequest
 import org.platform.app.ui.tvFocus
 
 /** Waar een kaart heen gaat: een serie naar haar pagina, de rest meteen afspelen. */
@@ -88,7 +89,7 @@ fun Poster(app: PlatformApp, card: Card, modifier: Modifier = Modifier, onClick:
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxSize()) {}
             card.poster?.let {
                 AsyncImage(
-                    model = app.api.url(it),
+                    model = imageRequest(LocalContext.current, app.api.url(it)),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

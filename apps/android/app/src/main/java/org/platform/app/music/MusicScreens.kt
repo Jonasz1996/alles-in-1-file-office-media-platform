@@ -77,6 +77,7 @@ import org.platform.app.api.Api
 import org.platform.app.api.MediaHome
 import org.platform.app.api.MusicTrack
 import org.platform.app.ui.Loaded
+import org.platform.app.ui.imageRequest
 import org.platform.app.ui.tvFocus
 
 /** De verbinding met MusicService (één per app). */
@@ -314,7 +315,7 @@ private fun Cover(app: PlatformApp, cover: String?, modifier: Modifier) {
     Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp))) {
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxSize()) {}
         cover?.let {
-            AsyncImage(model = app.api.url(it), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = imageRequest(LocalContext.current, app.api.url(it)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
 }
