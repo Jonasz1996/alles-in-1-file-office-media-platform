@@ -47,12 +47,13 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
-from app import ical, subscriptions
+from app import ical, notify, subscriptions
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
-from app.models import DavCollection, DavObject
+from app.models import DavCollection, DavObject, DavShare, Group, GroupMember, User
 from app.routers import caldav
 from app.security import CurrentUser
 
@@ -73,6 +74,10 @@ class CollectionOut(BaseModel):
     source_url: str | None = None
     refreshed_at: datetime | None = None
     refresh_error: str | None = None
+    # Agenda's delen (BACKLOG punt 14): owner, write of read (een abonnement: read), en van
+    # wie de agenda is als hij gedeeld is
+    permission: str = "owner"
+    owner_name: str | None = None
 
 
 class Overview(BaseModel):
@@ -106,8 +111,17 @@ class ContactOut(BaseModel):
     org: str | None
 
 
+async def _calendars(session, user) -> dict[uuid.UUID, DavCollection]:
+    """Eigen en gedeelde agenda's (BACKLOG punt 14), op id."""
+    own = await caldav.collections(session, user, "calendar")
+    return {c.id: c for c in [*own, *await caldav.shared_with(session, user, "calendar")]}
+
+
 async def _collections(session, user, kind: str) -> list[CollectionOut]:
-    rows = await caldav.collections(session, user, kind)
+    rows = [
+        *await caldav.collections(session, user, kind),
+        *await caldav.shared_with(session, user, kind),
+    ]
     return [
         CollectionOut(
             id=c.id,
@@ -118,6 +132,8 @@ async def _collections(session, user, kind: str) -> list[CollectionOut]:
             source_url=c.source_url,
             refreshed_at=c.refreshed_at,
             refresh_error=c.refresh_error,
+            permission=caldav.access_of(c),
+            owner_name=caldav.owner_name_of(c),
         )
         for c in rows
     ]
@@ -150,13 +166,11 @@ async def events(
         raise fail(422, "invalid_input", "Geef begin en einde met tijdzone", field="start")
     if end <= start or end - start > MAX_SPAN:
         raise fail(422, "invalid_input", "Kies een periode van hoogstens 62 dagen", field="end")
-    await caldav.collections(session, user, "calendar")
+    ids = list(await _calendars(session, user))
     rows = await session.scalars(
         select(DavObject)
-        .join(DavCollection, DavCollection.id == DavObject.collection_id)
         .where(
-            DavCollection.owner_id == user.id,
-            DavCollection.kind == "calendar",
+            DavObject.collection_id.in_(ids),
             DavObject.deleted.is_(False),
             DavObject.starts_at.is_not(None),
             DavObject.starts_at < end,
@@ -276,34 +290,38 @@ def _detail(o: DavObject, read_only: bool = False) -> EventDetail:
 
 
 async def _own_event(session, user, event_id: uuid.UUID) -> tuple[DavCollection, DavObject]:
-    row = (
-        await session.execute(
-            select(DavCollection, DavObject)
-            .join(DavObject, DavObject.collection_id == DavCollection.id)
-            .where(
-                DavObject.id == event_id,
-                DavObject.deleted.is_(False),
-                DavCollection.owner_id == user.id,
-                DavCollection.kind == "calendar",
-            )
+    """Een afspraak in een eigen of gedeelde agenda; schrijven in een agenda die je alleen mag
+    lezen, weigert caldav.store_object."""
+    calendars = await _calendars(session, user)
+    o = await session.scalar(
+        select(DavObject).where(
+            DavObject.id == event_id,
+            DavObject.deleted.is_(False),
+            DavObject.collection_id.in_(list(calendars)),
         )
-    ).first()
-    if row is None:
+    )
+    if o is None:
         raise fail(404, "not_found", "Die afspraak bestaat niet")
-    return row[0], row[1]
+    return calendars[o.collection_id], o
 
 
 async def _own_calendar(session, user, calendar_id: uuid.UUID) -> DavCollection:
-    await caldav.collections(session, user, "calendar")
-    c = await session.get(DavCollection, calendar_id)
-    if c is None or c.owner_id != user.id or c.kind != "calendar":
-        raise fail(404, "not_found", "Die agenda bestaat niet")
-    if c.source_url:
-        raise fail(422, "agenda_read_only", caldav.SUBSCRIPTION, field="calendar_id")
+    c = await _own_calendar_any(session, user, calendar_id)
     if "VEVENT" not in c.components.split(","):
         raise fail(
             422, "invalid_input", "In deze agenda passen geen afspraken", field="calendar_id"
         )
+    return c
+
+
+async def _own_calendar_any(session, user, calendar_id: uuid.UUID) -> DavCollection:
+    """Een agenda waarin je mag schrijven (eigen, of gedeeld om te bewerken)."""
+    c = (await _calendars(session, user)).get(calendar_id)
+    if c is None:
+        raise fail(404, "not_found", "Die agenda bestaat niet")
+    if caldav.access_of(c) == "read":
+        message = caldav.SUBSCRIPTION if c.source_url else caldav.SHARED_READ
+        raise fail(422, "agenda_read_only", message, field="calendar_id")
     return c
 
 
@@ -315,8 +333,8 @@ def _check_times(body: EventIn) -> None:
 
 
 def _dav_fail(exc: caldav.DavError):
-    if exc.status == 403 and exc.message == caldav.SUBSCRIPTION:
-        return fail(422, "agenda_read_only", caldav.SUBSCRIPTION)
+    if exc.status == 403 and exc.message in (caldav.SUBSCRIPTION, caldav.SHARED_READ):
+        return fail(422, "agenda_read_only", exc.message)
     if exc.status == 412:
         return fail(409, "agenda_changed", "De afspraak is intussen gewijzigd; laad opnieuw")
     if exc.status == 404:
@@ -327,7 +345,7 @@ def _dav_fail(exc: caldav.DavError):
 @router.get("/events/{event_id}", response_model=EventDetail)
 async def event(event_id: uuid.UUID, user: CurrentUser, session: Session) -> EventDetail:
     c, o = await _own_event(session, user, event_id)
-    return _detail(o, bool(c.source_url))
+    return _detail(o, caldav.access_of(c) == "read")
 
 
 @router.post("/events", status_code=201, response_model=EventDetail)
@@ -664,7 +682,7 @@ def _task(o: DavObject, settings: Settings) -> TaskOut | None:
 
 @router.get("/tasks", response_model=list[TaskOut])
 async def tasks(user: CurrentUser, session: Session, settings: Config) -> list[TaskOut]:
-    own = [c.id for c in await caldav.collections(session, user, "calendar")]
+    own = list(await _calendars(session, user))
     rows = (
         await session.scalars(
             select(DavObject)
@@ -683,21 +701,18 @@ async def tasks(user: CurrentUser, session: Session, settings: Config) -> list[T
 
 
 async def _own_task(session, user, task_id: uuid.UUID) -> tuple[DavCollection, DavObject]:
-    row = (
-        await session.execute(
-            select(DavCollection, DavObject)
-            .join(DavObject, DavObject.collection_id == DavCollection.id)
-            .where(
-                DavObject.id == task_id,
-                DavObject.deleted.is_(False),
-                DavObject.component == "VTODO",
-                DavCollection.owner_id == user.id,
-            )
+    calendars = await _calendars(session, user)
+    o = await session.scalar(
+        select(DavObject).where(
+            DavObject.id == task_id,
+            DavObject.deleted.is_(False),
+            DavObject.component == "VTODO",
+            DavObject.collection_id.in_(list(calendars)),
         )
-    ).first()
-    if row is None:
+    )
+    if o is None:
         raise fail(404, "not_found", "Die taak bestaat niet")
-    return row[0], row[1]
+    return calendars[o.collection_id], o
 
 
 @router.post("/tasks", status_code=201, response_model=TaskOut)
@@ -707,10 +722,7 @@ async def create_task(
     summary = " ".join(body.summary.split())
     if not summary:
         raise fail(422, "invalid_input", "Geef een titel", field="summary")
-    await caldav.collections(session, user, "calendar")
-    c = await session.get(DavCollection, body.calendar_id)
-    if c is None or c.owner_id != user.id or c.kind != "calendar":
-        raise fail(404, "not_found", "Die agenda bestaat niet")
+    c = await _own_calendar_any(session, user, body.calendar_id)
     if "VTODO" not in c.components.split(","):
         raise fail(422, "invalid_input", "In deze agenda passen geen taken", field="calendar_id")
     uid = str(uuid.uuid4())
@@ -857,4 +869,129 @@ async def unsubscribe(collection_id: uuid.UUID, user: CurrentUser, session: Sess
     if not c.source_url:
         raise fail(422, "agenda_read_only", "Alleen een abonnement kan hier weg")
     await session.delete(c)
+    await session.commit()
+
+
+# --- Agenda's delen (BACKLOG punt 14) -----------------------------------------------------------
+
+
+class CalendarShareIn(BaseModel):
+    user_id: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
+    permission: Literal["read", "write"] = "read"
+
+
+class CalendarShareOut(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID | None
+    group_id: uuid.UUID | None
+    name: str
+    permission: str
+
+
+async def _own_plain_calendar(session, user, calendar_id: uuid.UUID) -> DavCollection:
+    c = await _own_collection(session, user, calendar_id)
+    if c.kind != "calendar":
+        raise fail(422, "invalid_input", "Alleen een agenda kan gedeeld worden")
+    return c
+
+
+async def _shares_out(session, c: DavCollection) -> list[CalendarShareOut]:
+    rows = (
+        await session.execute(
+            select(DavShare, User.display_name, Group.name)
+            .outerjoin(User, User.id == DavShare.grantee_id)
+            .outerjoin(Group, Group.id == DavShare.group_id)
+            .where(DavShare.collection_id == c.id)
+            .order_by(DavShare.created_at)
+        )
+    ).all()
+    return [
+        CalendarShareOut(
+            id=sh.id,
+            user_id=sh.grantee_id,
+            group_id=sh.group_id,
+            name=user_name or group_name or "",
+            permission=sh.permission,
+        )
+        for sh, user_name, group_name in rows
+    ]
+
+
+@router.get("/collections/{collection_id}/shares", response_model=list[CalendarShareOut])
+async def calendar_shares(
+    collection_id: uuid.UUID, user: CurrentUser, session: Session
+) -> list[CalendarShareOut]:
+    c = await _own_plain_calendar(session, user, collection_id)
+    return await _shares_out(session, c)
+
+
+@router.post(
+    "/collections/{collection_id}/shares", status_code=201, response_model=list[CalendarShareOut]
+)
+async def share_calendar(
+    collection_id: uuid.UUID, body: CalendarShareIn, user: CurrentUser, session: Session
+) -> list[CalendarShareOut]:
+    """Delen met één gebruiker of groep, om te lezen of te bewerken. Bestaat de deling al, dan
+    krijgt ze het nieuwe recht. Een abonnement deel je altijd om te lezen. Geeft alle
+    delingen van de agenda. De ander krijgt een melding."""
+    c = await _own_plain_calendar(session, user, collection_id)
+    if (body.user_id is None) == (body.group_id is None):
+        raise fail(422, "invalid_input", "Kies één gebruiker of één groep", field="user_id")
+    if body.user_id == user.id:
+        raise fail(422, "self", "Met jezelf delen hoeft niet: het is al van jou")
+    if body.user_id is not None and await session.get(User, body.user_id) is None:
+        raise fail(404, "user_not_found", "Gebruiker niet gevonden")
+    if body.group_id is not None and await session.get(Group, body.group_id) is None:
+        raise fail(404, "group_not_found", "Groep niet gevonden")
+    permission = "read" if c.source_url else body.permission
+    target = (
+        DavShare.grantee_id == body.user_id
+        if body.user_id is not None
+        else DavShare.group_id == body.group_id
+    )
+    share = await session.scalar(select(DavShare).where(DavShare.collection_id == c.id, target))
+    new = share is None
+    if share is None:
+        share = DavShare(
+            collection_id=c.id,
+            grantee_id=body.user_id,
+            group_id=body.group_id,
+            permission=permission,
+        )
+        session.add(share)
+    share.permission = permission
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise fail(409, "already_shared", "Al gedeeld met deze persoon of groep") from None
+    if new:
+        if body.user_id is not None:
+            receivers = [body.user_id]
+        else:
+            receivers = list(
+                await session.scalars(
+                    select(GroupMember.user_id).where(GroupMember.group_id == body.group_id)
+                )
+            )
+        await notify.add(
+            session,
+            [r for r in receivers if r != user.id],
+            "share",
+            {"name": c.name, "kind": "calendar", "by": user.display_name},
+            "/agenda",
+        )
+    return await _shares_out(session, c)
+
+
+@router.delete("/shares/{share_id}", status_code=204)
+async def unshare_calendar(share_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
+    """De eigenaar stopt een deling, of wie de agenda kreeg, verlaat hem (alleen een deling
+    met hemzelf; een groep verlaat je niet zo)."""
+    share = await session.get(DavShare, share_id)
+    c = await session.get(DavCollection, share.collection_id) if share else None
+    if share is None or c is None or (c.owner_id != user.id and share.grantee_id != user.id):
+        raise fail(404, "not_found", "Die deling bestaat niet")
+    await session.delete(share)
     await session.commit()

@@ -81,6 +81,8 @@ NIEUW = {
     "activity": 3,
     # Opmerkingen (0033): de wandeling schrijft er geen
     "comment": 0,
+    # Agenda's delen (0035): de wandeling deelt er geen
+    "dav_share": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)

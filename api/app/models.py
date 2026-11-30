@@ -251,6 +251,35 @@ class DavCollection(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class DavShare(Base):
+    """Een agenda gedeeld met een gebruiker of een groep (BACKLOG punt 14), om te lezen (read)
+    of ook te wijzigen (write). In CalDAV staat hij bij de ander als gedeeld-<id>; weg met de
+    agenda, de gebruiker of de groep."""
+
+    __tablename__ = "dav_share"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "grantee_id", name="uq_dav_share_user"),
+        UniqueConstraint("collection_id", "group_id", name="uq_dav_share_group"),
+        CheckConstraint("permission IN ('read', 'write')", name="ck_dav_share_permission"),
+        CheckConstraint(
+            "(grantee_id IS NULL) <> (group_id IS NULL)", name="ck_dav_share_one_target"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("dav_collection.id", ondelete="CASCADE"), index=True
+    )
+    grantee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_group.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    permission: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class DavObject(Base):
     """Eén afspraak, taak (iCalendar) of contact (vCard) in een DavCollection, als tekst zoals
     de client hem stuurde. deleted: een grafsteen voor sync-collection (de client hoort dat hij

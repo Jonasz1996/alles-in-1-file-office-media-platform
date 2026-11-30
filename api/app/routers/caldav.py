@@ -34,14 +34,14 @@ from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import ical
 from app.config import Settings, get_settings
 from app.db import Session
-from app.models import DavCollection, DavObject, User
+from app.models import DavCollection, DavObject, DavShare, GroupMember, User
 from app.nc.auth import app_password_user, matches
 
 router = APIRouter(include_in_schema=False)
@@ -293,6 +293,68 @@ READ_ONLY = "<d:privilege><d:read/></d:privilege>"
 SUBSCRIPTION = "Dit is een abonnement: alleen lezen"
 
 
+# Een gedeelde agenda (BACKLOG punt 14) staat bij de ander als gedeeld-<id>
+SHARED = "gedeeld-"
+SHARED_READ = "Je mag deze agenda alleen lezen"
+
+
+def view_slug(c: DavCollection) -> str:
+    """Het laatste deel van het adres zoals deze gebruiker de agenda ziet."""
+    view = getattr(c, "_view", None)
+    return view[0] if view else c.slug
+
+
+def access_of(c: DavCollection) -> str:
+    """owner, write of read: wat deze gebruiker met de agenda mag (een abonnement: read)."""
+    view = getattr(c, "_view", None)
+    if c.source_url:
+        return "read"
+    return view[1] if view else "owner"
+
+
+def owner_name_of(c: DavCollection) -> str | None:
+    view = getattr(c, "_view", None)
+    return view[2] if view else None
+
+
+async def shared_with(session: AsyncSession, user: User, kind: str) -> list[DavCollection]:
+    """De agenda's die anderen met deze gebruiker (of een groep van hem) deelden; het hoogste
+    recht telt. Adresboeken worden niet gedeeld."""
+    if kind != "calendar":
+        return []
+    rows = (
+        await session.execute(
+            select(DavCollection, DavShare.permission, User.display_name)
+            .join(DavShare, DavShare.collection_id == DavCollection.id)
+            .join(User, User.id == DavCollection.owner_id)
+            .outerjoin(GroupMember, GroupMember.group_id == DavShare.group_id)
+            .where(
+                DavCollection.kind == "calendar",
+                DavCollection.owner_id != user.id,
+                or_(DavShare.grantee_id == user.id, GroupMember.user_id == user.id),
+            )
+        )
+    ).all()
+    best: dict[uuid.UUID, DavCollection] = {}
+    for c, permission, owner in rows:
+        current = getattr(c, "_view", None) if c.id in best else None
+        if current is None or permission == "write":
+            c._view = (f"{SHARED}{c.id.hex}", permission, owner)  # type: ignore[attr-defined]
+        best[c.id] = c
+    return sorted(best.values(), key=lambda c: (c.name.lower(), c.id))
+
+
+async def shared_one(
+    session: AsyncSession, user: User, kind: str, slug: str
+) -> DavCollection | None:
+    if not slug.startswith(SHARED):
+        return None
+    for c in await shared_with(session, user, kind):
+        if view_slug(c) == slug:
+            return c
+    return None
+
+
 def object_name(uid: str, ext: str) -> str:
     """De bestandsnaam van een nieuw item met dit UID (importeren, abonnementen)."""
     return f"{re.sub(r'[^A-Za-z0-9_.-]', '-', uid)[:200]}.{ext}"
@@ -310,13 +372,14 @@ def home_props(user: User, login: str, kind: str) -> dict[tuple[str, str], str]:
 
 def collection_props(c: DavCollection, login: str) -> dict[tuple[str, str], str]:
     owner = f"<d:href>{escape(principal(login))}</d:href>"
+    shared_by = owner_name_of(c)
     props: dict[tuple[str, str], str] = {
-        (D, "displayname"): escape(c.name),
+        (D, "displayname"): escape(f"{c.name} ({shared_by})" if shared_by else c.name),
         (CS, "getctag"): escape(ctag(c)),
         (D, "sync-token"): escape(sync_token(c)),
         (D, "owner"): owner,
         (D, "current-user-principal"): owner,
-        (D, "current-user-privilege-set"): READ_ONLY if c.source_url else PRIVILEGES,
+        (D, "current-user-privilege-set"): READ_ONLY if access_of(c) == "read" else PRIVILEGES,
         (D, "supported-report-set"): "".join(
             f"<d:supported-report><d:report><{r}/></d:report></d:supported-report>"
             for r in (
@@ -367,9 +430,10 @@ async def propfind_home(
     found, missing = pick(home_props(user, login, kind), wanted)
     out = [response(base(kind, login), found, missing)]
     if depth != "0":
-        for c in await collections(session, user, kind):
+        own = await collections(session, user, kind)
+        for c in [*own, *await shared_with(session, user, kind)]:
             f, m = pick(collection_props(c, login), wanted)
-            out.append(response(f"{base(kind, login)}{quote(c.slug)}/", f, m))
+            out.append(response(f"{base(kind, login)}{quote(view_slug(c))}/", f, m))
     return multistatus(out)
 
 
@@ -378,7 +442,7 @@ async def propfind_collection(
 ) -> Response:
     wanted = wanted_props(await read_xml(request))
     depth = request.headers.get("depth", "1")
-    href = f"{base(c.kind, login)}{quote(c.slug)}/"
+    href = f"{base(c.kind, login)}{quote(view_slug(c))}/"
     found, missing = pick(collection_props(c, login), wanted)
     out = [response(href, found, missing)]
     if depth != "0":
@@ -419,7 +483,7 @@ async def report(request: Request, session: AsyncSession, c: DavCollection, logi
     if root is None:
         raise DavError(400, "REPORT zonder inhoud")
     ns, name = tag(root)
-    href = f"{base(c.kind, login)}{quote(c.slug)}/"
+    href = f"{base(c.kind, login)}{quote(view_slug(c))}/"
     wanted = wanted_props(root)
     out: list[str] = []
     if name in ("calendar-multiget", "addressbook-multiget"):
@@ -538,8 +602,8 @@ async def store_object(
     """Bewaart een agenda-item of contact (PUT, en de web-app via routers/agenda.py) en commit.
     Geeft (nieuw, etag); DavError als het niet mag. sync: het verversen van een abonnement
     (app.subscriptions); anders is een abonnement alleen lezen."""
-    if c.source_url and not sync:
-        raise DavError(403, SUBSCRIPTION, "d:need-privileges")
+    if access_of(c) == "read" and not sync:
+        raise DavError(403, SUBSCRIPTION if c.source_url else SHARED_READ, "d:need-privileges")
     if not ical.looks_like(data, c.kind):
         pre = "c:valid-calendar-data" if c.kind == "calendar" else "card:valid-address-data"
         raise DavError(415, "Dat is geen agenda-item of contact", pre)
@@ -607,8 +671,8 @@ async def remove_object(
     sync: bool = False,
 ) -> None:
     """Verwijdert een item (DELETE, en de web-app) als grafsteen, en commit."""
-    if c.source_url and not sync:
-        raise DavError(403, SUBSCRIPTION, "d:need-privileges")
+    if access_of(c) == "read" and not sync:
+        raise DavError(403, SUBSCRIPTION if c.source_url else SHARED_READ, "d:need-privileges")
     o = await live_object(session, c, name)
     if o is None:
         raise DavError(404, "Niet gevonden")
@@ -662,7 +726,7 @@ def apply_props(c: DavCollection, props: dict[tuple[str, str], str]) -> list[tup
 async def make_collection(
     request: Request, session: AsyncSession, user: User, kind: str, slug: str
 ) -> Response:
-    if not SLUG.fullmatch(slug):
+    if not SLUG.fullmatch(slug) or slug.startswith(SHARED):
         raise DavError(400, "Ongeldige naam voor een agenda of adresboek")
     props = props_to_set(await read_xml(request))
     if request.method == "MKCOL":
@@ -699,7 +763,7 @@ async def proppatch(
     await session.commit()
     found = {k: "" for k in done}
     missing = [k for k in props if k not in done]
-    href = f"{base(c.kind, login)}{quote(c.slug)}/"
+    href = f"{base(c.kind, login)}{quote(view_slug(c))}/"
     out = f"<d:response><d:href>{escape(href)}</d:href>"
     if found:
         out += (
@@ -733,9 +797,14 @@ async def dispatch(
     slug = rest[0]
     if len(rest) == 1 and method in ("MKCALENDAR", "MKCOL"):
         return await make_collection(request, session, user, kind, slug)
-    c = await collection(session, user, kind, slug)
+    c = await collection(session, user, kind, slug) or await shared_one(session, user, kind, slug)
     if c is None:
         raise DavError(404, "Die agenda of dat adresboek bestaat niet")
+    if len(rest) == 1 and method in ("PROPPATCH", "DELETE") and access_of(c) != "owner":
+        # Een gedeelde agenda hernoemen of weghalen doet de eigenaar (de ander kan hem in de
+        # web-app verlaten); een abonnement opzeggen mag wel
+        if not (c.source_url and c.owner_id == user.id):
+            raise DavError(403, "Dat doet de eigenaar van de agenda", "d:need-privileges")
     if len(rest) == 1:
         if method == "PROPFIND":
             return await propfind_collection(request, session, c, login)
@@ -774,7 +843,9 @@ async def dispatch(
         if o is None:
             raise DavError(404, "Niet gevonden")
         f, m = pick(object_props(o, kind), wanted_props(await read_xml(request)))
-        return multistatus([response(f"{base(kind, login)}{quote(c.slug)}/{quote(o.name)}", f, m)])
+        return multistatus(
+            [response(f"{base(kind, login)}{quote(view_slug(c))}/{quote(o.name)}", f, m)]
+        )
     raise DavError(405, "Kan niet")
 
 
