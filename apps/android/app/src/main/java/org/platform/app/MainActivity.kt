@@ -53,6 +53,7 @@ import org.platform.app.ui.PhotoScreen
 import org.platform.app.ui.Pip
 import org.platform.app.ui.ServerScreen
 import org.platform.app.ui.UpdateCheck
+import org.platform.app.ui.ViewerScreen
 
 // AppCompatActivity (een FragmentActivity): de cast-knop opent zijn keuzevenster als fragment
 class MainActivity : AppCompatActivity() {
@@ -214,6 +215,14 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
             composable("files") { FilesScreen(app, null, open = { nav.navigate(it) }) }
             composable("files/{id}") { e ->
                 FilesScreen(app, e.arguments?.getString("id"), open = { nav.navigate(it) })
+            }
+            composable("view/{kind}/{node}/{name}") { e ->
+                ViewerScreen(
+                    app,
+                    e.arguments?.getString("kind").orEmpty(),
+                    e.arguments?.getString("node").orEmpty(),
+                    e.arguments?.getString("name").orEmpty(),
+                )
             }
             composable("photo/{folder}/{node}") { e ->
                 PhotoScreen(app, e.arguments?.getString("folder").orEmpty(), e.arguments?.getString("node").orEmpty())

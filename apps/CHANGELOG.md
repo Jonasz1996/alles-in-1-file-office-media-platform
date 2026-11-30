@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.39** — Bestanden: een pdf of tekstbestand (txt, md, csv, json, …) opent in de app in
+  plaats van te downloaden.
 - **0.2.38** — Bestanden: een grote map opent meteen; de bestanden komen per 200 bij het
   scrollen.
 - **0.2.37** — Zoeken over alles: het vergrootglas op de start zoekt in alle bibliotheken

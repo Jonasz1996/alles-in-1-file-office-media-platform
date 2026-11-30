@@ -65,6 +65,7 @@ installeer het installatiebestand uit de release `clients`.
 | 55 | webosupdate | webOS 1.0.1 | melding bij een nieuwere tv-app (+ server `/apps/versions`) |
 | 56 | appscluster | server | `/apps` na een failover |
 | 57 | paginas | Android 0.2.38 | grote mappen in pagina's |
+| 58 | bekijken | Android 0.2.39 | pdf en tekst in de app |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -287,3 +288,6 @@ nieuwe node toont `/apps` wat al binnen was. (2) Nog eens **Nu ophalen**: de res
 
 **57. paginas.** (1) Bestanden → een map met meer dan 200 bestanden (bv. Camera-uploads): ze opent
 meteen. (2) Naar beneden scrollen: de lijst loopt door tot het laatste bestand, zonder dubbele.
+
+**58. bekijken.** (1) Bestanden → tik op een pdf: de pagina's onder elkaar, scrollen gaat vlot. (2)
+Tik op een .txt of .md: de tekst, te selecteren. (3) Een .docx: wordt gedownload zoals vroeger.

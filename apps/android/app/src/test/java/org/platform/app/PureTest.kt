@@ -317,4 +317,17 @@ class PureTest {
         assertEquals("/api/v1/media/libraries/f1/items?limit=20&q=de+nacht", org.platform.app.media.searchPath(films, "de nacht"))
         assertEquals("/api/v1/media/libraries/m1/albums?q=AC%2FDC", org.platform.app.media.searchPath(muziek, "AC/DC"))
     }
+
+    @Test
+    fun bekijkenInDeApp() {
+        val v = { mime: String?, name: String, size: Long -> org.platform.app.ui.viewKind(mime, name, size) }
+        assertEquals("pdf", v("application/pdf", "factuur.pdf", 3_000_000))
+        assertEquals("pdf", v(null, "scan.PDF", 10))
+        assertEquals(null, v("application/pdf", "groot.pdf", 200L * 1024 * 1024))
+        assertEquals("text", v("text/plain", "notitie.txt", 100))
+        assertEquals("text", v("application/octet-stream", "config.yml", 100))
+        assertEquals("text", v("application/json", "data", 100))
+        assertEquals(null, v("text/plain", "enorm.log", 3L * 1024 * 1024))
+        assertEquals(null, v("image/jpeg", "foto.jpg", 100))
+    }
 }
