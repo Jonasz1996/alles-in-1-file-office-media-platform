@@ -46,6 +46,7 @@ from app.office.state import OfficeState
 from app.routers import (
     admin,
     admin_arr,
+    admin_indexers,
     admin_iptv,
     admin_media,
     admin_office,
@@ -103,6 +104,7 @@ from app.routers import (
     stream_audio,
     stream_file,
     tools,
+    torrents,
     trash,
     uploads,
     viewer,
@@ -667,6 +669,8 @@ app.include_router(arr_wanted.router)
 app.include_router(arr_requests.router)
 app.include_router(arr_requests.admin_router)
 app.include_router(arr_cleanup.router)
+app.include_router(torrents.router)
+app.include_router(admin_indexers.router)
 app.include_router(client_apps.router)
 app.include_router(arr_upscale.router)
 app.include_router(arr_upscale.admin_router)
