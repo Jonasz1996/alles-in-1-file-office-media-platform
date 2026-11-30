@@ -4,6 +4,7 @@ export default {
   // BACKLOG punt 13: de knop naar /recent boven Mijn bestanden
   recent: "Recent",
   favorites: "Favorieten",
+  activity: "Activiteit",
   favorite: { added: "\"{name}\" staat bij je favorieten", removed: "\"{name}\" is uit je favorieten" },
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",

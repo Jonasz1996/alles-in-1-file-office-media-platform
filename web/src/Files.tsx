@@ -624,7 +624,7 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       </nav>
       <PageTitle
         actions={
-          folderId === null && (
+          folderId === null ? (
             <>
               <Link to="/recent" className="btn">
                 {t("browser.recent")}
@@ -632,7 +632,16 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
               <Link to="/favorieten" className="btn">
                 {t("browser.favorites")}
               </Link>
+              <Link to="/activiteit" className="btn">
+                {t("browser.activity")}
+              </Link>
             </>
+          ) : (
+            folder && (
+              <Link to={`/activiteit?map=${folder.id}`} className="btn">
+                {t("browser.activity")}
+              </Link>
+            )
           )
         }
       >

@@ -563,15 +563,38 @@ RECENT = [
     "    - /url: /recent",
     '  - link "Favorieten":',
     "    - /url: /favorieten",
+    '  - link "Activiteit":',
+    "    - /url: /activiteit",
 ]
 FAVROUTE = "GET /api/v#/favorites/ids"
 
 
 def met_recent(key: str, boom: list[str]) -> list[str]:
+    if "/map/" in key:
+        return met_activiteit(boom)
     if not key.endswith(" /") or KOP_BESTANDEN not in boom:
         return boom
     i = boom.index(KOP_BESTANDEN) + 1
     return boom[:i] + RECENT + boom[i:]
+
+
+# Activiteit (BACKLOG punt 32): in een geladen submap een knop naar /activiteit?map=<id>, direct
+# na de kop (niet als de map niet (meer) bestaat)
+ACTIVITEIT = ['  - link "Activiteit":', "    - /url: /activiteit?map=<id>"]
+
+
+def met_activiteit(boom: list[str]) -> list[str]:
+    pad = '  - navigation "Pad"'
+    for i, regel in enumerate(boom[:-1]):
+        if regel.startswith(pad) and i + 1 < len(boom):
+            # De kop komt na het pad (en de links erin)
+            for j in range(i + 1, len(boom)):
+                if boom[j].startswith("  - heading "):
+                    if j + 1 < len(boom) and boom[j + 1].startswith("  - alert"):
+                        return boom
+                    return boom[: j + 1] + ACTIVITEIT + boom[j + 1 :]
+            return boom
+    return boom
 
 
 def met_081(key: str, boom: list[str]) -> list[str]:

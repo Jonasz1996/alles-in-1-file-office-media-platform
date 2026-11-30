@@ -15,6 +15,26 @@ const en: Translation<typeof nl> = {
     remove: "Remove star from {name}",
     tooMany: "Only the first 500 are shown.",
   },
+  activity: {
+    title: "Activity",
+    intro: "Who added, changed, moved, deleted or shared what, newest first. Including what others did in folders you share with them.",
+    introFolder: "What happened in {name} and everything below it.",
+    all: "All activity",
+    empty: "No activity yet.",
+    you: "You",
+    someone: "Someone via a link or the system",
+    action: {
+      created: "added",
+      updated: "new content",
+      renamed: "renamed (was {detail})",
+      moved: "moved to {place}",
+      deleted: "moved to the trash",
+      restored: "restored from the trash",
+      shared: "shared with {detail}",
+      linked: "public link created",
+    },
+    gone: "Can no longer be opened",
+  },
 };
 
 export default en;
