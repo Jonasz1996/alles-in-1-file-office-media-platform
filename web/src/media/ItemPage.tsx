@@ -22,6 +22,7 @@ import { affectsItem, analysisRows, extraKey, streamText } from "./library";
 import { ItemMatchActions } from "./match/Actions";
 import { CardRow } from "./rows/CardRow";
 import { UpscaleButton } from "./UpscaleButton";
+import { WhisperButton } from "./WhisperButton";
 import { TmdbAttribution } from "./match/Attribution";
 import { fromTmdb } from "./match/match";
 import type { Collection, Item } from "./types";
@@ -101,6 +102,8 @@ function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element
             <ItemMatchActions item={item} onChanged={reload} />
             {/* Fase 11, stap 5c: AI-upscaling (alleen beheerders) */}
             <UpscaleButton nodeId={item.node_id} kind={item.kind} />
+            {/* Automatische ondertitels met Whisper (alleen beheerders) */}
+            <WhisperButton nodeId={item.node_id} kind={item.kind} />
           </div>
           {done > 0 && (
             <span className="media-progress media-item-progress" aria-hidden="true">

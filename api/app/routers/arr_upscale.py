@@ -35,11 +35,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app import errors
-from app.arr import upscale
+from app.arr import upscale, whisper
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
-from app.models import ArrUpscale, MediaItem, Node, User
+from app.models import ArrUpscale, ArrWhisper, MediaItem, Node, User
 from app.security import AdminUser
 from app.storage import BlobStore, TooLarge
 
@@ -242,6 +242,9 @@ async def _job(session, job_id: uuid.UUID) -> ArrUpscale:
 async def claim(conf: Worker, session: Session):
     left = upscale.seconds_left(dt.datetime.now(), conf.start, conf.end)
     if not conf.enabled or left <= 0:
+        return Response(status_code=204)
+    # De kaart is van de ondertitelaar (Whisper) zolang die bezig is
+    if await whisper.gpu_busy(session, ArrWhisper):
         return Response(status_code=204)
     now = _now()
     rows = list(

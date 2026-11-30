@@ -58,6 +58,7 @@ from app.routers import (
     arr_requests,
     arr_upscale,
     arr_wanted,
+    arr_whisper,
     auth,
     batch,
     beeld,
@@ -673,6 +674,9 @@ app.include_router(client_apps.router)
 app.include_router(arr_upscale.router)
 app.include_router(arr_upscale.admin_router)
 app.include_router(arr_upscale.worker_router)
+app.include_router(arr_whisper.router)
+app.include_router(arr_whisper.admin_router)
+app.include_router(arr_whisper.worker_router)
 app.include_router(media_suboffset.router)
 app.include_router(media_profiles.router)
 app.include_router(media_profiles.admin_router)
