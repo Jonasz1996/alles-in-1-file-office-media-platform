@@ -8,9 +8,7 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Achtste ronde (30-11), op volgorde van prioriteit:
 
-1. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
-    op de JVM testen.
-2. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -103,3 +101,4 @@ Achtste ronde (30-11), op volgorde van prioriteit:
 - Desktop 0.2.12: logboek per dag en *Logboek openen* (branch `claude/project-thread-krh9f8-logboek`)
 - Desktop 0.2.13: voortgang per bestand in het venster (branch `claude/project-thread-krh9f8-voortgang`)
 - Runbook: bestanden in de apps (uploaddienst, deellinks, zoeken, prullenbak, logboek, `.platformignore`) (branch `claude/project-thread-krh9f8-runbook3`)
+- Tests: melding na een upload (`uploadNote`) op de JVM (branch `claude/project-thread-krh9f8-uploadtest`)

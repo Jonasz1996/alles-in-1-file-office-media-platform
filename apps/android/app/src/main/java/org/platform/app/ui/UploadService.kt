@@ -39,12 +39,30 @@ fun markNotifyAsked(context: Context) =
 /** Hoe een rij uploads afliep: geüpload, gestopt, of de fout die de rij afbrak. */
 data class UploadResult(val done: Int, val stopped: Int, val error: String?)
 
-/** De tekst van de melding achteraf: null als er niets te melden is (alles gestopt). */
-fun uploadSummary(context: Context, r: UploadResult, folder: String?): String? = when {
-    r.error != null -> context.getString(R.string.upload_failed, r.error)
+/** Wat de melding achteraf zegt (puur, getest in PureTest). */
+sealed interface UploadNote {
+    data class Failed(val error: String) : UploadNote
+
+    /** `folder`: de map "Gedeeld vanaf Android" bij delen, anders null */
+    data class Done(val count: Int, val folder: String?) : UploadNote
+}
+
+/** null als er niets te melden is (alles gestopt); een fout gaat voor, ook na een paar gelukte. */
+fun uploadNote(r: UploadResult, folder: String?): UploadNote? = when {
+    r.error != null -> UploadNote.Failed(r.error)
     r.done == 0 -> null
-    folder != null -> context.resources.getQuantityString(R.plurals.share_done, r.done, r.done, folder)
-    else -> context.resources.getQuantityString(R.plurals.upload_done, r.done, r.done)
+    else -> UploadNote.Done(r.done, folder)
+}
+
+/** De tekst van de melding achteraf */
+fun uploadSummary(context: Context, r: UploadResult, folder: String?): String? = when (val n = uploadNote(r, folder)) {
+    null -> null
+    is UploadNote.Failed -> context.getString(R.string.upload_failed, n.error)
+    is UploadNote.Done -> if (n.folder != null) {
+        context.resources.getQuantityString(R.plurals.share_done, n.count, n.count, n.folder)
+    } else {
+        context.resources.getQuantityString(R.plurals.upload_done, n.count, n.count)
+    }
 }
 
 /**

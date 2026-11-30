@@ -447,4 +447,14 @@ class PureTest {
         assertNull(path("x", null, page.copy(more = false)))
         assertNull(path("x", null, page.copy(offset = 990)))
     }
+
+    @Test
+    fun meldingNaEenUpload() {
+        val note = org.platform.app.ui::uploadNote
+        val res = org.platform.app.ui::UploadResult
+        assertNull(note(res(0, 2, null), null))  // alles gestopt: niets melden
+        assertEquals(org.platform.app.ui.UploadNote.Done(3, null), note(res(3, 0, null), null))
+        assertEquals(org.platform.app.ui.UploadNote.Done(1, "Gedeeld vanaf Android"), note(res(1, 1, null), "Gedeeld vanaf Android"))
+        assertEquals(org.platform.app.ui.UploadNote.Failed("weg"), note(res(2, 0, "weg"), null))
+    }
 }

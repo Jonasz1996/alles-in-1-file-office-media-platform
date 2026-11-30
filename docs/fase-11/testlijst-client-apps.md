@@ -92,6 +92,7 @@ installeer het installatiebestand uit de release `clients`.
 | 82 | logboek | desktop 0.2.12 | logboek |
 | 83 | voortgang | desktop 0.2.13 | voortgang per bestand |
 | 84 | runbook3 | docs | runbook: bestanden in de apps |
+| 85 | uploadtest | tests | melding na een upload getest |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -424,3 +425,6 @@ Na de ronde: weer "Laatst: …".
 
 **84. runbook3.** Alleen tekst: `docs/runbooks/client-apps.md`, sectie "Bestanden in de apps". Niets te
 testen.
+
+**85. uploadtest.** Alleen een JVM-test (PureTest `meldingNaEenUpload`); Actions → Android-app moet groen
+zijn. Niets te testen op een toestel.
