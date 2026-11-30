@@ -47,8 +47,8 @@ op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier
 | 16 | integratie | **Beheerdersmelding bij weinig schijfruimte.** Beheerders krijgen een melding als de datamap meer dan 80 % vol is (dezelfde grens als de waarschuwing op /beheer) (één keer per dag), zodat het ook in het cluster opvalt voor uploads mislukken. | PR #102 |
 | 17 | feature | **Afspraken maken in de web-app.** /agenda toont nu alleen; afspraak toevoegen, wijzigen en verwijderen (schrijft gewone iCalendar naar dezelfde agenda, dus DAVx⁵ ziet het meteen). | PR #103 |
 | 18 | feature | **Contacten bewerken in de web-app.** Contact toevoegen en wijzigen (naam, telefoon, e-mail) als vCard. | PR #104 |
-| 19 | tests | **e2e voor passkeys met een virtuele sleutel.** Chromium heeft een virtuele authenticator (CDP WebAuthn): toevoegen, uitloggen, inloggen met de passkey, echt in de browser. | PR (alleen een test) |
-| 20 | tests | **iCalendar-tests.** Randgevallen voor de agenda: herhalingen (RRULE met UNTIL/COUNT), hele dagen, tijdzones, lange regels. | open |
+| 19 | tests | **e2e voor passkeys met een virtuele sleutel.** Chromium heeft een virtuele authenticator (CDP WebAuthn): toevoegen, uitloggen, inloggen met de passkey, echt in de browser. | PR #105 |
+| 20 | tests | **iCalendar-tests.** Randgevallen voor de agenda: herhalingen (RRULE met UNTIL/COUNT), hele dagen, tijdzones, lange regels. | PR (2 fouten gevonden en hersteld: DURATION, escapes) |
 | 21 | UX | **Markdown-notities.** Een `.md`-bestand opent als opgemaakte tekst met een knop Bewerken (de txt-editor bestaat al); nieuw bestand "Notitie". Vervangt Nextcloud Notities. | open |
 | 22 | security | **Overzicht van alle openbare links voor de beheerder.** Op /beheer → Beveiliging: alle actieve lees- en uploadlinks van iedereen, met eigenaar, vervaldatum en een knop intrekken. | open |
 | 23 | docs | **Aan de slag (voor gezinsleden).** Korte handleiding: inloggen, app installeren, foto's automatisch uploaden, delen, passkey toevoegen, agenda op de telefoon. | open |

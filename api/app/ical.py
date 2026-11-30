@@ -49,10 +49,12 @@ def split(line: str) -> tuple[str, dict[str, str], str]:
     return name.upper(), p, value
 
 
+ESCAPED = re.compile(r"\\([\\,;nN])")
+
+
 def unescape(value: str) -> str:
-    return (
-        value.replace("\\n", "\n").replace("\\N", "\n").replace("\\,", ",").replace("\\;", ";")
-    ).replace("\\\\", "\\")
+    """In één keer, zodat een geëscapete backslash voor een n geen regeleinde wordt."""
+    return ESCAPED.sub(lambda m: "\n" if m.group(1) in "nN" else m.group(1), value)
 
 
 def when(value: str, params: dict[str, str], default_tz: str = "UTC") -> datetime | None:
@@ -77,12 +79,27 @@ def when(value: str, params: dict[str, str], default_tz: str = "UTC") -> datetim
         return None
 
 
+DURATION = re.compile(r"([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?")
+
+
+def duration(value: str) -> timedelta | None:
+    """Een DURATION (RFC 5545 §3.3.6), zoals PT1H30M of P1D; None als het er geen is.
+    Sommige apps (iOS) schrijven DURATION in plaats van DTEND."""
+    m = DURATION.fullmatch(value.strip().upper())
+    if not m or not any(m.group(i) for i in range(2, 7)):
+        return None
+    w, d, h, mi, sec = (int(m.group(i) or 0) for i in range(2, 7))
+    length = timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=sec)
+    return -length if m.group(1) == "-" else length
+
+
 def parse_calendar(text: str, default_tz: str = "UTC") -> Parsed:
     lines = unfold(text)
     component = None
     uid = summary = None
     start = end = None
     all_day = False
+    length: timedelta | None = None
     depth = inside = 0
     for line in lines:
         name, params, value = split(line)
@@ -108,6 +125,10 @@ def parse_calendar(text: str, default_tz: str = "UTC") -> Parsed:
             all_day = params.get("VALUE") == "DATE" or bool(re.fullmatch(r"\d{8}", value.strip()))
         elif name in ("DTEND", "DUE"):
             end = when(value, params, default_tz)
+        elif name == "DURATION":
+            length = duration(value)
+    if start is not None and end is None and length is not None:
+        end = start + length
     if start is not None and end is None:
         end = start + (timedelta(days=1) if all_day else timedelta(0))
     return Parsed(uid, component, start, end, summary)
