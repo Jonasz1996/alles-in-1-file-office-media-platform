@@ -112,3 +112,27 @@ async def test_verzoek_afgewezen(client, admin, settings):
     [n] = (await client.get(URL, headers=eva_h)).json()["items"]
     assert n["kind"] == "request" and n["params"]["state"] == "declined"
     assert n["params"]["title"] == "Inception" and n["params"]["reason"] == "Al gezien"
+
+
+async def test_datadisk_bijna_vol_voor_beheerders(client, admin, settings, monkeypatch):
+    """BACKLOG punt 16: meer dan cluster.DISK_FULL % vol geeft een beheerder één melding per
+    dag; een gewone gebruiker krijgt hem niet."""
+    headers, _ = admin
+    monkeypatch.setattr(notifications_router, "disk_usage", lambda path: (85, 100))
+    async with maker(settings)() as session:
+        await create_user(session, "eva@voorbeeld.nl")
+        await session.commit()
+    eva = await login(client, "eva@voorbeeld.nl")
+    assert (await client.get(URL, headers=eva)).json()["items"] == []
+
+    [note] = (await client.get(URL, headers=headers)).json()["items"]
+    assert note["kind"] == "disk" and note["link"] == "/beheer/opslag"
+    assert note["params"] == {"node": settings.node_name, "percent": 85}
+    # Vandaag niet nog eens
+    assert len((await client.get(URL, headers=headers)).json()["items"]) == 1
+
+
+async def test_datadisk_met_ruimte_geen_melding(client, admin, monkeypatch):
+    headers, _ = admin
+    monkeypatch.setattr(notifications_router, "disk_usage", lambda path: (80, 100))
+    assert (await client.get(URL, headers=headers)).json()["items"] == []

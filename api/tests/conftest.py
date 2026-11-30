@@ -47,6 +47,10 @@ def _vrije_schijf(monkeypatch):
     from app.media import admission
 
     monkeypatch.setattr(admission, "disk_free", lambda path=None: admission.DISK_MIN * 4)
+    # Ook de melding "datadisk bijna vol" voor beheerders (BACKLOG punt 16) kijkt naar de host
+    from app.routers import notifications
+
+    monkeypatch.setattr(notifications, "disk_usage", lambda path: (10, 100))
 
 
 @pytest.fixture(autouse=True)

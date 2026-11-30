@@ -19,6 +19,7 @@ describe("meldingen", () => {
       "Je verzoek “Inception” is afgewezen (Al gezien)",
     );
     expect(noticeText(n("request", { state: "available", title: "Inception" }))).toBe("“Inception” staat klaar om te kijken");
+    expect(noticeText(n("disk", { node: "jbogaertmedia", percent: 85 }))).toBe("De datadisk van jbogaertmedia is voor 85% vol");
     expect(noticeText(n("task", { task: "whisper", state: "done", title: "Inception.en.whisper.srt" }))).toBe(
       "Ondertitels klaar: “Inception.en.whisper.srt”",
     );
