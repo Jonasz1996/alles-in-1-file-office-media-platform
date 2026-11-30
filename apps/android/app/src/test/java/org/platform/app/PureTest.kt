@@ -17,6 +17,7 @@ import org.platform.app.media.doubleTapTarget
 import org.platform.app.media.nextEpisode
 import org.platform.app.media.retryDelayMs
 import org.platform.app.music.nextRepeat
+import org.platform.app.music.sleepMinutesLeft
 import org.platform.app.ui.imageKey
 import org.platform.app.ui.insecureServer
 import org.platform.app.ui.newer
@@ -164,5 +165,12 @@ class PureTest {
         assertEquals("c", nextEpisode(seasons, "b")?.node_id)
         assertNull(nextEpisode(seasons, "c"))
         assertNull(nextEpisode(seasons, "x"))
+    }
+
+    @Test
+    fun slaaptimerMinuten() {
+        assertEquals(15, sleepMinutesLeft(15 * 60_000L, 0))
+        assertEquals(1, sleepMinutesLeft(10_000L, 0))
+        assertEquals(0, sleepMinutesLeft(5, 10))
     }
 }

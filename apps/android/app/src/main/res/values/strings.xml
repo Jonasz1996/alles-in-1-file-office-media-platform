@@ -91,6 +91,14 @@
     <string name="music_previous">Vorige</string>
     <string name="music_queue">Wachtrij</string>
     <string name="music_repeat">Herhalen</string>
+    <string name="sleep_title">Slaaptimer</string>
+    <string name="sleep_off">Uit</string>
+    <string name="sleep_minutes">%d min</string>
+    <string name="sleep_end_of_track">Einde nummer</string>
+    <plurals name="sleep_minutes_left">
+        <item quantity="one">Nog %d minuut</item>
+        <item quantity="other">Nog %d minuten</item>
+    </plurals>
     <!-- 0.2: profielen beheren -->
     <string name="profiles_no_limit">Geen grens</string>
     <string name="profiles_age_all">Alle leeftijden</string>

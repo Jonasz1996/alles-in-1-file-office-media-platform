@@ -88,6 +88,14 @@
     <string name="music_previous">Previous</string>
     <string name="music_queue">Queue</string>
     <string name="music_repeat">Repeat</string>
+    <string name="sleep_title">Sleep timer</string>
+    <string name="sleep_off">Off</string>
+    <string name="sleep_minutes">%d min</string>
+    <string name="sleep_end_of_track">End of track</string>
+    <plurals name="sleep_minutes_left">
+        <item quantity="one">%d minute left</item>
+        <item quantity="other">%d minutes left</item>
+    </plurals>
     <string name="profiles_no_limit">No limit</string>
     <string name="profiles_age_all">All ages</string>
     <string name="profiles_age">Up to %1$d years</string>

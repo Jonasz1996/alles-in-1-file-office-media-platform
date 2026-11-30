@@ -221,6 +221,7 @@ private fun QueueDialog(c: MediaController, tick: Int, onClose: () -> Unit) {
                         )
                     }
                 }
+                SleepRow(c, tick)
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(items, key = { it.first }) { (i, t, a) ->
                         ListItem(
