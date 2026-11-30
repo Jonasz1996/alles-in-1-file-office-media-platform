@@ -68,6 +68,9 @@ router = APIRouter(prefix="/api/v1/tools/archive", tags=["tools"])
 MAX_MEMBERS = 10_000
 MAX_EXTRACT = 20 * 1024**3
 MAX_PACK = 20 * 1024**3
+# Zoveel moet er op de schijf van de server vrij blijven (de tijdelijke bestanden van uitpakken
+# en inpakken staan naast de blob-opslag): een groot archief mag de opslag niet vol zetten
+RESERVE = 2 * 1024**3
 BLOCK = 1024 * 1024
 ARCHIVE = re.compile(r"\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$", re.IGNORECASE)
 # Al gecomprimeerd: in een zip gaan die er zonder nieuwe compressie in (sneller, even groot)
@@ -222,6 +225,10 @@ async def extract(
     if SLOTS.locked():
         raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    # Uitpakken staat even dubbel op de schijf (tijdelijk en daarna in de opslag)
+    disk = await anyio.to_thread.run_sync(free_space, Path(blobs.tmp)) // 2
+    if disk < limit:
+        limit, room = disk, None
     work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
     try:
         async with SLOTS:
@@ -286,6 +293,14 @@ class Pack(BaseModel):
     format: Literal["zip", "tar.gz"] = "zip"
 
 
+def free_space(path: Path) -> int:
+    """Wat er na RESERVE nog vrij is op de schijf van path (0 als het minder is)."""
+    try:
+        return max(0, shutil.disk_usage(path).free - RESERVE)
+    except OSError:
+        return 0
+
+
 def _total(entries: list[archive.Entry]) -> int:
     total = 0
     for e in entries:
@@ -347,7 +362,10 @@ async def pack(
 ):
     tops = await archive.checked(session, user, body.ids)
     entries = await archive.entries_of(session, tops, blobs)
-    if await anyio.to_thread.run_sync(_total, entries) > MAX_PACK:
+    total = await anyio.to_thread.run_sync(_total, entries)
+    await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    disk = await anyio.to_thread.run_sync(free_space, Path(blobs.tmp)) // 2
+    if total > min(MAX_PACK, disk):
         raise _fail("archive_too_big")
     first = tops[0]
     target = await copy_target(session, user, first)

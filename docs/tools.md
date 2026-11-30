@@ -130,3 +130,5 @@ voortgang; de kopie komt naast het origineel. Wat kan (de office-conversie van f
 Wat niet naar het gekozen formaat kan (of het al is), wordt overgeslagen. De office-server
 moet aan staan; de grens van de conversie (10 per 10 minuten per gebruiker) geldt ook hier.
 Markdown en HTML naar PDF kan de office-server niet: dat blijft open.
+
+Beheer en problemen: [runbooks/tools.md](runbooks/tools.md).
