@@ -3,7 +3,7 @@
 // vrij; een gezinslid doet een verzoek in eigen woorden, en een beheerder zoekt het dan op. De API
 // staat in api/app/routers/torrents.py; de gebeurtenis torrents.request zegt het aan wie het vroeg.
 import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { isGuest, useCurrentUser } from "../currentUser";
 import { useServerEvents } from "../events";
 import { errorText, fmt, t } from "../i18n";
@@ -202,13 +202,17 @@ function Torrents(): JSX.Element {
     }
   }
 
+  async function lookup(q: string, k: SearchKind): Promise<void> {
+    const params = new URLSearchParams({ q: q.trim(), kind: k });
+    if (site) params.append("site", site);
+    setFound(await api.request<{ token: string; results: Hit[] }>("GET", `${BASE}/zoek?${params}`));
+  }
+
   function search(e?: FormEvent, q = query, k = kind) {
     e?.preventDefault();
     if (q.trim().length < 2) return;
-    const params = new URLSearchParams({ q: q.trim(), kind: k });
-    if (site) params.append("site", site);
     void run("search", async () => {
-      setFound(await api.request<{ token: string; results: Hit[] }>("GET", `${BASE}/zoek?${params}`));
+      await lookup(q, k);
       return null;
     });
   }
@@ -216,12 +220,19 @@ function Torrents(): JSX.Element {
   function take(h: Hit) {
     if (!found || !target) return;
     void run(`take-${h.n}`, async () => {
-      await api.request<Download>("POST", `${BASE}/downloads`, {
-        token: found.token,
-        n: h.n,
-        library_id: target,
-        request_id: forAsk?.id ?? null,
-      });
+      try {
+        await api.request<Download>("POST", `${BASE}/downloads`, {
+          token: found.token,
+          n: h.n,
+          library_id: target,
+          request_id: forAsk?.id ?? null,
+        });
+      } catch (e) {
+        // Te lang gewacht of de server herstart: meteen opnieuw zoeken, dan kies je opnieuw
+        if (!(e instanceof ApiError && e.code === "arr_torrent_expired") || query.trim().length < 2) throw e;
+        await lookup(query, kind);
+        return t("media.torrents.searchedAgain");
+      }
       setForAsk(null);
       await reload();
       return t("media.torrents.started", { title: h.title });
