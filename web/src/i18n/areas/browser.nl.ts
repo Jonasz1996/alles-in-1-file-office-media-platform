@@ -73,6 +73,7 @@ export default {
     pdfTools: "PDF-tools…",
     translate: "Vertalen…",
     convertImages: "Omzetten…",
+    ocrImage: "Tekst herkennen…",
     convertDocs: "Documenten omzetten…",
     extract: "Uitpakken",
     pack: "Inpakken als zip",
