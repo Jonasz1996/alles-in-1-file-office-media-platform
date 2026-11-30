@@ -73,5 +73,6 @@ In de browser vind je ze onder **Agenda**. Meer uitleg: [agenda-contacten.md](ag
 
 - **Recent** (boven de lijst van je bestanden) toont wat je het laatst hebt gewijzigd.
 - **Nieuw** maakt een map, document, werkblad, presentatie, tekstbestand of notitie.
-- Weggegooid? Het staat in de **Prullenbak** tot je die leegmaakt; terugzetten kan daar.
+- Weggegooid? Het staat nog in de **Prullenbak** en je kunt het daar terugzetten, tot de
+  bewaartermijn voorbij is (die stelt de beheerder in) of tot je de prullenbak leegmaakt.
 - Het belletje rechtsboven meldt als iemand iets met je deelt of als je opslag bijna vol is.
