@@ -20,11 +20,6 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 6. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
    OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
    gebouwd); eerst een ontwerp in `docs/`.
-7. **ClusterForge: apps tegen het cluster** (docs/integratie). Runbook-sectie: welk adres de
-    apps gebruiken (VIP of media.jbogaert.be), dat `/apps` en `versions.json` op elke node
-    hetzelfde zijn, en wat er gebeurt bij een failover tijdens het streamen.
-8. **Docs: wijzigingslog per app** (docs). `apps/CHANGELOG.md` met per versie wat er nieuw is,
-    zodat de update-melding ernaar kan verwijzen.
 
 ## Klaar
 
@@ -38,3 +33,4 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 - Updates: sha256-controle van de download, Android 0.2.5 en desktop 0.2.1 (branch `claude/project-thread-krh9f8-sha`)
 - Android 0.2.6: zoeken in een mediabibliotheek, server `?q=` op de lijst (branch `claude/project-thread-krh9f8-zoeken`)
 - Android 0.2.7: waarschuwing bij inloggen over http naar een publiek adres (branch `claude/project-thread-krh9f8-http`)
+- Runbook: apps in het cluster (ClusterForge) en `apps/CHANGELOG.md` (branch `claude/project-thread-krh9f8-docs`)

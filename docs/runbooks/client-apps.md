@@ -72,3 +72,25 @@ nieuwe sessie. Lukt dat niet, druk dan opnieuw op afspelen in het album.
 
 **Offline voortgang komt niet op het platform.** Alleen voor films die met 0.2.1 of later gedownload
 zijn (een `.json` naast de film). Oudere downloads één keer opnieuw downloaden.
+
+## In het cluster (ClusterForge)
+
+- **Welk adres in de apps.** Thuis het VIP van het platform-cluster of de naam die daarnaar wijst;
+  onderweg `https://media.jbogaert.be` (Nginx Proxy Manager). Nooit het adres van één node: na
+  een failover antwoordt die node niet meer. De apps onthouden één adres; wie thuis en onderweg
+  kijkt, gebruikt het best overal het https-adres (de Chromecast moet het ook kunnen bereiken).
+- **`/apps` en `versions.json`.** De apps staan in `<DATA>/apps` (in het cluster
+  `/srv/platform-data/apps`, op de gedeelde mount). Alleen de node die het platform draait haalt
+  ze op (elke 6 uur, of **Nu ophalen** op `/apps`), dus na een failover ziet de andere node
+  dezelfde bestanden, versies en sha256. Ziet een node na een failover geen apps: kijk of de
+  gedeelde mount op die node hangt (`ls /srv/platform-data/apps`).
+- **Failover tijdens het kijken of luisteren.** De stream-sessies leven in het geheugen van de
+  app. Na een failover geeft een oude sessie 410 (of de verbinding valt even weg):
+  - muziek (Android) probeert één keer met een nieuwe sessie en speelt verder;
+  - een film stopt met een foutmelding; opnieuw openen gaat verder op de bewaarde plek (de
+    voortgang staat in de database, tot op ~10 s);
+  - de Chromecast stopt; opnieuw casten vanuit de app.
+- **Bijwerken.** De apps zelf horen niet bij de uitrol van het cluster: ze komen uit de release
+  `clients` op GitHub. Een nieuwe versie van het platform vraagt geen nieuwe app, behalve als de
+  PR het zegt (bv. een nieuwe route zoals `/api/v1/apps/sha256`; oudere apps werken dan gewoon
+  verder zonder die functie).

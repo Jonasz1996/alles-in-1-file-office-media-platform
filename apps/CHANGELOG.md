@@ -1,0 +1,34 @@
+# Wijzigingslog client-apps
+
+Per app wat er per versie nieuw is. De versie staat in de app (Android: Instellingen → Apps;
+desktop: "Over deze app") en op `/apps`.
+
+## Android
+
+- **0.2.7** — Waarschuwing op het inlogscherm als het platform http gebruikt naar een publiek
+  adres (je wachtwoord gaat dan leesbaar over het internet).
+- **0.2.6** — Zoeken in een mediabibliotheek (zoekveld boven de posters).
+- **0.2.5** — Updates: de sha256 van de gedownloade APK wordt nagekeken; een beschadigde download
+  gaat weg met een melding.
+- **0.2.4** — Beeld-in-beeld: druk tijdens een film, offline film of live tv op "home" en de
+  video speelt door in een klein venster.
+- **0.2.3** — Offline: alleen via wifi downloaden (standaard aan) en de vrije ruimte op de
+  offline-pagina.
+- **0.2.2** — Chromecast: losse ondertitels gaan mee en wisselen zonder dat de film opnieuw
+  begint.
+- **0.2.1** — Offline kijken telt mee op het platform zodra er weer verbinding is.
+- **0.2.0** — Audiospoor en ondertitels kiezen, muziek op de achtergrond, profielen ("Wie kijkt
+  er?") beheren, films en afleveringen offline met ondertitels, Chromecast, update-check, vaste
+  sleutel (vanaf nu installeert elke APK over de vorige; van 0.1 één keer de oude verwijderen).
+- **0.1.x** — Eerste versie: bestanden, media, live tv, foto's en mappen synchroniseren.
+
+## Desktop (Windows, Linux, macOS)
+
+- **0.2.1** — Updates: de sha256 van het installatiebestand wordt nagekeken voor het installeren.
+- **0.2.0** — Update-check (een minuut na de start, elke 6 uur, en met de hand in het systeemvak),
+  "Over deze app" met de versie.
+- **0.1.x** — Eerste versie: mappen synchroniseren met het platform, systeemvak.
+
+## webOS (LG-tv)
+
+- Geen eigen versies: de tv-app opent de tv-stand van het platform; die is altijd de nieuwste.
