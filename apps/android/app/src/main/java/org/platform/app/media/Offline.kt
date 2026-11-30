@@ -69,6 +69,8 @@ import org.platform.app.api.Card
 import org.platform.app.api.DownloadLink
 import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
+import org.platform.app.ui.Pip
+import org.platform.app.ui.PipVideo
 import org.platform.app.ui.size
 import java.io.File
 
@@ -377,9 +379,12 @@ fun OfflinePlayer(app: PlatformApp, name: String) {
             player.release()
         }
     }
+    PipVideo(active = true) { player.pause() }
+    val pip = Pip.inPip
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { PlayerView(it).apply { this.player = player; setShowSubtitleButton(true) } },
+            update = { it.useController = !pip },
             modifier = Modifier.fillMaxSize(),
         )
     }

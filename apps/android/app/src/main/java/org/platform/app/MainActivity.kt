@@ -1,5 +1,6 @@
 package org.platform.app
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
@@ -47,6 +48,7 @@ import org.platform.app.music.MusicScreen
 import org.platform.app.sync.SyncScreen
 import org.platform.app.ui.FilesScreen
 import org.platform.app.ui.LoginScreen
+import org.platform.app.ui.Pip
 import org.platform.app.ui.ServerScreen
 import org.platform.app.ui.UpdateCheck
 
@@ -74,6 +76,23 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    // Beeld-in-beeld (ui/Pip.kt): bij "home" tijdens een video naar een klein venster
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        Pip.enter(this)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        Pip.inPip = isInPictureInPictureMode
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Het venster is weggeveegd: de video niet onzichtbaar laten doorspelen
+        if (Pip.inPip) Pip.onClosed?.invoke()
     }
 }
 

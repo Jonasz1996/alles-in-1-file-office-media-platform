@@ -66,6 +66,8 @@ import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ProgressIn
 import org.platform.app.api.SubtitleTrack
+import org.platform.app.ui.Pip
+import org.platform.app.ui.PipVideo
 import org.platform.app.ui.errorText
 
 /** Wat de kijker laatst koos (taal van audio en ondertitels), voor de volgende film. */
@@ -375,6 +377,10 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         }
     }
 
+    // Beeld-in-beeld bij "home" (niet tijdens het casten: dan is er hier geen beeld)
+    PipVideo(active = !casting && play != null && error == null) { player.pause() }
+    val pip = Pip.inPip
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val err = error
         when {
@@ -385,33 +391,36 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
                 update = { view ->
                     val want = active()
                     if (view.player !== want) view.player = want
+                    view.useController = !pip
                 },
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (casting) {
-            Text(
-                stringResource(R.string.cast_playing),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.align(Alignment.Center).padding(bottom = 120.dp),
-            )
-        }
-        Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (play != null || castPlay != null) {
-                IconButton(onClick = { showTracks = true }) {
-                    Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.tracks_title), tint = Color.White)
+        if (!pip) {
+            if (casting) {
+                Text(
+                    stringResource(R.string.cast_playing),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.align(Alignment.Center).padding(bottom = 120.dp),
+                )
+            }
+            Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (play != null || castPlay != null) {
+                    IconButton(onClick = { showTracks = true }) {
+                        Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.tracks_title), tint = Color.White)
+                    }
+                }
+                if (cast != null) {
+                    AndroidView(factory = { ctx -> Cast.button(ctx) }, modifier = Modifier.size(48.dp))
                 }
             }
-            if (cast != null) {
-                AndroidView(factory = { ctx -> Cast.button(ctx) }, modifier = Modifier.size(48.dp))
+            if (showSkip) {
+                Button(
+                    onClick = { session()?.intro_ms?.getOrNull(1)?.let { active().seekTo(it) } },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(32.dp),
+                ) { Text(stringResource(R.string.player_skip_intro), style = MaterialTheme.typography.labelLarge) }
             }
-        }
-        if (showSkip) {
-            Button(
-                onClick = { session()?.intro_ms?.getOrNull(1)?.let { active().seekTo(it) } },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(32.dp),
-            ) { Text(stringResource(R.string.player_skip_intro), style = MaterialTheme.typography.labelLarge) }
         }
     }
 

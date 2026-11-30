@@ -45,6 +45,9 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
   voor films die met 0.2.1 of later gedownload zijn (die hebben een `.json` met de node-id).
 - **Alleen via wifi (0.2.3):** bovenaan de offline-pagina; standaard aan. Een download die
   begint op mobiele data wacht dan tot er wifi is. De pagina toont ook de vrije ruimte.
+- **Beeld-in-beeld (0.2.4):** druk tijdens een film, offline film of live tv op "home" en de
+  video speelt door in een klein venster (zonder knoppen). Veeg het venster weg en de video
+  pauzeert. Niet tijdens het casten.
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
   vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 
