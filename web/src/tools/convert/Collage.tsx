@@ -44,11 +44,75 @@ export function moveItem<T>(list: T[], index: number, by: number): T[] {
   return next;
 }
 
-export function Collage(): JSX.Element {
+/** De gekozen afbeeldingen, beginnend met die uit Bestanden (?ids=a,b, hun naam opgehaald). */
+export function useImageItems(max: number): [CollageItem[], (items: CollageItem[]) => void] {
   const { query } = useLocation();
   const idsParam = query.get("ids") ?? "";
-  const colorId = useId();
   const [items, setItems] = useState<CollageItem[]>([]);
+  useEffect(() => {
+    let live = true;
+    const list = idsParam.split(",").filter(Boolean).slice(0, max);
+    Promise.all(list.map((id) => api.request<FileNode>("GET", `/api/v1/files/${encodeURIComponent(id)}`).catch(() => null))).then((nodes) => {
+      if (!live) return;
+      setItems(nodes.filter((n): n is FileNode => !!n && n.kind === "file").map((n) => ({ key: `id-${n.id}`, name: n.name, id: n.id })));
+    });
+    return () => {
+      live = false;
+    };
+  }, [idsParam, max]);
+  return [items, setItems];
+}
+
+/** Afbeeldingen toevoegen (computer, plakken) en hun volgorde: op, neer, weg. */
+export function ImageList({
+  items,
+  onChange,
+  max,
+  orderLabel,
+}: {
+  items: CollageItem[];
+  onChange: (items: CollageItem[]) => void;
+  max: number;
+  orderLabel: string;
+}): JSX.Element {
+  return (
+    <>
+      <Row>
+        <FilePicker
+          label={t("tools.collage.pick")}
+          accept={ACCEPT_IMG}
+          multiple
+          paste
+          onFiles={(f) => onChange([...items, ...f.map((file, i) => ({ key: `f-${Date.now()}-${i}-${file.name}`, name: file.name, file }))].slice(0, max))}
+        />
+        <span className="muted">{t("tools.collage.count", { n: items.length, max })}</span>
+        {items.length > 0 && <Button onClick={() => onChange([])}>{t("tools.collage.clear")}</Button>}
+      </Row>
+      {items.length > 0 && (
+        <ol className="tools-pdf-list" aria-label={orderLabel}>
+          {items.map((it, i) => (
+            <li key={it.key}>
+              <Icon name={it.id ? "file" : "upload"} size={16} />
+              <span className="tools-pdf-name">{it.name}</span>
+              <IconButton icon="chevron-up" label={t("tools.collage.up", { name: it.name })} disabled={i === 0} onClick={() => onChange(moveItem(items, i, -1))} />
+              <IconButton
+                icon="chevron-down"
+                label={t("tools.collage.down", { name: it.name })}
+                disabled={i === items.length - 1}
+                onClick={() => onChange(moveItem(items, i, 1))}
+              />
+              <IconButton icon="close" label={t("tools.collage.remove", { name: it.name })} onClick={() => onChange(items.filter((x) => x.key !== it.key))} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
+export function Collage(): JSX.Element {
+  const colorId = useId();
+  const [items, setItems] = useImageItems(MAX);
   const [layout, setLayout] = useState<Layout>("row");
   const [size, setSize] = useState(800);
   const [gap, setGap] = useState(10);
@@ -62,19 +126,6 @@ export function Collage(): JSX.Element {
   const count = items.length;
   const fromFiles = items.some((it) => it.id);
   const allFromFiles = fromFiles && items.every((it) => it.id);
-
-  // De afbeeldingen uit Bestanden (?ids=a,b): hun naam ophalen
-  useEffect(() => {
-    let live = true;
-    const list = idsParam.split(",").filter(Boolean).slice(0, MAX);
-    Promise.all(list.map((id) => api.request<FileNode>("GET", `/api/v1/files/${encodeURIComponent(id)}`).catch(() => null))).then((nodes) => {
-      if (!live) return;
-      setItems(nodes.filter((n): n is FileNode => !!n && n.kind === "file").map((n) => ({ key: `id-${n.id}`, name: n.name, id: n.id })));
-    });
-    return () => {
-      live = false;
-    };
-  }, [idsParam]);
 
   useEffect(() => () => {
     if (result) URL.revokeObjectURL(result.url);
@@ -109,37 +160,7 @@ export function Collage(): JSX.Element {
 
   return (
     <div className="tools-ocr">
-      <Row>
-        <FilePicker
-          label={t("tools.collage.pick")}
-          accept={ACCEPT_IMG}
-          multiple
-          paste
-          onFiles={(f) =>
-            setItems((old) => [...old, ...f.map((file, i) => ({ key: `f-${Date.now()}-${i}-${file.name}`, name: file.name, file }))].slice(0, MAX))
-          }
-        />
-        <span className="muted">{t("tools.collage.count", { n: count, max: MAX })}</span>
-        {items.length > 0 && <Button onClick={() => setItems([])}>{t("tools.collage.clear")}</Button>}
-      </Row>
-      {items.length > 0 && (
-        <ol className="tools-pdf-list" aria-label={t("tools.collage.order")}>
-          {items.map((it, i) => (
-            <li key={it.key}>
-              <Icon name={it.id ? "file" : "upload"} size={16} />
-              <span className="tools-pdf-name">{it.name}</span>
-              <IconButton icon="chevron-up" label={t("tools.collage.up", { name: it.name })} disabled={i === 0} onClick={() => setItems(moveItem(items, i, -1))} />
-              <IconButton
-                icon="chevron-down"
-                label={t("tools.collage.down", { name: it.name })}
-                disabled={i === items.length - 1}
-                onClick={() => setItems(moveItem(items, i, 1))}
-              />
-              <IconButton icon="close" label={t("tools.collage.remove", { name: it.name })} onClick={() => setItems(items.filter((x) => x.key !== it.key))} />
-            </li>
-          ))}
-        </ol>
-      )}
+      <ImageList items={items} onChange={setItems} max={MAX} orderLabel={t("tools.collage.order")} />
       <Row>
         <Pick
           label={t("tools.collage.layout")}

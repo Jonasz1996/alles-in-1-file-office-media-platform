@@ -207,6 +207,33 @@ def test_collage(context_as, user_factory):
     assert left[2] > 200 and left[0] < 50
 
 
+def test_animatie(context_as, user_factory):
+    """Twee afbeeldingen als GIF: de animatie verschijnt met twee beelden van de gekozen grootte."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Animatie")
+    page = context_as(user).new_page()
+    page.goto("/tools/animation")
+    files = []
+    for name, color in (("a.png", (255, 0, 0)), ("b.png", (0, 0, 255))):
+        buf = io.BytesIO()
+        Image.new("RGB", (100, 100), color).save(buf, "PNG")
+        files.append({"name": name, "mimeType": "image/png", "buffer": buf.getvalue()})
+    page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    page.get_by_label("Grootte (px)").fill("60")
+    page.get_by_label("Tijd per beeld (ms)").fill("200")
+    page.get_by_role("button", name="Animatie maken").click()
+    img = page.get_by_role("img", name="De animatie")
+    expect(img).to_be_visible()
+    assert img.evaluate("i => i.naturalWidth") == 60
+    with page.expect_download() as info:
+        page.get_by_role("button", name="Downloaden").click()
+    gif = Image.open(info.value.path())
+    assert gif.format == "GIF" and gif.n_frames == 2 and gif.info["duration"] == 200
+
+
 def test_omzetten_uit_bestanden(context_as, user_factory, server):
     """Een foto uit Bestanden zonder locatie opslaan: eerst als kopie naast het origineel, dan
     als nieuwe versie van het origineel zelf."""

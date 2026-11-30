@@ -376,6 +376,15 @@ computer of uit Bestanden (`?ids=`). Het werk doet de omzetwerker (`collage()` i
 `app/convert/work.py`); het geheel blijft onder 40 megapixel. Route
 `POST /api/v1/tools/convert/collage`.
 
+## Animatie (backlog-tools punt 77)
+
+Tools → Omzetten → **Animatie (GIF)** maakt van 2 tot 100 afbeeldingen een bewegende GIF of
+WebP, in de volgorde van de lijst (dezelfde lijst met pijltjes als bij Collage). Je kiest de tijd
+per beeld (20 ms tot 10 s), de grootte van het vak (50 tot 1000 px; kleinere beelden komen in het
+midden op de achtergrondkleur) en of hij blijft herhalen. Het werk doet de omzetwerker
+(`animate()` in `app/convert/work.py`); collage en animatie delen in de router `_combine()`
+(uploads en ids, volgorde, opslaan naast de eerste). Route `POST /api/v1/tools/convert/animate`.
+
 ## Weglakken met vakken (backlog-tools punt 44)
 
 Bij **PDF weglakken** kun je naast zoekwoorden ook vakken tekenen: kies een pagina, sleep met de

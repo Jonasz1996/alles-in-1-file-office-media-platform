@@ -61,6 +61,15 @@ const en: Translation<typeof nl> = {
     hint: "Drag over the preview to choose the box. Cropping happens before rotating and resizing.",
     oneOnly: "Free cropping works on one image at a time. Pick a ratio for several.",
   },
+  animation: {
+    order: "Order in the animation",
+    delay: "Time per frame (ms)",
+    size: "Size (px)",
+    loop: "Keep repeating",
+    make: "Make animation",
+    alt: "The animation",
+    hint: "In the order of the list (change it with the arrows). Each image fits a box of the chosen size; smaller ones are centred on the background. 1000 ms is one second per frame.",
+  },
   collage: {
     pick: "Add images",
     count: "{n} of at most {max} chosen",
@@ -254,6 +263,7 @@ const en: Translation<typeof nl> = {
   items: {
     image: { name: "Convert images", desc: "Format, smaller, rotate, remove metadata or location" },
     document: { name: "Convert documents", desc: "Word, Excel, PowerPoint and OpenDocument to PDF or each other" },
+    animation: { name: "Animation (GIF)", desc: "Images one after another as an animated GIF or WebP" },
     collage: { name: "Collage", desc: "Images side by side, stacked or in a grid" },
     favicon: { name: "Favicon pack", desc: "One image to every favicon size, as a zip" },
     "image-info": { name: "Photo info", desc: "Camera, date, exposure and location (EXIF) of a photo" },

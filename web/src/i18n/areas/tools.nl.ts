@@ -60,6 +60,15 @@ export default {
     hint: "Sleep over het voorbeeld om het vak te kiezen, of klik erop en gebruik de pijltjes. Bijsnijden gebeurt vóór draaien en kleiner maken.",
     oneOnly: "Vrij bijsnijden kan bij één afbeelding tegelijk. Kies een verhouding voor meerdere.",
   },
+  animation: {
+    order: "Volgorde in de animatie",
+    delay: "Tijd per beeld (ms)",
+    size: "Grootte (px)",
+    loop: "Blijven herhalen",
+    make: "Animatie maken",
+    alt: "De animatie",
+    hint: "In de volgorde van de lijst (met de pijltjes te wijzigen). Elk beeld past in een vak van de gekozen grootte, kleinere komen in het midden op de achtergrond. 1000 ms is één seconde per beeld.",
+  },
   collage: {
     pick: "Afbeeldingen toevoegen",
     count: "{n} van hooguit {max} gekozen",
@@ -253,6 +262,7 @@ export default {
   items: {
     image: { name: "Afbeeldingen omzetten", desc: "Formaat, kleiner, draaien, metadata of locatie weg" },
     document: { name: "Documenten omzetten", desc: "Word, Excel, PowerPoint en OpenDocument naar PDF of elkaar" },
+    animation: { name: "Animatie (GIF)", desc: "Afbeeldingen na elkaar als bewegende GIF of WebP" },
     collage: { name: "Collage", desc: "Afbeeldingen naast of onder elkaar, of in een raster" },
     favicon: { name: "Favicon-pakket", desc: "Eén afbeelding naar alle favicon-maten, als zip" },
     "image-info": { name: "Foto-informatie", desc: "Camera, datum, belichting en locatie (EXIF) van een foto" },

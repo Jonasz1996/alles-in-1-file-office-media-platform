@@ -409,22 +409,24 @@ async def favicon_pack(
     )
 
 
-@router.post("/collage", responses=IMAGE_RESPONSES)
-async def collage(
-    user: CurrentUser,
-    session: Session,
-    blobs: Store,
-    settings: Annotated[Settings, Depends(get_settings)],
-    files: Annotated[list[UploadFile], File()] = [],  # noqa: B006 - FastAPI leest dit zo
-    ids: Annotated[str, Form(max_length=40 * 20)] = "",
-    opts: Annotated[str, Form(max_length=500)] = "{}",
-    save: Annotated[bool, Form()] = False,
+async def _combine(
+    user,
+    session,
+    blobs,
+    settings: Settings,
+    files: list[UploadFile],
+    ids: str,
+    opts: str,
+    save: bool,
+    *,
+    op: str,
+    name: str,
+    exts: tuple[str, ...],
+    most: int,
 ):
-    """Collage: 2 tot 20 afbeeldingen naast elkaar, onder elkaar of in een raster, als JPG of
-    PNG. opts: layout (row, column, grid), size (hoogte, breedte of vakje in px), gap, cols,
-    background (#rrggbb), format (jpg, png), order (de volgorde als indexen in eerst de uploads,
-    dan de ids). Uploads (`files`) en/of uit Bestanden (`ids`). Met
-    `save` (alleen met `ids`) als "collage.<ext>" naast de eerste -> 201 NodeOut."""
+    """Collage en animatie: 2 tot `most` beelden uit uploads en/of Bestanden, in de volgorde
+    `opts.order` (indexen in eerst de uploads, dan de ids), door de worker tot een `name.<ext>`.
+    Met `save` (alleen met ids) naast de eerste -> 201 NodeOut, anders de download."""
     try:
         options = json.loads(opts or "{}")
         if not isinstance(options, dict):
@@ -432,7 +434,7 @@ async def collage(
     except ValueError:
         raise _fail("invalid_input") from None
     node_ids = _ids(ids)
-    if not 2 <= len(files) + len(node_ids) <= 20 or (save and (files or not node_ids)):
+    if not 2 <= len(files) + len(node_ids) <= most or (save and (files or not node_ids)):
         raise _fail("invalid_input")
 
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
@@ -464,7 +466,6 @@ async def collage(
             first_node = first_node or node
         folder = await copy_target(session, user, first_node) if save and first_node else None
         await session.commit()
-        # De volgorde in de collage: indexen in [uploads..., ids...] (zonder: die volgorde)
         order = options.get("order")
         if order is not None:
             if not isinstance(order, list) or sorted(o for o in order if type(o) is int) != list(
@@ -473,14 +474,14 @@ async def collage(
                 raise _fail("invalid_input")
             sources = [sources[i] for i in order]
 
-        SLOTS.check(user.id, "collage")
-        async with SLOTS.hold(user.id, "collage"):
+        SLOTS.check(user.id, op)
+        async with SLOTS.hold(user.id, op):
             out_dir = work / "out"
             out_dir.mkdir()
             try:
                 answer = await run_worker(
                     {
-                        "op": "collage",
+                        "op": op,
                         "sources": sources,
                         "out": str(out_dir),
                         "opts": options,
@@ -495,11 +496,11 @@ async def collage(
             raise _fail(answer["error"])
         path = Path(answer["path"])
         ext = str(answer["ext"])
-        if path.parent != out_dir or ext not in ("jpg", "png"):
+        if path.parent != out_dir or ext not in exts:
             raise _fail("invalid_input")
         if folder is not None:
             return await _save_next_to(
-                session, blobs, settings, user, folder, f"collage.{ext}", path, work
+                session, blobs, settings, user, folder, f"{name}.{ext}", path, work
             )
     except BaseException:
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
@@ -507,6 +508,68 @@ async def collage(
     return FileResponse(
         path,
         media_type=MIME[ext],
-        headers={"Content-Disposition": f'attachment; filename="collage.{ext}"'},
+        headers={"Content-Disposition": f'attachment; filename="{name}.{ext}"'},
         background=BackgroundTask(shutil.rmtree, work, True),
+    )
+
+
+@router.post("/collage", responses=IMAGE_RESPONSES)
+async def collage(
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+    files: Annotated[list[UploadFile], File()] = [],  # noqa: B006 - FastAPI leest dit zo
+    ids: Annotated[str, Form(max_length=40 * 20)] = "",
+    opts: Annotated[str, Form(max_length=500)] = "{}",
+    save: Annotated[bool, Form()] = False,
+):
+    """Collage: 2 tot 20 afbeeldingen naast elkaar, onder elkaar of in een raster, als JPG of
+    PNG. opts: layout (row, column, grid), size (hoogte, breedte of vakje in px), gap, cols,
+    background (#rrggbb), format (jpg, png), order (de volgorde als indexen in eerst de uploads,
+    dan de ids). Uploads (`files`) en/of uit Bestanden (`ids`). Met
+    `save` (alleen met `ids`) als "collage.<ext>" naast de eerste -> 201 NodeOut."""
+    return await _combine(
+        user,
+        session,
+        blobs,
+        settings,
+        files,
+        ids,
+        opts,
+        save,
+        op="collage",
+        name="collage",
+        exts=("jpg", "png"),
+        most=20,
+    )
+
+
+@router.post("/animate", responses=IMAGE_RESPONSES)
+async def animate(
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+    files: Annotated[list[UploadFile], File()] = [],  # noqa: B006 - FastAPI leest dit zo
+    ids: Annotated[str, Form(max_length=40 * 100)] = "",
+    opts: Annotated[str, Form(max_length=500)] = "{}",
+    save: Annotated[bool, Form()] = False,
+):
+    """Animatie: 2 tot 100 afbeeldingen als GIF of WebP, in de gegeven volgorde. opts: size
+    (vak in px, 50 tot 1000), delay (ms per beeld), loop, background, format (gif, webp), order
+    (zoals bij collage). Met `save` (alleen met `ids`) als "animatie.<ext>" naast de eerste."""
+    return await _combine(
+        user,
+        session,
+        blobs,
+        settings,
+        files,
+        ids,
+        opts,
+        save,
+        op="animate",
+        name="animatie",
+        exts=("gif", "webp"),
+        most=100,
     )

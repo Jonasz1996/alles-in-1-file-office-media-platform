@@ -321,6 +321,62 @@ async def test_collage_route(client, admin):
     assert r.status_code == 422
 
 
+def test_animatie(tmp_path):
+    """Elk beeld een frame in een vak van `size`, `delay` ms per frame, herhalen standaard aan."""
+    paths = []
+    for n, (size, color) in enumerate((((200, 100), (255, 0, 0)), ((100, 100), (0, 0, 255)))):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", size, color).save(p)
+        paths.append(p)
+    path, ext = work.animate(paths, tmp_path, {"size": 100, "delay": 250})
+    img = Image.open(path)
+    assert ext == "gif" and img.size == (100, 100) and img.n_frames == 2
+    assert img.info["duration"] == 250 and img.info.get("loop") == 0
+    # Liggend beeld gecentreerd op wit
+    frame = img.convert("RGB")
+    assert frame.getpixel((50, 5)) == (255, 255, 255) and frame.getpixel((50, 50)) == (255, 0, 0)
+    img.seek(1)
+    assert img.convert("RGB").getpixel((50, 50)) == (0, 0, 255)
+
+    path, ext = work.animate(paths * 2, tmp_path, {"format": "webp", "loop": False})
+    img = Image.open(path)
+    assert ext == "webp" and img.n_frames == 4
+
+    for bad in ({"format": "png"}, {"loop": "ja"}):
+        with pytest.raises(ValueError):
+            work.animate(paths, tmp_path, bad)
+    with pytest.raises(ValueError):
+        work.animate(paths[:1], tmp_path, {})
+
+
+async def test_animatie_route(client, admin):
+    jonas, _ = admin
+
+    def png(color):
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), color).save(buf, "PNG")
+        return buf.getvalue()
+
+    files = [
+        ("files", ("a.png", png("red"), "image/png")),
+        ("files", ("b.png", png("blue"), "image/png")),
+    ]
+    r = await client.post(
+        "/api/v1/tools/convert/animate",
+        files=files,
+        data={"opts": json.dumps({"size": 50, "order": [1, 0]})},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/gif"
+    assert "animatie.gif" in r.headers["content-disposition"]
+    img = Image.open(io.BytesIO(r.content))
+    assert img.n_frames == 2 and img.convert("RGB").getpixel((25, 25)) == (0, 0, 255)
+
+    r = await client.post("/api/v1/tools/convert/animate", files=files[:1], data={}, headers=jonas)
+    assert r.status_code == 422
+
+
 async def test_collage_en_favicon_opslaan(client, admin):
     """Met save komen collage en favicon-pakket naast het origineel; zonder ids kan dat niet."""
     from tests.test_files import put, root

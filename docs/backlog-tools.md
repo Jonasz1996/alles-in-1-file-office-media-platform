@@ -121,7 +121,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 74 | Docs-test: elke route onder /api/v1/tools staat in `docs/tools-api.md` | tests/docs | #?? | klaar: `tests/test_docs_tools_api.py` (uit de OpenAPI van de app) |
 | 75 | Foto's: rand of kader (kleur, dikte) | feature | #?? | klaar: `border {size %, color}` na de tekst erop, ook bij grijs en CMYK |
 | 76 | Foto's: rond bijsnijden voor een profielfoto (doorzichtige PNG) | feature | #?? | klaar: `round: true` na bewerken; zachte rand (4x getekend); bij JPG witte hoeken |
-| 77 | GIF-animatie van meerdere afbeeldingen (snelheid, herhalen) | feature | | |
+| 77 | GIF-animatie van meerdere afbeeldingen (snelheid, herhalen) | feature | #?? | klaar: tool Animatie (GIF of WebP, 2 tot 100 beelden); `POST /api/v1/tools/convert/animate`, deelt met collage de lijst en `_combine()`; met e2e |
 | 78 | Streepjescode: vaste lijst van 50 teksten vergeleken met python-barcode (vastgelegd in een fixture) | tests | | |
 | 79 | PDF: pagina's herschikken door de voorbeelden te slepen | UX | | |
 | 80 | Foto's: EXIF-datum verschuiven (camera stond op de verkeerde tijd) | feature | | |

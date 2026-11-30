@@ -583,6 +583,62 @@ def collage(
     return path, fmt
 
 
+ANIMATE_MAX_IMAGES = 100
+
+
+def animate(
+    sources: list[Path], out: Path, opts: dict, max_pixels: int = 100_000_000
+) -> tuple[Path, str]:
+    """Een animatie (GIF of WebP) van 2 tot ANIMATE_MAX_IMAGES beelden, in deze volgorde: elk
+    beeld past in een vak van `size` px (het grootste wordt de maat, de rest gecentreerd op de
+    achtergrond), `delay` ms per beeld, `loop` (standaard aan)."""
+    Image = _pillow(max_pixels)
+    from PIL import ImageOps
+
+    if not 2 <= len(sources) <= ANIMATE_MAX_IMAGES:
+        raise ValueError("aantal")
+    size = max(50, min(1000, int(opts.get("size") or 480)))
+    delay = max(20, min(10_000, int(opts.get("delay") or 500)))
+    fmt = opts.get("format") or "gif"
+    if fmt not in ("gif", "webp"):
+        raise ValueError("formaat")
+    loop = opts.get("loop", True)
+    if not isinstance(loop, bool):
+        raise ValueError("loop")
+    background = _hex_color(opts.get("background"), "#ffffff")
+
+    frames = []
+    for source in sources:
+        try:
+            img = Image.open(source)
+            img.draft("RGB", (size * 2, size * 2))
+            img = ImageOps.exif_transpose(img)
+            img = img.convert("RGBA")
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+            raise Fail("convert_too_big") from None
+        except Exception:  # noqa: BLE001 - alles wat Pillow niet leest
+            raise Fail("convert_unreadable") from None
+        img.thumbnail((size, size), Image.Resampling.LANCZOS)
+        frames.append(img)
+    width = max(f.width for f in frames)
+    height = max(f.height for f in frames)
+    sheets = []
+    for f in frames:
+        sheet = Image.new("RGBA", (width, height), (*background, 255))
+        sheet.alpha_composite(f, ((width - f.width) // 2, (height - f.height) // 2))
+        sheets.append(sheet.convert("RGB"))
+    path = out / f"animatie.{fmt}"
+    params: dict = {"save_all": True, "append_images": sheets[1:], "duration": delay}
+    if loop:
+        params["loop"] = 0
+    if fmt == "gif":
+        params["optimize"] = True
+        sheets[0].save(path, "GIF", **params)
+    else:
+        sheets[0].save(path, "WEBP", quality=80, **params)
+    return path, fmt
+
+
 FAVICON_PNGS = (
     ("favicon-16x16.png", 16),
     ("favicon-32x32.png", 32),
@@ -671,6 +727,19 @@ def favicon(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
 
 
 def run(request: dict) -> dict:
+    if request.get("op") == "animate":
+        try:
+            path, ext = animate(
+                [Path(p) for p in request["sources"]],
+                Path(request["out"]),
+                request.get("opts") or {},
+                int(request.get("max_pixels") or 100_000_000),
+            )
+        except Fail as e:
+            return {"error": e.code}
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            return {"error": "invalid_input"}
+        return {"path": str(path), "ext": ext}
     if request.get("op") == "collage":
         try:
             path, ext = collage(
