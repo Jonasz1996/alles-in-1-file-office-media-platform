@@ -204,6 +204,8 @@ def _image_page(dest, path: str, size: str = "fit", margin_mm: float = 0, landsc
 
 
 def op_merge(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    if opts.get("interleave"):
+        return _interleave(sources, out, opts)
     dest = _new()
     for path in sources:
         if _is_pdf(path):
@@ -214,6 +216,31 @@ def op_merge(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
             _image_page(dest, path)
         if len(dest) > MAX_PAGES:
             raise Fail("pdf_too_many")
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
+def _interleave(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Dubbelzijdig gescand: de eerste PDF heeft de voorkanten, de tweede de achterkanten
+    (`reverse`, standaard aan: van achter naar voor gescand). Om en om; wat over is, komt
+    achteraan."""
+    reverse = opts.get("reverse", True)
+    if len(sources) != 2 or not isinstance(reverse, bool) or not all(map(_is_pdf, sources)):
+        raise ValueError("interleave")
+    fronts = _open(sources[0], opts.get("password"))
+    backs = _open(sources[1], opts.get("password"))
+    if len(fronts) + len(backs) > MAX_PAGES:
+        raise Fail("pdf_too_many")
+    back_order = list(range(len(backs)))
+    if reverse:
+        back_order.reverse()
+    dest = _new()
+    for i in range(max(len(fronts), len(backs))):
+        if i < len(fronts):
+            dest.import_pages(fronts, [i])
+        if i < len(back_order):
+            dest.import_pages(backs, [back_order[i]])
     target = out / "out.pdf"
     _save(dest, target)
     return [(target, "")]

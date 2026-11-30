@@ -119,6 +119,8 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
       return { op: "stamp", opts: { kind: "text", text: o.text, position: o.position, size: o.size, opacity: o.opacity / 100 } };
     case "split":
       return { op, opts: { mode: o.mode, spec: o.spec, n: o.n } };
+    case "merge":
+      return o.interleave ? { op, opts: { interleave: true, reverse: o.reverseBacks } } : { op, opts: { spec: o.spec } };
     case "rotate":
       return Object.keys(o.turns).length ? { op, opts: { pages: o.turns } } : { op, opts: { angle: o.angle, spec: o.spec } };
     case "compress":
@@ -185,6 +187,9 @@ interface Opts {
   turns: Record<number, number>;
   /** Pagina's herschikken door te slepen: de nieuwe volgorde (null = met de hand) */
   order: number[] | null;
+  /** Samenvoegen: dubbelzijdig gescand, om en om (achterkanten eventueel omgekeerd) */
+  interleave: boolean;
+  reverseBacks: boolean;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -218,6 +223,8 @@ function defaults(op: PdfOp): Opts {
     boxes: [],
     turns: {},
     order: null,
+    interleave: false,
+    reverseBacks: true,
   };
 }
 
@@ -272,6 +279,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
   }, [ids]);
 
   const used = multi ? sources : sources.slice(0, 1);
+  // Dubbelzijdig samenvoegen kan alleen met precies twee PDF's (voorkanten, dan achterkanten)
+  const twoPdfs = op === "merge" && used.length === 2 && used.every((u) => /\.pdf$/i.test(u.name));
   const fromFiles = used.some((s) => s.id);
 
   // Het aantal pagina's van de eerste PDF (voor de bereiken)
@@ -327,7 +336,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     setError(null);
     setSaved([]);
     setReport(null);
-    const { op: serverOp, opts } = request(op, o);
+    const { op: serverOp, opts } = request(op, { ...o, interleave: o.interleave && twoPdfs });
     if (o.password) opts.password = o.password;
     const form = new FormData();
     // De server zet eerst de uploads en dan de bestanden uit Bestanden op een rij: bij samenvoegen
@@ -578,6 +587,15 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
               <NumberInput label={t("tools.pdf.margin")} value={o.margin} min={0} max={100} onChange={(v) => set({ margin: v })} />
               <NumberInput label={t("tools.pdf.opacity")} value={o.opacity} min={5} max={100} onChange={(v) => set({ opacity: v })} />
             </Row>
+          </>
+        )}
+        {twoPdfs && (
+          <>
+            <Row>
+              <Check label={t("tools.pdf.interleave")} checked={o.interleave} onChange={(v) => set({ interleave: v })} />
+              {o.interleave && <Check label={t("tools.pdf.reverseBacks")} checked={o.reverseBacks} onChange={(v) => set({ reverseBacks: v })} />}
+            </Row>
+            {o.interleave && <p className="muted">{t("tools.pdf.interleaveHint")}</p>}
           </>
         )}
         {op === "insert" && (

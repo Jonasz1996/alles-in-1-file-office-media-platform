@@ -457,3 +457,46 @@ def test_draaien_per_pagina(tmp_path):
         assert work.run(
             {"op": "rotate", "sources": [str(src)], "out": str(out), "opts": {"pages": bad}}
         ) == {"error": "invalid_input"}
+
+
+def _widths_pdf(path, widths):
+    doc = pdfium.PdfDocument.new()
+    for w in widths:
+        doc.new_page(w, 300)
+    doc.save(str(path))
+    return path
+
+
+def _widths(answer):
+    doc = pdfium.PdfDocument(answer["files"][0]["path"])
+    try:
+        return [round(doc[i].get_width()) for i in range(len(doc))]
+    finally:
+        doc.close()
+
+
+def test_dubbelzijdig_samenvoegen(tmp_path):
+    """Voorkanten 1-3, achterkanten van achter naar voor gescand: 1, 1b, 2, 2b, 3, 3b."""
+    fronts = _widths_pdf(tmp_path / "voor.pdf", [101, 102, 103])
+    backs = _widths_pdf(tmp_path / "achter.pdf", [203, 202, 201])
+    assert _widths(run("merge", [fronts, backs], tmp_path, interleave=True)) == [
+        101,
+        201,
+        102,
+        202,
+        103,
+        203,
+    ]
+    in_order = _widths_pdf(tmp_path / "achter2.pdf", [201, 202])
+    assert _widths(run("merge", [fronts, in_order], tmp_path, interleave=True, reverse=False)) == [
+        101,
+        201,
+        102,
+        202,
+        103,
+    ]
+    for bad in ({"reverse": "ja"},):
+        assert run("merge", [fronts, backs], tmp_path, interleave=True, **bad) == {
+            "error": "invalid_input"
+        }
+    assert run("merge", [fronts], tmp_path, interleave=True) == {"error": "invalid_input"}

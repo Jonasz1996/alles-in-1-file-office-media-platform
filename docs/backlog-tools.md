@@ -128,6 +128,21 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 81 | e2e: kleurcontrast en QR-code als PNG | tests | #?? | klaar: `test_kleurcontrast` (#777 op wit, omwisselen, ongeldige kleur) en `test_qr_als_png` (twee keer de SVG, stille zone, zoekvakjes) |
 | 82 | Paginavoorbeelden onthouden per bestand zolang de pagina openstaat (niet opnieuw vragen na wisselen van tool) | performance | #?? | klaar: cache in `PageThumbs.tsx` (4 bestanden, sleutel bestand + grootte + wachtwoord); e2e telt één vraag over drie tools |
 
+### Ronde 9 (30-11 nacht, toen ronde 8 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 83 | PDF: dubbelzijdig scannen samenvoegen (voorkanten en achterkanten om en om, achterkanten omgekeerd) | feature | #?? | klaar: `merge` met `interleave` en `reverse`; vinkje bij PDF samenvoegen met precies twee PDF's; met e2e |
+| 84 | Animatie en collage: grens op het totaal aantal pixels van alle beelden samen (geheugen van de werker) | security/performance | | |
+| 85 | Typetest ook voor de opties van collage, animatie en favicon | tests | | |
+| 86 | Tool: tekst naar slug (URL-vriendelijke naam, zonder accenten) | feature | | |
+| 87 | Tool: URL ontleden (protocol, host, poort, pad, query als tabel, fragment) | feature | | |
+| 88 | PDF-bereik: `even` en `oneven` (bijvoorbeeld alleen de oneven pagina's draaien) | feature | | |
+| 89 | Metrics: mislukte zware tools per soort en foutcode (`platform_tools_errors_total`) voor Zabbix | feature/ClusterForge | | |
+| 90 | Tools zoeken vindt ook de naam in de andere taal (Engels of Nederlands) | UX | | |
+| 91 | docs/tools-api.md: voorbeelden met curl voor PDF samenvoegen, afbeelding omzetten en collage | docs | | |
+| 92 | Tool: ULID en NanoID bij UUID | feature | | |
+
 ## Wat Jonas zelf moet doen (gebundeld)
 
 - **Mergen** in deze volgorde: #20 → #21 → #22 → #23 → #32 → #34 → #35 → #39 → #40 → de PR's

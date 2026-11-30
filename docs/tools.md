@@ -379,6 +379,15 @@ computer of uit Bestanden (`?ids=`). Het werk doet de omzetwerker (`collage()` i
 `app/convert/work.py`); het geheel blijft onder 40 megapixel. Route
 `POST /api/v1/tools/convert/collage`.
 
+## Dubbelzijdig samenvoegen (backlog-tools punt 83)
+
+Een scanner zonder dubbelzijdig scannen geeft twee PDF's: eerst alle voorkanten, dan (de stapel
+omgedraaid) alle achterkanten, vaak van achter naar voor. Bij **PDF samenvoegen** met precies twee
+PDF's staat **Om en om (dubbelzijdig gescand)**: het resultaat is voorkant 1, achterkant 1,
+voorkant 2, ... Standaard worden de achterkanten omgekeerd; vink dat uit als de scanner ze al in
+de goede volgorde gaf. Wat over is (meer voorkanten dan achterkanten) komt achteraan. In de werker:
+`merge` met `interleave` (`_interleave()` in `app/pdftools/work.py`).
+
 ## Animatie (backlog-tools punt 77)
 
 Tools → Omzetten → **Animatie (GIF)** maakt van 2 tot 100 afbeeldingen een bewegende GIF of

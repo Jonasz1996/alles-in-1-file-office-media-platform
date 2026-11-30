@@ -588,6 +588,37 @@ def test_draaien_per_pagina(context_as, user_factory):
     assert [doc[i].get_rotation() for i in range(3)] == [0, 180, 0]
 
 
+def test_dubbelzijdig_samenvoegen(context_as, user_factory):
+    """Voorkanten en achterkanten (van achter naar voor gescand) om en om samenvoegen."""
+    import io
+
+    import pypdfium2 as pdfium
+
+    def widths(ws):
+        doc = pdfium.PdfDocument.new()
+        for w in ws:
+            doc.new_page(w, 300)
+        buf = io.BytesIO()
+        doc.save(buf)
+        return buf.getvalue()
+
+    user = user_factory(name="Tools Dubbelzijdig")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-merge")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        [
+            {"name": "voor.pdf", "mimeType": "application/pdf", "buffer": widths([101, 102])},
+            {"name": "achter.pdf", "mimeType": "application/pdf", "buffer": widths([202, 201])},
+        ]
+    )
+    page.get_by_label("Om en om (dubbelzijdig gescand)").check()
+    expect(page.get_by_label("Achterkanten van achter naar voor gescand")).to_be_checked()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    out = pdfium.PdfDocument(dl.value.path())
+    assert [round(out[i].get_width()) for i in range(len(out))] == [101, 201, 102, 202]
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
