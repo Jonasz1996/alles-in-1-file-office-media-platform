@@ -221,6 +221,13 @@ _MAAND = re.compile(
 )
 _DAG = re.compile(r"\b(maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\b", re.I)
 _GETAL = re.compile(r"\d+")
+# Een grootte in KB of MB (de database groeit met elke migratie over 1 MB heen; 0023 deed dat)
+_KB_MB = re.compile(r"(#(?:,#)?) (?:KB|MB)\b")
+
+
+def eenheid(regel: str) -> str:
+    """KB en MB gelijk, voor de opname van 0.8.0 en voor nu."""
+    return _KB_MB.sub(r"\1 <KB|MB>", regel)
 
 
 def gelijk(tekst: str) -> str:
@@ -229,7 +236,7 @@ def gelijk(tekst: str) -> str:
     tekst = _GELEDEN.sub("<geleden>", tekst)
     tekst = _MAAND.sub("<maand>", tekst)
     tekst = _DAG.sub("<dag>", tekst)
-    return _GETAL.sub("#", tekst)
+    return eenheid(_GETAL.sub("#", tekst))
 
 
 def jpeg() -> bytes:
@@ -522,7 +529,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     if not OPNEMEN:
         assert set(ANDERS) | set(ERIN) <= set(oud)
         for key, pagina in verwacht.items():
-            pagina["boom"] = met_081(key, pagina["boom"])
+            pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen
