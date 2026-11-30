@@ -62,6 +62,9 @@ struct Status {
     paused: bool,
     limit_kbps: u64,
     conflicts: Vec<sync::Conflict>,
+    /// Het huidige bestand (0.2.13): procent (null als onbekend) en de grootte
+    percent: Option<u8>,
+    bytes_total: u64,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -90,6 +93,8 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
         current: app.now.lock().await.clone(),
         counts: app.last.lock().await.clone(),
         conflicts: app.conflicts.lock().await.clone(),
+        percent: api::percent(api::transfer().0, api::transfer().1),
+        bytes_total: api::transfer().1,
     })
 }
 
@@ -460,6 +465,7 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         }
         *app.running.lock().await = false;
         app.now.lock().await.clear();
+        api::transfer_done();
         let _ = handle.emit("sync", "done");
     }
 }

@@ -7,6 +7,7 @@ use futures_util::StreamExt;
 use reqwest::{Body, Client, Method, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
@@ -419,21 +420,23 @@ impl Api {
         // De body wordt per poging opnieuw geopend (een stream kan maar één keer)
         let open = || -> Option<Body> {
             let f = std::fs::File::open(&file).ok()?;
+            started(f.metadata().map(|m| m.len()).unwrap_or(0));
             let stream = tokio_util::io::ReaderStream::new(tokio::fs::File::from_std(f));
-            if limit == 0 {
-                return Some(Body::wrap_stream(stream));
-            }
-            // Met een grens (0.2.7): na elk stuk even wachten als het te snel gaat
-            let paced = futures_util::stream::unfold(
+            // Elk stuk telt mee voor de voortgang (0.2.13); met een grens (0.2.7) daarna even
+            // wachten als het te snel gaat
+            let counted = futures_util::stream::unfold(
                 (stream, Instant::now(), 0u64),
                 move |(mut stream, start, sent)| async move {
                     let chunk = stream.next().await?;
                     let sent = sent + chunk.as_ref().map(|c| c.len() as u64).unwrap_or(0);
-                    tokio::time::sleep(pace(sent, start.elapsed(), limit)).await;
+                    DONE.store(sent, Ordering::Relaxed);
+                    if limit > 0 {
+                        tokio::time::sleep(pace(sent, start.elapsed(), limit)).await;
+                    }
                     Some((chunk, (stream, start, sent)))
                 },
             );
-            Some(Body::wrap_stream(paced))
+            Some(Body::wrap_stream(counted))
         };
         Ok(self.call(Method::PUT, &path, open).await?.json().await?)
     }
@@ -456,6 +459,7 @@ impl Api {
                 .unwrap_or("download")
         ));
         let mut out = tokio::fs::File::create(&tmp).await?;
+        started(res.content_length().unwrap_or(0));
         let mut stream = res.bytes_stream();
         let limit = config::load().limit_kbps * 1024;
         let start = Instant::now();
@@ -463,6 +467,7 @@ impl Api {
         while let Some(chunk) = stream.next().await {
             let chunk = chunk?;
             got += chunk.len() as u64;
+            DONE.store(got, Ordering::Relaxed);
             out.write_all(&chunk).await?;
             if limit > 0 {
                 tokio::time::sleep(pace(got, start.elapsed(), limit)).await;
@@ -480,6 +485,31 @@ impl Api {
             .await?;
         Ok(())
     }
+}
+
+// Voortgang van het bestand dat nu over en weer gaat (0.2.13): één tegelijk (de ronde loopt na
+// elkaar), het venster leest het via status
+static DONE: AtomicU64 = AtomicU64::new(0);
+static TOTAL: AtomicU64 = AtomicU64::new(0);
+
+fn started(total: u64) {
+    TOTAL.store(total, Ordering::Relaxed);
+    DONE.store(0, Ordering::Relaxed);
+}
+
+/// (gedaan, totaal) in bytes; (0, 0) als er niets loopt
+pub fn transfer() -> (u64, u64) {
+    (DONE.load(Ordering::Relaxed), TOTAL.load(Ordering::Relaxed))
+}
+
+/// Na de ronde: niets meer om te tonen
+pub fn transfer_done() {
+    started(0);
+}
+
+/// Hoe ver, in procent (puur, getest hieronder); onbekende grootte: None
+pub fn percent(done: u64, total: u64) -> Option<u8> {
+    (total > 0).then(|| (done.min(total) as u128 * 100 / total as u128) as u8)
 }
 
 /// Hoe lang wachten zodat `bytes` na `elapsed` niet sneller ging dan `limit` bytes/s (0.2.7).
@@ -505,6 +535,10 @@ mod tests {
         assert!((w.as_secs_f64() - 6.0).abs() < 0.001, "{w:?}");
         // Al trager dan de grens: niet wachten
         assert_eq!(pace(100, s(10), 102_400), Duration::ZERO);
+        assert_eq!(percent(0, 0), None);
+        assert_eq!(percent(50, 200), Some(25));
+        assert_eq!(percent(300, 200), Some(100));
+        assert_eq!(percent(u64::MAX / 200, u64::MAX / 100), Some(50));
     }
 
     // De JSON komt van de modellen van de server (apps/android/tools/contract_fixtures.py);

@@ -109,7 +109,9 @@ async function refresh() {
   }));
   if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
   if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
-  let state = s.running ? `Bezig: ${s.current || "…"}` :
+  // Voortgang van het huidige bestand (0.2.13)
+  const busy = s.running && s.percent != null ? ` (${s.percent}% van ${size(s.bytes_total)})` : "";
+  let state = s.running ? `Bezig: ${s.current || "…"}${busy}` :
     s.last_run ? `Laatst: ${new Date(s.last_run * 1000).toLocaleString()}` : "Nog niet gesynchroniseerd";
   if (s.counts && !s.running) {
     const c = s.counts;
@@ -167,6 +169,13 @@ $("sso").onclick = async () => {
   finally { $("sso").disabled = false; }
 };
 $("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
+function size(b) {
+  if (b >= 1 << 30) return (b / (1 << 30)).toFixed(1) + " GB";
+  if (b >= 1 << 20) return (b / (1 << 20)).toFixed(1) + " MB";
+  if (b >= 1 << 10) return Math.round(b / (1 << 10)) + " kB";
+  return b + " B";
+}
+
 $("logs").onclick = () => invoke("open_logs").catch(() => {});
 $("conflicts-clear").onclick = async () => { await invoke("clear_conflicts"); await refresh(); };
 $("reveal").onclick = () => invoke("open_folder", { folder: null }).catch(() => {});
