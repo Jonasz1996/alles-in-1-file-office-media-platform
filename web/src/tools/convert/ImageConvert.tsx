@@ -9,7 +9,7 @@ import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
 import { Thumb, usePreviews } from "../../Thumb";
 import { Button } from "../../ui/Button";
-import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
+import { Check, downloadBlob, FileButton, FilePicker, LocalThumb, NumberInput, Pick, Row, TextBox } from "../parts";
 import { type Crop, CropBox, FULL } from "./CropBox";
 
 type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
@@ -80,17 +80,6 @@ interface Item {
   result?: FileNode;
   /** Uit Bestanden: het bestand zelf (voor de thumbnail) */
   node?: FileNode;
-}
-
-/** Een klein voorbeeld van een afbeelding van je computer (een object-URL, weer vrijgegeven). */
-function LocalThumb({ file }: { file: File }): JSX.Element {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file]);
-  return <span className="thumb thumb-32">{url && <img src={url} alt="" loading="lazy" decoding="async" />}</span>;
 }
 
 function fileName(res: Response, fallback: string): string {

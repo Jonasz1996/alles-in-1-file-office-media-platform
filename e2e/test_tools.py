@@ -252,6 +252,11 @@ def test_collage(context_as, user_factory):
         Image.new("RGB", (100, 100), color).save(buf, "PNG")
         files.append({"name": name, "mimeType": "image/png", "buffer": buf.getvalue()})
     page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    # Elke afbeelding in de lijst heeft een klein voorbeeld
+    thumbs = page.locator(".tools-pdf-list .thumb img")
+    expect(thumbs).to_have_count(2)
+    expect(thumbs.first).to_have_js_property("complete", True)
+    assert thumbs.first.evaluate("i => i.naturalWidth") == 100
     page.get_by_label("Tussenruimte (px)").fill("0")
     page.get_by_label("Hoogte (px)").fill("100")
     page.get_by_role("button", name="b.png naar voren").click()

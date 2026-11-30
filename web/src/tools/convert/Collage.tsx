@@ -2,15 +2,15 @@
 // (POST /api/v1/tools/convert/collage, in de omzetwerker). Van je computer of uit Bestanden
 // met ?ids=<id>,<id>.
 
-import { type JSX, useEffect, useId, useState } from "react";
+import { type JSX, useEffect, useId, useMemo, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
+import { Thumb, usePreviews } from "../../Thumb";
 import { Button, IconButton } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
-import { downloadBlob, FilePicker, NumberInput, Pick, Row } from "../parts";
+import { downloadBlob, FilePicker, LocalThumb, NumberInput, Pick, Row } from "../parts";
 
 const ACCEPT_IMG = "image/*,.heic,.heif";
 const MAX = 20;
@@ -22,6 +22,8 @@ export interface CollageItem {
   name: string;
   file?: File;
   id?: string;
+  /** Uit Bestanden: het bestand zelf (voor de thumbnail) */
+  node?: FileNode;
 }
 
 /** Wat de server krijgt: eerst de uploads, dan de ids, en de volgorde als indexen daarin. */
@@ -54,7 +56,7 @@ export function useImageItems(max: number): [CollageItem[], (items: CollageItem[
     const list = idsParam.split(",").filter(Boolean).slice(0, max);
     Promise.all(list.map((id) => api.request<FileNode>("GET", `/api/v1/files/${encodeURIComponent(id)}`).catch(() => null))).then((nodes) => {
       if (!live) return;
-      setItems(nodes.filter((n): n is FileNode => !!n && n.kind === "file").map((n) => ({ key: `id-${n.id}`, name: n.name, id: n.id })));
+      setItems(nodes.filter((n): n is FileNode => !!n && n.kind === "file").map((n) => ({ key: `id-${n.id}`, name: n.name, id: n.id, node: n })));
     });
     return () => {
       live = false;
@@ -75,6 +77,8 @@ export function ImageList({
   max: number;
   orderLabel: string;
 }): JSX.Element {
+  const nodes = useMemo(() => items.flatMap((it) => (it.node ? [it.node] : [])), [items]);
+  const previews = usePreviews(nodes);
   return (
     <>
       <Row>
@@ -92,7 +96,7 @@ export function ImageList({
         <ol className="tools-pdf-list" aria-label={orderLabel}>
           {items.map((it, i) => (
             <li key={it.key}>
-              <Icon name={it.id ? "file" : "upload"} size={16} />
+              {it.file ? <LocalThumb file={it.file} /> : it.node ? <Thumb node={it.node} preview={previews[it.node.id]} /> : null}
               <span className="tools-pdf-name">{it.name}</span>
               <IconButton icon="chevron-up" label={t("tools.collage.up", { name: it.name })} disabled={i === 0} onClick={() => onChange(moveItem(items, i, -1))} />
               <IconButton

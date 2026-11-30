@@ -147,7 +147,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
-| 93 | Collage en animatie: kleine voorbeelden in de lijst | UX | | |
+| 93 | Collage en animatie: kleine voorbeelden in de lijst | UX | #186 | klaar: `ImageList` toont `LocalThumb` (nu in `tools/parts.tsx`) of de thumbnail uit Bestanden; e2e `test_collage` kijkt het na |
 | 94 | PDF splitsen per bladwijzer | feature | | |
 | 95 | Foto's: sepia en kleuren omkeren | feature | #186 | klaar: `sepia` en `invert` na zwart-wit in `_adjust()`, de doorzichtigheid blijft; twee vinkjes bij Afbeeldingen omzetten |
 | 96 | Omzetten: eigen voorinstellingen bewaren | UX | | |
