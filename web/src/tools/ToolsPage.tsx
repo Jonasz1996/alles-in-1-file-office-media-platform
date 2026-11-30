@@ -1,12 +1,13 @@
 // De route /tools/:tool? (één chunk; elke tool laadt apart): zonder tool het overzicht met
 // zoeken, de snelkoppelingen en de tools per groep; met tool die ene tool.
 
-import { type ComponentType, type JSX, useEffect, useMemo, useState } from "react";
+import { type ComponentType, type JSX, useEffect, useMemo, useRef, useState } from "react";
 import { errorText, type MessageKey, t } from "../i18n";
 import { Link } from "../links";
 import type { RouteProps } from "../router";
 import { IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { useShortcuts } from "../ui/keys";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { CATEGORIES, findTool, TOOLS, type ToolDef } from "./registry";
@@ -75,6 +76,8 @@ const byIds = (ids: string[]): ToolDef[] => ids.map((id) => findTool(id)).filter
 function Overview(): JSX.Element {
   const [q, setQ] = useState("");
   const { favorites, recent } = useToolPrefs();
+  const search = useRef<HTMLInputElement>(null);
+  useShortcuts([{ combo: "/", label: t("tools.searchKey"), run: () => search.current?.focus() }]);
   const hits = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return null;
@@ -88,8 +91,10 @@ function Overview(): JSX.Element {
       <PageTitle>{t("tools.title")}</PageTitle>
       <p className="tools-intro muted">{t("tools.intro")}</p>
       <input
+        ref={search}
         type="search"
         className="tools-search"
+        aria-keyshortcuts="/"
         value={q}
         placeholder={t("tools.search")}
         aria-label={t("tools.search")}

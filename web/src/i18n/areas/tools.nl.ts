@@ -4,6 +4,7 @@ export default {
   title: "Tools",
   intro: "Handige hulpmiddelen, gewoon in het platform. Wat je hier invult, blijft in je browser (behalve bij de QR-code, PDF, omzetten en vertalen: die doet de server).",
   search: "Zoek een tool",
+  searchKey: "Een tool zoeken",
   noMatch: "Geen tool gevonden voor “{q}”",
   back: "Alle tools",
   markdown: {

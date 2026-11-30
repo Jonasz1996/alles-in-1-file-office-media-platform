@@ -26,6 +26,11 @@ def test_elke_tool_opent(context_as, user_factory):
     page = context_as(user).new_page()
     page.goto("/tools")
     expect(page.get_by_role("heading", name="Tools", level=1)).to_be_visible()
+    # Sneltoets / zoekt, en de / komt niet in het zoekveld
+    page.keyboard.press("/")
+    search = page.get_by_role("searchbox", name="Zoek een tool")
+    expect(search).to_be_focused()
+    expect(search).to_have_value("")
     for tool in TOOL_IDS:
         page.goto(f"/tools/{tool}")
         main = page.locator("#inhoud")
