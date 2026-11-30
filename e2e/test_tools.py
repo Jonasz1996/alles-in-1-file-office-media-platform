@@ -539,6 +539,34 @@ def test_paginas_slepen(context_as, user_factory):
     assert [round(out[i].get_width()) for i in range(len(out))] == [300, 200, 100]
 
 
+def test_paginavoorbeelden_onthouden(context_as, user_factory, server):
+    """Een PDF uit Bestanden: na wisselen naar weghalen en draaien worden de voorbeelden niet
+    opnieuw gevraagd."""
+    user = user_factory(name="Tools Duimcache")
+    home = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["folder"]["id"]
+    r = server.call(
+        user,
+        "PUT",
+        f"/api/v1/files/{home}/upload",
+        params={"name": "drie.pdf"},
+        content=_pdf(3, 300),
+    )
+    assert r.status_code == 201, r.text
+    asked: list[str] = []
+    page = context_as(user).new_page()
+    page.on(
+        "request", lambda req: asked.append(req.url) if "/tools/pdf/thumbs" in req.url else None
+    )
+    page.goto(f"/tools/pdf-pages?ids={r.json()['id']}")
+    expect(page.get_by_role("button", name="Pagina 3 toevoegen aan het bereik")).to_be_visible()
+    nav = page.get_by_role("navigation", name="PDF")
+    nav.get_by_role("link", name="Pagina's weghalen").click()
+    expect(page.get_by_role("button", name="Pagina 3 toevoegen aan het bereik")).to_be_visible()
+    nav.get_by_role("link", name="PDF draaien").click()
+    expect(page.get_by_role("button", name="Pagina 3 draaien (nu 0°)")).to_be_visible()
+    assert len(asked) == 1
+
+
 def test_draaien_per_pagina(context_as, user_factory):
     """PDF draaien: twee keer op pagina 2 klikken draait alleen die pagina 180°."""
     import pypdfium2 as pdfium

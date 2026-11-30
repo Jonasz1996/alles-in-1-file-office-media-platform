@@ -20,6 +20,27 @@ export function nextTurn(turns: Record<number, number>, n: number): Record<numbe
   return next;
 }
 
+/** Voorbeelden die al opgehaald zijn, per bestand en wachtwoord, zolang de pagina openstaat: wie
+ * van tool wisselt (kiezen, weghalen, draaien) vraagt ze niet opnieuw. Hooguit CACHE_SIZE
+ * bestanden; het oudst gebruikte valt eruit. */
+const CACHE_SIZE = 4;
+const cache = new Map<string, { thumbs: string[]; pages: number }>();
+
+export function cacheGet(key: string): { thumbs: string[]; pages: number } | undefined {
+  const hit = cache.get(key);
+  if (hit) {
+    cache.delete(key);
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+export function cachePut(key: string, value: { thumbs: string[]; pages: number }): void {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value as string);
+}
+
 /** Een volgorde van paginanummers als bereik: opeenvolgende reeksen (op of af) worden "a-b". */
 export function orderToSpec(order: number[]): string {
   const parts: string[] = [];
@@ -51,7 +72,7 @@ export function PageThumbs({
   order,
   onOrder,
 }: {
-  source: { file?: File; id?: string; key: string } | null;
+  source: { file?: File; id?: string; key: string; size?: number } | null;
   password: string;
   onPick?(n: number): void;
   /** Bij draaien: de hoek per pagina (de voorbeelden draaien mee) */
@@ -69,6 +90,14 @@ export function PageThumbs({
   useEffect(() => {
     setThumbs(null);
     if (!source) return;
+    // De grootte erbij: een nieuwe versie van hetzelfde bestand (zelfde id) krijgt nieuwe voorbeelden
+    const cacheKey = `${key}\n${source.size ?? ""}\n${password}`;
+    const hit = cacheGet(cacheKey);
+    if (hit) {
+      setThumbs(hit.thumbs);
+      setPages(hit.pages);
+      return;
+    }
     let live = true;
     const form = new FormData();
     if (source.file) form.append("files", source.file);
@@ -83,6 +112,7 @@ export function PageThumbs({
           continue;
         }
         const b = r?.ok ? ((await r.json()) as { pages: number; thumbs: string[] }) : null;
+        if (b) cachePut(cacheKey, { thumbs: b.thumbs, pages: b.pages });
         if (live && b) {
           setThumbs(b.thumbs);
           setPages(b.pages);
@@ -93,7 +123,7 @@ export function PageThumbs({
     return () => {
       live = false;
     };
-  }, [key, password]);
+  }, [key, source?.size, password]);
 
   if (!thumbs?.length) return null;
   if (order && onOrder) {

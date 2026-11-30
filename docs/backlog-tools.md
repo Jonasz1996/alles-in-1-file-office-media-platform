@@ -126,7 +126,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 79 | PDF: pagina's herschikken door de voorbeelden te slepen | UX | #?? | klaar: knop Herschikken door te slepen bij Pagina's kiezen; slepen, pijltjes (toetsenbord) en weglaten; het bereik volgt (`orderToSpec`); met e2e |
 | 80 | Foto's: EXIF-datum verschuiven (camera stond op de verkeerde tijd) | feature | #?? | klaar: `shift_date` (minuten) in de omzetwerker; in de tool dagen, uren en minuten; met e2e. Ook de opties `target_kb`, `round`, `border` en `shift_date` zitten nu in de typetest |
 | 81 | e2e: kleurcontrast en QR-code als PNG | tests | #?? | klaar: `test_kleurcontrast` (#777 op wit, omwisselen, ongeldige kleur) en `test_qr_als_png` (twee keer de SVG, stille zone, zoekvakjes) |
-| 82 | Paginavoorbeelden onthouden per bestand zolang de pagina openstaat (niet opnieuw vragen na wisselen van tool) | performance | | |
+| 82 | Paginavoorbeelden onthouden per bestand zolang de pagina openstaat (niet opnieuw vragen na wisselen van tool) | performance | #?? | klaar: cache in `PageThumbs.tsx` (4 bestanden, sleutel bestand + grootte + wachtwoord); e2e telt één vraag over drie tools |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

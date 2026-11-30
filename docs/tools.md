@@ -416,6 +416,11 @@ muis), en het kruisje laat een pagina weg. Het bereik volgt vanzelf, opeenvolgen
 `a-b` (ook achteruit, `5-3`): `orderToSpec()` in `PageThumbs.tsx`. Zelf in het bereik typen zet
 het slepen uit (backlog-tools punt 79).
 
+De voorbeelden blijven in de browser bewaard zolang de pagina openstaat (de laatste 4 bestanden,
+per bestand, grootte en wachtwoord): wie met een PDF uit Bestanden van Pagina's kiezen naar
+weghalen of draaien gaat, krijgt ze meteen, zonder nieuwe vraag aan de server (backlog-tools
+punt 82).
+
 **Opnamedatum verschuiven** bij Afbeeldingen omzetten (backlog-tools punt 80): dagen, uren en
 minuten, ook negatief, voor een camera die op de verkeerde tijd stond. De werker verschuift
 `DateTime`, `DateTimeOriginal` en `DateTimeDigitized` (`_shift_dates()` in
