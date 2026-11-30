@@ -32,5 +32,9 @@ export default {
   arr_upscale_exists: { en: "This video is already in the queue" },
   arr_upscale_kind: { en: "Only a film, episode or video can be upscaled" },
   arr_upscale_stopped: { en: "This job is no longer running" },
+  // De pagina Torrents en de torrentsites op /beheer
+  arr_torrents_off: { en: "Set up Prowlarr and qBittorrent first in Admin → Downloads" },
+  arr_torrent_expired: { en: "This search result has expired; search again" },
+  arr_indexer_invalid: { en: "Prowlarr refuses this: {reason}" },
   arr_no_library: { en: "There is no library for films or shows to put it in yet" },
 } satisfies Record<string, { en: string }>;
