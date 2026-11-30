@@ -269,6 +269,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("files") { FilesScreen(app, null, open = { nav.navigate(it) }) }
             // Gedeeld met mij (0.2.50): een eigen naam, niet files/{id}
             composable("files_shared") { org.platform.app.ui.SharedScreen(app, open = { nav.navigate(it) }) }
+            composable("files_trash") { org.platform.app.ui.TrashScreen(app) }
             composable("files/{id}") { e ->
                 FilesScreen(app, e.arguments?.getString("id"), open = { nav.navigate(it) })
             }

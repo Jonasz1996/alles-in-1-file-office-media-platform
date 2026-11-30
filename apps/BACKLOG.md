@@ -8,23 +8,21 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Achtste ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: prullenbak** (ontbrekende functie). Bekijken wat in de prullenbak ligt en terugzetten
-    (`/api/v1/trash`, `/files/{id}/restore`). Definitief verwijderen blijft op de website.
-2. **Android: links van een bestand beheren** (security). Bij *Link delen* ook de bestaande links
+1. **Android: links van een bestand beheren** (security). Bij *Link delen* ook de bestaande links
     zien en intrekken.
-3. **Android: bestanden zoeken** (ontbrekende functie). Een zoekveld in Bestanden dat de zoekfunctie
+2. **Android: bestanden zoeken** (ontbrekende functie). Een zoekveld in Bestanden dat de zoekfunctie
     van het platform gebruikt.
-4. **Desktop: logboek** (beheer). Een logbestand per dag (hooguit 7) en *Logboek openen* in het
+3. **Desktop: logboek** (beheer). Een logbestand per dag (hooguit 7) en *Logboek openen* in het
     venster, zodat je bij een fout iets kunt doorsturen; op Windows is de console onzichtbaar.
-5. **Desktop: voortgang per bestand** (UX). In het venster hoe ver de upload of download van het
+4. **Desktop: voortgang per bestand** (UX). In het venster hoe ver de upload of download van het
     huidige bestand is.
-6. **Android: deellink met vervaldatum** (security). Bij *Link delen* kiezen: zonder einde, 1 dag
+5. **Android: deellink met vervaldatum** (security). Bij *Link delen* kiezen: zonder einde, 1 dag
     of 7 dagen.
-7. **Runbook bijwerken** (docs). Uploaddienst, `.platformignore`, deellinks en logboek in
+6. **Runbook bijwerken** (docs). Uploaddienst, `.platformignore`, deellinks en logboek in
     `docs/runbooks/client-apps.md`.
-8. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
+7. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
     op de JVM testen.
-9. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+8. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -111,3 +109,4 @@ Achtste ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.48: uploads in een foreground service, lopen door buiten het scherm (branch `claude/project-thread-krh9f8-uploaddienst`)
 - Android 0.2.49: meldingen vragen bij de eerste upload (branch `claude/project-thread-krh9f8-meldingtoestaan`)
 - Android 0.2.50: gedeeld met mij (branch `claude/project-thread-krh9f8-gedeeld`)
+- Android 0.2.51: prullenbak met terugzetten (branch `claude/project-thread-krh9f8-prullenbak`)

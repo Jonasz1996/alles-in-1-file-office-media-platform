@@ -234,6 +234,8 @@ data class FileNode(
     val modified_at: String? = null,
     val parent_id: String? = null,
     val permission: String = "owner",
+    // Alleen in de prullenbak (0.2.51): wanneer weggegooid
+    val deleted_at: String? = null,
 )
 
 @Serializable

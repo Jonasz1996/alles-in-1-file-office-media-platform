@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Upload
@@ -257,6 +258,14 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             leadingContent = { Icon(Icons.Filled.FolderShared, contentDescription = null) },
                             headlineContent = { Text(stringResource(R.string.files_shared)) },
                             modifier = Modifier.clickable { open("files_shared") },
+                        )
+                    }
+                    // Prullenbak (0.2.51): terugzetten in de app
+                    item(key = "trash") {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.trash_title)) },
+                            modifier = Modifier.clickable { open("files_trash") },
                         )
                     }
                 }

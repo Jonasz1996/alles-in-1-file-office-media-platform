@@ -34,8 +34,8 @@ slaaptimer. In de auto werkt het met Android Auto.
 (vegen, knijpen om te zoomen), pdf en tekst lezen, een nieuwe map maken, uploaden (knop onderaan).
 Bovenaan zie je hoe ver een upload is; met het kruisje stop je hem. Lang drukken op een bestand:
 *Link delen* (een link om te bekijken, voor wie geen account heeft), *Opslaan op telefoon*,
-hernoemen of naar de prullenbak (terug te zetten op de website). Iets delen vanuit een andere app →
-*Naar het platform*: het komt in de map "Gedeeld vanaf Android".
+hernoemen of naar de prullenbak (terugzetten via *Prullenbak* bovenaan Bestanden). Iets delen vanuit
+een andere app → *Naar het platform*: het komt in de map "Gedeeld vanaf Android".
 
 **Gedeeld met mij.** Bovenaan *Bestanden* staat *Gedeeld met mij*: de mappen en bestanden die
 iemand met je deelde. Je ziet van wie, en of je er ook iets in mag zetten.

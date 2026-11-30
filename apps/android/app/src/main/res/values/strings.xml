@@ -45,6 +45,10 @@
     <string name="files_shared_none">Niemand deelt iets met je.</string>
     <string name="files_shared_by">van %1$s, alleen lezen</string>
     <string name="files_shared_by_write">van %1$s, lezen en schrijven</string>
+    <string name="trash_title">Prullenbak</string>
+    <string name="trash_empty">De prullenbak is leeg.</string>
+    <string name="trash_restore">Terugzetten</string>
+    <string name="trash_restored">%1$s staat weer terug.</string>
     <string name="files_rename">Hernoemen</string>
     <string name="files_trash">Naar de prullenbak</string>
     <string name="files_trash_title">„%1$s” naar de prullenbak?</string>

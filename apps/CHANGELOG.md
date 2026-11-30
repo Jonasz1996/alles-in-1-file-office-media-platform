@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.51** — Bestanden: *Prullenbak* bovenaan de hoofdmap; wat je weggooide zet je er terug.
+  Definitief verwijderen blijft op de website.
 - **0.2.50** — Bestanden: *Gedeeld met mij* bovenaan de hoofdmap, met wat anderen met je delen
   (van wie, en of je mag schrijven).
 - **0.2.49** — De eerste upload vraagt (Android 13+) één keer of de app meldingen mag tonen: zo

@@ -417,4 +417,13 @@ class PureTest {
         assertEquals("files/n1", org.platform.app.ui.sharedRoute(item("dir", "Vakantie")))
         assertNull(org.platform.app.ui.sharedRoute(item("file", "foto.zip", "application/zip")))
     }
+
+    @Test
+    fun prullenbakDatum() {
+        val zone = java.time.ZoneId.of("Europe/Brussels")
+        val nl = java.util.Locale("nl", "BE")
+        assertTrue(org.platform.app.ui.deletedLabel("2026-11-30T20:15:00Z", zone, nl).contains("21:15"))
+        assertEquals("", org.platform.app.ui.deletedLabel(null, zone, nl))
+        assertEquals("", org.platform.app.ui.deletedLabel("gisteren", zone, nl))
+    }
 }

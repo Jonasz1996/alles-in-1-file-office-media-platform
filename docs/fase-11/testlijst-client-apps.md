@@ -86,6 +86,7 @@ installeer het installatiebestand uit de release `clients`.
 | 76 | uploaddienst | Android 0.2.48 | uploads lopen door buiten het scherm |
 | 77 | meldingtoestaan | Android 0.2.49 | meldingen vragen bij de eerste upload |
 | 78 | gedeeld | Android 0.2.50 | gedeeld met mij |
+| 79 | prullenbak | Android 0.2.51 | prullenbak, terugzetten |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -392,3 +393,7 @@ Uploaden: geen vraag meer, ook niet als je Nee zei.
 **78. gedeeld.** (1) Op de website een map met jouw account delen vanaf een ander account (lezen).
 (2) App → Bestanden → "Gedeeld met mij": de map staat er, "van <naam>, alleen lezen". (3) Openen: de
 inhoud, zonder Uploaden-knop. (4) Delen met schrijven: wel Uploaden.
+
+**79. prullenbak.** (1) Bestanden → lang drukken op een bestand → Naar de prullenbak. (2) Terug naar de
+hoofdmap → "Prullenbak": het bestand staat er met datum en uur. (3) "Terugzetten": melding, het
+bestand staat weer in zijn map. (4) Lege prullenbak: "De prullenbak is leeg."
