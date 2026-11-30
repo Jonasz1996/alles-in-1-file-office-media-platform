@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shortcut_music">Music</string>
+    <string name="shortcut_offline">Offline</string>
+    <string name="shortcut_live">Live TV</string>
     <string name="server_title">Your platform</string>
     <string name="server_hint">Address, for example https://media.example.com or http://192.168.10.146</string>
     <string name="server_connect">Connect</string>

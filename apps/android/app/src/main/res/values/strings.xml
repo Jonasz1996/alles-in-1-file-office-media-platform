@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Platform</string>
+    <string name="shortcut_music">Muziek</string>
+    <string name="shortcut_offline">Offline</string>
+    <string name="shortcut_live">Live tv</string>
     <string name="server_title">Je platform</string>
     <string name="server_hint">Adres, bijvoorbeeld https://media.voorbeeld.be of http://192.168.10.146</string>
     <string name="server_connect">Verbinden</string>

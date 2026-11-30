@@ -72,7 +72,7 @@ class MainActivity : AppCompatActivity() {
                 when (stage) {
                     "server" -> ServerScreen(app) { stage = "login" }
                     "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
-                    else -> Main(app) { stage = "login" }
+                    else -> Main(app, shortcutRoute(intent)) { stage = "login" }
                 }
             }
         }
@@ -106,11 +106,19 @@ fun PlatformTheme(content: @Composable () -> Unit) {
 private val TABS = listOf("media", "music", "files", "sync")
 
 @Composable
-private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
+private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "media"
     UpdateCheck(app)
+    // Een snelkoppeling van het icoon (0.2.17): meteen naar muziek, offline of live tv
+    androidx.compose.runtime.LaunchedEffect(start) {
+        when (start) {
+            null -> {}
+            "music" -> go(nav, start)
+            else -> nav.navigate(start) { launchSingleTop = true }
+        }
+    }
     // Voortgang van offline kijken die nog niet op het platform staat
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
@@ -195,6 +203,12 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
         }
     }
 }
+
+/** De pagina van een snelkoppeling (res/xml/shortcuts.xml), alleen deze drie. */
+private val SHORTCUTS = setOf("music", "media/offline", "live")
+
+private fun shortcutRoute(intent: android.content.Intent?): String? =
+    intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route")?.takeIf { it in SHORTCUTS }
 
 private fun go(nav: NavHostController, tab: String) {
     nav.navigate(tab) {
