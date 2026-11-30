@@ -72,7 +72,7 @@ fun viewKind(mime: String?, name: String, size: Long): String? {
 fun viewKind(n: FileNode): String? = if (n.kind == "dir") null else viewKind(n.mime, n.name, n.size)
 
 /** Het bestand van het platform naar `target` (via een kortlevende downloadlink). */
-private suspend fun fetch(app: PlatformApp, node: String, target: File) {
+internal suspend fun fetch(app: PlatformApp, node: String, target: File) {
     val link = app.api.send("POST", "/api/v1/files/$node/download-link", Unit.serializer(), Unit, DownloadLink.serializer())!!
     withContext(Dispatchers.IO) {
         app.api.http.newCall(Request.Builder().url(app.api.url(link.url)).build()).execute().use { res ->

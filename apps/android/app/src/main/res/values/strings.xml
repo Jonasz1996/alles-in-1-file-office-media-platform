@@ -69,6 +69,8 @@
     <string name="files_copy">Kopiëren naar</string>
     <string name="picker_up">Omhoog</string>
     <string name="picker_here">Hierheen</string>
+    <string name="open_with">Openen met</string>
+    <string name="open_with_none">Geen app op deze telefoon kan dit openen; het staat nu in Downloads.</string>
     <string name="files_rename">Hernoemen</string>
     <string name="files_trash">Naar de prullenbak</string>
     <string name="files_trash_title">„%1$s” naar de prullenbak?</string>

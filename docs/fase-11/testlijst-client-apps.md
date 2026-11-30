@@ -94,6 +94,7 @@ installeer het installatiebestand uit de release `clients`.
 | 84 | runbook3 | docs | runbook: bestanden in de apps |
 | 85 | uploadtest | tests | melding na een upload getest |
 | 86 | verplaatsen | Android 0.2.54 | verplaatsen en kopiëren |
+| 87 | openenmet | Android 0.2.55 | openen met een andere app |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -434,3 +435,7 @@ zijn. Niets te testen op een toestel.
 hoofdmap. (2) Een map openen → "Hierheen": het bestand staat daar, niet meer hier. (3) "Kopiëren
 naar" → een map → "Hierheen": het bestand staat op beide plaatsen. (4) Een map in zichzelf: die
 map staat niet in de lijst.
+
+**87. openenmet.** (1) Bestanden → tik op een `.docx`: het keuzevenster "Openen met" met bv. Word of
+Docs. (2) Kiezen: het document opent. (3) Een bestandstype waar geen app voor is (bv. `.xyz`): melding
+"Geen app …", het staat in Downloads.

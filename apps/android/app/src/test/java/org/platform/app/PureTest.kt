@@ -466,4 +466,14 @@ class PureTest {
         val deep = org.platform.app.api.Listing(folder = d("b"), path = listOf(d("r"), d("a"), d("b")))
         assertEquals("a", org.platform.app.ui.parentOf(deep))
     }
+
+    @Test
+    fun veiligeNaam() {
+        val safe = org.platform.app.ui::safeFileName
+        assertEquals("offerte.docx", safe("offerte.docx"))
+        assertEquals("a_b_c.txt", safe("a/b\\c.txt"))
+        assertEquals("bestand", safe("  "))
+        assertEquals("verborgen", safe(".verborgen"))
+        assertEquals(120, safe("x".repeat(300)).length)
+    }
 }

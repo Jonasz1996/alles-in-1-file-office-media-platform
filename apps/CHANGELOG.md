@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.55** — Een bestand dat de app zelf niet toont (docx, xlsx, zip, …) opent met een andere app
+  op de telefoon (*Openen met*) in plaats van alleen naar Downloads te gaan.
 - **0.2.54** — Bestanden: lang drukken → *Verplaatsen* of *Kopiëren naar* een andere map (bladeren
   vanaf de hoofdmap, *Hierheen*).
 - **0.2.53** — Bestanden zoeken: het vergrootglas in Bestanden zoekt op naam en in de tekst (zoals
