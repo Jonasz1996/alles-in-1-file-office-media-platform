@@ -25,6 +25,7 @@ from sqlalchemy import (
     delete,
     func,
     insert,
+    inspect,
     literal,
     or_,
     select,
@@ -34,6 +35,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.orm.util import identity_key
 
 from app import access, errors, events, origin, photodate, previews
 from app.access import Grant, Step
@@ -363,14 +365,41 @@ async def get_dir(
 
 
 async def ancestors(session: AsyncSession, node: Node) -> list[Node]:
-    """Van de root tot en met node."""
+    """Van de root tot en met node. Wat de sessie al geladen heeft, kost geen query; voor de rest
+    twee queries, hoe diep node ook ligt (BACKLOG punt 24): het pad van nummers (mpath,
+    '/1/7/42/', door triggers bijgehouden) en dan alle mappen erop in één keer. Wat daar (nog)
+    niet klopt, haalt de lus één voor één op, zoals vroeger."""
     chain = [node]
-    while chain[-1].parent_id is not None:
-        parent = await session.get(Node, chain[-1].parent_id)
+    found: dict[uuid.UUID, Node] | None = None
+    while (parent_id := chain[-1].parent_id) is not None:
+        parent = _loaded(session, parent_id)
+        if parent is None and found is None:
+            found = await _path_nodes(session, chain[-1].id)
+        if parent is None:
+            parent = found.get(parent_id) if found else None
+        if parent is None:
+            parent = await session.get(Node, parent_id)
         if parent is None:
             break
         chain.append(parent)
     return list(reversed(chain))
+
+
+def _loaded(session: AsyncSession, node_id: uuid.UUID) -> Node | None:
+    """De node als de sessie hem al heeft (niet verlopen), zonder query."""
+    node = session.sync_session.identity_map.get(identity_key(Node, node_id))
+    if node is None or inspect(node).expired_attributes & {"parent_id", "name"}:
+        return None
+    return node
+
+
+async def _path_nodes(session: AsyncSession, node_id: uuid.UUID) -> dict[uuid.UUID, Node]:
+    """De mappen boven node_id (op zijn mpath), op id; leeg als mpath er (nog) niet is."""
+    mpath = await session.scalar(select(Node.mpath).where(Node.id == node_id))
+    nums = [int(n) for n in (mpath or "").strip("/").split("/")[:-1] if n]
+    if not nums:
+        return {}
+    return {n.id: n for n in await session.scalars(select(Node).where(Node.num.in_(nums)))}
 
 
 async def is_trashed(session: AsyncSession, node: Node) -> bool:

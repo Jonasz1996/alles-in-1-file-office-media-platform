@@ -51,8 +51,26 @@ op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier
 | 20 | tests | **iCalendar-tests.** Randgevallen voor de agenda: herhalingen (RRULE met UNTIL/COUNT), hele dagen, tijdzones, lange regels. | PR #106 |
 | 21 | UX | **Markdown-notities.** Opgemaakt tonen en bewerken van `.md` bestond al (viewer/TextView.tsx); erbij komt **Nieuw → Notitie** (een leeg `Nieuwe notitie.md`, ook zonder office), dat meteen opent om te typen. Vervangt Nextcloud Notities. | PR #107 |
 | 22 | security | **Overzicht van alle openbare links voor de beheerder.** Op /beheer → Beveiliging: alle actieve lees- en uploadlinks van iedereen, met eigenaar, vervaldatum en een knop intrekken. | PR #108 |
-| 23 | docs | **Aan de slag (voor gezinsleden).** Korte handleiding: inloggen, app installeren, foto's automatisch uploaden, delen, passkey toevoegen, agenda op de telefoon. | PR (docs/aan-de-slag.md) |
-| 24 | performance | **Mappen tellen zonder N+1.** Nagaan of de lijst van een map per kind extra queries doet (grootte, aantal, deelstatus) en die bundelen; meten met `e2e/perf/belasting.py`. | open |
+| 23 | docs | **Aan de slag (voor gezinsleden).** Korte handleiding: inloggen, app installeren, foto's automatisch uploaden, delen, passkey toevoegen, agenda op de telefoon. | PR #109 |
+| 24 | performance | **Mappen tellen zonder N+1.** Nagaan of de lijst van een map per kind extra queries doet (grootte, aantal, deelstatus) en die bundelen; meten met `e2e/perf/belasting.py`. | PR (geen migratie) |
+
+## Werklijst 3 (30-11 avond, na punt 13-24)
+
+Gecontroleerd tegen wat er al is: er zijn nog geen favorieten, opmerkingen of activiteit bij
+bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) schuift mee.
+
+| # | Soort | Punt | Status |
+|---|-------|------|--------|
+| 25 | feature | **Favorieten.** Een ster bij mappen en bestanden en een lijst Favorieten naast Recent (zoals in Nextcloud). Migratie 0031. | open |
+| 26 | UX | **QR-code bij een openbare link.** In het deelvenster een QR-code om de link met een telefoon te scannen; dezelfde eigen QR-maker als bij 2FA. | open |
+| 27 | feature | **Agenda en contacten importeren en exporteren.** Een `.ics` of `.vcf` inlezen op /agenda (overstappen van Google of Nextcloud) en alles als bestand downloaden. | open |
+| 28 | feature | **Taken afvinken.** Taken (VTODO) uit de agenda tonen in de web-app, afvinken en toevoegen; DAVx⁵ en Tasks.org zien hetzelfde. | open |
+| 29 | tests | **e2e voor beheer en agenda.** Browser-tests voor het linkoverzicht (punt 22), afspraken en contacten bewerken (17, 18) en Nieuw → Notitie (21). | open |
+| 30 | docs | **Handleiding voor de beheerder.** Accounts maken en blokkeren, de resetcode, opslag en bewaartermijn, back-up, links en het beveiligingslog, in gewone taal. | open |
+| 31 | security | **Veiligheidskoppen getest.** Eén test die bij elke soort antwoord (pagina, API, bestand, openbare link, WebDAV) de koppen nagaat: CSP, HSTS op https, nosniff, frame-ancestors, referrer-policy. | open |
+| 32 | feature | **Activiteit.** Per map en voor jezelf: wie wat toevoegde, wijzigde, verwijderde of deelde, de nieuwste eerst (zoals Nextcloud Activiteit). Migratie. | open |
+| 33 | feature | **Opmerkingen bij bestanden.** Een gesprekje onder een bestand of map voor wie erbij mag, met een melding voor de anderen. Migratie. | open |
+| 34 | integratie | **Agenda-abonnementen.** Een iCal-adres (feestdagen, school, sportclub) toevoegen als agenda die alleen leest en elk uur ververst. | open |
 
 ## Klaar
 
