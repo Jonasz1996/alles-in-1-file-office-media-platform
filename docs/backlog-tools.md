@@ -107,7 +107,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 65 | Hoeveel zware tools tegelijk: instelbaar in `.env` (`TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`) | performance | #?? | klaar: `PLATFORM_TOOLS_SLOTS_*` in de app, doorgegeven in `infra/single/compose.yaml` (standaard 2 en 1) |
 | 66 | `/metrics`: geweigerd (429) per soort | observability | #?? | klaar: `platform_tools_refused_by_kind_total{kind}`, naast het totaal |
 | 67 | PDF draaien per pagina: op een voorbeeld klikken draait die pagina | UX | | |
-| 68 | e2e: collage en favicon opslaan uit Bestanden | tests | | |
+| 68 | e2e: collage en favicon opslaan uit Bestanden | tests | #?? | klaar: `test_collage_en_favicon_opslaan_uit_bestanden` |
 | 69 | Omzetten: kleine voorbeelden van de gekozen afbeeldingen in de lijst | UX | | |
 | 70 | Kleurcontrast: twee kleuren met het oordeel van WCAG (AA, AAA, grote tekst) | feature | #?? | klaar: tool Kleurcontrast; het oordeel op het niet-afgeronde getal (#777 op wit is 4,48: geen AA) |
 | 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | | |

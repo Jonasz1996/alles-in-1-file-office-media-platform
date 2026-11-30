@@ -368,6 +368,47 @@ def test_streepjescode(context_as, user_factory):
     expect(img).to_have_count(0)
 
 
+def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, server):
+    """Uit Bestanden: collage en favicon-pakket komen met "Opslaan in Bestanden" naast het
+    origineel."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Opslaan")
+    home = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["folder"]["id"]
+    ids = []
+    for name, color in (("rood.png", (255, 0, 0)), ("blauw.png", (0, 0, 255))):
+        buf = io.BytesIO()
+        Image.new("RGB", (60, 60), color).save(buf, "PNG")
+        r = server.call(
+            user,
+            "PUT",
+            f"/api/v1/files/{home}/upload",
+            params={"name": name},
+            content=buf.getvalue(),
+        )
+        assert r.status_code == 201, r.text
+        ids.append(r.json()["id"])
+
+    page = context_as(user).new_page()
+    page.goto(f"/tools/collage?ids={','.join(ids)}")
+    main = page.locator("#inhoud")
+    expect(main.get_by_text("rood.png", exact=True)).to_be_visible()
+    main.get_by_role("button", name="Opslaan in Bestanden").click()
+    expect(main.get_by_role("link", name="collage.jpg")).to_be_visible()
+
+    page.goto(f"/tools/favicon?ids={ids[0]}")
+    main.get_by_role("button", name="Opslaan in Bestanden").click()
+    expect(main.get_by_role("link", name="rood favicon.zip")).to_be_visible()
+
+    names = {
+        n["name"]
+        for n in server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
+    }
+    assert {"collage.jpg", "rood favicon.zip"} <= names
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
