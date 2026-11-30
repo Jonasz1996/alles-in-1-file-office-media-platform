@@ -6,9 +6,30 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Zevende ronde (30-11), op volgorde van prioriteit:
+Achtste ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+1. **Android: meldingen toestaan bij de eerste upload** (UX). Op Android 13+ vraagt de app de
+    toestemming nu alleen in Synchroniseren; zonder toestemming zie je de voortgang en het
+    resultaat van een upload niet.
+2. **Android: gedeeld met mij** (ontbrekende functie). In Bestanden een ingang "Gedeeld met mij"
+    (`/api/v1/shared-with-me`): mappen en bestanden die iemand met je deelde.
+3. **Android: prullenbak** (ontbrekende functie). Bekijken wat in de prullenbak ligt en terugzetten
+    (`/api/v1/trash`, `/files/{id}/restore`). Definitief verwijderen blijft op de website.
+4. **Android: links van een bestand beheren** (security). Bij *Link delen* ook de bestaande links
+    zien en intrekken.
+5. **Android: bestanden zoeken** (ontbrekende functie). Een zoekveld in Bestanden dat de zoekfunctie
+    van het platform gebruikt.
+6. **Desktop: logboek** (beheer). Een logbestand per dag (hooguit 7) en *Logboek openen* in het
+    venster, zodat je bij een fout iets kunt doorsturen; op Windows is de console onzichtbaar.
+7. **Desktop: voortgang per bestand** (UX). In het venster hoe ver de upload of download van het
+    huidige bestand is.
+8. **Android: deellink met vervaldatum** (security). Bij *Link delen* kiezen: zonder einde, 1 dag
+    of 7 dagen.
+9. **Runbook bijwerken** (docs). Uploaddienst, `.platformignore`, deellinks en logboek in
+    `docs/runbooks/client-apps.md`.
+10. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
+    op de JVM testen.
+11. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
