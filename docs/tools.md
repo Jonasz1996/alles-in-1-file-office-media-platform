@@ -303,3 +303,12 @@ een upload van 50 GB niet tegen: de schijf liep eerst vol. `app/bodylimit.py` we
 met 413 `too_large` onder `/api/v1/tools/`: op Content-Length, en zonder die kop (chunked) door
 mee te tellen. Grens per route = die van de route + 1 MB; de rest (QR, snelkoppelingen,
 archieven) 1 MB.
+
+## TOML en tekst-hulpjes (backlog-tools punten 37 en 38)
+
+- **TOML** (`/tools/toml`): TOML naar JSON en terug met een eigen lezer en schrijver
+  (`lib/toml.ts`, TOML 1.0: tabellen, `[[arrays van tabellen]]`, inline tabellen, alle soorten
+  tekst en getallen). Datums blijven tekst; null kan niet in TOML. Fouten noemen de regel.
+- **Numeronym** (`/tools/numeronym`), **Tekst verbergen** (`/tools/obfuscate`) en **Tekens
+  bekijken** (`/tools/chars`: per teken de U+-code, UTF-8-bytes en soort, ook onzichtbare
+  tekens zoals U+200B), uit `lib/text2.ts`.
