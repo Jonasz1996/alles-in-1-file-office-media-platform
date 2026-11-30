@@ -17,8 +17,30 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
   - één map van het toestel in twee richtingen gelijk met een map op het platform (zelfde naam),
     met conflictkopieën en weggooien naar de prullenbak (zie `sync/FolderSync.kt`).
 
-Nog niet: muziek, profielen kiezen, ondertitels kiezen, offline downloads van films,
-Chromecast. Die komen in volgende delen.
+## Nieuw in 0.2 (29-11-2026)
+
+- **Audio en ondertitels kiezen:** de knop rechtsboven in de speler. Bij direct afspelen kiest
+  ExoPlayer in het bestand; bij HLS vraagt de app een nieuwe sessie met dat audiospoor op dezelfde
+  plek. Ondertitels als beeld (PGS, VobSub) brandt de server in. De gekozen taal geldt ook voor
+  de volgende film (ook offline).
+- **Muziek:** een eigen tab met de muziekbibliotheken, albums en nummers. Speelt op de
+  achtergrond door (melding, vergrendelscherm, koptelefoon), met een balk onderaan
+  (`music/MusicService.kt`, `music/MusicScreens.kt`).
+- **Profielen:** met meer dan één profiel vraagt de app "Wie kijkt er?" bij elke start. Vanuit
+  een profiel zonder kinderslot: profielen maken, aanpassen (naam, kijkwijzer, pincode) en
+  verwijderen.
+- **Offline films:** ook een downloadknop per aflevering; de ondertitels gaan mee (als .vtt
+  naast de film); de lijst toont wat nog binnenkomt (procent, stoppen); de speler onthoudt per
+  film waar je was.
+- **Chromecast:** de cast-knop in de speler (Default Media Receiver van Google, geen eigen
+  ontvanger). De Chromecast haalt de stroom zelf bij het platform, dus moet hij het adres van
+  het platform kunnen bereiken. Hij krijgt altijd HLS met H.264 en AAC stereo; ondertitels gaan
+  (nog) niet mee naar de cast, behalve ingebrande. Op een toestel zonder Google Play-services is
+  er geen cast-knop.
+- **Update-check:** bij de start vraagt de app het platform welke versie het heeft; is die
+  nieuwer, dan één keer per versie de vraag om ze te downloaden (melding → installeren).
+- **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
+  vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 
 ## Bouwen
 

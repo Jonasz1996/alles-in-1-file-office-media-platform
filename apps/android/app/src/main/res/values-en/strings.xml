@@ -58,4 +58,36 @@
     <string name="live_search">Search channel</string>
     <string name="live_favorites">Favourites</string>
     <string name="live_back">Back</string>
+    <string name="tracks_title">Audio and subtitles</string>
+    <string name="tracks_audio">Audio</string>
+    <string name="tracks_subtitles">Subtitles</string>
+    <string name="tracks_off">Off</string>
+    <string name="tracks_pending">still preparing</string>
+    <string name="tracks_failed">failed</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="cast_playing">Playing on Chromecast</string>
+    <string name="music">Music</string>
+    <string name="music_none">There is no music library yet. An administrator creates one under Admin → Media.</string>
+    <string name="music_play">Play</string>
+    <string name="music_shuffle">Shuffle</string>
+    <string name="music_next">Next</string>
+    <string name="profiles_no_limit">No limit</string>
+    <string name="profiles_age_all">All ages</string>
+    <string name="profiles_age">Up to %1$d years</string>
+    <string name="profiles_edit">Edit profile</string>
+    <string name="profiles_new">New profile</string>
+    <string name="profiles_name">Name</string>
+    <string name="profiles_age_title">Parental lock (age rating)</string>
+    <string name="profiles_pin_new">New PIN (4 to 8 digits, empty = keep)</string>
+    <string name="profiles_pin_clear">Remove PIN</string>
+    <string name="profiles_delete">Delete profile</string>
+    <string name="offline_busy">Downloading: %1$d %%</string>
+    <string name="offline_cancel">Stop</string>
+    <string name="offline_download">Download for offline</string>
+    <string name="update_title">New version</string>
+    <string name="update_text">Version %1$s of the app is on the platform (you have %2$s). Download now? Then tap the notification to install.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_started">Downloading the new version; tap the notification to install.</string>
 </resources>

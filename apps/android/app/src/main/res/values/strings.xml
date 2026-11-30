@@ -59,4 +59,41 @@
     <string name="live_search">Kanaal zoeken</string>
     <string name="live_favorites">Favorieten</string>
     <string name="live_back">Terug</string>
+    <!-- 0.2: audio en ondertitels kiezen, Chromecast -->
+    <string name="tracks_title">Audio en ondertitels</string>
+    <string name="tracks_audio">Audio</string>
+    <string name="tracks_subtitles">Ondertitels</string>
+    <string name="tracks_off">Uit</string>
+    <string name="tracks_pending">nog bezig</string>
+    <string name="tracks_failed">mislukt</string>
+    <string name="close">Sluiten</string>
+    <string name="save">Bewaren</string>
+    <string name="cast_playing">Speelt op de Chromecast</string>
+    <!-- 0.2: muziek -->
+    <string name="music">Muziek</string>
+    <string name="music_none">Er is nog geen muziekbibliotheek. Een beheerder maakt er een op Beheer → Media.</string>
+    <string name="music_play">Afspelen</string>
+    <string name="music_shuffle">Willekeurig</string>
+    <string name="music_next">Volgende</string>
+    <!-- 0.2: profielen beheren -->
+    <string name="profiles_no_limit">Geen grens</string>
+    <string name="profiles_age_all">Alle leeftijden</string>
+    <string name="profiles_age">Tot %1$d jaar</string>
+    <string name="profiles_edit">Profiel aanpassen</string>
+    <string name="profiles_new">Nieuw profiel</string>
+    <string name="profiles_name">Naam</string>
+    <string name="profiles_age_title">Kinderslot (kijkwijzer)</string>
+    <string name="profiles_pin_new">Nieuwe pincode (4 tot 8 cijfers, leeg = niet wijzigen)</string>
+    <string name="profiles_pin_clear">Pincode weghalen</string>
+    <string name="profiles_delete">Profiel verwijderen</string>
+    <!-- 0.2: offline -->
+    <string name="offline_busy">Bezig: %1$d %%</string>
+    <string name="offline_cancel">Stoppen</string>
+    <string name="offline_download">Downloaden voor offline</string>
+    <!-- 0.2: update-check -->
+    <string name="update_title">Nieuwe versie</string>
+    <string name="update_text">Versie %1$s van de app staat op het platform (je hebt %2$s). Nu downloaden? Tik daarna op de melding om te installeren.</string>
+    <string name="update_download">Downloaden</string>
+    <string name="update_later">Later</string>
+    <string name="update_started">De nieuwe versie wordt gedownload; tik op de melding om te installeren.</string>
 </resources>

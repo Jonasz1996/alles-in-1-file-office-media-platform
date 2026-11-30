@@ -1,0 +1,285 @@
+package org.platform.app.music
+
+import android.content.ComponentName
+import android.content.Context
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed as listItemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import coil.compose.AsyncImage
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.launch
+import org.platform.app.PlatformApp
+import org.platform.app.R
+import org.platform.app.api.AlbumCard
+import org.platform.app.api.AlbumDetail
+import org.platform.app.api.AlbumPage
+import org.platform.app.api.Api
+import org.platform.app.api.MediaHome
+import org.platform.app.api.MusicTrack
+import org.platform.app.ui.Loaded
+
+/** De verbinding met MusicService (één per app). */
+object Music {
+    private var future: ListenableFuture<MediaController>? = null
+
+    fun controller(context: Context): ListenableFuture<MediaController> {
+        future?.let { f ->
+            val broken = f.isCancelled || (f.isDone && runCatching { f.get() }.isFailure)
+            if (!broken) return f
+        }
+        val token = SessionToken(context.applicationContext, ComponentName(context.applicationContext, MusicService::class.java))
+        return MediaController.Builder(context.applicationContext, token).buildAsync().also { future = it }
+    }
+
+    /** Een rij nummers afspelen vanaf `start` (shuffle: in willekeurige volgorde). */
+    fun play(app: PlatformApp, context: Context, tracks: List<MusicTrack>, start: Int, album: AlbumCard?, shuffle: Boolean = false) {
+        val items = tracks.map { t ->
+            MediaItem.Builder()
+                .setMediaId(t.node_id)
+                .setUri(musicUri(t.node_id))
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(t.title)
+                        .setArtist(t.artist ?: album?.album_artist)
+                        .setAlbumTitle(album?.title)
+                        .setArtworkUri(album?.cover?.let { Uri.parse(app.api.url(it)) })
+                        .build(),
+                )
+                .build()
+        }
+        val f = controller(context)
+        f.addListener({
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            c.shuffleModeEnabled = shuffle
+            c.setMediaItems(items, start.coerceIn(0, (items.size - 1).coerceAtLeast(0)), 0)
+            c.prepare()
+            c.play()
+        }, ContextCompat.getMainExecutor(context))
+    }
+}
+
+/** De muziekbalk onderaan (boven de tabs) zolang er iets in de wachtrij staat. */
+@Composable
+fun MusicBar() {
+    val context = LocalContext.current
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+    var title by remember { mutableStateOf<String?>(null) }
+    var artist by remember { mutableStateOf<String?>(null) }
+    var playing by remember { mutableStateOf(false) }
+    var hasNext by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val f = Music.controller(context)
+        fun sync(player: Player) {
+            val m = player.mediaMetadata
+            title = m.title?.toString()
+            artist = m.artist?.toString()
+            playing = player.isPlaying
+            hasNext = player.hasNextMediaItem()
+            visible = player.mediaItemCount > 0
+        }
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) = sync(player)
+        }
+        f.addListener({
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            controller = c
+            c.addListener(listener)
+            sync(c)
+        }, ContextCompat.getMainExecutor(context))
+        onDispose { controller?.removeListener(listener) }
+    }
+    val c = controller
+    if (!visible || c == null) return
+    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                artist?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
+            }
+            IconButton(onClick = { if (c.isPlaying) c.pause() else c.play() }) {
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+            }
+            IconButton(onClick = { c.seekToNextMediaItem() }, enabled = hasNext) {
+                Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.music_next))
+            }
+        }
+    }
+}
+
+/** Muziek: de bibliotheken met muziek en hun albums. */
+@Composable
+fun MusicScreen(app: PlatformApp, open: (String) -> Unit) {
+    Loaded(Unit, { app.api.get("/api/v1/media/home", MediaHome.serializer()).libraries.filter { it.kind == "music" } }) { libs, _ ->
+        if (libs.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.music_none))
+            }
+            return@Loaded
+        }
+        var chosen by remember { mutableStateOf(libs.first().id) }
+        Column(Modifier.fillMaxSize()) {
+            Text(stringResource(R.string.music), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp))
+            if (libs.size > 1) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(libs, key = { it.id }) { l ->
+                        FilterChip(selected = l.id == chosen, onClick = { chosen = l.id }, label = { Text(l.name) })
+                    }
+                }
+            }
+            Albums(app, chosen, open)
+        }
+    }
+}
+
+@Composable
+private fun Albums(app: PlatformApp, library: String, open: (String) -> Unit) {
+    val albums = remember(library) { mutableStateListOf<AlbumCard>() }
+    var next by remember(library) { mutableStateOf<String?>("") }
+    var loading by remember(library) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun more() {
+        val cursor = next ?: return
+        if (loading) return
+        loading = true
+        scope.launch {
+            try {
+                val q = if (cursor.isEmpty()) "" else "?cursor=${Api.q(cursor)}"
+                val page = app.api.get("/api/v1/media/libraries/$library/albums$q", AlbumPage.serializer())
+                albums.addAll(page.items)
+                next = page.next
+            } catch (_: Exception) {
+                next = null
+            } finally {
+                loading = false
+            }
+        }
+    }
+    LaunchedEffect(library) { more() }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(140.dp),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
+            if (i >= albums.size - 12) LaunchedEffect(albums.size) { more() }
+            Column(Modifier.clickable { open("music/album/${a.id}") }) {
+                Cover(app, a.cover, Modifier.fillMaxWidth())
+                Text(a.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                Text(a.album_artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Cover(app: PlatformApp, cover: String?, modifier: Modifier) {
+    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp))) {
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxSize()) {}
+        cover?.let {
+            AsyncImage(model = app.api.url(it), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+private fun duration(ms: Long?): String {
+    if (ms == null || ms <= 0) return ""
+    val s = ms / 1000
+    return "%d:%02d".format(s / 60, s % 60)
+}
+
+@Composable
+fun AlbumScreen(app: PlatformApp, id: String) {
+    val context = LocalContext.current
+    Loaded(id, { app.api.get("/api/v1/media/albums/$id", AlbumDetail.serializer()) }) { d, _ ->
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Cover(app, d.album.cover, Modifier.size(120.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(d.album.title, style = MaterialTheme.typography.titleLarge)
+                        Text(d.album.album_artist, style = MaterialTheme.typography.bodyMedium)
+                        d.album.year?.let { Text(it.toString(), style = MaterialTheme.typography.bodySmall) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { Music.play(app, context, d.tracks, 0, d.album) }, enabled = d.tracks.isNotEmpty()) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                                Text(stringResource(R.string.music_play))
+                            }
+                            OutlinedButton(onClick = { Music.play(app, context, d.tracks, (d.tracks.indices).random(), d.album, shuffle = true) }, enabled = d.tracks.isNotEmpty()) {
+                                Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
+                            }
+                        }
+                    }
+                }
+            }
+            listItemsIndexed(d.tracks, key = { _, t -> t.node_id }) { i, t ->
+                ListItem(
+                    leadingContent = { Text((t.track ?: (i + 1)).toString(), style = MaterialTheme.typography.bodySmall) },
+                    headlineContent = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        val who = t.artist?.takeIf { it != d.album.album_artist }
+                        if (who != null) Text(who, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    trailingContent = { Text(duration(t.duration_ms), style = MaterialTheme.typography.bodySmall) },
+                    modifier = Modifier.clickable { Music.play(app, context, d.tracks, i, d.album) },
+                )
+            }
+        }
+    }
+}

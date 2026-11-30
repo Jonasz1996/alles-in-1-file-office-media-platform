@@ -94,7 +94,47 @@ data class ShowDetail(val show: Show, val seasons: List<ShowSeason> = emptyList(
 data class ProfileClient(val kind: String = "android", val name: String = "", val app: String = "platform-android")
 
 @Serializable
-data class ClientProfile(val v: Int = 1, val base: String = "android-exo", val client: ProfileClient = ProfileClient())
+data class ProfileEngines(val mse: Boolean = false, val mms: Boolean = false, val native_hls: Boolean = true)
+
+@Serializable
+data class CodecSupport(val mse: Boolean = false, val file: Boolean = true)
+
+@Serializable
+data class ProfileMax(val height: Int = 1080, val bitrate_kbps: Int = 0)
+
+@Serializable
+data class ProfileAudio(val channels: Int = 2, val track_switch: Boolean = false)
+
+/**
+ * Het clientprofiel (api/app/media/profile.py). Alleen wat niet null is gaat mee (explicitNulls
+ * = false), zodat de server voor de rest het basisprofiel "android-exo" neemt.
+ */
+@Serializable
+data class ClientProfile(
+    val v: Int = 1,
+    val base: String = "android-exo",
+    val client: ProfileClient = ProfileClient(),
+    val engines: ProfileEngines? = null,
+    val file: List<String>? = null,
+    val codecs: Map<String, CodecSupport>? = null,
+    val max: ProfileMax? = null,
+    val audio: ProfileAudio? = null,
+) {
+    companion object {
+        /**
+         * Voor een Chromecast (de Default Media Receiver): altijd HLS (nooit het bestand zelf,
+         * dus geen MKV), H.264 en AAC stereo tot 1080p. Zo speelt elke Chromecast het.
+         */
+        fun chromecast() = ClientProfile(
+            client = ProfileClient(kind = "tv", name = "chromecast", app = "platform-android"),
+            engines = ProfileEngines(mse = false, mms = false, native_hls = true),
+            file = emptyList(),
+            codecs = mapOf("avc1.640028" to CodecSupport(), "mp4a.40.2" to CodecSupport()),
+            max = ProfileMax(height = 1080),
+            audio = ProfileAudio(channels = 2, track_switch = false),
+        )
+    }
+}
 
 @Serializable
 data class PlayIn(
@@ -102,6 +142,8 @@ data class PlayIn(
     val audio: Int? = null,
     val subtitle: String? = null,
     val start_ms: Long = 0,
+    /** De sid van de sessie die nu dichtgaat (ander audiospoor of ingebrande ondertitel). */
+    val replace: String? = null,
 )
 
 @Serializable
@@ -118,7 +160,17 @@ data class SubtitleTrack(
 )
 
 @Serializable
-data class PlayTracks(val subtitles: List<SubtitleTrack> = emptyList())
+data class AudioTrack(
+    val index: Int,
+    val lang: String? = null,
+    val title: String? = null,
+    val codec: String = "",
+    val channels: Int? = null,
+    val default: Boolean = false,
+)
+
+@Serializable
+data class PlayTracks(val audio: List<AudioTrack> = emptyList(), val subtitles: List<SubtitleTrack> = emptyList())
 
 @Serializable
 data class PlayOut(
@@ -184,6 +236,48 @@ data class MediaProfiles(val current: String, val max_age: Int? = null, val can_
 
 @Serializable
 data class SelectIn(val pin: String? = null)
+
+@Serializable
+data class ProfileIn(val name: String, val max_age: Int? = null, val pin: String? = null)
+
+@Serializable
+data class ProfilePatch(
+    val name: String? = null,
+    val max_age: Int? = null,
+    val clear_age: Boolean = false,
+    val pin: String? = null,
+    val clear_pin: Boolean = false,
+)
+
+// --- muziek (M9): /api/v1/media/libraries/{id}/albums, /api/v1/media/albums/{id} ---
+
+@Serializable
+data class AlbumCard(
+    val id: String,
+    val library_id: String = "",
+    val title: String,
+    val album_artist: String = "",
+    val year: Int? = null,
+    val cover: String? = null,
+    val track_count: Int = 0,
+)
+
+@Serializable
+data class AlbumPage(val items: List<AlbumCard> = emptyList(), val next: String? = null)
+
+@Serializable
+data class MusicTrack(
+    val node_id: String,
+    val title: String,
+    val artist: String? = null,
+    val album_id: String? = null,
+    val disc: Int? = null,
+    val track: Int? = null,
+    val duration_ms: Long? = null,
+)
+
+@Serializable
+data class AlbumDetail(val album: AlbumCard, val tracks: List<MusicTrack> = emptyList())
 
 @Serializable
 data class SelectOut(val token: String)

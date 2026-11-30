@@ -11,6 +11,9 @@ class PlatformApp : Application() {
     lateinit var api: Api
         private set
 
+    /** "Wie kijkt er?" is bij deze start van de app al gevraagd (Profiles.kt). */
+    var profileAsked = false
+
     override fun onCreate() {
         super.onCreate()
         session = Session(this)
