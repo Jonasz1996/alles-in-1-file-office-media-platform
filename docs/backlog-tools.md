@@ -184,7 +184,7 @@ Op branch `-ronde11`, één bundel-PR.
 | 105 | Foto's: tekst als herhaald watermerk over de hele foto | feature | #188 | klaar: `mark.position: "tile"`, één gedraaide stempel geplakt in een raster (`_tile`, hooguit 40 per richting, geen laag groter dan de foto); keuze bij Plaats; twee tests |
 | 106 | Animatie: heen en terug (boomerang) en omgekeerd | feature | #188 | klaar: `direction` (forward, reverse, bounce: 1 2 3 2, zonder de eerste en laatste dubbel); keuze Volgorde afspelen; test |
 | 107 | /metrics: duur per PDF-bewerking (label `op`) | ClusterForge | #188 | klaar: `platform_tools_pdf_op_seconds{op}` (summary: som en aantal), via `SLOTS.hold(..., op)`; runbook gezondheid |
-| 108 | PDF-bereik: fuzztest van `parse_spec` (rare invoer geeft ValueError, nooit iets anders) | tests | | |
+| 108 | PDF-bereik: fuzztest van `parse_spec` (rare invoer geeft ValueError, nooit iets anders) | tests | #188 | klaar: `test_bereik_fuzz` (20.000 willekeurige bereiken). Vond: `r,r,r,...` of `1-2000,1-2000,...` vulde eerst het geheugen (honderden miljoenen getallen) voor de grens van MAX_PAGES; nu stopt `parse_spec` na elk stuk |
 | 109 | docs/tools-api.md: elke PDF-bewerking met haar opties in een tabel, met test | docs | | |
 | 110 | e2e: PDF splitsen per bladwijzer in de browser | tests | | |
 | 111 | e2e: vervagen en herhaald watermerk | tests | | |

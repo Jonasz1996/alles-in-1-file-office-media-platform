@@ -94,12 +94,18 @@ def parse_spec(spec: str | None, count: int) -> list[int]:
             continue
         if part in ("r", "rev"):
             out.extend(reversed(range(count)))
+            if len(out) > MAX_PAGES:
+                raise Fail("pdf_pages")
             continue
         if part.lower() == "even":
             out.extend(range(1, count, 2))  # pagina 2, 4, ... (vanaf 0: 1, 3, ...)
+            if len(out) > MAX_PAGES:
+                raise Fail("pdf_pages")
             continue
         if part.lower() in ("oneven", "odd"):
             out.extend(range(0, count, 2))
+            if len(out) > MAX_PAGES:
+                raise Fail("pdf_pages")
             continue
         if "-" in part:
             a, b = part.split("-", 1)
@@ -108,11 +114,13 @@ def parse_spec(spec: str | None, count: int) -> list[int]:
             step = 1 if end >= start else -1
             pages = range(start, end + step, step)
         else:
-            pages = [int(part)]
-        for p in pages:
-            if not 1 <= p <= count:
-                raise Fail("pdf_pages")
-            out.append(p - 1)
+            pages = range(int(part), int(part) + 1)
+        if not (1 <= pages[0] <= count and 1 <= pages[-1] <= count):
+            raise Fail("pdf_pages")
+        out.extend(p - 1 for p in pages)
+        # Na elk stuk: "r,r,r,..." of "1-2000,1-2000,..." mag het geheugen niet vullen
+        if len(out) > MAX_PAGES:
+            raise Fail("pdf_pages")
     if not out or len(out) > MAX_PAGES:
         raise Fail("pdf_pages")
     return out
