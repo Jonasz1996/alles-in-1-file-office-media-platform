@@ -65,7 +65,10 @@ Op **/beheer → Beveiliging**:
   - een adres in het **eigen netwerk** (192.168.…, 10.…) kan alleen een beheerder kiezen, zodat
     een gebruiker via de server geen diensten in het LAN kan aftasten; loopback (127.0.0.1) en
     link-local (169.254.…) kunnen nooit;
-  - hooguit 20 abonnementen per gebruiker.
+  - hooguit 20 abonnementen per gebruiker;
+  - zuinig: de server vraagt met de ETag en Last-Modified van de vorige keer; zegt de bron
+    "niets veranderd" (304) of is de inhoud dezelfde, dan blijft alles staan zoals het was
+    (migratie 0037).
 
 ## Taken en meldingen
 

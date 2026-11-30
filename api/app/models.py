@@ -247,6 +247,10 @@ class DavCollection(Base):
     source_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     refresh_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Zuinig verversen (BACKLOG punt 50): ETag, Last-Modified en sha-256 van de vorige keer
+    source_etag: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    source_modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

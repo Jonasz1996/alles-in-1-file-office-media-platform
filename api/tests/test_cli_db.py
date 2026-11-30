@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0036"
+HEAD = "0037"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -123,6 +123,7 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0037",
         "0036",
         "0035",
         "0034",
@@ -147,12 +148,12 @@ def test_welke_revisies_een_downgrade_weghaalt():
         "0013",
     ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0035", 1), ("0034", 2), ("0033", 3), ("0032", 4), ("0031", 5), ("0030", 6),
-                      ("0029", 7), ("0028", 8), ("0027", 9), ("0026", 10),
-                      ("0025", 11), ("0024", 12), ("0023", 13), ("0022", 14), ("0021", 15),
-                      ("0020", 16), ("0019", 17),
-                      ("0018", 18), ("0016", 19), ("0014", 20), ("0013", 21), ("0012", 22),
-                      ("0011", 23), ("0010", 24), ("0009", 25), ("0007", 27)]:  # fmt: skip
+    for target, n in [("0036", 1), ("0035", 2), ("0034", 3), ("0033", 4), ("0032", 5),
+                      ("0031", 6), ("0030", 7), ("0029", 8), ("0028", 9), ("0027", 10),
+                      ("0026", 11), ("0025", 12), ("0024", 13), ("0023", 14), ("0022", 15),
+                      ("0021", 16), ("0020", 17), ("0019", 18), ("0018", 19), ("0016", 20),
+                      ("0014", 21), ("0013", 22), ("0012", 23), ("0011", 24), ("0010", 25),
+                      ("0009", 26), ("0007", 28)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -189,6 +190,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0035", "0034"]) == []
     # 0036 (herinneringen) ook niet: alleen wat al herinnerd was, kan nog eens komen
     assert cli.lost_lines(["0036", "0035"]) == []
+    # 0037 (abonnementen zuinig) ook niet: de volgende ophaling is gewoon weer volledig
+    assert cli.lost_lines(["0037", "0036"]) == []
     # 0030 (passkeys): wel, alle passkeys
     assert cli.lost_lines(["0030", "0029"]) == [cli.PASSKEY_LOST]
     # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten
