@@ -186,6 +186,43 @@ impl Api {
         Ok(t.user.display_name)
     }
 
+    /// Staat inloggen via Authentik aan? Het label voor de knop, of None.
+    pub async fn oidc(&self) -> Result<Option<String>> {
+        #[derive(Deserialize)]
+        struct Status {
+            enabled: bool,
+            #[serde(default)]
+            label: String,
+        }
+        let res = self
+            .http
+            .get(format!("{}/api/v1/auth/oidc", Self::base()?))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Ok(None);
+        }
+        let s: Status = res.json().await?;
+        Ok(s.enabled.then_some(s.label))
+    }
+
+    /// De eenmalige app-code van de browser inwisselen (SSO, desktop 0.2.4).
+    pub async fn sso_token(&self, code: &str, verifier: &str) -> Result<String> {
+        let dev = device();
+        let res = self
+            .http
+            .post(format!("{}/api/v1/auth/oidc/app-token", Self::base()?))
+            .json(&serde_json::json!({"code": code, "verifier": verifier, "device": dev}))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Err(error_of(res).await);
+        }
+        let t: Tokens = res.json().await?;
+        self.keep(&t)?;
+        Ok(t.user.display_name)
+    }
+
     fn keep(&self, t: &Tokens) -> Result<()> {
         config::update(|c| {
             c.refresh_token = Some(t.refresh_token.clone());

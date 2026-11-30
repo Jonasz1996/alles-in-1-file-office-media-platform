@@ -15,6 +15,7 @@
 mod api;
 mod autostart;
 mod config;
+mod sso;
 mod sync;
 mod update;
 
@@ -92,6 +93,24 @@ async fn set_server(app: State<'_, Shared>, url: String) -> Result<String, Strin
     cfg.server = Some(base.clone());
     config::save(&cfg).map_err(err)?;
     Ok(base)
+}
+
+#[tauri::command]
+async fn sso_status(app: State<'_, Shared>) -> Result<Option<String>, String> {
+    // Geen fout tonen als het platform (nog) geen SSO kent: dan gewoon geen knop
+    Ok(app.api.oidc().await.unwrap_or(None))
+}
+
+/// Inloggen via Authentik in de standaardbrowser (sso.rs).
+#[tauri::command]
+async fn sso_login(app: State<'_, Shared>) -> Result<String, String> {
+    let server = config::load().server.ok_or("Geen platform gekozen")?;
+    let (code, verifier) = sso::browser_login(&server)
+        .await
+        .map_err(|e| format!("{e:#}"))?;
+    let name = app.api.sso_token(&code, &verifier).await.map_err(err)?;
+    app.wake.notify_one();
+    Ok(name)
 }
 
 #[tauri::command]
@@ -379,6 +398,8 @@ fn main() {
             status,
             set_server,
             login,
+            sso_status,
+            sso_login,
             logout,
             choose_folder,
             clear_folder,

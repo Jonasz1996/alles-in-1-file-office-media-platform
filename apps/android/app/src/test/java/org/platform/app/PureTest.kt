@@ -24,7 +24,10 @@ import org.platform.app.media.nextEpisode
 import org.platform.app.media.retryDelayMs
 import org.platform.app.music.nextRepeat
 import org.platform.app.music.sleepMinutesLeft
+import org.platform.app.ui.challengeOf
 import org.platform.app.ui.imageKey
+import org.platform.app.ui.randomToken
+import org.platform.app.ui.startUrl
 import org.platform.app.ui.insecureServer
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
@@ -225,5 +228,19 @@ class PureTest {
         assertEquals("21:30", clockOf("2026-11-30T20:30:00Z", brussel))
         assertEquals("21:30", clockOf("2026-11-30T20:30:00+00:00", brussel))
         assertNull(clockOf("geen tijd", brussel))
+    }
+
+    @Test
+    fun pkceVoorSso() {
+        // Het voorbeeld uit RFC 7636, bijlage B
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", challengeOf("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+        val v = randomToken(48)
+        assertEquals(64, v.length)
+        assertTrue(v.matches(Regex("[A-Za-z0-9_-]+")))
+        assertEquals(43, challengeOf(v).length)
+        assertEquals(
+            "https://p.example/api/v1/auth/oidc/start?app=android&challenge=c&state=s",
+            startUrl("https://p.example/", "c", "s"),
+        )
     }
 }

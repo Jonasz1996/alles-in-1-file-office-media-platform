@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as PlatformApp
+        ssoReturn(intent)
         setContent {
             PlatformTheme {
                 var stage by remember {
@@ -76,6 +77,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    // Terug uit de browser na inloggen via Authentik (singleTask: dezelfde activity)
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ssoReturn(intent)
+    }
+
+    private fun ssoReturn(intent: android.content.Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "platform" && data.host == "auth") org.platform.app.ui.Sso.incoming = data
     }
 
     // Beeld-in-beeld (ui/Pip.kt): bij "home" tijdens een video naar een klein venster

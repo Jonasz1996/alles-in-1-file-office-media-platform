@@ -8,9 +8,6 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Derde ronde (30-11), op volgorde van prioriteit:
 
-1. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
-    OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
-    gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
 ## Klaar
 
@@ -51,3 +48,4 @@ Derde ronde (30-11), op volgorde van prioriteit:
 - Desktop 0.2.3: tooltip met de laatste synchronisatie (branch `claude/project-thread-krh9f8-tooltip`)
 - Tests: contract desktop ↔ server (inloggen, map), `cargo test` en pytest (branch `claude/project-thread-krh9f8-desktoptests`)
 - Android 0.2.25: live tv nu en straks (branch `claude/project-thread-krh9f8-tvgids`)
+- SSO via Authentik: server `…-sso-server` (op PR #46: app-code + `/api/v1/auth/oidc/app-token`), Android 0.2.26 en desktop 0.2.4 (branch `claude/project-thread-krh9f8-sso-app`)

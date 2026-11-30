@@ -5,6 +5,9 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.26** — Inloggen via Authentik: knop op het inlogscherm als het platform het aan heeft;
+  inloggen gebeurt in de browser (2FA en passkeys van Authentik werken), de app krijgt daarna
+  haar eigen tokens. Vraagt de serverkant (branch `…-sso-server`, op PR #46).
 - **0.2.25** — Live tv: onder elke zender ook wat straks komt, met het uur.
 - **0.2.24** — Toegankelijkheid: TalkBack leest bij een poster of je hem zag of hoever je
   bent, en biedt "Downloaden voor offline" als actie; de afspeelknop van de muziekbalk heeft een naam.
@@ -57,6 +60,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.4** — Inloggen via Authentik in de standaardbrowser (knop bij het inloggen, als het
+  platform het aan heeft). Vraagt de serverkant (branch `…-sso-server`).
 - **0.2.3** — De tooltip van het systeemvak zegt hoe de laatste synchronisatie ging (wat er
   veranderde, of de fout).
 - **0.2.2** — Starten bij aanmelden: een vinkje in het systeemvak; de app start dan alleen in

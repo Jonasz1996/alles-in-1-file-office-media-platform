@@ -29,6 +29,14 @@ data class LoginIn(val email: String, val password: String, val code: String? = 
 @Serializable
 data class RefreshIn(val refresh_token: String)
 
+/** GET /api/v1/auth/oidc: inloggen via Authentik aan, en de naam op de knop. */
+@Serializable
+data class OidcStatus(val enabled: Boolean = false, val label: String = "Authentik")
+
+/** POST /api/v1/auth/oidc/app-token (SSO in de app, 0.2.26). */
+@Serializable
+data class AppTokenIn(val code: String, val verifier: String, val device: String = "")
+
 
 // --- media ---
 

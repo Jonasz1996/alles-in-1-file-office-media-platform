@@ -43,6 +43,8 @@ installeer het installatiebestand uit de release `clients`.
 | 34 | tooltip | desktop 0.2.3 | tooltip met de laatste synchronisatie |
 | 35 | desktoptests | — | contracttests desktop ↔ server |
 | 36 | tvgids | Android 0.2.25 | live tv: nu en straks |
+| 37 | sso-server (op #46) | server | app-code en `/api/v1/auth/oidc/app-token` |
+| 38 | sso-app | Android 0.2.26, desktop 0.2.4 | inloggen via Authentik in de apps |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -164,3 +166,10 @@ tooltip toont de fout.
 
 **36. tvgids.** (1) Live tv openen. (2) Onder elke zender met gids: het huidige programma en
 een tweede regel "21:30 · volgende titel" (uur in de tijd van de telefoon).
+
+**37–38. SSO in de apps.** Eerst #46 en `…-sso-server` mergen en SSO instellen in /beheer →
+Beveiliging. (1) Android: uitloggen; op het inlogscherm "Inloggen met Authentik". (2) De browser
+opent Authentik; inloggen (2FA/passkey). (3) De browser gaat terug naar de app: ingelogd.
+(4) Desktop: Instellingen → uitloggen → "Inloggen met Authentik": browser, inloggen, pagina
+"Je kunt dit venster sluiten", de app is ingelogd. (5) Toestellen op de website: het nieuwe
+toestel staat er met "(Authentik)".

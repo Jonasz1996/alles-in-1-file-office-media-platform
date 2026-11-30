@@ -14,6 +14,8 @@
     <string name="login_password">Wachtwoord</string>
     <string name="login_code">Code uit je authenticator-app</string>
     <string name="login_go">Inloggen</string>
+    <string name="login_sso">Inloggen met %1$s</string>
+    <string name="login_sso_failed">Inloggen via de browser lukte niet</string>
     <string name="login_other_server">Ander platform</string>
     <string name="media">Media</string>
     <string name="media_search">Zoeken in deze bibliotheek</string>

@@ -13,6 +13,8 @@
     <string name="login_password">Password</string>
     <string name="login_code">Code from your authenticator app</string>
     <string name="login_go">Sign in</string>
+    <string name="login_sso">Sign in with %1$s</string>
+    <string name="login_sso_failed">Signing in via the browser failed</string>
     <string name="login_other_server">Other platform</string>
     <string name="media">Media</string>
     <string name="media_search">Search this library</string>

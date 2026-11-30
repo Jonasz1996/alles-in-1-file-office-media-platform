@@ -40,7 +40,7 @@
     <label>E-mailadres<input id="email" type="email" autocomplete="username"></label>
     <label>Wachtwoord<input id="password" type="password" autocomplete="current-password"></label>
     <label id="code-box" hidden>Code uit je authenticator-app<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
-    <div class="row"><button class="primary" id="login">Inloggen</button></div>
+    <div class="row"><button class="primary" id="login">Inloggen</button><button id="sso" hidden>Inloggen met Authentik</button></div>
     <p class="error" id="login-error" hidden></p>
   </section>
 
@@ -92,6 +92,13 @@ async function refresh() {
   }
   $("state").textContent = state;
   show($("sync-error"), s.last_error);
+  // Inloggen via Authentik (0.2.4): de knop als het platform het aan heeft
+  if (s.server && !s.logged_in) {
+    invoke("sso_status").then((label) => {
+      $("sso").hidden = !label;
+      if (label) $("sso").textContent = `Inloggen met ${label}`;
+    }).catch(() => { $("sso").hidden = true; });
+  }
 }
 
 $("server-save").onclick = async () => {
@@ -109,6 +116,13 @@ $("login").onclick = async () => {
     if (String(e) === "totp_required") { $("code-box").hidden = false; $("code").focus(); }
     else show($("login-error"), String(e));
   }
+};
+$("sso").onclick = async () => {
+  show($("login-error"), "Log in in de browser die nu opengaat…");
+  $("sso").disabled = true;
+  try { await invoke("sso_login"); show($("login-error"), ""); await refresh(); }
+  catch (e) { show($("login-error"), String(e)); }
+  finally { $("sso").disabled = false; }
 };
 $("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };

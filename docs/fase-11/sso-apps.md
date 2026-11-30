@@ -1,6 +1,7 @@
 # Ontwerp: inloggen via Authentik in de client-apps
 
-Status: ontwerp (30-11-2026), nog niet gebouwd. Hangt af van OIDC-login via Authentik op de
+Status: gebouwd (30-11-2026): server in branch `claude/project-thread-krh9f8-sso-server` (op
+PR #46), Android 0.2.26 en desktop 0.2.4 in `claude/project-thread-krh9f8-sso-app`. Oorspronkelijk: Hangt af van OIDC-login via Authentik op de
 server (stappenplan §Auth: "OIDC via Authentik … later ook OIDC-login voor apps"), die er nog
 niet is. Dit document legt vast hoe de apps daarop aansluiten, zodat de serverkant er rekening
 mee kan houden.
