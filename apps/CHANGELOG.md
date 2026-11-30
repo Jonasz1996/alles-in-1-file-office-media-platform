@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.18** — Geen zichtbare wijziging: contracttests met de server (dezelfde JSON getest in
+  de app en op de server), zodat een wijziging aan de API die de app breekt meteen opvalt.
 - **0.2.17** — Snelkoppelingen: lang drukken op het icoon geeft Muziek, Offline en Live tv.
 - **0.2.16** — Muziek: slaaptimer in de wachtrij (15, 30, 60 min of einde van het nummer).
 - **0.2.15** — Series: aan het einde van een aflevering telt de speler 10 s af en start de

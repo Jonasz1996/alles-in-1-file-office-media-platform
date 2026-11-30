@@ -1,0 +1,66 @@
+package org.platform.app
+
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.platform.app.api.AlbumDetail
+import org.platform.app.api.CardPage
+import org.platform.app.api.MediaHome
+import org.platform.app.api.PlayOut
+import org.platform.app.api.ShowDetail
+import org.platform.app.media.nextEpisode
+
+/**
+ * Het contract met de server (0.2.18). De JSON in src/test/resources/api komt van de modellen
+ * van de server (api/tests/test_app_contract.py controleert die kant); hier decodeert de app
+ * ze met dezelfde instellingen als Api.json. Breekt de server de app, dan faalt een van beide.
+ */
+class ContractTest {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+
+    private fun <T> read(name: String, strategy: DeserializationStrategy<T>): T {
+        val text = javaClass.classLoader!!.getResource("api/$name.json")!!.readText()
+        return json.decodeFromString(strategy, text)
+    }
+
+    @Test
+    fun mediaHome() {
+        val home = read("media_home", MediaHome.serializer())
+        assertEquals("Films", home.libraries.single().name)
+        assertEquals(60_000L, home.continue_.single().progress?.position_ms)
+        assertEquals("episode", home.next_up.single().kind)
+        assertEquals(1, home.library_rows.single().cards.size)
+    }
+
+    @Test
+    fun kaartenEnSerie() {
+        val page = read("card_page", CardPage.serializer())
+        assertEquals("abc", page.next)
+        assertTrue(page.items[1].watched)
+        val show = read("show_detail", ShowDetail.serializer())
+        assertEquals("Serie", show.show.title)
+        // Seizoen null (absolute nummering) mag
+        assertEquals(null, show.seasons[1].season)
+        val first = show.seasons[0].episodes[0].node_id!!
+        assertEquals(show.seasons[0].episodes[1].node_id, nextEpisode(show.seasons, first)?.node_id)
+    }
+
+    @Test
+    fun afspelen() {
+        val out = read("play_out", PlayOut.serializer())
+        assertEquals("master.m3u8", out.urls.master)
+        assertEquals(listOf(5000L, 65000L), out.intro_ms)
+        assertEquals("burn", out.tracks.subtitles[1].state)
+        assertEquals(1, out.tracks.audio.single().index)
+        assertTrue(out.started_at.startsWith("2026-11-30"))
+    }
+
+    @Test
+    fun album() {
+        val d = read("album_detail", AlbumDetail.serializer())
+        assertEquals("Artiest", d.album.album_artist)
+        assertEquals(1, d.tracks.single().track)
+    }
+}

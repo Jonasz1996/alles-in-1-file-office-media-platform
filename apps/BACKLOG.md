@@ -8,11 +8,9 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Tweede ronde (30-11), op volgorde van prioriteit:
 
-1. **Tests: API-modellen** (tests). JSON zoals de server die geeft decoderen in JVM-tests, zodat
-   een wijziging aan de server die de app breekt opvalt.
-2. **Runbook: Android TV, ondertitelstijl en posters** (docs). Installeren op de tv en wat te
+1. **Runbook: Android TV, ondertitelstijl en posters** (docs). Installeren op de tv en wat te
     doen als iets niet werkt.
-3. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
+2. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
     OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
     gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
@@ -43,3 +41,4 @@ Tweede ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.16: slaaptimer voor muziek (branch `claude/project-thread-krh9f8-slaaptimer`)
 - Android 0.2.17: snelkoppelingen op het icoon (branch `claude/project-thread-krh9f8-snelkoppelingen`)
 - Desktop 0.2.2: starten bij aanmelden (branch `claude/project-thread-krh9f8-autostart`)
+- Tests: contract app ↔ server, `api/tests/test_app_contract.py` en `ContractTest.kt` (branch `claude/project-thread-krh9f8-contract`)
