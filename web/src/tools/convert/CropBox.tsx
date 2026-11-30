@@ -24,6 +24,20 @@ export function boxOf(ax: number, ay: number, bx: number, by: number): Crop {
   return { x, y, w: Math.max(0.01, clamp(Math.max(ax, bx)) - x), h: Math.max(0.01, clamp(Math.max(ay, by)) - y) };
 }
 
+/** Pijltjes verschuiven het vak 1% (met Shift: 10%); met Alt maken ze het groter of kleiner. */
+export function nudge(c: Crop, key: string, shift: boolean, alt: boolean): Crop | null {
+  const step = shift ? 0.1 : 0.01;
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[key];
+  if (!d) return null;
+  const [dx, dy] = d;
+  if (alt) {
+    const w = Math.max(0.01, Math.min(1 - c.x, c.w + dx));
+    const h = Math.max(0.01, Math.min(1 - c.y, c.h + dy));
+    return { ...c, w, h };
+  }
+  return { ...c, x: Math.max(0, Math.min(1 - c.w, c.x + dx)), y: Math.max(0, Math.min(1 - c.h, c.y + dy)) };
+}
+
 /** Een percentage uit de invoer toepassen; het vak blijft binnen het beeld. */
 export function setPart(c: Crop, key: keyof Crop, percent: number): Crop {
   const v = clamp(percent / 100);
@@ -54,6 +68,16 @@ export function CropBox({ src, value, onChange }: { src: string | null; value: C
         <div
           ref={area}
           className="tools-crop-area"
+          tabIndex={0}
+          role="group"
+          aria-label={t("tools.crop.keys")}
+          onKeyDown={(e) => {
+            const next = nudge(value, e.key, e.shiftKey, e.altKey);
+            if (next) {
+              e.preventDefault();
+              onChange(next);
+            }
+          }}
           onPointerDown={(e) => {
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);

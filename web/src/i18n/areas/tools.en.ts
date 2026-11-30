@@ -46,6 +46,7 @@ const en: Translation<typeof nl> = {
     hint: "Everything happens in your browser; the image is not sent to the server.",
   },
   crop: {
+    keys: "Crop box: drag with the mouse, or use the arrow keys (Shift = 10%, Alt = larger or smaller)",
     label: "Crop",
     none: "No",
     free: "Free (drag a box)",

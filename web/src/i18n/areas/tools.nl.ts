@@ -45,6 +45,7 @@ export default {
     hint: "Alles gebeurt in je browser; de afbeelding gaat niet naar de server.",
   },
   crop: {
+    keys: "Bijsnijvak: sleep met de muis, of gebruik de pijltjes (Shift = 10%, Alt = groter of kleiner)",
     label: "Bijsnijden",
     none: "Niet",
     free: "Vrij (sleep een vak)",
@@ -56,7 +57,7 @@ export default {
     top: "Boven (%)",
     width: "Breedte (%)",
     height: "Hoogte (%)",
-    hint: "Sleep over het voorbeeld om het vak te kiezen. Bijsnijden gebeurt vóór draaien en kleiner maken.",
+    hint: "Sleep over het voorbeeld om het vak te kiezen, of klik erop en gebruik de pijltjes. Bijsnijden gebeurt vóór draaien en kleiner maken.",
     oneOnly: "Vrij bijsnijden kan bij één afbeelding tegelijk. Kies een verhouding voor meerdere.",
   },
   imageInfo: {

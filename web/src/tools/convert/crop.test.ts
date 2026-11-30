@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxOf, FULL, setPart } from "./CropBox";
+import { boxOf, FULL, nudge, setPart } from "./CropBox";
 
 describe("bijsnijden", () => {
   it("maakt een vak uit twee hoeken, in elke richting en binnen het beeld", () => {
@@ -14,5 +14,14 @@ describe("bijsnijden", () => {
     expect(c).toEqual({ x: 0.4, y: 0, w: 0.6, h: 1 });
     expect(setPart(c, "w", 100).w).toBe(0.6);
     expect(setPart(c, "h", 0).h).toBe(0.01);
+  });
+
+  it("verschuift en vergroot met de pijltjes, binnen het beeld", () => {
+    const c = { x: 0.1, y: 0.1, w: 0.5, h: 0.5 };
+    expect(nudge(c, "ArrowRight", false, false)?.x).toBeCloseTo(0.11);
+    expect(nudge(c, "ArrowRight", true, false)?.x).toBeCloseTo(0.2);
+    expect(nudge({ ...c, x: 0.5 }, "ArrowRight", true, false)?.x).toBeCloseTo(0.5); // tegen de rand
+    expect(nudge(c, "ArrowDown", false, true)?.h).toBeCloseTo(0.51);
+    expect(nudge(c, "Enter", false, false)).toBeNull();
   });
 });
