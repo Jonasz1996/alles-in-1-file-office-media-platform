@@ -61,6 +61,10 @@
     <string name="links_one_day">1 day</string>
     <string name="links_days">%1$d days</string>
     <string name="links_share_new">Share link</string>
+    <string name="files_search">Search</string>
+    <string name="files_search_all">Search all your files</string>
+    <string name="files_search_here">Search this folder</string>
+    <string name="files_search_more">Load more</string>
     <string name="files_rename">Rename</string>
     <string name="files_trash">Move to trash</string>
     <string name="files_trash_title">Move “%1$s” to the trash?</string>

@@ -379,3 +379,26 @@ data class SharedItem(
     val via: String = "user", // user | group
     val owner: OwnerRef? = null,
 )
+
+// GET /api/v1/search (api/app/search/types.py): bestanden zoeken (0.2.53)
+@Serializable
+data class PathPart(val id: String, val name: String)
+
+@Serializable
+data class SnippetPart(val t: String, val m: Boolean = false)
+
+@Serializable
+data class FileHit(
+    val node: FileNode,
+    val path: List<PathPart> = emptyList(),
+    val match: String = "name",
+    val snippet: List<SnippetPart>? = null,
+)
+
+@Serializable
+data class FileSearchPage(
+    val results: List<FileHit> = emptyList(),
+    val more: Boolean = false,
+    val offset: Int = 0,
+    val after: Long? = null,
+)

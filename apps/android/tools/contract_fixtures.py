@@ -14,6 +14,7 @@ from app.routers.iptv import Channels
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetOut
 from app.routers.shares import ShareOut, SharedItem
+from app.search.types import SearchPage
 
 out = sys.argv[1]
 U = lambda n: str(uuid.UUID(int=n))
@@ -241,6 +242,35 @@ data = {
             "via": "user",
             "owner": {"id": U(94), "display_name": "Ines"},
             "created_at": "2026-11-30T12:00:00Z",
+        },
+    ),
+    # Eén pagina van GET /search (Android 0.2.53, bestanden zoeken), na ronde B
+    "file_search": (
+        SearchPage,
+        {
+            "results": [
+                {
+                    "node": {
+                        "id": U(95),
+                        "parent_id": U(96),
+                        "name": "offerte.pdf",
+                        "kind": "file",
+                        "mime": "application/pdf",
+                        "size": 12345,
+                        "etag": "e95",
+                        "created_at": "2026-11-30T12:00:00Z",
+                        "modified_at": "2026-11-30T12:00:00Z",
+                        "deleted_at": None,
+                    },
+                    "path": [{"id": U(2), "name": "Jonas"}, {"id": U(96), "name": "Werk"}],
+                    "match": "text",
+                    "snippet": [{"t": "de ", "m": False}, {"t": "offerte", "m": True}],
+                }
+            ],
+            "more": True,
+            "offset": 0,
+            "after": 4242,
+            "ranked": True,
         },
     ),
 }

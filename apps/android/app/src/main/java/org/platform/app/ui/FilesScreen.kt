@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderShared
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -236,6 +237,10 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                         )
+                        // Zoeken (0.2.53): vanuit de hoofdmap overal, anders in deze map
+                        IconButton(onClick = { open("files_search/${folderId ?: "all"}") }) {
+                            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.files_search))
+                        }
                         if (writable) {
                             IconButton(onClick = { creating = true }) {
                                 Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.files_new_folder))

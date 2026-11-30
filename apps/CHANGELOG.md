@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.53** — Bestanden zoeken: het vergrootglas in Bestanden zoekt op naam en in de tekst (zoals
+  de website); vanuit een map alleen in die map.
 - **0.2.52** — *Link delen* toont de links die er al zijn (opnieuw delen of intrekken) en maakt een
   nieuwe link zonder einde, voor 1 dag of voor 7 dagen.
 - **0.2.51** — Bestanden: *Prullenbak* bovenaan de hoofdmap; wat je weggooide zet je er terug.

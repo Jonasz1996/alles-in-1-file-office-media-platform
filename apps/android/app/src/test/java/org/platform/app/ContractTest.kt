@@ -140,4 +140,14 @@ class ContractTest {
         assertEquals("Ines", s.owner!!.display_name)
         assertEquals("files/${s.node.id}", org.platform.app.ui.sharedRoute(s))
     }
+
+    @Test
+    fun bestandenZoeken() {
+        val p = read("file_search", org.platform.app.api.FileSearchPage.serializer())
+        val hit = p.results.single()
+        assertEquals("offerte.pdf", hit.node.name)
+        assertEquals("Jonas / Werk", org.platform.app.ui.hitWhere(hit))
+        assertEquals("de offerte", hit.snippet!!.joinToString("") { it.t })
+        assertEquals("/api/v1/search?limit=30&q=offerte&after=4242", org.platform.app.ui.fileSearchPath("offerte", null, p))
+    }
 }

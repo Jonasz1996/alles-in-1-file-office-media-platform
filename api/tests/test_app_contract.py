@@ -21,6 +21,7 @@ from app.routers.iptv import Channels
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetIn, SubOffsetOut
 from app.routers.shares import SharedItem, ShareOut
+from app.search.types import SearchPage
 
 FIXTURES = Path(__file__).resolve().parents[2] / "apps/android/app/src/test/resources/api"
 # De desktop-app (cargo test, api.rs): inloggen en een map
@@ -38,6 +39,7 @@ MODELS = {
     "sub_offset": SubOffsetOut,
     "share_link": ShareOut,
     "shared_item": SharedItem,
+    "file_search": SearchPage,
 }
 
 

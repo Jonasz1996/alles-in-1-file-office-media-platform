@@ -435,4 +435,16 @@ class PureTest {
         assertEquals("2026-12-07T20:00:00Z", org.platform.app.ui.expiryIso(7, now))
         assertEquals(listOf(null, 1, 7), org.platform.app.ui.LINK_DAYS)
     }
+
+    @Test
+    fun bestandenZoeken() {
+        val path = org.platform.app.ui::fileSearchPath
+        assertEquals("/api/v1/search?limit=30&q=plan+a", path(" plan a ", null, null))
+        assertEquals("/api/v1/search?limit=30&q=x&in=m1", path("x", "m1", null))
+        val page = org.platform.app.api.FileSearchPage(more = true, offset = 0)
+        assertEquals("/api/v1/search?limit=30&q=x&offset=30", path("x", null, page))
+        assertEquals("/api/v1/search?limit=30&q=x&after=99", path("x", null, page.copy(after = 99)))
+        assertNull(path("x", null, page.copy(more = false)))
+        assertNull(path("x", null, page.copy(offset = 990)))
+    }
 }

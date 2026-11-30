@@ -88,6 +88,7 @@ installeer het installatiebestand uit de release `clients`.
 | 78 | gedeeld | Android 0.2.50 | gedeeld met mij |
 | 79 | prullenbak | Android 0.2.51 | prullenbak, terugzetten |
 | 80 | links | Android 0.2.52 | links beheren, vervaldatum |
+| 81 | bestandenzoeken | Android 0.2.53 | bestanden zoeken |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -403,3 +404,8 @@ bestand staat weer in zijn map. (4) Lege prullenbak: "De prullenbak is leeg."
 Zonder einde / 1 dag / 7 dagen. (2) "1 dag" → "Link delen": het deelvenster; op de website staat de
 link met een vervaldatum van morgen. (3) Opnieuw "Link delen": de link staat bij "Links die er al
 zijn", "Tot …". (4) "Intrekken": de link is weg, het adres geeft in een privévenster een fout.
+
+**81. bestandenzoeken.** (1) Bestanden (hoofdmap) → vergrootglas → een woord uit een pdf: de pdf staat
+in de lijst met de map en een stukje tekst. (2) Tikken: de pdf opent in de app. (3) In een map het
+vergrootglas: "Zoeken in deze map", alleen resultaten daaruit. (4) Veel resultaten: "Meer laden"
+onderaan.
