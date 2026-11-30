@@ -5,7 +5,7 @@
 
 import { type JSX, useEffect, useState } from "react";
 import { api } from "../api";
-import { type AgendaEvent, overdue, type Task, tasks } from "../agenda/api";
+import { type AgendaEvent, overdue, setTaskDone, type Task, tasks } from "../agenda/api";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { type Notice, list as notices, noticeText } from "../notify/api";
@@ -14,6 +14,7 @@ import { parentHref } from "../search/hits";
 import { Thumb } from "../Thumb";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
+import { toast } from "../ui/toast";
 import { recent, type RecentPage } from "./api";
 import { setStartPage, startPage } from "./start";
 import "./recent.css";
@@ -79,6 +80,42 @@ function Block<T>({
   );
 }
 
+/** De taken van vandaag, af te vinken (BACKLOG punt 48). Een afgevinkte taak blijft doorgestreept
+staan tot je de pagina opnieuw opent, zodat je je vergissing nog kunt terugdraaien. */
+function TodayTasks({ list }: { list: readonly Task[] }): JSX.Element {
+  const [items, setItems] = useState<Task[]>(() => [...list]);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function toggle(task: Task, done: boolean) {
+    setBusy(task.id);
+    setItems((l) => l.map((x) => (x.id === task.id ? { ...x, done } : x)));
+    try {
+      const saved = await setTaskDone(task, done);
+      setItems((l) => l.map((x) => (x.id === task.id ? saved : x)));
+      toast(done ? t("recent.start.taskDone", { name: task.summary }) : t("recent.start.taskOpen", { name: task.summary }));
+    } catch (e) {
+      setItems((l) => l.map((x) => (x.id === task.id ? task : x)));
+      toast(errorText(e), { kind: "error" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <ul>
+      {items.map((task) => (
+        <li key={task.id} data-done={task.done || undefined}>
+          <label className="check">
+            <input type="checkbox" checked={task.done} disabled={busy === task.id} onChange={(e) => void toggle(task, e.target.checked)} />
+            <span className={task.done ? "muted agenda-task-done" : undefined}>{task.summary || t("recent.start.untitled")}</span>
+          </label>
+          {overdue(task) && <span className="field-error"> · {t("recent.start.late")}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function TodayPage(_: RouteProps): JSX.Element {
   const events = useLoad(() => {
     const { start, end } = todayRange();
@@ -115,14 +152,7 @@ export default function TodayPage(_: RouteProps): JSX.Element {
             list.length === 0 ? (
               <p className="muted">{t("recent.start.noTasks")}</p>
             ) : (
-              <ul>
-                {list.map((task) => (
-                  <li key={task.id}>
-                    {task.summary}
-                    {overdue(task) && <span className="field-error"> · {t("recent.start.late")}</span>}
-                  </li>
-                ))}
-              </ul>
+              <TodayTasks list={list} />
             )
           }
         </Block>

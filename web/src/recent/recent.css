@@ -66,3 +66,8 @@
   gap: 0.5rem;
   padding-block: 0.25rem;
 }
+
+/* Afgevinkt op Vandaag (BACKLOG punt 48) */
+.today-block .agenda-task-done {
+  text-decoration: line-through;
+}

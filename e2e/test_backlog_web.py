@@ -179,6 +179,39 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     expect(page.get_by_role("heading", name="Activiteit: Reis", exact=True)).to_be_visible()
 
 
+def test_opmerking_vermelden(browsers, server: Server, user_factory) -> None:
+    """@vermelden (punt 49): Mila typt @No, kiest Noor met Enter en plaatst; Noor krijgt een
+    eigen melding en de naam staat in kleur in de opmerking."""
+    mila = user_factory(name="Mila Meld")
+    noor = user_factory(name="Noor Noemen")
+    map_id = server.call(
+        mila, "POST", f"/api/v1/files/{mila.root_id}/folders", json={"name": "Feest"}
+    ).json()["id"]
+    noor_id = server.call(noor, "GET", "/api/v1/auth/me").json()["id"]
+    server.call(
+        mila, "POST", f"/api/v1/files/{map_id}/shares",
+        json={"user_id": noor_id, "permission": "read"}, expect=201,
+    )  # fmt: skip
+    page = browsers.context_as(mila).new_page()
+    page.goto("/")
+    page.get_by_role("row").filter(has_text="Feest").click(button="right")
+    page.get_by_role("menuitem", name="Opmerkingen", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Opmerkingen bij Feest", exact=True)
+    veld = dialog.get_by_role("textbox", name="Nieuwe opmerking", exact=True)
+    expect(dialog.get_by_text("Typ @ en een naam")).to_be_visible()
+    veld.press_sequentially("Wie brengt taart, @No")
+    keuze = dialog.get_by_role("listbox", name="Iemand vermelden", exact=True)
+    expect(keuze.get_by_role("option")).to_have_text(["@Noor Noemen"])
+    veld.press("Enter")
+    expect(veld).to_have_value("Wie brengt taart, @Noor Noemen ")
+    expect(keuze).to_have_count(0)
+    veld.press_sequentially("?")
+    dialog.get_by_role("button", name="Plaatsen", exact=True).click()
+    expect(dialog.locator(".comment-mention")).to_have_text("@Noor Noemen")
+    items = server.call(noor, "GET", "/api/v1/notifications").json()["items"]
+    assert [n["kind"] for n in items if n["kind"] in ("mention", "comment")] == ["mention"]
+
+
 def test_agenda_delen(browsers, user_factory) -> None:
     """Agenda's delen (punt 14): Dirk deelt zijn agenda om te bewerken met Els; Els ziet hem
     onder Met jou gedeeld en zet er een afspraak in, die Dirk dan ziet."""
@@ -372,6 +405,11 @@ def test_vandaag(browsers, server: Server, user_factory) -> None:
     expect(page).to_have_url(re.compile(r"/vandaag$"))
     taken = page.get_by_role("region", name="Taken", exact=True)
     expect(taken.get_by_text("Vuilnis buiten")).to_be_visible()
+    # Afvinken (punt 48): de taak blijft doorgestreept staan en is af op de server
+    taken.get_by_label("Vuilnis buiten").check()
+    expect(page.get_by_text("Vuilnis buiten is af").first).to_be_visible()
+    [taak] = server.call(vera, "GET", "/api/v1/agenda/tasks").json()
+    assert taak["done"] is True
     bestanden = page.get_by_role("region", name="Laatste bestanden", exact=True)
     expect(bestanden.get_by_role("link", name="agenda-notities.txt")).to_be_visible()
     expect(page.get_by_text("Geen afspraken vandaag.")).to_be_visible()

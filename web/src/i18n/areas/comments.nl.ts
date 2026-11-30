@@ -9,4 +9,6 @@ export default {
   removed: "Opmerking weggehaald",
   someone: "Een verwijderd account",
   tooMany: "Alleen de nieuwste 500 staan hier.",
+  mention: "Iemand vermelden",
+  mentionHint: "Typ @ en een naam om iemand te vermelden; die krijgt een eigen melding.",
 };

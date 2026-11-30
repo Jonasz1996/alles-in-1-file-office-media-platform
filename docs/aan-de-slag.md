@@ -86,7 +86,9 @@ een agenda van buiten, zoals de feestdagen of de schoolkalender.
   anderen, alleen jij) en wat (toegevoegd, gewijzigd, verwijderd, gedeeld).
 - **Opmerkingen** in het menu van een map of bestand: een gesprekje voor iedereen die het ziet.
   De anderen krijgen een melding. Een ballonnetje met het aantal staat naast de naam; een klik
-  erop opent het gesprek.
+  erop opent het gesprek. Typ **@** en een naam om iemand die het ziet te vermelden: die krijgt
+  een eigen melding ("… noemde je bij …").
+- Op **Vandaag** vink je een taak meteen af.
 - **Versies…** van een tekstbestand: **Vergelijken** zet een eerdere versie naast de huidige,
   met wat weg ging en wat erbij kwam.
 - Weggegooid? Het staat nog in de **Prullenbak** en je kunt het daar terugzetten, tot de

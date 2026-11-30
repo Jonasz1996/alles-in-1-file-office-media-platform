@@ -26,6 +26,8 @@ const en: Translation<typeof nl> = {
     tasks: "Tasks",
     noTasks: "No tasks for today.",
     late: "overdue",
+    taskDone: "{name} is done",
+    taskOpen: "{name} is open again",
     toTasks: "All tasks",
     files: "Latest files",
     toRecent: "Everything in Recent",

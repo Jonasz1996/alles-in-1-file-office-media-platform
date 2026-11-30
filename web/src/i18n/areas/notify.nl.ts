@@ -24,6 +24,7 @@ export default {
   },
   // BACKLOG punt 33: een nieuwe opmerking onder iets dat je ziet
   comment: "{by} schreef bij “{name}”: {text}",
+  mention: "{by} noemde je bij “{name}”: {text}",
   reminder: "Herinnering: {title}, {when} ({calendar})",
   unknown: "Melding",
 };

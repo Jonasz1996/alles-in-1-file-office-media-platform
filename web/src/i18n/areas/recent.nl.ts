@@ -25,6 +25,8 @@ export default {
     tasks: "Taken",
     noTasks: "Geen taken voor vandaag.",
     late: "te laat",
+    taskDone: "{name} is af",
+    taskOpen: "{name} staat weer open",
     toTasks: "Alle taken",
     files: "Laatste bestanden",
     toRecent: "Alles van Recent",

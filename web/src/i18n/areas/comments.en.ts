@@ -11,6 +11,8 @@ const en: Translation<typeof nl> = {
   removed: "Comment removed",
   someone: "A deleted account",
   tooMany: "Only the newest 500 are shown.",
+  mention: "Mention someone",
+  mentionHint: "Type @ and a name to mention someone; they get their own notification.",
 };
 
 export default en;
