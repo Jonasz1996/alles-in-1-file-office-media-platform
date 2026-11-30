@@ -527,8 +527,19 @@ export function toHex({ r, g, b, a }: Rgb): string {
   return `#${h(r)}${h(g)}${h(b)}${a < 1 ? h(Math.round(a * 255)) : ""}`;
 }
 
-/** Het contrast tussen twee kleuren volgens WCAG 2 (1 tot 21). */
+/** Het oordeel van WCAG 2.2 bij een contrast: gewone tekst, grote tekst (vanaf 18 pt, of 14 pt vet)
+ * en onderdelen zoals knoppen en randen (1.4.11). */
+export function wcag(ratio: number): { aa: boolean; aaa: boolean; aaLarge: boolean; aaaLarge: boolean; ui: boolean } {
+  return { aa: ratio >= 4.5, aaa: ratio >= 7, aaLarge: ratio >= 3, aaaLarge: ratio >= 4.5, ui: ratio >= 3 };
+}
+
+/** Het contrast tussen twee kleuren volgens WCAG 2 (1 tot 21), op 2 decimalen. */
 export function contrast(x: Rgb, y: Rgb): number {
+  return Math.round(contrastRatio(x, y) * 100) / 100;
+}
+
+/** Hetzelfde, niet afgerond: voor het oordeel (4,496 is geen 4,5). */
+export function contrastRatio(x: Rgb, y: Rgb): number {
   const lum = ({ r, g, b }: Rgb) => {
     const c = [r, g, b].map((v) => {
       const s = v / 255;
@@ -537,7 +548,7 @@ export function contrast(x: Rgb, y: Rgb): number {
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
   const [a, b] = [lum(x), lum(y)].sort((p, q) => q - p);
-  return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
+  return (a + 0.05) / (b + 0.05);
 }
 
 // --- verschil tussen twee teksten (per regel, LCS) ---

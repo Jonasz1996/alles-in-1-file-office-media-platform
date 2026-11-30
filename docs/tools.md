@@ -401,3 +401,7 @@ Bij **Pagina's kiezen of herschikken** en **Pagina's weghalen** staan kleine voo
 **Hooguit (KB)** bij Afbeeldingen omzetten (backlog-tools punt 64): voor JPG, WebP en AVIF zoekt de
 server de hoogste kwaliteit (tot de gekozen) die onder de grens blijft; past het op kwaliteit 20
 nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.
+
+**Kleurcontrast** (Tools → Getallen, backlog-tools punt 70): tekstkleur op achtergrond, met de
+verhouding en het oordeel van WCAG 2.2 (AA en AAA, gewone en grote tekst, knoppen en randen). Het
+oordeel gebruikt het niet-afgeronde getal.

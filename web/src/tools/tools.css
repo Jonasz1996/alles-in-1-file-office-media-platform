@@ -722,3 +722,24 @@ p.tools-diff {
   width: auto;
   background: #fff;
 }
+
+/* Kleurcontrast */
+.tools-contrast-sample {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-contrast-sample p {
+  margin: 0;
+}
+
+.tools-contrast-big {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.tools-contrast-ratio {
+  font-size: 1.25rem;
+  font-weight: 600;
+}

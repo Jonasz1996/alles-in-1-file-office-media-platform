@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chmod,
   contrast,
+  contrastRatio,
   convertCase,
   csvToJson,
   decodeBase64,
@@ -23,6 +24,7 @@ import {
   ulid,
   uuid4,
   uuid7,
+  wcag,
 } from "./conv";
 
 describe("tools: de rekenkern", () => {
@@ -98,6 +100,11 @@ describe("tools: de rekenkern", () => {
     expect(toHex(parseColor("rgb(29, 95, 209)")!)).toBe("#1d5fd1");
     expect(rgbToHsl(parseColor("hsl(120, 100%, 50%)")!)).toEqual({ h: 120, s: 100, l: 50 });
     expect(contrast(parseColor("#000")!, parseColor("#fff")!)).toBe(21);
+    // #777 op wit: 4,48 (afgerond), en het oordeel gebruikt het echte getal
+    const grey = contrastRatio(parseColor("#777")!, parseColor("#fff")!);
+    expect(grey).toBeLessThan(4.5);
+    expect(wcag(grey)).toEqual({ aa: false, aaa: false, aaLarge: true, aaaLarge: false, ui: true });
+    expect(wcag(7)).toEqual({ aa: true, aaa: true, aaLarge: true, aaaLarge: true, ui: true });
   });
 
   it("verschil per regel", () => {
