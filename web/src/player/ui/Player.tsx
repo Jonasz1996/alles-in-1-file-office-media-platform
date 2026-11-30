@@ -1309,8 +1309,7 @@ export default function Player(props: PlayerProps): JSX.Element {
       <div ref={cueBox} className="player-cues" hidden={!sharpOn || !sub} aria-hidden />
       {tapHint && (
         <div key={tapHint.n} className="player-taphint" data-zone={tapHint.zone} aria-hidden>
-          {tapHint.zone === "left" ? "−" : "+"}
-          {tapHint.total} s
+          {(tapHint.zone === "left" ? "−" : "+") + t("player.info.seconds", { n: tapHint.total })}
         </div>
       )}
 
