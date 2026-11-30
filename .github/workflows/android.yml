@@ -31,6 +31,8 @@ jobs:
       - name: Debug-APK
         # Maven Central geeft soms 429 (te veel verzoeken): dan na een minuut nog eens
         run: ./gradlew --no-daemon assembleDebug || (sleep 60 && ./gradlew --no-daemon assembleDebug)
+      - name: Tests op de JVM (app/src/test)
+        run: ./gradlew --no-daemon testDebugUnitTest || (sleep 60 && ./gradlew --no-daemon testDebugUnitTest)
       - name: Release-APK (alleen met de sleutel in de geheimen van het repo)
         if: ${{ env.KEYSTORE_B64 != '' }}
         env:

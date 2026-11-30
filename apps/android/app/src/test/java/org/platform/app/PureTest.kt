@@ -1,0 +1,52 @@
+package org.platform.app
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.platform.app.api.AudioTrack
+import org.platform.app.api.ClientProfile
+import org.platform.app.api.PlayIn
+import org.platform.app.media.audioLabel
+import org.platform.app.ui.newer
+
+/** Tests op de JVM (geen toestel nodig): de stukken zonder Android. */
+class PureTest {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+
+    @Test
+    fun versiesVergelijken() {
+        assertTrue(newer("0.2.0", "0.1.0"))
+        assertTrue(newer("0.10.0", "0.9.9"))
+        assertTrue(newer("v1.0.0", "0.9.0"))
+        assertFalse(newer("0.2.0", "0.2.0"))
+        assertFalse(newer("0.1.9", "0.2.0"))
+        assertFalse(newer("0.2.0-rc1", "0.2.0"))
+    }
+
+    @Test
+    fun hetGewoneProfielStuurtAlleenBaseEnClient() {
+        // De server neemt voor de rest het basisprofiel android-exo: niets anders meesturen
+        val out = json.encodeToString(PlayIn.serializer(), PlayIn())
+        assertFalse(out, out.contains("\"engines\""))
+        assertFalse(out, out.contains("\"file\""))
+        assertFalse(out, out.contains("\"codecs\""))
+        assertTrue(out, out.contains("\"base\":\"android-exo\""))
+    }
+
+    @Test
+    fun hetProfielVoorDeChromecastIsAltijdHls() {
+        val out = json.encodeToString(ClientProfile.serializer(), ClientProfile.chromecast())
+        assertTrue(out, out.contains("\"file\":[]"))
+        assertTrue(out, out.contains("\"native_hls\":true"))
+        assertTrue(out, out.contains("\"name\":\"chromecast\""))
+        assertTrue(out, out.contains("avc1.640028"))
+    }
+
+    @Test
+    fun audioLabels() {
+        assertEquals("Commentaar (AC3 5.1)", audioLabel(AudioTrack(index = 2, title = "Commentaar", codec = "ac3", channels = 6), 2))
+        assertEquals("Spoor 3", audioLabel(AudioTrack(index = 4), 3))
+    }
+}
