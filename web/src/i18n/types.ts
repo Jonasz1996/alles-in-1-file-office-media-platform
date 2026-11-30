@@ -15,6 +15,7 @@ import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
 import type notify from "./areas/notify.nl";
 import type passkeys from "./areas/passkeys.nl";
+import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
 import type ocr from "./areas/ocr.nl";
 import type office from "./areas/office.nl";
@@ -82,7 +83,9 @@ export type Area =
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
   | "passkeys"
   // Recent: je laatst gewijzigde bestanden (recent/)
-  | "recent";
+  | "recent"
+  // Opmerkingen bij mappen en bestanden (comments/)
+  | "comments";
 
 /** Meervoudsvormen (Intl.PluralRules); "other" is altijd nodig. Een object met de sleutel
  * "other" is daarom altijd een meervoud, nooit een groep sleutels. */
@@ -153,6 +156,7 @@ export interface Dictionaries {
   notify: typeof notify;
   passkeys: typeof passkeys;
   recent: typeof recent;
+  comments: typeof comments;
 }
 
 /** "browser.title", "common.close", "shell.nav.files": gebied, dan het pad in het woordenboek. */

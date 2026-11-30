@@ -61,4 +61,6 @@ export default {
   agenda_changed: { en: "The appointment was changed in the meantime. Reload and try again." },
   agenda_repeats: { en: "Change a repeating appointment or a task in your calendar app" },
   agenda_import_empty: { en: "There are no appointments or contacts in that file" },
+  comment_empty: { en: "A comment cannot be empty" },
+  not_yours: { en: "Only the author or the owner can remove this" },
 } satisfies Record<string, { en: string }>;

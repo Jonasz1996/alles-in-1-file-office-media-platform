@@ -93,6 +93,7 @@ export default {
     addToAlbum: "Toevoegen aan album…",
     versions: "Versies…",
     favorite: "Aan favorieten toevoegen",
+    comments: "Opmerkingen",
     unfavorite: "Uit favorieten halen",
     trash: "Naar prullenbak",
   },

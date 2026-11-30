@@ -22,5 +22,7 @@ export default {
     done: "{what} klaar: “{title}”",
     failed: "{what} mislukt: “{title}”",
   },
+  // BACKLOG punt 33: een nieuwe opmerking onder iets dat je ziet
+  comment: "{by} schreef bij “{name}”: {text}",
   unknown: "Melding",
 };

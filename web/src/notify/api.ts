@@ -52,6 +52,8 @@ export function noticeText(n: Notice): string {
       const text = t(key, { title: str(p.title) });
       return state === "declined" && p.reason ? `${text} (${str(p.reason)})` : text;
     }
+    case "comment":
+      return t("notify.comment", { by: str(p.by), name: str(p.name), text: str(p.text) });
     case "disk":
       return t("notify.disk", { node: str(p.node), percent: str(p.percent) });
     case "task": {

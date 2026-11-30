@@ -69,7 +69,7 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 30 | docs | **Handleiding voor de beheerder.** Accounts maken en blokkeren, de resetcode, opslag en bewaartermijn, back-up, links en het beveiligingslog, in gewone taal. | PR #133 |
 | 31 | security | **Veiligheidskoppen getest.** Eén test die bij elke soort antwoord (pagina, API, bestand, openbare link, WebDAV) de koppen nagaat: CSP, HSTS op https, nosniff, frame-ancestors, referrer-policy. | PR (test_veiligheidskoppen) |
 | 32 | feature | **Activiteit.** Per map en voor jezelf: wie wat toevoegde, wijzigde, verwijderde of deelde, de nieuwste eerst (zoals Nextcloud Activiteit). Migratie. | PR (Samenwerken) |
-| 33 | feature | **Opmerkingen bij bestanden.** Een gesprekje onder een bestand of map voor wie erbij mag, met een melding voor de anderen. Migratie. | open |
+| 33 | feature | **Opmerkingen bij bestanden.** Een gesprekje onder een bestand of map voor wie erbij mag, met een melding voor de anderen. Migratie. | PR (Samenwerken) |
 | 34 | integratie | **Agenda-abonnementen.** Een iCal-adres (feestdagen, school, sportclub) toevoegen als agenda die alleen leest en elk uur ververst. | open |
 
 ## Klaar

@@ -59,6 +59,7 @@ export const ICON_NAMES = [
   "photo",
   "bell",
   "star",
+  "comment",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

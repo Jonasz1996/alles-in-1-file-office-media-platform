@@ -75,6 +75,11 @@ In de browser vind je ze onder **Agenda**. Meer uitleg: [agenda-contacten.md](ag
 - Geef een map of bestand een ster met **Aan favorieten toevoegen** in zijn menu; je vindt ze
   terug onder **Favorieten**, naast Recent.
 - **Nieuw** maakt een map, document, werkblad, presentatie, tekstbestand of notitie.
+- **Activiteit** (ook naast Recent, en bovenaan elke map) toont wie wat toevoegde, wijzigde,
+  verplaatste, weggooide of deelde, ook in mappen die je met anderen deelt.
+- **Opmerkingen** in het menu van een map of bestand: een gesprekje voor iedereen die het ziet.
+  De anderen krijgen een melding.
 - Weggegooid? Het staat nog in de **Prullenbak** en je kunt het daar terugzetten, tot de
   bewaartermijn voorbij is (die stelt de beheerder in) of tot je de prullenbak leegmaakt.
-- Het belletje rechtsboven meldt als iemand iets met je deelt of als je opslag bijna vol is.
+- Het belletje rechtsboven meldt als iemand iets met je deelt, een opmerking schrijft, of als
+  je opslag bijna vol is.

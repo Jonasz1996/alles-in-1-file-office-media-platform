@@ -1,6 +1,7 @@
 """De backlog van 30-11 in de browser (BACKLOG punt 29): het linkoverzicht van de beheerder
-(punt 22), afspraken en contacten maken, wijzigen en verwijderen (17, 18), taken (28) en
-favorieten (25). De API-tests staan in api/tests; dit is wat de knoppen doen."""
+(punt 22), afspraken en contacten maken, wijzigen en verwijderen (17, 18), taken (28),
+favorieten (25), opmerkingen (33) en activiteit (32). De API-tests staan in api/tests; dit is
+wat de knoppen doen."""
 
 from __future__ import annotations
 
@@ -120,3 +121,37 @@ def test_favoriet_via_het_menu(browsers, server: Server, user_factory) -> None:
     expect(lijst.get_by_role("link", name="Werk", exact=True)).to_be_visible()
     lijst.get_by_role("button", name="Ster weghalen bij Werk", exact=True).click()
     expect(lijst.get_by_role("link", name="Werk", exact=True)).to_have_count(0)
+
+
+def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None:
+    """Opmerkingen (punt 33) via het menu van een map, en de regel in Activiteit (punt 32)."""
+    cas = user_factory(name="Cas Praat")
+    server.call(cas, "POST", f"/api/v1/files/{cas.root_id}/folders", json={"name": "Reis"})
+    page = browsers.context_as(cas).new_page()
+    page.goto("/")
+    row = page.get_by_role("row").filter(has_text="Reis")
+    row.click(button="right")
+    page.get_by_role("menuitem", name="Opmerkingen", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Opmerkingen bij Reis", exact=True)
+    expect(dialog.get_by_text("Nog geen opmerkingen.")).to_be_visible()
+    veld = dialog.get_by_role("textbox", name="Nieuwe opmerking", exact=True)
+    expect(veld).to_be_focused()
+    veld.fill("Vertrek om 8 uur")
+    dialog.get_by_role("button", name="Plaatsen", exact=True).click()
+    expect(dialog.get_by_text("Vertrek om 8 uur")).to_be_visible()
+    expect(veld).to_have_value("")
+    dialog.get_by_role("button", name="Weghalen", exact=True).click()
+    toast(page, "Opmerking weggehaald")
+    expect(dialog.get_by_text("Vertrek om 8 uur")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+
+    page.get_by_role("link", name="Activiteit", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/activiteit$"))
+    regel = page.get_by_role("listitem").filter(has_text="Reis")
+    expect(regel).to_contain_text("Jij · toegevoegd")
+    regel.get_by_role("link", name="Reis", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/map/[0-9a-f-]+$"))
+    page.get_by_role("link", name="Activiteit", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/activiteit\?map=[0-9a-f-]+$"))
+    expect(page.get_by_role("heading", name="Activiteit: Reis", exact=True)).to_be_visible()

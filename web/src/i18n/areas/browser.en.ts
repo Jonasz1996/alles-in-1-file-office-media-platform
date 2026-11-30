@@ -93,6 +93,7 @@ const en: Translation<typeof nl> = {
     addToAlbum: "Add to album…",
     versions: "Versions…",
     favorite: "Add to favorites",
+    comments: "Comments",
     unfavorite: "Remove from favorites",
     trash: "Move to trash",
   },
