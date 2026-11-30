@@ -77,6 +77,7 @@ installeer het installatiebestand uit de release `clients`.
 | 67 | handleiding2 | docs | handleiding bijgewerkt |
 | 68 | deellink | Android 0.2.44 | link delen vanuit Bestanden |
 | 69 | bewaren | Android 0.2.45 | opslaan op telefoon |
+| 70 | mapopenen | desktop 0.2.9 | map openen |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -343,3 +344,7 @@ met jou gedeeld is: geen "Link delen".
 
 **69. bewaren.** (1) Bestanden → lang drukken op een pdf → "Opslaan op telefoon": melding van de
 download, daarna staat hij in Downloads. (2) Lang drukken op een map: geen "Opslaan op telefoon".
+
+**70. mapopenen.** (Desktop 0.2.9.) (1) Systeemvak → "Map openen": de gesynchroniseerde map opent
+in Verkenner (of Bestanden/Finder). (2) Venster → knop "Map openen": idem. (3) Zonder gekozen map:
+"Map openen" in het systeemvak opent het venster.

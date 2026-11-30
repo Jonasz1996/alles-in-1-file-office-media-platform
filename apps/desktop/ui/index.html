@@ -50,6 +50,7 @@
     <p>Map op deze computer: <strong id="folder">geen</strong></p>
     <div class="row">
       <button id="pick">Map kiezen</button>
+      <button id="reveal">Map openen</button>
       <button id="unpick">Niet meer synchroniseren</button>
       <button id="now">Nu synchroniseren</button>
     </div>
@@ -87,6 +88,7 @@ async function refresh() {
   $("who").textContent = s.user ? `Ingelogd als ${s.user}` : "";
   $("folder").textContent = s.folder || "geen";
   $("unpick").hidden = !s.folder;
+  $("reveal").hidden = !s.folder;
   const list = $("extra");
   list.replaceChildren(...(s.extra || []).map((f) => {
     const li = document.createElement("li");
@@ -142,6 +144,7 @@ $("sso").onclick = async () => {
   finally { $("sso").disabled = false; }
 };
 $("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
+$("reveal").onclick = () => invoke("open_folder", { folder: null }).catch(() => {});
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };
 $("add").onclick = async () => {
   try {

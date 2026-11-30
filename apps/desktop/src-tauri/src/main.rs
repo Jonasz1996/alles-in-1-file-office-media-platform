@@ -262,6 +262,42 @@ async fn update_now(handle: AppHandle, app: State<'_, Shared>) -> Result<(), Str
     Ok(())
 }
 
+/// Een gesynchroniseerde map openen in Verkenner, Bestanden of Finder (0.2.9). Zonder map: de
+/// hoofdmap. Een bestand (bv. een conflictkopie): de map waarin het staat. Alleen binnen een
+/// map die de app synchroniseert.
+#[tauri::command]
+fn open_folder(folder: Option<String>) -> Result<(), String> {
+    let roots = config::load().folders();
+    let target = match folder {
+        Some(f) => std::path::PathBuf::from(f),
+        None => roots.first().cloned().ok_or("Nog geen map gekozen")?,
+    };
+    if !config::inside(&target, &roots) {
+        return Err("Deze map synchroniseert de app niet".into());
+    }
+    let dir = if target.is_file() {
+        target.parent().map(|p| p.to_path_buf()).unwrap_or(target)
+    } else {
+        target
+    };
+    reveal(&dir).map_err(err)
+}
+
+fn reveal(dir: &std::path::Path) -> anyhow::Result<()> {
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(program)
+        .arg(dir)
+        .spawn()
+        .map_err(|e| anyhow::anyhow!("de map openen: {e}"))?;
+    Ok(())
+}
+
 #[tauri::command]
 fn app_version() -> &'static str {
     update::CURRENT
@@ -525,12 +561,15 @@ fn main() {
             open_platform,
             check_update,
             update_now,
-            app_version
+            app_version,
+            open_folder
         ])
         .setup(move |app| {
             let open = MenuItem::with_id(app, "open", "Platform openen", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "Instellingen", true, None::<&str>)?;
             let now = MenuItem::with_id(app, "sync", "Nu synchroniseren", true, None::<&str>)?;
+            // Map openen (0.2.9): de hoofdmap in Verkenner, Bestanden of Finder
+            let folder = MenuItem::with_id(app, "folder", "Map openen", true, None::<&str>)?;
             let upd =
                 MenuItem::with_id(app, "update", "Op updates controleren", true, None::<&str>)?;
             // Starten bij aanmelden (0.2.2): een vinkje, zelf gebouwd in autostart.rs
@@ -553,8 +592,10 @@ fn main() {
             )?;
             let pause_item = pause.clone();
             let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
-            let menu =
-                Menu::with_items(app, &[&open, &settings, &now, &pause, &upd, &login, &quit])?;
+            let menu = Menu::with_items(
+                app,
+                &[&open, &folder, &settings, &now, &pause, &upd, &login, &quit],
+            )?;
             let login_item = login.clone();
             let tray_app = shared.clone();
             let tray = TrayIconBuilder::with_id("tray")
@@ -573,6 +614,14 @@ fn main() {
                         }
                     }
                     "sync" => tray_app.wake.notify_one(),
+                    "folder" => {
+                        // Nog geen map: het venster, om er een te kiezen
+                        if open_folder(None).is_err() {
+                            if let Some(w) = show(handle) {
+                                open_settings(&w);
+                            }
+                        }
+                    }
                     "update" => {
                         tauri::async_runtime::spawn(update::ask(
                             handle.clone(),

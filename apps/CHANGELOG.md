@@ -97,6 +97,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.9** — *Map openen* in het systeemvak en in het venster: de gesynchroniseerde map in
+  Verkenner, Bestanden of Finder.
 - **0.2.8** — Meer dan één map: "Nog een map" in het venster; elke map krijgt een eigen map op
   het platform en een eigen stand.
 - **0.2.7** — Bandbreedte beperken: in het venster een grens in KB/s voor uploaden en
