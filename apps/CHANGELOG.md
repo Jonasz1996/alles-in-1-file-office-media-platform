@@ -43,6 +43,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.2** — Starten bij aanmelden: een vinkje in het systeemvak; de app start dan alleen in
+  het systeemvak.
 - **0.2.1** — Updates: de sha256 van het installatiebestand wordt nagekeken voor het installeren.
 - **0.2.0** — Update-check (een minuut na de start, elke 6 uur, en met de hand in het systeemvak),
   "Over deze app" met de versie.
