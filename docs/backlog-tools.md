@@ -111,7 +111,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 69 | Omzetten: kleine voorbeelden van de gekozen afbeeldingen in de lijst | UX | #?? | klaar: van je computer een object-URL, uit Bestanden de bestaande thumbnail (usePreviews) |
 | 70 | Kleurcontrast: twee kleuren met het oordeel van WCAG (AA, AAA, grote tekst) | feature | #?? | klaar: tool Kleurcontrast; het oordeel op het niet-afgeronde getal (#777 op wit is 4,48: geen AA) |
 | 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | | |
-| 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | | |
+| 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | #?? | klaar: `test_heic_in_favicon_en_collage` (werkte al; nu vastgelegd) |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

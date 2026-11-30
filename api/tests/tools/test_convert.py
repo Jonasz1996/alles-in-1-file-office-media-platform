@@ -389,3 +389,24 @@ def test_doelgrootte(tmp_path):
     a, _ = work.convert(src, out, {"format": "jpg", "quality": 60, "target_kb": 100_000})
     b, _ = work.convert(src, tmp_path, {"format": "jpg", "quality": 60})
     assert a.stat().st_size == b.stat().st_size
+
+
+def test_heic_in_favicon_en_collage(tmp_path):
+    """Een HEIC van een iPhone (gemaakt met pillow-heif) werkt in favicon en collage."""
+    import zipfile
+
+    pillow_heif = pytest.importorskip("pillow_heif")
+    heic = tmp_path / "foto.heic"
+    pillow_heif.from_pillow(Image.new("RGB", (120, 80), (0, 160, 0))).save(heic, quality=90)
+
+    out = tmp_path / "fav"
+    out.mkdir()
+    with zipfile.ZipFile(work.favicon(heic, out, {"fit": "crop"})) as z:
+        icon = Image.open(io.BytesIO(z.read("favicon-32x32.png"))).convert("RGB")
+        r, g, b = icon.getpixel((16, 16))
+        assert g > 120 and r < 60 and b < 60
+
+    png = tmp_path / "rood.png"
+    Image.new("RGB", (80, 80), "red").save(png)
+    path, _ = work.collage([heic, png], tmp_path, {"layout": "row", "size": 80, "format": "png"})
+    assert Image.open(path).size == (120 + 80, 80)
