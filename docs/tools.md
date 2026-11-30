@@ -397,3 +397,7 @@ en klik je **Vak toevoegen** (backlog-tools punt 59).
 Bij **Pagina's kiezen of herschikken** en **Pagina's weghalen** staan kleine voorbeelden van de pagina's
 (bewerking `thumbs`, tot 300 pagina's); klik erop om het nummer achteraan in het bereik te zetten
 (backlog-tools punt 60).
+
+**Hooguit (KB)** bij Afbeeldingen omzetten (backlog-tools punt 64): voor JPG, WebP en AVIF zoekt de
+server de hoogste kwaliteit (tot de gekozen) die onder de grens blijft; past het op kwaliteit 20
+nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.

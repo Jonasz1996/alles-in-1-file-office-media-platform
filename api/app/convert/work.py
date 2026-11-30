@@ -9,6 +9,7 @@ Antwoord: {"path", "ext"} of {"error": code}.
 opts (alles optioneel):
 - format: jpg | png | webp | avif | gif | bmp | tiff | ico | pdf | "" (hetzelfde als de bron);
 - quality: 1..100 (jpg, webp, avif); max_side: px (verkleinen, nooit vergroten); percent: 1..100;
+- target_kb: hooguit zoveel KB (jpg, webp, avif): de kwaliteit zoekt zichzelf, zo nodig kleiner;
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
 - strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats).
 
@@ -320,10 +321,45 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
 
     target = out / f"out.{ext}"
     try:
-        img.save(target, pil_format, **params)
+        target_kb = int(opts.get("target_kb") or 0)
+        if target_kb and pil_format in ("JPEG", "WEBP", "AVIF"):
+            _save_under(img, target, pil_format, params, max(10, min(100_000, target_kb)) * 1024)
+        else:
+            img.save(target, pil_format, **params)
     except (OSError, ValueError):
         raise Fail("convert_failed") from None
     return target, ext
+
+
+def _save_under(img, target: Path, pil_format: str, params: dict, limit: int) -> None:
+    """Opslaan onder `limit` bytes: eerst de hoogste kwaliteit (tot de gekozen) die past, door te
+    halveren tussen 20 en die kwaliteit; past het op 20 nog niet, dan het beeld telkens 80% en
+    opnieuw. Lukt het niet (een beeld van 1 px past altijd), dan het kleinste resultaat."""
+    import io
+
+    def size_at(image, q: int) -> bytes:
+        buf = io.BytesIO()
+        image.save(buf, pil_format, **{**params, "quality": q})
+        return buf.getvalue()
+
+    top = int(params.get("quality", 85))
+    for _ in range(12):
+        data = size_at(img, 20)
+        if len(data) <= limit:
+            lo, hi, best = 20, top, data
+            while lo < hi:  # de hoogste kwaliteit die nog past
+                mid = (lo + hi + 1) // 2
+                attempt = size_at(img, mid)
+                if len(attempt) <= limit:
+                    lo, best = mid, attempt
+                else:
+                    hi = mid - 1
+            target.write_bytes(best)
+            return
+        if min(img.size) <= 16:
+            break
+        img = img.resize((max(1, round(img.width * 0.8)), max(1, round(img.height * 0.8))))
+    target.write_bytes(data)
 
 
 MAX_TAGS = 300

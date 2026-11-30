@@ -490,6 +490,7 @@ export default {
     noSources: "Kies afbeeldingen van je computer, of kies in Bestanden foto’s en dan “Omzetten…”.",
     same: "Zelfde als het origineel",
     quality: "Kwaliteit",
+    targetKb: "Hooguit (KB, 0 = geen grens)",
     maxSide: "Langste zijde (px, 0 = niet verkleinen)",
     maxSideHint: "Verkleinen gebeurt alleen als het beeld groter is; de verhouding blijft.",
     noRotate: "Niet",

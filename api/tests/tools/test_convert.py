@@ -360,3 +360,32 @@ async def test_collage_en_favicon_opslaan(client, admin):
         headers=jonas,
     )
     assert r.status_code == 422
+
+
+def test_doelgrootte(tmp_path):
+    """target_kb: het resultaat past, en een ruime grens houdt de gekozen kwaliteit."""
+    import random
+
+    rnd = random.Random(1)
+    img = Image.new("RGB", (800, 600))
+    img.putdata(
+        [(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(800 * 600)]
+    )
+    src = tmp_path / "ruis.png"
+    img.save(src)
+    for kb in (40, 150):
+        out = tmp_path / str(kb)
+        out.mkdir()
+        path, ext = work.convert(src, out, {"format": "jpg", "target_kb": kb})
+        assert ext == "jpg" and path.stat().st_size <= kb * 1024
+    # Zo klein dat het beeld zelf kleiner moet
+    out = tmp_path / "klein"
+    out.mkdir()
+    path, _ = work.convert(src, out, {"format": "webp", "target_kb": 10})
+    assert path.stat().st_size <= 10 * 1024 and Image.open(path).width < 800
+    # Ruim: dezelfde grootte als zonder doel
+    out = tmp_path / "ruim"
+    out.mkdir()
+    a, _ = work.convert(src, out, {"format": "jpg", "quality": 60, "target_kb": 100_000})
+    b, _ = work.convert(src, tmp_path, {"format": "jpg", "quality": 60})
+    assert a.stat().st_size == b.stat().st_size

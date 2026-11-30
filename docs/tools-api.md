@@ -52,7 +52,7 @@ bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height
 
 ## Opties bij omzetten (`opts` van convert/image)
 
-`format`, `quality`, `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
+`format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
 `flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `brightness`, `contrast`, `sharpness`,
 `mark {text, position, size, opacity}`, `strip` (`gps` of `all`). Volgorde in de werker:
 rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,

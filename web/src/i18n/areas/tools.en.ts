@@ -491,6 +491,7 @@ const en: Translation<typeof nl> = {
     noSources: "Choose images from your computer, or select photos in Files and choose “Convert…”.",
     same: "Same as the original",
     quality: "Quality",
+    targetKb: "At most (KB, 0 = no limit)",
     maxSide: "Longest side (px, 0 = do not shrink)",
     maxSideHint: "Images are only shrunk when they are larger; the aspect ratio stays.",
     noRotate: "No",

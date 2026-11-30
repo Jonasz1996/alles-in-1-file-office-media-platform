@@ -37,9 +37,11 @@ interface Opts {
   markPos: string;
   markSize: number;
   markOpacity: number;
+  /** Hooguit zoveel KB (0 = geen grens) */
+  targetKb: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0 };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
@@ -77,6 +79,7 @@ function payload(o: Opts): string {
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
   else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
   if (["jpg", "webp", "avif"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
+  if (o.targetKb > 0 && ["jpg", "webp", "avif", ""].includes(o.format)) out.target_kb = o.targetKb;
   return JSON.stringify(out);
 }
 
@@ -228,7 +231,10 @@ export function ImageConvert(): JSX.Element {
             onChange={(v) => set({ format: v })}
           />
           {(o.format === "jpg" || o.format === "webp" || o.format === "avif" || o.format === "") && (
-            <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
+            <>
+              <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
+              <NumberInput label={t("tools.convert.targetKb")} value={o.targetKb} min={0} max={100000} onChange={(v) => set({ targetKb: v })} />
+            </>
           )}
           <Pick
             label={t("tools.convert.size")}
