@@ -8,15 +8,7 @@
 // maanden en verschijnen in dezelfde commit als de tijdlijn (loadTop): niets schuift omlaag. Zo ook
 // de plaatsen voor Land en Plaats in de balk (I1, S7): staan ze er, dan vanaf het begin.
 
-import {
-  type ComponentType,
-  type JSX,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentType, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { crossApi } from "../crossApi";
 import { useReloadOn } from "../events";
 import { errorText, loadAreas, t, useAreas } from "../i18n";
@@ -33,12 +25,7 @@ import { toast } from "../ui/toast";
 import { useColumns } from "../ui/virtual";
 import AddToAlbumDialog from "./AddToAlbum";
 import { type MonthCount, monthLabel } from "./api";
-import {
-  downloadZip,
-  SelectionBar,
-  usePhotoBrowser,
-  useStoreVersion,
-} from "./browse";
+import { downloadZip, SelectionBar, usePhotoBrowser, useStoreVersion } from "./browse";
 import { GAP, type GridControl, MIN_CELL, PhotoGrid } from "./Grid";
 import { reorders, useThumbPatches } from "./live";
 import type { MemoriesProps } from "./Memories";
@@ -46,13 +33,7 @@ import { places } from "./map/api";
 import type { Place } from "./map/types";
 import { memories } from "./people/api";
 import type { FilterBarProps } from "./people/FilterBar";
-import {
-  filteredApi,
-  hasFilters,
-  NO_FILTERS,
-  type PhotoFilters,
-  sameFilters,
-} from "./people/filters";
+import { filteredApi, hasFilters, NO_FILTERS, type PhotoFilters, sameFilters } from "./people/filters";
 import { type MemoryYear, PEOPLE_CHANGED } from "./people/types";
 import type { Placed } from "./range";
 import { Scrubber } from "./Scrubber";
@@ -98,12 +79,7 @@ function loadTop(): Promise<Top> {
       (r) => r.places,
       () => [],
     ),
-  ]).then(([Bar, Memories, years, placeList]) => ({
-    Bar,
-    Memories,
-    years,
-    places: placeList,
-  }));
+  ]).then(([Bar, Memories, years, placeList]) => ({ Bar, Memories, years, places: placeList }));
 }
 
 export default function PhotosPage(_: RouteProps): JSX.Element {
@@ -150,9 +126,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
       if (f !== filtersRef.current) return; // intussen andere filters: dat antwoord komt nog
       const restart = fresh.current === f;
       if (restart) fresh.current = null;
-      const before = new Map(
-        restart ? [] : monthsRef.current.map((m, s) => [m.month, s]),
-      );
+      const before = new Map(restart ? [] : monthsRef.current.map((m, s) => [m.month, s]));
       monthsRef.current = got;
       store.setSections(
         got.map((m) => m.count),
@@ -172,10 +146,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
     const loaded = loadTop().then((t) => {
       if (live) setTop(t);
     });
-    topWait.current = Promise.race([
-      loaded,
-      new Promise((ok) => setTimeout(ok, TOP_WAIT_MS)),
-    ]);
+    topWait.current = Promise.race([loaded, new Promise((ok) => setTimeout(ok, TOP_WAIT_MS))]);
     return () => {
       live = false;
     };
@@ -201,38 +172,17 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
   useThumbPatches(store);
 
   const counts = useMemo(() => (months ?? []).map((m) => m.count), [months]);
-  const layout = useMemo(
-    () => buildLayout(counts, columns, rowHeight, HEADER_H),
-    [counts, columns, rowHeight],
-  );
-  const labels = useMemo(
-    () => (months ?? []).map((m) => monthLabel(m.month)),
-    [months],
-  );
+  const layout = useMemo(() => buildLayout(counts, columns, rowHeight, HEADER_H), [counts, columns, rowHeight]);
+  const labels = useMemo(() => (months ?? []).map((m) => monthLabel(m.month)), [months]);
   // Een nieuwe functie bij elke nieuwe versie van de store; de rijen van een maand tekenen
   // alleen opnieuw als juist die maand veranderde (een nieuwe array)
-  const section = useMemo(
-    () => (version >= 0 ? (s: number) => store.section(s) : () => undefined),
-    [store, version],
-  );
+  const section = useMemo(() => (version >= 0 ? (s: number) => store.section(s) : () => undefined), [store, version]);
   const monthKeys = useMemo(() => (months ?? []).map((m) => m.month), [months]);
   const listTop = useCallback(() => control.current?.listTop() ?? 0, []);
-  const onVisible = useCallback(
-    (sections: number[]) => store.want(sections),
-    [store],
-  );
-  const fetchIds = useCallback(
-    (a: Placed, z: Placed) => filteredApi.ids(filtersRef.current, a, z),
-    [],
-  );
+  const onVisible = useCallback((sections: number[]) => store.want(sections), [store]);
+  const fetchIds = useCallback((a: Placed, z: Placed) => filteredApi.ids(filtersRef.current, a, z), []);
 
-  const b = usePhotoBrowser({
-    store,
-    layout,
-    fetchIds,
-    control,
-    scope: "photos",
-  });
+  const b = usePhotoBrowser({ store, layout, fetchIds, control, scope: "photos" });
   const selected = b.selection.ids;
   const ids = useMemo(() => [...selected], [selected]);
   const { clear } = b;
@@ -252,8 +202,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
 
   useRestoreScroll(months !== null);
   useEffect(() => {
-    if (months && (months.length === 0 || store.isLoaded(0)))
-      markReady("photos");
+    if (months && (months.length === 0 || store.isLoaded(0))) markReady("photos");
   }, [months, store, version]);
 
   async function trash(list: string[]) {
@@ -275,10 +224,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
         kind: "ok",
         action: {
           label: t("photos.undo"),
-          run: () =>
-            void crossApi
-              .restore(done)
-              .then(loadMonths, (e: unknown) => toast(errorText(e))),
+          run: () => void crossApi.restore(done).then(loadMonths, (e: unknown) => toast(errorText(e))),
         },
       });
   }
@@ -286,24 +232,9 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
   const some = () => selected.size > 0;
   useShortcuts(
     [
-      {
-        combo: "a",
-        label: t("photos.keys.addToAlbum"),
-        run: () => setAdding(ids),
-        when: some,
-      },
-      {
-        combo: "d",
-        label: t("photos.keys.download"),
-        run: () => void downloadZip(ids, t("photos.title")),
-        when: some,
-      },
-      {
-        combo: ["delete", "mod+backspace"],
-        label: t("photos.keys.trash"),
-        run: () => void trash(ids),
-        when: some,
-      },
+      { combo: "a", label: t("photos.keys.addToAlbum"), run: () => setAdding(ids), when: some },
+      { combo: "d", label: t("photos.keys.download"), run: () => void downloadZip(ids, t("photos.title")), when: some },
+      { combo: ["delete", "mod+backspace"], label: t("photos.keys.trash"), run: () => void trash(ids), when: some },
     ],
     { scope: "photos" },
   );
@@ -311,11 +242,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
   /** Filters wissen vanuit de lege staat: die verdwijnt, dus de focus naar het veld Persoon. */
   function clearFromEmpty() {
     changeFilters(NO_FILTERS);
-    requestAnimationFrame(() =>
-      root.current
-        ?.querySelector<HTMLElement>(".photo-filters [role=combobox]")
-        ?.focus(),
-    );
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".photo-filters [role=combobox]")?.focus());
   }
 
   const empty = months?.length === 0;
@@ -356,11 +283,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
       {months === null && !error && <Skeleton />}
       {Bar && (filtered || shownFiltered || (months && months.length > 0)) && (
         <LazySlot>
-          <Bar
-            filters={filters}
-            onChange={changeFilters}
-            places={top?.places}
-          />
+          <Bar filters={filters} onChange={changeFilters} places={top?.places} />
         </LazySlot>
       )}
       {/* Het blok blijft staan zolang de pagina er is (verborgen met filters of zonder maanden):
@@ -368,19 +291,11 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
           filter zonder treffers het weghaalde (nacontrole golf 2, D) */}
       {MemoriesView && (
         <LazySlot>
-          <MemoriesView
-            initial={top?.years ?? null}
-            hidden={filtered || !months || months.length === 0}
-          />
+          <MemoriesView initial={top?.years ?? null} hidden={filtered || !months || months.length === 0} />
         </LazySlot>
       )}
       {error && <p role="alert">{error}</p>}
-      <div
-        ref={wrap}
-        className={
-          months === null ? "photos-wrap photos-wrap-wait" : "photos-wrap"
-        }
-      >
+      <div ref={wrap} className={months === null ? "photos-wrap photos-wrap-wait" : "photos-wrap"}>
         {empty && !shownFiltered && (
           <EmptyState icon="photo" title={t("photos.empty.title")}>
             <p>{t("photos.empty.text")}</p>
@@ -390,11 +305,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
           <EmptyState
             icon="filter"
             title={t("photos_people.filters.empty")}
-            action={
-              <Button onClick={clearFromEmpty}>
-                {t("photos_people.filters.clear")}
-              </Button>
-            }
+            action={<Button onClick={clearFromEmpty}>{t("photos_people.filters.clear")}</Button>}
           />
         )}
         {months && months.length > 0 && (
@@ -418,18 +329,11 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
       {months && months.length > 1 && (
         <Scrubber layout={layout} months={monthKeys} listTop={listTop} />
       )}
-      <SelectionBar
-        count={selected.size}
-        onClear={b.clear}
-        onGone={b.focusGrid}
-      >
+      <SelectionBar count={selected.size} onClear={b.clear} onGone={b.focusGrid}>
         <Button icon="album" onClick={() => setAdding(ids)}>
           {t("photos.addToAlbum")}
         </Button>
-        <Button
-          icon="download"
-          onClick={() => void downloadZip(ids, t("photos.title"))}
-        >
+        <Button icon="download" onClick={() => void downloadZip(ids, t("photos.title"))}>
           {t("photos.download")}
         </Button>
         <Button icon="trash" variant="danger" onClick={() => void trash(ids)}>
