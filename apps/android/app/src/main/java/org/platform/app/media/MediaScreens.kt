@@ -22,13 +22,16 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +42,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.platform.app.PlatformApp
 import org.platform.app.R
@@ -162,9 +167,16 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
 
 @Composable
 fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
-    val cards = remember(id) { mutableStateListOf<Card>() }
-    var next by remember(id) { mutableStateOf<String?>("") }
-    var loading by remember(id) { mutableStateOf(false) }
+    // Zoeken in de bibliotheek (0.2.6): de server filtert op een stuk van de titel (?q=)
+    var text by rememberSaveable(id) { mutableStateOf("") }
+    var applied by remember(id) { mutableStateOf("") }
+    LaunchedEffect(text) {
+        delay(350) // pas zoeken als je even stopt met typen
+        applied = text.trim()
+    }
+    val cards = remember(id, applied) { mutableStateListOf<Card>() }
+    var next by remember(id, applied) { mutableStateOf<String?>("") }
+    var loading by remember(id, applied) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun more() {
         val cursor = next ?: return
@@ -172,7 +184,10 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
         loading = true
         scope.launch {
             try {
-                val q = if (cursor.isEmpty()) "" else "&cursor=${Api.q(cursor)}"
+                val q = buildString {
+                    if (cursor.isNotEmpty()) append("&cursor=${Api.q(cursor)}")
+                    if (applied.isNotEmpty()) append("&q=${Api.q(applied)}")
+                }
                 val page = app.api.get("/api/v1/media/libraries/$id/items?limit=60$q", CardPage.serializer())
                 cards.addAll(page.items)
                 next = page.next
@@ -183,17 +198,37 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
             }
         }
     }
-    LaunchedEffect(id) { more() }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(110.dp),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        itemsIndexed(cards) { i, c ->
-            if (i >= cards.size - 12) LaunchedEffect(cards.size) { more() }
-            Poster(app, c) { target(c)?.let(open) }
+    LaunchedEffect(id, applied) { more() }
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.take(100) },
+            singleLine = true,
+            placeholder = { Text(stringResource(R.string.media_search)) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (text.isNotEmpty()) {
+                    IconButton(onClick = { text = "" }) {
+                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.media_search_clear))
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        )
+        if (applied.isNotEmpty() && cards.isEmpty() && next == null && !loading) {
+            Text(stringResource(R.string.media_search_none, applied), modifier = Modifier.padding(16.dp))
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(110.dp),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            itemsIndexed(cards) { i, c ->
+                if (i >= cards.size - 12) LaunchedEffect(cards.size) { more() }
+                Poster(app, c) { target(c)?.let(open) }
+            }
         }
     }
 }

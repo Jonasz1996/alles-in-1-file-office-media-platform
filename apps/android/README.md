@@ -51,6 +51,9 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 - **Controle van updates (0.2.5):** na de download van een nieuwe APK kijkt de app de sha256
   na tegen die van het platform (`GET /api/v1/apps/sha256`). Klopt ze niet, dan gaat de
   download weg met een melding. De desktop-app (0.2.1) doet hetzelfde voor ze installeert.
+- **Zoeken in een bibliotheek (0.2.6):** een zoekveld boven de posters; de server filtert op
+  een stuk van de titel (`GET /api/v1/media/libraries/{id}/items?q=…`), met het kinderslot van
+  het profiel.
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
   vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 
