@@ -15,6 +15,12 @@ const en: Translation<typeof nl> = {
     declined: "Your request “{title}” was declined",
     available: "“{title}” is ready to watch",
   },
+  task: {
+    whisper: "Subtitles",
+    upscale: "Upscaling",
+    done: "{what} done: “{title}”",
+    failed: "{what} failed: “{title}”",
+  },
   unknown: "Notification",
 };
 

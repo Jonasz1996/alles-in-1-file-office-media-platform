@@ -52,6 +52,12 @@ export function noticeText(n: Notice): string {
       const text = t(key, { title: str(p.title) });
       return state === "declined" && p.reason ? `${text} (${str(p.reason)})` : text;
     }
+    case "task": {
+      const what = str(p.task) === "upscale" ? t("notify.task.upscale") : t("notify.task.whisper");
+      if (str(p.state) !== "failed") return t("notify.task.done", { what, title: str(p.title) });
+      const text = t("notify.task.failed", { what, title: str(p.title) });
+      return p.reason ? `${text} (${str(p.reason)})` : text;
+    }
     default:
       return t("notify.unknown");
   }

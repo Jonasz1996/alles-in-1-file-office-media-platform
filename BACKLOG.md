@@ -41,9 +41,9 @@ op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier
 
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
-| 13 | feature | **Recent.** Pagina met je laatst gewijzigde en geüploade bestanden over alle mappen heen, nieuwste bovenaan (zoals "Recent" in Nextcloud). Favorieten zijn niet nodig: tags per gebruiker met een filter in Zoeken bestaan al. | PR (geen migratie) |
+| 13 | feature | **Recent.** Pagina met je laatst gewijzigde en geüploade bestanden over alle mappen heen, nieuwste bovenaan (zoals "Recent" in Nextcloud). Favorieten zijn niet nodig: tags per gebruiker met een filter in Zoeken bestaan al. | PR #100 |
 | 14 | feature | **Agenda's delen.** Een agenda delen met een groep of gebruiker (lezen of bewerken), net als mappen; DAVx⁵ toont dan ook de gedeelde agenda. | open |
-| 15 | feature | **Meldingen bij taken.** Melding als een import, upscaling of ondertitel-taak die jij startte klaar is of mislukt (punt 7 deed delen, verzoeken, opslag en aanmeldingen). | open |
+| 15 | feature | **Meldingen bij taken.** Melding als een import, upscaling of ondertitel-taak die jij startte klaar is of mislukt (punt 7 deed delen, verzoeken, opslag en aanmeldingen). | PR (geen migratie) |
 | 16 | integratie | **Beheerdersmelding bij weinig schijfruimte.** Beheerders krijgen een melding als de datamap onder 10 % vrij komt (één keer per dag), zodat het ook in het cluster opvalt voor uploads mislukken. | open |
 | 17 | feature | **Afspraken maken in de web-app.** /agenda toont nu alleen; afspraak toevoegen, wijzigen en verwijderen (schrijft gewone iCalendar naar dezelfde agenda, dus DAVx⁵ ziet het meteen). | open |
 | 18 | feature | **Contacten bewerken in de web-app.** Contact toevoegen en wijzigen (naam, telefoon, e-mail) als vCard. | open |
