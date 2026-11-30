@@ -160,6 +160,34 @@ class Favorite(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class Activity(Base):
+    """Een regel van Activiteit (BACKLOG punt 32): wie wat deed met een map of bestand. Naam,
+    map erboven en mpath van dat moment (de node kan later weg zijn: geen FK). Alleen via
+    app.activity."""
+
+    __tablename__ = "activity"
+    __table_args__ = (
+        Index("ix_activity_owner_at", "owner_id", "at"),
+        Index("ix_activity_at", "at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # De eigenaar van de node (wiens boom het is)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    # Wie het deed; leeg bij een openbare link of het systeem (of als die gebruiker weg is)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    node_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    name: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(8))
+    action: Mapped[str] = mapped_column(String(16))
+    place: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mpath: Mapped[str] = mapped_column(Text, default="")
+    detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
 class Notification(Base):
     """Een melding voor één gebruiker (BACKLOG punt 7): het belletje bovenaan. kind en params;
     de web-app maakt er de tekst van in de taal van de gebruiker. Alleen via app.notify.add."""

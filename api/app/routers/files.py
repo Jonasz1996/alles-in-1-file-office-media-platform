@@ -37,7 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import identity_key
 
-from app import access, errors, events, origin, photodate, previews
+from app import access, activity, errors, events, origin, photodate, previews
 from app.access import Grant, Step
 from app.config import Settings, get_settings
 from app.db import Session
@@ -658,6 +658,8 @@ async def notify(
     below: dict[uuid.UUID, set[uuid.UUID]] | None = None,
     *,
     media_type: str | None = None,
+    action: str | None = None,
+    detail: str | None = None,
 ) -> None:
     """Na de commit: open web-apps en apps laten weten dat de boom veranderde. Naar de
     eigenaar en naar iedereen die de node via een deling kan zien (bij verplaatsen ook wie de
@@ -668,7 +670,10 @@ async def notify(
     krijgt hem terug, en hoort dat over die gedeelde map zelf (zonder iets erboven).
 
     media_type: wat media hoort als het iets anders is dan type: "node.version" bij nieuwe
-    inhoud (het event blijft node.changed). Media sluit dan de afspeelsessies op die node."""
+    inhoud (het event blijft node.changed). Media sluit dan de afspeelsessies op die node.
+
+    action en detail: voor Activiteit (app.activity.action_of leidt het anders af; "" = niet
+    bewaren)."""
     # De haak van media (fase 5, §3.5): synchroon, zonder I/O; zonder media doet hij niets
     media_hooks.touched([node.id], media_type or type)
     moved = old_parent_id is not None and old_parent_id != node.parent_id
@@ -692,6 +697,15 @@ async def notify(
         if user_id not in told:
             for root_id in roots:
                 events.publish([user_id], type, {"id": str(root_id), "parent_id": None})
+    await activity.from_notify(
+        session,
+        [node],
+        type,
+        moved={node.id} if moved else None,
+        media_type=media_type,
+        action=action,
+        detail=detail,
+    )
 
 
 async def notify_many(
@@ -702,6 +716,7 @@ async def notify_many(
     old_parents: Mapping[uuid.UUID, uuid.UUID | None] | None = None,
     seen: dict[uuid.UUID, dict[uuid.UUID, int]] | None = None,
     below: Mapping[uuid.UUID, dict[uuid.UUID, set[uuid.UUID]]] | None = None,
+    action: str | None = None,
 ) -> None:
     """notify() voor veel nodes tegelijk (bulkacties), na de commit. Dezelfde ontvangers en
     dezelfde zichtbaarheid van parent_id als notify(), maar één event per (ontvanger, ouder,
@@ -748,6 +763,7 @@ async def notify_many(
             if old_parent_id is not None:
                 data["old_parent_id"] = str(old_parent_id)
             events.publish([user_id], type, data)
+    await activity.from_notify(session, nodes, type, moved=set(moved), action=action)
 
 
 MAX_PAGE = 5000
@@ -1422,9 +1438,18 @@ async def change(
         other = await sibling(session, parent_id, name)
         if other and other.id != node.id:
             raise errors.fail(409, "name_taken", "Er bestaat al iets met deze naam")
+        old_name = node.name
         node.name, node.parent_id = name, parent_id
         await session.commit()
-    await notify(session, node, "node.changed", old_parent_id)
+    await notify(
+        session,
+        node,
+        "node.changed",
+        old_parent_id,
+        # Niets veranderd (zelfde naam, zelfde map): geen activiteit
+        action="" if name == old_name and parent_id == old_parent_id else None,
+        detail=old_name if name != old_name else None,
+    )
     return await one_out(session, user, node)
 
 

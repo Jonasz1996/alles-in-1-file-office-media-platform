@@ -44,6 +44,7 @@ from app.office import sweep as office_sweep
 from app.office.proxy import OfficeProxy
 from app.office.state import OfficeState
 from app.routers import (
+    activity,
     admin,
     admin_arr,
     admin_indexers,
@@ -706,6 +707,7 @@ app.include_router(agenda.router)
 app.include_router(notifications.router)
 app.include_router(recent.router)
 app.include_router(favorites.router)
+app.include_router(activity.router)
 app.include_router(qr.router)
 app.include_router(passkeys.router)
 app.include_router(iptv.router)

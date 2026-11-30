@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0031"
+HEAD = "0032"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -123,6 +123,7 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0032",
         "0031",
         "0030",
         "0029",
@@ -142,11 +143,11 @@ def test_welke_revisies_een_downgrade_weghaalt():
         "0013",
     ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0030", 1), ("0029", 2), ("0028", 3), ("0027", 4), ("0026", 5),
-                      ("0025", 6), ("0024", 7), ("0023", 8), ("0022", 9), ("0021", 10),
-                      ("0020", 11), ("0019", 12),
-                      ("0018", 13), ("0016", 14), ("0014", 15), ("0013", 16), ("0012", 17),
-                      ("0011", 18), ("0010", 19), ("0009", 20), ("0007", 22)]:  # fmt: skip
+    for target, n in [("0031", 1), ("0030", 2), ("0029", 3), ("0028", 4), ("0027", 5), ("0026", 6),
+                      ("0025", 7), ("0024", 8), ("0023", 9), ("0022", 10), ("0021", 11),
+                      ("0020", 12), ("0019", 13),
+                      ("0018", 14), ("0016", 15), ("0014", 16), ("0013", 17), ("0012", 18),
+                      ("0011", 19), ("0010", 20), ("0009", 21), ("0007", 23)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -173,6 +174,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0029"]) == []
     # 0031 (favorieten) ook niet: alleen de sterren gaan weg
     assert cli.lost_lines(["0031"]) == []
+    # 0032 (activiteit) ook niet: alleen de geschiedenis van Activiteit gaat weg
+    assert cli.lost_lines(["0032", "0031"]) == []
     # 0030 (passkeys): wel, alle passkeys
     assert cli.lost_lines(["0030", "0029"]) == [cli.PASSKEY_LOST]
     # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten

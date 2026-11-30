@@ -77,6 +77,8 @@ NIEUW = {
     "passkey": 0,
     # Favorieten (0031): de wandeling zet geen ster
     "favorite": 0,
+    # Activiteit (0032): de mappen en bestanden die de wandeling maakt
+    "activity": 3,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -122,6 +124,7 @@ FASE11 = (
     "/api/v1/admin/links",
     # Favorieten (0031)
     "/api/v1/favorites",
+    "/api/v1/activity",
     # QR-code bij een openbare link (punt 26)
     "/api/v1/qr",
 )
