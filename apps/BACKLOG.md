@@ -8,22 +8,20 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zevende ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: bestand bewaren op de telefoon** (ontbrekende functie). *Opslaan op telefoon* zet een
-    bestand in Downloads via DownloadManager, met melding als het klaar is.
-2. **Desktop: map openen vanuit het systeemvak** (UX). *Map openen* opent de gesynchroniseerde map
+1. **Desktop: map openen vanuit het systeemvak** (UX). *Map openen* opent de gesynchroniseerde map
     in Verkenner, Bestanden of Finder.
-3. **Desktop: bestanden overslaan** (ontbrekende functie). Een `.platformignore` met patronen
+2. **Desktop: bestanden overslaan** (ontbrekende functie). Een `.platformignore` met patronen
     (`*.tmp`, `node_modules/`) bovenaan de map; tijdelijke Office-bestanden (`~$…`) altijd.
-4. **Desktop: conflicten in het venster** (UX). De lijst met conflictkopieën van de laatste ronde,
+3. **Desktop: conflicten in het venster** (UX). De lijst met conflictkopieën van de laatste ronde,
     met een knop om de map te openen.
-5. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
-6. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
+4. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
+5. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
     alleen op het toestel.
-7. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
+6. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
     pogingen per IP en geeft 429, zoals bij inloggen (op `…-sso-cluster`).
-8. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
+7. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
     foreground service met melding en voortgang, niet meer in het scherm.
-9. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+8. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -100,3 +98,4 @@ Zevende ronde (30-11), op volgorde van prioriteit:
 - Desktop 0.2.8: meer dan één map synchroniseren (branch `claude/project-thread-krh9f8-mappen`)
 - Handleiding: app-slot, widget, snelkoppelingen, uploads stoppen, meer mappen, bandbreedte (branch `claude/project-thread-krh9f8-handleiding2`)
 - Android 0.2.44: link delen vanuit Bestanden (branch `claude/project-thread-krh9f8-deellink`)
+- Android 0.2.45: opslaan op telefoon vanuit het menu van een bestand; downloaden bestond al bij een tik op een bestand dat niet in de app opent (branch `claude/project-thread-krh9f8-bewaren`)

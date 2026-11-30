@@ -76,6 +76,7 @@ installeer het installatiebestand uit de release `clients`.
 | 66 | mappen | desktop 0.2.8 | meer dan één map |
 | 67 | handleiding2 | docs | handleiding bijgewerkt |
 | 68 | deellink | Android 0.2.44 | link delen vanuit Bestanden |
+| 69 | bewaren | Android 0.2.45 | opslaan op telefoon |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -339,3 +340,6 @@ bandbreedte). Niets te testen.
 opent met een adres `…/s/…`. (2) Het adres in een privévenster openen: het bestand is te zien. (3)
 Nog eens "Link delen": hetzelfde adres (op de website onder Delen staat één link). (4) In een map die
 met jou gedeeld is: geen "Link delen".
+
+**69. bewaren.** (1) Bestanden → lang drukken op een pdf → "Opslaan op telefoon": melding van de
+download, daarna staat hij in Downloads. (2) Lang drukken op een map: geen "Opslaan op telefoon".

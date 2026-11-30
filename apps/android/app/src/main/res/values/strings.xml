@@ -25,6 +25,7 @@
     <string name="photos_failed">Deze foto lukte niet.</string>
     <string name="files_new_folder">Nieuwe map</string>
     <string name="files_share">Link delen</string>
+    <string name="files_save">Opslaan op telefoon</string>
     <string name="files_rename">Hernoemen</string>
     <string name="files_trash">Naar de prullenbak</string>
     <string name="files_trash_title">„%1$s” naar de prullenbak?</string>

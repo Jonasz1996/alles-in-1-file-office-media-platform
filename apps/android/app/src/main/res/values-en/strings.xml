@@ -25,6 +25,7 @@
     <string name="photos_failed">This photo could not be loaded.</string>
     <string name="files_new_folder">New folder</string>
     <string name="files_share">Share link</string>
+    <string name="files_save">Save to phone</string>
     <string name="files_rename">Rename</string>
     <string name="files_trash">Move to trash</string>
     <string name="files_trash_title">Move “%1$s” to the trash?</string>

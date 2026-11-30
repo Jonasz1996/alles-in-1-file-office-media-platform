@@ -158,6 +158,13 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                                 }
                             }) { Text(stringResource(R.string.files_share)) }
                         }
+                        if (node.kind != "dir") {
+                            // Opslaan op telefoon (0.2.45): ook een pdf, tekst of foto, die openen anders in de app
+                            TextButton(onClick = {
+                                close()
+                                scope.launch { download(app, context, node) }
+                            }) { Text(stringResource(R.string.files_save)) }
+                        }
                         TextButton(onClick = { action = FileAction.Rename }) { Text(stringResource(R.string.files_rename)) }
                         TextButton(onClick = { action = FileAction.Trash }) { Text(stringResource(R.string.files_trash)) }
                     }
