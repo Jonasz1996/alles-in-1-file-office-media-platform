@@ -1,19 +1,15 @@
-# Backlog
+# Backlog: Tools-tab en losse containers vervangen
 
-Jonas (30/11): niet wachten; een eigen backlog van minstens tien punten, elk als eigen PR met
-groene CI, één voor één, en een nieuwe backlog als deze leeg is. Wat alleen Jonas kan (mergen,
-credentials, destructieve stappen) staat onderaan, gebundeld.
-
-Elke thread heeft hier zijn eigen deel; bij een merge-conflict in dit bestand beide delen houden.
-
-## Tools-tab en platform (thread "Tools-tab in het platform bouwen")
+Het deel van de thread "Tools-tab in het platform bouwen" bij de hoofdbacklog in `BACKLOG.md`
+(PR #41, thread "Backlog zelfstandig afwerken"). Punt 1 (Authentik) en de gezondheid/metrics voor
+ClusterForge (punt 4 daar) liggen hier. Elk punt is een eigen PR met groene CI.
 
 Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
 | 1 | Inloggen via Authentik (OIDC, naast de eigen accounts; koppelen op e-mail, instellen in /beheer) | SSO | #46 | klaar, wacht op CI |
-| 2 | Statuspagina voor ClusterForge/Zabbix: `/api/v1/metrics` (Prometheus-tekst, met een sleutel) | integratie | | |
+| 2 | Gezondheid met details voor ClusterForge/Zabbix: `/health/details` (JSON) en `/metrics` (Prometheus-tekst), met een token (= punt 4 van BACKLOG.md) | integratie | | bezig |
 | 3 | Audio en video omzetten op /tools (via de mediaworker; mp3, m4a, opus, mp4) | feature | | |
 | 4 | PDF's vergelijken (tekst van twee PDF's naast elkaar, met de verschillen) | feature | | |
 | 5 | PDF-info: metadata, pagina's, maten, lettertypen, of er formulieren/handtekeningen zijn | feature | | |
