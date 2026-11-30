@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.54** — Bestanden: lang drukken → *Verplaatsen* of *Kopiëren naar* een andere map (bladeren
+  vanaf de hoofdmap, *Hierheen*).
 - **0.2.53** — Bestanden zoeken: het vergrootglas in Bestanden zoekt op naam en in de tekst (zoals
   de website); vanuit een map alleen in die map.
 - **0.2.52** — *Link delen* toont de links die er al zijn (opnieuw delen of intrekken) en maakt een

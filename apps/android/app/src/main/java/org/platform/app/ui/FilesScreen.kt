@@ -64,6 +64,7 @@ import org.platform.app.api.DownloadLink
 import org.platform.app.api.FileNode
 import org.platform.app.api.Listing
 import org.platform.app.api.NewFolder
+import org.platform.app.api.MoveTo
 import org.platform.app.api.Rename
 import org.platform.app.sync.Remote
 
@@ -89,7 +90,7 @@ fun sortFiles(list: List<FileNode>, sort: String): List<FileNode> {
 }
 
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
-private enum class FileAction { Menu, Rename, Trash, Links }
+private enum class FileAction { Menu, Rename, Trash, Links, Move, Copy }
 
 /**
  * De bestanden van het platform: mappen openen, een bestand downloaden, iets uploaden, en sinds
@@ -196,12 +197,23 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             }) { Text(stringResource(R.string.files_save)) }
                         }
                         TextButton(onClick = { action = FileAction.Rename }) { Text(stringResource(R.string.files_rename)) }
+                        // Verplaatsen en kopiëren (0.2.54): een map kiezen
+                        if (node.permission == "owner") {
+                            TextButton(onClick = { action = FileAction.Move }) { Text(stringResource(R.string.files_move)) }
+                        }
+                        TextButton(onClick = { action = FileAction.Copy }) { Text(stringResource(R.string.files_copy)) }
                         TextButton(onClick = { action = FileAction.Trash }) { Text(stringResource(R.string.files_trash)) }
                     }
                 },
                 confirmButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) } },
             )
             node != null && action == FileAction.Links -> LinksDialog(app, node) { close() }
+            node != null && action == FileAction.Move -> FolderPicker(app, R.string.files_move, node.id, { close() }) { to ->
+                act { app.api.send("PATCH", "/api/v1/files/${node.id}", MoveTo.serializer(), MoveTo(to), FileNode.serializer()) }
+            }
+            node != null && action == FileAction.Copy -> FolderPicker(app, R.string.files_copy, node.id, { close() }) { to ->
+                act { app.api.send("POST", "/api/v1/files/${node.id}/copy", MoveTo.serializer(), MoveTo(to), FileNode.serializer()) }
+            }
             node != null && action == FileAction.Rename -> NameDialog(R.string.files_rename, node.name, { close() }) { name ->
                 act { app.api.send("PATCH", "/api/v1/files/${node.id}", Rename.serializer(), Rename(name), FileNode.serializer()) }
             }

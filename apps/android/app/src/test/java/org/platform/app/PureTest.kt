@@ -457,4 +457,13 @@ class PureTest {
         assertEquals(org.platform.app.ui.UploadNote.Done(1, "Gedeeld vanaf Android"), note(res(1, 1, null), "Gedeeld vanaf Android"))
         assertEquals(org.platform.app.ui.UploadNote.Failed("weg"), note(res(2, 0, "weg"), null))
     }
+
+    @Test
+    fun mapErboven() {
+        fun d(id: String) = org.platform.app.api.FileNode(id = id, name = id, kind = "dir")
+        val root = org.platform.app.api.Listing(folder = d("r"), path = listOf(d("r")))
+        assertNull(org.platform.app.ui.parentOf(root))
+        val deep = org.platform.app.api.Listing(folder = d("b"), path = listOf(d("r"), d("a"), d("b")))
+        assertEquals("a", org.platform.app.ui.parentOf(deep))
+    }
 }

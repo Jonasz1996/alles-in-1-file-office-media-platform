@@ -402,3 +402,7 @@ data class FileSearchPage(
     val offset: Int = 0,
     val after: Long? = null,
 )
+
+// PATCH /api/v1/files/{id} met parent_id (verplaatsen) en POST /files/{id}/copy (0.2.54)
+@Serializable
+data class MoveTo(val parent_id: String)

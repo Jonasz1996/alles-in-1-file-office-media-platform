@@ -65,6 +65,10 @@
     <string name="files_search_all">Zoeken in al je bestanden</string>
     <string name="files_search_here">Zoeken in deze map</string>
     <string name="files_search_more">Meer laden</string>
+    <string name="files_move">Verplaatsen</string>
+    <string name="files_copy">Kopiëren naar</string>
+    <string name="picker_up">Omhoog</string>
+    <string name="picker_here">Hierheen</string>
     <string name="files_rename">Hernoemen</string>
     <string name="files_trash">Naar de prullenbak</string>
     <string name="files_trash_title">„%1$s” naar de prullenbak?</string>

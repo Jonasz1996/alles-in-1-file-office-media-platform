@@ -35,9 +35,9 @@ sorteren op naam, datum of grootte, foto's bekijken (vegen, knijpen om te zoomen
 lezen, een nieuwe map maken, uploaden (knop onderaan). Bovenaan zie je hoe ver een upload is; met
 het kruisje stop je hem. Lang drukken op een bestand: *Link delen* (een link om te bekijken, voor
 wie geen account heeft; zonder einde of voor 1 of 7 dagen, en daar trek je een link ook weer in),
-*Opslaan op telefoon*, hernoemen of naar de prullenbak (terugzetten via *Prullenbak* bovenaan
-Bestanden). Iets delen vanuit een andere app → *Naar het platform*: het komt in de map "Gedeeld
-vanaf Android".
+*Opslaan op telefoon*, verplaatsen, kopiëren naar een andere map, hernoemen of naar de prullenbak
+(terugzetten via *Prullenbak* bovenaan Bestanden). Iets delen vanuit een andere app → *Naar het
+platform*: het komt in de map "Gedeeld vanaf Android".
 
 **Gedeeld met mij.** Bovenaan *Bestanden* staat *Gedeeld met mij*: de mappen en bestanden die
 iemand met je deelde. Je ziet van wie, en of je er ook iets in mag zetten.

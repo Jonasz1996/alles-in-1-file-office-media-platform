@@ -93,6 +93,7 @@ installeer het installatiebestand uit de release `clients`.
 | 83 | voortgang | desktop 0.2.13 | voortgang per bestand |
 | 84 | runbook3 | docs | runbook: bestanden in de apps |
 | 85 | uploadtest | tests | melding na een upload getest |
+| 86 | verplaatsen | Android 0.2.54 | verplaatsen en kopiëren |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -428,3 +429,8 @@ testen.
 
 **85. uploadtest.** Alleen een JVM-test (PureTest `meldingNaEenUpload`); Actions → Android-app moet groen
 zijn. Niets te testen op een toestel.
+
+**86. verplaatsen.** (1) Lang drukken op een bestand → "Verplaatsen": een venster met de mappen van de
+hoofdmap. (2) Een map openen → "Hierheen": het bestand staat daar, niet meer hier. (3) "Kopiëren
+naar" → een map → "Hierheen": het bestand staat op beide plaatsen. (4) Een map in zichzelf: die
+map staat niet in de lijst.

@@ -8,25 +8,21 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, op volgorde:
 
-1. **Android: verplaatsen** (ontbrekende functie). Lang drukken → *Verplaatsen* → een map kiezen
-    (`PATCH /files/{id}` met `parent_id`).
-2. **Android: openen met een andere app** (UX). Een bestand dat de app niet toont (docx, zip):
+1. **Android: openen met een andere app** (UX). Een bestand dat de app niet toont (docx, zip):
     *Openen met…* via een FileProvider, in plaats van alleen naar Downloads.
-3. **Android: miniaturen in Bestanden** (UX). Foto's tonen een kleine preview (`/api/v1/previews`)
+2. **Android: miniaturen in Bestanden** (UX). Foto's tonen een kleine preview (`/api/v1/previews`)
     in plaats van een icoon.
-4. **Android: versies van een bestand** (ontbrekende functie). Lang drukken → *Versies*: de lijst
+3. **Android: versies van een bestand** (ontbrekende functie). Lang drukken → *Versies*: de lijst
     en een oude versie terugzetten.
-5. **Android: kopiëren** (ontbrekende functie). Lang drukken → *Kopiëren naar* een map
-    (`POST /files/{id}/copy`).
-6. **Android: bewerken op de website** (ontbrekende functie). Voor een Office-bestand: *Bewerken
+4. **Android: bewerken op de website** (ontbrekende functie). Voor een Office-bestand: *Bewerken
     in de browser* opent het platform op dat bestand.
-7. **Desktop: melding bij een fout** (UX). Een systeemmelding als een ronde mislukt na een goede
+5. **Desktop: melding bij een fout** (UX). Een systeemmelding als een ronde mislukt na een goede
     ronde (niet bij elke mislukte ronde opnieuw).
-8. **Tests: prullenbak en versies** (tests). Contract-JSON voor de lijst van de prullenbak en de
+6. **Tests: prullenbak en versies** (tests). Contract-JSON voor de lijst van de prullenbak en de
     versies, ContractTest erop.
-9. **Handleiding en runbook bijwerken** (docs). Verplaatsen, kopiëren, versies, openen met.
-10. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
-11. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+7. **Handleiding en runbook bijwerken** (docs). Verplaatsen, kopiëren, versies, openen met.
+8. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
+9. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -120,3 +116,4 @@ Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, o
 - Desktop 0.2.13: voortgang per bestand in het venster (branch `claude/project-thread-krh9f8-voortgang`)
 - Runbook: bestanden in de apps (uploaddienst, deellinks, zoeken, prullenbak, logboek, `.platformignore`) (branch `claude/project-thread-krh9f8-runbook3`)
 - Tests: melding na een upload (`uploadNote`) op de JVM (branch `claude/project-thread-krh9f8-uploadtest`)
+- Android 0.2.54: verplaatsen en kopiëren met een mapkiezer (branch `claude/project-thread-krh9f8-verplaatsen`)
