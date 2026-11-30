@@ -73,7 +73,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
 | 43 | PDF-metadata wissen (titel, auteur, programma), voor je een PDF deelt | feature/privacy | #119 | klaar, wacht op CI |
-| 44 | Weglakken: vakken tekenen op een paginavoorbeeld (nu alleen zoekwoorden) | UX | #?? | klaar: voorbeeld via `to_images` (60 dpi), vakken per pagina, lijst om te verwijderen; met e2e |
+| 44 | Weglakken: vakken tekenen op een paginavoorbeeld (nu alleen zoekwoorden) | UX | #131 | klaar: voorbeeld via `to_images` (60 dpi), vakken per pagina, lijst om te verwijderen; met e2e |
 | 45 | Favicon-pakket: één afbeelding naar alle maten (ico, 16 tot 512 px) als zip, met de HTML-regels | feature | #126 | klaar: `POST /api/v1/tools/convert/favicon`, in de omzetwerker (Pillow), met e2e |
 | 46 | Afbeeldingen naast of onder elkaar plakken (eenvoudige collage) | feature | #128 | klaar: naast elkaar, onder elkaar of raster; `POST /api/v1/tools/convert/collage`, met e2e |
 | 47 | Barcode maken (Code 128 en EAN-13) als SVG, eigen code | feature | #124 | klaar: `lib/barcode.ts`, vergeleken met python-barcode; alles in de browser |
@@ -82,6 +82,21 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 50 | e2e: omzetten uit Bestanden en opslaan naast het origineel | tests | #129 | klaar: `test_omzetten_uit_bestanden` (kopie naast het origineel en vervangen als versie, GPS weg) |
 | 51 | Snelkoppelingen: ook in de browser alleen http(s), links met noopener | security | #122 | klaar: de server controleerde al bij lezen en schrijven en de links hadden al noopener; nu ook een filter in de browser (samen met 52) |
 | 52 | `docs/tools-api.md`: alle tools-routes op één plek (invoer, grenzen, foutcodes) | docs | #122 | klaar, wacht op CI |
+
+### Ronde 6 (30-11 avond, toen ronde 5 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 53 | Robuustheid: opties van het verkeerde type (tekst waar een getal hoort, lijst waar een object hoort) geven 422, nooit 500, bij omzetten, favicon, collage en PDF | security/tests | #?? | klaar: `tests/tools/test_opts_types.py`; vond één fout (PDF `spec` als getal liet de werker vallen, gemeld als kapotte PDF); de werkers vangen nu ook AttributeError en OverflowError als invalid_input |
+| 54 | `/metrics`: hoe lang tools duren (`platform_tools_seconds{kind}`), naast het aantal | performance | | |
+| 55 | Bestanden: "Collage…" bij meerdere afbeeldingen en "Favicon-pakket…" bij één | UX | | |
+| 56 | Collage en favicon: ook "Opslaan in Bestanden" naast het origineel | feature | | |
+| 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | | |
+| 58 | Collage: volgorde wijzigen en een afbeelding weghalen | UX | | |
+| 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | | |
+| 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | | |
+| 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | | |
+| 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | | |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 
