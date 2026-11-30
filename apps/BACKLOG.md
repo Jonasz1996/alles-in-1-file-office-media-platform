@@ -10,9 +10,7 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 
 1. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
    map op het platform synchroniseren.
-2. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
-    zijn, welke versie en wanneer ze opgehaald zijn, per node.
-3. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+2. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -85,3 +83,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Desktop 0.2.7: bandbreedte beperken (branch `claude/project-thread-krh9f8-bandbreedte`)
 - Android 0.2.42: widget "Verder kijken" (branch `claude/project-thread-krh9f8-widget`)
 - Android 0.2.43: app-vergrendeling met BiometricPrompt en FLAG_SECURE (branch `claude/project-thread-krh9f8-vergrendeling`)
+- /apps voor de beheerder: laatste ronde van het ophalen (ook de fout) en per app sinds wanneer, `GET /api/v1/apps/status` (branch `claude/project-thread-krh9f8-beheerapps`). Per node hoeft niet: de map is gedeeld.

@@ -181,3 +181,26 @@ async def test_fetch_onthoudt_wat_lukte_als_de_ronde_wegvalt(settings, monkeypat
     calls.clear()
     assert await client_fetch.fetch(settings) == ["platform-android.apk"]
     assert calls == ["/asset/1"]
+
+
+@pytest.mark.anyio
+async def test_status_van_het_ophalen_voor_de_beheerder(client, admin, settings):
+    """/apps bij een beheerder: wanneer de laatste ronde was en of ze mislukte; per app wanneer
+    het bestand kwam."""
+    headers, _ = admin
+    r = await client.get("/api/v1/apps/status", headers=headers)
+    assert r.status_code == 200 and r.json() == {"at": None, "error": None}
+    client_fetch.record(settings, "GitHub antwoordt niet")
+    got = (await client.get("/api/v1/apps/status", headers=headers)).json()
+    assert got["error"] == "GitHub antwoordt niet" and got["at"].endswith("Z")
+    client_fetch.record(settings, None)
+    assert (await client.get("/api/v1/apps/status", headers=headers)).json()["error"] is None
+    from tests.test_files import new_user
+
+    user_headers = await new_user(client, headers, "gewoon@example.nl")
+    assert (await client.get("/api/v1/apps/status", headers=user_headers)).status_code == 403
+    folder = client_fetch.apps_dir(settings)
+    (folder / "platform-android.apk").write_bytes(b"PK")
+    apps = (await client.get("/api/v1/apps", headers=headers)).json()
+    android = next(a for a in apps if a["id"] == "android")
+    assert android["fetched_at"].endswith("Z")

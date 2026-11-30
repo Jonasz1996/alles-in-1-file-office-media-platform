@@ -6,6 +6,7 @@ GET /api/v1/apps/file/{name}    → een gebouwde app uit data_dir/apps (bijv. pl
 GET /api/v1/apps/versions       → {id: versie} van de gebouwde apps en de webOS-app, ZONDER login
                                   (de update-check van de apps, ook als die niet ingelogd zijn;
                                   versies zijn geen geheim)
+GET /api/v1/apps/status         → {at, error} van de laatste ronde van het ophalen (beheerder)
 GET /api/v1/apps/sha256         → {id: sha256} van dezelfde bestanden, ook zonder login: de
                                   update-check van Android en desktop controleert de download
                                   ermee voor hij installeert (een halve of beschadigde download)
@@ -51,6 +52,7 @@ class ClientApp(BaseModel):
     version: str | None = None
     file: str | None = None  # het adres om te downloaden
     size: int | None = None
+    fetched_at: str | None = None  # wanneer het bestand op het platform kwam (UTC)
 
 
 # De apps die een beheerder zelf in data_dir/apps legt: (id, platform, bestandsnaam)
@@ -177,6 +179,9 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
                     version=known.get(name),
                     file=f"/api/v1/apps/file/{name}",
                     size=path.stat().st_size,
+                    fetched_at=time.strftime(
+                        "%Y-%m-%dT%H:%M:%SZ", time.gmtime(path.stat().st_mtime)
+                    ),
                 )
             )
         else:
@@ -185,6 +190,17 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
     # web-app (manifest.webmanifest) die je met Safari op het beginscherm zet
     out.append(ClientApp(id="ios", platform="ios", state="web"))
     return out
+
+
+class FetchStatus(BaseModel):
+    at: str | None = None
+    error: str | None = None
+
+
+@router.get("/status", response_model=FetchStatus)
+async def fetch_status(admin: AdminUser, settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De laatste ronde van het ophalen (beheerder): wanneer, en de fout als het mislukte."""
+    return FetchStatus(**client_fetch.status(settings))
 
 
 @router.get("/versions", response_model=dict[str, str])
@@ -259,7 +275,9 @@ async def refresh(admin: AdminUser, settings: Settings = Depends(get_settings)):
     """Meteen de nieuwste apps van GitHub halen (anders elke 6 uur vanzelf)."""
     try:
         await client_fetch.fetch(settings)
+        client_fetch.record(settings, None)
     except Exception as exc:  # noqa: BLE001
+        client_fetch.record(settings, str(exc))
         raise fail(502, "clients_fetch", f"Ophalen bij GitHub mislukte: {exc}") from exc
     return await list_apps(admin, settings)
 

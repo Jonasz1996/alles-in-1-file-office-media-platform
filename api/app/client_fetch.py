@@ -18,6 +18,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from pathlib import Path
 
 import httpx
@@ -132,12 +133,32 @@ async def fetch(settings: Settings) -> list[str]:
     return got
 
 
+def record(settings: Settings, error: str | None) -> None:
+    """De laatste ronde (tijd en fout) in status.json, voor /apps bij een beheerder. Op de gedeelde
+    map: na een failover ziet de andere node hem ook."""
+    folder = apps_dir(settings)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        _write_json(folder / "status.json", {"at": at, "error": (error or "")[:300] or None})
+    except OSError as exc:
+        log.warning("status van client-apps niet bewaard: %s", exc)
+
+
+def status(settings: Settings) -> dict:
+    """{"at", "error"} van de laatste ronde, of leeg als er nog geen was."""
+    data = _manifest(apps_dir(settings), "status.json")
+    return {"at": data.get("at"), "error": data.get("error")}
+
+
 async def loop(settings: Settings) -> None:
     while True:
         try:
             await fetch(settings)
+            record(settings, None)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - de volgende ronde opnieuw
             log.warning("client-apps ophalen mislukte: %s", exc)
+            record(settings, str(exc))
         await asyncio.sleep(ROUND_S)

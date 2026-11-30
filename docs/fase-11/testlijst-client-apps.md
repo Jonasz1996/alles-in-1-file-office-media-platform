@@ -72,6 +72,7 @@ installeer het installatiebestand uit de release `clients`.
 | 62 | bandbreedte | desktop 0.2.7 | grens voor uploaden en downloaden |
 | 63 | widget | Android 0.2.42 | widget "Verder kijken" |
 | 64 | vergrendeling | Android 0.2.43 | app vergrendelen |
+| 65 | beheerapps | server + web | /apps: status van het ophalen |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -91,7 +92,7 @@ documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54, 61) vragen niets: groen in 
 | F. Toestel | 16, 18, 23 | dezelfde APK, ook op de tv | Android TV, back-up, snelkoppelingen |
 | G. Desktop | 8, 24, 34, 42, 53, 62 | desktop 0.2.7 | autostart, tooltip, pauze, conflicten |
 | H. Inloggen via Authentik | 37–38, 52 | eerst #46, `…-sso-server`, `…-sso-cluster` op het platform | Android en desktop, ook met een failover |
-| I. Tv en cluster | 55, 56 | webOS 1.0.1, cluster | update-melding, `/apps` na een failover |
+| I. Tv en cluster | 55, 56, 65 | webOS 1.0.1, cluster | update-melding, `/apps` na een failover |
 
 De laatste APK (`…-zoekalles` of later) bevat alles: wie maar één keer wil installeren, neemt die en
 loopt de rondes af.
@@ -318,3 +319,7 @@ widget toont tot drie films of afleveringen met procent. (3) Tik op een regel: d
 **64. vergrendeling.** (1) Synchroniseren → Beveiliging → "App vergrendelen" aan. (2) App sluiten en
 openen: vingerafdruk of pincode gevraagd. (3) "Recente apps": de app is een leeg vlak. (4) Muziek
 spelen, 30 s naar een andere app en terug: geen vraag; na 2 minuten wel, de muziek speelt door.
+
+**65. beheerapps.** (Platform op deze branch, als beheerder.) (1) `/apps`: onder de knop "Laatste
+ronde van het ophalen: …". (2) Bij elke app: "op het platform sinds …". (3) Als gewone gebruiker:
+geen van beide.
