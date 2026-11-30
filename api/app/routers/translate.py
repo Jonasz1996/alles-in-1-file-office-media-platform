@@ -21,7 +21,6 @@ import tempfile
 import uuid
 from pathlib import Path, PurePosixPath
 from typing import Annotated
-from urllib.parse import quote
 
 import anyio
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
@@ -30,6 +29,7 @@ from pydantic import BaseModel, Field
 from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
+from app.disposition import attachment
 from app.models import Blob
 from app.routers.files import Store, get_access, one_out, place_file
 from app.routers.office_saveas import copy_target
@@ -184,13 +184,11 @@ async def translate_file(
     result = f"{stem}.{target}.{kind}"
 
     if folder is None:
-        ascii_name = result.encode("ascii", "replace").decode().replace('"', "'")
         return Response(
             out,
             media_type="text/plain; charset=utf-8",
             headers={
-                "Content-Disposition": f'attachment; filename="{ascii_name}"; '
-                f"filename*=UTF-8''{quote(result)}",
+                "Content-Disposition": attachment(result, "vertaling.txt"),
                 "Cache-Control": "no-store",
                 "X-Detected-Language": detected or "",
             },

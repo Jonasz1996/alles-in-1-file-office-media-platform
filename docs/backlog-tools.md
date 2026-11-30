@@ -143,6 +143,21 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 91 | docs/tools-api.md: voorbeelden met curl voor PDF samenvoegen, afbeelding omzetten en collage | docs | #?? | klaar: inloggen (token), samenvoegen, omzetten, collage, en ids uit Bestanden; `test_de_curl_voorbeelden_kloppen` controleert de routes en de JSON van de opts |
 | 92 | PDF: lege pagina's invoegen (na pagina n, of na elke pagina, voor notities of dubbelzijdig printen) | feature | #?? | klaar: bewerking `add_blank` (spec, count), tool Lege pagina's invoegen; even groot als de pagina ervoor; met e2e (eerst stond hier ULID, dat bestond al) |
 
+### Ronde 10 (30-11 nacht, toen ronde 9 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 93 | Collage en animatie: kleine voorbeelden in de lijst | UX | | |
+| 94 | PDF splitsen per bladwijzer | feature | | |
+| 95 | Foto's: sepia en kleuren omkeren | feature | | |
+| 96 | Omzetten: eigen voorinstellingen bewaren | UX | | |
+| 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | | |
+| 98 | docs/tools.md: inhoudsopgave, met test | docs | | |
+| 99 | /metrics: de grenzen van de zware tools als gauge | ClusterForge | | |
+| 100 | e2e: animatie en collage opslaan in Bestanden | tests | | |
+| 101 | Downloadnamen op één plek veilig maken (aanhalingstekens, backslash, stuurtekens, lange namen) | security | #?? | klaar: `app/disposition.py` (`attachment()`), gebruikt door PDF, omzetten, favicon, collage, animatie, vertalen en archief; `tests/test_disposition.py` |
+| 102 | Elke tool heeft een kop en alle invoer een label (e2e loopt alle tools af) | toegankelijkheid | | |
+
 ## Wat Jonas zelf moet doen (gebundeld)
 
 - **Mergen** in deze volgorde: #20 → #21 → #22 → #23 → #32 → #34 → #35 → #39 → #40 → de PR's

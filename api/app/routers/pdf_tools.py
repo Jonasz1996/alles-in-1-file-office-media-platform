@@ -48,6 +48,7 @@ from starlette.background import BackgroundTask
 from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
+from app.disposition import attachment
 from app.models import Blob
 from app.routers.files import NodeOut, Store, get_access, one_out, place_file
 from app.routers.office_saveas import copy_target
@@ -380,10 +381,7 @@ def _zip(files: list[tuple[Path, str]], target: Path) -> None:
 
 
 def _disposition(name: str) -> str:
-    from urllib.parse import quote
-
-    ascii_name = name.encode("ascii", "replace").decode().replace('"', "'").replace("?", "_")
-    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
+    return attachment(name, "document.pdf")
 
 
 MIME = {

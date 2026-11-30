@@ -24,7 +24,6 @@ import tempfile
 import uuid
 from pathlib import Path, PurePosixPath
 from typing import Annotated
-from urllib.parse import quote
 
 import anyio
 import anyio.to_thread
@@ -35,6 +34,7 @@ from starlette.background import BackgroundTask
 from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
+from app.disposition import attachment
 from app.models import Blob, Node, User
 from app.routers.files import (
     Store,
@@ -192,13 +192,11 @@ async def convert_image(
         result = f"{stem}.{ext}"
 
         if mode == "download":
-            ascii_name = result.encode("ascii", "replace").decode().replace('"', "'")
             return FileResponse(
                 path,
                 media_type=MIME[ext],
                 headers={
-                    "Content-Disposition": f'attachment; filename="{ascii_name}"; '
-                    f"filename*=UTF-8''{quote(result)}",
+                    "Content-Disposition": attachment(result, f"afbeelding.{ext}"),
                     "Cache-Control": "no-store",
                 },
                 background=BackgroundTask(shutil.rmtree, work, True),
@@ -418,11 +416,10 @@ async def favicon_pack(
     except BaseException:
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
         raise
-    ascii_name = f"{name}.zip".encode("ascii", "replace").decode().replace('"', "'")
     return FileResponse(
         path,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{ascii_name}"'},
+        headers={"Content-Disposition": attachment(f"{name}.zip", "favicon.zip")},
         background=BackgroundTask(shutil.rmtree, work, True),
     )
 
@@ -526,7 +523,7 @@ async def _combine(
     return FileResponse(
         path,
         media_type=MIME[ext],
-        headers={"Content-Disposition": f'attachment; filename="{name}.{ext}"'},
+        headers={"Content-Disposition": attachment(f"{name}.{ext}")},
         background=BackgroundTask(shutil.rmtree, work, True),
     )
 
