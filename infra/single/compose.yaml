@@ -28,5 +28,7 @@ services:
       # Plaatsnamen en landen bij foto's (fase 6, Keuze 29): aan of uit. install.sh haalt de
       # bronnen naar DATA_ROOT/geo; de app bouwt er bij de start places.sqlite van
       PLATFORM_PLACES: ${PLAATSEN:-aan}
+      # /health/details en /metrics (ClusterForge, Zabbix): alleen met dit token; leeg = uit
+      PLATFORM_HEALTH_TOKEN: ${HEALTH_TOKEN:-}
     volumes:
       - ${DATA_ROOT:?}:/data

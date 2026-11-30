@@ -96,6 +96,9 @@ FASE11 = (
     # Inloggen via Authentik (OIDC; BACKLOG.md punt 1)
     "/api/v1/auth/oidc",
     "/api/v1/admin/oidc",
+    # Gezondheid met details en metrics voor ClusterForge/Zabbix (alleen met PLATFORM_HEALTH_TOKEN)
+    "/health/details",
+    "/metrics",
 )
 
 
