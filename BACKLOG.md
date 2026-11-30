@@ -38,7 +38,7 @@ Gestapeld op #52, elk op de vorige.
 | 19 | Beheer → Media: de laatste afspeelmeldingen, zonder `docker logs` | diagnose | PR (beheer) |
 | 20 | Ondertitels: grootte en achtergrond kiezen | feature (zoals Plex/Jellyfin) | PR (ondertitel) |
 | 21 | Tijd tot het eerste beeld meten en in de logregel zetten | performance/diagnose | PR (ttff) |
-| 22 | e2e: snelheid en dubbeltik in een Android-context | tests | open |
+| 22 | e2e: snelheid en dubbeltik in een Android-context | tests | PR (e2e) |
 | 23 | Security: grenzen op het clientprofiel van play (aantal codecs, lengte van strings) nalopen en testen | security | PR (profiel) |
 
 Buiten dit blok (andere threads): SSO via Authentik, integratie met ClusterForge.
