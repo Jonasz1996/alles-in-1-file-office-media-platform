@@ -122,6 +122,8 @@ FASE11 = (
     "/api/v1/admin/links",
     # Favorieten (0031)
     "/api/v1/favorites",
+    # QR-code bij een openbare link (punt 26)
+    "/api/v1/qr",
 )
 
 
