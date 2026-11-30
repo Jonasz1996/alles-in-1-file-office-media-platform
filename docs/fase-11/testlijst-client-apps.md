@@ -41,6 +41,7 @@ installeer het installatiebestand uit de release `clients`.
 | 32 | seizoen | Android 0.2.23 | seizoen offline |
 | 33 | toegankelijk | Android 0.2.24 | TalkBack voor posters en muziekbalk |
 | 34 | tooltip | desktop 0.2.3 | tooltip met de laatste synchronisatie |
+| 35 | desktoptests | — | contracttests desktop ↔ server |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -157,3 +158,5 @@ poster: "titel, 40% gekeken". (3) Acties (veeg omhoog-rechts): "Downloaden voor 
 **34. tooltip (desktop 0.2.3).** (1) Systeemvak → Nu synchroniseren. (2) Muis op het icoon:
 "bezig…", daarna "gesynchroniseerd (n naar het platform, …)". (3) Platform onbereikbaar: de
 tooltip toont de fout.
+
+**35. desktoptests.** Niets in de app: `cargo test` (desktop) en pytest `test_app_contract.py` groen.

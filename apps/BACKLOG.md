@@ -8,9 +8,8 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Derde ronde (30-11), op volgorde van prioriteit:
 
-1. **Tests: desktop-API** (tests). Rust-tests voor het lezen van de antwoorden van de server.
-2. **Android: tv-gids per zender** (feature). Wat er straks komt, onder de zender.
-3. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
+1. **Android: tv-gids per zender** (feature). Wat er straks komt, onder de zender.
+2. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
     OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
     gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
@@ -51,3 +50,4 @@ Derde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.23: seizoen offline (branch `claude/project-thread-krh9f8-seizoen`)
 - Android 0.2.24: TalkBack voor posters en muziekbalk (branch `claude/project-thread-krh9f8-toegankelijk`)
 - Desktop 0.2.3: tooltip met de laatste synchronisatie (branch `claude/project-thread-krh9f8-tooltip`)
+- Tests: contract desktop ↔ server (inloggen, map), `cargo test` en pytest (branch `claude/project-thread-krh9f8-desktoptests`)

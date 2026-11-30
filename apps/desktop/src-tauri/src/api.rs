@@ -422,3 +422,27 @@ impl Api {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // De JSON komt van de modellen van de server (apps/android/tools/contract_fixtures.py);
+    // api/tests/test_app_contract.py controleert dat de server ze nog zo geeft
+    #[test]
+    fn inloggen_lezen() {
+        let t: Tokens = serde_json::from_str(include_str!("../contract/tokens.json")).unwrap();
+        assert_eq!(t.access_token, "a.b.c");
+        assert_eq!(t.user.display_name, "Test");
+    }
+
+    #[test]
+    fn map_lezen() {
+        let l: Listing = serde_json::from_str(include_str!("../contract/listing.json")).unwrap();
+        assert_eq!(l.folder.name, "Thuis");
+        assert_eq!(l.children.len(), 2);
+        assert_eq!(l.children[0].kind, "dir");
+        assert_eq!(l.children[1].size, 12);
+        assert_eq!(l.children[1].etag, "e4");
+    }
+}
