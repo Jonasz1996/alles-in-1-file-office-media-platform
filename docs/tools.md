@@ -6,6 +6,42 @@ weg kunnen. Alles is zelf gebouwd, zonder extra bibliotheken.
 
 Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 
+## Inhoud
+
+- [Deel 1: hulpjes in de browser en snelkoppelingen](#deel-1-hulpjes-in-de-browser-en-snelkoppelingen)
+- [Deel 2: PDF-tools (Stirling-achtig)](#deel-2-pdf-tools-stirling-achtig)
+- [Deel 3: Vertalen (LibreTranslate-achtig)](#deel-3-vertalen-libretranslate-achtig)
+- [Deel 4: Afbeeldingen omzetten (fase 10, eerste stuk)](#deel-4-afbeeldingen-omzetten-fase-10-eerste-stuk)
+- [Deel 5: Archieven (fase 10)](#deel-5-archieven-fase-10)
+- [Deel 6: Documenten omzetten (fase 10)](#deel-6-documenten-omzetten-fase-10)
+- [Deel 7: meer uit IT-Tools](#deel-7-meer-uit-it-tools)
+- [Deel 8: meer PDF-bewerkingen (wat Stirling PDF nog meer kon)](#deel-8-meer-pdf-bewerkingen-wat-stirling-pdf-nog-meer-kon)
+- [Handtekening zetten (backlog-tools punt 14)](#handtekening-zetten-backlog-tools-punt-14)
+- [Tekst uit een afbeelding (backlog-tools punt 15)](#tekst-uit-een-afbeelding-backlog-tools-punt-15)
+- [Pagina's invoegen (backlog-tools punt 16)](#paginas-invoegen-backlog-tools-punt-16)
+- [Nog vier hulpjes uit IT-Tools (backlog-tools punt 17)](#nog-vier-hulpjes-uit-it-tools-backlog-tools-punt-17)
+- [Rekenhulpjes (backlog-tools punt 24)](#rekenhulpjes-backlog-tools-punt-24)
+- [Markdown naar HTML (backlog-tools punt 25)](#markdown-naar-html-backlog-tools-punt-25)
+- [Foto-informatie (backlog-tools punt 27)](#foto-informatie-backlog-tools-punt-27)
+- [Afbeelding bijsnijden (backlog-tools punt 26)](#afbeelding-bijsnijden-backlog-tools-punt-26)
+- [Kleuren uit een afbeelding (backlog-tools punt 28)](#kleuren-uit-een-afbeelding-backlog-tools-punt-28)
+- [Foto's bewerken (backlog-tools punt 33)](#fotos-bewerken-backlog-tools-punt-33)
+- [Exact formaat (backlog-tools punt 34)](#exact-formaat-backlog-tools-punt-34)
+- [Zoeken met een tikfout (backlog-tools punt 40)](#zoeken-met-een-tikfout-backlog-tools-punt-40)
+- [Groottegrens vóór het uploaden (backlog-tools punt 41)](#groottegrens-vóór-het-uploaden-backlog-tools-punt-41)
+- [TOML en tekst-hulpjes (backlog-tools punten 37 en 38)](#toml-en-tekst-hulpjes-backlog-tools-punten-37-en-38)
+- [Tekst op foto's (backlog-tools punt 36)](#tekst-op-fotos-backlog-tools-punt-36)
+- [PDF weglakken (backlog-tools punt 42)](#pdf-weglakken-backlog-tools-punt-42)
+- [PDF-metadata wissen (backlog-tools punt 43)](#pdf-metadata-wissen-backlog-tools-punt-43)
+- [Bijsnijden met het toetsenbord (backlog-tools punt 48)](#bijsnijden-met-het-toetsenbord-backlog-tools-punt-48)
+- [Kleuren uit afbeelding: verkleind inlezen (backlog-tools punt 49)](#kleuren-uit-afbeelding-verkleind-inlezen-backlog-tools-punt-49)
+- [Streepjescode (backlog-tools punt 47)](#streepjescode-backlog-tools-punt-47)
+- [Favicon-pakket (backlog-tools punt 45)](#favicon-pakket-backlog-tools-punt-45)
+- [Collage (backlog-tools punt 46)](#collage-backlog-tools-punt-46)
+- [Dubbelzijdig samenvoegen (backlog-tools punt 83)](#dubbelzijdig-samenvoegen-backlog-tools-punt-83)
+- [Animatie (backlog-tools punt 77)](#animatie-backlog-tools-punt-77)
+- [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
+
 ## Deel 1: hulpjes in de browser en snelkoppelingen
 
 Alles draait in de browser: wat je invult, gaat niet naar de server. Uitzondering: de QR-code

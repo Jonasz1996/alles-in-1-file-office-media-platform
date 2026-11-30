@@ -152,7 +152,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 95 | Foto's: sepia en kleuren omkeren | feature | #186 | klaar: `sepia` en `invert` na zwart-wit in `_adjust()`, de doorzichtigheid blijft; twee vinkjes bij Afbeeldingen omzetten |
 | 96 | Omzetten: eigen voorinstellingen bewaren | UX | | |
 | 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | | |
-| 98 | docs/tools.md: inhoudsopgave, met test | docs | | |
+| 98 | docs/tools.md: inhoudsopgave, met test | docs | #186 | klaar: `## Inhoud` bovenaan, `tests/test_docs_tools_toc.py` vergelijkt met de koppen en maakt hem opnieuw (`python -m tests.test_docs_tools_toc`) |
 | 99 | /metrics: de grenzen van de zware tools als gauge | ClusterForge | | |
 | 100 | e2e: animatie en collage opslaan in Bestanden | tests | | |
 | 101 | Downloadnamen op één plek veilig maken (aanhalingstekens, backslash, stuurtekens, lange namen) | security | #183 | klaar: `app/disposition.py` (`attachment()`), gebruikt door PDF, omzetten, favicon, collage, animatie, vertalen en archief; `tests/test_disposition.py` |
