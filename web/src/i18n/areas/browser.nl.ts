@@ -95,6 +95,7 @@ export default {
     versions: "Versies…",
     favorite: "Aan favorieten toevoegen",
     comments: "Opmerkingen",
+    activity: "Activiteit",
     unfavorite: "Uit favorieten halen",
     trash: "Naar prullenbak",
   },

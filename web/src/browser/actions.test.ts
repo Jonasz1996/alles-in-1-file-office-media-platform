@@ -12,6 +12,7 @@ import {
   type BrowserAction,
   browserActions,
   actionsVersion,
+  activityFolder,
   findAction,
   GROUPS,
   libraryHook,
@@ -322,5 +323,25 @@ describe("de haak van media (fase 5): Als bibliotheek gebruiken", () => {
     await action("library").run([folder], { ...env, ui: undefined as never });
     const { areasLoaded } = await import("../i18n");
     expect(areasLoaded(["media"])).toBe(true);
+  });
+});
+
+describe("sneltoetsen voor samenwerken (punt 57)", () => {
+  it("A: een gekozen map, anders de map die open staat", () => {
+    const open = dirNode({ id: "open" });
+    const sub = dirNode({ id: "sub" });
+    const file = fileNode({ id: "f" });
+    expect(activityFolder([sub], open)?.id).toBe("sub");
+    expect(activityFolder([file], open)?.id).toBe("open");
+    expect(activityFolder([], open)?.id).toBe("open");
+    expect(activityFolder([sub, file], open)).toBeNull();
+    expect(activityFolder([], null)).toBeNull();
+  });
+
+  it("C en A hangen aan opmerkingen en activiteit, en geen toets dubbel", () => {
+    expect(findAction("comments")?.shortcut).toBe("c");
+    expect(findAction("activity")?.shortcut).toBe("a");
+    const all = browserActions().flatMap((a) => (a.shortcut ? (typeof a.shortcut === "string" ? [a.shortcut] : [...a.shortcut]) : []));
+    expect(new Set(all).size).toBe(all.length);
   });
 });

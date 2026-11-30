@@ -161,6 +161,16 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
     page.keyboard.press("Escape")
 
+    # Sneltoetsen (punt 57): C opent de opmerkingen van de gekozen map, A zijn activiteit
+    row.click()
+    page.keyboard.press("c")
+    expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
+    page.keyboard.press("Escape")
+    row.click()
+    page.keyboard.press("a")
+    expect(page.get_by_role("heading", name="Activiteit: Reis", exact=True)).to_be_visible()
+    page.go_back()
+
     page.get_by_role("link", name="Activiteit", exact=True).click()
     expect(page).to_have_url(re.compile(r"/activiteit$"))
     regel = page.get_by_role("listitem").filter(has_text="Reis")
@@ -210,6 +220,28 @@ def test_opmerking_vermelden(browsers, server: Server, user_factory) -> None:
     expect(dialog.locator(".comment-mention")).to_have_text("@Noor Noemen")
     items = server.call(noor, "GET", "/api/v1/notifications").json()["items"]
     assert [n["kind"] for n in items if n["kind"] in ("mention", "comment")] == ["mention"]
+
+
+def test_agenda_zoeken(browsers, server: Server, user_factory) -> None:
+    """Zoeken in de agenda (punt 58): een afspraak van volgend jaar vinden op titel en openen."""
+    zara = user_factory(name="Zara Zoek")
+    cal = server.call(zara, "GET", "/api/v1/agenda").json()["calendars"][0]["id"]
+    server.call(
+        zara, "POST", "/api/v1/agenda/events",
+        json={"calendar_id": cal, "summary": "Tandarts controle", "location": "Gent",
+              "start": "2030-03-14T09:00:00+01:00", "end": "2030-03-14T09:30:00+01:00"},
+        expect=201,
+    )  # fmt: skip
+    page = browsers.context_as(zara).new_page()
+    page.goto("/agenda")
+    page.get_by_label("Zoeken in de agenda", exact=True).fill("tandarts")
+    resultaten = page.get_by_role("region", name="Zoekresultaten", exact=True)
+    expect(resultaten).to_contain_text("Gent")
+    resultaten.get_by_role("button", name="Tandarts controle", exact=True).click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.get_by_label("Zoeken in de agenda", exact=True).fill("bestaatniet")
+    expect(page.get_by_text("Niets gevonden op titel of plaats.")).to_be_visible()
 
 
 def test_agenda_delen(browsers, user_factory) -> None:

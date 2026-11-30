@@ -21,6 +21,12 @@ const en: Translation<typeof nl> = {
     task: "Task",
     empty: "No appointments this month.",
   },
+  // BACKLOG item 58: searching the calendar
+  search: {
+    label: "Search the calendar",
+    results: "Search results",
+    none: "Nothing found by title or place.",
+  },
   // BACKLOG item 51: birthdays from contacts (BDAY)
   birthdays: {
     show: "Birthdays",

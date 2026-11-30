@@ -169,3 +169,8 @@
 .agenda-birthdays-toggle {
   margin-left: auto;
 }
+
+/* Zoeken in de agenda (BACKLOG punt 58) */
+.agenda-search {
+  max-width: 28rem;
+}

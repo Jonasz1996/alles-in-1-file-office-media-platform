@@ -7,6 +7,8 @@ GET /api/v1/agenda/events?start=&end=    → [EventOut] die in [start, end) vall
                                           &birthdays=true: ook de verjaardagen uit de
                                           adresboeken (punt 51, component BDAY)
 GET /api/v1/agenda/contacts?q=           → [ContactOut] op naam (max. 2000)
+GET /api/v1/agenda/search?q=             → [SearchHit] afspraken en taken op titel of plaats
+                                          (punt 58), wat komt eerst
 
 Afspraken maken en wijzigen (BACKLOG punt 17), als gewone iCalendar in dezelfde agenda, zodat
 DAVx⁵ en Thunderbird ze bij de volgende synchronisatie zien:
@@ -225,6 +227,67 @@ async def events(
         out += await _birthdays(session, user, start, end)
     out.sort(key=lambda e: (e.starts_at, e.component != "BDAY"))
     return out[:MAX_EVENTS]
+
+
+class SearchHit(EventOut):
+    location: str = ""
+
+
+MAX_HITS = 100
+
+
+@router.get("/search", response_model=list[SearchHit])
+async def search(
+    user: CurrentUser,
+    session: Session,
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+) -> list[SearchHit]:
+    """Afspraken en taken op titel of plaats (BACKLOG punt 58), over alle maanden en alle
+    agenda's die je ziet (ook gedeelde en abonnementen). Eerst wat nog komt (het vroegste
+    eerst), dan wat voorbij is (het laatste eerst); hooguit MAX_HITS. Een herhalende afspraak
+    staat er één keer in, met zijn eerste keer."""
+    needle = q.strip()
+    if len(needle) < 2:
+        raise fail(422, "invalid_input", "Typ minstens twee tekens", field="q")
+    like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    ids = list(await _calendars(session, user))
+    rows = await session.scalars(
+        select(DavObject)
+        .where(
+            DavObject.collection_id.in_(ids),
+            DavObject.deleted.is_(False),
+            DavObject.component.in_(("VEVENT", "VTODO")),
+            or_(
+                DavObject.summary.ilike(like, escape="\\"), DavObject.data.ilike(like, escape="\\")
+            ),
+        )
+        .limit(2000)
+    )
+    low = needle.casefold()
+    now = datetime.now(UTC)
+    hits: list[SearchHit] = []
+    for o in rows:
+        place = ical.event_text(o.data)["location"] if o.component == "VEVENT" else ""
+        if low not in (o.summary or "").casefold() and low not in place.casefold():
+            continue  # het stond ergens anders in de tekst (beschrijving, UID, ...)
+        # Een taak zonder begin staat op zijn einddatum (DUE), anders op de laatste wijziging
+        start = recur.aware(o.starts_at or o.ends_at or o.updated_at)
+        hits.append(
+            SearchHit(
+                id=o.id,
+                calendar_id=o.collection_id,
+                component=o.component,
+                summary=o.summary,
+                starts_at=start,
+                ends_at=recur.aware(o.ends_at) if o.ends_at else start,
+                all_day=_all_day(o),
+                repeats=_repeats(o),
+                location=place[:300],
+            )
+        )
+    coming = sorted((h for h in hits if h.ends_at >= now), key=lambda h: h.starts_at)
+    past = sorted((h for h in hits if h.ends_at < now), key=lambda h: h.starts_at, reverse=True)
+    return (coming + past)[:MAX_HITS]
 
 
 BDAY = re.compile(r"^(?:(\d{4})|--)-?(\d{2})-?(\d{2})")

@@ -95,6 +95,7 @@ const en: Translation<typeof nl> = {
     versions: "Versions…",
     favorite: "Add to favorites",
     comments: "Comments",
+    activity: "Activity",
     unfavorite: "Remove from favorites",
     trash: "Move to trash",
   },

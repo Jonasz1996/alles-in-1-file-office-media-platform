@@ -87,7 +87,8 @@ een agenda van buiten, zoals de feestdagen of de schoolkalender.
 - **Opmerkingen** in het menu van een map of bestand: een gesprekje voor iedereen die het ziet.
   De anderen krijgen een melding. Een ballonnetje met het aantal staat naast de naam; een klik
   erop opent het gesprek. Typ **@** en een naam om iemand die het ziet te vermelden: die krijgt
-  een eigen melding ("… noemde je bij …").
+  een eigen melding ("… noemde je bij …"). Met het toetsenbord: **C** opent de opmerkingen van
+  wat je gekozen hebt, **A** de activiteit van de map (**?** toont alle sneltoetsen).
 - Op **Vandaag** vink je een taak meteen af.
 - **Versies…** van een tekstbestand: **Vergelijken** zet een eerdere versie naast de huidige,
   met wat weg ging en wat erbij kwam.

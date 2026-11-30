@@ -26,6 +26,7 @@ import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
 import type { MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { navigate } from "../router";
 import type { Clip } from "./clipboard";
 
 export type ActionGroup = "open" | "edit" | "share" | "info" | "convert" | "trash";
@@ -309,11 +310,12 @@ const BUILT_IN: BrowserAction[] = [
   },
   {
     // Opmerkingen (BACKLOG punt 33): een gesprekje onder één map of bestand, voor wie het ziet.
-    // De dialoog staat in een eigen chunk. Geen sneltoets
+    // De dialoog staat in een eigen chunk. Sneltoets C (BACKLOG punt 57)
     id: "comments",
     labelKey: "browser.actions.comments",
     icon: "comment",
     group: "info",
+    shortcut: "c",
     when: (sel) => (single(sel) && sel[0].kind !== "album" ? OK : HIDDEN),
     run: async (sel) => {
       try {
@@ -322,6 +324,21 @@ const BUILT_IN: BrowserAction[] = [
       } catch (e) {
         toast(errorText(e), { kind: "error" });
       }
+    },
+  },
+  {
+    // Activiteit (BACKLOG punt 57): wie wat deed in de gekozen map, of anders in de map die open
+    // staat. Sneltoets A
+    id: "activity",
+    labelKey: "browser.actions.activity",
+    icon: "history",
+    group: "info",
+    shortcut: "a",
+    withoutSelection: true,
+    when: (sel, folder) => (activityFolder(sel, folder) ? OK : HIDDEN),
+    run: (sel, ctx) => {
+      const target = activityFolder(sel, ctx.folder);
+      if (target) navigate(`/activiteit?map=${encodeURIComponent(target.id)}`);
     },
   },
   {
@@ -422,6 +439,13 @@ export function actionsVersion(): number {
 /** Alle acties, op groep (in de volgorde van GROUPS) en daarbinnen in volgorde van registratie. */
 export function browserActions(): readonly BrowserAction[] {
   return [...registry].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+}
+
+/** De map voor Activiteit: een gekozen map, anders de map die open staat (geen album). */
+export function activityFolder(sel: readonly FileNode[], folder: FileNode | null): FileNode | null {
+  if (sel.length === 1 && sel[0].kind === "dir") return sel[0];
+  if (sel.length > 1) return null;
+  return folder && folder.kind === "dir" ? folder : null;
 }
 
 export function findAction(id: string): BrowserAction | undefined {

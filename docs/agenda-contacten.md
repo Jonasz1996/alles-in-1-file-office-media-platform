@@ -116,6 +116,10 @@ Per gebruiker kunnen er hooguit 20 abonnementen zijn. De beheerder ziet ze allem
 
 ## Herinneringen
 
+**Zoeken**: het veld **Zoeken in de agenda** boven de maand vindt afspraken en taken op titel of
+plaats, in alle maanden en alle agenda's die je ziet (ook gedeelde en abonnementen). Wat nog
+komt staat eerst; een herhalende afspraak staat er één keer in.
+
 **Verjaardagen**: staat er een verjaardag (BDAY) bij een contact, dan toont de agenda die op
 de dag zelf, met de leeftijd als het geboortejaar bekend is ("Eva wordt 36"); 29 februari staat
 in een gewoon jaar op de 28e. Het vinkje **Verjaardagen** naast de maand zet ze aan of uit (in

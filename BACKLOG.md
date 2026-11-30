@@ -103,8 +103,8 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 54 | integratie | **SSO: groepen uit Authentik.** Bij inloggen via Authentik de groepen (claim `groups`) overnemen als platformgroepen, zodat delen met een groep ook voor SSO-gebruikers klopt. Pas na #46 en in overleg met de Tools-thread. | open |
 | 55 | integratie | **ClusterForge: wie doet het achtergrondwerk.** Op /beheer (en in /health/details van de Tools-thread) per achtergrondronde welke node hem laatst draaide en wanneer, zodat je ziet dat het slot van punt 45 werkt. | open |
 | 56 | perf | **Activiteit opruimen in stukken.** De purge van 90 dagen in stukken van 5000 rijen, zodat PostgreSQL geen lange lock houdt op een grote tabel. | klaar, PR #189 |
-| 57 | UX | **Sneltoetsen voor samenwerken.** In Bestanden: `C` opent de opmerkingen van het gekozen item, `A` de activiteit van de map; in het toetsenbordoverzicht. | open |
-| 58 | feature | **Zoeken in de agenda.** Een zoekveld op /agenda dat afspraken en taken op titel en plaats vindt, over alle maanden heen (ook gedeelde agenda's en abonnementen). | open |
+| 57 | UX | **Sneltoetsen voor samenwerken.** In Bestanden: `C` opent de opmerkingen van het gekozen item, `A` de activiteit van de map; in het toetsenbordoverzicht. | klaar, PR #189 |
+| 58 | feature | **Zoeken in de agenda.** Een zoekveld op /agenda dat afspraken en taken op titel en plaats vindt, over alle maanden heen (ook gedeelde agenda's en abonnementen). | klaar, PR #189 |
 
 ## Klaar
 

@@ -78,6 +78,17 @@ export async function events(year: number, month: number, birthdays = false): Pr
   return list.filter((e) => e.component !== "BDAY" || e.starts_at.startsWith(month0));
 }
 
+// --- Zoeken (BACKLOG punt 58) ---
+
+export interface SearchHit extends AgendaEvent {
+  location: string;
+}
+
+/** Afspraken en taken op titel of plaats, over alle maanden; wat komt eerst. Minstens 2 tekens. */
+export function searchAgenda(q: string): Promise<SearchHit[]> {
+  return api.request<SearchHit[]>("GET", `${API}/search?${new URLSearchParams({ q: q.trim() })}`);
+}
+
 // --- Verjaardagen (BACKLOG punt 51): aan of uit, per browser ---
 
 const BIRTHDAYS_KEY = "agenda-verjaardagen";

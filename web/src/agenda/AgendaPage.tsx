@@ -18,6 +18,7 @@ import {
   type AgendaEvent,
   byDay,
   type Contact,
+  dayKey,
   contacts,
   type DavCollection,
   events,
@@ -28,6 +29,8 @@ import {
   type Overview,
   overview,
   refreshSubscription,
+  type SearchHit,
+  searchAgenda,
   setShowBirthdays,
   showBirthdays,
   subscribe,
@@ -102,6 +105,40 @@ function EventRow({ e, color, onOpen }: { e: AgendaEvent; color: string | null; 
   );
 }
 
+/** Zoekresultaten (BACKLOG punt 58): datum, titel en plaats; een afspraak opent zoals in de maand. */
+function SearchResults({ query, version, onOpen }: { query: string; version: number; onOpen(id: string, day: string): void }): JSX.Element {
+  const { data, error } = useLoad(() => searchAgenda(query), [query, version]);
+  if (error) return <p className="field-error">{error}</p>;
+  if (!data) return <Spinner />;
+  if (data.length === 0) return <p className="muted">{t("agenda.search.none")}</p>;
+  return (
+    <section aria-label={t("agenda.search.results")} className="agenda-day">
+      <ul>
+        {data.map((h: SearchHit) => {
+          const day = dayKey(h);
+          return (
+            <li key={`${h.id}-${h.starts_at}`} className="agenda-event">
+              <span className="agenda-time muted">{h.all_day ? fmt.date(`${day}T12:00:00`) : fmt.dateTime(h.starts_at)}</span>
+              <span className="agenda-summary">
+                {h.component === "VEVENT" ? (
+                  <button type="button" className="link" onClick={() => onOpen(h.id, day)}>
+                    {h.summary || t("agenda.calendar.untitled")}
+                  </button>
+                ) : (
+                  h.summary || t("agenda.calendar.untitled")
+                )}
+                {h.component === "VTODO" && <span className="agenda-badge">{t("agenda.calendar.task")}</span>}
+                {h.repeats && <span className="agenda-badge">{t("agenda.calendar.repeats")}</span>}
+                {h.location && <span className="muted"> · {h.location}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
@@ -112,6 +149,13 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
   const { data, error } = useLoad(() => events(ym.y, ym.m, birthdays), [ym.y, ym.m, version, birthdays]);
   const today = todayKey();
   const colors = new Map((info?.calendars ?? []).map((c) => [c.id, c.color]));
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(() => setQuery(q.trim()), 250);
+    return () => window.clearTimeout(id);
+  }, [q]);
+  const searching = query.length >= 2;
   const move = (d: number) => setYm(({ y, m }) => ({ y: m + d < 0 ? y - 1 : m + d > 11 ? y + 1 : y, m: (m + d + 12) % 12 }));
   return (
     <>
@@ -139,10 +183,17 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
           </Button>
         )}
       </div>
-      {error && <p className="field-error">{error}</p>}
-      {!data && !error && <Spinner />}
-      {data && data.length === 0 && <p className="muted">{t("agenda.calendar.empty")}</p>}
-      {data &&
+      <div className="agenda-search">
+        <Field label={t("agenda.search.label")}>
+          {(c) => <input {...c} type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />}
+        </Field>
+      </div>
+      {searching && <SearchResults query={query} version={version} onOpen={(id, day) => setEditing({ id, day })} />}
+      {!searching && error && <p className="field-error">{error}</p>}
+      {!searching && !data && !error && <Spinner />}
+      {!searching && data && data.length === 0 && <p className="muted">{t("agenda.calendar.empty")}</p>}
+      {!searching &&
+        data &&
         byDay(data).map(([day, list]) => (
           <section key={day} className="agenda-day">
             <h3>{dayTitle(day)}</h3>
