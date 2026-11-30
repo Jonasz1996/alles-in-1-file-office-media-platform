@@ -16,6 +16,7 @@ from app.config import MediaConfig
 from app.main import app
 from app.media import types as t
 from app.media.loadtest import LoadtestPlay, LoadtestPlayIn
+from app.media.playlog import PlayReport
 from app.media.state import MediaState
 from app.routers import media_profiles, media_stats, media_suboffset
 from tests.test_files import put, root
@@ -83,6 +84,16 @@ ENDPOINTS = [
         t.PlayIn,
         t.PlayOut,
         None,
+    ),
+    # Backlog 4: de speler meldt een mislukte start of terugval (app/media/playlog.py)
+    (
+        "POST",
+        "/api/v1/media/{node_id}/play-report",
+        {"event": "failed"},
+        "user",
+        PlayReport,
+        None,
+        204,
     ),
     # M7: voortgang
     (
@@ -439,6 +450,7 @@ BUILT = {
     ("GET", "/api/v1/media/{node_id}/codecs"),
     ("POST", "/api/v1/media/{node_id}/play"),
     ("POST", "/api/v1/public/media/{node_id}/play"),
+    ("POST", "/api/v1/media/{node_id}/play-report"),
     # M2 (M0-hotfix, alleen deze test)
     ("GET", "/api/v1/media/libraries"),
     ("POST", "/api/v1/media/libraries"),
