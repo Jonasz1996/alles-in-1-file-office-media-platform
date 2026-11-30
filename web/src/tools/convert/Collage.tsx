@@ -125,7 +125,7 @@ export function Collage(): JSX.Element {
   const [caption, setCaption] = useState("");
   const [cols, setCols] = useState(0);
   const [background, setBackground] = useState("#ffffff");
-  const [format, setFormat] = useState<"jpg" | "png">("jpg");
+  const [format, setFormat] = useState<"jpg" | "png" | "webp">("jpg");
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
   const [saved, setSaved] = useState<FileNode | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -202,6 +202,7 @@ export function Collage(): JSX.Element {
           options={[
             ["jpg", "JPG"],
             ["png", "PNG"],
+            ["webp", "WebP"],
           ]}
           onChange={setFormat}
         />

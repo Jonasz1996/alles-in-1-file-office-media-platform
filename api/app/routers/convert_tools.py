@@ -65,6 +65,8 @@ IMAGE_RESPONSES = {
 router = APIRouter(prefix="/api/v1/tools/convert", tags=["tools"])
 
 MAX_BYTES = 200 * 1024 * 1024
+# Gelukte omzettingen per doelformaat, sinds de start (backlog-tools punt 137)
+FORMATS_DONE: dict[str, int] = {}
 MIME = {
     "jpg": "image/jpeg",
     "png": "image/png",
@@ -186,6 +188,7 @@ async def convert_image(
         ext = str(answer["ext"])
         if path.parent != out_dir or ext not in MIME:
             raise _fail("invalid_input")
+        FORMATS_DONE[ext] = FORMATS_DONE.get(ext, 0) + 1  # /metrics (punt 137)
         stem = PurePosixPath(name).stem or "afbeelding"
         result = f"{stem}.{ext}"
 
@@ -533,8 +536,8 @@ async def collage(
     opts: Annotated[str, Form(max_length=500)] = "{}",
     save: Annotated[bool, Form()] = False,
 ):
-    """Collage: 2 tot 20 afbeeldingen naast elkaar, onder elkaar of in een raster, als JPG of
-    PNG. opts: layout (row, column, grid), size (hoogte, breedte of vakje in px), gap, cols,
+    """Collage: 2 tot 20 afbeeldingen naast elkaar, onder elkaar of in een raster, als JPG,
+    PNG of WebP. opts: layout (row, column, grid), size (hoogte, breedte of vakje in px), gap, cols,
     background (#rrggbb), format (jpg, png), order (de volgorde als indexen in eerst de uploads,
     dan de ids). Uploads (`files`) en/of uit Bestanden (`ids`). Met
     `save` (alleen met `ids`) als "collage.<ext>" naast de eerste -> 201 NodeOut."""
@@ -549,7 +552,7 @@ async def collage(
         save,
         op="collage",
         name="collage",
-        exts=("jpg", "png"),
+        exts=("jpg", "png", "webp"),
         most=20,
     )
 

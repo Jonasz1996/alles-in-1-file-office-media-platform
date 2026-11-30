@@ -62,6 +62,7 @@ const en: Translation<typeof nl> = {
     oneOnly: "Free cropping works on one image at a time. Pick a ratio for several.",
   },
   animation: {
+    colors: "Number of colours (2 to 256, fewer = smaller file)",
     direction: "Play order",
     forward: "Forward",
     reverse: "Backward",
@@ -118,6 +119,8 @@ const en: Translation<typeof nl> = {
     readFromFiles: "Read",
     format: "Format",
     size: "Size (pixels)",
+    dpi: "Resolution",
+    dpiValue: "{n} dpi (printed {cm} × {cmh} cm)",
     depth: "Colour depth",
     bits: "{n} bits per channel",
     alpha: "with transparency",
@@ -218,6 +221,7 @@ const en: Translation<typeof nl> = {
     mods: "Held down",
   },
   ocr: {
+    download: "Download as .txt",
     pick: "Choose image",
     pickOther: "Other image",
     fromFiles: "From Files",
@@ -587,6 +591,7 @@ const en: Translation<typeof nl> = {
     sample: "Preview",
     sampleAlt: "Preview with the current settings",
     sampleHint: "A small preview of the first image (at most 480 px); the real result has full size.",
+    warmth: "Colour temperature (- cooler, + warmer)",
     straighten: "Straighten (degrees, + is clockwise)",
     transparent: "Make one colour transparent",
     transparentColor: "Which colour",

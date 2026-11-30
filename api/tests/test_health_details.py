@@ -152,3 +152,14 @@ async def test_metrics_vertalen(client, settings, monkeypatch):
         'platform_tools_translate_errors_total{kind="file",code="translate_unreachable"} 1'
         in r.text
     )
+
+
+async def test_metrics_omzetten_per_formaat(client, settings, monkeypatch):
+    """Omzetten per doelformaat in /metrics (backlog-tools punt 137)."""
+    from app.routers import convert_tools
+
+    settings.health_token = "test-gezondheid"
+    monkeypatch.setattr(convert_tools, "FORMATS_DONE", {"webp": 3, "jpg": 1})
+    r = await client.get("/metrics", headers=TOKEN)
+    assert 'platform_tools_convert_total{format="webp"} 3' in r.text
+    assert 'platform_tools_convert_total{format="jpg"} 1' in r.text

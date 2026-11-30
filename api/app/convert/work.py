@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import resource
 import sys
 import warnings
@@ -124,6 +125,19 @@ def _crop_box(size: tuple[int, int], crop, aspect) -> tuple[int, int, int, int] 
     return None
 
 
+# Onzichtbare tekens die tekst anders laten lijken dan hij is (richting omkeren, nulbreedte,
+# zachte afbreking) en stuurtekens: weg uit tekst die we op een beeld zetten (punt 138)
+HIDDEN = re.compile(
+    "[\x00-\x08\x0b-\x1f\x7f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]"
+)
+
+
+def clean_text(text: str) -> str:
+    """Tekst voor op een beeld: zonder onzichtbare en stuurtekens, regeleinden en tabs worden een
+    spatie, en zonder spaties aan de randen."""
+    return HIDDEN.sub("", text.replace("\t", " ").replace("\r\n", " ").replace("\n", " ")).strip()
+
+
 MAX_STRAIGHTEN = 45
 
 
@@ -159,6 +173,21 @@ def _straighten(img, degrees):
     return turned.crop((left, top, left + bw, top + bh))
 
 
+def _warmth(rgb, warmth):
+    """Kleurtemperatuur (punt 135): -100 (kouder, blauwer) tot 100 (warmer, geler); rood en
+    blauw schuiven tegengesteld, tot 20 % bij de uitersten."""
+    from PIL import Image
+
+    value = float(warmth)
+    if not -100 <= value <= 100 or math.isnan(value):
+        raise ValueError("warmth")
+    k = value / 100 * 0.2
+    r, g, b = rgb.split()
+    r = r.point(lambda v: min(255, round(v * (1 + k))))
+    b = b.point(lambda v: min(255, round(v * (1 - k))))
+    return Image.merge("RGB", (r, g, b))
+
+
 def _adjust(img, opts: dict):
     from PIL import ImageEnhance, ImageOps
 
@@ -166,6 +195,8 @@ def _adjust(img, opts: dict):
     # zo gaan een flets contrast en een kleurzweem samen weg (backlog-tools punt 116)
     if opts.get("auto"):
         img = _keep_alpha(img, lambda rgb: ImageOps.autocontrast(rgb, cutoff=AUTO_CUTOFF))
+    if opts.get("warmth"):
+        img = _keep_alpha(img, lambda rgb: _warmth(rgb, opts["warmth"]))
     for key in ("brightness", "contrast", "sharpness"):
         if key not in opts or opts[key] in (None, ""):
             continue
@@ -320,7 +351,7 @@ def _mark(img, mark):
 
     if not isinstance(mark, dict):
         raise ValueError("mark")
-    text = str(mark.get("text") or "").strip()
+    text = clean_text(str(mark.get("text") or ""))
     position = mark.get("position") or "bottom-right"
     size = float(mark.get("size") or 5)
     opacity = float(mark.get("opacity") or 60)
@@ -676,6 +707,15 @@ def _degrees(dms, ref) -> float | None:
     return round(-value if str(ref).upper() in ("S", "W") else value, 6)
 
 
+def _dpi(value) -> int | None:
+    """De resolutie uit het bestand (punt 141), afgerond; niets als die ontbreekt of onzin is."""
+    try:
+        dpi = round(float(value[0]))
+    except (TypeError, ValueError, IndexError):
+        return None
+    return dpi if 1 <= dpi <= 100_000 else None
+
+
 def _bits(mode: str) -> int:
     """Bits per kanaal bij een Pillow-modus (1, 8, 16 of 32)."""
     if mode == "1":
@@ -732,6 +772,7 @@ def info(source: Path, max_pixels: int = 100_000_000) -> dict:
         # Kleurdiepte per kanaal en doorzichtigheid (punt 120), zonder de pixels te lezen
         "bits": _bits(img.mode),
         "alpha": "A" in img.getbands() or "transparency" in img.info,
+        "dpi": _dpi(img.info.get("dpi")),
         "exif": tags,
         "gps": gps,
         "place": place,
@@ -759,13 +800,13 @@ def collage(
     size = max(50, min(4000, int(opts.get("size") or 1000)))
     gap = max(0, min(200, int(opts.get("gap") or 0)))
     fmt = opts.get("format") or "jpg"
-    if fmt not in ("jpg", "png"):
+    if fmt not in ("jpg", "png", "webp"):
         raise ValueError("formaat")
     background = _hex_color(opts.get("background"), "#ffffff")
     radius = float(opts.get("radius") or 0)
     if not 0 <= radius <= 50:
         raise ValueError("radius")
-    caption = str(opts.get("caption") or "").strip()
+    caption = clean_text(str(opts.get("caption") or ""))
     if len(caption) > COLLAGE_MAX_CAPTION:
         raise ValueError("caption")
 
@@ -839,6 +880,8 @@ def collage(
     path = out / f"collage.{fmt}"
     if fmt == "jpg":
         sheet.convert("RGB").save(path, "JPEG", quality=90)
+    elif fmt == "webp":  # punt 136: veel kleiner dan PNG, scherper dan JPG
+        sheet.save(path, "WEBP", quality=85, method=4)
     else:
         sheet.save(path, "PNG", optimize=True)
     return path, fmt
@@ -912,6 +955,9 @@ def animate(
     direction = opts.get("direction") or "forward"
     if direction not in ("forward", "reverse", "bounce"):
         raise ValueError("direction")
+    colors = int(opts.get("colors") or 256)
+    if not 2 <= colors <= 256:
+        raise ValueError("colors")
 
     frames: list = []
     for source in sources:
@@ -947,6 +993,10 @@ def animate(
         params["loop"] = 0
     if fmt == "gif":
         params["optimize"] = True
+        if colors < 256:  # punt 134: minder kleuren, kleiner bestand (één palet voor alles)
+            palette = sheets[0].quantize(colors)
+            sheets = [s.quantize(palette=palette, dither=Image.Dither.NONE) for s in sheets]
+            params["append_images"] = sheets[1:]
         sheets[0].save(path, "GIF", **params)
     else:
         sheets[0].save(path, "WEBP", quality=80, **params)

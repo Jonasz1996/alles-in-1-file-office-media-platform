@@ -8,9 +8,15 @@ import { whenFree } from "../busy";
 import { errorText, fmt, t } from "../../i18n";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
-import { FilePicker, OutBox, Row } from "../parts";
+import { downloadBlob, FilePicker, OutBox, Row } from "../parts";
 
 const ACCEPT_IMG = "image/*,.heic,.heif";
+
+/** De naam van de download: die van de afbeelding met .txt, anders tekst.txt (punt 140) */
+export function ocrName(name?: string): string {
+  const stem = (name ?? "").replace(/\.[^.]*$/, "").trim();
+  return `${stem || "tekst"}.txt`;
+}
 
 export function OcrImage(): JSX.Element {
   const { query } = useLocation();
@@ -66,7 +72,18 @@ export function OcrImage(): JSX.Element {
         </Button>
       </Row>
       {error && <p role="alert">{error}</p>}
-      {text !== null && (text ? <OutBox label={t("tools.ocr.result")} value={text} rows={12} /> : <p>{t("tools.ocr.empty")}</p>)}
+      {text !== null && (text ? (
+          <OutBox
+            label={t("tools.ocr.result")}
+            value={text}
+            rows={12}
+            extra={
+              <Button variant="ghost" icon="download" onClick={() => downloadBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), ocrName(file?.name))}>
+                {t("tools.ocr.download")}
+              </Button>
+            }
+          />
+        ) : <p>{t("tools.ocr.empty")}</p>)}
     </div>
   );
 }

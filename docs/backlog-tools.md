@@ -224,3 +224,20 @@ Op branch `-ronde13`, één bundel-PR.
 | 131 | Afbeeldingen omzetten: een klein voorbeeld van de instellingen vóór het omzetten | feature | #191 | klaar: knop Voorbeeld (`samplePayload`: hooguit 480 px, zonder doelgrootte, PNG als de browser het formaat niet toont), met test |
 | 132 | e2e: rechtzetten en voorbeeld | tests | #191 | klaar: `test_rechtzetten_en_voorbeeld` |
 | 133 | Handleiding bijwerken voor ronde 13 | docs | #191 | klaar: rechtzetten, voorbeeld, collage met hoeken en onderschrift en maskable favicon in "Handig om te weten" |
+
+### Ronde 14 (1-12 nacht, toen ronde 13 klaar was)
+
+Op branch `-ronde14`, één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 134 | Animatie: minder kleuren voor een kleiner GIF | feature | #?? | klaar: `colors` (2 tot 256, één palet voor alle beelden, alleen GIF), veld Aantal kleuren; test |
+| 135 | Foto's: kleurtemperatuur (warmer of kouder) | feature | #?? | klaar: `warmth` (-100 tot 100, rood en blauw tot 20 % tegengesteld), veld Kleurtemperatuur; test |
+| 136 | Collage: ook als WebP | feature | #?? | klaar: `format: webp` in `collage()` en de route; keuze WebP. Vond de e2e: de route liet alleen jpg en png toe |
+| 137 | /metrics: omzetten per doelformaat | ClusterForge | #?? | klaar: `platform_tools_convert_total{format}` (`convert_tools.FORMATS_DONE`); runbook; test |
+| 138 | Security: onderschrift en watermerktekst zonder onzichtbare stuurtekens (richting omkeren, nulbreedte) | security | #?? | klaar: `clean_text()` (stuurtekens, richting omkeren, nulbreedte, zachte afbreking, BOM) voor watermerk en onderschrift; test |
+| 139 | Tests: fuzz van collage- en animatie-opties | tests | #?? | klaar: `test_collage_en_animatie_fuzz` (120 gevallen); vond niets |
+| 140 | Tekstherkenning: het resultaat als .txt downloaden | feature | #?? | klaar: knop Als .txt downloaden (`ocrName()`, met test) |
+| 141 | Foto-informatie: de resolutie (dpi) uit het bestand tonen | feature | #?? | klaar: `dpi` in convert/info, regel Resolutie met de afdrukmaat in cm; test |
+| 142 | e2e: kleurtemperatuur, WebP-collage, minder kleuren | tests | #?? | klaar: `test_warmer_webp_collage_en_minder_kleuren` |
+| 143 | Handleiding bijwerken voor ronde 14 | docs | #?? | klaar: kleurtemperatuur, minder kleuren, WebP-collage, OCR als .txt en afdrukmaat in "Handig om te weten" |

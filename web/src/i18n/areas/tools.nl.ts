@@ -61,6 +61,7 @@ export default {
     oneOnly: "Vrij bijsnijden kan bij één afbeelding tegelijk. Kies een verhouding voor meerdere.",
   },
   animation: {
+    colors: "Aantal kleuren (2 tot 256, minder = kleiner bestand)",
     direction: "Volgorde afspelen",
     forward: "Vooruit",
     reverse: "Achteruit",
@@ -117,6 +118,8 @@ export default {
     readFromFiles: "Lezen",
     format: "Formaat",
     size: "Afmetingen (pixels)",
+    dpi: "Resolutie",
+    dpiValue: "{n} dpi (afgedrukt {cm} × {cmh} cm)",
     depth: "Kleurdiepte",
     bits: "{n} bits per kanaal",
     alpha: "met doorzichtigheid",
@@ -217,6 +220,7 @@ export default {
     mods: "Ingedrukt",
   },
   ocr: {
+    download: "Als .txt downloaden",
     pick: "Afbeelding kiezen",
     pickOther: "Andere afbeelding",
     fromFiles: "Uit Bestanden",
@@ -586,6 +590,7 @@ export default {
     sample: "Voorbeeld",
     sampleAlt: "Voorbeeld met de huidige instellingen",
     sampleHint: "Een klein voorbeeld van de eerste afbeelding (hooguit 480 px); het echte resultaat heeft de volle maat.",
+    warmth: "Kleurtemperatuur (- kouder, + warmer)",
     straighten: "Rechtzetten (graden, + is met de klok mee)",
     transparent: "Een kleur doorzichtig maken",
     transparentColor: "Welke kleur",
