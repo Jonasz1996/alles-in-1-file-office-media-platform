@@ -8,8 +8,8 @@ als de beheerder office uitzette, geeft het 503 office_off: dan is de app precie
 web-app toont het menu dan niet).
 
 De naam: zonder naam "Nieuw document.docx", "Nieuw werkblad.xlsx", "Nieuwe presentatie.pptx" of
-"Nieuw tekstbestand.txt" of "Nieuwe notitie.md" (Markdown, BACKLOG punt 21), in de taal van de gebruiker (user.locale; zonder keuze de eerste taal
-van de browser, zoals de web-app hem kiest). Een naam die niet op de extensie van de soort
+"Nieuw tekstbestand.txt" of "Nieuwe notitie.md" (Markdown, BACKLOG punt 21), in de taal van de
+gebruiker (user.locale; zonder keuze de eerste taal van de browser, zoals de web-app hem kiest). Een naam die niet op de extensie van de soort
 eindigt, krijgt die erbij, zodat de naam altijd past bij de inhoud. Bestaat hij al: "Nieuw
 document (1).docx", dan (2), enzovoort: place_file kiest de vrije naam onder het slot van de
 eigenaar, net als bij elke upload, kopie of terugzetten met rename (free_name).
