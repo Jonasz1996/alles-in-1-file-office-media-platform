@@ -6,9 +6,27 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Achtste ronde (30-11), op volgorde van prioriteit:
+Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, op volgorde:
 
-1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+1. **Android: verplaatsen** (ontbrekende functie). Lang drukken → *Verplaatsen* → een map kiezen
+    (`PATCH /files/{id}` met `parent_id`).
+2. **Android: openen met een andere app** (UX). Een bestand dat de app niet toont (docx, zip):
+    *Openen met…* via een FileProvider, in plaats van alleen naar Downloads.
+3. **Android: miniaturen in Bestanden** (UX). Foto's tonen een kleine preview (`/api/v1/previews`)
+    in plaats van een icoon.
+4. **Android: versies van een bestand** (ontbrekende functie). Lang drukken → *Versies*: de lijst
+    en een oude versie terugzetten.
+5. **Android: kopiëren** (ontbrekende functie). Lang drukken → *Kopiëren naar* een map
+    (`POST /files/{id}/copy`).
+6. **Android: bewerken op de website** (ontbrekende functie). Voor een Office-bestand: *Bewerken
+    in de browser* opent het platform op dat bestand.
+7. **Desktop: melding bij een fout** (UX). Een systeemmelding als een ronde mislukt na een goede
+    ronde (niet bij elke mislukte ronde opnieuw).
+8. **Tests: prullenbak en versies** (tests). Contract-JSON voor de lijst van de prullenbak en de
+    versies, ContractTest erop.
+9. **Handleiding en runbook bijwerken** (docs). Verplaatsen, kopiëren, versies, openen met.
+10. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
+11. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
