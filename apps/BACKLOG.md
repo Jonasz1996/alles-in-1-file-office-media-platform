@@ -8,13 +8,11 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, op volgorde:
 
-1. **Android: bewerken op de website** (ontbrekende functie). Voor een Office-bestand: *Bewerken
-    in de browser* opent het platform op dat bestand.
-2. **Desktop: melding bij een fout** (UX). Een systeemmelding als een ronde mislukt na een goede
+1. **Desktop: melding bij een fout** (UX). Een systeemmelding als een ronde mislukt na een goede
     ronde (niet bij elke mislukte ronde opnieuw).
-3. **Handleiding en runbook bijwerken** (docs). Verplaatsen, kopiëren, versies, openen met.
-4. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
-5. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+2. **Handleiding en runbook bijwerken** (docs). Verplaatsen, kopiëren, versies, openen met.
+3. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
+4. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -112,3 +110,4 @@ Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, o
 - Android 0.2.55: openen met een andere app (FileProvider) (branch `claude/project-thread-krh9f8-openenmet`)
 - Android 0.2.56: miniaturen van foto's in Bestanden (branch `claude/project-thread-krh9f8-miniaturen`)
 - Android 0.2.57: versies van een bestand, plus contract-JSON voor prullenbak en versies (branch `claude/project-thread-krh9f8-versies`)
+- Android 0.2.58: bewerken in de browser voor Office-bestanden (branch `claude/project-thread-krh9f8-bewerken`)

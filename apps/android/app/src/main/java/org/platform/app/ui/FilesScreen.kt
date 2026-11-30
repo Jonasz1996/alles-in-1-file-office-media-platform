@@ -73,6 +73,14 @@ import org.platform.app.sync.Remote
 /** Zoveel bestanden per keer (0.2.38). */
 const val FILES_PAGE = 200
 
+/**
+ * Kan dit bestand in de editor van de website (puur, getest in PureTest)? Zoals canEdit op de
+ * website: office aan, een formaat dat bewerkt kan worden, schrijfrecht en niet te groot.
+ */
+fun canEditOnWeb(n: FileNode, office: org.platform.app.api.OfficeStatus?): Boolean =
+    office != null && office.enabled && n.kind == "file" && n.permission != "read" &&
+        n.name.substringAfterLast('.', "").lowercase() in office.edit_formats && n.size <= office.max_bytes
+
 /** De foto's waarvan de miniatuur nog niet gevraagd is, hooguit 500 per keer (puur, getest in PureTest). */
 fun photosToAsk(children: List<FileNode>, asked: Set<String>): List<String> =
     children.filter { it.kind == "file" && isPhoto(it.mime) && it.id !in asked }.map { it.id }.take(500)
@@ -118,6 +126,11 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         val sortPrefs = remember { context.getSharedPreferences("files_sort", android.content.Context.MODE_PRIVATE) }
         var sort by remember { mutableStateOf(sortPrefs.getString("sort", null)?.takeIf { it in FILE_SORTS } ?: "name") }
         val children = sortFiles(listing.children + more, sort)
+        // Bewerken in de browser (0.2.58): staat office aan, en welke formaten
+        var office by remember { mutableStateOf<org.platform.app.api.OfficeStatus?>(null) }
+        LaunchedEffect(Unit) {
+            office = runCatching { app.api.get("/api/v1/office/status", org.platform.app.api.OfficeStatus.serializer()) }.getOrNull()
+        }
         // Miniaturen (0.2.56): de previews van de foto's die geladen zijn, per pagina gevraagd
         val thumbs = remember(listing) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
         val asked = remember(listing) { mutableSetOf<String>() }
@@ -223,6 +236,15 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             TextButton(onClick = { action = FileAction.Move }) { Text(stringResource(R.string.files_move)) }
                         }
                         TextButton(onClick = { action = FileAction.Copy }) { Text(stringResource(R.string.files_copy)) }
+                        if (canEditOnWeb(node, office)) {
+                            TextButton(onClick = {
+                                close()
+                                val url = app.api.url("/bewerken/${node.id}")
+                                runCatching {
+                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)))
+                                }
+                            }) { Text(stringResource(R.string.files_edit_web)) }
+                        }
                         // Versies (0.2.57): eerdere inhoud terugzetten
                         if (node.kind != "dir") {
                             TextButton(onClick = { action = FileAction.Versions }) { Text(stringResource(R.string.files_versions)) }

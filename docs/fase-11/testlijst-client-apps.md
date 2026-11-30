@@ -97,6 +97,7 @@ installeer het installatiebestand uit de release `clients`.
 | 87 | openenmet | Android 0.2.55 | openen met een andere app |
 | 88 | miniaturen | Android 0.2.56 | miniaturen in Bestanden |
 | 89 | versies | Android 0.2.57 | versies, contract prullenbak en versies |
+| 90 | bewerken | Android 0.2.58 | bewerken in de browser |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -449,3 +450,7 @@ toont eerst een icoon (de preview wordt nog gemaakt) en na opnieuw openen de min
 **89. versies.** (1) Een tekstbestand twee keer aanpassen (op de website of via synchroniseren). (2) App →
 lang drukken op het bestand → "Versies": twee regels met datum, grootte en wie. (3) "Terugzetten" op
 de oudste: melding, het bestand heeft weer de oude inhoud, de vorige inhoud staat bij de versies.
+
+**90. bewerken.** (Office aan op het platform.) (1) Lang drukken op een `.docx` → "Bewerken in de
+browser": de browser opent de editor (eerst inloggen als de browser dat nog niet is). (2) Bij een
+`.pdf` of een map: geen "Bewerken in de browser". (3) Office uit in /beheer: de knop is weg.

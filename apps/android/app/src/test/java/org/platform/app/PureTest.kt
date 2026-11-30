@@ -486,4 +486,17 @@ class PureTest {
         val many = (1..600).map { f("p$it", "image/jpeg") }
         assertEquals(500, org.platform.app.ui.photosToAsk(many, emptySet()).size)
     }
+
+    @Test
+    fun bewerkenInDeBrowser() {
+        val on = org.platform.app.api.OfficeStatus(enabled = true, editing = true, edit_formats = listOf("docx", "xlsx", "pptx"), max_bytes = 1000)
+        fun f(name: String, size: Long = 10, perm: String = "owner") = org.platform.app.api.FileNode(id = "x", name = name, kind = "file", size = size, permission = perm)
+        val can = org.platform.app.ui::canEditOnWeb
+        assertTrue(can(f("Plan.DOCX"), on))
+        assertFalse(can(f("plan.odt"), on))
+        assertFalse(can(f("plan.docx", size = 2000), on))
+        assertFalse(can(f("plan.docx", perm = "read"), on))
+        assertFalse(can(f("plan.docx"), on.copy(enabled = false)))
+        assertFalse(can(f("plan.docx"), null))
+    }
 }

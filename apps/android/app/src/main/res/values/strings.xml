@@ -75,6 +75,7 @@
     <string name="versions_title">Versies van %1$s</string>
     <string name="versions_none">Er zijn geen eerdere versies.</string>
     <string name="versions_restored">De versie staat terug; de vorige inhoud staat bij de versies.</string>
+    <string name="files_edit_web">Bewerken in de browser</string>
     <string name="files_rename">Hernoemen</string>
     <string name="files_trash">Naar de prullenbak</string>
     <string name="files_trash_title">„%1$s” naar de prullenbak?</string>

@@ -416,3 +416,12 @@ data class VersionOut(
     val replaced_at: String,
     val replaced_by: OwnerRef? = null,
 )
+
+// GET /api/v1/office/status (api/app/routers/office_contracts.py): bewerken in de browser (0.2.58)
+@Serializable
+data class OfficeStatus(
+    val enabled: Boolean = false,
+    val editing: Boolean = false,
+    val edit_formats: List<String> = emptyList(),
+    val max_bytes: Long = 0,
+)

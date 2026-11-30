@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.58** — Bestanden: voor een Word-, Excel- of PowerPoint-bestand *Bewerken in de browser*
+  (de editor van het platform), als office aanstaat.
 - **0.2.57** — Bestanden: lang drukken → *Versies*: eerdere inhoud van een bestand, met wanneer en door
   wie; *Terugzetten* zet een oude versie terug (de huidige blijft als versie bewaard).
 - **0.2.56** — Bestanden: foto's tonen een miniatuur in de lijst in plaats van een icoon.
