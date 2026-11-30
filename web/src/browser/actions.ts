@@ -96,6 +96,8 @@ const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
+/** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
+const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
 /** Archieven die de server kan uitpakken (api/app/routers/archive_tools.py) */
 const ARCHIVE_FILE = /\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$/i;
 
@@ -311,6 +313,16 @@ const BUILT_IN: BrowserAction[] = [
     shortcut: "v",
     when: (sel) => (single(sel) && sel[0].kind === "file" ? OK : HIDDEN),
     run: (sel, ctx) => ctx.ui.versions(sel[0]),
+  },
+  {
+    // Omzetten (fase 10): documenten via de office-conversie, naast het origineel
+    id: "convertDocs",
+    labelKey: "browser.actions.convertDocs",
+    icon: "document",
+    group: "convert",
+    when: (sel, _folder, env) =>
+      !env.guest && sel.length > 0 && sel.length <= 200 && sel.every((n) => n.kind === "file" && DOC_FILE.test(n.name)) ? OK : HIDDEN,
+    run: (sel) => navigate(`/tools/document?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
   },
   {
     // Office (fase 4): de omgezette PDF downloaden (Keuze 26)

@@ -26,10 +26,12 @@ const num = () => import("./dev/NumberTools");
 const pdf = () => import("./pdf/PdfTool");
 const tr = () => import("./translate/Translate");
 const conv = () => import("./convert/ImageConvert");
+const docs = () => import("./convert/DocConvert");
 
 export const TOOLS: readonly ToolDef[] = [
   // Omzetten (fase 10): afbeeldingen; audio en video volgen
   { id: "image", cat: "convert", icon: "image", keywords: "afbeelding foto omzetten heic jpg png webp avif verkleinen exif gps metadata draaien", load: () => conv().then((m) => m.ImageConvert) },
+  { id: "document", cat: "convert", icon: "document", keywords: "document word docx odt rtf txt pdf excel xlsx ods csv powerpoint pptx odp omzetten", load: () => docs().then((m) => m.DocConvert) },
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
   { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },
   { id: "pdf-split", cat: "pdf", icon: "pdf", keywords: "pdf splitsen split", load: () => pdf().then((m) => m.PdfSplit) },

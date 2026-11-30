@@ -73,6 +73,7 @@ export default {
     pdfTools: "PDF-tools…",
     translate: "Vertalen…",
     convertImages: "Omzetten…",
+    convertDocs: "Documenten omzetten…",
     extract: "Uitpakken",
     pack: "Inpakken als zip",
     extracted: "Uitgepakt in de map {name}",
