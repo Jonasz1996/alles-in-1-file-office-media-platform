@@ -121,6 +121,8 @@ def _ranges(spec: str, count: int) -> list[list[int]]:
 def _open(path: str, password: str | None = None):
     import pypdfium2 as pdfium
 
+    if password and not isinstance(password, str):
+        raise ValueError("password")  # een getal of lijst liet pdfium vallen (punt 85)
     try:
         doc = pdfium.PdfDocument(path, password=password or None)
     except pdfium.PdfiumError as e:
@@ -1040,16 +1042,11 @@ def run(request: dict) -> dict:
     op = request["op"]
     sources = [str(s) for s in request["sources"]]
     opts = request.get("opts") or {}
-    if op == "info":
-        return info(sources, opts)
-    if op == "inspect":
-        return inspect(sources, opts)
-    if op == "thumbs":
-        return thumbs(sources, opts)
-    fn = OPS[op]
-    out = Path(request["out"])
     try:
-        files = fn(sources, out, opts)
+        # Zonder bestand terug: het antwoord zelf (info, inspect, thumbs)
+        if op in ("info", "inspect", "thumbs"):
+            return {"info": info, "inspect": inspect, "thumbs": thumbs}[op](sources, opts)
+        files = OPS[op](sources, Path(request["out"]), opts)
     except Fail as e:
         return {"error": e.code}
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):

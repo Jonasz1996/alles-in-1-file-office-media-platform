@@ -134,7 +134,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 |---|------|-------|----|-------|
 | 83 | PDF: dubbelzijdig scannen samenvoegen (voorkanten en achterkanten om en om, achterkanten omgekeerd) | feature | #?? | klaar: `merge` met `interleave` en `reverse`; vinkje bij PDF samenvoegen met precies twee PDF's; met e2e |
 | 84 | Animatie en collage: grens op het totaal aantal pixels van alle beelden samen (geheugen van de werker) | security/performance | #?? | klaar: animatie hooguit 40 megapixel samen (`ANIMATE_MAX_PIXELS`, anders `convert_too_big`), en elk RGBA-beeld valt weg zodra het op zijn vel staat; collage had al `COLLAGE_MAX_PIXELS` op het resultaat |
-| 85 | Typetest ook voor de opties van collage, animatie en favicon | tests | | |
+| 85 | Typetest ook voor de opties van collage, animatie en favicon | tests | #?? | klaar: ook animatie, `order`, PDF `merge` (om en om), `thumbs` en `password`. Vond: een wachtwoord dat geen tekst is liet de PDF-werker vallen (gemeld als kapotte PDF); `info`, `inspect` en `thumbs` vingen typefouten niet op. Nu `invalid_input` |
 | 86 | Tool: tekst naar slug (URL-vriendelijke naam, zonder accenten) | feature | | |
 | 87 | Tool: URL ontleden (protocol, host, poort, pad, query als tabel, fragment) | feature | | |
 | 88 | PDF-bereik: `even` en `oneven` (bijvoorbeeld alleen de oneven pagina's draaien) | feature | | |
