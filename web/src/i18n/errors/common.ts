@@ -60,4 +60,5 @@ export default {
   // catalogus: elk bestand is een extra lader in de eerste lading, en die zit aan het budget.
   agenda_changed: { en: "The appointment was changed in the meantime. Reload and try again." },
   agenda_repeats: { en: "Change a repeating appointment or a task in your calendar app" },
+  agenda_import_empty: { en: "There are no appointments or contacts in that file" },
 } satisfies Record<string, { en: string }>;

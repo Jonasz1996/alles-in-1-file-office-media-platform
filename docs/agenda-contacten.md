@@ -68,3 +68,13 @@ Op het tabblad **Contacten** maak je een contact met **Nieuw contact**, en klik 
 hem te wijzigen of te verwijderen. Het platform schrijft een vCard 3.0 in hetzelfde adresboek.
 Alleen naam, e-mailadressen, telefoonnummers en organisatie veranderen; een foto, adres of
 verjaardag die je telefoon zette, blijft staan.
+
+## Importeren en exporteren
+
+Op /agenda → **Verbinden** staat bij elke agenda en elk adresboek **Exporteren** (de hele agenda
+als `.ics`, de contacten als `.vcf`) en **Importeren** (een `.ics` of `.vcf` van Google, Outlook
+of Nextcloud). De server splitst het bestand per UID in losse items, zoals CalDAV en CardDAV ze
+bewaren, met de tijdzones die ze gebruiken. Een item zonder UID krijgt er een uit zijn inhoud, dus
+hetzelfde bestand nog eens importeren maakt niets dubbel; een item met een UID dat er al is, wordt
+overschreven. Wat niet past (een taak in een agenda zonder taken) wordt overgeslagen en geteld.
+API: `GET/POST /api/v1/agenda/collections/{id}/export|import` (hooguit 5000 items, 10 MB).

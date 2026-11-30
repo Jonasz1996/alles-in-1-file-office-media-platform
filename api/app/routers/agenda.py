@@ -22,6 +22,11 @@ PUT    /api/v1/agenda/contacts/{id}       ContactIn (+ If-Match) → ContactDeta
 DELETE /api/v1/agenda/contacts/{id}       (+ If-Match) → 204 | 409 agenda_changed
 Alleen naam, e-mail, telefoon en organisatie; foto, adres en de rest blijven zoals de app ze zette.
 Tijden gaan als UTC in de agenda; een hele dag als datum (einde exclusief, zoals in EventOut).
+
+Importeren en exporteren (BACKLOG punt 27), om over te stappen van Google of Nextcloud:
+GET  /api/v1/agenda/collections/{id}/export  → de hele agenda als .ics, of het adresboek als .vcf
+POST /api/v1/agenda/collections/{id}/import  ImportIn {data} → ImportOut {added, updated, failed}
+Per UID één item; een UID dat er al is, wordt overschreven (opnieuw importeren dubbelt niets).
 """
 
 from __future__ import annotations
@@ -501,3 +506,96 @@ async def delete_contact(
     except caldav.DavError as exc:
         raise _dav_fail(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Importeren en exporteren (BACKLOG punt 27) -------------------------------------------------
+
+MAX_IMPORT = 10_000_000  # tekens
+MAX_IMPORT_ITEMS = 5000
+
+
+class ImportIn(BaseModel):
+    data: str = Field(min_length=1, max_length=MAX_IMPORT)
+
+
+class ImportOut(BaseModel):
+    added: int
+    updated: int
+    # Wat niet paste (bijv. een taak in een agenda zonder taken), met het UID
+    failed: list[str]
+
+
+async def _own_collection(session, user, collection_id: uuid.UUID) -> DavCollection:
+    for kind in ("calendar", "addressbook"):
+        await caldav.collections(session, user, kind)
+    c = await session.get(DavCollection, collection_id)
+    if c is None or c.owner_id != user.id:
+        raise fail(404, "not_found", "Die agenda of dat adresboek bestaat niet")
+    return c
+
+
+def _file_name(name: str, ext: str) -> str:
+    safe = re.sub(r"[^\w .-]+", "", name, flags=re.UNICODE).strip() or "export"
+    return f"{safe[:80]}.{ext}"
+
+
+@router.get("/collections/{collection_id}/export")
+async def export(collection_id: uuid.UUID, user: CurrentUser, session: Session) -> Response:
+    c = await _own_collection(session, user, collection_id)
+    rows = (
+        await session.scalars(
+            select(DavObject.data)
+            .where(DavObject.collection_id == c.id, DavObject.deleted.is_(False))
+            .order_by(DavObject.name)
+        )
+    ).all()
+    if c.kind == "calendar":
+        body, media, ext = ical.join_calendar(list(rows), c.name), "text/calendar", "ics"
+    else:
+        body, media, ext = ical.join_cards(list(rows)), "text/vcard", "vcf"
+    name = _file_name(c.name, ext)
+    return Response(
+        body,
+        media_type=f"{media}; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.post("/collections/{collection_id}/import", response_model=ImportOut)
+async def import_items(
+    collection_id: uuid.UUID,
+    body: ImportIn,
+    user: CurrentUser,
+    session: Session,
+    settings: Config,
+) -> ImportOut:
+    c = await _own_collection(session, user, collection_id)
+    items = ical.split_calendar(body.data) if c.kind == "calendar" else ical.split_cards(body.data)
+    if not items:
+        raise fail(422, "agenda_import_empty", "Er staat niets in dat bestand", field="data")
+    if len(items) > MAX_IMPORT_ITEMS:
+        raise fail(422, "invalid_input", "Te veel items in één keer", field="data")
+    ext = "ics" if c.kind == "calendar" else "vcf"
+    added = updated = 0
+    failed: list[str] = []
+    for uid, data in items:
+        name = await session.scalar(
+            select(DavObject.name).where(
+                DavObject.collection_id == c.id,
+                DavObject.uid == uid,
+                DavObject.deleted.is_(False),
+            )
+        )
+        if name is None:
+            name = f"{re.sub(r'[^A-Za-z0-9_.-]', '-', uid)[:200]}.{ext}"
+        try:
+            created, _etag = await caldav.store_object(session, settings, c, name, data)
+        except caldav.DavError:
+            await session.rollback()
+            failed.append(uid)
+            continue
+        if created:
+            added += 1
+        else:
+            updated += 1
+    return ImportOut(added=added, updated=updated, failed=failed[:100])

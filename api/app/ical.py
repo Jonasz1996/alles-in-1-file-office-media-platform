@@ -11,6 +11,7 @@ Alleen de standaardbibliotheek (zoneinfo voor TZID).
 from __future__ import annotations
 
 import re
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -379,3 +380,112 @@ def edit_card(
     if not done:
         raise ValueError("geen VCARD")
     return "\r\n".join(fold(line) for line in out) + "\r\n"
+
+
+# --- Importeren en exporteren (BACKLOG punt 27) -------------------------------------------------
+#
+# Eén .ics met veel afspraken (een export van Google of Nextcloud) wordt per UID één object, zoals
+# CalDAV ze bewaart: met de VTIMEZONE's die het gebruikt. Eén .vcf met veel contacten wordt per
+# VCARD één object. Andersom plakt exporteren alles weer aan elkaar. De regels blijven zoals ze
+# waren (ook gevouwen regels): alleen BEGIN en END worden gelezen.
+
+
+def _lines(text: str) -> list[str]:
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
+def _blocks(lines: list[str], names: tuple[str, ...]) -> list[tuple[str, list[str]]]:
+    """De blokken (naam, regels incl. BEGIN en END) met een van deze namen, op het eerste niveau
+    waar ze voorkomen; wat erin genest is (VALARM), hoort bij het blok."""
+    out: list[tuple[str, list[str]]] = []
+    current: list[str] | None = None
+    name = ""
+    depth = 0
+    for line in lines:
+        upper = line.upper()
+        if current is None:
+            if upper.startswith("BEGIN:") and upper[6:].strip() in names:
+                name, current, depth = upper[6:].strip(), [line], 1
+            continue
+        current.append(line)
+        if upper.startswith("BEGIN:"):
+            depth += 1
+        elif upper.startswith("END:"):
+            depth -= 1
+            if depth == 0:
+                out.append((name, current))
+                current = None
+    return out
+
+
+def _prop(block: list[str], key: str) -> str | None:
+    for line in block:
+        if line[:1] in (" ", "\t"):
+            continue
+        k, _params, value = split(line)
+        if k == key:
+            return value.strip()
+    return None
+
+
+def split_calendar(text: str) -> list[tuple[str, str]]:
+    """(uid, tekst) per UID: de onderdelen met dat UID (ook uitzonderingen met RECURRENCE-ID) en
+    de VTIMEZONE's die ze noemen. Een onderdeel zonder UID krijgt er een uit zijn
+    inhoud (_content_uid)."""
+    lines = _lines(text)
+    zones = {(_prop(b, "TZID") or ""): b for _n, b in _blocks(lines, ("VTIMEZONE",))}
+    groups: dict[str, list[list[str]]] = {}
+    for _name, block in _blocks(lines, COMPONENTS):
+        uid = _prop(block, "UID")
+        if not uid:
+            uid = f"{_content_uid(block)}@platform"
+            block = [block[0], f"UID:{uid}", *block[1:]]
+        groups.setdefault(uid, []).append(block)
+    out = []
+    for uid, blocks in groups.items():
+        body = [line for b in blocks for line in b]
+        joined = "\n".join(body)
+        used = [z for tzid, z in zones.items() if tzid and f"TZID={tzid}" in joined]
+        parts = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:{PRODID}"]
+        parts += [line for z in used for line in z] + body + ["END:VCALENDAR"]
+        out.append((uid, "\r\n".join(parts) + "\r\n"))
+    return out
+
+
+def join_calendar(texts: list[str], name: str = "") -> str:
+    """Eén .ics met alle onderdelen; elke VTIMEZONE één keer."""
+    zones: dict[str, list[str]] = {}
+    body: list[str] = []
+    for text in texts:
+        lines = _lines(text)
+        for _n, z in _blocks(lines, ("VTIMEZONE",)):
+            zones.setdefault(_prop(z, "TZID") or "", z)
+        for _n, b in _blocks(lines, COMPONENTS):
+            body += b
+    parts = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:{PRODID}"]
+    if name:
+        parts.append(fold(f"X-WR-CALNAME:{escape(name)}"))
+    parts += [line for z in zones.values() for line in z] + body + ["END:VCALENDAR"]
+    return "\r\n".join(parts) + "\r\n"
+
+
+def split_cards(text: str) -> list[tuple[str, str]]:
+    """(uid, tekst) per VCARD; een kaart zonder UID krijgt er een."""
+    out = []
+    for _n, block in _blocks(_lines(text), ("VCARD",)):
+        uid = _prop(block, "UID")
+        if not uid:
+            uid = _content_uid(block)
+            block = [*block[:-1], f"UID:{uid}", block[-1]]
+        out.append((uid, "\r\n".join(block) + "\r\n"))
+    return out
+
+
+def join_cards(texts: list[str]) -> str:
+    return "".join(t if t.endswith("\n") else t + "\r\n" for t in texts)
+
+
+def _content_uid(block: list[str]) -> str:
+    """Een UID uit de inhoud: hetzelfde bestand nog eens importeren geeft hetzelfde UID, dus
+    geen dubbele afspraken of contacten."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "\n".join(block)))
