@@ -66,6 +66,7 @@ installeer het installatiebestand uit de release `clients`.
 | 56 | appscluster | server | `/apps` na een failover |
 | 57 | paginas | Android 0.2.38 | grote mappen in pagina's |
 | 58 | bekijken | Android 0.2.39 | pdf en tekst in de app |
+| 59 | uploads | Android 0.2.40 | uploads met voortgang |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -291,3 +292,7 @@ meteen. (2) Naar beneden scrollen: de lijst loopt door tot het laatste bestand, 
 
 **58. bekijken.** (1) Bestanden → tik op een pdf: de pagina's onder elkaar, scrollen gaat vlot. (2)
 Tik op een .txt of .md: de tekst, te selecteren. (3) Een .docx: wordt gedownload zoals vroeger.
+
+**59. uploads.** (1) Bestanden → Uploaden → een grote video: bovenaan de naam, procent en een balk.
+(2) Kruisje: de upload stopt ("Gestopt"), het bestand staat niet op het platform. (3) Een foto delen
+vanuit Galerij en meteen Bestanden openen: ook die staat in de lijst tot hij klaar is.

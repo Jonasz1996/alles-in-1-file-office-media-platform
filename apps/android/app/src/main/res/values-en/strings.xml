@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="upload_busy">%1$d%% of %2$s</string>
+    <string name="upload_busy_unknown">%1$s sent</string>
+    <string name="upload_stop">Stop upload</string>
     <string name="view_failed">The app cannot show this file. Download it and open it in another app.</string>
     <string name="view_page">Page %1$d</string>
     <string name="search_all">Search movies, shows and music</string>

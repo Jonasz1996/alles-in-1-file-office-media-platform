@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="upload_busy">%1$d%% van %2$s</string>
+    <string name="upload_busy_unknown">%1$s verstuurd</string>
+    <string name="upload_stop">Upload stoppen</string>
     <string name="view_failed">Dit bestand kan de app niet tonen. Download het en open het in een andere app.</string>
     <string name="view_page">Pagina %1$d</string>
     <string name="search_all">Zoeken in films, series en muziek</string>

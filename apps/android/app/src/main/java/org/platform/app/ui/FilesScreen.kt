@@ -53,7 +53,6 @@ import kotlinx.serialization.builtins.serializer
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody
 import okio.BufferedSink
-import okio.source
 import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.Api
@@ -175,6 +174,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
             },
         ) { padding ->
             LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                item(key = "uploads") { UploadList() }
                 item {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
@@ -306,11 +306,25 @@ suspend fun upload(
         }
     }
     val type = resolver.getType(uri)?.toMediaTypeOrNull()
+    // Voortgang (0.2.40): in stukken schrijven en bijhouden; stoppen breekt de upload af
+    val track = Uploads.start(display ?: "upload", length)
     val body = object : RequestBody() {
         override fun contentType() = type
         override fun contentLength() = length
         override fun writeTo(sink: BufferedSink) {
-            resolver.openInputStream(uri)!!.source().use { sink.writeAll(it) }
+            track.done.longValue = 0
+            resolver.openInputStream(uri)!!.use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var sent = 0L
+                while (true) {
+                    if (track.stopped) throw UploadStopped()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    sink.write(buffer, 0, n)
+                    sent += n
+                    track.done.longValue = sent
+                }
+            }
         }
     }
     val q = buildString {
@@ -318,7 +332,11 @@ suspend fun upload(
         append("&conflict=").append(conflict)
         if (mtime != null) append("&mtime=").append(mtime)
     }
-    app.api.call("PUT", "/api/v1/files/$folderId/upload$q", body).use {
-        app.api.json.decodeFromString(FileNode.serializer(), it.body!!.string())
+    try {
+        app.api.call("PUT", "/api/v1/files/$folderId/upload$q", body).use {
+            app.api.json.decodeFromString(FileNode.serializer(), it.body!!.string())
+        }
+    } finally {
+        Uploads.end(track)
     }
 }

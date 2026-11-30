@@ -8,25 +8,23 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zesde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: uploads met voortgang** (UX). Een lijst met wat nog naar het platform gaat (delen,
-   uploaden), met procent en stoppen, zoals de offline-pagina.
-2. **Android: muziek in de auto** (feature). Android Auto bladert in albums (MediaLibraryService
+1. **Android: muziek in de auto** (feature). Android Auto bladert in albums (MediaLibraryService
    met een boom: bibliotheken → albums → nummers).
-3. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
+2. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
    films uit "Verder kijken".
-4. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
+3. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
    pincode van het toestel bij het openen (BiometricPrompt), en geen inhoud in "Recente apps".
-5. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
+4. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
    map op het platform synchroniseren.
-6. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
+5. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
    instellingen, voor trage verbindingen.
-7. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
+6. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
    teksten van het systeemvak.
-8. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
+7. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
     (installeren, inloggen, offline), los van het runbook voor de beheerder.
-9. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
+8. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
     zijn, welke versie en wanneer ze opgehaald zijn, per node.
-10. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+9. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -92,3 +90,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Testlijst: tabel volledig en testrondes A–I (branch `claude/project-thread-krh9f8-testlijst2`)
 - Android 0.2.38: grote mappen in pagina's van 200 (branch `claude/project-thread-krh9f8-paginas`)
 - Android 0.2.39: pdf en tekst bekijken in de app (branch `claude/project-thread-krh9f8-bekijken`)
+- Android 0.2.40: uploads met voortgang en stoppen (branch `claude/project-thread-krh9f8-uploads`)

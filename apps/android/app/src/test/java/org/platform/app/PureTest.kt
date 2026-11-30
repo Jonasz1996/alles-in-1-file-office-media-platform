@@ -330,4 +330,11 @@ class PureTest {
         assertEquals(null, v("text/plain", "enorm.log", 3L * 1024 * 1024))
         assertEquals(null, v("image/jpeg", "foto.jpg", 100))
     }
+
+    @Test
+    fun voortgangVanEenUpload() {
+        assertEquals(0f, org.platform.app.ui.uploadFraction(10, -1))
+        assertEquals(0.5f, org.platform.app.ui.uploadFraction(50, 100))
+        assertEquals(1f, org.platform.app.ui.uploadFraction(150, 100))
+    }
 }
