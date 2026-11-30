@@ -26,6 +26,10 @@
     <string name="files_new_folder">New folder</string>
     <string name="files_share">Share link</string>
     <string name="files_save">Save to phone</string>
+    <string name="files_sort_name">Name</string>
+    <string name="files_sort_date">Date</string>
+    <string name="files_sort_size">Size</string>
+    <string name="files_sorting">Loading everything to sort…</string>
     <string name="files_rename">Rename</string>
     <string name="files_trash">Move to trash</string>
     <string name="files_trash_title">Move “%1$s” to the trash?</string>

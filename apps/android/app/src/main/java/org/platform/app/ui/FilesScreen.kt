@@ -66,6 +66,24 @@ import org.platform.app.sync.Remote
 /** Zoveel bestanden per keer (0.2.38). */
 const val FILES_PAGE = 200
 
+/** Sorteren in Bestanden (0.2.46): naam (de volgorde van de server), datum of grootte. */
+val FILE_SORTS = listOf("name", "date", "size")
+
+/**
+ * De volgorde op het scherm (puur, getest in PureTest). Mappen altijd eerst; "name" laat de
+ * volgorde van de server staan. Datum en grootte: nieuwste of grootste eerst, gelijk op naam.
+ */
+fun sortFiles(list: List<FileNode>, sort: String): List<FileNode> {
+    if (sort == "name") return list
+    val (dirs, files) = list.partition { it.kind == "dir" }
+    val byName = compareBy<FileNode> { it.name.lowercase() }
+    val order = when (sort) {
+        "date" -> compareByDescending<FileNode> { it.modified_at.orEmpty() }.then(byName)
+        else -> compareByDescending<FileNode> { it.size }.then(byName)
+    }
+    return (if (sort == "date") dirs.sortedWith(order) else dirs) + files.sortedWith(order)
+}
+
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
 private enum class FileAction { Menu, Rename, Trash }
 
@@ -84,7 +102,11 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         val more = remember(listing) { mutableStateListOf<FileNode>() }
         var next by remember(listing) { mutableStateOf(listing.next) }
         var loadingMore by remember(listing) { mutableStateOf(false) }
-        val children = listing.children + more
+        // Sorteren (0.2.46): één keuze voor alle mappen. Op datum of grootte haalt de app eerst
+        // alle pagina's van de map op (de server sorteert alleen op naam), dan sorteert ze zelf.
+        val sortPrefs = remember { context.getSharedPreferences("files_sort", android.content.Context.MODE_PRIVATE) }
+        var sort by remember { mutableStateOf(sortPrefs.getString("sort", null)?.takeIf { it in FILE_SORTS } ?: "name") }
+        val children = sortFiles(listing.children + more, sort)
         fun loadMore() {
             val cursor = next ?: return
             if (loadingMore) return
@@ -100,6 +122,9 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                     loadingMore = false
                 }
             }
+        }
+        LaunchedEffect(sort, next, loadingMore) {
+            if (sort != "name" && next != null && !loadingMore) loadMore()
         }
         val uploaded = stringResource(R.string.uploaded)
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -212,6 +237,35 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             }
                         }
                     }
+                }
+                if (children.size > 1 || next != null) {
+                    item(key = "sort") {
+                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FILE_SORTS.forEach { key ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = sort == key,
+                                    onClick = {
+                                        sort = key
+                                        sortPrefs.edit().putString("sort", key).apply()
+                                    },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                when (key) {
+                                                    "date" -> R.string.files_sort_date
+                                                    "size" -> R.string.files_sort_size
+                                                    else -> R.string.files_sort_name
+                                                },
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (sort != "name" && next != null) {
+                    item(key = "sorting") { Text(stringResource(R.string.files_sorting), modifier = Modifier.padding(16.dp)) }
                 }
                 if (children.isEmpty()) {
                     item { Text(stringResource(R.string.empty_folder), modifier = Modifier.padding(16.dp)) }

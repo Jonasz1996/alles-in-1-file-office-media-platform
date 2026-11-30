@@ -382,4 +382,19 @@ class PureTest {
         assertNull(org.platform.app.ui.reusableLink(listOf(user, link(perm = "upload"), link(pw = true), link(expires = "2027-01-01T00:00:00Z"))))
         assertEquals("/s/b", org.platform.app.ui.reusableLink(listOf(user, link(pw = true), link(url = "/s/b"), link(url = "/s/c"))))
     }
+
+    @Test
+    fun bestandenSorteren() {
+        fun f(name: String, kind: String = "file", size: Long = 0, at: String? = null) =
+            org.platform.app.api.FileNode(id = name, name = name, kind = kind, size = size, modified_at = at)
+        val list = listOf(
+            f("B", "dir", at = "2026-01-01T00:00:00Z"), f("a", "dir", at = "2026-06-01T00:00:00Z"),
+            f("x.txt", size = 10, at = "2026-03-01T00:00:00Z"), f("y.txt", size = 99, at = "2026-02-01T00:00:00Z"),
+            f("z.txt", size = 10, at = null),
+        )
+        val sort = org.platform.app.ui::sortFiles
+        assertEquals(list, sort(list, "name"))
+        assertEquals(listOf("a", "B", "x.txt", "y.txt", "z.txt"), sort(list, "date").map { it.name })
+        assertEquals(listOf("B", "a", "y.txt", "x.txt", "z.txt"), sort(list, "size").map { it.name })
+    }
 }

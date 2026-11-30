@@ -80,6 +80,7 @@ installeer het installatiebestand uit de release `clients`.
 | 70 | mapopenen | desktop 0.2.9 | map openen |
 | 71 | overslaan | desktop 0.2.10 | .platformignore |
 | 72 | conflicten | desktop 0.2.11 | conflicten in het venster |
+| 73 | bestandensorteren | Android 0.2.46 | sorteren in Bestanden |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -360,3 +361,8 @@ komt niet naar de computer. (4) De regel weghalen: beide `.tmp`-bestanden gaan w
 het platform anders aanpassen. (2) Pauze uit: melding "conflict", in het venster staat `plan.txt`
 onder "Conflicten". (3) "Map openen": de map met `plan.txt` (na de volgende ronde ook de kopie met
 "conflict"). (4) "Lijst wissen": de lijst is weg.
+
+**73. bestandensorteren.** (1) Bestanden → een map: bovenaan Naam / Datum / Grootte. (2) Datum: het
+nieuwste bestand bovenaan, mappen eerst. (3) Grootte: het grootste bestand bovenaan. (4) App sluiten en
+openen: de keuze is bewaard. (5) Een map met meer dan 200 bestanden op Grootte: kort "Alles ophalen
+om te sorteren…", daarna de juiste volgorde.

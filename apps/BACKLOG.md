@@ -8,14 +8,13 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zevende ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
-2. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
+1. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
     alleen op het toestel.
-3. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
+2. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
     pogingen per IP en geeft 429, zoals bij inloggen (op `…-sso-cluster`).
-4. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
+3. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
     foreground service met melding en voortgang, niet meer in het scherm.
-5. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+4. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -96,3 +95,4 @@ Zevende ronde (30-11), op volgorde van prioriteit:
 - Desktop 0.2.9: map openen in het systeemvak en het venster (branch `claude/project-thread-krh9f8-mapopenen`)
 - Desktop 0.2.10: bestanden overslaan met `.platformignore` (branch `claude/project-thread-krh9f8-overslaan`)
 - Desktop 0.2.11: conflicten in het venster, bewaard tot je ze wist (hooguit 20) (branch `claude/project-thread-krh9f8-conflicten`)
+- Android 0.2.46: sorteren in Bestanden; op datum of grootte haalt de app eerst de hele map op (branch `claude/project-thread-krh9f8-bestandensorteren`)

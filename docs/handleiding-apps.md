@@ -30,11 +30,12 @@ zonder verbinding. Standaard downloadt de app alleen via wifi (schakelaar bovena
 *Achteraan toevoegen*. Tik op de balk onderaan voor de wachtrij, herhalen, willekeurig en de
 slaaptimer. In de auto werkt het met Android Auto.
 
-**Bestanden.** Tab *Bestanden*: mappen openen, foto's bekijken (vegen, knijpen om te zoomen), pdf
-en tekst lezen, een nieuwe map maken, uploaden (knop onderaan). Bovenaan zie je hoe ver een upload
-is; met het kruisje stop je hem. Lang drukken op een bestand: hernoemen of naar de prullenbak
-(terug te zetten op de website). Iets delen vanuit een andere app → *Naar het platform*:
-het komt in de map "Gedeeld vanaf Android".
+**Bestanden.** Tab *Bestanden*: mappen openen, sorteren op naam, datum of grootte, foto's bekijken
+(vegen, knijpen om te zoomen), pdf en tekst lezen, een nieuwe map maken, uploaden (knop onderaan).
+Bovenaan zie je hoe ver een upload is; met het kruisje stop je hem. Lang drukken op een bestand:
+*Link delen* (een link om te bekijken, voor wie geen account heeft), *Opslaan op telefoon*,
+hernoemen of naar de prullenbak (terug te zetten op de website). Iets delen vanuit een andere app →
+*Naar het platform*: het komt in de map "Gedeeld vanaf Android".
 
 **Synchroniseren.** In *Synchroniseren* zet je camera-upload aan (nieuwe foto's gaan vanzelf naar
 "Camera-uploads") of houd je een map van je telefoon gelijk met een map op het platform.
