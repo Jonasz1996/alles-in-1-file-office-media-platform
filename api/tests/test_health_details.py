@@ -77,3 +77,24 @@ async def test_metrics_van_de_zware_tools(client, settings, monkeypatch):
     assert 'platform_tools_runs_total{kind="pdf"} 1' in r.text
     assert "platform_tools_refused_total 1" in r.text
     assert r.text.count("# TYPE platform_tools_runs_total counter") == 1
+
+
+async def test_metrics_duur_van_de_tools(client, settings, monkeypatch):
+    """platform_tools_seconds: een histogram per soort, cumulatief, met som en aantal."""
+    from app.routers import pdf_tools
+
+    settings.health_token = "test-gezondheid"
+    slots = pdf_tools.ToolSlots()
+    monkeypatch.setattr(pdf_tools, "SLOTS", slots)
+    slots.observe("pdf", 0.2)
+    slots.observe("pdf", 7.0)
+    slots.observe("pdf", 9999.0)
+    r = await client.get("/metrics", headers=TOKEN)
+    assert r.text.count("# TYPE platform_tools_seconds histogram") == 1
+    assert 'platform_tools_seconds_bucket{kind="pdf",le="0.5"} 1' in r.text
+    assert 'platform_tools_seconds_bucket{kind="pdf",le="5"} 1' in r.text
+    assert 'platform_tools_seconds_bucket{kind="pdf",le="10"} 2' in r.text
+    assert 'platform_tools_seconds_bucket{kind="pdf",le="600"} 2' in r.text
+    assert 'platform_tools_seconds_bucket{kind="pdf",le="+Inf"} 3' in r.text
+    assert 'platform_tools_seconds_sum{kind="pdf"} 10006.200' in r.text
+    assert 'platform_tools_seconds_count{kind="pdf"} 3' in r.text
