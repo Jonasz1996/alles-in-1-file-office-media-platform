@@ -356,3 +356,13 @@ bibliotheek). Code 128 gebruikt set B en schakelt voor reeksen van minstens 4 ci
 (twee cijfers per symbool). Bij EAN-13 geef je 12 cijfers en komt het controlecijfer erbij, of 13
 en dan wordt het nagekeken. Hoogte, streepdikte en tekst eronder zijn in te stellen; de stille
 zone (10 modules) zit er altijd bij. De uitvoer is vergeleken met python-barcode (zie de test).
+
+## Favicon-pakket (backlog-tools punt 45)
+
+Tools → Omzetten → **Favicon-pakket** maakt van één afbeelding een zip voor een website:
+`favicon.ico` (16, 32 en 48 px in één bestand), PNG's van 16, 32, 48, 192 en 512 px,
+`apple-touch-icon.png` (180 px, zonder doorzichtigheid, op de gekozen achtergrond),
+`site.webmanifest` en `favicon.html` met de regels voor de `<head>` (die staan na het maken ook
+in beeld). Een niet-vierkante afbeelding wordt aangevuld (doorzichtig) of in het midden
+bijgesneden. Het werk doet de omzetwerker (`favicon()` in `app/convert/work.py`) in een eigen
+proces, met dezelfde grenzen als omzetten; route `POST /api/v1/tools/convert/favicon`.

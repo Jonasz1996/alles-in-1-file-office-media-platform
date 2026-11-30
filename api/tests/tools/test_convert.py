@@ -184,3 +184,56 @@ async def test_foto_informatie(client, admin):
         headers=jonas,
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "convert_unreadable"
+
+
+def test_favicon_pakket(tmp_path):
+    """Alle maten, een ico met drie maten, apple-touch-icon zonder doorzichtigheid, manifest."""
+    import zipfile
+
+    src = tmp_path / "logo.png"
+    Image.new("RGBA", (300, 150), (0, 128, 255, 255)).save(src)
+    out = tmp_path / "out"
+    out.mkdir()
+    path = work.favicon(src, out, {"background": "#112233", "name": "Mijn site"})
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+        assert {"favicon.ico", "apple-touch-icon.png", "site.webmanifest", "favicon.html"} <= names
+        big = Image.open(io.BytesIO(z.read("android-chrome-512x512.png")))
+        assert big.size == (512, 512)
+        # Aangevuld tot een vierkant: boven en onder doorzichtig, het midden blauw
+        assert big.getpixel((256, 10))[3] == 0 and big.getpixel((256, 256))[:3] == (0, 128, 255)
+        touch = Image.open(io.BytesIO(z.read("apple-touch-icon.png")))
+        assert touch.mode == "RGB" and touch.getpixel((90, 5)) == (0x11, 0x22, 0x33)
+        ico = Image.open(io.BytesIO(z.read("favicon.ico")))
+        assert {(16, 16), (32, 32), (48, 48)} <= set(ico.info["sizes"])
+        manifest = json.loads(z.read("site.webmanifest"))
+        assert manifest["name"] == "Mijn site" and manifest["theme_color"] == "#112233"
+
+    out2 = tmp_path / "out2"
+    out2.mkdir()
+    with zipfile.ZipFile(work.favicon(src, out2, {"fit": "crop"})) as z:
+        small = Image.open(io.BytesIO(z.read("favicon-32x32.png")))
+        assert small.getpixel((16, 1))[3] == 255  # bijgesneden: geen rand
+
+    (tmp_path / "kapot.png").write_bytes(b"geen beeld")
+    with pytest.raises(work.Fail):
+        work.favicon(tmp_path / "kapot.png", out2, {})
+
+
+async def test_favicon_route(client, admin):
+    jonas, _ = admin
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(buf, "PNG")
+    r = await client.post(
+        "/api/v1/tools/convert/favicon",
+        files={"file": ("logo.png", buf.getvalue(), "image/png")},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "application/zip" and r.content[:2] == b"PK"
+    r = await client.post(
+        "/api/v1/tools/convert/favicon",
+        files={"file": ("x.png", b"geen beeld", "image/png")},
+        headers=jonas,
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "convert_unreadable"

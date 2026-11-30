@@ -151,6 +151,30 @@ def test_kleuren_uit_afbeelding(context_as, user_factory):
     expect(css).to_have_value(":root {\n  --kleur-1: #ff0000;\n  --kleur-2: #0000ff;\n}")
 
 
+def test_favicon_pakket(context_as, user_factory):
+    """Afbeelding kiezen, pakket maken: een zip met de ico en de HTML-regels in beeld."""
+    import io
+    import zipfile
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Favicon")
+    page = context_as(user).new_page()
+    page.goto("/tools/favicon")
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (0, 128, 0)).save(buf, "PNG")
+    page.get_by_label("Afbeelding kiezen", exact=True).set_input_files(
+        {"name": "logo.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Pakket maken").click()
+    with zipfile.ZipFile(dl.value.path()) as z:
+        assert "favicon.ico" in z.namelist()
+    expect(page.get_by_label("Zet dit in de <head> van je site")).to_contain_text(
+        "apple-touch-icon"
+    )
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
