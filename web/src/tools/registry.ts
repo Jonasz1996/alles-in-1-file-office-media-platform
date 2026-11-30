@@ -59,6 +59,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-compare", cat: "pdf", icon: "pdf", keywords: "pdf vergelijken compare verschil diff twee versies", load: () => import("./pdf/PdfCompare").then((m) => m.PdfCompare) },
   // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt
   { id: "translate", cat: "text", icon: "language", keywords: "vertalen translate taal ondertitels srt libretranslate", load: () => tr().then((m) => m.Translate) },
+  { id: "ocr-image", cat: "text", icon: "image", keywords: "ocr tekst uit afbeelding foto scan schermafdruk herkennen image to text", load: () => import("./ocr/OcrImage").then((m) => m.OcrImage) },
   { id: "base64", cat: "data", icon: "file", keywords: "base64 encode decode data-url", load: () => text().then((m) => m.Base64) },
   { id: "url", cat: "data", icon: "link", keywords: "url uri percent encode decode query", load: () => text().then((m) => m.Url) },
   { id: "entities", cat: "data", icon: "document", keywords: "html entities escape", load: () => text().then((m) => m.Entities) },

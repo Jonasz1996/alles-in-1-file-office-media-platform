@@ -208,3 +208,11 @@ vinger) of kies een afbeelding. De web-app snijdt de tekening bij en stuurt hem 
 doorzichtige achtergrond naar dezelfde bewerking als "Logo of afbeelding erop" (`add_image`);
 standaard rechtsonder op de laatste pagina, 50 mm breed. Geen nieuwe API. Dit is een getekende
 handtekening (een afbeelding), geen digitale handtekening met een certificaat.
+
+## Tekst uit een afbeelding (backlog-tools punt 15)
+
+Tool **Tekst uit afbeelding** (`/tools/ocr-image`): kies, sleep of plak een foto, scan of
+schermafdruk; de server laat de mediaworker de tekst herkennen (`POST /api/v1/tools/ocr`, Op.OCR
+met kind image, zoals de OCR van foto's in de zoekindex) en geeft hem terug om te kopiëren. Ook
+uit Bestanden met `?ids=<id>`. Hooguit 50 MB; telt mee bij de zware tools (1 per gebruiker, 2 op
+de server). Niets wordt bewaard. Zonder mediaworker of zonder OCR: 422 pdf_ocr.

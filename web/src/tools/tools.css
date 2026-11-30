@@ -525,3 +525,9 @@
   touch-action: none;
   cursor: crosshair;
 }
+
+/* Tekst uit een afbeelding */
+.tools-ocr {
+  display: grid;
+  gap: var(--space-3);
+}
