@@ -4,6 +4,7 @@
 
 import { type JSX, useState } from "react";
 import { api, errorFromBody } from "../../api";
+import { whenFree } from "../busy";
 import { errorText, fmt, t } from "../../i18n";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
@@ -17,6 +18,9 @@ interface Info {
   height: number;
   mode: string;
   frames: number;
+  /** Bits per kanaal (oudere servers sturen het niet) */
+  bits?: number;
+  alpha?: boolean;
   exif: Record<string, unknown>;
   gps: Record<string, unknown>;
   place: { lat: number; lon: number } | null;
@@ -40,7 +44,7 @@ export function ImageInfo(): JSX.Element {
     if (f) form.append("file", f);
     else form.append("id", id);
     try {
-      const res = await api.rawRequest("/api/v1/tools/convert/info", { method: "POST", body: form });
+      const res = await whenFree(() => api.rawRequest("/api/v1/tools/convert/info", { method: "POST", body: form }));
       const body = (await res.json()) as Info;
       if (!res.ok) throw errorFromBody(res.status, body);
       setInfo(body);
@@ -92,6 +96,12 @@ export function ImageInfo(): JSX.Element {
         <>
           <OutLine label={t("tools.imageInfo.format")} value={`${info.format} · ${info.mode}${info.frames > 1 ? ` · ${info.frames}×` : ""}`} />
           <OutLine label={t("tools.imageInfo.size")} value={`${info.width} × ${info.height}`} />
+          {info.bits !== undefined && (
+            <OutLine
+              label={t("tools.imageInfo.depth")}
+              value={`${t("tools.imageInfo.bits", { n: info.bits })} · ${info.alpha ? t("tools.imageInfo.alpha") : t("tools.imageInfo.noAlpha")}`}
+            />
+          )}
           {camera && <OutLine label={t("tools.imageInfo.camera")} value={camera} />}
           {e.LensModel !== undefined && <OutLine label={t("tools.imageInfo.lens")} value={show(e.LensModel)} />}
           {(e.DateTimeOriginal ?? e.DateTime) !== undefined && <OutLine label={t("tools.imageInfo.date")} value={show(e.DateTimeOriginal ?? e.DateTime)} />}

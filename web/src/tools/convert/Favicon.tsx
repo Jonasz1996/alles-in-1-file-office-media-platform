@@ -4,6 +4,7 @@
 
 import { type JSX, useId, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
+import { whenFree } from "../busy";
 import { errorText, fmt, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
@@ -45,7 +46,7 @@ export function Favicon(): JSX.Element {
     form.append("opts", JSON.stringify({ fit, background, name: name.trim() }));
     form.append("save", save ? "true" : "false");
     try {
-      const res = await api.rawRequest("/api/v1/tools/convert/favicon", { method: "POST", body: form });
+      const res = await whenFree(() => api.rawRequest("/api/v1/tools/convert/favicon", { method: "POST", body: form }));
       if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => null));
       if (save) {
         setSaved((await res.json()) as FileNode);

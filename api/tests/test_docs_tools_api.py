@@ -43,3 +43,22 @@ def test_elke_pdf_bewerking_staat_in_de_tabel():
     text = DOC.read_text(encoding="utf-8")
     missing = [op for op in (*OPS, "info", "inspect", "thumbs") if f"| `{op}` |" not in text]
     assert not missing, f"niet in de tabel van docs/tools-api.md: {missing}"
+
+
+def test_elke_optie_van_omzetten_staat_in_de_docs():
+    """Elke optie die de omzetter leest (convert en wat het aanroept) staat bij "Opties bij
+    omzetten" in docs/tools-api.md (backlog-tools punt 119)."""
+    import inspect
+    import re
+
+    from app.convert import work
+
+    parts = (work.convert, work._adjust, work._blur)
+    keys = set()
+    for fn in parts:
+        keys |= set(re.findall(r'opts(?:\.get\(|\[)"([a-z_]+)"', inspect.getsource(fn)))
+    assert {"format", "blur", "transparent", "auto"} <= keys
+    text = DOC.read_text(encoding="utf-8")
+    section = text.split("## Opties bij omzetten", 1)[1].split("\n## ", 1)[0]
+    missing = sorted(k for k in keys if f"`{k}" not in section)
+    assert not missing, f"niet bij Opties bij omzetten in docs/tools-api.md: {missing}"

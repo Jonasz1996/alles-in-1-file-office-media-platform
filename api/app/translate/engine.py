@@ -31,6 +31,26 @@ TIMEOUT = httpx.Timeout(120.0, connect=10.0)
 BATCH_CHARS = 4000
 
 
+class Stats:
+    """Tellers voor /metrics (backlog-tools punt 118): verzoeken en tekens per soort (text of
+    file), mislukt per soort en foutcode. Alleen in dit proces, sinds de start."""
+
+    def __init__(self) -> None:
+        self.requests: dict[str, int] = {}
+        self.chars: dict[str, int] = {}
+        self.failed: dict[tuple[str, str], int] = {}
+
+    def ok(self, kind: str, chars: int) -> None:
+        self.requests[kind] = self.requests.get(kind, 0) + 1
+        self.chars[kind] = self.chars.get(kind, 0) + chars
+
+    def fail(self, kind: str, code: str) -> None:
+        self.failed[(kind, code)] = self.failed.get((kind, code), 0) + 1
+
+
+STATS = Stats()
+
+
 class EngineError(Exception):
     """De motor is niet ingesteld, niet bereikbaar of gaf een fout."""
 

@@ -55,13 +55,15 @@ CONVERT_KEYS = [
     "invert",
     "blur",
     "pixelate",
+    "auto",
+    "transparent",
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],
     "split": ["mode", "spec", "n", "level"],
     "stamp": ["kind", "text", "position", "size", "opacity", "start"],
     "to_images": ["format", "dpi", "spec"],
-    "compress": ["dpi", "quality"],
+    "compress": ["dpi", "quality", "gray"],
     "crop": ["top", "right", "bottom", "left", "spec"],
     "nup": ["n", "size"],
     "redact": ["find", "boxes", "dpi"],

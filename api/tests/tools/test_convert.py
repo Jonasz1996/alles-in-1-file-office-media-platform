@@ -177,6 +177,16 @@ async def test_foto_informatie(client, admin):
     assert body["exif"]["Make"] == "Canon"
     assert body["exif"]["DateTimeOriginal"] == "2026:11:30 10:00:00"
     assert body["place"] == {"lat": -33.867778, "lon": 151.21}
+    assert body["bits"] == 8 and body["alpha"] is False  # punt 120
+
+    buf = io.BytesIO()
+    Image.new("LA", (4, 4)).save(buf, "PNG")
+    r = await client.post(
+        "/api/v1/tools/convert/info",
+        files={"file": ("grijs.png", buf.getvalue(), "image/png")},
+        headers=jonas,
+    )
+    assert (r.json()["bits"], r.json()["alpha"]) == (8, True)
 
     r = await client.post(
         "/api/v1/tools/convert/info",
@@ -716,3 +726,40 @@ def test_animatie_achteruit_en_heen_en_terug(tmp_path):
     assert order("bounce") == [0, 1, 2, 1]
     with pytest.raises(ValueError):
         work.animate(paths, tmp_path, {"direction": "zijwaarts"})
+
+
+def test_een_kleur_doorzichtig(tmp_path):
+    """Wit wordt doorzichtig, ook bijna-wit binnen de marge; de rest blijft (punt 115)."""
+    src = tmp_path / "in.png"
+    img = Image.new("RGB", (40, 20), (255, 255, 255))
+    img.paste((250, 250, 248), (10, 0, 20, 20))
+    img.paste((200, 30, 30), (20, 0, 40, 20))
+    img.save(src)
+    path, _ = work.convert(
+        src, tmp_path, {"format": "png", "transparent": {"color": "#ffffff", "tolerance": 5}}
+    )
+    out = Image.open(path).convert("RGBA")
+    assert out.getpixel((2, 5))[3] == 0  # wit
+    assert out.getpixel((15, 5))[3] == 0  # bijna wit, binnen 5%
+    assert out.getpixel((30, 5)) == (200, 30, 30, 255)  # rood blijft
+
+    path, _ = work.convert(
+        src, tmp_path, {"format": "png", "transparent": {"color": "#ffffff", "tolerance": 0}}
+    )
+    out = Image.open(path).convert("RGBA")
+    assert out.getpixel((2, 5))[3] == 0 and out.getpixel((15, 5))[3] == 255  # precies
+
+    for bad in ({"tolerance": 101}, {"tolerance": -1}, "wit"):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"format": "png", "transparent": bad})
+
+
+def test_automatisch_verbeteren(tmp_path):
+    """Een flets beeld (grijs 100 tot 150) wordt opgerekt tot (bijna) zwart en wit (punt 116)."""
+    src = tmp_path / "in.png"
+    img = Image.new("RGB", (100, 10), (100, 100, 100))
+    img.paste((150, 150, 150), (50, 0, 100, 10))
+    img.save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "auto": True})
+    out = Image.open(path).convert("L")
+    assert out.getpixel((10, 5)) < 10 and out.getpixel((90, 5)) > 245

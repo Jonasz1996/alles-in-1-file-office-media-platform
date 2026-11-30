@@ -4,6 +4,7 @@
 
 import { type JSX, useEffect, useMemo, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
+import { whenFree } from "../busy";
 import { errorText, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
@@ -49,6 +50,10 @@ interface Opts {
   /** Kader in % van de korte kant (0 = geen) */
   borderSize: number;
   borderColor: string;
+  auto: boolean;
+  transpOn: boolean;
+  transpColor: string;
+  transpTol: number;
   /** Rond bijsnijden (profielfoto) */
   round: boolean;
   /** De opnamedatum verschuiven (de camera stond verkeerd) */
@@ -61,7 +66,7 @@ interface Opts {
   logoOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
 
 /** Eigen voorinstellingen: wat afwijkt van START, zonder het bijsnijvak (dat hoort bij één foto). */
 export function presetOpts(o: Opts): Partial<Opts> {
@@ -111,6 +116,7 @@ function payload(o: Opts, logo = false): string {
   const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
   if (o.fit) out.size = { w: o.w, h: o.h, fit: o.fit };
   else if (o.max_side > 0) out.max_side = o.max_side;
+  if (o.auto) out.auto = true;
   if (o.gray) out.gray = true;
   if (o.sepia) out.sepia = true;
   if (o.invert) out.invert = true;
@@ -118,6 +124,7 @@ function payload(o: Opts, logo = false): string {
   if (o.pixelate) out.pixelate = o.pixelate;
   if (o.markText.trim()) out.mark = { text: o.markText.trim(), position: o.markPos, size: o.markSize, opacity: o.markOpacity };
   if (o.borderSize > 0) out.border = { size: o.borderSize, color: o.borderColor };
+  if (o.transpOn) out.transparent = { color: o.transpColor, tolerance: o.transpTol };
   if (o.round) out.round = true;
   if (logo) out.logo = { position: o.logoPos, size: o.logoSize, opacity: o.logoOpacity };
   const shift = shiftMinutes(o);
@@ -208,7 +215,7 @@ export function ImageConvert(): JSX.Element {
       form.append("mode", it.id ? mode : "download");
       let next: Item;
       try {
-        const res = await api.rawRequest("/api/v1/tools/convert/image", { method: "POST", body: form });
+        const res = await whenFree(() => api.rawRequest("/api/v1/tools/convert/image", { method: "POST", body: form }));
         if (!res.ok) {
           next = { ...it, state: "error", error: errorText(errorFromBody(res.status, await res.json().catch(() => null))) };
         } else if (it.id) {
@@ -384,6 +391,7 @@ export function ImageConvert(): JSX.Element {
           </fieldset>
         )}
         <Row>
+          <Check label={t("tools.convert.auto")} checked={o.auto} onChange={(v) => set({ auto: v })} />
           <Check label={t("tools.convert.gray")} checked={o.gray} onChange={(v) => set({ gray: v })} />
           <Check label={t("tools.convert.sepia")} checked={o.sepia} onChange={(v) => set({ sepia: v })} />
           <Check label={t("tools.convert.invert")} checked={o.invert} onChange={(v) => set({ invert: v })} />
@@ -436,6 +444,19 @@ export function ImageConvert(): JSX.Element {
             <NumberInput label={t("tools.convert.logoOpacity")} value={o.logoOpacity} min={5} max={100} onChange={(v) => set({ logoOpacity: v })} />
           </Row>
         )}
+        <Row>
+          <Check label={t("tools.convert.transparent")} checked={o.transpOn} onChange={(v) => set({ transpOn: v })} />
+          {o.transpOn && (
+            <>
+              <label className="tools-pick">
+                {t("tools.convert.transparentColor")}
+                <input type="color" value={o.transpColor} onChange={(e) => set({ transpColor: e.target.value })} />
+              </label>
+              <NumberInput label={t("tools.convert.transparentTol")} value={o.transpTol} min={0} max={100} onChange={(v) => set({ transpTol: v })} />
+            </>
+          )}
+        </Row>
+        {o.transpOn && ["jpg", "bmp", "pdf"].includes(o.format) && <p className="muted">{t("tools.convert.transparentHint")}</p>}
         <Row>
           <NumberInput label={t("tools.convert.borderSize")} value={o.borderSize} min={0} max={25} onChange={(v) => set({ borderSize: v })} />
           {o.borderSize > 0 && (

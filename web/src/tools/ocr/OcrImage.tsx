@@ -4,6 +4,7 @@
 
 import { type JSX, useState } from "react";
 import { api, errorFromBody } from "../../api";
+import { whenFree } from "../busy";
 import { errorText, fmt, t } from "../../i18n";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
@@ -27,7 +28,7 @@ export function OcrImage(): JSX.Element {
     if (file) form.append("file", file);
     else form.append("id", id);
     try {
-      const res = await api.rawRequest("/api/v1/tools/ocr", { method: "POST", body: form });
+      const res = await whenFree(() => api.rawRequest("/api/v1/tools/ocr", { method: "POST", body: form }));
       const body = (await res.json()) as { text?: string };
       if (!res.ok) throw errorFromBody(res.status, body);
       setText(body.text ?? "");

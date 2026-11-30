@@ -659,3 +659,26 @@ def test_bereik_vult_het_geheugen_niet():
         with pytest.raises(work.Fail):
             work.parse_spec(spec, 2000)
         assert time.monotonic() - started < 1
+
+
+def test_kleiner_in_grijs(tmp_path):
+    """Grijs (punt 117): de pagina's worden grijs en het bestand kleiner dan in kleur."""
+    import random
+
+    rnd = random.Random(117)
+    img = Image.new("RGB", (600, 800))
+    img.putdata(
+        [(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(600 * 800)]
+    )
+    photo = tmp_path / "foto.png"
+    img.save(photo)
+    src = run("images", [photo], tmp_path, size="fit")["files"][0]["path"]
+    color = run("compress", [src], tmp_path, dpi=100, quality=70)["files"][0]["path"]
+    color_size = Path(color).stat().st_size
+    gray = run("compress", [src], tmp_path, dpi=100, quality=70, gray=True)["files"][0]["path"]
+    assert Path(gray).stat().st_size < color_size
+    doc = pdfium.PdfDocument(gray)
+    page = doc[0].render(scale=0.2).to_pil().convert("RGB")
+    r, g, b = page.getpixel((page.width // 2, page.height // 2))
+    assert abs(r - g) < 4 and abs(g - b) < 4
+    doc.close()

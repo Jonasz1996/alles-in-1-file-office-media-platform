@@ -127,6 +127,10 @@ def _crop_box(size: tuple[int, int], crop, aspect) -> tuple[int, int, int, int] 
 def _adjust(img, opts: dict):
     from PIL import ImageEnhance, ImageOps
 
+    # Automatisch verbeteren: per kleur het bereik oprekken (1% aan beide kanten mag wegvallen);
+    # zo gaan een flets contrast en een kleurzweem samen weg (backlog-tools punt 116)
+    if opts.get("auto"):
+        img = _keep_alpha(img, lambda rgb: ImageOps.autocontrast(rgb, cutoff=AUTO_CUTOFF))
     for key in ("brightness", "contrast", "sharpness"):
         if key not in opts or opts[key] in (None, ""):
             continue
@@ -182,6 +186,31 @@ def _blur(img, opts: dict):
         img = img.resize(small, Image.Resampling.BOX).resize(img.size, Image.Resampling.NEAREST)
     if blur:
         img = img.filter(ImageFilter.GaussianBlur(max(0.5, short * blur / 100)))
+    return img
+
+
+AUTO_CUTOFF = 1
+
+
+def _transparent(img, spec):
+    """Eén kleur doorzichtig (een witte achtergrond weg, backlog-tools punt 115): color #rrggbb,
+    tolerance 0 tot 100 (% verschil per kleurkanaal dat nog meetelt). Alleen PNG, WebP, AVIF en
+    GIF houden het; JPG krijgt weer wit."""
+    from PIL import Image, ImageChops
+
+    if not isinstance(spec, dict):
+        raise ValueError("doorzichtig")
+    tolerance = float(spec.get("tolerance") or 0)
+    if not 0 <= tolerance <= 100:
+        raise ValueError("doorzichtig")
+    rgb = _hex_color(spec.get("color"), "#ffffff")
+    img = img.convert("RGBA")
+    diff = ImageChops.difference(img.convert("RGB"), Image.new("RGB", img.size, rgb))
+    r, g, b = diff.split()
+    furthest = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    limit = round(tolerance * 255 / 100)
+    keep = furthest.point(lambda v: 0 if v <= limit else 255)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), keep))
     return img
 
 
@@ -470,6 +499,10 @@ def convert(
     # Bewerken: zwart-wit en helderheid, contrast, scherpte in procenten (100 = zoals het is)
     img = _adjust(img, opts)
 
+    # Een kleur doorzichtig (na de kleuren, zodat zwart-wit en dergelijke al meetellen)
+    if opts.get("transparent"):
+        img = _transparent(img, opts["transparent"])
+
     # Rond (profielfoto): het midden als vierkant, buiten de cirkel doorzichtig (of wit bij JPG)
     if opts.get("round"):
         img = _round(img)
@@ -606,6 +639,17 @@ def _degrees(dms, ref) -> float | None:
     return round(-value if str(ref).upper() in ("S", "W") else value, 6)
 
 
+def _bits(mode: str) -> int:
+    """Bits per kanaal bij een Pillow-modus (1, 8, 16 of 32)."""
+    if mode == "1":
+        return 1
+    if mode.startswith("I;16"):
+        return 16
+    if mode in ("I", "F"):
+        return 32
+    return 8
+
+
 def info(source: Path, max_pixels: int = 100_000_000) -> dict:
     """Wat er in een afbeelding staat, zonder de pixels te decoderen: formaat, maat en de EXIF
     (ook de Exif- en GPS-IFD), met de plek als graden."""
@@ -648,6 +692,9 @@ def info(source: Path, max_pixels: int = 100_000_000) -> dict:
         "mode": img.mode,
         "frames": int(getattr(img, "n_frames", 1) or 1),
         "icc": bool(img.info.get("icc_profile")),
+        # Kleurdiepte per kanaal en doorzichtigheid (punt 120), zonder de pixels te lezen
+        "bits": _bits(img.mode),
+        "alpha": "A" in img.getbands() or "transparency" in img.info,
         "exif": tags,
         "gps": gps,
         "place": place,

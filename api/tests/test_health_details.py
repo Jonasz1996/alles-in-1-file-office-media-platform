@@ -131,3 +131,24 @@ async def test_metrics_mislukte_tools(client, settings, monkeypatch, admin):
     assert r.text.count("# TYPE platform_tools_errors_total counter") == 1
     assert 'platform_tools_errors_total{kind="pdf",code="pdf_unreadable"} 1' in r.text
     assert 'platform_tools_errors_total{kind="other",code="crash"} 1' in r.text
+
+
+async def test_metrics_vertalen(client, settings, monkeypatch):
+    """Vertalen in /metrics (backlog-tools punt 118): per soort, en fouten per code."""
+    from app.translate import engine
+
+    settings.health_token = "test-gezondheid"
+    stats = engine.Stats()
+    monkeypatch.setattr(engine, "STATS", stats)
+    stats.ok("text", 120)
+    stats.ok("text", 30)
+    stats.ok("file", 900)
+    stats.fail("file", "translate_unreachable")
+    r = await client.get("/metrics", headers=TOKEN)
+    assert 'platform_tools_translate_total{kind="text"} 2' in r.text
+    assert 'platform_tools_translate_chars_total{kind="text"} 150' in r.text
+    assert 'platform_tools_translate_chars_total{kind="file"} 900' in r.text
+    assert (
+        'platform_tools_translate_errors_total{kind="file",code="translate_unreachable"} 1'
+        in r.text
+    )

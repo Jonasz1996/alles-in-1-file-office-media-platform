@@ -190,3 +190,20 @@ Op branch `-ronde11`, één bundel-PR.
 | 111 | e2e: vervagen en herhaald watermerk | tests | #188 | klaar: `test_vervagen_en_herhaald_watermerk` (tekst in alle vier de kwarten) |
 | 112 | Handleiding bijwerken voor ronde 11 | docs | #188 | klaar: vervagen, herhaald watermerk en animatie heen en terug in "Handig om te weten" |
 | 113 | Opnieuw proberen bij 429 deed niets: `api.rawRequest` gooit bij 429 een fout, de lussen keken naar `res.status` | bug | #188 | klaar: `whenFree()` in `web/src/tools/busy.ts` (met test), gebruikt door downloaden, aantal pagina's, paginavoorbeelden en het weglakvoorbeeld. Vond de e2e-test van 110: de download gaf soms "Even te druk" |
+
+### Ronde 12 (30-11 nacht, toen ronde 11 klaar was)
+
+Op branch `-ronde12`, één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 114 | Ook omzetten, collage, animatie, favicon, foto-informatie en OCR wachten even bij 429 | UX | #?? | klaar: `whenFree()` ook rond omzetten, collage, animatie, favicon, foto-informatie en OCR |
+| 115 | Foto's: één kleur doorzichtig maken (witte achtergrond weg), met marge | feature | #?? | klaar: `transparent {color, tolerance}` (`_transparent`, na de kleuren); keuze met kleur en marge bij Afbeeldingen omzetten, met een tip bij JPG; test |
+| 116 | Foto's: automatisch verbeteren (contrast en kleurzweem) | feature | #?? | klaar: `auto` (Pillow autocontrast per kanaal, 1% eraf), vinkje Automatisch verbeteren; test |
+| 117 | PDF kleiner maken: ook in grijstinten (nog kleiner, voor scans) | feature | #?? | klaar: `gray` bij `compress` (pagina's als grijs JPEG), vinkje bij PDF kleiner maken; test (kleiner dan in kleur) |
+| 118 | /metrics: vertalen (verzoeken, tekens, fouten per code) | ClusterForge | #?? | klaar: `platform_tools_translate_total{kind}`, `..._chars_total{kind}`, `..._errors_total{kind,code}` (`engine.STATS`); runbook gezondheid; tests |
+| 119 | docs/tools-api.md: elke optie van convert/image genoemd, met test | docs | #?? | klaar: `test_elke_optie_van_omzetten_staat_in_de_docs` (leest de opts uit `convert`, `_adjust` en `_blur`) |
+| 120 | Foto-informatie: kleurdiepte en of er doorzichtigheid in zit | feature | #?? | klaar: `bits` en `alpha` in convert/info (zonder pixels te lezen), regel Kleurdiepte; test |
+| 121 | e2e: twee zware tools tegelijk (de tweede wacht en lukt) | tests | #?? | klaar: `test_te_druk_wacht_en_probeert_opnieuw` (de eerste aanvraag krijgt 429 via `page.route`; bij PDF en omzetten komt de download zonder foutmelding) |
+| 122 | e2e: doorzichtige kleur en automatisch verbeteren | tests | #?? | klaar: `test_doorzichtige_kleur_en_automatisch_verbeteren` |
+| 123 | Handleiding bijwerken voor ronde 12 | docs | #?? | klaar: doorzichtige kleur, automatisch verbeteren, PDF in grijstinten, kleurdiepte en minder "Even te druk" in "Handig om te weten" |

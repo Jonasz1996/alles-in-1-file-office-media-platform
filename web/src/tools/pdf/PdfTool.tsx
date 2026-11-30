@@ -127,7 +127,7 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
     case "rotate":
       return Object.keys(o.turns).length ? { op, opts: { pages: o.turns } } : { op, opts: { angle: o.angle, spec: o.spec } };
     case "compress":
-      return { op, opts: { dpi: o.dpi, quality: o.quality } };
+      return { op, opts: { dpi: o.dpi, quality: o.quality, ...(o.gray ? { gray: true } : {}) } };
     case "images":
       return { op, opts: { size: o.paper, margin: o.margin, landscape: o.landscape } };
     case "to_images":
@@ -197,6 +197,8 @@ interface Opts {
   /** Samenvoegen: dubbelzijdig gescand, om en om (achterkanten eventueel omgekeerd) */
   interleave: boolean;
   reverseBacks: boolean;
+  /** PDF kleiner maken in grijstinten */
+  gray: boolean;
   /** Lege pagina's invoegen: zoveel na elke gekozen pagina */
   count: number;
 }
@@ -213,6 +215,7 @@ function defaults(op: PdfOp): Opts {
     paper: "a4",
     margin: 10,
     landscape: false,
+    gray: false,
     format: "png",
     text: op === "numbers" ? "{n} / {total}" : op === "watermark" ? t("tools.pdf.watermarkDefault") : "",
     position: op === "watermark" ? "center" : op === "add_image" || op === "sign" ? "bottom-right" : "bottom-center",
@@ -718,6 +721,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
                   set({ dpi, quality });
                 }}
               />
+              <Check label={t("tools.pdf.compressGray")} checked={o.gray} onChange={(v) => set({ gray: v })} />
             </Row>
             <p className="muted">{t("tools.pdf.compressNote")}</p>
           </>
