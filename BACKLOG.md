@@ -7,9 +7,20 @@ afspelen, client-apps, zoek-perf/belasting/OpenAPI, ClusterForge-template) staat
 
 Status: `open`, `bezig`, `PR #n` (klaar, wacht op test/merge), `gemerged`.
 
+## Ideeën van Jonas (30-11) — gaan voor
+
+| # | Idee | Stand | Status |
+|---|------|-------|--------|
+| J1 | Verder kijken waar je gebleven was, over alle toestellen heen | **Al gebouwd** (fase 5 M7 + fase 11): de voortgang staat op de server per profiel (`/api/v1/media/progress`), rij "Verder kijken" op /media, en de Android-app stuurt ook offline voortgang door (PR #24). Geen nieuwe PR. | overgeslagen |
+| J2 | Profielen per gebruiker met kindermodus | **Al gebouwd** (fase 11 stap 7): profielen met pincode en kinderslot (leeftijdsgrens), `/api/v1/media/profiles`, beheerder zet een grens per account. Geen nieuwe PR. | overgeslagen |
+| J3 | Automatische ondertitels lokaal met Whisper, op de RTX 3060 Ti binnen het GPU-venster (:20-:35) | **Nieuw.** Zelfde opzet als de upscaler: een eigen worker op jbogaertmedia2 vraagt werk alleen binnen het venster, draait Whisper op de GPU en zet een `.srt` naast de video. Instellen op /beheer → Media; knop "Ondertitels maken" bij een film of aflevering. | bezig |
+| J4 | Fotobibliotheek met gezichts- en objectherkenning (Immich vervangen) | **Grotendeels gebouwd** (fase 6): foto's, tijdlijn, kaart, albums, gezichten/personen en zoeken op beeld (SigLIP), plus automatisch uploaden van de camera in de Android-app. Staat in het cluster nog uit (container analyse). Wat nog ontbreekt t.o.v. Immich: automatische labels per foto (objecten zoals "hond", "strand") om op te bladeren. Wordt een eigen PR na J3. | open |
+
+## Werklijst
+
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
-| 1 | security, feature | **Inloggen via Authentik (OIDC/SSO).** Eigen OIDC-client (authorization code + PKCE, ID-token via JWKS met pyjwt, geen nieuwe bibliotheek). Knop op de inlogpagina, koppelen aan een bestaand account op e-mail, optioneel nieuwe accounts aanmaken, Authentik-groep → beheerder. Instellen op /beheer → Beveiliging. Werkt alleen als het aan staat; single-node zonder Authentik blijft gelijk. | bezig |
+| 1 | security, feature | **Inloggen via Authentik (OIDC/SSO).** Eigen OIDC-client (authorization code + PKCE, ID-token via JWKS met pyjwt, geen nieuwe bibliotheek). Knop op de inlogpagina, koppelen aan een bestaand account op e-mail, optioneel nieuwe accounts aanmaken, Authentik-groep → beheerder. Instellen op /beheer → Beveiliging. Werkt alleen als het aan staat; single-node zonder Authentik blijft gelijk. | open |
 | 2 | security | **Beveiligingslog.** Aanmeldingen (wachtwoord, SSO), mislukte pogingen, 2FA en wachtwoord gewijzigd, beheeracties op accounts, gedeelde links; tonen op /beheer → Beveiliging met filter, bewaartermijn instelbaar. | open |
 | 3 | security | **Wachtwoord raden over veel IP's afremmen.** Inloggen heeft nu alleen een limiet per IP; er komt een teller per account (zoals bij de 2FA-codes) met oplopende wachttijd, zonder te verraden of een account bestaat. | open |
 | 4 | integratie | **ClusterForge-integratie: gezondheid met details.** `GET /health/details` (met een token uit de .env) met database, opslag (mount schrijfbaar), worker, schijfruimte, versie en migratiestand, zodat de ClusterForge-check en -UI de echte toestand van de app zien in plaats van alleen "poort open". | open |
