@@ -89,6 +89,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.7** — Bandbreedte beperken: in het venster een grens in KB/s voor uploaden en
+  downloaden (0 = geen grens), voor een trage verbinding.
 - **0.2.6** — Een melding van het systeem als de synchronisatie een conflict vindt, met de
   naam van het bestand (beide versies blijven bewaard).
 - **0.2.5** — Synchronisatie pauzeren met een vinkje in het systeemvak (bv. op een trage

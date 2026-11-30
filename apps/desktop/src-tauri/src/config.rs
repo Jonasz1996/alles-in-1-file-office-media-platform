@@ -23,6 +23,9 @@ pub struct Config {
     /// Synchroniseren gepauzeerd (0.2.5, systeemvak): geen rondes tot het weer aan staat
     #[serde(default)]
     pub paused: bool,
+    /// Hooguit zoveel KB/s per richting (0.2.7); 0: geen grens
+    #[serde(default)]
+    pub limit_kbps: u64,
 }
 
 fn default_interval() -> u64 {

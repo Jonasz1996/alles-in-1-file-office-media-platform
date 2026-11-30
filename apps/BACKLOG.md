@@ -14,11 +14,9 @@ Zesde ronde (30-11), op volgorde van prioriteit:
    pincode van het toestel bij het openen (BiometricPrompt), en geen inhoud in "Recente apps".
 3. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
    map op het platform synchroniseren.
-4. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
-   instellingen, voor trage verbindingen.
-5. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
+4. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
     zijn, welke versie en wanneer ze opgehaald zijn, per node.
-6. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+5. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -88,3 +86,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.41: muziek in Android Auto (branch `claude/project-thread-krh9f8-auto`)
 - Tests: desktop (overslaan, conflictnaam, zelfde bestand, tooltip), clippy zonder waarschuwing (branch `claude/project-thread-krh9f8-rusttests`)
 - Handleiding voor gebruikers: `docs/handleiding-apps.md` (branch `claude/project-thread-krh9f8-handleiding`)
+- Desktop 0.2.7: bandbreedte beperken (branch `claude/project-thread-krh9f8-bandbreedte`)

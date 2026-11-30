@@ -69,6 +69,7 @@ installeer het installatiebestand uit de release `clients`.
 | 59 | uploads | Android 0.2.40 | uploads met voortgang |
 | 60 | auto | Android 0.2.41 | muziek in Android Auto |
 | 61 | rusttests | — | meer tests voor de desktop-app |
+| 62 | bandbreedte | desktop 0.2.7 | grens voor uploaden en downloaden |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -86,7 +87,7 @@ documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54, 61) vragen niets: groen in 
 | D. Bibliotheek en zoeken | 9, 17, 33, 36, 41, 51 | APK van `…-zoekalles` | zoeken, sorteren, posters, TalkBack, live tv |
 | E. Bestanden | 45, 48, 49 | APK van `…-fotos` | delen, beheren, foto's |
 | F. Toestel | 16, 18, 23 | dezelfde APK, ook op de tv | Android TV, back-up, snelkoppelingen |
-| G. Desktop | 8, 24, 34, 42, 53 | desktop 0.2.6 | autostart, tooltip, pauze, conflicten |
+| G. Desktop | 8, 24, 34, 42, 53, 62 | desktop 0.2.7 | autostart, tooltip, pauze, conflicten |
 | H. Inloggen via Authentik | 37–38, 52 | eerst #46, `…-sso-server`, `…-sso-cluster` op het platform | Android en desktop, ook met een failover |
 | I. Tv en cluster | 55, 56 | webOS 1.0.1, cluster | update-melding, `/apps` na een failover |
 
@@ -303,3 +304,7 @@ vanuit Galerij en meteen Bestanden openen: ook die staat in de lijst tot hij kla
 die niet uit de Play Store komt, moet eerst toegestaan worden: Android Auto → Instellingen → versie
 10× tikken → ontwikkelaar → "Onbekende bronnen". (2) Muziek-icoon "Platform": bibliotheken → album →
 nummer speelt. (3) Zonder verbinding: alleen "Offline" met de offline albums.
+
+**62. bandbreedte.** (Desktop 0.2.7.) (1) Venster → "Hooguit zoveel KB/s" op 500. (2) Een bestand
+van 50 MB in de map zetten: de upload duurt ongeveer 100 s (taakbeheer: ~0,5 MB/s). (3) Terug op 0:
+weer op volle snelheid.

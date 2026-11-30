@@ -7,7 +7,7 @@ use futures_util::StreamExt;
 use reqwest::{Body, Client, Method, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 
@@ -415,11 +415,25 @@ impl Api {
             path.push_str(&format!("&mtime={m}"));
         }
         let file = file.to_owned();
+        let limit = config::load().limit_kbps * 1024;
         // De body wordt per poging opnieuw geopend (een stream kan maar één keer)
         let open = || -> Option<Body> {
             let f = std::fs::File::open(&file).ok()?;
             let stream = tokio_util::io::ReaderStream::new(tokio::fs::File::from_std(f));
-            Some(Body::wrap_stream(stream))
+            if limit == 0 {
+                return Some(Body::wrap_stream(stream));
+            }
+            // Met een grens (0.2.7): na elk stuk even wachten als het te snel gaat
+            let paced = futures_util::stream::unfold(
+                (stream, Instant::now(), 0u64),
+                move |(mut stream, start, sent)| async move {
+                    let chunk = stream.next().await?;
+                    let sent = sent + chunk.as_ref().map(|c| c.len() as u64).unwrap_or(0);
+                    tokio::time::sleep(pace(sent, start.elapsed(), limit)).await;
+                    Some((chunk, (stream, start, sent)))
+                },
+            );
+            Some(Body::wrap_stream(paced))
         };
         Ok(self.call(Method::PUT, &path, open).await?.json().await?)
     }
@@ -443,8 +457,16 @@ impl Api {
         ));
         let mut out = tokio::fs::File::create(&tmp).await?;
         let mut stream = res.bytes_stream();
+        let limit = config::load().limit_kbps * 1024;
+        let start = Instant::now();
+        let mut got = 0u64;
         while let Some(chunk) = stream.next().await {
-            out.write_all(&chunk?).await?;
+            let chunk = chunk?;
+            got += chunk.len() as u64;
+            out.write_all(&chunk).await?;
+            if limit > 0 {
+                tokio::time::sleep(pace(got, start.elapsed(), limit)).await;
+            }
         }
         out.flush().await?;
         drop(out);
@@ -460,9 +482,30 @@ impl Api {
     }
 }
 
+/// Hoe lang wachten zodat `bytes` na `elapsed` niet sneller ging dan `limit` bytes/s (0.2.7).
+/// Puur: getest hieronder. Zonder grens (0) nooit.
+pub fn pace(bytes: u64, elapsed: Duration, limit: u64) -> Duration {
+    if limit == 0 {
+        return Duration::ZERO;
+    }
+    let should = Duration::from_secs_f64(bytes as f64 / limit as f64);
+    should.saturating_sub(elapsed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tempo_met_een_grens() {
+        let s = Duration::from_secs;
+        assert_eq!(pace(1_000_000, s(0), 0), Duration::ZERO);
+        // 1 MB aan 100 KB/s duurt 10 s: na 4 s nog 6 s wachten
+        let w = pace(1_024_000, s(4), 102_400);
+        assert!((w.as_secs_f64() - 6.0).abs() < 0.001, "{w:?}");
+        // Al trager dan de grens: niet wachten
+        assert_eq!(pace(100, s(10), 102_400), Duration::ZERO);
+    }
 
     // De JSON komt van de modellen van de server (apps/android/tools/contract_fixtures.py);
     // api/tests/test_app_contract.py controleert dat de server ze nog zo geeft

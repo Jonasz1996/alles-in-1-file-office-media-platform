@@ -55,6 +55,7 @@ struct Status {
     current: String,
     counts: Option<sync::Counts>,
     paused: bool,
+    limit_kbps: u64,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -67,6 +68,7 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
     Ok(Status {
         logged_in: cfg.refresh_token.is_some(),
         paused: cfg.paused,
+        limit_kbps: cfg.limit_kbps,
         server: cfg.server,
         user: cfg.user,
         folder: cfg.folder.map(|p| p.display().to_string()),
@@ -186,6 +188,14 @@ async fn set_interval(minutes: u64) -> Result<(), String> {
     let mut cfg = config::load();
     cfg.interval_min = minutes.clamp(1, 1440);
     config::save(&cfg).map_err(err)
+}
+
+/// De grens voor uploaden en downloaden in KB/s (0.2.7); 0: geen grens.
+#[tauri::command]
+async fn set_limit(kbps: u64) -> Result<(), String> {
+    config::update(|cfg| cfg.limit_kbps = kbps.min(1_000_000))
+        .map(|_| ())
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -451,6 +461,7 @@ fn main() {
             choose_folder,
             clear_folder,
             set_interval,
+            set_limit,
             sync_now,
             open_platform,
             check_update,

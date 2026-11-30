@@ -54,6 +54,7 @@
       <button id="now">Nu synchroniseren</button>
     </div>
     <label>Elke zoveel minuten (en meteen na een wijziging)<input id="interval" type="number" min="1" max="1440"></label>
+    <label>Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)<input id="limit" type="number" min="0" max="1000000"></label>
     <p class="muted" id="state"></p>
     <p class="error" id="sync-error" hidden></p>
     <div class="row"><button id="logout">Uitloggen</button></div>
@@ -84,6 +85,7 @@ async function refresh() {
   $("folder").textContent = s.folder || "geen";
   $("unpick").hidden = !s.folder;
   if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
+  if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
   let state = s.running ? `Bezig: ${s.current || "…"}` :
     s.last_run ? `Laatst: ${new Date(s.last_run * 1000).toLocaleString()}` : "Nog niet gesynchroniseerd";
   if (s.counts && !s.running) {
@@ -129,6 +131,7 @@ $("pick").onclick = async () => { await invoke("choose_folder"); await refresh()
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };
 $("now").onclick = async () => { await invoke("sync_now"); setTimeout(refresh, 500); };
 $("interval").onchange = async () => { await invoke("set_interval", { minutes: Number($("interval").value) || 15 }); };
+$("limit").onchange = async () => { await invoke("set_limit", { kbps: Math.max(0, Number($("limit").value) || 0) }); };
 $("logout").onclick = async () => { await invoke("logout"); await refresh(); };
 $("open").onclick = () => invoke("open_platform");
 invoke("app_version").then((v) => { $("version").textContent = `Versie ${v}`; });
