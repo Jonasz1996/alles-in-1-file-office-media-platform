@@ -349,6 +349,25 @@ def test_paginavoorbeelden(context_as, user_factory):
     assert len(pdfium.PdfDocument(dl.value.path())) == 2
 
 
+def test_streepjescode(context_as, user_factory):
+    """Code 128 staat meteen in beeld; EAN-13 vult het controlecijfer aan en weigert een fout."""
+    user = user_factory(name="Tools Streep")
+    page = context_as(user).new_page()
+    page.goto("/tools/barcode")
+    img = page.get_by_role("img", name="Streepjescode")
+    expect(img).to_be_visible()
+    page.get_by_label("Soort").select_option("ean13")
+    field = page.get_by_label("12 of 13 cijfers")
+    expect(field).to_have_value("400638133393")
+    src = img.get_attribute("src") or ""
+    assert "4006381333931" in src.replace("%20", " ")
+    field.fill("4006381333932")
+    expect(page.get_by_role("alert")).to_have_text(
+        "Het laatste cijfer klopt niet als controlecijfer."
+    )
+    expect(img).to_have_count(0)
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 

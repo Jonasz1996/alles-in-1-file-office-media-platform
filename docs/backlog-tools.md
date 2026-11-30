@@ -95,7 +95,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 58 | Collage: volgorde wijzigen en een afbeelding weghalen | UX | #?? | klaar: lijst met pijltjes en weghalen, ook gemengd (computer en Bestanden) via `opts.order`; e2e uitgebreid |
 | 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | #?? | klaar: vier getallen en "Vak toevoegen", met e2e |
 | 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | #?? | klaar: nieuwe JSON-bewerking `thumbs` (tot 300 pagina's), klikken zet het nummer in het bereik; ook bij weghalen; met e2e |
-| 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | | |
+| 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | #?? | klaar: `test_streepjescode` |
 | 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | | |
 
 ## Wat Jonas zelf moet doen (gebundeld)
