@@ -349,6 +349,22 @@ def test_animatie(tmp_path):
         work.animate(paths[:1], tmp_path, {})
 
 
+def test_animatie_pixelgrens(tmp_path, monkeypatch):
+    """Alle beelden samen boven ANIMATE_MAX_PIXELS: convert_too_big, en geen bestand."""
+    paths = []
+    for n in range(3):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", (100, 100), "red").save(p)
+        paths.append(p)
+    monkeypatch.setattr(work, "ANIMATE_MAX_PIXELS", 100 * 100 * 3 - 1)
+    with pytest.raises(work.Fail) as fail:
+        work.animate(paths, tmp_path, {"size": 100})
+    assert fail.value.args[0] == "convert_too_big"
+    assert not (tmp_path / "animatie.gif").exists()
+    monkeypatch.setattr(work, "ANIMATE_MAX_PIXELS", 100 * 100 * 3)
+    assert work.animate(paths, tmp_path, {"size": 100})[1] == "gif"
+
+
 async def test_animatie_route(client, admin):
     jonas, _ = admin
 

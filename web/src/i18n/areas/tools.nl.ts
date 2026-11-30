@@ -67,7 +67,7 @@ export default {
     loop: "Blijven herhalen",
     make: "Animatie maken",
     alt: "De animatie",
-    hint: "In de volgorde van de lijst (met de pijltjes te wijzigen). Elk beeld past in een vak van de gekozen grootte, kleinere komen in het midden op de achtergrond. 1000 ms is één seconde per beeld.",
+    hint: "In de volgorde van de lijst (met de pijltjes te wijzigen). Elk beeld past in een vak van de gekozen grootte, kleinere komen in het midden op de achtergrond. 1000 ms is één seconde per beeld. Alle beelden samen hooguit 40 megapixel (bijvoorbeeld 40 beelden van 1000 px, of 100 van 600 px).",
   },
   collage: {
     pick: "Afbeeldingen toevoegen",

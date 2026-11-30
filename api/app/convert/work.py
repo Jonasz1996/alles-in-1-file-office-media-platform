@@ -615,6 +615,8 @@ def collage(
 
 
 ANIMATE_MAX_IMAGES = 100
+# Alle beelden samen (breedte x hoogte x aantal): zo blijft de werker ruim onder zijn 2 GB
+ANIMATE_MAX_PIXELS = 40_000_000
 
 
 def animate(
@@ -638,7 +640,7 @@ def animate(
         raise ValueError("loop")
     background = _hex_color(opts.get("background"), "#ffffff")
 
-    frames = []
+    frames: list = []
     for source in sources:
         try:
             img = Image.open(source)
@@ -653,11 +655,14 @@ def animate(
         frames.append(img)
     width = max(f.width for f in frames)
     height = max(f.height for f in frames)
+    if width * height * len(frames) > ANIMATE_MAX_PIXELS:
+        raise Fail("convert_too_big")
     sheets = []
-    for f in frames:
+    for i, f in enumerate(frames):
         sheet = Image.new("RGBA", (width, height), (*background, 255))
         sheet.alpha_composite(f, ((width - f.width) // 2, (height - f.height) // 2))
         sheets.append(sheet.convert("RGB"))
+        frames[i] = None  # het RGBA-beeld is niet meer nodig
     path = out / f"animatie.{fmt}"
     params: dict = {"save_all": True, "append_images": sheets[1:], "duration": delay}
     if loop:

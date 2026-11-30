@@ -68,7 +68,7 @@ const en: Translation<typeof nl> = {
     loop: "Keep repeating",
     make: "Make animation",
     alt: "The animation",
-    hint: "In the order of the list (change it with the arrows). Each image fits a box of the chosen size; smaller ones are centred on the background. 1000 ms is one second per frame.",
+    hint: "In the order of the list (change it with the arrows). Each image fits a box of the chosen size; smaller ones are centred on the background. 1000 ms is one second per frame. All frames together at most 40 megapixels (for example 40 frames of 1000 px, or 100 of 600 px).",
   },
   collage: {
     pick: "Add images",
