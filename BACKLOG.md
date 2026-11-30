@@ -1,0 +1,27 @@
+# Backlog
+
+Werklijst van de thread "Backlog zelfstandig afwerken" (gestart 30-11-2026). Elk punt wordt een
+eigen PR met groene CI en een testlijst van hoogstens 5 stappen. De PR's staan op elkaar, in de
+volgorde van deze lijst. Werk dat al in een andere open PR zit (Tools-tab, Torrents, Android-
+afspelen, client-apps, zoek-perf/belasting/OpenAPI, ClusterForge-template) staat hier niet.
+
+Status: `open`, `bezig`, `PR #n` (klaar, wacht op test/merge), `gemerged`.
+
+| # | Soort | Punt | Status |
+|---|-------|------|--------|
+| 1 | security, feature | **Inloggen via Authentik (OIDC/SSO).** Eigen OIDC-client (authorization code + PKCE, ID-token via JWKS met pyjwt, geen nieuwe bibliotheek). Knop op de inlogpagina, koppelen aan een bestaand account op e-mail, optioneel nieuwe accounts aanmaken, Authentik-groep → beheerder. Instellen op /beheer → Beveiliging. Werkt alleen als het aan staat; single-node zonder Authentik blijft gelijk. | bezig |
+| 2 | security | **Beveiligingslog.** Aanmeldingen (wachtwoord, SSO), mislukte pogingen, 2FA en wachtwoord gewijzigd, beheeracties op accounts, gedeelde links; tonen op /beheer → Beveiliging met filter, bewaartermijn instelbaar. | open |
+| 3 | security | **Wachtwoord raden over veel IP's afremmen.** Inloggen heeft nu alleen een limiet per IP; er komt een teller per account (zoals bij de 2FA-codes) met oplopende wachttijd, zonder te verraden of een account bestaat. | open |
+| 4 | integratie | **ClusterForge-integratie: gezondheid met details.** `GET /health/details` (met een token uit de .env) met database, opslag (mount schrijfbaar), worker, schijfruimte, versie en migratiestand, zodat de ClusterForge-check en -UI de echte toestand van de app zien in plaats van alleen "poort open". | open |
+| 5 | security | **Afhankelijkheden bijhouden.** Dependabot (GitHub zelf, geen extra tool) voor pip/uv, npm, Gradle en GitHub Actions, wekelijks en gegroepeerd, met de basisbranch als doel. | open |
+| 6 | docs | **Documentatie-index.** `docs/README.md` met alle handleidingen en runbooks per onderwerp, en de README bovenaan bijwerken met wat het platform nu allemaal kan. | open |
+| 7 | feature | **Meldingen in de app.** Een belletje: iets met je gedeeld, een taak klaar of mislukt, opslag bijna vol, nieuwe aanmelding vanaf een onbekend apparaat. Zoals Nextcloud-meldingen, zonder e-mail. | open |
+| 8 | feature | **Passkeys (WebAuthn).** Inloggen met een passkey als tweede factor of zonder wachtwoord; eigen verificatie (ES256/RS256, attestation "none") met `cryptography`, geen py_webauthn. Staat al in het stappenplan. | open |
+| 9 | UX | **Opslaglimiet zichtbaar.** Gebruikte ruimte en limiet in het menu en op Account, waarschuwing vanaf 90 %, en een duidelijke foutmelding bij uploaden boven de limiet. | open |
+| 10 | tests | **Tests voor SSO en beveiliging.** Een nep-IdP in de tests (sleutels, JWKS, tokens) en e2e voor de knop op de inlogpagina; tests voor het beveiligingslog en de accountteller. | open |
+| 11 | feature | **Agenda en contacten (CalDAV/CardDAV).** Vervangt Nextcloud Agenda/Contacten: eigen DAV-server op de bestaande WebDAV-basis, werkt met DAVx⁵ en Thunderbird; eenvoudige weergave in de web-app. | open |
+| 12 | performance | **Statische bestanden voorgecomprimeerd.** De web-build levert `.br`/`.gz` naast de bestanden en de server geeft die rechtstreeks, met lange cache voor bestanden met een hash in de naam. | open |
+
+## Klaar
+
+(nog niets)
