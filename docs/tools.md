@@ -17,6 +17,10 @@ Alles draait in de browser: wat je invult, gaat niet naar de server. Uitzonderin
 | Getallen, tijd en kleur | tijdstempel, talstelsels, kleur (hex/rgb/hsl en contrast), rekenmachine, eenheden, datums (verschil, werkdagen, weeknummer), cron, Romeinse cijfers |
 | Netwerk en systeem | IPv4-subnet, chmod, docker run → compose, IPv6 (kort/lang, soort, ULA-prefix), MAC-adressen, HTTP-statuscodes |
 
+Met de ster op een kaart (of naast de titel van een tool) zet je een tool bij **Favorieten**,
+bovenaan het overzicht; daaronder **Recent gebruikt** (de laatste zes). Dat bewaart de browser
+(localStorage), niet de server: in een privévenster of op een ander toestel is de lijst leeg.
+
 Daarbij (deel 7): TOTP-codes en Basic-auth (Beveiliging), tekst als bits, JSON → YAML, XML en
 MIME-types (Data), NATO-alfabet (Tekst).
 

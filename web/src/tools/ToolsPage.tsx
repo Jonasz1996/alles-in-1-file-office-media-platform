@@ -5,10 +5,12 @@ import { type ComponentType, type JSX, useEffect, useMemo, useState } from "reac
 import { errorText, type MessageKey, t } from "../i18n";
 import { Link } from "../links";
 import type { RouteProps } from "../router";
+import { IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { CATEGORIES, findTool, TOOLS, type ToolDef } from "./registry";
+import { pushRecent, toggleFavorite, useToolPrefs } from "./prefs";
 import { ShortcutsSection } from "./Shortcuts";
 import "./tools.css";
 
@@ -22,9 +24,21 @@ function fold(s: string): string {
     .toLowerCase();
 }
 
-function ToolCard({ d }: { d: ToolDef }): JSX.Element {
+function Star({ d, on }: { d: ToolDef; on: boolean }): JSX.Element {
   return (
-    <li>
+    <IconButton
+      icon="star"
+      className={on ? "ghost tools-star on" : "ghost tools-star"}
+      pressed={on}
+      label={t(on ? "tools.favoriteRemove" : "tools.favoriteAdd", { name: name(d) })}
+      onClick={() => toggleFavorite(d.id)}
+    />
+  );
+}
+
+function ToolCard({ d, fav }: { d: ToolDef; fav: boolean }): JSX.Element {
+  return (
+    <li className="tools-card-item">
       <Link to={`/tools/${d.id}`} className="tools-card">
         <Icon name={d.icon} size={20} />
         <span className="tools-card-text">
@@ -32,12 +46,35 @@ function ToolCard({ d }: { d: ToolDef }): JSX.Element {
           <span className="tools-card-desc muted">{desc(d)}</span>
         </span>
       </Link>
+      <Star d={d} on={fav} />
     </li>
   );
 }
 
+function Grid({ tools, favs }: { tools: ToolDef[]; favs: string[] }): JSX.Element {
+  return (
+    <ul className="tools-grid">
+      {tools.map((d) => (
+        <ToolCard key={d.id} d={d} fav={favs.includes(d.id)} />
+      ))}
+    </ul>
+  );
+}
+
+function Section({ id, title, tools, favs }: { id: string; title: string; tools: ToolDef[]; favs: string[] }): JSX.Element {
+  return (
+    <section className="tools-section" aria-labelledby={`tools-cat-${id}`}>
+      <h2 id={`tools-cat-${id}`}>{title}</h2>
+      <Grid tools={tools} favs={favs} />
+    </section>
+  );
+}
+
+const byIds = (ids: string[]): ToolDef[] => ids.map((id) => findTool(id)).filter((d): d is ToolDef => !!d);
+
 function Overview(): JSX.Element {
   const [q, setQ] = useState("");
+  const { favorites, recent } = useToolPrefs();
   const hits = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return null;
@@ -60,26 +97,26 @@ function Overview(): JSX.Element {
       />
       {hits ? (
         hits.length ? (
-          <ul className="tools-grid">
-            {hits.map((d) => (
-              <ToolCard key={d.id} d={d} />
-            ))}
-          </ul>
+          <Grid tools={hits} favs={favorites} />
         ) : (
           <p>{t("tools.noMatch", { q })}</p>
         )
       ) : (
         <>
+          {favorites.length > 0 && (
+            <Section id="favorites" title={t("tools.favorites")} tools={byIds(favorites)} favs={favorites} />
+          )}
+          {recent.some((id) => !favorites.includes(id)) && (
+            <Section
+              id="recent"
+              title={t("tools.recent")}
+              tools={byIds(recent.filter((id) => !favorites.includes(id)))}
+              favs={favorites}
+            />
+          )}
           <ShortcutsSection />
           {CATEGORIES.map((c) => (
-            <section key={c} className="tools-section" aria-labelledby={`tools-cat-${c}`}>
-              <h2 id={`tools-cat-${c}`}>{t(`tools.cats.${c}`)}</h2>
-              <ul className="tools-grid">
-                {TOOLS.filter((d) => d.cat === c).map((d) => (
-                  <ToolCard key={d.id} d={d} />
-                ))}
-              </ul>
-            </section>
+            <Section key={c} id={c} title={t(`tools.cats.${c}`)} tools={TOOLS.filter((d) => d.cat === c)} favs={favorites} />
           ))}
         </>
       )}
@@ -90,7 +127,9 @@ function Overview(): JSX.Element {
 function OneTool({ d }: { d: ToolDef }): JSX.Element {
   const [Comp, setComp] = useState<ComponentType | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { favorites } = useToolPrefs();
   useEffect(() => {
+    pushRecent(d.id);
     let live = true;
     d.load().then(
       (c) => live && setComp(() => c),
@@ -106,7 +145,7 @@ function OneTool({ d }: { d: ToolDef }): JSX.Element {
         <Icon name="chevron-left" size={16} />
         {t("tools.back")}
       </Link>
-      <PageTitle>{name(d)}</PageTitle>
+      <PageTitle actions={<Star d={d} on={favorites.includes(d.id)} />}>{name(d)}</PageTitle>
       <p className="tools-intro muted">{desc(d)}</p>
       <div className="tools-tool">{error ? <p role="alert">{error}</p> : Comp ? <Comp /> : <Spinner />}</div>
     </main>
