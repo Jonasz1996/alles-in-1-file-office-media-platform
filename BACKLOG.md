@@ -82,7 +82,7 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 38 | UX | **Opmerkingen zichtbaar in de lijst.** Een klein tekstballon-icoon met het aantal bij mappen en bestanden met opmerkingen; klikken opent het gesprek. | PR (werklijst 4) |
 | 39 | UX | **Activiteit filteren.** Alleen wat anderen deden, of alleen één soort (toegevoegd, verwijderd, gedeeld); onthouden per gebruiker. | PR (werklijst 4) |
 | 40 | security | **Limieten op opmerkingen en abonnementen.** Hooguit 30 opmerkingen per minuut per gebruiker en 20 abonnementen per gebruiker; de beheerder ziet abonnementen met fouten. | PR (werklijst 4) |
-| 41 | perf | **Activiteit zonder verrassingen.** Een test dat GET /activity en het schrijven bij een bulkactie (1000 bestanden) een vast aantal queries doen, en de index op (owner_id, at) echt gebruikt wordt (PostgreSQL EXPLAIN). | open |
+| 41 | perf | **Activiteit zonder verrassingen.** Een test dat GET /activity en het schrijven bij een bulkactie (1000 bestanden) een vast aantal queries doen, en de index op (owner_id, at) echt gebruikt wordt (PostgreSQL EXPLAIN). | PR (werklijst 4) |
 | 42 | tests | **Abonnementen end-to-end.** Een nep-iCal-server in de e2e-harnas (beheerder, eigen netwerk) en de knoppen Abonneren, Nu verversen en Opzeggen in de browser. | open |
 | 43 | docs | **Beheerdershandleiding bijwerken.** Activiteit (90 dagen), opmerkingen, abonnementen (de regel voor het eigen netwerk) en gedeelde agenda's in docs/beheer.md. | open |
 | 44 | feature | **Versies van tekst vergelijken.** In Versies… van een tekst- of markdownbestand: de verschillen met de huidige versie naast elkaar. | open |
