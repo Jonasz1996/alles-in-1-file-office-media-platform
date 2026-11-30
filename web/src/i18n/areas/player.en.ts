@@ -30,6 +30,15 @@ const en: Translation<typeof nl> = {
     active: "running on this device",
     unavailable: "not possible on this device",
   },
+  sleep: {
+    label: "Sleep timer",
+    off: "Off",
+    episode: "After this episode",
+    minutes: "After {n} min",
+    left: "{n} min left",
+    set: "Sleep timer on",
+    done: "Sleep timer: paused",
+  },
   speed: {
     label: "Playback speed",
     normal: "Normal",

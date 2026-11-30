@@ -58,6 +58,7 @@ import {
 import { positionState, publishState } from "../mediasession";
 import { browserOrientationEnv, followFullscreen } from "../orientation";
 import { HOLD_RATE, LongPress } from "../press";
+import { autoNextAllowed, minutesLeft, SLEEP_CHOICES, type SleepChoice, sleepDeadline } from "../sleep";
 import { applySpeed, SPEEDS, speedLabel, stepSpeed, validSpeed } from "../speed";
 import { type TapAction, Taps, type Zone } from "../taps";
 import { parseTrickVtt, type TrickCue } from "../trick";
@@ -96,7 +97,7 @@ export interface PlayerProps {
   onFallback?(): void;
 }
 
-type MenuKind = "quality" | "audio" | "subtitles" | "speed";
+type MenuKind = "quality" | "audio" | "subtitles" | "speed" | "sleep";
 type VttState = "ready" | "pending" | "failed";
 
 const VOLUME_KEY = "player.volume.v1";
@@ -221,6 +222,10 @@ export default function Player(props: PlayerProps): JSX.Element {
   const [card, setCard] = useState<"off" | "shown" | "cancelled">("off");
   const [count, setCount] = useState(COUNTDOWN_S);
   const [autoNext, setAutoNext] = useState(() => readStore(AUTONEXT_KEY, true, (v): v is boolean => typeof v === "boolean"));
+  // De slaaptimer (backlog 16): "episode" houdt de volgende aflevering tegen, minuten pauzeren
+  const [sleep, setSleep] = useState<SleepChoice>("off");
+  const [sleepAt, setSleepAt] = useState<number | null>(null);
+  const goOn = autoNextAllowed(autoNext, sleep);
   const [cues, setCues] = useState<TrickCue[]>([]);
   const [scrubbing, setScrubbing] = useState(false);
   const want = useRef(true);
@@ -231,6 +236,7 @@ export default function Player(props: PlayerProps): JSX.Element {
     audio: useRef<HTMLButtonElement>(null),
     subtitles: useRef<HTMLButtonElement>(null),
     speed: useRef<HTMLButtonElement>(null),
+    sleep: useRef<HTMLButtonElement>(null),
   };
 
   const announce = useCallback((text: string) => {
@@ -700,14 +706,14 @@ export default function Player(props: PlayerProps): JSX.Element {
   const go = useCallback((id: string) => latest.current.onGo?.(id), []);
 
   useEffect(() => {
-    if (card !== "shown" || !autoNext || paused || !next) return;
+    if (card !== "shown" || !goOn || paused || !next) return;
     if (count <= 0) {
       go(next.nodeId);
       return;
     }
     const timer = setTimeout(() => setCount((n) => n - 1), 1000);
     return () => clearTimeout(timer);
-  }, [card, autoNext, paused, count, next, go]);
+  }, [card, goOn, paused, count, next, go]);
 
   useEffect(() => {
     const v = video.current;
@@ -716,11 +722,11 @@ export default function Player(props: PlayerProps): JSX.Element {
       const n = latest.current.next;
       if (!n) return;
       // Een film in delen: meteen het volgende deel; een aflevering alleen als de kaart niet weg is
-      if (n.part || (autoNext && card !== "cancelled")) go(n.nodeId);
+      if (n.part || (goOn && card !== "cancelled")) go(n.nodeId);
     };
     v.addEventListener("ended", onEnded);
     return () => v.removeEventListener("ended", onEnded);
-  }, [autoNext, card, go]);
+  }, [goOn, card, go]);
 
   // --- acties ---
   const toggle = useCallback(() => {
@@ -993,6 +999,13 @@ export default function Player(props: PlayerProps): JSX.Element {
   // De stand in de melding en op het vergrendelscherm: tijdbalk en spelen/pauze (backlog 7)
   const second = Math.floor(time);
   useEffect(() => {
+    if (sleepAt === null || Date.now() < sleepAt) return;
+    video.current?.pause();
+    setSleep("off");
+    setSleepAt(null);
+    announce(t("player.sleep.done"));
+  }, [second, sleepAt, announce]);
+  useEffect(() => {
     const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
     publishState(ms, paused, positionState(duration, position(), video.current?.playbackRate ?? 1));
     // position() leest de stand op het moment zelf; elke seconde is genoeg
@@ -1178,6 +1191,20 @@ export default function Player(props: PlayerProps): JSX.Element {
     select: () => {
       setSpeed(r);
       announce(t("player.speed.changed", { speed: speedLabel(r, loc) }));
+    },
+  }));
+
+  const sleepChoices: MenuChoice[] = SLEEP_CHOICES.filter((c) => c !== "episode" || (next && !next.part)).map((c) => ({
+    key: String(c),
+    label:
+      c === "off" ? t("player.sleep.off") : c === "episode" ? t("player.sleep.episode") : t("player.sleep.minutes", { n: c }),
+    hint:
+      c === sleep && sleepAt !== null ? t("player.sleep.left", { n: minutesLeft(sleepAt, Date.now()) }) : undefined,
+    checked: c === sleep,
+    select: () => {
+      setSleep(c);
+      setSleepAt(sleepDeadline(c, Date.now()));
+      announce(c === "off" ? t("player.sleep.off") : t("player.sleep.set"));
     },
   }));
 
@@ -1420,7 +1447,7 @@ export default function Player(props: PlayerProps): JSX.Element {
             {next.tag && <span className="player-next-tag">{next.tag} · </span>}
             {next.title}
           </p>
-          {autoNext && !paused && <p className="player-next-count">{t("player.next.in", { n: count })}</p>}
+          {goOn && !paused && <p className="player-next-count">{t("player.next.in", { n: count })}</p>}
           <div className="player-next-actions">
             <button type="button" className="btn primary" onClick={() => go(next.nodeId)}>
               {t("player.next.now")}
@@ -1542,6 +1569,7 @@ export default function Player(props: PlayerProps): JSX.Element {
           >
             {speedLabel(speed, loc)}
           </button>
+          {where === "watch" && menuButton("sleep", "moon", t("player.sleep.label"))}
           {button("info", t("player.info.title"), () => setInfo((x) => !x), { "aria-pressed": info })}
           {pipAvailable(v as PipVideo | null) && button("pip", t("player.pip"), togglePip)}
           {button(full ? "unfull" : "fullscreen", full ? t("player.exitFullscreen") : t("player.fullscreen"), toggleFull)}
@@ -1557,7 +1585,9 @@ export default function Player(props: PlayerProps): JSX.Element {
                   ? audioChoices
                   : menu === "speed"
                     ? speedChoices
-                    : qualityChoices
+                    : menu === "sleep"
+                      ? sleepChoices
+                      : qualityChoices
             }
             anchor={menuButtons[menu]}
             onClose={() => setMenu(null)}

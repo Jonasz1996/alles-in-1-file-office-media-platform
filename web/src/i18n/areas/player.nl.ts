@@ -29,6 +29,15 @@ export default {
     active: "bezig op dit toestel",
     unavailable: "kan niet op dit toestel",
   },
+  sleep: {
+    label: "Slaaptimer",
+    off: "Uit",
+    episode: "Na deze aflevering",
+    minutes: "Na {n} min",
+    left: "nog {n} min",
+    set: "Slaaptimer staat aan",
+    done: "Slaaptimer: gepauzeerd",
+  },
   speed: {
     label: "Afspeelsnelheid",
     normal: "Normaal",
