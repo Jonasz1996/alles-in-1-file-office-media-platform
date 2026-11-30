@@ -15,7 +15,8 @@ Bewerkingen (opts tussen haakjes):
 - pages (spec): alleen deze pagina's in deze volgorde, bijv. "3,1-2,5-" (ook om pagina's weg te
   halen of te herschikken; "-" achteraan = tot het einde; "r" = omgekeerd);
 - remove (spec): deze pagina's weg;
-- split (mode "each" | "ranges" | "every", spec, n): een PDF per pagina, per bereik of per n;
+- split (mode "each" | "ranges" | "every" | "bookmarks", spec, n, level): een PDF per pagina,
+  per bereik, per n of per bladwijzer;
 - rotate (angle 90/180/270, spec of leeg = alle);
 - images (size "a4" | "letter" | "fit", margin mm, landscape): afbeeldingen naar één PDF;
 - to_images (format "png" | "jpg", dpi, spec): elke pagina als afbeelding;

@@ -85,13 +85,37 @@ Met een bestand uit Bestanden in plaats van een upload: `-F ids=<id>` (PDF, coll
 Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (alles omgekeerd),
 `even` en `oneven` (of `odd`). Leeg is alle pagina's.
 
-`merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
-`unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`,
-`add_blank` (`spec`: na welke pagina's, leeg = na elke; `count` 1 tot 10), `ocr`,
-`extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
-bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200, in stukken met `start` en `count`; de web-app vraagt eerst 12, dan de rest). De opties per bewerking staan bovenaan `app/pdftools/work.py`. `split` met `mode: "bookmarks"` maakt een deel per bladwijzer op `level` (1 tot 3), met de titel in de naam (`pdf_no_bookmarks` als er geen zijn). `merge` met
-`interleave: true` (precies twee PDF's: voorkanten en achterkanten) voegt om en om samen;
-`reverse` (standaard `true`) neemt de achterkanten van achter naar voor.
+Een wachtwoord (`password`) geldt bij elke bewerking voor de (eerste) PDF. De tabel volgt
+`OPS` in `app/routers/pdf_tools.py`; een test controleert dat elke bewerking erin staat.
+
+| `op` | Wat | Opties |
+|------|-----|--------|
+| `merge` | alle bronnen achter elkaar (PDF's en afbeeldingen door elkaar) | `interleave` (precies twee PDF's, voorkanten en achterkanten om en om), `reverse` (standaard `true`: achterkanten van achter naar voor) |
+| `insert` | de pagina's van de tweede PDF in de eerste | `after` (0 = vooraan), `spec` (van de tweede) |
+| `pages` | alleen deze pagina's, in deze volgorde (ook herschikken) | `spec` |
+| `remove` | deze pagina's weg | `spec` |
+| `split` | een PDF per pagina, per aantal, per bereik of per bladwijzer (zip) | `mode` each/every/ranges/bookmarks, `n`, `spec`, `level` 1 tot 3 (fout `pdf_no_bookmarks`) |
+| `rotate` | draaien | `angle` 90/180/270 en `spec`, of `pages` (`{"3": 90}` per pagina) |
+| `images` | afbeeldingen naar één PDF | `size` a4/letter/fit, `margin` (mm), `landscape` |
+| `to_images` | elke pagina als afbeelding (zip) | `format` png/jpg, `dpi`, `spec` |
+| `compress` | kleiner: elke pagina als JPEG opnieuw | `dpi`, `quality` |
+| `unlock` | het wachtwoord eraf | `password` |
+| `stamp` | paginanummers of een watermerk | `kind` numbers/text, `text` (`{n}`, `{total}`), `position`, `size`, `opacity`, `start`, `spec` |
+| `text` | de tekst eruit als .txt | |
+| `crop` | marges eraf | `top`, `right`, `bottom`, `left` (mm), `spec` |
+| `nup` | 2 of 4 pagina's per vel | `n` 2/4 |
+| `scale` | elke pagina naar een formaat | `size` a4/letter, `landscape` |
+| `blank` | (bijna) lege pagina's weg | `level` (%) |
+| `add_blank` | lege pagina's invoegen | `spec` (na welke, leeg = na elke), `count` 1 tot 10 |
+| `ocr` | een onzichtbare tekstlaag over scans (via de mediaworker) | `layers` |
+| `extract_images` | de afbeeldingen eruit (zip) | `spec` |
+| `add_image` | een afbeelding (logo, handtekening) op de pagina's; de tweede bron is de afbeelding | `position`, `width` (mm), `margin` (mm), `opacity`, `spec` |
+| `flatten` | formuliervelden en opmerkingen vast in de pagina | |
+| `redact` | weglakken (de pagina wordt een beeld) | `find`, `match_case`, `boxes`, `dpi` |
+| `strip_meta` | de metadata eraf | |
+| `info` | aantal pagina's en of er een wachtwoord op zit (JSON) | |
+| `inspect` | alles over de PDF (JSON) | |
+| `thumbs` | paginavoorbeelden als data-URL's (JSON) | `height` 40 tot 200, `start`, `count` (de web-app vraagt eerst 12, dan de rest) |
 
 ## Opties bij omzetten (`opts` van convert/image)
 
