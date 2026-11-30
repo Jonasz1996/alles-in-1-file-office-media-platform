@@ -1,0 +1,57 @@
+# Tools: de API op één plek
+
+Alle routes van /tools, met invoer, grenzen en foutcodes. De uitleg per tool staat in
+[`tools.md`](tools.md), de handleiding in [`handleiding/tools.md`](handleiding/tools.md). Fouten
+hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
+
+## Algemeen
+
+- **Inloggen:** elke route vraagt een sessie. Snelkoppelingen wijzigen en de vertaalinstellingen
+  zijn alleen voor beheerders.
+- **Groottegrens vooraf** (`app/bodylimit.py`): onder `/api/v1/tools/` weigert de server een te
+  grote body meteen met 413 `too_large`, nog vóór het uploaden (PDF 501 MB, omzetten 201 MB,
+  OCR 51 MB, vertalen 3 MB, de rest 1 MB).
+- **Zware tools** (PDF, omzetten, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
+  op de server tegelijk (`pdf_tools.SLOTS`), anders meteen 429 `rate_limited`. Te zien in
+  `/metrics` (`platform_tools_running`, `platform_tools_runs_total{kind}`,
+  `platform_tools_refused_total`).
+- **Werkprocessen:** PDF en omzetten draaien in een eigen proces met een geheugengrens; een
+  kapot bestand laat hooguit dat proces vallen. Tijdelijke mappen ruimt `app/tmpclean.py` op.
+- **Bron:** een upload (`file`/`files`) of een bestand uit Bestanden (`id`/`ids`), met de
+  gewone leesrechten. Opslaan naast het origineel vraagt schrijfrecht in die map (anders komt
+  het in je eigen hoofdmap).
+
+## Routes
+
+| Route | Invoer | Antwoord | Foutcodes (naast de algemene) |
+|-------|--------|----------|-------------------------------|
+| `GET /api/v1/tools/shortcuts` | | `{items, can_edit}` | |
+| `PUT /api/v1/tools/shortcuts` | `{items: [{name, url, description}]}`, hooguit 50, alleen http(s) | `{items, can_edit}` | 403 (geen beheerder), 422 |
+| `POST /api/v1/tools/qr` | `{text}` (1 tot 2000 tekens) | SVG | 422 |
+| `POST /api/v1/tools/pdf/{op}` | multipart: `files` en/of `ids` (hooguit 100, samen 500 MB), `opts` (JSON), `save` | PDF, zip of `201 {nodes}`; `info`/`inspect` geven JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_no_images`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
+| `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext` |
+| `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
+| `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
+| `POST /api/v1/tools/translate` | `{text, source, target}` (20.000 tekens) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |
+| `POST /api/v1/tools/translate/file` | multipart: `file` of `id` (2 MB), `source`, `target` | het vertaalde bestand | `translate_format` en die van hierboven |
+| `POST /api/v1/tools/archive/pack` | `{ids, name, format}` | `201 NodeOut` | `too_many`, `album`, 413 `archive_too_big`, `no_room` |
+| `POST /api/v1/tools/archive/extract` | `{id}` | `201 NodeOut` (de nieuwe map) | `archive_unreadable`, `archive_too_many`, `archive_empty`, 413 |
+
+Documenten omzetten gebruikt de office-route van fase 4
+(`POST /api/v1/office/files/{id}/convert-to`).
+
+## PDF-bewerkingen (`op`)
+
+`merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
+`unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`, `ocr`,
+`extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
+bestand `info` en `inspect`. De opties per bewerking staan bovenaan `app/pdftools/work.py`.
+
+## Opties bij omzetten (`opts` van convert/image)
+
+`format`, `quality`, `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
+`flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `brightness`, `contrast`, `sharpness`,
+`mark {text, position, size, opacity}`, `strip` (`gps` of `all`). Volgorde in de werker:
+rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,
+tekst erop, metadata.

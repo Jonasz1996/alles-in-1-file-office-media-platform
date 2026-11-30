@@ -114,7 +114,10 @@ export function ShortcutsSection(): JSX.Element | null {
       </div>
       {data.items.length ? (
         <ul className="tools-grid">
-          {data.items.map((s, i) => (
+          {/* De server laat alleen http(s) door; hier nog eens, zodat een link nooit script wordt */}
+          {data.items
+            .filter((s) => http(s.url))
+            .map((s, i) => (
             <li key={i}>
               <a className="tools-card" href={s.url} target="_blank" rel="noopener noreferrer" title={t("tools.shortcuts.newTab")}>
                 <Icon name="link" size={20} />
