@@ -164,7 +164,10 @@ fun MusicBar() {
                 artist?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
             }
             IconButton(onClick = { if (c.isPlaying) c.pause() else c.play() }) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+                Icon(
+                    if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(if (playing) R.string.music_pause else R.string.music_play),
+                )
             }
             IconButton(onClick = { c.seekToNextMediaItem() }, enabled = hasNext) {
                 Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.music_next))

@@ -39,6 +39,7 @@ installeer het installatiebestand uit de release `clients`.
 | 30 | aftiteling | Android 0.2.21 | aftellen vanaf de aftiteling |
 | 31 | hoofdstukken | Android 0.2.22 | hoofdstukken in de speler |
 | 32 | seizoen | Android 0.2.23 | seizoen offline |
+| 33 | toegankelijk | Android 0.2.24 | TalkBack voor posters en muziekbalk |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -147,3 +148,7 @@ zonder hoofdstukken: geen knop.
 **32. seizoen.** (1) Serie openen. (2) Naast een seizoen: "Seizoen downloaden". (3) Melding
 "n afleveringen in de wachtrij": alleen de niet-geziene. (4) Offline-pagina: ze verschijnen als ze
 klaar zijn.
+
+**33. toegankelijk.** (1) TalkBack aan (Instellingen → Toegankelijkheid). (2) Op een half gekeken
+poster: "titel, 40% gekeken". (3) Acties (veeg omhoog-rechts): "Downloaden voor offline".
+(4) Muziekbalk: de knop heet "Afspelen"/"Pauzeren".

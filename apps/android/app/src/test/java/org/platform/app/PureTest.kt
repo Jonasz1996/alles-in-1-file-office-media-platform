@@ -8,11 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.platform.app.api.AudioTrack
 import org.platform.app.api.Card
+import org.platform.app.api.CardProgress
 import org.platform.app.api.ShowSeason
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
+import org.platform.app.media.posterState
 import org.platform.app.media.timeLabel
 import org.platform.app.media.creditsStarted
 import org.platform.app.media.defaultQuality
@@ -207,5 +209,12 @@ class PureTest {
         assertEquals(listOf("b", "c"), Offline.seasonToDownload(season).map { it.node_id })
         // Alles gezien: het hele seizoen (met bestand)
         assertEquals(listOf("a"), Offline.seasonToDownload(listOf(ep("a", true), ep(null, true))).map { it.node_id })
+    }
+
+    @Test
+    fun posterVoorTalkBack() {
+        assertEquals(true to 100, posterState(Card(node_id = "a", title = "x", kind = "movie", watched = true)))
+        assertEquals(false to 25, posterState(Card(node_id = "a", title = "x", kind = "movie", progress = CardProgress(250, 1000))))
+        assertNull(posterState(Card(node_id = "a", title = "x", kind = "movie")))
     }
 }

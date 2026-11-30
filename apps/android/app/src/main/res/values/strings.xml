@@ -100,6 +100,9 @@
     <string name="music">Muziek</string>
     <string name="music_none">Er is nog geen muziekbibliotheek. Een beheerder maakt er een op Beheer → Media.</string>
     <string name="music_play">Afspelen</string>
+    <string name="music_pause">Pauzeren</string>
+    <string name="a11y_watched">Gezien</string>
+    <string name="a11y_progress">%d%% gekeken</string>
     <string name="music_shuffle">Willekeurig</string>
     <string name="music_next">Volgende</string>
     <string name="music_previous">Vorige</string>
