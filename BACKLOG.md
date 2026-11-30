@@ -14,8 +14,8 @@ Stapel: #17 → #26 → de PR's hieronder, elk op de vorige.
 | 2 | Android-Chrome: native HLS alleen zonder MSE, terugval op MSE bij media_decode, e2e Android | bug | PR #17 |
 | 3 | Stil of zonder beeld bij direct afspelen herkennen → terugval; runbook; e2e AC-3 in .mp4 | bug/tests/docs | PR #26 |
 | 4 | Fouten van de speler naar de server melden (`POST …/play-report`), zodat ze in de log staan zonder screenshot | diagnose | PR (play-report) |
-| 5 | Scherm blijft aan tijdens afspelen (Screen Wake Lock) | UX | open |
-| 6 | Volledig scherm op een gsm draait naar liggend (`screen.orientation.lock`) | UX | open |
+| 5 | Scherm blijft aan tijdens afspelen (Screen Wake Lock) | UX | PR (wake lock) |
+| 6 | Volledig scherm op een gsm draait naar liggend (`screen.orientation.lock`) | UX | PR (wake lock) |
 | 7 | Media Session: titel, poster en knoppen op het vergrendelscherm en in de melding van Android | feature (zoals Plex/Jellyfin) | open |
 | 8 | Afspeelsnelheid 0,5×–2× in het menu | feature | open |
 | 9 | Dubbeltik links/rechts = 10 s terug/vooruit op touch | UX (zoals YouTube) | open |
