@@ -112,3 +112,45 @@ async def test_pdf_tools(client, admin):
         headers=jonas,
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "pdf_unreadable"
+
+
+async def test_pdf_ocr(client, admin, monkeypatch):
+    """OCR: de router vraagt de mediaworker per pagina (hier vervangen), het werk legt de laag."""
+    import pathlib
+    import tempfile
+
+    import pypdfium2 as pdfium
+
+    from app.routers import pdf_tools
+    from tests.tools.test_pdf_work import make_pdf
+
+    jonas, _ = admin
+    asked: list = []
+
+    async def fake(settings, source, pages):
+        asked.append(pages)
+        return {str(i): [["Hallo", 0.1, 0.1, 0.3, 0.05]] for i in pages}
+
+    monkeypatch.setattr(pdf_tools, "ocr_layers", fake)
+    data = make_pdf(pathlib.Path(tempfile.mkdtemp()) / "a.pdf", 3).read_bytes()
+    r = await client.post(
+        "/api/v1/tools/pdf/ocr",
+        files=[("files", ("scan.pdf", data, "application/pdf"))],
+        data={"opts": '{"spec": "2-3"}'},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert asked == [[1, 2]]
+    doc = pdfium.PdfDocument(r.content)
+    assert "Hallo" not in doc[0].get_textpage().get_text_bounded()
+    assert "Hallo" in doc[1].get_textpage().get_text_bounded()
+    doc.close()
+
+    # Met een wachtwoord: eerst eraf (de mediaworker opent de PDF zonder)
+    r = await client.post(
+        "/api/v1/tools/pdf/ocr",
+        files=[("files", ("scan.pdf", data, "application/pdf"))],
+        data={"opts": '{"password": "x"}'},
+        headers=jonas,
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "pdf_ocr_locked"

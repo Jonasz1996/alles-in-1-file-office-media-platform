@@ -98,7 +98,7 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
     case "blank":
       return { op, opts: { level: o.level } };
     case "ocr":
-      return { op, opts: { lang: o.lang, spec: o.spec } };
+      return { op, opts: { spec: o.spec } };
     case "extract_images":
       return { op, opts: { spec: o.spec } };
     case "add_image":
@@ -132,7 +132,6 @@ interface Opts {
   perSheet: 2 | 4;
   orient: "auto" | "portrait" | "landscape";
   level: number;
-  lang: "nld+eng" | "nld" | "eng";
   width: number;
 }
 
@@ -161,7 +160,6 @@ function defaults(op: PdfOp): Opts {
     perSheet: 2,
     orient: "auto",
     level: 0.5,
-    lang: "nld+eng",
     width: 40,
   };
 }
@@ -442,23 +440,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             <p className="muted">{t("tools.pdf.blankNote")}</p>
           </>
         )}
-        {op === "ocr" && (
-          <>
-            <Row>
-              <Pick
-                label={t("tools.pdf.lang")}
-                value={o.lang}
-                options={[
-                  ["nld+eng", t("tools.pdf.langBoth")],
-                  ["nld", t("tools.pdf.langNld")],
-                  ["eng", t("tools.pdf.langEng")],
-                ]}
-                onChange={(v) => set({ lang: v })}
-              />
-            </Row>
-            <p className="muted">{t("tools.pdf.ocrNote")}</p>
-          </>
-        )}
+        {op === "ocr" && <p className="muted">{t("tools.pdf.ocrNote")}</p>}
         {op === "add_image" && (
           <>
             <Row>
@@ -605,7 +587,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             </Row>
           </>
         )}
-        {op !== "images" && (
+        {op !== "images" && op !== "ocr" && (
           <TextBox
             label={op === "unlock" ? t("tools.pdf.password") : t("tools.pdf.passwordIf")}
             value={o.password}

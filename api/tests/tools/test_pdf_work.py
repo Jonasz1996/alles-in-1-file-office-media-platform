@@ -190,35 +190,39 @@ def _text_pdf(tmp_path):
     return path
 
 
-@pytest.mark.ocr
-def test_ocr(tmp_path):
-    """Echte tesseract (job ocr): een tekstlaag over een scan, ook op een gedraaide pagina."""
-    from PIL import ImageDraw, ImageFont
-
-    img = Image.new("RGB", (1240, 1754), "white")
-    draw = ImageDraw.Draw(img)
-    font = ImageFont.load_default(size=60)
-    draw.text((150, 200), "Factuur nummer 2026", fill="black", font=font)
-    buf = io.BytesIO()
-    img.save(buf, "PDF", save_all=True, append_images=[img], resolution=150.0)
-    scan = tmp_path / "scan.pdf"
-    scan.write_bytes(buf.getvalue())
-    doc = pdfium.PdfDocument(str(scan))
+def test_ocr_tekstlaag(tmp_path):
+    """De tekstlaag van OCR (de woorden komen van de mediaworker; hier vast): onzichtbaar, op de
+    plek van het vak, ook op een gedraaide pagina."""
+    a = make_pdf(tmp_path / "scan.pdf", 2)  # 200 x 280 pt
+    doc = pdfium.PdfDocument(str(a))
     doc[1].set_rotation(90)
     doc.save(str(tmp_path / "scan2.pdf"))
     doc.close()
-
-    r = run("ocr", [tmp_path / "scan2.pdf"], tmp_path, lang="nld+eng", dpi=200)
+    words = [["Factuur", 0.1, 0.1, 0.4, 0.05], ["2026", 0.55, 0.1, 0.2, 0.05]]
+    r = run("ocr", [tmp_path / "scan2.pdf"], tmp_path, layers={"0": words, "1": words})
     assert r["files"][0]["suffix"] == "OCR"
     doc = pdfium.PdfDocument(r["files"][0]["path"])
     for i in range(2):
-        text = doc[i].get_textpage().get_text_bounded()
-        assert "Factuur" in text and "2026" in text, text
-    assert doc[1].get_rotation() == 90
+        page = doc[i]
+        tp = page.get_textpage()
+        assert "Factuur" in tp.get_text_bounded() and "2026" in tp.get_text_bounded()
+        # Waar staat "Factuur", zoals je de pagina ziet? Linksboven (10 % van links en boven)
+        vw, vh = page.get_size()
+        hits = tp.search("Factuur")
+        first = hits.get_next()
+        assert first is not None
+        left, bottom, right, top = tp.get_charbox(first[0])  # coördinaten van de pagina zelf
+        cx, cy = (left + right) / 2, (bottom + top) / 2
+        if page.get_rotation() == 90:  # naar hoe je hem ziet (90° met de klok mee)
+            cx, cy = cy, 200 - cx
+        assert 0.1 <= cx / vw <= 0.2, (i, cx / vw)
+        assert 0.08 <= 1 - cy / vh <= 0.17, (i, 1 - cy / vh)
+        tp.close()
     doc.close()
     # Het beeld blijft hetzelfde: de tekstlaag is onzichtbaar
-    assert ink_box(scan, 0) == ink_box(r["files"][0]["path"], 0)
-    assert run("ocr", [scan], tmp_path, lang="xx")["error"] == "invalid_input"
+    assert ink_box(tmp_path / "scan2.pdf", 0) == ink_box(r["files"][0]["path"], 0)
+    assert run("ocr", [a], tmp_path, layers={"9": words})["error"] == "pdf_pages"
+    assert run("ocr", [a], tmp_path)["error"] == "invalid_input"
 
 
 def test_flatten(tmp_path):

@@ -12,7 +12,7 @@ nieuwe instellingen in `.env`. Alleen Vertalen heeft een adres nodig (hieronder)
 |------|------|-------|
 | Hulpjes (tekst, data, hashes, …) | in de browser | niets |
 | QR-code | app (`segno`) | niets |
-| PDF-tools | eigen proces per verzoek (`app.pdftools.work`) | pypdfium2, Pillow (al in de app); OCR: tesseract (al in de image) |
+| PDF-tools | eigen proces per verzoek (`app.pdftools.work`) | pypdfium2, Pillow (al in de app); OCR: de mediaworker |
 | Afbeeldingen omzetten | eigen proces per verzoek (`app.convert.work`) | Pillow, pillow-heif |
 | Archieven | app, in een thread (zipfile, tarfile) | niets |
 | Documenten omzetten | de office-server (fase 4) | office aan |
@@ -66,9 +66,9 @@ docker exec -it <app-container> python -c "import urllib.request; print(urllib.r
 - **"Dit duurde te lang; probeer minder pagina's" (pdf_timeout):** de PDF is te groot voor 10 minuten. Splits hem eerst,
   of kies minder pagina's. Bij tekstherkenning (OCR): kies alleen de pagina's die je nodig hebt
   (enkele seconden per pagina).
-- **"Tekstherkenning lukte niet" (pdf_ocr):** tesseract ontbreekt of mist de taal. In de
-  container: `tesseract --list-langs` moet `nld` en `eng` tonen (ze zitten in de image; een
-  zelfgebouwde image zonder die pakketten kan het niet).
+- **"Tekstherkenning lukte niet" (pdf_ocr):** de mediaworker staat uit, is niet bereikbaar of
+  heeft geen OCR (in /beheer zie je de mogelijkheden van de worker). Is hij even druk (de
+  zoekindex gaat vóór), dan krijg je "Even te druk" (429): later opnieuw.
 - **Uitpakken geeft "te groot" terwijl het quotum ruim is:** de schijf van de server is bijna
   vol. Uitpakken heeft tijdelijk twee keer de ruimte nodig. Maak ruimte vrij, of pak uit op je pc.
 - **Documenten omzetten zegt dat office uit staat of niet bereikbaar is:** zie [office.md](office.md).

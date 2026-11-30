@@ -7,7 +7,8 @@ Verzoek: {"op", "sources": [pad, ...], "out": map, "opts": {...}, "memory_mb"}.
 Antwoord: {"files": [{"path", "suffix"}]} of {"error": code} met een code uit ERRORS. Een
 onverwachte fout eindigt met een exitcode en de melding op stderr.
 
-Alleen pypdfium2 en Pillow (allebei al in de app voor de previews); geen ghostscript of qpdf.
+Alleen pypdfium2 en Pillow (allebei al in de app voor de previews); geen ghostscript of qpdf. Dit
+proces start zelf geen programma's (ook niet voor OCR: dat doet alleen de mediaworker).
 
 Bewerkingen (opts tussen haakjes):
 - merge: alle bronnen achter elkaar (PDF's en afbeeldingen door elkaar mag);
@@ -28,8 +29,8 @@ Bewerkingen (opts tussen haakjes):
 - nup (n 2 | 4, size): 2 of 4 pagina's per vel;
 - scale (size "a4" | "letter", landscape): elke pagina geschaald naar dat formaat;
 - blank (level %): (bijna) lege pagina's weg, bijv. de achterkanten van een scan;
-- ocr (lang "nld+eng", dpi): een onzichtbare tekstlaag over gescande pagina's (tesseract), zodat
-  je kunt zoeken en kopiëren; het beeld blijft zoals het was;
+- ocr (layers): een onzichtbare tekstlaag over gescande pagina's, zodat je kunt zoeken en
+  kopiëren; het beeld blijft zoals het was. De woorden komen van de mediaworker (de router);
 - extract_images: de afbeeldingen eruit (JPEG blijft JPEG);
 - flatten: formuliervelden en opmerkingen vast in de pagina (niet meer te wijzigen);
 - add_image (position, width mm, margin mm, opacity, spec): een afbeelding (logo, handtekening)
@@ -528,73 +529,69 @@ def op_blank(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
     return [(target, f"{len(gone)} weg")]
 
 
-OCR_LANGS = ("nld", "eng", "fra", "deu")
+def _view_to_page(rot: int, vw: float, vh: float, x0: float, y0: float):
+    """Van hoe je de pagina ziet (vanaf linksonder, met de draaiing) naar de coördinaten van de
+    pagina zelf; zoals bij add_image."""
+    import pypdfium2 as pdfium
 
-
-def _ocr_layer(img, lang: str, dpi: int, work: Path, k: int):
-    """De tekst van één beeld als PDF met alleen een onzichtbare tekstlaag (tesseract textonly)."""
-    import subprocess
-
-    png = work / f"ocr-{k}.png"
-    img.save(png, "PNG")
-    base = work / f"ocr-{k}"
-    try:
-        subprocess.run(
-            [
-                "tesseract",
-                str(png),
-                str(base),
-                "-l",
-                lang,
-                "--dpi",
-                str(dpi),
-                "-c",
-                "textonly_pdf=1",
-                "pdf",
-            ],
-            check=True,
-            capture_output=True,
-            timeout=180,
-            env={"PATH": "/usr/bin:/bin:/usr/local/bin", "OMP_THREAD_LIMIT": "1"},
-        )
-    except (OSError, subprocess.SubprocessError):
-        raise Fail("pdf_ocr") from None
-    finally:
-        png.unlink(missing_ok=True)
-    return Path(f"{base}.pdf")
+    m = pdfium.PdfMatrix()
+    if rot == 90:
+        m = m.rotate(90, ccw=True).translate(vh, 0)
+    elif rot == 180:
+        m = m.rotate(180).translate(vw, vh)
+    elif rot == 270:
+        m = m.rotate(90).translate(0, vw)
+    return m.translate(x0, y0)
 
 
 def op_ocr(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """De tekstlaag over de pagina's. De herkenning zelf deed de mediaworker al (Op.OCR, via de
+    router): opts["layers"] is per pagina (index vanaf 0, als tekst) de lijst [tekst, x, y, w, h],
+    deel van de pagina zoals je hem ziet (y vanaf boven; app/ocr/store.placed). Elk woord wordt
+    een onzichtbaar tekstobject over zijn vak: zoeken en kopiëren werkt, het beeld blijft."""
+    import ctypes
+
     import pypdfium2 as pdfium
     import pypdfium2.raw as c
 
-    langs = [x for x in str(opts.get("lang") or "nld+eng").split("+") if x]
-    if not langs or any(x not in OCR_LANGS for x in langs):
-        raise ValueError("taal")
-    lang = "+".join(dict.fromkeys(langs))
-    dpi = max(150, min(MAX_DPI, int(opts.get("dpi", 300))))
+    layers = opts.get("layers")
+    if not isinstance(layers, dict):
+        raise ValueError("layers")
     src = _open(sources[0], opts.get("password"))
-    for i in parse_spec(opts.get("spec"), len(src)):
+    font = c.FPDFText_LoadStandardFont(src.raw, b"Helvetica")
+    for key, words in layers.items():
+        i = int(key)
+        if not 0 <= i < len(src) or not isinstance(words, list):
+            raise Fail("pdf_pages")
         page = src[i]
-        rot = page.get_rotation()
         x0, y0, x1, y1 = page.get_cropbox()
-        # Zonder de draaiing renderen: dan valt de tekstlaag op de coördinaten van de pagina zelf
-        page.set_rotation(0)
-        img = page.render(scale=dpi / 72, may_draw_forms=True).to_pil().convert("L")
-        layer_path = _ocr_layer(img, lang, dpi, out, i)
-        layer = pdfium.PdfDocument(str(layer_path))
-        lw, lh = layer.get_page_size(0)
-        xobj = c.FPDF_NewXObjectFromPage(src.raw, layer.raw, 0)
-        form = c.FPDF_NewFormObjectFromXObject(xobj)
-        sx, sy = (x1 - x0) / lw, (y1 - y0) / lh
-        c.FPDFPageObj_Transform(form, sx, 0, 0, sy, x0, y0)
-        c.FPDFPage_InsertObject(page.raw, form)
-        c.FPDF_CloseXObject(xobj)
-        page.set_rotation(rot)
+        rot = page.get_rotation() % 360
+        vw, vh = (x1 - x0, y1 - y0) if rot in (0, 180) else (y1 - y0, x1 - x0)
+        to_page = _view_to_page(rot, vw, vh, x0, y0)
+        for word in words[:20_000]:
+            text, x, y, w, h = str(word[0])[:200], *(float(v) for v in word[1:5])
+            if not text.strip() or w <= 0 or h <= 0:
+                continue
+            bw, bh = w * vw, h * vh
+            size = max(1.0, bh)
+            obj = c.FPDFPageObj_CreateTextObj(src.raw, font, ctypes.c_float(size))
+            wide = (text + "\x00").encode("utf-16-le")
+            chars = ctypes.cast(ctypes.c_char_p(wide), ctypes.POINTER(c.FPDF_WCHAR))
+            c.FPDFText_SetText(obj, chars)
+            c.FPDFTextObj_SetTextRenderMode(obj, c.FPDF_TEXTRENDERMODE_INVISIBLE)
+            left, bottom, right, top = (ctypes.c_float() for _ in range(4))
+            c.FPDFPageObj_GetBounds(obj, *(ctypes.byref(v) for v in (left, bottom, right, top)))
+            natural = (right.value - left.value) or len(text) * size * 0.55
+            m = (
+                pdfium.PdfMatrix()
+                .scale(bw / natural, 1)
+                .translate(x * vw, vh - (y + h) * vh + bh * 0.2)
+                .multiply(to_page)
+            )
+            c.FPDFPageObj_Transform(obj, *m.get())
+            c.FPDFPage_InsertObject(page.raw, obj)
         page.gen_content()
         page.close()
-        layer.close()
-        layer_path.unlink(missing_ok=True)
     target = out / "out.pdf"
     _save(src, target)
     return [(target, "OCR")]
@@ -693,15 +690,7 @@ def op_add_image(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, 
         obj = pdfium.PdfImage.new(src)
         obj.set_bitmap(bitmap)
         m = pdfium.PdfMatrix().scale(width, height).translate(x, y)
-        # Terug naar de coördinaten van de pagina zelf (ongedraaid)
-        if rot == 90:
-            m = m.rotate(90, ccw=True).translate(vh, 0)
-        elif rot == 180:
-            m = m.rotate(180).translate(vw, vh)
-        elif rot == 270:
-            m = m.rotate(90).translate(0, vw)
-        m = m.translate(x0, y0)
-        obj.set_matrix(m)
+        obj.set_matrix(m.multiply(_view_to_page(rot % 360, vw, vh, x0, y0)))
         page.insert_obj(obj)
         page.gen_content()
         page.close()

@@ -163,11 +163,12 @@ Acht bewerkingen erbij in de groep **PDF**, op dezelfde manier als deel 2 (uploa
 Bestanden, downloaden of opslaan naast het origineel). Het werk staat in
 `api/app/pdftools/work.py`, getest in `api/tests/tools/test_pdf_work.py`.
 
-- **Tekstherkenning (OCR)**: per pagina renderen (300 dpi, grijs), `tesseract … -c
-  textonly_pdf=1` maakt een onzichtbare tekstlaag, en die komt als XObject over de pagina. Het
-  beeld blijft precies zoals het was (geen her-compressie), ook bij een gedraaide pagina. Talen:
-  Nederlands en/of Engels (wat de image heeft). Reken op enkele seconden per pagina; de grens van
-  10 minuten per opdracht blijft. De test met de echte tesseract draait in de job `ocr`.
+- **Tekstherkenning (OCR)**: de herkenning doet de **mediaworker** (Op.OCR, dezelfde als voor de
+  zoekindex: 300 dpi, rechtzetten, Nederlands en Engels); alleen de worker start de OCR-machine
+  (Keuze 22). De router vraagt hem per pagina en geeft de woorden met hun vakken aan het werk,
+  dat over elk vak een onzichtbaar tekstobject legt. Het beeld blijft precies zoals het was (geen
+  her-compressie), ook bij een gedraaide pagina. Hooguit 100 pagina's per keer; een PDF met
+  wachtwoord eerst via "Wachtwoord eraf". Staat de mediaworker uit, dan pdf_ocr.
 - **Bijsnijden**: marges in mm per kant, zoals je de pagina ziet (ook als hij gedraaid is).
 - **2 of 4 per vel**: op A4 of Letter (2 per vel = liggend vel).
 - **Schalen naar A4/Letter**: elke pagina passend en gecentreerd, als vector (niets wordt beeld);
