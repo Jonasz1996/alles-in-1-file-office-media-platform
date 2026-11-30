@@ -45,6 +45,8 @@ Kind = Literal[
     "link_created",
     "link_removed",
     "sso_login",
+    "passkey_added",
+    "passkey_removed",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=180)

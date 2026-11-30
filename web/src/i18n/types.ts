@@ -14,6 +14,7 @@ import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
 import type notify from "./areas/notify.nl";
+import type passkeys from "./areas/passkeys.nl";
 import type ocr from "./areas/ocr.nl";
 import type office from "./areas/office.nl";
 import type photos from "./areas/photos.nl";
@@ -76,7 +77,9 @@ export type Area =
   // Agenda en contacten (agenda/, CalDAV en CardDAV)
   | "agenda"
   // Meldingen: het belletje bovenaan (notify/)
-  | "notify";
+  | "notify"
+  // Passkeys: inloggen zonder wachtwoord (passkeys/)
+  | "passkeys";
 
 /** Meervoudsvormen (Intl.PluralRules); "other" is altijd nodig. Een object met de sleutel
  * "other" is daarom altijd een meervoud, nooit een groep sleutels. */
@@ -145,6 +148,7 @@ export interface Dictionaries {
   sport: typeof sport;
   agenda: typeof agenda;
   notify: typeof notify;
+  passkeys: typeof passkeys;
 }
 
 /** "browser.title", "common.close", "shell.nav.files": gebied, dan het pad in het woordenboek. */

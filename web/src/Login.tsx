@@ -23,6 +23,8 @@ import "./login.css";
 // "Wachtwoord vergeten of kan niet inloggen?" in een eigen chunk (met het gebied reset): niet in de
 // eerste lading
 const CantLogIn = lazyWithAreas(() => import("./CantLogIn"), ["reset"]);
+// Inloggen met een passkey (passkeys/PasskeyLogin.tsx), ook in een eigen chunk
+const PasskeyLogin = lazyWithAreas(() => import("./passkeys/PasskeyLogin"), ["passkeys"]);
 
 const MIN_PASSWORD = 10;
 
@@ -270,6 +272,11 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
             {setup ? t("auth.createAccount") : t("auth.submit")}
           </Button>
         </div>
+        {!setup && step === "login" && (
+          <Suspense>
+            <PasskeyLogin onLoggedIn={onLoggedIn} onError={setError} />
+          </Suspense>
+        )}
         {!setup && (
           <p className="login-forgot">
             <button type="button" className="link" onClick={() => setHelp(true)}>

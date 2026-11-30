@@ -126,6 +126,25 @@ class SecurityEvent(Base):
     detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
+class Passkey(Base):
+    """Een passkey (WebAuthn) van een gebruiker (BACKLOG punt 8; app/webauthn.py). public_key is
+    de sleutel als DER SubjectPublicKeyInfo, alg het COSE-algoritme (-7, -8 of -257)."""
+
+    __tablename__ = "passkey"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary(1023), unique=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary(2048))
+    alg: Mapped[int] = mapped_column(Integer)
+    sign_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Notification(Base):
     """Een melding voor één gebruiker (BACKLOG punt 7): het belletje bovenaan. kind en params;
     de web-app maakt er de tekst van in de taal van de gebruiker. Alleen via app.notify.add."""

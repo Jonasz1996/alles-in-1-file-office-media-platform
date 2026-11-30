@@ -94,6 +94,7 @@ from app.routers import (
     office_pdf,
     office_saveas,
     pages_words,
+    passkeys,
     people,
     people_faces,
     photo_prefs,
@@ -698,6 +699,7 @@ app.include_router(dav.router)
 app.include_router(caldav.router)
 app.include_router(agenda.router)
 app.include_router(notifications.router)
+app.include_router(passkeys.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)

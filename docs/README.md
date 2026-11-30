@@ -26,6 +26,7 @@ Alles wat er over het platform geschreven is, per onderwerp. Het plan zelf staat
 | AI-upscaling op de RTX 3060 Ti | [fase-11/ai-upscaling.md](fase-11/ai-upscaling.md), [infra/upscaler](../infra/upscaler/README.md) |
 | Automatische ondertitels (Whisper) | [whisper.md](whisper.md), [infra/ondertitelaar](../infra/ondertitelaar/README.md) |
 | Agenda en contacten (CalDAV/CardDAV) | [agenda-contacten.md](agenda-contacten.md) |
+| Passkeys (inloggen zonder wachtwoord) | [passkeys.md](passkeys.md) |
 | Client-apps (Android, desktop, webOS) | [apps/](../apps/) |
 
 ## Runbooks (als er iets misgaat)

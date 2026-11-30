@@ -73,6 +73,8 @@ NIEUW = {
     "dav_object": 0,
     # Meldingen (0029): de wandeling deelt (melding voor wie het krijgt) en logt opnieuw in
     "notification": 0,
+    # Passkeys (0030): de wandeling voegt er geen toe
+    "passkey": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -111,6 +113,8 @@ FASE11 = (
     "/api/v1/agenda",
     # Meldingen (0029): het belletje
     "/api/v1/notifications",
+    # Passkeys (0030): beheren en inloggen
+    "/api/v1/auth/passkey",
 )
 
 

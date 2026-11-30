@@ -66,6 +66,8 @@ const AREAS: Area[] = [
   "agenda",
   // Meldingen
   "notify",
+  // Passkeys
+  "passkeys",
 ];
 
 /** Elke tekst met zijn pad; een meervoud ({one, other}) is één blad met al zijn vormen. */
