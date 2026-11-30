@@ -159,6 +159,13 @@ van het platform (tenzij de beheerder "alleen SSO" aanzet; dat bestaat nog niet)
   ze op (elke 6 uur, of **Nu ophalen** op `/apps`), dus na een failover ziet de andere node
   dezelfde bestanden, versies en sha256. Ziet een node na een failover geen apps: kijk of de
   gedeelde mount op die node hangt (`ls /srv/platform-data/apps`).
+  Een download gaat eerst naar `.<naam>.part` en vervangt dan het bestand; `manifest.json` en
+  `versions.json` worden na elk bestand (atomair) bewaard. Valt de node weg midden in een ronde,
+  dan haalt de volgende ronde (op de nieuwe node) alleen wat nog ontbrak. Een achtergebleven
+  `.*.part` mag weg; de volgende ronde overschrijft het toch.
+- **De tv-app (webOS).** Het `.ipk` maakt elke node zelf uit `apps/webos` in het image (geen
+  gedeelde map nodig); `/api/v1/apps/versions` geeft de versie, zodat de tv-app het zegt als er
+  een nieuwere is.
 - **Failover tijdens het kijken of luisteren.** De stream-sessies leven in het geheugen van de
   app. Na een failover geeft een oude sessie 410 (of de verbinding valt even weg):
   - muziek (Android) probeert één keer met een nieuwe sessie en speelt verder;

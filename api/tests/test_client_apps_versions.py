@@ -142,3 +142,42 @@ async def test_sha256_zonder_login_en_vernieuwd_na_wijziging(client, settings):
     os.utime(apk, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
     r = await client.get("/api/v1/apps/sha256")
     assert r.json() == {"android": hashlib.sha256(b"PK-tweede-versie").hexdigest()}
+
+
+@pytest.mark.anyio
+async def test_fetch_onthoudt_wat_lukte_als_de_ronde_wegvalt(settings, monkeypatch):
+    """Cluster: valt een ronde halverwege weg, dan staat wat al binnen was in manifest en
+    versions.json (atomair geschreven), en de volgende ronde haalt alleen de rest."""
+    settings.clients_repo = "iemand/repo"
+    assets = [
+        {"name": n, "label": "0.3.0", "size": 2, "updated_at": "2026-12-01T08:00:00Z",
+         "url": f"https://api.github.com/asset/{i}"}
+        for i, n in enumerate(("platform-windows.exe", "platform-android.apk"))
+    ]  # fmt: skip
+    calls: list[str] = []
+    broken = {"on": True}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/tags/clients"):
+            return httpx.Response(200, json={"assets": assets})
+        calls.append(request.url.path)
+        if request.url.path.endswith("/1") and broken["on"]:
+            return httpx.Response(502)
+        return httpx.Response(200, content=b"PK")
+
+    real = httpx.AsyncClient
+
+    def fake_client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(client_fetch.httpx, "AsyncClient", fake_client)
+    with pytest.raises(httpx.HTTPStatusError):
+        await client_fetch.fetch(settings)
+    folder = client_fetch.apps_dir(settings)
+    assert client_fetch.versions(folder) == {"platform-windows.exe": "0.3.0"}
+    assert not list(folder.glob(".*.json.part"))
+    broken["on"] = False
+    calls.clear()
+    assert await client_fetch.fetch(settings) == ["platform-android.apk"]
+    assert calls == ["/asset/1"]

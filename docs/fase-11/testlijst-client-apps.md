@@ -246,3 +246,6 @@ het platform staat de kopie "(conflict …)".
 (appinfo 1.0.1). (2) Open de app op de tv: scherm "Nieuwe versie van de tv-app" met 1.0.1; OK →
 de tv-stand. (3) Opnieuw openen: geen melding meer. (4) Installeer het nieuwe .ipk van /apps: geen
 melding.
+
+**56. appscluster.** (Cluster.) (1) `/apps` → **Nu ophalen** en tijdens het ophalen een failover: op de
+nieuwe node toont `/apps` wat al binnen was. (2) Nog eens **Nu ophalen**: de rest komt erbij.
