@@ -149,7 +149,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 |---|------|-------|----|-------|
 | 93 | Collage en animatie: kleine voorbeelden in de lijst | UX | | |
 | 94 | PDF splitsen per bladwijzer | feature | | |
-| 95 | Foto's: sepia en kleuren omkeren | feature | | |
+| 95 | Foto's: sepia en kleuren omkeren | feature | #186 | klaar: `sepia` en `invert` na zwart-wit in `_adjust()`, de doorzichtigheid blijft; twee vinkjes bij Afbeeldingen omzetten |
 | 96 | Omzetten: eigen voorinstellingen bewaren | UX | | |
 | 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | | |
 | 98 | docs/tools.md: inhoudsopgave, met test | docs | | |

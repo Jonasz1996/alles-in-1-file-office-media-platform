@@ -11,6 +11,7 @@ opts (alles optioneel):
 - quality: 1..100 (jpg, webp, avif); max_side: px (verkleinen, nooit vergroten); percent: 1..100;
 - target_kb: hooguit zoveel KB (jpg, webp, avif): de kwaliteit zoekt zichzelf, zo nodig kleiner;
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
+- sepia: true (bruine oude-foto-tint), invert: true (kleuren omkeren, negatief);
 - round: true (rond bijsnijden: het midden als cirkel, erbuiten doorzichtig);
 - border: {size: 1..25 (% van de korte kant), color: #rrggbb} (een kader, na de tekst erop);
 - logo: {position, size: 5..80 (% van de breedte), opacity: 5..100} met het beeld in het verzoek
@@ -154,7 +155,27 @@ def _adjust(img, opts: dict):
             img.putalpha(rgba.getchannel("A"))
         else:
             img = ImageOps.grayscale(img)
+    if opts.get("sepia"):
+        img = _keep_alpha(
+            img, lambda rgb: ImageOps.colorize(ImageOps.grayscale(rgb), SEPIA_DARK, SEPIA_LIGHT)
+        )
+    if opts.get("invert"):
+        img = _keep_alpha(img, ImageOps.invert)
     return img
+
+
+SEPIA_DARK = (40, 26, 13)
+SEPIA_LIGHT = (255, 240, 205)
+
+
+def _keep_alpha(img, fn):
+    """fn op de kleuren (RGB), de doorzichtigheid blijft zoals ze was."""
+    if "A" in img.getbands() or img.mode == "P":
+        rgba = img.convert("RGBA")
+        out = fn(rgba.convert("RGB")).convert("RGBA")
+        out.putalpha(rgba.getchannel("A"))
+        return out
+    return fn(img.convert("RGB"))
 
 
 MARK_POSITIONS = (

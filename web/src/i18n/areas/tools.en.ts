@@ -562,6 +562,8 @@ const en: Translation<typeof nl> = {
     keepMeta: "Keep",
     stripGps: "Remove only the location (GPS)",
     stripAll: "Remove everything",
+    sepia: "Sepia (old photo)",
+    invert: "Invert colours",
     logoPick: "Add a logo",
     logoOther: "Other logo",
     logoRemove: "Remove logo",

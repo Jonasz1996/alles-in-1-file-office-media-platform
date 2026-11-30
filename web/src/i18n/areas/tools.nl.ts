@@ -561,6 +561,8 @@ export default {
     keepMeta: "Laten staan",
     stripGps: "Alleen de plaats (GPS) weg",
     stripAll: "Alles weg",
+    sepia: "Sepia (oude foto)",
+    invert: "Kleuren omkeren",
     logoPick: "Logo erop zetten",
     logoOther: "Ander logo",
     logoRemove: "Logo weg",

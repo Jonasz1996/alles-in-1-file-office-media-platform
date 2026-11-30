@@ -615,3 +615,25 @@ async def test_logo_route(client, admin):
         headers=jonas,
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "convert_logo"
+
+
+def test_sepia_en_omkeren(tmp_path):
+    """Sepia: wit wordt crème, zwart donkerbruin; omkeren: rood wordt cyaan; alpha blijft."""
+    src = tmp_path / "in.png"
+    img = Image.new("RGBA", (20, 10), (255, 255, 255, 255))
+    img.paste((0, 0, 0, 255), (0, 0, 10, 10))
+    img.putpixel((19, 9), (255, 0, 0, 0))
+    img.save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "sepia": True})
+    out = Image.open(path).convert("RGBA")
+    assert (
+        out.getpixel((15, 5))[:3] == work.SEPIA_LIGHT
+        and out.getpixel((5, 5))[:3] == work.SEPIA_DARK
+    )
+    assert out.getpixel((19, 9))[3] == 0
+
+    rood = tmp_path / "rood.jpg"
+    Image.new("RGB", (10, 10), (255, 0, 0)).save(rood, quality=100)
+    path, _ = work.convert(rood, tmp_path, {"format": "png", "invert": True})
+    r, g, b = Image.open(path).convert("RGB").getpixel((5, 5))
+    assert r < 10 and g > 245 and b > 245

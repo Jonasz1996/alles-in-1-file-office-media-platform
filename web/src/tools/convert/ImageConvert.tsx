@@ -28,6 +28,8 @@ interface Opts {
   aspect: Aspect;
   crop: Crop;
   gray: boolean;
+  sepia: boolean;
+  invert: boolean;
   brightness: number;
   contrast: number;
   sharpness: number;
@@ -55,7 +57,7 @@ interface Opts {
   logoOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
@@ -108,6 +110,8 @@ function payload(o: Opts, logo = false): string {
   if (o.fit) out.size = { w: o.w, h: o.h, fit: o.fit };
   else if (o.max_side > 0) out.max_side = o.max_side;
   if (o.gray) out.gray = true;
+  if (o.sepia) out.sepia = true;
+  if (o.invert) out.invert = true;
   if (o.markText.trim()) out.mark = { text: o.markText.trim(), position: o.markPos, size: o.markSize, opacity: o.markOpacity };
   if (o.borderSize > 0) out.border = { size: o.borderSize, color: o.borderColor };
   if (o.round) out.round = true;
@@ -347,6 +351,8 @@ export function ImageConvert(): JSX.Element {
         )}
         <Row>
           <Check label={t("tools.convert.gray")} checked={o.gray} onChange={(v) => set({ gray: v })} />
+          <Check label={t("tools.convert.sepia")} checked={o.sepia} onChange={(v) => set({ sepia: v })} />
+          <Check label={t("tools.convert.invert")} checked={o.invert} onChange={(v) => set({ invert: v })} />
           <Check label={t("tools.convert.round")} checked={o.round} onChange={(v) => set({ round: v })} />
           <NumberInput label={t("tools.convert.brightness")} value={o.brightness} min={0} max={300} onChange={(v) => set({ brightness: v })} />
           <NumberInput label={t("tools.convert.contrast")} value={o.contrast} min={0} max={300} onChange={(v) => set({ contrast: v })} />
