@@ -292,3 +292,14 @@ def test_app_code_werkt_op_elke_node():
                         "exp": int(time.time()) + 60}, "x" * 40, algorithm="HS256")  # fmt: skip
     with pytest.raises(auth_oidc.OidcError):
         auth_oidc.take_app_code(conf, state, verifier)
+
+
+async def test_app_code_raden_loopt_tegen_de_limiet(client):
+    """Codes raden bij /app-token telt mee met de inloglimiet per IP: na 10 pogingen 429."""
+    body = {"code": "geen.echte.code", "verifier": "v" * 43, "device": "test"}
+    for _ in range(10):
+        r = await client.post("/api/v1/auth/oidc/app-token", json=body)
+        assert r.status_code == 400, r.text
+    r = await client.post("/api/v1/auth/oidc/app-token", json=body)
+    assert r.status_code == 429
+    assert "retry-after" in r.headers
