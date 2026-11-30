@@ -10,6 +10,12 @@ export function speedLabel(rate: number, locale: string): string {
   return `${n}×`;
 }
 
+/** De volgende snelheid in de lijst (dir 1: sneller, -1: trager), aan de rand blijft hij staan. */
+export function stepSpeed(rate: number, dir: 1 | -1): number {
+  const i = SPEEDS.indexOf(validSpeed(rate));
+  return SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + dir))];
+}
+
 /** Een geldige snelheid uit de lijst; anders 1. */
 export function validSpeed(rate: unknown): number {
   return typeof rate === "number" && SPEEDS.includes(rate) ? rate : 1;

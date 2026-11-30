@@ -183,6 +183,8 @@ const en: Translation<typeof nl> = {
     next: "Next episode",
     info: "Info",
     upscale: "Upscaling on or off",
+    slower: "Slower playback",
+    faster: "Faster playback",
     escape: "Exit full screen, cancel the card or go back",
   },
 };
