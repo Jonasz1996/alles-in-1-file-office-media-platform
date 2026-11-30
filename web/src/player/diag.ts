@@ -25,6 +25,8 @@ export interface DiagInput {
   picture: { width: number; height: number } | null;
   /** De speler viel terug op MSE (het bestand of native HLS speelde niet) */
   fellBack?: boolean;
+  /** Wat er bij direct afspelen ontbrak: geluid of beeld */
+  missing?: "audio" | "picture" | null;
 }
 
 /** De sleutels onder player.diag (in deze volgorde in het paneel). */
@@ -113,7 +115,10 @@ export function diagRows(input: DiagInput, env: DiagEnv): DiagRow[] {
     rows.push(["client", `${profile.client.name || "-"} (${profile.base})`]);
   }
   rows.push(["sw", env.serviceWorker ? "ja" : "nee"]);
-  if (input.fellBack) rows.push(["fallback", "ja: bestand/native HLS speelde niet, nu via MSE"]);
+  if (input.fellBack) {
+    const why = input.missing === "audio" ? "geen geluid" : input.missing === "picture" ? "geen beeld" : "speelde niet";
+    rows.push(["fallback", `ja: bestand/native HLS ${why}, nu via MSE`]);
+  }
   rows.push(["error", errorCode(input.error) ?? "-"]);
   const me = input.mediaError;
   rows.push([

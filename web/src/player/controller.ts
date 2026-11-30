@@ -13,6 +13,7 @@ import type { ClientProfile, PlayOut, Quality } from "../media/types";
 import { buildProfile, type Size, withoutFile } from "./caps";
 import { type AnyEngine, createEngine, type EngineKind, engineKind } from "./engine";
 import { Stalls } from "./mse";
+import { CHECK_AFTER_S, type MediaCounters, type Missing, missingTrack } from "./silent";
 import {
   type Choice,
   classify,
@@ -103,8 +104,12 @@ export class Controller {
   lastError: unknown = null;
   /** De browser kon het bestand of native HLS niet spelen: verder zonder (withoutFile) */
   fellBack = false;
+  /** Wat er bij direct afspelen ontbrak (stil, of geen beeld); de reden van de terugval */
+  missing: Missing = null;
+  private trackChecked = false;
   private readonly onTime = () => {
     if (this.video.readyState >= 1 && !this.video.seeking) this.last = this.video.currentTime;
+    this.checkTracks();
   };
   private readonly onMediaError = () => {
     const e = this.video.error;
@@ -194,6 +199,7 @@ export class Controller {
     }
     if (this.cancelled(my)) throw ABORT();
     this.stalls.reset();
+    this.trackChecked = false;
     this.started = true;
     this.ev.session(out, why);
   }
@@ -262,6 +268,18 @@ export class Controller {
     } finally {
       if (this.healing === my) this.healing = -1;
     }
+  }
+
+  /** Speelt hij het bestand stil of zonder beeld (geen fout van Chromium), dan media_decode. */
+  private checkTracks(): void {
+    const out = this.out;
+    const engine = this.engine;
+    if (this.trackChecked || !out || !engine || engine.kind !== "file" || this.video.paused) return;
+    const missing = missingTrack(out, this.video as unknown as MediaCounters);
+    if (this.video.currentTime >= CHECK_AFTER_S) this.trackChecked = true;
+    if (!missing) return;
+    this.missing = missing;
+    void this.onError(new StreamError(422, "De browser decodeert dit spoor niet", "media_decode"), engine);
   }
 
   /** Speelt de browser het bestand of native HLS toch niet (media_decode, terwijl canPlayType
