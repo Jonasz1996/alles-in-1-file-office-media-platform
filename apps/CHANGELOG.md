@@ -5,6 +5,7 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.56** — Bestanden: foto's tonen een miniatuur in de lijst in plaats van een icoon.
 - **0.2.55** — Een bestand dat de app zelf niet toont (docx, xlsx, zip, …) opent met een andere app
   op de telefoon (*Openen met*) in plaats van alleen naar Downloads te gaan.
 - **0.2.54** — Bestanden: lang drukken → *Verplaatsen* of *Kopiëren naar* een andere map (bladeren

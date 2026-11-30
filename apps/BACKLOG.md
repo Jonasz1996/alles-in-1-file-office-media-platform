@@ -8,19 +8,17 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, op volgorde:
 
-1. **Android: miniaturen in Bestanden** (UX). Foto's tonen een kleine preview (`/api/v1/previews`)
-    in plaats van een icoon.
-2. **Android: versies van een bestand** (ontbrekende functie). Lang drukken → *Versies*: de lijst
+1. **Android: versies van een bestand** (ontbrekende functie). Lang drukken → *Versies*: de lijst
     en een oude versie terugzetten.
-3. **Android: bewerken op de website** (ontbrekende functie). Voor een Office-bestand: *Bewerken
+2. **Android: bewerken op de website** (ontbrekende functie). Voor een Office-bestand: *Bewerken
     in de browser* opent het platform op dat bestand.
-4. **Desktop: melding bij een fout** (UX). Een systeemmelding als een ronde mislukt na een goede
+3. **Desktop: melding bij een fout** (UX). Een systeemmelding als een ronde mislukt na een goede
     ronde (niet bij elke mislukte ronde opnieuw).
-5. **Tests: prullenbak en versies** (tests). Contract-JSON voor de lijst van de prullenbak en de
+4. **Tests: prullenbak en versies** (tests). Contract-JSON voor de lijst van de prullenbak en de
     versies, ContractTest erop.
-6. **Handleiding en runbook bijwerken** (docs). Verplaatsen, kopiëren, versies, openen met.
-7. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
-8. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+5. **Handleiding en runbook bijwerken** (docs). Verplaatsen, kopiëren, versies, openen met.
+6. **Testlijst samenvatten per thema** (docs). Testrondes per PR na het samenvoegen.
+7. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -116,3 +114,4 @@ Negende ronde (30-11), de laatste ronde voor het samenvoegen tot grotere PR's, o
 - Tests: melding na een upload (`uploadNote`) op de JVM (branch `claude/project-thread-krh9f8-uploadtest`)
 - Android 0.2.54: verplaatsen en kopiëren met een mapkiezer (branch `claude/project-thread-krh9f8-verplaatsen`)
 - Android 0.2.55: openen met een andere app (FileProvider) (branch `claude/project-thread-krh9f8-openenmet`)
+- Android 0.2.56: miniaturen van foto's in Bestanden (branch `claude/project-thread-krh9f8-miniaturen`)

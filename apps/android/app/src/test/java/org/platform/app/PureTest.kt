@@ -476,4 +476,14 @@ class PureTest {
         assertEquals("verborgen", safe(".verborgen"))
         assertEquals(120, safe("x".repeat(300)).length)
     }
+
+    @Test
+    fun miniaturenVragen() {
+        fun f(id: String, mime: String?, kind: String = "file") = org.platform.app.api.FileNode(id = id, name = id, kind = kind, mime = mime)
+        val list = listOf(f("a", "image/jpeg"), f("b", "image/svg+xml"), f("c", "application/pdf"), f("d", null, "dir"), f("e", "image/png"))
+        assertEquals(listOf("a", "e"), org.platform.app.ui.photosToAsk(list, emptySet()))
+        assertEquals(listOf("e"), org.platform.app.ui.photosToAsk(list, setOf("a")))
+        val many = (1..600).map { f("p$it", "image/jpeg") }
+        assertEquals(500, org.platform.app.ui.photosToAsk(many, emptySet()).size)
+    }
 }

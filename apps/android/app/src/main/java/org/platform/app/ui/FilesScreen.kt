@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -70,6 +72,10 @@ import org.platform.app.sync.Remote
 
 /** Zoveel bestanden per keer (0.2.38). */
 const val FILES_PAGE = 200
+
+/** De foto's waarvan de miniatuur nog niet gevraagd is, hooguit 500 per keer (puur, getest in PureTest). */
+fun photosToAsk(children: List<FileNode>, asked: Set<String>): List<String> =
+    children.filter { it.kind == "file" && isPhoto(it.mime) && it.id !in asked }.map { it.id }.take(500)
 
 /** Sorteren in Bestanden (0.2.46): naam (de volgorde van de server), datum of grootte. */
 val FILE_SORTS = listOf("name", "date", "size")
@@ -112,6 +118,21 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         val sortPrefs = remember { context.getSharedPreferences("files_sort", android.content.Context.MODE_PRIVATE) }
         var sort by remember { mutableStateOf(sortPrefs.getString("sort", null)?.takeIf { it in FILE_SORTS } ?: "name") }
         val children = sortFiles(listing.children + more, sort)
+        // Miniaturen (0.2.56): de previews van de foto's die geladen zijn, per pagina gevraagd
+        val thumbs = remember(listing) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+        val asked = remember(listing) { mutableSetOf<String>() }
+        LaunchedEffect(listing, children.size) {
+            val want = photosToAsk(children, asked)
+            if (want.isEmpty()) return@LaunchedEffect
+            asked += want
+            runCatching {
+                app.api.send(
+                    "POST", "/api/v1/previews", org.platform.app.api.PreviewRequest.serializer(),
+                    org.platform.app.api.PreviewRequest(want),
+                    kotlinx.serialization.builtins.MapSerializer(String.serializer(), org.platform.app.api.PreviewOut.serializer()),
+                ).orEmpty()
+            }.getOrNull()?.forEach { (id, p) -> p.thumb?.let { thumbs[id] = app.api.url(it) } }
+        }
         fun loadMore() {
             val cursor = next ?: return
             if (loadingMore) return
@@ -314,10 +335,20 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                     if (i >= children.size - 30 && next != null) LaunchedEffect(children.size) { loadMore() }
                     ListItem(
                         leadingContent = {
-                            Icon(
-                                if (n.kind == "dir") Icons.Filled.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
-                                contentDescription = null,
-                            )
+                            val thumb = thumbs[n.id]
+                            if (thumb != null) {
+                                coil.compose.AsyncImage(
+                                    model = imageRequest(context, thumb),
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                                )
+                            } else {
+                                Icon(
+                                    if (n.kind == "dir") Icons.Filled.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
+                                    contentDescription = null,
+                                )
+                            }
                         },
                         headlineContent = { Text(n.name) },
                         supportingContent = { if (n.kind != "dir") Text(size(n.size)) },
