@@ -25,6 +25,7 @@ Alles wat er over het platform geschreven is, per onderwerp. Het plan zelf staat
 | Nextcloud-apps, WebDAV en TrueNAS | [fase-7/nextcloud-en-truenas.md](fase-7/nextcloud-en-truenas.md) |
 | AI-upscaling op de RTX 3060 Ti | [fase-11/ai-upscaling.md](fase-11/ai-upscaling.md), [infra/upscaler](../infra/upscaler/README.md) |
 | Automatische ondertitels (Whisper) | [whisper.md](whisper.md), [infra/ondertitelaar](../infra/ondertitelaar/README.md) |
+| Agenda en contacten (CalDAV/CardDAV) | [agenda-contacten.md](agenda-contacten.md) |
 | Client-apps (Android, desktop, webOS) | [apps/](../apps/) |
 
 ## Runbooks (als er iets misgaat)
