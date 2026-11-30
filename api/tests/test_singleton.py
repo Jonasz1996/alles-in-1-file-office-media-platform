@@ -49,3 +49,26 @@ async def test_bezet_dan_overslaan(settings, monkeypatch):
     assert called == []
     assert await subscriptions.refresh_due(settings) == 1
     assert await reminders.run_once(settings) == 1
+
+
+async def test_wie_het_laatst_draaide(client, admin, settings):
+    """BACKLOG punt 55: na een ronde staat bij de beheerder welke node, wanneer en of het lukte;
+    een fout in de ronde staat erbij en gaat gewoon door naar de aanroeper."""
+    headers, _ = admin
+    async with singleton.once(settings, "test-ok") as mine:
+        assert mine
+    with pytest.raises(RuntimeError):
+        async with singleton.once(settings, "test-fout"):
+            raise RuntimeError("stuk")
+    r = await client.get("/api/v1/admin/background", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    rounds = {x["name"]: x for x in body["rounds"]}
+    assert rounds["test-ok"]["node"] == settings.node_name == body["node"]
+    assert rounds["test-ok"]["error"] is None and rounds["test-ok"]["seconds"] >= 0
+    assert rounds["test-fout"]["error"] == "RuntimeError: stuk"
+    # Een gewone gebruiker mag het niet zien
+    from tests.test_files import new_user
+
+    eva = await new_user(client, headers, "eva@example.nl")
+    assert (await client.get("/api/v1/admin/background", headers=eva)).status_code == 403

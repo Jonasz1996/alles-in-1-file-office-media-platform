@@ -37,6 +37,21 @@ export default {
     up: "ok",
     down: "uit",
   },
+  // BACKLOG punt 55: wie het achtergrondwerk doet
+  background: {
+    title: "Rondes op één node",
+    intro: "Rondes die op één node tegelijk lopen: welke node ze het laatst deed. In het cluster wisselt dat na een uitval.",
+    round: "Ronde",
+    last: "Laatst",
+    state: "Hoe",
+    ok: "gelukt ({seconds} s)",
+    failed: "mislukt: {error}",
+    names: {
+      "agenda-abonnementen": "Agenda-abonnementen verversen",
+      "agenda-herinneringen": "Herinneringen bij afspraken",
+      mediabeheer: "Mediabeheer (zoeken en downloaden)",
+    },
+  },
   overview: {
     cards: "Samenvatting",
     version: "Versie",
