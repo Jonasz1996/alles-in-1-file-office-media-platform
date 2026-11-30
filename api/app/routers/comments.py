@@ -6,7 +6,8 @@ GET    /api/v1/files/{node_id}/comments   → CommentsOut: de oudste eerst (hoog
 POST   /api/v1/files/{node_id}/comments   → 201 CommentOut; {text} van 1 tot MAX_TEXT tekens.
                                             Leesrecht is genoeg (meepraten mag wie kijkt). De
                                             eigenaar en wie het via een deling ziet, krijgen een
-                                            melding (niet wie schreef)
+                                            melding (niet wie schreef). Hooguit PER_MINUTE per
+                                            gebruiker per minuut, anders 429 rate_limited
 DELETE /api/v1/comments/{comment_id}      → 204; wie schreef, of de eigenaar van de map of het
                                             bestand. Anders 403 not_yours (of 404 als je de node
                                             niet ziet)
@@ -17,11 +18,11 @@ Geen album (die staat buiten de boom): 422 album, zoals bij tags en versies.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app import access, notify
 from app.db import Session
@@ -33,6 +34,7 @@ from app.security import CurrentUser
 router = APIRouter(prefix="/api/v1", tags=["bestanden"])
 LIMIT = 500
 MAX_TEXT = 2000
+PER_MINUTE = 30
 
 
 class NewComment(BaseModel):
@@ -106,6 +108,20 @@ async def add_comment(
         raise fail(422, "comment_empty", "Een opmerking kan niet leeg zijn")
     found = await get_tree_access(session, user, node_id, "read")
     node = found.node
+    # Hooguit PER_MINUTE per gebruiker (BACKLOG punt 40): elke opmerking geeft meldingen. Geteld
+    # in de database, zodat het ook over de nodes van een cluster heen klopt
+    recent = await session.scalar(
+        select(func.count())
+        .select_from(Comment)
+        .where(Comment.author_id == user.id, Comment.at > datetime.now(UTC) - timedelta(minutes=1))
+    )
+    if (recent or 0) >= PER_MINUTE:
+        raise fail(
+            429,
+            "rate_limited",
+            "Even rustig aan; probeer het zo opnieuw",
+            headers={"Retry-After": "60"},
+        )
     comment = Comment(node_id=node.id, author_id=user.id, text=text)
     session.add(comment)
     await session.commit()

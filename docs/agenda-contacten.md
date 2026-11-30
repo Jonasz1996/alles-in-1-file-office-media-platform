@@ -107,6 +107,9 @@ CalDAV weigert schrijven met 403 en de web-app toont geen knoppen om te wijzigen
 API: `POST /api/v1/agenda/subscriptions {url, name?}`, `POST /api/v1/agenda/collections/{id}/refresh`
 en `DELETE /api/v1/agenda/collections/{id}` (alleen voor een abonnement).
 
+Per gebruiker kunnen er hooguit 20 abonnementen zijn. De beheerder ziet ze allemaal onder
+**Beheer → Beveiliging → Agenda-abonnementen**, met de fouten bovenaan, en kan er een weghalen.
+
 ## Herinneringen
 
 Voor een afspraak begint, komt er een melding in het belletje (en in de app, als die open

@@ -103,3 +103,19 @@ async def test_aantal_in_de_lijst(client, admin):
     children = (await client.get(f"/api/v1/files/{root}/children", headers=headers)).json()
     counts = {c["name"]: c["comments"] for c in children["children"]}
     assert counts["a.txt"] == 2 and counts["b.txt"] == 0
+
+
+async def test_hooguit_per_minuut(client, admin, monkeypatch):
+    """BACKLOG punt 40: na PER_MINUTE opmerkingen in een minuut: 429 rate_limited."""
+    from app.routers import comments
+
+    headers, _ = admin
+    monkeypatch.setattr(comments, "PER_MINUTE", 3)
+    root = (await client.get("/api/v1/files/root", headers=headers)).json()["folder"]["id"]
+    a = (await put(client, headers, root, "a.txt", b"a")).json()["id"]
+    for i in range(3):
+        r = await client.post(f"/api/v1/files/{a}/comments", json={"text": f"{i}"}, headers=headers)
+        assert r.status_code == 201
+    r = await client.post(f"/api/v1/files/{a}/comments", json={"text": "te veel"}, headers=headers)
+    assert r.status_code == 429 and code_of(r) == "rate_limited"
+    assert r.headers["Retry-After"] == "60"

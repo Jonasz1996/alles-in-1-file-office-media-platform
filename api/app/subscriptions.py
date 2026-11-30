@@ -41,6 +41,8 @@ TIMEOUT_S = 20.0
 MAX_BYTES = 10_000_000
 MAX_ITEMS = 5000
 MAX_REDIRECTS = 3
+# Zoveel abonnementen per gebruiker (BACKLOG punt 40): elk wordt elk uur opgehaald
+PER_USER = 20
 
 
 class SubscribeError(Exception):
