@@ -226,3 +226,8 @@ schuiven; dubbeltik terug. (4) Pijltje rechtsboven: de foto staat in Downloads.
 **50. muziekoffline.** (1) Muziek → een album → "Offline": "Offline: 0 van …" telt op tot alles er is.
 (2) Vliegtuigmodus → Offline-pagina → onder "Muziek" het album → tik → Afspelen: het speelt. (3) "Van
 het toestel": weg uit de offline-pagina; met verbinding speelt het album weer van het platform.
+
+**51. zoekalles.** (Platform met de branches zoeken en muziekzoeken.) (1) Start → vergrootglas: het
+toetsenbord komt meteen. (2) Typ een deel van een filmtitel: een rij onder de naam van de bibliotheek.
+(3) Typ een artiest: zijn albums onder de muziekbibliotheek; tik opent het album. (4) Onzin: "Niets
+gevonden".

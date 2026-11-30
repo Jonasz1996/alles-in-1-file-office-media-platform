@@ -41,6 +41,7 @@ import org.platform.app.media.MediaHomeScreen
 import org.platform.app.media.OfflinePlayer
 import org.platform.app.media.OfflineScreen
 import org.platform.app.media.PlayerScreen
+import org.platform.app.media.SearchScreen
 import org.platform.app.media.ShowScreen
 import org.platform.app.music.AlbumScreen
 import org.platform.app.music.MusicBar
@@ -190,6 +191,7 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
             composable("media/show/{id}") { e ->
                 ShowScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
             }
+            composable("media/search") { SearchScreen(app, open = { nav.navigate(it) }) }
             composable("media/offline") { OfflineScreen(app, open = { nav.navigate(it) }) }
             composable("offline/{name}") { e ->
                 OfflinePlayer(app, android.net.Uri.decode(e.arguments?.getString("name").orEmpty()))

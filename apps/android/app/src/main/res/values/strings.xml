@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="search_all">Zoeken in films, series en muziek</string>
     <string name="music_offline">Offline</string>
     <string name="music_offline_ready">Offline: %1$d van %2$d</string>
     <string name="music_offline_delete">Van het toestel</string>

@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.37** — Zoeken over alles: het vergrootglas op de start zoekt in alle bibliotheken
+  tegelijk (films, series, video's en muziek), met een rij per bibliotheek.
 - **0.2.36** — Muziek offline: knop "Offline" op een album; de nummers spelen daarna van het
   toestel, ook zonder verbinding. De albums staan op de offline-pagina (spelen, verwijderen).
 - **0.2.35** — Foto's bekijken: een afbeelding in Bestanden opent in de app; vegen naar de

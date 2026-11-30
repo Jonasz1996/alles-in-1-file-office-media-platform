@@ -309,4 +309,12 @@ class PureTest {
         // Nooit een pad uit een id
         assertEquals("etcpasswd", org.platform.app.music.MusicOffline.safeId("../etc/passwd"))
     }
+
+    @Test
+    fun zoekenOverAlles() {
+        val films = org.platform.app.api.Library("f1", "Films", "movies", "r1")
+        val muziek = org.platform.app.api.Library("m1", "Muziek", "music", "r2")
+        assertEquals("/api/v1/media/libraries/f1/items?limit=20&q=de+nacht", org.platform.app.media.searchPath(films, "de nacht"))
+        assertEquals("/api/v1/media/libraries/m1/albums?q=AC%2FDC", org.platform.app.media.searchPath(muziek, "AC/DC"))
+    }
 }
