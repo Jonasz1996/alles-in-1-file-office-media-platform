@@ -137,7 +137,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 85 | Typetest ook voor de opties van collage, animatie en favicon | tests | #?? | klaar: ook animatie, `order`, PDF `merge` (om en om), `thumbs` en `password`. Vond: een wachtwoord dat geen tekst is liet de PDF-werker vallen (gemeld als kapotte PDF); `info`, `inspect` en `thumbs` vingen typefouten niet op. Nu `invalid_input` |
 | 86 | Foto's: een logo (afbeelding) als watermerk, zoals de tekst erop (plaats, grootte, doorzichtig) | feature | | (eerst: slug; bestond al in Hoofdletters en schrijfwijze) |
 | 87 | Tool URL coderen: het adres in stukken robuust maken, met gebruiker, wachtwoord en origin | bug/UX | #?? | klaar: de stukken bestonden al, maar een kapotte %-code in het pad (`/%E0`) liet de tool vallen (`decodeURIComponent` gooit); nu `safeDecode`. Gebruiker, wachtwoord (met waarschuwing) en origin erbij; met e2e |
-| 88 | PDF-bereik: `even` en `oneven` (bijvoorbeeld alleen de oneven pagina's draaien) | feature | | |
+| 88 | PDF-bereik: `even` en `oneven` (bijvoorbeeld alleen de oneven pagina's draaien) | feature | #?? | klaar: in `parse_spec` (ook `odd`), voor elke bewerking met een bereik; de uitleg van het bereik blijft nu staan als het aantal pagina's bekend is (dat stond er dubbel) |
 | 89 | Metrics: mislukte zware tools per soort en foutcode (`platform_tools_errors_total`) voor Zabbix | feature/ClusterForge | | |
 | 90 | Tools zoeken vindt ook de naam in de andere taal (Engels of Nederlands) | UX | | |
 | 91 | docs/tools-api.md: voorbeelden met curl voor PDF samenvoegen, afbeelding omzetten en collage | docs | | |

@@ -41,6 +41,11 @@ def test_spec():
     assert work.parse_spec("4-", 5) == [3, 4]
     assert work.parse_spec("3-1", 5) == [2, 1, 0]
     assert work.parse_spec("r", 3) == [2, 1, 0]
+    assert work.parse_spec("even", 5) == [1, 3]
+    assert work.parse_spec("Oneven", 5) == [0, 2, 4]
+    assert work.parse_spec("odd, 2", 3) == [0, 2, 1]
+    with pytest.raises(work.Fail):
+        work.parse_spec("even", 1)  # geen even pagina's
     with pytest.raises(work.Fail):
         work.parse_spec("9", 5)
 

@@ -48,7 +48,8 @@ meteen in Bestanden opslaan, naast het origineel.
 ## Handig om te weten
 
 - **Pagina's kiezen, weghalen of draaien:** onder de opties staan kleine voorbeelden van de
-  pagina's. Klik erop om het nummer in het bereik te zetten, of (bij draaien) om die ene pagina een
+  pagina's. In het bereik kan ook **even** of **oneven** (bijvoorbeeld alleen de oneven pagina's
+  draaien). Klik op een voorbeeld om het nummer in het bereik te zetten, of (bij draaien) om die ene pagina een
   kwartslag te draaien.
 - **Pagina's herschikken:** klik bij Pagina's kiezen op **Herschikken door te slepen** en sleep de
   pagina's in de goede volgorde (of gebruik de pijltjes). Met het kruisje valt een pagina weg.

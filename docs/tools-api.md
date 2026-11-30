@@ -46,6 +46,9 @@ Documenten omzetten gebruikt de office-route van fase 4
 
 ## PDF-bewerkingen (`op`)
 
+Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (alles omgekeerd),
+`even` en `oneven` (of `odd`). Leeg is alle pagina's.
+
 `merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
 `unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`, `ocr`,
 `extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder

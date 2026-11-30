@@ -358,7 +358,7 @@ const en: Translation<typeof nl> = {
     clearFiles: "Other files",
     fromFiles: "from Files",
     pagesKnown: { one: "{n} page", other: "{n} pages" },
-    specHint: "Pages like 1-3, 5, 8- (8- is to the end; 5-1 is backwards)",
+    specHint: "Pages like 1-3, 5, 8- (8- is to the end; 5-1 is backwards; even or odd works too)",
     specKeep: "Which pages, in which order",
     specRemove: "Which pages to remove",
     insertSources: "First the PDF, then the PDF with the pages to insert",

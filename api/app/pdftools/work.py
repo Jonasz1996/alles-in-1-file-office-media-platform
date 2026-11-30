@@ -80,7 +80,8 @@ class Fail(Exception):
 
 def parse_spec(spec: str | None, count: int) -> list[int]:
     """ "1-3,5,7-" (vanaf 1, volgorde blijft, dubbel mag) naar indexen vanaf 0. Leeg = alle.
-    "r" of "-r" achter een bereik keert het om ("5-1" kan ook). Buiten het document: Fail."""
+    "r" of "-r" achter een bereik keert het om ("5-1" kan ook). "even" en "oneven" (of "odd")
+    zijn de even of oneven pagina's. Buiten het document: Fail."""
     spec = (spec or "").replace(" ", "")
     if not spec:
         return list(range(count))
@@ -90,6 +91,12 @@ def parse_spec(spec: str | None, count: int) -> list[int]:
             continue
         if part in ("r", "rev"):
             out.extend(reversed(range(count)))
+            continue
+        if part.lower() == "even":
+            out.extend(range(1, count, 2))  # pagina 2, 4, ... (vanaf 0: 1, 3, ...)
+            continue
+        if part.lower() in ("oneven", "odd"):
+            out.extend(range(0, count, 2))
             continue
         if "-" in part:
             a, b = part.split("-", 1)

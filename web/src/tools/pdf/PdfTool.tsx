@@ -387,7 +387,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     !((op === "add_image" || op === "sign") && !image) &&
     !(op === "crop" && !(o.top || o.right || o.bottom || o.left)) &&
     !(op === "redact" && !terms(o.text).length && !o.boxes.length);
-  const rangeHint = pages ? t("tools.pdf.pagesKnown", { n: pages }) : t("tools.pdf.specHint");
+  // Het aantal pagina's staat al bij het bestand; hier blijft de uitleg van het bereik staan
+  const rangeHint = t("tools.pdf.specHint");
 
   return (
     <>

@@ -357,7 +357,7 @@ export default {
     clearFiles: "Andere bestanden",
     fromFiles: "uit Bestanden",
     pagesKnown: { one: "{n} pagina", other: "{n} pagina’s" },
-    specHint: "Pagina’s zoals 1-3, 5, 8- (8- is tot het einde; 5-1 is achterstevoren)",
+    specHint: "Pagina’s zoals 1-3, 5, 8- (8- is tot het einde; 5-1 is achterstevoren; even of oneven kan ook)",
     specKeep: "Welke pagina’s, in welke volgorde",
     specRemove: "Welke pagina’s weg",
     insertSources: "Eerst de PDF, dan de PDF met de pagina’s om in te voegen",
