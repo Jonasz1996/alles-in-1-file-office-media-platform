@@ -8,18 +8,23 @@ import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,7 +58,9 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -83,6 +90,36 @@ class PlayerPrefs(context: Context) {
     var subLang: String?
         get() = prefs.getString("sub_lang", null)
         set(v) = prefs.edit().putString("sub_lang", v).apply()
+
+    /** Grootte van de ondertitels t.o.v. de standaard (0.2.9): 0.75, 1, 1.35 of 1.75. */
+    var subSize: Float
+        get() = prefs.getFloat("sub_size", 1f)
+        set(v) = prefs.edit().putFloat("sub_size", v).apply()
+
+    /** Ondertitels op een donker vlak (beter leesbaar op lichte beelden) in plaats van met een rand. */
+    var subBox: Boolean
+        get() = prefs.getBoolean("sub_box", false)
+        set(v) = prefs.edit().putBoolean("sub_box", v).apply()
+}
+
+/** De keuzes voor de grootte van de ondertitels, met hun naam (R.string). */
+val SUB_SIZES = listOf(0.75f to R.string.subs_small, 1f to R.string.subs_normal, 1.35f to R.string.subs_large, 1.75f to R.string.subs_huge)
+
+/** De stijl van de ondertitels in een PlayerView (ook offline): grootte en vlak of rand. */
+@OptIn(UnstableApi::class)
+fun styleSubtitles(view: PlayerView, size: Float, box: Boolean) {
+    val sub = view.subtitleView ?: return
+    sub.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * size)
+    sub.setStyle(
+        CaptionStyleCompat(
+            android.graphics.Color.WHITE,
+            if (box) 0xB3000000.toInt() else android.graphics.Color.TRANSPARENT,
+            android.graphics.Color.TRANSPARENT,
+            if (box) CaptionStyleCompat.EDGE_TYPE_NONE else CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+            android.graphics.Color.BLACK,
+            null,
+        ),
+    )
 }
 
 /** Het adres van een sessie: relatief aan /api/v1/stream/{sid}/ ("file", "master.m3u8"). */
@@ -125,6 +162,8 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { PlayerPrefs(context) }
+    var subSize by remember { mutableStateOf(prefs.subSize) }
+    var subBox by remember { mutableStateOf(prefs.subBox) }
     var play by remember(node) { mutableStateOf<PlayOut?>(null) }
     var error by remember(node) { mutableStateOf<Throwable?>(null) }
     var showSkip by remember { mutableStateOf(false) }
@@ -389,6 +428,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
             else -> AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply { this.player = player; setShowSubtitleButton(false) } },
                 update = { view ->
+                    styleSubtitles(view, subSize, subBox)
                     val want = active()
                     if (view.player !== want) view.player = want
                     view.useController = !pip
@@ -432,6 +472,14 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
             audio = audio ?: p.tracks.audio.firstOrNull { it.default }?.index,
             subtitle = burned ?: textId,
             onClose = { showTracks = false },
+            subSize = subSize,
+            subBox = subBox,
+            onStyle = { f, b ->
+                subSize = f
+                subBox = b
+                prefs.subSize = f
+                prefs.subBox = b
+            },
             onAudio = { t ->
                 showTracks = false
                 prefs.audioLang = t.lang
@@ -484,6 +532,9 @@ private fun TracksDialog(
     onClose: () -> Unit,
     onAudio: (AudioTrack) -> Unit,
     onSubtitle: (SubtitleTrack?) -> Unit,
+    subSize: Float = 1f,
+    subBox: Boolean = false,
+    onStyle: ((Float, Boolean) -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
@@ -517,6 +568,23 @@ private fun TracksDialog(
                         headlineContent = { Text(t.label + (if (t.forced) " (forced)" else "") + note + if (t.id == subtitle) " ✓" else "") },
                         modifier = if (t.state == "failed") Modifier else Modifier.clickable { onSubtitle(t) },
                     )
+                }
+                if (onStyle != null) {
+                    item {
+                        // De stijl van de ondertitels (0.2.9): grootte en een donker vlak
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            Text(stringResource(R.string.subs_style), style = MaterialTheme.typography.titleSmall)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(SUB_SIZES, key = { it.first }) { (f, name) ->
+                                    FilterChip(selected = f == subSize, onClick = { onStyle(f, subBox) }, label = { Text(stringResource(name)) })
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = subBox, onCheckedChange = { onStyle(subSize, it) })
+                                Text(stringResource(R.string.subs_box))
+                            }
+                        }
+                    }
                 }
             }
         },

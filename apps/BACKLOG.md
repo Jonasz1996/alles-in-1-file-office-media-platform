@@ -6,13 +6,11 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-1. **Android: ondertitelstijl** (UX). Grootte en achtergrond van ondertitels kiezen
-   (`CaptionStyleCompat`), onthouden per toestel.
-2. **Android TV** (ontbrekende feature). Leanback-launcher in het manifest, banner, en de
+1. **Android TV** (ontbrekende feature). Leanback-launcher in het manifest, banner, en de
    media-schermen bedienbaar met de afstandsbediening (D-pad, focus).
-3. **Prestaties: posters** (performance). Coil met een vaste schijfcache en posters in de maat
+2. **Prestaties: posters** (performance). Coil met een vaste schijfcache en posters in de maat
    van de tegel opvragen in plaats van het volle beeld.
-4. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
+3. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
    OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
    gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
@@ -32,3 +30,4 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 - Ontwerp SSO via Authentik voor de apps: `docs/fase-11/sso-apps.md` (branch `claude/project-thread-krh9f8-sso-ontwerp`)
 - Tests: offline-wachtrij puur gemaakt en getest op de JVM (branch `claude/project-thread-krh9f8-tests2`)
 - Android 0.2.8: muziekwachtrij, herhalen, willekeurig (branch `claude/project-thread-krh9f8-muziek`)
+- Android 0.2.9: stijl van de ondertitels, grootte en donker vlak (branch `claude/project-thread-krh9f8-ondertitelstijl`)

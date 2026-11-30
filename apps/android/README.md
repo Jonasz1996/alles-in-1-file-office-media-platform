@@ -57,6 +57,8 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 - **Waarschuwing bij http (0.2.7):** is het platform-adres http (geen https) en geen adres in
   je eigen netwerk (192.168.x.x, 10.x, localhost, .lan, …), dan zegt het inlogscherm dat je
   wachtwoord leesbaar over het internet gaat.
+- **Stijl van de ondertitels (0.2.9):** in de keuze van audio en ondertitels (knop rechtsboven)
+  kies je de grootte en of de tekst op een donker vlak staat. Geldt ook voor offline films.
 - **Wachtrij van de muziek (0.2.8):** tik op de muziekbalk voor de wachtrij: vorige/volgende,
   herhalen (uit, alles, dit nummer), willekeurig, en een nummer kiezen.
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de

@@ -68,6 +68,12 @@
     <string name="tracks_audio">Audio</string>
     <string name="tracks_subtitles">Ondertitels</string>
     <string name="tracks_off">Uit</string>
+    <string name="subs_style">Stijl van de ondertitels</string>
+    <string name="subs_small">Klein</string>
+    <string name="subs_normal">Normaal</string>
+    <string name="subs_large">Groot</string>
+    <string name="subs_huge">Heel groot</string>
+    <string name="subs_box">Op een donker vlak</string>
     <string name="tracks_pending">nog bezig</string>
     <string name="tracks_failed">mislukt</string>
     <string name="close">Sluiten</string>

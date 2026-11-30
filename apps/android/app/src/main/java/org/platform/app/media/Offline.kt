@@ -400,7 +400,15 @@ fun OfflinePlayer(app: PlatformApp, name: String) {
     val pip = Pip.inPip
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { PlayerView(it).apply { this.player = player; setShowSubtitleButton(true) } },
+            factory = {
+                PlayerView(it).apply {
+                    this.player = player
+                    setShowSubtitleButton(true)
+                    // Dezelfde stijl als bij streamen (gekozen in de speler, 0.2.9)
+                    val prefs = PlayerPrefs(it)
+                    styleSubtitles(this, prefs.subSize, prefs.subBox)
+                }
+            },
             update = { it.useController = !pip },
             modifier = Modifier.fillMaxSize(),
         )

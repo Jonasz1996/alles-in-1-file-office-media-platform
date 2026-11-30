@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.9** — Ondertitels: grootte (klein tot heel groot) en een donker vlak kiezen in de
+  keuze van audio en ondertitels; de app onthoudt het, ook voor offline films.
 - **0.2.8** — Muziek: wachtrij met vorige/volgende, herhalen en willekeurig (tik op de
   muziekbalk).
 - **0.2.7** — Waarschuwing op het inlogscherm als het platform http gebruikt naar een publiek

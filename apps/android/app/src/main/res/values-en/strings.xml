@@ -66,6 +66,12 @@
     <string name="tracks_audio">Audio</string>
     <string name="tracks_subtitles">Subtitles</string>
     <string name="tracks_off">Off</string>
+    <string name="subs_style">Subtitle style</string>
+    <string name="subs_small">Small</string>
+    <string name="subs_normal">Normal</string>
+    <string name="subs_large">Large</string>
+    <string name="subs_huge">Huge</string>
+    <string name="subs_box">On a dark background</string>
     <string name="tracks_pending">still preparing</string>
     <string name="tracks_failed">failed</string>
     <string name="close">Close</string>
