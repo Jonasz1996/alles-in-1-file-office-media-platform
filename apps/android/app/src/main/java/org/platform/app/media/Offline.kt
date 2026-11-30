@@ -126,41 +126,58 @@ object Offline {
 
     /** De plek van een offline film in de wachtrij voor het platform (de laatste telt). */
     fun queue(context: Context, node: String, position: Long, duration: Long, startedAt: Instant) {
-        if (duration <= 0) return
+        val item = entry(position, duration, startedAt, System.currentTimeMillis()) ?: return
+        pending(context).edit().putString(node, item).apply()
+    }
+
+    /**
+     * Wat er in de wachtrij komt (puur, getest in PureTest): de plek, of "end" in de laatste
+     * minuut; seq = het tijdstip, zodat de server een latere plek van een ander toestel niet
+     * overschrijft. Null zonder duur.
+     */
+    fun entry(position: Long, duration: Long, startedAt: Instant, now: Long): String? {
+        if (duration <= 0) return null
         val end = position > duration - 60_000
-        val item = buildJsonObject {
-            put("position_ms", if (end) duration else position)
+        return buildJsonObject {
+            put("position_ms", if (end) duration else position.coerceAtLeast(0))
             put("duration_ms", duration)
             put("event", if (end) "end" else "stop")
             put("started_at", startedAt.toString())
-            put("seq", System.currentTimeMillis())
-        }
-        pending(context).edit().putString(node, item.toString()).apply()
+            put("seq", now)
+        }.toString()
     }
+
+    /** Een regel uit de wachtrij als ProgressIn (null: kapot, die gaat weg). */
+    fun progressOf(raw: String, origin: String): ProgressIn? = runCatching {
+        val o = Json.parseToJsonElement(raw).jsonObject
+        ProgressIn(
+            position_ms = o["position_ms"]!!.jsonPrimitive.long,
+            duration_ms = o["duration_ms"]!!.jsonPrimitive.long,
+            event = o["event"]!!.jsonPrimitive.content,
+            origin = origin.take(64),
+            seq = o["seq"]!!.jsonPrimitive.long,
+            started_at = o["started_at"]!!.jsonPrimitive.content,
+        )
+    }.getOrNull()
+
+    /** Na deze fout van de server niet blijven proberen (weg, geen toegang, ongeldig). */
+    fun dropAfter(status: Int): Boolean = status in setOf(404, 410, 422)
 
     /** De wachtrij naar het platform; wat lukt (of niet meer bestaat: 404) gaat eruit. */
     suspend fun sync(app: PlatformApp, context: Context) {
         val prefs = pending(context)
         for ((node, raw) in prefs.all) {
-            val o = runCatching { Json.parseToJsonElement(raw as String).jsonObject }.getOrNull()
-            if (o == null) {
+            val body = (raw as? String)?.let { progressOf(it, app.session.deviceId + "-offline") }
+            if (body == null) {
                 prefs.edit().remove(node).apply()
                 continue
             }
-            val body = ProgressIn(
-                position_ms = o["position_ms"]!!.jsonPrimitive.long,
-                duration_ms = o["duration_ms"]!!.jsonPrimitive.long,
-                event = o["event"]!!.jsonPrimitive.content,
-                origin = (app.session.deviceId + "-offline").take(64),
-                seq = o["seq"]!!.jsonPrimitive.long,
-                started_at = o["started_at"]!!.jsonPrimitive.content,
-            )
             try {
                 app.api.send<ProgressIn, Unit>("PUT", "/api/v1/media/progress/$node", ProgressIn.serializer(), body, null)
                 prefs.edit().remove(node).apply()
             } catch (e: ApiException) {
                 // 404: weg of geen toegang meer; 422: ongeldig. Niet blijven proberen.
-                if (e.status in setOf(404, 410, 422)) prefs.edit().remove(node).apply()
+                if (dropAfter(e.status)) prefs.edit().remove(node).apply()
             } catch (_: Exception) {
                 return // geen verbinding: later opnieuw
             }

@@ -3,11 +3,13 @@ package org.platform.app
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.platform.app.api.AudioTrack
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
+import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
 import org.platform.app.ui.insecureServer
 import org.platform.app.ui.newer
@@ -77,5 +79,29 @@ class PureTest {
         assertFalse(insecureServer("http://platform.lan"))
         assertFalse(insecureServer("http://[fd00::1]"))
         assertFalse(insecureServer("geen adres"))
+    }
+
+    @Test
+    fun offlineWachtrij() {
+        val start = java.time.Instant.parse("2026-11-30T20:00:00Z")
+        assertNull(Offline.entry(1_000, 0, start, 5))
+        // Midden in de film: stop op die plek, seq = het tijdstip
+        val mid = Offline.progressOf(Offline.entry(600_000, 5_400_000, start, 42)!!, "tel-offline")!!
+        assertEquals(600_000L, mid.position_ms)
+        assertEquals("stop", mid.event)
+        assertEquals(42L, mid.seq)
+        assertEquals("2026-11-30T20:00:00Z", mid.started_at)
+        assertEquals("tel-offline", mid.origin)
+        // In de laatste minuut: gezien, op het einde
+        val end = Offline.progressOf(Offline.entry(5_350_000, 5_400_000, start, 43)!!, "x")!!
+        assertEquals("end", end.event)
+        assertEquals(5_400_000L, end.position_ms)
+        // Kapotte regel, te lange origin
+        assertNull(Offline.progressOf("{kapot", "x"))
+        assertEquals(64, Offline.progressOf(Offline.entry(1, 100_000, start, 1)!!, "o".repeat(80))!!.origin.length)
+        assertTrue(Offline.dropAfter(404))
+        assertTrue(Offline.dropAfter(410))
+        assertFalse(Offline.dropAfter(500))
+        assertFalse(Offline.dropAfter(401))
     }
 }

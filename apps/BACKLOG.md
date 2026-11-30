@@ -10,14 +10,11 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
    volgende/vorige, herhalen en shuffle aan/uit.
 2. **Android: ondertitelstijl** (UX). Grootte en achtergrond van ondertitels kiezen
    (`CaptionStyleCompat`), onthouden per toestel.
-3. **Tests: logica van offline voortgang en update-check** (tests). De wachtrij van
-   `Offline.queue/sync` pure maken en testen op de JVM; in de desktop-app tests voor de keuze van
-   het installatiebestand per platform.
-4. **Android TV** (ontbrekende feature). Leanback-launcher in het manifest, banner, en de
+3. **Android TV** (ontbrekende feature). Leanback-launcher in het manifest, banner, en de
    media-schermen bedienbaar met de afstandsbediening (D-pad, focus).
-5. **Prestaties: posters** (performance). Coil met een vaste schijfcache en posters in de maat
+4. **Prestaties: posters** (performance). Coil met een vaste schijfcache en posters in de maat
    van de tegel opvragen in plaats van het volle beeld.
-6. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
+5. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
    OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
    gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
@@ -35,3 +32,4 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 - Android 0.2.7: waarschuwing bij inloggen over http naar een publiek adres (branch `claude/project-thread-krh9f8-http`)
 - Runbook: apps in het cluster (ClusterForge) en `apps/CHANGELOG.md` (branch `claude/project-thread-krh9f8-docs`)
 - Ontwerp SSO via Authentik voor de apps: `docs/fase-11/sso-apps.md` (branch `claude/project-thread-krh9f8-sso-ontwerp`)
+- Tests: offline-wachtrij puur gemaakt en getest op de JVM (branch `claude/project-thread-krh9f8-tests2`)
