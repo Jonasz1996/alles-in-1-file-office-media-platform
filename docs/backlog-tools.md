@@ -207,3 +207,20 @@ Op branch `-ronde12`, één bundel-PR.
 | 121 | e2e: twee zware tools tegelijk (de tweede wacht en lukt) | tests | #190 | klaar: `test_te_druk_wacht_en_probeert_opnieuw` (de eerste aanvraag krijgt 429 via `page.route`; bij PDF en omzetten komt de download zonder foutmelding) |
 | 122 | e2e: doorzichtige kleur en automatisch verbeteren | tests | #190 | klaar: `test_doorzichtige_kleur_en_automatisch_verbeteren` |
 | 123 | Handleiding bijwerken voor ronde 12 | docs | #190 | klaar: doorzichtige kleur, automatisch verbeteren, PDF in grijstinten, kleurdiepte en minder "Even te druk" in "Handig om te weten" |
+
+### Ronde 13 (1-12 nacht, toen ronde 12 klaar was)
+
+Op branch `-ronde13`, één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 124 | Collage: afgeronde hoeken per foto | feature | #?? | klaar: `radius` (0 tot 50 % van de korte kant, `_rounded`), veld Ronde hoeken; test |
+| 125 | Favicon: ook een maskable icoon (veilige zone) in het manifest | feature | #?? | klaar: `maskable-512x512.png` (logo op 56 % in de veilige zone) met `purpose: maskable` in het manifest; test |
+| 126 | Foto's: een scheve foto rechtzetten (-45 tot 45 graden, zonder lege hoeken) | feature | #?? | klaar: `straighten` (-45 tot 45 graden, `_straighten` snijdt het grootste rechte vak eruit), veld Rechtzetten; test (geen lege hoeken) |
+| 127 | Collage: een onderschrift onderaan | feature | #?? | klaar: `caption` (hooguit 200 tekens, `_caption`: zwart of wit naar de achtergrond, kleiner tot het past), veld Onderschrift; test |
+| 128 | Tests: willekeurige geldige combinaties van omzet-opties geven nooit een crash | tests | | |
+| 129 | docs/tools.md: elke tool uit de lijst staat erin, met test | docs | | |
+| 130 | e2e: collage met hoeken en onderschrift, favicon maskable | tests | | |
+| 131 | Afbeeldingen omzetten: een klein voorbeeld van de instellingen vóór het omzetten | feature | | |
+| 132 | e2e: rechtzetten en voorbeeld | tests | | |
+| 133 | Handleiding bijwerken voor ronde 13 | docs | | |

@@ -11,7 +11,7 @@ import { useLocation } from "../../router";
 import { Thumb, usePreviews } from "../../Thumb";
 import { Button, IconButton } from "../../ui/Button";
 import { toast } from "../../ui/toast";
-import { downloadBlob, FilePicker, LocalThumb, NumberInput, Pick, Row } from "../parts";
+import { downloadBlob, FilePicker, LocalThumb, NumberInput, Pick, Row, TextBox } from "../parts";
 
 const ACCEPT_IMG = "image/*,.heic,.heif";
 const MAX = 20;
@@ -121,6 +121,8 @@ export function Collage(): JSX.Element {
   const [layout, setLayout] = useState<Layout>("row");
   const [size, setSize] = useState(800);
   const [gap, setGap] = useState(10);
+  const [radius, setRadius] = useState(0);
+  const [caption, setCaption] = useState("");
   const [cols, setCols] = useState(0);
   const [background, setBackground] = useState("#ffffff");
   const [format, setFormat] = useState<"jpg" | "png">("jpg");
@@ -144,7 +146,7 @@ export function Collage(): JSX.Element {
     const parts = collageParts(items);
     for (const f of parts.files) form.append("files", f);
     form.append("ids", parts.ids.join(","));
-    form.append("opts", JSON.stringify({ layout, size, gap, cols: layout === "grid" ? cols : 0, background, format, order: parts.order }));
+    form.append("opts", JSON.stringify({ layout, size, gap, cols: layout === "grid" ? cols : 0, background, format, order: parts.order, radius, caption: caption.trim() }));
     form.append("save", save ? "true" : "false");
     try {
       const res = await whenFree(() => api.rawRequest("/api/v1/tools/convert/collage", { method: "POST", body: form }));
@@ -186,7 +188,9 @@ export function Collage(): JSX.Element {
         />
         <NumberInput label={t("tools.collage.gap")} value={gap} min={0} max={200} onChange={setGap} />
         {layout === "grid" && <NumberInput label={t("tools.collage.cols")} value={cols} min={0} max={MAX} onChange={setCols} />}
+        <NumberInput label={t("tools.collage.radius")} value={radius} min={0} max={50} onChange={setRadius} />
       </Row>
+      <TextBox label={t("tools.collage.caption")} value={caption} onChange={(v) => setCaption(v.slice(0, 200))} rows={1} mono={false} />
       <Row>
         <div className="tools-box">
           <label htmlFor={colorId}>{t("tools.collage.background")}</label>
