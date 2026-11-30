@@ -10,11 +10,9 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 
 1. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
    release-build, met de regels voor kotlinx.serialization en Media3.
-2. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
-   staat.
-3. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
+2. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
     bestanden heeft (`client_fetch` per node of op SeaweedFS), en in het runbook zetten.
-4. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
+3. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
     na het mergen weet wat samen te testen.
 
 ## Klaar
@@ -75,3 +73,4 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 - SSO: app-code ondertekend, werkt op elke node van het cluster (branch `claude/project-thread-krh9f8-sso-cluster`, op `…-sso-server`)
 - Desktop 0.2.6: melding bij een conflict (branch `claude/project-thread-krh9f8-meldingen`)
 - Tests: contract profielen en ondertitel-vertraging (branch `claude/project-thread-krh9f8-contract3`)
+- webOS 1.0.1: melding bij een nieuwere tv-app, `/apps/versions` geeft ook webos (branch `claude/project-thread-krh9f8-webosupdate`)

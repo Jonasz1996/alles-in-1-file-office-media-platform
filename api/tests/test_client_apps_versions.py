@@ -31,7 +31,9 @@ async def test_versies_zonder_login_en_in_de_lijst(client, admin, settings):
     )
     r = await client.get("/api/v1/apps/versions")
     assert r.status_code == 200
-    assert r.json() == {"android": "0.2.0", "windows": "0.2.0"}
+    got = r.json()
+    got.pop("webos", None)  # de webOS-app uit de checkout (eigen test hieronder)
+    assert got == {"android": "0.2.0", "windows": "0.2.0"}
     r = await client.get("/api/v1/apps", headers=headers)
     by_id = {a["id"]: a for a in r.json()}
     assert by_id["windows"]["version"] == "0.2.0"
@@ -39,10 +41,31 @@ async def test_versies_zonder_login_en_in_de_lijst(client, admin, settings):
 
 
 @pytest.mark.anyio
-async def test_versies_leeg_zonder_bestanden(client):
+async def test_versies_leeg_zonder_bestanden(client, settings, tmp_path, monkeypatch):
+    from app.routers import client_apps
+
+    monkeypatch.setattr(client_apps, "_webos_dir", lambda _s: None)
     r = await client.get("/api/v1/apps/versions")
     assert r.status_code == 200
     assert r.json() == {}
+
+
+@pytest.mark.anyio
+async def test_versie_van_de_webos_app(client, settings, tmp_path, monkeypatch):
+    """De tv-app vraagt /versions en zegt het als er een nieuwere .ipk is (webOS 1.0.1)."""
+    from app.routers import client_apps
+
+    folder = tmp_path / "webos"
+    folder.mkdir()
+    for name in client_apps.WEBOS_FILES:
+        (folder / name).write_bytes(b"x")
+    (folder / "appinfo.json").write_text(json.dumps({"id": "org.platform.tv", "version": "1.2.3"}))
+    monkeypatch.setattr(client_apps, "_webos_dir", lambda _s: folder)
+    r = await client.get("/api/v1/apps/versions")
+    assert r.json() == {"webos": "1.2.3"}
+    (folder / "appinfo.json").write_text("kapot")
+    r = await client.get("/api/v1/apps/versions")
+    assert r.status_code == 200 and r.json() == {}
 
 
 def test_label_wordt_versie():

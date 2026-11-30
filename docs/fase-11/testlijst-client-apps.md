@@ -241,3 +241,8 @@ website, voor de volgende ronde. (2) Na de ronde: een melding "Platform: conflic
 het platform staat de kopie "(conflict …)".
 
 **54. contract3.** Alleen tests: in Actions zijn "Android-app" (ContractTest) en de API-tests groen.
+
+**55. webosupdate.** (1) Installeer de huidige tv-app (1.0.0) en zet het platform op deze branch
+(appinfo 1.0.1). (2) Open de app op de tv: scherm "Nieuwe versie van de tv-app" met 1.0.1; OK →
+de tv-stand. (3) Opnieuw openen: geen melding meer. (4) Installeer het nieuwe .ipk van /apps: geen
+melding.

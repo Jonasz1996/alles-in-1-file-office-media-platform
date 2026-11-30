@@ -98,4 +98,7 @@ desktop: "Over deze app") en op `/apps`.
 
 ## webOS (LG-tv)
 
-- Geen eigen versies: de tv-app opent de tv-stand van het platform; die is altijd de nieuwste.
+- **1.0.1** — Zegt het één keer als er op het platform een nieuwere tv-app (.ipk) staat. Het
+  instelscherm flitst niet meer even op bij het opstarten.
+- 1.0.0: de tv-app opent de tv-stand van het platform; die is altijd de nieuwste, dus de app zelf
+  hoeft zelden bij.
