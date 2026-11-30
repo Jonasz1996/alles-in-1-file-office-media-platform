@@ -5,11 +5,15 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneOffset
 import org.platform.app.api.AlbumDetail
+import org.platform.app.api.Card
 import org.platform.app.api.CardPage
+import org.platform.app.api.LiveChannels
 import org.platform.app.api.MediaHome
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ShowDetail
+import org.platform.app.live.clockOf
 import org.platform.app.media.chapterAt
 import org.platform.app.media.nextEpisode
 import org.platform.app.media.qualityName
@@ -69,5 +73,31 @@ class ContractTest {
         val d = read("album_detail", AlbumDetail.serializer())
         assertEquals("Artiest", d.album.album_artist)
         assertEquals(1, d.tracks.single().track)
+    }
+
+    @Test
+    fun item() {
+        // De speler leest GET /media/items/{id} als Card: de extra velden vallen weg
+        val card = read("item", Card.serializer())
+        assertEquals("episode", card.kind)
+        assertEquals(2, card.season)
+        assertEquals(3, card.episode)
+        assertEquals(2021, card.year)
+        assertTrue(card.show_id != null)
+    }
+
+    @Test
+    fun liveTv() {
+        val live = read("live_channels", LiveChannels.serializer())
+        assertTrue(live.configured)
+        assertEquals(listOf("Nieuws"), live.groups)
+        val een = live.channels[0]
+        assertTrue(een.favorite)
+        assertEquals("Journaal", een.now?.title)
+        assertEquals("S1E2", een.next?.episode)
+        assertEquals("19:45", clockOf(een.next!!.start, ZoneOffset.UTC))
+        // Een zender zonder gids en zonder nummer
+        assertEquals(null, live.channels[1].now)
+        assertEquals(null, live.channels[1].number)
     }
 }

@@ -9,7 +9,8 @@ import json, sys, uuid
 from datetime import datetime, timezone
 
 sys.path.insert(0, ".")  # vanuit api/
-from app.media.types import MediaHome, CardPage, ShowDetail, PlayOut, AlbumDetail
+from app.media.types import MediaHome, CardPage, ShowDetail, PlayOut, AlbumDetail, Item
+from app.routers.iptv import Channels
 
 out = sys.argv[1]
 U = lambda n: str(uuid.UUID(int=n))
@@ -129,6 +130,60 @@ data = {
                     "track": 1,
                     "duration_ms": 200000,
                 }
+            ],
+        },
+    ),
+    # De speler leest een item als Card (titel, serie, volgende aflevering)
+    "item": (
+        Item,
+        {
+            **ep(40, 2, 3),
+            "year": 2021,
+            "overview": "Een aflevering.",
+            "duration_ms": 2400000,
+            "streams": [{"index": 0, "type": "video", "codec": "hevc"}],
+            "subtitles": [{"id": "e2", "lang": "nld", "label": "Nederlands", "kind": "text"}],
+        },
+    ),
+    "live_channels": (
+        Channels,
+        {
+            "configured": True,
+            "groups": ["Nieuws"],
+            "channels": [
+                {
+                    "id": U(70),
+                    "key": "a" * 32,
+                    "name": "Een",
+                    "number": 1,
+                    "group": "Nieuws",
+                    "xmltv_id": "een.be",
+                    "logo": None,
+                    "favorite": True,
+                    "now": {
+                        "id": 1,
+                        "start": datetime(2026, 11, 30, 19, 0, tzinfo=timezone.utc).isoformat(),
+                        "stop": datetime(2026, 11, 30, 19, 45, tzinfo=timezone.utc).isoformat(),
+                        "title": "Journaal",
+                    },
+                    "next": {
+                        "id": 2,
+                        "start": datetime(2026, 11, 30, 19, 45, tzinfo=timezone.utc).isoformat(),
+                        "stop": datetime(2026, 11, 30, 20, 30, tzinfo=timezone.utc).isoformat(),
+                        "title": "Weer",
+                        "episode": "S1E2",
+                    },
+                },
+                {
+                    "id": U(71),
+                    "key": "b" * 32,
+                    "name": "Zonder gids",
+                    "number": None,
+                    "group": None,
+                    "xmltv_id": None,
+                    "logo": None,
+                    "favorite": False,
+                },
             ],
         },
     ),

@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from app.media.types import AlbumDetail, CardPage, MediaHome, PlayOut, ShowDetail
+from app.media.types import AlbumDetail, CardPage, Item, MediaHome, PlayOut, ShowDetail
 from app.routers.auth import Tokens
 from app.routers.files import Listing
+from app.routers.iptv import Channels
 
 FIXTURES = Path(__file__).resolve().parents[2] / "apps/android/app/src/test/resources/api"
 # De desktop-app (cargo test, api.rs): inloggen en een map
@@ -28,6 +29,8 @@ MODELS = {
     "show_detail": ShowDetail,
     "play_out": PlayOut,
     "album_detail": AlbumDetail,
+    "item": Item,
+    "live_channels": Channels,
 }
 
 

@@ -206,3 +206,6 @@ wissen": vraag met het aantal en de grootte. (3) Annuleren: niets weg. (4) Wisse
 **45. delen.** (1) In Galerij een foto → Delen → "Naar het platform": melding "1 bestand gaat naar
 het platform…", daarna "staat op het platform". (2) Op de website: map "Gedeeld vanaf Android" met
 de foto. (3) Drie foto's tegelijk delen: alle drie komen erbij. (4) Uitgelogd delen: "Log eerst in".
+
+**46. contract2.** Alleen tests: in Actions zijn "Android-app" (ContractTest) en de API-tests
+(`test_app_contract.py`) groen. Niets op het toestel.
