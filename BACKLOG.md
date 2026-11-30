@@ -12,7 +12,7 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
-| 1 | Inloggen via Authentik (OIDC, naast de eigen accounts; koppelen op e-mail, instellen in /beheer) | SSO | #41 | klaar, wacht op CI |
+| 1 | Inloggen via Authentik (OIDC, naast de eigen accounts; koppelen op e-mail, instellen in /beheer) | SSO | #46 | klaar, wacht op CI |
 | 2 | Statuspagina voor ClusterForge/Zabbix: `/api/v1/metrics` (Prometheus-tekst, met een sleutel) | integratie | | |
 | 3 | Audio en video omzetten op /tools (via de mediaworker; mp3, m4a, opus, mp4) | feature | | |
 | 4 | PDF's vergelijken (tekst van twee PDF's naast elkaar, met de verschillen) | feature | | |
