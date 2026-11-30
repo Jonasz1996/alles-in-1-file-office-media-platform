@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 
-from app import errors, jobs, loginguard, resetcode, securitylog, totp, userdelete
+from app import errors, jobs, loginguard, notify, resetcode, securitylog, totp, userdelete
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media import sessions as media_sessions
@@ -639,6 +639,7 @@ async def login(
     tokens = await issue_tokens(
         session, settings, request, response, user, device, verified=verified
     )
+    await notify.new_device(session, tokens.user.id, device, ip)
     await securitylog.record(
         session, "login_ok", user_id=tokens.user.id, email=body.email, ip=ip, detail=device
     )

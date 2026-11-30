@@ -37,7 +37,11 @@ async def test_wijzigingen_naar_wie_het_ziet(client, admin, hub):
         hub.subscribe(uuid.UUID(bert_id)) as b,
     ):
         share = await share_with(client, jonas, gedeeld, user_id=anna_id, permission="write")
-        assert drain(a) == [("share.created", {"share_id": share["id"], "node_id": gedeeld})]
+        # Met de melding voor het belletje erachter (app/notify.py)
+        assert drain(a) == [
+            ("share.created", {"share_id": share["id"], "node_id": gedeeld}),
+            ("notification", {"kind": "share"}),
+        ]
         await client.patch(
             f"/api/v1/shares/{share['id']}", json={"permission": "write"}, headers=jonas
         )
@@ -104,7 +108,7 @@ async def test_delingen_en_groepen_worden_gemeld(client, admin, hub):
     with hub.subscribe(uuid.UUID(anna_id)) as a, hub.subscribe(uuid.UUID(bert_id)) as b:
         share = await share_with(client, jonas, folder, group_id=group, permission="read")
         expected = ("share.created", {"share_id": share["id"], "node_id": folder})
-        assert drain(a) == [expected]
+        assert drain(a) == [expected, ("notification", {"kind": "share"})]
         assert drain(b) == []
         # Bert erbij, Anna eruit
         r = await client.put(

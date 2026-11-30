@@ -71,6 +71,8 @@ NIEUW = {
     # adresboek aan, voor elk van de drie accounts die de wandeling aanmeldt
     "dav_collection": 6,
     "dav_object": 0,
+    # Meldingen (0029): de wandeling deelt (melding voor wie het krijgt) en logt opnieuw in
+    "notification": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -107,6 +109,8 @@ FASE11 = (
     "/api/v1/sport/",
     # Agenda en contacten (0028): lezen in de web-app
     "/api/v1/agenda",
+    # Meldingen (0029): het belletje
+    "/api/v1/notifications",
 )
 
 

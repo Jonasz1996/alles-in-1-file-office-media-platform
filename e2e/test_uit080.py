@@ -467,6 +467,19 @@ VERGETEN_080 = "  - paragraph: Wachtwoord vergeten? Vraag je beheerder om een ni
 KAN_NIET = ["  - paragraph:", '    - button "Wachtwoord vergeten of kan niet inloggen?"']
 
 
+# Meldingen (BACKLOG punt 7): het belletje staat in de balk tussen het zoekveld en het
+# accountmenu, voor iedereen die is ingelogd (web/src/notify/Bell.tsx)
+ZOEKVELD = '    - combobox "Zoeken"'
+BELLETJE = '  - button "Meldingen, # ongelezen"'
+
+
+def met_belletje(boom: list[str]) -> list[str]:
+    for i in range(len(boom) - 1, -1, -1):
+        if boom[i] == ZOEKVELD and i + 1 < len(boom) and boom[i + 1].startswith('  - button "'):
+            boom = boom[: i + 1] + [BELLETJE] + boom[i + 1 :]
+    return boom
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
     wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport)."""
@@ -493,7 +506,7 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
-    return boom
+    return met_belletje(boom)
 
 
 def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:

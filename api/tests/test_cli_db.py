@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0028"
+HEAD = "0029"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -122,12 +122,28 @@ def test_welke_revisies_een_downgrade_weghaalt():
     """Alleen een downgrade die 0010 weghaalt, raakt zoeken en foto's (fase 6, §3.1); 0011 de
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
-    chain = ["0028", "0027", "0026", "0025", "0024", "0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013"]
+    chain = [
+        "0029",
+        "0028",
+        "0027",
+        "0026",
+        "0025",
+        "0024",
+        "0023",
+        "0022",
+        "0021",
+        "0020",
+        "0019",
+        "0018",
+        "0016",
+        "0014",
+        "0013",
+    ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0027", 1), ("0026", 2), ("0025", 3), ("0024", 4), ("0023", 5),
-                      ("0022", 6), ("0021", 7), ("0020", 8), ("0019", 9), ("0018", 10),
-                      ("0016", 11), ("0014", 12), ("0013", 13), ("0012", 14), ("0011", 15),
-                      ("0010", 16), ("0009", 17), ("0007", 19)]:  # fmt: skip
+    for target, n in [("0028", 1), ("0027", 2), ("0026", 3), ("0025", 4), ("0024", 5),
+                      ("0023", 6), ("0022", 7), ("0021", 8), ("0020", 9), ("0019", 10),
+                      ("0018", 11), ("0016", 12), ("0014", 13), ("0013", 14), ("0012", 15),
+                      ("0011", 16), ("0010", 17), ("0009", 18), ("0007", 20)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -150,6 +166,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0026", "0025"]) == []
     # 0027 (het beveiligingslog) ook niet: alleen het log gaat weg, de accounts blijven
     assert cli.lost_lines(["0027", "0026"]) == []
+    # 0029 (meldingen) ook niet: alleen de meldingen zelf gaan weg
+    assert cli.lost_lines(["0029"]) == []
     # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten
     assert cli.lost_lines(["0028", "0027", "0024"]) == [cli.DAV_LOST, cli.TORRENTS_LOST]
     assert cli.DAV_REVISION == "0028"
