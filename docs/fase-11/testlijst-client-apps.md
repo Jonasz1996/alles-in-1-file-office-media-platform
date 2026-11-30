@@ -81,6 +81,7 @@ installeer het installatiebestand uit de release `clients`.
 | 71 | overslaan | desktop 0.2.10 | .platformignore |
 | 72 | conflicten | desktop 0.2.11 | conflicten in het venster |
 | 73 | bestandensorteren | Android 0.2.46 | sorteren in Bestanden |
+| 74 | recent | Android 0.2.47 | recente zoekopdrachten |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -366,3 +367,7 @@ onder "Conflicten". (3) "Map openen": de map met `plan.txt` (na de volgende rond
 nieuwste bestand bovenaan, mappen eerst. (3) Grootte: het grootste bestand bovenaan. (4) App sluiten en
 openen: de keuze is bewaard. (5) Een map met meer dan 200 bestanden op Grootte: kort "Alles ophalen
 om te sorteren…", daarna de juiste volgorde.
+
+**74. recent.** (1) Start → vergrootglas → "nemo" → een film openen. (2) Terug, zoekveld leeg maken:
+onder "Recent gezocht" staat "nemo". (3) Tik erop: hij zoekt opnieuw. (4) "Wissen": de lijst is
+weg. (5) Iets zoeken, uitloggen en weer inloggen: de lijst is leeg.

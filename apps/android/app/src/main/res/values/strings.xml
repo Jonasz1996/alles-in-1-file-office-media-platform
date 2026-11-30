@@ -30,6 +30,8 @@
     <string name="files_sort_date">Datum</string>
     <string name="files_sort_size">Grootte</string>
     <string name="files_sorting">Alles ophalen om te sorteren…</string>
+    <string name="search_recent">Recent gezocht</string>
+    <string name="search_recent_clear">Wissen</string>
     <string name="files_rename">Hernoemen</string>
     <string name="files_trash">Naar de prullenbak</string>
     <string name="files_trash_title">„%1$s” naar de prullenbak?</string>

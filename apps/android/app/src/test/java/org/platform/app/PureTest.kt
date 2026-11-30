@@ -397,4 +397,14 @@ class PureTest {
         assertEquals(listOf("a", "B", "x.txt", "y.txt", "z.txt"), sort(list, "date").map { it.name })
         assertEquals(listOf("B", "a", "y.txt", "x.txt", "z.txt"), sort(list, "size").map { it.name })
     }
+
+    @Test
+    fun recentGezocht() {
+        val add = org.platform.app.media::addRecent
+        assertEquals(listOf("nemo"), add(emptyList(), " nemo ", 5))
+        assertEquals(listOf("Nemo", "up"), add(listOf("up", "nemo"), "Nemo", 5))
+        assertEquals(listOf("up"), add(listOf("up"), "  ", 5))
+        assertEquals(listOf("f", "a", "b", "c", "d"), add(listOf("a", "b", "c", "d", "e"), "f", 5))
+        assertEquals(listOf("a b"), add(emptyList(), "a\nb", 5))
+    }
 }

@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.47** — Zoeken: de laatste vijf zoekopdrachten onder het zoekveld (alleen op dit toestel,
+  weg bij uitloggen of met *Wissen*).
 - **0.2.46** — Bestanden sorteren op naam, datum (nieuwste eerst) of grootte (grootste eerst);
   de keuze blijft bewaard.
 - **0.2.45** — Bestanden: lang drukken → *Opslaan op telefoon* zet het bestand in Downloads, ook

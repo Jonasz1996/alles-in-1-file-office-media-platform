@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +45,32 @@ import org.platform.app.api.CardPage
 import org.platform.app.api.Library
 import org.platform.app.api.MediaHome
 
+/** De laatste zoekopdrachten (0.2.47): alleen op dit toestel, gewist bij uitloggen. */
+object RecentSearches {
+    const val MAX = 5
+    private const val KEY = "recent"
+    private fun prefs(context: android.content.Context) =
+        context.getSharedPreferences("search_recent", android.content.Context.MODE_PRIVATE)
+
+    fun load(context: android.content.Context): List<String> =
+        prefs(context).getString(KEY, null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+
+    fun add(context: android.content.Context, q: String): List<String> {
+        val list = addRecent(load(context), q)
+        prefs(context).edit().putString(KEY, list.joinToString("\n")).apply()
+        return list
+    }
+
+    fun clear(context: android.content.Context) = prefs(context).edit().clear().apply()
+}
+
+/** Nieuwste eerst, zonder dubbele (hoofdletters tellen niet), hooguit MAX (puur, getest in PureTest). */
+fun addRecent(list: List<String>, q: String, max: Int = RecentSearches.MAX): List<String> {
+    val t = q.trim().replace('\n', ' ')
+    if (t.isEmpty()) return list
+    return (listOf(t) + list.filter { !it.equals(t, ignoreCase = true) }).take(max)
+}
+
 /** Wat één bibliotheek vond: kaarten (films, series, video's) of albums (muziek). */
 data class SearchHit(val library: Library, val cards: List<Card> = emptyList(), val albums: List<AlbumCard> = emptyList()) {
     val empty: Boolean get() = cards.isEmpty() && albums.isEmpty()
@@ -61,6 +88,8 @@ fun searchPath(library: Library, q: String): String =
  */
 @Composable
 fun SearchScreen(app: PlatformApp, open: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var recent by remember { mutableStateOf(RecentSearches.load(context)) }
     var text by rememberSaveable { mutableStateOf("") }
     var applied by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchHit>?>(null) }
@@ -92,6 +121,15 @@ fun SearchScreen(app: PlatformApp, open: (String) -> Unit) {
         }.getOrDefault(emptyList())
         busy = false
     }
+    // Een zoekopdracht onthouden als je er iets mee doet: een resultaat openen of "zoeken" op
+    // het toetsenbord (niet bij elke pauze tijdens het typen, dan staan er halve woorden in)
+    fun keep() {
+        if (applied.isNotEmpty()) recent = RecentSearches.add(context, applied)
+    }
+    val go: (String) -> Unit = { route ->
+        keep()
+        open(route)
+    }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = text,
@@ -106,8 +144,34 @@ fun SearchScreen(app: PlatformApp, open: (String) -> Unit) {
                     }
                 }
             },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+                applied = text.trim()
+                keep()
+            }),
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
         )
+        if (text.isEmpty() && recent.isNotEmpty()) {
+            Text(
+                stringResource(R.string.search_recent),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            recent.forEach { q ->
+                ListItem(
+                    leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
+                    headlineContent = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.clickable { text = q },
+                )
+            }
+            androidx.compose.material3.TextButton(
+                onClick = {
+                    RecentSearches.clear(context)
+                    recent = emptyList()
+                },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) { Text(stringResource(R.string.search_recent_clear)) }
+        }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         val found = results
         if (found != null && found.isEmpty() && !busy) {
@@ -116,7 +180,7 @@ fun SearchScreen(app: PlatformApp, open: (String) -> Unit) {
         LazyColumn(Modifier.fillMaxSize()) {
             (found ?: emptyList()).forEach { f ->
                 if (f.cards.isNotEmpty()) {
-                    item(key = "c${f.library.id}") { CardRow(app, f.library.name, f.cards, open) }
+                    item(key = "c${f.library.id}") { CardRow(app, f.library.name, f.cards, go) }
                 }
                 if (f.albums.isNotEmpty()) {
                     item(key = "h${f.library.id}") {
@@ -126,7 +190,7 @@ fun SearchScreen(app: PlatformApp, open: (String) -> Unit) {
                         ListItem(
                             headlineContent = { Text(a.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = { Text(a.album_artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.clickable { open("music/album/${a.id}") },
+                            modifier = Modifier.clickable { go("music/album/${a.id}") },
                         )
                     }
                 }
