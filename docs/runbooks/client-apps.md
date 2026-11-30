@@ -1,5 +1,7 @@
 # Runbook: client-apps (Android, desktop, webOS)
 
+Voor gebruikers (gezin, vrienden) is er een korte handleiding: `docs/handleiding-apps.md`.
+
 Voor de beheerder. Hoe de apps op het platform komen, hoe updates werken en wat je doet als
 iets niet lukt.
 
