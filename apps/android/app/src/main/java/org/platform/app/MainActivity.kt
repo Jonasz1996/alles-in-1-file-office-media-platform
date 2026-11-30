@@ -173,7 +173,13 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
                 OfflinePlayer(app, android.net.Uri.decode(e.arguments?.getString("name").orEmpty()))
             }
             composable("play/{node}") { e ->
-                PlayerScreen(app, e.arguments?.getString("node").orEmpty(), onDone = { nav.popBackStack() })
+                PlayerScreen(
+                    app,
+                    e.arguments?.getString("node").orEmpty(),
+                    onDone = { nav.popBackStack() },
+                    // De volgende aflevering in de plaats van deze (terug gaat naar de serie)
+                    onNext = { id -> nav.navigate("play/$id") { popUpTo("play/{node}") { inclusive = true } } },
+                )
             }
             composable("live") { LiveScreen(app, open = { nav.navigate(it) }) }
             composable("live/{id}") { e ->

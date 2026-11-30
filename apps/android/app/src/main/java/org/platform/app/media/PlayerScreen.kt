@@ -70,10 +70,13 @@ import kotlinx.coroutines.runBlocking
 import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.AudioTrack
+import org.platform.app.api.Card
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ProgressIn
+import org.platform.app.api.ShowDetail
+import org.platform.app.api.ShowSeason
 import org.platform.app.api.SubtitleTrack
 import org.platform.app.ui.Pip
 import org.platform.app.ui.PipVideo
@@ -124,6 +127,16 @@ fun styleSubtitles(view: PlayerView, size: Float, box: Boolean) {
     )
 }
 
+/** Seconden aftellen voor de volgende aflevering start. */
+const val NEXT_SECONDS = 10
+
+/** De aflevering na `node` in de volgorde van de serie (seizoenen zoals de server ze geeft), of null. */
+fun nextEpisode(seasons: List<ShowSeason>, node: String): Card? {
+    val all = seasons.flatMap { it.episodes }.filter { it.node_id != null }
+    val i = all.indexOfFirst { it.node_id == node }
+    return if (i >= 0) all.getOrNull(i + 1) else null
+}
+
 /** Wachten voor herstelpoging `attempt` (1, 2, 3): 1, 3 en 6 s; daarna null (opgeven). */
 fun retryDelayMs(attempt: Int): Long? = when (attempt) {
     1 -> 1_000L
@@ -168,7 +181,7 @@ fun audioLabel(t: AudioTrack, n: Int): String = buildString {
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
+fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { PlayerPrefs(context) }
@@ -191,6 +204,9 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
     // Herstel na een fout of failover (0.2.13): hoeveel pogingen al, en of er nu een loopt
     var retries by remember { mutableIntStateOf(0) }
     var recovering by remember { mutableStateOf(false) }
+    // De volgende aflevering (0.2.15) en het aftellen aan het einde (null: niet aan het aftellen)
+    var next by remember(node) { mutableStateOf<Card?>(null) }
+    var countdown by remember(node) { mutableStateOf<Int?>(null) }
     var castPlay by remember { mutableStateOf<PlayOut?>(null) }
 
     fun active(): Player = if (casting && cast != null) cast else player
@@ -386,6 +402,29 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         }
     }
 
+    // Is dit een aflevering, welke komt erna (voor het aftellen aan het einde)
+    LaunchedEffect(node) {
+        runCatching {
+            val me = app.api.get("/api/v1/media/items/$node", Card.serializer())
+            val show = me.show_id
+            if (me.kind == "episode" && show != null) {
+                next = nextEpisode(app.api.get("/api/v1/media/shows/$show", ShowDetail.serializer()).seasons, node)
+            }
+        }
+    }
+
+    LaunchedEffect(countdown) {
+        val left = countdown ?: return@LaunchedEffect
+        val id = next?.node_id
+        if (left <= 0 && id != null) {
+            countdown = null
+            onNext?.invoke(id)
+        } else {
+            delay(1000)
+            if (countdown == left) countdown = left - 1
+        }
+    }
+
     // De cast begint of stopt (ook vanuit de melding van de Chromecast)
     DisposableEffect(cast) {
         cast?.setSessionAvailabilityListener(object : SessionAvailabilityListener {
@@ -441,7 +480,8 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
             override fun onPlaybackStateChanged(state: Int) {
                 if (!casting && state == Player.STATE_ENDED) {
                     report("end")
-                    onDone()
+                    // Een aflevering met een volgende: aftellen en dan die starten
+                    if (next?.node_id != null && onNext != null) countdown = NEXT_SECONDS else onDone()
                 }
             }
 
@@ -537,6 +577,21 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
                 }
                 if (cast != null) {
                     AndroidView(factory = { ctx -> Cast.button(ctx) }, modifier = Modifier.size(48.dp))
+                }
+            }
+            val left = countdown
+            val n = next
+            if (left != null && n != null) {
+                Column(
+                    Modifier.align(Alignment.BottomEnd).padding(32.dp).background(Color(0xCC000000)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val code = if (n.season != null && n.episode != null) "S%02dE%02d · ".format(n.season, n.episode) else ""
+                    Text(stringResource(R.string.next_episode_in, code + n.title, left), color = Color.White)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { countdown = 0 }) { Text(stringResource(R.string.next_episode_now)) }
+                        TextButton(onClick = { countdown = null; onDone() }) { Text(stringResource(R.string.cancel), color = Color.White) }
+                    }
                 }
             }
             if (showSkip) {

@@ -7,11 +7,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.platform.app.api.AudioTrack
+import org.platform.app.api.Card
+import org.platform.app.api.ShowSeason
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
 import org.platform.app.media.doubleTapTarget
+import org.platform.app.media.nextEpisode
 import org.platform.app.media.retryDelayMs
 import org.platform.app.music.nextRepeat
 import org.platform.app.ui.imageKey
@@ -147,5 +150,19 @@ class PureTest {
         assertEquals(0L, doubleTapTarget(10f, 900, 4_000, 60_000))
         assertEquals(60_000L, doubleTapTarget(800f, 900, 55_000, 60_000))
         assertEquals(40_000L, doubleTapTarget(800f, 900, 30_000, -1))
+    }
+
+    @Test
+    fun volgendeAflevering() {
+        fun ep(id: String?, s: Int, e: Int) = Card(node_id = id, title = "S${s}E$e", kind = "episode", season = s, episode = e)
+        val seasons = listOf(
+            ShowSeason(1, listOf(ep("a", 1, 1), ep("b", 1, 2))),
+            ShowSeason(2, listOf(ep(null, 2, 1), ep("c", 2, 2))),
+        )
+        assertEquals("b", nextEpisode(seasons, "a")?.node_id)
+        // Over het seizoen heen, en een aflevering zonder bestand overslaan
+        assertEquals("c", nextEpisode(seasons, "b")?.node_id)
+        assertNull(nextEpisode(seasons, "c"))
+        assertNull(nextEpisode(seasons, "x"))
     }
 }
