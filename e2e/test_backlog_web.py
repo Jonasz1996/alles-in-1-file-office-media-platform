@@ -146,6 +146,21 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
 
+    # Het aantal in de lijst (punt 38): na een opmerking staat er een ballonnetje bij de rij
+    expect(row.get_by_role("button", name=re.compile(r"opmerking"))).to_have_count(0)
+    page.reload()
+    row.click(button="right")
+    page.get_by_role("menuitem", name="Opmerkingen", exact=True).click()
+    dialog.get_by_role("textbox", name="Nieuwe opmerking", exact=True).fill("Paspoort mee")
+    dialog.get_by_role("button", name="Plaatsen", exact=True).click()
+    expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.reload()
+    mark = row.get_by_role("button", name="1 opmerking(en): openen", exact=True)
+    mark.click()
+    expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
+    page.keyboard.press("Escape")
+
     page.get_by_role("link", name="Activiteit", exact=True).click()
     expect(page).to_have_url(re.compile(r"/activiteit$"))
     regel = page.get_by_role("listitem").filter(has_text="Reis")

@@ -79,7 +79,7 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 35 | feature | **Adresboeken delen.** Zoals agenda's (punt 14): een adresboek delen met iemand of een groep, lezen of bewerken; in CardDAV als `gedeeld-<id>`. | PR (Agenda) |
 | 36 | UX | **Een gedeelde agenda verlaten.** Wie een agenda kreeg, kan hem onder Verbinden zelf weghalen (nu kan alleen de eigenaar stoppen). | PR (Agenda) |
 | 37 | feature | **Herinneringen bij afspraken.** Een melding in het belletje een kwartier (of de VALARM-tijd) voor een afspraak begint, ook voor gedeelde agenda's. | PR (Agenda) |
-| 38 | UX | **Opmerkingen zichtbaar in de lijst.** Een klein tekstballon-icoon met het aantal bij mappen en bestanden met opmerkingen; klikken opent het gesprek. | open |
+| 38 | UX | **Opmerkingen zichtbaar in de lijst.** Een klein tekstballon-icoon met het aantal bij mappen en bestanden met opmerkingen; klikken opent het gesprek. | PR (werklijst 4) |
 | 39 | UX | **Activiteit filteren.** Alleen wat anderen deden, of alleen één soort (toegevoegd, verwijderd, gedeeld); onthouden per gebruiker. | open |
 | 40 | security | **Limieten op opmerkingen en abonnementen.** Hooguit 30 opmerkingen per minuut per gebruiker en 20 abonnementen per gebruiker; de beheerder ziet abonnementen met fouten. | open |
 | 41 | perf | **Activiteit zonder verrassingen.** Een test dat GET /activity en het schrijven bij een bulkactie (1000 bestanden) een vast aantal queries doen, en de index op (owner_id, at) echt gebruikt wordt (PostgreSQL EXPLAIN). | open |
