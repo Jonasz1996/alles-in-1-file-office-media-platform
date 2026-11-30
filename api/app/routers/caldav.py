@@ -288,6 +288,14 @@ PRIVILEGES = (
     "<d:privilege><d:write-content/></d:privilege><d:privilege><d:bind/></d:privilege>"
     "<d:privilege><d:unbind/></d:privilege>"
 )
+# Een abonnement (BACKLOG punt 34): alleen lezen
+READ_ONLY = "<d:privilege><d:read/></d:privilege>"
+SUBSCRIPTION = "Dit is een abonnement: alleen lezen"
+
+
+def object_name(uid: str, ext: str) -> str:
+    """De bestandsnaam van een nieuw item met dit UID (importeren, abonnementen)."""
+    return f"{re.sub(r'[^A-Za-z0-9_.-]', '-', uid)[:200]}.{ext}"
 
 
 def home_props(user: User, login: str, kind: str) -> dict[tuple[str, str], str]:
@@ -308,7 +316,7 @@ def collection_props(c: DavCollection, login: str) -> dict[tuple[str, str], str]
         (D, "sync-token"): escape(sync_token(c)),
         (D, "owner"): owner,
         (D, "current-user-principal"): owner,
-        (D, "current-user-privilege-set"): PRIVILEGES,
+        (D, "current-user-privilege-set"): READ_ONLY if c.source_url else PRIVILEGES,
         (D, "supported-report-set"): "".join(
             f"<d:supported-report><d:report><{r}/></d:report></d:supported-report>"
             for r in (
@@ -525,9 +533,13 @@ async def store_object(
     *,
     if_match: str | None = None,
     if_none_match: str | None = None,
+    sync: bool = False,
 ) -> tuple[bool, str]:
     """Bewaart een agenda-item of contact (PUT, en de web-app via routers/agenda.py) en commit.
-    Geeft (nieuw, etag); DavError als het niet mag."""
+    Geeft (nieuw, etag); DavError als het niet mag. sync: het verversen van een abonnement
+    (app.subscriptions); anders is een abonnement alleen lezen."""
+    if c.source_url and not sync:
+        raise DavError(403, SUBSCRIPTION, "d:need-privileges")
     if not ical.looks_like(data, c.kind):
         pre = "c:valid-calendar-data" if c.kind == "calendar" else "card:valid-address-data"
         raise DavError(415, "Dat is geen agenda-item of contact", pre)
@@ -587,9 +599,16 @@ async def delete_object(
 
 
 async def remove_object(
-    session: AsyncSession, c: DavCollection, name: str, if_match: str | None = None
+    session: AsyncSession,
+    c: DavCollection,
+    name: str,
+    if_match: str | None = None,
+    *,
+    sync: bool = False,
 ) -> None:
     """Verwijdert een item (DELETE, en de web-app) als grafsteen, en commit."""
+    if c.source_url and not sync:
+        raise DavError(403, SUBSCRIPTION, "d:need-privileges")
     o = await live_object(session, c, name)
     if o is None:
         raise DavError(404, "Niet gevonden")

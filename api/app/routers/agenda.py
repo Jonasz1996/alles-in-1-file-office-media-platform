@@ -42,12 +42,13 @@ import re
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import ical
+from app import ical, subscriptions
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -67,6 +68,11 @@ class CollectionOut(BaseModel):
     name: str
     color: str | None
     items: int
+    # Een abonnement (BACKLOG punt 34): het adres, wanneer het laatst ververst is en de fout
+    # van toen (of null); dan alleen lezen
+    source_url: str | None = None
+    refreshed_at: datetime | None = None
+    refresh_error: str | None = None
 
 
 class Overview(BaseModel):
@@ -109,6 +115,9 @@ async def _collections(session, user, kind: str) -> list[CollectionOut]:
             name=c.name,
             color=c.color,
             items=await caldav.count_objects(session, c),
+            source_url=c.source_url,
+            refreshed_at=c.refreshed_at,
+            refresh_error=c.refresh_error,
         )
         for c in rows
     ]
@@ -247,7 +256,7 @@ def _repeats(o: DavObject) -> bool:
     return "\nRRULE" in o.data or "\rRRULE" in o.data
 
 
-def _detail(o: DavObject) -> EventDetail:
+def _detail(o: DavObject, read_only: bool = False) -> EventDetail:
     text = ical.event_text(o.data)
     repeats = _repeats(o)
     return EventDetail(
@@ -262,7 +271,7 @@ def _detail(o: DavObject) -> EventDetail:
         location=text["location"],
         description=text["description"],
         etag=o.etag,
-        editable=o.component == "VEVENT" and not repeats,
+        editable=o.component == "VEVENT" and not repeats and not read_only,
     )
 
 
@@ -289,6 +298,8 @@ async def _own_calendar(session, user, calendar_id: uuid.UUID) -> DavCollection:
     c = await session.get(DavCollection, calendar_id)
     if c is None or c.owner_id != user.id or c.kind != "calendar":
         raise fail(404, "not_found", "Die agenda bestaat niet")
+    if c.source_url:
+        raise fail(422, "agenda_read_only", caldav.SUBSCRIPTION, field="calendar_id")
     if "VEVENT" not in c.components.split(","):
         raise fail(
             422, "invalid_input", "In deze agenda passen geen afspraken", field="calendar_id"
@@ -304,6 +315,8 @@ def _check_times(body: EventIn) -> None:
 
 
 def _dav_fail(exc: caldav.DavError):
+    if exc.status == 403 and exc.message == caldav.SUBSCRIPTION:
+        return fail(422, "agenda_read_only", caldav.SUBSCRIPTION)
     if exc.status == 412:
         return fail(409, "agenda_changed", "De afspraak is intussen gewijzigd; laad opnieuw")
     if exc.status == 404:
@@ -313,8 +326,8 @@ def _dav_fail(exc: caldav.DavError):
 
 @router.get("/events/{event_id}", response_model=EventDetail)
 async def event(event_id: uuid.UUID, user: CurrentUser, session: Session) -> EventDetail:
-    _c, o = await _own_event(session, user, event_id)
-    return _detail(o)
+    c, o = await _own_event(session, user, event_id)
+    return _detail(o, bool(c.source_url))
 
 
 @router.post("/events", status_code=201, response_model=EventDetail)
@@ -577,6 +590,8 @@ async def import_items(
     settings: Config,
 ) -> ImportOut:
     c = await _own_collection(session, user, collection_id)
+    if c.source_url:
+        raise fail(422, "agenda_read_only", caldav.SUBSCRIPTION)
     items = ical.split_calendar(body.data) if c.kind == "calendar" else ical.split_cards(body.data)
     if not items:
         raise fail(422, "agenda_import_empty", "Er staat niets in dat bestand", field="data")
@@ -594,7 +609,7 @@ async def import_items(
             )
         )
         if name is None:
-            name = f"{re.sub(r'[^A-Za-z0-9_.-]', '-', uid)[:200]}.{ext}"
+            name = caldav.object_name(uid, ext)
         try:
             created, _etag = await caldav.store_object(session, settings, c, name, data)
         except caldav.DavError:
@@ -751,3 +766,95 @@ async def delete_task(
     except caldav.DavError as exc:
         raise _dav_fail(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Abonnementen (BACKLOG punt 34) -------------------------------------------------------------
+
+
+class SubscribeIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+    name: str | None = Field(default=None, max_length=200)
+    color: str | None = Field(default=None, max_length=16)
+
+
+def _out(c: DavCollection, items: int) -> CollectionOut:
+    return CollectionOut(
+        id=c.id,
+        kind="calendar",
+        name=c.name,
+        color=c.color,
+        items=items,
+        source_url=c.source_url,
+        refreshed_at=c.refreshed_at,
+        refresh_error=c.refresh_error,
+    )
+
+
+def _subscribe_fail(exc: subscriptions.SubscribeError):
+    return fail(422, "agenda_subscribe_failed", str(exc), field="url")
+
+
+@router.post("/subscriptions", status_code=201, response_model=CollectionOut)
+async def subscribe(
+    body: SubscribeIn, user: CurrentUser, session: Session, settings: Config
+) -> CollectionOut:
+    """Een iCal-adres als agenda die alleen leest; meteen opgehaald (een fout: 422
+    agenda_subscribe_failed, en dan wordt er niets bewaard). Daarna elk uur."""
+    try:
+        url = subscriptions.clean_url(body.url)
+        # Eerst kijken of er een agenda staat, voor er iets bewaard wordt
+        text = await subscriptions.fetch(url, allow_lan=user.role == "admin")
+    except subscriptions.SubscribeError as exc:
+        raise _subscribe_fail(exc) from exc
+    if "BEGIN:VCALENDAR" not in text.upper():
+        raise fail(
+            422, "agenda_subscribe_failed", "Op dat adres staat geen agenda (iCal)", field="url"
+        )
+    await caldav.collections(session, user, "calendar")
+    name = (body.name or "").strip() or (
+        ical.calendar_name(text) or urlsplit(url).hostname or "Abonnement"
+    )
+    c = DavCollection(
+        owner_id=user.id,
+        kind="calendar",
+        slug=f"abonnement-{uuid.uuid4().hex[:12]}",
+        name=name[:200],
+        color=body.color,
+        components="VEVENT,VTODO",
+        seq=0,
+        source_url=url,
+    )
+    session.add(c)
+    await session.commit()
+    try:
+        items = await subscriptions.refresh(session, settings, c, allow_lan=user.role == "admin")
+    except subscriptions.SubscribeError as exc:
+        await session.delete(c)
+        await session.commit()
+        raise _subscribe_fail(exc) from exc
+    return _out(c, items)
+
+
+@router.post("/collections/{collection_id}/refresh", response_model=CollectionOut)
+async def refresh(
+    collection_id: uuid.UUID, user: CurrentUser, session: Session, settings: Config
+) -> CollectionOut:
+    c = await _own_collection(session, user, collection_id)
+    if not c.source_url:
+        raise fail(404, "not_found", "Dat is geen abonnement")
+    try:
+        await subscriptions.refresh(session, settings, c, allow_lan=user.role == "admin")
+    except subscriptions.SubscribeError as exc:
+        raise _subscribe_fail(exc) from exc
+    return _out(c, await caldav.count_objects(session, c))
+
+
+@router.delete("/collections/{collection_id}", status_code=204)
+async def unsubscribe(collection_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
+    """Een abonnement weghalen (met wat het ophaalde). Een eigen agenda of adresboek weghalen
+    doe je in je agenda-app."""
+    c = await _own_collection(session, user, collection_id)
+    if not c.source_url:
+        raise fail(422, "agenda_read_only", "Alleen een abonnement kan hier weg")
+    await session.delete(c)
+    await session.commit()

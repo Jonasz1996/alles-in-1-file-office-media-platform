@@ -131,3 +131,13 @@
 .agenda-task-done {
   text-decoration: line-through;
 }
+
+/* Abonnementen (BACKLOG punt 34) */
+.agenda-subscribe {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 36rem;
+}
+.agenda-subscribe button {
+  justify-self: start;
+}

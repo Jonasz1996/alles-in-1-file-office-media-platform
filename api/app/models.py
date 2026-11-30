@@ -243,6 +243,10 @@ class DavCollection(Base):
     # Voor een agenda: welke onderdelen erin mogen (VEVENT,VTODO)
     components: Mapped[str] = mapped_column(String(64), default="VEVENT,VTODO")
     seq: Mapped[int] = mapped_column(Integer, default=0)
+    # Een abonnement (BACKLOG punt 34): het iCal-adres; dan alleen lezen (app.subscriptions)
+    source_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

@@ -3,7 +3,7 @@
 // herhalingen, taken en contacten wijzig je in de app (DAVx⁵, iOS, Thunderbird). Onder Verbinden:
 // importeren en exporteren als .ics of .vcf (BACKLOG punt 27). De default export is de pagina van de route, in een eigen chunk.
 
-import { type JSX, useEffect, useState } from "react";
+import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
 import { Link } from "../links";
 import type { RouteProps } from "../router";
@@ -25,6 +25,10 @@ import {
   importInto,
   type Overview,
   overview,
+  refreshSubscription,
+  subscribe,
+  unsubscribe,
+  writable,
 } from "./api";
 import "./agenda.css";
 import { ContactDialog } from "./ContactDialog";
@@ -100,7 +104,7 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
         <Button variant="ghost" onClick={() => setYm({ y: now.getFullYear(), m: now.getMonth() })}>
           {t("agenda.calendar.today")}
         </Button>
-        {info && info.calendars.length > 0 && (
+        {info && writable(info.calendars).length > 0 && (
           <Button variant="primary" onClick={() => setEditing({ id: null, day: today })}>
             {t("agenda.edit.new")}
           </Button>
@@ -124,7 +128,7 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
         <EventDialog
           eventId={editing.id}
           day={editing.day}
-          calendars={info.calendars}
+          calendars={writable(info.calendars)}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -248,11 +252,103 @@ function ConnectTab({ info, onChanged }: { info: Overview | null; onChanged: () 
       <h2>{t("agenda.transfer.title")}</h2>
       <p className="muted">{t("agenda.transfer.intro")}</p>
       <ul className="agenda-collections">
-        {[...info.calendars, ...info.addressbooks].map((c) => (
+        {[...writable(info.calendars), ...info.addressbooks].map((c) => (
           <TransferRow key={c.id} c={c} count={count(c.items)} onDone={onChanged} />
         ))}
       </ul>
+      <Subscriptions list={info.calendars.filter((c) => c.source_url)} count={count} onChanged={onChanged} />
     </>
+  );
+}
+
+/** Abonnementen (BACKLOG punt 34): een iCal-adres als agenda die alleen leest. */
+function Subscriptions({
+  list,
+  count,
+  onChanged,
+}: {
+  list: Overview["calendars"];
+  count: (n: number) => string;
+  onChanged: () => void;
+}): JSX.Element {
+  const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !url.trim()) return;
+    setBusy("new");
+    setError(null);
+    try {
+      const c = await subscribe(url.trim(), name);
+      toast(t("agenda.subscribe.added", { name: c.name, n: c.items }));
+      setUrl("");
+      setName("");
+      onChanged();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function run(id: string, work: () => Promise<unknown>, done: string) {
+    setBusy(id);
+    try {
+      await work();
+      toast(done);
+    } catch (err) {
+      toast(errorText(err), { kind: "error" });
+    } finally {
+      setBusy(null);
+      onChanged();
+    }
+  }
+
+  return (
+    <section aria-labelledby="agenda-subscribe">
+      <h2 id="agenda-subscribe">{t("agenda.subscribe.title")}</h2>
+      <p className="muted">{t("agenda.subscribe.intro")}</p>
+      {list.length > 0 && (
+        <ul className="agenda-collections">
+          {list.map((c) => (
+            <li key={c.id}>
+              <span>
+                {c.name} <span className="muted">({count(c.items)})</span>
+                {c.refresh_error && <span className="field-error"> {t("agenda.subscribe.error", { error: c.refresh_error })}</span>}
+                {!c.refresh_error && c.refreshed_at && (
+                  <span className="muted"> {t("agenda.subscribe.refreshed", { when: fmt.dateTime(c.refreshed_at) })}</span>
+                )}
+              </span>{" "}
+              <Button busy={busy === c.id} onClick={() => void run(c.id, () => refreshSubscription(c.id), t("agenda.subscribe.refreshedNow"))}>
+                {t("agenda.subscribe.refresh")}
+              </Button>{" "}
+              <Button busy={busy === c.id} onClick={() => void run(c.id, () => unsubscribe(c.id), t("agenda.subscribe.removed", { name: c.name }))}>
+                {t("agenda.subscribe.remove")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="agenda-subscribe" onSubmit={(e) => void add(e)}>
+        <Field label={t("agenda.subscribe.url")} hint={t("agenda.subscribe.urlHint")}>
+          {(c) => <input {...c} type="url" inputMode="url" value={url} maxLength={2000} onChange={(e) => setUrl(e.target.value)} />}
+        </Field>
+        <Field label={t("agenda.subscribe.name")}>
+          {(c) => <input {...c} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" busy={busy === "new"} disabled={!url.trim()}>
+          {t("agenda.subscribe.add")}
+        </Button>
+      </form>
+    </section>
   );
 }
 

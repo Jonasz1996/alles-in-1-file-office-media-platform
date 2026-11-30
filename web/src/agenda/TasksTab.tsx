@@ -7,7 +7,7 @@ import { errorText, fmt, t } from "../i18n";
 import { Button, IconButton } from "../ui/Button";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
-import { createTask, deleteTask, type Overview, overdue, setTaskDone, type Task, tasks } from "./api";
+import { createTask, deleteTask, type Overview, overdue, setTaskDone, type Task, tasks, writable } from "./api";
 
 function dueText(due: string): string {
   return due.length === 10 ? fmt.date(`${due}T12:00:00`) : fmt.dateTime(due);
@@ -19,7 +19,7 @@ export function TasksTab({ info }: { info: Overview | null }): JSX.Element {
   const [summary, setSummary] = useState("");
   const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
-  const calendar = info?.calendars[0]?.id ?? null;
+  const calendar = info ? (writable(info.calendars)[0]?.id ?? null) : null;
 
   async function reload() {
     try {

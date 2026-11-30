@@ -34,6 +34,22 @@ export default {
     done: "Geïmporteerd: {added} nieuw, {updated} bijgewerkt",
     failed: { one: "{n} item paste niet in deze agenda", other: "{n} items pasten niet in deze agenda" },
   },
+  // BACKLOG punt 34: abonnementen onder Verbinden
+  subscribe: {
+    title: "Abonneren op een agenda",
+    intro: "Feestdagen, de school of de sportclub: plak het iCal-adres (webcal:// of https://). De agenda leest alleen en ververst elk uur; je ziet hem ook in je agenda-app.",
+    url: "Adres van de agenda",
+    urlHint: "Bijvoorbeeld webcal://… of https://….ics",
+    name: "Naam (niet verplicht)",
+    add: "Abonneren",
+    added: "Geabonneerd op {name} ({n} items)",
+    refresh: "Nu verversen",
+    refreshedNow: "Ververst",
+    refreshed: "· ververst {when}",
+    error: "· laatste keer mislukt: {error}",
+    remove: "Opzeggen",
+    removed: "Abonnement op {name} opgezegd",
+  },
   tasks: {
     title: "Nieuwe taak",
     placeholder: "Nieuwe taak, bv. melk kopen",

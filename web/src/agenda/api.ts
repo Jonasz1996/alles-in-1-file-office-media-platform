@@ -11,6 +11,15 @@ export interface DavCollection {
   name: string;
   color: string | null;
   items: number;
+  // Een abonnement (BACKLOG punt 34): alleen lezen, elk uur ververst
+  source_url?: string | null;
+  refreshed_at?: string | null;
+  refresh_error?: string | null;
+}
+
+/** De agenda's waarin je zelf iets kunt zetten (geen abonnementen). */
+export function writable(list: readonly DavCollection[]): DavCollection[] {
+  return list.filter((c) => !c.source_url);
 }
 
 export interface Overview {
@@ -309,4 +318,18 @@ export function overdue(task: Pick<Task, "due" | "done">, now: Date = new Date()
     return task.due < today;
   }
   return new Date(task.due).getTime() < now.getTime();
+}
+
+// --- Abonnementen (BACKLOG punt 34) ---
+
+export function subscribe(url: string, name: string): Promise<DavCollection> {
+  return api.request<DavCollection>("POST", `${API}/subscriptions`, { url, name: name.trim() || null });
+}
+
+export function refreshSubscription(id: string): Promise<DavCollection> {
+  return api.request<DavCollection>("POST", `${API}/collections/${id}/refresh`);
+}
+
+export function unsubscribe(id: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/collections/${id}`);
 }

@@ -96,3 +96,11 @@ describe("overdue (BACKLOG punt 28)", () => {
     expect(overdue({ due: "2026-12-04T08:00:00+00:00", done: false }, now)).toBe(true);
   });
 });
+
+describe("abonnementen (BACKLOG punt 34)", () => {
+  it("in een abonnement zet je zelf niets", async () => {
+    const { writable } = await import("./api");
+    const c = (id: string, source_url: string | null = null) => ({ id, kind: "calendar" as const, name: id, color: null, items: 0, source_url });
+    expect(writable([c("a"), c("b", "https://x.org/a.ics"), c("c")]).map((x) => x.id)).toEqual(["a", "c"]);
+  });
+});

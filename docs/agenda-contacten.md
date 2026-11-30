@@ -88,3 +88,21 @@ weggooien. Afvinken zet `STATUS:COMPLETED`, `COMPLETED` en `PERCENT-COMPLETE:100
 op datum; een open taak met een datum in het verleden staat in het rood ("te laat").
 API: `GET/POST /api/v1/agenda/tasks`, `PUT /api/v1/agenda/tasks/{id}/done`, `DELETE
 /api/v1/agenda/tasks/{id}` (met If-Match, 409 agenda_changed als de telefoon sneller was).
+
+## Abonneren op een agenda
+
+Onder **Agenda → Verbinden → Abonneren op een agenda** plak je een iCal-adres (`webcal://…` of
+`https://….ics`), bijvoorbeeld de feestdagen, de schoolkalender of die van de sportclub. Het
+platform haalt de agenda meteen op en daarna elk uur (`app/subscriptions.py`); je ziet hem in de
+web-app en in je agenda-app (DAVx⁵, Thunderbird) als een gewone agenda, maar alleen om te lezen:
+CalDAV weigert schrijven met 403 en de web-app toont geen knoppen om te wijzigen.
+
+- Wat uit de bron verdwijnt, verdwijnt ook hier; een ongewijzigde afspraak blijft dezelfde.
+- Lukt het ophalen niet, dan blijft de vorige inhoud staan en zie je de reden onder Verbinden.
+- **Nu verversen** haalt hem meteen opnieuw op; **Opzeggen** haalt de agenda en zijn afspraken weg.
+- Veiligheid: alleen `http(s)`, hooguit 10 MB en 20 seconden, en nooit een adres op de server
+  zelf (loopback) of link-local. Een adres in het eigen netwerk (bv. `192.168.x.x`) mag alleen de
+  beheerder kiezen, zodat een gebruiker via de server geen diensten in het LAN kan aftasten.
+
+API: `POST /api/v1/agenda/subscriptions {url, name?}`, `POST /api/v1/agenda/collections/{id}/refresh`
+en `DELETE /api/v1/agenda/collections/{id}` (alleen voor een abonnement).
