@@ -19,6 +19,9 @@
     <string name="login_other_server">Ander platform</string>
     <string name="media">Media</string>
     <string name="media_search">Zoeken in deze bibliotheek</string>
+    <string name="sort_title">Titel</string>
+    <string name="sort_added">Nieuw</string>
+    <string name="sort_year">Jaar</string>
     <string name="media_search_clear">Wissen</string>
     <string name="media_search_none">Niets gevonden voor „%1$s“</string>
     <string name="files">Bestanden</string>

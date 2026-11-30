@@ -183,6 +183,9 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
     }
 }
 
+/** De volgordes van een bibliotheek die de server kent (sort=). */
+val LIBRARY_SORTS = listOf("title", "added", "year")
+
 @Composable
 fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
     // Zoeken in de bibliotheek (0.2.6): de server filtert op een stuk van de titel (?q=)
@@ -192,9 +195,13 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
         delay(350) // pas zoeken als je even stopt met typen
         applied = text.trim()
     }
-    val cards = remember(id, applied) { mutableStateListOf<Card>() }
-    var next by remember(id, applied) { mutableStateOf<String?>("") }
-    var loading by remember(id, applied) { mutableStateOf(false) }
+    // Sorteren (0.2.29): titel, laatst toegevoegd of jaar; onthouden per bibliotheek
+    val context = LocalContext.current
+    val sortPrefs = remember { context.getSharedPreferences("library_sort", android.content.Context.MODE_PRIVATE) }
+    var sort by remember(id) { mutableStateOf(sortPrefs.getString(id, null)?.takeIf { it in LIBRARY_SORTS } ?: "title") }
+    val cards = remember(id, applied, sort) { mutableStateListOf<Card>() }
+    var next by remember(id, applied, sort) { mutableStateOf<String?>("") }
+    var loading by remember(id, applied, sort) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun more() {
         val cursor = next ?: return
@@ -205,6 +212,7 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
                 val q = buildString {
                     if (cursor.isNotEmpty()) append("&cursor=${Api.q(cursor)}")
                     if (applied.isNotEmpty()) append("&q=${Api.q(applied)}")
+                    if (sort != "title") append("&sort=$sort")
                 }
                 val page = app.api.get("/api/v1/media/libraries/$id/items?limit=60$q", CardPage.serializer())
                 cards.addAll(page.items)
@@ -216,7 +224,7 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
             }
         }
     }
-    LaunchedEffect(id, applied) { more() }
+    LaunchedEffect(id, applied, sort) { more() }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = text,
@@ -233,6 +241,31 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
             },
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LIBRARY_SORTS.forEach { key ->
+                androidx.compose.material3.FilterChip(
+                    selected = sort == key,
+                    onClick = {
+                        sort = key
+                        sortPrefs.edit().putString(id, key).apply()
+                    },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (key) {
+                                    "added" -> R.string.sort_added
+                                    "year" -> R.string.sort_year
+                                    else -> R.string.sort_title
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
         if (applied.isNotEmpty() && cards.isEmpty() && next == null && !loading) {
             Text(stringResource(R.string.media_search_none, applied), modifier = Modifier.padding(16.dp))
         }

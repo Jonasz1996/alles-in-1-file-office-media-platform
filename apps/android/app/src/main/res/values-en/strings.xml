@@ -18,6 +18,9 @@
     <string name="login_other_server">Other platform</string>
     <string name="media">Media</string>
     <string name="media_search">Search this library</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_added">Recently added</string>
+    <string name="sort_year">Year</string>
     <string name="media_search_clear">Clear</string>
     <string name="media_search_none">Nothing found for “%1$s”</string>
     <string name="files">Files</string>

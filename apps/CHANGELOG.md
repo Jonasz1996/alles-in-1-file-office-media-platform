@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.29** — Bibliotheek sorteren op titel, nieuw (laatst toegevoegd) of jaar; de app onthoudt
+  de keuze per bibliotheek.
 - **0.2.28** — Muziek: een album "Hierna afspelen" of "Achteraan toevoegen" aan de wachtrij.
 - **0.2.27** — Ondertitels te vroeg of te laat: per 0,25 s verschuiven in de keuze van
   ondertitels; het platform onthoudt het per film (zoals op de website).
