@@ -40,7 +40,7 @@ meteen in Bestanden opslaan, naast het origineel.
 | Tekst | tekst uit een afbeelding (OCR), lijsten vergelijken, vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
 | Data en formaten | JSON, JSON vergelijken, SQL opmaken, Markdown naar HTML, CSV naar JSON, JSON naar YAML, XML, Base64, URL coderen, MIME-types |
 | Beveiliging | wachtwoord maken, wachtwoordsterkte, hash, QR-code (ook voor wifi), TOTP-codes, JWT lezen, UUID |
-| Getallen, tijd en kleur | rekenmachine, percentage, IBAN controleren, eenheden, datums en weeknummers, cron, tijdstempel, kleur en contrast |
+| Getallen, tijd en kleur | rekenmachine, percentage, IBAN controleren, eenheden, datums en weeknummers, cron, tijdstempel, kleur en contrast, kleuren uit een afbeelding |
 | Netwerk en systeem | IPv4-subnet, IPv6, MAC-adressen, user-agent lezen, toetscodes, chmod, HTTP-statuscodes, docker run naar compose |
 
 **Snelkoppelingen** zijn links naar andere diensten die je beheerder heeft toegevoegd.

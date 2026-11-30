@@ -615,3 +615,33 @@ p.tools-diff {
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
   pointer-events: none;
 }
+
+/* Kleuren uit een afbeelding */
+.tools-colors-preview {
+  display: block;
+  max-width: min(100%, 20rem);
+  max-height: 12rem;
+  border-radius: var(--radius-m);
+}
+
+.tools-colors {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tools-colors li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tools-colors-chip {
+  width: 3rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}

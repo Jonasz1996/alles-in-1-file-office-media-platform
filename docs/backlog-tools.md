@@ -45,7 +45,7 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 25 | Markdown naar HTML, met voorbeeld (eigen kleine omzetter) | feature | #87 | klaar, wacht op CI |
 | 26 | Afbeelding bijsnijden (bij Afbeeldingen omzetten): vrij vak of verhouding | feature | #?? | klaar, wacht op CI |
 | 27 | Foto-informatie: EXIF en GPS bekijken (via de server, Pillow) | feature | #92 | klaar, wacht op CI |
-| 28 | Kleuren uit een afbeelding (palet) | feature | | |
+| 28 | Kleuren uit een afbeelding (palet), in de browser | feature | #?? | klaar, wacht op CI |
 | 29 | Tekstverschil ook per woord | UX | #90 | klaar, wacht op CI |
 | 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | #88 | klaar, wacht op CI |
 | 31 | `docs/tools-containers.md` bijwerken met ronde 2 en 3 | docs | #91 | klaar, wacht op CI |

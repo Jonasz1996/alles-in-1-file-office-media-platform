@@ -7,6 +7,13 @@ export default {
   searchKey: "Een tool zoeken",
   noMatch: "Geen tool gevonden voor “{q}”",
   back: "Alle tools",
+  imageColors: {
+    count: "Aantal kleuren",
+    unreadable: "De browser kan deze afbeelding niet lezen (bijv. HEIC). Zet ze eerst om naar JPG.",
+    empty: "Geen zichtbare kleuren gevonden (de afbeelding is doorzichtig).",
+    css: "Als CSS",
+    hint: "Alles gebeurt in je browser; de afbeelding gaat niet naar de server.",
+  },
   crop: {
     label: "Bijsnijden",
     none: "Niet",
@@ -225,6 +232,7 @@ export default {
     time: { name: "Tijdstempel", desc: "Unix-tijd naar datum en terug" },
     base: { name: "Talstelsels", desc: "Binair, octaal, decimaal, hexadecimaal" },
     color: { name: "Kleur", desc: "Hex, RGB en HSL, met contrast" },
+    "image-colors": { name: "Kleuren uit afbeelding", desc: "Het palet van een foto of logo, als hex en CSS" },
     subnet: { name: "IPv4-subnet", desc: "Netwerk, broadcast en bereik van een subnet" },
     chmod: { name: "chmod", desc: "Rechten als 755 of rwxr-xr-x" },
     totp: { name: "TOTP-codes", desc: "Tweestapscodes maken en testen, zoals een authenticator-app" },

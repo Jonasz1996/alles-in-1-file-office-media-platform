@@ -8,6 +8,13 @@ const en: Translation<typeof nl> = {
   searchKey: "Search for a tool",
   noMatch: "No tool found for “{q}”",
   back: "All tools",
+  imageColors: {
+    count: "Number of colours",
+    unreadable: "The browser cannot read this image (e.g. HEIC). Convert it to JPG first.",
+    empty: "No visible colours found (the image is transparent).",
+    css: "As CSS",
+    hint: "Everything happens in your browser; the image is not sent to the server.",
+  },
   crop: {
     label: "Crop",
     none: "No",
@@ -226,6 +233,7 @@ const en: Translation<typeof nl> = {
     time: { name: "Timestamp", desc: "Unix time to a date and back" },
     base: { name: "Number bases", desc: "Binary, octal, decimal, hexadecimal" },
     color: { name: "Colour", desc: "Hex, RGB and HSL, with contrast" },
+    "image-colors": { name: "Colours from image", desc: "The palette of a photo or logo, as hex and CSS" },
     subnet: { name: "IPv4 subnet", desc: "Network, broadcast and range of a subnet" },
     chmod: { name: "chmod", desc: "Permissions as 755 or rwxr-xr-x" },
     totp: { name: "TOTP codes", desc: "Make and test two-step codes, like an authenticator app" },

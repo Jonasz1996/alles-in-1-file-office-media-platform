@@ -128,6 +128,26 @@ def test_afbeelding_bijsnijden(context_as, user_factory):
     assert abs(w - 200) <= 4 and abs(h - 100) <= 4
 
 
+def test_kleuren_uit_afbeelding(context_as, user_factory):
+    """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Palet")
+    page = context_as(user).new_page()
+    page.goto("/tools/image-colors")
+    img = Image.new("RGB", (300, 100), (255, 0, 0))
+    img.paste((0, 0, 255), (200, 0, 300, 100))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "vlag.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    css = page.get_by_label("Als CSS")
+    expect(css).to_have_value(":root {\n  --kleur-1: #ff0000;\n  --kleur-2: #0000ff;\n}")
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
