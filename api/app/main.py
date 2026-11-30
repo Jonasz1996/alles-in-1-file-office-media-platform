@@ -46,6 +46,7 @@ from app.office.state import OfficeState
 from app.routers import (
     admin,
     admin_arr,
+    admin_indexers,
     admin_iptv,
     admin_media,
     admin_office,
@@ -61,6 +62,7 @@ from app.routers import (
     batch,
     beeld,
     client_apps,
+    dav,
     duplicates,
     files,
     folder_tree,
@@ -79,6 +81,7 @@ from app.routers import (
     media_subs,
     memories,
     myshares,
+    nc_ocs,
     ocr,
     office,
     office_internal,
@@ -99,6 +102,7 @@ from app.routers import (
     stream,
     stream_audio,
     stream_file,
+    torrents,
     trash,
     uploads,
     viewer,
@@ -663,6 +667,8 @@ app.include_router(arr_wanted.router)
 app.include_router(arr_requests.router)
 app.include_router(arr_requests.admin_router)
 app.include_router(arr_cleanup.router)
+app.include_router(torrents.router)
+app.include_router(admin_indexers.router)
 app.include_router(client_apps.router)
 app.include_router(arr_upscale.router)
 app.include_router(arr_upscale.admin_router)
@@ -676,6 +682,10 @@ app.include_router(media_subs.router)
 app.include_router(youtube_routes.router)
 app.include_router(stream_audio.router)
 app.include_router(stream_file.router)
+# Nextcloud-clients en WebDAV (app/nc/)
+app.include_router(nc_ocs.router)
+app.include_router(nc_ocs.api)
+app.include_router(dav.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)

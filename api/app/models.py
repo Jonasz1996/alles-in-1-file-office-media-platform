@@ -1512,6 +1512,40 @@ Index("ix_face_scan_todo", FaceScan.state, FaceScan.owner_id, FaceScan.prio.desc
 Index("ux_blob_embed_sha", BlobEmbed.blob_sha, unique=True)
 
 
+# --- Nextcloud-clients (0023): app-wachtwoorden en de inlogflow v2 ---------------------------
+
+
+class AppPassword(Base):
+    """Een gekoppeld apparaat (Nextcloud-client, rclone). Alleen de SHA-256 van het wachtwoord;
+    dat wachtwoord ziet de gebruiker of de client één keer. Werkt alleen voor WebDAV en de
+    Nextcloud-API's, niet voor /api/v1 (daar blijft 2FA gelden)."""
+
+    __tablename__ = "app_password"
+    __table_args__ = (Index("ix_app_password_user", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NcLoginFlow(Base):
+    """Een lopende inlogflow v2: de client peilt met het poll-token, de browser opent de
+    pagina met het login-token. Na goedkeuren staan login_name en secret (het nieuwe
+    app-wachtwoord) klaar voor één peiling; daarna is de rij weg. Hooguit 20 minuten."""
+
+    __tablename__ = "nc_login_flow"
+
+    poll_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    login_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    client: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    login_name: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    secret: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
 class IptvChannel(Base):
     """Live tv (IPTV, migratie 0022): een kanaal uit de m3u van de beheerder. key is vast over
     een nieuwe lijst heen (een hash van naam en tvg-id, app/iptv/m3u.py): de favorieten hangen
@@ -1617,3 +1651,69 @@ class SportActivity(Base):
     source_sha: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class TorrentRequest(Base):
+    """De pagina Torrents (migratie 0023): een gezinslid vraagt iets in eigen woorden (een film,
+    serie, album of iets anders); een beheerder zoekt het en kiest een release. state: pending
+    (wacht) | downloading (er loopt een download voor) | done (geïmporteerd) | declined (reason)."""
+
+    __tablename__ = "torrent_request"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('pending', 'downloading', 'done', 'declined')",
+            name="ck_torrent_request_state",
+        ),
+        CheckConstraint(
+            "kind IN ('movie', 'show', 'music', 'other')", name="ck_torrent_request_kind"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(String(300))
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    state: Mapped[str] = mapped_column(String(12), default="pending")
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TorrentDownload(Base):
+    """De pagina Torrents (migratie 0023): een release die een beheerder zelf koos uit de
+    zoekresultaten van Prowlarr, met zijn staat. qBittorrent kent hem aan de tag hand-<id>.
+    state: downloading | importing | imported | failed | stopped. Na het downloaden zet de app hem
+    klaar in import/arr/<id>/ en verplaatst de import van fase 5 hem naar library_id; request_id:
+    het verzoek waarvoor hij is (die persoon krijgt een melding)."""
+
+    __tablename__ = "torrent_download"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('downloading', 'importing', 'imported', 'failed', 'stopped')",
+            name="ck_torrent_download_state",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    release: Mapped[str] = mapped_column(String(500))
+    indexer: Mapped[str] = mapped_column(String(200))
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    library_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("media_library.id", ondelete="SET NULL"), nullable=True
+    )
+    request_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("torrent_request.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    started_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    state: Mapped[str] = mapped_column(String(12), default="downloading")
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    staged: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    progress: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
