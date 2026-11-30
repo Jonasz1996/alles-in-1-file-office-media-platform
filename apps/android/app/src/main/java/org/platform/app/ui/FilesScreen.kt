@@ -88,7 +88,7 @@ fun sortFiles(list: List<FileNode>, sort: String): List<FileNode> {
 }
 
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
-private enum class FileAction { Menu, Rename, Trash }
+private enum class FileAction { Menu, Rename, Trash, Links }
 
 /**
  * De bestanden van het platform: mappen openen, een bestand downloaden, iets uploaden, en sinds
@@ -184,17 +184,8 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                 text = {
                     Column {
                         if (node.permission == "owner") {
-                            // Link delen (0.2.44): een publieke link om te bekijken, in het deelvenster
-                            TextButton(onClick = {
-                                close()
-                                scope.launch {
-                                    try {
-                                        shareText(context, node.name, shareLink(app, node))
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, fileError(context, e), Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            }) { Text(stringResource(R.string.files_share)) }
+                            // Link delen (0.2.44), links beheren en vervaldatum (0.2.52)
+                            TextButton(onClick = { action = FileAction.Links }) { Text(stringResource(R.string.files_share)) }
                         }
                         if (node.kind != "dir") {
                             // Opslaan op telefoon (0.2.45): ook een pdf, tekst of foto, die openen anders in de app
@@ -209,6 +200,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                 },
                 confirmButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) } },
             )
+            node != null && action == FileAction.Links -> LinksDialog(app, node) { close() }
             node != null && action == FileAction.Rename -> NameDialog(R.string.files_rename, node.name, { close() }) { name ->
                 act { app.api.send("PATCH", "/api/v1/files/${node.id}", Rename.serializer(), Rename(name), FileNode.serializer()) }
             }

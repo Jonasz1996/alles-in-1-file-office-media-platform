@@ -87,6 +87,7 @@ installeer het installatiebestand uit de release `clients`.
 | 77 | meldingtoestaan | Android 0.2.49 | meldingen vragen bij de eerste upload |
 | 78 | gedeeld | Android 0.2.50 | gedeeld met mij |
 | 79 | prullenbak | Android 0.2.51 | prullenbak, terugzetten |
+| 80 | links | Android 0.2.52 | links beheren, vervaldatum |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -397,3 +398,8 @@ inhoud, zonder Uploaden-knop. (4) Delen met schrijven: wel Uploaden.
 **79. prullenbak.** (1) Bestanden → lang drukken op een bestand → Naar de prullenbak. (2) Terug naar de
 hoofdmap → "Prullenbak": het bestand staat er met datum en uur. (3) "Terugzetten": melding, het
 bestand staat weer in zijn map. (4) Lege prullenbak: "De prullenbak is leeg."
+
+**80. links.** (1) Lang drukken op een eigen bestand → "Link delen": een venster met "Nieuwe link" en
+Zonder einde / 1 dag / 7 dagen. (2) "1 dag" → "Link delen": het deelvenster; op de website staat de
+link met een vervaldatum van morgen. (3) Opnieuw "Link delen": de link staat bij "Links die er al
+zijn", "Tot …". (4) "Intrekken": de link is weg, het adres geeft in een privévenster een fout.

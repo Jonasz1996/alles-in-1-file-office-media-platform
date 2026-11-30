@@ -426,4 +426,13 @@ class PureTest {
         assertEquals("", org.platform.app.ui.deletedLabel(null, zone, nl))
         assertEquals("", org.platform.app.ui.deletedLabel("gisteren", zone, nl))
     }
+
+    @Test
+    fun vervaldatumVanEenLink() {
+        val now = java.time.Instant.parse("2026-11-30T20:00:00Z")
+        assertNull(org.platform.app.ui.expiryIso(null, now))
+        assertEquals("2026-12-01T20:00:00Z", org.platform.app.ui.expiryIso(1, now))
+        assertEquals("2026-12-07T20:00:00Z", org.platform.app.ui.expiryIso(7, now))
+        assertEquals(listOf(null, 1, 7), org.platform.app.ui.LINK_DAYS)
+    }
 }

@@ -353,7 +353,7 @@ data class LiveChannels(
 
 // POST/GET /api/v1/files/{id}/links|shares (api/app/routers/shares.py): Link delen (0.2.44)
 @Serializable
-data class NewLink(val permission: String = "read", val label: String? = null)
+data class NewLink(val permission: String = "read", val label: String? = null, val expires_at: String? = null)
 
 @Serializable
 data class ShareLink(val url: String, val label: String? = null, val has_password: Boolean = false)
