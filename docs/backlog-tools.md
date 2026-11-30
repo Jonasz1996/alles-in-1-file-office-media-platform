@@ -17,8 +17,8 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 7 | Favoriete en recent gebruikte tools bovenaan /tools | UX | #66 | klaar, wacht op CI |
 | 8 | Zware tools per gebruiker begrenzen (nu alleen 2 tegelijk voor de hele server) | security | #73 | klaar, wacht op CI: 1 per gebruiker, 2 op de server |
 | 9 | Opruimen van achtergebleven tijdelijke mappen van de tools (bij het starten wiste elke node de gedeelde map helemaal; in het cluster nu alleen wat ouder is dan 6 uur, plus elk uur) | robuustheid | #70 | klaar, wacht op CI |
-| 10 | e2e-rooktest: elke tool op /tools opent zonder fout (Playwright) | tests | #?? | klaar, wacht op CI |
-| 11 | Handleiding voor gebruikers: "Tools" (docs/handleiding/tools.md) | docs | #?? | klaar, wacht op CI |
+| 10 | e2e-rooktest: elke tool op /tools opent zonder fout (Playwright) | tests | #74 | klaar, wacht op CI |
+| 11 | Handleiding voor gebruikers: "Tools" (docs/handleiding/tools.md) | docs | #75 | klaar, wacht op CI |
 | 12 | Eigen vertaalmotor (OPUS-MT in analyse), zodat LibreTranslate weg kan | feature | | geblokkeerd (zie onder) |
 
 ## Wat Jonas zelf moet doen (gebundeld)
