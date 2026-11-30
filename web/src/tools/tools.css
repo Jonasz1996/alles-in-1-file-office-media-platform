@@ -545,3 +545,33 @@
 .tools-keybox:focus-visible {
   border-color: var(--accent);
 }
+
+/* Markdown: het voorbeeld */
+.tools-md {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.tools-md table {
+  border-collapse: collapse;
+}
+
+.tools-md th,
+.tools-md td {
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.5rem;
+}
+
+.tools-md blockquote {
+  margin-left: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.tools-md img {
+  max-width: 100%;
+}

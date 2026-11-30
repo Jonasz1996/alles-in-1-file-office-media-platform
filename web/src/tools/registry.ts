@@ -88,6 +88,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "basicauth", cat: "security", icon: "user", keywords: "basic auth authorization header http", load: () => more().then((m) => m.BasicAuth) },
   { id: "bits", cat: "data", icon: "list", keywords: "binair binary hex ascii unicode codepunt tekst", load: () => more().then((m) => m.TextBits) },
   { id: "yaml", cat: "data", icon: "document", keywords: "yaml yml json omzetten", load: () => more().then((m) => m.Yaml) },
+  { id: "markdown", cat: "data", icon: "document", keywords: "markdown md html omzetten voorbeeld preview", load: () => import("./dev/Markdown").then((m) => m.Markdown) },
   { id: "xml", cat: "data", icon: "document", keywords: "xml opmaken inspringen minify format", load: () => more().then((m) => m.Xml) },
   { id: "mime", cat: "data", icon: "file", keywords: "mime type content-type extensie", load: () => more().then((m) => m.Mime) },
   { id: "nato", cat: "text", icon: "language", keywords: "nato spellingsalfabet alfa bravo spellen", load: () => more().then((m) => m.Nato) },

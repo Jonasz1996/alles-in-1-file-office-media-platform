@@ -6,6 +6,12 @@ export default {
   search: "Zoek een tool",
   noMatch: "Geen tool gevonden voor “{q}”",
   back: "Alle tools",
+  markdown: {
+    input: "Markdown",
+    view: "Tonen",
+    preview: "Voorbeeld",
+    download: "HTML downloaden",
+  },
   pw: {
     input: "Wachtwoord",
     show: "Tonen",
@@ -193,6 +199,7 @@ export default {
     basicauth: { name: "Basic-auth", desc: "De Authorization-kop voor een gebruiker en wachtwoord" },
     bits: { name: "Tekst als bits", desc: "Tekst naar binair, hex, decimaal of codepunten en terug" },
     yaml: { name: "JSON naar YAML", desc: "Een JSON-waarde als YAML" },
+    markdown: { name: "Markdown naar HTML", desc: "Met voorbeeld, om te kopiëren of te downloaden" },
     xml: { name: "XML", desc: "Inspringen of op één regel zetten" },
     mime: { name: "MIME-types", desc: "Welk type hoort bij welke extensie" },
     jsondiff: { name: "JSON vergelijken", desc: "Wat is er anders tussen twee JSON-waarden" },
