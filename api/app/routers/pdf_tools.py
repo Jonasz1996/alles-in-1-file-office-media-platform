@@ -22,6 +22,7 @@ rate_limited; 504 pdf_timeout.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import json
 import logging
@@ -88,12 +89,15 @@ TIMEOUT = 600.0
 MEMORY_MB = 2048
 
 
+_KIND: contextvars.ContextVar[str] = contextvars.ContextVar("tools_kind", default="other")
+
+
 class ToolSlots:
     """Zware tools (PDF, omzetten, archieven, OCR): hooguit `total` tegelijk op de server en
     `per_user` per gebruiker; is er geen plek, dan meteen 429 (niet wachten). Eén proces, één
     event loop: tellen en verhogen gebeurt zonder await ertussen, dus zonder lock. `runs`,
-    `refused` en de duur (`seconds`: per soort een histogram met BUCKETS) tellen voor /metrics
-    (sinds de start van dit proces)."""
+    `refused`, de duur (`seconds`: per soort een histogram met BUCKETS) en de mislukte
+    (`failed`: per soort en foutcode) tellen voor /metrics (sinds de start van dit proces)."""
 
     BUCKETS = (0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0)
 
@@ -105,6 +109,13 @@ class ToolSlots:
         self.refused_kind: dict[str, int] = {}
         # soort -> (aantal per bucket, niet opgeteld; som in seconden; aantal)
         self.seconds: dict[str, tuple[list[int], float, int]] = {}
+        # (soort, foutcode) -> aantal; de soort komt uit hold(), via een contextvar
+        self.failed: dict[tuple[str, str], int] = {}
+
+    def fail(self, code: str) -> None:
+        """Een mislukte bewerking tellen bij de soort van de hold() waarin ze liep."""
+        key = (_KIND.get(), code)
+        self.failed[key] = self.failed.get(key, 0) + 1
 
     def observe(self, kind: str, seconds: float) -> None:
         counts, total, n = self.seconds.get(kind) or ([0] * len(self.BUCKETS), 0.0, 0)
@@ -130,9 +141,11 @@ class ToolSlots:
         self.users[user_id] = self.users.get(user_id, 0) + 1
         self.runs[kind] = self.runs.get(kind, 0) + 1
         started = time.monotonic()
+        token = _KIND.set(kind)
         try:
             yield
         finally:
+            _KIND.reset(token)
             self.observe(kind, time.monotonic() - started)
             left = self.users[user_id] - 1
             if left:
@@ -316,6 +329,7 @@ async def run_worker(request: dict, module: str = "app.pdftools.work") -> dict:
             except ProcessLookupError:
                 pass
             await proc.wait()
+        SLOTS.fail("timeout")
         raise errors.fail(
             504, "pdf_timeout", "Dit duurde te lang; probeer minder pagina's"
         ) from None
@@ -329,8 +343,12 @@ async def run_worker(request: dict, module: str = "app.pdftools.work") -> dict:
         raise
     if proc.returncode != 0:
         log.warning("tools: het werk (%s) stopte met %s: %s", module, proc.returncode, err[-500:])
+        SLOTS.fail("crash")
         raise WorkerCrash()
-    return json.loads(out)
+    answer = json.loads(out)
+    if isinstance(answer, dict) and isinstance(answer.get("error"), str):
+        SLOTS.fail(answer["error"])
+    return answer
 
 
 async def _digest(path: Path) -> tuple[str, int]:

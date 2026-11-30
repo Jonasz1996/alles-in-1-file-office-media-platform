@@ -102,3 +102,25 @@ async def test_metrics_duur_van_de_tools(client, settings, monkeypatch):
     assert 'platform_tools_seconds_bucket{kind="pdf",le="+Inf"} 3' in r.text
     assert 'platform_tools_seconds_sum{kind="pdf"} 10006.200' in r.text
     assert 'platform_tools_seconds_count{kind="pdf"} 3' in r.text
+
+
+async def test_metrics_mislukte_tools(client, settings, monkeypatch, admin):
+    """platform_tools_errors_total: een kapotte PDF telt bij soort pdf met zijn foutcode; een
+    fout buiten hold() bij other."""
+    from app.routers import pdf_tools
+
+    settings.health_token = "test-gezondheid"
+    slots = pdf_tools.ToolSlots()
+    monkeypatch.setattr(pdf_tools, "SLOTS", slots)
+    jonas, _ = admin
+    r = await client.post(
+        "/api/v1/tools/pdf/pages",
+        files={"files": ("kapot.pdf", b"%PDF-1.4 dit is geen pdf", "application/pdf")},
+        headers=jonas,
+    )
+    assert r.status_code == 422, r.text
+    slots.fail("crash")
+    r = await client.get("/metrics", headers=TOKEN)
+    assert r.text.count("# TYPE platform_tools_errors_total counter") == 1
+    assert 'platform_tools_errors_total{kind="pdf",code="pdf_unreadable"} 1' in r.text
+    assert 'platform_tools_errors_total{kind="other",code="crash"} 1' in r.text

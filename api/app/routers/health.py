@@ -219,6 +219,15 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
     for kind in sorted(SLOTS.refused_kind):
         n = SLOTS.refused_kind[kind]
         lines.append(f'platform_tools_refused_by_kind_total{{kind="{_label(kind)}"}} {n}')
+    lines.append(
+        "# HELP platform_tools_errors_total Mislukte zware tools per soort en foutcode (crash en"
+        " timeout: de werker viel of duurde te lang), sinds de start."
+    )
+    lines.append("# TYPE platform_tools_errors_total counter")
+    for (kind, code), n in sorted(SLOTS.failed.items()):
+        lines.append(
+            f'platform_tools_errors_total{{kind="{_label(kind)}",code="{_label(code)}"}} {n}'
+        )
     if db.state != "down":
         users = await session.scalar(select(func.count()).select_from(User)) or 0
         nodes = await session.scalar(
