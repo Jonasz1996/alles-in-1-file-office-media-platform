@@ -5,6 +5,7 @@
     <string name="server_connect">Connect</string>
     <string name="server_none">No platform found at this address.</string>
     <string name="login_title">Sign in</string>
+    <string name="login_insecure">Warning: this server uses http, not https. Your password travels over the internet unencrypted. Use the https address or only sign in from your own network.</string>
     <string name="login_email">Email address</string>
     <string name="login_password">Password</string>
     <string name="login_code">Code from your authenticator app</string>

@@ -54,6 +54,9 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 - **Zoeken in een bibliotheek (0.2.6):** een zoekveld boven de posters; de server filtert op
   een stuk van de titel (`GET /api/v1/media/libraries/{id}/items?q=…`), met het kinderslot van
   het profiel.
+- **Waarschuwing bij http (0.2.7):** is het platform-adres http (geen https) en geen adres in
+  je eigen netwerk (192.168.x.x, 10.x, localhost, .lan, …), dan zegt het inlogscherm dat je
+  wachtwoord leesbaar over het internet gaat.
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
   vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 

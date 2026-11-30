@@ -6,6 +6,7 @@
     <string name="server_connect">Verbinden</string>
     <string name="server_none">Geen platform gevonden op dit adres.</string>
     <string name="login_title">Inloggen</string>
+    <string name="login_insecure">Let op: dit platform gebruikt http en geen https. Je wachtwoord gaat dan leesbaar over het internet. Gebruik het https-adres (bv. via Nginx Proxy Manager) of log alleen in vanaf je eigen netwerk.</string>
     <string name="login_email">E-mailadres</string>
     <string name="login_password">Wachtwoord</string>
     <string name="login_code">Code uit je authenticator-app</string>

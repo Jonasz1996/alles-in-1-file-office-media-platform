@@ -9,6 +9,7 @@ import org.platform.app.api.AudioTrack
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.audioLabel
+import org.platform.app.ui.insecureServer
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
 
@@ -59,5 +60,22 @@ class PureTest {
             sha256("abc".byteInputStream()),
         )
         assertEquals(64, sha256(ByteArray(200_000) { (it % 251).toByte() }.inputStream()).length)
+    }
+
+    @Test
+    fun httpNaarEenPubliekAdresIsOnveilig() {
+        assertTrue(insecureServer("http://media.jbogaert.be"))
+        assertTrue(insecureServer("http://81.82.83.84:8080"))
+        assertTrue(insecureServer("http://172.32.0.1"))
+        assertFalse(insecureServer("https://media.jbogaert.be"))
+        assertFalse(insecureServer("http://192.168.10.146"))
+        assertFalse(insecureServer("http://10.0.0.5:8080"))
+        assertFalse(insecureServer("http://172.20.1.1"))
+        assertFalse(insecureServer("http://100.101.102.103"))
+        assertFalse(insecureServer("http://localhost:8000"))
+        assertFalse(insecureServer("http://nas"))
+        assertFalse(insecureServer("http://platform.lan"))
+        assertFalse(insecureServer("http://[fd00::1]"))
+        assertFalse(insecureServer("geen adres"))
     }
 }
