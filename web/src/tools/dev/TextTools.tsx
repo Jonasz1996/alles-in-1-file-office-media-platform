@@ -11,6 +11,7 @@ import {
   decodeBase64,
   decodeEntities,
   diffLines,
+  diffWords,
   encodeBase64,
   encodeEntities,
   type LineOptions,
@@ -206,13 +207,14 @@ export function Stats(): JSX.Element {
 export function Diff(): JSX.Element {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
+  const [words, setWords] = useState(false);
   const result = useMemo(() => {
     try {
-      return diffLines(a, b);
+      return words ? diffWords(a, b) : diffLines(a, b);
     } catch {
       return null;
     }
-  }, [a, b]);
+  }, [a, b, words]);
   const add = result?.filter((l) => l.kind === "add").length ?? 0;
   const del = result?.filter((l) => l.kind === "del").length ?? 0;
   return (
@@ -221,6 +223,7 @@ export function Diff(): JSX.Element {
         <TextBox label={t("tools.diff.before")} value={a} onChange={setA} rows={10} />
         <TextBox label={t("tools.diff.after")} value={b} onChange={setB} rows={10} />
       </div>
+      <Check label={t("tools.diff.words")} checked={words} onChange={setWords} />
       {result === null ? (
         <p role="alert">{t("tools.diff.tooBig")}</p>
       ) : (a || b) && add + del === 0 ? (
@@ -228,15 +231,33 @@ export function Diff(): JSX.Element {
       ) : (
         (a || b) && (
           <>
-            <p className="muted">{t("tools.diff.summary", { add, del })}</p>
-            <pre className="tools-diff">
-              {result.map((l, i) => (
-                <div key={i} className={`tools-diff-${l.kind}`}>
-                  {l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}
-                  {l.text}
-                </div>
-              ))}
-            </pre>
+            <p className="muted">{t(words ? "tools.diff.summaryWords" : "tools.diff.summary", { add, del })}</p>
+            {words ? (
+              <p className="tools-diff">
+                {result.map((l, i) =>
+                  l.kind === "add" ? (
+                    <ins key={i} className="tools-diff-add">
+                      {l.text}
+                    </ins>
+                  ) : l.kind === "del" ? (
+                    <del key={i} className="tools-diff-del">
+                      {l.text}
+                    </del>
+                  ) : (
+                    <span key={i}>{l.text}</span>
+                  ),
+                )}
+              </p>
+            ) : (
+              <pre className="tools-diff">
+                {result.map((l, i) => (
+                  <div key={i} className={`tools-diff-${l.kind}`}>
+                    {l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}
+                    {l.text}
+                  </div>
+                ))}
+              </pre>
+            )}
           </>
         )
       )}

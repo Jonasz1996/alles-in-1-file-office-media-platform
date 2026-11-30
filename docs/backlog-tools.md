@@ -46,10 +46,10 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 26 | Afbeelding bijsnijden in de browser (bij Afbeeldingen omzetten) | feature | | |
 | 27 | Foto-informatie: EXIF en GPS bekijken, in de browser | feature | | |
 | 28 | Kleuren uit een afbeelding (palet) | feature | | |
-| 29 | Tekstverschil ook per woord | UX | | |
-| 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | #?? | klaar, wacht op CI |
+| 29 | Tekstverschil ook per woord | UX | #?? | klaar, wacht op CI |
+| 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | #88 | klaar, wacht op CI |
 | 31 | `docs/tools-containers.md` bijwerken met ronde 2 en 3 | docs | | |
-| 32 | Sneltoets `/` om op /tools te zoeken | UX | #?? | klaar, wacht op CI |
+| 32 | Sneltoets `/` om op /tools te zoeken | UX | #89 | klaar, wacht op CI |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

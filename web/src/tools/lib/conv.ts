@@ -547,10 +547,9 @@ export interface DiffLine {
   text: string;
 }
 
-export function diffLines(a: string, b: string): DiffLine[] {
-  const x = a.split(/\r?\n/);
-  const y = b.split(/\r?\n/);
-  // Gelijke kop en staart eerst weg: dan blijft de tabel klein bij een kleine wijziging
+/** De kortste reeks bewerkingen (LCS) tussen twee rijen; gelijke kop en staart eerst weg, zodat
+ * de tabel klein blijft bij een kleine wijziging. Te groot: Error. */
+function diffSeq(x: string[], y: string[]): DiffLine[] {
   let start = 0;
   while (start < x.length && start < y.length && x[start] === y[start]) start++;
   let endX = x.length,
@@ -581,6 +580,23 @@ export function diffLines(a: string, b: string): DiffLine[] {
   while (i < n) out.push({ kind: "del", text: xs[i++] });
   while (j < m) out.push({ kind: "add", text: ys[j++] });
   for (const text of x.slice(endX)) out.push({ kind: "same", text });
+  return out;
+}
+
+export function diffLines(a: string, b: string): DiffLine[] {
+  return diffSeq(a.split(/\r?\n/), b.split(/\r?\n/));
+}
+
+/** Per woord: woorden, spaties en leestekens als aparte stukken; aaneengesloten stukken van
+ * dezelfde soort samengevoegd. */
+export function diffWords(a: string, b: string): DiffLine[] {
+  const split = (s: string) => s.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? [];
+  const out: DiffLine[] = [];
+  for (const part of diffSeq(split(a), split(b))) {
+    const last = out[out.length - 1];
+    if (last && last.kind === part.kind) last.text += part.text;
+    else out.push({ ...part });
+  }
   return out;
 }
 
