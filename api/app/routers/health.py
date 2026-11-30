@@ -188,6 +188,13 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
     from app.routers.pdf_tools import SLOTS
 
     metric("tools_running", "gauge", "Zware tools die nu lopen.", sum(SLOTS.users.values()))
+    metric("tools_slots_total", "gauge", "Grens: zware tools tegelijk op de server.", SLOTS.total)
+    metric(
+        "tools_slots_per_user",
+        "gauge",
+        "Grens: zware tools tegelijk per gebruiker.",
+        SLOTS.per_user,
+    )
     lines.append("# HELP platform_tools_runs_total Gestarte zware tools per soort, sinds de start.")
     lines.append("# TYPE platform_tools_runs_total counter")
     for kind in sorted(SLOTS.runs):

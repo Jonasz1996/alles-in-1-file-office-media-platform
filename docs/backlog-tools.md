@@ -153,7 +153,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 96 | Omzetten: eigen voorinstellingen bewaren | UX | | |
 | 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | | |
 | 98 | docs/tools.md: inhoudsopgave, met test | docs | #186 | klaar: `## Inhoud` bovenaan, `tests/test_docs_tools_toc.py` vergelijkt met de koppen en maakt hem opnieuw (`python -m tests.test_docs_tools_toc`) |
-| 99 | /metrics: de grenzen van de zware tools als gauge | ClusterForge | | |
+| 99 | /metrics: de grenzen van de zware tools als gauge | ClusterForge | #186 | klaar: `platform_tools_slots_total` en `platform_tools_slots_per_user` naast `platform_tools_running`; runbook gezondheid |
 | 100 | e2e: animatie en collage opslaan in Bestanden | tests | | |
 | 101 | Downloadnamen op één plek veilig maken (aanhalingstekens, backslash, stuurtekens, lange namen) | security | #183 | klaar: `app/disposition.py` (`attachment()`), gebruikt door PDF, omzetten, favicon, collage, animatie, vertalen en archief; `tests/test_disposition.py` |
 | 102 | Elke tool heeft een kop en alle invoer een label (e2e loopt alle tools af) | toegankelijkheid | | |
