@@ -402,7 +402,7 @@ export function ImageConvert(): JSX.Element {
             <Pick
               label={t("tools.pdf.position")}
               value={o.markPos}
-              options={(["bottom-right", "bottom-left", "bottom-center", "top-right", "top-left", "top-center", "center"] as const).map(
+              options={(["bottom-right", "bottom-left", "bottom-center", "top-right", "top-left", "top-center", "center", "tile"] as const).map(
                 (p) => [p, t(`tools.convert.markPos.${p}` as MessageKey)] as const,
               )}
               onChange={(v) => set({ markPos: v })}

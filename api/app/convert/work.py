@@ -260,7 +260,7 @@ def _mark(img, mark):
     position = mark.get("position") or "bottom-right"
     size = float(mark.get("size") or 5)
     opacity = float(mark.get("opacity") or 60)
-    if not text or len(text) > 200 or position not in MARK_POSITIONS:
+    if not text or len(text) > 200 or position not in (*MARK_POSITIONS, "tile"):
         raise ValueError("mark")
     if not (1 <= size <= 50 and 5 <= opacity <= 100):
         raise ValueError("mark")
@@ -273,11 +273,15 @@ def _mark(img, mark):
     stroke = max(1, px // 16)
     left, top, right, bottom = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
     tw, th = right - left, bottom - top
+    alpha = round(255 * opacity / 100)
+    if position == "tile":
+        layer = _tile(text, font, stroke, alpha, base.size, (left, top, tw, th))
+        out = Image.alpha_composite(base, layer)
+        return out if "A" in img.getbands() or img.mode == "P" else out.convert("RGB")
     margin = max(4, round(min(w, h) * 0.03))
     vert, _, horiz = position.partition("-") if position != "center" else ("center", "", "center")
     x = {"left": margin, "center": (w - tw) / 2, "right": w - margin - tw}[horiz]
     y = {"top": margin, "center": (h - th) / 2, "bottom": h - margin - th}[vert]
-    alpha = round(255 * opacity / 100)
     draw.text(
         (x - left, y - top),
         text,
@@ -288,6 +292,39 @@ def _mark(img, mark):
     )
     out = Image.alpha_composite(base, layer)
     return out if "A" in img.getbands() or img.mode == "P" else out.convert("RGB")
+
+
+TILE_ANGLE = 30
+TILE_MAX = 40  # hooguit zoveel keer per richting, hoe smal of groot de foto ook is
+
+
+def _tile(text, font, stroke, alpha, size, box):
+    """De tekst herhaald over het hele beeld, schuin (TILE_ANGLE graden), om de rij een halve
+    stap verschoven (backlog-tools punt 105). Eén gedraaide stempel, die geplakt wordt: geen
+    laag groter dan de foto zelf."""
+    from PIL import Image, ImageDraw
+
+    w, h = size
+    left, top, tw, th = box
+    pad = stroke + 2
+    stamp = Image.new("RGBA", (tw + 2 * pad, th + 2 * pad), (0, 0, 0, 0))
+    ImageDraw.Draw(stamp).text(
+        (pad - left, pad - top),
+        text,
+        font=font,
+        fill=(255, 255, 255, alpha),
+        stroke_width=stroke,
+        stroke_fill=(0, 0, 0, alpha),
+    )
+    stamp = stamp.rotate(TILE_ANGLE, resample=Image.Resampling.BICUBIC, expand=True)
+    sw, sh = stamp.size
+    step_x = max(round(sw * 1.3), -(-max(w, h) // TILE_MAX), 1)
+    step_y = max(round(sh * 1.3), -(-max(w, h) // TILE_MAX), 1)
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for row, y in enumerate(range(-sh // 2, h, step_y)):
+        for x in range(-sw // 2 - (step_x // 2) * (row % 2), w, step_x):
+            layer.paste(stamp, (x, y))  # de stappen zijn groter dan de stempel: geen overlap
+    return layer
 
 
 def _shift_dates(exif, minutes) -> int:

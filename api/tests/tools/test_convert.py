@@ -665,3 +665,28 @@ def test_vervagen_en_pixeleren(tmp_path):
     for bad in ({"blur": 11}, {"pixelate": -1}, {"blur": "x"}):
         with pytest.raises(ValueError):
             work.convert(src, tmp_path, {"format": "png", **bad})
+
+
+def test_herhaald_watermerk(tmp_path):
+    """position "tile": de tekst staat over het hele beeld, niet op één plek (punt 105)."""
+    src = tmp_path / "in.png"
+    Image.new("RGB", (400, 300), (0, 0, 120)).save(src)
+    path, _ = work.convert(
+        src, tmp_path, {"format": "png", "mark": {"text": "VOORBEELD", "position": "tile"}}
+    )
+    out = Image.open(path).convert("RGB")
+    hits = set()
+    for x in range(0, 400, 4):
+        for y in range(0, 300, 4):
+            if out.getpixel((x, y))[0] > 150:  # wit van de tekst
+                hits.add((x * 4 // 400, y * 3 // 300))
+    assert len(hits) == 12  # in elk vak van een raster 4 bij 3
+
+
+def test_herhaald_watermerk_grens():
+    """Hoe smal de foto ook is: hooguit TILE_MAX stempels per richting."""
+    from PIL import ImageFont
+
+    font = ImageFont.load_default(8)
+    layer = work._tile("x", font, 1, 255, (5000, 10), (0, 0, 4, 6))
+    assert layer.size == (5000, 10)

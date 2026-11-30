@@ -554,6 +554,7 @@ const en: Translation<typeof nl> = {
     markText: "Text on it (watermark, empty = none)",
     markSize: "Text size (% of the short side)",
     markPos: {
+      tile: "Repeated across the whole photo",
       "bottom-right": "Bottom right",
       "bottom-left": "Bottom left",
       "bottom-center": "Bottom centre",

@@ -553,6 +553,7 @@ export default {
     markText: "Tekst erop (watermerk, leeg = geen)",
     markSize: "Lettergrootte (% van de korte zijde)",
     markPos: {
+      tile: "Herhaald over de hele foto",
       "bottom-right": "Onderaan rechts",
       "bottom-left": "Onderaan links",
       "bottom-center": "Onderaan in het midden",
