@@ -91,6 +91,10 @@ FASE11 = (
     "/api/v1/admin/iptv",
     # Sport (vervangt Endurain): activiteiten uit GPX en TCX
     "/api/v1/sport/",
+    # Afspelen: de speler meldt een mislukte start, terugval of het eerste beeld (play-report)
+    "/api/v1/media/{node_id}/play-report",
+    # /beheer → Media: het afspeellog (de laatste regels afspelen en afspeelmelding)
+    "/api/v1/admin/media/afspeellog",
 )
 
 
