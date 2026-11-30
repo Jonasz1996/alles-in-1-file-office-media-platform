@@ -102,3 +102,41 @@ async def test_het_plan_gebruikt_een_index(client, admin, settings):
         plan = await db.run_sync(lambda s: assert_plan(s.connection(), sql, args))
     assert "ix_activity" in plan.tekst(), plan.tekst()
     assert "USE TEMP B-TREE FOR ORDER BY" not in plan, plan.tekst()
+
+
+async def test_opruimen_in_stukken(client, admin, settings, monkeypatch):
+    """BACKLOG punt 56: de purge van KEEP in stukken van PURGE_CHUNK, met een grens per ronde."""
+    import uuid
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import func, select
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app import activity
+    from app.db import get_engine
+    from app.models import Activity
+
+    monkeypatch.setattr(activity, "PURGE_CHUNK", 7)
+    monkeypatch.setattr(activity, "PURGE_ROUNDS", 3)
+    now = datetime.now(UTC)
+    headers, _ = admin
+    me = (await client.get("/api/v1/auth/me", headers=headers)).json()
+    owner = uuid.UUID(me["id"])
+    async with AsyncSession(get_engine(settings), expire_on_commit=False) as session:
+        for i in range(30):
+            session.add(Activity(at=now - timedelta(days=100 if i < 25 else 1), owner_id=owner,
+                                 node_id=uuid.uuid4(), name=f"f{i}", kind="file",
+                                 action="created", mpath=""))  # fmt: skip
+        await session.commit()
+
+        async def left() -> int:
+            return await session.scalar(
+                select(func.count()).select_from(Activity).where(Activity.owner_id == owner)
+            )
+
+        # Eén ronde: 3 stukken van 7
+        assert await activity.purge(session, now - activity.KEEP) == 21
+        assert await left() == 9
+        assert await activity.purge(session, now - activity.KEEP) == 4
+        assert await left() == 5
+        assert await activity.purge(session, now - activity.KEEP) == 0
