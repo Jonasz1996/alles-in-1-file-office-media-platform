@@ -316,6 +316,21 @@
 
 .tools-file {
   display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-m);
+}
+
+/* Bestanden slepen: de plek waar ze heen mogen, oplichtend */
+.tools-file-over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.tools-file-hint {
+  font-size: 0.85em;
 }
 
 /* Het label van een bestandskeuze ziet eruit als een knop (zoals button in base.css) */
