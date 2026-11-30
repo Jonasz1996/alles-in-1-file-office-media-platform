@@ -407,4 +407,14 @@ class PureTest {
         assertEquals(listOf("f", "a", "b", "c", "d"), add(listOf("a", "b", "c", "d", "e"), "f", 5))
         assertEquals(listOf("a b"), add(emptyList(), "a\nb", 5))
     }
+
+    @Test
+    fun gedeeldMetMij() {
+        fun item(kind: String, name: String, mime: String? = null) = org.platform.app.api.SharedItem(
+            share_id = "s", permission = "read",
+            node = org.platform.app.api.FileNode(id = "n1", name = name, kind = kind, mime = mime, size = 10),
+        )
+        assertEquals("files/n1", org.platform.app.ui.sharedRoute(item("dir", "Vakantie")))
+        assertNull(org.platform.app.ui.sharedRoute(item("file", "foto.zip", "application/zip")))
+    }
 }

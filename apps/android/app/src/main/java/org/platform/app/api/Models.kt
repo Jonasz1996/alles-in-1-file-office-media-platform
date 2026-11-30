@@ -364,3 +364,16 @@ data class ShareOut(
     val expires_at: String? = null,
     val link: ShareLink? = null,
 )
+
+// GET /api/v1/shared-with-me (api/app/routers/shares.py): Gedeeld met mij (0.2.50)
+@Serializable
+data class OwnerRef(val id: String, val display_name: String)
+
+@Serializable
+data class SharedItem(
+    val share_id: String,
+    val node: FileNode,
+    val permission: String,
+    val via: String = "user", // user | group
+    val owner: OwnerRef? = null,
+)

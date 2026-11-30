@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -246,6 +248,16 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                                 Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.files_new_folder))
                             }
                         }
+                    }
+                }
+                if (folderId == null) {
+                    // Gedeeld met mij (0.2.50): alleen in de hoofdmap
+                    item(key = "shared") {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Filled.FolderShared, contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.files_shared)) },
+                            modifier = Modifier.clickable { open("files_shared") },
+                        )
                     }
                 }
                 if (children.size > 1 || next != null) {

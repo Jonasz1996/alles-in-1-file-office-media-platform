@@ -41,6 +41,10 @@
     <string name="files_sorting">Loading everything to sort…</string>
     <string name="search_recent">Recent searches</string>
     <string name="search_recent_clear">Clear</string>
+    <string name="files_shared">Shared with me</string>
+    <string name="files_shared_none">Nobody shares anything with you.</string>
+    <string name="files_shared_by">from %1$s, read only</string>
+    <string name="files_shared_by_write">from %1$s, read and write</string>
     <string name="files_rename">Rename</string>
     <string name="files_trash">Move to trash</string>
     <string name="files_trash_title">Move “%1$s” to the trash?</string>

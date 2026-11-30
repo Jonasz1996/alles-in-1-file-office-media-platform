@@ -37,6 +37,9 @@ Bovenaan zie je hoe ver een upload is; met het kruisje stop je hem. Lang drukken
 hernoemen of naar de prullenbak (terug te zetten op de website). Iets delen vanuit een andere app →
 *Naar het platform*: het komt in de map "Gedeeld vanaf Android".
 
+**Gedeeld met mij.** Bovenaan *Bestanden* staat *Gedeeld met mij*: de mappen en bestanden die
+iemand met je deelde. Je ziet van wie, en of je er ook iets in mag zetten.
+
 **Synchroniseren.** In *Synchroniseren* zet je camera-upload aan (nieuwe foto's gaan vanzelf naar
 "Camera-uploads") of houd je een map van je telefoon gelijk met een map op het platform.
 

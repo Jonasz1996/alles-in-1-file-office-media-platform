@@ -131,4 +131,13 @@ class ContractTest {
         assertEquals(s.link!!.url, org.platform.app.ui.reusableLink(listOf(s)))
         assertTrue(s.link!!.url.startsWith("/s/"))
     }
+
+    @Test
+    fun gedeeldMetMij() {
+        val s = read("shared_item", org.platform.app.api.SharedItem.serializer())
+        assertEquals("dir", s.node.kind)
+        assertEquals("read", s.node.permission)
+        assertEquals("Ines", s.owner!!.display_name)
+        assertEquals("files/${s.node.id}", org.platform.app.ui.sharedRoute(s))
+    }
 }

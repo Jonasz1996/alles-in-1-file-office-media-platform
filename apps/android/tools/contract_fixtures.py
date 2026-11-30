@@ -13,7 +13,7 @@ from app.media.types import MediaHome, CardPage, ShowDetail, PlayOut, AlbumDetai
 from app.routers.iptv import Channels
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetOut
-from app.routers.shares import ShareOut
+from app.routers.shares import ShareOut, SharedItem
 
 out = sys.argv[1]
 U = lambda n: str(uuid.UUID(int=n))
@@ -215,6 +215,32 @@ data = {
             "created_at": "2026-11-30T12:00:00Z",
             "expires_at": None,
             "link": {"url": "/s/" + "t" * 43, "label": "Android", "has_password": False},
+        },
+    ),
+    # Eén regel van GET /shared-with-me (Android 0.2.50, Gedeeld met mij)
+    "shared_item": (
+        SharedItem,
+        {
+            "share_id": U(92),
+            "node": {
+                "id": U(93),
+                "parent_id": None,
+                "name": "Vakantie 2026",
+                "kind": "dir",
+                "mime": None,
+                "size": 0,
+                "etag": "e93",
+                "created_at": "2026-11-30T12:00:00Z",
+                "modified_at": "2026-11-30T12:00:00Z",
+                "deleted_at": None,
+                "permission": "read",
+                "owner": {"id": U(94), "display_name": "Ines"},
+                "shared": True,
+            },
+            "permission": "read",
+            "via": "user",
+            "owner": {"id": U(94), "display_name": "Ines"},
+            "created_at": "2026-11-30T12:00:00Z",
         },
     ),
 }
