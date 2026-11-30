@@ -28,6 +28,7 @@ from app import __version__, client_fetch, errors, events, jobs, photometa, prev
 from app.analyse import monitor as analyse_monitor
 from app.analyse import pgcheck as analyse_pgcheck
 from app.arr import engine as arr_engine
+from app.bodylimit import ToolsBodyLimit
 from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.extract import step as extract_step  # noqa: F401 - registreert de stap text (Z2)
@@ -621,6 +622,7 @@ app = FastAPI(
 app.add_middleware(OfficeProxy)
 app.add_middleware(JsonCompression)
 app.add_middleware(StreamHeaders)
+app.add_middleware(ToolsBodyLimit)  # vóór multipart: te grote uploads meteen weg
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
 app.include_router(auth.router)
