@@ -50,6 +50,7 @@ installeer het installatiebestand uit de release `clients`.
 | 41 | sorteren | Android 0.2.29 | sorteren in een bibliotheek |
 | 42 | pauze | desktop 0.2.5 | synchronisatie pauzeren |
 | 43 | foutmeldingen | Android 0.2.30 | fouten van de speler in gewone taal |
+| 44 | opslag | Android 0.2.31 | offline opslag en alles wissen |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -198,3 +199,6 @@ ronde, het bestand staat op het platform.
 **43. foutmeldingen.** (1) Film spelen, wifi en data uit tot de 3 pogingen op zijn: "Geen verbinding
 met het platform. (ERROR_CODE_IO_…)". (2) Een bestand dat het toestel niet kan afspelen: de tekst
 zegt een lagere kwaliteit te kiezen.
+
+**44. opslag.** (1) Offline-pagina met minstens 2 films: "In gebruik: … (2 films)". (2) "Alles
+wissen": vraag met het aantal en de grootte. (3) Annuleren: niets weg. (4) Wissen: de lijst is leeg.

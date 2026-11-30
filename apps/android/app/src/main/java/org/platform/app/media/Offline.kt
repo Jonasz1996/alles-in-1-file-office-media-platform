@@ -322,8 +322,27 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
         }
     }
     var wifi by remember { mutableStateOf(Offline.wifiOnly(context)) }
+    var confirmClear by remember { mutableStateOf(false) }
     val busy = running.map { it.name }.toSet()
     val ready = files.filter { it.name !in busy }
+    if (confirmClear) {
+        // Alles wissen (0.2.31): eerst vragen, dit kan niet ongedaan
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.offline_clear_title)) },
+            text = { Text(stringResource(R.string.offline_clear_text, ready.size, size(ready.sumOf { it.length() }))) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    ready.forEach { Offline.delete(it) }
+                    files = Offline.files(context)
+                    confirmClear = false
+                }) { Text(stringResource(R.string.offline_clear_go)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "settings") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -336,6 +355,19 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
                     stringResource(R.string.offline_free, size(Offline.free(context))),
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (ready.isNotEmpty()) {
+                    // In gebruik door offline films, en alles in één keer wissen (0.2.31)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.offline_used, size(ready.sumOf { it.length() }), ready.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        androidx.compose.material3.TextButton(onClick = { confirmClear = true }) {
+                            Text(stringResource(R.string.offline_clear))
+                        }
+                    }
+                }
             }
         }
         if (ready.isEmpty() && running.isEmpty()) {

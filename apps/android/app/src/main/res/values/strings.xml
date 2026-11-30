@@ -149,6 +149,11 @@
     <string name="offline_download">Downloaden voor offline</string>
     <string name="offline_wifi_only">Alleen via wifi downloaden</string>
     <string name="offline_free">Vrij op dit toestel: %1$s</string>
+    <string name="offline_used">In gebruik: %1$s (%2$d films)</string>
+    <string name="offline_clear">Alles wissen</string>
+    <string name="offline_clear_title">Alle offline films wissen?</string>
+    <string name="offline_clear_text">%1$d films (%2$s) gaan weg van dit toestel. Op het platform blijven ze staan.</string>
+    <string name="offline_clear_go">Wissen</string>
     <!-- 0.2: update-check -->
     <string name="update_title">Nieuwe versie</string>
     <string name="update_text">Versie %1$s van de app staat op het platform (je hebt %2$s). Nu downloaden? Tik daarna op de melding om te installeren.</string>

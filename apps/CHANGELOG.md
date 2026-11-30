@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.31** — Offline: hoeveel ruimte de films samen innemen, en "Alles wissen" (met een
+  vraag vooraf).
 - **0.2.30** — Fouten van de speler in gewone taal (sessie verlopen, geen toegang, formaat niet
   ondersteund, …) met wat je kunt doen; de technische code staat erachter.
 - **0.2.29** — Bibliotheek sorteren op titel, nieuw (laatst toegevoegd) of jaar; de app onthoudt
