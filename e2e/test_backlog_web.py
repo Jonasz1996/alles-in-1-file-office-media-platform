@@ -1,0 +1,122 @@
+"""De backlog van 30-11 in de browser (BACKLOG punt 29): het linkoverzicht van de beheerder
+(punt 22), afspraken en contacten maken, wijzigen en verwijderen (17, 18), taken (28) en
+favorieten (25). De API-tests staan in api/tests; dit is wat de knoppen doen."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from conftest import Account, Server
+
+pytestmark = pytest.mark.p6
+
+
+def toast(page: Page, text: str) -> None:
+    expect(
+        page.get_by_role("region", name="Meldingen", exact=True).get_by_text(text)
+    ).to_be_visible()
+
+
+def confirm(page: Page, button: str) -> None:
+    dialog = page.get_by_role("alertdialog").or_(page.get_by_role("dialog")).last
+    dialog.get_by_role("button", name=button, exact=True).click()
+
+
+def test_beheerder_trekt_een_openbare_link_in(
+    browsers, server: Server, admin: Account, user_factory
+) -> None:
+    eva = user_factory(name="Eva Link")
+    folder = server.call(
+        eva, "POST", f"/api/v1/files/{eva.root_id}/folders", json={"name": "Vakantie"}
+    ).json()["id"]
+    r = server.call(
+        eva, "POST", f"/api/v1/files/{folder}/links", json={"permission": "read", "label": "oma"}
+    )
+    assert r.status_code == 201, r.text
+    token = r.json()["link"]["url"].rsplit("/", 1)[1]
+
+    page = browsers.context_as(admin).new_page()
+    page.goto("/beheer/beveiliging")
+    block = page.get_by_role("region", name="Openbare links", exact=True)
+    row = block.get_by_role("row").filter(has_text="Vakantie")
+    expect(row).to_contain_text("Eva Link")
+    expect(row).to_contain_text("oma")
+    expect(row).not_to_contain_text(token)  # het adres zelf niet
+    row.get_by_role("button", name="Intrekken: Vakantie", exact=True).click()
+    confirm(page, "Intrekken")
+    toast(page, 'Link naar "Vakantie" ingetrokken')
+    expect(block.get_by_role("row").filter(has_text="Vakantie")).to_have_count(0)
+    assert server.request("POST", "/api/v1/public/open", json={"token": token}).status_code == 404
+
+
+def test_afspraak_contact_en_taak(browsers, user_factory) -> None:
+    anna = user_factory(name="Anna Agenda")
+    page = browsers.context_as(anna).new_page()
+    page.goto("/agenda")
+    # Bij het eerste bezoek maakten twee verzoeken tegelijk de eerste agenda: 500 (nu niet meer)
+    expect(page.get_by_role("heading", name="Fout 500")).to_have_count(0)
+
+    # Afspraak maken (vandaag), wijzigen en verwijderen
+    page.get_by_role("button", name="Nieuwe afspraak", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Nieuwe afspraak", exact=True)
+    dialog.get_by_label("Titel", exact=True).fill("Tandarts")
+    dialog.get_by_label("Plaats", exact=True).fill("Gent")
+    dialog.get_by_role("button", name="Bewaren", exact=True).click()
+    expect(dialog).to_be_hidden()
+    page.get_by_role("button", name="Tandarts", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Afspraak wijzigen", exact=True)
+    expect(dialog.get_by_label("Plaats", exact=True)).to_have_value("Gent")
+    dialog.get_by_label("Titel", exact=True).fill("Tandarts (controle)")
+    dialog.get_by_role("button", name="Bewaren", exact=True).click()
+    expect(page.get_by_role("button", name="Tandarts (controle)", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Tandarts (controle)", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Afspraak wijzigen", exact=True)
+    dialog.get_by_role("button", name="Verwijderen", exact=True).click()
+    confirm(page, "Verwijderen")
+    expect(page.get_by_role("button", name="Tandarts (controle)", exact=True)).to_have_count(0)
+
+    # Contact maken en wijzigen
+    page.get_by_role("tab", name="Contacten", exact=True).click()
+    page.get_by_role("button", name="Nieuw contact", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Nieuw contact", exact=True)
+    dialog.get_by_label("Naam", exact=True).fill("Jarno")
+    dialog.get_by_label("Telefoon", exact=True).fill("+32 470 00 00 00")
+    dialog.get_by_role("button", name="Bewaren", exact=True).click()
+    page.get_by_role("button", name="Jarno", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Contact wijzigen", exact=True)
+    expect(dialog.get_by_label("Telefoon", exact=True)).to_have_value("+32 470 00 00 00")
+    dialog.get_by_label("Organisatie", exact=True).fill("Thuis")
+    dialog.get_by_role("button", name="Bewaren", exact=True).click()
+    expect(dialog).to_be_hidden()
+
+    # Taak toevoegen en afvinken
+    page.get_by_role("tab", name="Taken", exact=True).click()
+    page.get_by_label("Nieuwe taak", exact=True).fill("Melk kopen")
+    page.get_by_role("button", name="Toevoegen", exact=True).click()
+    box = page.get_by_role("checkbox", name="Melk kopen", exact=True)
+    expect(box).not_to_be_checked()
+    box.check()
+    expect(box).to_be_checked()
+    page.reload()
+    page.get_by_role("tab", name="Taken", exact=True).click()
+    expect(page.get_by_role("checkbox", name="Melk kopen", exact=True)).to_be_checked()
+
+
+def test_favoriet_via_het_menu(browsers, server: Server, user_factory) -> None:
+    bram = user_factory(name="Bram Ster")
+    server.call(bram, "POST", f"/api/v1/files/{bram.root_id}/folders", json={"name": "Werk"})
+    page = browsers.context_as(bram).new_page()
+    page.goto("/")
+    row = page.get_by_role("row").filter(has_text="Werk")
+    row.click(button="right")
+    page.get_by_role("menuitem", name="Aan favorieten toevoegen", exact=True).click()
+    toast(page, '"Werk" staat bij je favorieten')
+    page.get_by_role("link", name="Favorieten", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/favorieten$"))
+    lijst = page.get_by_role("region", name="Favorieten", exact=True)
+    expect(lijst.get_by_role("link", name="Werk", exact=True)).to_be_visible()
+    lijst.get_by_role("button", name="Ster weghalen bij Werk", exact=True).click()
+    expect(lijst.get_by_role("link", name="Werk", exact=True)).to_have_count(0)
