@@ -104,7 +104,7 @@ function DownloadRow({ d, admin, busy, onStop }: { d: Download; admin: boolean; 
         {live && d.eta !== null ? ` · ${eta(d.eta)}` : ""}
         {live && d.seeds !== null ? ` · ${t("media.torrents.seedsNow", { n: d.seeds })}` : ""}
         {d.request_text ? ` · ${t("media.torrents.forRequest", { text: d.request_text })}` : ""}
-        {d.reason && (d.state === "failed" || d.state === "stopped") ? ` · ${d.reason}` : ""}
+        {d.reason && d.state !== "imported" ? ` · ${d.reason}` : ""}
       </div>
       {(live || d.state === "importing") && (
         <progress max={100} value={pct} aria-label={t("media.torrents.progress", { pct })}>
