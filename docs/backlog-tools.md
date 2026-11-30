@@ -96,7 +96,22 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | #?? | klaar: vier getallen en "Vak toevoegen", met e2e |
 | 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | #?? | klaar: nieuwe JSON-bewerking `thumbs` (tot 300 pagina's), klikken zet het nummer in het bereik; ook bij weghalen; met e2e |
 | 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | #?? | klaar: `test_streepjescode` |
-| 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | #?? | klaar: `docs/tools-containers.md` bijgewerkt (stand 30/11 laat, tabel per container) |
+| 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | (nog geen PR) | klaar: `docs/tools-containers.md` bijgewerkt (stand 30/11 laat, tabel per container) |
+
+### Ronde 7 (30-11 laat, toen ronde 6 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 63 | PDF-pagina's tekenen met een pixelgrens: een extreem grote of smalle pagina wordt kleiner getekend in plaats van de werker te laten vallen | security/robuustheid | #?? | klaar: `_render` met 60 MP en 20.000 px als grens voor to_images, compress, blank, redact en thumbs; de paginamaat blijft gelijk |
+| 64 | Omzetten: doelgrootte ("hooguit 500 KB"), de kwaliteit zoekt zichzelf | feature | | |
+| 65 | Hoeveel zware tools tegelijk: instelbaar in `.env` (`TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`) | performance | | |
+| 66 | `/metrics`: geweigerd (429) per soort | observability | | |
+| 67 | PDF draaien per pagina: op een voorbeeld klikken draait die pagina | UX | | |
+| 68 | e2e: collage en favicon opslaan uit Bestanden | tests | | |
+| 69 | Omzetten: kleine voorbeelden van de gekozen afbeeldingen in de lijst | UX | | |
+| 70 | Kleurcontrast: twee kleuren met het oordeel van WCAG (AA, AAA, grote tekst) | feature | | |
+| 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | | |
+| 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | | |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

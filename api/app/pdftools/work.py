@@ -133,6 +133,25 @@ def _open(path: str, password: str | None = None):
     return doc
 
 
+MAX_RENDER_PIXELS = 60_000_000  # A1 op 300 dpi; groter wordt kleiner getekend
+MAX_RENDER_SIDE = 20_000
+
+
+def _scale_for(page, scale: float) -> float:
+    """De schaal, verkleind zodat de tekening onder MAX_RENDER_PIXELS en MAX_RENDER_SIDE blijft
+    (een PDF kan een pagina van 5 m breed of 1 pt hoog hebben: dan niet de werker laten vallen)."""
+    w, h = page.get_size()
+    w, h = max(w, 1.0), max(h, 1.0)
+    limit = min((MAX_RENDER_PIXELS / (w * h)) ** 0.5, MAX_RENDER_SIDE / max(w, h))
+    return max(min(scale, limit), 1e-3)
+
+
+def _render(page, scale: float, **kw):
+    """page.render met de pixelgrens; geeft (bitmap, de echte schaal)."""
+    real = _scale_for(page, scale)
+    return page.render(scale=real, **kw), real
+
+
 def _is_pdf(path: str) -> bool:
     with open(path, "rb") as f:
         return b"%PDF-" in f.read(1024)
@@ -296,7 +315,7 @@ def op_to_images(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, 
     files = []
     for i in parse_spec(opts.get("spec"), len(src))[:500]:
         page = src[i]
-        img = page.render(scale=dpi / 72).to_pil()
+        img = _render(page, dpi / 72)[0].to_pil()
         page.close()
         target = out / f"p{i + 1}.{fmt}"
         if fmt == "jpg":
@@ -314,9 +333,10 @@ def op_compress(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
     dest = _new()
     for i in range(len(src)):
         page = src[i]
-        img = page.render(scale=dpi / 72).to_pil().convert("RGB")
+        bitmap, scale = _render(page, dpi / 72)
+        img = bitmap.to_pil().convert("RGB")
         page.close()
-        _pil_page(dest, img, dpi, quality)
+        _pil_page(dest, img, scale * 72, quality)
     target = out / "out.pdf"
     _save(dest, target)
     if target.stat().st_size >= Path(sources[0]).stat().st_size:
@@ -541,7 +561,7 @@ def op_blank(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
     for i in range(len(src)):
         page = src[i]
         # Klein renderen is genoeg (en snel): een stofje of een vouw telt dan nauwelijks mee
-        img = page.render(scale=40 / 72, may_draw_forms=True).to_pil()
+        img = _render(page, 40 / 72, may_draw_forms=True)[0].to_pil()
         page.close()
         if ink(img) <= level:
             gone.append(i)
@@ -802,11 +822,11 @@ def op_redact(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str
             page.close()
             dest.import_pages(src, [i])
             continue
-        bitmap = page.render(scale=dpi / 72)
+        bitmap, scale = _render(page, dpi / 72)
         img = bitmap.to_pil().convert("RGB")
         w, h = img.size
         draw = ImageDraw.Draw(img)
-        pad = max(1, round(dpi / 72))
+        pad = max(1, round(scale))
         for left, bottom, right, top in rects:
             ax, ay = _to_device(page, w, h, left, bottom)
             bx, by = _to_device(page, w, h, right, top)
@@ -817,7 +837,7 @@ def op_redact(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str
         for x0, y0, x1, y1 in per_page.get(i, []):
             draw.rectangle((x0 * w, y0 * h, x1 * w, y1 * h), fill="black")
         page.close()
-        _pil_page(dest, img, dpi, 85)
+        _pil_page(dest, img, scale * 72, 85)
     if terms and not found and not per_page:
         raise Fail("pdf_redact_none")
     target = out / "out.pdf"
@@ -963,8 +983,8 @@ def thumbs(sources: list[str], opts: dict) -> dict:
     out = []
     for i in range(min(len(src), THUMB_PAGES)):
         page = src[i]
-        w, h = page.get_size()
-        img = page.render(scale=height / max(h, 1)).to_pil().convert("RGB")
+        _w, h = page.get_size()
+        img = _render(page, height / max(h, 1))[0].to_pil().convert("RGB")
         page.close()
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=70)

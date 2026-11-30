@@ -398,3 +398,35 @@ def test_paginavoorbeelden(tmp_path):
     assert work.run({"op": "thumbs", "sources": [str(src)], "opts": {"height": "x"}}) == {
         "error": "invalid_input"
     }
+
+
+def test_pixelgrens_bij_tekenen(tmp_path, monkeypatch):
+    """Een reuzenpagina wordt kleiner getekend (niet de werker laten vallen), en bij kleiner maken
+    blijft de paginamaat gelijk."""
+    import pypdfium2 as pdfium
+    from PIL import Image
+
+    monkeypatch.setattr(work, "MAX_RENDER_PIXELS", 1_000_000)
+    monkeypatch.setattr(work, "MAX_RENDER_SIDE", 2000)
+    doc = pdfium.PdfDocument.new()
+    doc.new_page(3000, 3000)  # ruim 1 m: op 300 dpi 12500 px breed
+    doc.new_page(3000, 2)  # lang en smal
+    src = tmp_path / "groot.pdf"
+    doc.save(src)
+
+    out = tmp_path / "beelden"
+    out.mkdir()
+    answer = work.run(
+        {"op": "to_images", "sources": [str(src)], "out": str(out), "opts": {"dpi": 300}}
+    )
+    sizes = [Image.open(f["path"]).size for f in answer["files"]]
+    assert sizes[0] == (1000, 1000)
+    assert sizes[1][0] == 2000
+
+    out2 = tmp_path / "klein"
+    out2.mkdir()
+    answer = work.run(
+        {"op": "compress", "sources": [str(src)], "out": str(out2), "opts": {"dpi": 300}}
+    )
+    small = pdfium.PdfDocument(answer["files"][0]["path"])
+    assert [round(x) for x in small.get_page_size(0)] == [3000, 3000]
