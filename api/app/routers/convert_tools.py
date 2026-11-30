@@ -18,7 +18,6 @@ pdf_timeout.
 
 from __future__ import annotations
 
-import json
 import shutil
 import tempfile
 import uuid
@@ -48,6 +47,7 @@ from app.routers.files import (
 from app.routers.office_saveas import copy_target
 from app.routers.pdf_tools import SLOTS, WorkerCrash, _digest, _ids, run_worker
 from app.security import CurrentUser
+from app.toolopts import parse_opts
 
 IMAGE_RESPONSES = {
     200: {
@@ -114,9 +114,7 @@ async def convert_image(
     if (file is None) == (id is None) or (mode != "download" and id is None):
         raise _fail("invalid_input")
     try:
-        options = json.loads(opts or "{}")
-        if not isinstance(options, dict):
-            raise ValueError
+        options = parse_opts(opts)
     except ValueError:
         raise _fail("invalid_input") from None
 
@@ -352,9 +350,7 @@ async def favicon_pack(
     if (file is None) == (id is None) or (save and id is None):
         raise _fail("invalid_input")
     try:
-        options = json.loads(opts or "{}")
-        if not isinstance(options, dict):
-            raise ValueError
+        options = parse_opts(opts)
     except ValueError:
         raise _fail("invalid_input") from None
     source: Path | None = None
@@ -443,9 +439,7 @@ async def _combine(
     `opts.order` (indexen in eerst de uploads, dan de ids), door de worker tot een `name.<ext>`.
     Met `save` (alleen met ids) naast de eerste -> 201 NodeOut, anders de download."""
     try:
-        options = json.loads(opts or "{}")
-        if not isinstance(options, dict):
-            raise ValueError
+        options = parse_opts(opts)
     except ValueError:
         raise _fail("invalid_input") from None
     node_ids = _ids(ids)

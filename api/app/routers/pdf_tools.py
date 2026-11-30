@@ -54,6 +54,7 @@ from app.models import Blob
 from app.routers.files import NodeOut, Store, get_access, one_out, place_file
 from app.routers.office_saveas import copy_target
 from app.security import CurrentUser
+from app.toolopts import parse_opts
 
 log = logging.getLogger("platform.pdftools")
 
@@ -418,9 +419,7 @@ async def pdf_tool(
     if op not in OPS and op not in ("info", "inspect", "thumbs"):
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:
-        options = json.loads(opts or "{}")
-        if not isinstance(options, dict):
-            raise ValueError
+        options = parse_opts(opts)
     except ValueError:
         raise _fail("invalid_input") from None
     node_ids = _ids(ids)

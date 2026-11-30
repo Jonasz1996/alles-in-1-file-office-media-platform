@@ -172,3 +172,20 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
   modellen ophalen en de omzetting controleren), en kiezen of analyse in het cluster aan mag.
 - **Containers weghalen:** IT-Tools en Stirling PDF, als `docs/tools-containers.md` voor jou
   klopt (na de merge van #39 en #40).
+
+### Ronde 11 (30-11 nacht, toen ronde 10 klaar was)
+
+Op branch `-ronde11`, één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 103 | Diep geneste `opts`-JSON gaf 500 (RecursionError in `json.loads`): netjes 422, op één plek | bug/security | ronde 11 | klaar: `app/toolopts.py` (`parse_opts`, hooguit 20 diep), gebruikt door PDF, omzetten, favicon, collage en animatie; `tests/tools/test_toolopts.py` (ook per route) |
+| 104 | Foto's: vervagen en pixeleren (privacy: gezichten, kentekens) | feature | | |
+| 105 | Foto's: tekst als herhaald watermerk over de hele foto | feature | | |
+| 106 | Animatie: heen en terug (boomerang) en omgekeerd | feature | | |
+| 107 | /metrics: duur per PDF-bewerking (label `op`) | ClusterForge | | |
+| 108 | PDF-bereik: fuzztest van `parse_spec` (rare invoer geeft ValueError, nooit iets anders) | tests | | |
+| 109 | docs/tools-api.md: elke PDF-bewerking met haar opties in een tabel, met test | docs | | |
+| 110 | e2e: PDF splitsen per bladwijzer in de browser | tests | | |
+| 111 | e2e: vervagen en herhaald watermerk | tests | | |
+| 112 | Handleiding bijwerken voor ronde 11 | docs | | |
