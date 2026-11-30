@@ -331,6 +331,24 @@ def test_weglakken_zonder_muis(context_as, user_factory):
     assert img.getpixel((int(w * 0.2), int(h * 0.2))) > 225
 
 
+def test_paginavoorbeelden(context_as, user_factory):
+    """Pagina's kiezen: de voorbeelden verschijnen, en klikken zet de nummers in het bereik."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Duim")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-pages")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": _pdf(3, 300)}
+    )
+    page.get_by_role("button", name="Pagina 3 toevoegen aan het bereik").click()
+    page.get_by_role("button", name="Pagina 1 toevoegen aan het bereik").click()
+    expect(page.locator("textarea").first).to_have_value("3, 1")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    assert len(pdfium.PdfDocument(dl.value.path())) == 2
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 

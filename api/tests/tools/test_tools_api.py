@@ -105,6 +105,12 @@ async def test_pdf_tools(client, admin):
 
     r = await client.post("/api/v1/tools/pdf/info", data={"ids": node["id"]}, headers=jonas)
     assert r.json() == {"pages": 4}
+    r = await client.post(
+        "/api/v1/tools/pdf/thumbs",
+        data={"ids": node["id"], "opts": '{"height": 40}'},
+        headers=jonas,
+    )
+    assert r.status_code == 200 and r.json()["pages"] == 4 and len(r.json()["thumbs"]) == 4
 
     r = await client.post(
         "/api/v1/tools/pdf/pages",

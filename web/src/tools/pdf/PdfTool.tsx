@@ -11,6 +11,7 @@ import { navigate, useLocation } from "../../router";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
+import { appendPage, PageThumbs } from "./PageThumbs";
 import { type RedactBox, RedactBoxes } from "./RedactBoxes";
 import { SignaturePad } from "./SignaturePad";
 import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
@@ -425,6 +426,9 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             rows={1}
             placeholder={op === "pages" ? "1-3, 5, 8-" : "2, 4-6"}
           />
+        )}
+        {(op === "pages" || op === "remove") && (
+          <PageThumbs source={used[0] && /\.pdf$/i.test(used[0].name) ? used[0] : null} password={o.password} onPick={(n) => set({ spec: appendPage(o.spec, n) })} />
         )}
         {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images" || op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image" || op === "sign") && (
           <p className="muted">{rangeHint}</p>

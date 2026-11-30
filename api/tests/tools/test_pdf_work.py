@@ -373,3 +373,28 @@ def test_metadata_eraf(tmp_path):
     assert pages_of(out) == 3
     meta = work.inspect([out], {})["metadata"]
     assert "Jonas" not in str(meta) and "Intern" not in str(meta)
+
+
+def test_paginavoorbeelden(tmp_path):
+    """thumbs: per pagina een kleine JPEG als data-URL, met de gevraagde hoogte."""
+    import base64
+    import io
+
+    import pypdfium2 as pdfium
+    from PIL import Image
+
+    doc = pdfium.PdfDocument.new()
+    doc.new_page(200, 400)
+    doc.new_page(400, 200)
+    src = tmp_path / "twee.pdf"
+    doc.save(src)
+    answer = work.run({"op": "thumbs", "sources": [str(src)], "opts": {"height": 80}})
+    assert answer["pages"] == 2 and len(answer["thumbs"]) == 2
+    sizes = []
+    for url in answer["thumbs"]:
+        assert url.startswith("data:image/jpeg;base64,")
+        sizes.append(Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).size)
+    assert sizes == [(40, 80), (160, 80)]
+    assert work.run({"op": "thumbs", "sources": [str(src)], "opts": {"height": "x"}}) == {
+        "error": "invalid_input"
+    }

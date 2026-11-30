@@ -393,3 +393,7 @@ tekent de SVG op een canvas, vier keer zo groot (QR twee keer), zonder vervaging
 
 Zonder muis: onder het voorbeeld vul je links, boven, breedte en hoogte in (procent van de pagina)
 en klik je **Vak toevoegen** (backlog-tools punt 59).
+
+Bij **Pagina's kiezen of herschikken** en **Pagina's weghalen** staan kleine voorbeelden van de pagina's
+(bewerking `thumbs`, tot 300 pagina's); klik erop om het nummer achteraan in het bereik te zetten
+(backlog-tools punt 60).

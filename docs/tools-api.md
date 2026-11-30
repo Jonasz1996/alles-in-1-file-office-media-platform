@@ -48,7 +48,7 @@ Documenten omzetten gebruikt de office-route van fase 4
 `merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
 `unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`, `ocr`,
 `extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
-bestand `info` en `inspect`. De opties per bewerking staan bovenaan `app/pdftools/work.py`.
+bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200). De opties per bewerking staan bovenaan `app/pdftools/work.py`.
 
 ## Opties bij omzetten (`opts` van convert/image)
 

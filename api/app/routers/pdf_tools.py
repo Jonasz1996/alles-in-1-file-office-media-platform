@@ -384,7 +384,7 @@ async def pdf_tool(
     bestanden uit Bestanden (`ids`). Zonder `save` het resultaat als download (PDF, of een zip
     bij meerdere bestanden); met `save` 201 {nodes} naast het origineel. info en inspect geven
     JSON."""
-    if op not in OPS and op not in ("info", "inspect"):
+    if op not in OPS and op not in ("info", "inspect", "thumbs"):
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:
         options = json.loads(opts or "{}")
@@ -455,7 +455,7 @@ async def pdf_tool(
                 raise _fail("pdf_unreadable") from None
         if "error" in answer:
             raise _fail(answer["error"])
-        if op in ("info", "inspect"):
+        if op in ("info", "inspect", "thumbs"):
             # Geen bestand: de werkmap meteen weg (info liet hem eerder staan)
             await anyio.to_thread.run_sync(shutil.rmtree, work, True)
             return {"pages": answer["pages"]} if op == "info" else answer

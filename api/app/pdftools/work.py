@@ -943,6 +943,35 @@ OPS = {
 }
 
 
+THUMB_PAGES = 300
+
+
+def thumbs(sources: list[str], opts: dict) -> dict:
+    """Kleine voorbeelden van de pagina's (hooguit THUMB_PAGES), als data-URL's (JPEG), voor het
+    scherm "Pagina's kiezen of herschikken". `height` in pixels (40 tot 200, standaard 120)."""
+    import base64
+    import io
+
+    try:
+        src = _open(sources[0], opts.get("password"))
+    except Fail as e:
+        return {"error": e.code}
+    try:
+        height = max(40, min(200, int(opts.get("height") or 120)))
+    except (TypeError, ValueError):
+        return {"error": "invalid_input"}
+    out = []
+    for i in range(min(len(src), THUMB_PAGES)):
+        page = src[i]
+        w, h = page.get_size()
+        img = page.render(scale=height / max(h, 1)).to_pil().convert("RGB")
+        page.close()
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=70)
+        out.append("data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode())
+    return {"pages": len(src), "thumbs": out}
+
+
 def run(request: dict) -> dict:
     op = request["op"]
     sources = [str(s) for s in request["sources"]]
@@ -951,6 +980,8 @@ def run(request: dict) -> dict:
         return info(sources, opts)
     if op == "inspect":
         return inspect(sources, opts)
+    if op == "thumbs":
+        return thumbs(sources, opts)
     fn = OPS[op]
     out = Path(request["out"])
     try:
