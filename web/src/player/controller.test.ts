@@ -56,6 +56,7 @@ function setup(
     opts?: ControllerOptions;
     sizes?: unknown[];
     profile?: ClientProfile;
+    reports?: unknown[];
   } = {},
 ) {
   const bodies: PlayIn[] = [];
@@ -90,6 +91,9 @@ function setup(
       return e as unknown as AnyEngine;
     },
     recovery: { health: async () => true, sleep: async () => {}, now: () => 0 },
+    report: async (_node, body) => {
+      o.reports?.push(body);
+    },
   };
   const ev: ControllerEvents = {
     session: (s, why) => sessions.push([s.sid, why]),
@@ -202,7 +206,8 @@ describe("Controller", () => {
       file: ["video/mp4"],
       codecs: { "ec-3": { mse: false, file: true } },
     } as unknown as ClientProfile;
-    const { c, bodies, engines } = setup({ profile });
+    const reports: unknown[] = [];
+    const { c, bodies, engines } = setup({ profile, reports });
     await c.open(0);
     const decode = { status: 422, code: "media_decode" };
     engines[0].fail?.(decode);
@@ -212,6 +217,7 @@ describe("Controller", () => {
     expect(bodies[1].profile.engines.native_hls).toBe(false);
     expect(bodies[1].profile.codecs["ec-3"]).toEqual({ mse: false, file: false });
     expect(c.fellBack).toBe(true);
+    expect(reports[0]).toMatchObject({ event: "fallback", engine: "file", mode: "direct", error: "media_decode", status: 422 });
     // Een tweede keer niet opnieuw terugvallen
     await vi.waitFor(() => expect(c.out?.sid).toBe("film.2"));
     engines.at(-1)?.fail?.(decode);

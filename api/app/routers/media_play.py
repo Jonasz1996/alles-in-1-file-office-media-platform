@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -604,6 +604,26 @@ async def start(
 
 
 # --- de routes ------------------------------------------------------------------------------------
+
+
+@router.post("/{node_id}/play-report", status_code=204)
+async def play_report(
+    node_id: uuid.UUID,
+    body: playlog.PlayReport,
+    user: CurrentUser,
+    request: Request,
+    session: Session,
+):
+    """De speler meldt een mislukte start of een terugval (backlog 4): één regel in de log, met
+    alleen vaste woorden en getallen. 204; 429 rate_limited boven 10 per minuut; 404 zonder
+    leesrecht. De client-naam komt uit de User-Agent (begrensd, met repr in de log)."""
+    runtime.require(request)
+    await readable_file(session, user, node_id)
+    await session.close()
+    if not playlog.allow_report(user.id):
+        raise errors.fail(429, "rate_limited", "Te veel meldingen", headers={"Retry-After": "60"})
+    playlog.write_report(node_id, request.headers.get("user-agent", "")[:64], body)
+    return Response(status_code=204)
 
 
 @router.get("/{node_id}/codecs", response_model=CodecsOut)

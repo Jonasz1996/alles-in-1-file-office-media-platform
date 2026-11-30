@@ -495,3 +495,46 @@ async def test_play_geeft_de_bron_en_logt_het_profiel_zonder_sid(client, own, ca
     assert line.startswith(f"afspelen node={node['id']} "), line
     assert "engines=" in line and "-> direct" in line, line
     assert out["sid"] not in line and out["sid"].split(".")[-1] not in line
+
+
+@pytest.mark.anyio
+async def test_play_report_logt_alleen_vaste_woorden_en_begrenst(client, own, caplog, monkeypatch):
+    """POST …/play-report: 204 en één regel 'afspeelmelding …'; vrije tekst of onbekende velden
+    geven 422; boven 10 per minuut 429; zonder leesrecht 404."""
+    from app.media import playlog
+
+    monkeypatch.setattr(playlog, "_reports", {})
+    headers, _, node = own
+    url = f"/api/v1/media/{node['id']}/play-report"
+    body = {"event": "fallback", "engine": "file", "mode": "direct", "error": "media_decode",
+            "status": 422, "media_error": 4, "missing": "audio", "at_s": 3.2}  # fmt: skip
+    with caplog.at_level(logging.INFO, logger="uvicorn.error.afspelen"):
+        r = await client.post(url, json=body, headers=headers)
+    assert r.status_code == 204, r.text
+    lines = [x.getMessage() for x in caplog.records if x.name == "uvicorn.error.afspelen"]
+    assert len(lines) == 1 and lines[0].startswith(f"afspeelmelding node={node['id']} "), lines
+    assert "fallback engine=file mode=direct fout=media_decode/422 videofout=4" in lines[0]
+    assert "ontbrak=audio op=3.2s" in lines[0]
+    for bad in (
+        {**body, "error": "kapot\nnep regel"},
+        {**body, "extra": 1},
+        {**body, "media_error": 9},
+    ):
+        r = await client.post(url, json=bad, headers=headers)
+        assert r.status_code == 422, (bad, r.text)
+    for _ in range(9):
+        assert (await client.post(url, json=body, headers=headers)).status_code == 204
+    r = await client.post(url, json=body, headers=headers)
+    assert r.status_code == 429 and r.json()["detail"]["code"] == "rate_limited", r.text
+    r = await client.post(f"/api/v1/media/{uuid.uuid4()}/play-report", json=body, headers=headers)
+    assert r.status_code == 404, r.text
+
+
+def test_allow_report_venster():
+    from app.media import playlog
+
+    user = uuid.uuid4()
+    playlog._reports.pop(user, None)
+    assert all(playlog.allow_report(user, now=100.0 + i) for i in range(10))
+    assert not playlog.allow_report(user, now=110.0)
+    assert playlog.allow_report(user, now=161.0)  # de eerste is na 60 s weg
