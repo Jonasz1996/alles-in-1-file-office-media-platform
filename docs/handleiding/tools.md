@@ -1,0 +1,61 @@
+# Handleiding: Tools
+
+Onder **Tools** in het hoofdmenu staan handige hulpmiddelen, gewoon in het platform. Je hebt er
+geen andere website of app voor nodig.
+
+## Een tool vinden
+
+- **Zoeken:** typ bovenaan een paar letters, bijvoorbeeld `pdf`, `qr` of `sha`. Alleen de tools die
+  passen, blijven staan.
+- **Favorieten:** klik op de ster bij een tool (of naast de titel als hij open is). Je favorieten
+  staan daarna bovenaan. Klik nog eens om hem weg te halen.
+- **Recent gebruikt:** de laatste zes tools die je opende, staan onder je favorieten.
+
+Favorieten en recente tools onthoudt je browser. Op een ander toestel of in een privévenster is
+de lijst leeg.
+
+## Wat blijft waar?
+
+De meeste tools (tekst, data, beveiliging, getallen, netwerk) werken helemaal in je browser: wat
+je invult, gaat niet naar de server. De server doet alleen het zware werk: PDF-tools, omzetten,
+vertalen en de QR-code. Je bestand blijft dan op je eigen platform en gaat nergens anders heen.
+
+## Bestanden kiezen
+
+Bij een tool die een bestand nodig heeft, kan dat op drie manieren:
+
+1. **Knop:** kies een bestand op je computer of telefoon.
+2. **Slepen:** sleep een of meer bestanden op het vak.
+3. **Plakken:** kopieer een afbeelding (bijvoorbeeld een schermafdruk) en druk op Ctrl+V.
+
+Bij de PDF-tools kun je ook bestanden uit **Bestanden** kiezen. Het resultaat kun je downloaden of
+meteen in Bestanden opslaan, naast het origineel.
+
+## De groepen
+
+| Groep | Voorbeelden |
+|-------|-------------|
+| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, locatie eruit), documenten (Word naar PDF en terug) |
+| PDF | samenvoegen, splitsen, pagina's kiezen of draaien, kleiner maken, watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg, formulier vastzetten, PDF-info, twee PDF's vergelijken |
+| Tekst | vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
+| Data en formaten | JSON, CSV naar JSON, JSON naar YAML, XML, Base64, URL coderen, MIME-types |
+| Beveiliging | wachtwoord maken, hash, QR-code (ook voor wifi), TOTP-codes, JWT lezen, UUID |
+| Getallen, tijd en kleur | rekenmachine, eenheden, datums en weeknummers, cron, tijdstempel, kleur en contrast |
+| Netwerk en systeem | IPv4-subnet, IPv6, MAC-adressen, chmod, HTTP-statuscodes, docker run naar compose |
+
+**Snelkoppelingen** zijn links naar andere diensten die je beheerder heeft toegevoegd.
+
+## Archieven
+
+Zip- en tar-bestanden pak je uit in **Bestanden**: klik met de rechtermuisknop (of de drie puntjes)
+op het archief en kies **Uitpakken**. Om in te pakken: kies bestanden of mappen en dan **Inpakken als zip**.
+
+## Als iets niet lukt
+
+- **"Even te druk; probeer het zo opnieuw":** je hebt al een zware bewerking lopen (PDF, omzetten
+  of archief), of de server is met twee andere bezig. Wacht tot die klaar is.
+- **Tekstherkenning werkt niet:** daarvoor moet de mediaworker aan staan, met OCR. Vraag het aan
+  je beheerder.
+- **Vertalen werkt niet:** de beheerder stelt de vertaaldienst in onder Tools → Vertalen →
+  Instellingen.
+- **Documenten omzetten werkt niet:** daarvoor moet office aan staan.
