@@ -531,3 +531,17 @@
   display: grid;
   gap: var(--space-3);
 }
+
+/* Toetscodes: het vak dat de toetsen opvangt */
+.tools-keybox {
+  display: grid;
+  place-items: center;
+  min-height: 6rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-l);
+  font-size: 1.5rem;
+}
+
+.tools-keybox:focus-visible {
+  border-color: var(--accent);
+}
