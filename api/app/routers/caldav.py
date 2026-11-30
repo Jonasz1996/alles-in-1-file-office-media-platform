@@ -489,6 +489,30 @@ async def put_object(
         data = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise DavError(415, "Geen UTF-8") from exc
+    created, etag = await store_object(
+        session,
+        settings,
+        c,
+        name,
+        data,
+        if_match=request.headers.get("if-match"),
+        if_none_match=request.headers.get("if-none-match"),
+    )
+    return Response(status_code=201 if created else 204, headers={"ETag": f'"{etag}"'})
+
+
+async def store_object(
+    session: AsyncSession,
+    settings: Settings,
+    c: DavCollection,
+    name: str,
+    data: str,
+    *,
+    if_match: str | None = None,
+    if_none_match: str | None = None,
+) -> tuple[bool, str]:
+    """Bewaart een agenda-item of contact (PUT, en de web-app via routers/agenda.py) en commit.
+    Geeft (nieuw, etag); DavError als het niet mag."""
     if not ical.looks_like(data, c.kind):
         pre = "c:valid-calendar-data" if c.kind == "calendar" else "card:valid-address-data"
         raise DavError(415, "Dat is geen agenda-item of contact", pre)
@@ -507,10 +531,9 @@ async def put_object(
         )
     existing = await live_object(session, c, name)
     current = existing.etag if existing is not None else None
-    if not match_header(request.headers.get("if-match"), current):
+    if not match_header(if_match, current):
         raise DavError(412, "Het item is intussen gewijzigd")
-    none_match = request.headers.get("if-none-match")
-    if none_match is not None and match_header(none_match, current):
+    if if_none_match is not None and match_header(if_none_match, current):
         raise DavError(412, "Het item bestaat al")
     if parsed.uid:
         other = await session.scalar(
@@ -532,28 +555,36 @@ async def put_object(
     if row is None:
         row = DavObject(collection_id=c.id, name=name)
         session.add(row)
-    row.data, row.etag, row.size, row.seq, row.deleted = data, etag, len(raw), seq, False
+    size = len(data.encode())
+    row.data, row.etag, row.size, row.seq, row.deleted = data, etag, size, seq, False
     row.uid, row.component = parsed.uid, parsed.component
     row.starts_at, row.ends_at, row.summary = parsed.starts_at, parsed.ends_at, parsed.summary
     row.updated_at = datetime.now(UTC)
     await session.commit()
-    return Response(status_code=204 if existing else 201, headers={"ETag": f'"{etag}"'})
+    return existing is None, etag
 
 
 async def delete_object(
     request: Request, session: AsyncSession, c: DavCollection, name: str
 ) -> Response:
+    await remove_object(session, c, name, request.headers.get("if-match"))
+    return Response(status_code=204)
+
+
+async def remove_object(
+    session: AsyncSession, c: DavCollection, name: str, if_match: str | None = None
+) -> None:
+    """Verwijdert een item (DELETE, en de web-app) als grafsteen, en commit."""
     o = await live_object(session, c, name)
     if o is None:
         raise DavError(404, "Niet gevonden")
-    if not match_header(request.headers.get("if-match"), o.etag):
+    if not match_header(if_match, o.etag):
         raise DavError(412, "Het item is intussen gewijzigd")
     o.seq = await bump(session, c)
     o.deleted = True
     o.data = ""
     o.updated_at = datetime.now(UTC)
     await session.commit()
-    return Response(status_code=204)
 
 
 def props_to_set(root: ET.Element | None) -> dict[tuple[str, str], str]:

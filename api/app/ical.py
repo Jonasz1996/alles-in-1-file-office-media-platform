@@ -129,3 +129,164 @@ def looks_like(text: str, kind: str) -> bool:
     """Is dit een iCalendar-object (calendar) of een vCard (addressbook)?"""
     first = next((ln for ln in unfold(text)), "").strip().upper()
     return first == ("BEGIN:VCALENDAR" if kind == "calendar" else "BEGIN:VCARD")
+
+
+# --- Schrijven (BACKLOG punt 17: afspraken maken en wijzigen in de web-app) ---------------------
+
+PRODID = "-//Platform//Agenda//NL"
+# Wat de web-app van een afspraak wijzigt; de rest (herinneringen, deelnemers, ...) blijft staan
+EDITED = ("SUMMARY", "DTSTART", "DTEND", "DURATION", "LOCATION", "DESCRIPTION")
+
+
+def escape(value: str) -> str:
+    """Tekst voor een TEXT-waarde (RFC 5545 §3.3.11)."""
+    return (
+        value.replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+        .replace("\r", "\\n")
+    )
+
+
+def fold(line: str) -> str:
+    """Een regel van hoogstens 75 bytes per stuk, vervolgregels met een spatie (§3.1); nooit
+    midden in een UTF-8-teken."""
+    out: list[str] = []
+    current, size = "", 0
+    for ch in line:
+        n = len(ch.encode())
+        if size + n > (75 if not out else 74):
+            out.append(current)
+            current, size = "", 0
+        current += ch
+        size += n
+    out.append(current)
+    return "\r\n ".join(out)
+
+
+def _stamp(at: datetime) -> str:
+    return at.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _times(start: datetime, end: datetime, all_day: bool) -> list[str]:
+    if all_day:
+        # Een hele dag: DTEND is de dag ná de laatste dag (exclusief)
+        last = max(end.date(), start.date() + timedelta(days=1))
+        return [
+            f"DTSTART;VALUE=DATE:{start.date():%Y%m%d}",
+            f"DTEND;VALUE=DATE:{last:%Y%m%d}",
+        ]
+    return [f"DTSTART:{_stamp(start)}", f"DTEND:{_stamp(max(end, start))}"]
+
+
+def _fields(
+    summary: str, start: datetime, end: datetime, all_day: bool, location: str, description: str
+) -> list[str]:
+    lines = [f"SUMMARY:{escape(summary)}", *_times(start, end, all_day)]
+    if location:
+        lines.append(f"LOCATION:{escape(location)}")
+    if description:
+        lines.append(f"DESCRIPTION:{escape(description)}")
+    return lines
+
+
+def build_event(
+    uid: str,
+    summary: str,
+    start: datetime,
+    end: datetime,
+    *,
+    all_day: bool = False,
+    location: str = "",
+    description: str = "",
+    now: datetime | None = None,
+) -> str:
+    """Een nieuwe VCALENDAR met één VEVENT; tijden in UTC (geen VTIMEZONE nodig)."""
+    stamp = _stamp(now or datetime.now(UTC))
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        f"PRODID:{PRODID}",
+        "BEGIN:VEVENT",
+        f"UID:{uid}",
+        f"DTSTAMP:{stamp}",
+        f"CREATED:{stamp}",
+        f"LAST-MODIFIED:{stamp}",
+        *_fields(summary, start, end, all_day, location, description),
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]
+    return "\r\n".join(fold(line) for line in lines) + "\r\n"
+
+
+def edit_event(
+    text: str,
+    summary: str,
+    start: datetime,
+    end: datetime,
+    *,
+    all_day: bool = False,
+    location: str = "",
+    description: str = "",
+    now: datetime | None = None,
+) -> str:
+    """Wijzigt titel, tijden, plaats en beschrijving van het eerste VEVENT; al de rest blijft
+    zoals de client het schreef. SEQUENCE één hoger, DTSTAMP en LAST-MODIFIED nu."""
+    stamp = _stamp(now or datetime.now(UTC))
+    out: list[str] = []
+    depth = inside = 0
+    seen = done = False
+    sequence = 0
+    for line in unfold(text):
+        name, _params, value = split(line)
+        if name == "BEGIN":
+            depth += 1
+            if not seen and value.strip().upper() == "VEVENT":
+                seen, inside = True, depth
+            out.append(line)
+            continue
+        if name == "END":
+            if seen and not done and depth == inside and value.strip().upper() == "VEVENT":
+                out += [
+                    f"SEQUENCE:{sequence + 1}",
+                    f"DTSTAMP:{stamp}",
+                    f"LAST-MODIFIED:{stamp}",
+                    *_fields(summary, start, end, all_day, location, description),
+                ]
+                done = True
+            depth -= 1
+            out.append(line)
+            continue
+        if seen and not done and depth == inside:
+            if name == "SEQUENCE":
+                sequence = int(value) if value.strip().isdigit() else 0
+                continue
+            if name in (*EDITED, "DTSTAMP", "LAST-MODIFIED"):
+                continue
+        out.append(line)
+    if not done:
+        raise ValueError("geen VEVENT")
+    return "\r\n".join(fold(line) for line in out) + "\r\n"
+
+
+def event_text(text: str) -> dict[str, str]:
+    """LOCATION en DESCRIPTION van het eerste VEVENT (voor het formulier in de web-app)."""
+    found: dict[str, str] = {"location": "", "description": ""}
+    depth = inside = 0
+    for line in unfold(text):
+        name, _params, value = split(line)
+        if name == "BEGIN":
+            depth += 1
+            if not inside and value.strip().upper() == "VEVENT":
+                inside = depth
+            continue
+        if name == "END":
+            if inside and depth == inside:
+                break
+            depth -= 1
+            continue
+        if inside and depth == inside and name in ("LOCATION", "DESCRIPTION"):
+            found[name.lower()] = unescape(value)
+    return found

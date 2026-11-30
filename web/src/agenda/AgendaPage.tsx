@@ -1,6 +1,6 @@
 // /agenda: je afspraken per maand, je contacten en hoe je een app verbindt (BACKLOG punt 11).
-// Alleen lezen: toevoegen en wijzigen gebeurt in de app (DAVx⁵, iOS, Thunderbird) via CalDAV en
-// CardDAV. De default export is de pagina van de route, in een eigen chunk.
+// Afspraken maken, wijzigen en verwijderen kan hier ook (BACKLOG punt 17, EventDialog.tsx);
+// herhalingen, taken en contacten wijzig je in de app (DAVx⁵, iOS, Thunderbird). De default export is de pagina van de route, in een eigen chunk.
 
 import { type JSX, useEffect, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
@@ -24,6 +24,7 @@ import {
   overview,
 } from "./api";
 import "./agenda.css";
+import { EventDialog } from "./EventDialog";
 
 type Tab = "calendar" | "contacts" | "connect";
 const PREFIX = "agenda";
@@ -44,6 +45,11 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; 
   return state;
 }
 
+function todayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function monthTitle(year: number, month: number): string {
   return new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" }).format(new Date(year, month, 1));
 }
@@ -53,14 +59,16 @@ function dayTitle(key: string): string {
   return new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long" }).format(new Date(y, m - 1, d));
 }
 
-function EventRow({ e, color }: { e: AgendaEvent; color: string | null }): JSX.Element {
+function EventRow({ e, color, onOpen }: { e: AgendaEvent; color: string | null; onOpen: () => void }): JSX.Element {
   const time = e.all_day ? t("agenda.calendar.allDay") : `${fmt.time(e.starts_at)}${e.ends_at !== e.starts_at ? `–${fmt.time(e.ends_at)}` : ""}`;
   return (
     <li className="agenda-event">
       <span className="agenda-dot" style={color ? { background: color } : undefined} aria-hidden="true" />
       <span className="agenda-time muted">{time}</span>
       <span className="agenda-summary">
-        {e.summary || t("agenda.calendar.untitled")}
+        <button type="button" className="link" onClick={onOpen}>
+          {e.summary || t("agenda.calendar.untitled")}
+        </button>
         {e.component === "VTODO" && <span className="agenda-badge">{t("agenda.calendar.task")}</span>}
         {e.repeats && <span className="agenda-badge">{t("agenda.calendar.repeats")}</span>}
       </span>
@@ -71,7 +79,11 @@ function EventRow({ e, color }: { e: AgendaEvent; color: string | null }): JSX.E
 function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
-  const { data, error } = useLoad(() => events(ym.y, ym.m), [ym.y, ym.m]);
+  // BACKLOG punt 17: na bewaren of verwijderen de maand opnieuw laden
+  const [version, setVersion] = useState(0);
+  const [editing, setEditing] = useState<{ id: string | null; day: string } | null>(null);
+  const { data, error } = useLoad(() => events(ym.y, ym.m), [ym.y, ym.m, version]);
+  const today = todayKey();
   const colors = new Map((info?.calendars ?? []).map((c) => [c.id, c.color]));
   const move = (d: number) => setYm(({ y, m }) => ({ y: m + d < 0 ? y - 1 : m + d > 11 ? y + 1 : y, m: (m + d + 12) % 12 }));
   return (
@@ -83,6 +95,11 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
         <Button variant="ghost" onClick={() => setYm({ y: now.getFullYear(), m: now.getMonth() })}>
           {t("agenda.calendar.today")}
         </Button>
+        {info && info.calendars.length > 0 && (
+          <Button variant="primary" onClick={() => setEditing({ id: null, day: today })}>
+            {t("agenda.edit.new")}
+          </Button>
+        )}
       </div>
       {error && <p className="field-error">{error}</p>}
       {!data && !error && <Spinner />}
@@ -93,11 +110,23 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
             <h3>{dayTitle(day)}</h3>
             <ul>
               {list.map((e) => (
-                <EventRow key={e.id} e={e} color={colors.get(e.calendar_id) ?? null} />
+                <EventRow key={e.id} e={e} color={colors.get(e.calendar_id) ?? null} onOpen={() => setEditing({ id: e.id, day })} />
               ))}
             </ul>
           </section>
         ))}
+      {editing && info && (
+        <EventDialog
+          eventId={editing.id}
+          day={editing.day}
+          calendars={info.calendars}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            setVersion((v) => v + 1);
+          }}
+        />
+      )}
     </>
   );
 }

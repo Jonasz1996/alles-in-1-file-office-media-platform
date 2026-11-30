@@ -1,7 +1,7 @@
 // Agenda en contacten (BACKLOG punt 11): de pagina /agenda (agenda/).
 export default {
   title: "Agenda en contacten",
-  intro: "Je afspraken en contacten uit je telefoon of Thunderbird. Toevoegen en wijzigen doe je in die app; hier kun je ze bekijken.",
+  intro: "Je afspraken en contacten, dezelfde als op je telefoon of in Thunderbird. Afspraken kun je hier ook maken en wijzigen; contacten en herhalende afspraken wijzig je in die app.",
   tabs: {
     label: "Agenda en contacten",
     calendar: "Agenda",
@@ -38,5 +38,28 @@ export default {
     copy: "Kopiëren",
     copied: "Gekopieerd",
     items: { one: "{n} item", other: "{n} items" },
+  },
+  // BACKLOG punt 17: afspraken maken en wijzigen (EventDialog.tsx)
+  edit: {
+    new: "Nieuwe afspraak",
+    titleNew: "Nieuwe afspraak",
+    titleEdit: "Afspraak wijzigen",
+    view: "Afspraak",
+    inApp: "Een herhalende afspraak of taak wijzig je in je agenda-app.",
+    summary: "Titel",
+    calendar: "Agenda",
+    start: "Begint op",
+    startTime: "Om",
+    end: "Eindigt op",
+    endTime: "Tot",
+    location: "Plaats",
+    description: "Beschrijving",
+    save: "Bewaren",
+    cancel: "Annuleren",
+    close: "Sluiten",
+    delete: "Verwijderen",
+    deleteTitle: "Deze afspraak verwijderen?",
+    endBeforeStart: "Het einde ligt voor het begin.",
+    titleNeeded: "Geef de afspraak een titel.",
   },
 };

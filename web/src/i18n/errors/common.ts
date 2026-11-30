@@ -56,4 +56,8 @@ export default {
   forbidden: { en: "You are not allowed to do this" },
   unauthorized: { en: "Not signed in or the token is not valid" },
   clients_fetch: { en: "Fetching the apps from GitHub failed" },
+  // Agenda in de web-app (BACKLOG punt 17; api/app/routers/agenda.py). Hier en niet in een eigen
+  // catalogus: elk bestand is een extra lader in de eerste lading, en die zit aan het budget.
+  agenda_changed: { en: "The appointment was changed in the meantime. Reload and try again." },
+  agenda_repeats: { en: "Change a repeating appointment or a task in your calendar app" },
 } satisfies Record<string, { en: string }>;
