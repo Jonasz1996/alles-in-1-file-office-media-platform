@@ -6,9 +6,28 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Zesde ronde (30-11), op volgorde van prioriteit:
+Zevende ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+1. **Handleiding bijwerken** (docs). App-slot, widget "Verder kijken", foto's en pdf bekijken,
+    meer dan één map en bandbreedte op de computer staan nog niet in `docs/handleiding-apps.md`.
+2. **Android: deellink maken** (ontbrekende functie). Lang drukken op een bestand → *Link delen*:
+    de app maakt een link via `/api/v1/shares` en opent het deelvenster van Android.
+3. **Android: bestand bewaren op de telefoon** (ontbrekende functie). *Opslaan op telefoon* zet een
+    bestand in Downloads via DownloadManager, met melding als het klaar is.
+4. **Desktop: map openen vanuit het systeemvak** (UX). *Map openen* opent de gesynchroniseerde map
+    in Verkenner, Bestanden of Finder.
+5. **Desktop: bestanden overslaan** (ontbrekende functie). Een `.platformignore` met patronen
+    (`*.tmp`, `node_modules/`) bovenaan de map; tijdelijke Office-bestanden (`~$…`) altijd.
+6. **Desktop: conflicten in het venster** (UX). De lijst met conflictkopieën van de laatste ronde,
+    met een knop om de map te openen.
+7. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
+8. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
+    alleen op het toestel.
+9. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
+    pogingen per IP en geeft 429, zoals bij inloggen (op `…-sso-cluster`).
+10. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
+    foreground service met melding en voortgang, niet meer in het scherm.
+11. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
