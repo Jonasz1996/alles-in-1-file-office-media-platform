@@ -36,7 +36,8 @@ lezen, andere bestanden openen met een app op je telefoon (bv. Word), een nieuwe
 (knop onderaan). Bovenaan zie je hoe ver een upload is; met het kruisje stop je hem. Lang drukken op
 een bestand: *Link delen* (een link om te bekijken, voor wie geen account heeft; zonder einde of
 voor 1 of 7 dagen, en daar trek je een link ook weer in), *Opslaan op telefoon*, verplaatsen,
-kopiëren naar een andere map, hernoemen of naar de prullenbak (terugzetten via *Prullenbak* bovenaan
+kopiëren naar een andere map, *Versies* (een oudere inhoud terugzetten), *Bewerken in de browser*
+(Word, Excel, PowerPoint), hernoemen of naar de prullenbak (terugzetten via *Prullenbak* bovenaan
 Bestanden). Iets delen vanuit een andere app → *Naar het platform*: het komt in de map "Gedeeld
 vanaf Android".
 
@@ -88,6 +89,10 @@ computer en op het platform.
 **Iets overslaan.** Zet in de map een tekstbestand `.platformignore` met één patroon per regel,
 bijvoorbeeld `*.tmp`, `node_modules/` (een map) of `Werk/oud/*`. Wat erop past, blijft staan waar
 het staat en gaat niet mee. Tijdelijke bestanden van Office (`~$…`) slaat de app altijd over.
+
+**Hoe ver is het?** Tijdens een ronde zie je in het venster welk bestand bezig is en hoeveel procent.
+Lukt synchroniseren niet (bv. geen internet), dan krijg je één melding; de app probeert het bij de
+volgende ronde zelf opnieuw.
 
 **Trage verbinding.** Vul bij *Hooguit zoveel KB/s* een grens in (bijvoorbeeld 500), dan houdt de
 synchronisatie de rest van je verbinding vrij. 0 is geen grens.

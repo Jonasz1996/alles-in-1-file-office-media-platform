@@ -136,6 +136,25 @@ instellingen: Windows `%APPDATA%\org.platform.desktop\logs`, Linux
 in, zonder tokens of wachtwoorden. De lijst met conflicten in het venster verdwijnt bij een herstart
 van de app; het logboek houdt ze bij.
 
+**Verplaatsen, kopiëren en versies in de app (0.2.54, 0.2.57).** Verplaatsen kan alleen de
+eigenaar en alleen binnen de eigen bestanden (zoals op de website); kopiëren mag ook naar een map
+die met schrijfrecht gedeeld is en kost dan het quotum van de eigenaar van die map. Een versie
+terugzetten bewaart de huidige inhoud zelf als versie.
+
+**Openen met een andere app (0.2.55).** De app haalt het bestand naar haar cache (map `openen/`,
+alleen het laatste bestand, tot 500 MB; groter gaat naar Downloads) en geeft het via een
+FileProvider alleen-lezen door. Wat de andere app ermee doet (bv. bewaren) gaat niet terug naar het
+platform: daarvoor *Bewerken in de browser* of opnieuw uploaden.
+
+**Bewerken in de browser (0.2.58).** De knop staat er alleen als `GET /api/v1/office/status`
+zegt dat office aanstaat en het formaat (docx, xlsx, pptx) bewerkt kan worden. De browser van de
+telefoon opent `/bewerken/<id>`; is die browser nog niet ingelogd, dan eerst inloggen (de login van
+de app gaat niet mee naar de browser).
+
+**Miniaturen in Bestanden (0.2.56).** Uit `/api/v1/previews`, zoals de website. Een foto zonder
+preview (nog bezig, of het formaat kan niet) toont een icoon; de previews maakt de server op de
+achtergrond (beheer → Achtergrondtaken).
+
 **Desktop: iets synchroniseert niet.** Kijk of het past op een regel in `.platformignore` bovenaan
 de map (0.2.10) of op de vaste lijst (bestanden die met een punt of `~$` beginnen, `desktop.ini`,
 `Thumbs.db`). Wat overgeslagen wordt, blijft aan beide kanten staan. Haal je een regel weg, dan gaat

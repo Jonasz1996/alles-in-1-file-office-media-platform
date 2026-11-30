@@ -99,6 +99,7 @@ installeer het installatiebestand uit de release `clients`.
 | 89 | versies | Android 0.2.57 | versies, contract prullenbak en versies |
 | 90 | bewerken | Android 0.2.58 | bewerken in de browser |
 | 91 | foutmelding | desktop 0.2.14 | melding als synchroniseren mislukt |
+| 92 | docs9 | docs | handleiding en runbook bijgewerkt |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -459,3 +460,6 @@ browser": de browser opent de editor (eerst inloggen als de browser dat nog niet
 **91. foutmelding.** (Desktop 0.2.14.) (1) Netwerk uit → Nu synchroniseren: een systeemmelding
 "synchroniseren mislukt". (2) Nog eens Nu synchroniseren: geen nieuwe melding. (3) Netwerk aan, een
 goede ronde, dan weer uit: opnieuw één melding.
+
+**92. docs9.** Alleen tekst: handleiding (Bestanden, desktop "Hoe ver is het?") en runbook (verplaatsen,
+openen met, bewerken in de browser, miniaturen). Niets te testen.
