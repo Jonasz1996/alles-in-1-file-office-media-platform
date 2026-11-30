@@ -183,6 +183,9 @@ Bestanden, downloaden of opslaan naast het origineel). Het werk staat in
   (ingesloten of niet, van de eerste 50 pagina's), beveiliging en wat niet mag, formulier,
   handtekeningen, bijlagen, tags en de inhoudsopgave. Alleen lezen; geen bestand
   (`POST /api/v1/tools/pdf/inspect`).
+- **PDF's vergelijken**: de tekst van twee PDF's (van `/api/v1/tools/pdf/text`) per pagina naast
+  elkaar, in de browser vergeleken (`web/src/tools/lib/pdfdiff.ts`); je ziet alleen de stukken die
+  anders zijn. Opmaak en afbeeldingen tellen niet mee.
 
 Niet gebouwd: een wachtwoord **zetten**, digitaal **ondertekenen**, **metadata** schrijven en
 **herstellen** (pypdfium2 kan dat niet; daarvoor zou een extra bibliotheek nodig zijn, zoals

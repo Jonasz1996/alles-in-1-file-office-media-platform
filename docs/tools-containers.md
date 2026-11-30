@@ -43,7 +43,8 @@ dan komt die erbij.
 | Office ↔ PDF | Documenten omzetten (via de office-server) |
 | OCR, crop, multi-page layout, scale to page size, remove blank pages | Tekstherkenning (OCR), Bijsnijden, 2 of 4 per vel, Schalen naar A4, Lege pagina's weg (deel 8) |
 | Extract images, add image/stamp, flatten | Afbeeldingen eruit, Logo of handtekening erop, Formulier vastzetten (deel 8) |
-| Add password, sign with certificate, change metadata, compare, repair | niet: pypdfium2 kan niet versleutelen, ondertekenen of metadata schrijven |
+| Compare, get info on PDF | PDF's vergelijken, PDF-info |
+| Add password, sign with certificate, change metadata, repair | niet: pypdfium2 kan niet versleutelen, ondertekenen of metadata schrijven |
 
 **Kan weg:** zodra deel 8 gemerged is, tenzij Jonas een wachtwoord zetten, digitaal ondertekenen
 of metadata wijzigen nodig heeft (dat zou een extra bibliotheek vragen, zoals pikepdf).
