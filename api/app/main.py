@@ -24,7 +24,7 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel
 
-from app import __version__, client_fetch, errors, events, jobs, photometa, previews
+from app import __version__, client_fetch, errors, events, jobs, photometa, previews, tmpclean
 from app.analyse import monitor as analyse_monitor
 from app.analyse import pgcheck as analyse_pgcheck
 from app.arr import engine as arr_engine
@@ -529,6 +529,7 @@ async def lifespan(app: FastAPI):
     await certs.start()
     app.state.certs = certs
     cleaner = asyncio.create_task(uploads.cleanup_loop(settings), name="uploads opruimen")
+    tmp_cleaner = asyncio.create_task(tmpclean.loop(settings), name="tijdelijke bestanden")
     # Eerst wat bij een crash bleef liggen terug in de rij (en weg, voor tussenbestanden) en
     # previews voor oudere inhoud, dan pas de workers
     try:
@@ -596,6 +597,7 @@ async def lifespan(app: FastAPI):
     media_runtime.unbind()
     await analyse_monitor.stop()  # na de rijen: een taak van de rij analyse leest de stand
     cleaner.cancel()
+    tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()
     if clients_task is not None:
