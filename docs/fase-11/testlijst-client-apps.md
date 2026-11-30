@@ -209,3 +209,7 @@ de foto. (3) Drie foto's tegelijk delen: alle drie komen erbij. (4) Uitgelogd de
 
 **46. contract2.** Alleen tests: in Actions zijn "Android-app" (ContractTest) en de API-tests
 (`test_app_contract.py`) groen. Niets op het toestel.
+
+**47. muziekzoeken.** (Platform op deze branch.) (1) Muziek → typ een deel van een albumtitel: alleen
+die albums. (2) Typ een artiest: zijn albums. (3) Iets dat niet bestaat: "Niets gevonden". (4) Kruisje:
+alles terug.

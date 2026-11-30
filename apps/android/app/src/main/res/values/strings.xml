@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="music_search">Album of artiest zoeken</string>
     <string name="app_name">Platform</string>
     <string name="share_label">Naar het platform</string>
     <string name="share_login_first">Log eerst in in de Platform-app.</string>

@@ -8,9 +8,8 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Vierde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: muziek zoeken** (feature). Zoekveld bij de albums (server `?q=` zoals bij media).
-2. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
-3. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
+1. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
+2. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
 
 ## Klaar
 
@@ -60,3 +59,4 @@ Vierde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.31: offline opslag en alles wissen (branch `claude/project-thread-krh9f8-opslag`)
 - Android 0.2.32: delen naar het platform (branch `claude/project-thread-krh9f8-delen`)
 - Tests: contract live tv en item, `item.json` en `live_channels.json` (branch `claude/project-thread-krh9f8-contract2`)
+- Android 0.2.33: muziek zoeken, server `?q=` op de albums (branch `claude/project-thread-krh9f8-muziekzoeken`)

@@ -24,10 +24,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed as listItemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -39,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +53,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +71,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import coil.compose.AsyncImage
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.platform.app.PlatformApp
 import org.platform.app.R
@@ -299,9 +304,16 @@ fun MusicScreen(app: PlatformApp, open: (String) -> Unit) {
 
 @Composable
 private fun Albums(app: PlatformApp, library: String, open: (String) -> Unit) {
-    val albums = remember(library) { mutableStateListOf<AlbumCard>() }
-    var next by remember(library) { mutableStateOf<String?>("") }
-    var loading by remember(library) { mutableStateOf(false) }
+    // Zoeken (0.2.33): de server filtert op titel en albumartiest (?q=), zoals bij films
+    var text by rememberSaveable(library) { mutableStateOf("") }
+    var applied by remember(library) { mutableStateOf("") }
+    LaunchedEffect(text) {
+        delay(350) // pas zoeken als je even stopt met typen
+        applied = text.trim()
+    }
+    val albums = remember(library, applied) { mutableStateListOf<AlbumCard>() }
+    var next by remember(library, applied) { mutableStateOf<String?>("") }
+    var loading by remember(library, applied) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun more() {
         val cursor = next ?: return
@@ -309,7 +321,10 @@ private fun Albums(app: PlatformApp, library: String, open: (String) -> Unit) {
         loading = true
         scope.launch {
             try {
-                val q = if (cursor.isEmpty()) "" else "?cursor=${Api.q(cursor)}"
+                val q = buildList {
+                    if (cursor.isNotEmpty()) add("cursor=${Api.q(cursor)}")
+                    if (applied.isNotEmpty()) add("q=${Api.q(applied)}")
+                }.joinToString("&", prefix = "?").takeIf { it != "?" }.orEmpty()
                 val page = app.api.get("/api/v1/media/libraries/$library/albums$q", AlbumPage.serializer())
                 albums.addAll(page.items)
                 next = page.next
@@ -320,20 +335,40 @@ private fun Albums(app: PlatformApp, library: String, open: (String) -> Unit) {
             }
         }
     }
-    LaunchedEffect(library) { more() }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(140.dp),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
-            if (i >= albums.size - 12) LaunchedEffect(albums.size) { more() }
-            Column(Modifier.tvFocus().clickable { open("music/album/${a.id}") }) {
-                Cover(app, a.cover, Modifier.fillMaxWidth())
-                Text(a.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-                Text(a.album_artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LaunchedEffect(library, applied) { more() }
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.take(100) },
+            singleLine = true,
+            placeholder = { Text(stringResource(R.string.music_search)) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (text.isNotEmpty()) {
+                    IconButton(onClick = { text = "" }) {
+                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.media_search_clear))
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        )
+        if (applied.isNotEmpty() && albums.isEmpty() && next == null && !loading) {
+            Text(stringResource(R.string.media_search_none, applied), modifier = Modifier.padding(16.dp))
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(140.dp),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
+                if (i >= albums.size - 12) LaunchedEffect(albums.size) { more() }
+                Column(Modifier.tvFocus().clickable { open("music/album/${a.id}") }) {
+                    Cover(app, a.cover, Modifier.fillMaxWidth())
+                    Text(a.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                    Text(a.album_artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

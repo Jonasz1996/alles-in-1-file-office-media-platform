@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.33** — Muziek: zoekveld boven de albums, zoekt in de titel en de artiest (vraagt de
+  server van deze branch: `?q=` op de albums).
 - **0.2.32** — Delen naar het platform: kies "Naar het platform" bij Delen in een andere app
   (foto, pdf, …); het bestand komt in de map "Gedeeld vanaf Android".
 - **0.2.31** — Offline: hoeveel ruimte de films samen innemen, en "Alles wissen" (met een

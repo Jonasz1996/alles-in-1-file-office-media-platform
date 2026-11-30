@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="music_search">Search albums or artists</string>
     <string name="share_label">To the platform</string>
     <string name="share_login_first">Sign in to the Platform app first.</string>
     <plurals name="share_busy">
