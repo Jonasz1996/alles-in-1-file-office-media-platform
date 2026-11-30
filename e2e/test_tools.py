@@ -308,6 +308,29 @@ def test_streepjescode_als_png(context_as, user_factory):
     assert min(img.getpixel((x, img.height // 3)) for x in range(img.width)) == 0
 
 
+def test_weglakken_zonder_muis(context_as, user_factory):
+    """Een vak met getallen: links 50, boven 50, 40 breed, 40 hoog wordt zwart."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Weglak Toets")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-redact")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "wit.pdf", "mimeType": "application/pdf", "buffer": _pdf(1, 400)}
+    )
+    typed = page.get_by_role("group", name="Vak met getallen (procent van de pagina, zonder muis)")
+    for label, value in (("Links", "50"), ("Boven", "50"), ("Breedte", "40"), ("Hoogte", "40")):
+        typed.get_by_label(label, exact=False).first.fill(value)
+    typed.get_by_role("button", name="Vak toevoegen").click()
+    expect(page.get_by_text("1 vak(ken) getekend")).to_be_visible()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    img = pdfium.PdfDocument(dl.value.path())[0].render(scale=0.5).to_pil().convert("L")
+    w, h = img.size
+    assert img.getpixel((int(w * 0.7), int(h * 0.7))) < 30
+    assert img.getpixel((int(w * 0.2), int(h * 0.2))) > 225
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 

@@ -681,3 +681,9 @@ p.tools-diff {
   margin-top: 0.75rem;
   border: 1px solid var(--line);
 }
+
+.tools-redact-typed {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: var(--space-2) var(--space-3);
+}

@@ -5,7 +5,7 @@
 import { type JSX, type PointerEvent, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { t } from "../../i18n";
-import { IconButton } from "../../ui/Button";
+import { Button, IconButton } from "../../ui/Button";
 import { boxOf, type Crop } from "../convert/CropBox";
 import { NumberInput, Row } from "../parts";
 
@@ -20,6 +20,13 @@ export function addBox(boxes: RedactBox[], page: number, c: Crop): RedactBox[] {
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
+
+/** Procenten uit de invoer naar een vak binnen de pagina. */
+export function typedBox(p: { x: number; y: number; w: number; h: number }): Crop {
+  const x = clamp(p.x / 100);
+  const y = clamp(p.y / 100);
+  return { x, y, w: Math.max(0.01, Math.min(1 - x, p.w / 100)), h: Math.max(0.01, Math.min(1 - y, p.h / 100)) };
+}
 
 export function RedactBoxes({
   source,
@@ -38,6 +45,8 @@ export function RedactBoxes({
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<Crop | null>(null);
+  // Zonder muis: een vak met getallen (procenten van de pagina)
+  const [typed, setTyped] = useState({ x: 10, y: 10, w: 30, h: 10 });
   const area = useRef<HTMLDivElement>(null);
   const start = useRef<[number, number] | null>(null);
   // Het laatste vak ook in een ref: pointerup kan komen voor React de laatste move toonde
@@ -131,6 +140,18 @@ export function RedactBoxes({
       ) : (
         <p className="muted">{failed ? t("tools.pdf.redactNoPreview") : source ? t("tools.crop.loading") : t("tools.pdf.redactPickFirst")}</p>
       )}
+      <fieldset className="tools-redact-typed">
+        <legend>{t("tools.pdf.redactTyped")}</legend>
+        <Row>
+          <NumberInput label={t("tools.crop.left")} value={typed.x} min={0} max={99} onChange={(x) => setTyped({ ...typed, x })} />
+          <NumberInput label={t("tools.crop.top")} value={typed.y} min={0} max={99} onChange={(y) => setTyped({ ...typed, y })} />
+          <NumberInput label={t("tools.crop.width")} value={typed.w} min={1} max={100} onChange={(w) => setTyped({ ...typed, w })} />
+          <NumberInput label={t("tools.crop.height")} value={typed.h} min={1} max={100} onChange={(h) => setTyped({ ...typed, h })} />
+          <Button disabled={!source} onClick={() => onChange(addBox(value, page, typedBox(typed)))}>
+            {t("tools.pdf.redactAdd")}
+          </Button>
+        </Row>
+      </fieldset>
       {here.length > 0 && (
         <ul className="tools-redact-list">
           {here.map(({ b, i }, n) => (

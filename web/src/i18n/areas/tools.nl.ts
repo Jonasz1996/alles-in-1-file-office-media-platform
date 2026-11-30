@@ -392,6 +392,8 @@ export default {
     redactPickFirst: "Kies eerst een PDF om vakken te tekenen.",
     redactBox: "Vak {n}: links {x}, boven {y}, {w} breed, {h} hoog",
     redactRemove: "Vak {n} verwijderen",
+    redactTyped: "Vak met getallen (procent van de pagina, zonder muis)",
+    redactAdd: "Vak toevoegen",
     watermarkText: "Tekst van het watermerk",
     watermarkDefault: "CONCEPT",
     position: "Plaats",

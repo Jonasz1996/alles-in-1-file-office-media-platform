@@ -393,6 +393,8 @@ const en: Translation<typeof nl> = {
     redactPickFirst: "Choose a PDF first to draw boxes.",
     redactBox: "Box {n}: left {x}, top {y}, {w} wide, {h} high",
     redactRemove: "Remove box {n}",
+    redactTyped: "Box by numbers (percent of the page, without a mouse)",
+    redactAdd: "Add box",
     watermarkText: "Watermark text",
     watermarkDefault: "DRAFT",
     position: "Position",

@@ -390,3 +390,6 @@ het resultaat komt naast het (eerste) origineel, als `collage.jpg` of `<naam> fa
 
 QR-code en streepjescode kun je ook als **PNG** downloaden (backlog-tools punt 57): de browser
 tekent de SVG op een canvas, vier keer zo groot (QR twee keer), zonder vervaging.
+
+Zonder muis: onder het voorbeeld vul je links, boven, breedte en hoogte in (procent van de pagina)
+en klik je **Vak toevoegen** (backlog-tools punt 59).
