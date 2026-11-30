@@ -104,6 +104,49 @@ Windows: `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Platfo
 `~/Library/LaunchAgents/org.platform.desktop.plist`. Is de app verplaatst na het aanzetten, zet
 het vinkje dan uit en weer aan (het pad naar de app staat erin).
 
+## Inloggen via Authentik in de apps
+
+Android 0.2.26 en desktop 0.2.4 (ontwerp: `docs/fase-11/sso-apps.md`). De knop "Inloggen met …"
+verschijnt alleen als `GET /api/v1/auth/oidc` `enabled: true` geeft (instellen in `/beheer`, zelfde
+instellingen als voor de website). De app opent de browser, je logt in bij Authentik, het platform
+stuurt de browser terug naar de app met een eenmalige code (60 s), en de app wisselt die in voor
+haar eigen tokens. Alles daarna (verversen, uitloggen, toestellen) is zoals bij een gewone login.
+
+**Er is geen knop.** SSO staat uit, of de app praat met een platform zonder de serverkant (branch
+`…-sso-server`). Kijk `GET /api/v1/auth/oidc` na in de browser van het toestel.
+
+**Na het inloggen blijft de browser hangen of zegt "kan pagina niet openen" (Android).** De
+terugkeer is `platform://auth?…`. Oorzaken:
+- De app is ouder dan 0.2.26 (geen intent-filter): update de app.
+- Een andere app claimt `platform://` ook: Android vraagt dan welke app; kies Platform.
+- Sommige browsers (bv. in een werkprofiel) openen geen eigen schema's: zet Chrome of Firefox als
+  standaardbrowser en probeer opnieuw.
+
+**Na het inloggen zegt de browser "kan geen verbinding maken met 127.0.0.1" (desktop).** De app
+wacht maximaal 5 minuten op de terugkeer; daarna is de poort dicht. Klik opnieuw op de knop. Een
+firewall of een proxy in de browser die ook `127.0.0.1` via de proxy stuurt, blokkeert de
+terugkeer: zet `127.0.0.1` in de uitzonderingen van de proxy.
+
+**De app zegt "Inloggen via de browser lukte niet".** De app kreeg een `error=` terug, of de code
+werkte niet. De reden staat in de terugkeer-URL (`error=sso_…`) en in het log van het platform:
+- `sso_expired`: de login duurde langer dan 10 minuten, of de cookie van de start ging verloren
+  (een andere browser dan die van de start, of een privévenster). Opnieuw proberen.
+- `sso_app`: de app-code is ouder dan 60 s, al gebruikt, of de verifier klopt niet. Opnieuw
+  proberen. Gebeurt het altijd in het cluster: het platform moet op één node tegelijk draaien
+  (de codes staan in het geheugen); kijk of de VIP niet tussen twee nodes springt.
+- `sso_unknown`, `sso_email`, `sso_group`, `sso_disabled`: zoals bij de website (geen account bij
+  dit e-mailadres, geen geverifieerd e-mailadres, niet in de groep, geblokkeerd).
+- `sso_failed`: Authentik of het token klopt niet. Kijk in `/beheer` of de discovery lukt en of de
+  redirect-URI in Authentik gelijk is aan die in `/beheer` (`…/api/v1/auth/oidc/callback`).
+
+**Authentik gaat terug naar het verkeerde adres.** Het platform bouwt de redirect-URI uit het
+adres van het verzoek, of uit `redirect_base` in de instellingen. Achter Nginx Proxy Manager:
+zet `redirect_base` op `https://media.jbogaert.be`, zodat Authentik niet naar een intern adres
+stuurt. Het terugkeer-adres naar de app hoeft niet in Authentik: dat doet het platform zelf.
+
+**Inloggen met wachtwoord blijft werken.** Ligt Authentik plat, gebruik dan e-mail en wachtwoord
+van het platform (tenzij de beheerder "alleen SSO" aanzet; dat bestaat nog niet).
+
 ## In het cluster (ClusterForge)
 
 - **Welk adres in de apps.** Thuis het VIP van het platform-cluster of de naam die daarnaar wijst;

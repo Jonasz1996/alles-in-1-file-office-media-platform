@@ -8,7 +8,7 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Vierde ronde (30-11), op volgorde van prioriteit:
 
-1. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
+_(leeg: de vijfde ronde volgt)_
 
 ## Klaar
 
@@ -60,3 +60,4 @@ Vierde ronde (30-11), op volgorde van prioriteit:
 - Tests: contract live tv en item, `item.json` en `live_channels.json` (branch `claude/project-thread-krh9f8-contract2`)
 - Android 0.2.33: muziek zoeken, server `?q=` op de albums (branch `claude/project-thread-krh9f8-muziekzoeken`)
 - README Android: overzicht van alle functies per onderwerp (branch `claude/project-thread-krh9f8-readme`)
+- Runbook: inloggen via Authentik in de apps (branch `claude/project-thread-krh9f8-runbook-sso`)
