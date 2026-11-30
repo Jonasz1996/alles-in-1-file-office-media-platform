@@ -138,10 +138,14 @@ def test_een_onbekende_soort():
 
 def test_een_leeg_tekstbestand():
     """txt (POST /office/new ook zonder office): geen bytes, en een eigen naam per taal."""
-    assert blank.KINDS == ("docx", "xlsx", "pptx", "txt")
+    assert blank.KINDS == ("docx", "xlsx", "pptx", "txt", "md")
     assert blank.blank("txt", "nl") == b"" and blank.blank("txt", "en") == b""
     assert blank.default_name("txt", "nl") == "Nieuw tekstbestand.txt"
     assert blank.default_name("txt", "en-GB") == "New text file.txt"
+    # Een notitie in Markdown (BACKLOG punt 21): net zo, met .md
+    assert blank.TEXT_KINDS == ("txt", "md") and blank.blank("md", "nl") == b""
+    assert blank.default_name("md", "nl") == "Nieuwe notitie.md"
+    assert blank.default_name("md", "en") == "New note.md"
 
 
 def test_de_namen_in_de_taal_van_de_gebruiker():

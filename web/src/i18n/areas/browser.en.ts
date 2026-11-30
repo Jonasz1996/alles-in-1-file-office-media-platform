@@ -208,6 +208,7 @@ const en: Translation<typeof nl> = {
       xlsx: "Spreadsheet",
       pptx: "Presentation",
       txt: "Text file",
+      md: "Note",
       created: "{name} created",
     },
     keys: {

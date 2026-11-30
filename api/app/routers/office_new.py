@@ -8,7 +8,7 @@ als de beheerder office uitzette, geeft het 503 office_off: dan is de app precie
 web-app toont het menu dan niet).
 
 De naam: zonder naam "Nieuw document.docx", "Nieuw werkblad.xlsx", "Nieuwe presentatie.pptx" of
-"Nieuw tekstbestand.txt", in de taal van de gebruiker (user.locale; zonder keuze de eerste taal
+"Nieuw tekstbestand.txt" of "Nieuwe notitie.md" (Markdown, BACKLOG punt 21), in de taal van de gebruiker (user.locale; zonder keuze de eerste taal
 van de browser, zoals de web-app hem kiest). Een naam die niet op de extensie van de soort
 eindigt, krijgt die erbij, zodat de naam altijd past bij de inhoud. Bestaat hij al: "Nieuw
 document (1).docx", dan (2), enzovoort: place_file kiest de vrije naam onder het slot van de
@@ -16,8 +16,8 @@ eigenaar, net als bij elke upload, kopie of terugzetten met rename (free_name).
 
 Fouten: 403 read_only (alleen leesrecht) en guest; 404 folder_not_found (geen map, weg, in de
 prullenbak of niet zichtbaar); 413 no_room of no_room_owner (quotum vol); 422 album, invalid_name
-of invalid_input (een andere soort); 503 office_off (niet voor txt: een leeg tekstbestand kan
-altijd, ook zonder office).
+of invalid_input (een andere soort); 503 office_off (niet voor txt en md: een leeg
+tekstbestand of een notitie kan altijd, ook zonder office).
 
 target_folder en with_extension gebruikt ook office_saveas.py ("Opslaan als" en "Omzetten" zetten
 een kopie in een map, met dezelfde rechten en dezelfde regels voor de naam).
@@ -145,7 +145,7 @@ async def new_document(
 ) -> NodeOut:
     """Een leeg document in map parent_id; daarna opent de web-app het in de editor. Een leeg
     tekstbestand (kind txt) kan altijd, ook zonder office: de web-app bewerkt tekst zelf."""
-    if body.kind != "txt":
+    if body.kind not in blank.TEXT_KINDS:
         if not runtime.settings().office_configured:
             raise errors.fail(503, "office_off", OFF)
         if not (await office_policy(request.app).get(session)).enabled:

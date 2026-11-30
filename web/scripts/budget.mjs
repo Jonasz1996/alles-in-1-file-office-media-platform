@@ -59,7 +59,10 @@ const KB = 1000;
 export const LIMITS = {
   // 101 KB: live tv (IPTV) voegt een route en een gebied toe aan de eerste lading (zat op de grens;
   // Sport, PR #13, verhoogde hem om dezelfde reden naar 101 KB)
-  initialJs: 101 * KB,
+  // 102 KB: de backlog van 30-11 (belletje, passkey-knop, knop Recent, Nieuw → Notitie) liet de
+  // eerste lading op 101,00 KB staan; alles daarvan laadt al lazy, wat overblijft zijn de routes,
+  // lader-items en een paar teksten in de schil
+  initialJs: 102 * KB,
   filesRoute: 46 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,

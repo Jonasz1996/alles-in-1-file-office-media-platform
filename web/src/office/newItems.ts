@@ -1,6 +1,6 @@
 // De items "Document", "Werkblad", "Presentatie" en "Tekstbestand" voor het menu Nieuw en het
 // contextmenu van de map (Keuze 24 en 33). De teksten staan in het blok office van browser.* (O0).
-// Van O4; Tekstbestand kwam er in 0.8.3 bij.
+// Van O4; Tekstbestand kwam er in 0.8.3 bij, Notitie (een .md, BACKLOG punt 21) daarna.
 //
 // Document, Werkblad en Presentatie zijn er als de server zegt dat er nu bewerkt kan worden
 // (status.editing): zonder office, met office uitgezet of met de editor onbereikbaar niet.
@@ -55,7 +55,7 @@ const busy = new Set<string>();
 export function newItems(ctx: NewItemsContext, deps: NewItemsDeps = DEFAULT_DEPS): MenuItem[] {
   const status = ctx.status;
   const office: OfficeKind[] = status?.editing ? NEW_KINDS.filter((kind) => status.new_kinds.includes(kind)) : [];
-  const kinds: NewKind[] = [...office, "txt"];
+  const kinds: NewKind[] = [...office, "txt", "md"];
   return kinds.map((kind) => ({
     id: `new-${kind}`,
     label: t(`browser.office.new.${kind}`),
@@ -84,7 +84,7 @@ export async function createDocument(
     const node = await deps.create({ parent_id: folderId, kind });
     ctx.added(node);
     announce(t("browser.office.new.created", { name: node.name }));
-    if (kind === "txt") openText(ctx, node);
+    if (kind === "txt" || kind === "md") openText(ctx, node);
     else deps.open(node);
     return node;
   } catch (e) {

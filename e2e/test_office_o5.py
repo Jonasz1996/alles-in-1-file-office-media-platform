@@ -170,7 +170,14 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
     new = tab.get_by_role("button", name="Nieuw", exact=True)
     folder = tab.get_by_role("button", name="Nieuwe map", exact=True)
     items = tab.get_by_role("menu", name="Nieuw", exact=True).get_by_role("menuitem")
-    with_office = [re.compile(r"^MapN$"), "Document", "Werkblad", "Presentatie", "Tekstbestand"]
+    with_office = [
+        re.compile(r"^MapN$"),
+        "Document",
+        "Werkblad",
+        "Presentatie",
+        "Tekstbestand",
+        "Notitie",
+    ]
     try:
         nav.get_by_role("link", name="Bestanden", exact=True).click()
         new.click()  # office aan: het menu Nieuw met alles
@@ -187,7 +194,7 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
         # Het menu Nieuw blijft (Tekstbestand kan altijd), maar zonder de soorten van de editor
         expect(folder).to_have_count(0)
         new.click()
-        expect(items).to_have_text([re.compile(r"^MapN$"), "Tekstbestand"])
+        expect(items).to_have_text([re.compile(r"^MapN$"), "Tekstbestand", "Notitie"])
         tab.keyboard.press("Escape")
 
         nav.get_by_role("link", name="Beheer", exact=True).click()

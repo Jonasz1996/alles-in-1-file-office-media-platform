@@ -117,9 +117,10 @@ export interface PdfLink {
 
 /** POST /api/v1/office/new → 201 NodeOut. Fouten: 403 read_only; 404 folder_not_found; 413
  * no_room; 422 album | invalid_input. Werkt ook als DS uit staat. */
-/** Wat POST /office/new maakt: de soorten van de editor, plus een leeg tekstbestand (dat kan
- * altijd, ook zonder office: de viewer bewerkt tekst zelf). */
-export type NewKind = OfficeKind | "txt";
+/** Wat POST /office/new maakt: de soorten van de editor, plus een leeg tekstbestand en een
+ * notitie in Markdown (BACKLOG punt 21; die kunnen altijd, ook zonder office: de viewer bewerkt
+ * tekst zelf). */
+export type NewKind = OfficeKind | "txt" | "md";
 
 export interface NewDocumentIn {
   parent_id: string;
