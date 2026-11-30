@@ -30,6 +30,11 @@ const en: Translation<typeof nl> = {
     active: "running on this device",
     unavailable: "not possible on this device",
   },
+  speed: {
+    label: "Playback speed",
+    normal: "Normal",
+    changed: "Speed: {speed}",
+  },
   quality: {
     label: "Quality",
     auto: "Auto",

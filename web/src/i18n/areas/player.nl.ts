@@ -29,6 +29,11 @@ export default {
     active: "bezig op dit toestel",
     unavailable: "kan niet op dit toestel",
   },
+  speed: {
+    label: "Afspeelsnelheid",
+    normal: "Normaal",
+    changed: "Snelheid: {speed}",
+  },
   quality: {
     label: "Kwaliteit",
     auto: "Auto",
