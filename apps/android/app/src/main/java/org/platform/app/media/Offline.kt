@@ -208,7 +208,7 @@ object Offline {
         positions(context).edit().putLong(name, keep).apply()
     }
 
-    suspend fun download(app: PlatformApp, context: Context, card: Card) {
+    suspend fun download(app: PlatformApp, context: Context, card: Card, quiet: Boolean = false) {
         val node = card.node_id ?: return
         try {
             val link = app.api.send("POST", "/api/v1/files/$node/download-link", Unit.serializer(), Unit, DownloadLink.serializer())!!
@@ -226,7 +226,7 @@ object Offline {
                 .setAllowedOverMetered(!wifiOnly(context))
                 .setAllowedOverRoaming(!wifiOnly(context))
             (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-            Toast.makeText(context, context.getString(R.string.offline_started), Toast.LENGTH_SHORT).show()
+            if (!quiet) Toast.makeText(context, context.getString(R.string.offline_started), Toast.LENGTH_SHORT).show()
             runCatching {
                 withContext(Dispatchers.IO) {
                     meta(target).writeText(buildJsonObject { put("node_id", node); put("title", title) }.toString())
@@ -236,6 +236,26 @@ object Offline {
         } catch (e: Exception) {
             Toast.makeText(context, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
         }
+    }
+
+    /**
+     * Welke afleveringen van een seizoen downloaden (0.2.23): wat je nog niet zag; heb je alles al
+     * gezien, dan het hele seizoen. Alleen afleveringen met een bestand.
+     */
+    fun seasonToDownload(episodes: List<Card>): List<Card> {
+        val files = episodes.filter { it.node_id != null }
+        return files.filter { !it.watched }.ifEmpty { files }
+    }
+
+    /** Een heel seizoen in de wachtrij van DownloadManager, met één melding. */
+    suspend fun downloadSeason(app: PlatformApp, context: Context, episodes: List<Card>) {
+        val todo = seasonToDownload(episodes)
+        todo.forEach { download(app, context, it, quiet = true) }
+        Toast.makeText(
+            context,
+            context.resources.getQuantityString(R.plurals.offline_season_started, todo.size, todo.size),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     /** De ondertitels die klaar zijn, als WebVTT naast de film; daarna de sessie dicht. */

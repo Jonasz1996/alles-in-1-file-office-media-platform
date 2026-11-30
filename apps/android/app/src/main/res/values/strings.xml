@@ -86,6 +86,11 @@
     <string name="quality_mobile">Op mobiele data hooguit 720p</string>
     <string name="chapters_title">Hoofdstukken</string>
     <string name="chapter_n">Hoofdstuk %d</string>
+    <string name="offline_season">Seizoen downloaden</string>
+    <plurals name="offline_season_started">
+        <item quantity="one">%d aflevering in de wachtrij</item>
+        <item quantity="other">%d afleveringen in de wachtrij</item>
+    </plurals>
     <string name="tracks_pending">nog bezig</string>
     <string name="tracks_failed">mislukt</string>
     <string name="close">Sluiten</string>

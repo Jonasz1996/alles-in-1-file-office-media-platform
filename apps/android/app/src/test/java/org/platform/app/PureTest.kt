@@ -199,4 +199,13 @@ class PureTest {
         assertEquals("1:02:03", timeLabel(3_723_000))
         assertEquals("0:00", timeLabel(-5))
     }
+
+    @Test
+    fun seizoenDownloaden() {
+        fun ep(id: String?, watched: Boolean) = Card(node_id = id, title = "x", kind = "episode", watched = watched)
+        val season = listOf(ep("a", true), ep("b", false), ep(null, false), ep("c", false))
+        assertEquals(listOf("b", "c"), Offline.seasonToDownload(season).map { it.node_id })
+        // Alles gezien: het hele seizoen (met bestand)
+        assertEquals(listOf("a"), Offline.seasonToDownload(listOf(ep("a", true), ep(null, true))).map { it.node_id })
+    }
 }

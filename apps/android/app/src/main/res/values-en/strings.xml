@@ -84,6 +84,11 @@
     <string name="quality_mobile">At most 720p on mobile data</string>
     <string name="chapters_title">Chapters</string>
     <string name="chapter_n">Chapter %d</string>
+    <string name="offline_season">Download season</string>
+    <plurals name="offline_season_started">
+        <item quantity="one">%d episode queued</item>
+        <item quantity="other">%d episodes queued</item>
+    </plurals>
     <string name="tracks_pending">still preparing</string>
     <string name="tracks_failed">failed</string>
     <string name="close">Close</string>

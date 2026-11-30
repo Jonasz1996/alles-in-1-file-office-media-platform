@@ -5,6 +5,7 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.23** — Offline: een heel seizoen in één keer downloaden (wat je nog niet zag).
 - **0.2.22** — Speler: hoofdstukken van een film in een lijst (knop rechtsboven), tik om te
   springen.
 - **0.2.21** — Series: het aftellen naar de volgende aflevering begint al bij de aftiteling;

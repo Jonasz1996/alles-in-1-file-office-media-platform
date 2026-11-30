@@ -249,11 +249,20 @@ fun ShowScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
             }
             detail.seasons.forEach { s ->
                 item {
-                    Text(
-                        s.season?.let { stringResource(R.string.season, it) } ?: stringResource(R.string.season_none),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                    Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(
+                            s.season?.let { stringResource(R.string.season, it) } ?: stringResource(R.string.season_none),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Het hele seizoen offline (0.2.23): wat je nog niet zag
+                        if (s.episodes.any { it.node_id != null }) {
+                            TextButton(onClick = { scope.launch { Offline.downloadSeason(app, context, s.episodes) } }) {
+                                Icon(Icons.Filled.Download, contentDescription = null)
+                                Text(stringResource(R.string.offline_season), modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
+                    }
                 }
                 items(s.episodes, key = { "ep-${it.node_id}" }) { e ->
                     ListItem(

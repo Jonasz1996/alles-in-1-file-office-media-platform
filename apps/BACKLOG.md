@@ -8,14 +8,13 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Derde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: seizoen offline** (feature). Een heel seizoen in één keer downloaden.
-2. **Android: toegankelijkheid** (UX). TalkBack-labels voor posters, albums en knoppen zonder
+1. **Android: toegankelijkheid** (UX). TalkBack-labels voor posters, albums en knoppen zonder
    tekst.
-3. **Desktop: laatste synchronisatie in het systeemvak** (UX). De tooltip zegt wanneer en hoe het
+2. **Desktop: laatste synchronisatie in het systeemvak** (UX). De tooltip zegt wanneer en hoe het
    ging.
-4. **Tests: desktop-API** (tests). Rust-tests voor het lezen van de antwoorden van de server.
-5. **Android: tv-gids per zender** (feature). Wat er straks komt, onder de zender.
-6. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
+3. **Tests: desktop-API** (tests). Rust-tests voor het lezen van de antwoorden van de server.
+4. **Android: tv-gids per zender** (feature). Wat er straks komt, onder de zender.
+5. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
     OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
     gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
@@ -53,3 +52,4 @@ Derde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.20: kwaliteit kiezen, 720p op mobiele data (branch `claude/project-thread-krh9f8-kwaliteit`)
 - Android 0.2.21: aftellen vanaf de aftiteling (branch `claude/project-thread-krh9f8-aftiteling`)
 - Android 0.2.22: hoofdstukken in de speler (branch `claude/project-thread-krh9f8-hoofdstukken`)
+- Android 0.2.23: seizoen offline (branch `claude/project-thread-krh9f8-seizoen`)

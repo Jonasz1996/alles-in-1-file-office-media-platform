@@ -38,6 +38,7 @@ installeer het installatiebestand uit de release `clients`.
 | 29 | kwaliteit | Android 0.2.20 | kwaliteit kiezen, 720p op mobiele data |
 | 30 | aftiteling | Android 0.2.21 | aftellen vanaf de aftiteling |
 | 31 | hoofdstukken | Android 0.2.22 | hoofdstukken in de speler |
+| 32 | seizoen | Android 0.2.23 | seizoen offline |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -142,3 +143,7 @@ de aftiteling speelt verder, geen nieuw aftellen tot het einde. (4) Niets doen: 
 **31. hoofdstukken.** (1) Film met hoofdstukken (bv. een Blu-ray-rip). (2) Lijst-knop rechtsboven:
 de hoofdstukken met hun begintijd, het huidige in kleur. (3) Tik: de film springt erheen. (4) Film
 zonder hoofdstukken: geen knop.
+
+**32. seizoen.** (1) Serie openen. (2) Naast een seizoen: "Seizoen downloaden". (3) Melding
+"n afleveringen in de wachtrij": alleen de niet-geziene. (4) Offline-pagina: ze verschijnen als ze
+klaar zijn.
