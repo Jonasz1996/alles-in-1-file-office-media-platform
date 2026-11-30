@@ -2,7 +2,23 @@
 
 Eén self-hosted platform voor bestanden, office-bewerking en mediastreaming
 (de rol van Nextcloud, OnlyOffice en Plex samen), op 3 nodes.
-Het volledige plan staat in [docs/stappenplan.md](docs/stappenplan.md).
+Het volledige plan staat in [docs/stappenplan.md](docs/stappenplan.md), alle documentatie per
+onderwerp in [docs/README.md](docs/README.md) en de werklijst in [BACKLOG.md](BACKLOG.md).
+
+## Wat het kan
+
+- **Bestanden** zoals Nextcloud: mappen, uploaden, delen met mensen en links, versies,
+  prullenbak, tags, zoeken in tekst (ook OCR), WebDAV en de Nextcloud-apps.
+- **Office** in de browser (OnlyOffice of Collabora), txt bewerken, omzetten naar PDF.
+- **Foto's** zoals Immich/Google Foto's: tijdlijn, albums (ook slimme), kaart, herinneringen,
+  gezichten, zoeken op beeld, dubbele bestanden, Ontdekken.
+- **Media** zoals Plex/Jellyfin: films, series, muziek, live tv, profielen met kinderslot,
+  verder kijken over alle toestellen, ondertitels (OpenSubtitles en Whisper), AI-upscaling,
+  mediabeheer zoals de *arr-apps, YouTube.
+- **Sport** (GPX/TCX) in plaats van Endurain.
+- **Apps** voor Android, Windows, Linux, macOS en LG webOS; iPhone als PWA.
+- **Single-node of cluster**: één LXC met `install.sh`, of drie nodes onder ClusterForge
+  (PostgreSQL met Patroni, SeaweedFS, keepalived).
 
 ## Structuur
 
@@ -11,8 +27,8 @@ Het volledige plan staat in [docs/stappenplan.md](docs/stappenplan.md).
 | `api/` | Kern-API in Python 3.12 + FastAPI |
 | `web/` | Web-app in React + TypeScript + Vite |
 | `infra/` | Infrastructuur voor de 3 nodes: LXC, Docker Compose en Ansible (fase 1) |
-| `apps/windows`, `apps/android`, `apps/webos` | Apps (fase 9) |
-| `docs/` | Stappenplan en beslissingen per fase |
+| `apps/android`, `apps/desktop`, `apps/webos` | Apps (Android, Windows/Linux/macOS, LG webOS) |
+| `docs/` | Stappenplan, ontwerp per fase, handleidingen en runbooks ([index](docs/README.md)) |
 
 ## Eerste versie installeren
 
