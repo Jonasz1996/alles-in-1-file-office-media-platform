@@ -133,6 +133,19 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
             UploadService.start(context, listing.folder.id, uris)
             Toast.makeText(context, started, Toast.LENGTH_SHORT).show()
         }
+        // Meldingen (0.2.49): op Android 13+ eenmalig vragen voor de eerste upload, anders zie je de
+        // voortgang en het resultaat niet. Nee is ook goed: de upload gaat gewoon.
+        val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            pick.launch(arrayOf("*/*"))
+        }
+        fun startUpload() {
+            if (needsNotifyAsk(context)) {
+                markNotifyAsked(context)
+                askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                pick.launch(arrayOf("*/*"))
+            }
+        }
         val seen = remember { Uploads.finished.intValue }
         val finished = Uploads.finished.intValue
         LaunchedEffect(finished) { if (finished != seen) reload() }
@@ -208,7 +221,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
             floatingActionButton = {
                 if (writable) {
                     ExtendedFloatingActionButton(
-                        onClick = { pick.launch(arrayOf("*/*")) },
+                        onClick = { startUpload() },
                         icon = { Icon(Icons.Filled.Upload, contentDescription = null) },
                         text = { Text(stringResource(R.string.upload)) },
                     )

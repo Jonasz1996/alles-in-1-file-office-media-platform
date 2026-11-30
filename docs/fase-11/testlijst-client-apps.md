@@ -84,6 +84,7 @@ installeer het installatiebestand uit de release `clients`.
 | 74 | recent | Android 0.2.47 | recente zoekopdrachten |
 | 75 | appcodelimiet | server (op sso-cluster) | test: app-code raden geeft 429 |
 | 76 | uploaddienst | Android 0.2.48 | uploads lopen door buiten het scherm |
+| 77 | meldingtoestaan | Android 0.2.49 | meldingen vragen bij de eerste upload |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -382,3 +383,7 @@ platform", bovenaan Bestanden de voortgang. (2) Meteen naar Muziek gaan en de ap
 upload loopt door, daarna een melding "1 bestand staat op het platform". (3) Vanuit Galerij drie foto's
 delen → Platform: het venster sluit meteen, de melding zegt "3 bestanden staan op het platform in
 „Gedeeld vanaf Android”". (4) Een upload stoppen met het kruisje: geen foutmelding.
+
+**77. meldingtoestaan.** (Android 13 of nieuwer.) (1) Instellingen → Apps → Platform → Meldingen uit.
+(2) Bestanden → Uploaden: eerst de vraag "Meldingen toestaan?", daarna de bestandskiezer. (3) Nog eens
+Uploaden: geen vraag meer, ook niet als je Nee zei.

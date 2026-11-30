@@ -26,6 +26,16 @@ import org.platform.app.R
 import org.platform.app.SHARE_FOLDER
 import org.platform.app.sync.Remote
 
+/** Nog vragen om meldingen? Alleen op Android 13+, als ze uit staan en de app het nog niet vroeg. */
+fun needsNotifyAsk(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED &&
+        !context.getSharedPreferences("upload", Context.MODE_PRIVATE).getBoolean("notify_asked", false)
+
+fun markNotifyAsked(context: Context) =
+    context.getSharedPreferences("upload", Context.MODE_PRIVATE).edit().putBoolean("notify_asked", true).apply()
+
 /** Hoe een rij uploads afliep: geüpload, gestopt, of de fout die de rij afbrak. */
 data class UploadResult(val done: Int, val stopped: Int, val error: String?)
 

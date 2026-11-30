@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.49** — De eerste upload vraagt (Android 13+) één keer of de app meldingen mag tonen: zo
+  zie je de voortgang en het resultaat ook buiten de app.
 - **0.2.48** — Uploads lopen door buiten het scherm: naar een andere tab, de app wegvegen of het
   delen-venster sluiten breekt een upload niet meer af. Een melding toont de voortgang en het
   resultaat.
