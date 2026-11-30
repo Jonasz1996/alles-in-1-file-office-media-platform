@@ -250,6 +250,39 @@ def test_omzetten_uit_bestanden(context_as, user_factory, server):
     assert len(versions) >= 1
 
 
+def test_weglakken_met_vak(context_as, user_factory):
+    """Een vak tekenen op het paginavoorbeeld: in de download is dat stuk van pagina 1 zwart,
+    de rest wit."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Weglak")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-redact")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "wit.pdf", "mimeType": "application/pdf", "buffer": _pdf(1, 400)}
+    )
+    area = page.get_by_role(
+        "group", name="Paginavoorbeeld: sleep met de muis een vak over wat weg moet"
+    )
+    expect(area.get_by_role("img")).to_be_visible()
+    area.scroll_into_view_if_needed()
+    box = area.bounding_box()
+    assert box
+    page.mouse.move(box["x"] + box["width"] * 0.1, box["y"] + box["height"] * 0.1)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.2, steps=5)
+    page.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.3, steps=5)
+    page.mouse.up()
+    expect(page.get_by_text("1 vak(ken) getekend")).to_be_visible()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    doc = pdfium.PdfDocument(dl.value.path())
+    img = doc[0].render(scale=0.5).to_pil().convert("L")
+    w, h = img.size
+    assert img.getpixel((int(w * 0.3), int(h * 0.2))) < 30
+    assert img.getpixel((int(w * 0.8), int(h * 0.8))) > 225
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
