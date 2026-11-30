@@ -687,55 +687,71 @@ async def tick(settings: Settings) -> None:
 
 
 async def loop(settings: Settings) -> None:
-    while True:
-        try:
-            await tick(settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
-            log.exception("arr: een ronde mislukte")
-        try:
-            from app.arr import torrents  # hier: torrents gebruikt zelf engine
+    from app import singleton
 
-            await torrents.tick(settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("arr: een ronde van de pagina Torrents mislukte")
+    while True:
+        # In het cluster op één node tegelijk (BACKLOG punt 45): anders zoeken drie nodes
+        # dezelfde film en importeren ze dezelfde download
         try:
-            await lidarr.tick(settings)
+            async with singleton.once(settings, "mediabeheer") as mine:
+                if mine:
+                    await _round(settings)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001
-            log.exception("arr: een ronde Lidarr mislukte")
-        try:
-            await facts.tick(settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("arr: een ronde collecties en kijkwijzer mislukte")
-        try:
-            await media_intro.tick(settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("arr: een ronde intro's mislukte")
-        try:
-            await subs.tick(settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("arr: een ronde ondertitels mislukte")
-        try:
-            await whisper.tick(settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("arr: een ronde Whisper-ondertitels mislukte")
-        try:
-            await cleanup.tick(settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("arr: een ronde opruimen mislukte")
+        except Exception:  # noqa: BLE001 - bv. de database even weg: de volgende ronde opnieuw
+            log.exception("arr: geen ronde")
         await asyncio.sleep(INTERVAL_S)
+
+
+async def _round(settings: Settings) -> None:
+    """Eén ronde van mediabeheer; een fout in een deel houdt de rest niet op."""
+    try:
+        await tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
+        log.exception("arr: een ronde mislukte")
+    try:
+        from app.arr import torrents  # hier: torrents gebruikt zelf engine
+
+        await torrents.tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde van de pagina Torrents mislukte")
+    try:
+        await lidarr.tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde Lidarr mislukte")
+    try:
+        await facts.tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde collecties en kijkwijzer mislukte")
+    try:
+        await media_intro.tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde intro's mislukte")
+    try:
+        await subs.tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde ondertitels mislukte")
+    try:
+        await whisper.tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde Whisper-ondertitels mislukte")
+    try:
+        await cleanup.tick(settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde opruimen mislukte")
