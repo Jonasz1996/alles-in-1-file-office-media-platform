@@ -54,3 +54,26 @@ en draait het script klein (10 × 1 MiB, 50 per seconde, 5 s):
 cd api && uv run pytest -m belasting tests/test_belasting.py -s
 BELASTING_ARGS="--uploads 50 --lijst-rps 200 --duur 30" uv run pytest -m belasting tests/test_belasting.py -s
 ```
+
+## Eerste meting en wat ze laat zien (sandbox, 30-11-2026)
+
+4 cores, SQLite, één app-proces, map van 50 bestanden:
+
+| | resultaat |
+|---|---|
+| 50 uploads van 5 MiB tegelijk | 50/50 in 2,7 s (93 MiB/s), p95 2,6 s |
+| lijsten, 1 client na elkaar | ±115 per seconde, p50 8 ms |
+| lijsten, 4 clients | ±80 per seconde, p50 49 ms |
+| lijsten, 20 clients (doel 200/s) | ±35 per seconde, p50 566 ms |
+
+De poort van 200 per seconde haalt één proces op SQLite niet. Een profiel (cProfile op
+`python -m app.serve`) laat zien waar de tijd zit: niet in de Python-code van de route, maar in
+het heen en weer naar de thread van aiosqlite. Een lijst doet 8 SQL-vragen (gebruiker, login,
+map, kinderen, telling, tags, twee keer delingen), en elke vraag gaat 4 à 5 keer naar die thread
+en terug (execute, fetch, sluiten): ±40 keer per verzoek. Met meer clients tegelijk vechten de
+threads van de pool en de event loop om de GIL, en daalt de doorvoer in plaats van te stijgen.
+
+Mogelijke verbeteringen, nog niet gebouwd: minder vragen per lijst (de twee vragen naar
+delingen en de telling samen), en een tweede app-proces (uvicorn `--workers`; vraagt dat de
+achtergrondtaken maar in één proces draaien). Op PostgreSQL (asyncpg, geen thread) speelt dit
+minder.
