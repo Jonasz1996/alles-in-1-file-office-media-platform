@@ -101,6 +101,9 @@
     <string name="music">Music</string>
     <string name="music_none">There is no music library yet. An administrator creates one under Admin → Media.</string>
     <string name="music_play">Play</string>
+    <string name="music_play_next">Play next</string>
+    <string name="music_add_end">Add to queue</string>
+    <string name="music_added">Added to the queue</string>
     <string name="music_pause">Pause</string>
     <string name="a11y_watched">Watched</string>
     <string name="a11y_progress">%d%% watched</string>

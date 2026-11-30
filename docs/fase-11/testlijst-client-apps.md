@@ -46,6 +46,7 @@ installeer het installatiebestand uit de release `clients`.
 | 37 | sso-server (op #46) | server | app-code en `/api/v1/auth/oidc/app-token` |
 | 38 | sso-app | Android 0.2.26, desktop 0.2.4 | inloggen via Authentik in de apps |
 | 39 | ondertitelsync | Android 0.2.27 | vertraging van ondertitels |
+| 40 | wachtrij | Android 0.2.28 | muziek hierna of achteraan |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -178,3 +179,7 @@ toestel staat er met "(Authentik)".
 **39. ondertitelsync.** (1) Film met een losse ondertitel, die kiezen. (2) Knop rechtsboven:
 "Vertraging van de ondertitel", +0,25 s een paar keer: de ondertitel komt later. (3) Film sluiten
 en opnieuw openen: de vertraging is er nog (ook op de website). (4) "Terug op 0".
+
+**40. wachtrij.** (1) Album A afspelen. (2) Album B: "Hierna afspelen": in de wachtrij staat B na
+het huidige nummer. (3) Album C: "Achteraan toevoegen": C staat helemaal achteraan. (4) Lege
+wachtrij: "Hierna afspelen" begint meteen.

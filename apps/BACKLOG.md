@@ -8,20 +8,18 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Vierde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: muziek achteraan of hierna in de wachtrij** (feature). Bij een album "Hierna
-   afspelen" en "Achteraan toevoegen".
-2. **Android: sorteren in een bibliotheek** (UX). Titel, jaar, laatst toegevoegd (de server kent
+1. **Android: sorteren in een bibliotheek** (UX). Titel, jaar, laatst toegevoegd (de server kent
    `sort` al).
-3. **Desktop: synchroniseren pauzeren** (UX). In het systeemvak, tot je het weer aanzet.
-4. **Android: foutmeldingen van de speler in gewone taal** (UX). Netwerk weg, formaat niet
+2. **Desktop: synchroniseren pauzeren** (UX). In het systeemvak, tot je het weer aanzet.
+3. **Android: foutmeldingen van de speler in gewone taal** (UX). Netwerk weg, formaat niet
    ondersteund, sessie verlopen, in plaats van een technische code.
-5. **Android: offline opslag** (UX). Grootte per film en "Alles wissen" op de offline-pagina.
-6. **Android: delen naar het platform** (feature). "Delen" vanuit een andere app (foto, pdf)
+4. **Android: offline opslag** (UX). Grootte per film en "Alles wissen" op de offline-pagina.
+5. **Android: delen naar het platform** (feature). "Delen" vanuit een andere app (foto, pdf)
    uploadt naar een map op het platform.
-7. **Tests: contract live tv en item** (tests). `LiveChannels` en `Item` in de contracttests.
-8. **Android: muziek zoeken** (feature). Zoekveld bij de albums (server `?q=` zoals bij media).
-9. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
-10. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
+6. **Tests: contract live tv en item** (tests). `LiveChannels` en `Item` in de contracttests.
+7. **Android: muziek zoeken** (feature). Zoekveld bij de albums (server `?q=` zoals bij media).
+8. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
+9. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
 
 ## Klaar
 
@@ -64,3 +62,4 @@ Vierde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.25: live tv nu en straks (branch `claude/project-thread-krh9f8-tvgids`)
 - SSO via Authentik: server `…-sso-server` (op PR #46: app-code + `/api/v1/auth/oidc/app-token`), Android 0.2.26 en desktop 0.2.4 (branch `claude/project-thread-krh9f8-sso-app`)
 - Android 0.2.27: vertraging van ondertitels (branch `claude/project-thread-krh9f8-ondertitelsync`)
+- Android 0.2.28: muziek hierna of achteraan in de wachtrij (branch `claude/project-thread-krh9f8-wachtrij`)

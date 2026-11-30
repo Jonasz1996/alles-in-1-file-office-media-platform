@@ -25,6 +25,7 @@ import org.platform.app.media.doubleTapTarget
 import org.platform.app.media.nextEpisode
 import org.platform.app.media.retryDelayMs
 import org.platform.app.music.nextRepeat
+import org.platform.app.music.queueIndex
 import org.platform.app.music.sleepMinutesLeft
 import org.platform.app.ui.challengeOf
 import org.platform.app.ui.imageKey
@@ -259,5 +260,12 @@ class PureTest {
         assertEquals("−0,5 s", offsetLabel(-500))
         assertEquals("+2 s", offsetLabel(2000))
         assertEquals("0 s", offsetLabel(0))
+    }
+
+    @Test
+    fun wachtrijPlek() {
+        assertEquals(3, queueIndex(current = 2, count = 5, next = true))
+        assertEquals(5, queueIndex(current = 2, count = 5, next = false))
+        assertEquals(0, queueIndex(current = -1, count = 0, next = true))
     }
 }
