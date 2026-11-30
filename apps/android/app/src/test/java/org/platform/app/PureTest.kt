@@ -361,4 +361,14 @@ class PureTest {
         assertNull(allowedRoute("play/abc"))
         assertNull(allowedRoute(null))
     }
+
+    @Test
+    fun vergrendelen() {
+        val lock = org.platform.app.ui.AppLock
+        assertTrue(lock.needsUnlock(0, 0, 1_000))  // nog nooit ontgrendeld
+        assertFalse(lock.needsUnlock(1_000, 0, 5_000))  // niet weg geweest
+        assertFalse(lock.needsUnlock(1_000, 2_000, 50_000))  // 48 s weg: binnen de minuut
+        assertTrue(lock.needsUnlock(1_000, 2_000, 70_000))  // 68 s weg
+        assertFalse(lock.needsUnlock(10_000, 2_000, 90_000))  // weg geweest vóór het ontgrendelen
+    }
 }

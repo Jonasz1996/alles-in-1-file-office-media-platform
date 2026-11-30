@@ -71,6 +71,7 @@ installeer het installatiebestand uit de release `clients`.
 | 61 | rusttests | — | meer tests voor de desktop-app |
 | 62 | bandbreedte | desktop 0.2.7 | grens voor uploaden en downloaden |
 | 63 | widget | Android 0.2.42 | widget "Verder kijken" |
+| 64 | vergrendeling | Android 0.2.43 | app vergrendelen |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -313,3 +314,7 @@ weer op volle snelheid.
 **63. widget.** (1) Lang drukken op het beginscherm → Widgets → Platform → "Verder kijken". (2) De
 widget toont tot drie films of afleveringen met procent. (3) Tik op een regel: de film speelt verder.
 (4) Uitgelogd: "Log in in de Platform-app".
+
+**64. vergrendeling.** (1) Synchroniseren → Beveiliging → "App vergrendelen" aan. (2) App sluiten en
+openen: vingerafdruk of pincode gevraagd. (3) "Recente apps": de app is een leeg vlak. (4) Muziek
+spelen, 30 s naar een andere app en terug: geen vraag; na 2 minuten wel, de muziek speelt door.

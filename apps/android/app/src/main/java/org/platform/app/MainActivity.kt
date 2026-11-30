@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,42 @@ class MainActivity : AppCompatActivity() {
         shortcutRoute(intent)?.let { openRoute = it to System.nanoTime() }
     }
 
+    // App-vergrendeling (0.2.43): zolang locked, alleen het slot
+    private var locked by mutableStateOf(false)
+    private var unlockedAt = 0L
+    private var backgroundAt = 0L
+    private var prompting = false
+
+    private fun unlock() {
+        if (prompting) return
+        prompting = true
+        org.platform.app.ui.AppLock.prompt(this) {
+            unlockedAt = android.os.SystemClock.elapsedRealtime()
+            locked = false
+        }
+        // De prompt meldt een annulering niet altijd: de knop op het slot probeert opnieuw
+        window.decorView.postDelayed({ prompting = false }, 1500)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val on = org.platform.app.ui.AppLock.enabled(this)
+        org.platform.app.ui.AppLock.secure(this, on)
+        if (on && org.platform.app.ui.AppLock.needsUnlock(unlockedAt, backgroundAt, android.os.SystemClock.elapsedRealtime())) {
+            locked = true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (locked) unlock()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        backgroundAt = android.os.SystemClock.elapsedRealtime()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -82,10 +119,18 @@ class MainActivity : AppCompatActivity() {
                         },
                     )
                 }
-                when (stage) {
-                    "server" -> ServerScreen(app) { stage = "login" }
-                    "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
-                    else -> Main(app, openRoute) { stage = "login" }
+                // Het slot ligt erboven: wat eronder open staat (de speler, de pagina) blijft
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    when (stage) {
+                        "server" -> ServerScreen(app) { stage = "login" }
+                        "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
+                        else -> Main(app, openRoute) { stage = "login" }
+                    }
+                    if (locked) {
+                        androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            org.platform.app.ui.LockedScreen { unlock() }
+                        }
+                    }
                 }
             }
         }

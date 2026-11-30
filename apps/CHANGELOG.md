@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.43** — App vergrendelen (Synchroniseren → Beveiliging): ontgrendelen met vingerafdruk,
+  gezicht of de pincode van het toestel; "Recente apps" toont dan geen inhoud.
 - **0.2.42** — Widget "Verder kijken" op het beginscherm: de eerste drie films of afleveringen;
   tik om verder te kijken.
 - **0.2.41** — Muziek in de auto: Android Auto toont de muziekbibliotheken, albums en nummers
