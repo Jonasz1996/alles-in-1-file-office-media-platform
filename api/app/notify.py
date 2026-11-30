@@ -10,7 +10,8 @@ Wat er een melding geeft:
 - disk: voor beheerders, de datadisk van deze node is meer dan cluster.DISK_FULL % vol
   (BACKLOG punt 16; hoogstens één keer per dag), met een link naar /beheer/opslag;
 - comment: iemand schreef een opmerking onder een map of bestand dat je ziet (BACKLOG punt 33),
-  met een link naar die map (of de map erboven).
+  met een link naar die map (of de map erboven);
+- reminder: een afspraak begint zo (BACKLOG punt 37, app.reminders), met een link naar /agenda.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -37,7 +38,7 @@ from app.models import Notification, SecurityEvent
 
 log = logging.getLogger("platform.notify")
 
-Kind = Literal["share", "new_device", "quota", "request", "task", "disk", "comment"]
+Kind = Literal["share", "new_device", "quota", "request", "task", "disk", "comment", "reminder"]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)
 PER_USER = 200

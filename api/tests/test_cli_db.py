@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0035"
+HEAD = "0036"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -123,6 +123,7 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0036",
         "0035",
         "0034",
         "0033",
@@ -146,12 +147,12 @@ def test_welke_revisies_een_downgrade_weghaalt():
         "0013",
     ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0034", 1), ("0033", 2), ("0032", 3), ("0031", 4), ("0030", 5), ("0029", 6),
-                      ("0028", 7), ("0027", 8), ("0026", 9),
-                      ("0025", 10), ("0024", 11), ("0023", 12), ("0022", 13), ("0021", 14),
-                      ("0020", 15), ("0019", 16),
-                      ("0018", 17), ("0016", 18), ("0014", 19), ("0013", 20), ("0012", 21),
-                      ("0011", 22), ("0010", 23), ("0009", 24), ("0007", 26)]:  # fmt: skip
+    for target, n in [("0035", 1), ("0034", 2), ("0033", 3), ("0032", 4), ("0031", 5), ("0030", 6),
+                      ("0029", 7), ("0028", 8), ("0027", 9), ("0026", 10),
+                      ("0025", 11), ("0024", 12), ("0023", 13), ("0022", 14), ("0021", 15),
+                      ("0020", 16), ("0019", 17),
+                      ("0018", 18), ("0016", 19), ("0014", 20), ("0013", 21), ("0012", 22),
+                      ("0011", 23), ("0010", 24), ("0009", 25), ("0007", 27)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -186,6 +187,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0034"]) == []
     # 0035 (agenda's delen) ook niet: alleen de delingen gaan weg
     assert cli.lost_lines(["0035", "0034"]) == []
+    # 0036 (herinneringen) ook niet: alleen wat al herinnerd was, kan nog eens komen
+    assert cli.lost_lines(["0036", "0035"]) == []
     # 0030 (passkeys): wel, alle passkeys
     assert cli.lost_lines(["0030", "0029"]) == [cli.PASSKEY_LOST]
     # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten

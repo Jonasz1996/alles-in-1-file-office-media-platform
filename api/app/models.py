@@ -289,6 +289,7 @@ class DavObject(Base):
     __table_args__ = (
         UniqueConstraint("collection_id", "name", name="uq_dav_object_name"),
         Index("ix_dav_object_seq", "collection_id", "seq"),
+        Index("ix_dav_object_starts", "starts_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -308,6 +309,8 @@ class DavObject(Base):
     seq: Mapped[int] = mapped_column(Integer, default=0)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Het begin waarvoor de herinnering al ging (app.reminders, BACKLOG punt 37)
+    reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AccountReset(Base):

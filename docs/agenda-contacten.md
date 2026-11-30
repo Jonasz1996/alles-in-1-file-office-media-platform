@@ -107,6 +107,16 @@ CalDAV weigert schrijven met 403 en de web-app toont geen knoppen om te wijzigen
 API: `POST /api/v1/agenda/subscriptions {url, name?}`, `POST /api/v1/agenda/collections/{id}/refresh`
 en `DELETE /api/v1/agenda/collections/{id}` (alleen voor een abonnement).
 
+## Herinneringen
+
+Voor een afspraak begint, komt er een melding in het belletje (en in de app, als die open
+staat): standaard een kwartier ervoor, of op de tijd van de herinnering (VALARM) die je in je
+agenda-app instelde, hooguit een dag vooruit. De eigenaar krijgt hem en iedereen met wie de
+agenda gedeeld is. Geen herinnering zonder VALARM voor een afspraak van de hele dag of uit een
+abonnement; een herhalende afspraak krijgt er (nog) geen. Elke afspraak krijgt er één, ook in
+een cluster met meer nodes; verschuift hij, dan komt er een nieuwe voor het nieuwe begin
+(`app/reminders.py`, migratie 0036).
+
 ## Agenda's en adresboeken delen
 
 Onder **Agenda → Verbinden → Agenda's en adresboeken delen** deel je een eigen agenda of

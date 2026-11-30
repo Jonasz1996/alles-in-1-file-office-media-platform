@@ -1,7 +1,7 @@
 // Meldingen (api/app/routers/notifications.py): het belletje bovenaan (BACKLOG punt 7).
 
 import { api } from "../api";
-import { type MessageKey, t } from "../i18n";
+import { fmt, type MessageKey, t } from "../i18n";
 
 const API = "/api/v1/notifications";
 
@@ -52,6 +52,8 @@ export function noticeText(n: Notice): string {
       const text = t(key, { title: str(p.title) });
       return state === "declined" && p.reason ? `${text} (${str(p.reason)})` : text;
     }
+    case "reminder":
+      return t("notify.reminder", { title: str(p.title), when: p.at ? fmt.dateTime(str(p.at)) : "", calendar: str(p.calendar) });
     case "comment":
       return t("notify.comment", { by: str(p.by), name: str(p.name), text: str(p.text) });
     case "disk":

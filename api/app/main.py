@@ -538,6 +538,10 @@ async def lifespan(app: FastAPI):
     from app import subscriptions
 
     subs_task = asyncio.create_task(subscriptions.loop(settings), name="agenda-abonnementen")
+    # Herinneringen bij afspraken (BACKLOG punt 37): elke minuut
+    from app import reminders
+
+    reminders_task = asyncio.create_task(reminders.loop(settings), name="agenda-herinneringen")
     # Eerst wat bij een crash bleef liggen terug in de rij (en weg, voor tussenbestanden) en
     # previews voor oudere inhoud, dan pas de workers
     try:
@@ -606,6 +610,7 @@ async def lifespan(app: FastAPI):
     await analyse_monitor.stop()  # na de rijen: een taak van de rij analyse leest de stand
     cleaner.cancel()
     subs_task.cancel()
+    reminders_task.cancel()
     if arr_task is not None:
         arr_task.cancel()
     if clients_task is not None:
