@@ -44,6 +44,26 @@ def test_omzetten(tmp_path):
     assert work.run({"source": str(bad), "out": str(tmp_path)}) == {"error": "convert_unreadable"}
 
 
+def test_bijsnijden(tmp_path):
+    src = tmp_path / "foto.png"
+    Image.new("RGB", (400, 200), "blue").save(src)
+    path, _ = work.convert(src, tmp_path, {"crop": {"x": 0.25, "y": 0, "w": 0.5, "h": 0.5}})
+    assert Image.open(path).size == (200, 100)
+    path, _ = work.convert(src, tmp_path, {"aspect": "1:1", "max_side": 100})
+    assert Image.open(path).size == (100, 100)
+    path, _ = work.convert(src, tmp_path, {"aspect": "9:16"})
+    assert Image.open(path).size == (112, 200)
+    # Na de richting: de gedraaide JPEG (EXIF 6) is 200 x 400, de bovenste helft is 200 x 200
+    jpg = tmp_path / "gps.jpg"
+    jpg.write_bytes(jpeg_met_gps())
+    path, _ = work.convert(jpg, tmp_path, {"crop": {"x": 0, "y": 0, "w": 1, "h": 0.5}})
+    assert Image.open(path).size == (200, 200)
+    for bad in ({"crop": {"x": 1, "y": 0, "w": 1, "h": 1}}, {"crop": "x"}, {"aspect": "5:1"}):
+        assert work.run({"source": str(src), "out": str(tmp_path), "opts": bad}) == {
+            "error": "invalid_input"
+        }
+
+
 async def test_route(client, admin):
     from tests.test_files import put, root
 

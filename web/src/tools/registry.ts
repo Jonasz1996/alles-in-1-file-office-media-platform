@@ -32,7 +32,7 @@ const more3 = () => import("./dev/MoreTools3");
 
 export const TOOLS: readonly ToolDef[] = [
   // Omzetten (fase 10): afbeeldingen; audio en video volgen
-  { id: "image", cat: "convert", icon: "image", keywords: "afbeelding foto omzetten heic jpg png webp avif verkleinen exif gps metadata draaien", load: () => conv().then((m) => m.ImageConvert) },
+  { id: "image", cat: "convert", icon: "image", keywords: "afbeelding foto omzetten heic jpg png webp avif verkleinen exif gps metadata draaien bijsnijden crop", load: () => conv().then((m) => m.ImageConvert) },
   { id: "document", cat: "convert", icon: "document", keywords: "document word docx odt rtf txt pdf excel xlsx ods csv powerpoint pptx odp omzetten", load: () => docs().then((m) => m.DocConvert) },
   { id: "image-info", cat: "convert", icon: "info", keywords: "foto informatie exif gps locatie camera metadata afbeelding", load: () => import("./convert/ImageInfo").then((m) => m.ImageInfo) },
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)

@@ -257,3 +257,12 @@ en de GPS-plek. De werker draait met 512 MB en telt als zware tool (`SLOTS`, soo
 De browser kan HEIC niet lezen, daarom gebeurt het op de server. De plek staat als breedte en
 lengte (te kopiëren); met **Locatie eruit** bij Afbeeldingen omzetten haal je ze
 weg.
+
+## Afbeelding bijsnijden (backlog-tools punt 26)
+
+Bij **Afbeeldingen omzetten** kies je **Bijsnijden**: een verhouding in het midden (1:1, 4:3,
+3:2, 16:9 en staand), voor één of veel beelden tegelijk, of **Vrij**: sleep een vak over het
+voorbeeld of vul links, boven, breedte en hoogte in procenten in (alleen bij één beeld; HEIC
+heeft geen voorbeeld, de percentages werken wel). De werker krijgt `aspect` of `crop`
+(`{x, y, w, h}` in delen van 0 tot 1) en snijdt na het rechtzetten (EXIF), vóór draaien en
+kleiner maken, zoals de browser het voorbeeld toont.
