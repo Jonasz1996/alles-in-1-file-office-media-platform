@@ -18,7 +18,7 @@ iets niet lukt.
 Let op: elke push op **elke** branch zet de build in de release, ook als de PR nog niet
 gemerged is. De nieuwste gelukte build wint.
 
-Meteen ophalen in plaats van wachten op de ronde van 6 uur: **/apps → Opnieuw ophalen** (beheerder),
+Meteen ophalen in plaats van wachten op de ronde van 6 uur: **/apps → Nieuwste apps ophalen** (beheerder),
 of `POST /api/v1/apps/refresh`.
 
 ## Updates in de apps
