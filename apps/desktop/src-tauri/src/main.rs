@@ -35,6 +35,8 @@ struct App {
     wake: Notify,
     running: Mutex<bool>,
     last: Mutex<Option<sync::Counts>>,
+    /// De conflicten sinds de start of het wissen, nieuwste eerst (0.2.11)
+    conflicts: Mutex<Vec<sync::Conflict>>,
     now: Mutex<String>,
     watcher: std::sync::Mutex<Option<notify::RecommendedWatcher>>,
     /// De versie waarvoor de update-check al vroeg (Later: niet opnieuw tot de volgende start)
@@ -58,6 +60,7 @@ struct Status {
     counts: Option<sync::Counts>,
     paused: bool,
     limit_kbps: u64,
+    conflicts: Vec<sync::Conflict>,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -85,6 +88,7 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
         running: *app.running.lock().await,
         current: app.now.lock().await.clone(),
         counts: app.last.lock().await.clone(),
+        conflicts: app.conflicts.lock().await.clone(),
     })
 }
 
@@ -411,7 +415,8 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         match result {
             Ok(Some(c)) => {
                 // Een conflict (0.2.6): een melding van het systeem, met de naam
-                if let Some((title, body)) = conflict_note(&c.conflict_paths) {
+                let paths: Vec<String> = c.conflict_paths.iter().map(|x| x.path.clone()).collect();
+                if let Some((title, body)) = conflict_note(&paths) {
                     let _ = handle
                         .notification()
                         .builder()
@@ -427,6 +432,7 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
                     cfg.last_run = Some(now);
                     cfg.last_error = None;
                 });
+                remember(&mut *app.conflicts.lock().await, &c.conflict_paths);
                 *app.last.lock().await = Some(c);
             }
             Ok(None) => {}
@@ -442,6 +448,20 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
 
 /// De melding bij conflicten (titel, tekst), of None zonder conflict. Beide versies blijven:
 /// die van het platform staat hier, die van deze computer als kopie op het platform.
+/// Nieuwe conflicten vooraan in de lijst van het venster, hooguit 20
+fn remember(list: &mut Vec<sync::Conflict>, new: &[sync::Conflict]) {
+    for c in new.iter().rev() {
+        list.insert(0, c.clone());
+    }
+    list.truncate(20);
+}
+
+#[tauri::command]
+async fn clear_conflicts(app: State<'_, Shared>) -> Result<(), String> {
+    app.conflicts.lock().await.clear();
+    Ok(())
+}
+
 fn conflict_note(paths: &[String]) -> Option<(String, String)> {
     match paths {
         [] => None,
@@ -530,6 +550,7 @@ fn main() {
         wake: Notify::new(),
         running: Mutex::new(false),
         last: Mutex::new(None),
+        conflicts: Mutex::new(Vec::new()),
         now: Mutex::new(String::new()),
         watcher: std::sync::Mutex::new(None),
         update_asked: Mutex::new(None),
@@ -563,7 +584,8 @@ fn main() {
             check_update,
             update_now,
             app_version,
-            open_folder
+            open_folder,
+            clear_conflicts
         ])
         .setup(move |app| {
             let open = MenuItem::with_id(app, "open", "Platform openen", true, None::<&str>)?;
@@ -729,6 +751,22 @@ mod tests {
         let t = tray_text(Tray::Failed(&long));
         assert!(t.ends_with(&"x".repeat(100)));
         assert!(!t.contains("tweede"));
+    }
+
+    #[test]
+    fn conflicten_onthouden() {
+        let c = |n: u64| sync::Conflict {
+            path: format!("p{n}"),
+            dir: "/m".into(),
+            at: n,
+        };
+        let mut list = vec![c(1)];
+        remember(&mut list, &[c(2), c(3)]);
+        assert_eq!(list, vec![c(2), c(3), c(1)]);
+        let many: Vec<_> = (10..40).map(c).collect();
+        remember(&mut list, &many);
+        assert_eq!(list.len(), 20);
+        assert_eq!(list[0], c(10));
     }
 
     #[test]

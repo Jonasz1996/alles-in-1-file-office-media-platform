@@ -97,6 +97,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.11** — Conflicten in het venster: welk bestand, wanneer, en een knop om de map te openen
+  (de kopie met "conflict" in de naam staat ernaast). *Lijst wissen* maakt ze leeg.
 - **0.2.10** — Bestanden overslaan: een `.platformignore` in de map met patronen (`*.tmp`,
   `node_modules/`, `Werk/oud/*`). Wat overgeslagen wordt, blijft aan beide kanten staan.
 - **0.2.9** — *Map openen* in het systeemvak en in het venster: de gesynchroniseerde map in

@@ -63,6 +63,11 @@
     <label>Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)<input id="limit" type="number" min="0" max="1000000"></label>
     <p class="muted" id="state"></p>
     <p class="error" id="sync-error" hidden></p>
+    <div id="conflicts-box" hidden>
+      <p>Conflicten (beide versies zijn bewaard; die van deze computer heeft "conflict" in de naam):</p>
+      <ul id="conflicts"></ul>
+      <div class="row"><button id="conflicts-clear">Lijst wissen</button></div>
+    </div>
     <div class="row"><button id="logout">Uitloggen</button></div>
   </section>
 
@@ -113,6 +118,22 @@ async function refresh() {
   if (s.paused) state = "Gepauzeerd (vinkje in het systeemvak). " + state;
   $("state").textContent = state;
   show($("sync-error"), s.last_error);
+  // Conflicten (0.2.11): wat er sinds de start (of het wissen) dubbel veranderd was
+  const conflicts = s.conflicts || [];
+  $("conflicts-box").hidden = conflicts.length === 0;
+  $("conflicts").replaceChildren(...conflicts.map((c) => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = c.path;
+    const when = document.createElement("span");
+    when.className = "muted";
+    when.textContent = ` ${new Date(c.at * 1000).toLocaleString()} `;
+    const open = document.createElement("button");
+    open.textContent = "Map openen";
+    open.onclick = () => invoke("open_folder", { folder: c.dir }).catch(() => {});
+    li.append(name, when, open);
+    return li;
+  }));
   // Inloggen via Authentik (0.2.4): de knop als het platform het aan heeft
   if (s.server && !s.logged_in) {
     invoke("sso_status").then((label) => {
@@ -146,6 +167,7 @@ $("sso").onclick = async () => {
   finally { $("sso").disabled = false; }
 };
 $("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
+$("conflicts-clear").onclick = async () => { await invoke("clear_conflicts"); await refresh(); };
 $("reveal").onclick = () => invoke("open_folder", { folder: null }).catch(() => {});
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };
 $("add").onclick = async () => {

@@ -79,6 +79,7 @@ installeer het installatiebestand uit de release `clients`.
 | 69 | bewaren | Android 0.2.45 | opslaan op telefoon |
 | 70 | mapopenen | desktop 0.2.9 | map openen |
 | 71 | overslaan | desktop 0.2.10 | .platformignore |
+| 72 | conflicten | desktop 0.2.11 | conflicten in het venster |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -354,3 +355,8 @@ in Verkenner (of Bestanden/Finder). (2) Venster → knop "Map openen": idem. (3)
 `.platformignore` met de regel `*.tmp`. (2) `test.tmp` en `test.txt` in de map zetten → Nu
 synchroniseren: alleen `test.txt` komt op het platform. (3) Op het platform een `x.tmp` uploaden: hij
 komt niet naar de computer. (4) De regel weghalen: beide `.tmp`-bestanden gaan weer mee.
+
+**72. conflicten.** (Desktop 0.2.11.) (1) Synchronisatie pauzeren; `plan.txt` op de computer én op
+het platform anders aanpassen. (2) Pauze uit: melding "conflict", in het venster staat `plan.txt`
+onder "Conflicten". (3) "Map openen": de map met `plan.txt` (na de volgende ronde ook de kopie met
+"conflict"). (4) "Lijst wissen": de lijst is weg.

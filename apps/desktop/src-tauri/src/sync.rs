@@ -37,9 +37,18 @@ pub struct Counts {
     pub down: u32,
     pub conflicts: u32,
     pub removed: u32,
-    /// De paden met een conflict in deze ronde (voor de melding, 0.2.6)
+    /// De conflicten van deze ronde (voor de melding, 0.2.6, en de lijst in het venster, 0.2.11)
     #[serde(skip)]
-    pub conflict_paths: Vec<String>,
+    pub conflict_paths: Vec<Conflict>,
+}
+
+/// Een conflict: het pad vanaf de map, en de map op deze computer waar het bestand staat (de
+/// kopie van deze computer komt er bij de volgende ronde naast, met "conflict" in de naam)
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Conflict {
+    pub path: String,
+    pub dir: String,
+    pub at: u64,
 }
 
 type State = BTreeMap<String, Seen>;
@@ -73,6 +82,13 @@ fn skip(name: &str) -> bool {
         || name.ends_with(".platform-tmp")
         || name == "desktop.ini"
         || name == "Thumbs.db"
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn mtime_ms(meta: &std::fs::Metadata) -> u64 {
@@ -341,7 +357,11 @@ fn walk<'a>(
                         api.upload(remote, &conflict_name(&name), lp, "rename", Some(mtime))
                             .await?;
                         api.download(&rn.id, lp).await?;
-                        counts.conflict_paths.push(path.clone());
+                        counts.conflict_paths.push(Conflict {
+                            path: path.clone(),
+                            dir: dir.display().to_string(),
+                            at: now_secs(),
+                        });
                         next.insert(path, local_seen(lp, &rn.etag)?);
                         counts.conflicts += 1;
                     } else if here {

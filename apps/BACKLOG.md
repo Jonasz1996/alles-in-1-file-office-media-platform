@@ -8,16 +8,14 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zevende ronde (30-11), op volgorde van prioriteit:
 
-1. **Desktop: conflicten in het venster** (UX). De lijst met conflictkopieën van de laatste ronde,
-    met een knop om de map te openen.
-2. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
-3. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
+1. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
+2. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
     alleen op het toestel.
-4. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
+3. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
     pogingen per IP en geeft 429, zoals bij inloggen (op `…-sso-cluster`).
-5. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
+4. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
     foreground service met melding en voortgang, niet meer in het scherm.
-6. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+5. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -97,3 +95,4 @@ Zevende ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.45: opslaan op telefoon vanuit het menu van een bestand; downloaden bestond al bij een tik op een bestand dat niet in de app opent (branch `claude/project-thread-krh9f8-bewaren`)
 - Desktop 0.2.9: map openen in het systeemvak en het venster (branch `claude/project-thread-krh9f8-mapopenen`)
 - Desktop 0.2.10: bestanden overslaan met `.platformignore` (branch `claude/project-thread-krh9f8-overslaan`)
+- Desktop 0.2.11: conflicten in het venster, bewaard tot je ze wist (hooguit 20) (branch `claude/project-thread-krh9f8-conflicten`)

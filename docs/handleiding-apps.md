@@ -67,7 +67,8 @@ daarna in het systeemvak (rechtsonder bij Windows).
 **Een map synchroniseren.** Venster openen (klik op het icoon) → inloggen → map kiezen. Wat je in
 die map zet, staat ook op het platform, en omgekeerd. Was een bestand aan beide kanten veranderd,
 dan blijven beide versies: je krijgt een melding, en die van je computer staat op het platform als
-kopie met "conflict" in de naam.
+kopie met "conflict" in de naam. In het venster staat de lijst met conflicten, met een knop om de
+map te openen.
 
 **Systeemvak.** *Nu synchroniseren*, *Synchronisatie pauzeren* (bijvoorbeeld op een trage
 verbinding) en *Starten bij aanmelden*. Met de muis op het icoon zie je wanneer het laatst
