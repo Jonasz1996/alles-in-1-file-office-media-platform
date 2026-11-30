@@ -231,3 +231,11 @@ In de browser, zonder bibliotheken (`web/src/tools/lib/more2.ts`, `dev/MoreTools
 **SQL opmaken** (clausules op een eigen regel, sleutelwoorden in hoofdletters; strings en
 commentaar blijven), **User-agent lezen** (browser, engine, systeem, toestel) en **Toetscodes**
 (`key`, `code`, `keyCode`, `location`, modifiers).
+
+## Rekenhulpjes (backlog-tools punt 24)
+
+In de browser (`lib/more2.ts`, `dev/MoreTools3.tsx`): **Wachtwoordsterkte** (ruwe schatting in
+bits uit de soorten tekens en de lengte, min herhaling, reeksen en bekende woorden; de tijd bij 10
+miljard pogingen per seconde), **Percentage** (X% van Y, X als % van Y, verandering van X naar
+Y), **IBAN controleren** (lengte per land, mod 97) en **Lijsten vergelijken** (alleen in A, alleen
+in B, in beide, samen). QR-codes lezen (punt 23) is niet gebouwd: zie `backlog-tools.md`.

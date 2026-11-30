@@ -222,3 +222,114 @@ export function parseUserAgent(ua: string): UserAgent {
         : "computer";
   return { browser, version, engine, os, device };
 }
+
+// --- Wachtwoordsterkte ------------------------------------------------------------------------
+
+const COMMON = ["password", "wachtwoord", "welkom", "qwerty", "azerty", "admin", "letmein", "123456", "abc123", "iloveyou", "monkey", "dragon", "football", "voetbal", "zomer", "winter"];
+
+export interface Strength {
+  bits: number;
+  label: "veryWeak" | "weak" | "fair" | "strong" | "veryStrong";
+  seconds: number;
+  notes: string[];
+}
+
+/** Een ruwe schatting (zoals IT-Tools): de tekens die erin voorkomen en de lengte geven de bits;
+ * herhaling, reeksen en bekende woorden halen er af. Seconden: bij 10 miljard pogingen per
+ * seconde, de helft van alle mogelijkheden. */
+export function passwordStrength(pw: string): Strength {
+  const notes: string[] = [];
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/\d/.test(pw)) pool += 10;
+  if (/[^A-Za-z0-9]/.test(pw)) pool += 33;
+  const chars = [...pw];
+  let bits = chars.length && pool ? chars.length * Math.log2(pool) : 0;
+  const lower = pw.toLowerCase();
+  if (COMMON.some((w) => lower.includes(w))) {
+    bits = Math.min(bits, 10 + Math.max(0, chars.length - 8) * 2);
+    notes.push("common");
+  }
+  if (/(.)\1{2,}/.test(pw)) {
+    bits *= 0.75;
+    notes.push("repeat");
+  }
+  if (/(?:0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|qwer|asdf|azer)/i.test(pw)) {
+    bits *= 0.8;
+    notes.push("sequence");
+  }
+  if (chars.length < 12) notes.push("short");
+  bits = Math.round(bits);
+  const label = bits < 28 ? "veryWeak" : bits < 40 ? "weak" : bits < 60 ? "fair" : bits < 90 ? "strong" : "veryStrong";
+  return { bits, label, seconds: 2 ** bits / 2 / 1e10, notes };
+}
+
+// --- Percentage --------------------------------------------------------------------------------
+
+export const percentOf = (pct: number, of: number) => (pct / 100) * of;
+export const whatPercent = (part: number, whole: number) => (whole === 0 ? Number.NaN : (part / whole) * 100);
+export const percentChange = (from: number, to: number) => (from === 0 ? Number.NaN : ((to - from) / Math.abs(from)) * 100);
+
+// --- IBAN --------------------------------------------------------------------------------------
+
+/** De lengte van een IBAN per land (de gangbare in Europa; een ander land: alleen mod 97). */
+const IBAN_LENGTH: Record<string, number> = {
+  AD: 24, AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24, FI: 18,
+  FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21,
+  MC: 27, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SE: 24, SI: 19, SK: 24, SM: 27, TR: 26,
+};
+
+export interface IbanResult {
+  ok: boolean;
+  country: string;
+  formatted: string;
+  reason: "" | "chars" | "length" | "checksum";
+}
+
+function mod97(digits: string): number {
+  let r = 0;
+  for (let i = 0; i < digits.length; i += 7) r = Number(String(r) + digits.slice(i, i + 7)) % 97;
+  return r;
+}
+
+export function checkIban(input: string): IbanResult {
+  const iban = input.replace(/[\s-]/g, "").toUpperCase();
+  const country = iban.slice(0, 2);
+  const formatted = iban.replace(/(.{4})(?=.)/g, "$1 ");
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{1,30}$/.test(iban)) return { ok: false, country, formatted, reason: "chars" };
+  const want = IBAN_LENGTH[country];
+  if (want && iban.length !== want) return { ok: false, country, formatted, reason: "length" };
+  const moved = iban.slice(4) + iban.slice(0, 4);
+  const digits = moved.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  return mod97(digits) === 1 ? { ok: true, country, formatted, reason: "" } : { ok: false, country, formatted, reason: "checksum" };
+}
+
+// --- Lijsten vergelijken -----------------------------------------------------------------------
+
+export interface ListCompare {
+  onlyA: string[];
+  onlyB: string[];
+  both: string[];
+  union: string[];
+}
+
+/** Twee lijsten (één item per regel): alleen in A, alleen in B, in beide en samen. Lege regels
+ * tellen niet; dubbele één keer; de volgorde is die van het eerste voorkomen. */
+export function compareLists(a: string, b: string, ignoreCase = false): ListCompare {
+  const norm = (s: string) => (ignoreCase ? s.trim().toLowerCase() : s.trim());
+  const items = (text: string) => {
+    const seen = new Map<string, string>();
+    for (const line of text.split(/\r?\n/)) {
+      const k = norm(line);
+      if (k && !seen.has(k)) seen.set(k, line.trim());
+    }
+    return seen;
+  };
+  const A = items(a);
+  const B = items(b);
+  const onlyA = [...A].filter(([k]) => !B.has(k)).map(([, v]) => v);
+  const onlyB = [...B].filter(([k]) => !A.has(k)).map(([, v]) => v);
+  const both = [...A].filter(([k]) => B.has(k)).map(([, v]) => v);
+  return { onlyA, onlyB, both, union: [...A.values(), ...onlyB] };
+}

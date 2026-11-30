@@ -1,10 +1,10 @@
 // De derde reeks hulpjes uit IT-Tools: JSON vergelijken, SQL opmaken, user-agent lezen en
 // toetscodes. Alles in de browser; het rekenwerk staat in lib/more2.ts.
 
-import { type JSX, type KeyboardEvent, useMemo, useState } from "react";
-import { t } from "../../i18n";
-import { formatSql, jsonDiff, parseUserAgent } from "../lib/more2";
-import { OutBox, OutLine, Pick, Row, TextBox } from "../parts";
+import { type JSX, type KeyboardEvent, useId, useMemo, useState } from "react";
+import { fmt, t } from "../../i18n";
+import { checkIban, compareLists, formatSql, jsonDiff, parseUserAgent, passwordStrength, percentChange, percentOf, whatPercent } from "../lib/more2";
+import { Check, OutBox, OutLine, Pick, Row, TextBox } from "../parts";
 
 function parse(text: string): { value?: unknown; error: string | null } {
   if (!text.trim()) return { error: null };
@@ -137,6 +137,130 @@ export function KeyCodes(): JSX.Element {
           <OutLine label={t("tools.keys.mods")} value={k.mods || "–"} />
         </>
       )}
+    </>
+  );
+}
+
+function duration(seconds: number): string {
+  if (seconds < 1) return t("tools.pw.instant");
+  const units: [number, string][] = [
+    [31_557_600 * 1000, "tools.pw.millennia"],
+    [31_557_600, "tools.pw.years"],
+    [86_400, "tools.pw.days"],
+    [3600, "tools.pw.hours"],
+    [60, "tools.pw.minutes"],
+    [1, "tools.pw.seconds"],
+  ];
+  const [size, key] = units.find(([u]) => seconds >= u) ?? units[units.length - 1];
+  const n = seconds / size;
+  return t(key as "tools.pw.seconds", { n: n > 1e6 ? n.toExponential(1) : fmt.number(Math.round(n)) });
+}
+
+export function PasswordStrength(): JSX.Element {
+  const id = useId();
+  const [pw, setPw] = useState("");
+  const [show, setShow] = useState(false);
+  const s = useMemo(() => passwordStrength(pw), [pw]);
+  return (
+    <>
+      <Row>
+        <span className="tools-pick">
+          <label htmlFor={id}>{t("tools.pw.input")}</label>
+          <input id={id} type={show ? "text" : "password"} value={pw} autoComplete="off" spellCheck={false} onChange={(e) => setPw(e.target.value)} />
+        </span>
+        <Check label={t("tools.pw.show")} checked={show} onChange={setShow} />
+      </Row>
+      <p className="muted">{t("tools.pw.local")}</p>
+      {pw && (
+        <>
+          <OutLine label={t("tools.pw.strength")} value={t(`tools.pw.labels.${s.label}`)} />
+          <OutLine label={t("tools.pw.bits")} value={String(s.bits)} />
+          <OutLine label={t("tools.pw.time")} value={duration(s.seconds)} />
+          {s.notes.length > 0 && (
+            <ul>
+              {s.notes.map((n) => (
+                <li key={n}>{t(`tools.pw.notes.${n as "short"}`)}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+const pct = (v: number) => (Number.isFinite(v) ? `${fmt.number(Math.round(v * 100) / 100)}` : "–");
+
+function Decimal({ label, value, onChange }: { label: string; value: number; onChange(v: number): void }): JSX.Element {
+  const id = useId();
+  return (
+    <span className="tools-pick">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="number"
+        step="any"
+        value={value}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (Number.isFinite(n)) onChange(n);
+        }}
+      />
+    </span>
+  );
+}
+
+export function Percentage(): JSX.Element {
+  const [a, setA] = useState(21);
+  const [b, setB] = useState(200);
+  return (
+    <>
+      <Row>
+        <Decimal label="X" value={a} onChange={setA} />
+        <Decimal label="Y" value={b} onChange={setB} />
+      </Row>
+      <OutLine label={t("tools.percent.of")} value={pct(percentOf(a, b))} />
+      <OutLine label={t("tools.percent.what")} value={`${pct(whatPercent(a, b))} %`} />
+      <OutLine label={t("tools.percent.change")} value={`${pct(percentChange(a, b))} %`} />
+    </>
+  );
+}
+
+export function Iban(): JSX.Element {
+  const [input, setInput] = useState("BE68 5390 0754 7034");
+  const r = useMemo(() => (input.trim() ? checkIban(input) : null), [input]);
+  return (
+    <>
+      <TextBox label="IBAN" value={input} onChange={setInput} rows={1} />
+      {r && (
+        <>
+          <OutLine label={t("tools.iban.result")} value={r.ok ? t("tools.iban.ok") : t(`tools.iban.bad.${r.reason as "checksum"}`)} />
+          <OutLine label={t("tools.iban.country")} value={r.country} />
+          <OutLine label={t("tools.iban.formatted")} value={r.formatted} />
+        </>
+      )}
+    </>
+  );
+}
+
+export function ListCompareTool(): JSX.Element {
+  const [a, setA] = useState("appel\npeer\nkiwi");
+  const [b, setB] = useState("kiwi\nbanaan\npeer");
+  const [ignoreCase, setIgnoreCase] = useState(true);
+  const r = useMemo(() => compareLists(a, b, ignoreCase), [a, b, ignoreCase]);
+  return (
+    <>
+      <div className="tools-two">
+        <TextBox label={t("tools.lists.a")} value={a} onChange={setA} rows={8} />
+        <TextBox label={t("tools.lists.b")} value={b} onChange={setB} rows={8} />
+      </div>
+      <Check label={t("tools.lists.ignoreCase")} checked={ignoreCase} onChange={setIgnoreCase} />
+      <div className="tools-two">
+        <OutBox label={t("tools.lists.onlyA", { n: r.onlyA.length })} value={r.onlyA.join("\n")} rows={6} />
+        <OutBox label={t("tools.lists.onlyB", { n: r.onlyB.length })} value={r.onlyB.join("\n")} rows={6} />
+        <OutBox label={t("tools.lists.both", { n: r.both.length })} value={r.both.join("\n")} rows={6} />
+        <OutBox label={t("tools.lists.union", { n: r.union.length })} value={r.union.join("\n")} rows={6} />
+      </div>
     </>
   );
 }
