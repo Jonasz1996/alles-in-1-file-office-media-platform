@@ -4,6 +4,8 @@ import type nl from "./browser.nl";
 const en: Translation<typeof nl> = {
   title: "Files",
   recent: "Recent",
+  favorites: "Favorites",
+  favorite: { added: "\"{name}\" added to your favorites", removed: "\"{name}\" removed from your favorites" },
   selected: { one: "{n} selected", other: "{n} selected" },
   myFiles: "My files",
   quota: {
@@ -89,6 +91,8 @@ const en: Translation<typeof nl> = {
     share: "Share…",
     addToAlbum: "Add to album…",
     versions: "Versions…",
+    favorite: "Add to favorites",
+    unfavorite: "Remove from favorites",
     trash: "Move to trash",
   },
   reasons: {

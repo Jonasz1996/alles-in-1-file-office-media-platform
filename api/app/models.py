@@ -145,6 +145,21 @@ class Passkey(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class Favorite(Base):
+    """Een map of bestand dat een gebruiker als favoriet markeerde (BACKLOG punt 25). Alleen eigen
+    mappen en bestanden; weg met de node of de gebruiker."""
+
+    __tablename__ = "favorite"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Notification(Base):
     """Een melding voor één gebruiker (BACKLOG punt 7): het belletje bovenaan. kind en params;
     de web-app maakt er de tekst van in de taal van de gebruiker. Alleen via app.notify.add."""

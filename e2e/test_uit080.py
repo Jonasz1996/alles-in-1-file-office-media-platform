@@ -556,7 +556,15 @@ def zonder_passkeys(boom: list[str]) -> list[str]:
 # Recent (BACKLOG punt 13): op de hoofdmap van Bestanden een knop naar /recent, direct na de kop
 # (web/src/Files.tsx); niet in een submap
 KOP_BESTANDEN = '  - heading "Bestanden" [level=#]'
-RECENT = ['  - link "Recent":', "    - /url: /recent"]
+# Favorieten (BACKLOG punt 25): daarnaast een knop naar /favorieten. De lijst met sterren laadt
+# na de pagina (voor het menu), dus die route telt hier niet mee (api/tests/test_favorites.py)
+RECENT = [
+    '  - link "Recent":',
+    "    - /url: /recent",
+    '  - link "Favorieten":',
+    "    - /url: /favorieten",
+]
+FAVROUTE = "GET /api/v#/favorites/ids"
 
 
 def met_recent(key: str, boom: list[str]) -> list[str]:
@@ -633,7 +641,9 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     for pagina in nu.values():
         pagina["boom"] = zonder_passkeys(zonder_log(pagina["boom"]))
         pagina["api"] = [
-            r for r in pagina["api"] if r not in (LOGROUTE, LINKROUTE, MELDINGEN, PASSKEYROUTE)
+            r
+            for r in pagina["api"]
+            if r not in (LOGROUTE, LINKROUTE, MELDINGEN, PASSKEYROUTE, FAVROUTE)
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen

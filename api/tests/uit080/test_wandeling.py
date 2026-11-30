@@ -75,6 +75,8 @@ NIEUW = {
     "notification": 0,
     # Passkeys (0030): de wandeling voegt er geen toe
     "passkey": 0,
+    # Favorieten (0031): de wandeling zet geen ster
+    "favorite": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -118,6 +120,8 @@ FASE11 = (
     "/api/v1/recent",
     # Alle openbare links voor de beheerder (BACKLOG punt 22)
     "/api/v1/admin/links",
+    # Favorieten (0031)
+    "/api/v1/favorites",
 )
 
 

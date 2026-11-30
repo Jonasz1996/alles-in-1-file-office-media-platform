@@ -52,7 +52,7 @@ op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier
 | 21 | UX | **Markdown-notities.** Opgemaakt tonen en bewerken van `.md` bestond al (viewer/TextView.tsx); erbij komt **Nieuw → Notitie** (een leeg `Nieuwe notitie.md`, ook zonder office), dat meteen opent om te typen. Vervangt Nextcloud Notities. | PR #107 |
 | 22 | security | **Overzicht van alle openbare links voor de beheerder.** Op /beheer → Beveiliging: alle actieve lees- en uploadlinks van iedereen, met eigenaar, vervaldatum en een knop intrekken. | PR #108 |
 | 23 | docs | **Aan de slag (voor gezinsleden).** Korte handleiding: inloggen, app installeren, foto's automatisch uploaden, delen, passkey toevoegen, agenda op de telefoon. | PR #109 |
-| 24 | performance | **Mappen tellen zonder N+1.** Nagaan of de lijst van een map per kind extra queries doet (grootte, aantal, deelstatus) en die bundelen; meten met `e2e/perf/belasting.py`. | PR (geen migratie) |
+| 24 | performance | **Mappen tellen zonder N+1.** Nagaan of de lijst van een map per kind extra queries doet (grootte, aantal, deelstatus) en die bundelen; meten met `e2e/perf/belasting.py`. | PR #117 |
 
 ## Werklijst 3 (30-11 avond, na punt 13-24)
 
@@ -61,7 +61,7 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
-| 25 | feature | **Favorieten.** Een ster bij mappen en bestanden en een lijst Favorieten naast Recent (zoals in Nextcloud). Migratie 0031. | open |
+| 25 | feature | **Favorieten.** Een ster bij mappen en bestanden en een lijst Favorieten naast Recent (zoals in Nextcloud). Migratie 0031. | PR (migratie 0031) |
 | 26 | UX | **QR-code bij een openbare link.** In het deelvenster een QR-code om de link met een telefoon te scannen; dezelfde eigen QR-maker als bij 2FA. | open |
 | 27 | feature | **Agenda en contacten importeren en exporteren.** Een `.ics` of `.vcf` inlezen op /agenda (overstappen van Google of Nextcloud) en alles als bestand downloaden. | open |
 | 28 | feature | **Taken afvinken.** Taken (VTODO) uit de agenda tonen in de web-app, afvinken en toevoegen; DAVx⁵ en Tasks.org zien hetzelfde. | open |

@@ -45,6 +45,7 @@ import { useBrowserUi } from "./browser/useBrowserUi";
 import { useDrag } from "./browser/useDrag";
 import { loadView, saveView, useFolderStore, type View } from "./browser/useFolder";
 import { isGuest, useCurrentUser } from "./currentUser";
+import { loadFavorites } from "./favorites/store";
 import { errorText, fmt, t } from "./i18n";
 import { Link } from "./links";
 import { useOfficeStatus } from "./office";
@@ -112,6 +113,10 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   const can = folderActions(folder);
   // Een map van iemand anders hoort bij "Gedeeld met mij" (gasten hebben alleen dat)
   useNavSection(guest || shared ? "shared" : null);
+  // Favorieten (BACKLOG punt 25): de lijst voor het menu, één keer per sessie
+  useEffect(() => {
+    if (me && !guest) loadFavorites(me).catch(() => undefined);
+  }, [me, guest]);
   useActionsVersion();
 
   const [view, setViewState] = useState<View>(loadView);
@@ -620,9 +625,14 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       <PageTitle
         actions={
           folderId === null && (
-            <Link to="/recent" className="btn">
-              {t("browser.recent")}
-            </Link>
+            <>
+              <Link to="/recent" className="btn">
+                {t("browser.recent")}
+              </Link>
+              <Link to="/favorieten" className="btn">
+                {t("browser.favorites")}
+              </Link>
+            </>
           )
         }
       >
