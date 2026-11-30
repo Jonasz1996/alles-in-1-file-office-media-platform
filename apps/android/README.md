@@ -34,8 +34,9 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
   film waar je was.
 - **Chromecast:** de cast-knop in de speler (Default Media Receiver van Google, geen eigen
   ontvanger). De Chromecast haalt de stroom zelf bij het platform, dus moet hij het adres van
-  het platform kunnen bereiken. Hij krijgt altijd HLS met H.264 en AAC stereo; ondertitels gaan
-  (nog) niet mee naar de cast, behalve ingebrande. Op een toestel zonder Google Play-services is
+  het platform kunnen bereiken. Hij krijgt altijd HLS met H.264 en AAC stereo. Losse ondertitels
+  (tekst) gaan als tekstsporen mee en wisselen zonder nieuwe sessie; beeld-ondertitels brandt de
+  server in. Op een toestel zonder Google Play-services is
   er geen cast-knop.
 - **Update-check:** bij de start vraagt de app het platform welke versie het heeft; is die
   nieuwer, dan één keer per versie de vraag om ze te downloaden (melding → installeren).

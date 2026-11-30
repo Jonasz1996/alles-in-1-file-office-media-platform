@@ -135,7 +135,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
     val seq = remember { java.util.concurrent.atomic.AtomicLong(0) }
     // Chromecast: null zonder Google Play-services
     val castContext = remember { Cast.context(context) }
-    val cast = remember { castContext?.let { CastPlayer(it) } }
+    val cast = remember { castContext?.let { CastPlayer(it, SubtitleConverter()) } }
     var casting by remember { mutableStateOf(false) }
     var castPlay by remember { mutableStateOf<PlayOut?>(null) }
 
@@ -181,6 +181,23 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         }
         if (!found) t?.lang?.let { b.setPreferredTextLanguage(it) }
         player.trackSelectionParameters = b.build()
+    }
+
+    /** De losse ondertitels van de cast-sessie, in de volgorde van de tekstsporen op de cast. */
+    fun castSubs(): List<SubtitleTrack> = castPlay?.tracks?.subtitles.orEmpty().filter { it.state == "ready" }
+
+    /** Op de Chromecast een ander tekstspoor aanzetten (null: uit), zonder nieuwe sessie. */
+    fun selectCastText(id: String?): Boolean {
+        val remote = castContext?.sessionManager?.currentCastSession?.remoteMediaClient ?: return false
+        val ids = if (id == null) {
+            longArrayOf()
+        } else {
+            val k = castSubs().indexOfFirst { it.id == id }
+            if (k < 0) return false
+            longArrayOf(castTrackId(k))
+        }
+        remote.setActiveMediaTracks(ids)
+        return true
     }
 
     /** Bij direct afspelen: het audiospoor in het bestand (de zoveelste audiogroep). */
@@ -251,8 +268,26 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         )!!
         castPlay = out
         casting = true
+        // Losse ondertitels als tekstsporen van de cast (SubtitleConverter); de taal van de vorige
+        // keer staat meteen aan, anders een standaard- of geforceerd spoor
+        val ready = out.tracks.subtitles.filter { it.state == "ready" }
+        val want = when (val l = prefs.subLang) {
+            "off" -> null
+            null -> ready.firstOrNull { it.default || it.forced }
+            else -> ready.firstOrNull { it.lang == l }
+        }
+        val subs = ready.map { t ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(app.api.url("/api/v1/stream/${out.sid}/subs/${t.id}.vtt")))
+                .setId(t.id)
+                .setMimeType(MimeTypes.TEXT_VTT)
+                .setLanguage(t.lang)
+                .setLabel(t.label)
+                .setSelectionFlags(if (t == want && burned == null) C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
+        }
         val item = MediaItem.Builder()
             .setUri(streamUrl(app, out))
+            .setSubtitleConfigurations(subs)
             .setMimeType(if (out.urls.master != null) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(context.getString(R.string.app_name)).build())
             .build()
@@ -406,10 +441,12 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
                 showTracks = false
                 prefs.subLang = t?.lang ?: if (t == null) "off" else null
                 // Een nieuwe sessie als de server iets moet doen: een beeld-ondertitel inbranden
-                // (of een ingebrande weghalen), een ondertitel die nog niet klaar was, of op de cast
-                val fresh = casting || burned != null || (t != null && t.state != "ready")
+                // (of een ingebrande weghalen), of een ondertitel die nog niet klaar was. Op de cast
+                // wisselt een losse ondertitel zonder nieuwe sessie (tekstsporen van de cast).
+                val fresh = burned != null || (t != null && t.state != "ready") ||
+                    (casting && !selectCastText(t?.id))
                 if (!fresh) {
-                    selectText(t?.id)
+                    if (!casting) selectText(t?.id)
                 } else {
                     burned = t?.takeIf { it.state == "burn" }?.id
                     val wanted = t?.takeIf { it.state != "burn" }?.id

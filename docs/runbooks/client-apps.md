@@ -55,6 +55,11 @@ bereikbaar zijn. Achter Nginx Proxy Manager: de koppen `Access-Control-Allow-Ori
 `/api/v1/stream/` niet weghalen, en OPTIONS-verzoeken doorlaten. Toestellen zonder Google
 Play-services hebben geen cast-knop.
 
+**Geen ondertitel op de Chromecast.** De Chromecast haalt de `.vtt` zelf op
+(`/api/v1/stream/<sid>/subs/<id>.vtt`), dus ook daar is CORS nodig. Een ondertitel die de server
+nog maakt (bezig) gaat niet mee; kies hem opnieuw als hij klaar is (de app start dan een nieuwe
+sessie op de cast).
+
 **Muziek stopt na een tijd pauze.** Een stream-sessie verloopt; de app probeert één keer met een
 nieuwe sessie. Lukt dat niet, druk dan opnieuw op afspelen in het album.
 
