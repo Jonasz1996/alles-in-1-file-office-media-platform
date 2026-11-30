@@ -75,6 +75,8 @@ export default {
     convertImages: "Omzetten…",
     ocrImage: "Tekst herkennen…",
     imageInfo: "Foto-informatie…",
+    collage: "Collage…",
+    favicon: "Favicon-pakket…",
     convertDocs: "Documenten omzetten…",
     extract: "Uitpakken",
     pack: "Inpakken als zip",
