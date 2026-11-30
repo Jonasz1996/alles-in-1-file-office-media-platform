@@ -41,6 +41,7 @@ export interface AgendaEvent {
   starts_at: string;
   ends_at: string;
   all_day: boolean;
+  /** Herhaalt zich: elke keer in de periode is een eigen regel met hetzelfde id (BACKLOG punt 47). */
   repeats: boolean;
 }
 

@@ -93,7 +93,7 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
-| 47 | bug, feature | **Herhalende afspraken in de maand.** Een afspraak met RRULE (dagelijks, wekelijks met BYDAY, maandelijks, jaarlijks; INTERVAL, COUNT, UNTIL, EXDATE) staat nu alleen op de eerste dag. Eigen uitvouwer, ook voor Vandaag en de herinneringen. | open |
+| 47 | bug, feature | **Herhalende afspraken in de maand.** Een afspraak met RRULE (dagelijks, wekelijks met BYDAY, maandelijks, jaarlijks; INTERVAL, COUNT, UNTIL, EXDATE) staat nu alleen op de eerste dag. Eigen uitvouwer, ook voor Vandaag en de herinneringen. | klaar, PR werklijst 5 |
 | 48 | UX | **Taken afvinken op Vandaag.** Een vinkje per taak, zoals op de tab Taken, zonder naar de agenda te gaan. | open |
 | 49 | feature | **@vermelden in opmerkingen.** `@naam` (wie de map of het bestand ziet) geeft die persoon een melding, ook als hij geen eigenaar of meekijker is; in de tekst als naam getoond. | open |
 | 50 | perf | **Abonnementen zuinig ophalen.** ETag en Last-Modified bewaren en meesturen (If-None-Match, If-Modified-Since): een 304 kost geen download en geen parse. | open |

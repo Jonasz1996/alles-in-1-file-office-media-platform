@@ -2,7 +2,8 @@
 (routers/caldav.py), om te lezen. Toevoegen en wijzigen gebeurt in de agenda- of contactenapp.
 
 GET /api/v1/agenda                       → Overview: agenda's, adresboeken en de adressen
-GET /api/v1/agenda/events?start=&end=    → [EventOut] die in [start, end) vallen (max. 62 dagen)
+GET /api/v1/agenda/events?start=&end=    → [EventOut] die in [start, end) vallen (max. 62 dagen);
+                                          een herhalende afspraak één keer per keer (punt 47)
 GET /api/v1/agenda/contacts?q=           → [ContactOut] op naam (max. 2000)
 
 Afspraken maken en wijzigen (BACKLOG punt 17), als gewone iCalendar in dezelfde agenda, zodat
@@ -12,7 +13,8 @@ POST   /api/v1/agenda/events              EventIn → 201 EventDetail
 PUT    /api/v1/agenda/events/{id}         EventIn (+ If-Match: etag) → EventDetail
                                           | 409 agenda_changed | 409 agenda_repeats
 DELETE /api/v1/agenda/events/{id}         (+ If-Match) → 204 | 409 agenda_changed
-Een herhalende afspraak (RRULE) of een taak wijzigt de web-app niet: dat blijft in de app.
+Een herhalende afspraak (RRULE) of een taak wijzigt de web-app niet: dat blijft in de app. Ze
+toont wel elke keer (app/recur.py).
 
 Contacten maken en wijzigen (BACKLOG punt 18), als vCard 3.0 in hetzelfde adresboek:
 GET    /api/v1/agenda/contacts/{id}       → ContactDetail (met etag)
@@ -46,10 +48,10 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import ical, notify, subscriptions
+from app import ical, notify, recur, subscriptions
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -58,6 +60,7 @@ from app.routers import caldav
 from app.security import CurrentUser
 
 router = APIRouter(prefix="/api/v1/agenda", tags=["agenda"])
+Config = Annotated[Settings, Depends(get_settings)]
 MAX_SPAN = timedelta(days=62)
 MAX_EVENTS = 1000
 MAX_CONTACTS = 2000
@@ -98,7 +101,7 @@ class EventOut(BaseModel):
     starts_at: datetime
     ends_at: datetime
     all_day: bool
-    # Herhaalt zich (RRULE): de web-app toont alleen de eerste keer
+    # Herhaalt zich (RRULE): elke keer is een eigen regel met hetzelfde id (BACKLOG punt 47)
     repeats: bool
 
 
@@ -160,7 +163,7 @@ def _all_day(o: DavObject) -> bool:
 
 @router.get("/events", response_model=list[EventOut])
 async def events(
-    user: CurrentUser, session: Session, start: datetime, end: datetime
+    user: CurrentUser, session: Session, settings: Config, start: datetime, end: datetime
 ) -> list[EventOut]:
     if start.tzinfo is None or end.tzinfo is None:
         raise fail(422, "invalid_input", "Geef begin en einde met tijdzone", field="start")
@@ -174,25 +177,42 @@ async def events(
             DavObject.deleted.is_(False),
             DavObject.starts_at.is_not(None),
             DavObject.starts_at < end,
-            # Een afspraak zonder duur (einde = begin) telt op zijn begin
-            (DavObject.ends_at > start) | (DavObject.starts_at >= start),
+            or_(
+                # Een afspraak zonder duur (einde = begin) telt op zijn begin
+                DavObject.ends_at > start,
+                DavObject.starts_at >= start,
+                # Een herhalende afspraak die vroeger begon (BACKLOG punt 47)
+                DavObject.data.contains("RRULE"),
+            ),
         )
         .order_by(DavObject.starts_at, DavObject.name)
         .limit(MAX_EVENTS)
     )
-    return [
-        EventOut(
-            id=o.id,
-            calendar_id=o.collection_id,
-            component=o.component,
-            summary=o.summary,
-            starts_at=o.starts_at,
-            ends_at=o.ends_at or o.starts_at,
-            all_day=_all_day(o),
-            repeats=_repeats(o),
+    out: list[EventOut] = []
+    for o in rows:
+        first = recur.aware(o.starts_at)
+        last = recur.aware(o.ends_at or o.starts_at)
+        repeats = _repeats(o)
+        times = (
+            recur.occurrences(o.data, first, last, start, end, settings.timezone)
+            if repeats and o.component == "VEVENT"
+            else [recur.Occurrence(first, last)]
         )
-        for o in rows
-    ]
+        out += [
+            EventOut(
+                id=o.id,
+                calendar_id=o.collection_id,
+                component=o.component,
+                summary=t.summary or o.summary,
+                starts_at=t.start,
+                ends_at=t.end,
+                all_day=_all_day(o),
+                repeats=repeats,
+            )
+            for t in times
+        ]
+    out.sort(key=lambda e: e.starts_at)
+    return out[:MAX_EVENTS]
 
 
 def _contact(o: DavObject) -> ContactOut:
@@ -238,8 +258,6 @@ async def contacts(
 
 
 # --- Afspraken maken en wijzigen (BACKLOG punt 17) ---------------------------------------------
-
-Config = Annotated[Settings, Depends(get_settings)]
 
 
 class EventIn(BaseModel):

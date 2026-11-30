@@ -122,7 +122,7 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
             <h3>{dayTitle(day)}</h3>
             <ul>
               {list.map((e) => (
-                <EventRow key={e.id} e={e} color={colors.get(e.calendar_id) ?? null} onOpen={() => setEditing({ id: e.id, day })} />
+                <EventRow key={`${e.id}-${e.starts_at}`} e={e} color={colors.get(e.calendar_id) ?? null} onOpen={() => setEditing({ id: e.id, day })} />
               ))}
             </ul>
           </section>

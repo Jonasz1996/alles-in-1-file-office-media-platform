@@ -96,12 +96,21 @@ async def test_valarm_hele_dag_en_herhaling(client, admin, settings):
         r = await client.put(f"{home}{uid}.ics", content=ics(uid, lines), headers=dav)
         assert r.status_code == 201, r.text
 
-    # De VALARM: een uur ervoor; de hele dag en de herhaling geven er geen
+    # De VALARM: een uur ervoor; de hele dag geeft er geen; de herhaling (BACKLOG punt 47) een
+    # kwartier voor elke keer
     assert await reminders.run_once(settings, now=at(-61)) == 0
     assert await reminders.run_once(settings, now=at(-59)) == 1
+    assert await reminders.run_once(settings, now=at(-16)) == 0
+    assert await reminders.run_once(settings, now=at(-14)) == 1
     assert await reminders.run_once(settings, now=at(-1)) == 0
-    [n] = await reminders_of(client, headers)
-    assert n["params"]["title"] == "uur"
+    week = 7 * 24 * 60
+    assert await reminders.run_once(settings, now=at(week - 16)) == 0
+    assert await reminders.run_once(settings, now=at(week - 14)) == 1
+    assert await reminders.run_once(settings, now=at(week - 13)) == 0
+    titles = [n["params"]["title"] for n in await reminders_of(client, headers)]
+    assert sorted(titles) == ["uur", "week", "week"]
+    later = max((n for n in await reminders_of(client, headers)), key=lambda n: n["params"]["at"])
+    assert later["params"]["at"].startswith("2026-12-17T18:00")
 
 
 def test_lead_of():

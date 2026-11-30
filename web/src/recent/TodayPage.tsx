@@ -101,7 +101,7 @@ export default function TodayPage(_: RouteProps): JSX.Element {
             ) : (
               <ul>
                 {list.map((e) => (
-                  <li key={e.id}>
+                  <li key={`${e.id}-${e.starts_at}`}>
                     <span className="muted recent-meta">{e.all_day ? t("recent.start.allDay") : fmt.time(e.starts_at)}</span>{" "}
                     {e.summary || t("recent.start.untitled")}
                   </li>

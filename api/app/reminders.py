@@ -3,17 +3,19 @@ begint.
 
 Wanneer: de vroegste VALARM met een TRIGGER voor het begin (bv. TRIGGER:-PT30M, of een vaste
 tijd), anders `DEFAULT_LEAD` (een kwartier). Een afspraak voor de hele dag of een abonnement
-geeft alleen een herinnering als er een VALARM in staat; een herhalende afspraak (RRULE) krijgt
-er (nog) geen, want starts_at is alleen de eerste keer. Een VALARM verder dan `MAX_LEAD` vooruit
+geeft alleen een herinnering als er een VALARM in staat. Een herhalende afspraak (RRULE) krijgt
+er één voor elke keer (BACKLOG punt 47, app/recur.py). Een VALARM verder dan `MAX_LEAD` vooruit
 telt als `MAX_LEAD`.
 
 Wie: de eigenaar van de agenda en iedereen met wie hij gedeeld is (zelf of via een groep,
 lezen of bewerken).
 
 Eén keer: dav_object.reminded_for houdt het begin bij waarvoor de herinnering al ging. Schuift
-de afspraak op, dan komt er een nieuwe. Het zetten gebeurt met een voorwaardelijke UPDATE en
-alleen wie die rij echt wijzigde, stuurt de melding: zo stuurt ook een cluster met drie nodes
-er maar één. Wat al langer dan `GRACE` begonnen is (de server lag stil), krijgt er geen meer.
+de afspraak op, dan komt er een nieuwe. Bij een herhalende afspraak is dat het begin van de
+laatste keer waarvoor ze ging; de volgende keer ligt later en krijgt er dus weer een. Het zetten
+gebeurt met een voorwaardelijke UPDATE en alleen wie die rij echt wijzigde, stuurt de melding:
+zo stuurt ook een cluster met drie nodes er maar één. Wat al langer dan `GRACE` begonnen is (de
+server lag stil), krijgt er geen meer.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import ical, notify
+from app import ical, notify, recur
 from app.config import Settings
 from app.db import get_engine
 from app.models import DavCollection, DavObject, DavShare, GroupMember
@@ -74,13 +76,15 @@ def lead_of(data: str, starts_at: datetime) -> timedelta | None:
     return min(max(max(leads), timedelta(0)), MAX_LEAD)
 
 
-def remind_at(o: DavObject, subscription: bool) -> datetime | None:
-    """Wanneer de herinnering voor o gaat, of None als hij er geen krijgt."""
+def remind_at(o: DavObject, subscription: bool, starts: datetime | None = None) -> datetime | None:
+    """Wanneer de herinnering voor o gaat (voor de keer die om `starts` begint, standaard de
+    eerste), of None als hij er geen krijgt."""
     if o.starts_at is None or o.component != "VEVENT":
         return None
-    starts = aware(o.starts_at)
-    if "\nRRULE" in o.data or "\rRRULE" in o.data:
-        return None
+    if starts is None:
+        if recur.repeats(o.data):
+            return None
+        starts = aware(o.starts_at)
     lead = lead_of(o.data, starts)
     if lead is None:
         if subscription or ALL_DAY.search(o.data):
@@ -120,10 +124,74 @@ async def run_once(settings: Settings, now: datetime | None = None) -> int:
         return await _run_once(settings, now or datetime.now(UTC))
 
 
+async def _send(session: AsyncSession, o: DavObject, c: DavCollection, at: datetime) -> None:
+    params = {
+        "title": o.summary or "",
+        "at": aware(at).astimezone(UTC).isoformat(),
+        "calendar": c.name,
+    }
+    await notify.add(session, await recipients(session, c), "reminder", params, "/agenda")
+
+
+async def _repeating(session: AsyncSession, settings: Settings, now: datetime) -> int:
+    """Herhalende afspraken: de keren die nu een herinnering moeten krijgen."""
+    sent = 0
+    rows = (
+        await session.execute(
+            select(DavObject, DavCollection)
+            .join(DavCollection, DavCollection.id == DavObject.collection_id)
+            .where(
+                DavCollection.kind == "calendar",
+                DavObject.component == "VEVENT",
+                DavObject.deleted.is_(False),
+                DavObject.starts_at <= now + MAX_LEAD,
+                DavObject.data.contains("RRULE"),
+            )
+            .limit(5000)
+        )
+    ).all()
+    for o, c in rows:
+        if o.starts_at is None or not recur.repeats(o.data):
+            continue
+        first = aware(o.starts_at)
+        last = aware(o.ends_at or o.starts_at)
+        done = aware(o.reminded_for) if o.reminded_for is not None else None
+        times = recur.occurrences(
+            o.data, first, last, now - GRACE, now + MAX_LEAD, settings.timezone
+        )
+        due = [
+            t.start
+            for t in times
+            if t.start > now - GRACE
+            and (done is None or t.start > done)
+            and (at := remind_at(o, c.source_url is not None, t.start)) is not None
+            and at <= now
+        ]
+        if not due:
+            continue
+        start = due[-1]  # bij een achterstand alleen de laatste
+        claimed = await session.execute(
+            update(DavObject)
+            .where(
+                DavObject.id == o.id,
+                or_(DavObject.reminded_for.is_(None), DavObject.reminded_for < start),
+            )
+            .values(reminded_for=start)
+            .execution_options(synchronize_session=False)
+        )
+        await session.commit()
+        if claimed.rowcount != 1:
+            continue
+        await _send(session, o, c, start)
+        sent += 1
+    return sent
+
+
 async def _run_once(settings: Settings, now: datetime) -> int:
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     sent = 0
     async with maker() as session:
+        sent += await _repeating(session, settings, now)
         rows = (
             await session.execute(
                 select(DavObject, DavCollection)
@@ -163,12 +231,7 @@ async def _run_once(settings: Settings, now: datetime) -> int:
             await session.commit()
             if claimed.rowcount != 1:
                 continue  # een andere node was eerst, of de afspraak veranderde net
-            params = {
-                "title": o.summary or "",
-                "at": aware(o.starts_at).astimezone(UTC).isoformat(),
-                "calendar": c.name,
-            }
-            await notify.add(session, await recipients(session, c), "reminder", params, "/agenda")
+            await _send(session, o, c, o.starts_at)
             sent += 1
     return sent
 

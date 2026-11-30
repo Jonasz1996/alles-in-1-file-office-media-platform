@@ -103,7 +103,21 @@ async def test_importeren_en_exporteren(client, admin):
             headers=headers,
         )
     ).json()
-    assert sorted(e["summary"] for e in events) == ["Kerst", "Zwemles"]
+    # Zwemles elke zaterdag (BACKLOG punt 47), de tweede keer verschoven naar 12 uur
+    assert sorted(e["summary"] for e in events) == [
+        "Kerst", "Zwemles", "Zwemles", "Zwemles", "Zwemles (later)"
+    ]  # fmt: skip
+    later = next(e for e in events if e["summary"] == "Zwemles (later)")
+    assert later["starts_at"].startswith("2026-12-12T11:00")
+    # Begon in december, de tiende en laatste keer is 6 februari
+    feb = (
+        await client.get(
+            f"{API}/events",
+            params={"start": "2027-02-01T00:00:00Z", "end": "2027-03-01T00:00:00Z"},
+            headers=headers,
+        )
+    ).json()
+    assert [(e["summary"], e["starts_at"][:10]) for e in feb] == [("Zwemles", "2027-02-06")]
 
     r = await client.get(f"{API}/collections/{cal['id']}/export", headers=headers)
     assert r.status_code == 200
