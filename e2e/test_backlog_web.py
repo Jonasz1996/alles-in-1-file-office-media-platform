@@ -228,10 +228,14 @@ class _Feed:
         import socket
         import threading
 
+        # Het adres van deze machine in het eigen netwerk (geen pakket gaat weg: UDP zonder
+        # sturen). Een runner zonder netwerkkaart heeft er geen: dan overslaan
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             probe.connect(("10.255.255.255", 1))
             self.host = probe.getsockname()[0]
+        except OSError:
+            pytest.skip("geen netwerkkaart voor een adres in het eigen netwerk")
         finally:
             probe.close()
         ip = ipaddress.ip_address(self.host)
@@ -343,3 +347,36 @@ def test_versies_vergelijken(browsers, server: Server, user_factory) -> None:
     diff.get_by_role("button", name="Sluiten", exact=True).last.click()
     expect(diff).to_have_count(0)
     expect(versies).to_be_visible()
+
+
+def test_vandaag(browsers, server: Server, user_factory) -> None:
+    """De pagina Vandaag (punt 46): de taken van vandaag en de laatste bestanden; met het vinkje
+    is het de eerste pagina na het inloggen."""
+    from datetime import date
+
+    vera = user_factory(name="Vera Vandaag")
+    server.call(
+        vera, "PUT", f"/api/v1/files/{vera.root_id}/upload",
+        params={"name": "agenda-notities.txt"}, content=b"x", expect=201,
+    )  # fmt: skip
+    cal = server.call(vera, "GET", "/api/v1/agenda").json()["calendars"][0]["id"]
+    server.call(
+        vera, "POST", "/api/v1/agenda/tasks",
+        json={"calendar_id": cal, "summary": "Vuilnis buiten", "due": date.today().isoformat()},
+        expect=201,
+    )  # fmt: skip
+    context = browsers.context_as(vera)
+    page = context.new_page()
+    page.goto("/")
+    page.get_by_role("navigation", name="Hoofdmenu").get_by_role("link", name="Vandaag").click()
+    expect(page).to_have_url(re.compile(r"/vandaag$"))
+    taken = page.get_by_role("region", name="Taken", exact=True)
+    expect(taken.get_by_text("Vuilnis buiten")).to_be_visible()
+    bestanden = page.get_by_role("region", name="Laatste bestanden", exact=True)
+    expect(bestanden.get_by_role("link", name="agenda-notities.txt")).to_be_visible()
+    expect(page.get_by_text("Geen afspraken vandaag.")).to_be_visible()
+    vinkje = page.get_by_label("Open Vandaag als eerste pagina na het inloggen (in deze browser)")
+    vinkje.check()
+    expect(vinkje).to_be_checked()
+    page.reload()
+    expect(vinkje).to_be_checked()

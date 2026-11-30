@@ -114,6 +114,8 @@ export const routes: readonly RouteDef[] = [
   route("/recent", () => import("./recent/RecentPage"), ["recent", "browser"], "recent.title", "files", own),
   // Favorieten: eigen mappen en bestanden met een ster (recent/FavoritesPage.tsx)
   route("/favorieten", () => import("./recent/FavoritesPage"), ["recent", "browser"], "recent.favorites.title", "files", own),
+  // Vandaag: afspraken, taken, laatste bestanden en nieuwe opmerkingen (recent/TodayPage.tsx)
+  route("/vandaag", () => import("./recent/TodayPage"), ["recent", "agenda", "notify", "browser"], "recent.start.title", "today", own),
   // Activiteit: wie wat deed, ook per map met ?map=<id> (recent/ActivityPage.tsx)
   route("/activiteit", () => import("./recent/ActivityPage"), ["recent"], "recent.activity.title", "files"),
   // Agenda en contacten (CalDAV/CardDAV): lezen en verbinden

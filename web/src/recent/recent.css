@@ -45,3 +45,24 @@
   gap: 0.5rem 1rem;
   margin-block: 0.5rem 1rem;
 }
+
+/* Vandaag (BACKLOG punt 46): vier blokken, op een breed scherm twee naast elkaar */
+.today-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem 2rem;
+  margin-block: 1rem;
+}
+
+.today-block ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.today-block li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.25rem;
+}

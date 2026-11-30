@@ -1,0 +1,175 @@
+// /vandaag (BACKLOG punt 46): wat er vandaag is, op één pagina: de afspraken en taken van vandaag
+// (en taken die te laat zijn), de laatste bestanden en nieuwe opmerkingen. Elk blok laadt los;
+// een fout in één blok laat de rest staan. Als je wilt, is dit de eerste pagina na het inloggen
+// (startPage, in deze browser).
+
+import { type JSX, useEffect, useState } from "react";
+import { api } from "../api";
+import { type AgendaEvent, overdue, type Task, tasks } from "../agenda/api";
+import { errorText, fmt, t } from "../i18n";
+import { Link } from "../links";
+import { type Notice, list as notices, noticeText } from "../notify/api";
+import type { RouteProps } from "../router";
+import { parentHref } from "../search/hits";
+import { Thumb } from "../Thumb";
+import { PageTitle } from "../ui/PageTitle";
+import { Spinner } from "../ui/Spinner";
+import { recent, type RecentPage } from "./api";
+import { setStartPage, startPage } from "./start";
+import "./recent.css";
+
+type Loaded<T> = { data: T } | { error: string } | null;
+
+function useLoad<T>(load: () => Promise<T>): Loaded<T> {
+  const [state, setState] = useState<Loaded<T>>(null);
+  useEffect(() => {
+    let live = true;
+    load()
+      .then((data) => live && setState({ data }))
+      .catch((e) => live && setState({ error: errorText(e) }));
+    return () => {
+      live = false;
+    };
+    // één keer bij het openen: load is elke render een nieuwe functie
+  }, []);
+  return state;
+}
+
+/** De grenzen van vandaag in de tijdzone van de browser, als ISO. */
+export function todayRange(now: Date = new Date()): { start: string; end: string } {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+/** Taken voor vandaag: open, met vandaag als datum of te laat. */
+export function todaysTasks(list: readonly Task[], now: Date = new Date()): Task[] {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return list.filter((task) => !task.done && task.due !== null && (task.due.slice(0, 10) <= today || overdue(task, now)));
+}
+
+/** Nieuwe opmerkingen: ongelezen meldingen van de soort comment, de nieuwste eerst. */
+export function newComments(list: readonly Notice[], max = 5): Notice[] {
+  return list.filter((n) => n.kind === "comment" && !n.read).slice(0, max);
+}
+
+function Block<T>({
+  id,
+  title,
+  state,
+  more,
+  children,
+}: {
+  id: string;
+  title: string;
+  state: Loaded<T>;
+  more: { to: string; label: string };
+  children: (data: T) => JSX.Element;
+}): JSX.Element {
+  return (
+    <section aria-labelledby={id} className="today-block">
+      <h2 id={id}>{title}</h2>
+      {state === null && <Spinner />}
+      {state && "error" in state && <p role="alert">{state.error}</p>}
+      {state && "data" in state && children(state.data)}
+      <p>
+        <Link to={more.to}>{more.label}</Link>
+      </p>
+    </section>
+  );
+}
+
+export default function TodayPage(_: RouteProps): JSX.Element {
+  const events = useLoad(() => {
+    const { start, end } = todayRange();
+    return api.request<AgendaEvent[]>("GET", `/api/v1/agenda/events?${new URLSearchParams({ start, end })}`);
+  });
+  const todo = useLoad(() => tasks().then((list) => todaysTasks(list)));
+  const files = useLoad<RecentPage>(() => recent(8));
+  const comments = useLoad(() => notices().then((n) => newComments(n.items)));
+  const [first, setFirst] = useState(() => startPage() === "/vandaag");
+
+  return (
+    <main className="wide recent-page today-page">
+      <PageTitle>{t("recent.start.title")}</PageTitle>
+      <p className="muted">{fmt.date(new Date().toISOString(), "long")}</p>
+      <div className="today-grid">
+        <Block id="today-events" title={t("recent.start.events")} state={events} more={{ to: "/agenda", label: t("recent.start.toAgenda") }}>
+          {(list) =>
+            list.length === 0 ? (
+              <p className="muted">{t("recent.start.noEvents")}</p>
+            ) : (
+              <ul>
+                {list.map((e) => (
+                  <li key={e.id}>
+                    <span className="muted recent-meta">{e.all_day ? t("recent.start.allDay") : fmt.time(e.starts_at)}</span>{" "}
+                    {e.summary || t("recent.start.untitled")}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </Block>
+        <Block id="today-tasks" title={t("recent.start.tasks")} state={todo} more={{ to: "/agenda", label: t("recent.start.toTasks") }}>
+          {(list) =>
+            list.length === 0 ? (
+              <p className="muted">{t("recent.start.noTasks")}</p>
+            ) : (
+              <ul>
+                {list.map((task) => (
+                  <li key={task.id}>
+                    {task.summary}
+                    {overdue(task) && <span className="field-error"> · {t("recent.start.late")}</span>}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </Block>
+        <Block id="today-files" title={t("recent.start.files")} state={files} more={{ to: "/recent", label: t("recent.start.toRecent") }}>
+          {(page) =>
+            page.results.length === 0 ? (
+              <p className="muted">{t("recent.empty")}</p>
+            ) : (
+              <ul>
+                {page.results.map((hit) => (
+                  <li key={hit.node.id}>
+                    <Thumb node={hit.node} />
+                    <Link to={parentHref(hit)} className="recent-name">
+                      {hit.node.name}
+                    </Link>{" "}
+                    <span className="muted recent-meta">{fmt.dateTime(hit.node.modified_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </Block>
+        <Block id="today-comments" title={t("recent.start.comments")} state={comments} more={{ to: "/activiteit", label: t("recent.start.toActivity") }}>
+          {(list) =>
+            list.length === 0 ? (
+              <p className="muted">{t("recent.start.noComments")}</p>
+            ) : (
+              <ul>
+                {list.map((n) => (
+                  <li key={n.id}>{n.link ? <Link to={n.link}>{noticeText(n)}</Link> : noticeText(n)}</li>
+                ))}
+              </ul>
+            )
+          }
+        </Block>
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={first}
+          onChange={(e) => {
+            setFirst(e.target.checked);
+            setStartPage(e.target.checked ? "/vandaag" : null);
+          }}
+        />
+        {t("recent.start.first")}
+      </label>
+    </main>
+  );
+}

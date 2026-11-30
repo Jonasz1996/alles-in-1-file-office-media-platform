@@ -14,6 +14,25 @@ export default {
     remove: "Ster weghalen bij {name}",
     tooMany: "Alleen de eerste 500 staan hier.",
   },
+  // BACKLOG punt 46: de pagina /vandaag
+  start: {
+    title: "Vandaag",
+    events: "Afspraken",
+    noEvents: "Geen afspraken vandaag.",
+    allDay: "hele dag",
+    untitled: "(zonder titel)",
+    toAgenda: "Naar de agenda",
+    tasks: "Taken",
+    noTasks: "Geen taken voor vandaag.",
+    late: "te laat",
+    toTasks: "Alle taken",
+    files: "Laatste bestanden",
+    toRecent: "Alles van Recent",
+    comments: "Nieuwe opmerkingen",
+    noComments: "Geen nieuwe opmerkingen.",
+    toActivity: "Naar Activiteit",
+    first: "Open Vandaag als eerste pagina na het inloggen (in deze browser)",
+  },
   // BACKLOG punt 32: de pagina /activiteit (ook per map: ?map=<id>)
   activity: {
     title: "Activiteit",
