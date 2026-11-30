@@ -19,7 +19,7 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
    van de tegel opvragen in plaats van het volle beeld.
 6. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
    OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
-   gebouwd); eerst een ontwerp in `docs/`.
+   gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
 
 ## Klaar
 
@@ -34,3 +34,4 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 - Android 0.2.6: zoeken in een mediabibliotheek, server `?q=` op de lijst (branch `claude/project-thread-krh9f8-zoeken`)
 - Android 0.2.7: waarschuwing bij inloggen over http naar een publiek adres (branch `claude/project-thread-krh9f8-http`)
 - Runbook: apps in het cluster (ClusterForge) en `apps/CHANGELOG.md` (branch `claude/project-thread-krh9f8-docs`)
+- Ontwerp SSO via Authentik voor de apps: `docs/fase-11/sso-apps.md` (branch `claude/project-thread-krh9f8-sso-ontwerp`)
