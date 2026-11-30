@@ -531,6 +531,28 @@ def test_paginavoorbeelden(context_as, user_factory):
     assert len(pdfium.PdfDocument(dl.value.path())) == 2
 
 
+def test_paginavoorbeelden_in_stukken(context_as, user_factory):
+    """Een lange PDF (30 pagina's): eerst 12 voorbeelden, dan de rest in één tweede vraag
+    (backlog-tools punt 97)."""
+    user = user_factory(name="Tools Stukken")
+    page = context_as(user).new_page()
+    answers: list[tuple[int, int]] = []
+
+    def seen(res):
+        if "/tools/pdf/thumbs" in res.url and res.ok:
+            body = res.json()
+            answers.append((body["start"], len(body["thumbs"])))
+
+    page.on("response", seen)
+    page.goto("/tools/pdf-pages")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "dertig.pdf", "mimeType": "application/pdf", "buffer": _pdf(30, 300)}
+    )
+    expect(page.get_by_role("button", name="Pagina 30 toevoegen aan het bereik")).to_be_visible()
+    expect(page.locator(".tools-thumbs img")).to_have_count(30)
+    assert answers == [(0, 12), (12, 18)]
+
+
 def test_streepjescode(context_as, user_factory):
     """Code 128 staat meteen in beeld; EAN-13 vult het controlecijfer aan en weigert een fout."""
     user = user_factory(name="Tools Streep")

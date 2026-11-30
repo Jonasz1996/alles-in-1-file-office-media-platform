@@ -151,7 +151,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 94 | PDF splitsen per bladwijzer | feature | | |
 | 95 | Foto's: sepia en kleuren omkeren | feature | #186 | klaar: `sepia` en `invert` na zwart-wit in `_adjust()`, de doorzichtigheid blijft; twee vinkjes bij Afbeeldingen omzetten |
 | 96 | Omzetten: eigen voorinstellingen bewaren | UX | | |
-| 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | | |
+| 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | #186 | klaar: `thumbs` kent `start` en `count`; `PageThumbs` vraagt eerst 12 (`FIRST`), dan de rest in één tweede vraag (twee keer uploaden in plaats van vele); e2e `test_paginavoorbeelden_in_stukken` |
 | 98 | docs/tools.md: inhoudsopgave, met test | docs | #186 | klaar: `## Inhoud` bovenaan, `tests/test_docs_tools_toc.py` vergelijkt met de koppen en maakt hem opnieuw (`python -m tests.test_docs_tools_toc`) |
 | 99 | /metrics: de grenzen van de zware tools als gauge | ClusterForge | #186 | klaar: `platform_tools_slots_total` en `platform_tools_slots_per_user` naast `platform_tools_running`; runbook gezondheid |
 | 100 | e2e: animatie en collage opslaan in Bestanden | tests | #186 | klaar: `test_collage_animatie_en_favicon_opslaan_uit_bestanden` (naam, mime en grootte van animatie.gif) |

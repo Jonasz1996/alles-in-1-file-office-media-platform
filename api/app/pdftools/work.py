@@ -1044,7 +1044,9 @@ THUMB_PAGES = 300
 
 def thumbs(sources: list[str], opts: dict) -> dict:
     """Kleine voorbeelden van de pagina's (hooguit THUMB_PAGES), als data-URL's (JPEG), voor het
-    scherm "Pagina's kiezen of herschikken". `height` in pixels (40 tot 200, standaard 120)."""
+    scherm "Pagina's kiezen of herschikken". `height` in pixels (40 tot 200, standaard 120).
+    In stukken (backlog-tools punt 97): `start` (vanaf 0) en `count` (1 tot THUMB_PAGES); het
+    antwoord zegt vanaf welke pagina (`start`)."""
     import base64
     import io
 
@@ -1054,10 +1056,12 @@ def thumbs(sources: list[str], opts: dict) -> dict:
         return {"error": e.code}
     try:
         height = max(40, min(200, int(opts.get("height") or 120)))
+        start = max(0, min(THUMB_PAGES, int(opts.get("start") or 0)))
+        count = max(1, min(THUMB_PAGES, int(opts.get("count") or THUMB_PAGES)))
     except (TypeError, ValueError):
         return {"error": "invalid_input"}
     out = []
-    for i in range(min(len(src), THUMB_PAGES)):
+    for i in range(start, min(len(src), THUMB_PAGES, start + count)):
         page = src[i]
         _w, h = page.get_size()
         img = _render(page, height / max(h, 1))[0].to_pil().convert("RGB")
@@ -1065,7 +1069,7 @@ def thumbs(sources: list[str], opts: dict) -> dict:
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=70)
         out.append("data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode())
-    return {"pages": len(src), "thumbs": out}
+    return {"pages": len(src), "start": start, "thumbs": out}
 
 
 def run(request: dict) -> dict:

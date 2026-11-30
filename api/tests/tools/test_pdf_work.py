@@ -403,6 +403,14 @@ def test_paginavoorbeelden(tmp_path):
     assert work.run({"op": "thumbs", "sources": [str(src)], "opts": {"height": "x"}}) == {
         "error": "invalid_input"
     }
+    # In stukken: vanaf de tweede pagina, één stuk
+    opts = {"height": 80, "start": 1, "count": 1}
+    part = work.run({"op": "thumbs", "sources": [str(src)], "opts": opts})
+    assert part == {"pages": 2, "start": 1, "thumbs": answer["thumbs"][1:]}
+    first = work.run({"op": "thumbs", "sources": [str(src)], "opts": {"height": 80, "count": 1}})
+    assert first["start"] == 0 and first["thumbs"] == answer["thumbs"][:1]
+    past = work.run({"op": "thumbs", "sources": [str(src)], "opts": {"start": 5}})
+    assert past["thumbs"] == [] and past["pages"] == 2
 
 
 def test_pixelgrens_bij_tekenen(tmp_path, monkeypatch):

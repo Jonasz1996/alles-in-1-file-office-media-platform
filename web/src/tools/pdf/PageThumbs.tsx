@@ -24,6 +24,9 @@ export function nextTurn(turns: Record<number, number>, n: number): Record<numbe
  * van tool wisselt (kiezen, weghalen, draaien) vraagt ze niet opnieuw. Hooguit CACHE_SIZE
  * bestanden; het oudst gebruikte valt eruit. */
 const CACHE_SIZE = 4;
+/** Zoveel voorbeelden komen eerst (backlog-tools punt 97) */
+export const FIRST = 12;
+
 const cache = new Map<string, { thumbs: string[]; pages: number }>();
 
 export function cacheGet(key: string): { thumbs: string[]; pages: number } | undefined {
@@ -99,26 +102,35 @@ export function PageThumbs({
       return;
     }
     let live = true;
-    const form = new FormData();
-    if (source.file) form.append("files", source.file);
-    if (source.id) form.append("ids", source.id);
-    form.append("opts", JSON.stringify({ height: 120, password: password || undefined }));
-    // Het aantal pagina's wordt tegelijk gevraagd: bij 429 (één zware tool per gebruiker) even wachten
-    (async () => {
+    // Eerst de eerste FIRST pagina's (snel iets te zien), dan de rest in één tweede vraag
+    async function part(start: number, count?: number): Promise<{ pages: number; thumbs: string[] } | null> {
+      const form = new FormData();
+      if (source?.file) form.append("files", source.file);
+      if (source?.id) form.append("ids", source.id);
+      form.append("opts", JSON.stringify({ height: 120, password: password || undefined, start, count }));
+      // Bij 429 (één zware tool per gebruiker) even wachten
       for (let attempt = 0; attempt < 5 && live; attempt++) {
         const r = await api.rawRequest("/api/v1/tools/pdf/thumbs", { method: "POST", body: form }).catch(() => null);
         if (r?.status === 429) {
           await new Promise((done) => window.setTimeout(done, 700));
           continue;
         }
-        const b = r?.ok ? ((await r.json()) as { pages: number; thumbs: string[] }) : null;
-        if (b) cachePut(cacheKey, { thumbs: b.thumbs, pages: b.pages });
-        if (live && b) {
-          setThumbs(b.thumbs);
-          setPages(b.pages);
-        }
-        return;
+        return r?.ok ? ((await r.json()) as { pages: number; thumbs: string[] }) : null;
       }
+      return null;
+    }
+    (async () => {
+      const first = await part(0, FIRST);
+      if (!live || !first) return;
+      setThumbs(first.thumbs);
+      setPages(first.pages);
+      let all = first.thumbs;
+      if (first.pages > all.length && all.length === FIRST) {
+        const rest = await part(FIRST);
+        if (rest) all = [...all, ...rest.thumbs];
+        if (live) setThumbs(all);
+      }
+      cachePut(cacheKey, { thumbs: all, pages: first.pages });
     })();
     return () => {
       live = false;

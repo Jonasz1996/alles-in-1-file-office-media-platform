@@ -66,7 +66,7 @@ PDF_CASES = {
     "pages": ["spec", "password"],
     "add_blank": ["spec", "count"],
     "merge": ["interleave", "reverse", "password"],
-    "thumbs": ["height", "password"],
+    "thumbs": ["height", "password", "start", "count"],
 }
 
 
