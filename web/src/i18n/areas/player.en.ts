@@ -30,6 +30,10 @@ const en: Translation<typeof nl> = {
     active: "running on this device",
     unavailable: "not possible on this device",
   },
+  cast: {
+    label: "Cast to TV",
+    connected: "Playing on the TV (tap to stop or switch)",
+  },
   sleep: {
     label: "Sleep timer",
     off: "Off",
