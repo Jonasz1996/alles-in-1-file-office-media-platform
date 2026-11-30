@@ -13,6 +13,7 @@ import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
+import org.platform.app.media.timeLabel
 import org.platform.app.media.creditsStarted
 import org.platform.app.media.defaultQuality
 import org.platform.app.media.doubleTapTarget
@@ -190,5 +191,12 @@ class PureTest {
         assertFalse(creditsStarted(null, 59_000, 60_000))
         // De laatste 2 s: dat doet het einde
         assertFalse(creditsStarted(50_000, 58_500, 60_000))
+    }
+
+    @Test
+    fun tijdLabel() {
+        assertEquals("4:05", timeLabel(245_000))
+        assertEquals("1:02:03", timeLabel(3_723_000))
+        assertEquals("0:00", timeLabel(-5))
     }
 }

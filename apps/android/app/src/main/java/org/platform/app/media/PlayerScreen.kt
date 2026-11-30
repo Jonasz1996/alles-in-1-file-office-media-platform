@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,6 +74,7 @@ import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.AudioTrack
 import org.platform.app.api.Card
+import org.platform.app.api.Chapter
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
@@ -150,6 +152,15 @@ fun creditsStarted(creditsMs: Long?, position: Long, duration: Long): Boolean {
     return duration <= 0 || position < duration - 2_000
 }
 
+/** Het hoofdstuk waarin `position` valt (het laatste dat begonnen is), of -1. */
+fun chapterAt(chapters: List<Chapter>, position: Long): Int = chapters.indexOfLast { it.start_ms <= position }
+
+/** 1:02:03 of 4:05. */
+fun timeLabel(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
 /** Seconden aftellen voor de volgende aflevering start. */
 const val NEXT_SECONDS = 10
 
@@ -214,6 +225,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     var error by remember(node) { mutableStateOf<Throwable?>(null) }
     var showSkip by remember { mutableStateOf(false) }
     var showTracks by remember { mutableStateOf(false) }
+    var showChapters by remember { mutableStateOf(false) }
     // Wat er nu gekozen is: audio (index in het bestand), ingebrande ondertitel, losse ondertitel
     var audio by remember { mutableStateOf<Int?>(null) }
     var burned by remember { mutableStateOf<String?>(null) }
@@ -610,6 +622,11 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                 )
             }
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (session()?.chapters.orEmpty().size > 1) {
+                    IconButton(onClick = { showChapters = true }) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.chapters_title), tint = Color.White)
+                    }
+                }
                 if (play != null || castPlay != null) {
                     IconButton(onClick = { showTracks = true }) {
                         Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.tracks_title), tint = Color.White)
@@ -648,6 +665,12 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     }
 
     val p = session()
+    if (showChapters && p != null) {
+        ChaptersDialog(p.chapters, active().currentPosition, onClose = { showChapters = false }) { c ->
+            showChapters = false
+            active().seekTo(c.start_ms)
+        }
+    }
     if (showTracks && p != null) {
         TracksDialog(
             audioTracks = p.tracks.audio,
@@ -716,6 +739,34 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
             },
         )
     }
+}
+
+/** De hoofdstukken (0.2.22): tik om ernaartoe te gaan; het huidige is gemarkeerd. */
+@Composable
+private fun ChaptersDialog(chapters: List<Chapter>, position: Long, onClose: () -> Unit, onPick: (Chapter) -> Unit) {
+    val now = chapterAt(chapters, position)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.chapters_title)) },
+        text = {
+            LazyColumn {
+                items(chapters.size) { i ->
+                    val c = chapters[i]
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                c.title ?: stringResource(R.string.chapter_n, i + 1),
+                                color = if (i == now) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
+                        supportingContent = { Text(timeLabel(c.start_ms)) },
+                        modifier = Modifier.clickable { onPick(c) },
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @Composable

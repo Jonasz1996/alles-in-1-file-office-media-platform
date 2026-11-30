@@ -149,6 +149,10 @@ data class PlayIn(
     val quality: JsonPrimitive? = null,
 )
 
+/** Een hoofdstuk van de film (0.2.22). */
+@Serializable
+data class Chapter(val start_ms: Long, val end_ms: Long = 0, val title: String? = null)
+
 /** De kwaliteit van een sessie: de huidige en wat je kunt kiezen ("auto", "source", 1080, …). */
 @Serializable
 data class QualityInfo(val current: JsonPrimitive, val options: List<JsonPrimitive> = emptyList())
@@ -191,6 +195,7 @@ data class PlayOut(
     val credits_ms: Long? = null,
     val tracks: PlayTracks = PlayTracks(),
     val quality: QualityInfo? = null,
+    val chapters: List<Chapter> = emptyList(),
     val started_at: String,
 )
 

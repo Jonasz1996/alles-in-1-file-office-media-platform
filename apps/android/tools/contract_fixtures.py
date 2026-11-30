@@ -42,16 +42,26 @@ data = {
                     "item_count": 3,
                 }
             ],
-            "continue": [card(10, progress={"position_ms": 60000, "duration_ms": 6000000})],
+            "continue": [
+                card(10, progress={"position_ms": 60000, "duration_ms": 6000000})
+            ],
             "next_up": [ep(11, 1, 2)],
             "recent": [card(12, year=2024)],
             "released": [],
             "library_rows": [
-                {"library_id": U(1), "name": "Films", "kind": "movies", "cards": [card(13)]}
+                {
+                    "library_id": U(1),
+                    "name": "Films",
+                    "kind": "movies",
+                    "cards": [card(13)],
+                }
             ],
         },
     ),
-    "card_page": (CardPage, {"items": [card(20), card(21, watched=True)], "next": "abc"}),
+    "card_page": (
+        CardPage,
+        {"items": [card(20), card(21, watched=True)], "next": "abc"},
+    ),
     "show_detail": (
         ShowDetail,
         {
@@ -74,18 +84,32 @@ data = {
             "start_ms": 60000,
             "tracks": {
                 "audio": [
-                    {"index": 1, "lang": "nld", "codec": "aac", "channels": 2, "default": True}
+                    {
+                        "index": 1,
+                        "lang": "nld",
+                        "codec": "aac",
+                        "channels": 2,
+                        "default": True,
+                    }
                 ],
                 "subtitles": [
                     {"id": "e3", "lang": "nld", "label": "Nederlands", "default": True},
                     {"id": "x1", "label": "PGS", "state": "burn"},
                 ],
             },
+            "chapters": [
+                {"start_ms": 0, "end_ms": 600000, "title": "Begin"},
+                {"start_ms": 600000, "end_ms": 6000000},
+            ],
             "intro_ms": [5000, 65000],
             "credits_ms": 5800000,
             "quality": {"current": "auto", "options": ["auto", 1080]},
-            "started_at": datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc).isoformat(),
-            "expires_at": datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc).isoformat(),
+            "started_at": datetime(
+                2026, 11, 30, 12, 0, tzinfo=timezone.utc
+            ).isoformat(),
+            "expires_at": datetime(
+                2026, 11, 30, 18, 0, tzinfo=timezone.utc
+            ).isoformat(),
         },
     ),
     "album_detail": (
@@ -117,5 +141,7 @@ data = {
 for name, (model, raw) in data.items():
     obj = model.model_validate(raw)
     with open(f"{out}/{name}.json", "w") as f:
-        f.write(json.dumps(obj.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n")
+        f.write(
+            json.dumps(obj.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n"
+        )
     print(name, "ok")

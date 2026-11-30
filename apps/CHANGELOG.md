@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.22** — Speler: hoofdstukken van een film in een lijst (knop rechtsboven), tik om te
+  springen.
 - **0.2.21** — Series: het aftellen naar de volgende aflevering begint al bij de aftiteling;
   Annuleren laat je de aftiteling verder kijken.
 - **0.2.20** — Kwaliteit kiezen in de speler (automatisch, origineel, 1080p, 720p, 480p, wat

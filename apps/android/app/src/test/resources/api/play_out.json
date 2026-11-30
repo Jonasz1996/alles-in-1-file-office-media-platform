@@ -46,7 +46,18 @@
       }
     ]
   },
-  "chapters": [],
+  "chapters": [
+    {
+      "start_ms": 0,
+      "end_ms": 600000,
+      "title": "Begin"
+    },
+    {
+      "start_ms": 600000,
+      "end_ms": 6000000,
+      "title": null
+    }
+  ],
   "credits_ms": 5800000,
   "intro_ms": [
     5000,

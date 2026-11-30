@@ -84,6 +84,8 @@
     <string name="quality_auto">Automatisch</string>
     <string name="quality_source">Origineel</string>
     <string name="quality_mobile">Op mobiele data hooguit 720p</string>
+    <string name="chapters_title">Hoofdstukken</string>
+    <string name="chapter_n">Hoofdstuk %d</string>
     <string name="tracks_pending">nog bezig</string>
     <string name="tracks_failed">mislukt</string>
     <string name="close">Sluiten</string>

@@ -37,6 +37,7 @@ installeer het installatiebestand uit de release `clients`.
 | 28 | testlijst | — | dit bestand |
 | 29 | kwaliteit | Android 0.2.20 | kwaliteit kiezen, 720p op mobiele data |
 | 30 | aftiteling | Android 0.2.21 | aftellen vanaf de aftiteling |
+| 31 | hoofdstukken | Android 0.2.22 | hoofdstukken in de speler |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -137,3 +138,7 @@ plek, scherpte lager. (3) Wifi uit, mobiele data: een nieuwe film start in 720p.
 **30. aftiteling.** (1) Aflevering met gedetecteerde aftiteling, naar vlak voor de aftiteling
 spoelen. (2) Bij het begin van de aftiteling: "Volgende aflevering … over 10 s". (3) Annuleren:
 de aftiteling speelt verder, geen nieuw aftellen tot het einde. (4) Niets doen: de volgende start.
+
+**31. hoofdstukken.** (1) Film met hoofdstukken (bv. een Blu-ray-rip). (2) Lijst-knop rechtsboven:
+de hoofdstukken met hun begintijd, het huidige in kleur. (3) Tik: de film springt erheen. (4) Film
+zonder hoofdstukken: geen knop.
