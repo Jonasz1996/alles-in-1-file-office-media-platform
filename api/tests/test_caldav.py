@@ -149,3 +149,48 @@ async def test_agenda_maken_en_contact(client, admin):
     assert (await client.put(url, content=EVENT, headers=h)).status_code == 415
     r = await client.request("PROPFIND", f"{BOOK}contacten/", headers={**h, "Depth": "1"})
     assert url in hrefs(r.text)
+
+
+async def test_lezen_in_de_web_app(client, admin):
+    headers, _ = admin
+    h = await app_password(client, headers)
+    home = f"{CAL}persoonlijk/"
+    allday = (
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:kerst\r\nSUMMARY:Kerst\r\n"
+        "DTSTART;VALUE=DATE:20261225\r\nRRULE:FREQ=YEARLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    )
+    assert (await client.put(home + "a.ics", content=EVENT, headers=h)).status_code == 201
+    assert (await client.put(home + "k.ics", content=allday, headers=h)).status_code == 201
+    card = CARD.replace(
+        "END:VCARD", "item1.EMAIL;TYPE=home:ines@voorbeeld.nl\r\nTEL:+32 470\r\nEND:VCARD"
+    )
+    assert (await client.put(f"{BOOK}contacten/i.vcf", content=card, headers=h)).status_code == 201
+
+    r = await client.get("/api/v1/agenda", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["calendars"][0]["items"] == 2 and body["addressbooks"][0]["items"] == 1
+    assert body["caldav"] == CAL and body["login"] == ME
+
+    r = await client.get(
+        "/api/v1/agenda/events",
+        params={"start": "2026-12-01T00:00:00Z", "end": "2027-01-01T00:00:00Z"},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    first, xmas = r.json()
+    assert first["summary"] == "Tandarts, controle" and not first["all_day"]
+    assert xmas["all_day"] and xmas["repeats"]
+    r = await client.get(
+        "/api/v1/agenda/events",
+        params={"start": "2026-01-01T00:00:00Z", "end": "2027-01-01T00:00:00Z"},
+        headers=headers,
+    )
+    assert r.status_code == 422
+
+    [c] = (
+        await client.get("/api/v1/agenda/contacts", params={"q": "ines"}, headers=headers)
+    ).json()
+    assert c["name"] == "Ines Peeters" and c["emails"] == ["ines@voorbeeld.nl"]
+    assert c["phones"] == ["+32 470"]
+    assert (await client.get("/api/v1/agenda/contacts?q=zz", headers=headers)).json() == []

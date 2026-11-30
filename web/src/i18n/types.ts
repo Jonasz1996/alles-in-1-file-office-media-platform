@@ -4,6 +4,7 @@
 import type about from "./areas/about.nl";
 import type account from "./areas/account.nl";
 import type admin from "./areas/admin.nl";
+import type agenda from "./areas/agenda.nl";
 import type auth from "./areas/auth.nl";
 import type beeld from "./areas/beeld.nl";
 import type browser from "./areas/browser.nl";
@@ -70,7 +71,9 @@ export type Area =
   // Live tv (IPTV): de pagina /live
   | "live"
   // Sport: de Strava-vervanger (sport/)
-  | "sport";
+  | "sport"
+  // Agenda en contacten (agenda/, CalDAV en CardDAV)
+  | "agenda";
 
 /** Meervoudsvormen (Intl.PluralRules); "other" is altijd nodig. Een object met de sleutel
  * "other" is daarom altijd een meervoud, nooit een groep sleutels. */
@@ -137,6 +140,7 @@ export interface Dictionaries {
   about: typeof about;
   live: typeof live;
   sport: typeof sport;
+  agenda: typeof agenda;
 }
 
 /** "browser.title", "common.close", "shell.nav.files": gebied, dan het pad in het woordenboek. */

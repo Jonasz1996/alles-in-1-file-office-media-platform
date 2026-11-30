@@ -37,8 +37,12 @@ klaar. Apps kunnen er meer maken (MKCALENDAR/MKCOL), hernoemen en een kleur geve
 - Haalt begin, einde en titel uit elk item voor een latere agendaweergave in de
   web-app. Herhalingen (RRULE) worden niet uitgerekend: de app doet dat zelf.
 
+In de web-app staat alles op **/agenda** (accountmenu → Agenda en contacten): je
+afspraken per maand, je contacten met zoeken, en een tabblad Verbinden met de adressen
+om te kopiëren. Alleen lezen: toevoegen en wijzigen doe je in de app.
+
 Niet (nog): agenda's delen met anderen, uitnodigingen per e-mail (scheduling),
-vrij/bezet-opvragen, en een agenda- of contactenpagina in de web-app.
+vrij/bezet-opvragen, en afspraken maken in de web-app.
 
 ## Opslag en back-up
 

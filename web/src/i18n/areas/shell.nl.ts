@@ -30,6 +30,7 @@ export default {
   account: {
     menu: "Accountmenu van {name}",
     account: "Account",
+    agenda: "Agenda en contacten",
     theme: "Thema",
     language: "Taal",
     shortcuts: "Sneltoetsen",
