@@ -13,6 +13,7 @@ import org.platform.app.api.ShowSeason
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
+import org.platform.app.live.clockOf
 import org.platform.app.media.audioLabel
 import org.platform.app.media.posterState
 import org.platform.app.media.timeLabel
@@ -216,5 +217,13 @@ class PureTest {
         assertEquals(true to 100, posterState(Card(node_id = "a", title = "x", kind = "movie", watched = true)))
         assertEquals(false to 25, posterState(Card(node_id = "a", title = "x", kind = "movie", progress = CardProgress(250, 1000))))
         assertNull(posterState(Card(node_id = "a", title = "x", kind = "movie")))
+    }
+
+    @Test
+    fun uurVanDeGids() {
+        val brussel = java.time.ZoneId.of("Europe/Brussels")
+        assertEquals("21:30", clockOf("2026-11-30T20:30:00Z", brussel))
+        assertEquals("21:30", clockOf("2026-11-30T20:30:00+00:00", brussel))
+        assertNull(clockOf("geen tijd", brussel))
     }
 }

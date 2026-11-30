@@ -5,6 +5,7 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.25** — Live tv: onder elke zender ook wat straks komt, met het uur.
 - **0.2.24** — Toegankelijkheid: TalkBack leest bij een poster of je hem zag of hoever je
   bent, en biedt "Downloaden voor offline" als actie; de afspeelknop van de muziekbalk heeft een naam.
 - **0.2.23** — Offline: een heel seizoen in één keer downloaden (wat je nog niet zag).

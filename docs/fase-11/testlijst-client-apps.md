@@ -42,6 +42,7 @@ installeer het installatiebestand uit de release `clients`.
 | 33 | toegankelijk | Android 0.2.24 | TalkBack voor posters en muziekbalk |
 | 34 | tooltip | desktop 0.2.3 | tooltip met de laatste synchronisatie |
 | 35 | desktoptests | — | contracttests desktop ↔ server |
+| 36 | tvgids | Android 0.2.25 | live tv: nu en straks |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -160,3 +161,6 @@ poster: "titel, 40% gekeken". (3) Acties (veeg omhoog-rechts): "Downloaden voor 
 tooltip toont de fout.
 
 **35. desktoptests.** Niets in de app: `cargo test` (desktop) en pytest `test_app_contract.py` groen.
+
+**36. tvgids.** (1) Live tv openen. (2) Onder elke zender met gids: het huidige programma en
+een tweede regel "21:30 · volgende titel" (uur in de tijd van de telefoon).
