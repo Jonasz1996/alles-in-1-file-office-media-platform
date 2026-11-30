@@ -91,7 +91,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 54 | `/metrics`: hoe lang tools duren (`platform_tools_seconds{kind}`), naast het aantal | performance | #136 | klaar: histogram per soort (0,5 s tot 600 s), in `ToolSlots.hold`; runbook gezondheid bijgewerkt |
 | 55 | Bestanden: "Collage…" bij meerdere afbeeldingen en "Favicon-pakket…" bij één | UX | #137 | klaar: twee acties in de groep Omzetten |
 | 56 | Collage en favicon: ook "Opslaan in Bestanden" naast het origineel | feature | #?? | klaar: `save` op beide routes (alleen met bestanden uit Bestanden), knop in beide tools |
-| 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | | |
+| 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | #?? | klaar: `lib/svgpng.ts` (canvas in de browser), met e2e |
 | 58 | Collage: volgorde wijzigen en een afbeelding weghalen | UX | | |
 | 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | | |
 | 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | | |

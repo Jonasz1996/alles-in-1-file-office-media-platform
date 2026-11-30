@@ -387,3 +387,6 @@ en vakken mogen samen; één van beide is genoeg.
 Uit Bestanden gekozen (`?ids=`) kunnen collage en favicon-pakket ook **Opslaan in Bestanden**:
 het resultaat komt naast het (eerste) origineel, als `collage.jpg` of `<naam> favicon.zip`
 (backlog-tools punt 56).
+
+QR-code en streepjescode kun je ook als **PNG** downloaden (backlog-tools punt 57): de browser
+tekent de SVG op een canvas, vier keer zo groot (QR twee keer), zonder vervaging.

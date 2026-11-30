@@ -4,6 +4,7 @@ import { type JSX, useMemo, useState } from "react";
 import { t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { BarcodeError, code128, ean13, toSvg } from "../lib/barcode";
+import { svgToPng } from "../lib/svgpng";
 import { Check, CopyButton, downloadBlob, NumberInput, Pick, Row, TextBox } from "../parts";
 
 type Kind = "code128" | "ean13";
@@ -53,6 +54,9 @@ export function Barcode(): JSX.Element {
           <Row>
             <Button icon="download" onClick={() => downloadBlob(new Blob([r.svg], { type: "image/svg+xml" }), `${kind}.svg`)}>
               {t("tools.download")}
+            </Button>
+            <Button icon="download" onClick={() => void svgToPng(r.svg, 4).then((png) => downloadBlob(png, `${kind}.png`))}>
+              {t("tools.qr.png")}
             </Button>
             <CopyButton text={r.svg} label={t("tools.barcode.copySvg")} />
           </Row>

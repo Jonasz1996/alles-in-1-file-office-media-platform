@@ -731,6 +731,7 @@ export default {
     eccM: "Midden (15%)",
     eccQ: "Hoog (25%)",
     eccH: "Hoogst (30%)",
+    png: "PNG downloaden",
     make: "Maken",
     alt: "QR-code",
   },

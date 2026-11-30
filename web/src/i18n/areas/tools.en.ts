@@ -732,6 +732,7 @@ const en: Translation<typeof nl> = {
     eccM: "Medium (15%)",
     eccQ: "High (25%)",
     eccH: "Highest (30%)",
+    png: "Download PNG",
     make: "Create",
     alt: "QR code",
   },

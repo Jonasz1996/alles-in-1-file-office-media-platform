@@ -283,6 +283,22 @@ def test_weglakken_met_vak(context_as, user_factory):
     assert img.getpixel((int(w * 0.8), int(h * 0.8))) > 225
 
 
+def test_streepjescode_als_png(context_as, user_factory):
+    """De streepjescode als PNG: vier keer de maat van de SVG, wit met zwarte strepen."""
+    from PIL import Image
+
+    user = user_factory(name="Tools Png")
+    page = context_as(user).new_page()
+    page.goto("/tools/barcode")
+    expect(page.get_by_role("img", name="Streepjescode")).to_be_visible()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="PNG downloaden").click()
+    assert dl.value.suggested_filename == "code128.png"
+    img = Image.open(dl.value.path()).convert("L")
+    assert img.width > 800 and img.getpixel((5, 5)) == 255
+    assert min(img.getpixel((x, img.height // 3)) for x in range(img.width)) == 0
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
