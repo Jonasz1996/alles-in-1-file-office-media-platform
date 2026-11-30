@@ -115,6 +115,8 @@ class ToolSlots:
         self.seconds: dict[str, tuple[list[int], float, int]] = {}
         # (soort, foutcode) -> aantal; de soort komt uit hold(), via een contextvar
         self.failed: dict[tuple[str, str], int] = {}
+        # PDF-bewerking -> (som in seconden, aantal), voor de duur per bewerking (punt 107)
+        self.op_seconds: dict[str, tuple[float, int]] = {}
 
     def fail(self, code: str) -> None:
         """Een mislukte bewerking tellen bij de soort van de hold() waarin ze liep."""
@@ -140,7 +142,9 @@ class ToolSlots:
             raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
 
     @asynccontextmanager
-    async def hold(self, user_id: uuid.UUID, kind: str = "other") -> AsyncIterator[None]:
+    async def hold(
+        self, user_id: uuid.UUID, kind: str = "other", op: str | None = None
+    ) -> AsyncIterator[None]:
         self.check(user_id, kind)
         self.users[user_id] = self.users.get(user_id, 0) + 1
         self.runs[kind] = self.runs.get(kind, 0) + 1
@@ -150,7 +154,11 @@ class ToolSlots:
             yield
         finally:
             _KIND.reset(token)
-            self.observe(kind, time.monotonic() - started)
+            took = time.monotonic() - started
+            self.observe(kind, took)
+            if op:
+                total, n = self.op_seconds.get(op, (0.0, 0))
+                self.op_seconds[op] = (total + took, n + 1)
             left = self.users[user_id] - 1
             if left:
                 self.users[user_id] = left
@@ -466,7 +474,7 @@ async def pdf_tool(
         await session.commit()  # niets openhouden tijdens het rekenen
 
         SLOTS.check(user.id, "pdf")
-        async with SLOTS.hold(user.id, "pdf"):
+        async with SLOTS.hold(user.id, "pdf", op):
             out_dir = work / "out"
             out_dir.mkdir()
             if op == "ocr":

@@ -69,7 +69,7 @@ async def test_metrics_van_de_zware_tools(client, settings, monkeypatch):
     slots = pdf_tools.ToolSlots(total=3, per_user=1)
     monkeypatch.setattr(pdf_tools, "SLOTS", slots)
     eva = uuid.uuid4()
-    async with slots.hold(eva, "pdf"):
+    async with slots.hold(eva, "pdf", "merge"):
         with pytest.raises(HTTPException):
             slots.check(eva)
         with pytest.raises(HTTPException):
@@ -78,6 +78,11 @@ async def test_metrics_van_de_zware_tools(client, settings, monkeypatch):
     assert "platform_tools_running 1" in r.text
     assert "platform_tools_slots_total 3" in r.text
     assert "platform_tools_slots_per_user 1" in r.text
+    # De duur per PDF-bewerking komt pas na het einde van de bewerking
+    assert "platform_tools_pdf_op_seconds_count" not in r.text
+    r = await client.get("/metrics", headers=TOKEN)
+    assert 'platform_tools_pdf_op_seconds_count{op="merge"} 1' in r.text
+    assert 'platform_tools_pdf_op_seconds_sum{op="merge"}' in r.text
     assert 'platform_tools_runs_total{kind="pdf"} 1' in r.text
     assert "platform_tools_refused_total 2" in r.text
     assert 'platform_tools_refused_by_kind_total{kind="pdf"} 1' in r.text
