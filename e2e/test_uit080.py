@@ -492,15 +492,23 @@ LOGBLOK = '  - region "Beveiligingslog":'
 LOGROUTE = "GET /api/v#/admin/security/events"
 
 
+# Zo ook de openbare links (BACKLOG punt 22): de rijen hangen af van wat de wandeling deelt en
+# wanneer (api/tests/test_admin_links.py en web/src/admin/links.test.ts testen ze)
+LINKBLOK = '  - region "Openbare links":'
+LINKROUTE = "GET /api/v#/admin/links"
+
+
 def zonder_log(boom: list[str]) -> list[str]:
-    if LOGBLOK not in boom:
-        return boom
-    i = boom.index(LOGBLOK)
-    insprong = len(LOGBLOK) - len(LOGBLOK.lstrip())
-    j = i + 1
-    while j < len(boom) and len(boom[j]) - len(boom[j].lstrip()) > insprong:
-        j += 1
-    return boom[:i] + boom[j:]
+    for blok in (LOGBLOK, LINKBLOK):
+        if blok not in boom:
+            continue
+        i = boom.index(blok)
+        insprong = len(blok) - len(blok.lstrip())
+        j = i + 1
+        while j < len(boom) and len(boom[j]) - len(boom[j].lstrip()) > insprong:
+            j += 1
+        boom = boom[:i] + boom[j:]
+    return boom
 
 
 # Meldingen (BACKLOG punt 7): het belletje staat in de balk tussen het zoekveld en het
@@ -624,7 +632,9 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for pagina in nu.values():
         pagina["boom"] = zonder_passkeys(zonder_log(pagina["boom"]))
-        pagina["api"] = [r for r in pagina["api"] if r not in (LOGROUTE, MELDINGEN, PASSKEYROUTE)]
+        pagina["api"] = [
+            r for r in pagina["api"] if r not in (LOGROUTE, LINKROUTE, MELDINGEN, PASSKEYROUTE)
+        ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen
     assert {r: s for r, s in antwoorden.items() if r in set().union(*erbij.values())} == {
