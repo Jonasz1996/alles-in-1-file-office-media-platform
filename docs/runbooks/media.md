@@ -107,6 +107,8 @@ Nooit `dc exec media sh` of `bash`. Meestal is het ook niet nodig: `dc logs medi
 
 ## Een video speelt niet op één toestel (afspeeldiagnose)
 
+Achtergrond (hoe de server direct, remux of transcode kiest): [docs/media/afspelen.md](../media/afspelen.md).
+
 Speelt een film op de desktop wel en op een ander toestel niet (Chrome op Android, een tv), dan:
 
 1. Open de film op dat toestel en tik op de **i-knop** in de speler. Mislukt het afspelen, dan
