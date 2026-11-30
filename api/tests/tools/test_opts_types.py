@@ -112,7 +112,7 @@ async def test_favicon_collage_en_animatie(client, admin):
             await _check(r, f"{r.request.url.path} {key}={value!r}")
     for path, keys in (
         ("collage", ["layout", "size", "gap", "cols", "background", "format", "order"]),
-        ("animate", ["size", "delay", "loop", "background", "format", "order"]),
+        ("animate", ["size", "delay", "loop", "background", "format", "order", "direction"]),
     ):
         for key, value in ((k, v) for k in keys for v in WEIRD):
             r = await client.post(

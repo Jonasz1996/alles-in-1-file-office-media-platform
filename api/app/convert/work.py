@@ -771,6 +771,9 @@ def animate(
     if not isinstance(loop, bool):
         raise ValueError("loop")
     background = _hex_color(opts.get("background"), "#ffffff")
+    direction = opts.get("direction") or "forward"
+    if direction not in ("forward", "reverse", "bounce"):
+        raise ValueError("direction")
 
     frames: list = []
     for source in sources:
@@ -795,6 +798,11 @@ def animate(
         sheet.alpha_composite(f, ((width - f.width) // 2, (height - f.height) // 2))
         sheets.append(sheet.convert("RGB"))
         frames[i] = None  # het RGBA-beeld is niet meer nodig
+    # Achteruit, of heen en terug (boomerang): de eerste en de laatste niet dubbel
+    if direction == "reverse":
+        sheets.reverse()
+    elif direction == "bounce":
+        sheets += sheets[-2:0:-1]
     path = out / f"animatie.{fmt}"
     params: dict = {"save_all": True, "append_images": sheets[1:], "duration": delay}
     if loop:

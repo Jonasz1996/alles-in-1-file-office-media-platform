@@ -20,6 +20,7 @@ export function Animation(): JSX.Element {
   const [size, setSize] = useState(480);
   const [delay, setDelay] = useState(500);
   const [loop, setLoop] = useState(true);
+  const [direction, setDirection] = useState<"forward" | "reverse" | "bounce">("forward");
   const [background, setBackground] = useState("#ffffff");
   const [format, setFormat] = useState<"gif" | "webp">("gif");
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
@@ -41,7 +42,7 @@ export function Animation(): JSX.Element {
     const parts = collageParts(items);
     for (const f of parts.files) form.append("files", f);
     form.append("ids", parts.ids.join(","));
-    form.append("opts", JSON.stringify({ size, delay, loop, background, format, order: parts.order }));
+    form.append("opts", JSON.stringify({ size, delay, loop, background, format, direction, order: parts.order }));
     form.append("save", save ? "true" : "false");
     try {
       const res = await api.rawRequest("/api/v1/tools/convert/animate", { method: "POST", body: form });
@@ -70,6 +71,16 @@ export function Animation(): JSX.Element {
           <input id={loopId} type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
           <label htmlFor={loopId}>{t("tools.animation.loop")}</label>
         </div>
+        <Pick
+          label={t("tools.animation.direction")}
+          value={direction}
+          options={[
+            ["forward", t("tools.animation.forward")],
+            ["reverse", t("tools.animation.reverse")],
+            ["bounce", t("tools.animation.bounce")],
+          ]}
+          onChange={setDirection}
+        />
       </Row>
       <Row>
         <div className="tools-box">

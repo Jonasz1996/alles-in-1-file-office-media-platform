@@ -61,6 +61,10 @@ export default {
     oneOnly: "Vrij bijsnijden kan bij één afbeelding tegelijk. Kies een verhouding voor meerdere.",
   },
   animation: {
+    direction: "Volgorde afspelen",
+    forward: "Vooruit",
+    reverse: "Achteruit",
+    bounce: "Heen en terug",
     order: "Volgorde in de animatie",
     delay: "Tijd per beeld (ms)",
     size: "Grootte (px)",

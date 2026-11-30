@@ -690,3 +690,29 @@ def test_herhaald_watermerk_grens():
     font = ImageFont.load_default(8)
     layer = work._tile("x", font, 1, 255, (5000, 10), (0, 0, 4, 6))
     assert layer.size == (5000, 10)
+
+
+def test_animatie_achteruit_en_heen_en_terug(tmp_path):
+    """direction: reverse draait de volgorde om, bounce gaat heen en terug (1 2 3 2), punt 106."""
+    colors = [(255, 0, 0), (0, 255, 0), (0, 0, 255)]
+    paths = []
+    for n, color in enumerate(colors):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", (60, 60), color).save(p)
+        paths.append(p)
+
+    def order(direction):
+        path, _ = work.animate(paths, tmp_path, {"size": 60, "direction": direction})
+        img = Image.open(path)
+        out = []
+        for i in range(img.n_frames):
+            img.seek(i)
+            r, g, b = img.convert("RGB").getpixel((30, 30))
+            out.append(max(range(3), key=lambda k: (r, g, b)[k]))
+        return out
+
+    assert order("forward") == [0, 1, 2]
+    assert order("reverse") == [2, 1, 0]
+    assert order("bounce") == [0, 1, 2, 1]
+    with pytest.raises(ValueError):
+        work.animate(paths, tmp_path, {"direction": "zijwaarts"})

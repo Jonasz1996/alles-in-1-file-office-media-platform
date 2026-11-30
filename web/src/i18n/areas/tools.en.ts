@@ -62,6 +62,10 @@ const en: Translation<typeof nl> = {
     oneOnly: "Free cropping works on one image at a time. Pick a ratio for several.",
   },
   animation: {
+    direction: "Play order",
+    forward: "Forward",
+    reverse: "Backward",
+    bounce: "Back and forth",
     order: "Order in the animation",
     delay: "Time per frame (ms)",
     size: "Size (px)",
