@@ -5,6 +5,9 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.12** — Beveiliging: de login gaat niet meer mee in de Google-back-up. Kan de app haar
+  login niet lezen (bv. na het herstellen op een nieuw toestel), dan vraagt ze opnieuw in te
+  loggen in plaats van te crashen.
 - **0.2.11** — Posters laden sneller: ze blijven in een vaste cache (250 MB) en worden niet
   opnieuw gehaald als het platform een nieuw ondertekend adres geeft.
 - **0.2.10** — Android TV: de app staat in de tv-launcher (met banner) en is met de

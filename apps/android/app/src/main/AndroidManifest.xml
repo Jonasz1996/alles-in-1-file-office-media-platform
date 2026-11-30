@@ -25,6 +25,8 @@
         android:roundIcon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
         android:networkSecurityConfig="@xml/network_security"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
