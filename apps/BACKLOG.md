@@ -10,8 +10,6 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 
 1. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
    release-build, met de regels voor kotlinx.serialization en Media3.
-2. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
-    na het mergen weet wat samen te testen.
 
 ## Klaar
 
@@ -73,3 +71,4 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 - Tests: contract profielen en ondertitel-vertraging (branch `claude/project-thread-krh9f8-contract3`)
 - webOS 1.0.1: melding bij een nieuwere tv-app, `/apps/versions` geeft ook webos (branch `claude/project-thread-krh9f8-webosupdate`)
 - ClusterForge: `/apps` na een failover, manifest per bestand en atomair (branch `claude/project-thread-krh9f8-appscluster`)
+- Testlijst: tabel volledig en testrondes A–I (branch `claude/project-thread-krh9f8-testlijst2`)

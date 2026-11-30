@@ -51,8 +51,42 @@ installeer het installatiebestand uit de release `clients`.
 | 42 | pauze | desktop 0.2.5 | synchronisatie pauzeren |
 | 43 | foutmeldingen | Android 0.2.30 | fouten van de speler in gewone taal |
 | 44 | opslag | Android 0.2.31 | offline opslag en alles wissen |
+| 45 | delen | Android 0.2.32 | delen naar het platform |
+| 46 | contract2 | — | contracttests live tv en item |
+| 47 | muziekzoeken | Android 0.2.33 | muziek zoeken (+ server `?q=` op albums) |
+| — | readme, runbook-sso | — | README Android, runbook SSO |
+| 48 | bestanden | Android 0.2.34 | nieuwe map, hernoemen, prullenbak |
+| 49 | fotos | Android 0.2.35 | foto's bekijken |
+| 50 | muziekoffline | Android 0.2.36 | muziek offline per album |
+| 51 | zoekalles | Android 0.2.37 | zoeken over alle bibliotheken |
+| 52 | sso-cluster (op sso-server) | server | app-code ondertekend, werkt op elke node |
+| 53 | meldingen | desktop 0.2.6 | melding bij een conflict |
+| 54 | contract3 | — | contracttests profielen en ondertitel-vertraging |
+| 55 | webosupdate | webOS 1.0.1 | melding bij een nieuwere tv-app (+ server `/apps/versions`) |
+| 56 | appscluster | server | `/apps` na een failover |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
+
+## Testrondes
+
+Alles in één keer testen hoeft niet. Na het mergen kun je in rondes testen; per ronde één APK (die
+van de laatste branch van de ronde) en het platform met alles tot daar. Rijen met alleen tests of
+documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54) vragen niets: groen in Actions is genoeg.
+
+| Ronde | Rijen | Wat installeren | Waar vooral op letten |
+|---|---|---|---|
+| A. Spelen | 1–2, 5–10, 15–21, 29–31, 39, 43 | APK van `…-foutmeldingen` | de speler: sporen, ondertitels, kwaliteit, spoelen, volgende, fouten |
+| B. Offline | 6, 32, 44, 50 | APK van `…-muziekoffline` | downloaden, wifi, opslag, muziek zonder verbinding |
+| C. Muziek | 14, 22, 27, 40, 47 | APK van `…-muziekzoeken` | wachtrij, slaaptimer, zoeken |
+| D. Bibliotheek en zoeken | 9, 17, 33, 36, 41, 51 | APK van `…-zoekalles` | zoeken, sorteren, posters, TalkBack, live tv |
+| E. Bestanden | 45, 48, 49 | APK van `…-fotos` | delen, beheren, foto's |
+| F. Toestel | 16, 18, 23 | dezelfde APK, ook op de tv | Android TV, back-up, snelkoppelingen |
+| G. Desktop | 8, 24, 34, 42, 53 | desktop 0.2.6 | autostart, tooltip, pauze, conflicten |
+| H. Inloggen via Authentik | 37–38, 52 | eerst #46, `…-sso-server`, `…-sso-cluster` op het platform | Android en desktop, ook met een failover |
+| I. Tv en cluster | 55, 56 | webOS 1.0.1, cluster | update-melding, `/apps` na een failover |
+
+De laatste APK (`…-zoekalles` of later) bevat alles: wie maar één keer wil installeren, neemt die en
+loopt de rondes af.
 
 ## Testen
 
