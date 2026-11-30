@@ -141,7 +141,7 @@ export function EventDialog({
                   <select {...c} value={form.calendar_id} onChange={(e) => set({ calendar_id: e.target.value })}>
                     {calendars.map((cal) => (
                       <option key={cal.id} value={cal.id}>
-                        {cal.name}
+                        {cal.owner_name ? `${cal.name} (${cal.owner_name})` : cal.name}
                       </option>
                     ))}
                   </select>

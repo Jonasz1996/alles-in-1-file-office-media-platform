@@ -102,5 +102,7 @@ describe("abonnementen (BACKLOG punt 34)", () => {
     const { writable } = await import("./api");
     const c = (id: string, source_url: string | null = null) => ({ id, kind: "calendar" as const, name: id, color: null, items: 0, source_url });
     expect(writable([c("a"), c("b", "https://x.org/a.ics"), c("c")]).map((x) => x.id)).toEqual(["a", "c"]);
+    // Een agenda die iemand met je deelde om te lezen ook niet (BACKLOG punt 14)
+    expect(writable([{ ...c("d"), permission: "read" }, { ...c("e"), permission: "write" }]).map((x) => x.id)).toEqual(["e"]);
   });
 });

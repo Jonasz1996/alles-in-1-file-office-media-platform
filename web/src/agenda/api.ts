@@ -15,11 +15,14 @@ export interface DavCollection {
   source_url?: string | null;
   refreshed_at?: string | null;
   refresh_error?: string | null;
+  // Agenda's delen (BACKLOG punt 14): owner, write of read, en van wie hij is
+  permission?: "owner" | "write" | "read";
+  owner_name?: string | null;
 }
 
 /** De agenda's waarin je zelf iets kunt zetten (geen abonnementen). */
 export function writable(list: readonly DavCollection[]): DavCollection[] {
-  return list.filter((c) => !c.source_url);
+  return list.filter((c) => !c.source_url && c.permission !== "read");
 }
 
 export interface Overview {
@@ -332,4 +335,30 @@ export function refreshSubscription(id: string): Promise<DavCollection> {
 
 export function unsubscribe(id: string): Promise<void> {
   return api.request<void>("DELETE", `${API}/collections/${id}`);
+}
+
+// --- Agenda's delen (BACKLOG punt 14) ---
+
+export interface CalendarShare {
+  id: string;
+  user_id: string | null;
+  group_id: string | null;
+  name: string;
+  permission: "read" | "write";
+}
+
+export function calendarShares(id: string): Promise<CalendarShare[]> {
+  return api.request<CalendarShare[]>("GET", `${API}/collections/${id}/shares`);
+}
+
+export function shareCalendar(
+  id: string,
+  to: { user_id: string } | { group_id: string },
+  permission: "read" | "write",
+): Promise<CalendarShare[]> {
+  return api.request<CalendarShare[]>("POST", `${API}/collections/${id}/shares`, { ...to, permission });
+}
+
+export function unshareCalendar(shareId: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/shares/${shareId}`);
 }

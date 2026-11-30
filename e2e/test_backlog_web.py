@@ -155,3 +155,37 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     page.get_by_role("link", name="Activiteit", exact=True).click()
     expect(page).to_have_url(re.compile(r"/activiteit\?map=[0-9a-f-]+$"))
     expect(page.get_by_role("heading", name="Activiteit: Reis", exact=True)).to_be_visible()
+
+
+def test_agenda_delen(browsers, user_factory) -> None:
+    """Agenda's delen (punt 14): Dirk deelt zijn agenda om te bewerken met Els; Els ziet hem
+    onder Met jou gedeeld en zet er een afspraak in, die Dirk dan ziet."""
+    dirk = user_factory(name="Dirk Deelt")
+    els = user_factory(name="Els Kijkt")
+    page = browsers.context_as(dirk).new_page()
+    page.goto("/agenda")
+    page.get_by_role("tab", name="Verbinden", exact=True).click()
+    page.get_by_role("button", name="Delen…", exact=True).click()
+    groep = page.get_by_role("group", name="Persoonlijk delen", exact=True)
+    expect(groep.get_by_text("Nog met niemand gedeeld.")).to_be_visible()
+    groep.get_by_label("Mag").select_option("write")
+    groep.get_by_label("Zoek iemand of een groep").fill("Els")
+    groep.get_by_role("button", name=re.compile(r"^Els Kijkt")).click()
+    toast(page, "Gedeeld met Els Kijkt")
+    expect(groep.get_by_text("Els Kijkt (bewerken)")).to_be_visible()
+
+    other = browsers.context_as(els).new_page()
+    other.goto("/agenda")
+    other.get_by_role("tab", name="Verbinden", exact=True).click()
+    expect(other.get_by_text("Persoonlijk (van Dirk Deelt, bewerken)")).to_be_visible()
+    other.get_by_role("tab", name="Agenda", exact=True).click()
+    other.get_by_role("button", name="Nieuwe afspraak", exact=True).click()
+    dialog = other.get_by_role("dialog", name="Nieuwe afspraak", exact=True)
+    dialog.get_by_label("Agenda", exact=True).select_option(label="Persoonlijk (Dirk Deelt)")
+    dialog.get_by_label("Titel", exact=True).fill("Etentje bij Els")
+    dialog.get_by_role("button", name="Bewaren", exact=True).click()
+    expect(dialog).to_be_hidden()
+
+    page.get_by_role("tab", name="Agenda", exact=True).click()
+    page.reload()
+    expect(page.get_by_role("button", name="Etentje bij Els", exact=True)).to_be_visible()

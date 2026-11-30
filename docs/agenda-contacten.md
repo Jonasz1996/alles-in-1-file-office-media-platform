@@ -106,3 +106,21 @@ CalDAV weigert schrijven met 403 en de web-app toont geen knoppen om te wijzigen
 
 API: `POST /api/v1/agenda/subscriptions {url, name?}`, `POST /api/v1/agenda/collections/{id}/refresh`
 en `DELETE /api/v1/agenda/collections/{id}` (alleen voor een abonnement).
+
+## Agenda's delen
+
+Onder **Agenda → Verbinden → Agenda's delen** deel je een eigen agenda met iemand of met een
+groep, om te **lezen** of te **bewerken** (tabel `dav_share`, migratie 0035). De ander krijgt een
+melding en ziet de agenda:
+
+- in de web-app, in de maand en bij Taken (met "van <naam>" onder Verbinden → Met jou gedeeld);
+- in zijn agenda-app als `…/calendars/<eigen login>/gedeeld-<id>/`, met als naam
+  "<agenda> (<eigenaar>)". DAVx⁵ en Thunderbird vinden hem vanzelf bij de volgende synchronisatie.
+
+Met leesrecht weigert CalDAV schrijven (403) en toont de web-app geen knoppen; met bewerkrecht
+mag de ander afspraken en taken maken, wijzigen en verwijderen. De agenda hernoemen of
+weghalen blijft voor de eigenaar. Een abonnement deel je altijd om te lezen. Adresboeken worden
+(nog) niet gedeeld.
+
+API: `GET`/`POST /api/v1/agenda/collections/{id}/shares` (`{user_id | group_id, permission}`;
+nog eens posten wijzigt het recht) en `DELETE /api/v1/agenda/shares/{id}`.

@@ -141,3 +141,22 @@
 .agenda-subscribe button {
   justify-self: start;
 }
+
+/* Agenda's delen (BACKLOG punt 14) */
+.agenda-share {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 6px;
+}
+.agenda-share ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agenda-share-search {
+  display: grid;
+  gap: 0.25rem;
+}

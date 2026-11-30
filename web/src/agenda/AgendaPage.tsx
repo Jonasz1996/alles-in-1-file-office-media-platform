@@ -32,6 +32,7 @@ import {
 } from "./api";
 import "./agenda.css";
 import { ContactDialog } from "./ContactDialog";
+import { ShareCalendar } from "./ShareCalendar";
 import { EventDialog } from "./EventDialog";
 import { TasksTab } from "./TasksTab";
 
@@ -252,12 +253,49 @@ function ConnectTab({ info, onChanged }: { info: Overview | null; onChanged: () 
       <h2>{t("agenda.transfer.title")}</h2>
       <p className="muted">{t("agenda.transfer.intro")}</p>
       <ul className="agenda-collections">
-        {[...writable(info.calendars), ...info.addressbooks].map((c) => (
+        {[...writable(info.calendars).filter((c) => !c.owner_name), ...info.addressbooks].map((c) => (
           <TransferRow key={c.id} c={c} count={count(c.items)} onDone={onChanged} />
         ))}
       </ul>
-      <Subscriptions list={info.calendars.filter((c) => c.source_url)} count={count} onChanged={onChanged} />
+      <Subscriptions list={info.calendars.filter((c) => c.source_url && !c.owner_name)} count={count} onChanged={onChanged} />
+      <Sharing calendars={info.calendars} />
     </>
+  );
+}
+
+/** Agenda's delen (BACKLOG punt 14): je eigen agenda's met een knop Delen, en wat anderen met
+ * jou deelden. */
+function Sharing({ calendars }: { calendars: Overview["calendars"] }): JSX.Element {
+  const [open, setOpen] = useState<string | null>(null);
+  const own = calendars.filter((c) => !c.owner_name);
+  const shared = calendars.filter((c) => c.owner_name);
+  return (
+    <section aria-labelledby="agenda-share">
+      <h2 id="agenda-share">{t("agenda.share.heading")}</h2>
+      <ul className="agenda-collections">
+        {own.map((c) => (
+          <li key={c.id}>
+            <span>{c.name}</span>{" "}
+            <Button onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
+              {t("agenda.share.button")}
+            </Button>
+            {open === c.id && <ShareCalendar c={c} onClose={() => setOpen(null)} />}
+          </li>
+        ))}
+      </ul>
+      {shared.length > 0 && (
+        <>
+          <h3>{t("agenda.share.withMe")}</h3>
+          <ul className="agenda-collections">
+            {shared.map((c) => (
+              <li key={c.id}>
+                {c.name} <span className="muted">({t("agenda.share.from", { name: c.owner_name ?? "" })}, {t(`agenda.share.${c.permission === "write" ? "write" : "read"}`)})</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
