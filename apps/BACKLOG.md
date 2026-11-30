@@ -8,11 +8,9 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Achtste ronde (30-11), op volgorde van prioriteit:
 
-1. **Runbook bijwerken** (docs). Uploaddienst, `.platformignore`, deellinks en logboek in
-    `docs/runbooks/client-apps.md`.
-2. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
+1. **Tests: melding na een upload** (tests). `uploadSummary` puur maken (resource + argumenten) en
     op de JVM testen.
-3. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+2. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -104,3 +102,4 @@ Achtste ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.53: bestanden zoeken met de zoekfunctie van het platform (branch `claude/project-thread-krh9f8-bestandenzoeken`)
 - Desktop 0.2.12: logboek per dag en *Logboek openen* (branch `claude/project-thread-krh9f8-logboek`)
 - Desktop 0.2.13: voortgang per bestand in het venster (branch `claude/project-thread-krh9f8-voortgang`)
+- Runbook: bestanden in de apps (uploaddienst, deellinks, zoeken, prullenbak, logboek, `.platformignore`) (branch `claude/project-thread-krh9f8-runbook3`)

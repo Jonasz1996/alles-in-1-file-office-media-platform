@@ -91,6 +91,7 @@ installeer het installatiebestand uit de release `clients`.
 | 81 | bestandenzoeken | Android 0.2.53 | bestanden zoeken |
 | 82 | logboek | desktop 0.2.12 | logboek |
 | 83 | voortgang | desktop 0.2.13 | voortgang per bestand |
+| 84 | runbook3 | docs | runbook: bestanden in de apps |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -420,3 +421,6 @@ synchroniseren: een regel "synchroniseren mislukte: …". Geen wachtwoord of tok
 **83. voortgang.** (Desktop 0.2.13.) (1) Een bestand van 1 GB in de gesynchroniseerde map zetten en het
 venster open laten. (2) Onder de knoppen: "Bezig: <naam> (…% van 1.0 GB)", het procent loopt op. (3)
 Na de ronde: weer "Laatst: …".
+
+**84. runbook3.** Alleen tekst: `docs/runbooks/client-apps.md`, sectie "Bestanden in de apps". Niets te
+testen.

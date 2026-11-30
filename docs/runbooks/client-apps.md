@@ -106,6 +106,41 @@ Windows: `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Platfo
 `~/Library/LaunchAgents/org.platform.desktop.plist`. Is de app verplaatst na het aanzetten, zet
 het vinkje dan uit en weer aan (het pad naar de app staat erin).
 
+## Bestanden in de apps (Android 0.2.44–0.2.53, desktop 0.2.9–0.2.13)
+
+De apps gebruiken dezelfde API als de website; er is niets apart aan te zetten.
+
+**Een upload op Android stopt of je ziet geen melding.** Vanaf 0.2.48 loopt een upload in een
+eigen dienst (`UploadService`, foreground van het type dataSync) met een melding "Uploaden naar
+het platform". Zonder toestemming voor meldingen (Android 13+, de app vraagt het één keer bij de
+eerste upload) loopt hij gewoon, maar zonder melding: Instellingen → Apps → Platform → Meldingen.
+Android 15 beperkt dataSync tot 6 uur per dag; heel grote uploads (tientallen GB) liever via de
+website of de desktop-app. Een gestopte upload (kruisje) is geen fout en laat niets half achter.
+
+**Een deellink uit de app.** *Link delen* kan alleen de eigenaar. De app maakt een link om te
+bekijken met label "Android"; zonder einde geeft ze een bestaande link zonder einde en zonder
+wachtwoord opnieuw (geen stapel links). Intrekken kan in de app (*Intrekken*) of op de website
+onder Delen. Een link met wachtwoord of een uploadlink maak je op de website.
+
+**Zoeken in Bestanden vindt de tekst in een pdf niet.** De app gebruikt `/api/v1/search`, net als
+de website: op naam meteen, in de tekst pas als de index het bestand gelezen heeft (beheer →
+Zoeken toont hoe ver de backfill is).
+
+**Prullenbak in de app.** Alleen bekijken en terugzetten. Definitief verwijderen (of de
+prullenbak legen) blijft op de website, omdat dat niet terug te draaien is.
+
+**Desktop: logboek.** Vanaf 0.2.12 een bestand per dag, de laatste 7, in de map met de
+instellingen: Windows `%APPDATA%\org.platform.desktop\logs`, Linux
+`~/.config/org.platform.desktop/logs`, macOS `~/Library/Application Support/org.platform.desktop/logs`
+(venster → *Logboek openen*). Er staan de start, rondes waarin iets veranderde, conflicten en fouten
+in, zonder tokens of wachtwoorden. De lijst met conflicten in het venster verdwijnt bij een herstart
+van de app; het logboek houdt ze bij.
+
+**Desktop: iets synchroniseert niet.** Kijk of het past op een regel in `.platformignore` bovenaan
+de map (0.2.10) of op de vaste lijst (bestanden die met een punt of `~$` beginnen, `desktop.ini`,
+`Thumbs.db`). Wat overgeslagen wordt, blijft aan beide kanten staan. Haal je een regel weg, dan gaat
+alles wat erop paste bij de volgende ronde mee (let op bij bv. `node_modules/`).
+
 ## Inloggen via Authentik in de apps
 
 Android 0.2.26 en desktop 0.2.4 (ontwerp: `docs/fase-11/sso-apps.md`). De knop "Inloggen met …"
