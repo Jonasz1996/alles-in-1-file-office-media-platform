@@ -16,6 +16,7 @@ import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, Te
 
 export type PdfOp =
   | "merge"
+  | "insert"
   | "pages"
   | "remove"
   | "split"
@@ -41,6 +42,7 @@ export type PdfOp =
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
 export const PDF_OPS: readonly PdfOp[] = [
   "merge",
+  "insert",
   "split",
   "pages",
   "remove",
@@ -65,7 +67,7 @@ export const PDF_OPS: readonly PdfOp[] = [
 ];
 
 /** Meer dan één bron (in volgorde), en afbeeldingen als bron. */
-const MULTI: ReadonlySet<PdfOp> = new Set(["merge", "images"]);
+const MULTI: ReadonlySet<PdfOp> = new Set(["merge", "images", "insert"]);
 const ACCEPT_PDF = ".pdf,application/pdf";
 const ACCEPT_IMG = "image/*,.heic,.heif";
 
@@ -123,6 +125,8 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
       return { op, opts: { spec: o.spec } };
     case "extract_images":
       return { op, opts: { spec: o.spec } };
+    case "insert":
+      return { op, opts: { after: o.after, spec: o.spec } };
     case "sign":
       return { op: "add_image", opts: { position: o.position, width: o.width, margin: o.margin, opacity: 1, spec: o.spec } };
     case "add_image":
@@ -157,6 +161,7 @@ interface Opts {
   orient: "auto" | "portrait" | "landscape";
   level: number;
   width: number;
+  after: number;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -185,6 +190,7 @@ function defaults(op: PdfOp): Opts {
     orient: "auto",
     level: 0.5,
     width: op === "sign" ? 50 : 40,
+    after: 1,
   };
 }
 
@@ -329,6 +335,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
   const ready =
     used.length > 0 &&
     !(op === "merge" && used.length < 2) &&
+    !(op === "insert" && used.length !== 2) &&
     !needsText &&
     !(op === "split" && o.mode === "ranges" && !o.spec.trim()) &&
     !((op === "add_image" || op === "sign") && !image) &&
@@ -351,7 +358,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
       </nav>
 
       <section className="tools-pdf-sources" aria-labelledby="pdf-sources">
-        <h3 id="pdf-sources">{multi ? t("tools.pdf.sourcesMany") : t("tools.pdf.sourceOne")}</h3>
+        <h3 id="pdf-sources">{op === "insert" ? t("tools.pdf.insertSources") : multi ? t("tools.pdf.sourcesMany") : t("tools.pdf.sourceOne")}</h3>
         {sources.length ? (
           <ol className="tools-pdf-list">
             {(multi ? sources : sources.slice(0, 1)).map((s, i) => (
@@ -497,6 +504,15 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
               <NumberInput label={t("tools.pdf.margin")} value={o.margin} min={0} max={100} onChange={(v) => set({ margin: v })} />
               <NumberInput label={t("tools.pdf.opacity")} value={o.opacity} min={5} max={100} onChange={(v) => set({ opacity: v })} />
             </Row>
+          </>
+        )}
+        {op === "insert" && (
+          <>
+            <Row>
+              <NumberInput label={t("tools.pdf.insertAfter")} value={o.after} min={0} max={10000} onChange={(v) => set({ after: v })} />
+            </Row>
+            <TextBox label={t("tools.pdf.insertWhich")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.all")} />
+            <p className="muted">{t("tools.pdf.insertNote")}</p>
           </>
         )}
         {op === "sign" && (
@@ -764,5 +780,6 @@ export const PdfOcr = () => <PdfTool op="ocr" />;
 export const PdfExtractImages = () => <PdfTool op="extract_images" />;
 export const PdfAddImage = () => <PdfTool op="add_image" />;
 export const PdfSign = () => <PdfTool op="sign" />;
+export const PdfInsert = () => <PdfTool op="insert" />;
 export const PdfFlatten = () => <PdfTool op="flatten" />;
 export const PdfInspect = () => <PdfTool op="inspect" />;

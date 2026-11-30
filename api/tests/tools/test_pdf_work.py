@@ -286,3 +286,27 @@ def test_inspect(tmp_path):
     assert work.run({"op": "inspect", "sources": [str(junk)], "opts": {}}) == {
         "error": "pdf_unreadable"
     }
+
+
+def test_insert(tmp_path):
+    """Pagina's van de tweede PDF in de eerste, na een gekozen pagina."""
+    main = make_pdf(tmp_path / "main.pdf", 3)
+    extra = tmp_path / "extra.pdf"
+    doc = pdfium.PdfDocument.new()
+    for w in (100, 110, 120):
+        doc.new_page(w, 100)
+    doc.save(extra)
+
+    def widths(answer):
+        out = pdfium.PdfDocument(answer["files"][0]["path"])
+        try:
+            return [round(out[i].get_size()[0]) for i in range(len(out))]
+        finally:
+            out.close()
+
+    assert widths(run("insert", [main, extra], tmp_path, after=1, spec="3,1")) == [
+        200, 120, 100, 200, 200,
+    ]  # fmt: skip
+    assert widths(run("insert", [main, extra], tmp_path, after=0, spec="2"))[0] == 110
+    assert widths(run("insert", [main, extra], tmp_path, after=99))[3:] == [100, 110, 120]
+    assert run("insert", [main, extra], tmp_path, spec="9") == {"error": "pdf_pages"}

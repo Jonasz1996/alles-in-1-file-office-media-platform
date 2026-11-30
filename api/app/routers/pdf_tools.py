@@ -76,6 +76,7 @@ OPS = (
     "ocr",
     "extract_images",
     "add_image",
+    "insert",
     "flatten",
 )
 MAX_BYTES = 500 * 1024 * 1024
@@ -134,6 +135,7 @@ SUFFIX = {
     "ocr": "",
     "extract_images": "",
     "add_image": "met afbeelding",
+    "insert": "aangevuld",
     "flatten": "vast",
 }
 

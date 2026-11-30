@@ -216,3 +216,10 @@ schermafdruk; de server laat de mediaworker de tekst herkennen (`POST /api/v1/to
 met kind image, zoals de OCR van foto's in de zoekindex) en geeft hem terug om te kopiëren. Ook
 uit Bestanden met `?ids=<id>`. Hooguit 50 MB; telt mee bij de zware tools (1 per gebruiker, 2 op
 de server). Niets wordt bewaard. Zonder mediaworker of zonder OCR: 422 pdf_ocr.
+
+## Pagina's invoegen (backlog-tools punt 16)
+
+Tool **Pagina's invoegen** (`/tools/pdf-insert`, bewerking `insert`): twee PDF's, in volgorde. De
+pagina's van de tweede (`spec`, leeg = alle) komen in de eerste na pagina `after` (0 = vooraan,
+groter dan het document = achteraan). Een wachtwoord geldt voor de eerste PDF. Resultaat:
+"<naam> (aangevuld).pdf".
