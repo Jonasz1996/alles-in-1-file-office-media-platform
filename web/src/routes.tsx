@@ -7,7 +7,12 @@
 import type { ComponentType } from "react";
 import { preloadFolder } from "./browser/preload";
 import { type Area, loadAreas, type MessageKey } from "./i18n";
-import { match, type NavSection, type RouteDef, type RouteProps } from "./router";
+import {
+  match,
+  type NavSection,
+  type RouteDef,
+  type RouteProps,
+} from "./router";
 import NotFound from "./shellPages";
 
 type PageModule = { default: ComponentType<RouteProps> };
@@ -16,7 +21,10 @@ type PageModule = { default: ComponentType<RouteProps> };
 // route meteen een geladen pagina (geen "Laden…" en Bestanden blijft gewoon staan)
 const loading = new Map<() => Promise<PageModule>, Promise<PageModule>>();
 
-function loadOnce(chunk: () => Promise<PageModule>, areas: readonly Area[]): Promise<PageModule> {
+function loadOnce(
+  chunk: () => Promise<PageModule>,
+  areas: readonly Area[],
+): Promise<PageModule> {
   let p = loading.get(chunk);
   if (!p) {
     p = Promise.all([chunk(), loadAreas(areas)]).then(([m]) => m);
@@ -57,67 +65,275 @@ const own: Pick<RouteDef, "roles"> = { roles: ["admin", "user"] };
 
 /** Alle pagina's voor wie ingelogd is, in volgorde: de eerste die past, wint. */
 export const routes: readonly RouteDef[] = [
-  route("/", files, browse, "browser.title", "files", { preload: () => preloadFolder(null) }),
-  route("/map/:id", files, browse, "browser.title", "files", { preload: (p) => preloadFolder(p.id) }),
-  // Fase 6 (Z4): de zoekpagina met chips, snippets en de stand beeld (search/SearchPage.tsx)
-  route("/zoeken", () => import("./search/SearchPage"), ["browser", "sharing", "search"], "search.title", null),
-  route("/gedeeld", () => import("./SharedWithMe"), ["sharing", "browser"], "sharing.sharedWithMe", "shared"),
-  route("/gedeeld/door-mij", () => import("./shares/MyShares"), ["sharing", "browser"], "sharing.myShares", "shared"),
-  route("/prullenbak", () => import("./Trash"), ["trash", "browser"], "trash.title", "trash", {
-    roles: ["admin", "user"],
+  route("/", files, browse, "browser.title", "files", {
+    preload: () => preloadFolder(null),
   }),
-  route("/fotos", () => import("./photos/PhotosPage"), photos, "photos.title", "photos", { roles: ["admin", "user"] }),
-  route("/albums", () => import("./photos/AlbumsPage"), photos, "photos.albums", "photos", { roles: ["admin", "user"] }),
-  route("/album/:id", () => import("./photos/AlbumPage"), photos, "photos.album", "photos"),
+  route("/map/:id", files, browse, "browser.title", "files", {
+    preload: (p) => preloadFolder(p.id),
+  }),
+  // Fase 6 (Z4): de zoekpagina met chips, snippets en de stand beeld (search/SearchPage.tsx)
+  route(
+    "/zoeken",
+    () => import("./search/SearchPage"),
+    ["browser", "sharing", "search"],
+    "search.title",
+    null,
+  ),
+  route(
+    "/gedeeld",
+    () => import("./SharedWithMe"),
+    ["sharing", "browser"],
+    "sharing.sharedWithMe",
+    "shared",
+  ),
+  route(
+    "/gedeeld/door-mij",
+    () => import("./shares/MyShares"),
+    ["sharing", "browser"],
+    "sharing.myShares",
+    "shared",
+  ),
+  route(
+    "/prullenbak",
+    () => import("./Trash"),
+    ["trash", "browser"],
+    "trash.title",
+    "trash",
+    {
+      roles: ["admin", "user"],
+    },
+  ),
+  route(
+    "/fotos",
+    () => import("./photos/PhotosPage"),
+    photos,
+    "photos.title",
+    "photos",
+    { roles: ["admin", "user"] },
+  ),
+  route(
+    "/albums",
+    () => import("./photos/AlbumsPage"),
+    photos,
+    "photos.albums",
+    "photos",
+    { roles: ["admin", "user"] },
+  ),
+  route(
+    "/album/:id",
+    () => import("./photos/AlbumPage"),
+    photos,
+    "photos.album",
+    "photos",
+  ),
   // Fase 6 (Z0, Keuze 48): elk een eigen chunk en een eigen gebied, gevuld door Z5 en Z6. Alleen
   // eigen bestanden, dus niet voor gasten (die hebben er geen)
-  route("/fotos/kaart", () => import("./photos/map/MapPage"), ["photos_map"], "photos_map.title", "photos", own),
-  route("/fotos/personen", () => import("./photos/people/PeoplePage"), people, "photos_people.title", "photos", own),
-  route("/fotos/personen/:id", () => import("./photos/people/PersonPage"), people, "photos_people.person", "photos", own),
-  route("/dubbel", () => import("./dupes/DupesPage"), ["dupes"], "dupes.title", "dupes", own),
-  route("/beheer/:tab?", () => import("./Beheer"), ["admin"], "admin.title", "admin", { roles: ["admin"] }),
+  // Ontdekken (idee J4): personen, plaatsen en dingen; gebruikt ook de teksten van photos_people
+  route(
+    "/fotos/ontdekken",
+    () => import("./photos/ExplorePage"),
+    ["photos", "photos_people"],
+    "photos.explore.title",
+    "photos",
+    own,
+  ),
+  route(
+    "/fotos/kaart",
+    () => import("./photos/map/MapPage"),
+    ["photos_map"],
+    "photos_map.title",
+    "photos",
+    own,
+  ),
+  route(
+    "/fotos/personen",
+    () => import("./photos/people/PeoplePage"),
+    people,
+    "photos_people.title",
+    "photos",
+    own,
+  ),
+  route(
+    "/fotos/personen/:id",
+    () => import("./photos/people/PersonPage"),
+    people,
+    "photos_people.person",
+    "photos",
+    own,
+  ),
+  route(
+    "/dubbel",
+    () => import("./dupes/DupesPage"),
+    ["dupes"],
+    "dupes.title",
+    "dupes",
+    own,
+  ),
+  route(
+    "/beheer/:tab?",
+    () => import("./Beheer"),
+    ["admin"],
+    "admin.title",
+    "admin",
+    { roles: ["admin"] },
+  ),
   // Account linkt naar /over (I2): daarom ook het gebied about (het woordenboek van /over; de link
   // gebruikt er twee zinnen van)
-  route("/account", () => import("./Account"), ["account", "about"], "account.title", "account"),
+  route(
+    "/account",
+    () => import("./Account"),
+    ["account", "about"],
+    "account.title",
+    "account",
+  ),
   // Fase 6 (I2, Keuze 29 en K1-13): de bronnen en licenties. Voor iedereen die is ingelogd, ook een
   // gast, en met de analyse aan of uit; een eigen chunk zonder aanroepen (about/AboutPage.tsx)
-  route("/over", () => import("./about/AboutPage"), ["about"], "about.title", null),
+  route(
+    "/over",
+    () => import("./about/AboutPage"),
+    ["about"],
+    "about.title",
+    null,
+  ),
   // Fase 11, stap 9: de downloadpagina voor de client-apps (about/AppsPage.tsx)
-  route("/apps", () => import("./about/AppsPage"), ["about"], "about.apps.title", "account"),
+  route(
+    "/apps",
+    () => import("./about/AppsPage"),
+    ["about"],
+    "about.apps.title",
+    "account",
+  ),
   // De editor (fase 4, Keuze 32): een eigen pagina, zodat herladen en Terug werken. Zonder office
   // is hij er niet (de pagina zegt dan "niet gevonden", zoals in fase 3)
-  route("/bewerken/:id", () => import("./office/EditorPage"), ["office"], "office.title", null),
+  route(
+    "/bewerken/:id",
+    () => import("./office/EditorPage"),
+    ["office"],
+    "office.title",
+    null,
+  ),
   // Media en muziek (fase 5, Keuze 33): elke pagina een eigen chunk, gevuld door M2, M6 en M9.
   // Zonder media zijn ze er niet (de poort media/Gate.tsx zegt dan "niet gevonden"). Gasten mogen:
   // ze zien de bibliotheken die met hen gedeeld zijn
-  route("/media", () => import("./media/LibraryHome"), media, "media.title", "media"),
-  route("/media/bibliotheek/:id", () => import("./media/Library"), media, "media.library", "media"),
-  route("/media/item/:node", () => import("./media/ItemPage"), media, "media.item", "media"),
-  route("/media/serie/:id", () => import("./media/ShowPage"), media, "media.show", "media"),
+  route(
+    "/media",
+    () => import("./media/LibraryHome"),
+    media,
+    "media.title",
+    "media",
+  ),
+  route(
+    "/media/bibliotheek/:id",
+    () => import("./media/Library"),
+    media,
+    "media.library",
+    "media",
+  ),
+  route(
+    "/media/item/:node",
+    () => import("./media/ItemPage"),
+    media,
+    "media.item",
+    "media",
+  ),
+  route(
+    "/media/serie/:id",
+    () => import("./media/ShowPage"),
+    media,
+    "media.show",
+    "media",
+  ),
   // Fase 11, stap 6: een film of serie vragen (media/RequestsPage.tsx)
-  route("/media/verzoeken", () => import("./media/RequestsPage"), media, "media.requests.title", "media"),
+  route(
+    "/media/verzoeken",
+    () => import("./media/RequestsPage"),
+    media,
+    "media.requests.title",
+    "media",
+  ),
   // De pagina Torrents: zoeken via Prowlarr, downloaden via qBittorrent, verzoeken in eigen woorden
   // (media/TorrentsPage.tsx)
-  route("/media/torrents", () => import("./media/TorrentsPage"), media, "media.torrents.title", "media"),
+  route(
+    "/media/torrents",
+    () => import("./media/TorrentsPage"),
+    media,
+    "media.torrents.title",
+    "media",
+  ),
   // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/tv.ts)
   route("/tv", () => import("./tv/TvStart"), media, "media.title", "media"),
   // Live tv (IPTV): de kanalen, de speler en de gids (live/LivePage.tsx)
-  route("/live/:id?", () => import("./live/LivePage"), ["live", "media"], "live.title", "media"),
-  route("/kijken/:node", () => import("./player/WatchPage"), watch, "player.title", "media"),
-  route("/muziek", () => import("./music/MusicHome"), music, "music.title", "music"),
-  route("/muziek/album/:id", () => import("./music/AlbumPage"), music, "music.album", "music"),
-  route("/muziek/artiest/:key", () => import("./music/ArtistPage"), music, "music.artist", "music"),
-  route("/muziek/lijst/:id", () => import("./music/PlaylistPage"), music, "music.playlist", "music"),
+  route(
+    "/live/:id?",
+    () => import("./live/LivePage"),
+    ["live", "media"],
+    "live.title",
+    "media",
+  ),
+  route(
+    "/kijken/:node",
+    () => import("./player/WatchPage"),
+    watch,
+    "player.title",
+    "media",
+  ),
+  route(
+    "/muziek",
+    () => import("./music/MusicHome"),
+    music,
+    "music.title",
+    "music",
+  ),
+  route(
+    "/muziek/album/:id",
+    () => import("./music/AlbumPage"),
+    music,
+    "music.album",
+    "music",
+  ),
+  route(
+    "/muziek/artiest/:key",
+    () => import("./music/ArtistPage"),
+    music,
+    "music.artist",
+    "music",
+  ),
+  route(
+    "/muziek/lijst/:id",
+    () => import("./music/PlaylistPage"),
+    music,
+    "music.playlist",
+    "music",
+  ),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)
-  route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),
+  route(
+    "/sport/:id?",
+    () => import("./sport/SportPage"),
+    ["sport"],
+    "sport.title",
+    "sport",
+    own,
+  ),
   // Deze pagina zit in de schil zelf (App gebruikt NoAccess uit hetzelfde bestand): geen chunk
-  route("*", () => Promise.resolve({ default: NotFound }), [], "shell.notFound.title", null),
+  route(
+    "*",
+    () => Promise.resolve({ default: NotFound }),
+    [],
+    "shell.notFound.title",
+    null,
+  ),
 ];
 
 /** Pagina's buiten de login (een publieke link werkt zonder account, ook als je ingelogd bent). */
 export const publicRoutes: readonly RouteDef[] = [
-  route("/s/:token", () => import("./Public"), ["public", "upload"], "public.title", null),
+  route(
+    "/s/:token",
+    () => import("./Public"),
+    ["public", "upload"],
+    "public.title",
+    null,
+  ),
 ];
 
 /** Het adres valt onder de publieke pagina's: dan niets van de login (geen refresh, geen live stroom). */
@@ -131,7 +347,10 @@ export interface Resolved {
 }
 
 /** De route voor een pad; met "*" als laatste vindt hij er altijd een. */
-export function resolve(path: string, table: readonly RouteDef[] = routes): Resolved {
+export function resolve(
+  path: string,
+  table: readonly RouteDef[] = routes,
+): Resolved {
   for (const def of table) {
     const params = match(def.pattern, path);
     if (params) return { def, params };
@@ -141,6 +360,9 @@ export function resolve(path: string, table: readonly RouteDef[] = routes): Reso
 }
 
 /** Of deze rol er mag komen (zonder roles: iedereen die ingelogd is). */
-export function allowed(def: RouteDef, role: "admin" | "user" | "guest"): boolean {
+export function allowed(
+  def: RouteDef,
+  role: "admin" | "user" | "guest",
+): boolean {
   return !def.roles || def.roles.includes(role);
 }
