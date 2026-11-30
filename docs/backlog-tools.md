@@ -75,11 +75,11 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 43 | PDF-metadata wissen (titel, auteur, programma), voor je een PDF deelt | feature/privacy | #119 | klaar, wacht op CI |
 | 44 | Weglakken: vakken tekenen op een paginavoorbeeld (nu alleen zoekwoorden) | UX | | |
 | 45 | Favicon-pakket: één afbeelding naar alle maten (ico, 16 tot 512 px) als zip, met de HTML-regels | feature | #126 | klaar: `POST /api/v1/tools/convert/favicon`, in de omzetwerker (Pillow), met e2e |
-| 46 | Afbeeldingen naast of onder elkaar plakken (eenvoudige collage) | feature | #?? | klaar: naast elkaar, onder elkaar of raster; `POST /api/v1/tools/convert/collage`, met e2e |
+| 46 | Afbeeldingen naast of onder elkaar plakken (eenvoudige collage) | feature | #128 | klaar: naast elkaar, onder elkaar of raster; `POST /api/v1/tools/convert/collage`, met e2e |
 | 47 | Barcode maken (Code 128 en EAN-13) als SVG, eigen code | feature | #124 | klaar: `lib/barcode.ts`, vergeleken met python-barcode; alles in de browser |
 | 48 | Bijsnijden ook met het toetsenbord (pijltjes verschuiven het vak) | toegankelijkheid | #120 | klaar, wacht op CI |
 | 49 | Kleuren uit afbeelding: grote foto's verkleind inlezen (sneller, minder geheugen) | performance | #121 | klaar, wacht op CI |
-| 50 | e2e: omzetten uit Bestanden en opslaan naast het origineel | tests | | |
+| 50 | e2e: omzetten uit Bestanden en opslaan naast het origineel | tests | #?? | klaar: `test_omzetten_uit_bestanden` (kopie naast het origineel en vervangen als versie, GPS weg) |
 | 51 | Snelkoppelingen: ook in de browser alleen http(s), links met noopener | security | #122 | klaar: de server controleerde al bij lezen en schrijven en de links hadden al noopener; nu ook een filter in de browser (samen met 52) |
 | 52 | `docs/tools-api.md`: alle tools-routes op één plek (invoer, grenzen, foutcodes) | docs | #122 | klaar, wacht op CI |
 
