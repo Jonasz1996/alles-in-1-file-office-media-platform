@@ -19,7 +19,7 @@ PUT  /api/v1/admin/oidc           (beheerder) -> opslaan; met een issuer moet de
 
 De client-apps (docs/fase-11/sso-apps.md) gebruiken dezelfde start en callback met
 ?app=android|desktop&challenge=<S256 van de app>&state=<van de app>[&port=<loopback, desktop>].
-De callback geeft dan geen cookie maar een eenmalige app-code (60 s) terug aan de app
+De callback geeft dan geen cookie maar een eenmalige, ondertekende app-code (60 s) terug aan de app
 (platform://auth?code=…&state=… of http://127.0.0.1:<port>/auth?…), en de app wisselt die in:
 
 POST /api/v1/auth/oidc/app-token  {code, verifier, device} -> Tokens (zoals /auth/login)
@@ -218,9 +218,11 @@ APPS = ("android", "desktop")
 APP_CODE_S = 60
 APP_BAD = "sso_app"  # app-code onbekend, verlopen of de verifier klopt niet
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
-# sha256(app-code) -> (geldig tot (monotonic), user_id, challenge, label). In het geheugen: in het
-# cluster draait het platform op één node tegelijk, en een code leeft maar 60 s
-_app_codes: dict[str, tuple[float, uuid.UUID, str, str]] = {}
+# De app-code is een ondertekend token (HS256 met het geheim van het platform, 60 s): elke node
+# van het cluster kan hem nakijken, ook na een failover tussen callback en inwisselen. Eenmalig
+# gebruik houdt dit proces bij (jti -> geldig tot); na een failover kan een code dus nog één keer
+# op de andere node, maar alleen met de PKCE-verifier van de app, binnen dezelfde 60 s.
+_used_codes: dict[str, float] = {}
 
 
 def parse_app(params) -> dict | None:
@@ -264,30 +266,42 @@ def _to_app(app: dict, code: str | None = None, error: str | None = None) -> Red
     return resp
 
 
-def new_app_code(user_id: uuid.UUID, challenge: str, label: str) -> str:
-    now = time.monotonic()
-    for key in [k for k, v in _app_codes.items() if v[0] < now]:
-        _app_codes.pop(key, None)
-    code = secrets.token_urlsafe(32)
-    _app_codes[hashlib.sha256(code.encode()).hexdigest()] = (
-        now + APP_CODE_S,
-        user_id,
-        challenge,
-        label,
-    )
-    return code
+def new_app_code(settings: Settings, user_id: uuid.UUID, challenge: str, label: str) -> str:
+    now = int(time.time())
+    body = {
+        "typ": "oidc-app",
+        "sub": str(user_id),
+        "c": challenge,
+        "l": label,
+        "jti": secrets.token_urlsafe(16),
+        "iat": now,
+        "exp": now + APP_CODE_S,
+    }
+    return jwt.encode(body, settings.secret(), algorithm="HS256")
 
 
-def take_app_code(code: str, verifier: str) -> tuple[uuid.UUID, str]:
-    """(user_id, label) bij een geldige code en verifier; de code werkt maar één keer."""
-    entry = _app_codes.pop(hashlib.sha256(code.encode()).hexdigest(), None)
-    if entry is None or entry[0] < time.monotonic():
+def take_app_code(settings: Settings, code: str, verifier: str) -> tuple[uuid.UUID, str]:
+    """(user_id, label) bij een geldige code en verifier; de code werkt maar één keer (ook een
+    poging met een verkeerde verifier maakt hem op)."""
+    try:
+        body = jwt.decode(code, settings.secret(), algorithms=["HS256"])
+        if body.get("typ") != "oidc-app":
+            raise OidcError(APP_BAD)
+        jti, user_id = str(body["jti"]), uuid.UUID(str(body["sub"]))
+        challenge, label = str(body["c"]), str(body["l"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise OidcError(APP_BAD) from None
+    now = time.time()
+    for key in [k for k, until in _used_codes.items() if until < now]:
+        _used_codes.pop(key, None)
+    if jti in _used_codes:
         raise OidcError(APP_BAD)
+    _used_codes[jti] = float(body.get("exp", now + APP_CODE_S))
     digest = hashlib.sha256(verifier.encode()).digest()
-    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
-    if not secrets.compare_digest(challenge, entry[2]):
+    expected = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+    if not secrets.compare_digest(expected, challenge):
         raise OidcError(APP_BAD)
-    return entry[1], entry[3]
+    return user_id, label
 
 
 def _read_state(settings: Settings, cookie: str | None) -> dict:
@@ -470,7 +484,7 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
     if app is not None:
         # Een app: een eenmalige code terug naar de app (die wisselt hem in met haar verifier)
         await session.commit()
-        return _to_app(app, code=new_app_code(user.id, app["c"], label))
+        return _to_app(app, code=new_app_code(settings, user.id, app["c"], label))
     resp = _back()
     resp.delete_cookie(COOKIE, path=COOKIE_PATH)
     device = f"{device_label(request.headers.get('user-agent'))} ({label})"[:200]
@@ -480,7 +494,7 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
 
 
 class AppTokenIn(BaseModel):
-    code: str = Field(min_length=10, max_length=200)
+    code: str = Field(min_length=10, max_length=1000)
     verifier: str = Field(min_length=43, max_length=128)
     device: str = Field(default="", max_length=200)
 
@@ -492,7 +506,7 @@ async def app_token(
     """De app-code van de callback inwisselen voor tokens (client-apps, PKCE met de app)."""
     login_limiter.check(client_ip(request))
     try:
-        user_id, label = take_app_code(body.code, body.verifier)
+        user_id, label = take_app_code(settings, body.code, body.verifier)
     except OidcError:
         raise errors.fail(400, APP_BAD, "De code is ongeldig of verlopen; log opnieuw in") from None
     user = await session.get(User, user_id)

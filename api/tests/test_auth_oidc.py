@@ -255,3 +255,40 @@ async def test_oidc_app_desktop_en_fouten(client, admin, provider):
     ):
         r = await client.get("/api/v1/auth/oidc/start", params=bad)
         assert sso_code(r) == "sso_failed", bad
+
+
+def test_app_code_werkt_op_elke_node():
+    """De app-code is ondertekend (geen geheugen nodig): een andere node met hetzelfde geheim
+    neemt hem aan; verlopen, vervalst of een tweede keer in hetzelfde proces niet."""
+    import base64
+    import hashlib
+    import uuid
+    from types import SimpleNamespace
+
+    conf = SimpleNamespace(secret=lambda: "x" * 40)
+    verifier = "v" * 43
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
+    user = uuid.uuid4()
+    code = auth_oidc.new_app_code(conf, user, challenge, "Authentik")
+    auth_oidc._used_codes.clear()  # een andere node: niets in het geheugen
+    assert auth_oidc.take_app_code(conf, code, verifier) == (user, "Authentik")
+    with pytest.raises(auth_oidc.OidcError):
+        auth_oidc.take_app_code(conf, code, verifier)  # eenmalig
+    other = SimpleNamespace(secret=lambda: "y" * 40)
+    with pytest.raises(auth_oidc.OidcError):
+        auth_oidc.take_app_code(other, auth_oidc.new_app_code(conf, user, challenge, "A"), verifier)
+    old = jwt.encode(
+        {"typ": "oidc-app", "sub": str(user), "c": challenge, "l": "A", "jti": "j",
+         "exp": int(time.time()) - 1},
+        "x" * 40,
+        algorithm="HS256",
+    )  # fmt: skip
+    with pytest.raises(auth_oidc.OidcError):
+        auth_oidc.take_app_code(conf, old, verifier)
+    # Het state-token van de website is geen app-code
+    state = jwt.encode({"typ": "oidc", "sub": str(user), "c": challenge, "l": "A", "jti": "k",
+                        "exp": int(time.time()) + 60}, "x" * 40, algorithm="HS256")  # fmt: skip
+    with pytest.raises(auth_oidc.OidcError):
+        auth_oidc.take_app_code(conf, state, verifier)
