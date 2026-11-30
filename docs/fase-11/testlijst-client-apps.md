@@ -231,3 +231,11 @@ het toestel": weg uit de offline-pagina; met verbinding speelt het album weer va
 toetsenbord komt meteen. (2) Typ een deel van een filmtitel: een rij onder de naam van de bibliotheek.
 (3) Typ een artiest: zijn albums onder de muziekbibliotheek; tik opent het album. (4) Onzin: "Niets
 gevonden".
+
+**52. sso-cluster.** (Platform met sso-server en sso-cluster.) (1) Android: Inloggen met Authentik
+werkt zoals in rij sso-app. (2) In het cluster: log in, en zet tijdens het inloggen in de browser de
+actieve node uit (failover); na de terugkeer naar de app lukt het inwisselen toch.
+
+**53. meldingen.** (Desktop 0.2.6.) (1) Verander een gesynchroniseerd tekstbestand hier én op de
+website, voor de volgende ronde. (2) Na de ronde: een melding "Platform: conflict" met de naam. (3) Op
+het platform staat de kopie "(conflict …)".

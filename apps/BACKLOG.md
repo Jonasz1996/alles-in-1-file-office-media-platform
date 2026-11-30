@@ -10,17 +10,13 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 
 1. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
    release-build, met de regels voor kotlinx.serialization en Media3.
-2. **Security: SSO-code in het cluster** (security). De eenmalige app-code staat in het geheugen
-   van één proces; bij een failover binnen 60 s faalt de login. In de database of ondertekend.
-3. **Desktop: meldingen bij conflicten** (UX). Een melding als de synchronisatie een
-   conflictkopie maakt, met de naam.
-4. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
+2. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
    contracttests.
-5. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
+3. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
    staat.
-6. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
+4. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
     bestanden heeft (`client_fetch` per node of op SeaweedFS), en in het runbook zetten.
-7. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
+5. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
     na het mergen weet wat samen te testen.
 
 ## Klaar
@@ -78,3 +74,5 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.35: foto's bekijken met vegen en zoomen (branch `claude/project-thread-krh9f8-fotos`)
 - Android 0.2.36: muziek offline per album (branch `claude/project-thread-krh9f8-muziekoffline`)
 - Android 0.2.37: zoeken over alle bibliotheken (branch `claude/project-thread-krh9f8-zoekalles`)
+- SSO: app-code ondertekend, werkt op elke node van het cluster (branch `claude/project-thread-krh9f8-sso-cluster`, op `…-sso-server`)
+- Desktop 0.2.6: melding bij een conflict (branch `claude/project-thread-krh9f8-meldingen`)

@@ -36,6 +36,9 @@ pub struct Counts {
     pub down: u32,
     pub conflicts: u32,
     pub removed: u32,
+    /// De paden met een conflict in deze ronde (voor de melding, 0.2.6)
+    #[serde(skip)]
+    pub conflict_paths: Vec<String>,
 }
 
 type State = BTreeMap<String, Seen>;
@@ -303,6 +306,7 @@ fn walk<'a>(
                         api.upload(remote, &conflict_name(&name), lp, "rename", Some(mtime))
                             .await?;
                         api.download(&rn.id, lp).await?;
+                        counts.conflict_paths.push(path.clone());
                         next.insert(path, local_seen(lp, &rn.etag)?);
                         counts.conflicts += 1;
                     } else if here {

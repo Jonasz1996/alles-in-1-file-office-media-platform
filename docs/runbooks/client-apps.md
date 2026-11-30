@@ -132,8 +132,9 @@ werkte niet. De reden staat in de terugkeer-URL (`error=sso_…`) en in het log 
 - `sso_expired`: de login duurde langer dan 10 minuten, of de cookie van de start ging verloren
   (een andere browser dan die van de start, of een privévenster). Opnieuw proberen.
 - `sso_app`: de app-code is ouder dan 60 s, al gebruikt, of de verifier klopt niet. Opnieuw
-  proberen. Gebeurt het altijd in het cluster: het platform moet op één node tegelijk draaien
-  (de codes staan in het geheugen); kijk of de VIP niet tussen twee nodes springt.
+  proberen. De code is ondertekend met het geheim van het platform, dus elke node van het cluster
+  neemt hem aan (branch `…-sso-cluster`); faalt het alleen in het cluster, kijk dan of alle nodes
+  hetzelfde `jwt.secret` hebben.
 - `sso_unknown`, `sso_email`, `sso_group`, `sso_disabled`: zoals bij de website (geen account bij
   dit e-mailadres, geen geverifieerd e-mailadres, niet in de groep, geblokkeerd).
 - `sso_failed`: Authentik of het token klopt niet. Kijk in `/beheer` of de discovery lukt en of de
