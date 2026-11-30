@@ -47,7 +47,9 @@ export function code128Values(text: string): number[] {
   }
   const out: number[] = [];
   const first = digitRun(text, 0);
-  let set: "B" | "C" = first >= 4 && first % 2 === 0 ? "C" : first === text.length && first >= 2 && first % 2 === 0 ? "C" : "B";
+  // Begint met 4+ cijfers (een oneven laatste cijfer gaat daarna in B), of alleen een even
+  // aantal cijfers: dan meteen in C
+  let set: "B" | "C" = (first >= 4 && first < text.length) || (first === text.length && first % 2 === 0) ? "C" : "B";
   out.push(set === "C" ? START_C : START_B);
   let i = 0;
   while (i < text.length) {

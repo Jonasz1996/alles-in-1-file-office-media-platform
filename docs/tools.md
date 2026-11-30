@@ -355,7 +355,10 @@ ASCII) of een EAN-13 als SVG, helemaal in de browser (`web/src/tools/lib/barcode
 bibliotheek). Code 128 gebruikt set B en schakelt voor reeksen van minstens 4 cijfers naar set C
 (twee cijfers per symbool). Bij EAN-13 geef je 12 cijfers en komt het controlecijfer erbij, of 13
 en dan wordt het nagekeken. Hoogte, streepdikte en tekst eronder zijn in te stellen; de stille
-zone (10 modules) zit er altijd bij. De uitvoer is vergeleken met python-barcode (zie de test).
+zone (10 modules) zit er altijd bij. De uitvoer is vergeleken met python-barcode: 50 vaste
+teksten en 10 EAN-13's in `barcode.fixture.json` (backlog-tools punt 78). De test leest beide codes
+terug; onze code geeft de tekst en is nooit langer. Bij een paar "99" in set C is de code van
+python-barcode 0.16 zelf onleesbaar, die teksten staan apart in de test.
 
 ## Favicon-pakket (backlog-tools punt 45)
 
