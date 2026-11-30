@@ -998,7 +998,10 @@ export default function Player(props: PlayerProps): JSX.Element {
   const lastPointer = useRef<string>("mouse");
   const tapAct = useRef<(a: TapAction) => void>(() => {});
   tapAct.current = (a) => {
-    if (a.kind === "single") toggle();
+    if (a.kind === "single") {
+      if (!tapShowedControls.current) toggle();
+      tapShowedControls.current = false;
+    }
     else if (a.kind === "full") toggleFull();
     else {
       seek(seekBy(position(), a.by, duration));
@@ -1020,6 +1023,12 @@ export default function Player(props: PlayerProps): JSX.Element {
     },
     [],
   );
+  // Waren de knoppen weg bij het neerzetten van de vinger? Dan toont één tik alleen de knoppen
+  // (backlog 13); de knoppen komen via wake() op de doos, die na deze handler loopt.
+  const tapShowedControls = useRef(false);
+  const onPictureDown = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") tapShowedControls.current = idle && !paused;
+  };
   const onPictureUp = (e: ReactPointerEvent<HTMLElement>) => {
     lastPointer.current = e.pointerType;
     if (e.pointerType === "mouse") return;
@@ -1281,6 +1290,7 @@ export default function Player(props: PlayerProps): JSX.Element {
         poster={props.poster ?? undefined}
         onClick={onPictureClick}
         onDoubleClick={onPictureDouble}
+        onPointerDown={onPictureDown}
         onPointerUp={onPictureUp}
       >
         {sid &&
@@ -1304,6 +1314,7 @@ export default function Player(props: PlayerProps): JSX.Element {
         aria-hidden
         onClick={onPictureClick}
         onDoubleClick={onPictureDouble}
+        onPointerDown={onPictureDown}
         onPointerUp={onPictureUp}
       />
       <div ref={cueBox} className="player-cues" hidden={!sharpOn || !sub} aria-hidden />

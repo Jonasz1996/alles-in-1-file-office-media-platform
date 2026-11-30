@@ -6,7 +6,7 @@ iets wat niet terug kan) staat apart onderaan het blok.
 
 ## Afspelen en speler (thread "Video afspelen op Android-Chrome fixen")
 
-Stapel: #17 → #26 → de PR's hieronder, elk op de vorige.
+Stapel: #17 → #26 → #42 → #43 → #44 → #45 → #47 → #48 → #51 → #52, elk op de vorige.
 
 | # | Punt | Soort | Stand |
 |---|------|-------|-------|
@@ -23,8 +23,26 @@ Stapel: #17 → #26 → de PR's hieronder, elk op de vorige.
 | 11 | Security: de play-report-route begrenzen (grootte, rate limit, geen vrije tekst in de log) | security | PR (play-report) |
 | 12 | Tests: unit-tests voor de keuze van de engine (`engineKind`) per browserprofiel (Safari, Firefox, Android, webOS) | tests | PR (engine-tests) |
 
+### Ronde 2 (2026-11-30, na punt 1–12)
+
+Gestapeld op #52, elk op de vorige.
+
+| # | Punt | Soort | Stand |
+|---|------|-------|-------|
+| 13 | Eén tik op de gsm terwijl de knoppen weg zijn toont alleen de knoppen (pauzeert niet per ongeluk) | bug/UX | PR (tik) |
+| 14 | Snelheid: sneltoetsen `>`/`<` en de keuze onthouden op dit toestel | UX | open |
+| 15 | Lang drukken op de gsm = 2× zolang je drukt | UX (zoals YouTube) | open |
+| 16 | Slaaptimer: stop na deze aflevering of na 15/30/60 min | feature (zoals Plex) | open |
+| 17 | Casten naar de tv via de Remote Playback API (bij direct afspelen) | feature (zoals Plex/Jellyfin) | open |
+| 18 | Beeld-in-beeld vanzelf als je de app verlaat tijdens het spelen (Android-Chrome) | UX | open |
+| 19 | Beheer → Media: de laatste afspeelmeldingen, zonder `docker logs` | diagnose | open |
+| 20 | Ondertitels: grootte en achtergrond kiezen | feature (zoals Plex/Jellyfin) | open |
+| 21 | Tijd tot het eerste beeld meten en in de logregel zetten | performance/diagnose | open |
+| 22 | e2e: snelheid en dubbeltik in een Android-context | tests | open |
+| 23 | Security: grenzen op het clientprofiel van play (aantal codecs, lengte van strings) nalopen en testen | security | open |
+
 Buiten dit blok (andere threads): SSO via Authentik, integratie met ClusterForge.
 
 ### Voor Jonas (gebundeld)
-- Mergen in volgorde: #17, dan #26, dan de rest van deze stapel.
+- Mergen in volgorde: #17 → #26 → #42 → #43 → #44 → #45 → #47 → #48 → #51 → #52, daarna ronde 2.
 - Testen op de gsm: zie de testlijst in elke PR.
