@@ -2,7 +2,7 @@
 // zoeken, de snelkoppelingen en de tools per groep; met tool die ene tool.
 
 import { type ComponentType, type JSX, useEffect, useMemo, useRef, useState } from "react";
-import { errorText, type MessageKey, t } from "../i18n";
+import { errorText, loadAreaIn, locale, type MessageKey, t } from "../i18n";
 import { Link } from "../links";
 import type { RouteProps } from "../router";
 import { IconButton } from "../ui/Button";
@@ -74,8 +74,27 @@ function Section({ id, title, tools, favs }: { id: string; title: string; tools:
 
 const byIds = (ids: string[]): ToolDef[] => ids.map((id) => findTool(id)).filter((d): d is ToolDef => !!d);
 
+/** Naam en omschrijving van elke tool in de andere taal (nl <-> en), pas geladen bij de eerste
+ * zoekopdracht: wie "merge" typt in het Nederlands vindt PDF samenvoegen ook. */
+function useOtherLanguage(active: boolean): Record<string, string> {
+  const [other, setOther] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    loadAreaIn("tools", locale() === "nl" ? "en" : "nl").then((m) => {
+      const items = (m as { items?: Record<string, { name?: string; desc?: string }> } | null)?.items ?? {};
+      if (live) setOther(Object.fromEntries(Object.entries(items).map(([id, x]) => [id, `${x.name ?? ""} ${x.desc ?? ""}`])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [active]);
+  return other;
+}
+
 function Overview(): JSX.Element {
   const [q, setQ] = useState("");
+  const other = useOtherLanguage(q.trim() !== "");
   const { favorites, recent } = useToolPrefs();
   const search = useRef<HTMLInputElement>(null);
   useShortcuts([{ combo: "/", label: t("tools.searchKey"), run: () => search.current?.focus() }]);
@@ -83,11 +102,11 @@ function Overview(): JSX.Element {
     const words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return null;
     // Exacte treffers eerst, dan die met een tikfout (lib/fuzzy.ts)
-    return TOOLS.map((d) => ({ d, s: score(fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id}`), words) }))
+    return TOOLS.map((d) => ({ d, s: score(fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id} ${other[d.id] ?? ""}`), words) }))
       .filter((x) => x.s > 0)
       .sort((x, y) => y.s - x.s)
       .map((x) => x.d);
-  }, [q]);
+  }, [q, other]);
   return (
     <main className="wide tools-page">
       <PageTitle>{t("tools.title")}</PageTitle>

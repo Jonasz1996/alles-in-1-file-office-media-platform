@@ -139,7 +139,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 87 | Tool URL coderen: het adres in stukken robuust maken, met gebruiker, wachtwoord en origin | bug/UX | #?? | klaar: de stukken bestonden al, maar een kapotte %-code in het pad (`/%E0`) liet de tool vallen (`decodeURIComponent` gooit); nu `safeDecode`. Gebruiker, wachtwoord (met waarschuwing) en origin erbij; met e2e |
 | 88 | PDF-bereik: `even` en `oneven` (bijvoorbeeld alleen de oneven pagina's draaien) | feature | #?? | klaar: in `parse_spec` (ook `odd`), voor elke bewerking met een bereik; de uitleg van het bereik blijft nu staan als het aantal pagina's bekend is (dat stond er dubbel) |
 | 89 | Metrics: mislukte zware tools per soort en foutcode (`platform_tools_errors_total`) voor Zabbix | feature/ClusterForge | #?? | klaar: geteld in `run_worker` (foutcode uit het antwoord, `crash`, `timeout`), de soort komt via een contextvar uit `hold()`; runbook gezondheid bijgewerkt |
-| 90 | Tools zoeken vindt ook de naam in de andere taal (Engels of Nederlands) | UX | | |
+| 90 | Tools zoeken vindt ook de naam in de andere taal (Engels of Nederlands) | UX | #?? | klaar: bij de eerste zoekopdracht laadt `loadAreaIn()` de namen en omschrijvingen in de andere taal (een eigen chunk, niet in de hoofdbundel); met e2e |
 | 91 | docs/tools-api.md: voorbeelden met curl voor PDF samenvoegen, afbeelding omzetten en collage | docs | | |
 | 92 | PDF: lege pagina's invoegen (na pagina n, of na elke pagina, voor notities of dubbelzijdig printen) | feature | | (eerst: ULID; bestond al in UUID en ULID) |
 

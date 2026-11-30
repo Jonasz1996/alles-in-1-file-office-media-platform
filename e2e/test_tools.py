@@ -62,6 +62,15 @@ def test_favoriet_bovenaan(context_as, user_factory):
     expect(page.get_by_role("region", name="Recent gebruikt").get_by_role("link")).to_have_count(1)
 
 
+
+def test_zoeken_in_beide_talen(context_as, user_factory):
+    """In het Nederlands vindt een Engels woord uit de omschrijving ("stacked") de collage."""
+    user = user_factory(name="Tools Zoektaal")
+    page = context_as(user).new_page()
+    page.goto("/tools")
+    page.get_by_role("searchbox").fill("stacked")
+    expect(page.get_by_role("link", name=re.compile("^Collage"))).to_be_visible()
+
 def test_handtekening_zetten(context_as, user_factory, tmp_path):
     """Tekenen met de muis en downloaden: de PDF heeft er een afbeelding bij."""
     import io

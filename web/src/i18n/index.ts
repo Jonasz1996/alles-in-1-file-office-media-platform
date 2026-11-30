@@ -42,6 +42,14 @@ function reset(l: Locale): void {
 }
 reset(currentLocale());
 
+/** Een gebied in een andere taal dan de huidige, los van de woordenboeken van de app (om
+ * bijvoorbeeld ook op de Engelse naam van een tool te zoeken). null als het er niet is. */
+export async function loadAreaIn(area: Area, l: Locale): Promise<Messages | null> {
+  const loader = areaLoaders[`./areas/${area}.${l}.ts`];
+  if (loader) return loader().catch(() => null);
+  return l === "nl" ? (STATIC[area] ?? null) : null;
+}
+
 export function locale(): Locale {
   return currentLocale();
 }
