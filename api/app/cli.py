@@ -474,6 +474,7 @@ TORRENTS_REVISION = "0024"
 # Agenda's en adresboeken (CalDAV en CardDAV)
 DAV_REVISION = "0028"
 # Passkeys (WebAuthn)
+COMMENTS_REVISION = "0033"
 PASSKEY_REVISION = "0030"
 # De revisie van sport (de activiteiten uit GPX en TCX)
 SPORT_REVISION = "0021"
@@ -565,6 +566,9 @@ FACES_LOST = (
 
 # Wat een downgrade die 0019 weghaalt, kwijtmaakt. Een oudere versie kijkt niet in blobs-r1/ tot
 # blobs-r3/: wat daar staat, moet eerst terug naar blobs/ (docs/runbooks/replicatie.md)
+COMMENTS_LOST = (
+    "Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven."
+)
 PASSKEY_LOST = (
     "Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere "
     "versie vraagt om de passkeys opnieuw toe te voegen."
@@ -627,6 +631,8 @@ def lost_lines(removed: list[str], postgres: bool = False) -> list[str]:
     """Wat een downgrade die deze revisies weghaalt kwijtmaakt, de nieuwste eerst. postgres:
     de database is PostgreSQL (0013 en 0014 doen alleen daar iets)."""
     lines = []
+    if COMMENTS_REVISION in removed:
+        lines.append(COMMENTS_LOST)
     if PASSKEY_REVISION in removed:
         lines.append(PASSKEY_LOST)
     if DAV_REVISION in removed:

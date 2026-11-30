@@ -188,6 +188,22 @@ class Activity(Base):
     detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
+class Comment(Base):
+    """Een opmerking onder een map of bestand (BACKLOG punt 33), voor wie het mag zien. Weg met
+    de node; van een verwijderde gebruiker blijft de tekst staan zonder naam."""
+
+    __tablename__ = "comment"
+    __table_args__ = (Index("ix_comment_node_at", "node_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    author_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    text: Mapped[str] = mapped_column(Text)
+
+
 class Notification(Base):
     """Een melding voor één gebruiker (BACKLOG punt 7): het belletje bovenaan. kind en params;
     de web-app maakt er de tekst van in de taal van de gebruiker. Alleen via app.notify.add."""

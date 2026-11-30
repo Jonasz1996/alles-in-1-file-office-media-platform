@@ -1,0 +1,91 @@
+"""Opmerkingen bij mappen en bestanden (BACKLOG punt 33): app/routers/comments.py."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.factories import code_of
+from tests.test_files import mkdir, new_user
+
+pytestmark = pytest.mark.anyio
+
+
+def url(node: str) -> str:
+    return f"/api/v1/files/{node}/comments"
+
+
+async def me_of(client, headers) -> dict:
+    return (await client.get("/api/v1/auth/me", headers=headers)).json()
+
+
+async def test_gesprekje_met_melding(client, admin):
+    headers, _ = admin
+    jonas = await me_of(client, headers)
+    eva = await new_user(client, headers, "eva@example.nl")
+    bram = await new_user(client, headers, "bram@example.nl")
+    gezin = await mkdir(client, headers, jonas["root_id"], "Gezin")
+    r = await client.put(
+        f"/api/v1/files/{gezin}/upload", params={"name": "foto.jpg"}, content=b"x", headers=headers
+    )
+    foto = r.json()["id"]
+    r = await client.post(
+        f"/api/v1/files/{gezin}/shares",
+        json={"user_id": (await me_of(client, eva))["id"], "permission": "read"},
+        headers=headers,
+    )
+    assert r.status_code == 201
+
+    # Eva kijkt alleen, maar mag meepraten; Jonas krijgt een melding met een link naar de map
+    r = await client.post(url(foto), json={"text": "  Mooie foto!  "}, headers=eva)
+    assert r.status_code == 201, r.text
+    first = r.json()
+    assert first["text"] == "Mooie foto!" and first["mine"] and first["can_delete"]
+    assert first["author_name"] == "eva"
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    note = next(n for n in notes if n["kind"] == "comment")
+    assert note["params"] == {"by": "eva", "name": "foto.jpg", "text": "Mooie foto!"}
+    assert note["link"] == f"/map/{gezin}"
+    # Wie schreef, krijgt geen melding
+    eva_notes = (await client.get("/api/v1/notifications", headers=eva)).json()["items"]
+    assert not any(n["kind"] == "comment" for n in eva_notes)
+
+    r = await client.post(url(foto), json={"text": "Dank je"}, headers=headers)
+    assert r.status_code == 201
+    eva_notes = (await client.get("/api/v1/notifications", headers=eva)).json()["items"]
+    assert any(n["kind"] == "comment" and n["params"]["by"] == "Jonas" for n in eva_notes)
+
+    # De oudste eerst; de eigenaar mag alles weghalen, Eva alleen de hare
+    r = await client.get(url(foto), headers=eva)
+    body = r.json()
+    assert [c["text"] for c in body["comments"]] == ["Mooie foto!", "Dank je"]
+    assert [c["can_delete"] for c in body["comments"]] == [True, False]
+    assert body["more"] is False
+    own = (await client.get(url(foto), headers=headers)).json()["comments"]
+    assert [c["can_delete"] for c in own] == [True, True]
+    second = own[1]["id"]
+    r = await client.delete(f"/api/v1/comments/{second}", headers=eva)
+    assert r.status_code == 403 and code_of(r) == "not_yours"
+    assert (
+        await client.delete(f"/api/v1/comments/{first['id']}", headers=headers)
+    ).status_code == 204
+    assert [c["text"] for c in (await client.get(url(foto), headers=eva)).json()["comments"]] == [
+        "Dank je"
+    ]
+
+    # Bram ziet het niet: 404, ook voor weghalen
+    assert (await client.get(url(foto), headers=bram)).status_code == 404
+    assert (await client.post(url(foto), json={"text": "hoi"}, headers=bram)).status_code == 404
+    assert (await client.delete(f"/api/v1/comments/{second}", headers=bram)).status_code == 404
+
+    # Leeg of te lang
+    r = await client.post(url(foto), json={"text": "   "}, headers=eva)
+    assert r.status_code == 422 and code_of(r) == "comment_empty"
+    r = await client.post(url(foto), json={"text": "x" * 2001}, headers=eva)
+    assert r.status_code == 422
+
+    # Ook onder een map; weg met de node
+    r = await client.post(url(gezin), json={"text": "Voor de hele familie"}, headers=headers)
+    assert r.status_code == 201
+    assert (await client.delete(f"/api/v1/files/{foto}", headers=headers)).status_code == 204
+    assert (await client.delete(f"/api/v1/trash/{foto}", headers=headers)).status_code == 204
+    assert (await client.delete(f"/api/v1/comments/{second}", headers=headers)).status_code == 404

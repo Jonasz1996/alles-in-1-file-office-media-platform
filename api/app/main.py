@@ -68,6 +68,7 @@ from app.routers import (
     beeld,
     caldav,
     client_apps,
+    comments,
     dav,
     duplicates,
     favorites,
@@ -708,6 +709,7 @@ app.include_router(notifications.router)
 app.include_router(recent.router)
 app.include_router(favorites.router)
 app.include_router(activity.router)
+app.include_router(comments.router)
 app.include_router(qr.router)
 app.include_router(passkeys.router)
 app.include_router(iptv.router)
