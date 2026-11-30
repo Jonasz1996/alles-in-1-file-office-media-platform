@@ -637,3 +637,31 @@ def test_sepia_en_omkeren(tmp_path):
     path, _ = work.convert(rood, tmp_path, {"format": "png", "invert": True})
     r, g, b = Image.open(path).convert("RGB").getpixel((5, 5))
     assert r < 10 and g > 245 and b > 245
+
+
+def test_vervagen_en_pixeleren(tmp_path):
+    """Pixeleren maakt blokken van gelijke kleur; vervagen maakt de scherpe rand zacht; buiten
+    de grenzen is het ongeldige invoer (backlog-tools punt 104)."""
+    src = tmp_path / "in.png"
+    img = Image.new("RGB", (100, 100), (0, 0, 0))
+    for x in range(0, 100, 2):  # fijne strepen: na pixeleren grijs in blokken
+        img.paste((255, 255, 255), (x, 0, x + 1, 100))
+    img.paste((255, 0, 0), (50, 0, 100, 100))
+    img.save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "pixelate": 10})
+    out = Image.open(path).convert("RGB")
+    assert out.getpixel((0, 0)) == out.getpixel((9, 9))  # één blok van 10 px
+    assert 100 < out.getpixel((5, 5))[0] < 160  # de strepen zijn gemiddeld
+
+    half = tmp_path / "half.png"
+    img = Image.new("RGB", (100, 100), (0, 0, 0))
+    img.paste((255, 255, 255), (50, 0, 100, 100))
+    img.save(half)
+    path, _ = work.convert(half, tmp_path, {"format": "png", "blur": 5})
+    out = Image.open(path).convert("L")
+    assert 60 < out.getpixel((50, 50)) < 200  # de rand is zacht
+    assert out.getpixel((2, 50)) < 10 and out.getpixel((97, 50)) > 245  # ver ervan niet
+
+    for bad in ({"blur": 11}, {"pixelate": -1}, {"blur": "x"}):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"format": "png", **bad})

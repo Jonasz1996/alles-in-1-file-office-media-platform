@@ -161,6 +161,27 @@ def _adjust(img, opts: dict):
         )
     if opts.get("invert"):
         img = _keep_alpha(img, ImageOps.invert)
+    return _blur(img, opts)
+
+
+def _blur(img, opts: dict):
+    """Vervagen (`blur`, 0 tot 10) en pixeleren (`pixelate`, 0 tot 20), in procent van de korte
+    kant, zodat het er bij elke maat even sterk uitziet (backlog-tools punt 104)."""
+    from PIL import Image, ImageFilter
+
+    blur = float(opts.get("blur") or 0)
+    pixelate = float(opts.get("pixelate") or 0)
+    if not (0 <= blur <= 10 and 0 <= pixelate <= 20):
+        raise ValueError("blur")
+    short = min(img.size)
+    if img.mode not in ("RGB", "RGBA", "L", "LA") and (blur or pixelate):
+        img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
+    if pixelate:
+        block = max(2, round(short * pixelate / 100))
+        small = (max(1, round(img.width / block)), max(1, round(img.height / block)))
+        img = img.resize(small, Image.Resampling.BOX).resize(img.size, Image.Resampling.NEAREST)
+    if blur:
+        img = img.filter(ImageFilter.GaussianBlur(max(0.5, short * blur / 100)))
     return img
 
 

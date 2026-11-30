@@ -570,6 +570,8 @@ export default {
     stripAll: "Alles weg",
     sepia: "Sepia (oude foto)",
     invert: "Kleuren omkeren",
+    blur: "Vervagen (% van de korte kant, 0 = niet)",
+    pixelate: "Pixeleren (% van de korte kant, 0 = niet)",
     logoPick: "Logo erop zetten",
     logoOther: "Ander logo",
     logoRemove: "Logo weg",

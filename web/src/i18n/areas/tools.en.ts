@@ -571,6 +571,8 @@ const en: Translation<typeof nl> = {
     stripAll: "Remove everything",
     sepia: "Sepia (old photo)",
     invert: "Invert colours",
+    blur: "Blur (% of the short side, 0 = off)",
+    pixelate: "Pixelate (% of the short side, 0 = off)",
     logoPick: "Add a logo",
     logoOther: "Other logo",
     logoRemove: "Remove logo",

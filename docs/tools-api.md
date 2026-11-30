@@ -96,7 +96,7 @@ bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height
 ## Opties bij omzetten (`opts` van convert/image)
 
 `format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
-`flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `sepia`, `invert`, `brightness`, `contrast`, `sharpness`,
+`flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `sepia`, `invert`, `blur` (0 tot 10) en `pixelate` (0 tot 20) in % van de korte kant, `brightness`, `contrast`, `sharpness`,
 `mark {text, position, size, opacity}`, `logo {position, size (% van de breedte, 5 tot 80), opacity}` (met het bestand `logo`), `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
 rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,
 rond, tekst erop, kader, metadata.

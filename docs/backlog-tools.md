@@ -179,8 +179,8 @@ Op branch `-ronde11`, één bundel-PR.
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
-| 103 | Diep geneste `opts`-JSON gaf 500 (RecursionError in `json.loads`): netjes 422, op één plek | bug/security | ronde 11 | klaar: `app/toolopts.py` (`parse_opts`, hooguit 20 diep), gebruikt door PDF, omzetten, favicon, collage en animatie; `tests/tools/test_toolopts.py` (ook per route) |
-| 104 | Foto's: vervagen en pixeleren (privacy: gezichten, kentekens) | feature | | |
+| 103 | Diep geneste `opts`-JSON gaf 500 (RecursionError in `json.loads`): netjes 422, op één plek | bug/security | #188 | klaar: `app/toolopts.py` (`parse_opts`, hooguit 20 diep), gebruikt door PDF, omzetten, favicon, collage en animatie; `tests/tools/test_toolopts.py` (ook per route) |
+| 104 | Foto's: vervagen en pixeleren (privacy: gezichten, kentekens) | feature | #188 | klaar: `blur` en `pixelate` in % van de korte kant (`_blur()` na de kleuren), twee velden bij Afbeeldingen omzetten; `test_vervagen_en_pixeleren` |
 | 105 | Foto's: tekst als herhaald watermerk over de hele foto | feature | | |
 | 106 | Animatie: heen en terug (boomerang) en omgekeerd | feature | | |
 | 107 | /metrics: duur per PDF-bewerking (label `op`) | ClusterForge | | |
