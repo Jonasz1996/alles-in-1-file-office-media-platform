@@ -53,6 +53,7 @@ struct Status {
     running: bool,
     current: String,
     counts: Option<sync::Counts>,
+    paused: bool,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -64,6 +65,7 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
     let cfg = config::load();
     Ok(Status {
         logged_in: cfg.refresh_token.is_some(),
+        paused: cfg.paused,
         server: cfg.server,
         user: cfg.user,
         folder: cfg.folder.map(|p| p.display().to_string()),
@@ -276,6 +278,13 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
                 tokio::time::sleep(Duration::from_secs(4)).await;
             }
         }
+        if config::load().paused {
+            // Gepauzeerd in het systeemvak: deze ronde overslaan
+            let _ = handle
+                .tray_by_id("tray")
+                .map(|t| t.set_tooltip(Some(tray_text(Tray::Paused))));
+            continue;
+        }
         *app.running.lock().await = true;
         let _ = handle.emit("sync", "start");
         let progress_app = app.clone();
@@ -320,6 +329,7 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
 /// Wat de tooltip van het systeemvak zegt (0.2.3).
 enum Tray<'a> {
     Idle,
+    Paused,
     Running,
     Done(&'a sync::Counts),
     Failed(&'a str),
@@ -328,6 +338,7 @@ enum Tray<'a> {
 fn tray_text(state: Tray) -> String {
     match state {
         Tray::Idle => "Platform".to_owned(),
+        Tray::Paused => "Platform: synchroniseren gepauzeerd".to_owned(),
         Tray::Running => "Platform: bezig met synchroniseren…".to_owned(),
         Tray::Done(c) => {
             let mut parts = Vec::new();
@@ -425,8 +436,19 @@ fn main() {
                 autostart::enabled(),
                 None::<&str>,
             )?;
+            // Synchroniseren pauzeren (0.2.5): geen rondes tot het vinkje weer uit is
+            let pause = CheckMenuItem::with_id(
+                app,
+                "pause",
+                "Synchronisatie pauzeren",
+                true,
+                config::load().paused,
+                None::<&str>,
+            )?;
+            let pause_item = pause.clone();
             let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &settings, &now, &upd, &login, &quit])?;
+            let menu =
+                Menu::with_items(app, &[&open, &settings, &now, &pause, &upd, &login, &quit])?;
             let login_item = login.clone();
             let tray_app = shared.clone();
             let tray = TrayIconBuilder::with_id("tray")
@@ -459,6 +481,17 @@ fn main() {
                             eprintln!("starten bij aanmelden: {e:#}");
                         }
                         let _ = login_item.set_checked(autostart::enabled());
+                    }
+                    "pause" => {
+                        let on = !config::load().paused;
+                        let _ = config::update(|c| c.paused = on);
+                        let _ = pause_item.set_checked(on);
+                        let text = tray_text(if on { Tray::Paused } else { Tray::Idle });
+                        let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
+                        if !on {
+                            // Weer aan: meteen een ronde
+                            tray_app.wake.notify_one();
+                        }
                     }
                     "quit" => handle.exit(0),
                     _ => {}

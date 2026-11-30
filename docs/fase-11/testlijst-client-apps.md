@@ -48,6 +48,7 @@ installeer het installatiebestand uit de release `clients`.
 | 39 | ondertitelsync | Android 0.2.27 | vertraging van ondertitels |
 | 40 | wachtrij | Android 0.2.28 | muziek hierna of achteraan |
 | 41 | sorteren | Android 0.2.29 | sorteren in een bibliotheek |
+| 42 | pauze | desktop 0.2.5 | synchronisatie pauzeren |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -188,3 +189,7 @@ wachtrij: "Hierna afspelen" begint meteen.
 **41. sorteren.** (1) Bibliotheek openen: knoppen Titel, Nieuw, Jaar onder het zoekveld.
 (2) "Nieuw": het laatst toegevoegde eerst. (3) "Jaar": op jaar. (4) Terug en opnieuw openen: de
 keuze blijft. (5) Zoeken werkt samen met de volgorde.
+
+**42. pauze (desktop 0.2.5).** (1) Systeemvak → vinkje "Synchronisatie pauzeren". (2) Een bestand
+in de map zetten: het gaat niet naar het platform; tooltip "gepauzeerd". (3) Vinkje uit: meteen een
+ronde, het bestand staat op het platform.

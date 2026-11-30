@@ -90,6 +90,7 @@ async function refresh() {
     const c = s.counts;
     state += ` (${c.up} geüpload, ${c.down} gedownload, ${c.conflicts} conflicten, ${c.removed} weggegooid)`;
   }
+  if (s.paused) state = "Gepauzeerd (vinkje in het systeemvak). " + state;
   $("state").textContent = state;
   show($("sync-error"), s.last_error);
   // Inloggen via Authentik (0.2.4): de knop als het platform het aan heeft

@@ -1,6 +1,6 @@
 [package]
 name = "platform-desktop"
-version = "0.2.4"
+version = "0.2.5"
 description = "Platform voor Windows en Linux: bestanden synchroniseren en media kijken"
 edition = "2021"
 publish = false

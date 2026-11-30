@@ -20,6 +20,9 @@ pub struct Config {
     pub interval_min: u64,
     pub last_run: Option<u64>,
     pub last_error: Option<String>,
+    /// Synchroniseren gepauzeerd (0.2.5, systeemvak): geen rondes tot het weer aan staat
+    #[serde(default)]
+    pub paused: bool,
 }
 
 fn default_interval() -> u64 {
