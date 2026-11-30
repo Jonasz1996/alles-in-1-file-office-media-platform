@@ -8,26 +8,24 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zevende ronde (30-11), op volgorde van prioriteit:
 
-1. **Handleiding bijwerken** (docs). App-slot, widget "Verder kijken", foto's en pdf bekijken,
-    meer dan één map en bandbreedte op de computer staan nog niet in `docs/handleiding-apps.md`.
-2. **Android: deellink maken** (ontbrekende functie). Lang drukken op een bestand → *Link delen*:
+1. **Android: deellink maken** (ontbrekende functie). Lang drukken op een bestand → *Link delen*:
     de app maakt een link via `/api/v1/shares` en opent het deelvenster van Android.
-3. **Android: bestand bewaren op de telefoon** (ontbrekende functie). *Opslaan op telefoon* zet een
+2. **Android: bestand bewaren op de telefoon** (ontbrekende functie). *Opslaan op telefoon* zet een
     bestand in Downloads via DownloadManager, met melding als het klaar is.
-4. **Desktop: map openen vanuit het systeemvak** (UX). *Map openen* opent de gesynchroniseerde map
+3. **Desktop: map openen vanuit het systeemvak** (UX). *Map openen* opent de gesynchroniseerde map
     in Verkenner, Bestanden of Finder.
-5. **Desktop: bestanden overslaan** (ontbrekende functie). Een `.platformignore` met patronen
+4. **Desktop: bestanden overslaan** (ontbrekende functie). Een `.platformignore` met patronen
     (`*.tmp`, `node_modules/`) bovenaan de map; tijdelijke Office-bestanden (`~$…`) altijd.
-6. **Desktop: conflicten in het venster** (UX). De lijst met conflictkopieën van de laatste ronde,
+5. **Desktop: conflicten in het venster** (UX). De lijst met conflictkopieën van de laatste ronde,
     met een knop om de map te openen.
-7. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
-8. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
+6. **Android: sorteren in Bestanden** (UX). Naam, datum of grootte; de keuze blijft bewaard.
+7. **Android: recente zoekopdrachten** (UX). De laatste vijf zoekopdrachten onder het zoekveld,
     alleen op het toestel.
-9. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
+8. **Server: app-code beperken per adres** (security). `/api/v1/auth/oidc/app-token` telt mislukte
     pogingen per IP en geeft 429, zoals bij inloggen (op `…-sso-cluster`).
-10. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
+9. **Android: uploads lopen door als de app dicht is** (robuustheid). Een upload in een
     foreground service met melding en voortgang, niet meer in het scherm.
-11. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+10. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -102,3 +100,4 @@ Zevende ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.43: app-vergrendeling met BiometricPrompt en FLAG_SECURE (branch `claude/project-thread-krh9f8-vergrendeling`)
 - /apps voor de beheerder: laatste ronde van het ophalen (ook de fout) en per app sinds wanneer, `GET /api/v1/apps/status` (branch `claude/project-thread-krh9f8-beheerapps`). Per node hoeft niet: de map is gedeeld.
 - Desktop 0.2.8: meer dan één map synchroniseren (branch `claude/project-thread-krh9f8-mappen`)
+- Handleiding: app-slot, widget, snelkoppelingen, uploads stoppen, meer mappen, bandbreedte (branch `claude/project-thread-krh9f8-handleiding2`)
