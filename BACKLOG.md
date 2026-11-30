@@ -31,7 +31,7 @@ Gestapeld op #52, elk op de vorige.
 |---|------|-------|-------|
 | 13 | Eén tik op de gsm terwijl de knoppen weg zijn toont alleen de knoppen (pauzeert niet per ongeluk) | bug/UX | PR (tik) |
 | 14 | Snelheid: sneltoetsen `>`/`<` en de keuze onthouden op dit toestel | UX | PR (snelkeys) |
-| 15 | Lang drukken op de gsm = 2× zolang je drukt | UX (zoals YouTube) | open |
+| 15 | Lang drukken op de gsm = 2× zolang je drukt | UX (zoals YouTube) | PR (lang) |
 | 16 | Slaaptimer: stop na deze aflevering of na 15/30/60 min | feature (zoals Plex) | open |
 | 17 | Casten naar de tv via de Remote Playback API (bij direct afspelen) | feature (zoals Plex/Jellyfin) | open |
 | 18 | Beeld-in-beeld vanzelf als je de app verlaat tijdens het spelen (Android-Chrome) | UX | open |
