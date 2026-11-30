@@ -438,6 +438,39 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
     assert {"collage.jpg", "rood favicon.zip"} <= names
 
 
+
+def test_paginas_slepen(context_as, user_factory):
+    """Pagina's herschikken: pagina 3 naar voren slepen, pagina 1 een plaats naar achteren; het
+    bereik volgt en de download heeft die volgorde."""
+    import io
+
+    import pypdfium2 as pdfium
+
+    doc = pdfium.PdfDocument.new()
+    for width in (100, 200, 300):
+        doc.new_page(width, 400)
+    buf = io.BytesIO()
+    doc.save(buf)
+
+    user = user_factory(name="Tools Slepen")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-pages")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": buf.getvalue()}
+    )
+    page.get_by_role("button", name="Herschikken door te slepen").click()
+    expect(page.locator("textarea").first).to_have_value("1-3")
+    order = page.get_by_role("list", name="Volgorde van de pagina's")
+    expect(order.get_by_role("img", name="Pagina 3")).to_be_visible()
+    order.get_by_role("listitem").nth(2).drag_to(order.get_by_role("listitem").nth(0))
+    expect(page.locator("textarea").first).to_have_value("3, 1-2")
+    page.get_by_role("button", name="Pagina 1 naar achteren").click()
+    expect(page.locator("textarea").first).to_have_value("3-1")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    out = pdfium.PdfDocument(dl.value.path())
+    assert [round(out[i].get_width()) for i in range(len(out))] == [300, 200, 100]
+
 def test_draaien_per_pagina(context_as, user_factory):
     """PDF draaien: twee keer op pagina 2 klikken draait alleen die pagina 180°."""
     import pypdfium2 as pdfium

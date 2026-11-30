@@ -759,3 +759,26 @@ p.tools-diff {
   object-fit: cover;
   border-radius: var(--radius-s);
 }
+
+/* Pagina's herschikken door te slepen (backlog-tools punt 79) */
+.tools-thumbs li[draggable="true"] {
+  cursor: grab;
+}
+
+.tools-thumb-card {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-thumb-over .tools-thumb-card {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.tools-thumb-tools {
+  display: flex;
+}

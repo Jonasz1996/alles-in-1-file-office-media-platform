@@ -50,6 +50,8 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Pagina's kiezen, weghalen of draaien:** onder de opties staan kleine voorbeelden van de
   pagina's. Klik erop om het nummer in het bereik te zetten, of (bij draaien) om die ene pagina een
   kwartslag te draaien.
+- **Pagina's herschikken:** klik bij Pagina's kiezen op **Herschikken door te slepen** en sleep de
+  pagina's in de goede volgorde (of gebruik de pijltjes). Met het kruisje valt een pagina weg.
 - **Weglakken:** typ woorden die weg moeten, of sleep een vak over het voorbeeld van de pagina.
   Zonder muis vul je links, boven, breedte en hoogte in en klik je **Vak toevoegen**.
 - **Collage:** in de lijst zet je de afbeeldingen met de pijltjes in de goede volgorde.

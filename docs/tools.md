@@ -410,6 +410,12 @@ Bij **Pagina's kiezen of herschikken** en **Pagina's weghalen** staan kleine voo
 (bewerking `thumbs`, tot 300 pagina's); klik erop om het nummer achteraan in het bereik te zetten
 (backlog-tools punt 60).
 
+Met **Herschikken door te slepen** (bij Pagina's kiezen, PDF tot 300 pagina's) staan alle pagina's
+in een genummerde lijst: sleep een pagina naar haar nieuwe plaats, of gebruik de pijltjes (zonder
+muis), en het kruisje laat een pagina weg. Het bereik volgt vanzelf, opeenvolgende pagina's als
+`a-b` (ook achteruit, `5-3`): `orderToSpec()` in `PageThumbs.tsx`. Zelf in het bereik typen zet
+het slepen uit (backlog-tools punt 79).
+
 **Hooguit (KB)** bij Afbeeldingen omzetten (backlog-tools punt 64): voor JPG, WebP en AVIF zoekt de
 server de hoogste kwaliteit (tot de gekozen) die onder de grens blijft; past het op kwaliteit 20
 nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.
