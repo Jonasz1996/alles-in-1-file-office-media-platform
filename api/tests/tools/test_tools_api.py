@@ -175,3 +175,37 @@ async def test_pdf_inspect_en_geen_werkmap_achter(client, admin, settings):
     assert r.json() == {"pages": 2}
     tmp = BlobStore(settings.blob_dir).tmp
     assert not [p for p in tmp.iterdir() if p.is_dir()]  # info en inspect ruimen hun map op
+
+
+async def test_zware_tools_een_per_gebruiker(client, admin):
+    """Hooguit 1 zware tool per gebruiker en 2 op de server (pdf_tools.SLOTS): wie al iets laat
+    rekenen, krijgt 429; een ander kan nog."""
+    import pathlib
+    import tempfile
+    import uuid
+
+    from app.routers import pdf_tools
+    from tests.tools.test_pdf_work import make_pdf
+
+    jonas, tokens = admin
+    eva, _ = await person(client, jonas, "eva@example.org")
+    data = make_pdf(pathlib.Path(tempfile.mkdtemp()) / "a.pdf", 2).read_bytes()
+
+    async def rotate(headers):
+        return await client.post(
+            "/api/v1/tools/pdf/rotate",
+            files=[("files", ("a.pdf", data, "application/pdf"))],
+            data={"opts": '{"angle": 90}'},
+            headers=headers,
+        )
+
+    slots = pdf_tools.SLOTS
+    async with slots.hold(uuid.UUID(tokens["user"]["id"])):
+        r = await rotate(jonas)
+        assert r.status_code == 429 and r.json()["detail"]["code"] == "rate_limited"
+        assert (await rotate(eva)).status_code == 200
+        # Nog iemand bezig: de server is vol, ook voor Eva
+        async with slots.hold(uuid.uuid4()):
+            assert (await rotate(eva)).status_code == 429
+    assert slots.users == {}
+    assert (await rotate(jonas)).status_code == 200

@@ -16,7 +16,8 @@ POST /api/v1/tools/archive/extract {id}  -> 201 NodeOut (de nieuwe map)
 
 Het lezen gebeurt in een thread met de standaardbibliotheek (zipfile, tarfile), naar eigen
 tijdelijke bestandsnamen: een naam uit het archief komt nooit op de schijf van de server.
-Samen met de PDF-tools en het omzetten hooguit 2 tegelijk (pdf_tools.SLOTS, anders 429).
+Samen met de PDF-tools en het omzetten hooguit 2 tegelijk en 1 per gebruiker (pdf_tools.SLOTS,
+anders 429).
 
 Fouten: 403 read_only; 404 not_found, folder_not_found; 413 archive_too_big, no_room; 422
 invalid_input, not_a_file, album, too_many, archive_unreadable, archive_too_many, archive_empty;
@@ -222,7 +223,7 @@ async def extract(
     name = ARCHIVE.sub("", node.name) or PurePosixPath(node.name).stem or "archief"
     await session.commit()
 
-    if SLOTS.locked():
+    if SLOTS.busy(user.id):
         raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     # Uitpakken staat even dubbel op de schijf (tijdelijk en daarna in de opslag)
@@ -231,7 +232,7 @@ async def extract(
         limit, room = disk, None
     work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
     try:
-        async with SLOTS:
+        async with SLOTS.hold(user.id):
             try:
                 members = await anyio.to_thread.run_sync(
                     unpack, blobs.path(blob.sha256), work, limit
@@ -375,13 +376,13 @@ async def pack(
         base = base[:-7]
     await session.commit()
 
-    if SLOTS.locked():
+    if SLOTS.busy(user.id):
         raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
     try:
         path = work / f"out.{ext}"
-        async with SLOTS:
+        async with SLOTS.hold(user.id):
             await anyio.to_thread.run_sync(pack_into, entries, path, body.format)
         sha, size = await _digest(path)
         placed = await place_file(

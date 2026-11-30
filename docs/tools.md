@@ -54,7 +54,7 @@ de tekst eruit.
 - Resultaat: downloaden, of (met bestanden uit Bestanden) **Opslaan in Bestanden**: naast het
   eerste bestand, met de bewerking in de naam ("rapport (gedraaid).pdf"); het origineel blijft.
 - Het werk doet `api/app/pdftools/work.py` in een eigen proces (geheugen hooguit 2 GB, 10 min),
-  met alleen pypdfium2 en Pillow die er al waren. Hooguit 2 tegelijk (anders 429), samen 500 MB.
+  met alleen pypdfium2 en Pillow die er al waren. Hooguit 2 tegelijk, 1 per gebruiker (anders 429), samen 500 MB.
 - Kleiner maken zet elke pagina opnieuw als JPEG (sterk bij scans en foto's; tekst wordt beeld).
   Wordt het niet kleiner, dan komt het origineel terug.
 

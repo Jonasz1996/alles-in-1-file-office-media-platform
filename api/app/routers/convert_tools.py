@@ -127,9 +127,9 @@ async def convert_image(
         folder = await copy_target(session, user, node) if mode == "copy" and node else None
         await session.commit()
 
-        if SLOTS.locked():
+        if SLOTS.busy(user.id):
             raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
-        async with SLOTS:
+        async with SLOTS.hold(user.id):
             out_dir = work / "out"
             out_dir.mkdir()
             try:

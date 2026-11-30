@@ -12,9 +12,9 @@ POST /api/v1/tools/pdf/info     idem, alleen de eerste bron -> {pages} (voor de 
 POST /api/v1/tools/pdf/inspect  idem -> alles over de PDF als JSON (metadata, maten, lettertypen,
                                 beveiliging, formulier, handtekeningen, bijlagen, inhoud)
 
-Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en
-hooguit SLOTS tegelijk op de server (anders 429 rate_limited). Fouten: 404 not_found; 413
-too_large; 422 invalid_input, not_a_file, pdf_unreadable, pdf_password, pdf_pages,
+Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en hooguit 2
+tegelijk op de server en 1 per gebruiker (SLOTS; anders 429 rate_limited). Fouten: 404
+not_found; 413 too_large; 422 invalid_input, not_a_file, pdf_unreadable, pdf_password, pdf_pages,
 pdf_too_many, pdf_image, pdf_ocr, pdf_ocr_locked, pdf_ocr_pages, pdf_no_images; 429
 rate_limited; 504 pdf_timeout.
 """
@@ -32,6 +32,8 @@ import sys
 import tempfile
 import uuid
 import zipfile
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 from typing import Annotated
 
@@ -80,7 +82,36 @@ MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
 TIMEOUT = 600.0
 MEMORY_MB = 2048
-SLOTS = asyncio.Semaphore(2)
+
+
+class ToolSlots:
+    """Zware tools (PDF, omzetten, archieven): hooguit `total` tegelijk op de server en `per_user`
+    per gebruiker; is er geen plek, dan meteen 429 (niet wachten). Eén proces, één event loop:
+    tellen en verhogen gebeurt zonder await ertussen, dus zonder lock."""
+
+    def __init__(self, total: int = 2, per_user: int = 1):
+        self.total, self.per_user = total, per_user
+        self.users: dict[uuid.UUID, int] = {}
+
+    def busy(self, user_id: uuid.UUID) -> bool:
+        return sum(self.users.values()) >= self.total or self.users.get(user_id, 0) >= self.per_user
+
+    @asynccontextmanager
+    async def hold(self, user_id: uuid.UUID) -> AsyncIterator[None]:
+        if self.busy(user_id):
+            raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+        self.users[user_id] = self.users.get(user_id, 0) + 1
+        try:
+            yield
+        finally:
+            left = self.users[user_id] - 1
+            if left:
+                self.users[user_id] = left
+            else:
+                del self.users[user_id]
+
+
+SLOTS = ToolSlots()
 API_DIR = Path(__file__).resolve().parents[2]
 
 # Wat er achter de naam van het resultaat komt, per bewerking
@@ -353,9 +384,9 @@ async def pdf_tool(
         target_folder = await copy_target(session, user, first_node) if save else None
         await session.commit()  # niets openhouden tijdens het rekenen
 
-        if SLOTS.locked():
+        if SLOTS.busy(user.id):
             raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
-        async with SLOTS:
+        async with SLOTS.hold(user.id):
             out_dir = work / "out"
             out_dir.mkdir()
             if op == "ocr":
