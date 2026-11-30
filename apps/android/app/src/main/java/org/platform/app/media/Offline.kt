@@ -40,7 +40,19 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import org.platform.app.api.ApiException
+import org.platform.app.api.ProgressIn
+import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -62,6 +74,12 @@ import java.io.File
  * het platform: ook ingebedde tekstondertitels), de lijst toont wat nog binnenkomt (met procent
  * en stoppen), en de speler onthoudt per film waar je was. De voortgang op het platform telt
  * offline niet mee.
+ *
+ * 0.2.1: de voortgang van offline kijken gaat wél naar het platform, zodra er weer verbinding is
+ * (verder kijken op een ander toestel). Elke film krijgt bij het downloaden "<naam>.json" met de
+ * node-id; bij het sluiten van de speler komt de plek in een wachtrij (SharedPreferences
+ * "offline_sync"), die bij de start van de app en op de offline-pagina wordt weggewerkt. De
+ * origin is "<toestel>-offline", seq de tijd in ms: zo telt een latere stand altijd.
  */
 object Offline {
     private val SIDE = setOf("vtt", "part", "json")
@@ -85,7 +103,60 @@ object Offline {
 
     fun delete(video: File) {
         subtitles(video).forEach { it.first.delete() }
+        meta(video).delete()
         video.delete()
+    }
+
+    private fun meta(video: File) = File(video.parentFile, video.nameWithoutExtension + ".json")
+
+    /** De node-id van een offline film (null: gedownload met 0.2.0 of eerder). */
+    fun nodeOf(video: File): String? = runCatching {
+        Json.parseToJsonElement(meta(video).readText()).jsonObject["node_id"]?.jsonPrimitive?.content
+    }.getOrNull()
+
+    private fun pending(context: Context) = context.getSharedPreferences("offline_sync", Context.MODE_PRIVATE)
+
+    /** De plek van een offline film in de wachtrij voor het platform (de laatste telt). */
+    fun queue(context: Context, node: String, position: Long, duration: Long, startedAt: Instant) {
+        if (duration <= 0) return
+        val end = position > duration - 60_000
+        val item = buildJsonObject {
+            put("position_ms", if (end) duration else position)
+            put("duration_ms", duration)
+            put("event", if (end) "end" else "stop")
+            put("started_at", startedAt.toString())
+            put("seq", System.currentTimeMillis())
+        }
+        pending(context).edit().putString(node, item.toString()).apply()
+    }
+
+    /** De wachtrij naar het platform; wat lukt (of niet meer bestaat: 404) gaat eruit. */
+    suspend fun sync(app: PlatformApp, context: Context) {
+        val prefs = pending(context)
+        for ((node, raw) in prefs.all) {
+            val o = runCatching { Json.parseToJsonElement(raw as String).jsonObject }.getOrNull()
+            if (o == null) {
+                prefs.edit().remove(node).apply()
+                continue
+            }
+            val body = ProgressIn(
+                position_ms = o["position_ms"]!!.jsonPrimitive.long,
+                duration_ms = o["duration_ms"]!!.jsonPrimitive.long,
+                event = o["event"]!!.jsonPrimitive.content,
+                origin = (app.session.deviceId + "-offline").take(64),
+                seq = o["seq"]!!.jsonPrimitive.long,
+                started_at = o["started_at"]!!.jsonPrimitive.content,
+            )
+            try {
+                app.api.send<ProgressIn, Unit>("PUT", "/api/v1/media/progress/$node", ProgressIn.serializer(), body, null)
+                prefs.edit().remove(node).apply()
+            } catch (e: ApiException) {
+                // 404: weg of geen toegang meer; 422: ongeldig. Niet blijven proberen.
+                if (e.status in setOf(404, 410, 422)) prefs.edit().remove(node).apply()
+            } catch (_: Exception) {
+                return // geen verbinding: later opnieuw
+            }
+        }
     }
 
     private fun safe(name: String) = name.replace(Regex("""[\\/:*?"<>|]"""), "_").take(120)
@@ -117,6 +188,11 @@ object Offline {
                 .setDestinationUri(Uri.fromFile(target))
             (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
             Toast.makeText(context, context.getString(R.string.offline_started), Toast.LENGTH_SHORT).show()
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    meta(target).writeText(buildJsonObject { put("node_id", node); put("title", title) }.toString())
+                }
+            }
             runCatching { fetchSubtitles(app, node, target) }
         } catch (e: Exception) {
             Toast.makeText(context, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
@@ -174,8 +250,9 @@ object Offline {
 }
 
 @Composable
-fun OfflineScreen(open: (String) -> Unit) {
+fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) { Offline.sync(app, context) }
     var files by remember { mutableStateOf(Offline.files(context)) }
     var running by remember { mutableStateOf(Offline.running(context)) }
     LaunchedEffect(Unit) {
@@ -231,8 +308,10 @@ fun OfflineScreen(open: (String) -> Unit) {
 }
 
 @Composable
-fun OfflinePlayer(name: String) {
+fun OfflinePlayer(app: PlatformApp, name: String) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val started = remember { Instant.now() }
     val player = remember { ExoPlayer.Builder(context).build() }
     val prefs = remember { PlayerPrefs(context) }
     DisposableEffect(name) {
@@ -257,6 +336,11 @@ fun OfflinePlayer(name: String) {
         player.playWhenReady = true
         onDispose {
             Offline.savePosition(context, name, player.currentPosition, player.duration)
+            Offline.nodeOf(file)?.let { node ->
+                Offline.queue(context, node, player.currentPosition, player.duration, started)
+                // Meteen proberen; lukt het niet (offline), dan bij de volgende start
+                scope.launch(Dispatchers.IO + NonCancellable) { Offline.sync(app, context.applicationContext) }
+            }
             player.release()
         }
     }
