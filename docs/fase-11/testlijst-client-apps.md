@@ -239,3 +239,5 @@ actieve node uit (failover); na de terugkeer naar de app lukt het inwisselen toc
 **53. meldingen.** (Desktop 0.2.6.) (1) Verander een gesynchroniseerd tekstbestand hier én op de
 website, voor de volgende ronde. (2) Na de ronde: een melding "Platform: conflict" met de naam. (3) Op
 het platform staat de kopie "(conflict …)".
+
+**54. contract3.** Alleen tests: in Actions zijn "Android-app" (ContractTest) en de API-tests groen.

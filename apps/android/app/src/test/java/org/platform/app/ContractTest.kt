@@ -10,6 +10,8 @@ import org.platform.app.api.AlbumDetail
 import org.platform.app.api.Card
 import org.platform.app.api.CardPage
 import org.platform.app.api.LiveChannels
+import org.platform.app.api.MediaProfiles
+import org.platform.app.api.SubOffset
 import org.platform.app.api.MediaHome
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ShowDetail
@@ -99,5 +101,25 @@ class ContractTest {
         // Een zender zonder gids en zonder nummer
         assertEquals(null, live.channels[1].now)
         assertEquals(null, live.channels[1].number)
+    }
+
+    @Test
+    fun profielen() {
+        val p = read("profiles", MediaProfiles.serializer())
+        assertEquals("self", p.current)
+        assertTrue(p.can_manage)
+        assertEquals(12, p.profiles[1].max_age)
+        assertTrue(p.profiles[1].has_pin)
+        assertEquals(null, p.profiles[0].max_age)
+    }
+
+    @Test
+    fun ondertitelVertraging() {
+        val o = read("sub_offset", SubOffset.serializer())
+        assertEquals("e3", o.sub_id)
+        assertEquals(-1250L, o.offset_ms)
+        // Wat de app terugstuurt, heeft dezelfde velden (de serverkant kijkt het na)
+        val sent = json.parseToJsonElement(json.encodeToString(SubOffset.serializer(), o)).toString()
+        assertTrue(sent.contains("\"offset_ms\":-1250"))
     }
 }

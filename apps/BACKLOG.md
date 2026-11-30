@@ -10,13 +10,11 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 
 1. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
    release-build, met de regels voor kotlinx.serialization en Media3.
-2. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
-   contracttests.
-3. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
+2. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
    staat.
-4. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
+3. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
     bestanden heeft (`client_fetch` per node of op SeaweedFS), en in het runbook zetten.
-5. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
+4. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
     na het mergen weet wat samen te testen.
 
 ## Klaar
@@ -76,3 +74,4 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.37: zoeken over alle bibliotheken (branch `claude/project-thread-krh9f8-zoekalles`)
 - SSO: app-code ondertekend, werkt op elke node van het cluster (branch `claude/project-thread-krh9f8-sso-cluster`, op `…-sso-server`)
 - Desktop 0.2.6: melding bij een conflict (branch `claude/project-thread-krh9f8-meldingen`)
+- Tests: contract profielen en ondertitel-vertraging (branch `claude/project-thread-krh9f8-contract3`)

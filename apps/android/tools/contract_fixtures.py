@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 sys.path.insert(0, ".")  # vanuit api/
 from app.media.types import MediaHome, CardPage, ShowDetail, PlayOut, AlbumDetail, Item
 from app.routers.iptv import Channels
+from app.routers.media_profiles import ProfilesOut
+from app.routers.media_suboffset import SubOffsetOut
 
 out = sys.argv[1]
 U = lambda n: str(uuid.UUID(int=n))
@@ -187,6 +189,20 @@ data = {
             ],
         },
     ),
+    "profiles": (
+        ProfilesOut,
+        {
+            "current": "self",
+            "max_age": None,
+            "can_manage": True,
+            "profiles": [
+                {"id": "self", "name": "Jonas", "max_age": None, "has_pin": False},
+                {"id": U(80).replace("-", ""), "name": "Kids", "max_age": 12, "has_pin": True},
+            ],
+        },
+    ),
+    # Eén vertraging zoals GET …/sub-offset/{node} ze in een lijst geeft, en de app ze terug PUT
+    "sub_offset": (SubOffsetOut, {"sub_id": "e3", "label": "Nederlands", "offset_ms": -1250}),
 }
 for name, (model, raw) in data.items():
     obj = model.model_validate(raw)
