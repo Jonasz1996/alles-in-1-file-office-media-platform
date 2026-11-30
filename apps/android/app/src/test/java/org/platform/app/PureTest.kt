@@ -15,6 +15,8 @@ import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.live.clockOf
 import org.platform.app.media.audioLabel
+import org.platform.app.media.offsetLabel
+import org.platform.app.media.shiftVtt
 import org.platform.app.media.posterState
 import org.platform.app.media.timeLabel
 import org.platform.app.media.creditsStarted
@@ -242,5 +244,20 @@ class PureTest {
             "https://p.example/api/v1/auth/oidc/start?app=android&challenge=c&state=s",
             startUrl("https://p.example/", "c", "s"),
         )
+    }
+
+    @Test
+    fun ondertitelVerschuiven() {
+        val vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500 line:90%\nHallo\n\n02:03.000 --> 02:04.000\nDaar"
+        val later = shiftVtt(vtt, 1500)
+        assertTrue(later.contains("00:00:02.500 --> 00:00:04.000 line:90%"))
+        assertTrue(later.contains("00:02:04.500 --> 00:02:05.500"))
+        assertTrue(later.contains("Hallo"))
+        // Vroeger dan 0: wordt 0
+        assertTrue(shiftVtt(vtt, -2000).contains("00:00:00.000 --> 00:00:00.500"))
+        assertEquals("+1,25 s", offsetLabel(1250))
+        assertEquals("−0,5 s", offsetLabel(-500))
+        assertEquals("+2 s", offsetLabel(2000))
+        assertEquals("0 s", offsetLabel(0))
     }
 }

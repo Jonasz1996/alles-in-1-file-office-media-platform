@@ -45,6 +45,7 @@ installeer het installatiebestand uit de release `clients`.
 | 36 | tvgids | Android 0.2.25 | live tv: nu en straks |
 | 37 | sso-server (op #46) | server | app-code en `/api/v1/auth/oidc/app-token` |
 | 38 | sso-app | Android 0.2.26, desktop 0.2.4 | inloggen via Authentik in de apps |
+| 39 | ondertitelsync | Android 0.2.27 | vertraging van ondertitels |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -173,3 +174,7 @@ opent Authentik; inloggen (2FA/passkey). (3) De browser gaat terug naar de app: 
 (4) Desktop: Instellingen → uitloggen → "Inloggen met Authentik": browser, inloggen, pagina
 "Je kunt dit venster sluiten", de app is ingelogd. (5) Toestellen op de website: het nieuwe
 toestel staat er met "(Authentik)".
+
+**39. ondertitelsync.** (1) Film met een losse ondertitel, die kiezen. (2) Knop rechtsboven:
+"Vertraging van de ondertitel", +0,25 s een paar keer: de ondertitel komt later. (3) Film sluiten
+en opnieuw openen: de vertraging is er nog (ook op de website). (4) "Terug op 0".

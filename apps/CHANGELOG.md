@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.27** — Ondertitels te vroeg of te laat: per 0,25 s verschuiven in de keuze van
+  ondertitels; het platform onthoudt het per film (zoals op de website).
 - **0.2.26** — Inloggen via Authentik: knop op het inlogscherm als het platform het aan heeft;
   inloggen gebeurt in de browser (2FA en passkeys van Authentik werken), de app krijgt daarna
   haar eigen tokens. Vraagt de serverkant (branch `…-sso-server`, op PR #46).

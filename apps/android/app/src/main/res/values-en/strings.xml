@@ -80,6 +80,8 @@
     <string name="subs_large">Large</string>
     <string name="subs_huge">Huge</string>
     <string name="subs_box">On a dark background</string>
+    <string name="subs_offset">Subtitle delay</string>
+    <string name="subs_offset_reset">Reset</string>
     <string name="quality_title">Quality</string>
     <string name="quality_auto">Automatic</string>
     <string name="quality_source">Original</string>

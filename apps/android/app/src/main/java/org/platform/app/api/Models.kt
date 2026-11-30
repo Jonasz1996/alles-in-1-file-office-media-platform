@@ -157,6 +157,10 @@ data class PlayIn(
     val quality: JsonPrimitive? = null,
 )
 
+/** GET/PUT /api/v1/media/sub-offset/{node}: de vertraging van een ondertitel (0.2.27). */
+@Serializable
+data class SubOffset(val sub_id: String, val label: String = "", val offset_ms: Long = 0)
+
 /** Een hoofdstuk van de film (0.2.22). */
 @Serializable
 data class Chapter(val start_ms: Long, val end_ms: Long = 0, val title: String? = null)

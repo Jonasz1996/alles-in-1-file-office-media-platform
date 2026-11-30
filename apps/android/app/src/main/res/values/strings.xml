@@ -82,6 +82,8 @@
     <string name="subs_large">Groot</string>
     <string name="subs_huge">Heel groot</string>
     <string name="subs_box">Op een donker vlak</string>
+    <string name="subs_offset">Vertraging van de ondertitel</string>
+    <string name="subs_offset_reset">Terug op 0</string>
     <string name="quality_title">Kwaliteit</string>
     <string name="quality_auto">Automatisch</string>
     <string name="quality_source">Origineel</string>
