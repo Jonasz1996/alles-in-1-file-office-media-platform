@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import expect
 
 REGISTRY = Path(__file__).resolve().parents[1] / "web" / "src" / "tools" / "registry.ts"
-TOOL_IDS = re.findall(r'\{\s*id:\s*"([a-z0-9-]+)"', REGISTRY.read_text())
+TOOL_IDS = re.findall(r'\{\s*id:\s*"([a-z0-9_-]+)"', REGISTRY.read_text())
 
 
 def test_de_lijst_van_tools():
