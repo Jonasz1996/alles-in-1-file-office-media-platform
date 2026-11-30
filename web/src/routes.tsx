@@ -110,6 +110,8 @@ export const routes: readonly RouteDef[] = [
   route("/muziek/album/:id", () => import("./music/AlbumPage"), music, "music.album", "music"),
   route("/muziek/artiest/:key", () => import("./music/ArtistPage"), music, "music.artist", "music"),
   route("/muziek/lijst/:id", () => import("./music/PlaylistPage"), music, "music.playlist", "music"),
+  // Recent: je laatst gewijzigde bestanden over alle mappen heen (recent/RecentPage.tsx)
+  route("/recent", () => import("./recent/RecentPage"), ["recent", "browser"], "recent.title", "files", own),
   // Agenda en contacten (CalDAV/CardDAV): lezen en verbinden
   route("/agenda", () => import("./agenda/AgendaPage"), ["agenda"], "agenda.title", "account"),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten

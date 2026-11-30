@@ -102,6 +102,7 @@ from app.routers import (
     photos_map,
     public,
     public_media,
+    recent,
     search,
     shares,
     sport,
@@ -699,6 +700,7 @@ app.include_router(dav.router)
 app.include_router(caldav.router)
 app.include_router(agenda.router)
 app.include_router(notifications.router)
+app.include_router(recent.router)
 app.include_router(passkeys.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)

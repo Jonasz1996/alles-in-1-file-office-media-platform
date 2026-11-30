@@ -28,11 +28,31 @@ Status: `open`, `bezig`, `PR #n` (klaar, wacht op test/merge), `gemerged`.
 | 5 | security | **Afhankelijkheden bijhouden.** Dependabot (GitHub zelf, geen extra tool) voor pip/uv, npm, Gradle en GitHub Actions, wekelijks en gegroepeerd, met de basisbranch als doel. | PR #56 |
 | 6 | docs | **Documentatie-index.** `docs/README.md` met alle handleidingen en runbooks per onderwerp, en de README bovenaan bijwerken met wat het platform nu allemaal kan. | PR #57 |
 | 7 | feature | **Meldingen in de app.** Een belletje: iets met je gedeeld, een taak klaar of mislukt, opslag bijna vol, nieuwe aanmelding vanaf een onbekend apparaat. Zoals Nextcloud-meldingen, zonder e-mail. | PR #85 |
-| 8 | feature | **Passkeys (WebAuthn).** Inloggen met een passkey als tweede factor of zonder wachtwoord; eigen verificatie (ES256/RS256, attestation "none") met `cryptography`, geen py_webauthn. Staat al in het stappenplan. | PR (migratie 0030) |
+| 8 | feature | **Passkeys (WebAuthn).** Inloggen met een passkey als tweede factor of zonder wachtwoord; eigen verificatie (ES256/RS256, attestation "none") met `cryptography`, geen py_webauthn. Staat al in het stappenplan. | PR #99 |
 | 9 | UX | **Opslaglimiet zichtbaar.** Account toonde de balk al; nu ook een waarschuwing bovenaan Bestanden vanaf 90 % van de limiet. | PR #64 |
 | 10 | tests | **Tests voor beveiliging.** Tests voor het beveiligingslog en de accountteller, e2e voor de inlogpagina (de nep-IdP voor SSO zit al in PR #46). | in de PR's van 2 en 3 |
 | 11 | feature | **Agenda en contacten (CalDAV/CardDAV).** Vervangt Nextcloud Agenda/Contacten: eigen DAV-server op de bestaande WebDAV-basis, werkt met DAVx⁵ en Thunderbird; eenvoudige weergave in de web-app. | PR #76 (server) + PR (web-app /agenda) |
 | 12 | performance | **Statische bestanden voorgecomprimeerd.** De web-build levert `.br`/`.gz` naast de bestanden en de server geeft die rechtstreeks, met lange cache voor bestanden met een hash in de naam. | al gebouwd (fase 3: vite schrijft .br/.gz, app en nginx geven ze met immutable cache) |
+
+## Werklijst 2 (30-11, na punt 1-12)
+
+Gecontroleerd tegen wat er al is: versies, prullenbak met bewaartermijn, wachtwoord/vervaldatum
+op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier dus niet.
+
+| # | Soort | Punt | Status |
+|---|-------|------|--------|
+| 13 | feature | **Recent.** Pagina met je laatst gewijzigde en geüploade bestanden over alle mappen heen, nieuwste bovenaan (zoals "Recent" in Nextcloud). Favorieten zijn niet nodig: tags per gebruiker met een filter in Zoeken bestaan al. | PR (geen migratie) |
+| 14 | feature | **Agenda's delen.** Een agenda delen met een groep of gebruiker (lezen of bewerken), net als mappen; DAVx⁵ toont dan ook de gedeelde agenda. | open |
+| 15 | feature | **Meldingen bij taken.** Melding als een import, upscaling of ondertitel-taak die jij startte klaar is of mislukt (punt 7 deed delen, verzoeken, opslag en aanmeldingen). | open |
+| 16 | integratie | **Beheerdersmelding bij weinig schijfruimte.** Beheerders krijgen een melding als de datamap onder 10 % vrij komt (één keer per dag), zodat het ook in het cluster opvalt voor uploads mislukken. | open |
+| 17 | feature | **Afspraken maken in de web-app.** /agenda toont nu alleen; afspraak toevoegen, wijzigen en verwijderen (schrijft gewone iCalendar naar dezelfde agenda, dus DAVx⁵ ziet het meteen). | open |
+| 18 | feature | **Contacten bewerken in de web-app.** Contact toevoegen en wijzigen (naam, telefoon, e-mail) als vCard. | open |
+| 19 | tests | **e2e voor passkeys met een virtuele sleutel.** Chromium heeft een virtuele authenticator (CDP WebAuthn): toevoegen, uitloggen, inloggen met de passkey, echt in de browser. | open |
+| 20 | tests | **iCalendar-tests.** Randgevallen voor de agenda: herhalingen (RRULE met UNTIL/COUNT), hele dagen, tijdzones, lange regels. | open |
+| 21 | UX | **Markdown-notities.** Een `.md`-bestand opent als opgemaakte tekst met een knop Bewerken (de txt-editor bestaat al); nieuw bestand "Notitie". Vervangt Nextcloud Notities. | open |
+| 22 | security | **Overzicht van alle openbare links voor de beheerder.** Op /beheer → Beveiliging: alle actieve lees- en uploadlinks van iedereen, met eigenaar, vervaldatum en een knop intrekken. | open |
+| 23 | docs | **Aan de slag (voor gezinsleden).** Korte handleiding: inloggen, app installeren, foto's automatisch uploaden, delen, passkey toevoegen, agenda op de telefoon. | open |
+| 24 | performance | **Mappen tellen zonder N+1.** Nagaan of de lijst van een map per kind extra queries doet (grootte, aantal, deelstatus) en die bundelen; meten met `e2e/perf/belasting.py`. | open |
 
 ## Klaar
 

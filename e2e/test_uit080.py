@@ -545,6 +545,19 @@ def zonder_passkeys(boom: list[str]) -> list[str]:
     return uit
 
 
+# Recent (BACKLOG punt 13): op de hoofdmap van Bestanden een knop naar /recent, direct na de kop
+# (web/src/Files.tsx); niet in een submap
+KOP_BESTANDEN = '  - heading "Bestanden" [level=#]'
+RECENT = ['  - link "Recent":', "    - /url: /recent"]
+
+
+def met_recent(key: str, boom: list[str]) -> list[str]:
+    if not key.endswith(" /") or KOP_BESTANDEN not in boom:
+        return boom
+    i = boom.index(KOP_BESTANDEN) + 1
+    return boom[:i] + RECENT + boom[i:]
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
     wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport)."""
@@ -571,7 +584,7 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
-    return met_belletje(met_ontdekken(boom))
+    return met_recent(key, met_belletje(met_ontdekken(boom)))
 
 
 def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:
