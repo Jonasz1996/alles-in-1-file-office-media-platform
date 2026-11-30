@@ -13,7 +13,7 @@
 // staat en die map nog geen bibliotheek is. De dialoog (het soort kiezen) is van M2
 // (media/NewLibraryDialog.tsx) en laadt pas bij het kiezen. Zonder media is hij er niet.
 
-import type { FileNode } from "../api";
+import { api, type FileNode } from "../api";
 import { errorText, loadAreas, type MessageKey, t } from "../i18n";
 import { libraryOn, type MediaOn, mediaStatus } from "../media";
 import { canEdit, openEditor } from "../office/actions";
@@ -96,6 +96,18 @@ const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
+/** Archieven die de server kan uitpakken (api/app/routers/archive_tools.py) */
+const ARCHIVE_FILE = /\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$/i;
+
+/** Een archief-actie op de server; klaar of mislukt als melding. */
+async function archiveCall(path: string, body: unknown): Promise<void> {
+  try {
+    const made = await api.request<FileNode>("POST", `/api/v1/tools/archive/${path}`, body);
+    toast(t(path === "extract" ? "browser.actions.extracted" : "browser.actions.packed", { name: made.name }));
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
+}
 
 const HIDDEN: Availability = { visible: false, enabled: false };
 const OK: Availability = { visible: true, enabled: true };
@@ -174,6 +186,15 @@ const BUILT_IN: BrowserAction[] = [
     shortcut: "d",
     when: (sel) => (sel.length === 0 ? HIDDEN : sel.some((n) => n.kind === "album") ? HIDDEN : OK),
     run: (sel, ctx) => ctx.ui.download(sel),
+  },
+  {
+    // Archieven: de selectie als zip-bestand in Bestanden (naast Downloaden als zip)
+    id: "pack",
+    labelKey: "browser.actions.pack",
+    icon: "archive",
+    group: "open",
+    when: (sel, _folder, env) => (!env.guest && sel.length > 0 && sel.length <= 10_000 ? OK : HIDDEN),
+    run: (sel) => archiveCall("pack", { ids: sel.map((n) => n.id) }),
   },
   {
     id: "rename",
@@ -357,6 +378,15 @@ const BUILT_IN: BrowserAction[] = [
     when: (sel) =>
       sel.length > 0 && sel.length <= 500 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN,
     run: (sel) => navigate(`/tools/image?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
+  },
+  {
+    // Archieven (fase 10): uitpakken in een nieuwe map naast het archief
+    id: "extract",
+    labelKey: "browser.actions.extract",
+    icon: "folder",
+    group: "convert",
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => archiveCall("extract", { id: sel[0].id }),
   },
   {
     // Tools: een tekst of ondertitel vertalen (opslaan naast het origineel kan daar)

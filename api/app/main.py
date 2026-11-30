@@ -53,6 +53,7 @@ from app.routers import (
     albums,
     albums_rule,
     archive,
+    archive_tools,
     arr_cleanup,
     arr_requests,
     arr_upscale,
@@ -687,6 +688,7 @@ app.include_router(tools.router)
 app.include_router(pdf_tools.router)
 app.include_router(translate_routes.router)
 app.include_router(convert_tools.router)
+app.include_router(archive_tools.router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,

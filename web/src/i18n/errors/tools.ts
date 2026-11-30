@@ -16,4 +16,9 @@ export default {
   convert_too_big: { en: "This image has too many pixels" },
   convert_failed: { en: "Saving in this format failed" },
   convert_ext: { en: "Replacing only works in the same format; make a copy instead" },
+  // Archieven (api/app/routers/archive_tools.py)
+  archive_unreadable: { en: "This archive could not be read" },
+  archive_too_many: { en: "Too many items in this archive (at most 10,000)" },
+  archive_empty: { en: "This archive is empty" },
+  archive_too_big: { en: "Unpacked, this archive is too big" },
 } satisfies Record<string, { en: string }>;

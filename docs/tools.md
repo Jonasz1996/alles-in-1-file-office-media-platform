@@ -93,3 +93,23 @@ download | copy | replace).
 
 Audio en video omzetten (rest van fase 10) vraagt een nieuwe opdracht in de mediaworker; nog niet
 gebouwd.
+
+## Deel 5: Archieven (fase 10)
+
+In Bestanden, in het actiemenu:
+
+- **Uitpakken** (op één zip, tar, tar.gz, tgz, tar.bz2 of tar.xz): in een nieuwe map naast het
+  archief, met de naam van het archief ("vakantie.zip" → map "vakantie"; bestaat die al, dan
+  "vakantie (1)"). Alleen gewone bestanden en mappen; links en paden met ".." vallen weg.
+  Hooguit 10.000 items en 20 GB uitgepakt (en het quotum); een zip met een wachtwoord of een
+  kapot archief geeft een melding.
+- **Inpakken als zip** (op een selectie, naast **Downloaden als zip**): een zip-bestand in
+  Bestanden, naast het eerste gekozen item. Tekst en documenten worden gecomprimeerd; foto's,
+  video en andere archieven gaan er zo in. De API kan ook tar.gz.
+
+Het lezen gebeurt met zipfile en tarfile uit Python (geen extra bibliotheek), naar eigen
+tijdelijke namen: een naam uit het archief komt nooit op de schijf van de server. 7z is (nog)
+niet mogelijk zonder extra bibliotheek.
+
+API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id}`,
+`POST /api/v1/tools/archive/pack {ids, name, format: zip|tar.gz}`.
