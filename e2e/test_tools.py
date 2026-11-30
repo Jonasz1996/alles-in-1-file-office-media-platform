@@ -131,6 +131,30 @@ def test_afbeelding_bijsnijden(context_as, user_factory):
     assert abs(w - 200) <= 4 and abs(h - 100) <= 4
 
 
+def test_exif_datum_verschuiven(context_as, user_factory):
+    """Opnamedatum verschuiven: een dag en twee uur later staat ook zo in de download."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Datum")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    exif = Image.Exif()
+    exif[0x0132] = "2025:06:01 12:00:00"
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 40), "blue").save(buf, "JPEG", exif=exif.tobytes())
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "foto.jpg", "mimeType": "image/jpeg", "buffer": buf.getvalue()}
+    )
+    dates = page.get_by_role("group", name="Opnamedatum verschuiven")
+    dates.get_by_label("Dagen").fill("1")
+    dates.get_by_label("Uren").fill("2")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    assert Image.open(got.value.path()).getexif()[0x0132] == "2025:06:02 14:00:00"
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io
@@ -438,7 +462,6 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
     assert {"collage.jpg", "rood favicon.zip"} <= names
 
 
-
 def test_paginas_slepen(context_as, user_factory):
     """Pagina's herschikken: pagina 3 naar voren slepen, pagina 1 een plaats naar achteren; het
     bereik volgt en de download heeft die volgorde."""
@@ -470,6 +493,7 @@ def test_paginas_slepen(context_as, user_factory):
         page.get_by_role("button", name="Downloaden", exact=True).click()
     out = pdfium.PdfDocument(dl.value.path())
     assert [round(out[i].get_width()) for i in range(len(out))] == [300, 200, 100]
+
 
 def test_draaien_per_pagina(context_as, user_factory):
     """PDF draaien: twee keer op pagina 2 klikken draait alleen die pagina 180°."""

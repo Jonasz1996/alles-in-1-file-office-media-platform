@@ -682,7 +682,8 @@ p.tools-diff {
   border: 1px solid var(--line);
 }
 
-.tools-redact-typed {
+.tools-redact-typed,
+.tools-fieldset {
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   padding: var(--space-2) var(--space-3);

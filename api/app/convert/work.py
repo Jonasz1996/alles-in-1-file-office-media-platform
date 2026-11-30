@@ -13,7 +13,9 @@ opts (alles optioneel):
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
 - round: true (rond bijsnijden: het midden als cirkel, erbuiten doorzichtig);
 - border: {size: 1..25 (% van de korte kant), color: #rrggbb} (een kader, na de tekst erop);
-- strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats).
+- strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats);
+- shift_date: minuten (+ of -, hooguit 100 jaar): de opnamedatums in EXIF verschuiven, voor een
+  camera die op de verkeerde tijd stond.
 
 De richting uit EXIF wordt altijd toegepast (het beeld staat daarna recht, zonder EXIF-draaiing).
 Alleen Pillow en pillow-heif (al in de app).
@@ -53,6 +55,11 @@ READ_AS = {
     "HEIF": "jpg",  # HEIC terugschrijven kan niet: dan JPG
 }
 GPS_TAG = 0x8825
+EXIF_IFD = 0x8769
+# DateTime (IFD0), DateTimeOriginal en DateTimeDigitized (Exif-IFD)
+DATE_TAGS = (0x0132,)
+EXIF_DATE_TAGS = (0x9003, 0x9004)
+MAX_SHIFT_MINUTES = 100 * 366 * 24 * 60
 ORIENTATION = 0x0112
 
 
@@ -239,6 +246,28 @@ def _mark(img, mark):
     return out if "A" in img.getbands() or img.mode == "P" else out.convert("RGB")
 
 
+def _shift_dates(exif, minutes) -> int:
+    """De opnamedatums ("JJJJ:MM:DD UU:MM:SS") `minutes` verschuiven; geeft het aantal terug.
+    Een datum die niet te lezen is (of 0000:00:00) blijft zoals hij was."""
+    from datetime import datetime, timedelta
+
+    if type(minutes) is not int or abs(minutes) > MAX_SHIFT_MINUTES:
+        raise ValueError("shift_date")
+    done = 0
+    for ifd, tags in ((exif, DATE_TAGS), (exif.get_ifd(EXIF_IFD), EXIF_DATE_TAGS)):
+        for tag in tags:
+            value = ifd.get(tag)
+            if not isinstance(value, str):
+                continue
+            try:
+                when = datetime.strptime(value.strip("\x00 ")[:19], "%Y:%m:%d %H:%M:%S")
+                ifd[tag] = (when + timedelta(minutes=minutes)).strftime("%Y:%m:%d %H:%M:%S")
+            except (ValueError, OverflowError):
+                continue
+            done += 1
+    return done
+
+
 def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> tuple[Path, str]:
     Image = _pillow(max_pixels)
     from PIL import ImageOps
@@ -331,6 +360,8 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
         del exif[ORIENTATION]
     if strip == "gps" and GPS_TAG in exif:
         del exif[GPS_TAG]
+    if opts.get("shift_date"):
+        _shift_dates(exif, opts["shift_date"])
 
     # Kleurmodus per doel
     if pil_format in ("JPEG", "BMP", "PDF") and img.mode not in ("RGB", "L", "CMYK"):

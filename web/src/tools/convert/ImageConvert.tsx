@@ -45,9 +45,13 @@ interface Opts {
   borderColor: string;
   /** Rond bijsnijden (profielfoto) */
   round: boolean;
+  /** De opnamedatum verschuiven (de camera stond verkeerd) */
+  shiftDays: number;
+  shiftHours: number;
+  shiftMinutes: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0 };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
@@ -88,6 +92,11 @@ function fileName(res: Response, fallback: string): string {
   return star ? decodeURIComponent(star[1]) : fallback;
 }
 
+/** De verschuiving van de opnamedatum in minuten. */
+export function shiftMinutes(o: Pick<Opts, "shiftDays" | "shiftHours" | "shiftMinutes">): number {
+  return o.shiftDays * 1440 + o.shiftHours * 60 + o.shiftMinutes;
+}
+
 function payload(o: Opts): string {
   const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
   if (o.fit) out.size = { w: o.w, h: o.h, fit: o.fit };
@@ -96,6 +105,8 @@ function payload(o: Opts): string {
   if (o.markText.trim()) out.mark = { text: o.markText.trim(), position: o.markPos, size: o.markSize, opacity: o.markOpacity };
   if (o.borderSize > 0) out.border = { size: o.borderSize, color: o.borderColor };
   if (o.round) out.round = true;
+  const shift = shiftMinutes(o);
+  if (shift && o.strip !== "all") out.shift_date = shift;
   for (const key of ["brightness", "contrast", "sharpness"] as const) if (o[key] !== 100) out[key] = o[key];
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
   else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
@@ -314,6 +325,17 @@ export function ImageConvert(): JSX.Element {
             onChange={(v) => set({ strip: v })}
           />
         </Row>
+        {o.strip !== "all" && (
+          <fieldset className="tools-fieldset">
+            <legend>{t("tools.convert.shiftDate")}</legend>
+            <Row>
+              <NumberInput label={t("tools.convert.shiftDays")} value={o.shiftDays} min={-36500} max={36500} onChange={(v) => set({ shiftDays: v })} />
+              <NumberInput label={t("tools.convert.shiftHours")} value={o.shiftHours} min={-999} max={999} onChange={(v) => set({ shiftHours: v })} />
+              <NumberInput label={t("tools.convert.shiftMins")} value={o.shiftMinutes} min={-999} max={999} onChange={(v) => set({ shiftMinutes: v })} />
+            </Row>
+            <p className="muted">{t("tools.convert.shiftHint")}</p>
+          </fieldset>
+        )}
         <Row>
           <Check label={t("tools.convert.gray")} checked={o.gray} onChange={(v) => set({ gray: v })} />
           <Check label={t("tools.convert.round")} checked={o.round} onChange={(v) => set({ round: v })} />

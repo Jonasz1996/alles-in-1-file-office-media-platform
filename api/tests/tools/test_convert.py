@@ -500,3 +500,35 @@ def test_rond(tmp_path):
     path, _ = work.convert(src, tmp_path / "j", {"format": "jpg", "round": True})
     corner = Image.open(path).convert("RGB").getpixel((2, 2))
     assert min(corner) > 240
+
+
+def test_exif_datum_verschuiven(tmp_path):
+    """shift_date verschuift DateTime, DateTimeOriginal en DateTimeDigitized; de rest blijft."""
+    src = tmp_path / "in.jpg"
+    exif = Image.Exif()
+    exif[0x0132] = "2024:12:31 23:30:00"
+    exif[0x010F] = "Camera BV"
+    exif.get_ifd(work.EXIF_IFD).update(
+        {0x9003: "2024:12:31 23:30:00", 0x9004: "0000:00:00 00:00:00"}
+    )
+    Image.new("RGB", (40, 30), "red").save(src, "JPEG", exif=exif.tobytes())
+
+    path, _ = work.convert(src, tmp_path, {"format": "jpg", "shift_date": 90})
+    out = Image.open(path).getexif()
+    assert out[0x0132] == "2025:01:01 01:00:00" and out[0x010F] == "Camera BV"
+    inner = out.get_ifd(work.EXIF_IFD)
+    assert inner[0x9003] == "2025:01:01 01:00:00"
+    assert inner[0x9004] == "0000:00:00 00:00:00"  # onleesbaar: blijft
+
+    path, _ = work.convert(src, tmp_path, {"format": "jpg", "shift_date": -60 * 24 * 365})
+    assert Image.open(path).getexif()[0x0132] == "2024:01:01 23:30:00"
+
+    # Een foto zonder datums: gewoon omgezet
+    bare = tmp_path / "kaal.png"
+    Image.new("RGB", (10, 10)).save(bare)
+    path, _ = work.convert(bare, tmp_path, {"format": "jpg", "shift_date": 5})
+    assert Image.open(path).size == (10, 10)
+
+    for bad in (True, "60", 1.5, work.MAX_SHIFT_MINUTES + 1):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"shift_date": bad})
