@@ -53,6 +53,8 @@ export interface FileNode {
   owner?: { id: string; display_name: string };
   /** Er staat minstens één deling of link op (alleen voor de eigenaar). */
   shared?: boolean;
+  /** Hoeveel opmerkingen erbij staan (BACKLOG punt 38) */
+  comments?: number;
 }
 
 export interface Listing {

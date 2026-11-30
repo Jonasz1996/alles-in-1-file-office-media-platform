@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tests.factories import code_of
-from tests.test_files import mkdir, new_user
+from tests.test_files import mkdir, new_user, put
 
 pytestmark = pytest.mark.anyio
 
@@ -89,3 +89,17 @@ async def test_gesprekje_met_melding(client, admin):
     assert (await client.delete(f"/api/v1/files/{foto}", headers=headers)).status_code == 204
     assert (await client.delete(f"/api/v1/trash/{foto}", headers=headers)).status_code == 204
     assert (await client.delete(f"/api/v1/comments/{second}", headers=headers)).status_code == 404
+
+
+async def test_aantal_in_de_lijst(client, admin):
+    """BACKLOG punt 38: elk bestand in de maplijst zegt hoeveel opmerkingen erbij staan."""
+    headers, _ = admin
+    root = (await client.get("/api/v1/files/root", headers=headers)).json()["folder"]["id"]
+    a = (await put(client, headers, root, "a.txt", b"a")).json()["id"]
+    await put(client, headers, root, "b.txt", b"b")
+    for text in ("een", "twee"):
+        r = await client.post(f"/api/v1/files/{a}/comments", json={"text": text}, headers=headers)
+        assert r.status_code == 201, r.text
+    children = (await client.get(f"/api/v1/files/{root}/children", headers=headers)).json()
+    counts = {c["name"]: c["comments"] for c in children["children"]}
+    assert counts["a.txt"] == 2 and counts["b.txt"] == 0

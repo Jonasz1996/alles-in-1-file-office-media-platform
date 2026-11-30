@@ -66,6 +66,7 @@ const en: Translation<typeof nl> = {
     actions: "Actions for {name}",
     shared: "shared",
     sharedTitle: "You shared this, with someone or through a link",
+    comments: "{count} comment(s): open",
     owner: "of {name}",
     loading: "Loading…",
   },
