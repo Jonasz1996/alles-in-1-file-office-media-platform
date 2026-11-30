@@ -522,9 +522,9 @@ def test_streepjescode(context_as, user_factory):
     expect(img).to_have_count(0)
 
 
-def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, server):
-    """Uit Bestanden: collage en favicon-pakket komen met "Opslaan in Bestanden" naast het
-    origineel."""
+def test_collage_animatie_en_favicon_opslaan_uit_bestanden(context_as, user_factory, server):
+    """Uit Bestanden: collage, animatie en favicon-pakket komen met "Opslaan in Bestanden" naast
+    het origineel (backlog-tools punt 100)."""
     import io
 
     from PIL import Image
@@ -552,6 +552,11 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
     main.get_by_role("button", name="Opslaan in Bestanden").click()
     expect(main.get_by_role("link", name="collage.jpg")).to_be_visible()
 
+    page.goto(f"/tools/animation?ids={','.join(ids)}")
+    expect(main.get_by_text("blauw.png", exact=True)).to_be_visible()
+    main.get_by_role("button", name="Opslaan in Bestanden").click()
+    expect(main.get_by_role("link", name="animatie.gif")).to_be_visible()
+
     page.goto(f"/tools/favicon?ids={ids[0]}")
     main.get_by_role("button", name="Opslaan in Bestanden").click()
     expect(main.get_by_role("link", name="rood favicon.zip")).to_be_visible()
@@ -560,7 +565,10 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
         n["name"]
         for n in server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
     }
-    assert {"collage.jpg", "rood favicon.zip"} <= names
+    assert {"collage.jpg", "animatie.gif", "rood favicon.zip"} <= names
+    children = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
+    gif = next(n for n in children if n["name"] == "animatie.gif")
+    assert gif["mime"] == "image/gif" and gif["size"] > 0
 
 
 def test_paginas_slepen(context_as, user_factory):
