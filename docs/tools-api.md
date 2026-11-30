@@ -44,6 +44,42 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 Documenten omzetten gebruikt de office-route van fase 4
 (`POST /api/v1/office/files/{id}/convert-to`).
 
+## Voorbeelden met curl
+
+Inloggen geeft een access-token (een kwartier geldig; met 2FA ook `"code"`). Zet het in een
+variabele en stuur het mee als `Authorization: Bearer`. `jq` haalt het token uit het antwoord.
+
+```sh
+SERVER=http://192.0.2.10
+TOKEN=$(curl -s "$SERVER/api/v1/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email": "jij@example.org", "password": "..."}' | jq -r .access_token)
+```
+
+Twee PDF's samenvoegen (de volgorde is die van de `files`):
+
+```sh
+curl -s "$SERVER/api/v1/tools/pdf/merge" -H "Authorization: Bearer $TOKEN" \
+  -F files=@deel1.pdf -F files=@deel2.pdf -o samen.pdf
+```
+
+Een foto naar WebP, hooguit 1600 px, zonder plaatsgegevens:
+
+```sh
+curl -s "$SERVER/api/v1/tools/convert/image" -H "Authorization: Bearer $TOKEN" \
+  -F file=@foto.heic -F 'opts={"format": "webp", "max_side": 1600, "strip": "gps"}' -o foto.webp
+```
+
+Een collage van twee foto's naast elkaar, 600 px hoog:
+
+```sh
+curl -s "$SERVER/api/v1/tools/convert/collage" -H "Authorization: Bearer $TOKEN" \
+  -F files=@a.jpg -F files=@b.jpg -F 'opts={"layout": "row", "size": 600}' -o collage.jpg
+```
+
+Met een bestand uit Bestanden in plaats van een upload: `-F ids=<id>` (PDF, collage) of
+`-F id=<id>` (omzetten). Bij een fout is het antwoord JSON (`-o` schrijft dan die JSON weg; met
+`-f` stopt curl met een foutcode).
+
 ## PDF-bewerkingen (`op`)
 
 Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (alles omgekeerd),
