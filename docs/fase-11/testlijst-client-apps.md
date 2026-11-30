@@ -1,0 +1,128 @@
+# Testlijst client-apps (stapel van de thread "Client-apps afwerken")
+
+Per PR of branch, in de volgorde van mergen, wat er veranderde en hoe je het test (hooguit 5
+stappen). Android: installeer de APK van de laatste branch die je test (de versie staat in
+Instellingen → Apps → Platform); elke versie bevat alles van de branches erboven. Desktop:
+installeer het installatiebestand uit de release `clients`.
+
+| # | Branch / PR | Versie | Wat |
+|---|---|---|---|
+| 1 | #19 | Android 0.2, desktop 0.2.0 | audio/ondertitels, muziek, profielen, offline, Chromecast; update-check |
+| 2 | #24 | Android 0.2.1 | offline voortgang naar het platform |
+| 3 | #25 | — | JVM-tests in de Android-workflow |
+| 4 | #27 | — | runbook client-apps |
+| 5 | #33 | Android 0.2.2 | ondertitels naar de Chromecast |
+| 6 | #37 | Android 0.2.3 | offline alleen via wifi, vrije ruimte |
+| 7 | pip | Android 0.2.4 | beeld-in-beeld |
+| 8 | sha | Android 0.2.5, desktop 0.2.1 | sha256-controle van updates (+ server `/api/v1/apps/sha256`) |
+| 9 | zoeken | Android 0.2.6 | zoeken in een bibliotheek (+ server `?q=`) |
+| 10 | http | Android 0.2.7 | waarschuwing bij http naar een publiek adres |
+| 11 | docs | — | runbook cluster, CHANGELOG |
+| 12 | sso-ontwerp | — | ontwerp SSO voor de apps |
+| 13 | tests2 | — | offline-wachtrij getest |
+| 14 | muziek | Android 0.2.8 | muziekwachtrij, herhalen, willekeurig |
+| 15 | ondertitelstijl | Android 0.2.9 | grootte en donker vlak voor ondertitels |
+| 16 | tv | Android 0.2.10 | Android TV |
+| 17 | posters | Android 0.2.11 | posters in een vaste cache |
+| 18 | backup | Android 0.2.12 | login niet in de back-up |
+| 19 | herstel | Android 0.2.13 | speler herstelt na een failover |
+| 20 | spoelen | Android 0.2.14 | dubbeltik om te spoelen |
+| 21 | volgende | Android 0.2.15 | volgende aflevering met aftellen |
+| 22 | slaaptimer | Android 0.2.16 | slaaptimer voor muziek |
+| 23 | snelkoppelingen | Android 0.2.17 | snelkoppelingen op het icoon |
+| 24 | autostart | desktop 0.2.2 | starten bij aanmelden |
+| 25 | contract | Android 0.2.18 | contracttests app ↔ server |
+| 26 | runbook2 | — | runbook uitgebreid |
+| 27 | uitloggen | Android 0.2.19 | uitloggen ruimt op |
+| 28 | testlijst | — | dit bestand |
+
+Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
+
+## Testen
+
+**1. #19 Android 0.2 en desktop-update.** (1) Film openen, knop rechtsboven: ander audiospoor en
+ondertitel kiezen. (2) Muziek-tab: album afspelen, app naar de achtergrond, muziek speelt door
+met melding. (3) Lang drukken op een film: offline downloaden; Offline-pagina: afspelen zonder
+netwerk. (4) Cast-knop: film op de Chromecast. (5) Desktop: systeemvak → Op updates controleren.
+
+**2. #24 offline voortgang.** (1) Film offline downloaden. (2) Vliegtuigmodus, 5 min kijken.
+(3) Netwerk aan, app openen. (4) Op het platform (web): de film staat in "Verder kijken" op de
+plek van stap 2.
+
+**3–4. #25, #27.** Niets in de app; CI-job "JVM-tests" groen, `docs/runbooks/client-apps.md`
+lezen.
+
+**5. #33 ondertitels op de Chromecast.** (1) Film casten. (2) Knop rechtsboven: een losse
+ondertitel kiezen. (3) De ondertitel verschijnt op de tv zonder dat de film herbegint. (4) Uit
+zetten: weg op de tv.
+
+**6. #37 wifi en ruimte.** (1) Offline-pagina: schakelaar "Alleen via wifi" (standaard aan) en
+de vrije ruimte bovenaan. (2) Wifi uit, mobiele data aan, film downloaden: wacht tot er wifi is.
+(3) Schakelaar uit: download start over mobiele data.
+
+**7. pip.** (1) Film spelen, op "home" drukken: klein venster, film speelt door, geen knoppen.
+(2) Venster terug groot maken: knoppen terug. (3) Venster wegvegen: film pauzeert. (4) Idem
+voor een offline film en live tv.
+
+**8. sha.** (1) Server bijwerken, `GET /api/v1/apps/sha256` geeft per app een som (zonder login).
+(2) Android: oudere versie installeren, update laten downloaden: installeert. (3) Desktop: Op
+updates controleren, installeert. (Een kapotte download geeft de melding "beschadigd".)
+
+**9. zoeken.** (1) Server bijwerken. (2) Bibliotheek openen, zoekveld bovenaan: een deel van
+een titel typen. (3) Na een halve seconde alleen de treffers; % en _ werken als gewone tekens.
+(4) Kruisje: weer alles.
+
+**10. http.** (1) Uitloggen. (2) Adres `http://media.jbogaert.be` (publiek, zonder s): het
+inlogscherm waarschuwt. (3) `http://192.168.10.146`: geen waarschuwing. (4) `https://…`: geen.
+
+**11–13. docs, sso-ontwerp, tests2.** Alleen documentatie en JVM-tests: lezen, CI groen.
+
+**14. muziek.** (1) Album afspelen. (2) Tik op de muziekbalk: de wachtrij. (3) Vorige/volgende,
+herhalen (uit → alles → één), willekeurig. (4) Tik op een nummer: speelt dat.
+
+**15. ondertitelstijl.** (1) Film met ondertitel. (2) Knop rechtsboven → Stijl: "Groot" en
+"Op een donker vlak". (3) Ondertitel groter, op een donker vlak. (4) App sluiten, offline film:
+zelfde stijl.
+
+**16. tv.** (1) APK op een Android TV / Google TV installeren (Downloader of `adb install`).
+(2) Platform staat in de launcher met banner. (3) Pijltjes: posters krijgen een rand, OK opent.
+(4) In de speler: OK of pijltjes tonen de knoppen.
+
+**17. posters.** (1) Bibliotheek doorbladeren. (2) App sluiten, vliegtuigmodus, app openen:
+de posters die je zag staan er nog. (3) Instellingen → Apps → Platform → Opslag: cache groeit
+tot hooguit ~250 MB.
+
+**18. backup.** (1) Normaal starten en inloggen: werkt zoals voorheen. (Herstellen op een nieuw
+toestel: de app vraagt opnieuw in te loggen, crasht niet. Moeilijk te testen; optioneel.)
+
+**19. herstel.** (1) Film spelen. (2) In het cluster een failover doen (of de wifi 10 s uit).
+(3) "Opnieuw verbinden…" en de film speelt verder op dezelfde plek. (4) Netwerk lang weg: na 3
+pogingen een melding met **Opnieuw**; die gaat verder.
+
+**20. spoelen.** (1) Film spelen. (2) Dubbeltik links: 10 s terug; rechts: 10 s vooruit.
+(3) Eén tik: knoppen tonen/verbergen zoals altijd. (4) Tandwiel → Afspeelsnelheid (bestond al).
+
+**21. volgende.** (1) Aflevering spelen, naar de laatste seconden spoelen. (2) Aan het einde:
+"Volgende aflevering: … over 10 s". (3) Na 10 s de volgende; of "Nu afspelen". (4) "Annuleren":
+terug naar de serie. (5) Laatste aflevering: gewoon terug.
+
+**22. slaaptimer.** (1) Album afspelen, wachtrij openen. (2) Slaaptimer "15 min": de tekst zegt
+"Nog 15 minuten". (3) "Einde nummer": pauzeert als het nummer uit is. (4) "Uit": niets meer.
+
+**23. snelkoppelingen.** (1) Lang drukken op het icoon: Muziek, Offline, Live tv. (2) Elk opent
+meteen die pagina.
+
+**24. autostart (desktop 0.2.2).** (1) Systeemvak → vinkje "Starten bij aanmelden". (2) Af- en
+aanmelden: de app start zonder venster, alleen in het systeemvak. (3) Vinkje uit, af- en
+aanmelden: start niet.
+
+**25. contract.** CI: job "API" (pytest `test_app_contract.py`) en Android "JVM-tests"
+(`ContractTest`) groen. Niets in de app.
+
+**26. runbook2.** `docs/runbooks/client-apps.md` → Problemen: Android TV, ondertitels, posters,
+back-up, volgende aflevering, autostart.
+
+**27. uitloggen.** (1) Muziek afspelen. (2) Media → Uitloggen. (3) De muziek stopt en de
+melding verdwijnt. (4) Inloggen met een ander account: geen posters van het vorige.
+
+**28. testlijst.** Dit bestand.
