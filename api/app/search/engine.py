@@ -232,6 +232,16 @@ RANK_OTHER = f"bm25(fts_node, {_WEIGHTS}, 0.0)"
 # Ronde B krijgt de rest van A + 40 ms, minstens 1 ms; ronde C hooguit 20 ms (Keuze 9)
 B_MS = 40
 C_MS = 20
+
+
+# Het hele verzoek na de wortels: de rondes, de tweede controle en de snippets samen. De snippets
+# krijgen hooguit wat daarvan over is (en nooit meer dan snippets.REQUEST_MS), zodat een volgende
+# pagina waarvan ronde B de grens raakte niet nog eens de volle 40 ms snippets erbovenop krijgt
+# (Zoek-perf op PostgreSQL, 30-11-2026: p95 203 ms). Standaard 120 + 40 + 20 = 180 ms.
+def total_ms(a_ms: float) -> float:
+    return a_ms + B_MS + C_MS
+
+
 # Keuze 4a: vanaf de paden als de wortels samen hooguit zoveel nodes hebben
 SMALL = 20_000
 
@@ -692,10 +702,15 @@ def path_parts(paths: dict[uuid.UUID, list[Step]]) -> dict[uuid.UUID, list[PathP
 
 
 async def hits(
-    db: AsyncSession, user: User, rows: Sequence[Row], parsed: Parsed | None
+    db: AsyncSession,
+    user: User,
+    rows: Sequence[Row],
+    parsed: Parsed | None,
+    until: float | None = None,
 ) -> list[Hit]:
     """De treffers van een pagina, na de tweede controle (Keuze 15), in dezelfde volgorde, met
-    match en snippet (snippets.py, Keuze 8; zonder vraag alleen filters: match name)."""
+    match en snippet (snippets.py, Keuze 8; zonder vraag alleen filters: match name). until: de
+    klok (perf_counter) waarop het verzoek op moet zijn; de snippets krijgen hooguit de rest."""
     if not rows:
         return []
     with timed("check"):
@@ -713,8 +728,11 @@ async def hits(
         )
     snips: dict[uuid.UUID, snippets.Snip] = {}
     if parsed is not None:
+        budget = snippets.REQUEST_MS
+        if until is not None:
+            budget = min(budget, (until - clock.perf_counter()) * 1000)
         with timed("snip"):
-            snips = await snippets.make(db, user, [node.id for node in nodes], parsed)
+            snips = await snippets.make(db, user, [node.id for node in nodes], parsed, budget)
     none = snippets.Snip("name", None)
     return [
         Hit(
@@ -779,6 +797,7 @@ class FtsEngine:
         p = scope.p
         start = clock.perf_counter()
         a_ms = settings.search_deadline_ms
+        until = start + total_ms(a_ms) / 1000
 
         def rest() -> float:
             return max(1.0, a_ms + B_MS - (clock.perf_counter() - start) * 1000)
@@ -792,7 +811,7 @@ class FtsEngine:
             if not a.hit:
                 page = a.rows[p.offset : p.offset + p.limit]
                 if len(a.rows) == k:
-                    return await self._page(db, scope, page, parsed, more=True)
+                    return await self._page(db, scope, page, parsed, more=True, until=until)
                 need = k - max(len(a.rows), p.offset)
                 skip = max(0, p.offset - len(a.rows))
                 without = [r.num for r in a.rows]
@@ -801,7 +820,9 @@ class FtsEngine:
                 names = await run(conn, sel, rest(), "names")
                 rows = page + names.rows[: p.limit - len(page)]
                 more = len(page) + len(names.rows) > p.limit
-                return await self._page(db, scope, rows, parsed, more=more, partial=names.hit)
+                return await self._page(
+                    db, scope, rows, parsed, more=more, partial=names.hit, until=until
+                )
         # Ronde B: in de volgorde van rowid, verder na after
         k = p.limit + 1
         skip = p.offset if p.after is None else 0
@@ -813,12 +834,20 @@ class FtsEngine:
             more = len(b.rows) > p.limit
             after = page[-1].num if more and page else None
             return await self._page(
-                db, scope, page, parsed, more=more, partial=True, ranked=False, after=after
+                db,
+                scope,
+                page,
+                parsed,
+                more=more,
+                partial=True,
+                ranked=False,
+                after=after,
+                until=until,
             )
         perhour.note("deadline_b")  # /beheer (Z7): ronde B raakte de grens
         if p.after is not None:
             # Een volgende pagina van ronde B: geen namen ertussen, die waren er al
-            return await self._page(db, scope, [], parsed, partial=True, ranked=False)
+            return await self._page(db, scope, [], parsed, partial=True, ranked=False, until=until)
         # Ronde C: alleen de namen
         small = await self._small(conn, scope, parsed)
         c = await run(conn, names_select(parsed, scope, k, p.offset, small=small), C_MS, "names")
@@ -833,6 +862,7 @@ class FtsEngine:
             partial=True,
             ranked=False,
             names_only=True,
+            until=until,
         )
 
     @staticmethod
@@ -852,9 +882,10 @@ class FtsEngine:
         ranked: bool = True,
         names_only: bool = False,
         after: int | None = None,
+        until: float | None = None,
     ) -> SearchPage:
         return SearchPage(
-            results=await hits(db, scope.user, rows, parsed),
+            results=await hits(db, scope.user, rows, parsed, until),
             more=more,
             offset=scope.p.offset,
             partial=partial,
