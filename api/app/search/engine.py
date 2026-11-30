@@ -229,7 +229,8 @@ _WEIGHTS = "10.0, 6.0, 1.0, 0.8, 0.5"
 RANK_OWN = f"bm25(fts_node, {_WEIGHTS}, 0.8)"
 RANK_OTHER = f"bm25(fts_node, {_WEIGHTS}, 0.0)"
 
-# Ronde B krijgt de rest van A + 40 ms, minstens 1 ms; ronde C hooguit 20 ms (Keuze 9)
+# Ronde B krijgt de rest van A + 40 ms, minstens 1 ms (een volgende pagina: alleen wat A zou
+# krijgen, sinds 30-11-2026); ronde C hooguit 20 ms (Keuze 9)
 B_MS = 40
 C_MS = 20
 
@@ -800,7 +801,11 @@ class FtsEngine:
         until = start + total_ms(a_ms) / 1000
 
         def rest() -> float:
-            return max(1.0, a_ms + B_MS - (clock.perf_counter() - start) * 1000)
+            # Een volgende pagina (after) heeft geen ronde A: dan krijgt B wat A zou krijgen,
+            # niet A + 40 ms. Anders kwam een volgende pagina met de tweede controle en de
+            # snippets erbij boven 200 ms (Zoek-perf op PostgreSQL, 30-11-2026: p95 203 ms)
+            extra = B_MS if p.after is None else 0
+            return max(1.0, a_ms + extra - (clock.perf_counter() - start) * 1000)
 
         if p.after is None:
             # Ronde A, en daarna de stukken van namen als A minder dan deze pagina gaf
