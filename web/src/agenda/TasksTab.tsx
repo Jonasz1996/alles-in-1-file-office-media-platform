@@ -46,6 +46,12 @@ export function TasksTab({ info }: { info: Overview | null }): JSX.Element {
     }
   }
 
+  /** Meteen afgevinkt tonen (de server volgt); mislukt het, dan zet reload() het terug. */
+  function toggle(task: Task, done: boolean) {
+    setList((l) => l && l.map((x) => (x.id === task.id ? { ...x, done } : x)));
+    void act(() => setTaskDone(task, done));
+  }
+
   function add(e: FormEvent) {
     e.preventDefault();
     if (!calendar || !summary.trim()) return;
@@ -81,7 +87,7 @@ export function TasksTab({ info }: { info: Overview | null }): JSX.Element {
           {list.map((task) => (
             <li key={task.id} data-done={task.done || undefined}>
               <label className="check">
-                <input type="checkbox" checked={task.done} disabled={busy} onChange={(e) => void act(() => setTaskDone(task, e.target.checked))} />
+                <input type="checkbox" checked={task.done} disabled={busy} onChange={(e) => toggle(task, e.target.checked)} />
                 <span className={task.done ? "muted agenda-task-done" : undefined}>{task.summary || t("agenda.calendar.untitled")}</span>
               </label>
               {task.due && (
