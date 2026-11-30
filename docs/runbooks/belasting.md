@@ -55,6 +55,9 @@ cd api && uv run pytest -m belasting tests/test_belasting.py -s
 BELASTING_ARGS="--uploads 50 --lijst-rps 200 --duur 30" uv run pytest -m belasting tests/test_belasting.py -s
 ```
 
+Met `BELASTING_DATABASE_URL=postgresql+asyncpg://…` draait de server op die lege
+PostgreSQL-database in plaats van SQLite (zoals het cluster).
+
 ## Eerste meting en wat ze laat zien (sandbox, 30-11-2026)
 
 4 cores, SQLite, één app-proces, map van 50 bestanden:
@@ -77,3 +80,25 @@ Mogelijke verbeteringen, nog niet gebouwd: minder vragen per lijst (de twee vrag
 delingen en de telling samen), en een tweede app-proces (uvicorn `--workers`; vraagt dat de
 achtergrondtaken maar in één proces draaien). Op PostgreSQL (asyncpg, geen thread) speelt dit
 minder.
+
+## Tweede meting: SQLite tegenover PostgreSQL (sandbox, 30-11-2026)
+
+Zelfde machine, map van 5 bestanden, 20 clients, doel 200 per seconde, 10 s:
+
+| | lijsten per seconde | p50 | p95 |
+|---|---|---|---|
+| SQLite (aiosqlite) | 72 | 276 ms | 378 ms |
+| PostgreSQL 16 (asyncpg) | 133 | 139 ms | 233 ms |
+
+Op PostgreSQL staat het app-proces tijdens de test op ±90 % van één core: het rekent, het wacht
+niet. Dat is ±7 ms Python per lijst, verdeeld over HTTP, de vier middlewares, het token, de
+SQL-opbouw van SQLAlchemy en het antwoord; er is geen ene plek die het grootste deel kost.
+httptools en uvloop staan al aan. Een kleinere pool voor SQLite (1 of 2 verbindingen in plaats
+van 15) gaf ±100 per seconde, maar dan wacht alles (ook een zoekvraag van 120 ms of een taak)
+op die ene verbinding; dat is niet gebouwd.
+
+Conclusie: 200 per seconde vraagt een tweede app-proces (of een tweede node achter de VIP), niet
+een snellere route. Dat is een ontwerpkeuze: de achtergrondtaken, de live updates (SSE, nu in
+het geheugen van het proces) en de limieten moeten dan over processen heen werken. Voor een
+installatie met een handvol gebruikers is 130 lijsten per seconde op PostgreSQL ruim; de poort
+van 200 blijft een doel en geen eis tot Jonas anders beslist.

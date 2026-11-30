@@ -4,6 +4,10 @@ eigen proces. Marker belasting: niet in de gewone run.
 
     uv run pytest -m belasting tests/test_belasting.py -s
     BELASTING_ARGS="--uploads 50 --lijst-rps 200 --duur 30" uv run pytest -m belasting ...
+    BELASTING_DATABASE_URL=postgresql+asyncpg://platform:platform@localhost/platform uv run ...
+
+Met BELASTING_DATABASE_URL draait de server op die (lege) PostgreSQL-database in plaats van
+SQLite.
 
 Standaard klein (10 uploads van 1 MiB, 50 lijsten per seconde, 5 s): het script werkt en er is
 geen fout (5xx). De echte getallen horen bij een run op de LXC (docs/runbooks/belasting.md).
@@ -30,13 +34,15 @@ KLEIN = ["--uploads", "10", "--grootte", "1", "--lijst-rps", "50", "--lijst-clie
 
 
 def test_belasting_zonder_fouten(tmp_path):
-    app = App(tmp_path / "data", tmp_path / "server.log")
+    database_url = os.environ.get("BELASTING_DATABASE_URL", "")
+    env = {"PLATFORM_DATABASE_URL": database_url} if database_url else None
+    app = App(tmp_path / "data", tmp_path / "server.log", env)
     app.data_dir.mkdir()
     # Eén keer starten maakt de database; dan 2FA niet verplicht (anders mag het token van
     # setup alleen 2FA instellen) en opnieuw starten
     app.start()
     app.stop()
-    zonder_2fa(app.data_dir / "platform.db")
+    zonder_2fa(app.data_dir / "platform.db", database_url)
     app.start()
     uit = tmp_path / "belasting.json"
     extra = shlex.split(os.environ.get("BELASTING_ARGS", "")) or KLEIN
