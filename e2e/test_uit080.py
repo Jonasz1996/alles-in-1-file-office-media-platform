@@ -485,6 +485,24 @@ def met_ontdekken(boom: list[str]) -> list[str]:
     return boom
 
 
+# Het beveiligingslog (BACKLOG punt 2) op /beheer/beveiliging: de rijen zijn de logins van deze
+# run zelf (tijd, volgorde, apparaat), dus niet vast op te nemen. Het blok en zijn route tellen
+# hier niet mee; api/tests/test_securitylog.py en web/src/admin/securityLog.test.ts testen ze.
+LOGBLOK = '  - region "Beveiligingslog":'
+LOGROUTE = "GET /api/v#/admin/security/events"
+
+
+def zonder_log(boom: list[str]) -> list[str]:
+    if LOGBLOK not in boom:
+        return boom
+    i = boom.index(LOGBLOK)
+    insprong = len(LOGBLOK) - len(LOGBLOK.lstrip())
+    j = i + 1
+    while j < len(boom) and len(boom[j]) - len(boom[j].lstrip()) > insprong:
+        j += 1
+    return boom[:i] + boom[j:]
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
     wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport)."""
@@ -549,6 +567,9 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
         for key, pagina in verwacht.items():
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
+    for pagina in nu.values():
+        pagina["boom"] = zonder_log(pagina["boom"])
+        pagina["api"] = [r for r in pagina["api"] if r != LOGROUTE]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen
     assert {r: s for r, s in antwoorden.items() if r in set().union(*erbij.values())} == {
