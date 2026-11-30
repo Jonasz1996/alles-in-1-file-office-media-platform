@@ -160,3 +160,12 @@
   display: grid;
   gap: 0.25rem;
 }
+
+/* Verjaardagen uit de contacten (BACKLOG punt 51) */
+.agenda-birthday .agenda-dot {
+  background: transparent;
+  border: 2px solid var(--accent);
+}
+.agenda-birthdays-toggle {
+  margin-left: auto;
+}

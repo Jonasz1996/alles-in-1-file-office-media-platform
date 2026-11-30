@@ -22,6 +22,8 @@ const en: Translation<typeof nl> = {
     noEvents: "No appointments today.",
     allDay: "all day",
     untitled: "(untitled)",
+    birthday: "{name}'s birthday",
+    birthdayAge: "{name} turns {age}",
     toAgenda: "Go to the calendar",
     tasks: "Tasks",
     noTasks: "No tasks for today.",

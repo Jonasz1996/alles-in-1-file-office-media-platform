@@ -116,6 +116,11 @@ Per gebruiker kunnen er hooguit 20 abonnementen zijn. De beheerder ziet ze allem
 
 ## Herinneringen
 
+**Verjaardagen**: staat er een verjaardag (BDAY) bij een contact, dan toont de agenda die op
+de dag zelf, met de leeftijd als het geboortejaar bekend is ("Eva wordt 36"); 29 februari staat
+in een gewoon jaar op de 28e. Het vinkje **Verjaardagen** naast de maand zet ze aan of uit (in
+deze browser); Vandaag volgt die keuze.
+
 Voor een afspraak begint, komt er een melding in het belletje (en in de app, als die open
 staat): standaard een kwartier ervoor, of op de tijd van de herinnering (VALARM) die je in je
 agenda-app instelde, hooguit een dag vooruit. De eigenaar krijgt hem en iedereen met wie de

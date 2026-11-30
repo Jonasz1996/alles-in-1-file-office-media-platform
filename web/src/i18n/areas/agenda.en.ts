@@ -21,6 +21,12 @@ const en: Translation<typeof nl> = {
     task: "Task",
     empty: "No appointments this month.",
   },
+  // BACKLOG item 51: birthdays from contacts (BDAY)
+  birthdays: {
+    show: "Birthdays",
+    line: "{name}'s birthday",
+    withAge: "{name} turns {age}",
+  },
   contacts: {
     search: "Search by name",
     empty: "No contacts yet.",

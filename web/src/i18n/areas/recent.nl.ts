@@ -21,6 +21,8 @@ export default {
     noEvents: "Geen afspraken vandaag.",
     allDay: "hele dag",
     untitled: "(zonder titel)",
+    birthday: "Verjaardag van {name}",
+    birthdayAge: "{name} wordt {age}",
     toAgenda: "Naar de agenda",
     tasks: "Taken",
     noTasks: "Geen taken voor vandaag.",

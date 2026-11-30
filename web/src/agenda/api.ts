@@ -43,6 +43,8 @@ export interface AgendaEvent {
   all_day: boolean;
   /** Herhaalt zich: elke keer in de periode is een eigen regel met hetzelfde id (BACKLOG punt 47). */
   repeats: boolean;
+  /** Bij een verjaardag (component "BDAY", BACKLOG punt 51): de leeftijd, als het jaar bekend is. */
+  age?: number | null;
 }
 
 export interface Contact {
@@ -66,9 +68,34 @@ export function monthRange(year: number, month: number): { start: string; end: s
   };
 }
 
-export function events(year: number, month: number): Promise<AgendaEvent[]> {
+export async function events(year: number, month: number, birthdays = false): Promise<AgendaEvent[]> {
   const { start, end } = monthRange(year, month);
-  return api.request<AgendaEvent[]>("GET", `${API}/events?${new URLSearchParams({ start, end })}`);
+  const params = new URLSearchParams({ start, end });
+  if (birthdays) params.set("birthdays", "true");
+  const list = await api.request<AgendaEvent[]>("GET", `${API}/events?${params}`);
+  // Een verjaardag staat op 00:00 UTC; alleen die van deze maand (niet de laatste dag ervoor)
+  const month0 = `${year}-${String(month + 1).padStart(2, "0")}`;
+  return list.filter((e) => e.component !== "BDAY" || e.starts_at.startsWith(month0));
+}
+
+// --- Verjaardagen (BACKLOG punt 51): aan of uit, per browser ---
+
+const BIRTHDAYS_KEY = "agenda-verjaardagen";
+
+export function showBirthdays(): boolean {
+  try {
+    return localStorage.getItem(BIRTHDAYS_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setShowBirthdays(on: boolean): void {
+  try {
+    localStorage.setItem(BIRTHDAYS_KEY, on ? "1" : "0");
+  } catch {
+    // privévenster: dan alleen voor nu
+  }
 }
 
 export function contacts(q: string): Promise<Contact[]> {

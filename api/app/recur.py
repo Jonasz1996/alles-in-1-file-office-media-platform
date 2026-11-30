@@ -254,7 +254,10 @@ def _read(data: str, default_tz: str) -> tuple[Master | None, list[Override]]:
                 elif n == "STATUS" and v.strip().upper() == "CANCELLED":
                     cancelled = True
             if start is not None and end is None and length is not None:
-                end = start + length
+                try:
+                    end = start + length
+                except OverflowError:
+                    end = start
             if rid is not None:
                 overrides.append(Override(rid, start, end, cancelled, summary))
             continue
@@ -316,8 +319,27 @@ def occurrences(
 
     master, overrides = _read(data, default_tz)
     rule = parse_rule(master.rrule, default_tz) if master and master.rrule else None
+    first_only = [Occurrence(starts_at, ends_at)] if hits_window(starts_at, ends_at) else []
     if master is None or rule is None:
-        return [Occurrence(starts_at, ends_at)] if hits_window(starts_at, ends_at) else []
+        return first_only
+    try:
+        return _expand(master, overrides, rule, starts_at, length, window_start, window_end,
+                       default_tz, hits_window)  # fmt: skip
+    except OverflowError:  # rond het jaar 1 of 9999 (BACKLOG punt 52)
+        return first_only
+
+
+def _expand(
+    master: Master,
+    overrides: list[Override],
+    rule: Rule,
+    starts_at: datetime,
+    length: timedelta,
+    window_start: datetime,
+    window_end: datetime,
+    default_tz: str,
+    hits_window,
+) -> list[Occurrence]:
 
     zone = _zone(master, default_tz)
     local = starts_at.astimezone(zone)

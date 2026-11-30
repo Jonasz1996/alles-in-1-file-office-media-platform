@@ -28,6 +28,8 @@ import {
   type Overview,
   overview,
   refreshSubscription,
+  setShowBirthdays,
+  showBirthdays,
   subscribe,
   unsubscribe,
   writable,
@@ -72,6 +74,18 @@ function dayTitle(key: string): string {
 }
 
 function EventRow({ e, color, onOpen }: { e: AgendaEvent; color: string | null; onOpen: () => void }): JSX.Element {
+  if (e.component === "BDAY") {
+    const name = e.summary || t("agenda.calendar.untitled");
+    return (
+      <li className="agenda-event agenda-birthday">
+        <span className="agenda-dot" aria-hidden="true" />
+        <span className="agenda-time muted">{t("agenda.calendar.allDay")}</span>
+        <span className="agenda-summary">
+          {e.age ? t("agenda.birthdays.withAge", { name, age: e.age }) : t("agenda.birthdays.line", { name })}
+        </span>
+      </li>
+    );
+  }
   const time = e.all_day ? t("agenda.calendar.allDay") : `${fmt.time(e.starts_at)}${e.ends_at !== e.starts_at ? `–${fmt.time(e.ends_at)}` : ""}`;
   return (
     <li className="agenda-event">
@@ -94,7 +108,8 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
   // BACKLOG punt 17: na bewaren of verwijderen de maand opnieuw laden
   const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState<{ id: string | null; day: string } | null>(null);
-  const { data, error } = useLoad(() => events(ym.y, ym.m), [ym.y, ym.m, version]);
+  const [birthdays, setBirthdays] = useState(showBirthdays);
+  const { data, error } = useLoad(() => events(ym.y, ym.m, birthdays), [ym.y, ym.m, version, birthdays]);
   const today = todayKey();
   const colors = new Map((info?.calendars ?? []).map((c) => [c.id, c.color]));
   const move = (d: number) => setYm(({ y, m }) => ({ y: m + d < 0 ? y - 1 : m + d > 11 ? y + 1 : y, m: (m + d + 12) % 12 }));
@@ -107,6 +122,17 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
         <Button variant="ghost" onClick={() => setYm({ y: now.getFullYear(), m: now.getMonth() })}>
           {t("agenda.calendar.today")}
         </Button>
+        <label className="check agenda-birthdays-toggle">
+          <input
+            type="checkbox"
+            checked={birthdays}
+            onChange={(e) => {
+              setBirthdays(e.target.checked);
+              setShowBirthdays(e.target.checked);
+            }}
+          />
+          {t("agenda.birthdays.show")}
+        </label>
         {info && writable(info.calendars).length > 0 && (
           <Button variant="primary" onClick={() => setEditing({ id: null, day: today })}>
             {t("agenda.edit.new")}

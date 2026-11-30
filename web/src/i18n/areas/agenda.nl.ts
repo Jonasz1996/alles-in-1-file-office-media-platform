@@ -19,6 +19,12 @@ export default {
     task: "Taak",
     empty: "Geen afspraken in deze maand.",
   },
+  // BACKLOG punt 51: verjaardagen uit de contacten (BDAY)
+  birthdays: {
+    show: "Verjaardagen",
+    line: "Verjaardag van {name}",
+    withAge: "{name} wordt {age}",
+  },
   contacts: {
     search: "Zoeken op naam",
     empty: "Nog geen contacten.",
