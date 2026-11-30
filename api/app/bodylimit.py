@@ -6,6 +6,10 @@ aan; de grens in de route (bijv. 500 MB bij de PDF-tools) komt dus te laat om ee
 die er is, anders telt ze de bytes terwijl ze binnenkomen (chunked) en stopt ze daar.
 
 De grenzen zijn die van de routes plus 1 MB voor de multipart-koppen en de andere velden.
+
+Daarnaast krijgt elk antwoord van de tools dat geen JSON is (een PDF, een SVG, een zip, een
+afbeelding) `Content-Security-Policy: sandbox`, zoals downloads uit Bestanden: opent iemand
+zo'n resultaat rechtstreeks, dan draait er geen script op de oorsprong van het platform.
 """
 
 from __future__ import annotations
@@ -37,6 +41,16 @@ def _body(limit: int) -> bytes:
     return json.dumps(
         {"detail": {"message": f"Te groot (hooguit {most})", "code": "too_large"}}
     ).encode()
+
+
+def _sandboxed(start: dict) -> dict:
+    """Een antwoord dat geen JSON is: CSP sandbox erbij (tenzij de route zelf een CSP zet)."""
+    headers = list(start.get("headers") or [])
+    names = {k.lower() for k, _ in headers}
+    kind = dict((k.lower(), v) for k, v in headers).get(b"content-type", b"")
+    if b"content-security-policy" in names or kind.startswith(b"application/json"):
+        return start
+    return {**start, "headers": [*headers, (b"content-security-policy", b"sandbox")]}
 
 
 class ToolsBodyLimit:
@@ -89,7 +103,10 @@ class ToolsBodyLimit:
             return message
 
         async def guarded_send(message):
-            if not refused:  # na onze 413 stuurt de route niets meer
-                await send(message)
+            if refused:  # na onze 413 stuurt de route niets meer
+                return
+            if message["type"] == "http.response.start":
+                message = _sandboxed(message)
+            await send(message)
 
         await self.app(scope, counted, guarded_send)

@@ -113,6 +113,21 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | #?? | klaar: groepen bijgewerkt en een stuk "Handig om te weten" |
 | 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | #?? | klaar: `test_heic_in_favicon_en_collage` (werkte al; nu vastgelegd) |
 
+### Ronde 8 (30-11 nacht, toen ronde 7 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 73 | Resultaten van de tools (PDF, SVG, zip, afbeelding) met `Content-Security-Policy: sandbox`, zoals downloads uit Bestanden | security | #?? | klaar: in `app/bodylimit.py` voor alles onder /api/v1/tools/ dat geen JSON is |
+| 74 | Docs-test: elke route onder /api/v1/tools staat in `docs/tools-api.md` | tests/docs | | |
+| 75 | Foto's: rand of kader (kleur, dikte) | feature | | |
+| 76 | Foto's: rond bijsnijden voor een profielfoto (doorzichtige PNG) | feature | | |
+| 77 | GIF-animatie van meerdere afbeeldingen (snelheid, herhalen) | feature | | |
+| 78 | Streepjescode: vaste lijst van 50 teksten vergeleken met python-barcode (vastgelegd in een fixture) | tests | | |
+| 79 | PDF: pagina's herschikken door de voorbeelden te slepen | UX | | |
+| 80 | Foto's: EXIF-datum verschuiven (camera stond op de verkeerde tijd) | feature | | |
+| 81 | e2e: kleurcontrast en QR-code als PNG | tests | | |
+| 82 | Paginavoorbeelden onthouden per bestand zolang de pagina openstaat (niet opnieuw vragen na wisselen van tool) | performance | | |
+
 ## Wat Jonas zelf moet doen (gebundeld)
 
 - **Mergen** in deze volgorde: #20 → #21 → #22 → #23 → #32 → #34 → #35 → #39 → #40 → de PR's
