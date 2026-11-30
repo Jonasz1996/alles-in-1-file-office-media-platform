@@ -30,6 +30,7 @@ Alles wat er over het platform geschreven is, per onderwerp. Het plan zelf staat
 | Agenda en contacten (CalDAV/CardDAV) | [agenda-contacten.md](agenda-contacten.md) |
 | Passkeys (inloggen zonder wachtwoord) | [passkeys.md](passkeys.md) |
 | Client-apps (Android, desktop, webOS) | [apps/](../apps/) |
+| **De API voor scripts** (inloggen met een token, curl-voorbeelden, WebDAV) | [api.md](api.md) |
 
 ## Runbooks (als er iets misgaat)
 
