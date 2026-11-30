@@ -555,3 +555,43 @@ main.watch {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Dubbeltik links/rechts: "−10 s" of "+20 s" op die kant (backlog 9) */
+.player-taphint {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: player-taphint 0.8s ease-out forwards;
+}
+
+.player-taphint[data-zone="left"] {
+  left: 12%;
+}
+
+.player-taphint[data-zone="right"] {
+  right: 12%;
+}
+
+@keyframes player-taphint {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-taphint {
+    animation: none;
+  }
+}
