@@ -362,3 +362,8 @@ export function shareCalendar(
 export function unshareCalendar(shareId: string): Promise<void> {
   return api.request<void>("DELETE", `${API}/shares/${shareId}`);
 }
+
+/** Een agenda of adresboek dat met jou gedeeld is, verlaten (BACKLOG punt 36). */
+export function leaveShared(collectionId: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/collections/${collectionId}/share`);
+}

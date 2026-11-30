@@ -111,10 +111,10 @@ class ContactOut(BaseModel):
     org: str | None
 
 
-async def _calendars(session, user) -> dict[uuid.UUID, DavCollection]:
-    """Eigen en gedeelde agenda's (BACKLOG punt 14), op id."""
-    own = await caldav.collections(session, user, "calendar")
-    return {c.id: c for c in [*own, *await caldav.shared_with(session, user, "calendar")]}
+async def _calendars(session, user, kind: str = "calendar") -> dict[uuid.UUID, DavCollection]:
+    """Eigen en gedeelde agenda's (BACKLOG punt 14) of adresboeken (punt 35), op id."""
+    own = await caldav.collections(session, user, kind)
+    return {c.id: c for c in [*own, *await caldav.shared_with(session, user, kind)]}
 
 
 async def _collections(session, user, kind: str) -> list[CollectionOut]:
@@ -224,15 +224,9 @@ async def contacts(
     session: Session,
     q: Annotated[str | None, Query(max_length=100)] = None,
 ) -> list[ContactOut]:
-    await caldav.collections(session, user, "addressbook")
-    query = (
-        select(DavObject)
-        .join(DavCollection, DavCollection.id == DavObject.collection_id)
-        .where(
-            DavCollection.owner_id == user.id,
-            DavCollection.kind == "addressbook",
-            DavObject.deleted.is_(False),
-        )
+    books = list(await _calendars(session, user, "addressbook"))
+    query = select(DavObject).where(
+        DavObject.collection_id.in_(books), DavObject.deleted.is_(False)
     )
     if q and q.strip():
         like = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -446,28 +440,27 @@ def _contact_detail(o: DavObject) -> ContactDetail:
 
 
 async def _own_contact(session, user, contact_id: uuid.UUID) -> tuple[DavCollection, DavObject]:
-    row = (
-        await session.execute(
-            select(DavCollection, DavObject)
-            .join(DavObject, DavObject.collection_id == DavCollection.id)
-            .where(
-                DavObject.id == contact_id,
-                DavObject.deleted.is_(False),
-                DavCollection.owner_id == user.id,
-                DavCollection.kind == "addressbook",
-            )
+    """Een contact in een eigen of gedeeld adresboek (BACKLOG punt 35); schrijven met alleen
+    leesrecht weigert caldav.store_object."""
+    books = await _calendars(session, user, "addressbook")
+    o = await session.scalar(
+        select(DavObject).where(
+            DavObject.id == contact_id,
+            DavObject.deleted.is_(False),
+            DavObject.collection_id.in_(list(books)),
         )
-    ).first()
-    if row is None:
+    )
+    if o is None:
         raise fail(404, "not_found", "Dat contact bestaat niet")
-    return row[0], row[1]
+    return books[o.collection_id], o
 
 
 async def _own_book(session, user, book_id: uuid.UUID) -> DavCollection:
-    await caldav.collections(session, user, "addressbook")
-    c = await session.get(DavCollection, book_id)
-    if c is None or c.owner_id != user.id or c.kind != "addressbook":
+    c = (await _calendars(session, user, "addressbook")).get(book_id)
+    if c is None:
         raise fail(404, "not_found", "Dat adresboek bestaat niet")
+    if caldav.access_of(c) == "read":
+        raise fail(422, "agenda_read_only", caldav.SHARED_READ, field="addressbook_id")
     return c
 
 
@@ -890,10 +883,8 @@ class CalendarShareOut(BaseModel):
 
 
 async def _own_plain_calendar(session, user, calendar_id: uuid.UUID) -> DavCollection:
-    c = await _own_collection(session, user, calendar_id)
-    if c.kind != "calendar":
-        raise fail(422, "invalid_input", "Alleen een agenda kan gedeeld worden")
-    return c
+    """Een eigen agenda of (BACKLOG punt 35) eigen adresboek, om te delen."""
+    return await _own_collection(session, user, calendar_id)
 
 
 async def _shares_out(session, c: DavCollection) -> list[CalendarShareOut]:
@@ -979,7 +970,7 @@ async def share_calendar(
             session,
             [r for r in receivers if r != user.id],
             "share",
-            {"name": c.name, "kind": "calendar", "by": user.display_name},
+            {"name": c.name, "kind": c.kind, "by": user.display_name},
             "/agenda",
         )
     return await _shares_out(session, c)
@@ -992,6 +983,28 @@ async def unshare_calendar(share_id: uuid.UUID, user: CurrentUser, session: Sess
     share = await session.get(DavShare, share_id)
     c = await session.get(DavCollection, share.collection_id) if share else None
     if share is None or c is None or (c.owner_id != user.id and share.grantee_id != user.id):
+        raise fail(404, "not_found", "Die deling bestaat niet")
+    await session.delete(share)
+    await session.commit()
+
+
+@router.delete("/collections/{collection_id}/share", status_code=204)
+async def leave(collection_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
+    """Een agenda of adresboek dat iemand met jou deelde, verlaten (BACKLOG punt 36). Alleen
+    een deling met jou zelf; gedeeld via een groep: 422 via_group (vraag de eigenaar)."""
+    share = await session.scalar(
+        select(DavShare).where(
+            DavShare.collection_id == collection_id, DavShare.grantee_id == user.id
+        )
+    )
+    if share is None:
+        shared = await session.scalar(
+            select(DavShare.id)
+            .join(GroupMember, GroupMember.group_id == DavShare.group_id)
+            .where(DavShare.collection_id == collection_id, GroupMember.user_id == user.id)
+        )
+        if shared is not None:
+            raise fail(422, "via_group", "Dit is met een groep gedeeld; vraag de eigenaar")
         raise fail(404, "not_found", "Die deling bestaat niet")
     await session.delete(share)
     await session.commit()

@@ -52,10 +52,10 @@ const en: Translation<typeof nl> = {
     removed: "Unsubscribed from {name}",
   },
   share: {
-    heading: "Share calendars",
+    heading: "Share calendars and address books",
     button: "Share…",
     title: "Share {name}",
-    intro: "Whoever you pick here sees the calendar in the web app and in their calendar app (DAVx⁵, Thunderbird).",
+    intro: "Whoever you pick here sees it in the web app and in their calendar or contacts app (DAVx⁵, Thunderbird).",
     none: "Not shared with anyone yet.",
     permission: "Can",
     read: "read",
@@ -68,6 +68,9 @@ const en: Translation<typeof nl> = {
     stop: "Stop",
     withMe: "Shared with you",
     from: "from {name}",
+    leave: "Leave",
+    left: "{name} is no longer in your list",
+    book: "address book",
   },
   tasks: {
     title: "New task",

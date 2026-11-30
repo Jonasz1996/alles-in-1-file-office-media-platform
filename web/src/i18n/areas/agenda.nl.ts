@@ -52,10 +52,10 @@ export default {
   },
   // BACKLOG punt 14: agenda's delen onder Verbinden
   share: {
-    heading: "Agenda's delen",
+    heading: "Agenda's en adresboeken delen",
     button: "Delen…",
     title: "{name} delen",
-    intro: "Wie je hier kiest, ziet de agenda in de web-app en in zijn agenda-app (DAVx⁵, Thunderbird).",
+    intro: "Wie je hier kiest, ziet het in de web-app en in zijn agenda- of contacten-app (DAVx⁵, Thunderbird).",
     none: "Nog met niemand gedeeld.",
     permission: "Mag",
     read: "lezen",
@@ -68,6 +68,9 @@ export default {
     stop: "Stoppen",
     withMe: "Met jou gedeeld",
     from: "van {name}",
+    leave: "Verlaten",
+    left: "{name} staat niet meer bij jou",
+    book: "adresboek",
   },
   tasks: {
     title: "Nieuwe taak",

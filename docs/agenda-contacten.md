@@ -107,10 +107,10 @@ CalDAV weigert schrijven met 403 en de web-app toont geen knoppen om te wijzigen
 API: `POST /api/v1/agenda/subscriptions {url, name?}`, `POST /api/v1/agenda/collections/{id}/refresh`
 en `DELETE /api/v1/agenda/collections/{id}` (alleen voor een abonnement).
 
-## Agenda's delen
+## Agenda's en adresboeken delen
 
-Onder **Agenda → Verbinden → Agenda's delen** deel je een eigen agenda met iemand of met een
-groep, om te **lezen** of te **bewerken** (tabel `dav_share`, migratie 0035). De ander krijgt een
+Onder **Agenda → Verbinden → Agenda's en adresboeken delen** deel je een eigen agenda of
+adresboek met iemand of met een groep, om te **lezen** of te **bewerken** (tabel `dav_share`, migratie 0035). De ander krijgt een
 melding en ziet de agenda:
 
 - in de web-app, in de maand en bij Taken (met "van <naam>" onder Verbinden → Met jou gedeeld);
@@ -119,8 +119,15 @@ melding en ziet de agenda:
 
 Met leesrecht weigert CalDAV schrijven (403) en toont de web-app geen knoppen; met bewerkrecht
 mag de ander afspraken en taken maken, wijzigen en verwijderen. De agenda hernoemen of
-weghalen blijft voor de eigenaar. Een abonnement deel je altijd om te lezen. Adresboeken worden
-(nog) niet gedeeld.
+weghalen blijft voor de eigenaar. Een abonnement deel je altijd om te lezen.
+
+Een adresboek gaat net zo: de ander ziet de contacten in de web-app en in zijn contacten-app als
+`…/addressbooks/users/<eigen login>/gedeeld-<id>/`; met bewerkrecht mag hij contacten toevoegen
+en wijzigen.
+
+Wie iets gedeeld kreeg, haalt het zelf weg met **Verlaten** onder Met jou gedeeld. Kwam de
+deling via een groep, dan beslist de eigenaar (de API geeft dan `via_group`).
 
 API: `GET`/`POST /api/v1/agenda/collections/{id}/shares` (`{user_id | group_id, permission}`;
-nog eens posten wijzigt het recht) en `DELETE /api/v1/agenda/shares/{id}`.
+nog eens posten wijzigt het recht), `DELETE /api/v1/agenda/shares/{id}` en, om te verlaten,
+`DELETE /api/v1/agenda/collections/{id}/share`.

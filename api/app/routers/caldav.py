@@ -295,7 +295,7 @@ SUBSCRIPTION = "Dit is een abonnement: alleen lezen"
 
 # Een gedeelde agenda (BACKLOG punt 14) staat bij de ander als gedeeld-<id>
 SHARED = "gedeeld-"
-SHARED_READ = "Je mag deze agenda alleen lezen"
+SHARED_READ = "Je mag dit alleen lezen"
 
 
 def view_slug(c: DavCollection) -> str:
@@ -318,10 +318,8 @@ def owner_name_of(c: DavCollection) -> str | None:
 
 
 async def shared_with(session: AsyncSession, user: User, kind: str) -> list[DavCollection]:
-    """De agenda's die anderen met deze gebruiker (of een groep van hem) deelden; het hoogste
-    recht telt. Adresboeken worden niet gedeeld."""
-    if kind != "calendar":
-        return []
+    """De agenda's of adresboeken (BACKLOG punt 35) die anderen met deze gebruiker (of een
+    groep van hem) deelden; het hoogste recht telt."""
     rows = (
         await session.execute(
             select(DavCollection, DavShare.permission, User.display_name)
@@ -329,7 +327,7 @@ async def shared_with(session: AsyncSession, user: User, kind: str) -> list[DavC
             .join(User, User.id == DavCollection.owner_id)
             .outerjoin(GroupMember, GroupMember.group_id == DavShare.group_id)
             .where(
-                DavCollection.kind == "calendar",
+                DavCollection.kind == kind,
                 DavCollection.owner_id != user.id,
                 or_(DavShare.grantee_id == user.id, GroupMember.user_id == user.id),
             )

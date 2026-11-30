@@ -165,7 +165,7 @@ def test_agenda_delen(browsers, user_factory) -> None:
     page = browsers.context_as(dirk).new_page()
     page.goto("/agenda")
     page.get_by_role("tab", name="Verbinden", exact=True).click()
-    page.get_by_role("button", name="Delen…", exact=True).click()
+    page.get_by_role("button", name="Delen…", exact=True).first.click()
     groep = page.get_by_role("group", name="Persoonlijk delen", exact=True)
     expect(groep.get_by_text("Nog met niemand gedeeld.")).to_be_visible()
     groep.get_by_label("Mag").select_option("write")
@@ -189,3 +189,9 @@ def test_agenda_delen(browsers, user_factory) -> None:
     page.get_by_role("tab", name="Agenda", exact=True).click()
     page.reload()
     expect(page.get_by_role("button", name="Etentje bij Els", exact=True)).to_be_visible()
+
+    # Verlaten (punt 36): Els haalt hem zelf weg
+    other.get_by_role("tab", name="Verbinden", exact=True).click()
+    other.get_by_role("button", name="Verlaten", exact=True).click()
+    toast(other, "Persoonlijk staat niet meer bij jou")
+    expect(other.get_by_text("Met jou gedeeld")).to_be_hidden()

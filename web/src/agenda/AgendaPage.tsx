@@ -19,10 +19,12 @@ import {
   byDay,
   type Contact,
   contacts,
+  type DavCollection,
   events,
   exportCollection,
   fullUrl,
   importInto,
+  leaveShared,
   type Overview,
   overview,
   refreshSubscription,
@@ -253,29 +255,49 @@ function ConnectTab({ info, onChanged }: { info: Overview | null; onChanged: () 
       <h2>{t("agenda.transfer.title")}</h2>
       <p className="muted">{t("agenda.transfer.intro")}</p>
       <ul className="agenda-collections">
-        {[...writable(info.calendars).filter((c) => !c.owner_name), ...info.addressbooks].map((c) => (
+        {[...writable(info.calendars), ...info.addressbooks].filter((c) => !c.owner_name).map((c) => (
           <TransferRow key={c.id} c={c} count={count(c.items)} onDone={onChanged} />
         ))}
       </ul>
       <Subscriptions list={info.calendars.filter((c) => c.source_url && !c.owner_name)} count={count} onChanged={onChanged} />
-      <Sharing calendars={info.calendars} />
+      <Sharing collections={[...info.calendars, ...info.addressbooks]} onChanged={onChanged} />
     </>
   );
 }
 
-/** Agenda's delen (BACKLOG punt 14): je eigen agenda's met een knop Delen, en wat anderen met
- * jou deelden. */
-function Sharing({ calendars }: { calendars: Overview["calendars"] }): JSX.Element {
+/** Agenda's en adresboeken delen (BACKLOG punt 14 en 35): je eigen met een knop Delen, en wat
+ * anderen met jou deelden, met een knop Verlaten (punt 36). */
+function Sharing({
+  collections,
+  onChanged,
+}: {
+  collections: Overview["calendars"];
+  onChanged: () => void;
+}): JSX.Element {
   const [open, setOpen] = useState<string | null>(null);
-  const own = calendars.filter((c) => !c.owner_name);
-  const shared = calendars.filter((c) => c.owner_name);
+  const own = collections.filter((c) => !c.owner_name && !c.source_url);
+  const shared = collections.filter((c) => c.owner_name);
+
+  async function leave(c: DavCollection) {
+    try {
+      await leaveShared(c.id);
+      toast(t("agenda.share.left", { name: c.name }));
+      onChanged();
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    }
+  }
+
   return (
     <section aria-labelledby="agenda-share">
       <h2 id="agenda-share">{t("agenda.share.heading")}</h2>
       <ul className="agenda-collections">
         {own.map((c) => (
           <li key={c.id}>
-            <span>{c.name}</span>{" "}
+            <span>
+              {c.name}
+              {c.kind === "addressbook" && <span className="muted"> ({t("agenda.share.book")})</span>}
+            </span>{" "}
             <Button onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
               {t("agenda.share.button")}
             </Button>
@@ -289,7 +311,10 @@ function Sharing({ calendars }: { calendars: Overview["calendars"] }): JSX.Eleme
           <ul className="agenda-collections">
             {shared.map((c) => (
               <li key={c.id}>
-                {c.name} <span className="muted">({t("agenda.share.from", { name: c.owner_name ?? "" })}, {t(`agenda.share.${c.permission === "write" ? "write" : "read"}`)})</span>
+                {c.name} <span className="muted">({t("agenda.share.from", { name: c.owner_name ?? "" })}, {t(`agenda.share.${c.permission === "write" ? "write" : "read"}`)})</span>{" "}
+                <Button variant="ghost" onClick={() => void leave(c)}>
+                  {t("agenda.share.leave")}
+                </Button>
               </li>
             ))}
           </ul>

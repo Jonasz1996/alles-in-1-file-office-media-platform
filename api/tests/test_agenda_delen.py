@@ -154,3 +154,70 @@ async def test_via_een_groep_en_wat_niet_mag(client, admin):
     [share] = (await client.get(base, headers=headers)).json()
     r = await client.delete(f"/api/v1/agenda/shares/{share['id']}", headers=bram)
     assert r.status_code == 404
+
+
+async def test_adresboek_delen_en_verlaten(client, admin):
+    """BACKLOG punt 35 (adresboeken delen) en 36 (een gedeelde agenda verlaten)."""
+    headers, _ = admin
+    eva = await new_user(client, headers, EVA)
+    eva_id = (await client.get("/api/v1/auth/me", headers=eva)).json()["id"]
+    overview = (await client.get("/api/v1/agenda", headers=headers)).json()
+    [book] = overview["addressbooks"]
+    [mine] = overview["calendars"]
+    contact = {"addressbook_id": book["id"], "name": "Jarno Bogaert", "emails": [], "phones": []}
+    r = await client.post("/api/v1/agenda/contacts", json=contact, headers=headers)
+    assert r.status_code == 201, r.text
+
+    r = await client.post(
+        f"/api/v1/agenda/collections/{book['id']}/shares",
+        json={"user_id": eva_id, "permission": "read"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    books = (await client.get("/api/v1/agenda", headers=eva)).json()["addressbooks"]
+    shared = next(b for b in books if b["id"] == book["id"])
+    assert shared["permission"] == "read" and shared["owner_name"] == "Jonas"
+    names = [c["name"] for c in (await client.get("/api/v1/agenda/contacts", headers=eva)).json()]
+    assert names == ["Jarno Bogaert"]
+    van_eva = {**contact, "name": "Van Eva"}
+    r = await client.post("/api/v1/agenda/contacts", json=van_eva, headers=eva)
+    assert r.status_code == 422 and code_of(r) == "agenda_read_only"
+
+    # CardDAV: bij Eva als gedeeld-<id>
+    dav = await app_password(client, eva)
+    home = f"/remote.php/dav/addressbooks/users/{EVA}/"
+    r = await client.request("PROPFIND", home, headers={**dav, "Depth": "1"})
+    href = f"{home}gedeeld-{book['id'].replace('-', '')}/"
+    assert href in r.text
+
+    # Bewerken: Eva mag een contact toevoegen
+    await client.post(
+        f"/api/v1/agenda/collections/{book['id']}/shares",
+        json={"user_id": eva_id, "permission": "write"},
+        headers=headers,
+    )
+    r = await client.post("/api/v1/agenda/contacts", json=van_eva, headers=eva)
+    assert r.status_code == 201, r.text
+
+    # Verlaten: Eva haalt het adresboek zelf weg; daarna 404
+    leave = f"/api/v1/agenda/collections/{book['id']}/share"
+    assert (await client.delete(leave, headers=eva)).status_code == 204
+    books = (await client.get("/api/v1/agenda", headers=eva)).json()["addressbooks"]
+    assert all(b["id"] != book["id"] for b in books)
+    assert (await client.delete(leave, headers=eva)).status_code == 404
+    r = await client.request("PROPFIND", href, headers={**dav, "Depth": "0"})
+    assert r.status_code == 404
+
+    # Via een groep gedeeld: verlaten kan niet, de eigenaar beslist
+    r = await client.post("/api/v1/groups", json={"name": "Gezin"}, headers=headers)
+    group = r.json()["id"]
+    await client.put(
+        f"/api/v1/groups/{group}/members", json={"user_ids": [eva_id]}, headers=headers
+    )
+    await client.post(
+        f"/api/v1/agenda/collections/{mine['id']}/shares",
+        json={"group_id": group, "permission": "read"},
+        headers=headers,
+    )
+    r = await client.delete(f"/api/v1/agenda/collections/{mine['id']}/share", headers=eva)
+    assert r.status_code == 422 and code_of(r) == "via_group"
