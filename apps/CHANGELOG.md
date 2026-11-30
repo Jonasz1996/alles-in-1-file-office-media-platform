@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.41** — Muziek in de auto: Android Auto toont de muziekbibliotheken, albums en nummers
+  (en wat offline staat).
 - **0.2.40** — Uploads met voortgang: bovenaan Bestanden staat wat nog naar het platform gaat
   (uploaden, delen, synchroniseren), met procent en een knop om te stoppen.
 - **0.2.39** — Bestanden: een pdf of tekstbestand (txt, md, csv, json, …) opent in de app in

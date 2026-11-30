@@ -8,23 +8,21 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zesde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: muziek in de auto** (feature). Android Auto bladert in albums (MediaLibraryService
-   met een boom: bibliotheken → albums → nummers).
-2. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
+1. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
    films uit "Verder kijken".
-3. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
+2. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
    pincode van het toestel bij het openen (BiometricPrompt), en geen inhoud in "Recente apps".
-4. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
+3. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
    map op het platform synchroniseren.
-5. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
+4. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
    instellingen, voor trage verbindingen.
-6. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
+5. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
    teksten van het systeemvak.
-7. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
+6. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
     (installeren, inloggen, offline), los van het runbook voor de beheerder.
-8. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
+7. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
     zijn, welke versie en wanneer ze opgehaald zijn, per node.
-9. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+8. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -91,3 +89,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.38: grote mappen in pagina's van 200 (branch `claude/project-thread-krh9f8-paginas`)
 - Android 0.2.39: pdf en tekst bekijken in de app (branch `claude/project-thread-krh9f8-bekijken`)
 - Android 0.2.40: uploads met voortgang en stoppen (branch `claude/project-thread-krh9f8-uploads`)
+- Android 0.2.41: muziek in Android Auto (branch `claude/project-thread-krh9f8-auto`)

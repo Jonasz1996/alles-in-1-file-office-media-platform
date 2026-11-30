@@ -337,4 +337,14 @@ class PureTest {
         assertEquals(0.5f, org.platform.app.ui.uploadFraction(50, 100))
         assertEquals(1f, org.platform.app.ui.uploadFraction(150, 100))
     }
+
+    @Test
+    fun boomVoorDeAuto() {
+        val t = org.platform.app.music.MusicTree
+        assertEquals("root" to "", t.parse("root"))
+        assertEquals("offline" to "", t.parse("offline"))
+        assertEquals("lib" to "abc", t.parse("lib:abc"))
+        assertEquals("album" to "x-1", t.parse("album:x-1"))
+        assertEquals("track" to "0000-1111", t.parse("0000-1111"))
+    }
 }

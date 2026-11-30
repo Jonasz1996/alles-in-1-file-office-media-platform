@@ -67,6 +67,7 @@ installeer het installatiebestand uit de release `clients`.
 | 57 | paginas | Android 0.2.38 | grote mappen in pagina's |
 | 58 | bekijken | Android 0.2.39 | pdf en tekst in de app |
 | 59 | uploads | Android 0.2.40 | uploads met voortgang |
+| 60 | auto | Android 0.2.41 | muziek in Android Auto |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -296,3 +297,8 @@ Tik op een .txt of .md: de tekst, te selecteren. (3) Een .docx: wordt gedownload
 **59. uploads.** (1) Bestanden → Uploaden → een grote video: bovenaan de naam, procent en een balk.
 (2) Kruisje: de upload stopt ("Gestopt"), het bestand staat niet op het platform. (3) Een foto delen
 vanuit Galerij en meteen Bestanden openen: ook die staat in de lijst tot hij klaar is.
+
+**60. auto.** (1) Telefoon aan de auto (of de app "Android Auto" met de Desktop Head Unit). Een app
+die niet uit de Play Store komt, moet eerst toegestaan worden: Android Auto → Instellingen → versie
+10× tikken → ontwikkelaar → "Onbekende bronnen". (2) Muziek-icoon "Platform": bibliotheken → album →
+nummer speelt. (3) Zonder verbinding: alleen "Offline" met de offline albums.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto (0.2.41): de app toont muziek in de auto (MusicService, MusicTree) -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>
