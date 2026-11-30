@@ -30,10 +30,10 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 15 | Tekst uit een afbeelding (OCR via de mediaworker, zoals bij PDF) | feature | #78 | klaar, wacht op CI |
 | 16 | Pagina's van een andere PDF invoegen op een gekozen plek | feature | #79 | klaar, wacht op CI |
 | 17 | Nog hulpjes uit IT-Tools: JSON vergelijken, SQL opmaken, user-agent lezen, toetscodes | feature | #80 | klaar, wacht op CI |
-| 18 | Tellers in /metrics: tool-bewerkingen per soort, en hoe vaak "te druk" | integratie | #?? | klaar, wacht op CI |
+| 18 | Tellers in /metrics: tool-bewerkingen per soort, en hoe vaak "te druk" | integratie | #82 | klaar, wacht op CI |
 | 19 | SSO-logins in het beveiligingslog (na #46 en #71 van de Backlog-thread) | security | | wacht op merge |
-| 20 | De tools-API in de OpenAPI nalopen (tags, beschrijvingen) voor de eigen clientgenerator | docs | #?? | klaar, wacht op CI |
-| 21 | e2e: PDF samenvoegen echt via de pagina, met opslaan in Bestanden | tests | | |
+| 20 | De tools-API in de OpenAPI nalopen (tags, beschrijvingen) voor de eigen clientgenerator | docs | #83 | klaar, wacht op CI |
+| 21 | e2e: PDF samenvoegen echt via de pagina, met opslaan in Bestanden | tests | #?? | klaar, wacht op CI |
 | 22 | Documenten vertalen (.docx/.odt via office naar tekst en terug) | feature | | later |
 
 ## Wat Jonas zelf moet doen (gebundeld)

@@ -90,3 +90,49 @@ def test_handtekening_zetten(context_as, user_factory, tmp_path):
     out = pdfium.PdfDocument(got.value.path())
     kinds = [[obj.type for obj in out[i].get_objects()] for i in range(len(out))]
     assert kinds[0] == [] and pdfium.raw.FPDF_PAGEOBJ_IMAGE in kinds[1]
+
+
+def _pdf(pages: int, width: int) -> bytes:
+    import io
+
+    import pypdfium2 as pdfium
+
+    doc = pdfium.PdfDocument.new()
+    for _ in range(pages):
+        doc.new_page(width, 400)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def test_pdf_samenvoegen_uit_bestanden(context_as, user_factory, server):
+    """Twee PDF's uit Bestanden samenvoegen en opslaan: het resultaat staat naast het eerste."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Pdf")
+    home = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["folder"]["id"]
+    ids = []
+    for name, pages, width in (("a.pdf", 2, 300), ("b.pdf", 1, 500)):
+        r = server.call(
+            user,
+            "PUT",
+            f"/api/v1/files/{home}/upload",
+            params={"name": name},
+            content=_pdf(pages, width),
+        )
+        assert r.status_code == 201, r.text
+        ids.append(r.json()["id"])
+    page = context_as(user).new_page()
+    page.goto(f"/tools/pdf-merge?ids={','.join(ids)}")
+    main = page.locator("#inhoud")
+    expect(main.get_by_text("a.pdf", exact=True)).to_be_visible()
+    expect(main.get_by_text("b.pdf", exact=True)).to_be_visible()
+    main.get_by_role("button", name="Opslaan in Bestanden", exact=True).click()
+    toasts = page.get_by_role("region", name="Meldingen")
+    expect(toasts.get_by_text("Opgeslagen naast het origineel")).to_be_visible()
+    listing = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
+    [made] = [n for n in listing if n["name"] not in ("a.pdf", "b.pdf")]
+    assert made["name"].endswith(".pdf")
+    data = server.call(user, "GET", f"/api/v1/files/{made['id']}/content", expect=200).content
+    doc = pdfium.PdfDocument(data)
+    assert [round(doc[i].get_size()[0]) for i in range(len(doc))] == [300, 300, 500]
