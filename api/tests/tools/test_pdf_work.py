@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import pypdfium2 as pdfium
 import pytest
@@ -310,3 +311,51 @@ def test_insert(tmp_path):
     assert widths(run("insert", [main, extra], tmp_path, after=0, spec="2"))[0] == 110
     assert widths(run("insert", [main, extra], tmp_path, after=99))[3:] == [100, 110, 120]
     assert run("insert", [main, extra], tmp_path, spec="9") == {"error": "pdf_pages"}
+
+
+def _stamped_pdf(tmp_path, text="GEHEIM 1234", rotate=0):
+    """Een PDF met echte tekst (via stamp), eventueel met een gedraaide pagina."""
+    src = make_pdf(tmp_path / "leeg.pdf", 2)
+    r = run("stamp", [src], tmp_path, kind="text", text=text, position="center", size=30)
+    path = Path(r["files"][0]["path"])
+    if rotate:
+        doc = pdfium.PdfDocument(str(path))
+        doc[0].set_rotation(rotate)
+        target = tmp_path / f"rot{rotate}.pdf"
+        doc.save(str(target))
+        doc.close()
+        path = target
+    return path
+
+
+def _text_of(path, i):
+    doc = pdfium.PdfDocument(str(path))
+    try:
+        page = doc[i]
+        return page.get_textpage().get_text_bounded()
+    finally:
+        doc.close()
+
+
+def test_weglakken(tmp_path):
+    for rotate in (0, 90):
+        src = _stamped_pdf(tmp_path, rotate=rotate)
+        assert "GEHEIM" in _text_of(src, 0)
+        r = run("redact", [src], tmp_path, find=["geheim"])
+        out = Path(r["files"][0]["path"])
+        assert pages_of(out) == 2
+        assert "GEHEIM" not in _text_of(out, 0) and "GEHEIM" not in _text_of(out, 1)
+        # Het beeld is echt zwart waar de tekst stond (midden van de pagina zoals je hem ziet)
+        doc = pdfium.PdfDocument(str(out))
+        img = doc[0].render(scale=1).to_pil().convert("L")
+        w, h = img.size
+        assert min(img.getpixel((w // 2 + dx, h // 2)) for dx in range(-5, 6)) < 20
+        doc.close()
+    # Een vak zonder zoekwoord: alleen die pagina wordt een beeld, de andere blijft tekst
+    src = _stamped_pdf(tmp_path)
+    r = run("redact", [src], tmp_path, boxes=[{"page": 2, "x": 0, "y": 0, "w": 0.5, "h": 0.5}])
+    out = Path(r["files"][0]["path"])
+    assert "GEHEIM" in _text_of(out, 0) and "GEHEIM" not in _text_of(out, 1)
+    assert run("redact", [src], tmp_path, find=["nergens"]) == {"error": "pdf_redact_none"}
+    bad = [{"page": 3, "x": 0, "y": 0, "w": 1, "h": 1}]
+    assert run("redact", [src], tmp_path, boxes=bad) == {"error": "invalid_input"}
