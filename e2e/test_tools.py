@@ -367,6 +367,83 @@ def test_doorzichtige_kleur_en_automatisch_verbeteren(context_as, user_factory):
     assert out.getpixel((10, 5)) < 10 and out.getpixel((90, 5)) > 245
 
 
+def test_collage_hoeken_onderschrift_en_maskable(context_as, user_factory):
+    """Collage met ronde hoeken en een onderschrift; het favicon-pakket heeft een maskable
+    icoon in het manifest (punt 130)."""
+    import io
+    import json
+    import zipfile
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Hoeken")
+    page = context_as(user).new_page()
+    page.goto("/tools/collage")
+    files = []
+    for name in ("a.png", "b.png"):
+        buf = io.BytesIO()
+        Image.new("RGB", (100, 100), (255, 0, 0)).save(buf, "PNG")
+        files.append({"name": name, "mimeType": "image/png", "buffer": buf.getvalue()})
+    page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    page.get_by_label("Tussenruimte (px)").fill("10")
+    page.get_by_label("Hoogte (px)").fill("100")
+    page.get_by_label("Ronde hoeken (% van de korte kant, 0 = recht)").fill("30")
+    page.get_by_label("Onderschrift (leeg = geen)").fill("Zomer 2026")
+    page.get_by_role("button", name="Collage maken").click()
+    img = page.get_by_role("img", name="De collage")
+    expect(img).to_be_visible()
+    expect(img).to_have_js_property("complete", True)
+    assert img.evaluate("i => i.naturalWidth") == 230
+    assert img.evaluate("i => i.naturalHeight") > 120  # de strook met het onderschrift
+    corner = img.evaluate(
+        "i => { const c = document.createElement('canvas');"
+        " c.width = i.naturalWidth; c.height = i.naturalHeight;"
+        " const x = c.getContext('2d'); x.drawImage(i, 0, 0);"
+        " return Array.from(x.getImageData(11, 11, 1, 1).data); }"
+    )
+    assert min(corner[:3]) > 200  # rond: de witte achtergrond in de hoek
+
+    page.goto("/tools/favicon")
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (0, 128, 0)).save(buf, "PNG")
+    page.get_by_label("Afbeelding kiezen", exact=True).set_input_files(
+        {"name": "logo.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Pakket maken").click()
+    with zipfile.ZipFile(dl.value.path()) as z:
+        assert "maskable-512x512.png" in z.namelist()
+        icons = json.loads(z.read("site.webmanifest"))["icons"]
+        assert any(i.get("purpose") == "maskable" for i in icons)
+
+
+def test_rechtzetten_en_voorbeeld(context_as, user_factory):
+    """Rechtzetten met een klein voorbeeld vooraf: het voorbeeld is kleiner dan het origineel
+    en de download heeft geen lege hoeken (punt 132)."""
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (300, 200), (230, 230, 230)).save(buf, "PNG")
+    user = user_factory(name="Tools Rechtzetten")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "scheef.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    page.get_by_label("Rechtzetten (graden, + is met de klok mee)").fill("10")
+    page.get_by_role("button", name="Voorbeeld", exact=True).click()
+    sample = page.get_by_role("img", name="Voorbeeld met de huidige instellingen")
+    expect(sample).to_be_visible()
+    expect(sample).to_have_js_property("complete", True)
+    assert 0 < sample.evaluate("i => i.naturalWidth") < 300
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    out = Image.open(got.value.path()).convert("RGB")
+    assert out.width < 300 and min(out.getpixel((0, 0))) > 200
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io

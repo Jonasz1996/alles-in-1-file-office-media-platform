@@ -41,6 +41,7 @@ Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 - [Dubbelzijdig samenvoegen (backlog-tools punt 83)](#dubbelzijdig-samenvoegen-backlog-tools-punt-83)
 - [Animatie (backlog-tools punt 77)](#animatie-backlog-tools-punt-77)
 - [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
+- [Alle tools](#alle-tools)
 
 ## Deel 1: hulpjes in de browser en snelkoppelingen
 
@@ -493,3 +494,99 @@ kant (zo oogt een reeks foto's van verschillende grootte gelijk), in een kleur n
 
 **Rond (profielfoto)** bij Afbeeldingen omzetten (backlog-tools punt 76): het midden als cirkel,
 erbuiten doorzichtig bij PNG, WebP of AVIF (wit bij JPG), met een zachte rand.
+
+## Alle tools
+
+Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een test in de web-app
+(`src/tools/docs.test.ts`) controleert dat deze lijst `TOOLS` in `registry.ts` volgt.
+
+| Id | Naam | Groep |
+|----|------|-------|
+| `image` | Afbeeldingen omzetten | Omzetten |
+| `document` | Documenten omzetten | Omzetten |
+| `image-info` | Foto-informatie | Omzetten |
+| `favicon` | Favicon-pakket | Omzetten |
+| `animation` | Animatie (GIF) | Omzetten |
+| `collage` | Collage | Omzetten |
+| `pdf-merge` | PDF's samenvoegen | PDF |
+| `pdf-insert` | Pagina’s invoegen | PDF |
+| `pdf-split` | PDF splitsen | PDF |
+| `pdf-pages` | Pagina's kiezen of herschikken | PDF |
+| `pdf-remove` | Pagina's weghalen | PDF |
+| `pdf-rotate` | PDF draaien | PDF |
+| `pdf-compress` | PDF kleiner maken | PDF |
+| `pdf-images` | Afbeeldingen naar PDF | PDF |
+| `pdf-to_images` | PDF naar afbeeldingen | PDF |
+| `pdf-numbers` | Paginanummers | PDF |
+| `pdf-watermark` | Watermerk | PDF |
+| `pdf-unlock` | Wachtwoord eraf | PDF |
+| `pdf-text` | Tekst uit PDF | PDF |
+| `pdf-ocr` | Tekstherkenning (OCR) | PDF |
+| `pdf-crop` | Bijsnijden | PDF |
+| `pdf-nup` | 2 of 4 per vel | PDF |
+| `pdf-scale` | Schalen naar A4 | PDF |
+| `pdf-blank` | Lege pagina’s weg | PDF |
+| `pdf-add_blank` | Lege pagina’s invoegen | PDF |
+| `pdf-extract_images` | Afbeeldingen eruit | PDF |
+| `pdf-add_image` | Logo of afbeelding erop | PDF |
+| `pdf-sign` | Handtekening zetten | PDF |
+| `pdf-flatten` | Formulier vastzetten | PDF |
+| `pdf-redact` | Weglakken | PDF |
+| `pdf-strip_meta` | Metadata wissen | PDF |
+| `pdf-inspect` | PDF-info | PDF |
+| `pdf-compare` | PDF’s vergelijken | PDF |
+| `translate` | Vertalen | Tekst |
+| `ocr-image` | Tekst uit afbeelding | Tekst |
+| `base64` | Base64 | Data en formaten |
+| `url` | URL coderen | Data en formaten |
+| `entities` | HTML-entities | Data en formaten |
+| `json` | JSON | Data en formaten |
+| `csv` | CSV ↔ JSON | Data en formaten |
+| `jwt` | JWT lezen | Beveiliging |
+| `regex` | Reguliere expressie | Tekst |
+| `case` | Hoofdletters en schrijfwijze | Tekst |
+| `lines` | Regels bewerken | Tekst |
+| `stats` | Tekst tellen | Tekst |
+| `diff` | Tekstverschil | Tekst |
+| `lorem` | Lorem ipsum | Tekst |
+| `hash` | Hash | Beveiliging |
+| `uuid` | UUID en ULID | Beveiliging |
+| `password` | Wachtwoord | Beveiliging |
+| `qr` | QR-code | Beveiliging |
+| `barcode` | Streepjescode | Beveiliging |
+| `time` | Tijdstempel | Getallen, tijd en kleur |
+| `base` | Talstelsels | Getallen, tijd en kleur |
+| `color` | Kleur | Getallen, tijd en kleur |
+| `contrast` | Kleurcontrast | Getallen, tijd en kleur |
+| `image-colors` | Kleuren uit afbeelding | Getallen, tijd en kleur |
+| `subnet` | IPv4-subnet | Netwerk en systeem |
+| `chmod` | chmod | Netwerk en systeem |
+| `totp` | TOTP-codes | Beveiliging |
+| `basicauth` | Basic-auth | Beveiliging |
+| `bits` | Tekst als bits | Data en formaten |
+| `yaml` | JSON naar YAML | Data en formaten |
+| `toml` | TOML | Data en formaten |
+| `markdown` | Markdown naar HTML | Data en formaten |
+| `xml` | XML | Data en formaten |
+| `mime` | MIME-types | Data en formaten |
+| `nato` | NATO-alfabet | Tekst |
+| `numeronym` | Numeronym | Tekst |
+| `obfuscate` | Tekst verbergen | Tekst |
+| `chars` | Tekens bekijken | Tekst |
+| `calc` | Rekenmachine | Getallen, tijd en kleur |
+| `units` | Eenheden omrekenen | Getallen, tijd en kleur |
+| `dates` | Datums | Getallen, tijd en kleur |
+| `cron` | Cron | Getallen, tijd en kleur |
+| `roman` | Romeinse cijfers | Getallen, tijd en kleur |
+| `docker` | docker run naar compose | Netwerk en systeem |
+| `ipv6` | IPv6 | Netwerk en systeem |
+| `mac` | MAC-adressen | Netwerk en systeem |
+| `http` | HTTP-statuscodes | Netwerk en systeem |
+| `jsondiff` | JSON vergelijken | Data en formaten |
+| `sql` | SQL opmaken | Data en formaten |
+| `useragent` | User-agent lezen | Netwerk en systeem |
+| `keycode` | Toetscodes | Netwerk en systeem |
+| `pwstrength` | Wachtwoordsterkte | Beveiliging |
+| `percent` | Percentage | Getallen, tijd en kleur |
+| `iban` | IBAN controleren | Getallen, tijd en kleur |
+| `lists` | Lijsten vergelijken | Tekst |

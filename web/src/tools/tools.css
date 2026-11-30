@@ -798,3 +798,16 @@ p.tools-diff {
 .tools-preset-save summary {
   cursor: pointer;
 }
+
+/* Voorbeeld vóór omzetten (punt 131) */
+.tools-sample {
+  margin: var(--space-3) 0 0;
+}
+.tools-sample img {
+  display: block;
+  max-width: min(100%, 480px);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: repeating-conic-gradient(#ddd 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+}

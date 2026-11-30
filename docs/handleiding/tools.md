@@ -76,6 +76,14 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Kleurdiepte:** Foto-informatie toont nu ook de bits per kanaal en of er doorzichtigheid in zit.
 - **"Even te druk"** zie je zelden nog: een tool die op een andere van jou moet wachten, probeert
   het na een tel zelf opnieuw.
+- **Scheve foto:** bij Afbeeldingen omzetten **Rechtzetten** in graden (plus is met de klok mee).
+  De randen worden bijgesneden, zodat er geen lege hoeken komen.
+- **Eerst kijken:** de knop **Voorbeeld** naast Omzetten toont de eerste afbeelding klein, met alle
+  instellingen, zonder iets op te slaan.
+- **Collage met ronde hoeken of een onderschrift:** vul **Ronde hoeken** in (in procent) en typ
+  een **Onderschrift**; dat komt onderaan in een strook.
+- **Favicon voor Android:** het pakket heeft nu ook een maskable icoon; Android knipt dat rond of
+  als druppel zonder iets van je logo weg te snijden.
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
 
