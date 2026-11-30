@@ -287,3 +287,10 @@ bijsnijden en kleiner maken; de doorzichtigheid (alfa) blijft zoals ze was. Opti
 Bij **Afbeeldingen omzetten** kies je bij **Formaat** naast "Langste zijde" ook een exacte
 breedte en hoogte: passend bijsnijden (het midden blijft, `ImageOps.fit`), opvullen met wit of
 doorzichtig (`ImageOps.pad`) of uitrekken. Optie `size: {w, h, fit}`; dan telt `max_side` niet.
+
+## Zoeken met een tikfout (backlog-tools punt 40)
+
+Het zoekveld op /tools gebruikt `lib/fuzzy.ts`: elk woord moet in de naam, beschrijving,
+trefwoorden of id staan; een woord van 4 letters of meer mag één fout hebben (letter anders, te
+veel, te weinig of twee omgewisseld), tegen een woord of het begin ervan. Exacte treffers eerst.
+Ook Foto-informatie staat nu in het menu van een afbeelding in Bestanden (punt 39).

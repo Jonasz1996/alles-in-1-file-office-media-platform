@@ -12,6 +12,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { CATEGORIES, findTool, TOOLS, type ToolDef } from "./registry";
 import { pushRecent, toggleFavorite, useToolPrefs } from "./prefs";
+import { score } from "./lib/fuzzy";
 import { ShortcutsSection } from "./Shortcuts";
 import "./tools.css";
 
@@ -81,10 +82,11 @@ function Overview(): JSX.Element {
   const hits = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return null;
-    return TOOLS.filter((d) => {
-      const hay = fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id}`);
-      return words.every((w) => hay.includes(w));
-    });
+    // Exacte treffers eerst, dan die met een tikfout (lib/fuzzy.ts)
+    return TOOLS.map((d) => ({ d, s: score(fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id}`), words) }))
+      .filter((x) => x.s > 0)
+      .sort((x, y) => y.s - x.s)
+      .map((x) => x.d);
   }, [q]);
   return (
     <main className="wide tools-page">
