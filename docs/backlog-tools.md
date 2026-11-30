@@ -21,12 +21,29 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 11 | Handleiding voor gebruikers: "Tools" (docs/handleiding/tools.md) | docs | #75 | klaar, wacht op CI |
 | 12 | Eigen vertaalmotor (OPUS-MT in analyse), zodat LibreTranslate weg kan | feature | | geblokkeerd (zie onder) |
 
+### Ronde 2 (30-11, toen 1-11 klaar waren; 3 en 12 wachten op Jonas)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 13 | PDF naar afbeeldingen (elke pagina als PNG of JPG, in een zip) | feature | (#21) | bestond al: "PDF naar afbeeldingen" |
+| 14 | Handtekening zetten: tekenen of een afbeelding, op een plek op de pagina | feature | | |
+| 15 | Tekst uit een afbeelding (OCR via de mediaworker, zoals bij PDF) | feature | | |
+| 16 | Pagina's van een andere PDF invoegen op een gekozen plek | feature | | |
+| 17 | Nog hulpjes uit IT-Tools: JSON vergelijken, SQL opmaken, user-agent lezen, toetscodes | feature | | |
+| 18 | Tellers in /metrics: tool-bewerkingen per soort, en hoe vaak "te druk" | integratie | | |
+| 19 | SSO-logins in het beveiligingslog (na #46 en #71 van de Backlog-thread) | security | | wacht op merge |
+| 20 | De tools-API in de OpenAPI nalopen (tags, beschrijvingen) voor de eigen clientgenerator | docs | | |
+| 21 | e2e: PDF samenvoegen echt via de pagina, met opslaan in Bestanden | tests | | |
+| 22 | Documenten vertalen (.docx/.odt via office naar tekst en terug) | feature | | later |
+
 ## Wat Jonas zelf moet doen (gebundeld)
 
 - **Mergen** in deze volgorde: #20 → #21 → #22 → #23 → #32 → #34 → #35 → #39 → #40 → de PR's
   van deze backlog.
 - **Authentik (punt 1):** in Authentik een OAuth2/OpenID-provider en applicatie maken; de
   redirect-URI staat in /beheer → Inloggen via Authentik. Client-ID en -geheim daar invullen.
+- **Audio en video omzetten (punt 3):** vraagt een nieuwe opdracht in de mediaworker (een
+  nieuwe versie van de worker uitrollen). Wil je dat? Dan bouw ik het.
 - **Vertaalmotor (punt 12):** huggingface.co toestaan in de cloudomgeving van deze threads (de
   modellen ophalen en de omzetting controleren), en kiezen of analyse in het cluster aan mag.
 - **Containers weghalen:** IT-Tools en Stirling PDF, als `docs/tools-containers.md` voor jou

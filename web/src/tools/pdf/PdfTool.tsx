@@ -11,6 +11,7 @@ import { navigate, useLocation } from "../../router";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
+import { SignaturePad } from "./SignaturePad";
 import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 
 export type PdfOp =
@@ -33,6 +34,7 @@ export type PdfOp =
   | "ocr"
   | "extract_images"
   | "add_image"
+  | "sign"
   | "flatten"
   | "inspect";
 
@@ -57,6 +59,7 @@ export const PDF_OPS: readonly PdfOp[] = [
   "blank",
   "extract_images",
   "add_image",
+  "sign",
   "flatten",
   "inspect",
 ];
@@ -120,6 +123,8 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
       return { op, opts: { spec: o.spec } };
     case "extract_images":
       return { op, opts: { spec: o.spec } };
+    case "sign":
+      return { op: "add_image", opts: { position: o.position, width: o.width, margin: o.margin, opacity: 1, spec: o.spec } };
     case "add_image":
       return { op, opts: { position: o.position, width: o.width, margin: o.margin, opacity: o.opacity / 100, spec: o.spec } };
     default:
@@ -167,7 +172,7 @@ function defaults(op: PdfOp): Opts {
     landscape: false,
     format: "png",
     text: op === "numbers" ? "{n} / {total}" : op === "watermark" ? t("tools.pdf.watermarkDefault") : "",
-    position: op === "watermark" ? "center" : op === "add_image" ? "bottom-right" : "bottom-center",
+    position: op === "watermark" ? "center" : op === "add_image" || op === "sign" ? "bottom-right" : "bottom-center",
     size: op === "watermark" ? 60 : 11,
     opacity: op === "add_image" ? 100 : 25,
     start: 1,
@@ -179,7 +184,7 @@ function defaults(op: PdfOp): Opts {
     perSheet: 2,
     orient: "auto",
     level: 0.5,
-    width: 40,
+    width: op === "sign" ? 50 : 40,
   };
 }
 
@@ -256,6 +261,11 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     };
   }, [used[0]?.key, multi, o.password]);
 
+  // Een handtekening komt standaard op de laatste pagina
+  useEffect(() => {
+    if (op === "sign" && pages && !o.spec) setO((prev) => ({ ...prev, spec: String(pages) }));
+  }, [op, pages]);
+
   function addFiles(files: File[]): void {
     const extra = files.map((f, i) => ({ key: `f-${Date.now()}-${i}-${f.name}`, name: f.name, size: f.size, file: f }));
     setSources(multi ? [...sources, ...extra] : extra.slice(0, 1));
@@ -287,7 +297,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
       return;
     }
     for (const s of ordered) if (s.file) form.append("files", s.file);
-    if (op === "add_image" && image) form.append("files", image);
+    if ((op === "add_image" || op === "sign") && image) form.append("files", image);
     form.append("ids", ordered.filter((s) => s.id).map((s) => s.id).join(","));
     form.append("opts", JSON.stringify(opts));
     form.append("save", save ? "true" : "false");
@@ -321,7 +331,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     !(op === "merge" && used.length < 2) &&
     !needsText &&
     !(op === "split" && o.mode === "ranges" && !o.spec.trim()) &&
-    !(op === "add_image" && !image) &&
+    !((op === "add_image" || op === "sign") && !image) &&
     !(op === "crop" && !(o.top || o.right || o.bottom || o.left));
   const rangeHint = pages ? t("tools.pdf.pagesKnown", { n: pages }) : t("tools.pdf.specHint");
 
@@ -386,10 +396,10 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             placeholder={op === "pages" ? "1-3, 5, 8-" : "2, 4-6"}
           />
         )}
-        {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images" || op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image") && (
+        {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images" || op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image" || op === "sign") && (
           <p className="muted">{rangeHint}</p>
         )}
-        {(op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image") && (
+        {(op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image" || op === "sign") && (
           <TextBox label={t("tools.pdf.specWhich")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.all")} />
         )}
         {op === "crop" && (
@@ -486,6 +496,28 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
               <NumberInput label={t("tools.pdf.imageWidth")} value={o.width} min={5} max={500} onChange={(v) => set({ width: v })} />
               <NumberInput label={t("tools.pdf.margin")} value={o.margin} min={0} max={100} onChange={(v) => set({ margin: v })} />
               <NumberInput label={t("tools.pdf.opacity")} value={o.opacity} min={5} max={100} onChange={(v) => set({ opacity: v })} />
+            </Row>
+          </>
+        )}
+        {op === "sign" && (
+          <>
+            <p className="muted">{t("tools.pdf.signHint")}</p>
+            <SignaturePad onChange={setImage} />
+            <Row>
+              <FileButton label={t("tools.pdf.signUpload")} accept={ACCEPT_IMG} onFile={(f) => setImage(f)} />
+              {image && image.name !== "handtekening.png" && <span className="muted">{image.name}</span>}
+            </Row>
+            <Row>
+              <Pick
+                label={t("tools.pdf.position")}
+                value={o.position}
+                options={(["bottom-right", "bottom-left", "bottom-center", "top-right", "top-left", "center"] as const).map(
+                  (p) => [p, t(`tools.pdf.pos.${p}` as MessageKey)] as const,
+                )}
+                onChange={(v) => set({ position: v })}
+              />
+              <NumberInput label={t("tools.pdf.imageWidth")} value={o.width} min={5} max={500} onChange={(v) => set({ width: v })} />
+              <NumberInput label={t("tools.pdf.margin")} value={o.margin} min={0} max={100} onChange={(v) => set({ margin: v })} />
             </Row>
           </>
         )}
@@ -731,5 +763,6 @@ export const PdfBlank = () => <PdfTool op="blank" />;
 export const PdfOcr = () => <PdfTool op="ocr" />;
 export const PdfExtractImages = () => <PdfTool op="extract_images" />;
 export const PdfAddImage = () => <PdfTool op="add_image" />;
+export const PdfSign = () => <PdfTool op="sign" />;
 export const PdfFlatten = () => <PdfTool op="flatten" />;
 export const PdfInspect = () => <PdfTool op="inspect" />;

@@ -52,3 +52,41 @@ def test_favoriet_bovenaan(context_as, user_factory):
     page.goto("/tools")
     expect(page.get_by_role("region", name="Favorieten")).to_have_count(0)
     expect(page.get_by_role("region", name="Recent gebruikt").get_by_role("link")).to_have_count(1)
+
+
+def test_handtekening_zetten(context_as, user_factory, tmp_path):
+    """Tekenen met de muis en downloaden: de PDF heeft er een afbeelding bij."""
+    import io
+
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Teken")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-sign")
+    doc = pdfium.PdfDocument.new()
+    for _ in range(2):
+        doc.new_page(595, 842)
+    buf = io.BytesIO()
+    doc.save(buf)
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "brief.pdf", "mimeType": "application/pdf", "buffer": buf.getvalue()}
+    )
+    # Standaard de laatste pagina
+    expect(page.get_by_label("Welke pagina’s", exact=False)).to_have_value("2")
+    download = page.get_by_role("button", name="Downloaden", exact=True)
+    expect(download).to_be_disabled()
+    pad = page.get_by_role("img", name="Tekenvak voor je handtekening")
+    pad.scroll_into_view_if_needed()
+    box = pad.bounding_box()
+    assert box
+    page.mouse.move(box["x"] + 40, box["y"] + 100)
+    page.mouse.down()
+    for i in range(1, 12):
+        page.mouse.move(box["x"] + 40 + i * 30, box["y"] + 100 + (20 if i % 2 else -20))
+    page.mouse.up()
+    expect(download).to_be_enabled()
+    with page.expect_download() as got:
+        download.click()
+    out = pdfium.PdfDocument(got.value.path())
+    kinds = [[obj.type for obj in out[i].get_objects()] for i in range(len(out))]
+    assert kinds[0] == [] and pdfium.raw.FPDF_PAGEOBJ_IMAGE in kinds[1]
