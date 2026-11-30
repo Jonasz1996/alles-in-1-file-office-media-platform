@@ -278,11 +278,19 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     if (first.file) form.append("files", first.file);
     if (first.id) form.append("ids", first.id);
     form.append("opts", JSON.stringify({ password: o.password || undefined }));
-    api
-      .rawRequest("/api/v1/tools/pdf/info", { method: "POST", body: form })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b: { pages?: number } | null) => live && setPages(b?.pages ?? null))
-      .catch(() => undefined);
+    // Bij 429 (nog een zware tool van jou bezig) even wachten en opnieuw
+    (async () => {
+      for (let attempt = 0; attempt < 5 && live; attempt++) {
+        const r = await api.rawRequest("/api/v1/tools/pdf/info", { method: "POST", body: form }).catch(() => null);
+        if (r?.status === 429) {
+          await new Promise((done) => window.setTimeout(done, 700));
+          continue;
+        }
+        const b = r?.ok ? ((await r.json()) as { pages?: number }) : null;
+        if (live) setPages(b?.pages ?? null);
+        return;
+      }
+    })();
     return () => {
       live = false;
     };
@@ -428,7 +436,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           />
         )}
         {(op === "pages" || op === "remove") && (
-          <PageThumbs source={used[0] && /\.pdf$/i.test(used[0].name) ? used[0] : null} password={o.password} onPick={(n) => set({ spec: appendPage(o.spec, n) })} />
+          <PageThumbs source={pages !== null && used[0] && /\.pdf$/i.test(used[0].name) ? used[0] : null} password={o.password} onPick={(n) => set({ spec: appendPage(o.spec, n) })} />
         )}
         {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images" || op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image" || op === "sign") && (
           <p className="muted">{rangeHint}</p>
@@ -607,7 +615,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
               <Check label={t("tools.pdf.matchCase")} checked={o.matchCase} onChange={(v) => set({ matchCase: v })} />
             </Row>
             <p className="muted">{t("tools.pdf.redactHint")}</p>
-            <RedactBoxes source={used[0] ?? null} password={o.password} pages={pages} value={o.boxes} onChange={(boxes) => set({ boxes })} />
+            <RedactBoxes source={pages !== null ? (used[0] ?? null) : null} password={o.password} pages={pages} value={o.boxes} onChange={(boxes) => set({ boxes })} />
           </>
         )}
         {op === "compress" && (
