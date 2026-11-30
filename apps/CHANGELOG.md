@@ -56,6 +56,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.3** — De tooltip van het systeemvak zegt hoe de laatste synchronisatie ging (wat er
+  veranderde, of de fout).
 - **0.2.2** — Starten bij aanmelden: een vinkje in het systeemvak; de app start dan alleen in
   het systeemvak.
 - **0.2.1** — Updates: de sha256 van het installatiebestand wordt nagekeken voor het installeren.

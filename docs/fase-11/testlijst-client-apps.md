@@ -40,6 +40,7 @@ installeer het installatiebestand uit de release `clients`.
 | 31 | hoofdstukken | Android 0.2.22 | hoofdstukken in de speler |
 | 32 | seizoen | Android 0.2.23 | seizoen offline |
 | 33 | toegankelijk | Android 0.2.24 | TalkBack voor posters en muziekbalk |
+| 34 | tooltip | desktop 0.2.3 | tooltip met de laatste synchronisatie |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -152,3 +153,7 @@ klaar zijn.
 **33. toegankelijk.** (1) TalkBack aan (Instellingen → Toegankelijkheid). (2) Op een half gekeken
 poster: "titel, 40% gekeken". (3) Acties (veeg omhoog-rechts): "Downloaden voor offline".
 (4) Muziekbalk: de knop heet "Afspelen"/"Pauzeren".
+
+**34. tooltip (desktop 0.2.3).** (1) Systeemvak → Nu synchroniseren. (2) Muis op het icoon:
+"bezig…", daarna "gesynchroniseerd (n naar het platform, …)". (3) Platform onbereikbaar: de
+tooltip toont de fout.

@@ -265,7 +265,16 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
                 *now = p.to_owned();
             }
         };
+        let _ = handle
+            .tray_by_id("tray")
+            .map(|t| t.set_tooltip(Some(tray_text(Tray::Running))));
         let result = sync::run(&app.api, &progress).await;
+        let text = match &result {
+            Ok(Some(c)) => tray_text(Tray::Done(c)),
+            Ok(None) => tray_text(Tray::Idle),
+            Err(e) => tray_text(Tray::Failed(&e.to_string())),
+        };
+        let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
         match result {
             Ok(Some(c)) => {
                 let now = SystemTime::now()
@@ -286,6 +295,46 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         *app.running.lock().await = false;
         app.now.lock().await.clear();
         let _ = handle.emit("sync", "done");
+    }
+}
+
+/// Wat de tooltip van het systeemvak zegt (0.2.3).
+enum Tray<'a> {
+    Idle,
+    Running,
+    Done(&'a sync::Counts),
+    Failed(&'a str),
+}
+
+fn tray_text(state: Tray) -> String {
+    match state {
+        Tray::Idle => "Platform".to_owned(),
+        Tray::Running => "Platform: bezig met synchroniseren…".to_owned(),
+        Tray::Done(c) => {
+            let mut parts = Vec::new();
+            if c.up > 0 {
+                parts.push(format!("{} naar het platform", c.up));
+            }
+            if c.down > 0 {
+                parts.push(format!("{} binnengehaald", c.down));
+            }
+            if c.removed > 0 {
+                parts.push(format!("{} weg", c.removed));
+            }
+            if c.conflicts > 0 {
+                parts.push(format!("{} conflict(en)", c.conflicts));
+            }
+            if parts.is_empty() {
+                "Platform: gesynchroniseerd, niets veranderd".to_owned()
+            } else {
+                format!("Platform: gesynchroniseerd ({})", parts.join(", "))
+            }
+        }
+        Tray::Failed(e) => {
+            // Een tooltip is kort: de eerste regel, hooguit 100 tekens
+            let first: String = e.lines().next().unwrap_or("").chars().take(100).collect();
+            format!("Platform: synchroniseren mislukt: {first}")
+        }
     }
 }
 
@@ -439,4 +488,34 @@ fn main() {
                 show(_handle);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tooltip_van_het_systeemvak() {
+        let c = sync::Counts {
+            up: 2,
+            down: 0,
+            conflicts: 1,
+            removed: 0,
+        };
+        assert_eq!(
+            tray_text(Tray::Done(&c)),
+            "Platform: gesynchroniseerd (2 naar het platform, 1 conflict(en))"
+        );
+        let none = sync::Counts {
+            up: 0,
+            down: 0,
+            conflicts: 0,
+            removed: 0,
+        };
+        assert!(tray_text(Tray::Done(&none)).contains("niets veranderd"));
+        let long = "x".repeat(300) + "\ntweede";
+        let t = tray_text(Tray::Failed(&long));
+        assert!(t.ends_with(&"x".repeat(100)));
+        assert!(!t.contains("tweede"));
+    }
 }
