@@ -6,9 +6,29 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Vierde ronde (30-11), op volgorde van prioriteit:
+Vijfde ronde (30-11), op volgorde van prioriteit:
 
-_(leeg: de vijfde ronde volgt)_
+1. **Android: bestanden beheren** (feature). Nieuwe map, hernoemen, naar de prullenbak (lang
+   drukken op een bestand); de API bestaat al voor de website.
+2. **Android: foto's bekijken** (feature). Een afbeelding in Bestanden opent in de app (vegen
+   naar de volgende, knijpen om te zoomen) in plaats van te downloaden.
+3. **Android: een album offline** (feature). Muziek downloaden voor onderweg, zoals films.
+4. **Android: zoeken over alles** (feature). Eén zoekveld op de start dat films, series en
+   muziek samen doorzoekt.
+5. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
+   release-build, met de regels voor kotlinx.serialization en Media3.
+6. **Security: SSO-code in het cluster** (security). De eenmalige app-code staat in het geheugen
+   van één proces; bij een failover binnen 60 s faalt de login. In de database of ondertekend.
+7. **Desktop: meldingen bij conflicten** (UX). Een melding als de synchronisatie een
+   conflictkopie maakt, met de naam.
+8. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
+   contracttests.
+9. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
+   staat.
+10. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
+    bestanden heeft (`client_fetch` per node of op SeaweedFS), en in het runbook zetten.
+11. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
+    na het mergen weet wat samen te testen.
 
 ## Klaar
 
