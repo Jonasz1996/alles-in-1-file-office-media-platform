@@ -460,6 +460,17 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
             Ok(None) => {}
             Err(e) => {
                 log::line(&format!("synchroniseren mislukte: {e:#}"));
+                // Een melding (0.2.14), alleen bij de eerste mislukte ronde na een goede
+                if let Some((title, body)) =
+                    failure_note(config::load().last_error.as_deref(), &e.to_string())
+                {
+                    let _ = handle
+                        .notification()
+                        .builder()
+                        .title(title)
+                        .body(body)
+                        .show();
+                }
                 let _ = config::update(|cfg| cfg.last_error = Some(e.to_string()));
             }
         }
@@ -472,6 +483,25 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
 
 /// De melding bij conflicten (titel, tekst), of None zonder conflict. Beide versies blijven:
 /// die van het platform staat hier, die van deze computer als kopie op het platform.
+/// De melding bij een mislukte ronde: alleen als de vorige ronde goed was (geen fout bewaard),
+/// anders bij een trage verbinding elke paar minuten opnieuw (0.2.14)
+fn failure_note(previous: Option<&str>, error: &str) -> Option<(String, String)> {
+    if previous.is_some() {
+        return None;
+    }
+    let short: String = error
+        .lines()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .take(200)
+        .collect();
+    Some((
+        "Platform: synchroniseren mislukt".to_owned(),
+        format!("{short}. De app probeert het bij de volgende ronde opnieuw."),
+    ))
+}
+
 /// Nieuwe conflicten vooraan in de lijst van het venster, hooguit 20
 fn remember(list: &mut Vec<sync::Conflict>, new: &[sync::Conflict]) {
     for c in new.iter().rev() {
@@ -777,6 +807,15 @@ mod tests {
         let t = tray_text(Tray::Failed(&long));
         assert!(t.ends_with(&"x".repeat(100)));
         assert!(!t.contains("tweede"));
+    }
+
+    #[test]
+    fn melding_bij_een_fout() {
+        let (title, body) = failure_note(None, "Geen verbinding\ndetails").unwrap();
+        assert!(title.contains("mislukt"));
+        assert!(body.starts_with("Geen verbinding."));
+        assert!(!body.contains("details"));
+        assert!(failure_note(Some("vorige fout"), "nog een").is_none());
     }
 
     #[test]
