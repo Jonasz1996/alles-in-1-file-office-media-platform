@@ -215,3 +215,18 @@ async def test_zware_tools_een_per_gebruiker(client, admin):
             assert (await rotate(eva)).status_code == 429
     assert slots.users == {}
     assert (await rotate(jonas)).status_code == 200
+
+
+def test_grenzen_uit_de_instellingen(monkeypatch):
+    """PLATFORM_TOOLS_SLOTS_*: per gebruiker nooit meer dan op de node, minstens 1."""
+    from app.config import Settings
+    from app.routers import pdf_tools
+
+    slots = pdf_tools.ToolSlots()
+    monkeypatch.setattr(pdf_tools, "SLOTS", slots)
+    pdf_tools.configure_slots(Settings(tools_slots_total=4, tools_slots_per_user=2))
+    assert (slots.total, slots.per_user) == (4, 2)
+    pdf_tools.configure_slots(Settings(tools_slots_total=2, tools_slots_per_user=9))
+    assert (slots.total, slots.per_user) == (2, 2)
+    pdf_tools.configure_slots(Settings(tools_slots_total=0, tools_slots_per_user=0))
+    assert (slots.total, slots.per_user) == (1, 1)

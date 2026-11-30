@@ -104,7 +104,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 |---|------|-------|----|-------|
 | 63 | PDF-pagina's tekenen met een pixelgrens: een extreem grote of smalle pagina wordt kleiner getekend in plaats van de werker te laten vallen | security/robuustheid | #?? | klaar: `_render` met 60 MP en 20.000 px als grens voor to_images, compress, blank, redact en thumbs; de paginamaat blijft gelijk |
 | 64 | Omzetten: doelgrootte ("hooguit 500 KB"), de kwaliteit zoekt zichzelf | feature | | |
-| 65 | Hoeveel zware tools tegelijk: instelbaar in `.env` (`TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`) | performance | | |
+| 65 | Hoeveel zware tools tegelijk: instelbaar in `.env` (`TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`) | performance | #?? | klaar: `PLATFORM_TOOLS_SLOTS_*` in de app, doorgegeven in `infra/single/compose.yaml` (standaard 2 en 1) |
 | 66 | `/metrics`: geweigerd (429) per soort | observability | | |
 | 67 | PDF draaien per pagina: op een voorbeeld klikken draait die pagina | UX | | |
 | 68 | e2e: collage en favicon opslaan uit Bestanden | tests | | |

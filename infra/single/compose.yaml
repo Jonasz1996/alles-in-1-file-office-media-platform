@@ -30,5 +30,8 @@ services:
       PLATFORM_PLACES: ${PLAATSEN:-aan}
       # /health/details en /metrics (ClusterForge, Zabbix): alleen met dit token; leeg = uit
       PLATFORM_HEALTH_TOKEN: ${HEALTH_TOKEN:-}
+      # Zware tools (PDF, omzetten, OCR): hoeveel tegelijk, en per gebruiker (elk tot 2 GB)
+      PLATFORM_TOOLS_SLOTS_TOTAL: ${TOOLS_SLOTS_TOTAL:-2}
+      PLATFORM_TOOLS_SLOTS_PER_USER: ${TOOLS_SLOTS_PER_USER:-1}
     volumes:
       - ${DATA_ROOT:?}:/data

@@ -150,6 +150,10 @@ class Settings(BaseSettings):
     # /health/details en /metrics (ClusterForge, Zabbix): alleen met dit token als Bearer; leeg
     # = die routes bestaan niet (404)
     health_token: str = ""
+    # Zware tools op /tools (PDF, omzetten, archieven, OCR): hoeveel tegelijk op deze node, en per
+    # gebruiker. Meer kerntjes en geheugen: hoger zetten (elk werk mag tot 2 GB gebruiken)
+    tools_slots_total: int = 2
+    tools_slots_per_user: int = 1
     media_enabled: bool = False
     # De socket van de worker-container; leeg = de app start zelf een lokale worker (Keuze 13)
     media_worker: str = ""

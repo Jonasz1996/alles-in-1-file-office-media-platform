@@ -140,6 +140,15 @@ class ToolSlots:
 
 
 SLOTS = ToolSlots()
+
+
+def configure_slots(settings: Settings) -> None:
+    """De grenzen uit de instellingen (PLATFORM_TOOLS_SLOTS_TOTAL, ..._PER_USER), bij de start.
+    Per gebruiker nooit meer dan op de hele node."""
+    SLOTS.total = max(1, min(64, settings.tools_slots_total))
+    SLOTS.per_user = max(1, min(SLOTS.total, settings.tools_slots_per_user))
+
+
 API_DIR = Path(__file__).resolve().parents[2]
 
 FILE_RESPONSES = {
