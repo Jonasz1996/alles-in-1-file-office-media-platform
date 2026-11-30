@@ -29,8 +29,9 @@ import {
 import "./agenda.css";
 import { ContactDialog } from "./ContactDialog";
 import { EventDialog } from "./EventDialog";
+import { TasksTab } from "./TasksTab";
 
-type Tab = "calendar" | "contacts" | "connect";
+type Tab = "calendar" | "tasks" | "contacts" | "connect";
 const PREFIX = "agenda";
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null } {
@@ -308,7 +309,7 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
   // Na een import opnieuw laden (de aantallen per agenda en adresboek)
   const [round, setRound] = useState(0);
   const { data: info, error } = useLoad(overview, [round]);
-  const tabs = (["calendar", "contacts", "connect"] as const).map((id) => ({ id, label: t(`agenda.tabs.${id}`) }));
+  const tabs = (["calendar", "tasks", "contacts", "connect"] as const).map((id) => ({ id, label: t(`agenda.tabs.${id}`) }));
   return (
     <div className="agenda-page">
       <PageTitle>{t("agenda.title")}</PageTitle>
@@ -317,6 +318,7 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
       <Tabs label={t("agenda.tabs.label")} tabs={tabs} current={tab} onSelect={(id) => setTab(id as Tab)} idPrefix={PREFIX} />
       <div {...tabPanelProps(PREFIX, tab)}>
         {tab === "calendar" && <CalendarTab info={info} />}
+        {tab === "tasks" && <TasksTab info={info} />}
         {tab === "contacts" && <ContactsTab info={info} />}
         {tab === "connect" && <ConnectTab info={info} onChanged={() => setRound((n) => n + 1)} />}
       </div>

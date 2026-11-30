@@ -489,3 +489,108 @@ def _content_uid(block: list[str]) -> str:
     """Een UID uit de inhoud: hetzelfde bestand nog eens importeren geeft hetzelfde UID, dus
     geen dubbele afspraken of contacten."""
     return str(uuid.uuid5(uuid.NAMESPACE_URL, "\n".join(block)))
+
+
+# --- Taken (BACKLOG punt 28) --------------------------------------------------------------------
+#
+# Een taak is een VTODO. De web-app maakt er een (titel en eventueel een datum), vinkt hem af of
+# weer aan; de rest (herinneringen, prioriteit, beschrijving van Tasks.org) blijft staan.
+
+
+def build_todo(uid: str, summary: str, due: date | None = None, now: datetime | None = None) -> str:
+    stamp = _stamp(now or datetime.now(UTC))
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        f"PRODID:{PRODID}",
+        "BEGIN:VTODO",
+        f"UID:{uid}",
+        f"DTSTAMP:{stamp}",
+        f"CREATED:{stamp}",
+        f"LAST-MODIFIED:{stamp}",
+        f"SUMMARY:{escape(summary)}",
+        *([f"DUE;VALUE=DATE:{due:%Y%m%d}"] if due else []),
+        "STATUS:NEEDS-ACTION",
+        "END:VTODO",
+        "END:VCALENDAR",
+    ]
+    return "\r\n".join(fold(line) for line in lines) + "\r\n"
+
+
+TODO_STATE = ("STATUS", "COMPLETED", "PERCENT-COMPLETE", "SEQUENCE", "DTSTAMP", "LAST-MODIFIED")
+
+
+def set_todo_done(text: str, done: bool, now: datetime | None = None) -> str:
+    """De eerste VTODO afgevinkt (STATUS:COMPLETED, COMPLETED, 100 %) of weer open
+    (STATUS:NEEDS-ACTION); SEQUENCE één hoger."""
+    stamp = _stamp(now or datetime.now(UTC))
+    out: list[str] = []
+    depth = inside = 0
+    seen = finished = False
+    sequence = 0
+    for line in unfold(text):
+        name, _params, value = split(line)
+        if name == "BEGIN":
+            depth += 1
+            if not seen and value.strip().upper() == "VTODO":
+                seen, inside = True, depth
+        elif name == "END":
+            if seen and not finished and depth == inside and value.strip().upper() == "VTODO":
+                out += [f"SEQUENCE:{sequence + 1}", f"DTSTAMP:{stamp}", f"LAST-MODIFIED:{stamp}"]
+                if done:
+                    out += ["STATUS:COMPLETED", f"COMPLETED:{stamp}", "PERCENT-COMPLETE:100"]
+                else:
+                    out.append("STATUS:NEEDS-ACTION")
+                finished = True
+            depth -= 1
+        elif seen and not finished and depth == inside and name in TODO_STATE:
+            if name == "SEQUENCE" and value.strip().isdigit():
+                sequence = int(value)
+            continue
+        out.append(line)
+    if not finished:
+        raise ValueError("geen VTODO")
+    return "\r\n".join(fold(line) for line in out) + "\r\n"
+
+
+@dataclass
+class Todo:
+    summary: str
+    # "2026-12-05" (een dag) of een tijd in ISO met tijdzone; None zonder datum
+    due: str | None
+    done: bool
+
+
+def todo_info(text: str, default_tz: str = "UTC") -> Todo | None:
+    """Titel, datum en of de eerste VTODO af is; None als er geen VTODO is."""
+    summary, due, done = "", None, False
+    depth = inside = 0
+    seen = False
+    for line in unfold(text):
+        name, params, value = split(line)
+        if name == "BEGIN":
+            depth += 1
+            if not seen and value.strip().upper() == "VTODO":
+                seen, inside = True, depth
+            continue
+        if name == "END":
+            if seen and depth == inside and value.strip().upper() == "VTODO":
+                return Todo(summary, due, done)
+            depth -= 1
+            continue
+        if not seen or depth != inside:
+            continue
+        if name == "SUMMARY":
+            summary = unescape(value)
+        elif name == "DUE":
+            v = value.strip()
+            if params.get("VALUE") == "DATE" or re.fullmatch(r"\d{8}", v):
+                due = f"{v[:4]}-{v[4:6]}-{v[6:8]}"
+            else:
+                at = when(value, params, default_tz)
+                due = at.isoformat() if at else None
+        elif name == "STATUS":
+            done = done or value.strip().upper() == "COMPLETED"
+        elif name == "COMPLETED":
+            done = True
+    return None
