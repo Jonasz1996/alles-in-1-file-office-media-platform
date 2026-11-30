@@ -688,6 +688,17 @@ jobs:
           if [ "$n" -ge 3 ]; then cores=0-2; else cores="0-$((n - 1))"; echo "::warning::maar $n cores: taskset -c $cores"; fi
           echo "cores: $n, taskset -c $cores"
           echo "CORES=$cores" >> "$GITHUB_ENV"
+      # De logs van de service komen bij het opruimen ACHTER de samenvatting, en de API geeft
+      # alleen de staart van de job (5000 regels): de verwachte annuleringen (statement_timeout,
+      # parallel workers) duwden "=== kort ===" eruit. Hier logt PostgreSQL alleen nog PANIC; een
+      # echte fout ziet de test zelf (5xx telt als fout). Scheelt ook schrijfwerk tijdens het meten.
+      - name: PostgreSQL stil (alleen PANIC in het log)
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U platform -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET log_min_messages = 'panic'" \
+            -c "ALTER SYSTEM SET log_min_error_statement = 'panic'" \
+            -c "ALTER SYSTEM SET log_checkpoints = off" \
+            -c "SELECT pg_reload_conf()"
       - name: §4.4 100.000 bestanden binnen 200 ms op PostgreSQL (de poorten zijn hard)
         run: |
           set -o pipefail
