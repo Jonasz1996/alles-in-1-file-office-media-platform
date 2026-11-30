@@ -14,6 +14,7 @@ import { toast } from "../../ui/toast";
 import { appendPage, nextTurn, orderToSpec, PageThumbs } from "./PageThumbs";
 import { type RedactBox, RedactBoxes } from "./RedactBoxes";
 import { SignaturePad } from "./SignaturePad";
+import { whenFree } from "../busy";
 import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 
 export type PdfOp =
@@ -305,16 +306,11 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     form.append("opts", JSON.stringify({ password: o.password || undefined }));
     // Bij 429 (nog een zware tool van jou bezig) even wachten en opnieuw
     (async () => {
-      for (let attempt = 0; attempt < 5 && live; attempt++) {
-        const r = await api.rawRequest("/api/v1/tools/pdf/info", { method: "POST", body: form }).catch(() => null);
-        if (r?.status === 429) {
-          await new Promise((done) => window.setTimeout(done, 700));
-          continue;
-        }
-        const b = r?.ok ? ((await r.json()) as { pages?: number }) : null;
-        if (live) setPages(b?.pages ?? null);
-        return;
-      }
+      const r = await whenFree(() => api.rawRequest("/api/v1/tools/pdf/info", { method: "POST", body: form }), {
+        alive: () => live,
+      }).catch(() => null);
+      const b = r ? ((await r.json()) as { pages?: number }) : null;
+      if (live) setPages(b?.pages ?? null);
     })();
     return () => {
       live = false;
@@ -364,7 +360,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     form.append("opts", JSON.stringify(opts));
     form.append("save", save ? "true" : "false");
     try {
-      const res = await api.rawRequest(`/api/v1/tools/pdf/${serverOp}`, { method: "POST", body: form });
+      // Bij 429 is het meestal ons eigen voorwerk (aantal pagina's, voorbeelden): even wachten
+      const res = await whenFree(() => api.rawRequest(`/api/v1/tools/pdf/${serverOp}`, { method: "POST", body: form }));
       if (!res.ok) {
         setError(await errorOf(res));
         return;

@@ -186,6 +186,7 @@ Op branch `-ronde11`, één bundel-PR.
 | 107 | /metrics: duur per PDF-bewerking (label `op`) | ClusterForge | #188 | klaar: `platform_tools_pdf_op_seconds{op}` (summary: som en aantal), via `SLOTS.hold(..., op)`; runbook gezondheid |
 | 108 | PDF-bereik: fuzztest van `parse_spec` (rare invoer geeft ValueError, nooit iets anders) | tests | #188 | klaar: `test_bereik_fuzz` (20.000 willekeurige bereiken). Vond: `r,r,r,...` of `1-2000,1-2000,...` vulde eerst het geheugen (honderden miljoenen getallen) voor de grens van MAX_PAGES; nu stopt `parse_spec` na elk stuk |
 | 109 | docs/tools-api.md: elke PDF-bewerking met haar opties in een tabel, met test | docs | #188 | klaar: tabel in docs/tools-api.md (bewerking, wat, opties), `test_elke_pdf_bewerking_staat_in_de_tabel` volgt `OPS` |
-| 110 | e2e: PDF splitsen per bladwijzer in de browser | tests | | |
-| 111 | e2e: vervagen en herhaald watermerk | tests | | |
-| 112 | Handleiding bijwerken voor ronde 11 | docs | | |
+| 110 | e2e: PDF splitsen per bladwijzer in de browser | tests | #188 | klaar: `test_splitsen_per_bladwijzer` (zip met "01 Inleiding" en "02 Slot"). Vond: de download gaf soms 429 omdat ons eigen voorwerk (aantal pagina's) de plek nog had; zie 113 |
+| 111 | e2e: vervagen en herhaald watermerk | tests | #188 | klaar: `test_vervagen_en_herhaald_watermerk` (tekst in alle vier de kwarten) |
+| 112 | Handleiding bijwerken voor ronde 11 | docs | #188 | klaar: vervagen, herhaald watermerk en animatie heen en terug in "Handig om te weten" |
+| 113 | Opnieuw proberen bij 429 deed niets: `api.rawRequest` gooit bij 429 een fout, de lussen keken naar `res.status` | bug | #188 | klaar: `whenFree()` in `web/src/tools/busy.ts` (met test), gebruikt door downloaden, aantal pagina's, paginavoorbeelden en het weglakvoorbeeld. Vond de e2e-test van 110: de download gaf soms "Even te druk" |

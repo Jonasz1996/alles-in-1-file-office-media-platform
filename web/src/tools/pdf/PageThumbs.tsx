@@ -4,6 +4,7 @@
 
 import { type JSX, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import { whenFree } from "../busy";
 import { t } from "../../i18n";
 import { IconButton } from "../../ui/Button";
 
@@ -109,15 +110,10 @@ export function PageThumbs({
       if (source?.id) form.append("ids", source.id);
       form.append("opts", JSON.stringify({ height: 120, password: password || undefined, start, count }));
       // Bij 429 (één zware tool per gebruiker) even wachten
-      for (let attempt = 0; attempt < 5 && live; attempt++) {
-        const r = await api.rawRequest("/api/v1/tools/pdf/thumbs", { method: "POST", body: form }).catch(() => null);
-        if (r?.status === 429) {
-          await new Promise((done) => window.setTimeout(done, 700));
-          continue;
-        }
-        return r?.ok ? ((await r.json()) as { pages: number; thumbs: string[] }) : null;
-      }
-      return null;
+      const r = await whenFree(() => api.rawRequest("/api/v1/tools/pdf/thumbs", { method: "POST", body: form }), {
+        alive: () => live,
+      }).catch(() => null);
+      return r ? ((await r.json()) as { pages: number; thumbs: string[] }) : null;
     }
     (async () => {
       const first = await part(0, FIRST);

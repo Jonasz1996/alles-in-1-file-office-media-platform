@@ -4,6 +4,7 @@
 
 import { type JSX, type PointerEvent, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import { whenFree } from "../busy";
 import { t } from "../../i18n";
 import { Button, IconButton } from "../../ui/Button";
 import { boxOf, type Crop } from "../convert/CropBox";
@@ -65,22 +66,19 @@ export function RedactBoxes({
       if (source.file) form.append("files", source.file);
       if (source.id) form.append("ids", source.id);
       form.append("opts", JSON.stringify({ format: "jpg", dpi: 60, spec: String(page), password: password || undefined }));
-      for (let attempt = 0; attempt < 3 && live; attempt++) {
-        try {
-          const res = await api.rawRequest("/api/v1/tools/pdf/to_images", { method: "POST", body: form });
-          if (res.status === 429) {
-            await new Promise((r) => window.setTimeout(r, 1000));
-            continue;
-          }
-          if (!res.ok) break;
-          const blob = await res.blob();
-          if (!live) return;
-          url = URL.createObjectURL(blob);
-          setSrc(url);
-          return;
-        } catch {
-          break;
-        }
+      try {
+        const res = await whenFree(() => api.rawRequest("/api/v1/tools/pdf/to_images", { method: "POST", body: form }), {
+          tries: 3,
+          wait: 1000,
+          alive: () => live,
+        });
+        const blob = await res.blob();
+        if (!live) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+        return;
+      } catch {
+        /* hieronder: niet gelukt */
       }
       if (live) setFailed(true);
     }, 300);

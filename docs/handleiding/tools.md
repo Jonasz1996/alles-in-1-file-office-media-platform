@@ -59,6 +59,13 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Eigen voorinstelling:** bij Afbeeldingen omzetten klik je **Huidige instellingen bewaren als
   voorinstelling**, geef je een naam en klik je **Bewaren**. De naam staat dan bij de snelkeuzes
   bovenaan (in deze browser; met het kruisje haal je hem weg).
+- **Gezichten of een kenteken onherkenbaar:** bij Afbeeldingen omzetten **Vervagen** of
+  **Pixeleren** (in procent van de korte kant; 3 tot 5 is meestal genoeg). Het geldt voor de
+  hele foto: snijd eerst bij als alleen een stuk weg moet.
+- **Watermerk over de hele foto:** typ de tekst bij **Tekst erop** en kies bij **Plaats**
+  **Herhaald over de hele foto**: de tekst staat dan schuin en herhaald, moeilijk weg te knippen.
+- **Animatie heen en terug:** kies bij **Volgorde afspelen** **Heen en terug** (zoals een
+  boomerang) of **Achteruit**.
 - **PDF splitsen per bladwijzer:** kies bij Splitsen **Per bladwijzer**; elk deel krijgt de titel
   van zijn bladwijzer in de naam.
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
