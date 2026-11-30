@@ -96,3 +96,8 @@
 .agenda-summary .link {
   text-align: left;
 }
+/* BACKLOG punt 18 */
+.agenda-contact-name {
+  font-weight: 600;
+  text-align: left;
+}

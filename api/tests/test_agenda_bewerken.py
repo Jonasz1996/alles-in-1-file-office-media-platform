@@ -9,7 +9,7 @@ import pytest
 
 from app import ical
 from tests.factories import code_of
-from tests.test_caldav import CAL, EVENT
+from tests.test_caldav import CAL, EVENT, ME
 from tests.test_nextcloud import app_password
 
 pytestmark = pytest.mark.anyio
@@ -137,3 +137,76 @@ async def test_herhaling_en_fouten(client, admin):
     other = {**body, "calendar_id": "00000000-0000-0000-0000-000000000000"}
     assert (await client.post(f"{API}/events", json=other, headers=headers)).status_code == 404
     assert (await client.post(f"{API}/events", json=body)).status_code == 401
+
+
+CARD_APP = (
+    "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c-app\r\nFN:Ines Peeters\r\nN:Peeters;Ines;;;\r\n"
+    "item1.EMAIL;TYPE=INTERNET:oud@voorbeeld.nl\r\nitem1.X-ABLabel:werk\r\n"
+    "ADR;TYPE=HOME:;;Kerkstraat 1;Gent;;9000;België\r\nPHOTO;ENCODING=b;TYPE=JPEG:AAAA\r\n"
+    "END:VCARD\r\n"
+)
+
+
+def test_vcard_schrijven_en_wijzigen():
+    now = datetime(2026, 11, 30, 12, tzinfo=UTC)
+    card = ical.build_card("u-2", "Jan de Smet", ["jan@voorbeeld.nl"], ["+32 470 12"], "Club", now)
+    assert ical.parse_vcard(card).summary == "Jan de Smet" and "N:Smet;Jan de;;;" in card
+    edited = ical.edit_card(CARD_APP, "Ines Peeters-Bogaert", ["ines@voorbeeld.nl"], [], "", now)
+    assert ical.parse_vcard(edited).uid == "c-app"
+    assert "oud@voorbeeld.nl" not in edited and "EMAIL;TYPE=INTERNET:ines@voorbeeld.nl" in edited
+    assert "Kerkstraat 1" in edited and "PHOTO;" in edited and "REV:20261130T120000Z" in edited
+    with pytest.raises(ValueError):
+        ical.edit_card("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", "x", [], [], "", now)
+
+
+async def test_contacten_maken_wijzigen_verwijderen(client, admin):
+    headers, _ = admin
+    [book] = (await client.get(API, headers=headers)).json()["addressbooks"]
+    body = {
+        "addressbook_id": book["id"],
+        "name": "  Jarno   Bogaert ",
+        "emails": ["jarno@voorbeeld.nl", " "],
+        "phones": ["+32 470 00 00 00"],
+    }
+    r = await client.post(f"{API}/contacts", json=body, headers=headers)
+    assert r.status_code == 201, r.text
+    made = r.json()
+    assert made["name"] == "Jarno Bogaert" and made["emails"] == ["jarno@voorbeeld.nl"]
+    assert made["phones"] == ["+32 470 00 00 00"] and made["org"] is None
+
+    # Een app zag hem al (CardDAV) en voegt een adres toe; de web-app laat dat staan
+    h = await app_password(client, headers)
+    book_url = f"/remote.php/dav/addressbooks/users/{ME}/contacten/"
+    r = await client.request("PROPFIND", book_url, headers={**h, "Depth": "1"})
+    [href] = [
+        x.split("<")[0]
+        for x in r.text.split("<d:href>")
+        if x.startswith(book_url + "") and ".vcf" in x.split("<")[0]
+    ]
+    ics = (await client.get(href, headers=h)).text
+    with_adr = ics.replace("END:VCARD", "ADR;TYPE=HOME:;;Dorp 2;Gent;;9000;\r\nEND:VCARD")
+    r = await client.put(href, content=with_adr, headers={**h, "If-Match": "*"})
+    assert r.status_code == 204, r.text
+
+    fresh = (await client.get(f"{API}/contacts/{made['id']}", headers=headers)).json()
+    changed = {**body, "name": "Jarno B.", "org": "Voetbal"}
+    r = await client.put(
+        f"{API}/contacts/{made['id']}", json=changed, headers={**headers, "If-Match": made["etag"]}
+    )
+    assert r.status_code == 409 and code_of(r) == "agenda_changed"
+    r = await client.put(
+        f"{API}/contacts/{made['id']}", json=changed, headers={**headers, "If-Match": fresh["etag"]}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["name"] == "Jarno B." and r.json()["org"] == "Voetbal"
+    assert "Dorp 2" in (await client.get(href, headers=h)).text
+
+    gone = await client.delete(
+        f"{API}/contacts/{made['id']}", headers={**headers, "If-Match": r.json()["etag"]}
+    )
+    assert gone.status_code == 204
+    assert (await client.get(f"{API}/contacts/{made['id']}", headers=headers)).status_code == 404
+    other = {**body, "addressbook_id": "00000000-0000-0000-0000-000000000000"}
+    assert (await client.post(f"{API}/contacts", json=other, headers=headers)).status_code == 404
+    empty = {**body, "name": "   "}
+    assert (await client.post(f"{API}/contacts", json=empty, headers=headers)).status_code == 422

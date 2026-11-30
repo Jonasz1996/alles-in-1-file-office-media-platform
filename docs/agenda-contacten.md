@@ -61,3 +61,10 @@ tijden, plaats en beschrijving veranderen.
 Een **herhalende** afspraak of een **taak** toont de web-app alleen: die wijzig je in je
 agenda-app. Wijzigde iemand de afspraak intussen op een ander toestel, dan vraagt de web-app je
 om opnieuw te laden in plaats van die wijziging te overschrijven.
+
+## Contacten maken in de web-app
+
+Op het tabblad **Contacten** maak je een contact met **Nieuw contact**, en klik je op een naam om
+hem te wijzigen of te verwijderen. Het platform schrijft een vCard 3.0 in hetzelfde adresboek.
+Alleen naam, e-mailadressen, telefoonnummers en organisatie veranderen; een foto, adres of
+verjaardag die je telefoon zette, blijft staan.

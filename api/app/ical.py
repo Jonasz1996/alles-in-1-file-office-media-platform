@@ -290,3 +290,71 @@ def event_text(text: str) -> dict[str, str]:
         if inside and depth == inside and name in ("LOCATION", "DESCRIPTION"):
             found[name.lower()] = unescape(value)
     return found
+
+
+# --- Contacten schrijven (BACKLOG punt 18) -------------------------------------------------------
+
+# Wat de web-app van een contact wijzigt; foto, adres, verjaardag en de rest blijven staan
+CARD_EDITED = ("FN", "N", "EMAIL", "TEL", "ORG", "REV")
+
+
+def _name_parts(full: str) -> str:
+    """N (achternaam;voornaam;;;) uit een volledige naam: het laatste woord is de achternaam."""
+    first, _, last = full.strip().rpartition(" ")
+    return f"{escape(last)};{escape(first)};;;"
+
+
+def _card_fields(
+    name: str, emails: list[str], phones: list[str], org: str, now: datetime
+) -> list[str]:
+    lines = [f"FN:{escape(name)}", f"N:{_name_parts(name)}"]
+    lines += [f"EMAIL;TYPE=INTERNET:{escape(m)}" for m in emails if m.strip()]
+    lines += [f"TEL;TYPE=CELL:{escape(p)}" for p in phones if p.strip()]
+    if org.strip():
+        lines.append(f"ORG:{escape(org.strip())}")
+    lines.append(f"REV:{_stamp(now)}")
+    return lines
+
+
+def build_card(
+    uid: str,
+    name: str,
+    emails: list[str],
+    phones: list[str],
+    org: str = "",
+    now: datetime | None = None,
+) -> str:
+    """Een nieuwe vCard 3.0 (die kennen DAVx⁵, iOS en Thunderbird allemaal)."""
+    lines = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        f"PRODID:{PRODID}",
+        f"UID:{uid}",
+        *_card_fields(name, emails, phones, org, now or datetime.now(UTC)),
+        "END:VCARD",
+    ]
+    return "\r\n".join(fold(line) for line in lines) + "\r\n"
+
+
+def edit_card(
+    text: str,
+    name: str,
+    emails: list[str],
+    phones: list[str],
+    org: str = "",
+    now: datetime | None = None,
+) -> str:
+    """Wijzigt naam, e-mail, telefoon en organisatie; al de rest zoals de app het schreef."""
+    out: list[str] = []
+    done = False
+    for line in unfold(text):
+        prop, _params, value = split(line)
+        if prop == "END" and value.strip().upper() == "VCARD" and not done:
+            out += _card_fields(name, emails, phones, org, now or datetime.now(UTC))
+            done = True
+        elif prop.rsplit(".", 1)[-1] in CARD_EDITED:
+            continue
+        out.append(line)
+    if not done:
+        raise ValueError("geen VCARD")
+    return "\r\n".join(fold(line) for line in out) + "\r\n"

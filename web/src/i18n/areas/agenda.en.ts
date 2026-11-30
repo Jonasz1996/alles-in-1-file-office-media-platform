@@ -3,7 +3,7 @@ import type nl from "./agenda.nl";
 
 const en: Translation<typeof nl> = {
   title: "Calendar and contacts",
-  intro: "Your appointments and contacts, the same as on your phone or in Thunderbird. You can also create and change appointments here; change contacts and repeating appointments in that app.",
+  intro: "Your appointments and contacts, the same as on your phone or in Thunderbird. You can also create and change appointments and contacts here; change repeating appointments in that app.",
   tabs: {
     label: "Calendar and contacts",
     calendar: "Calendar",
@@ -62,6 +62,17 @@ const en: Translation<typeof nl> = {
     deleteTitle: "Delete this appointment?",
     endBeforeStart: "The end is before the start.",
     titleNeeded: "Give the appointment a title.",
+  },
+  contactEdit: {
+    new: "New contact",
+    titleNew: "New contact",
+    titleEdit: "Edit contact",
+    name: "Name",
+    book: "Address book",
+    org: "Organisation",
+    onePerLine: "One per line.",
+    nameNeeded: "Enter a name.",
+    deleteTitle: "Delete this contact?",
   },
 };
 

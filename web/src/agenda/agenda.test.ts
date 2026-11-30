@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AgendaEvent, bodyOf, byDay, dayKey, type EventDetail, formOf, fullUrl, monthRange, newForm, nextDay } from "./api";
+import { type AgendaEvent, bodyOf, byDay, dayKey, type EventDetail, formOf, fullUrl, monthRange, linesOf, newForm, nextDay } from "./api";
 
 function ev(starts_at: string, all_day = false, id = starts_at): AgendaEvent {
   return { id, calendar_id: "c", component: "VEVENT", summary: id, starts_at, ends_at: starts_at, all_day, repeats: false };
@@ -67,5 +67,12 @@ describe("agenda: afspraken maken en wijzigen (punt 17)", () => {
     expect(newForm("c1", "2026-12-31")).toMatchObject({ startDate: "2026-12-31", startTime: "09:00", endTime: "10:00" });
     expect(nextDay("2026-12-31")).toBe("2027-01-01");
     expect(nextDay("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("agenda: contacten (punt 18)", () => {
+  it("één adres per regel, lege regels tellen niet, hoogstens 10", () => {
+    expect(linesOf(" a@x.be \n\n b@x.be\r\n")).toEqual(["a@x.be", "b@x.be"]);
+    expect(linesOf(Array.from({ length: 12 }, (_, i) => `${i}`).join("\n"))).toHaveLength(10);
   });
 });
