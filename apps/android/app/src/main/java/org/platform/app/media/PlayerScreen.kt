@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +54,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -122,6 +124,14 @@ fun styleSubtitles(view: PlayerView, size: Float, box: Boolean) {
     )
 }
 
+/** Wachten voor herstelpoging `attempt` (1, 2, 3): 1, 3 en 6 s; daarna null (opgeven). */
+fun retryDelayMs(attempt: Int): Long? = when (attempt) {
+    1 -> 1_000L
+    2 -> 3_000L
+    3 -> 6_000L
+    else -> null
+}
+
 /** Het adres van een sessie: relatief aan /api/v1/stream/{sid}/ ("file", "master.m3u8"). */
 fun streamUrl(app: PlatformApp, out: PlayOut): String {
     val url = out.urls.master ?: out.urls.file ?: out.urls.audio ?: error("Geen adres om af te spelen")
@@ -178,6 +188,9 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
     val castContext = remember { Cast.context(context) }
     val cast = remember { castContext?.let { CastPlayer(it, SubtitleConverter()) } }
     var casting by remember { mutableStateOf(false) }
+    // Herstel na een fout of failover (0.2.13): hoeveel pogingen al, en of er nu een loopt
+    var retries by remember { mutableIntStateOf(0) }
+    var recovering by remember { mutableStateOf(false) }
     var castPlay by remember { mutableStateOf<PlayOut?>(null) }
 
     fun active(): Player = if (casting && cast != null) cast else player
@@ -337,6 +350,34 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         c.prepare()
     }
 
+    /**
+     * Een nieuwe sessie op de plek `pos` na een fout van de stroom: in het cluster geeft een oude
+     * sessie na een failover 410, of de verbinding valt even weg. Tot 3 keer, met wat wachten
+     * ertussen ([retryDelayMs]); lukt het niet, dan de fout met de knop Opnieuw.
+     */
+    suspend fun recover(pos: Long?, cause: Throwable) {
+        var last = cause
+        recovering = true
+        try {
+            while (true) {
+                val wait = retryDelayMs(++retries)
+                if (wait == null) {
+                    error = last
+                    return
+                }
+                delay(wait)
+                try {
+                    startLocal(pos, play?.sid)
+                    return
+                } catch (e: Exception) {
+                    last = e
+                }
+            }
+        } finally {
+            recovering = false
+        }
+    }
+
     LaunchedEffect(node) {
         try {
             if (cast?.isCastSessionAvailable == true) startCast() else startLocal(null, null)
@@ -385,7 +426,15 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         val listener = object : Player.Listener {
+            override fun onPlayerError(e: PlaybackException) {
+                if (casting || recovering) return
+                val pos = player.currentPosition.coerceAtLeast(0)
+                scope.launch { recover(if (pos > 0) pos else null, e) }
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Het speelt weer: de volgende fout krijgt opnieuw 3 pogingen
+                if (isPlaying) retries = 0
                 if (!casting && !isPlaying && player.playbackState == Player.STATE_READY) report("pause")
             }
 
@@ -423,7 +472,25 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val err = error
         when {
-            err != null -> Text(errorText(err), color = Color.White, modifier = Modifier.align(Alignment.Center).padding(24.dp))
+            err != null -> Column(
+                Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(errorText(err), color = Color.White)
+                // Opnieuw op de plek waar het stopte (de voortgang staat ook op het platform)
+                Button(onClick = {
+                    val pos = player.currentPosition.coerceAtLeast(0)
+                    error = null
+                    retries = 0
+                    scope.launch {
+                        runCatching {
+                            if (cast?.isCastSessionAvailable == true) startCast()
+                            else startLocal(if (play != null && pos > 0) pos else null, play?.sid)
+                        }.onFailure { error = it }
+                    }
+                }) { Text(stringResource(R.string.retry)) }
+            }
             play == null && castPlay == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> AndroidView(
                 factory = { ctx ->
@@ -445,6 +512,14 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
             )
         }
         if (!pip) {
+            if (recovering) {
+                Text(
+                    stringResource(R.string.player_reconnecting),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.align(Alignment.Center).background(Color(0x99000000)).padding(12.dp),
+                )
+            }
             if (casting) {
                 Text(
                     stringResource(R.string.cast_playing),

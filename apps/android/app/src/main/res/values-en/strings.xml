@@ -26,6 +26,7 @@
     <string name="season_none">Episodes</string>
     <string name="logout">Sign out</string>
     <string name="retry">Retry</string>
+    <string name="player_reconnecting">Reconnecting…</string>
     <string name="loading">Loading…</string>
     <string name="error_network">No connection to the platform.</string>
     <string name="media_off">Media is turned off on this platform.</string>

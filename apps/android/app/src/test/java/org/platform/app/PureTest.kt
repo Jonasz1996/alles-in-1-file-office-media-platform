@@ -11,6 +11,7 @@ import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
+import org.platform.app.media.retryDelayMs
 import org.platform.app.music.nextRepeat
 import org.platform.app.ui.imageKey
 import org.platform.app.ui.insecureServer
@@ -127,5 +128,12 @@ class PureTest {
         // v (PDF-generatie) hoort bij de inhoud en blijft
         assertEquals("/api/v1/previews/ab/256.webp?v=3", imageKey("/api/v1/previews/ab/256.webp?exp=1&v=3&sig=s"))
         assertEquals("/zonder/query.png", imageKey("/zonder/query.png"))
+    }
+
+    @Test
+    fun herstelDrieKeer() {
+        assertEquals(1_000L, retryDelayMs(1))
+        assertEquals(6_000L, retryDelayMs(3))
+        assertNull(retryDelayMs(4))
     }
 }

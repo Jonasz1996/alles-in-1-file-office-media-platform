@@ -87,7 +87,9 @@ zijn (een `.json` naast de film). Oudere downloads één keer opnieuw downloaden
 - **Failover tijdens het kijken of luisteren.** De stream-sessies leven in het geheugen van de
   app. Na een failover geeft een oude sessie 410 (of de verbinding valt even weg):
   - muziek (Android) probeert één keer met een nieuwe sessie en speelt verder;
-  - een film stopt met een foutmelding; opnieuw openen gaat verder op de bewaarde plek (de
+  - een film (Android 0.2.13 en later) start zelf een nieuwe sessie op dezelfde plek, tot 3 keer
+    ("Opnieuw verbinden…"); lukt het niet, dan een foutmelding met de knop **Opnieuw**. Oudere
+    versies stoppen met een foutmelding; opnieuw openen gaat verder op de bewaarde plek (de
     voortgang staat in de database, tot op ~10 s);
   - de Chromecast stopt; opnieuw casten vanuit de app.
 - **Bijwerken.** De apps zelf horen niet bij de uitrol van het cluster: ze komen uit de release

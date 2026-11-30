@@ -27,6 +27,7 @@
     <string name="season_none">Afleveringen</string>
     <string name="logout">Uitloggen</string>
     <string name="retry">Opnieuw</string>
+    <string name="player_reconnecting">Opnieuw verbinden…</string>
     <string name="loading">Laden…</string>
     <string name="error_network">Geen verbinding met het platform.</string>
     <string name="media_off">Media staat uit op dit platform.</string>
