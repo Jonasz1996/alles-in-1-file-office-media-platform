@@ -48,6 +48,7 @@ import org.platform.app.music.MusicScreen
 import org.platform.app.sync.SyncScreen
 import org.platform.app.ui.FilesScreen
 import org.platform.app.ui.LoginScreen
+import org.platform.app.ui.PhotoScreen
 import org.platform.app.ui.Pip
 import org.platform.app.ui.ServerScreen
 import org.platform.app.ui.UpdateCheck
@@ -211,6 +212,9 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
             composable("files") { FilesScreen(app, null, open = { nav.navigate(it) }) }
             composable("files/{id}") { e ->
                 FilesScreen(app, e.arguments?.getString("id"), open = { nav.navigate(it) })
+            }
+            composable("photo/{folder}/{node}") { e ->
+                PhotoScreen(app, e.arguments?.getString("folder").orEmpty(), e.arguments?.getString("node").orEmpty())
             }
             composable("sync") { SyncScreen(app) }
         }

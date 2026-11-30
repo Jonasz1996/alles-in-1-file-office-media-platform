@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="photos_none">Geen foto\'s in deze map.</string>
+    <string name="photos_failed">Deze foto lukte niet.</string>
     <string name="files_new_folder">Nieuwe map</string>
     <string name="files_rename">Hernoemen</string>
     <string name="files_trash">Naar de prullenbak</string>

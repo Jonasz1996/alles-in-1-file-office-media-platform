@@ -292,4 +292,13 @@ class PureTest {
         assertFalse(org.platform.app.ui.validName("tab\tnaam"))
         assertFalse(org.platform.app.ui.validName("x".repeat(256)))
     }
+
+    @Test
+    fun fotoOfNiet() {
+        assertTrue(org.platform.app.ui.isPhoto("image/jpeg"))
+        assertTrue(org.platform.app.ui.isPhoto("image/heic"))
+        assertFalse(org.platform.app.ui.isPhoto("image/svg+xml"))
+        assertFalse(org.platform.app.ui.isPhoto("application/pdf"))
+        assertFalse(org.platform.app.ui.isPhoto(null))
+    }
 }

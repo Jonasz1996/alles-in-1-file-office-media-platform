@@ -181,14 +181,18 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                         headlineContent = { Text(n.name) },
                         supportingContent = { if (n.kind != "dir") Text(size(n.size)) },
                         modifier = Modifier.combinedClickable(
-                            onClickLabel = stringResource(if (n.kind == "dir") R.string.files_open else R.string.files_download),
+                            onClickLabel = stringResource(if (n.kind == "dir" || isPhoto(n.mime)) R.string.files_open else R.string.files_download),
                             onLongClickLabel = if (n.permission != "read") stringResource(R.string.files_actions) else null,
                             onLongClick = if (n.permission != "read") ({
                                 target = n
                                 action = FileAction.Menu
                             }) else null,
                         ) {
-                            if (n.kind == "dir") open("files/${n.id}") else scope.launch { download(app, context, n) }
+                            when {
+                                n.kind == "dir" -> open("files/${n.id}")
+                                isPhoto(n.mime) -> open("photo/${listing.folder.id}/${n.id}")
+                                else -> scope.launch { download(app, context, n) }
+                            }
                         },
                     )
                 }

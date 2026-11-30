@@ -8,24 +8,22 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Vijfde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: foto's bekijken** (feature). Een afbeelding in Bestanden opent in de app (vegen
-   naar de volgende, knijpen om te zoomen) in plaats van te downloaden.
-2. **Android: een album offline** (feature). Muziek downloaden voor onderweg, zoals films.
-3. **Android: zoeken over alles** (feature). Eén zoekveld op de start dat films, series en
+1. **Android: een album offline** (feature). Muziek downloaden voor onderweg, zoals films.
+2. **Android: zoeken over alles** (feature). Eén zoekveld op de start dat films, series en
    muziek samen doorzoekt.
-4. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
+3. **Android: release kleiner en sneller** (perf). R8 (minify, shrinkResources) voor de
    release-build, met de regels voor kotlinx.serialization en Media3.
-5. **Security: SSO-code in het cluster** (security). De eenmalige app-code staat in het geheugen
+4. **Security: SSO-code in het cluster** (security). De eenmalige app-code staat in het geheugen
    van één proces; bij een failover binnen 60 s faalt de login. In de database of ondertekend.
-6. **Desktop: meldingen bij conflicten** (UX). Een melding als de synchronisatie een
+5. **Desktop: meldingen bij conflicten** (UX). Een melding als de synchronisatie een
    conflictkopie maakt, met de naam.
-7. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
+6. **Tests: contract profielen en ondertitel-vertraging** (tests). `Profile` en `SubOffset` in de
    contracttests.
-8. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
+7. **webOS: update-melding** (feature). De tv-app zegt het als er een nieuwere `.ipk` op `/apps`
    staat.
-9. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
+8. **ClusterForge: apps op elke node** (ClusterForge). Nakijken dat `/apps` na een failover de
     bestanden heeft (`client_fetch` per node of op SeaweedFS), en in het runbook zetten.
-10. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
+9. **Docs: testlijst per versie opschonen** (docs). De rijen groeperen per release, zodat Jonas
     na het mergen weet wat samen te testen.
 
 ## Klaar
@@ -80,3 +78,4 @@ Vijfde ronde (30-11), op volgorde van prioriteit:
 - README Android: overzicht van alle functies per onderwerp (branch `claude/project-thread-krh9f8-readme`)
 - Runbook: inloggen via Authentik in de apps (branch `claude/project-thread-krh9f8-runbook-sso`)
 - Android 0.2.34: bestanden beheren, nieuwe map, hernoemen, prullenbak (branch `claude/project-thread-krh9f8-bestanden`)
+- Android 0.2.35: foto's bekijken met vegen en zoomen (branch `claude/project-thread-krh9f8-fotos`)

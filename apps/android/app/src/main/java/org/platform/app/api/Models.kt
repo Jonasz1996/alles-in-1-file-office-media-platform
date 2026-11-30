@@ -251,6 +251,13 @@ data class DownloadLink(val url: String)
 @Serializable
 data class NewFolder(val name: String)
 
+// POST /api/v1/previews (api/app/routers/previews.py): de grote preview voor de fotoviewer (0.2.35)
+@Serializable
+data class PreviewRequest(val node_ids: List<String>)
+
+@Serializable
+data class PreviewOut(val state: String, val thumb: String? = null, val large: String? = null)
+
 // PATCH /api/v1/files/{id}: hernoemen (0.2.34)
 @Serializable
 data class Rename(val name: String)

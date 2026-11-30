@@ -218,3 +218,7 @@ alles terug.
 op de map → Hernoemen → "Test 2". (3) Nog eens "Test 2" als naam bij een andere map: "Er bestaat al
 iets met deze naam". (4) Lang drukken → Naar de prullenbak → bevestigen: weg, en op de website in de
 prullenbak.
+
+**49. fotos.** (1) Bestanden → een map met foto's → tik op een foto: ze opent zwart op het hele
+scherm. (2) Veeg links: de volgende, bovenaan "2/…". (3) Knijp of dubbeltik: inzoomen, met één vinger
+schuiven; dubbeltik terug. (4) Pijltje rechtsboven: de foto staat in Downloads.

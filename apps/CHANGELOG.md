@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.35** — Foto's bekijken: een afbeelding in Bestanden opent in de app; vegen naar de
+  volgende foto van de map, knijpen of dubbeltikken om te zoomen, knop om te downloaden.
 - **0.2.34** — Bestanden beheren: een nieuwe map (knop naast het pad), en lang drukken op een
   bestand of map om te hernoemen of naar de prullenbak te zetten.
 - **0.2.33** — Muziek: zoekveld boven de albums, zoekt in de titel en de artiest (vraagt de
