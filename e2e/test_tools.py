@@ -383,6 +383,20 @@ def test_kleurcontrast(context_as, user_factory):
     expect(page.get_by_text(re.compile(r"Contrast .* : 1"))).to_have_count(0)
 
 
+def test_url_ontleden(context_as, user_factory):
+    """Een adres met gebruiker, wachtwoord en een kapotte %-code: de stukken verschijnen, de tool
+    valt niet."""
+    user = user_factory(name="Tools Url")
+    page = context_as(user).new_page()
+    page.goto("/tools/url")
+    page.get_by_role("textbox").first.fill("https://jan:geheim@example.org:8443/%E0?a=1#top")
+    line = page.locator(".tools-line")
+    expect(line.filter(has_text="Wachtwoord (staat leesbaar in de URL)")).to_contain_text("geheim")
+    expect(line.filter(has_text="Pad")).to_contain_text("/%E0")
+    expect(line.filter(has_text="Oorsprong (origin)")).to_contain_text("https://example.org:8443")
+    expect(line.filter(has_text="Parameters: a")).to_contain_text("1")
+
+
 def test_qr_als_png(context_as, user_factory):
     """De QR-code als PNG: vierkant, twee keer de maat van de SVG, met de zoekvakjes zwart."""
     from PIL import Image

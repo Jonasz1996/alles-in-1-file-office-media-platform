@@ -135,13 +135,13 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 83 | PDF: dubbelzijdig scannen samenvoegen (voorkanten en achterkanten om en om, achterkanten omgekeerd) | feature | #?? | klaar: `merge` met `interleave` en `reverse`; vinkje bij PDF samenvoegen met precies twee PDF's; met e2e |
 | 84 | Animatie en collage: grens op het totaal aantal pixels van alle beelden samen (geheugen van de werker) | security/performance | #?? | klaar: animatie hooguit 40 megapixel samen (`ANIMATE_MAX_PIXELS`, anders `convert_too_big`), en elk RGBA-beeld valt weg zodra het op zijn vel staat; collage had al `COLLAGE_MAX_PIXELS` op het resultaat |
 | 85 | Typetest ook voor de opties van collage, animatie en favicon | tests | #?? | klaar: ook animatie, `order`, PDF `merge` (om en om), `thumbs` en `password`. Vond: een wachtwoord dat geen tekst is liet de PDF-werker vallen (gemeld als kapotte PDF); `info`, `inspect` en `thumbs` vingen typefouten niet op. Nu `invalid_input` |
-| 86 | Tool: tekst naar slug (URL-vriendelijke naam, zonder accenten) | feature | | |
-| 87 | Tool: URL ontleden (protocol, host, poort, pad, query als tabel, fragment) | feature | | |
+| 86 | Foto's: een logo (afbeelding) als watermerk, zoals de tekst erop (plaats, grootte, doorzichtig) | feature | | (eerst: slug; bestond al in Hoofdletters en schrijfwijze) |
+| 87 | Tool URL coderen: het adres in stukken robuust maken, met gebruiker, wachtwoord en origin | bug/UX | #?? | klaar: de stukken bestonden al, maar een kapotte %-code in het pad (`/%E0`) liet de tool vallen (`decodeURIComponent` gooit); nu `safeDecode`. Gebruiker, wachtwoord (met waarschuwing) en origin erbij; met e2e |
 | 88 | PDF-bereik: `even` en `oneven` (bijvoorbeeld alleen de oneven pagina's draaien) | feature | | |
 | 89 | Metrics: mislukte zware tools per soort en foutcode (`platform_tools_errors_total`) voor Zabbix | feature/ClusterForge | | |
 | 90 | Tools zoeken vindt ook de naam in de andere taal (Engels of Nederlands) | UX | | |
 | 91 | docs/tools-api.md: voorbeelden met curl voor PDF samenvoegen, afbeelding omzetten en collage | docs | | |
-| 92 | Tool: ULID en NanoID bij UUID | feature | | |
+| 92 | PDF: lege pagina's invoegen (na pagina n, of na elke pagina, voor notities of dubbelzijdig printen) | feature | | (eerst: ULID; bestond al in UUID en ULID) |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 
