@@ -110,6 +110,40 @@ def _crop_box(size: tuple[int, int], crop, aspect) -> tuple[int, int, int, int] 
     return None
 
 
+def _adjust(img, opts: dict):
+    from PIL import ImageEnhance, ImageOps
+
+    for key in ("brightness", "contrast", "sharpness"):
+        if key not in opts or opts[key] in (None, ""):
+            continue
+        level = int(opts[key])
+        if not 0 <= level <= 300:
+            raise ValueError(key)
+        if level == 100:
+            continue
+        if img.mode not in ("RGB", "RGBA", "L", "LA"):
+            img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
+        enhancer = {
+            "brightness": ImageEnhance.Brightness,
+            "contrast": ImageEnhance.Contrast,
+            "sharpness": ImageEnhance.Sharpness,
+        }[key]
+        if img.mode in ("RGBA", "LA"):  # de doorzichtigheid blijft zoals ze was
+            alpha = img.getchannel("A")
+            img = enhancer(img.convert(img.mode[:-1])).enhance(level / 100)
+            img.putalpha(alpha)
+        else:
+            img = enhancer(img).enhance(level / 100)
+    if opts.get("gray"):
+        if "A" in img.getbands() or img.mode == "P":
+            rgba = img.convert("RGBA")
+            img = ImageOps.grayscale(rgba)
+            img.putalpha(rgba.getchannel("A"))
+        else:
+            img = ImageOps.grayscale(img)
+    return img
+
+
 def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> tuple[Path, str]:
     Image = _pillow(max_pixels)
     from PIL import ImageOps
@@ -160,6 +194,9 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
         img = ImageOps.mirror(img)
     elif flip == "v":
         img = ImageOps.flip(img)
+
+    # Bewerken: zwart-wit en helderheid, contrast, scherpte in procenten (100 = zoals het is)
+    img = _adjust(img, opts)
 
     # Metadata: de richting is al toegepast; GPS of alles weg naar keuze
     strip = opts.get("strip") or ""

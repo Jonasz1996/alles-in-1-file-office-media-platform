@@ -43,13 +43,30 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 23 | QR-code lezen uit een afbeelding of met de camera | feature | | niet gebouwd: de browser kan het alleen op Android en macOS (BarcodeDetector), een eigen QR-lezer is te groot |
 | 24 | Rekenhulpjes uit IT-Tools: wachtwoordsterkte, percentage, IBAN controleren, lijsten vergelijken | feature | #86 | klaar, wacht op CI |
 | 25 | Markdown naar HTML, met voorbeeld (eigen kleine omzetter) | feature | #87 | klaar, wacht op CI |
-| 26 | Afbeelding bijsnijden (bij Afbeeldingen omzetten): vrij vak of verhouding | feature | #?? | klaar, wacht op CI |
+| 26 | Afbeelding bijsnijden (bij Afbeeldingen omzetten): vrij vak of verhouding | feature | #93 | klaar, wacht op CI |
 | 27 | Foto-informatie: EXIF en GPS bekijken (via de server, Pillow) | feature | #92 | klaar, wacht op CI |
-| 28 | Kleuren uit een afbeelding (palet), in de browser | feature | #?? | klaar, wacht op CI |
+| 28 | Kleuren uit een afbeelding (palet), in de browser | feature | #94 | klaar, wacht op CI |
 | 29 | Tekstverschil ook per woord | UX | #90 | klaar, wacht op CI |
 | 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | #88 | klaar, wacht op CI |
 | 31 | `docs/tools-containers.md` bijwerken met ronde 2 en 3 | docs | #91 | klaar, wacht op CI |
 | 32 | Sneltoets `/` om op /tools te zoeken | UX | #89 | klaar, wacht op CI |
+
+### Ronde 4 (30-11 21:00, toen ronde 3 klaar was op 19 en 23 na)
+
+Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opviel.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 33 | Foto's bewerken bij Afbeeldingen omzetten: zwart-wit, helderheid, contrast, scherpte | feature |#?? | klaar, wacht op CI |
+| 34 | Exact formaat (breedte x hoogte): passend bijsnijden of opvullen | feature | | |
+| 35 | Afbeeldingen naar één PDF (een pagina per foto, uit Bestanden of de computer) | feature | | |
+| 36 | Tekst-watermerk op foto's (zoals bij PDF), met de ingebouwde letter van Pillow | feature | | |
+| 37 | TOML naar JSON en terug (eigen kleine lezer en schrijver) | feature | | |
+| 38 | Tekst: numeronym, tekst verbergen (obfuscate) en Unicode-tekens bekijken | feature | | |
+| 39 | In Bestanden: "Foto-informatie" bij een afbeelding (opent /tools/image-info) | UX | | |
+| 40 | Zoeken op /tools verdraagt een tikfout ("hiec" vindt HEIC) | UX | | |
+| 41 | Controle: elke tools-route heeft een groottegrens en een test die te groot weigert | security | | |
+| 42 | PDF weglakken: vakken zwart maken en de tekst eronder echt weghalen | feature | | |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

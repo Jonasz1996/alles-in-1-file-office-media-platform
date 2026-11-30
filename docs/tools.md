@@ -274,3 +274,10 @@ verkleind (hooguit 200 px) op een canvas; `lib/palette.ts` telt de pixels in emm
 per kanaal, neemt de grootste emmers die minstens 48 uit elkaar liggen (een tint telt mee bij
 de kleur waar ze op lijkt) en laat tinten onder 1% weg. Uitvoer: hex, rgb, aandeel en een
 blok CSS-variabelen. HEIC kan de browser niet lezen: eerst omzetten.
+
+## Foto's bewerken (backlog-tools punt 33)
+
+Bij **Afbeeldingen omzetten**: **Zwart-wit** en **Helderheid**, **Contrast** en **Scherpte** in
+procenten (0 tot 300, 100 = zoals het is). De werker gebruikt `ImageEnhance` van Pillow na het
+bijsnijden en kleiner maken; de doorzichtigheid (alfa) blijft zoals ze was. Opties `gray`,
+`brightness`, `contrast`, `sharpness`; ook als snelkeuze "Zwart-wit".

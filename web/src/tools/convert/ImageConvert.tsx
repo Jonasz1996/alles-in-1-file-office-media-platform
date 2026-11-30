@@ -1,5 +1,5 @@
 // Afbeeldingen omzetten en bewerken (fase 10, eerste stuk): formaat, kleiner maken, draaien,
-// spiegelen, bijsnijden, metadata of alleen de plaats weg. Uit Bestanden (?ids=) per bestand, met voortgang:
+// spiegelen, bijsnijden, zwart-wit, helderheid en contrast, metadata of alleen de plaats weg. Uit Bestanden (?ids=) per bestand, met voortgang:
 // naast het origineel of als nieuwe versie; van je computer als download.
 
 import { type JSX, useEffect, useState } from "react";
@@ -26,15 +26,20 @@ interface Opts {
   strip: Strip;
   aspect: Aspect;
   crop: Crop;
+  gray: boolean;
+  brightness: number;
+  contrast: number;
+  sharpness: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100 };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, max_side: 0, strip: "" } },
   { key: "small", opts: { format: "jpg", quality: 80, max_side: 1600, strip: "gps" } },
   { key: "noGps", opts: { format: "", strip: "gps", max_side: 0 } },
   { key: "noMeta", opts: { format: "", strip: "all", max_side: 0 } },
+  { key: "gray", opts: { gray: true } },
   { key: "web", opts: { format: "webp", quality: 80, max_side: 2048, strip: "all" } },
 ];
 
@@ -58,6 +63,8 @@ function fileName(res: Response, fallback: string): string {
 function payload(o: Opts): string {
   const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
   if (o.max_side > 0) out.max_side = o.max_side;
+  if (o.gray) out.gray = true;
+  for (const key of ["brightness", "contrast", "sharpness"] as const) if (o[key] !== 100) out[key] = o[key];
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
   else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
   if (["jpg", "webp", "avif"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
@@ -250,6 +257,13 @@ export function ImageConvert(): JSX.Element {
             onChange={(v) => set({ strip: v })}
           />
         </Row>
+        <Row>
+          <Check label={t("tools.convert.gray")} checked={o.gray} onChange={(v) => set({ gray: v })} />
+          <NumberInput label={t("tools.convert.brightness")} value={o.brightness} min={0} max={300} onChange={(v) => set({ brightness: v })} />
+          <NumberInput label={t("tools.convert.contrast")} value={o.contrast} min={0} max={300} onChange={(v) => set({ contrast: v })} />
+          <NumberInput label={t("tools.convert.sharpness")} value={o.sharpness} min={0} max={300} onChange={(v) => set({ sharpness: v })} />
+        </Row>
+        <p className="muted">{t("tools.convert.adjustHint")}</p>
         <Row>
           <Pick
             label={t("tools.crop.label")}
