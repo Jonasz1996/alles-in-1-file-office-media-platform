@@ -21,7 +21,7 @@ Stapel: #17 → #26 → de PR's hieronder, elk op de vorige.
 | 9 | Dubbeltik links/rechts = 10 s terug/vooruit op touch | UX (zoals YouTube) | PR (dubbeltik) |
 | 10 | Docs: `docs/media/afspelen.md`: hoe de server direct/remux/transcode kiest, met de regel voor native HLS | docs | open |
 | 11 | Security: de play-report-route begrenzen (grootte, rate limit, geen vrije tekst in de log) | security | PR (play-report) |
-| 12 | Tests: unit-tests voor de keuze van de engine (`engineKind`) per browserprofiel (Safari, Firefox, Android, webOS) | tests | open |
+| 12 | Tests: unit-tests voor de keuze van de engine (`engineKind`) per browserprofiel (Safari, Firefox, Android, webOS) | tests | PR (engine-tests) |
 
 Buiten dit blok (andere threads): SSO via Authentik, integratie met ClusterForge.
 
