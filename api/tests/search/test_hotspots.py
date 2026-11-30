@@ -261,7 +261,7 @@ async def test_veel_tegelijk_wist_ook_via_de_helper(client, admin, settings, mon
 def test_de_vorm_van_de_helper():
     """De helper doet het in de transactie van de aanroeper; de stukken maken de aanroepers
     (test_search_purge_batches.py)."""
-    assert purge.CHUNK == 2000 and purge.IN_LIMIT == 500
+    assert purge.CHUNK == 1000 and purge.IN_LIMIT == 500
     assert purge.delete_nodes.__module__ == "app.search.purge"
 
 
