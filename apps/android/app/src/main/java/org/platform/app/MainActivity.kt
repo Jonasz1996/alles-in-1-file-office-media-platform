@@ -99,6 +99,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         backgroundAt = android.os.SystemClock.elapsedRealtime()
+        // Het venster is weggeveegd: de video niet onzichtbaar laten doorspelen
+        if (Pip.inPip) Pip.onClosed?.invoke()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -160,11 +162,6 @@ class MainActivity : AppCompatActivity() {
         Pip.inPip = isInPictureInPictureMode
     }
 
-    override fun onStop() {
-        super.onStop()
-        // Het venster is weggeveegd: de video niet onzichtbaar laten doorspelen
-        if (Pip.inPip) Pip.onClosed?.invoke()
-    }
 }
 
 @Composable
