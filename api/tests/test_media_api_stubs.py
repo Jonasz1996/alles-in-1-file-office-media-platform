@@ -16,7 +16,7 @@ from app.config import MediaConfig
 from app.main import app
 from app.media import types as t
 from app.media.loadtest import LoadtestPlay, LoadtestPlayIn
-from app.media.playlog import PlayReport
+from app.media.playlog import PlayLogLine, PlayReport
 from app.media.state import MediaState
 from app.routers import media_profiles, media_stats, media_suboffset
 from tests.test_files import put, root
@@ -366,6 +366,8 @@ ENDPOINTS = [
         t.Accepted,
         202,
     ),
+    # Backlog 19: de laatste regels `afspelen` en `afspeelmelding` op /beheer → Media
+    ("GET", "/api/v1/admin/media/afspeellog", None, "admin", None, list[PlayLogLine], None),
     # M10 (M0-hotfix, alleen deze test): een sessie op een bron van de belastingtest, voor de
     # spelers buiten de app (fase c van §4.6); de vormen staan in app/media/loadtest.py
     (
@@ -515,6 +517,7 @@ BUILT = {
     ("GET", "/api/v1/admin/media/loadtest"),
     ("POST", "/api/v1/admin/media/loadtest"),
     ("POST", "/api/v1/admin/media/loadtest/play"),
+    ("GET", "/api/v1/admin/media/afspeellog"),
 }
 
 

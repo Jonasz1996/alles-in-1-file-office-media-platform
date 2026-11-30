@@ -538,3 +538,30 @@ def test_allow_report_venster():
     assert all(playlog.allow_report(user, now=100.0 + i) for i in range(10))
     assert not playlog.allow_report(user, now=110.0)
     assert playlog.allow_report(user, now=161.0)  # de eerste is na 60 s weg
+
+
+@pytest.mark.anyio
+async def test_beheer_toont_de_laatste_afspeelregels(client, own, monkeypatch):
+    """GET /api/v1/admin/media/afspeellog: de regels `afspelen` en `afspeelmelding`, nieuwste
+    eerst, zonder sid (backlog 19)."""
+    from collections import deque
+
+    from app.media import playlog
+
+    monkeypatch.setattr(playlog, "_reports", {})
+    monkeypatch.setattr(playlog, "_recent", deque(maxlen=playlog.RECENT_MAX))
+    headers, _, node = own
+    r = await client.post(
+        f"/api/v1/media/{node['id']}/play", json={"profile": profile_json()}, headers=headers
+    )
+    assert r.status_code == 200, r.text
+    sid = r.json()["sid"]
+    body = {"event": "failed", "engine": "file", "error": "media_decode"}
+    r = await client.post(f"/api/v1/media/{node['id']}/play-report", json=body, headers=headers)
+    assert r.status_code == 204, r.text
+    r = await client.get("/api/v1/admin/media/afspeellog", headers=headers)
+    assert r.status_code == 200, r.text
+    lines = [x["line"] for x in r.json()]
+    assert lines[0].startswith("afspeelmelding ") and lines[1].startswith("afspelen "), lines
+    assert all(sid not in x for x in lines)
+    assert r.json()[0]["at"]
