@@ -79,6 +79,7 @@ class Torrent:
     added_on: int
     completion_on: int
     last_activity: int
+    speed: int = 0  # bytes per seconde (dlspeed)
 
 
 def magnet_hash(magnet: str) -> str | None:
@@ -117,6 +118,7 @@ def to_torrent(raw: dict) -> Torrent:
         added_on=int(raw.get("added_on", 0) or 0),
         completion_on=int(raw.get("completion_on", 0) or 0),
         last_activity=int(raw.get("last_activity", 0) or 0),
+        speed=int(raw.get("dlspeed", 0) or 0),
     )
 
 
