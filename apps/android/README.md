@@ -57,6 +57,9 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 - **Waarschuwing bij http (0.2.7):** is het platform-adres http (geen https) en geen adres in
   je eigen netwerk (192.168.x.x, 10.x, localhost, .lan, …), dan zegt het inlogscherm dat je
   wachtwoord leesbaar over het internet gaat.
+- **Android TV (0.2.10):** installeer dezelfde APK op een Android TV of Google TV (bv. met
+  "Downloader" of `adb install`). De app staat in de tv-launcher; met de pijltjes kies je een
+  poster (rand eromheen), OK opent, en in de speler tonen de pijltjes of OK de knoppen.
 - **Stijl van de ondertitels (0.2.9):** in de keuze van audio en ondertitels (knop rechtsboven)
   kies je de grootte en of de tekst op een donker vlak staat. Geldt ook voor offline films.
 - **Wachtrij van de muziek (0.2.8):** tik op de muziekbalk voor de wachtrij: vorige/volgende,

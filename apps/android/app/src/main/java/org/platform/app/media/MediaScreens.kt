@@ -62,6 +62,7 @@ import org.platform.app.api.CardPage
 import org.platform.app.api.MediaHome
 import org.platform.app.api.ShowDetail
 import org.platform.app.ui.Loaded
+import org.platform.app.ui.tvFocus
 
 /** Waar een kaart heen gaat: een serie naar haar pagina, de rest meteen afspelen. */
 fun target(card: Card): String? = when {
@@ -78,7 +79,7 @@ fun Poster(app: PlatformApp, card: Card, modifier: Modifier = Modifier, onClick:
     // Lang drukken: downloaden om offline te kijken (films, afleveringen, video's)
     val offline = card.node_id != null && card.kind in setOf("movie", "episode", "video", "extra")
     Column(
-        modifier.combinedClickable(
+        modifier.tvFocus().combinedClickable(
             onClick = onClick,
             onLongClick = if (offline) ({ scope.launch { Offline.download(app, context, card) }; Unit }) else null,
         ),

@@ -407,6 +407,8 @@ fun OfflinePlayer(app: PlatformApp, name: String) {
                     // Dezelfde stijl als bij streamen (gekozen in de speler, 0.2.9)
                     val prefs = PlayerPrefs(it)
                     styleSubtitles(this, prefs.subSize, prefs.subBox)
+                    isFocusable = true
+                    requestFocus()
                 }
             },
             update = { it.useController = !pip },

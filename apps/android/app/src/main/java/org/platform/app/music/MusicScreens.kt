@@ -77,6 +77,7 @@ import org.platform.app.api.Api
 import org.platform.app.api.MediaHome
 import org.platform.app.api.MusicTrack
 import org.platform.app.ui.Loaded
+import org.platform.app.ui.tvFocus
 
 /** De verbinding met MusicService (één per app). */
 object Music {
@@ -299,7 +300,7 @@ private fun Albums(app: PlatformApp, library: String, open: (String) -> Unit) {
     ) {
         itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
             if (i >= albums.size - 12) LaunchedEffect(albums.size) { more() }
-            Column(Modifier.clickable { open("music/album/${a.id}") }) {
+            Column(Modifier.tvFocus().clickable { open("music/album/${a.id}") }) {
                 Cover(app, a.cover, Modifier.fillMaxWidth())
                 Text(a.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
                 Text(a.album_artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

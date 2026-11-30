@@ -193,7 +193,7 @@ fun LivePlayerScreen(app: PlatformApp, channelId: String, onDone: () -> Unit) {
     val pip = Pip.inPip
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { this.player = player } },
+            factory = { ctx -> PlayerView(ctx).apply { this.player = player; isFocusable = true; requestFocus() } },
             update = { it.useController = !pip },
             modifier = Modifier.fillMaxSize(),
         )

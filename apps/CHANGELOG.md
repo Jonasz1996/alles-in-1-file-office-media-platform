@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.10** — Android TV: de app staat in de tv-launcher (met banner) en is met de
+  afstandsbediening te gebruiken; wat de focus heeft, krijgt een rand.
 - **0.2.9** — Ondertitels: grootte (klein tot heel groot) en een donker vlak kiezen in de
   keuze van audio en ondertitels; de app onthoudt het, ook voor offline films.
 - **0.2.8** — Muziek: wachtrij met vorige/volgende, herhalen en willekeurig (tik op de

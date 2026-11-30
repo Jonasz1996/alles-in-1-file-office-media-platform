@@ -426,7 +426,15 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
             err != null -> Text(errorText(err), color = Color.White, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             play == null && castPlay == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> AndroidView(
-                factory = { ctx -> PlayerView(ctx).apply { this.player = player; setShowSubtitleButton(false) } },
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = player
+                        setShowSubtitleButton(false)
+                        // Android TV: de speler krijgt de focus, de afstandsbediening bedient hem
+                        isFocusable = true
+                        requestFocus()
+                    }
+                },
                 update = { view ->
                     styleSubtitles(view, subSize, subBox)
                     val want = active()
