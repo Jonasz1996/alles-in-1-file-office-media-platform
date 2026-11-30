@@ -743,3 +743,19 @@ p.tools-diff {
   font-size: 1.25rem;
   font-weight: 600;
 }
+
+/* Kleine voorbeelden in de lijst bij omzetten (ook als files.css niet geladen is) */
+.tools-pdf-list .thumb {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.tools-pdf-list img.thumb,
+.tools-pdf-list .thumb img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+}

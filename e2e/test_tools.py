@@ -243,6 +243,8 @@ def test_omzetten_uit_bestanden(context_as, user_factory, server):
     main.get_by_role("button", name="Foto’s zonder locatie").click()
     main.get_by_role("button", name="Omzetten", exact=True).click()
     expect(main.get_by_text("Klaar", exact=True)).to_be_visible()
+    # Een klein voorbeeld (thumbnail of icoon) staat voor de naam
+    expect(main.locator(".tools-pdf-list .thumb").first).to_be_visible()
     listing = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
     [copy] = [n for n in listing if n["id"] != original]
     assert copy["name"].endswith(".jpg")

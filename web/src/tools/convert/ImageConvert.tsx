@@ -2,11 +2,12 @@
 // spiegelen, bijsnijden, zwart-wit, helderheid en contrast, metadata of alleen de plaats weg. Uit Bestanden (?ids=) per bestand, met voortgang:
 // naast het origineel of als nieuwe versie; van je computer als download.
 
-import { type JSX, useEffect, useState } from "react";
+import { type JSX, useEffect, useMemo, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
+import { Thumb, usePreviews } from "../../Thumb";
 import { Button } from "../../ui/Button";
 import { Check, downloadBlob, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 import { type Crop, CropBox, FULL } from "./CropBox";
@@ -62,6 +63,19 @@ interface Item {
   state: "wait" | "busy" | "done" | "error";
   error?: string;
   result?: FileNode;
+  /** Uit Bestanden: het bestand zelf (voor de thumbnail) */
+  node?: FileNode;
+}
+
+/** Een klein voorbeeld van een afbeelding van je computer (een object-URL, weer vrijgegeven). */
+function LocalThumb({ file }: { file: File }): JSX.Element {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  return <span className="thumb thumb-32">{url && <img src={url} alt="" loading="lazy" decoding="async" />}</span>;
 }
 
 function fileName(res: Response, fallback: string): string {
@@ -102,7 +116,7 @@ export function ImageConvert(): JSX.Element {
       setItems(
         nodes
           .filter((n): n is FileNode => !!n && n.kind === "file" && IMAGE.test(n.name))
-          .map((n) => ({ key: n.id, name: n.name, id: n.id, state: "wait" })),
+          .map((n) => ({ key: n.id, name: n.name, id: n.id, node: n, state: "wait" })),
       );
     });
     return () => {
@@ -131,6 +145,8 @@ export function ImageConvert(): JSX.Element {
   }, [o.aspect, only?.key]);
 
   const cloud = items.some((i) => i.id);
+  const nodes = useMemo(() => items.flatMap((i) => (i.node ? [i.node] : [])), [items]);
+  const previews = usePreviews(nodes);
   const done = items.filter((i) => i.state === "done").length;
   const failed = items.filter((i) => i.state === "error").length;
   const replaceBlocked = mode === "replace" && o.format !== "";
@@ -185,6 +201,7 @@ export function ImageConvert(): JSX.Element {
           <ol className="tools-pdf-list">
             {items.map((it) => (
               <li key={it.key}>
+                {it.file ? <LocalThumb file={it.file} /> : it.node ? <Thumb node={it.node} preview={previews[it.node.id]} /> : null}
                 <span className="tools-pdf-name">{it.name}</span>
                 <span className={it.state === "error" ? "tools-bad" : it.state === "done" ? "tools-ok" : "muted"}>
                   {t(`tools.convert.state.${it.state}`)}
