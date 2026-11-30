@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="widget_description">The movies and episodes you are watching</string>
+    <string name="widget_login">Sign in to the Platform app.</string>
+    <string name="widget_offline">No connection to the platform.</string>
+    <string name="widget_empty">Nothing to continue.</string>
     <string name="upload_busy">%1$d%% of %2$s</string>
     <string name="upload_busy_unknown">%1$s sent</string>
     <string name="upload_stop">Stop upload</string>

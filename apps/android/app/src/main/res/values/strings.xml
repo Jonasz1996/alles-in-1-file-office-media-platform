@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="widget_description">De films en afleveringen die je aan het kijken bent</string>
+    <string name="widget_login">Log in in de Platform-app.</string>
+    <string name="widget_offline">Geen verbinding met het platform.</string>
+    <string name="widget_empty">Niets om verder te kijken.</string>
     <string name="upload_busy">%1$d%% van %2$s</string>
     <string name="upload_busy_unknown">%1$s verstuurd</string>
     <string name="upload_stop">Upload stoppen</string>

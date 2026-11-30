@@ -24,8 +24,8 @@ android {
         applicationId = "org.platform.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 43
-        versionName = "0.2.41"
+        versionCode = 44
+        versionName = "0.2.42"
     }
 
     val store = secret("storeFile", "PLATFORM_KEYSTORE")

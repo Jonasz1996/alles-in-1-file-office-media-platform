@@ -347,4 +347,18 @@ class PureTest {
         assertEquals("album" to "x-1", t.parse("album:x-1"))
         assertEquals("track" to "0000-1111", t.parse("0000-1111"))
     }
+
+    @Test
+    fun widgetEnRoutes() {
+        val film = org.platform.app.api.Card(node_id = "n", title = "Nemo", kind = "movie",
+            progress = org.platform.app.api.CardProgress(position_ms = 30_000, duration_ms = 120_000))
+        assertEquals("Nemo · 25%", widgetLine(film))
+        val ep = org.platform.app.api.Card(node_id = "e", title = "Serie", kind = "episode", season = 2, episode = 5)
+        assertEquals("Serie · S02E05", widgetLine(ep))
+        assertEquals("music", allowedRoute("music"))
+        assertEquals("play/0000000a-0000-0000-0000-000000000001", allowedRoute("play/0000000a-0000-0000-0000-000000000001"))
+        assertNull(allowedRoute("files/../x"))
+        assertNull(allowedRoute("play/abc"))
+        assertNull(allowedRoute(null))
+    }
 }

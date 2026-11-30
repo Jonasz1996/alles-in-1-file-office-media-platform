@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.42** — Widget "Verder kijken" op het beginscherm: de eerste drie films of afleveringen;
+  tik om verder te kijken.
 - **0.2.41** — Muziek in de auto: Android Auto toont de muziekbibliotheken, albums en nummers
   (en wat offline staat).
 - **0.2.40** — Uploads met voortgang: bovenaan Bestanden staat wat nog naar het platform gaat

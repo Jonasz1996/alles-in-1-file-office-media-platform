@@ -8,15 +8,13 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zesde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
-   films uit "Verder kijken".
-2. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
+1. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
    pincode van het toestel bij het openen (BiometricPrompt), en geen inhoud in "Recente apps".
-3. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
+2. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
    map op het platform synchroniseren.
-4. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
+3. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
     zijn, welke versie en wanneer ze opgehaald zijn, per node.
-5. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+4. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -87,3 +85,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Tests: desktop (overslaan, conflictnaam, zelfde bestand, tooltip), clippy zonder waarschuwing (branch `claude/project-thread-krh9f8-rusttests`)
 - Handleiding voor gebruikers: `docs/handleiding-apps.md` (branch `claude/project-thread-krh9f8-handleiding`)
 - Desktop 0.2.7: bandbreedte beperken (branch `claude/project-thread-krh9f8-bandbreedte`)
+- Android 0.2.42: widget "Verder kijken" (branch `claude/project-thread-krh9f8-widget`)

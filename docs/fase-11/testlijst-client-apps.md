@@ -70,6 +70,7 @@ installeer het installatiebestand uit de release `clients`.
 | 60 | auto | Android 0.2.41 | muziek in Android Auto |
 | 61 | rusttests | — | meer tests voor de desktop-app |
 | 62 | bandbreedte | desktop 0.2.7 | grens voor uploaden en downloaden |
+| 63 | widget | Android 0.2.42 | widget "Verder kijken" |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -308,3 +309,7 @@ nummer speelt. (3) Zonder verbinding: alleen "Offline" met de offline albums.
 **62. bandbreedte.** (Desktop 0.2.7.) (1) Venster → "Hooguit zoveel KB/s" op 500. (2) Een bestand
 van 50 MB in de map zetten: de upload duurt ongeveer 100 s (taakbeheer: ~0,5 MB/s). (3) Terug op 0:
 weer op volle snelheid.
+
+**63. widget.** (1) Lang drukken op het beginscherm → Widgets → Platform → "Verder kijken". (2) De
+widget toont tot drie films of afleveringen met procent. (3) Tik op een regel: de film speelt verder.
+(4) Uitgelogd: "Log in in de Platform-app".

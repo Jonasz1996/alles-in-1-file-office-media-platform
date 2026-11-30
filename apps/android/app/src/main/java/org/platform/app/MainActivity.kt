@@ -57,11 +57,20 @@ import org.platform.app.ui.ViewerScreen
 
 // AppCompatActivity (een FragmentActivity): de cast-knop opent zijn keuzevenster als fragment
 class MainActivity : AppCompatActivity() {
+    // Een pagina om te openen (snelkoppeling of widget), met een teller: twee keer dezelfde tik opent ze twee keer
+    private var openRoute by mutableStateOf<Pair<String, Long>?>(null)
+
+    private fun takeRoute(intent: android.content.Intent?) {
+        shortcutRoute(intent)?.let { openRoute = it to System.nanoTime() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as PlatformApp
         ssoReturn(intent)
+        takeRoute(intent)
+        ContinueWidget.refreshAll(this)
         setContent {
             PlatformTheme {
                 var stage by remember {
@@ -76,7 +85,7 @@ class MainActivity : AppCompatActivity() {
                 when (stage) {
                     "server" -> ServerScreen(app) { stage = "login" }
                     "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
-                    else -> Main(app, shortcutRoute(intent)) { stage = "login" }
+                    else -> Main(app, openRoute) { stage = "login" }
                 }
             }
         }
@@ -87,6 +96,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         ssoReturn(intent)
+        takeRoute(intent)
     }
 
     private fun ssoReturn(intent: android.content.Intent?) {
@@ -122,13 +132,15 @@ fun PlatformTheme(content: @Composable () -> Unit) {
 private val TABS = listOf("media", "music", "files", "sync")
 
 @Composable
-private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
+private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "media"
     UpdateCheck(app)
     // Een snelkoppeling van het icoon (0.2.17): meteen naar muziek, offline of live tv
-    androidx.compose.runtime.LaunchedEffect(start) {
+    // en sinds 0.2.42 een film uit de widget "Verder kijken"
+    androidx.compose.runtime.LaunchedEffect(open) {
+        val start = open?.first
         when (start) {
             null -> {}
             "music" -> go(nav, start)
@@ -235,8 +247,13 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml), alleen deze drie. */
 private val SHORTCUTS = setOf("music", "media/offline", "live")
 
+private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
+
+/** Een pagina die een intent van buiten mag openen (puur, getest in PureTest): de drie snelkoppelingen, of een film (widget). */
+fun allowedRoute(route: String?): String? = route?.takeIf { it in SHORTCUTS || PLAY.matches(it) }
+
 private fun shortcutRoute(intent: android.content.Intent?): String? =
-    intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route")?.takeIf { it in SHORTCUTS }
+    allowedRoute(intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route"))
 
 private fun go(nav: NavHostController, tab: String) {
     nav.navigate(tab) {
