@@ -361,6 +361,50 @@ def test_streepjescode_als_png(context_as, user_factory):
     assert min(img.getpixel((x, img.height // 3)) for x in range(img.width)) == 0
 
 
+def test_kleurcontrast(context_as, user_factory):
+    """#777 op wit: 4,48 en dus geen AA voor gewone tekst, wel voor grote tekst; omwisselen
+    ruilt de kleuren."""
+    import re
+
+    user = user_factory(name="Tools Contrast")
+    page = context_as(user).new_page()
+    page.goto("/tools/contrast")
+    page.get_by_role("textbox", name="Tekstkleur").fill("#777777")
+    page.get_by_role("textbox", name="Achtergrond").fill("#ffffff")
+    expect(page.get_by_text(re.compile(r"Contrast 4[.,]48 : 1"))).to_be_visible()
+    rows = page.get_by_role("row")
+    expect(rows.filter(has_text="AA, gewone tekst (4,5)")).to_contain_text("voldoet niet")
+    expect(rows.filter(has_text="AA, grote tekst (3)")).to_contain_text("voldoet")
+    expect(rows.filter(has_text="AA, grote tekst (3)")).not_to_contain_text("niet")
+    page.get_by_role("button", name="Omwisselen").click()
+    expect(page.get_by_role("textbox", name="Tekstkleur")).to_have_value("#ffffff")
+    expect(page.get_by_role("textbox", name="Achtergrond")).to_have_value("#777777")
+    page.get_by_role("textbox", name="Tekstkleur").fill("geen kleur")
+    expect(page.get_by_text(re.compile(r"Contrast .* : 1"))).to_have_count(0)
+
+
+def test_qr_als_png(context_as, user_factory):
+    """De QR-code als PNG: vierkant, twee keer de maat van de SVG, met de zoekvakjes zwart."""
+    from PIL import Image
+
+    user = user_factory(name="Tools Qr")
+    page = context_as(user).new_page()
+    page.goto("/tools/qr")
+    page.get_by_role("textbox", name="Tekst of link").fill("https://example.org")
+    page.get_by_role("button", name="Maken", exact=True).click()
+    qr = page.get_by_role("img", name="QR-code")
+    expect(qr).to_be_visible()
+    svg_width = qr.evaluate("i => i.naturalWidth")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="PNG downloaden").click()
+    assert dl.value.suggested_filename == "qr.png"
+    img = Image.open(dl.value.path()).convert("L")
+    assert img.width == img.height == svg_width * 2
+    assert img.getpixel((1, 1)) == 255  # stille zone
+    dark = [img.getpixel((x, x)) for x in range(img.width // 8)]
+    assert min(dark) == 0 and max(dark) == 255
+
+
 def test_weglakken_zonder_muis(context_as, user_factory):
     """Een vak met getallen: links 50, boven 50, 40 breed, 40 hoog wordt zwart."""
     import pypdfium2 as pdfium
