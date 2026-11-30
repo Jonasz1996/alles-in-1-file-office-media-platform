@@ -170,7 +170,92 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
     return target, ext
 
 
+MAX_TAGS = 300
+
+
+def _value(v):
+    """Een EXIF-waarde als JSON: getallen, tekst (zonder nullen), lijsten; bytes als lengte."""
+    from PIL.TiffImagePlugin import IFDRational
+
+    if isinstance(v, IFDRational):
+        return None if v.denominator == 0 else round(float(v), 6)
+    if isinstance(v, bytes):
+        text = v.rstrip(b"\x00")
+        if text and all(32 <= c < 127 for c in text):
+            return text.decode()[:200]
+        return f"({len(v)} bytes)"
+    if isinstance(v, str):
+        return v.replace("\x00", "").strip()[:200]
+    if isinstance(v, int | float):
+        return v
+    if isinstance(v, tuple | list):
+        return [_value(x) for x in v[:20]]
+    return str(v)[:200]
+
+
+def _degrees(dms, ref) -> float | None:
+    try:
+        d, m, s = (float(x) for x in dms)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+    value = d + m / 60 + s / 3600
+    return round(-value if str(ref).upper() in ("S", "W") else value, 6)
+
+
+def info(source: Path, max_pixels: int = 100_000_000) -> dict:
+    """Wat er in een afbeelding staat, zonder de pixels te decoderen: formaat, maat en de EXIF
+    (ook de Exif- en GPS-IFD), met de plek als graden."""
+    Image = _pillow(max_pixels)
+    from PIL import ExifTags
+
+    try:
+        img = Image.open(source)
+        exif = img.getexif()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise Fail("convert_too_big") from None
+    except Exception:  # noqa: BLE001 - alles wat Pillow niet leest
+        raise Fail("convert_unreadable") from None
+    tags: dict[str, object] = {}
+    gps: dict[str, object] = {}
+    try:
+        groups = [(exif, ExifTags.TAGS), (exif.get_ifd(ExifTags.IFD.Exif), ExifTags.TAGS)]
+        for ifd, names in groups:
+            for k, v in ifd.items():
+                if len(tags) >= MAX_TAGS or k in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo):
+                    continue
+                if k in (0x927C, 0x02BC, 0x8773):  # MakerNote, XMP, ICC: groot en onleesbaar
+                    continue
+                tags[names.get(k, f"0x{k:04x}")] = _value(v)
+        raw_gps = exif.get_ifd(ExifTags.IFD.GPSInfo)
+        for k, v in raw_gps.items():
+            gps[ExifTags.GPSTAGS.get(k, f"0x{k:04x}")] = _value(v)
+    except Exception:  # noqa: BLE001 - een kapotte EXIF: dan zonder
+        pass
+    place = None
+    if "GPSLatitude" in gps and "GPSLongitude" in gps:
+        lat = _degrees(gps["GPSLatitude"], gps.get("GPSLatitudeRef", "N"))
+        lon = _degrees(gps["GPSLongitude"], gps.get("GPSLongitudeRef", "E"))
+        if lat is not None and lon is not None and abs(lat) <= 90 and abs(lon) <= 180:
+            place = {"lat": lat, "lon": lon}
+    return {
+        "format": img.format or "",
+        "width": img.width,
+        "height": img.height,
+        "mode": img.mode,
+        "frames": int(getattr(img, "n_frames", 1) or 1),
+        "icc": bool(img.info.get("icc_profile")),
+        "exif": tags,
+        "gps": gps,
+        "place": place,
+    }
+
+
 def run(request: dict) -> dict:
+    if request.get("op") == "info":
+        try:
+            return info(Path(request["source"]), int(request.get("max_pixels") or 100_000_000))
+        except Fail as e:
+            return {"error": e.code}
     try:
         path, ext = convert(
             Path(request["source"]),

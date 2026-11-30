@@ -83,3 +83,34 @@ async def test_route(client, admin):
     assert r.json()["id"] == node["id"] and r.json()["name"] == "foto.jpg"
     r = await client.get(f"/api/v1/files/{node['id']}/versions", headers=jonas)
     assert r.status_code == 200 and len(r.json()) >= 1
+
+
+async def test_foto_informatie(client, admin):
+    """Formaat, maat en EXIF met de plek in graden; geen afbeelding: convert_unreadable."""
+    from PIL import ExifTags
+
+    jonas, _ = admin
+    ex = Image.Exif()
+    ex[0x010F] = "Canon"
+    ex[ExifTags.IFD.GPSInfo] = {1: "S", 2: (33.0, 52.0, 4.0), 3: "E", 4: (151.0, 12.0, 36.0)}
+    ex.get_ifd(ExifTags.IFD.Exif)[0x9003] = "2026:11:30 10:00:00"
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 30), "red").save(buf, "JPEG", exif=ex)
+    r = await client.post(
+        "/api/v1/tools/convert/info",
+        files={"file": ("foto.jpg", buf.getvalue(), "image/jpeg")},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["format"], body["width"], body["height"]) == ("JPEG", 40, 30)
+    assert body["exif"]["Make"] == "Canon"
+    assert body["exif"]["DateTimeOriginal"] == "2026:11:30 10:00:00"
+    assert body["place"] == {"lat": -33.867778, "lon": 151.21}
+
+    r = await client.post(
+        "/api/v1/tools/convert/info",
+        files={"file": ("x.jpg", b"geen beeld", "image/jpeg")},
+        headers=jonas,
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "convert_unreadable"
