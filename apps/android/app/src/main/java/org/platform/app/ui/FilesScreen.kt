@@ -96,7 +96,7 @@ fun sortFiles(list: List<FileNode>, sort: String): List<FileNode> {
 }
 
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
-private enum class FileAction { Menu, Rename, Trash, Links, Move, Copy }
+private enum class FileAction { Menu, Rename, Trash, Links, Move, Copy, Versions }
 
 /**
  * De bestanden van het platform: mappen openen, een bestand downloaden, iets uploaden, en sinds
@@ -223,12 +223,20 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             TextButton(onClick = { action = FileAction.Move }) { Text(stringResource(R.string.files_move)) }
                         }
                         TextButton(onClick = { action = FileAction.Copy }) { Text(stringResource(R.string.files_copy)) }
+                        // Versies (0.2.57): eerdere inhoud terugzetten
+                        if (node.kind != "dir") {
+                            TextButton(onClick = { action = FileAction.Versions }) { Text(stringResource(R.string.files_versions)) }
+                        }
                         TextButton(onClick = { action = FileAction.Trash }) { Text(stringResource(R.string.files_trash)) }
                     }
                 },
                 confirmButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) } },
             )
             node != null && action == FileAction.Links -> LinksDialog(app, node) { close() }
+            node != null && action == FileAction.Versions -> VersionsDialog(app, node) {
+                close()
+                reload()
+            }
             node != null && action == FileAction.Move -> FolderPicker(app, R.string.files_move, node.id, { close() }) { to ->
                 act { app.api.send("PATCH", "/api/v1/files/${node.id}", MoveTo.serializer(), MoveTo(to), FileNode.serializer()) }
             }

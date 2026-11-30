@@ -15,6 +15,7 @@ from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetOut
 from app.routers.shares import ShareOut, SharedItem
 from app.search.types import SearchPage
+from app.routers.files import NodeOut, VersionOut
 
 out = sys.argv[1]
 U = lambda n: str(uuid.UUID(int=n))
@@ -271,6 +272,33 @@ data = {
             "offset": 0,
             "after": 4242,
             "ranked": True,
+        },
+    ),
+    # Eén regel van GET /trash (Android 0.2.51, prullenbak): met deleted_at
+    "trash_node": (
+        NodeOut,
+        {
+            "id": U(97),
+            "parent_id": U(2),
+            "name": "oud.txt",
+            "kind": "file",
+            "mime": "text/plain",
+            "size": 12,
+            "etag": "e97",
+            "created_at": "2026-11-30T12:00:00Z",
+            "modified_at": "2026-11-30T12:00:00Z",
+            "deleted_at": "2026-11-30T20:15:00Z",
+        },
+    ),
+    # Eén versie van GET /files/{id}/versions (Android 0.2.57)
+    "version": (
+        VersionOut,
+        {
+            "id": U(98),
+            "size": 2048,
+            "created_at": "2026-11-29T09:00:00Z",
+            "replaced_at": "2026-11-30T10:30:00Z",
+            "replaced_by": {"id": U(94), "display_name": "Ines"},
         },
     ),
 }

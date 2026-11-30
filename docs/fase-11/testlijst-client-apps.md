@@ -96,6 +96,7 @@ installeer het installatiebestand uit de release `clients`.
 | 86 | verplaatsen | Android 0.2.54 | verplaatsen en kopiëren |
 | 87 | openenmet | Android 0.2.55 | openen met een andere app |
 | 88 | miniaturen | Android 0.2.56 | miniaturen in Bestanden |
+| 89 | versies | Android 0.2.57 | versies, contract prullenbak en versies |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -444,3 +445,7 @@ Docs. (2) Kiezen: het document opent. (3) Een bestandstype waar geen app voor is
 **88. miniaturen.** (1) Bestanden → een map met foto's: links van elke foto een kleine afbeelding. (2)
 Een map met meer dan 200 foto's: ook bij het scrollen komen de miniaturen. (3) Een net geüploade foto
 toont eerst een icoon (de preview wordt nog gemaakt) en na opnieuw openen de miniatuur.
+
+**89. versies.** (1) Een tekstbestand twee keer aanpassen (op de website of via synchroniseren). (2) App →
+lang drukken op het bestand → "Versies": twee regels met datum, grootte en wie. (3) "Terugzetten" op
+de oudste: melding, het bestand heeft weer de oude inhoud, de vorige inhoud staat bij de versies.

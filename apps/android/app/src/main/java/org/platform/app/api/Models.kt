@@ -406,3 +406,13 @@ data class FileSearchPage(
 // PATCH /api/v1/files/{id} met parent_id (verplaatsen) en POST /files/{id}/copy (0.2.54)
 @Serializable
 data class MoveTo(val parent_id: String)
+
+// GET /api/v1/files/{id}/versions en POST …/versions/{vid}/restore (0.2.57)
+@Serializable
+data class VersionOut(
+    val id: String,
+    val size: Long,
+    val created_at: String,
+    val replaced_at: String,
+    val replaced_by: OwnerRef? = null,
+)

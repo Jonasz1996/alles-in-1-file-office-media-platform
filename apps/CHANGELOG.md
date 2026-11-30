@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.57** — Bestanden: lang drukken → *Versies*: eerdere inhoud van een bestand, met wanneer en door
+  wie; *Terugzetten* zet een oude versie terug (de huidige blijft als versie bewaard).
 - **0.2.56** — Bestanden: foto's tonen een miniatuur in de lijst in plaats van een icoon.
 - **0.2.55** — Een bestand dat de app zelf niet toont (docx, xlsx, zip, …) opent met een andere app
   op de telefoon (*Openen met*) in plaats van alleen naar Downloads te gaan.

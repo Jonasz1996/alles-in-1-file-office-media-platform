@@ -150,4 +150,14 @@ class ContractTest {
         assertEquals("de offerte", hit.snippet!!.joinToString("") { it.t })
         assertEquals("/api/v1/search?limit=30&q=offerte&after=4242", org.platform.app.ui.fileSearchPath("offerte", null, p))
     }
+
+    @Test
+    fun prullenbakEnVersies() {
+        val n = read("trash_node", org.platform.app.api.FileNode.serializer())
+        assertEquals("2026-11-30T20:15:00Z", n.deleted_at)
+        val v = read("version", org.platform.app.api.VersionOut.serializer())
+        assertEquals(2048L, v.size)
+        assertEquals("Ines", v.replaced_by!!.display_name)
+        assertTrue(org.platform.app.ui.versionLine(v).endsWith("2 kB · Ines"))
+    }
 }
