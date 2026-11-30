@@ -496,6 +496,8 @@ export default {
     same: "Zelfde als het origineel",
     quality: "Kwaliteit",
     targetKb: "Hooguit (KB, 0 = geen grens)",
+    borderSize: "Kader (% van de korte kant, 0 = geen)",
+    borderColor: "Kleur van het kader",
     maxSide: "Langste zijde (px, 0 = niet verkleinen)",
     maxSideHint: "Verkleinen gebeurt alleen als het beeld groter is; de verhouding blijft.",
     noRotate: "Niet",

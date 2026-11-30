@@ -11,6 +11,7 @@ opts (alles optioneel):
 - quality: 1..100 (jpg, webp, avif); max_side: px (verkleinen, nooit vergroten); percent: 1..100;
 - target_kb: hooguit zoveel KB (jpg, webp, avif): de kwaliteit zoekt zichzelf, zo nodig kleiner;
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
+- border: {size: 1..25 (% van de korte kant), color: #rrggbb} (een kader, na de tekst erop);
 - strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats).
 
 De richting uit EXIF wordt altijd toegepast (het beeld staat daarna recht, zonder EXIF-draaiing).
@@ -157,6 +158,30 @@ MARK_POSITIONS = (
 )
 
 
+def _border(img, border):
+    """Een effen kader: size 1 tot 25 (% van de korte kant), color #rrggbb."""
+    from PIL import ImageOps
+
+    if not isinstance(border, dict):
+        raise ValueError("kader")
+    size = float(border.get("size") or 0)
+    if not 0 < size <= 25:
+        raise ValueError("kader")
+    px = max(1, round(min(img.size) * size / 100))
+    rgb = _hex_color(border.get("color"), "#ffffff")
+    if img.mode in ("P", "1", "I", "F", "I;16"):
+        img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+    fill = (*rgb, 255) if img.mode in ("RGBA", "LA") else rgb
+    if img.mode == "L":
+        fill = round(0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2])
+    elif img.mode == "LA":
+        fill = (round(0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]), 255)
+    elif img.mode == "CMYK":
+        img = img.convert("RGB")
+        fill = rgb
+    return ImageOps.expand(img, border=px, fill=fill)
+
+
 def _mark(img, mark):
     """Een tekst op het beeld: wit met een donkere rand, zodat hij op elke achtergrond leesbaar
     is. size = hoogte van de letters in % van de korte zijde, opacity 5..100 %."""
@@ -273,6 +298,10 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
     # Tekst erop (watermerk), na alle bewerkingen
     if opts.get("mark"):
         img = _mark(img, opts["mark"])
+
+    # Een kader eromheen (in procent van de korte kant, zodat een reeks foto's gelijk oogt)
+    if opts.get("border"):
+        img = _border(img, opts["border"])
 
     # Metadata: de richting is al toegepast; GPS of alles weg naar keuze
     strip = opts.get("strip") or ""

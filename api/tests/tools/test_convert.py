@@ -410,3 +410,23 @@ def test_heic_in_favicon_en_collage(tmp_path):
     Image.new("RGB", (80, 80), "red").save(png)
     path, _ = work.collage([heic, png], tmp_path, {"layout": "row", "size": 80, "format": "png"})
     assert Image.open(path).size == (120 + 80, 80)
+
+
+def test_kader(tmp_path):
+    """Een kader van 10% van de korte kant, in de gekozen kleur; onzin is ValueError."""
+    src = tmp_path / "blauw.png"
+    Image.new("RGB", (200, 100), (0, 0, 255)).save(src)
+    path, _ = work.convert(
+        src, tmp_path, {"format": "png", "border": {"size": 10, "color": "#ff0000"}}
+    )
+    img = Image.open(path).convert("RGB")
+    assert img.size == (220, 120)
+    assert img.getpixel((2, 2)) == (255, 0, 0) and img.getpixel((110, 60)) == (0, 0, 255)
+    gray = tmp_path / "grijs.png"
+    Image.new("L", (50, 50), 0).save(gray)
+    (tmp_path / "g").mkdir()
+    path, _ = work.convert(gray, tmp_path / "g", {"border": {"size": 10, "color": "#ffffff"}})
+    assert Image.open(path).getpixel((0, 0)) == 255
+    for bad in ({"size": 0}, {"size": 30}, "rood", {"size": "x"}):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"border": bad})

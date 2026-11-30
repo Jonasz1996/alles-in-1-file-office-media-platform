@@ -405,3 +405,6 @@ nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.
 **Kleurcontrast** (Tools → Getallen, backlog-tools punt 70): tekstkleur op achtergrond, met de
 verhouding en het oordeel van WCAG 2.2 (AA en AAA, gewone en grote tekst, knoppen en randen). Het
 oordeel gebruikt het niet-afgeronde getal.
+
+**Kader** bij Afbeeldingen omzetten (backlog-tools punt 75): een effen rand in procent van de korte
+kant (zo oogt een reeks foto's van verschillende grootte gelijk), in een kleur naar keuze.

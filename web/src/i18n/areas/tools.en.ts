@@ -497,6 +497,8 @@ const en: Translation<typeof nl> = {
     same: "Same as the original",
     quality: "Quality",
     targetKb: "At most (KB, 0 = no limit)",
+    borderSize: "Border (% of the short side, 0 = none)",
+    borderColor: "Border colour",
     maxSide: "Longest side (px, 0 = do not shrink)",
     maxSideHint: "Images are only shrunk when they are larger; the aspect ratio stays.",
     noRotate: "No",

@@ -119,7 +119,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 |---|------|-------|----|-------|
 | 73 | Resultaten van de tools (PDF, SVG, zip, afbeelding) met `Content-Security-Policy: sandbox`, zoals downloads uit Bestanden | security | #?? | klaar: in `app/bodylimit.py` voor alles onder /api/v1/tools/ dat geen JSON is |
 | 74 | Docs-test: elke route onder /api/v1/tools staat in `docs/tools-api.md` | tests/docs | #?? | klaar: `tests/test_docs_tools_api.py` (uit de OpenAPI van de app) |
-| 75 | Foto's: rand of kader (kleur, dikte) | feature | | |
+| 75 | Foto's: rand of kader (kleur, dikte) | feature | #?? | klaar: `border {size %, color}` na de tekst erop, ook bij grijs en CMYK |
 | 76 | Foto's: rond bijsnijden voor een profielfoto (doorzichtige PNG) | feature | | |
 | 77 | GIF-animatie van meerdere afbeeldingen (snelheid, herhalen) | feature | | |
 | 78 | Streepjescode: vaste lijst van 50 teksten vergeleken met python-barcode (vastgelegd in een fixture) | tests | | |
