@@ -86,7 +86,8 @@ Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (al
 `even` en `oneven` (of `odd`). Leeg is alle pagina's.
 
 `merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
-`unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`, `ocr`,
+`unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`,
+`add_blank` (`spec`: na welke pagina's, leeg = na elke; `count` 1 tot 10), `ocr`,
 `extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
 bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200). De opties per bewerking staan bovenaan `app/pdftools/work.py`. `merge` met
 `interleave: true` (precies twee PDF's: voorkanten en achterkanten) voegt om en om samen;

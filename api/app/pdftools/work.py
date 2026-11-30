@@ -29,6 +29,8 @@ Bewerkingen (opts tussen haakjes):
 - nup (n 2 | 4, size): 2 of 4 pagina's per vel;
 - scale (size "a4" | "letter", landscape): elke pagina geschaald naar dat formaat;
 - blank (level %): (bijna) lege pagina's weg, bijv. de achterkanten van een scan;
+- add_blank (spec, count 1..10): na deze pagina's (leeg = na elke) zoveel lege pagina's, even
+  groot als de pagina ervoor;
 - ocr (layers): een onzichtbare tekstlaag over gescande pagina's, zodat je kunt zoeken en
   kopiëren; het beeld blijft zoals het was. De woorden komen van de mediaworker (de router);
 - extract_images: de afbeeldingen eruit (JPEG blijft JPEG);
@@ -250,6 +252,26 @@ def _interleave(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
             dest.import_pages(fronts, [i])
         if i < len(back_order):
             dest.import_pages(backs, [back_order[i]])
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
+def op_add_blank(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    src = _open(sources[0], opts.get("password"))
+    count = opts.get("count", 1)
+    if type(count) is not int or not 1 <= count <= 10:
+        raise ValueError("count")
+    after = set(parse_spec(opts.get("spec"), len(src)))
+    if len(src) + len(after) * count > MAX_PAGES:
+        raise Fail("pdf_too_many")
+    dest = _new()
+    for i in range(len(src)):
+        dest.import_pages(src, [i])
+        if i in after:
+            width, height = src[i].get_size()
+            for _ in range(count):
+                dest.new_page(width, height)
     target = out / "out.pdf"
     _save(dest, target)
     return [(target, "")]
@@ -1007,6 +1029,7 @@ OPS = {
     "nup": op_nup,
     "scale": op_scale,
     "blank": op_blank,
+    "add_blank": op_add_blank,
     "ocr": op_ocr,
     "extract_images": op_extract_images,
     "add_image": op_add_image,

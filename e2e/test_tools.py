@@ -62,7 +62,6 @@ def test_favoriet_bovenaan(context_as, user_factory):
     expect(page.get_by_role("region", name="Recent gebruikt").get_by_role("link")).to_have_count(1)
 
 
-
 def test_zoeken_in_beide_talen(context_as, user_factory):
     """In het Nederlands vindt een Engels woord uit de omschrijving ("stacked") de collage."""
     user = user_factory(name="Tools Zoektaal")
@@ -70,6 +69,7 @@ def test_zoeken_in_beide_talen(context_as, user_factory):
     page.goto("/tools")
     page.get_by_role("searchbox").fill("stacked")
     expect(page.get_by_role("link", name=re.compile("^Collage"))).to_be_visible()
+
 
 def test_handtekening_zetten(context_as, user_factory, tmp_path):
     """Tekenen met de muis en downloaden: de PDF heeft er een afbeelding bij."""
@@ -640,6 +640,23 @@ def test_dubbelzijdig_samenvoegen(context_as, user_factory):
         page.get_by_role("button", name="Downloaden", exact=True).click()
     out = pdfium.PdfDocument(dl.value.path())
     assert [round(out[i].get_width()) for i in range(len(out))] == [101, 201, 102, 202]
+
+
+def test_lege_paginas_invoegen(context_as, user_factory):
+    """Na pagina 2 twee lege pagina's: vijf pagina's in de download."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Leeg")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-add_blank")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": _pdf(3, 300)}
+    )
+    page.get_by_role("textbox", name="Na welke pagina’s").fill("2")
+    page.get_by_label("Hoeveel lege pagina’s").fill("2")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    assert len(pdfium.PdfDocument(dl.value.path())) == 5
 
 
 def _pdf(pages: int, width: int) -> bytes:

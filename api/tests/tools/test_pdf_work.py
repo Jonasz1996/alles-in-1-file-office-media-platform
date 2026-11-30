@@ -505,3 +505,22 @@ def test_dubbelzijdig_samenvoegen(tmp_path):
             "error": "invalid_input"
         }
     assert run("merge", [fronts], tmp_path, interleave=True) == {"error": "invalid_input"}
+
+
+def test_lege_paginas_invoegen(tmp_path):
+    """Na pagina 1 en 3 een lege pagina, even groot als die ervoor; leeg bereik = na elke."""
+    src = _widths_pdf(tmp_path / "drie.pdf", [101, 102, 103])
+    assert _widths(run("add_blank", [src], tmp_path, spec="1,3")) == [101, 101, 102, 103, 103]
+    assert _widths(run("add_blank", [src], tmp_path, count=2, spec="2")) == [
+        101,
+        102,
+        102,
+        102,
+        103,
+    ]
+    assert len(_widths(run("add_blank", [src], tmp_path))) == 6
+    doc = pdfium.PdfDocument(run("add_blank", [src], tmp_path, spec="1")["files"][0]["path"])
+    assert doc[1].get_textpage().get_text_range() == ""
+    doc.close()
+    for bad in ({"count": 0}, {"count": 11}, {"count": "2"}, {"count": True}):
+        assert run("add_blank", [src], tmp_path, **bad) == {"error": "invalid_input"}

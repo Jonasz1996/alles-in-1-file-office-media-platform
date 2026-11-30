@@ -34,6 +34,7 @@ export type PdfOp =
   | "nup"
   | "scale"
   | "blank"
+  | "add_blank"
   | "ocr"
   | "extract_images"
   | "add_image"
@@ -63,6 +64,7 @@ export const PDF_OPS: readonly PdfOp[] = [
   "nup",
   "scale",
   "blank",
+  "add_blank",
   "extract_images",
   "add_image",
   "sign",
@@ -137,6 +139,8 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
       return { op, opts: { size: o.paper === "letter" ? "letter" : "a4", landscape: o.orient === "auto" ? undefined : o.orient === "landscape" } };
     case "blank":
       return { op, opts: { level: o.level } };
+    case "add_blank":
+      return { op, opts: { spec: o.spec, count: o.count } };
     case "ocr":
       return { op, opts: { spec: o.spec } };
     case "extract_images":
@@ -190,6 +194,8 @@ interface Opts {
   /** Samenvoegen: dubbelzijdig gescand, om en om (achterkanten eventueel omgekeerd) */
   interleave: boolean;
   reverseBacks: boolean;
+  /** Lege pagina's invoegen: zoveel na elke gekozen pagina */
+  count: number;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -225,6 +231,7 @@ function defaults(op: PdfOp): Opts {
     order: null,
     interleave: false,
     reverseBacks: true,
+    count: 1,
   };
 }
 
@@ -547,6 +554,15 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           </Row>
         )}
         {op === "scale" && <p className="muted">{t("tools.pdf.scaleNote")}</p>}
+        {op === "add_blank" && (
+          <>
+            <Row>
+              <TextBox label={t("tools.pdf.blankAfter")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.blankAfterAll")} />
+              <NumberInput label={t("tools.pdf.blankCount")} value={o.count} min={1} max={10} onChange={(v) => set({ count: v })} />
+            </Row>
+            <p className="muted">{t("tools.pdf.blankAddHint")}</p>
+          </>
+        )}
         {op === "blank" && (
           <>
             <Row>
@@ -888,6 +904,7 @@ export const PdfCrop = () => <PdfTool op="crop" />;
 export const PdfNup = () => <PdfTool op="nup" />;
 export const PdfScale = () => <PdfTool op="scale" />;
 export const PdfBlank = () => <PdfTool op="blank" />;
+export const PdfAddBlank = () => <PdfTool op="add_blank" />;
 export const PdfOcr = () => <PdfTool op="ocr" />;
 export const PdfExtractImages = () => <PdfTool op="extract_images" />;
 export const PdfAddImage = () => <PdfTool op="add_image" />;

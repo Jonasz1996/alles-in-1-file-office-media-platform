@@ -61,6 +61,7 @@ PDF_CASES = {
     "nup": ["n", "size"],
     "redact": ["find", "boxes", "dpi"],
     "pages": ["spec", "password"],
+    "add_blank": ["spec", "count"],
     "merge": ["interleave", "reverse", "password"],
     "thumbs": ["height", "password"],
 }
