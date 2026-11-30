@@ -63,7 +63,9 @@ export const LIMITS = {
   // eerste lading op 101,00 KB staan; alles daarvan laadt al lazy, wat overblijft zijn de routes,
   // lader-items en een paar teksten in de schil
   initialJs: 102 * KB,
-  filesRoute: 46 * KB,
+  // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
+  // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
+  filesRoute: 47 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
