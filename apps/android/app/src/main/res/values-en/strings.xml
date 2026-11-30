@@ -78,6 +78,10 @@
     <string name="subs_large">Large</string>
     <string name="subs_huge">Huge</string>
     <string name="subs_box">On a dark background</string>
+    <string name="quality_title">Quality</string>
+    <string name="quality_auto">Automatic</string>
+    <string name="quality_source">Original</string>
+    <string name="quality_mobile">At most 720p on mobile data</string>
     <string name="tracks_pending">still preparing</string>
     <string name="tracks_failed">failed</string>
     <string name="close">Close</string>

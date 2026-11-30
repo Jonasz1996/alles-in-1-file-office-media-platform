@@ -35,6 +35,7 @@ installeer het installatiebestand uit de release `clients`.
 | 26 | runbook2 | — | runbook uitgebreid |
 | 27 | uitloggen | Android 0.2.19 | uitloggen ruimt op |
 | 28 | testlijst | — | dit bestand |
+| 29 | kwaliteit | Android 0.2.20 | kwaliteit kiezen, 720p op mobiele data |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -126,3 +127,8 @@ back-up, volgende aflevering, autostart.
 melding verdwijnt. (4) Inloggen met een ander account: geen posters van het vorige.
 
 **28. testlijst.** Dit bestand.
+
+**29. kwaliteit.** (1) Film openen (een die getranscodeerd kan worden), knop rechtsboven:
+Kwaliteit met Automatisch, Origineel en lager. (2) 480p kiezen: de film gaat verder op dezelfde
+plek, scherpte lager. (3) Wifi uit, mobiele data: een nieuwe film start in 720p. (4) Vinkje
+"Op mobiele data hooguit 720p" uit: weer automatisch.

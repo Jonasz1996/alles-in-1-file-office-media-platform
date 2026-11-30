@@ -67,6 +67,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.AudioTrack
@@ -101,6 +103,11 @@ class PlayerPrefs(context: Context) {
         get() = prefs.getFloat("sub_size", 1f)
         set(v) = prefs.edit().putFloat("sub_size", v).apply()
 
+    /** Op mobiele data (een netwerk met een limiet) hooguit 720p, tenzij je zelf iets kiest (0.2.20). */
+    var mobileLimit: Boolean
+        get() = prefs.getBoolean("mobile_limit", true)
+        set(v) = prefs.edit().putBoolean("mobile_limit", v).apply()
+
     /** Ondertitels op een donker vlak (beter leesbaar op lichte beelden) in plaats van met een rand. */
     var subBox: Boolean
         get() = prefs.getBoolean("sub_box", false)
@@ -126,6 +133,13 @@ fun styleSubtitles(view: PlayerView, size: Float, box: Boolean) {
         ),
     )
 }
+
+/** De kwaliteit als je niets kiest: 720 op een netwerk met een limiet (als dat aan staat), anders null (auto). */
+fun defaultQuality(metered: Boolean, mobileLimit: Boolean): JsonPrimitive? =
+    if (metered && mobileLimit) JsonPrimitive(720) else null
+
+/** De naam van een hoogte ("720p"), of null voor "auto" en "source" (die komen uit de strings). */
+fun qualityName(q: JsonPrimitive): String? = q.intOrNull?.let { "${it}p" }
 
 /** Seconden aftellen voor de volgende aflevering start. */
 const val NEXT_SECONDS = 10
@@ -195,6 +209,9 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     var audio by remember { mutableStateOf<Int?>(null) }
     var burned by remember { mutableStateOf<String?>(null) }
     var textId by remember { mutableStateOf<String?>(null) }
+    // Gekozen kwaliteit (0.2.20); null: auto, of 720 op mobiele data
+    var quality by remember { mutableStateOf<JsonPrimitive?>(null) }
+    var mobileLimit by remember { mutableStateOf(prefs.mobileLimit) }
     val player = remember { ExoPlayer.Builder(context).build() }
     val seq = remember { java.util.concurrent.atomic.AtomicLong(0) }
     // Chromecast: null zonder Google Play-services
@@ -289,7 +306,13 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     suspend fun startLocal(startMs: Long?, replace: String?) {
         val out = app.api.send(
             "POST", "/api/v1/media/$node/play", PlayIn.serializer(),
-            PlayIn(audio = audio, subtitle = burned, start_ms = startMs ?: 0, replace = replace),
+            PlayIn(
+                audio = audio,
+                subtitle = burned,
+                start_ms = startMs ?: 0,
+                replace = replace,
+                quality = quality ?: defaultQuality(metered(context), mobileLimit),
+            ),
             PlayOut.serializer(),
         )!!
         // Losse ondertitels als WebVTT (subs/{id}.vtt); alleen wat klaar is (pending geeft 202)
@@ -611,6 +634,18 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
             audio = audio ?: p.tracks.audio.firstOrNull { it.default }?.index,
             subtitle = burned ?: textId,
             onClose = { showTracks = false },
+            qualities = if (casting) emptyList() else p.quality?.options.orEmpty(),
+            currentQuality = p.quality?.current,
+            mobileLimit = mobileLimit,
+            onQuality = { q ->
+                showTracks = false
+                quality = q
+                scope.launch { runCatching { startLocal(player.currentPosition, play?.sid) }.onFailure { error = it } }
+            },
+            onMobileLimit = { on ->
+                mobileLimit = on
+                prefs.mobileLimit = on
+            },
             subSize = subSize,
             subBox = subBox,
             onStyle = { f, b ->
@@ -671,6 +706,11 @@ private fun TracksDialog(
     onClose: () -> Unit,
     onAudio: (AudioTrack) -> Unit,
     onSubtitle: (SubtitleTrack?) -> Unit,
+    qualities: List<JsonPrimitive> = emptyList(),
+    currentQuality: JsonPrimitive? = null,
+    mobileLimit: Boolean = true,
+    onQuality: (JsonPrimitive) -> Unit = {},
+    onMobileLimit: (Boolean) -> Unit = {},
     subSize: Float = 1f,
     subBox: Boolean = false,
     onStyle: ((Float, Boolean) -> Unit)? = null,
@@ -708,6 +748,27 @@ private fun TracksDialog(
                         modifier = if (t.state == "failed") Modifier else Modifier.clickable { onSubtitle(t) },
                     )
                 }
+                if (qualities.size > 1) {
+                    item { HorizontalDivider() }
+                    item {
+                        // Kwaliteit (0.2.20): auto, origineel of lager (de server zegt wat kan)
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            Text(stringResource(R.string.quality_title), style = MaterialTheme.typography.titleSmall)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(qualities, key = { it.content }) { q ->
+                                    val name = qualityName(q) ?: stringResource(
+                                        if (q.content == "source") R.string.quality_source else R.string.quality_auto,
+                                    )
+                                    FilterChip(selected = q == currentQuality, onClick = { onQuality(q) }, label = { Text(name) })
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = mobileLimit, onCheckedChange = onMobileLimit)
+                                Text(stringResource(R.string.quality_mobile))
+                            }
+                        }
+                    }
+                }
                 if (onStyle != null) {
                     item {
                         // De stijl van de ondertitels (0.2.9): grootte en een donker vlak
@@ -729,4 +790,10 @@ private fun TracksDialog(
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
     )
+}
+
+/** Een netwerk met een limiet (mobiele data, hotspot): dan liever een lagere kwaliteit. */
+fun metered(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
+    return cm.isActiveNetworkMetered
 }

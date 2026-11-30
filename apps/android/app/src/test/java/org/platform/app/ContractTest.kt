@@ -11,6 +11,7 @@ import org.platform.app.api.MediaHome
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ShowDetail
 import org.platform.app.media.nextEpisode
+import org.platform.app.media.qualityName
 
 /**
  * Het contract met de server (0.2.18). De JSON in src/test/resources/api komt van de modellen
@@ -55,6 +56,9 @@ class ContractTest {
         assertEquals("burn", out.tracks.subtitles[1].state)
         assertEquals(1, out.tracks.audio.single().index)
         assertTrue(out.started_at.startsWith("2026-11-30"))
+        // Kwaliteit: woorden en getallen door elkaar ("auto", 1080)
+        assertEquals("auto", out.quality?.current?.content)
+        assertEquals("1080p", qualityName(out.quality!!.options[1]))
     }
 
     @Test

@@ -80,6 +80,10 @@
     <string name="subs_large">Groot</string>
     <string name="subs_huge">Heel groot</string>
     <string name="subs_box">Op een donker vlak</string>
+    <string name="quality_title">Kwaliteit</string>
+    <string name="quality_auto">Automatisch</string>
+    <string name="quality_source">Origineel</string>
+    <string name="quality_mobile">Op mobiele data hooguit 720p</string>
     <string name="tracks_pending">nog bezig</string>
     <string name="tracks_failed">mislukt</string>
     <string name="close">Sluiten</string>

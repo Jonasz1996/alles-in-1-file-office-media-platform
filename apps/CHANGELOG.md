@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.20** — Kwaliteit kiezen in de speler (automatisch, origineel, 1080p, 720p, 480p, wat
+  de server voor die film toestaat). Op mobiele data standaard hooguit 720p (uit te zetten).
 - **0.2.19** — Uitloggen ruimt op: de muziek stopt, de slaaptimer gaat uit en de posters gaan
   uit de cache.
 - **0.2.18** — Geen zichtbare wijziging: contracttests met de server (dezelfde JSON getest in

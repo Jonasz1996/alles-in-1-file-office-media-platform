@@ -4,6 +4,7 @@ package org.platform.app.api
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
 
 // De vormen van de API van het platform (api/app/routers en api/app/media/types.py). Alleen de
 // velden die de app gebruikt; onbekende velden slaat de JSON-lezer over.
@@ -144,7 +145,13 @@ data class PlayIn(
     val start_ms: Long = 0,
     /** De sid van de sessie die nu dichtgaat (ander audiospoor of ingebrande ondertitel). */
     val replace: String? = null,
+    /** "auto", "source" of een hoogte (1080, 720, 480); null: wat de server kiest (0.2.20). */
+    val quality: JsonPrimitive? = null,
 )
+
+/** De kwaliteit van een sessie: de huidige en wat je kunt kiezen ("auto", "source", 1080, …). */
+@Serializable
+data class QualityInfo(val current: JsonPrimitive, val options: List<JsonPrimitive> = emptyList())
 
 @Serializable
 data class PlayUrls(val file: String? = null, val map: String? = null, val master: String? = null, val audio: String? = null)
@@ -183,6 +190,7 @@ data class PlayOut(
     val intro_ms: List<Long>? = null,
     val credits_ms: Long? = null,
     val tracks: PlayTracks = PlayTracks(),
+    val quality: QualityInfo? = null,
     val started_at: String,
 )
 

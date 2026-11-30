@@ -13,6 +13,7 @@ import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
+import org.platform.app.media.defaultQuality
 import org.platform.app.media.doubleTapTarget
 import org.platform.app.media.nextEpisode
 import org.platform.app.media.retryDelayMs
@@ -172,5 +173,12 @@ class PureTest {
         assertEquals(15, sleepMinutesLeft(15 * 60_000L, 0))
         assertEquals(1, sleepMinutesLeft(10_000L, 0))
         assertEquals(0, sleepMinutesLeft(5, 10))
+    }
+
+    @Test
+    fun kwaliteitOpMobieleData() {
+        assertEquals(720, defaultQuality(metered = true, mobileLimit = true)?.content?.toInt())
+        assertNull(defaultQuality(metered = true, mobileLimit = false))
+        assertNull(defaultQuality(metered = false, mobileLimit = true))
     }
 }
