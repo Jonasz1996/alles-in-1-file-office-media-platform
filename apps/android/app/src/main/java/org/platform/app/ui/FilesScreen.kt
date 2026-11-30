@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -34,7 +34,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +64,9 @@ import org.platform.app.api.NewFolder
 import org.platform.app.api.Rename
 import org.platform.app.sync.Remote
 
+/** Zoveel bestanden per keer (0.2.38). */
+const val FILES_PAGE = 200
+
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
 private enum class FileAction { Menu, Rename, Trash }
 
@@ -75,7 +80,28 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val path = if (folderId == null) "/api/v1/files/root" else "/api/v1/files/$folderId/children"
-    Loaded(folderId, { app.api.get(path, Listing.serializer()) }) { listing, reload ->
+    // In pagina's (0.2.38): een map met duizenden bestanden opent meteen, de rest komt bij het scrollen
+    Loaded(folderId, { app.api.get("$path?limit=$FILES_PAGE", Listing.serializer()) }) { listing, reload ->
+        val more = remember(listing) { mutableStateListOf<FileNode>() }
+        var next by remember(listing) { mutableStateOf(listing.next) }
+        var loadingMore by remember(listing) { mutableStateOf(false) }
+        val children = listing.children + more
+        fun loadMore() {
+            val cursor = next ?: return
+            if (loadingMore) return
+            loadingMore = true
+            scope.launch {
+                try {
+                    val page = app.api.get("$path?limit=$FILES_PAGE&after=${Api.q(cursor)}", Listing.serializer())
+                    more.addAll(page.children)
+                    next = page.next
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
+                } finally {
+                    loadingMore = false
+                }
+            }
+        }
         val uploaded = stringResource(R.string.uploaded)
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
@@ -167,10 +193,11 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                         }
                     }
                 }
-                if (listing.children.isEmpty()) {
+                if (children.isEmpty()) {
                     item { Text(stringResource(R.string.empty_folder), modifier = Modifier.padding(16.dp)) }
                 }
-                items(listing.children, key = { it.id }) { n ->
+                itemsIndexed(children, key = { _, n -> n.id }) { i, n ->
+                    if (i >= children.size - 30 && next != null) LaunchedEffect(children.size) { loadMore() }
                     ListItem(
                         leadingContent = {
                             Icon(

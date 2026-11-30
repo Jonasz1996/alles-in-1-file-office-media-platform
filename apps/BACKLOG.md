@@ -8,30 +8,27 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 Zesde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: grote mappen in pagina's** (perf). Bestanden haalt nu een hele map in één keer
-   (`/children` zonder limit); een map met duizenden foto's is traag. In pagina's van 200
-   (`limit`/`after`), de volgende bij het scrollen.
-2. **Android: pdf en tekst bekijken** (feature). Een pdf of .txt in Bestanden opent in de app
+1. **Android: pdf en tekst bekijken** (feature). Een pdf of .txt in Bestanden opent in de app
    (PdfRenderer van Android, tekst in een scrollvak) in plaats van te downloaden.
-3. **Android: uploads met voortgang** (UX). Een lijst met wat nog naar het platform gaat (delen,
+2. **Android: uploads met voortgang** (UX). Een lijst met wat nog naar het platform gaat (delen,
    uploaden), met procent en stoppen, zoals de offline-pagina.
-4. **Android: muziek in de auto** (feature). Android Auto bladert in albums (MediaLibraryService
+3. **Android: muziek in de auto** (feature). Android Auto bladert in albums (MediaLibraryService
    met een boom: bibliotheken → albums → nummers).
-5. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
+4. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
    films uit "Verder kijken".
-6. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
+5. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
    pincode van het toestel bij het openen (BiometricPrompt), en geen inhoud in "Recente apps".
-7. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
+6. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
    map op het platform synchroniseren.
-8. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
+7. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
    instellingen, voor trage verbindingen.
-9. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
+8. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
    teksten van het systeemvak.
-10. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
+9. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
     (installeren, inloggen, offline), los van het runbook voor de beheerder.
-11. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
+10. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
     zijn, welke versie en wanneer ze opgehaald zijn, per node.
-12. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+11. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
@@ -95,3 +92,4 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - webOS 1.0.1: melding bij een nieuwere tv-app, `/apps/versions` geeft ook webos (branch `claude/project-thread-krh9f8-webosupdate`)
 - ClusterForge: `/apps` na een failover, manifest per bestand en atomair (branch `claude/project-thread-krh9f8-appscluster`)
 - Testlijst: tabel volledig en testrondes A–I (branch `claude/project-thread-krh9f8-testlijst2`)
+- Android 0.2.38: grote mappen in pagina's van 200 (branch `claude/project-thread-krh9f8-paginas`)

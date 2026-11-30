@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.38** — Bestanden: een grote map opent meteen; de bestanden komen per 200 bij het
+  scrollen.
 - **0.2.37** — Zoeken over alles: het vergrootglas op de start zoekt in alle bibliotheken
   tegelijk (films, series, video's en muziek), met een rij per bibliotheek.
 - **0.2.36** — Muziek offline: knop "Offline" op een album; de nummers spelen daarna van het

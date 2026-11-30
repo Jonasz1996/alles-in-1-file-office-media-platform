@@ -64,6 +64,7 @@ installeer het installatiebestand uit de release `clients`.
 | 54 | contract3 | — | contracttests profielen en ondertitel-vertraging |
 | 55 | webosupdate | webOS 1.0.1 | melding bij een nieuwere tv-app (+ server `/apps/versions`) |
 | 56 | appscluster | server | `/apps` na een failover |
+| 57 | paginas | Android 0.2.38 | grote mappen in pagina's |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -283,3 +284,6 @@ melding.
 
 **56. appscluster.** (Cluster.) (1) `/apps` → **Nu ophalen** en tijdens het ophalen een failover: op de
 nieuwe node toont `/apps` wat al binnen was. (2) Nog eens **Nu ophalen**: de rest komt erbij.
+
+**57. paginas.** (1) Bestanden → een map met meer dan 200 bestanden (bv. Camera-uploads): ze opent
+meteen. (2) Naar beneden scrollen: de lijst loopt door tot het laatste bestand, zonder dubbele.
