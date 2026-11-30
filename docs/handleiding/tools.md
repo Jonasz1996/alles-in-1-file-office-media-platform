@@ -56,6 +56,11 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Weglakken:** typ woorden die weg moeten, of sleep een vak over het voorbeeld van de pagina.
   Zonder muis vul je links, boven, breedte en hoogte in en klik je **Vak toevoegen**.
 - **Collage:** in de lijst zet je de afbeeldingen met de pijltjes in de goede volgorde.
+- **Eigen voorinstelling:** bij Afbeeldingen omzetten klik je **Huidige instellingen bewaren als
+  voorinstelling**, geef je een naam en klik je **Bewaren**. De naam staat dan bij de snelkeuzes
+  bovenaan (in deze browser; met het kruisje haal je hem weg).
+- **PDF splitsen per bladwijzer:** kies bij Splitsen **Per bladwijzer**; elk deel krijgt de titel
+  van zijn bladwijzer in de naam.
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
 

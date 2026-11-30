@@ -72,6 +72,27 @@ def test_elke_tool_heeft_een_kop_en_labels(context_as, user_factory):
     assert not problems, problems
 
 
+def test_eigen_voorinstelling(context_as, user_factory):
+    """Afbeeldingen omzetten: de huidige instellingen bewaren onder een naam; na herladen zet
+    die knop ze terug, en het kruisje haalt hem weg (backlog-tools punt 96)."""
+    user = user_factory(name="Tools Voorinstelling")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    sepia = page.get_by_label("Sepia (oude foto)")
+    sepia.check()
+    page.get_by_text("Huidige instellingen bewaren als voorinstelling").click()
+    page.get_by_label("Naam", exact=True).fill("Oud")
+    page.get_by_role("button", name="Bewaren", exact=True).click()
+    page.reload()
+    expect(sepia).not_to_be_checked()
+    page.get_by_role("button", name="Oud", exact=True).click()
+    expect(sepia).to_be_checked()
+    page.get_by_role("button", name="Oud weghalen uit de voorinstellingen").click()
+    expect(page.get_by_role("button", name="Oud", exact=True)).to_have_count(0)
+    page.reload()
+    expect(page.get_by_role("button", name="Oud", exact=True)).to_have_count(0)
+
+
 def test_favoriet_bovenaan(context_as, user_factory):
     user = user_factory(name="Tools Ster")
     page = context_as(user).new_page()

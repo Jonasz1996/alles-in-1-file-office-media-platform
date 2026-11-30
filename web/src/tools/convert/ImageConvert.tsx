@@ -8,9 +8,10 @@ import { errorText, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
 import { Thumb, usePreviews } from "../../Thumb";
-import { Button } from "../../ui/Button";
+import { Button, IconButton } from "../../ui/Button";
 import { Check, downloadBlob, FileButton, FilePicker, LocalThumb, NumberInput, Pick, Row, TextBox } from "../parts";
 import { type Crop, CropBox, FULL } from "./CropBox";
+import { loadPresets, type Preset, presetName, storePresets, withoutPreset, withPreset } from "./presets";
 
 type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
 type Strip = "" | "gps" | "all";
@@ -58,6 +59,15 @@ interface Opts {
 }
 
 const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+
+/** Eigen voorinstellingen: wat afwijkt van START, zonder het bijsnijvak (dat hoort bij één foto). */
+export function presetOpts(o: Opts): Partial<Opts> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (k !== "crop" && v !== (START as unknown as Record<string, unknown>)[k]) out[k] = v;
+  }
+  return out as Partial<Opts>;
+}
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
@@ -124,6 +134,12 @@ export function ImageConvert(): JSX.Element {
   const [mode, setMode] = useState<Mode>("copy");
   const [running, setRunning] = useState(false);
   const set = (p: Partial<Opts>) => setO({ ...o, ...p });
+  const [mine, setMine] = useState<Preset<Opts>[]>(() => loadPresets(START, ["crop"]));
+  const [newName, setNewName] = useState("");
+  function keepMine(next: Preset<Opts>[]): void {
+    setMine(next);
+    storePresets(next);
+  }
   const [preview, setPreview] = useState<string | null>(null);
   const only = items.length === 1 ? items[0] : null;
 
@@ -213,7 +229,31 @@ export function ImageConvert(): JSX.Element {
             {t(`tools.convert.preset.${p.key}` as MessageKey)}
           </button>
         ))}
+        {mine.map((p) => (
+          <span key={p.name} className="tools-chip-own">
+            <button type="button" className="tools-chip" onClick={() => setO({ ...START, crop: o.crop, ...p.opts })}>
+              {p.name}
+            </button>
+            <IconButton icon="close" label={t("tools.convert.presetRemove", { name: p.name })} onClick={() => keepMine(withoutPreset(mine, p.name))} />
+          </span>
+        ))}
       </div>
+      <details className="tools-preset-save">
+        <summary>{t("tools.convert.presetSave")}</summary>
+        <Row>
+          <TextBox label={t("tools.convert.presetName")} value={newName} onChange={setNewName} rows={1} mono={false} />
+          <Button
+            disabled={!presetName(newName)}
+            onClick={() => {
+              keepMine(withPreset(mine, newName, presetOpts(o)));
+              setNewName("");
+            }}
+          >
+            {t("tools.convert.presetSaveButton")}
+          </Button>
+        </Row>
+        <p className="muted">{t("tools.convert.presetHint")}</p>
+      </details>
 
       <section className="tools-pdf-sources" aria-labelledby="conv-src">
         <h3 id="conv-src">{t("tools.pdf.sourcesMany")}</h3>

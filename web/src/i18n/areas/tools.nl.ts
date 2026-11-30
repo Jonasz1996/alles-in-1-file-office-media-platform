@@ -512,6 +512,11 @@ export default {
   },
   convert: {
     presets: "Snelkeuzes",
+    presetSave: "Huidige instellingen bewaren als voorinstelling",
+    presetName: "Naam",
+    presetSaveButton: "Bewaren",
+    presetRemove: "{name} weghalen uit de voorinstellingen",
+    presetHint: "Bewaard in deze browser. Dezelfde naam vervangt de oude; hooguit 12.",
     preset: {
       gray: "Zwart-wit",
       heic: "HEIC naar JPG",

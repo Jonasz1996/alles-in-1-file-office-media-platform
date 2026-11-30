@@ -513,6 +513,11 @@ const en: Translation<typeof nl> = {
   },
   convert: {
     presets: "Quick choices",
+    presetSave: "Save the current settings as a preset",
+    presetName: "Name",
+    presetSaveButton: "Save",
+    presetRemove: "Remove {name} from the presets",
+    presetHint: "Kept in this browser. The same name replaces the old one; at most 12.",
     preset: {
       gray: "Black and white",
       heic: "HEIC to JPG",
