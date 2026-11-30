@@ -217,3 +217,99 @@ def test_agenda_delen(browsers, user_factory) -> None:
     other.get_by_role("button", name="Verlaten", exact=True).click()
     toast(other, "Persoonlijk staat niet meer bij jou")
     expect(other.get_by_text("Met jou gedeeld")).to_be_hidden()
+
+
+class _Feed:
+    """Een nep-iCal-server in het eigen netwerk (BACKLOG punt 42): de tekst staat in `tekst`."""
+
+    def __init__(self) -> None:
+        import http.server
+        import ipaddress
+        import socket
+        import threading
+
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("10.255.255.255", 1))
+            self.host = probe.getsockname()[0]
+        finally:
+            probe.close()
+        ip = ipaddress.ip_address(self.host)
+        if ip.is_loopback or ip.is_global:
+            pytest.skip(f"geen adres in het eigen netwerk ({self.host})")
+        feed = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                body = feed.tekst.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/calendar; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_args) -> None:
+                pass
+
+        self.tekst = ""
+        self.httpd = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Handler)
+        self.url = f"http://{self.host}:{self.httpd.server_port}/feestdagen.ics"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def zet(self, *events: tuple[str, str, str]) -> None:
+        body = "".join(
+            f"BEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART;VALUE=DATE:{day}\r\nSUMMARY:{title}\r\n"
+            "END:VEVENT\r\n"
+            for uid, day, title in events
+        )
+        self.tekst = (
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e2e//NL\r\nX-WR-CALNAME:Feestdagen\r\n"
+            f"{body}END:VCALENDAR\r\n"
+        )
+
+
+def test_abonneren_verversen_opzeggen(browsers, admin: Account, user_factory) -> None:
+    """Agenda-abonnementen (punt 34, e2e punt 42): de beheerder abonneert op een adres in het
+    eigen netwerk, ververst en zegt op; een gewone gebruiker mag dat adres niet, en de beheerder
+    ziet het abonnement onder Beveiliging (punt 40)."""
+    feed = _Feed()
+    try:
+        feed.zet(("kerst", "20261225", "Kerstmis"), ("nj", "20270101", "Nieuwjaar"))
+        page = browsers.context_as(admin).new_page()
+        page.goto("/agenda")
+        page.get_by_role("tab", name="Verbinden", exact=True).click()
+        page.get_by_label("Adres van de agenda").fill(feed.url)
+        page.get_by_role("button", name="Abonneren", exact=True).click()
+        toast(page, "Geabonneerd op Feestdagen (2 items)")
+        rij = (
+            page.get_by_role("listitem")
+            .filter(has_text="Feestdagen")
+            .filter(has=page.get_by_role("button", name="Opzeggen", exact=True))
+        )
+        expect(rij).to_contain_text("2")
+
+        feed.zet(("kerst", "20261225", "Kerstmis"), ("nj", "20270101", "Nieuwjaar"),
+                 ("pasen", "20270328", "Pasen"))  # fmt: skip
+        rij.get_by_role("button", name="Nu verversen", exact=True).click()
+        toast(page, "Ververst")
+        expect(rij).to_contain_text("3")
+
+        # De beheerder ziet het onder Beveiliging
+        beheer = browsers.context_as(admin).new_page()
+        beheer.goto("/beheer/beveiliging")
+        blok = beheer.get_by_role("region", name="Agenda-abonnementen")
+        expect(blok.get_by_role("cell", name=re.compile(r"^Feestdagen"))).to_be_visible()
+
+        # Een gewone gebruiker: geen adres in het eigen netwerk
+        gewoon = browsers.context_as(user_factory(name="Gewone Gert")).new_page()
+        gewoon.goto("/agenda")
+        gewoon.get_by_role("tab", name="Verbinden", exact=True).click()
+        gewoon.get_by_label("Adres van de agenda").fill(feed.url)
+        gewoon.get_by_role("button", name="Abonneren", exact=True).click()
+        expect(gewoon.get_by_role("alert")).to_be_visible()
+
+        rij.get_by_role("button", name="Opzeggen", exact=True).click()
+        toast(page, "Abonnement op Feestdagen opgezegd")
+        expect(rij).to_have_count(0)
+    finally:
+        feed.httpd.shutdown()
