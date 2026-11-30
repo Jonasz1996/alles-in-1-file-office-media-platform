@@ -73,6 +73,37 @@ nieuwe sessie. Lukt dat niet, druk dan opnieuw op afspelen in het album.
 **Offline voortgang komt niet op het platform.** Alleen voor films die met 0.2.1 of later gedownload
 zijn (een `.json` naast de film). Oudere downloads één keer opnieuw downloaden.
 
+**Android TV: de app staat niet in de launcher.** Vanaf 0.2.10 heeft de app een banner en de
+tv-categorie. Installeer de APK met een app als "Downloader" of `adb install platform-android.apk`
+(Ontwikkelaarsopties → USB- of netwerkfoutopsporing aan). Staat ze er toch niet: Instellingen →
+Apps → Platform openen. De pijltjes van de afstandsbediening kiezen een poster (rand eromheen); in
+de speler tonen OK of de pijltjes de knoppen. Lang drukken op OK (offline downloaden) werkt niet op
+elke afstandsbediening.
+
+**Ondertitels te klein of slecht leesbaar.** In de speler: knop rechtsboven (audio en
+ondertitels) → Stijl van de ondertitels: grootte en "Op een donker vlak" (0.2.9). De keuze geldt
+voor dit toestel, ook voor offline films. Ingebrande ondertitels (beeld-ondertitels zoals PGS)
+volgen de stijl niet: die maakt de server in het beeld.
+
+**Posters laden traag of verouderd.** Vanaf 0.2.11 bewaart de app posters tot 250 MB in haar
+cache, los van het ondertekende adres. Een poster die op het platform veranderd is, heeft een
+nieuw adres en komt vanzelf. Cache wissen: Instellingen → Apps → Platform → Opslag → Cache wissen
+(de login blijft).
+
+**Na een nieuwe telefoon (back-up teruggezet) moet je opnieuw inloggen.** Zo hoort het vanaf
+0.2.12: de login gaat niet mee in de Google-back-up, want de sleutel ervan blijft op het oude
+toestel. Oudere versies konden dan bij de start crashen; gegevens wissen of opnieuw installeren
+loste dat op.
+
+**De volgende aflevering start vanzelf.** Na een aflevering telt de app 10 s af (0.2.15);
+"Annuleren" gaat terug naar de serie. Een aflevering zonder bestand wordt overgeslagen.
+
+**Desktop start niet bij het aanmelden.** Vinkje "Starten bij aanmelden" in het systeemvak (0.2.2).
+Windows: `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Platform`; Linux:
+`~/.config/autostart/platform.desktop` (sommige lichte bureaubladen lezen die map niet); macOS:
+`~/Library/LaunchAgents/org.platform.desktop.plist`. Is de app verplaatst na het aanzetten, zet
+het vinkje dan uit en weer aan (het pad naar de app staat erin).
+
 ## In het cluster (ClusterForge)
 
 - **Welk adres in de apps.** Thuis het VIP van het platform-cluster of de naam die daarnaar wijst;
