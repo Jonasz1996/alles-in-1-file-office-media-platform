@@ -60,6 +60,7 @@ import { browserOrientationEnv, followFullscreen } from "../orientation";
 import { castButton, type CastState, remoteOf, watchCast } from "../cast";
 import { HOLD_RATE, LongPress } from "../press";
 import { autoNextAllowed, minutesLeft, SLEEP_CHOICES, type SleepChoice, sleepDeadline } from "../sleep";
+import { DEFAULT_SUB_STYLE, isSubStyle, nextOf, SUB_BACKS, SUB_SIZES, type SubStyle } from "../substyle";
 import { applySpeed, SPEEDS, speedLabel, stepSpeed, validSpeed } from "../speed";
 import { type TapAction, Taps, type Zone } from "../taps";
 import { parseTrickVtt, type TrickCue } from "../trick";
@@ -106,6 +107,8 @@ const AUTONEXT_KEY = "player.autonext.v1";
 const UPSCALE_KEY = "player.upscale.v1";
 /** De afspeelsnelheid, onthouden op dit toestel (backlog 14) */
 const SPEED_KEY = "player.speed.v1";
+/** Grootte en achtergrond van de ondertitels, onthouden op dit toestel (backlog 20) */
+const SUBSTYLE_KEY = "player.substyle.v1";
 const IDLE_MS = 3000;
 
 function readStore<T>(key: string, fallback: T, ok: (v: unknown) => v is T): T {
@@ -201,6 +204,11 @@ export default function Player(props: PlayerProps): JSX.Element {
   const subChosen = useRef(false);
   const [vtt, setVtt] = useState<Record<string, VttState>>({});
   const [menu, setMenu] = useState<MenuKind | null>(null);
+  const [subStyle, setSubStyle] = useState<SubStyle>(() => readStore(SUBSTYLE_KEY, DEFAULT_SUB_STYLE, isSubStyle));
+  const changeSubStyle = (next: SubStyle) => {
+    setSubStyle(next);
+    writeStore(SUBSTYLE_KEY, next);
+  };
   const [speed, setSpeed] = useState(() =>
     readStore(SPEED_KEY, 1, (v): v is number => typeof v === "number" && validSpeed(v) === v),
   );
@@ -1170,6 +1178,20 @@ export default function Player(props: PlayerProps): JSX.Element {
         select: () => shiftSub(SUB_MENU_STEP_MS),
       },
     );
+    subChoices.push(
+      {
+        key: "size",
+        label: t("player.subtitles.size", { size: t(`player.subtitles.sizes.${subStyle.size}`) }),
+        checked: false,
+        select: () => changeSubStyle({ ...subStyle, size: nextOf(SUB_SIZES, subStyle.size) }),
+      },
+      {
+        key: "back",
+        label: t("player.subtitles.back", { back: t(`player.subtitles.backs.${subStyle.back}`) }),
+        checked: false,
+        select: () => changeSubStyle({ ...subStyle, back: nextOf(SUB_BACKS, subStyle.back) }),
+      },
+    );
     if (offsetNow) {
       subChoices.push({
         key: "reset",
@@ -1380,6 +1402,8 @@ export default function Player(props: PlayerProps): JSX.Element {
     <div
       ref={box}
       className={`player player-${where}${showControls ? "" : " player-idle"}${full ? " player-full" : ""}`}
+      data-sub-size={subStyle.size}
+      data-sub-back={subStyle.back}
       data-state={phase}
       data-mode={out?.mode}
       role="region"

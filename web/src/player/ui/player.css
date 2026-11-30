@@ -616,3 +616,41 @@ main.watch {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* De stijl van de ondertitels (backlog 20): grootte en achtergrond, op ::cue en op het canvas */
+.player[data-sub-size="s"] .player-video::cue {
+  font-size: 80%;
+}
+.player[data-sub-size="l"] .player-video::cue {
+  font-size: 130%;
+}
+.player[data-sub-size="xl"] .player-video::cue {
+  font-size: 160%;
+}
+.player[data-sub-size="s"] .player-cues {
+  font-size: clamp(0.8rem, 2.6vmin, 1.9rem);
+}
+.player[data-sub-size="l"] .player-cues {
+  font-size: clamp(1.2rem, 4.2vmin, 3.1rem);
+}
+.player[data-sub-size="xl"] .player-cues {
+  font-size: clamp(1.4rem, 5.1vmin, 3.8rem);
+}
+.player[data-sub-back="none"] .player-video::cue {
+  background: transparent;
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000,
+    1px 1px 2px #000;
+}
+.player[data-sub-back="none"] .player-cue {
+  background: transparent;
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000,
+    1px 1px 2px #000;
+}
+.player[data-sub-back="solid"] .player-video::cue,
+.player[data-sub-back="solid"] .player-cue {
+  background: #000;
+}
