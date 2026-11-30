@@ -13,6 +13,8 @@ opts (alles optioneel):
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
 - round: true (rond bijsnijden: het midden als cirkel, erbuiten doorzichtig);
 - border: {size: 1..25 (% van de korte kant), color: #rrggbb} (een kader, na de tekst erop);
+- logo: {position, size: 5..80 (% van de breedte), opacity: 5..100} met het beeld in het verzoek
+  als "logo" (een pad): een logo erop, na de tekst en vóór het kader;
 - strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats);
 - shift_date: minuten (+ of -, hooguit 100 jaar): de opnamedatums in EXIF verschuiven, voor een
   camera die op de verkeerde tijd stond.
@@ -268,7 +270,56 @@ def _shift_dates(exif, minutes) -> int:
     return done
 
 
-def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> tuple[Path, str]:
+def _logo(img, logo_path: Path | None, spec):
+    """Een logo (met zijn doorzichtigheid) op het beeld: `size` % van de breedte, op `position`
+    zoals bij de tekst, met dezelfde marge (3 % van de korte zijde)."""
+    from PIL import Image, ImageOps
+
+    if not isinstance(spec, dict) or logo_path is None:
+        raise ValueError("logo")
+    position = spec.get("position") or "bottom-right"
+    size = spec.get("size", 20)
+    opacity = spec.get("opacity", 100)
+    if position not in MARK_POSITIONS:
+        raise ValueError("logo")
+    if type(size) not in (int, float) or type(opacity) not in (int, float):
+        raise ValueError("logo")
+    if not (5 <= size <= 80 and 5 <= opacity <= 100):
+        raise ValueError("logo")
+    try:
+        mark = Image.open(logo_path)
+        mark.draft("RGBA", (4000, 4000))
+        mark = ImageOps.exif_transpose(mark).convert("RGBA")
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise Fail("convert_too_big") from None
+    except Exception:  # noqa: BLE001 - alles wat Pillow niet leest
+        raise Fail("convert_logo") from None
+    base = img.convert("RGBA")
+    w, h = base.size
+    lw = max(1, round(w * size / 100))
+    lh = max(1, round(mark.height * lw / mark.width))
+    margin = max(4, round(min(w, h) * 0.03))
+    if lh > h - 2 * margin:  # een hoog logo past niet: dan op de hoogte passen
+        lh = max(1, h - 2 * margin)
+        lw = max(1, round(mark.width * lh / mark.height))
+    mark = mark.resize((lw, lh), Image.Resampling.LANCZOS)
+    if opacity < 100:
+        alpha = mark.getchannel("A").point(lambda a: round(a * opacity / 100))
+        mark.putalpha(alpha)
+    vert, _, horiz = position.partition("-") if position != "center" else ("center", "", "center")
+    x = {"left": margin, "center": (w - lw) // 2, "right": w - margin - lw}[horiz]
+    y = {"top": margin, "center": (h - lh) // 2, "bottom": h - margin - lh}[vert]
+    base.alpha_composite(mark, (int(x), int(y)))
+    return base if "A" in img.getbands() or img.mode == "P" else base.convert("RGB")
+
+
+def convert(
+    source: Path,
+    out: Path,
+    opts: dict,
+    max_pixels: int = 100_000_000,
+    logo: Path | None = None,
+) -> tuple[Path, str]:
     Image = _pillow(max_pixels)
     from PIL import ImageOps
 
@@ -347,6 +398,8 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
     # Tekst erop (watermerk), na alle bewerkingen
     if opts.get("mark"):
         img = _mark(img, opts["mark"])
+    if opts.get("logo"):
+        img = _logo(img, logo, opts["logo"])
 
     # Een kader eromheen (in procent van de korte kant, zodat een reeks foto's gelijk oogt)
     if opts.get("border"):
@@ -813,6 +866,7 @@ def run(request: dict) -> dict:
             Path(request["out"]),
             request.get("opts") or {},
             int(request.get("max_pixels") or 100_000_000),
+            Path(request["logo"]) if request.get("logo") else None,
         )
     except Fail as e:
         return {"error": e.code}

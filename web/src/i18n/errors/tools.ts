@@ -20,6 +20,7 @@ export default {
   // Omzetten (api/app/routers/convert_tools.py)
   convert_unreadable: { en: "This image could not be read" },
   convert_too_big: { en: "This image has too many pixels" },
+  convert_logo: { en: "The logo could not be read" },
   convert_failed: { en: "Saving in this format failed" },
   convert_ext: { en: "Replacing only works in the same format; make a copy instead" },
   // Archieven (api/app/routers/archive_tools.py)

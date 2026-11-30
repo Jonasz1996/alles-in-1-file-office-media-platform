@@ -164,6 +164,35 @@ def test_exif_datum_verschuiven(context_as, user_factory):
     assert Image.open(got.value.path()).getexif()[0x0132] == "2025:06:02 14:00:00"
 
 
+def test_logo_erop(context_as, user_factory):
+    """Een blauw logo in het midden, half zo breed als de foto."""
+    import io
+
+    from PIL import Image
+
+    def png(size, color):
+        buf = io.BytesIO()
+        Image.new("RGB", size, color).save(buf, "PNG")
+        return buf.getvalue()
+
+    user = user_factory(name="Tools Logo")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "foto.png", "mimeType": "image/png", "buffer": png((200, 200), "white")}
+    )
+    page.get_by_label("Logo erop zetten", exact=True).set_input_files(
+        {"name": "logo.png", "mimeType": "image/png", "buffer": png((20, 20), "blue")}
+    )
+    page.get_by_label("Plaats van het logo").select_option("center")
+    page.get_by_label("Breedte van het logo (%)").fill("50")
+    page.get_by_label("Zichtbaarheid van het logo (%)").fill("100")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    img = Image.open(got.value.path()).convert("RGB")
+    assert img.getpixel((100, 100)) == (0, 0, 255) and img.getpixel((5, 5)) == (255, 255, 255)
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io

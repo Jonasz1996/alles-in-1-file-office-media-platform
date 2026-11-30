@@ -430,6 +430,12 @@ per bestand, grootte en wachtwoord): wie met een PDF uit Bestanden van Pagina's 
 weghalen of draaien gaat, krijgt ze meteen, zonder nieuwe vraag aan de server (backlog-tools
 punt 82).
 
+**Logo erop** bij Afbeeldingen omzetten (backlog-tools punt 86): kies een PNG, WebP of JPG
+(hooguit 20 MB; een PNG met doorzichtige achtergrond werkt het best), de plaats zoals bij de tekst,
+de breedte in procent van de foto en de zichtbaarheid. Voor een reeks foto's gaat hetzelfde logo
+mee met elke foto. In de werker `_logo()`, na de tekst en vóór het kader; een logo dat niet te
+lezen is geeft `convert_logo`.
+
 **Opnamedatum verschuiven** bij Afbeeldingen omzetten (backlog-tools punt 80): dagen, uren en
 minuten, ook negatief, voor een camera die op de verkeerde tijd stond. De werker verschuift
 `DateTime`, `DateTimeOriginal` en `DateTimeDigitized` (`_shift_dates()` in

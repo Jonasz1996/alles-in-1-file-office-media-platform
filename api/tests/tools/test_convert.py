@@ -548,3 +548,70 @@ def test_exif_datum_verschuiven(tmp_path):
     for bad in (True, "60", 1.5, work.MAX_SHIFT_MINUTES + 1):
         with pytest.raises(ValueError):
             work.convert(src, tmp_path, {"shift_date": bad})
+
+
+def test_logo_erop(tmp_path):
+    """Een rood logo (doorzichtige rand) rechtsonder, 25 % van de breedte, met de marge."""
+    src = tmp_path / "foto.png"
+    Image.new("RGB", (400, 200), "white").save(src)
+    logo = tmp_path / "logo.png"
+    mark = Image.new("RGBA", (40, 20), (0, 0, 0, 0))
+    mark.paste((255, 0, 0, 255), (5, 5, 35, 15))
+    mark.save(logo)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "logo": {"size": 25}}, logo=logo)
+    img = Image.open(path).convert("RGB")
+    margin = 6  # 3 % van 200
+    # Het logo wordt 100 x 50 px, rechtsonder op 6 px van de rand
+    assert img.getpixel((400 - margin - 50, 200 - margin - 25)) == (255, 0, 0)
+    assert img.getpixel((400 - margin - 98, 200 - margin - 48)) == (255, 255, 255)  # doorzichtig
+    assert img.getpixel((10, 10)) == (255, 255, 255)
+
+    path, _ = work.convert(
+        src,
+        tmp_path,
+        {"format": "png", "logo": {"position": "top-left", "size": 25, "opacity": 50}},
+        logo=logo,
+    )
+    r, g, _b = Image.open(path).convert("RGB").getpixel((margin + 50, margin + 25))
+    assert r == 255 and 120 <= g <= 135  # half doorzichtig rood op wit
+
+    for bad in ({"size": 2}, {"opacity": 0}, {"position": "ergens"}, {"size": "20"}, "ja"):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"logo": bad}, logo=logo)
+    with pytest.raises(ValueError):
+        work.convert(src, tmp_path, {"logo": {"size": 20}})  # geen logo meegestuurd
+    kapot = tmp_path / "kapot.png"
+    kapot.write_bytes(b"geen afbeelding")
+    with pytest.raises(work.Fail):
+        work.convert(src, tmp_path, {"logo": {"size": 20}}, logo=kapot)
+
+
+async def test_logo_route(client, admin):
+    jonas, _ = admin
+
+    def png(size, color, mode="RGB"):
+        buf = io.BytesIO()
+        Image.new(mode, size, color).save(buf, "PNG")
+        return buf.getvalue()
+
+    r = await client.post(
+        "/api/v1/tools/convert/image",
+        files={
+            "file": ("foto.png", png((200, 200), "white"), "image/png"),
+            "logo": ("logo.png", png((20, 20), "blue"), "image/png"),
+        },
+        data={"opts": json.dumps({"format": "png", "logo": {"position": "center", "size": 50}})},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert Image.open(io.BytesIO(r.content)).convert("RGB").getpixel((100, 100)) == (0, 0, 255)
+    r = await client.post(
+        "/api/v1/tools/convert/image",
+        files={
+            "file": ("foto.png", png((200, 200), "white"), "image/png"),
+            "logo": ("logo.png", b"kapot", "image/png"),
+        },
+        data={"opts": json.dumps({"logo": {"size": 50}})},
+        headers=jonas,
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "convert_logo"

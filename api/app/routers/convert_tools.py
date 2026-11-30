@@ -78,6 +78,9 @@ MIME = {
 }
 
 
+LOGO_MAX_BYTES = 20 * 1024 * 1024
+
+
 def _fail(code: str):
     if code == "convert_unreadable":
         return errors.fail(422, "convert_unreadable", "Deze afbeelding kon niet worden gelezen")
@@ -85,6 +88,8 @@ def _fail(code: str):
         return errors.fail(422, "convert_too_big", "Deze afbeelding heeft te veel pixels")
     if code == "convert_failed":
         return errors.fail(422, "convert_failed", "Opslaan in dit formaat lukte niet")
+    if code == "convert_logo":
+        return errors.fail(422, "convert_logo", "Het logo kon niet worden gelezen")
     return errors.fail(422, "invalid_input", "Ongeldige invoer")
 
 
@@ -101,9 +106,11 @@ async def convert_image(
     id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - zo heet het veld
     opts: Annotated[str, Form(max_length=2000)] = "{}",
     mode: Annotated[str, Form(pattern="^(download|copy|replace)$")] = "download",
+    logo: Annotated[UploadFile | None, File()] = None,
 ):
     """Een afbeelding omzetten (formaat, kleiner, draaien, metadata weg): als download, of als kopie
-    of vervanging in Bestanden."""
+    of vervanging in Bestanden. Met `logo` (een afbeelding, hooguit 20 MB) en `opts.logo` komt
+    dat logo erop."""
     if (file is None) == (id is None) or (mode != "download" and id is None):
         raise _fail("invalid_input")
     try:
@@ -144,6 +151,16 @@ async def convert_image(
                 raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
             name = node.name
             source = blobs.path(blob.sha256)
+        logo_path: Path | None = None
+        if logo is not None:
+            logo_path = work / "logo"
+            total = 0
+            async with await anyio.open_file(logo_path, "wb") as out:
+                while chunk := await logo.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > LOGO_MAX_BYTES:
+                        raise errors.fail(413, "too_large", "Het logo is te groot (hooguit 20 MB)")
+                    await out.write(chunk)
         folder = await copy_target(session, user, node) if mode == "copy" and node else None
         await session.commit()
 
@@ -157,6 +174,7 @@ async def convert_image(
                         "source": str(source),
                         "out": str(out_dir),
                         "opts": options,
+                        "logo": str(logo_path) if logo_path else None,
                         "max_pixels": settings.preview_max_pixels,
                         "memory_mb": 2048,
                     },

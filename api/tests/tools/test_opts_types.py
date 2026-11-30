@@ -50,6 +50,7 @@ CONVERT_KEYS = [
     "round",
     "border",
     "shift_date",
+    "logo",
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],
