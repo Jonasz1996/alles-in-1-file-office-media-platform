@@ -33,6 +33,18 @@ export default {
       shared: "gedeeld met {detail}",
       linked: "openbare link gemaakt",
     },
+    filter: {
+      who: "Wie",
+      everyone: "Iedereen",
+      others: "Alleen anderen",
+      me: "Alleen ik",
+      kind: "Wat",
+      everything: "Alles",
+      added: "Toegevoegd",
+      changed: "Gewijzigd",
+      deleted: "Verwijderd",
+      shared: "Gedeeld",
+    },
     gone: "Niet meer te openen",
   },
 };

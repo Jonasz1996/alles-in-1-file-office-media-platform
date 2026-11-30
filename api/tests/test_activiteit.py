@@ -133,6 +133,21 @@ async def test_gedeelde_map_en_webdav(client, admin):
     r = await client.get(URL, headers=eva, params={"folder": prive})
     assert r.status_code == 404
     assert len(await feed(client, eva, folder=gezin)) == 4
+    # Filteren (punt 39): alleen wat anderen deden, alleen een soort, of beide
+    r = await client.get(URL, headers=eva, params={"who": "others"})
+    assert [(i["action"], i["name"]) for i in r.json()["items"]] == [
+        ("created", "van-jonas.txt"),
+        ("shared", "Gezin"),
+        ("created", "Gezin"),
+    ]
+    r = await client.get(URL, headers=eva, params={"who": "me"})
+    assert [i["name"] for i in r.json()["items"]] == ["van-eva.txt"]
+    r = await client.get(URL, headers=eva, params=[("action", "shared"), ("action", "linked")])
+    assert [i["action"] for i in r.json()["items"]] == ["shared"]
+    r = await client.get(URL, headers=eva, params={"who": "others", "action": "created"})
+    assert len(r.json()["items"]) == 2
+    r = await client.get(URL, headers=eva, params={"action": "iets"})
+    assert r.status_code == 422
 
     # Een openbare link staat erbij
     r = await client.post(

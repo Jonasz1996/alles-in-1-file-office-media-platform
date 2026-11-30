@@ -37,3 +37,11 @@
   white-space: nowrap;
   font-size: 0.85em;
 }
+
+/* Activiteit filteren (BACKLOG punt 39) */
+.activity-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block: 0.5rem 1rem;
+}

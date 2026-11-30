@@ -33,6 +33,18 @@ const en: Translation<typeof nl> = {
       shared: "shared with {detail}",
       linked: "public link created",
     },
+    filter: {
+      who: "Who",
+      everyone: "Everyone",
+      others: "Only others",
+      me: "Only me",
+      kind: "What",
+      everything: "Everything",
+      added: "Added",
+      changed: "Changed",
+      deleted: "Deleted",
+      shared: "Shared",
+    },
     gone: "Can no longer be opened",
   },
 };

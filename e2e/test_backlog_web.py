@@ -165,6 +165,13 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     expect(page).to_have_url(re.compile(r"/activiteit$"))
     regel = page.get_by_role("listitem").filter(has_text="Reis")
     expect(regel).to_contain_text("Jij · toegevoegd")
+    # Filteren (punt 39): alleen anderen geeft hier niets; de keuze blijft na herladen
+    page.get_by_label("Wie", exact=True).select_option("others")
+    expect(page.get_by_text("Nog geen activiteit.")).to_be_visible()
+    page.reload()
+    expect(page.get_by_label("Wie", exact=True)).to_have_value("others")
+    page.get_by_label("Wie", exact=True).select_option("all")
+    expect(regel).to_contain_text("Jij · toegevoegd")
     regel.get_by_role("link", name="Reis", exact=True).click()
     expect(page).to_have_url(re.compile(r"/map/[0-9a-f-]+$"))
     page.get_by_role("link", name="Activiteit", exact=True).click()
