@@ -85,7 +85,7 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 41 | perf | **Activiteit zonder verrassingen.** Een test dat GET /activity en het schrijven bij een bulkactie (1000 bestanden) een vast aantal queries doen, en de index op (owner_id, at) echt gebruikt wordt (PostgreSQL EXPLAIN). | PR (werklijst 4) |
 | 42 | tests | **Abonnementen end-to-end.** Een nep-iCal-server in de e2e-harnas (beheerder, eigen netwerk) en de knoppen Abonneren, Nu verversen en Opzeggen in de browser. | PR (werklijst 4) |
 | 43 | docs | **Beheerdershandleiding bijwerken.** Activiteit (90 dagen), opmerkingen, abonnementen (de regel voor het eigen netwerk) en gedeelde agenda's in docs/beheer.md. | PR (werklijst 4) |
-| 44 | feature | **Versies van tekst vergelijken.** In Versies… van een tekst- of markdownbestand: de verschillen met de huidige versie naast elkaar. | open |
+| 44 | feature | **Versies van tekst vergelijken.** In Versies… van een tekst- of markdownbestand: de verschillen met de huidige versie naast elkaar. | PR (werklijst 4) |
 | 45 | integratie | **ClusterForge: achtergrondwerk op één node.** Het verversen van abonnementen (en andere lussen zonder job-rij) alleen op de node die de leider is, zodat drie nodes niet drie keer ophalen. | open |
 | 46 | UX | **Startpagina Vandaag.** Afspraken en taken van vandaag, de laatste bestanden en nieuwe opmerkingen op één pagina, als je wilt de eerste pagina na het inloggen. | open |
 

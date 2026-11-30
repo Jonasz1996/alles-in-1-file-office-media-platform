@@ -313,3 +313,33 @@ def test_abonneren_verversen_opzeggen(browsers, admin: Account, user_factory) ->
         expect(rij).to_have_count(0)
     finally:
         feed.httpd.shutdown()
+
+
+def test_versies_vergelijken(browsers, server: Server, user_factory) -> None:
+    """Versies van een tekstbestand vergelijken (punt 44): Vergelijken naast een eerdere versie
+    toont wat weg ging en wat erbij kwam, naast elkaar."""
+    ida = user_factory(name="Ida Tekst")
+
+    def upload(data: bytes) -> str:
+        r = server.call(
+            ida, "PUT", f"/api/v1/files/{ida.root_id}/upload",
+            params={"name": "plan.txt", "conflict": "replace"}, content=data, expect=(200, 201),
+        )  # fmt: skip
+        return r.json()["id"]
+
+    upload(b"boodschappen\nmelk\nbrood\nkaas\n")
+    upload(b"boodschappen\nmelk\nkrentenbrood\nkaas\neieren\n")
+    page = browsers.context_as(ida).new_page()
+    page.goto("/")
+    row = page.get_by_role("row").filter(has_text="plan.txt")
+    row.click(button="right")
+    page.get_by_role("menuitem", name=re.compile(r"^Versies")).click()
+    versies = page.get_by_role("dialog", name="Versies van plan.txt", exact=True)
+    versies.get_by_role("button", name=re.compile(r"^Versie van .* vergelijken met nu$")).click()
+    diff = page.get_by_role("dialog", name="plan.txt: versie en nu", exact=True)
+    expect(diff.get_by_role("status")).to_have_text("2 regel(s) erbij, 1 eraf")
+    expect(diff.locator("td.diff-del")).to_have_text(["weg: brood"])
+    expect(diff.locator("td.diff-add")).to_have_text(["erbij: krentenbrood", "erbij: eieren"])
+    diff.get_by_role("button", name="Sluiten", exact=True).last.click()
+    expect(diff).to_have_count(0)
+    expect(versies).to_be_visible()
