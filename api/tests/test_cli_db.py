@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0025"
+HEAD = "0026"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -122,12 +122,12 @@ def test_welke_revisies_een_downgrade_weghaalt():
     """Alleen een downgrade die 0010 weghaalt, raakt zoeken en foto's (fase 6, §3.1); 0011 de
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
-    chain = ["0025", "0024", "0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013"]
+    chain = ["0026", "0025", "0024", "0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013"]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0024", 1), ("0023", 2), ("0022", 3), ("0021", 4), ("0020", 5),
-                      ("0019", 6), ("0018", 7), ("0016", 8), ("0014", 9), ("0013", 10),
-                      ("0012", 11), ("0011", 12), ("0010", 13), ("0009", 14),
-                      ("0007", 16)]:  # fmt: skip
+    for target, n in [("0025", 1), ("0024", 2), ("0023", 3), ("0022", 4), ("0021", 5),
+                      ("0020", 6), ("0019", 7), ("0018", 8), ("0016", 9), ("0014", 10),
+                      ("0013", 11), ("0012", 12), ("0011", 13), ("0010", 14), ("0009", 15),
+                      ("0007", 17)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -146,6 +146,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.TORRENTS_REVISION == "0024"
     # 0025 (de rij van Whisper) maakt niets kwijt: de gemaakte ondertitels zijn gewone bestanden
     assert cli.lost_lines(["0025"]) == []
+    # 0026 (de teller van foute wachtwoorden) ook niet: daarna staan alle tellers op nul
+    assert cli.lost_lines(["0026", "0025"]) == []
     assert cli.SPORT_REVISION == "0021"
     assert cli.RESET_REVISION == "0018"
     assert cli.ARR_REVISION == "0016"

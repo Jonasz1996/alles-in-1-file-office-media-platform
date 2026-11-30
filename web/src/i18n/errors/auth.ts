@@ -35,4 +35,5 @@ export default {
   totp_required: { en: "Enter the code from your authenticator app" },
   totp_invalid: { en: "The code is incorrect" },
   totp_locked: { en: "Too many failed attempts. Please try again later." },
+  login_locked: { en: "Too many wrong passwords for this account. Please try again later." },
 } satisfies Record<string, { en: string }>;
