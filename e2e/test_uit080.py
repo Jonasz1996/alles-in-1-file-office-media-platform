@@ -471,6 +471,9 @@ KAN_NIET = ["  - paragraph:", '    - button "Wachtwoord vergeten of kan niet inl
 # accountmenu, voor iedereen die is ingelogd (web/src/notify/Bell.tsx)
 ZOEKVELD = '    - combobox "Zoeken"'
 BELLETJE = '  - button "Meldingen, # ongelezen"'
+# Wat het belletje vraagt: bij het laden en bij elke live melding, dus niet op een vaste plek in
+# de wandeling. Die route telt hier niet mee (api/tests/test_notify.py test hem).
+MELDINGEN = "GET /api/v#/notifications"
 
 
 def met_belletje(boom: list[str]) -> list[str]:
@@ -544,6 +547,8 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
         for key, pagina in verwacht.items():
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
+    for pagina in nu.values():
+        pagina["api"] = [r for r in pagina["api"] if r != MELDINGEN]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen
     assert {r: s for r, s in antwoorden.items() if r in set().union(*erbij.values())} == {
@@ -575,4 +580,5 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
     ):
         expect(main.get_by_role("listitem").filter(has_text=regel)).to_have_text(regel)
     oud = json.loads(OPNAME.read_text())["paginas"]
-    assert verkeer.neem() == oud["gijs /bestaat-niet"]["api"]
+    # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7)
+    assert [r for r in verkeer.neem() if r != MELDINGEN] == oud["gijs /bestaat-niet"]["api"]
