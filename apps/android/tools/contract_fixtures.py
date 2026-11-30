@@ -13,6 +13,7 @@ from app.media.types import MediaHome, CardPage, ShowDetail, PlayOut, AlbumDetai
 from app.routers.iptv import Channels
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetOut
+from app.routers.shares import ShareOut
 
 out = sys.argv[1]
 U = lambda n: str(uuid.UUID(int=n))
@@ -203,6 +204,19 @@ data = {
     ),
     # Eén vertraging zoals GET …/sub-offset/{node} ze in een lijst geeft, en de app ze terug PUT
     "sub_offset": (SubOffsetOut, {"sub_id": "e3", "label": "Nederlands", "offset_ms": -1250}),
+    # Een publieke link zoals POST /files/{id}/links hem geeft (Android 0.2.44, Link delen)
+    "share_link": (
+        ShareOut,
+        {
+            "id": U(90),
+            "node_id": U(91),
+            "type": "link",
+            "permission": "read",
+            "created_at": "2026-11-30T12:00:00Z",
+            "expires_at": None,
+            "link": {"url": "/s/" + "t" * 43, "label": "Android", "has_password": False},
+        },
+    ),
 }
 for name, (model, raw) in data.items():
     obj = model.model_validate(raw)

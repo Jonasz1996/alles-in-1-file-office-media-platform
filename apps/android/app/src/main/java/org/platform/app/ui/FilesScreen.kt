@@ -145,6 +145,19 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                 title = { Text(node.name) },
                 text = {
                     Column {
+                        if (node.permission == "owner") {
+                            // Link delen (0.2.44): een publieke link om te bekijken, in het deelvenster
+                            TextButton(onClick = {
+                                close()
+                                scope.launch {
+                                    try {
+                                        shareText(context, node.name, shareLink(app, node))
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, fileError(context, e), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }) { Text(stringResource(R.string.files_share)) }
+                        }
                         TextButton(onClick = { action = FileAction.Rename }) { Text(stringResource(R.string.files_rename)) }
                         TextButton(onClick = { action = FileAction.Trash }) { Text(stringResource(R.string.files_trash)) }
                     }

@@ -122,4 +122,13 @@ class ContractTest {
         val sent = json.parseToJsonElement(json.encodeToString(SubOffset.serializer(), o)).toString()
         assertTrue(sent.contains("\"offset_ms\":-1250"))
     }
+
+    @Test
+    fun linkDelen() {
+        val s = read("share_link", org.platform.app.api.ShareOut.serializer())
+        assertEquals("link", s.type)
+        assertEquals("read", s.permission)
+        assertEquals(s.link!!.url, org.platform.app.ui.reusableLink(listOf(s)))
+        assertTrue(s.link!!.url.startsWith("/s/"))
+    }
 }

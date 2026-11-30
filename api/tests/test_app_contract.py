@@ -20,6 +20,7 @@ from app.routers.files import Listing
 from app.routers.iptv import Channels
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetIn, SubOffsetOut
+from app.routers.shares import ShareOut
 
 FIXTURES = Path(__file__).resolve().parents[2] / "apps/android/app/src/test/resources/api"
 # De desktop-app (cargo test, api.rs): inloggen en een map
@@ -35,6 +36,7 @@ MODELS = {
     "live_channels": Channels,
     "profiles": ProfilesOut,
     "sub_offset": SubOffsetOut,
+    "share_link": ShareOut,
 }
 
 

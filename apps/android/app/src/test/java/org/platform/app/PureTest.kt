@@ -371,4 +371,15 @@ class PureTest {
         assertTrue(lock.needsUnlock(1_000, 2_000, 70_000))  // 68 s weg
         assertFalse(lock.needsUnlock(10_000, 2_000, 90_000))  // weg geweest vóór het ontgrendelen
     }
+
+    @Test
+    fun linkOpnieuwGebruiken() {
+        fun link(perm: String = "read", expires: String? = null, pw: Boolean = false, url: String = "/s/a") =
+            org.platform.app.api.ShareOut(id = url, type = "link", permission = perm, expires_at = expires,
+                link = org.platform.app.api.ShareLink(url = url, has_password = pw))
+        val user = org.platform.app.api.ShareOut(id = "u", type = "user", permission = "read")
+        assertNull(org.platform.app.ui.reusableLink(emptyList()))
+        assertNull(org.platform.app.ui.reusableLink(listOf(user, link(perm = "upload"), link(pw = true), link(expires = "2027-01-01T00:00:00Z"))))
+        assertEquals("/s/b", org.platform.app.ui.reusableLink(listOf(user, link(pw = true), link(url = "/s/b"), link(url = "/s/c"))))
+    }
 }

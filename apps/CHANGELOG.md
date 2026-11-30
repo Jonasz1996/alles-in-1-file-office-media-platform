@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.44** — Bestanden: lang drukken → *Link delen* maakt een publieke link om te bekijken
+  (of geeft de link die er al is) en opent het deelvenster van Android.
 - **0.2.43** — App vergrendelen (Synchroniseren → Beveiliging): ontgrendelen met vingerafdruk,
   gezicht of de pincode van het toestel; "Recente apps" toont dan geen inhoud.
 - **0.2.42** — Widget "Verder kijken" op het beginscherm: de eerste drie films of afleveringen;

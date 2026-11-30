@@ -348,3 +348,19 @@ data class LiveChannels(
     val channels: List<LiveChannel> = emptyList(),
     val groups: List<String> = emptyList(),
 )
+
+// POST/GET /api/v1/files/{id}/links|shares (api/app/routers/shares.py): Link delen (0.2.44)
+@Serializable
+data class NewLink(val permission: String = "read", val label: String? = null)
+
+@Serializable
+data class ShareLink(val url: String, val label: String? = null, val has_password: Boolean = false)
+
+@Serializable
+data class ShareOut(
+    val id: String,
+    val type: String, // user | group | link
+    val permission: String,
+    val expires_at: String? = null,
+    val link: ShareLink? = null,
+)

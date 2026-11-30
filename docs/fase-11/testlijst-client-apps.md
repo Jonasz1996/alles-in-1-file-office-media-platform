@@ -74,6 +74,8 @@ installeer het installatiebestand uit de release `clients`.
 | 64 | vergrendeling | Android 0.2.43 | app vergrendelen |
 | 65 | beheerapps | server + web | /apps: status van het ophalen |
 | 66 | mappen | desktop 0.2.8 | meer dan één map |
+| 67 | handleiding2 | docs | handleiding bijgewerkt |
+| 68 | deellink | Android 0.2.44 | link delen vanuit Bestanden |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -329,3 +331,11 @@ geen van beide.
 lijst, op het platform komt een map "Afbeeldingen". (2) Een bestand erin: na de ronde op het platform.
 (3) Een map binnen de hoofdmap kiezen: melding "synchroniseert al". (4) "Niet meer": de bestanden
 blijven aan beide kanten staan.
+
+**67. handleiding2.** Alleen tekst: `docs/handleiding-apps.md` lezen (app-slot, widget, meer mappen,
+bandbreedte). Niets te testen.
+
+**68. deellink.** (1) Bestanden → lang drukken op een eigen bestand → "Link delen": het deelvenster
+opent met een adres `…/s/…`. (2) Het adres in een privévenster openen: het bestand is te zien. (3)
+Nog eens "Link delen": hetzelfde adres (op de website onder Delen staat één link). (4) In een map die
+met jou gedeeld is: geen "Link delen".
