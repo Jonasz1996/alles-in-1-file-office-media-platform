@@ -1,17 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Platform</string>
+    <string name="shortcut_music">Muziek</string>
+    <string name="shortcut_offline">Offline</string>
+    <string name="shortcut_live">Live tv</string>
     <string name="server_title">Je platform</string>
     <string name="server_hint">Adres, bijvoorbeeld https://media.voorbeeld.be of http://192.168.10.146</string>
     <string name="server_connect">Verbinden</string>
     <string name="server_none">Geen platform gevonden op dit adres.</string>
     <string name="login_title">Inloggen</string>
+    <string name="login_insecure">Let op: dit platform gebruikt http en geen https. Je wachtwoord gaat dan leesbaar over het internet. Gebruik het https-adres (bv. via Nginx Proxy Manager) of log alleen in vanaf je eigen netwerk.</string>
     <string name="login_email">E-mailadres</string>
     <string name="login_password">Wachtwoord</string>
     <string name="login_code">Code uit je authenticator-app</string>
     <string name="login_go">Inloggen</string>
     <string name="login_other_server">Ander platform</string>
     <string name="media">Media</string>
+    <string name="media_search">Zoeken in deze bibliotheek</string>
+    <string name="media_search_clear">Wissen</string>
+    <string name="media_search_none">Niets gevonden voor „%1$s“</string>
     <string name="files">Bestanden</string>
     <string name="sync">Synchroniseren</string>
     <string name="row_continue">Verder kijken</string>
@@ -23,6 +30,9 @@
     <string name="season_none">Afleveringen</string>
     <string name="logout">Uitloggen</string>
     <string name="retry">Opnieuw</string>
+    <string name="player_reconnecting">Opnieuw verbinden…</string>
+    <string name="next_episode_in">Volgende aflevering: %1$s, over %2$d s</string>
+    <string name="next_episode_now">Nu afspelen</string>
     <string name="loading">Laden…</string>
     <string name="error_network">Geen verbinding met het platform.</string>
     <string name="media_off">Media staat uit op dit platform.</string>
@@ -64,6 +74,16 @@
     <string name="tracks_audio">Audio</string>
     <string name="tracks_subtitles">Ondertitels</string>
     <string name="tracks_off">Uit</string>
+    <string name="subs_style">Stijl van de ondertitels</string>
+    <string name="subs_small">Klein</string>
+    <string name="subs_normal">Normaal</string>
+    <string name="subs_large">Groot</string>
+    <string name="subs_huge">Heel groot</string>
+    <string name="subs_box">Op een donker vlak</string>
+    <string name="quality_title">Kwaliteit</string>
+    <string name="quality_auto">Automatisch</string>
+    <string name="quality_source">Origineel</string>
+    <string name="quality_mobile">Op mobiele data hooguit 720p</string>
     <string name="tracks_pending">nog bezig</string>
     <string name="tracks_failed">mislukt</string>
     <string name="close">Sluiten</string>
@@ -75,6 +95,17 @@
     <string name="music_play">Afspelen</string>
     <string name="music_shuffle">Willekeurig</string>
     <string name="music_next">Volgende</string>
+    <string name="music_previous">Vorige</string>
+    <string name="music_queue">Wachtrij</string>
+    <string name="music_repeat">Herhalen</string>
+    <string name="sleep_title">Slaaptimer</string>
+    <string name="sleep_off">Uit</string>
+    <string name="sleep_minutes">%d min</string>
+    <string name="sleep_end_of_track">Einde nummer</string>
+    <plurals name="sleep_minutes_left">
+        <item quantity="one">Nog %d minuut</item>
+        <item quantity="other">Nog %d minuten</item>
+    </plurals>
     <!-- 0.2: profielen beheren -->
     <string name="profiles_no_limit">Geen grens</string>
     <string name="profiles_age_all">Alle leeftijden</string>
@@ -98,4 +129,5 @@
     <string name="update_download">Downloaden</string>
     <string name="update_later">Later</string>
     <string name="update_started">De nieuwe versie wordt gedownload; tik op de melding om te installeren.</string>
+    <string name="update_bad_sum">De download van de update klopt niet (beschadigd of onvolledig) en is verwijderd. Probeer het opnieuw.</string>
 </resources>

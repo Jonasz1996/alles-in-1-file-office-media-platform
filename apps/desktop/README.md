@@ -16,6 +16,9 @@ van het systeem (WebView2 op Windows, WebKitGTK op Linux). Dezelfde functies als
   sluit en komt bijgewerkt terug). Linux en macOS: het pakket (.deb, .dmg) downloaden en openen.
   Niet ingelogd voor het synchroniseren: het venster opent `/apps`. Met de hand: "Op updates
   controleren" in het systeemvak of op de pagina Instellingen.
+- **Starten bij aanmelden (0.2.2):** vinkje in het menu van het systeemvak. De app start dan
+  zonder venster (`--verborgen`) en synchroniseert. Windows: register (Run), Linux:
+  `~/.config/autostart/platform.desktop`, macOS: `~/Library/LaunchAgents/org.platform.desktop.plist`.
 - **Systeemvak:** het venster sluiten laat de app doorlopen; het menu daar heeft Platform openen,
   Instellingen, Nu synchroniseren en Afsluiten.
 

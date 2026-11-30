@@ -151,6 +151,20 @@ impl Api {
         Ok(res.json().await?)
     }
 
+    /// De sha256 van de gebouwde apps (`GET /api/v1/apps/sha256`, zonder login).
+    pub async fn sums(&self) -> Result<std::collections::HashMap<String, String>> {
+        let res = self
+            .http
+            .get(format!("{}/api/v1/apps/sha256", Self::base()?))
+            .timeout(Duration::from_secs(120))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Err(error_of(res).await);
+        }
+        Ok(res.json().await?)
+    }
+
     pub async fn login(&self, email: &str, password: &str, code: Option<&str>) -> Result<String> {
         let dev = device();
         let res = self

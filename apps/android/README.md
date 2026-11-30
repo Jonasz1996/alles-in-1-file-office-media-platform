@@ -45,6 +45,27 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
   voor films die met 0.2.1 of later gedownload zijn (die hebben een `.json` met de node-id).
 - **Alleen via wifi (0.2.3):** bovenaan de offline-pagina; standaard aan. Een download die
   begint op mobiele data wacht dan tot er wifi is. De pagina toont ook de vrije ruimte.
+- **Beeld-in-beeld (0.2.4):** druk tijdens een film, offline film of live tv op "home" en de
+  video speelt door in een klein venster (zonder knoppen). Veeg het venster weg en de video
+  pauzeert. Niet tijdens het casten.
+- **Controle van updates (0.2.5):** na de download van een nieuwe APK kijkt de app de sha256
+  na tegen die van het platform (`GET /api/v1/apps/sha256`). Klopt ze niet, dan gaat de
+  download weg met een melding. De desktop-app (0.2.1) doet hetzelfde voor ze installeert.
+- **Zoeken in een bibliotheek (0.2.6):** een zoekveld boven de posters; de server filtert op
+  een stuk van de titel (`GET /api/v1/media/libraries/{id}/items?q=…`), met het kinderslot van
+  het profiel.
+- **Waarschuwing bij http (0.2.7):** is het platform-adres http (geen https) en geen adres in
+  je eigen netwerk (192.168.x.x, 10.x, localhost, .lan, …), dan zegt het inlogscherm dat je
+  wachtwoord leesbaar over het internet gaat.
+- **Spoelen en snelheid (0.2.14):** dubbeltik links of rechts in het beeld spoelt 10 s terug of
+  vooruit. De afspeelsnelheid (0,25× tot 2×) zit onder het tandwiel van de speler.
+- **Android TV (0.2.10):** installeer dezelfde APK op een Android TV of Google TV (bv. met
+  "Downloader" of `adb install`). De app staat in de tv-launcher; met de pijltjes kies je een
+  poster (rand eromheen), OK opent, en in de speler tonen de pijltjes of OK de knoppen.
+- **Stijl van de ondertitels (0.2.9):** in de keuze van audio en ondertitels (knop rechtsboven)
+  kies je de grootte en of de tekst op een donker vlak staat. Geldt ook voor offline films.
+- **Wachtrij van de muziek (0.2.8):** tik op de muziekbalk voor de wachtrij: vorige/volgende,
+  herhalen (uit, alles, dit nummer), willekeurig, en een nummer kiezen.
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
   vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 

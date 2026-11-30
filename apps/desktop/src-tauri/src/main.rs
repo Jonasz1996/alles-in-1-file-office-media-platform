@@ -13,6 +13,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
+mod autostart;
 mod config;
 mod sync;
 mod update;
@@ -21,7 +22,7 @@ use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindow};
 use tokio::sync::{Mutex, Notify};
@@ -345,8 +346,18 @@ fn main() {
             let now = MenuItem::with_id(app, "sync", "Nu synchroniseren", true, None::<&str>)?;
             let upd =
                 MenuItem::with_id(app, "update", "Op updates controleren", true, None::<&str>)?;
+            // Starten bij aanmelden (0.2.2): een vinkje, zelf gebouwd in autostart.rs
+            let login = CheckMenuItem::with_id(
+                app,
+                "autostart",
+                "Starten bij aanmelden",
+                true,
+                autostart::enabled(),
+                None::<&str>,
+            )?;
             let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &settings, &now, &upd, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &settings, &now, &upd, &login, &quit])?;
+            let login_item = login.clone();
             let tray_app = shared.clone();
             let tray = TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("icoon"))
@@ -371,6 +382,14 @@ fn main() {
                             false,
                         ));
                     }
+                    "autostart" => {
+                        // Het vinkje is al omgezet; lukt het niet, dan terugzetten en melden
+                        let want = !autostart::enabled();
+                        if let Err(e) = autostart::set(want) {
+                            eprintln!("starten bij aanmelden: {e:#}");
+                        }
+                        let _ = login_item.set_checked(autostart::enabled());
+                    }
                     "quit" => handle.exit(0),
                     _ => {}
                 })
@@ -387,6 +406,12 @@ fn main() {
             // Ingelogd en een adres: meteen naar het platform
             let cfg = config::load();
             let args: Vec<String> = std::env::args().collect();
+            // Gestart bij het aanmelden: alleen het systeemvak, geen venster
+            if args.iter().any(|a| a == autostart::HIDDEN) && !mobile() {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
             if cfg.server.is_some() && cfg.refresh_token.is_some() && !wants_settings(&args) {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = open_remote(&w);
