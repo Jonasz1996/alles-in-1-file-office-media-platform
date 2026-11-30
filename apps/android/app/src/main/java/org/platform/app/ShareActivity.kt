@@ -6,10 +6,6 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import org.platform.app.sync.Remote
-import org.platform.app.ui.upload
 
 /** De map op het platform waar gedeelde bestanden komen (in de hoofdmap). */
 const val SHARE_FOLDER = "Gedeeld vanaf Android"
@@ -49,22 +45,10 @@ class ShareActivity : ComponentActivity() {
             finish()
             return
         }
-        val context = applicationContext
+        // Uploaden in UploadService (0.2.48): dit venster sluit meteen, de upload loopt door
+        // (de leestoegang tot de content://-adressen gaat mee in de intent naar de service)
         Toast.makeText(this, resources.getQuantityString(R.plurals.share_busy, uris.size, uris.size), Toast.LENGTH_SHORT).show()
-        // De leestoegang tot de content://-adressen hoort bij deze intent: eerst alles lezen,
-        // dan pas sluiten (applicationScope zou de toegang kunnen verliezen)
-        lifecycleScope.launch {
-            val result = runCatching {
-                val root = Remote.root(app).folder.id
-                val folder = Remote.folder(app, root, SHARE_FOLDER)
-                uris.forEach { upload(app, context, folder.id, it) }
-            }
-            val text = result.fold(
-                { resources.getQuantityString(R.plurals.share_done, uris.size, uris.size, SHARE_FOLDER) },
-                { getString(R.string.share_failed, it.message ?: it.toString()) },
-            )
-            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-            finish()
-        }
+        org.platform.app.ui.UploadService.start(this, null, uris)
+        finish()
     }
 }

@@ -12,6 +12,15 @@
     <string name="widget_empty">Niets om verder te kijken.</string>
     <string name="upload_busy">%1$d%% van %2$s</string>
     <string name="upload_busy_unknown">%1$s verstuurd</string>
+    <string name="upload_running">Uploaden naar het platform</string>
+    <string name="upload_progress">Bestand %1$d van %2$d</string>
+    <string name="upload_failed">Uploaden lukte niet: %1$s</string>
+    <string name="upload_channel">Uploads</string>
+    <string name="upload_started">Uploaden begonnen; het gaat door als je de app sluit.</string>
+    <plurals name="upload_done">
+        <item quantity="one">%1$d bestand staat op het platform.</item>
+        <item quantity="other">%1$d bestanden staan op het platform.</item>
+    </plurals>
     <string name="upload_stop">Upload stoppen</string>
     <string name="view_failed">Dit bestand kan de app niet tonen. Download het en open het in een andere app.</string>
     <string name="view_page">Pagina %1$d</string>
@@ -53,7 +62,6 @@
         <item quantity="one">%1$d bestand staat op het platform in „%2$s”.</item>
         <item quantity="other">%1$d bestanden staan op het platform in „%2$s”.</item>
     </plurals>
-    <string name="share_failed">Delen naar het platform lukte niet: %1$s</string>
     <string name="shortcut_music">Muziek</string>
     <string name="shortcut_offline">Offline</string>
     <string name="shortcut_live">Live tv</string>
@@ -104,7 +112,6 @@
     <string name="download">Downloaden</string>
     <string name="downloaded">Gedownload naar Downloads</string>
     <string name="upload">Uploaden</string>
-    <string name="uploaded">Geüpload</string>
     <string name="sync_title">Synchroniseren</string>
     <string name="sync_camera">Foto\'s en video\'s van de camera automatisch uploaden</string>
     <string name="sync_camera_target">Naar de map</string>

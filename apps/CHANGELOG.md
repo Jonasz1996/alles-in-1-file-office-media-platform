@@ -5,6 +5,9 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.48** — Uploads lopen door buiten het scherm: naar een andere tab, de app wegvegen of het
+  delen-venster sluiten breekt een upload niet meer af. Een melding toont de voortgang en het
+  resultaat.
 - **0.2.47** — Zoeken: de laatste vijf zoekopdrachten onder het zoekveld (alleen op dit toestel,
   weg bij uitloggen of met *Wissen*).
 - **0.2.46** — Bestanden sorteren op naam, datum (nieuwste eerst) of grootte (grootste eerst);

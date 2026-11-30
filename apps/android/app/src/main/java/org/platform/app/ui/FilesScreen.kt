@@ -126,19 +126,16 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         LaunchedEffect(sort, next, loadingMore) {
             if (sort != "name" && next != null && !loadingMore) loadMore()
         }
-        val uploaded = stringResource(R.string.uploaded)
+        // Uploaden in UploadService (0.2.48): gaat door buiten dit scherm; daarna opnieuw laden
+        val started = stringResource(R.string.upload_started)
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
-            scope.launch {
-                try {
-                    uris.forEach { upload(app, context, listing.folder.id, it) }
-                    Toast.makeText(context, uploaded, Toast.LENGTH_SHORT).show()
-                    reload()
-                } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
-                }
-            }
+            UploadService.start(context, listing.folder.id, uris)
+            Toast.makeText(context, started, Toast.LENGTH_SHORT).show()
         }
+        val seen = remember { Uploads.finished.intValue }
+        val finished = Uploads.finished.intValue
+        LaunchedEffect(finished) { if (finished != seen) reload() }
         val writable = listing.folder.permission != "read"
         // Lang drukken: eerst de keuze, dan het venster van die keuze
         var target by remember(folderId) { mutableStateOf<FileNode?>(null) }

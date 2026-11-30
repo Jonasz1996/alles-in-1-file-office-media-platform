@@ -113,6 +113,12 @@
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="org.platform.app.media.CastOptionsProvider" />
 
+        <!-- Uploaden buiten het scherm (ui/UploadService.kt, 0.2.48) -->
+        <service
+            android:name=".ui.UploadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
