@@ -297,3 +297,44 @@ async def test_collage_route(client, admin):
         headers=jonas,
     )
     assert r.status_code == 422
+
+
+async def test_collage_en_favicon_opslaan(client, admin):
+    """Met save komen collage en favicon-pakket naast het origineel; zonder ids kan dat niet."""
+    from tests.test_files import put, root
+
+    jonas, _ = admin
+    home = (await root(client, jonas))["folder"]["id"]
+    ids = []
+    for name, color in (("a.png", "red"), ("b.png", "blue")):
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), color).save(buf, "PNG")
+        ids.append((await put(client, jonas, home, name, buf.getvalue())).json()["id"])
+
+    r = await client.post(
+        "/api/v1/tools/convert/collage",
+        data={
+            "ids": ",".join(ids),
+            "opts": json.dumps({"size": 50, "format": "png"}),
+            "save": "true",
+        },
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "collage.png" and r.json()["parent_id"] == home
+
+    r = await client.post(
+        "/api/v1/tools/convert/favicon",
+        data={"id": ids[0], "save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "a favicon.zip"
+
+    r = await client.post(
+        "/api/v1/tools/convert/favicon",
+        files={"file": ("a.png", b"x", "image/png")},
+        data={"save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 422

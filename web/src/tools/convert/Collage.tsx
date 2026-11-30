@@ -3,10 +3,12 @@
 // met ?ids=<id>,<id>.
 
 import { type JSX, useEffect, useId, useState } from "react";
-import { api, errorFromBody } from "../../api";
+import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
+import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
+import { toast } from "../../ui/toast";
 import { downloadBlob, FilePicker, NumberInput, Pick, Row } from "../parts";
 
 const ACCEPT_IMG = "image/*,.heic,.heif";
@@ -25,7 +27,8 @@ export function Collage(): JSX.Element {
   const [cols, setCols] = useState(0);
   const [background, setBackground] = useState("#ffffff");
   const [format, setFormat] = useState<"jpg" | "png">("jpg");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"make" | "save" | null>(null);
+  const [saved, setSaved] = useState<FileNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ url: string; blob: Blob } | null>(null);
   const count = files.length + ids.length;
@@ -34,22 +37,29 @@ export function Collage(): JSX.Element {
     if (result) URL.revokeObjectURL(result.url);
   }, [result]);
 
-  async function make(): Promise<void> {
-    setBusy(true);
+  async function make(save: boolean): Promise<void> {
+    setBusy(save ? "save" : "make");
     setError(null);
+    setSaved(null);
     const form = new FormData();
     for (const f of files) form.append("files", f);
     form.append("ids", ids.join(","));
     form.append("opts", JSON.stringify({ layout, size, gap, cols: layout === "grid" ? cols : 0, background, format }));
+    form.append("save", save ? "true" : "false");
     try {
       const res = await api.rawRequest("/api/v1/tools/convert/collage", { method: "POST", body: form });
       if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => null));
+      if (save) {
+        setSaved((await res.json()) as FileNode);
+        toast(t("tools.pdf.savedToast", { n: 1 }));
+        return;
+      }
       const blob = await res.blob();
       setResult({ url: URL.createObjectURL(blob), blob });
     } catch (e) {
       setError(errorText(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -97,9 +107,15 @@ export function Collage(): JSX.Element {
         />
       </Row>
       <Row>
-        <Button variant="primary" busy={busy} disabled={count < 2} onClick={() => void make()}>
+        <Button variant="primary" busy={busy === "make"} disabled={count < 2 || busy !== null} onClick={() => void make(false)}>
           {t("tools.collage.make")}
         </Button>
+        {ids.length > 0 && files.length === 0 && (
+          <Button icon="folder" busy={busy === "save"} disabled={count < 2 || busy !== null} onClick={() => void make(true)}>
+            {t("tools.pdf.save")}
+          </Button>
+        )}
+        {saved && <Link to={nodeHref(saved)}>{saved.name}</Link>}
         {result && (
           <Button icon="download" onClick={() => downloadBlob(result.blob, `collage.${format}`)}>
             {t("tools.download")}

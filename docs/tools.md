@@ -383,3 +383,7 @@ muis een vak over het voorbeeld, en het vak komt in de lijst eronder (daar verwi
 Het voorbeeld tekent de server met `to_images` (60 dpi, JPG); de vakken gaan als `boxes`
 (`{page, x, y, w, h}`, delen van 0 tot 1 van de pagina zoals je ze ziet) naar `redact`. Zoekwoorden
 en vakken mogen samen; één van beide is genoeg.
+
+Uit Bestanden gekozen (`?ids=`) kunnen collage en favicon-pakket ook **Opslaan in Bestanden**:
+het resultaat komt naast het (eerste) origineel, als `collage.jpg` of `<naam> favicon.zip`
+(backlog-tools punt 56).
