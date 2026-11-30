@@ -282,11 +282,28 @@ def op_split(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
 
 
 def op_rotate(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
-    angle = int(opts.get("angle", 90))
-    if angle not in (90, 180, 270):
-        raise ValueError("hoek")
+    """Draaien: `angle` voor de pagina's in `spec`, of per pagina met `pages` ({"3": 90, ...},
+    paginanummers vanaf 1; 0 laat een pagina staan)."""
     src = _open(sources[0], opts.get("password"))
-    for i in sorted(set(parse_spec(opts.get("spec"), len(src)))):
+    per_page = opts.get("pages")
+    if per_page is not None:
+        if not isinstance(per_page, dict) or len(per_page) > MAX_PAGES:
+            raise ValueError("pages")
+        turns = {}
+        for key, value in per_page.items():
+            i, angle = int(key) - 1, int(value)
+            if not 0 <= i < len(src) or angle not in (0, 90, 180, 270):
+                raise ValueError("pagina")
+            if angle:
+                turns[i] = angle
+        if not turns:
+            raise ValueError("niets")
+    else:
+        angle = int(opts.get("angle", 90))
+        if angle not in (90, 180, 270):
+            raise ValueError("hoek")
+        turns = {i: angle for i in set(parse_spec(opts.get("spec"), len(src)))}
+    for i, angle in sorted(turns.items()):
         page = src[i]
         page.set_rotation((page.get_rotation() + angle) % 360)
         page.close()

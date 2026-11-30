@@ -409,6 +409,27 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
     assert {"collage.jpg", "rood favicon.zip"} <= names
 
 
+def test_draaien_per_pagina(context_as, user_factory):
+    """PDF draaien: twee keer op pagina 2 klikken draait alleen die pagina 180°."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Draai")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-rotate")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": _pdf(3, 300)}
+    )
+    page.get_by_role("button", name="Pagina 2 draaien (nu 0°)").click()
+    page.get_by_role("button", name="Pagina 2 draaien (nu 90°)").click()
+    expect(
+        page.get_by_text("Eén pagina draait zoals op de voorbeelden", exact=False)
+    ).to_be_visible()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    doc = pdfium.PdfDocument(dl.value.path())
+    assert [doc[i].get_rotation() for i in range(3)] == [0, 180, 0]
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 

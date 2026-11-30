@@ -430,3 +430,30 @@ def test_pixelgrens_bij_tekenen(tmp_path, monkeypatch):
     )
     small = pdfium.PdfDocument(answer["files"][0]["path"])
     assert [round(x) for x in small.get_page_size(0)] == [3000, 3000]
+
+
+def test_draaien_per_pagina(tmp_path):
+    """pages: elke pagina een eigen hoek; 0 laat staan; onzin is invalid_input."""
+    import pypdfium2 as pdfium
+
+    doc = pdfium.PdfDocument.new()
+    for _ in range(3):
+        doc.new_page(200, 300)
+    src = tmp_path / "drie.pdf"
+    doc.save(src)
+    out = tmp_path / "uit"
+    out.mkdir()
+    answer = work.run(
+        {
+            "op": "rotate",
+            "sources": [str(src)],
+            "out": str(out),
+            "opts": {"pages": {"1": 90, "2": 0, "3": 180}},
+        }
+    )
+    done = pdfium.PdfDocument(answer["files"][0]["path"])
+    assert [done[i].get_rotation() for i in range(3)] == [90, 0, 180]
+    for bad in ({"4": 90}, {"1": 45}, {"1": 0}, [1], {"x": 90}):
+        assert work.run(
+            {"op": "rotate", "sources": [str(src)], "out": str(out), "opts": {"pages": bad}}
+        ) == {"error": "invalid_input"}

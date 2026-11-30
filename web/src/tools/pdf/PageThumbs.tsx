@@ -11,14 +11,24 @@ export function appendPage(spec: string, n: number): string {
   return s ? `${s}, ${n}` : String(n);
 }
 
+/** Draaien per pagina: de volgende hoek na een klik (0, 90, 180, 270, 0, ...). */
+export function nextTurn(turns: Record<number, number>, n: number): Record<number, number> {
+  const next = { ...turns, [n]: ((turns[n] ?? 0) + 90) % 360 };
+  if (!next[n]) delete next[n];
+  return next;
+}
+
 export function PageThumbs({
   source,
   password,
   onPick,
+  turns,
 }: {
   source: { file?: File; id?: string; key: string } | null;
   password: string;
   onPick(n: number): void;
+  /** Bij draaien: de hoek per pagina (de voorbeelden draaien mee) */
+  turns?: Record<number, number>;
 }): JSX.Element | null {
   const [thumbs, setThumbs] = useState<string[] | null>(null);
   const [pages, setPages] = useState(0);
@@ -56,13 +66,20 @@ export function PageThumbs({
   if (!thumbs?.length) return null;
   return (
     <div className="tools-thumbs-wrap">
-      <p className="muted">{t("tools.pdf.thumbsHint")}</p>
+      <p className="muted">{turns ? t("tools.pdf.thumbsRotateHint") : t("tools.pdf.thumbsHint")}</p>
       <ul className="tools-thumbs">
         {thumbs.map((src, i) => (
           <li key={i}>
-            <button type="button" onClick={() => onPick(i + 1)} aria-label={t("tools.pdf.thumbAdd", { n: i + 1 })}>
-              <img src={src} alt="" />
-              <span>{i + 1}</span>
+            <button
+              type="button"
+              onClick={() => onPick(i + 1)}
+              aria-label={turns ? t("tools.pdf.thumbRotate", { n: i + 1, deg: turns[i + 1] ?? 0 }) : t("tools.pdf.thumbAdd", { n: i + 1 })}
+            >
+              <img src={src} alt="" style={turns?.[i + 1] ? { transform: `rotate(${turns[i + 1]}deg)` } : undefined} />
+              <span>
+                {i + 1}
+                {turns?.[i + 1] ? ` · ${turns[i + 1]}°` : ""}
+              </span>
             </button>
           </li>
         ))}
