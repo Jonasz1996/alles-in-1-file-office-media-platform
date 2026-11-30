@@ -408,3 +408,6 @@ oordeel gebruikt het niet-afgeronde getal.
 
 **Kader** bij Afbeeldingen omzetten (backlog-tools punt 75): een effen rand in procent van de korte
 kant (zo oogt een reeks foto's van verschillende grootte gelijk), in een kleur naar keuze.
+
+**Rond (profielfoto)** bij Afbeeldingen omzetten (backlog-tools punt 76): het midden als cirkel,
+erbuiten doorzichtig bij PNG, WebP of AVIF (wit bij JPG), met een zachte rand.

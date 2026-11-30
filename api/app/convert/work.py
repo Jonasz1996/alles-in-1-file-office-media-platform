@@ -11,6 +11,7 @@ opts (alles optioneel):
 - quality: 1..100 (jpg, webp, avif); max_side: px (verkleinen, nooit vergroten); percent: 1..100;
 - target_kb: hooguit zoveel KB (jpg, webp, avif): de kwaliteit zoekt zichzelf, zo nodig kleiner;
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
+- round: true (rond bijsnijden: het midden als cirkel, erbuiten doorzichtig);
 - border: {size: 1..25 (% van de korte kant), color: #rrggbb} (een kader, na de tekst erop);
 - strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats).
 
@@ -158,6 +159,21 @@ MARK_POSITIONS = (
 )
 
 
+def _round(img):
+    """Het vierkant in het midden, met een zachte cirkel als alfa (4x groter getekend en dan
+    verkleind, zodat de rand niet trapt)."""
+    from PIL import Image, ImageChops, ImageDraw
+
+    side = min(img.size)
+    left, top = (img.width - side) // 2, (img.height - side) // 2
+    img = img.crop((left, top, left + side, top + side)).convert("RGBA")
+    big = Image.new("L", (side * 4, side * 4), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, side * 4 - 1, side * 4 - 1), fill=255)
+    mask = big.resize((side, side), Image.Resampling.LANCZOS)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    return img
+
+
 def _border(img, border):
     """Een effen kader: size 1 tot 25 (% van de korte kant), color #rrggbb."""
     from PIL import ImageOps
@@ -294,6 +310,10 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
 
     # Bewerken: zwart-wit en helderheid, contrast, scherpte in procenten (100 = zoals het is)
     img = _adjust(img, opts)
+
+    # Rond (profielfoto): het midden als vierkant, buiten de cirkel doorzichtig (of wit bij JPG)
+    if opts.get("round"):
+        img = _round(img)
 
     # Tekst erop (watermerk), na alle bewerkingen
     if opts.get("mark"):

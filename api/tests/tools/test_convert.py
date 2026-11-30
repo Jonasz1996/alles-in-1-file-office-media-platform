@@ -430,3 +430,17 @@ def test_kader(tmp_path):
     for bad in ({"size": 0}, {"size": 30}, "rood", {"size": "x"}):
         with pytest.raises(ValueError):
             work.convert(src, tmp_path, {"border": bad})
+
+
+def test_rond(tmp_path):
+    """Rond: een vierkant met doorzichtige hoeken; als JPG worden de hoeken wit."""
+    src = tmp_path / "groen.jpg"
+    Image.new("RGB", (300, 200), (0, 200, 0)).save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "round": True})
+    img = Image.open(path)
+    assert img.size == (200, 200) and img.mode == "RGBA"
+    assert img.getpixel((2, 2))[3] == 0 and img.getpixel((100, 100))[3] == 255
+    (tmp_path / "j").mkdir()
+    path, _ = work.convert(src, tmp_path / "j", {"format": "jpg", "round": True})
+    corner = Image.open(path).convert("RGB").getpixel((2, 2))
+    assert min(corner) > 240

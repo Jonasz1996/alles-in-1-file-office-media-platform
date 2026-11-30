@@ -499,6 +499,8 @@ const en: Translation<typeof nl> = {
     targetKb: "At most (KB, 0 = no limit)",
     borderSize: "Border (% of the short side, 0 = none)",
     borderColor: "Border colour",
+    round: "Round (profile photo)",
+    roundHint: "Round becomes transparent outside the circle with PNG, WebP or AVIF; with JPG the corners turn white.",
     maxSide: "Longest side (px, 0 = do not shrink)",
     maxSideHint: "Images are only shrunk when they are larger; the aspect ratio stays.",
     noRotate: "No",

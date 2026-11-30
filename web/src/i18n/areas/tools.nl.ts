@@ -498,6 +498,8 @@ export default {
     targetKb: "Hooguit (KB, 0 = geen grens)",
     borderSize: "Kader (% van de korte kant, 0 = geen)",
     borderColor: "Kleur van het kader",
+    round: "Rond (profielfoto)",
+    roundHint: "Rond wordt doorzichtig buiten de cirkel bij PNG, WebP of AVIF; bij JPG worden de hoeken wit.",
     maxSide: "Langste zijde (px, 0 = niet verkleinen)",
     maxSideHint: "Verkleinen gebeurt alleen als het beeld groter is; de verhouding blijft.",
     noRotate: "Niet",
