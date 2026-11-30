@@ -378,3 +378,31 @@ a.media-card:hover .media-card-title {
   display: grid;
   gap: 0.5rem;
 }
+
+/* De pagina Torrents (media/TorrentsPage.tsx): de resultaten schuiven op een smal scherm opzij */
+.torrent-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.torrent-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.torrent-table th,
+.torrent-table td {
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.torrent-table td:first-child {
+  min-width: 16rem;
+  overflow-wrap: anywhere;
+}
+.torrent-table td:not(:first-child) {
+  white-space: nowrap;
+}
+[data-arr="torrent-downloads"] progress {
+  width: 100%;
+  max-width: 28rem;
+}
