@@ -54,6 +54,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-extract_images", cat: "pdf", icon: "image", keywords: "pdf afbeeldingen eruit halen extract fotos", load: () => pdf().then((m) => m.PdfExtractImages) },
   { id: "pdf-add_image", cat: "pdf", icon: "image", keywords: "pdf logo handtekening afbeelding toevoegen stempel", load: () => pdf().then((m) => m.PdfAddImage) },
   { id: "pdf-flatten", cat: "pdf", icon: "pdf", keywords: "pdf plat maken flatten formulier vastzetten opmerkingen", load: () => pdf().then((m) => m.PdfFlatten) },
+  { id: "pdf-inspect", cat: "pdf", icon: "info", keywords: "pdf info eigenschappen metadata lettertypen versie beveiliging", load: () => pdf().then((m) => m.PdfInspect) },
   // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt
   { id: "translate", cat: "text", icon: "language", keywords: "vertalen translate taal ondertitels srt libretranslate", load: () => tr().then((m) => m.Translate) },
   { id: "base64", cat: "data", icon: "file", keywords: "base64 encode decode data-url", load: () => text().then((m) => m.Base64) },

@@ -154,3 +154,24 @@ async def test_pdf_ocr(client, admin, monkeypatch):
         headers=jonas,
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "pdf_ocr_locked"
+
+
+async def test_pdf_inspect_en_geen_werkmap_achter(client, admin, settings):
+    import pathlib
+    import tempfile
+
+    from app.storage import BlobStore
+    from tests.tools.test_pdf_work import make_pdf
+
+    jonas, _ = admin
+    data = make_pdf(pathlib.Path(tempfile.mkdtemp()) / "a.pdf", 2).read_bytes()
+    for op in ("inspect", "info"):
+        r = await client.post(
+            f"/api/v1/tools/pdf/{op}",
+            files=[("files", ("a.pdf", data, "application/pdf"))],
+            headers=jonas,
+        )
+        assert r.status_code == 200, r.text
+    assert r.json() == {"pages": 2}
+    tmp = BlobStore(settings.blob_dir).tmp
+    assert not [p for p in tmp.iterdir() if p.is_dir()]  # info en inspect ruimen hun map op

@@ -179,6 +179,10 @@ Bestanden, downloaden of opslaan naast het origineel). Het werk staat in
 - **Logo of handtekening erop**: een afbeelding (ook PNG met transparantie) op een plaats, met
   breedte, marge en zichtbaarheid. De afbeelding komt van je computer, de PDF mag uit Bestanden.
 - **Formulier vastzetten**: ingevulde velden en opmerkingen worden deel van de pagina.
+- **PDF-info**: metadata (titel, auteur, programma, datums), PDF-versie, formaten, lettertypen
+  (ingesloten of niet, van de eerste 50 pagina's), beveiliging en wat niet mag, formulier,
+  handtekeningen, bijlagen, tags en de inhoudsopgave. Alleen lezen; geen bestand
+  (`POST /api/v1/tools/pdf/inspect`).
 
 Niet gebouwd: een wachtwoord **zetten**, digitaal **ondertekenen**, **metadata** schrijven en
 **herstellen** (pypdfium2 kan dat niet; daarvoor zou een extra bibliotheek nodig zijn, zoals
