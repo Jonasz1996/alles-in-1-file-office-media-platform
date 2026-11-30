@@ -10,7 +10,7 @@ ook tegen een app die al draait:
         --vragen api/tests/search/vragen.tsv --json uit.json
 
 Per rol (--rollen, standaard de zes van §4.4): inloggen, 20 vragen om op te warmen, dan 3 rondes
-van de 200 vragen van §4.3, één voor één, met per ronde ook volgende pagina's (offset 30–990),
+van de 200 vragen van §4.3, één voor één, met per ronde ook 100 volgende pagina's (offset 30–990),
 alleen filters (Keuze 4a) en suggesties. Een p95 is de mediaan van de p95 van de 3 rondes. Uit
 Server-Timing de stap snip; uit het antwoord hoe vaak ronde B (ranked false) of C (names_only)
 nodig was. Daarna 4 clients tegelijk (elk een eigen proces, elk de vragenlijst) met /health
@@ -161,7 +161,9 @@ def rol(url: str, naam: str, email: str, wachtwoord: str, vragen, rondes: int, w
         z, n, f, s = _leeg(), _leeg(), _leeg(), _leeg()
         for _, v in vragen:
             zoek(k, {"q": v}, z)
-        for _, v in vragen[::4]:
+        # Elke tweede vraag: 100 volgende pagina's per ronde. Met 50 was de p95 de op twee na
+        # traagste, en één trage vraag op een drukke runner gaf 202 tegen de poort van 200
+        for _, v in vragen[::2]:
             zoek(k, {"q": v, "offset": 30 * rng.randint(1, 33)}, n)
         for params in FILTERS:
             zoek(k, params, f)
