@@ -11,6 +11,7 @@ import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
+import org.platform.app.media.doubleTapTarget
 import org.platform.app.media.retryDelayMs
 import org.platform.app.music.nextRepeat
 import org.platform.app.ui.imageKey
@@ -135,5 +136,16 @@ class PureTest {
         assertEquals(1_000L, retryDelayMs(1))
         assertEquals(6_000L, retryDelayMs(3))
         assertNull(retryDelayMs(4))
+    }
+
+    @Test
+    fun dubbeltikSpoelen() {
+        // Links terug, rechts vooruit, midden niets; nooit voor 0 of voorbij het einde
+        assertEquals(20_000L, doubleTapTarget(10f, 900, 30_000, 60_000))
+        assertEquals(40_000L, doubleTapTarget(800f, 900, 30_000, 60_000))
+        assertNull(doubleTapTarget(450f, 900, 30_000, 60_000))
+        assertEquals(0L, doubleTapTarget(10f, 900, 4_000, 60_000))
+        assertEquals(60_000L, doubleTapTarget(800f, 900, 55_000, 60_000))
+        assertEquals(40_000L, doubleTapTarget(800f, 900, 30_000, -1))
     }
 }

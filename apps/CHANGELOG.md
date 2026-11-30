@@ -5,6 +5,7 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.14** — Speler: dubbeltik links spoelt 10 s terug, rechts 10 s vooruit (ook offline).
 - **0.2.13** — Speler: valt de stroom weg (bv. een failover in het cluster), dan start de app
   zelf een nieuwe sessie op dezelfde plek (tot 3 keer). Lukt dat niet, dan is er een knop
   Opnieuw.

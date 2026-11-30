@@ -404,6 +404,7 @@ fun OfflinePlayer(app: PlatformApp, name: String) {
                 PlayerView(it).apply {
                     this.player = player
                     setShowSubtitleButton(true)
+                    doubleTapSeek()
                     // Dezelfde stijl als bij streamen (gekozen in de speler, 0.2.9)
                     val prefs = PlayerPrefs(it)
                     styleSubtitles(this, prefs.subSize, prefs.subBox)

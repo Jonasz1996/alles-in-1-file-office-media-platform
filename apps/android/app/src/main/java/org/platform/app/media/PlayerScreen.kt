@@ -497,6 +497,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit) {
                     PlayerView(ctx).apply {
                         this.player = player
                         setShowSubtitleButton(false)
+                        doubleTapSeek()
                         // Android TV: de speler krijgt de focus, de afstandsbediening bedient hem
                         isFocusable = true
                         requestFocus()

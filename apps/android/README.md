@@ -57,6 +57,8 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 - **Waarschuwing bij http (0.2.7):** is het platform-adres http (geen https) en geen adres in
   je eigen netwerk (192.168.x.x, 10.x, localhost, .lan, …), dan zegt het inlogscherm dat je
   wachtwoord leesbaar over het internet gaat.
+- **Spoelen en snelheid (0.2.14):** dubbeltik links of rechts in het beeld spoelt 10 s terug of
+  vooruit. De afspeelsnelheid (0,25× tot 2×) zit onder het tandwiel van de speler.
 - **Android TV (0.2.10):** installeer dezelfde APK op een Android TV of Google TV (bv. met
   "Downloader" of `adb install`). De app staat in de tv-launcher; met de pijltjes kies je een
   poster (rand eromheen), OK opent, en in de speler tonen de pijltjes of OK de knoppen.
