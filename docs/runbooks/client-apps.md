@@ -32,6 +32,13 @@ of `POST /api/v1/apps/refresh`.
 
 Is de desktop-app niet ingelogd voor het synchroniseren, dan opent ze `/apps` in haar venster.
 
+Controle van de download (Android 0.2.5, desktop 0.2.1): de apps vragen eerst
+`GET /api/v1/apps/sha256` (zonder login) en vergelijken de sha256 van de download daarmee. Klopt
+ze niet, dan gooien ze de download weg en melden ze dat; opnieuw proberen helpt meestal (halve
+download). Blijft het mislukken: kijk of het bestand in `<DATA_ROOT>/apps` niet half is (een
+nieuwe ophaalronde met **Nu ophalen** op `/apps` vervangt het). De controle beschermt tegen een
+beschadigde download, niet tegen een vals platform: daarvoor zorgt https.
+
 ## Problemen
 
 **De Android-app installeert niet over de vorige ("App niet geïnstalleerd").** De APK is met een

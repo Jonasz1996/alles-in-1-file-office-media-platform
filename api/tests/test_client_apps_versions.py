@@ -2,7 +2,9 @@
 update-check van de desktop-app (GET /api/v1/apps/versions, zonder login). Plus de CORS-kop op
 /api/v1/stream/ voor de Chromecast-ontvanger."""
 
+import hashlib
 import json
+import os
 
 import httpx
 import pytest
@@ -100,3 +102,20 @@ async def test_stream_mag_van_een_andere_origin(client):
     assert r.status_code == 204
     assert r.headers["access-control-allow-origin"] == "*"
     assert "Range" in r.headers["access-control-allow-headers"]
+
+
+@pytest.mark.anyio
+async def test_sha256_zonder_login_en_vernieuwd_na_wijziging(client, settings):
+    folder = settings.data_dir / "apps"
+    folder.mkdir(parents=True, exist_ok=True)
+    apk = folder / "platform-android.apk"
+    apk.write_bytes(b"PK-eerste")
+    r = await client.get("/api/v1/apps/sha256")
+    assert r.status_code == 200
+    assert r.json() == {"android": hashlib.sha256(b"PK-eerste").hexdigest()}
+    # Een nieuwe APK (andere grootte en mtime): een nieuwe som, niet die uit het geheugen
+    apk.write_bytes(b"PK-tweede-versie")
+    st = apk.stat()
+    os.utime(apk, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    r = await client.get("/api/v1/apps/sha256")
+    assert r.json() == {"android": hashlib.sha256(b"PK-tweede-versie").hexdigest()}

@@ -10,6 +10,7 @@ import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.audioLabel
 import org.platform.app.ui.newer
+import org.platform.app.ui.sha256
 
 /** Tests op de JVM (geen toestel nodig): de stukken zonder Android. */
 class PureTest {
@@ -48,5 +49,15 @@ class PureTest {
     fun audioLabels() {
         assertEquals("Commentaar (AC3 5.1)", audioLabel(AudioTrack(index = 2, title = "Commentaar", codec = "ac3", channels = 6), 2))
         assertEquals("Spoor 3", audioLabel(AudioTrack(index = 4), 3))
+    }
+
+    @Test
+    fun sha256VanDeDownload() {
+        // De bekende testvector, en een stroom groter dan de buffer van 64 KB
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            sha256("abc".byteInputStream()),
+        )
+        assertEquals(64, sha256(ByteArray(200_000) { (it % 251).toByte() }.inputStream()).length)
     }
 }

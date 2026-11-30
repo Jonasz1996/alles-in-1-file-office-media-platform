@@ -98,4 +98,5 @@
     <string name="update_download">Downloaden</string>
     <string name="update_later">Later</string>
     <string name="update_started">De nieuwe versie wordt gedownload; tik op de melding om te installeren.</string>
+    <string name="update_bad_sum">De download van de update klopt niet (beschadigd of onvolledig) en is verwijderd. Probeer het opnieuw.</string>
 </resources>

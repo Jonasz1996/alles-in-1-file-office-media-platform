@@ -48,6 +48,9 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 - **Beeld-in-beeld (0.2.4):** druk tijdens een film, offline film of live tv op "home" en de
   video speelt door in een klein venster (zonder knoppen). Veeg het venster weg en de video
   pauzeert. Niet tijdens het casten.
+- **Controle van updates (0.2.5):** na de download van een nieuwe APK kijkt de app de sha256
+  na tegen die van het platform (`GET /api/v1/apps/sha256`). Klopt ze niet, dan gaat de
+  download weg met een melding. De desktop-app (0.2.1) doet hetzelfde voor ze installeert.
 - **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
   vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen (die had een andere sleutel).
 

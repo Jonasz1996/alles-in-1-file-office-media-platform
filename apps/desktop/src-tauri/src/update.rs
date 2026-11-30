@@ -10,11 +10,16 @@
 //! - **Niet ingelogd** voor het synchroniseren (downloaden vraagt een login): het venster gaat
 //!   naar de pagina `/apps` van het platform, waar je ingelogd bent.
 //!
+//! Voor het installeren controleert de app de sha256 van de download tegen die van het platform
+//! (`GET /api/v1/apps/sha256`, 0.2.1); klopt ze niet, dan gaat het bestand weg en zegt de app
+//! het. Een ouder platform zonder die route: geen controle.
+//!
 //! Een minuut na de start en daarna elke 6 uur; per versie één keer vragen (Later = tot de
 //! volgende start). Met de hand: "Op updates controleren" in het systeemvak of de instellingen.
 
 use anyhow::{anyhow, Result};
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::time::Duration;
 use tauri::{AppHandle, Url};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -144,7 +149,7 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
 }
 
 async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
-    let (_, name) = this_app().ok_or_else(|| anyhow!("Geen update voor dit systeem"))?;
+    let (id, name) = this_app().ok_or_else(|| anyhow!("Geen update voor dit systeem"))?;
     if config::load().refresh_token.is_none() {
         // Zonder login voor het synchroniseren: de downloadpagina in het venster
         let server = config::load()
@@ -159,9 +164,20 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
     let dir = std::env::temp_dir().join("platform-update");
     tokio::fs::create_dir_all(&dir).await?;
     let target = dir.join(name);
+    // De som vóór de download vragen: zo hoort ze bij dezelfde versie als het bestand
+    let expected = app.api.sums().await.ok().and_then(|s| s.get(id).cloned());
     app.api
         .download_path(&format!("/api/v1/apps/file/{name}"), &target)
         .await?;
+    if let Some(want) = expected {
+        let got = sha256_file(&target).await?;
+        if !same_sum(&got, &want) {
+            let _ = tokio::fs::remove_file(&target).await;
+            return Err(anyhow!(
+                "de download klopt niet (sha256 {got}, het platform zegt {want}); probeer het opnieuw"
+            ));
+        }
+    }
     open(&target)?;
     if cfg!(target_os = "windows") {
         // Het installatieprogramma vervangt de bestanden van de app: eerst weg
@@ -169,6 +185,35 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
         handle.exit(0);
     }
     Ok(())
+}
+
+/// De sha256 van een bestand, als hex (klein).
+async fn sha256_file(path: &std::path::Path) -> Result<String> {
+    let path = path.to_owned();
+    tokio::task::spawn_blocking(move || -> Result<String> {
+        use std::io::Read;
+        let mut file = std::fs::File::open(&path)?;
+        let mut hasher = Sha256::new();
+        let mut buf = vec![0u8; 1 << 20];
+        loop {
+            let n = file.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
+        Ok(hex(&hasher.finalize()))
+    })
+    .await?
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Twee sommen gelijk, los van hoofdletters en spaties.
+pub fn same_sum(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
 }
 
 /// Een bestand openen zoals een dubbelklik (het .exe start; .deb en .dmg openen met het systeem).
@@ -201,7 +246,7 @@ pub async fn auto(handle: AppHandle, app: Shared) {
 
 #[cfg(test)]
 mod tests {
-    use super::newer;
+    use super::{hex, newer, same_sum, sha256_file};
 
     #[test]
     fn versies_vergelijken() {
@@ -211,5 +256,25 @@ mod tests {
         assert!(!newer("0.2.0", "0.2.0"));
         assert!(!newer("0.1.9", "0.2.0"));
         assert!(!newer("0.2.0-rc1", "0.2.0"));
+    }
+
+    #[test]
+    fn sommen_vergelijken() {
+        assert!(same_sum("ABcd12", "abcd12 "));
+        assert!(!same_sum("abcd12", "abcd13"));
+        assert_eq!(hex(&[0x00, 0xff, 0x1a]), "00ff1a");
+    }
+
+    #[tokio::test]
+    async fn som_van_een_bestand() {
+        let path = std::env::temp_dir().join("platform-update-test-som.bin");
+        tokio::fs::write(&path, b"abc").await.unwrap();
+        let got = sha256_file(&path).await.unwrap();
+        let _ = tokio::fs::remove_file(&path).await;
+        // sha256("abc"), de bekende testvector
+        assert_eq!(
+            got,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 }

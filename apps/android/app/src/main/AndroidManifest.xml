@@ -36,6 +36,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Update: de sha256 van de gedownloade APK nakijken (ui/Update.kt). Exported: de
+             melding komt van DownloadManager; de app doet alleen iets met haar eigen download-id -->
+        <receiver
+            android:name=".ui.UpdateReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+
         <!-- Muziek op de achtergrond: melding, vergrendelscherm, koptelefoon (music/MusicService.kt) -->
         <service
             android:name=".music.MusicService"

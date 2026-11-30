@@ -92,4 +92,5 @@
     <string name="update_download">Download</string>
     <string name="update_later">Later</string>
     <string name="update_started">Downloading the new version; tap the notification to install.</string>
+    <string name="update_bad_sum">The update download is damaged or incomplete and was removed. Please try again.</string>
 </resources>
