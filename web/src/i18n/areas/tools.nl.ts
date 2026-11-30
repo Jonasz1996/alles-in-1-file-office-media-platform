@@ -372,6 +372,8 @@ export default {
     splitEach: "Elke pagina apart",
     splitEvery: "Per aantal pagina’s",
     splitRanges: "Per bereik",
+    splitBookmarks: "Per bladwijzer",
+    splitLevel: "Niveau van de bladwijzers (1 = bovenste)",
     splitN: "Pagina’s per deel",
     splitSpec: "Bereiken, gescheiden door komma’s",
     angle: "Draaien",

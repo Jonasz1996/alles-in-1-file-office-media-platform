@@ -9,6 +9,7 @@ export default {
   pdf_ocr_locked: { en: "Remove the password first (Remove password), then text recognition" },
   pdf_ocr_pages: { en: "At most 100 pages at a time; choose fewer pages" },
   pdf_no_images: { en: "There are no images on these pages" },
+  pdf_no_bookmarks: { en: "This PDF has no bookmarks (at that level)" },
   pdf_redact_none: { en: "Those words are not in this PDF (as text)" },
   pdf_redact_many: { en: "Too many matches to redact (at most 500)" },
   pdf_timeout: { en: "This took too long; try fewer pages" },

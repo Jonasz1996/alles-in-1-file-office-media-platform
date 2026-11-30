@@ -28,7 +28,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 | `GET /api/v1/tools/shortcuts` | | `{items, can_edit}` | |
 | `PUT /api/v1/tools/shortcuts` | `{items: [{name, url, description}]}`, hooguit 50, alleen http(s) | `{items, can_edit}` | 403 (geen beheerder), 422 |
 | `POST /api/v1/tools/qr` | `{text}` (1 tot 2000 tekens) | SVG | 422 |
-| `POST /api/v1/tools/pdf/{op}` | multipart: `files` en/of `ids` (hooguit 100, samen 500 MB), `opts` (JSON), `save` | PDF, zip of `201 {nodes}`; `info`/`inspect` geven JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_no_images`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
+| `POST /api/v1/tools/pdf/{op}` | multipart: `files` en/of `ids` (hooguit 100, samen 500 MB), `opts` (JSON), `save` | PDF, zip of `201 {nodes}`; `info`/`inspect` geven JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_no_images`, `pdf_no_bookmarks`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
 | `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace, `logo` (een afbeelding, 20 MB, met `opts.logo`) | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext`, `convert_logo` |
 | `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (met `id`) | zip of `201 NodeOut` ("<naam> favicon.zip") | `convert_unreadable`, `convert_too_big` |
@@ -89,7 +89,7 @@ Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (al
 `unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`,
 `add_blank` (`spec`: na welke pagina's, leeg = na elke; `count` 1 tot 10), `ocr`,
 `extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
-bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200, in stukken met `start` en `count`; de web-app vraagt eerst 12, dan de rest). De opties per bewerking staan bovenaan `app/pdftools/work.py`. `merge` met
+bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200, in stukken met `start` en `count`; de web-app vraagt eerst 12, dan de rest). De opties per bewerking staan bovenaan `app/pdftools/work.py`. `split` met `mode: "bookmarks"` maakt een deel per bladwijzer op `level` (1 tot 3), met de titel in de naam (`pdf_no_bookmarks` als er geen zijn). `merge` met
 `interleave: true` (precies twee PDF's: voorkanten en achterkanten) voegt om en om samen;
 `reverse` (standaard `true`) neemt de achterkanten van achter naar voor.
 

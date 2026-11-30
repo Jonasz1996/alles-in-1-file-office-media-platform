@@ -373,6 +373,8 @@ const en: Translation<typeof nl> = {
     splitEach: "Every page separately",
     splitEvery: "Per number of pages",
     splitRanges: "Per range",
+    splitBookmarks: "Per bookmark",
+    splitLevel: "Bookmark level (1 = top)",
     splitN: "Pages per part",
     splitSpec: "Ranges, separated by commas",
     angle: "Rotate",

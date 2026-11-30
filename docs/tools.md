@@ -82,7 +82,7 @@ Een nieuwe tool: een regel in `web/src/tools/registry.ts`, een component, en
 ## Deel 2: PDF-tools (Stirling-achtig)
 
 Twaalf bewerkingen in de groep **PDF** op /tools (en nog acht in deel 8): samenvoegen (ook met
-afbeeldingen ertussen), splitsen (per pagina, per aantal, per bereik), pagina's kiezen of
+afbeeldingen ertussen), splitsen (per pagina, per aantal, per bereik, per bladwijzer met `level` 1 tot 3), pagina's kiezen of
 herschikken, pagina's weghalen, draaien, kleiner maken, afbeeldingen naar PDF (A4, Letter of zo
 groot als de foto), PDF naar afbeeldingen (PNG/JPG), paginanummers, watermerk, wachtwoord eraf en
 de tekst eruit.

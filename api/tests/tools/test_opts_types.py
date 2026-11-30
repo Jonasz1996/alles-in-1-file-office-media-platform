@@ -56,7 +56,7 @@ CONVERT_KEYS = [
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],
-    "split": ["mode", "spec", "n"],
+    "split": ["mode", "spec", "n", "level"],
     "stamp": ["kind", "text", "position", "size", "opacity", "start"],
     "to_images": ["format", "dpi", "spec"],
     "compress": ["dpi", "quality"],

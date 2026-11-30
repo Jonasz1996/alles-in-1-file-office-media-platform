@@ -148,7 +148,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
 | 93 | Collage en animatie: kleine voorbeelden in de lijst | UX | #186 | klaar: `ImageList` toont `LocalThumb` (nu in `tools/parts.tsx`) of de thumbnail uit Bestanden; e2e `test_collage` kijkt het na |
-| 94 | PDF splitsen per bladwijzer | feature | | |
+| 94 | PDF splitsen per bladwijzer | feature | #186 | klaar: `split` met `mode: "bookmarks"` en `level` (1 tot 3), `bookmark_groups()`; titels veilig in de naam (`_title`), pagina's vóór de eerste bladwijzer een eigen deel; fout `pdf_no_bookmarks` |
 | 95 | Foto's: sepia en kleuren omkeren | feature | #186 | klaar: `sepia` en `invert` na zwart-wit in `_adjust()`, de doorzichtigheid blijft; twee vinkjes bij Afbeeldingen omzetten |
 | 96 | Omzetten: eigen voorinstellingen bewaren | UX | | |
 | 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | #186 | klaar: `thumbs` kent `start` en `count`; `PageThumbs` vraagt eerst 12 (`FIRST`), dan de rest in één tweede vraag (twee keer uploaden in plaats van vele); e2e `test_paginavoorbeelden_in_stukken` |

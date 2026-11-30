@@ -63,6 +63,7 @@ ERRORS = (
     "pdf_image",
     "pdf_ocr",
     "pdf_no_images",
+    "pdf_no_bookmarks",
     "pdf_redact_none",
     "pdf_redact_many",
 )
@@ -318,11 +319,52 @@ def op_remove(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str
     return [(target, "")]
 
 
+MAX_TITLE = 80
+
+
+def _title(text: str) -> str:
+    """Een bladwijzer als stuk van een bestandsnaam: zonder stuurtekens en / \\ : * ? " < > |."""
+    text = "".join(" " if ord(c) < 32 or c in '/\\:*?"<>|' else c for c in text)
+    return " ".join(text.split())[:MAX_TITLE].strip()
+
+
+def bookmark_groups(src, level: int = 1) -> list[tuple[list[int], str]]:
+    """Per bladwijzer op `level` (1 = bovenste) de pagina's tot de volgende, met de titel.
+    Pagina's vóór de eerste bladwijzer vormen een eigen deel zonder titel. Bladwijzers zonder
+    geldige pagina tellen niet; twee op dezelfde pagina: de eerste wint."""
+    count = len(src)
+    marks: dict[int, str] = {}
+    for bm in src.get_toc(max_depth=level):
+        if bm.level != level - 1:
+            continue
+        dest = bm.get_dest()
+        index = dest.get_index() if dest is not None else None
+        if index is None or not 0 <= index < count or index in marks:
+            continue
+        marks[index] = _title(bm.get_title() or "")
+    if not marks:
+        raise Fail("pdf_no_bookmarks")
+    starts = sorted(marks)
+    if starts[0] > 0:
+        starts.insert(0, 0)
+        marks[0] = ""
+    ends = [*starts[1:], count]
+    return [(list(range(a, b)), marks[a]) for a, b in zip(starts, ends, strict=True)]
+
+
 def op_split(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     src = _open(sources[0], opts.get("password"))
     count = len(src)
     mode = opts.get("mode", "each")
-    if mode == "ranges":
+    titles: list[str] = []
+    if mode == "bookmarks":
+        level = int(opts.get("level", 1))
+        if not 1 <= level <= 3:
+            raise ValueError("level")
+        parts = bookmark_groups(src, level)
+        groups = [g for g, _ in parts]
+        titles = [t for _, t in parts]
+    elif mode == "ranges":
         groups = _ranges(opts.get("spec", ""), count)
     else:
         n = 1 if mode == "each" else max(1, int(opts.get("n", 1)))
@@ -335,7 +377,9 @@ def op_split(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
         _save(dest, target)
         dest.close()
         first, last = group[0] + 1, group[-1] + 1
-        files.append((target, f"p{first}" if first == last else f"p{first}-{last}"))
+        pages = f"p{first}" if first == last else f"p{first}-{last}"
+        title = titles[k - 1] if titles else ""
+        files.append((target, f"{k:02d} {title}" if title else pages))
     return files
 
 

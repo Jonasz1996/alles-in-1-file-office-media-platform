@@ -15,7 +15,8 @@ POST /api/v1/tools/pdf/inspect  idem -> alles over de PDF als JSON (metadata, ma
 Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en hooguit 2
 tegelijk op de server en 1 per gebruiker (SLOTS; anders 429 rate_limited). Fouten: 404
 not_found; 413 too_large; 422 invalid_input, not_a_file, pdf_unreadable, pdf_password, pdf_pages,
-pdf_too_many, pdf_image, pdf_ocr, pdf_ocr_locked, pdf_ocr_pages, pdf_no_images; 429
+pdf_too_many, pdf_image, pdf_ocr, pdf_ocr_locked, pdf_ocr_pages, pdf_no_images,
+pdf_no_bookmarks; 429
 rate_limited; 504 pdf_timeout.
 """
 
@@ -215,6 +216,7 @@ MESSAGES = {
     "pdf_ocr": "Tekstherkenning lukte niet (staat de mediaworker aan, met OCR?)",
     "pdf_ocr_locked": "Haal eerst het wachtwoord eraf (Wachtwoord eraf), dan tekstherkenning",
     "pdf_no_images": "Er staan geen afbeeldingen in deze pagina's",
+    "pdf_no_bookmarks": "Deze PDF heeft geen bladwijzers (op dat niveau)",
     "pdf_redact_none": "Die woorden staan niet (als tekst) in deze PDF",
     "pdf_redact_many": "Te veel treffers om weg te lakken (hooguit 500)",
     "invalid_input": "Ongeldige invoer",

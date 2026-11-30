@@ -532,3 +532,100 @@ def test_lege_paginas_invoegen(tmp_path):
     doc.close()
     for bad in ({"count": 0}, {"count": 11}, {"count": "2"}, {"count": True}):
         assert run("add_blank", [src], tmp_path, **bad) == {"error": "invalid_input"}
+
+
+def bookmarked_pdf(path: Path, pages: int, marks: list[tuple[str, int, list]]) -> Path:
+    """Een PDF met bladwijzers, met de hand geschreven (pdfium schrijft geen bladwijzers).
+    `marks`: (titel, pagina vanaf 0, kinderen in dezelfde vorm)."""
+    objects: list[bytes] = []
+
+    def add(body: bytes) -> int:
+        objects.append(body)
+        return len(objects)
+
+    def ref(n: int) -> bytes:
+        return f"{n} 0 R".encode()
+
+    catalog = add(b"")
+    tree = add(b"")
+    outlines = add(b"")
+    page_ids = [
+        add(b"<< /Type /Page /Parent " + ref(tree) + b" /MediaBox [0 0 200 200] >>")
+        for _ in range(pages)
+    ]
+
+    def items(parent: int, entries: list) -> tuple[int, int]:
+        ids = [add(b"") for _ in entries]
+        for k, (title, page, children) in enumerate(entries):
+            body = b"<< /Title (" + title.encode("latin-1") + b") /Parent " + ref(parent)
+            body += b" /Dest [" + ref(page_ids[page]) + b" /Fit]"
+            if k > 0:
+                body += b" /Prev " + ref(ids[k - 1])
+            if k < len(ids) - 1:
+                body += b" /Next " + ref(ids[k + 1])
+            if children:
+                first, last = items(ids[k], children)
+                body += b" /First " + ref(first) + b" /Last " + ref(last)
+                body += f" /Count {len(children)}".encode()
+            objects[ids[k] - 1] = body + b" >>"
+        return ids[0], ids[-1]
+
+    first, last = items(outlines, marks)
+    objects[catalog - 1] = (
+        b"<< /Type /Catalog /Pages " + ref(tree) + b" /Outlines " + ref(outlines) + b" >>"
+    )
+    kids = b" ".join(ref(i) for i in page_ids)
+    objects[tree - 1] = b"<< /Type /Pages /Kids [" + kids + f"] /Count {pages} >>".encode()
+    objects[outlines - 1] = (
+        b"<< /Type /Outlines /First " + ref(first) + b" /Last " + ref(last) + b" >>"
+    )
+    out = bytearray(b"%PDF-1.7\n")
+    offsets = []
+    for n, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{n} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root {catalog} 0 R >>\n".encode()
+    out += f"startxref\n{xref}\n%%EOF\n".encode()
+    path.write_bytes(bytes(out))
+    return path
+
+
+def test_splitsen_per_bladwijzer(tmp_path):
+    """Splitsen per bladwijzer (backlog-tools punt 94): een deel per bladwijzer op het gekozen
+    niveau, met de titel in de naam; de pagina's ervoor vormen een eigen deel."""
+    src = bookmarked_pdf(
+        tmp_path / "boek.pdf",
+        5,
+        [("Inleiding", 1, []), ("Deel A/B", 2, [("Sectie 1", 3, [])]), ("Bijlage", 4, [])],
+    )
+    doc = pdfium.PdfDocument(str(src))
+    assert work.bookmark_groups(doc, 1) == [
+        ([0], ""),
+        ([1], "Inleiding"),
+        ([2, 3], "Deel A B"),
+        ([4], "Bijlage"),
+    ]
+    assert work.bookmark_groups(doc, 2) == [([0, 1, 2], ""), ([3, 4], "Sectie 1")]
+    with pytest.raises(work.Fail):
+        work.bookmark_groups(doc, 3)
+    doc.close()
+
+    answer = run("split", [src], tmp_path, mode="bookmarks")
+    assert [f["suffix"] for f in answer["files"]] == [
+        "p1",
+        "02 Inleiding",
+        "03 Deel A B",
+        "04 Bijlage",
+    ]
+    assert [len(pdfium.PdfDocument(f["path"])) for f in answer["files"]] == [1, 1, 2, 1]
+    assert run("split", [src], tmp_path, mode="bookmarks", level=3) == {"error": "pdf_no_bookmarks"}
+    assert run("split", [src], tmp_path, mode="bookmarks", level=9) == {"error": "invalid_input"}
+
+
+def test_bladwijzer_als_naam():
+    assert work._title('a/b\\c:d*e?f"g<h>i|j\nk') == "a b c d e f g h i j k"
+    assert len(work._title("x" * 500)) == work.MAX_TITLE
