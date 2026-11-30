@@ -312,3 +312,10 @@ archieven) 1 MB.
 - **Numeronym** (`/tools/numeronym`), **Tekst verbergen** (`/tools/obfuscate`) en **Tekens
   bekijken** (`/tools/chars`: per teken de U+-code, UTF-8-bytes en soort, ook onzichtbare
   tekens zoals U+200B), uit `lib/text2.ts`.
+
+## Tekst op foto's (backlog-tools punt 36)
+
+Bij **Afbeeldingen omzetten**: **Tekst erop** zet een watermerk (bijv. "© 2026") op elke
+gekozen foto: plaats, lettergrootte in % van de korte zijde en dekking. Wit met een donkere rand,
+zodat het op elke achtergrond leesbaar is; de letter is de ingebouwde van Pillow
+(`ImageFont.load_default(size)`), dus geen lettertypebestand nodig. Optie `mark`.

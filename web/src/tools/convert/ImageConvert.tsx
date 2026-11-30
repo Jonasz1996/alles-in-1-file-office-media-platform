@@ -8,7 +8,7 @@ import { errorText, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
-import { Check, downloadBlob, FilePicker, NumberInput, Pick, Row } from "../parts";
+import { Check, downloadBlob, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 import { type Crop, CropBox, FULL } from "./CropBox";
 
 type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
@@ -33,9 +33,13 @@ interface Opts {
   fit: "" | "crop" | "pad" | "stretch";
   w: number;
   h: number;
+  markText: string;
+  markPos: string;
+  markSize: number;
+  markOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60 };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
@@ -68,6 +72,7 @@ function payload(o: Opts): string {
   if (o.fit) out.size = { w: o.w, h: o.h, fit: o.fit };
   else if (o.max_side > 0) out.max_side = o.max_side;
   if (o.gray) out.gray = true;
+  if (o.markText.trim()) out.mark = { text: o.markText.trim(), position: o.markPos, size: o.markSize, opacity: o.markOpacity };
   for (const key of ["brightness", "contrast", "sharpness"] as const) if (o[key] !== 100) out[key] = o[key];
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
   else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
@@ -286,6 +291,21 @@ export function ImageConvert(): JSX.Element {
           <NumberInput label={t("tools.convert.sharpness")} value={o.sharpness} min={0} max={300} onChange={(v) => set({ sharpness: v })} />
         </Row>
         <p className="muted">{t("tools.convert.adjustHint")}</p>
+        <TextBox label={t("tools.convert.markText")} value={o.markText} onChange={(v) => set({ markText: v.slice(0, 200) })} rows={1} mono={false} placeholder="© 2026" />
+        {o.markText.trim() && (
+          <Row>
+            <Pick
+              label={t("tools.pdf.position")}
+              value={o.markPos}
+              options={(["bottom-right", "bottom-left", "bottom-center", "top-right", "top-left", "top-center", "center"] as const).map(
+                (p) => [p, t(`tools.convert.markPos.${p}` as MessageKey)] as const,
+              )}
+              onChange={(v) => set({ markPos: v })}
+            />
+            <NumberInput label={t("tools.convert.markSize")} value={o.markSize} min={1} max={50} onChange={(v) => set({ markSize: v })} />
+            <NumberInput label={t("tools.pdf.opacity")} value={o.markOpacity} min={5} max={100} onChange={(v) => set({ markOpacity: v })} />
+          </Row>
+        )}
         <Row>
           <Pick
             label={t("tools.crop.label")}
