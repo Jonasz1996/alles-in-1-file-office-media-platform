@@ -36,6 +36,7 @@ installeer het installatiebestand uit de release `clients`.
 | 27 | uitloggen | Android 0.2.19 | uitloggen ruimt op |
 | 28 | testlijst | — | dit bestand |
 | 29 | kwaliteit | Android 0.2.20 | kwaliteit kiezen, 720p op mobiele data |
+| 30 | aftiteling | Android 0.2.21 | aftellen vanaf de aftiteling |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -132,3 +133,7 @@ melding verdwijnt. (4) Inloggen met een ander account: geen posters van het vori
 Kwaliteit met Automatisch, Origineel en lager. (2) 480p kiezen: de film gaat verder op dezelfde
 plek, scherpte lager. (3) Wifi uit, mobiele data: een nieuwe film start in 720p. (4) Vinkje
 "Op mobiele data hooguit 720p" uit: weer automatisch.
+
+**30. aftiteling.** (1) Aflevering met gedetecteerde aftiteling, naar vlak voor de aftiteling
+spoelen. (2) Bij het begin van de aftiteling: "Volgende aflevering … over 10 s". (3) Annuleren:
+de aftiteling speelt verder, geen nieuw aftellen tot het einde. (4) Niets doen: de volgende start.

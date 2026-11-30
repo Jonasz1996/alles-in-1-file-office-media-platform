@@ -141,6 +141,15 @@ fun defaultQuality(metered: Boolean, mobileLimit: Boolean): JsonPrimitive? =
 /** De naam van een hoogte ("720p"), of null voor "auto" en "source" (die komen uit de strings). */
 fun qualityName(q: JsonPrimitive): String? = q.intOrNull?.let { "${it}p" }
 
+/**
+ * Is de aftiteling begonnen? Op credits_ms van de server, maar niet in de laatste 2 s (dan doet het
+ * einde het) en niet als credits_ms ontbreekt.
+ */
+fun creditsStarted(creditsMs: Long?, position: Long, duration: Long): Boolean {
+    if (creditsMs == null || creditsMs <= 0 || position < creditsMs) return false
+    return duration <= 0 || position < duration - 2_000
+}
+
 /** Seconden aftellen voor de volgende aflevering start. */
 const val NEXT_SECONDS = 10
 
@@ -224,6 +233,8 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     // De volgende aflevering (0.2.15) en het aftellen aan het einde (null: niet aan het aftellen)
     var next by remember(node) { mutableStateOf<Card?>(null) }
     var countdown by remember(node) { mutableStateOf<Int?>(null) }
+    // Annuleren tijdens de aftiteling: niet opnieuw beginnen met aftellen (0.2.21)
+    var creditsDismissed by remember(node) { mutableStateOf(false) }
     var castPlay by remember { mutableStateOf<PlayOut?>(null) }
 
     fun active(): Player = if (casting && cast != null) cast else player
@@ -476,6 +487,12 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
             val pl = active()
             val intro = p.intro_ms
             showSkip = intro != null && intro.size == 2 && pl.currentPosition in intro[0]..(intro[1] - 1000)
+            // De aftiteling begint: al aftellen voor de volgende aflevering (0.2.21)
+            if (!casting && countdown == null && !creditsDismissed && onNext != null && next?.node_id != null &&
+                creditsStarted(p.credits_ms, pl.currentPosition, pl.duration)
+            ) {
+                countdown = NEXT_SECONDS
+            }
             if (pl.isPlaying && System.currentTimeMillis() - last >= 10_000) {
                 last = System.currentTimeMillis()
                 report("tick")
@@ -504,7 +521,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                 if (!casting && state == Player.STATE_ENDED) {
                     report("end")
                     // Een aflevering met een volgende: aftellen en dan die starten
-                    if (next?.node_id != null && onNext != null) countdown = NEXT_SECONDS else onDone()
+                    if (next?.node_id != null && onNext != null) countdown = countdown ?: NEXT_SECONDS else onDone()
                 }
             }
 
@@ -613,7 +630,11 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                     Text(stringResource(R.string.next_episode_in, code + n.title, left), color = Color.White)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { countdown = 0 }) { Text(stringResource(R.string.next_episode_now)) }
-                        TextButton(onClick = { countdown = null; onDone() }) { Text(stringResource(R.string.cancel), color = Color.White) }
+                        TextButton(onClick = {
+                            countdown = null
+                            // Aan het einde: terug naar de serie; tijdens de aftiteling: verder kijken
+                            if (player.playbackState == Player.STATE_ENDED) onDone() else creditsDismissed = true
+                        }) { Text(stringResource(R.string.cancel), color = Color.White) }
                     }
                 }
             }

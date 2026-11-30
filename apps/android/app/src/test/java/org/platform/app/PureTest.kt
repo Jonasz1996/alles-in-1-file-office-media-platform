@@ -13,6 +13,7 @@ import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
 import org.platform.app.media.audioLabel
+import org.platform.app.media.creditsStarted
 import org.platform.app.media.defaultQuality
 import org.platform.app.media.doubleTapTarget
 import org.platform.app.media.nextEpisode
@@ -180,5 +181,14 @@ class PureTest {
         assertEquals(720, defaultQuality(metered = true, mobileLimit = true)?.content?.toInt())
         assertNull(defaultQuality(metered = true, mobileLimit = false))
         assertNull(defaultQuality(metered = false, mobileLimit = true))
+    }
+
+    @Test
+    fun aftitelingBegonnen() {
+        assertTrue(creditsStarted(50_000, 51_000, 60_000))
+        assertFalse(creditsStarted(50_000, 49_000, 60_000))
+        assertFalse(creditsStarted(null, 59_000, 60_000))
+        // De laatste 2 s: dat doet het einde
+        assertFalse(creditsStarted(50_000, 58_500, 60_000))
     }
 }
