@@ -291,6 +291,28 @@ async def test_collage_route(client, admin):
     assert r.status_code == 200, r.text
     assert r.headers["content-type"] == "image/jpeg"
     assert Image.open(io.BytesIO(r.content)).size == (100, 50)
+    # Volgorde omdraaien: blauw links
+    r = await client.post(
+        "/api/v1/tools/convert/collage",
+        files=[
+            ("files", ("a.png", png("red"), "image/png")),
+            ("files", ("b.png", png("blue"), "image/png")),
+        ],
+        data={"opts": json.dumps({"size": 50, "format": "png", "order": [1, 0]})},
+        headers=jonas,
+    )
+    assert Image.open(io.BytesIO(r.content)).getpixel((10, 25))[:3] == (0, 0, 255)
+    for bad in ([0, 0], [0], [0, 1, 2], "10", [0, "1"]):
+        r = await client.post(
+            "/api/v1/tools/convert/collage",
+            files=[
+                ("files", ("a.png", png("red"), "image/png")),
+                ("files", ("b.png", png("blue"), "image/png")),
+            ],
+            data={"opts": json.dumps({"order": bad})},
+            headers=jonas,
+        )
+        assert r.status_code == 422, bad
     r = await client.post(
         "/api/v1/tools/convert/collage",
         files=[("files", ("a.png", png("red"), "image/png"))],

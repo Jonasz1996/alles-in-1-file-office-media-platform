@@ -7,7 +7,8 @@ import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
-import { Button } from "../../ui/Button";
+import { Button, IconButton } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
 import { downloadBlob, FilePicker, NumberInput, Pick, Row } from "../parts";
 
@@ -16,11 +17,38 @@ const MAX = 20;
 
 type Layout = "row" | "column" | "grid";
 
+export interface CollageItem {
+  key: string;
+  name: string;
+  file?: File;
+  id?: string;
+}
+
+/** Wat de server krijgt: eerst de uploads, dan de ids, en de volgorde als indexen daarin. */
+export function collageParts(items: CollageItem[]): { files: File[]; ids: string[]; order: number[] } {
+  const files = items.flatMap((it) => (it.file ? [it.file] : []));
+  const ids = items.flatMap((it) => (it.id ? [it.id] : []));
+  let f = 0;
+  let i = 0;
+  const order = items.map((it) => (it.file ? f++ : files.length + i++));
+  return { files, ids, order };
+}
+
+/** Een item een plaats op of neer schuiven. */
+export function moveItem<T>(list: T[], index: number, by: number): T[] {
+  const to = index + by;
+  if (to < 0 || to >= list.length) return list;
+  const next = [...list];
+  const [x] = next.splice(index, 1);
+  next.splice(to, 0, x);
+  return next;
+}
+
 export function Collage(): JSX.Element {
   const { query } = useLocation();
-  const ids = (query.get("ids") ?? "").split(",").filter(Boolean).slice(0, MAX);
+  const idsParam = query.get("ids") ?? "";
   const colorId = useId();
-  const [files, setFiles] = useState<File[]>([]);
+  const [items, setItems] = useState<CollageItem[]>([]);
   const [layout, setLayout] = useState<Layout>("row");
   const [size, setSize] = useState(800);
   const [gap, setGap] = useState(10);
@@ -31,7 +59,22 @@ export function Collage(): JSX.Element {
   const [saved, setSaved] = useState<FileNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ url: string; blob: Blob } | null>(null);
-  const count = files.length + ids.length;
+  const count = items.length;
+  const fromFiles = items.some((it) => it.id);
+  const allFromFiles = fromFiles && items.every((it) => it.id);
+
+  // De afbeeldingen uit Bestanden (?ids=a,b): hun naam ophalen
+  useEffect(() => {
+    let live = true;
+    const list = idsParam.split(",").filter(Boolean).slice(0, MAX);
+    Promise.all(list.map((id) => api.request<FileNode>("GET", `/api/v1/files/${encodeURIComponent(id)}`).catch(() => null))).then((nodes) => {
+      if (!live) return;
+      setItems(nodes.filter((n): n is FileNode => !!n && n.kind === "file").map((n) => ({ key: `id-${n.id}`, name: n.name, id: n.id })));
+    });
+    return () => {
+      live = false;
+    };
+  }, [idsParam]);
 
   useEffect(() => () => {
     if (result) URL.revokeObjectURL(result.url);
@@ -42,9 +85,10 @@ export function Collage(): JSX.Element {
     setError(null);
     setSaved(null);
     const form = new FormData();
-    for (const f of files) form.append("files", f);
-    form.append("ids", ids.join(","));
-    form.append("opts", JSON.stringify({ layout, size, gap, cols: layout === "grid" ? cols : 0, background, format }));
+    const parts = collageParts(items);
+    for (const f of parts.files) form.append("files", f);
+    form.append("ids", parts.ids.join(","));
+    form.append("opts", JSON.stringify({ layout, size, gap, cols: layout === "grid" ? cols : 0, background, format, order: parts.order }));
     form.append("save", save ? "true" : "false");
     try {
       const res = await api.rawRequest("/api/v1/tools/convert/collage", { method: "POST", body: form });
@@ -66,10 +110,36 @@ export function Collage(): JSX.Element {
   return (
     <div className="tools-ocr">
       <Row>
-        <FilePicker label={t("tools.collage.pick")} accept={ACCEPT_IMG} multiple paste onFiles={(f) => setFiles((old) => [...old, ...f].slice(0, MAX - ids.length))} />
+        <FilePicker
+          label={t("tools.collage.pick")}
+          accept={ACCEPT_IMG}
+          multiple
+          paste
+          onFiles={(f) =>
+            setItems((old) => [...old, ...f.map((file, i) => ({ key: `f-${Date.now()}-${i}-${file.name}`, name: file.name, file }))].slice(0, MAX))
+          }
+        />
         <span className="muted">{t("tools.collage.count", { n: count, max: MAX })}</span>
-        {files.length > 0 && <Button onClick={() => setFiles([])}>{t("tools.collage.clear")}</Button>}
+        {items.length > 0 && <Button onClick={() => setItems([])}>{t("tools.collage.clear")}</Button>}
       </Row>
+      {items.length > 0 && (
+        <ol className="tools-pdf-list" aria-label={t("tools.collage.order")}>
+          {items.map((it, i) => (
+            <li key={it.key}>
+              <Icon name={it.id ? "file" : "upload"} size={16} />
+              <span className="tools-pdf-name">{it.name}</span>
+              <IconButton icon="chevron-up" label={t("tools.collage.up", { name: it.name })} disabled={i === 0} onClick={() => setItems(moveItem(items, i, -1))} />
+              <IconButton
+                icon="chevron-down"
+                label={t("tools.collage.down", { name: it.name })}
+                disabled={i === items.length - 1}
+                onClick={() => setItems(moveItem(items, i, 1))}
+              />
+              <IconButton icon="close" label={t("tools.collage.remove", { name: it.name })} onClick={() => setItems(items.filter((x) => x.key !== it.key))} />
+            </li>
+          ))}
+        </ol>
+      )}
       <Row>
         <Pick
           label={t("tools.collage.layout")}
@@ -110,7 +180,7 @@ export function Collage(): JSX.Element {
         <Button variant="primary" busy={busy === "make"} disabled={count < 2 || busy !== null} onClick={() => void make(false)}>
           {t("tools.collage.make")}
         </Button>
-        {ids.length > 0 && files.length === 0 && (
+        {allFromFiles && (
           <Button icon="folder" busy={busy === "save"} disabled={count < 2 || busy !== null} onClick={() => void make(true)}>
             {t("tools.pdf.save")}
           </Button>

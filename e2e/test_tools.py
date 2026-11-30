@@ -192,10 +192,19 @@ def test_collage(context_as, user_factory):
     page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
     page.get_by_label("Tussenruimte (px)").fill("0")
     page.get_by_label("Hoogte (px)").fill("100")
+    page.get_by_role("button", name="b.png naar voren").click()
     page.get_by_role("button", name="Collage maken").click()
     img = page.get_by_role("img", name="De collage")
     expect(img).to_be_visible()
     assert img.evaluate("i => i.naturalWidth") == 200
+    # Blauw (b.png) staat nu links
+    left = img.evaluate(
+        "i => { const c = document.createElement('canvas');"
+        " c.width = i.naturalWidth; c.height = i.naturalHeight;"
+        " const x = c.getContext('2d'); x.drawImage(i, 0, 0);"
+        " return Array.from(x.getImageData(20, 50, 1, 1).data) }"
+    )
+    assert left[2] > 200 and left[0] < 50
 
 
 def test_omzetten_uit_bestanden(context_as, user_factory, server):

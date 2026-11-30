@@ -422,7 +422,8 @@ async def collage(
 ):
     """Collage: 2 tot 20 afbeeldingen naast elkaar, onder elkaar of in een raster, als JPG of
     PNG. opts: layout (row, column, grid), size (hoogte, breedte of vakje in px), gap, cols,
-    background (#rrggbb), format (jpg, png). Uploads (`files`) en/of uit Bestanden (`ids`). Met
+    background (#rrggbb), format (jpg, png), order (de volgorde als indexen in eerst de uploads,
+    dan de ids). Uploads (`files`) en/of uit Bestanden (`ids`). Met
     `save` (alleen met `ids`) als "collage.<ext>" naast de eerste -> 201 NodeOut."""
     try:
         options = json.loads(opts or "{}")
@@ -463,6 +464,14 @@ async def collage(
             first_node = first_node or node
         folder = await copy_target(session, user, first_node) if save and first_node else None
         await session.commit()
+        # De volgorde in de collage: indexen in [uploads..., ids...] (zonder: die volgorde)
+        order = options.get("order")
+        if order is not None:
+            if not isinstance(order, list) or sorted(o for o in order if type(o) is int) != list(
+                range(len(sources))
+            ):
+                raise _fail("invalid_input")
+            sources = [sources[i] for i in order]
 
         SLOTS.check(user.id)
         async with SLOTS.hold(user.id, "collage"):
