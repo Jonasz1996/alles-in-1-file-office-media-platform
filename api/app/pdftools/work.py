@@ -24,6 +24,16 @@ Bewerkingen (opts tussen haakjes):
 - stamp (kind "numbers" | "text", text, position, size, opacity, start, spec): paginanummers
   ("{n}" en "{total}" in de tekst) of een watermerk;
 - text: de tekst eruit als .txt;
+- crop (top, right, bottom, left in mm, spec): marges eraf (snijden);
+- nup (n 2 | 4, size): 2 of 4 pagina's per vel;
+- scale (size "a4" | "letter", landscape): elke pagina geschaald naar dat formaat;
+- blank (level %): (bijna) lege pagina's weg, bijv. de achterkanten van een scan;
+- ocr (lang "nld+eng", dpi): een onzichtbare tekstlaag over gescande pagina's (tesseract), zodat
+  je kunt zoeken en kopiëren; het beeld blijft zoals het was;
+- extract_images: de afbeeldingen eruit (JPEG blijft JPEG);
+- flatten: formuliervelden en opmerkingen vast in de pagina (niet meer te wijzigen);
+- add_image (position, width mm, margin mm, opacity, spec): een afbeelding (logo, handtekening)
+  op de pagina's; de tweede bron is de afbeelding (welke PDF is, ziet het werk zelf);
 - info: aantal pagina's en of er een wachtwoord op zit (voor de web-app).
 """
 
@@ -37,7 +47,16 @@ from pathlib import Path
 
 MAX_PAGES = 2000
 MAX_DPI = 300
-ERRORS = ("pdf_unreadable", "pdf_password", "pdf_pages", "pdf_too_many", "pdf_image")
+ERRORS = (
+    "pdf_unreadable",
+    "pdf_password",
+    "pdf_pages",
+    "pdf_too_many",
+    "pdf_image",
+    "pdf_ocr",
+    "pdf_no_images",
+)
+MM = 72 / 25.4
 A4 = (595.28, 841.89)
 LETTER = (612.0, 792.0)
 
@@ -387,6 +406,310 @@ def op_text(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]
     return [(target, "")]
 
 
+def op_crop(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    sides = ("top", "right", "bottom", "left")
+    top, right, bottom, left = (max(0.0, min(500.0, float(opts.get(k, 0)))) * MM for k in sides)
+    src = _open(sources[0], opts.get("password"))
+    for i in sorted(set(parse_spec(opts.get("spec"), len(src)))):
+        page = src[i]
+        x0, y0, x1, y1 = page.get_cropbox()
+        # De marges gelden zoals je de pagina ziet: bij een gedraaide pagina schuiven ze mee
+        rot = page.get_rotation()
+        t_, r_, b_, l_ = {
+            0: (top, right, bottom, left),
+            90: (right, bottom, left, top),
+            180: (bottom, left, top, right),
+            270: (left, top, right, bottom),
+        }[rot]
+        box = (x0 + l_, y0 + b_, x1 - r_, y1 - t_)
+        if box[2] - box[0] < 10 or box[3] - box[1] < 10:
+            raise Fail("pdf_pages")  # er blijft (bijna) niets over
+        page.set_mediabox(*box)
+        page.set_cropbox(*box)
+        page.close()
+    target = out / "out.pdf"
+    _save(src, target)
+    return [(target, "")]
+
+
+def _paper(opts: dict, default_landscape: bool = False) -> tuple[float, float]:
+    size = opts.get("size", "a4")
+    if size not in ("a4", "letter"):
+        raise ValueError("formaat")
+    w, h = A4 if size == "a4" else LETTER
+    landscape = opts.get("landscape")
+    if landscape is None:
+        landscape = default_landscape
+    return (h, w) if landscape else (w, h)
+
+
+def _n_to_one(src, w: float, h: float, nx: int, ny: int):
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as c
+
+    raw = c.FPDF_ImportNPagesToOne(src.raw, w, h, nx, ny)
+    if not raw:
+        raise Fail("pdf_unreadable")
+    return pdfium.PdfDocument(raw)
+
+
+def op_nup(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    n = int(opts.get("n", 2))
+    if n not in (2, 4):
+        raise ValueError("n")
+    w, h = _paper(opts, default_landscape=n == 2)
+    nx, ny = (2, 1) if n == 2 and w > h else (1, 2) if n == 2 else (2, 2)
+    src = _open(sources[0], opts.get("password"))
+    dest = _n_to_one(src, w, h, nx, ny)
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, f"{n} per vel")]
+
+
+def op_scale(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Elke pagina als geheel (vector, niets wordt beeld) passend en gecentreerd op het nieuwe
+    formaat. pdfium's ImportNPagesToOne kopieert bij 1x1 alleen, dus zelf via een XObject."""
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as c
+
+    pw, ph = _paper(opts)
+    auto = opts.get("landscape") is None
+    src = _open(sources[0], opts.get("password"))
+    dest = _new()
+    for i in range(len(src)):
+        page = src[i]
+        rot = page.get_rotation()
+        x0, y0, x1, y1 = page.get_cropbox()
+        w, h = x1 - x0, y1 - y0
+        vw, vh = (w, h) if rot in (0, 180) else (h, w)
+        # Zonder keuze volgt elk vel de stand van de pagina (liggend blijft liggend)
+        tw, th = (pw, ph) if not auto or (vw > vh) == (pw > ph) else (ph, pw)
+        k = min(tw / vw, th / vh)
+        # Het XObject van pdfium staat al zoals je de pagina ziet: gedraaid en vanaf (0, 0)
+        m = pdfium.PdfMatrix().scale(k, k).translate((tw - vw * k) / 2, (th - vh * k) / 2)
+        new = dest.new_page(tw, th)
+        xobj = c.FPDF_NewXObjectFromPage(dest.raw, src.raw, i)
+        form = c.FPDF_NewFormObjectFromXObject(xobj)
+        c.FPDFPageObj_Transform(form, *m.get())
+        c.FPDFPage_InsertObject(new.raw, form)
+        c.FPDF_CloseXObject(xobj)
+        new.gen_content()
+        new.close()
+        page.close()
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, str(opts.get("size", "a4")).upper())]
+
+
+def ink(img) -> float:
+    """Het deel van de pixels (0..1) dat duidelijk niet wit is."""
+    hist = img.convert("L").histogram()
+    total = sum(hist) or 1
+    return sum(hist[:200]) / total
+
+
+def op_blank(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    level = max(0.0, min(10.0, float(opts.get("level", 0.5)))) / 100
+    src = _open(sources[0], opts.get("password"))
+    gone = []
+    for i in range(len(src)):
+        page = src[i]
+        # Klein renderen is genoeg (en snel): een stofje of een vouw telt dan nauwelijks mee
+        img = page.render(scale=40 / 72, may_draw_forms=True).to_pil()
+        page.close()
+        if ink(img) <= level:
+            gone.append(i)
+    if len(gone) == len(src):
+        raise Fail("pdf_pages")
+    for i in reversed(gone):
+        src.del_page(i)
+    target = out / "out.pdf"
+    _save(src, target)
+    return [(target, f"{len(gone)} weg")]
+
+
+OCR_LANGS = ("nld", "eng", "fra", "deu")
+
+
+def _ocr_layer(img, lang: str, dpi: int, work: Path, k: int):
+    """De tekst van één beeld als PDF met alleen een onzichtbare tekstlaag (tesseract textonly)."""
+    import subprocess
+
+    png = work / f"ocr-{k}.png"
+    img.save(png, "PNG")
+    base = work / f"ocr-{k}"
+    try:
+        subprocess.run(
+            [
+                "tesseract",
+                str(png),
+                str(base),
+                "-l",
+                lang,
+                "--dpi",
+                str(dpi),
+                "-c",
+                "textonly_pdf=1",
+                "pdf",
+            ],
+            check=True,
+            capture_output=True,
+            timeout=180,
+            env={"PATH": "/usr/bin:/bin:/usr/local/bin", "OMP_THREAD_LIMIT": "1"},
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise Fail("pdf_ocr") from None
+    finally:
+        png.unlink(missing_ok=True)
+    return Path(f"{base}.pdf")
+
+
+def op_ocr(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as c
+
+    langs = [x for x in str(opts.get("lang") or "nld+eng").split("+") if x]
+    if not langs or any(x not in OCR_LANGS for x in langs):
+        raise ValueError("taal")
+    lang = "+".join(dict.fromkeys(langs))
+    dpi = max(150, min(MAX_DPI, int(opts.get("dpi", 300))))
+    src = _open(sources[0], opts.get("password"))
+    for i in parse_spec(opts.get("spec"), len(src)):
+        page = src[i]
+        rot = page.get_rotation()
+        x0, y0, x1, y1 = page.get_cropbox()
+        # Zonder de draaiing renderen: dan valt de tekstlaag op de coördinaten van de pagina zelf
+        page.set_rotation(0)
+        img = page.render(scale=dpi / 72, may_draw_forms=True).to_pil().convert("L")
+        layer_path = _ocr_layer(img, lang, dpi, out, i)
+        layer = pdfium.PdfDocument(str(layer_path))
+        lw, lh = layer.get_page_size(0)
+        xobj = c.FPDF_NewXObjectFromPage(src.raw, layer.raw, 0)
+        form = c.FPDF_NewFormObjectFromXObject(xobj)
+        sx, sy = (x1 - x0) / lw, (y1 - y0) / lh
+        c.FPDFPageObj_Transform(form, sx, 0, 0, sy, x0, y0)
+        c.FPDFPage_InsertObject(page.raw, form)
+        c.FPDF_CloseXObject(xobj)
+        page.set_rotation(rot)
+        page.gen_content()
+        page.close()
+        layer.close()
+        layer_path.unlink(missing_ok=True)
+    target = out / "out.pdf"
+    _save(src, target)
+    return [(target, "OCR")]
+
+
+def op_flatten(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    import pypdfium2.raw as c
+
+    src = _open(sources[0], opts.get("password"))
+    try:
+        src.init_forms()  # bij een formulier: zodat de ingevulde velden er ook in komen
+    except Exception:  # noqa: BLE001 - dan zonder; de opmerkingen gaan er nog steeds in
+        pass
+    for i in range(len(src)):
+        page = src[i]
+        # pypdfium2 wil voor page.flatten() een formulier; pdfium zelf niet
+        c.FPDFPage_Flatten(page.raw, c.FLAT_NORMALDISPLAY)
+        page.close()
+    target = out / "out.pdf"
+    _save(src, target)
+    return [(target, "")]
+
+
+MAX_IMAGES = 500
+
+
+def op_extract_images(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    import pypdfium2.raw as c
+
+    src = _open(sources[0], opts.get("password"))
+    files: list[tuple[Path, str]] = []
+    for i in parse_spec(opts.get("spec"), len(src)):
+        page = src[i]
+        k = 0
+        for obj in page.get_objects(filter=[c.FPDF_PAGEOBJ_IMAGE], max_depth=4):
+            w, h = obj.get_px_size()
+            if w * h < 64:  # stipjes en lijntjes overslaan
+                continue
+            k += 1
+            base = out / f"p{i + 1}-{k}"
+            try:
+                obj.extract(str(base), fb_format="png")
+            except Exception:  # noqa: BLE001 - een afbeelding die pdfium niet kan lezen: overslaan
+                continue
+            made = next(out.glob(f"p{i + 1}-{k}.*"), None)
+            if made is not None:
+                files.append((made, f"p{i + 1}-{k}"))
+            if len(files) >= MAX_IMAGES:
+                break
+        page.close()
+        if len(files) >= MAX_IMAGES:
+            break
+    if not files:
+        raise Fail("pdf_no_images")
+    return files
+
+
+def op_add_image(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    import pypdfium2 as pdfium
+    from PIL import Image, ImageOps
+
+    pdfs = [s for s in sources if _is_pdf(s)]
+    images = [s for s in sources if not _is_pdf(s)]
+    if len(pdfs) != 1 or len(images) != 1:
+        raise ValueError("bronnen")
+    position = opts.get("position") or "bottom-right"
+    if position not in POSITIONS:
+        raise ValueError("positie")
+    width = max(5.0, min(500.0, float(opts.get("width", 40)))) * MM
+    margin = max(0.0, min(100.0, float(opts.get("margin", 10)))) * MM
+    opacity = max(0.05, min(1.0, float(opts.get("opacity", 1))))
+    try:
+        img = ImageOps.exif_transpose(Image.open(images[0]))
+        img.load()
+    except Exception:  # noqa: BLE001
+        raise Fail("pdf_image") from None
+    img = img.convert("RGBA")
+    if opacity < 1:
+        alpha = img.split()[-1].point(lambda v: round(v * opacity))
+        img.putalpha(alpha)
+    height = width * img.height / img.width
+    src = _open(pdfs[0], opts.get("password"))
+    bitmap = pdfium.PdfBitmap.from_pil(img)
+    for i in sorted(set(parse_spec(opts.get("spec"), len(src)))):
+        page = src[i]
+        x0, y0, x1, y1 = page.get_cropbox()
+        rot = page.get_rotation()
+        # Zoals je de pagina ziet: bij een gedraaide pagina rekenen we in de gedraaide maat
+        vw, vh = (x1 - x0, y1 - y0) if rot in (0, 180) else (y1 - y0, x1 - x0)
+        if position == "center":
+            x, y = (vw - width) / 2, (vh - height) / 2
+        else:
+            vert, horiz = position.split("-")
+            x = {"left": margin, "center": (vw - width) / 2, "right": vw - margin - width}[horiz]
+            y = margin if vert == "bottom" else vh - margin - height
+        obj = pdfium.PdfImage.new(src)
+        obj.set_bitmap(bitmap)
+        m = pdfium.PdfMatrix().scale(width, height).translate(x, y)
+        # Terug naar de coördinaten van de pagina zelf (ongedraaid)
+        if rot == 90:
+            m = m.rotate(90, ccw=True).translate(vh, 0)
+        elif rot == 180:
+            m = m.rotate(180).translate(vw, vh)
+        elif rot == 270:
+            m = m.rotate(90).translate(0, vw)
+        m = m.translate(x0, y0)
+        obj.set_matrix(m)
+        page.insert_obj(obj)
+        page.gen_content()
+        page.close()
+    target = out / "out.pdf"
+    _save(src, target)
+    return [(target, "")]
+
+
 def info(sources: list[str], opts: dict) -> dict:
     try:
         src = _open(sources[0], opts.get("password"))
@@ -407,6 +730,14 @@ OPS = {
     "unlock": op_unlock,
     "stamp": op_stamp,
     "text": op_text,
+    "crop": op_crop,
+    "nup": op_nup,
+    "scale": op_scale,
+    "blank": op_blank,
+    "ocr": op_ocr,
+    "extract_images": op_extract_images,
+    "add_image": op_add_image,
+    "flatten": op_flatten,
 }
 
 

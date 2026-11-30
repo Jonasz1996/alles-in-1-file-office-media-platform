@@ -13,7 +13,7 @@ POST /api/v1/tools/pdf/info     idem, alleen de eerste bron -> {pages} (voor de 
 Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en
 hooguit SLOTS tegelijk op de server (anders 429 rate_limited). Fouten: 404 not_found; 413
 too_large; 422 invalid_input, not_a_file, pdf_unreadable, pdf_password, pdf_pages,
-pdf_too_many, pdf_image; 429 rate_limited; 504 pdf_timeout.
+pdf_too_many, pdf_image, pdf_ocr, pdf_no_images; 429 rate_limited; 504 pdf_timeout.
 """
 
 from __future__ import annotations
@@ -62,6 +62,14 @@ OPS = (
     "unlock",
     "stamp",
     "text",
+    "crop",
+    "nup",
+    "scale",
+    "blank",
+    "ocr",
+    "extract_images",
+    "add_image",
+    "flatten",
 )
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
@@ -83,6 +91,14 @@ SUFFIX = {
     "unlock": "zonder wachtwoord",
     "stamp": "gestempeld",
     "text": "",
+    "crop": "bijgesneden",
+    "nup": "",
+    "scale": "",
+    "blank": "",
+    "ocr": "",
+    "extract_images": "",
+    "add_image": "met afbeelding",
+    "flatten": "vast",
 }
 
 MESSAGES = {
@@ -91,24 +107,16 @@ MESSAGES = {
     "pdf_pages": "Die pagina's bestaan niet in dit document",
     "pdf_too_many": "Te veel pagina's (hooguit 2000)",
     "pdf_image": "Een van de afbeeldingen kon niet worden gelezen",
+    "pdf_ocr": "Tekstherkenning lukte niet (is tesseract met die taal geïnstalleerd?)",
+    "pdf_no_images": "Er staan geen afbeeldingen in deze pagina's",
     "invalid_input": "Ongeldige invoer",
 }
 
 
 def _fail(code: str):
-    if code == "invalid_input":
-        return errors.fail(422, "invalid_input", MESSAGES[code])
-    if code == "pdf_unreadable":
-        return errors.fail(422, "pdf_unreadable", MESSAGES[code])
-    if code == "pdf_password":
-        return errors.fail(422, "pdf_password", MESSAGES[code])
-    if code == "pdf_pages":
-        return errors.fail(422, "pdf_pages", MESSAGES[code])
-    if code == "pdf_too_many":
-        return errors.fail(422, "pdf_too_many", MESSAGES[code])
-    if code == "pdf_image":
-        return errors.fail(422, "pdf_image", MESSAGES[code])
-    return errors.fail(422, "invalid_input", MESSAGES["invalid_input"])
+    if code not in MESSAGES:
+        code = "invalid_input"
+    return errors.fail(422, code, MESSAGES[code])
 
 
 def _ids(raw: str) -> list[uuid.UUID]:
@@ -211,7 +219,14 @@ def _disposition(name: str) -> str:
     return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
 
 
-MIME = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "txt": "text/plain"}
+MIME = {
+    "pdf": "application/pdf",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jp2": "image/jp2",
+    "tiff": "image/tiff",
+    "txt": "text/plain",
+}
 
 
 @router.post("/{op}")
@@ -299,13 +314,17 @@ async def pdf_tool(
         if op == "info":
             return {"pages": answer["pages"]}
 
+        # Logo erop: de naam komt van de PDF, ook als de afbeelding eerst kwam
+        first = names[0]
+        if op == "add_image":
+            first = next((n for n in names if n.lower().endswith(".pdf")), first)
         made = []
         for item in answer["files"]:
             path = Path(item["path"])
             if path.parent != out_dir:  # alleen wat het werk in out zette
                 raise _fail("invalid_input")
             ext = path.suffix.lstrip(".") or "pdf"
-            made.append((path, result_name(op, names[0], item["suffix"], ext)))
+            made.append((path, result_name(op, first, item["suffix"], ext)))
 
         if save:
             nodes: list[NodeOut] = []

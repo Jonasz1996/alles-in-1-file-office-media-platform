@@ -87,6 +87,22 @@ async def test_pdf_tools(client, admin):
     [made] = r.json()["nodes"]
     assert made["name"] == "rapport (gedraaid).pdf" and made["parent_id"] == home
 
+    # Logo erop: de afbeelding (upload) komt eerst, het PDF uit Bestanden; de naam van de PDF
+    import io
+
+    from PIL import Image
+
+    png = io.BytesIO()
+    Image.new("RGB", (40, 20), "red").save(png, "PNG")
+    r = await client.post(
+        "/api/v1/tools/pdf/add_image",
+        files=[("files", ("logo.png", png.getvalue(), "image/png"))],
+        data={"ids": node["id"], "opts": '{"position": "top-left"}', "save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["nodes"][0]["name"] == "rapport (met afbeelding).pdf"
+
     r = await client.post("/api/v1/tools/pdf/info", data={"ids": node["id"]}, headers=jonas)
     assert r.json() == {"pages": 4}
 

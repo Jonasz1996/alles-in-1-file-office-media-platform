@@ -39,10 +39,11 @@ Een nieuwe tool: een regel in `web/src/tools/registry.ts`, een component, en
 
 ## Deel 2: PDF-tools (Stirling-achtig)
 
-Twaalf bewerkingen in de groep **PDF** op /tools: samenvoegen (ook met afbeeldingen ertussen),
-splitsen (per pagina, per aantal, per bereik), pagina's kiezen of herschikken, pagina's weghalen,
-draaien, kleiner maken, afbeeldingen naar PDF (A4, Letter of zo groot als de foto), PDF naar
-afbeeldingen (PNG/JPG), paginanummers, watermerk, wachtwoord eraf en de tekst eruit.
+Twaalf bewerkingen in de groep **PDF** op /tools (en nog acht in deel 8): samenvoegen (ook met
+afbeeldingen ertussen), splitsen (per pagina, per aantal, per bereik), pagina's kiezen of
+herschikken, pagina's weghalen, draaien, kleiner maken, afbeeldingen naar PDF (A4, Letter of zo
+groot als de foto), PDF naar afbeeldingen (PNG/JPG), paginanummers, watermerk, wachtwoord eraf en
+de tekst eruit.
 
 - Bronnen: van je computer (uploaden) of uit Bestanden: kies PDF's of foto's en dan
   **PDF-tools…** in het actiemenu (`/tools/pdf-…?ids=`).
@@ -155,5 +156,31 @@ rekenwerk staat in `web/src/tools/lib/more.ts` (getest in `more.test.ts`), de sc
   GPU, …); wat niet lukt, staat als commentaar onderaan.
 - **IPv6**, **MAC-adressen**, **tekst als bits**, **JSON → YAML**, **XML**, **Romeinse cijfers**,
   **NATO-alfabet**, **HTTP-statuscodes** en **MIME-types**.
+
+## Deel 8: meer PDF-bewerkingen (wat Stirling PDF nog meer kon)
+
+Acht bewerkingen erbij in de groep **PDF**, op dezelfde manier als deel 2 (uploaden of uit
+Bestanden, downloaden of opslaan naast het origineel). Het werk staat in
+`api/app/pdftools/work.py`, getest in `api/tests/tools/test_pdf_work.py`.
+
+- **Tekstherkenning (OCR)**: per pagina renderen (300 dpi, grijs), `tesseract … -c
+  textonly_pdf=1` maakt een onzichtbare tekstlaag, en die komt als XObject over de pagina. Het
+  beeld blijft precies zoals het was (geen her-compressie), ook bij een gedraaide pagina. Talen:
+  Nederlands en/of Engels (wat de image heeft). Reken op enkele seconden per pagina; de grens van
+  10 minuten per opdracht blijft. De test met de echte tesseract draait in de job `ocr`.
+- **Bijsnijden**: marges in mm per kant, zoals je de pagina ziet (ook als hij gedraaid is).
+- **2 of 4 per vel**: op A4 of Letter (2 per vel = liggend vel).
+- **Schalen naar A4/Letter**: elke pagina passend en gecentreerd, als vector (niets wordt beeld);
+  zonder keuze houdt elk vel de stand van zijn pagina.
+- **Lege pagina's weg**: klein renderen en het deel donkere pixels tellen (standaard ≤ 0,5 %).
+- **Afbeeldingen eruit**: JPEG en JPEG 2000 zoals ze in de PDF staan, de rest als PNG; bij meer
+  dan één een zip.
+- **Logo of handtekening erop**: een afbeelding (ook PNG met transparantie) op een plaats, met
+  breedte, marge en zichtbaarheid. De afbeelding komt van je computer, de PDF mag uit Bestanden.
+- **Formulier vastzetten**: ingevulde velden en opmerkingen worden deel van de pagina.
+
+Niet gebouwd: een wachtwoord **zetten**, digitaal **ondertekenen**, **metadata** schrijven en
+**herstellen** (pypdfium2 kan dat niet; daarvoor zou een extra bibliotheek nodig zijn, zoals
+pikepdf). Zie [tools-containers.md](tools-containers.md).
 
 Beheer en problemen: [runbooks/tools.md](runbooks/tools.md).

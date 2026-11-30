@@ -5,6 +5,8 @@ export default {
   pdf_pages: { en: "Those pages do not exist in this document" },
   pdf_too_many: { en: "Too many pages (at most 2000)" },
   pdf_image: { en: "One of the images could not be read" },
+  pdf_ocr: { en: "Text recognition failed (is tesseract installed with that language?)" },
+  pdf_no_images: { en: "There are no images on these pages" },
   pdf_timeout: { en: "This took too long; try fewer pages" },
   // Vertalen (api/app/routers/translate.py)
   translate_off: { en: "Translation has not been set up yet" },
