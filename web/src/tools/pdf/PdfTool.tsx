@@ -114,7 +114,7 @@ export const terms = (text: string): string[] =>
     .slice(0, 20);
 
 /** Wat de server als bewerking krijgt, met de opties. numbers en watermark zijn allebei stamp. */
-function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown> } {
+export function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown> } {
   switch (op) {
     case "numbers":
       return { op: "stamp", opts: { kind: "numbers", text: o.text || "{n}", position: o.position, size: o.size, start: o.start } };
@@ -135,13 +135,13 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
     case "crop":
       return { op, opts: { top: o.top, right: o.right, bottom: o.bottom, left: o.left, spec: o.spec } };
     case "nup":
-      return { op, opts: { n: o.perSheet, size: o.paper === "letter" ? "letter" : "a4" } };
+      return { op, opts: { n: o.perSheet, size: o.paper === "letter" ? "letter" : "a4", ...(o.perSheet === 2 && o.booklet ? { booklet: true } : {}) } };
     case "scale":
       return { op, opts: { size: o.paper === "letter" ? "letter" : "a4", landscape: o.orient === "auto" ? undefined : o.orient === "landscape" } };
     case "blank":
       return { op, opts: { level: o.level } };
     case "add_blank":
-      return { op, opts: { spec: o.spec, count: o.count } };
+      return o.toMultiple ? { op, opts: { to_multiple: o.toMultiple } } : { op, opts: { spec: o.spec, count: o.count } };
     case "ocr":
       return { op, opts: { spec: o.spec } };
     case "extract_images":
@@ -182,7 +182,9 @@ interface Opts {
   right: number;
   bottom: number;
   left: number;
-  perSheet: 2 | 4;
+  perSheet: 2 | 4 | 6 | 9;
+  /** 2 per vel in de volgorde van een geniet boekje */
+  booklet: boolean;
   orient: "auto" | "portrait" | "landscape";
   level: number;
   width: number;
@@ -201,9 +203,11 @@ interface Opts {
   gray: boolean;
   /** Lege pagina's invoegen: zoveel na elke gekozen pagina */
   count: number;
+  /** Of: achteraan aanvullen tot een veelvoud van 2 of 4 (0 = niet) */
+  toMultiple: 0 | 2 | 4;
 }
 
-function defaults(op: PdfOp): Opts {
+export function defaults(op: PdfOp): Opts {
   return {
     spec: "",
     mode: "each",
@@ -228,6 +232,8 @@ function defaults(op: PdfOp): Opts {
     bottom: 0,
     left: 0,
     perSheet: 2,
+    booklet: false,
+    toMultiple: 0,
     orient: "auto",
     level: 0.5,
     width: op === "sign" ? 50 : 40,
@@ -529,10 +535,13 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
                 options={[
                   [2, t("tools.pdf.perSheet2")],
                   [4, t("tools.pdf.perSheet4")],
+                  [6, t("tools.pdf.perSheet6")],
+                  [9, t("tools.pdf.perSheet9")],
                 ]}
                 onChange={(v) => set({ perSheet: v })}
               />
             )}
+            {op === "nup" && o.perSheet === 2 && <Check label={t("tools.pdf.booklet")} checked={o.booklet} onChange={(v) => set({ booklet: v })} />}
             <Pick
               label={t("tools.pdf.paper")}
               value={o.paper === "letter" ? "letter" : "a4"}
@@ -557,11 +566,26 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           </Row>
         )}
         {op === "scale" && <p className="muted">{t("tools.pdf.scaleNote")}</p>}
+        {op === "nup" && o.perSheet === 2 && o.booklet && <p className="muted">{t("tools.pdf.bookletHint")}</p>}
         {op === "add_blank" && (
           <>
             <Row>
-              <TextBox label={t("tools.pdf.blankAfter")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.blankAfterAll")} />
-              <NumberInput label={t("tools.pdf.blankCount")} value={o.count} min={1} max={10} onChange={(v) => set({ count: v })} />
+              <Pick
+                label={t("tools.pdf.toMultiple")}
+                value={o.toMultiple}
+                options={[
+                  [0, t("tools.pdf.toMultiple0")],
+                  [2, t("tools.pdf.toMultiple2")],
+                  [4, t("tools.pdf.toMultiple4")],
+                ]}
+                onChange={(v) => set({ toMultiple: v })}
+              />
+              {!o.toMultiple && (
+                <>
+                  <TextBox label={t("tools.pdf.blankAfter")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.blankAfterAll")} />
+                  <NumberInput label={t("tools.pdf.blankCount")} value={o.count} min={1} max={10} onChange={(v) => set({ count: v })} />
+                </>
+              )}
             </Row>
             <p className="muted">{t("tools.pdf.blankAddHint")}</p>
           </>

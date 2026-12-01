@@ -223,7 +223,7 @@ Bestanden, downloaden of opslaan naast het origineel). Het werk staat in
   her-compressie), ook bij een gedraaide pagina. Hooguit 100 pagina's per keer; een PDF met
   wachtwoord eerst via "Wachtwoord eraf". Staat de mediaworker uit, dan pdf_ocr.
 - **Bijsnijden**: marges in mm per kant, zoals je de pagina ziet (ook als hij gedraaid is).
-- **2 of 4 per vel**: op A4 of Letter (2 per vel = liggend vel).
+- **Per vel of boekje**: 2, 4, 6 of 9 per vel op A4 of Letter (2 en 6 per vel = liggend vel), of bij 2 per vel als boekje (vouwvolgorde, aangevuld tot een viervoud).
 - **Schalen naar A4/Letter**: elke pagina passend en gecentreerd, als vector (niets wordt beeld);
   zonder keuze houdt elk vel de stand van zijn pagina.
 - **Lege pagina's weg**: klein renderen en het deel donkere pixels tellen (standaard ≤ 0,5 %).
@@ -601,7 +601,7 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `pdf-text` | Tekst uit PDF | PDF |
 | `pdf-ocr` | Tekstherkenning (OCR) | PDF |
 | `pdf-crop` | Bijsnijden | PDF |
-| `pdf-nup` | 2 of 4 per vel | PDF |
+| `pdf-nup` | Per vel of boekje | PDF |
 | `pdf-scale` | Schalen naar A4 | PDF |
 | `pdf-blank` | Lege pagina’s weg | PDF |
 | `pdf-add_blank` | Lege pagina’s invoegen | PDF |

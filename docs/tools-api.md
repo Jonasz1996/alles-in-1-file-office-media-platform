@@ -100,13 +100,13 @@ Een wachtwoord (`password`) geldt bij elke bewerking voor de (eerste) PDF. De ta
 | `to_images` | elke pagina als afbeelding (zip) | `format` png/jpg, `dpi`, `spec` |
 | `compress` | kleiner: elke pagina als JPEG opnieuw | `dpi`, `quality`, `gray` (grijstinten) |
 | `unlock` | het wachtwoord eraf | `password` |
-| `stamp` | paginanummers of een watermerk | `kind` numbers/text, `text` (`{n}`, `{total}`), `position`, `size`, `opacity`, `start`, `spec` |
+| `stamp` | paginanummers of een watermerk | `kind` numbers/text, `text` (`{n}`, `{total}`, `{date}`), `position`, `size`, `opacity`, `start`, `spec` |
 | `text` | de tekst eruit als .txt | |
 | `crop` | marges eraf | `top`, `right`, `bottom`, `left` (mm), `spec` |
-| `nup` | 2 of 4 pagina's per vel | `n` 2/4 |
+| `nup` | 2, 4, 6 of 9 pagina's per vel, of een boekje | `n` 2/4/6/9, `booklet` (alleen bij 2: volgorde voor een geniet boekje, aangevuld tot een viervoud) |
 | `scale` | elke pagina naar een formaat | `size` a4/letter, `landscape` |
 | `blank` | (bijna) lege pagina's weg | `level` (%) |
-| `add_blank` | lege pagina's invoegen | `spec` (na welke, leeg = na elke), `count` 1 tot 10 |
+| `add_blank` | lege pagina's invoegen | `spec` (na welke, leeg = na elke), `count` 1 tot 10; of `to_multiple` 2/4 (achteraan aanvullen tot een veelvoud) |
 | `ocr` | een onzichtbare tekstlaag over scans (via de mediaworker) | `layers` |
 | `extract_images` | de afbeeldingen eruit (zip) | `spec` |
 | `add_image` | een afbeelding (logo, handtekening) op de pagina's; de tweede bron is de afbeelding | `position`, `width` (mm), `margin` (mm), `opacity`, `spec` |

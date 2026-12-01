@@ -682,3 +682,63 @@ def test_kleiner_in_grijs(tmp_path):
     r, g, b = page.getpixel((page.width // 2, page.height // 2))
     assert abs(r - g) < 4 and abs(g - b) < 4
     doc.close()
+
+
+def test_boekje_en_6_of_9_per_vel(tmp_path):
+    """Boekje: aangevuld tot een viervoud, per vel [laatste, eerste] en [tweede, voorlaatste]
+    (punt 162); 6 en 9 per vel (punt 163)."""
+    assert work.booklet_order(4) == [3, 0, 1, 2]
+    assert work.booklet_order(5) == [None, 0, 1, None, None, 2, 3, 4]
+    assert work.booklet_order(8) == [7, 0, 1, 6, 5, 2, 3, 4]
+
+    src = make_pdf(tmp_path / "vijf.pdf", pages=5)
+    r = run("stamp", [src], tmp_path, kind="numbers", size=40, position="center")
+    numbered = Path(r["files"][0]["path"])
+    r = run("nup", [numbered], tmp_path, n=2, booklet=True)
+    assert r["files"][0]["suffix"] == "boekje"
+    path = r["files"][0]["path"]
+    assert pages_of(path) == 4
+    texts = [" ".join(_text_of(path, i).split()) for i in range(4)]
+    assert texts == ["1", "2", "3", "4 5"]
+    doc = pdfium.PdfDocument(path)
+    assert doc.get_page_size(0)[0] > doc.get_page_size(0)[1]  # liggend
+    doc.close()
+
+    nine = make_pdf(tmp_path / "negen.pdf", pages=9)
+    r = run("nup", [nine], tmp_path, n=9)
+    assert pages_of(r["files"][0]["path"]) == 1 and r["files"][0]["suffix"] == "9 per vel"
+    r = run("nup", [nine], tmp_path, n=6)
+    doc = pdfium.PdfDocument(r["files"][0]["path"])
+    assert len(doc) == 2 and doc.get_page_size(0)[0] > doc.get_page_size(0)[1]
+    doc.close()
+    for bad in ({"n": 4, "booklet": True}, {"booklet": "ja"}):
+        assert run("nup", [nine], tmp_path, **bad) == {"error": "invalid_input"}
+
+
+def test_aanvullen_tot_veelvoud_en_datum(tmp_path):
+    """to_multiple 4 vult achteraan aan (punt 169); {date} in een stempel (punt 164)."""
+    import time
+
+    src = _widths_pdf(tmp_path / "vijf.pdf", [101, 102, 103, 104, 105])
+    assert _widths(run("add_blank", [src], tmp_path, to_multiple=4)) == [
+        101,
+        102,
+        103,
+        104,
+        105,
+        105,
+        105,
+        105,
+    ]
+    r = run("add_blank", [src], tmp_path, to_multiple=2)
+    assert len(_widths(r)) == 6 and r["files"][0]["suffix"] == "+1"
+    four = _widths_pdf(tmp_path / "vier.pdf", [101, 102, 103, 104])
+    assert len(_widths(run("add_blank", [four], tmp_path, to_multiple=4))) == 4
+    for bad in (3, "4", True):
+        assert run("add_blank", [src], tmp_path, to_multiple=bad) == {"error": "invalid_input"}
+
+    one = make_pdf(tmp_path / "een.pdf", pages=1)
+    r = run(
+        "stamp", [one], tmp_path, kind="text", text="Gezien {date}", position="top-left", size=12
+    )
+    assert time.strftime("%d-%m-%Y") in _text_of(r["files"][0]["path"], 0)
