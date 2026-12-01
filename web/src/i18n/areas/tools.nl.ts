@@ -15,6 +15,8 @@ export default {
   clear: "Wissen",
   swap: "Omdraaien",
   download: "Downloaden",
+  drop: "of sleep het hierheen",
+  dropOrPaste: "of sleep of plak (Ctrl+V) het hierheen",
   chooseFile: "Bestand kiezen",
   invalid: "Ongeldige invoer",
   loading: "Laden…",

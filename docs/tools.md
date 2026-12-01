@@ -191,4 +191,6 @@ Niet gebouwd: een wachtwoord **zetten**, digitaal **ondertekenen**, **metadata**
 **herstellen** (pypdfium2 kan dat niet; daarvoor zou een extra bibliotheek nodig zijn, zoals
 pikepdf). Zie [tools-containers.md](tools-containers.md).
 
+Overal waar je een bestand kiest, kun je het ook op de knop **slepen**; bij de PDF-tools en Afbeeldingen omzetten ook **plakken** (Ctrl+V, bijv. een schermafbeelding). Wat niet bij de tool past, valt weg.
+
 Beheer en problemen: [runbooks/tools.md](runbooks/tools.md).

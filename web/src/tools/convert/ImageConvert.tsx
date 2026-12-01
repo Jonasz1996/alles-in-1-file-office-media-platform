@@ -8,7 +8,7 @@ import { errorText, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
-import { Check, downloadBlob, NumberInput, Pick, Row } from "../parts";
+import { Check, downloadBlob, FilePicker, NumberInput, Pick, Row } from "../parts";
 
 type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
 type Strip = "" | "gps" | "all";
@@ -245,23 +245,5 @@ export function ImageConvert(): JSX.Element {
 }
 
 function LocalFiles({ onFiles }: { onFiles(f: File[]): void }): JSX.Element {
-  return (
-    <span className="tools-file">
-      <input
-        id="conv-local"
-        type="file"
-        multiple
-        accept="image/*,.heic,.heif"
-        className="tools-offscreen"
-        onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          if (files.length) onFiles(files);
-          e.target.value = "";
-        }}
-      />
-      <label htmlFor="conv-local" className="btn">
-        {t("tools.pdf.addFiles")}
-      </label>
-    </span>
-  );
+  return <FilePicker label={t("tools.pdf.addFiles")} accept="image/*,.heic,.heif" multiple paste onFiles={onFiles} />;
 }

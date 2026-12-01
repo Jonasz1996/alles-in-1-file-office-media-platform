@@ -13,7 +13,7 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 3 | Audio en video omzetten op /tools (via de mediaworker; mp3, m4a, opus, mp4) | feature | | later: vraagt een nieuwe opdracht in de mediaworker |
 | 4 | PDF's vergelijken (tekst van twee PDF's naast elkaar, met de verschillen) | feature | #58 | klaar, wacht op CI |
 | 5 | PDF-info: metadata, pagina's, maten, lettertypen, of er formulieren/handtekeningen zijn | feature | #54 | klaar, wacht op CI |
-| 6 | Bestanden slepen en plakken op elke tool-pagina (nu alleen een knop) | UX | | |
+| 6 | Bestanden slepen en plakken op elke tool-pagina (nu alleen een knop) | UX | #60 | klaar, wacht op CI |
 | 7 | Favoriete en recent gebruikte tools bovenaan /tools | UX | | |
 | 8 | Zware tools per gebruiker begrenzen (nu alleen 2 tegelijk voor de hele server) | security | | |
 | 9 | Opruimen van achtergebleven tijdelijke mappen van de tools bij het starten | robuustheid | | |

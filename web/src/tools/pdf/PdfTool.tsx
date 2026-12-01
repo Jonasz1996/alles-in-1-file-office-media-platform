@@ -3,7 +3,7 @@
 // opslaan naast het origineel. Het werk doet de server (app/routers/pdf_tools.py), in een eigen
 // proces.
 
-import { type JSX, useEffect, useId, useState } from "react";
+import { type JSX, useEffect, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, fmt, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
@@ -11,7 +11,7 @@ import { navigate, useLocation } from "../../router";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
-import { Check, downloadBlob, FileButton, NumberInput, Pick, Row, TextBox } from "../parts";
+import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 
 export type PdfOp =
   | "merge"
@@ -366,7 +366,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           <p className="muted">{t("tools.pdf.noSources")}</p>
         )}
         <Row>
-          <MultiFileButton label={multi ? t("tools.pdf.addFiles") : t("tools.pdf.chooseFile")} accept={accept} multiple={multi} onFiles={addFiles} />
+          <FilePicker label={multi ? t("tools.pdf.addFiles") : t("tools.pdf.chooseFile")} accept={accept} multiple={multi} paste onFiles={addFiles} />
           {ids && (
             <Button variant="ghost" icon="close" onClick={() => navigate(`/tools/pdf-${op}`)}>
               {t("tools.pdf.clearFiles")}
@@ -709,41 +709,6 @@ function ReportView({ report: r }: { report: Report }): JSX.Element {
         </>
       )}
     </section>
-  );
-}
-
-function MultiFileButton({
-  label,
-  accept,
-  multiple,
-  onFiles,
-}: {
-  label: string;
-  accept: string;
-  multiple: boolean;
-  onFiles(f: File[]): void;
-}): JSX.Element {
-  // FileButton uit parts kiest er één; hier kunnen het er meer zijn
-  const id = useId();
-  if (!multiple) return <FileButton label={label} accept={accept} onFile={(f) => onFiles([f])} />;
-  return (
-    <span className="tools-file">
-      <input
-        id={id}
-        type="file"
-        multiple
-        accept={accept}
-        className="tools-offscreen"
-        onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          if (files.length) onFiles(files);
-          e.target.value = "";
-        }}
-      />
-      <label htmlFor={id} className="btn">
-        {label}
-      </label>
-    </span>
   );
 }
 

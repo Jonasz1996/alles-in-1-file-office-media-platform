@@ -1,7 +1,7 @@
 // Bouwstenen die elke tool deelt: een invoerveld, een uitvoerveld met Kopiëren, een vinkje en
 // een keuzelijst. Klein gehouden; de stijl staat in tools.css.
 
-import { type JSX, type ReactNode, useId, useState } from "react";
+import { type DragEvent, type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { t } from "../i18n";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
@@ -223,34 +223,106 @@ export function readFileBytes(file: File): Promise<Uint8Array> {
   return file.arrayBuffer().then((b) => new Uint8Array(b));
 }
 
-export function FileButton({
+/** Past dit bestand bij accept ("image/*,.heic,application/pdf")? Leeg = alles. */
+export function accepts(file: File, accept?: string): boolean {
+  if (!accept) return true;
+  const name = file.name.toLowerCase();
+  const type = (file.type || "").toLowerCase();
+  return accept
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean)
+    .some((rule) =>
+      rule.startsWith(".") ? name.endsWith(rule) : rule.endsWith("/*") ? type.startsWith(rule.slice(0, -1)) : type === rule,
+    );
+}
+
+/** Bestanden kiezen met een knop, door ze op de knop te slepen, of (met paste) door ze te plakken
+ * (Ctrl+V, bijv. een schermafbeelding). Wat niet bij accept past, valt weg. */
+export function FilePicker({
   label,
-  onFile,
+  onFiles,
   accept,
+  multiple = false,
+  paste = false,
 }: {
   label: string;
-  onFile(f: File): void;
+  onFiles(f: File[]): void;
   accept?: string;
+  multiple?: boolean;
+  paste?: boolean;
 }): JSX.Element {
   const id = useId();
+  const [over, setOver] = useState(false);
+  const latest = useRef(onFiles);
+  latest.current = onFiles;
+
+  function take(list: FileList | File[] | null | undefined): boolean {
+    const files = [...(list ?? [])].filter((f) => accepts(f, accept));
+    if (!files.length) return false;
+    latest.current(multiple ? files : files.slice(0, 1));
+    return true;
+  }
+
+  // Plakken op de hele pagina, maar niet in een tekstveld met gewone tekst (alleen bestanden tellen)
+  useEffect(() => {
+    if (!paste) return;
+    function onPaste(e: ClipboardEvent) {
+      if (e.clipboardData?.files.length && take(e.clipboardData.files)) e.preventDefault();
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [paste, accept, multiple]);
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setOver(false);
+    take(e.dataTransfer.files);
+  }
+
   return (
-    <span className="tools-file">
+    <span
+      className={over ? "tools-file tools-file-over" : "tools-file"}
+      onDragOver={(e) => {
+        if ([...e.dataTransfer.types].includes("Files")) {
+          e.preventDefault();
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={onDrop}
+    >
       <input
         id={id}
         type="file"
+        multiple={multiple}
         accept={accept}
         className="tools-offscreen"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onFile(f);
+          take(e.target.files);
           e.target.value = "";
         }}
       />
       <label htmlFor={id} className="btn">
         {label}
       </label>
+      <span className="muted tools-file-hint">{paste ? t("tools.dropOrPaste") : t("tools.drop")}</span>
     </span>
   );
+}
+
+export function FileButton({
+  label,
+  onFile,
+  accept,
+  paste = false,
+}: {
+  label: string;
+  onFile(f: File): void;
+  accept?: string;
+  paste?: boolean;
+}): JSX.Element {
+  return <FilePicker label={label} accept={accept} paste={paste} onFiles={(f) => onFile(f[0])} />;
 }
 
 export function downloadBlob(blob: Blob, name: string): void {
