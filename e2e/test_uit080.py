@@ -578,6 +578,32 @@ def met_belletje(boom: list[str]) -> list[str]:
     return boom
 
 
+# Passkeys (BACKLOG punt 8): onder "Inloggen" de knop "Inloggen met een passkey" en op /account
+# het blok Passkeys. Beide laden lazy na de pagina, dus soms wel en soms niet in de boom; ze tellen
+# hier niet mee (api/tests/test_passkeys.py en web/src/passkeys/webauthn.test.ts testen ze).
+PASSKEY_OF = "  - text: of"
+PASSKEY_KNOP = '  - button "Inloggen met een passkey"'
+PASSKEYBLOK = '  - region "Passkeys":'
+PASSKEYROUTE = "GET /api/v#/auth/passkeys"
+
+
+def zonder_passkeys(boom: list[str]) -> list[str]:
+    uit: list[str] = []
+    i = 0
+    while i < len(boom):
+        if boom[i] == PASSKEY_OF and uit and uit[-1] == '  - button "Inloggen"':
+            i += 2 if i + 1 < len(boom) and boom[i + 1] == PASSKEY_KNOP else 1
+            continue
+        if boom[i] == PASSKEYBLOK:
+            i += 1
+            while i < len(boom) and boom[i].startswith("    "):
+                i += 1
+            continue
+        uit.append(boom[i])
+        i += 1
+    return uit
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
     wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport), en Tools in elk hoofdmenu."""
@@ -646,8 +672,8 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for pagina in nu.values():
-        pagina["boom"] = zonder_log(pagina["boom"])
-        pagina["api"] = [r for r in pagina["api"] if r not in (LOGROUTE, MELDINGEN)]
+        pagina["boom"] = zonder_passkeys(zonder_log(pagina["boom"]))
+        pagina["api"] = [r for r in pagina["api"] if r not in (LOGROUTE, MELDINGEN, PASSKEYROUTE)]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen
     assert {r: s for r, s in antwoorden.items() if r in set().union(*erbij.values())} == {

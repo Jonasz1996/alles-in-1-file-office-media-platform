@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0029"
+HEAD = "0030"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -123,6 +123,7 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0030",
         "0029",
         "0028",
         "0027",
@@ -140,10 +141,10 @@ def test_welke_revisies_een_downgrade_weghaalt():
         "0013",
     ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0028", 1), ("0027", 2), ("0026", 3), ("0025", 4), ("0024", 5),
-                      ("0023", 6), ("0022", 7), ("0021", 8), ("0020", 9), ("0019", 10),
-                      ("0018", 11), ("0016", 12), ("0014", 13), ("0013", 14), ("0012", 15),
-                      ("0011", 16), ("0010", 17), ("0009", 18), ("0007", 20)]:  # fmt: skip
+    for target, n in [("0029", 1), ("0028", 2), ("0027", 3), ("0026", 4), ("0025", 5), ("0024", 6),
+                      ("0023", 7), ("0022", 8), ("0021", 9), ("0020", 10), ("0019", 11),
+                      ("0018", 12), ("0016", 13), ("0014", 14), ("0013", 15), ("0012", 16),
+                      ("0011", 17), ("0010", 18), ("0009", 19), ("0007", 21)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -168,6 +169,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0027", "0026"]) == []
     # 0029 (meldingen) ook niet: alleen de meldingen zelf gaan weg
     assert cli.lost_lines(["0029"]) == []
+    # 0030 (passkeys): wel, alle passkeys
+    assert cli.lost_lines(["0030", "0029"]) == [cli.PASSKEY_LOST]
     # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten
     assert cli.lost_lines(["0028", "0027", "0024"]) == [cli.DAV_LOST, cli.TORRENTS_LOST]
     assert cli.DAV_REVISION == "0028"
@@ -257,6 +260,7 @@ def test_de_downgrade_vraagt_met_de_regel_van_postgresql(tmp_path, monkeypatch, 
     assert cli._downgrade(settings, "0012", yes=False) == 1
     assert seen == [
         [
+            cli.PASSKEY_LOST,
             cli.DAV_LOST,
             cli.TORRENTS_LOST,
             cli.IPTV_LOST,
@@ -269,6 +273,7 @@ def test_de_downgrade_vraagt_met_de_regel_van_postgresql(tmp_path, monkeypatch, 
         ]
         if postgres
         else [
+            cli.PASSKEY_LOST,
             cli.DAV_LOST,
             cli.TORRENTS_LOST,
             cli.IPTV_LOST,

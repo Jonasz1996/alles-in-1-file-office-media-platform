@@ -473,6 +473,8 @@ IPTV_REVISION = "0022"
 TORRENTS_REVISION = "0024"
 # Agenda's en adresboeken (CalDAV en CardDAV)
 DAV_REVISION = "0028"
+# Passkeys (WebAuthn)
+PASSKEY_REVISION = "0030"
 # De revisie van sport (de activiteiten uit GPX en TCX)
 SPORT_REVISION = "0021"
 # De zoekindex op PostgreSQL (0.8.2, P5): op SQLite doet hij niets
@@ -563,6 +565,10 @@ FACES_LOST = (
 
 # Wat een downgrade die 0019 weghaalt, kwijtmaakt. Een oudere versie kijkt niet in blobs-r1/ tot
 # blobs-r3/: wat daar staat, moet eerst terug naar blobs/ (docs/runbooks/replicatie.md)
+PASSKEY_LOST = (
+    "Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere "
+    "versie vraagt om de passkeys opnieuw toe te voegen."
+)
 DAV_LOST = (
     "Alle agenda's en adresboeken gaan weg (afspraken, taken en contacten). Exporteer ze eerst "
     "in je agenda- of contacten-app als je ze wilt houden."
@@ -621,6 +627,8 @@ def lost_lines(removed: list[str], postgres: bool = False) -> list[str]:
     """Wat een downgrade die deze revisies weghaalt kwijtmaakt, de nieuwste eerst. postgres:
     de database is PostgreSQL (0013 en 0014 doen alleen daar iets)."""
     lines = []
+    if PASSKEY_REVISION in removed:
+        lines.append(PASSKEY_LOST)
     if DAV_REVISION in removed:
         lines.append(DAV_LOST)
     if TORRENTS_REVISION in removed:

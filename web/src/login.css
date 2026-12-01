@@ -66,6 +66,14 @@
   user-select: all;
 }
 
+/* Inloggen met een passkey (passkeys/PasskeyLogin.tsx) */
+.login-passkey {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
 /* Inloggen via Authentik: "of" en de knop onder het formulier */
 .login-sso {
   display: flex;

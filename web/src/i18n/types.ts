@@ -14,6 +14,7 @@ import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
 import type notify from "./areas/notify.nl";
+import type passkeys from "./areas/passkeys.nl";
 import type ocr from "./areas/ocr.nl";
 import type office from "./areas/office.nl";
 import type photos from "./areas/photos.nl";
@@ -78,6 +79,8 @@ export type Area =
   | "agenda"
   // Meldingen: het belletje bovenaan (notify/)
   | "notify"
+  // Passkeys: inloggen zonder wachtwoord (passkeys/)
+  | "passkeys"
   // Tools: hulpjes in de browser en snelkoppelingen (tools/)
   | "tools";
 
@@ -148,6 +151,7 @@ export interface Dictionaries {
   sport: typeof sport;
   agenda: typeof agenda;
   notify: typeof notify;
+  passkeys: typeof passkeys;
   tools: typeof tools;
 }
 

@@ -66,6 +66,8 @@ const AREAS: Area[] = [
   "agenda",
   // Meldingen
   "notify",
+  // Passkeys
+  "passkeys",
   // Tools (IT-Tools-achtig)
   "tools",
 ];
