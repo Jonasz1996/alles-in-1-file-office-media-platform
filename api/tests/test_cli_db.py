@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0040"
+HEAD = "0041"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -123,6 +123,7 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0041",
         "0040",
         "0039",
         "0038",
@@ -151,13 +152,13 @@ def test_welke_revisies_een_downgrade_weghaalt():
         "0013",
     ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0039", 1), ("0038", 2), ("0037", 3), ("0036", 4), ("0035", 5),
-                      ("0034", 6), ("0033", 7),
-                      ("0032", 8), ("0031", 9), ("0030", 10), ("0029", 11), ("0028", 12),
-                      ("0027", 13), ("0026", 14), ("0025", 15), ("0024", 16), ("0023", 17),
-                      ("0022", 18), ("0021", 19), ("0020", 20), ("0019", 21), ("0018", 22),
-                      ("0016", 23), ("0014", 24), ("0013", 25), ("0012", 26), ("0011", 27),
-                      ("0010", 28), ("0009", 29), ("0007", 31)]:  # fmt: skip
+    for target, n in [("0040", 1), ("0039", 2), ("0038", 3), ("0037", 4), ("0036", 5),
+                      ("0035", 6), ("0034", 7), ("0033", 8), ("0032", 9), ("0031", 10),
+                      ("0030", 11), ("0029", 12), ("0028", 13), ("0027", 14), ("0026", 15),
+                      ("0025", 16), ("0024", 17), ("0023", 18), ("0022", 19), ("0021", 20),
+                      ("0020", 21), ("0019", 22), ("0018", 23), ("0016", 24), ("0014", 25),
+                      ("0013", 26), ("0012", 27), ("0011", 28), ("0010", 29), ("0009", 30),
+                      ("0007", 32)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -202,6 +203,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0039", "0038"]) == []
     # 0040 (NAS-map) ook niet: de bibliotheek wordt verder van de NAS gelezen, alleen de sync stopt
     assert cli.lost_lines(["0040", "0039"]) == []
+    # 0041 (iCal-adres van een agenda) ook niet: alleen de feed-adressen werken niet meer
+    assert cli.lost_lines(["0041", "0040"]) == []
     # 0030 (passkeys): wel, alle passkeys
     assert cli.lost_lines(["0030", "0029"]) == [cli.PASSKEY_LOST]
     # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten
