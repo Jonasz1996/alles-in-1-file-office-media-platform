@@ -272,3 +272,41 @@ export async function exportCollection(collectionId: string, fallback: string): 
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+// --- Taken (BACKLOG punt 28) ---
+
+export interface Task {
+  id: string;
+  calendar_id: string;
+  summary: string;
+  /** "2026-12-05" of een tijd in ISO; null zonder datum */
+  due: string | null;
+  done: boolean;
+  etag: string;
+}
+
+export function tasks(): Promise<Task[]> {
+  return api.request<Task[]>("GET", "/api/v1/agenda/tasks");
+}
+
+export function createTask(calendarId: string, summary: string, due: string | null): Promise<Task> {
+  return api.request<Task>("POST", "/api/v1/agenda/tasks", { calendar_id: calendarId, summary, due: due || null });
+}
+
+export function setTaskDone(task: Task, done: boolean): Promise<Task> {
+  return api.request<Task>("PUT", `/api/v1/agenda/tasks/${task.id}/done`, { done }, { headers: { "If-Match": task.etag } });
+}
+
+export function deleteTask(task: Task): Promise<void> {
+  return api.request<void>("DELETE", `/api/v1/agenda/tasks/${task.id}`, undefined, { headers: { "If-Match": task.etag } });
+}
+
+/** Te laat: open, met een datum vóór vandaag (een dag als "2026-12-05", of een tijd). */
+export function overdue(task: Pick<Task, "due" | "done">, now: Date = new Date()): boolean {
+  if (task.done || !task.due) return false;
+  if (task.due.length === 10) {
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return task.due < today;
+  }
+  return new Date(task.due).getTime() < now.getTime();
+}

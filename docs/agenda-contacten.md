@@ -78,3 +78,13 @@ bewaren, met de tijdzones die ze gebruiken. Een item zonder UID krijgt er een ui
 hetzelfde bestand nog eens importeren maakt niets dubbel; een item met een UID dat er al is, wordt
 overschreven. Wat niet past (een taak in een agenda zonder taken) wordt overgeslagen en geteld.
 API: `GET/POST /api/v1/agenda/collections/{id}/export|import` (hooguit 5000 items, 10 MB).
+
+## Taken
+
+Op /agenda → **Taken** staan de taken (VTODO) uit je agenda's: dezelfde als in Tasks.org (via
+DAVx⁵) of Thunderbird. Toevoegen met een titel en eventueel een datum, afvinken, terugzetten en
+weggooien. Afvinken zet `STATUS:COMPLETED`, `COMPLETED` en `PERCENT-COMPLETE:100` en verhoogt
+`SEQUENCE`; herinneringen, prioriteit en de rest blijven zoals de app ze schreef. Open taken eerst,
+op datum; een open taak met een datum in het verleden staat in het rood ("te laat").
+API: `GET/POST /api/v1/agenda/tasks`, `PUT /api/v1/agenda/tasks/{id}/done`, `DELETE
+/api/v1/agenda/tasks/{id}` (met If-Match, 409 agenda_changed als de telefoon sneller was).

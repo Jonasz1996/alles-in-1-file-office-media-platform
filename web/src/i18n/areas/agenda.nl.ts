@@ -5,6 +5,7 @@ export default {
   tabs: {
     label: "Agenda en contacten",
     calendar: "Agenda",
+    tasks: "Taken",
     contacts: "Contacten",
     connect: "Verbinden",
   },
@@ -32,6 +33,15 @@ export default {
     import: "Importeren ({ext})…",
     done: "Geïmporteerd: {added} nieuw, {updated} bijgewerkt",
     failed: { one: "{n} item paste niet in deze agenda", other: "{n} items pasten niet in deze agenda" },
+  },
+  tasks: {
+    title: "Nieuwe taak",
+    placeholder: "Nieuwe taak, bv. melk kopen",
+    due: "Datum (niet verplicht)",
+    add: "Toevoegen",
+    empty: "Geen taken. Taken uit Tasks.org of Thunderbird komen hier ook.",
+    late: "te laat: {date}",
+    remove: "Taak {title} weggooien",
   },
   connect: {
     intro: "Zo zet je je agenda en contacten op je telefoon of in Thunderbird. Je hebt een app-wachtwoord nodig; je gewone wachtwoord werkt hier niet.",

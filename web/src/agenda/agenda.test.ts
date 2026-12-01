@@ -84,3 +84,15 @@ describe("fileNameOf (BACKLOG punt 27)", () => {
     expect(fileNameOf(null, "x.vcf")).toBe("x.vcf");
   });
 });
+
+describe("overdue (BACKLOG punt 28)", () => {
+  it("een open taak met een datum vóór vandaag", async () => {
+    const { overdue } = await import("./api");
+    const now = new Date(2026, 11, 5, 10);
+    expect(overdue({ due: "2026-12-04", done: false }, now)).toBe(true);
+    expect(overdue({ due: "2026-12-05", done: false }, now)).toBe(false);
+    expect(overdue({ due: "2026-12-04", done: true }, now)).toBe(false);
+    expect(overdue({ due: null, done: false }, now)).toBe(false);
+    expect(overdue({ due: "2026-12-04T08:00:00+00:00", done: false }, now)).toBe(true);
+  });
+});

@@ -7,6 +7,7 @@ const en: Translation<typeof nl> = {
   tabs: {
     label: "Calendar and contacts",
     calendar: "Calendar",
+    tasks: "Tasks",
     contacts: "Contacts",
     connect: "Connect",
   },
@@ -34,6 +35,15 @@ const en: Translation<typeof nl> = {
     import: "Import ({ext})…",
     done: "Imported: {added} new, {updated} updated",
     failed: { one: "{n} item did not fit this calendar", other: "{n} items did not fit this calendar" },
+  },
+  tasks: {
+    title: "New task",
+    placeholder: "New task, e.g. buy milk",
+    due: "Date (optional)",
+    add: "Add",
+    empty: "No tasks. Tasks from Tasks.org or Thunderbird show up here too.",
+    late: "overdue: {date}",
+    remove: "Delete task {title}",
   },
   connect: {
     intro: "How to set up your calendar and contacts on your phone or in Thunderbird. You need an app password; your normal password does not work here.",

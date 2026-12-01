@@ -27,13 +27,20 @@ Importeren en exporteren (BACKLOG punt 27), om over te stappen van Google of Nex
 GET  /api/v1/agenda/collections/{id}/export  → de hele agenda als .ics, of het adresboek als .vcf
 POST /api/v1/agenda/collections/{id}/import  ImportIn {data} → ImportOut {added, updated, failed}
 Per UID één item; een UID dat er al is, wordt overschreven (opnieuw importeren dubbelt niets).
+
+Taken (VTODO, BACKLOG punt 28), dezelfde als in Tasks.org (via DAVx⁵) en Thunderbird:
+GET    /api/v1/agenda/tasks               → [TaskOut]: open eerst, dan op datum (zonder datum
+                                            achteraan), dan op titel (max. 1000)
+POST   /api/v1/agenda/tasks               TaskIn → 201 TaskOut
+PUT    /api/v1/agenda/tasks/{id}/done     TaskDone (+ If-Match) → TaskOut | 409 agenda_changed
+DELETE /api/v1/agenda/tasks/{id}          (+ If-Match) → 204 | 409 agenda_changed
 """
 
 from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
@@ -599,3 +606,148 @@ async def import_items(
         else:
             updated += 1
     return ImportOut(added=added, updated=updated, failed=failed[:100])
+
+
+# --- Taken (BACKLOG punt 28) --------------------------------------------------------------------
+
+MAX_TASKS = 1000
+
+
+class TaskOut(BaseModel):
+    id: uuid.UUID
+    calendar_id: uuid.UUID
+    summary: str
+    # "2026-12-05" of een tijd in ISO; null zonder datum
+    due: str | None
+    done: bool
+    etag: str
+
+
+class TaskIn(BaseModel):
+    calendar_id: uuid.UUID
+    summary: str = Field(min_length=1, max_length=300)
+    due: date | None = None
+
+
+class TaskDone(BaseModel):
+    done: bool
+
+
+def _task(o: DavObject, settings: Settings) -> TaskOut | None:
+    info = ical.todo_info(o.data, settings.timezone)
+    if info is None:
+        return None
+    return TaskOut(
+        id=o.id,
+        calendar_id=o.collection_id,
+        summary=info.summary,
+        due=info.due,
+        done=info.done,
+        etag=o.etag,
+    )
+
+
+@router.get("/tasks", response_model=list[TaskOut])
+async def tasks(user: CurrentUser, session: Session, settings: Config) -> list[TaskOut]:
+    own = [c.id for c in await caldav.collections(session, user, "calendar")]
+    rows = (
+        await session.scalars(
+            select(DavObject)
+            .where(
+                DavObject.collection_id.in_(own),
+                DavObject.deleted.is_(False),
+                DavObject.component == "VTODO",
+            )
+            .order_by(DavObject.name)
+            .limit(MAX_TASKS)
+        )
+    ).all()
+    out = [t for o in rows if (t := _task(o, settings)) is not None]
+    out.sort(key=lambda t: (t.done, t.due is None, t.due or "", t.summary.casefold()))
+    return out
+
+
+async def _own_task(session, user, task_id: uuid.UUID) -> tuple[DavCollection, DavObject]:
+    row = (
+        await session.execute(
+            select(DavCollection, DavObject)
+            .join(DavObject, DavObject.collection_id == DavCollection.id)
+            .where(
+                DavObject.id == task_id,
+                DavObject.deleted.is_(False),
+                DavObject.component == "VTODO",
+                DavCollection.owner_id == user.id,
+            )
+        )
+    ).first()
+    if row is None:
+        raise fail(404, "not_found", "Die taak bestaat niet")
+    return row[0], row[1]
+
+
+@router.post("/tasks", status_code=201, response_model=TaskOut)
+async def create_task(
+    body: TaskIn, user: CurrentUser, session: Session, settings: Config
+) -> TaskOut:
+    summary = " ".join(body.summary.split())
+    if not summary:
+        raise fail(422, "invalid_input", "Geef een titel", field="summary")
+    await caldav.collections(session, user, "calendar")
+    c = await session.get(DavCollection, body.calendar_id)
+    if c is None or c.owner_id != user.id or c.kind != "calendar":
+        raise fail(404, "not_found", "Die agenda bestaat niet")
+    if "VTODO" not in c.components.split(","):
+        raise fail(422, "invalid_input", "In deze agenda passen geen taken", field="calendar_id")
+    uid = str(uuid.uuid4())
+    name = f"{uid}.ics"
+    try:
+        await caldav.store_object(
+            session, settings, c, name, ical.build_todo(uid, summary, body.due), if_none_match="*"
+        )
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    o = await caldav.live_object(session, c, name)
+    assert o is not None
+    task = _task(o, settings)
+    assert task is not None
+    return task
+
+
+@router.put("/tasks/{task_id}/done", response_model=TaskOut)
+async def set_done(
+    task_id: uuid.UUID,
+    body: TaskDone,
+    user: CurrentUser,
+    session: Session,
+    settings: Config,
+    if_match: Annotated[str | None, Header()] = None,
+) -> TaskOut:
+    c, o = await _own_task(session, user, task_id)
+    name = o.name
+    try:
+        data = ical.set_todo_done(o.data, body.done)
+        await caldav.store_object(session, settings, c, name, data, if_match=if_match)
+    except ValueError as exc:
+        raise fail(422, "invalid_input", "Dat is geen taak") from exc
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    fresh = await caldav.live_object(session, c, name)
+    assert fresh is not None
+    task = _task(fresh, settings)
+    assert task is not None
+    return task
+
+
+@router.delete("/tasks/{task_id}", status_code=204)
+async def delete_task(
+    task_id: uuid.UUID,
+    user: CurrentUser,
+    session: Session,
+    if_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    c, o = await _own_task(session, user, task_id)
+    try:
+        await caldav.remove_object(session, c, o.name, if_match)
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
