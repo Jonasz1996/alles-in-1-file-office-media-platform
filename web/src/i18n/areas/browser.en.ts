@@ -83,6 +83,7 @@ const en: Translation<typeof nl> = {
     pdfTools: "PDF tools…",
     translate: "Translate…",
     videoEdit: "Edit video",
+    vectorEdit: "Draw",
     convertImages: "Convert…",
     ocrImage: "Recognise text…",
     imageInfo: "Photo information…",

@@ -919,7 +919,9 @@ async def office_closed(path: str = ""):
 # praten met postMessage, tools/video in de web-app). Hun index.html heeft inline scripts en
 # stijlen en laadt WebAssembly: daarom hier een eigen, ruimere CSP, alleen onder /editors/. Geen
 # verbindingen naar buiten (connect-src 'self'), en alleen in een frame van onszelf.
-EDITOR_KINDS = frozenset({"video"})
+EDITOR_KINDS = frozenset({"video", "vector"})
+# Een bestand met de hash van de build in zijn naam (vector: app-4fcc8b2396f911d4_bg.wasm)
+EDITOR_HASHED = re.compile(r".*-[0-9a-f]{16}(_bg)?\.(wasm|js)")
 EDITOR_CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
     "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
@@ -948,8 +950,11 @@ async def editor_file(
     response = _web_file(request, candidate, rel)
     response.headers["Content-Security-Policy"] = EDITOR_CSP
     response.headers["X-Frame-Options"] = "SAMEORIGIN"  # anders DENY (SECURITY_HEADERS)
-    # De glue en de wasm laadt index.html met ?v=<build>: die mogen voor altijd in de cache
-    hashed = candidate.suffix in (".wasm", ".js") and "v" in request.query_params
+    # De glue en de wasm laadt index.html met ?v=<build> (video) of met de hash in de naam
+    # (vector): die mogen voor altijd in de cache
+    hashed = candidate.suffix in (".wasm", ".js") and (
+        "v" in request.query_params or EDITOR_HASHED.fullmatch(candidate.name) is not None
+    )
     response.headers["Cache-Control"] = IMMUTABLE if hashed else "no-cache"
     return response
 

@@ -84,6 +84,7 @@ export default {
     pdfTools: "PDF-tools…",
     translate: "Vertalen…",
     videoEdit: "Video monteren",
+    vectorEdit: "Tekenen",
     convertImages: "Omzetten…",
     ocrImage: "Tekst herkennen…",
     imageInfo: "Foto-informatie…",

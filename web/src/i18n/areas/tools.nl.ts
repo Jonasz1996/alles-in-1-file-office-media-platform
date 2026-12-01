@@ -124,6 +124,11 @@ export default {
     about: "Alles gebeurt in je browser, niet op de server. De editor is FilmCraft (MIT of Apache-2.0).",
     licenses: "Licenties",
   },
+  vector: {
+    hint: "Begin een nieuwe tekening, of open een svg, pdf, eps, ai of tekening vanuit Bestanden (rechtsklik, Tekenen). Wat je opslaat of exporteert, komt binnen een paar seconden in Bestanden, naast wat je opende of in je hoofdmap.",
+    failed: "De vector-editor startte niet. Hij heeft een recente browser met WebGPU of WebGL2 nodig (Chrome, Edge, Firefox of Safari op een computer).",
+    about: "Alles gebeurt in je browser, niet op de server. De editor is VectorCraft (MIT of Apache-2.0). De eerste keer laden duurt even (±60 MB).",
+  },
   imageInfo: {
     pick: "Afbeelding kiezen",
     pickOther: "Andere afbeelding",
@@ -287,6 +292,7 @@ export default {
   },
   items: {
     "video-edit": { name: "Video monteren", desc: "Video's knippen, monteren en exporteren in je browser" },
+    "vector-edit": { name: "Tekenen", desc: "Vectortekeningen, logo's en illustraties maken in je browser" },
     image: { name: "Afbeeldingen omzetten", desc: "Formaat, kleiner, draaien, metadata of locatie weg" },
     document: { name: "Documenten omzetten", desc: "Word, Excel, PowerPoint en OpenDocument naar PDF of elkaar" },
     animation: { name: "Animatie (GIF)", desc: "Afbeeldingen na elkaar als bewegende GIF of WebP" },
