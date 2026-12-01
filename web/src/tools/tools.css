@@ -1,0 +1,813 @@
+/* Tools (/tools): het overzicht met kaarten en de tools zelf. Kleuren alleen uit de tokens. */
+
+.tools-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-6);
+}
+
+.tools-intro {
+  margin: 0;
+  max-width: 48rem;
+}
+
+.tools-search {
+  width: min(28rem, 100%);
+}
+
+.tools-section h2 {
+  font-size: var(--text-l);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.tools-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.tools-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-2);
+}
+
+.tools-grid > li {
+  display: flex;
+}
+
+.tools-card {
+  flex: 1;
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.tools-card:hover {
+  border-color: var(--accent);
+}
+
+.tools-card > svg {
+  flex: none;
+  color: var(--accent);
+  margin-top: 0.1rem;
+}
+
+.tools-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.tools-card-name {
+  font-weight: 600;
+}
+
+.tools-card-desc {
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.tools-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: max-content;
+}
+
+.tools-tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tools-tool h3 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-m);
+}
+
+.tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+.tools-row label.check,
+.tools-tool label.check {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.tools-pick {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tools-pick input[type="number"] {
+  width: 6rem;
+}
+
+.tools-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+/* Naast elkaar (in een rij) mogen ze delen; onder elkaar nemen ze alleen hun eigen hoogte */
+.tools-two > .tools-box,
+.tools-row > .tools-box {
+  flex: 1 1 16rem;
+}
+
+.tools-box textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.tools-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tools-box-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tools-mono,
+.tools-line-value,
+.tools-diff,
+.tools-password code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-s);
+}
+
+.tools-two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.tools-lines {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-line {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.tools-line:first-child {
+  border-top: 0;
+}
+
+.tools-line-label {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.tools-line-value {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (max-width: 40rem) {
+  .tools-line {
+    grid-template-columns: 1fr auto;
+  }
+
+  .tools-line-label {
+    grid-column: 1 / -1;
+  }
+}
+
+.tools-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.tools-stats div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.tools-stats dt {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.tools-stats dd {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+
+.tools-diff {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.tools-diff-add {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+.tools-diff-del {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+
+.tools-prose p {
+  max-width: 48rem;
+}
+
+.tools-ok {
+  color: var(--ok);
+}
+
+.tools-bad {
+  color: var(--bad);
+}
+
+.tools-matches {
+  margin: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.tools-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tools-password code {
+  font-size: var(--text-l);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.tools-qr {
+  width: min(18rem, 100%);
+  height: auto;
+  padding: var(--space-2);
+  background: var(--qr-bg);
+  border-radius: var(--radius-m);
+}
+
+.tools-swatch {
+  width: 8rem;
+  height: 4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-chmod {
+  border-collapse: collapse;
+  width: max-content;
+}
+
+.tools-chmod th,
+.tools-chmod td {
+  padding: var(--space-1) var(--space-3);
+  text-align: center;
+}
+
+.tools-chmod th[scope="row"] {
+  text-align: left;
+}
+
+.tools-file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-m);
+}
+
+/* Bestanden slepen: de plek waar ze heen mogen, oplichtend */
+.tools-file-over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.tools-file-hint {
+  font-size: 0.85em;
+}
+
+/* Het label van een bestandskeuze ziet eruit als een knop (zoals button in base.css) */
+.tools-file label.btn {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.tools-file label.btn:hover {
+  border-color: var(--accent);
+}
+
+.tools-offscreen {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.tools-file input:focus-visible + label {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tools-sc-edit {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tools-sc-edit li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)) auto;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.tools-sc-edit input {
+  width: 100%;
+}
+
+.tools-sc-buttons {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-self: center;
+}
+
+/* PDF-tools */
+.tools-pdf-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tools-pdf-ops a {
+  padding: 0.25rem var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--fg);
+  text-decoration: none;
+  font-size: var(--text-s);
+}
+
+.tools-pdf-ops a.current {
+  background: var(--selected);
+  color: var(--selected-fg);
+  border-color: var(--accent);
+}
+
+.tools-pdf-sources,
+.tools-pdf-opts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tools-pdf-list {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tools-pdf-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.tools-pdf-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tools-pdf-saved {
+  margin: 0;
+}
+
+.tools-translate-out {
+  width: 100%;
+  resize: vertical;
+}
+
+.tools-chip {
+  padding: 0.25rem var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.tools-chip:hover {
+  border-color: var(--accent);
+}
+
+.tools-progress {
+  width: min(28rem, 100%);
+}
+
+.tools-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.tools-table th,
+.tools-table td {
+  text-align: start;
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.tools-table th {
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+/* Favorieten: de ster naast een kaart (in de hoek) en naast de titel van een tool */
+.tools-card-item {
+  position: relative;
+}
+
+.tools-card-item .tools-card {
+  padding-right: 2.75rem;
+}
+
+.tools-card-item .tools-star {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+.tools-star {
+  color: var(--muted);
+}
+
+.tools-star.on {
+  color: var(--accent);
+}
+
+.tools-star.on svg {
+  fill: currentColor;
+}
+
+/* Handtekening zetten: het tekenvak (wit, ook in het donkere thema: de inkt is zwart) */
+.tools-sign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.tools-sign-pad {
+  width: min(100%, 37.5rem);
+  aspect-ratio: 3 / 1;
+  background: #fff;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-l);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Tekst uit een afbeelding */
+.tools-ocr {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Toetscodes: het vak dat de toetsen opvangt */
+.tools-keybox {
+  display: grid;
+  place-items: center;
+  min-height: 6rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-l);
+  font-size: 1.5rem;
+}
+
+.tools-keybox:focus-visible {
+  border-color: var(--accent);
+}
+
+/* Markdown: het voorbeeld */
+.tools-md {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.tools-md table {
+  border-collapse: collapse;
+}
+
+.tools-md th,
+.tools-md td {
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.5rem;
+}
+
+.tools-md blockquote {
+  margin-left: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.tools-md img {
+  max-width: 100%;
+}
+
+/* Tekstverschil per woord: ins en del in de lopende tekst */
+p.tools-diff {
+  font-family: inherit;
+}
+
+.tools-diff ins,
+.tools-diff del {
+  text-decoration-thickness: 1px;
+}
+
+/* Bijsnijden: het voorbeeld met het vak erover (buiten het vak donkerder) */
+.tools-crop {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tools-crop-area {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.tools-crop-area img {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+}
+
+.tools-crop-frame {
+  position: absolute;
+  border: 2px solid #fff;
+  outline: 1px solid #000;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+
+/* Weglakken met vakken */
+.tools-redact .tools-crop-area img {
+  max-height: 36rem;
+  border: 1px solid var(--line);
+}
+
+.tools-redact-box {
+  position: absolute;
+  background: rgb(0 0 0 / 80%);
+  pointer-events: none;
+}
+
+.tools-redact-draft {
+  background: rgb(0 0 0 / 40%);
+  outline: 2px dashed #fff;
+}
+
+.tools-redact-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.tools-redact-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Kleuren uit een afbeelding */
+.tools-colors-preview {
+  display: block;
+  max-width: min(100%, 20rem);
+  max-height: 12rem;
+  border-radius: var(--radius-m);
+}
+
+.tools-colors {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tools-colors li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tools-colors-chip {
+  width: 3rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-collage {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin-top: 0.75rem;
+  border: 1px solid var(--line);
+}
+
+.tools-redact-typed,
+.tools-fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Paginavoorbeelden (Pagina's kiezen, weghalen) */
+.tools-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.tools-thumbs button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: none;
+  cursor: pointer;
+}
+
+.tools-thumbs button:hover,
+.tools-thumbs button:focus-visible {
+  border-color: var(--line-strong);
+}
+
+.tools-thumbs img {
+  display: block;
+  height: 90px;
+  width: auto;
+  background: #fff;
+}
+
+/* Kleurcontrast */
+.tools-contrast-sample {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-contrast-sample p {
+  margin: 0;
+}
+
+.tools-contrast-big {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.tools-contrast-ratio {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* Kleine voorbeelden in de lijst bij omzetten (ook als files.css niet geladen is) */
+.tools-pdf-list .thumb {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.tools-pdf-list img.thumb,
+.tools-pdf-list .thumb img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+}
+
+/* Pagina's herschikken door te slepen (backlog-tools punt 79) */
+.tools-thumbs li[draggable="true"] {
+  cursor: grab;
+}
+
+.tools-thumb-card {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-thumb-over .tools-thumb-card {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.tools-thumb-tools {
+  display: flex;
+}
+
+/* Eigen voorinstellingen bij omzetten: de knop met een kruisje erbij */
+.tools-chip-own {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tools-preset-save {
+  margin-block: 0 var(--space-3);
+}
+
+.tools-preset-save summary {
+  cursor: pointer;
+}
+
+/* Voorbeeld vóór omzetten (punt 131) */
+.tools-sample {
+  margin: var(--space-3) 0 0;
+}
+.tools-sample img {
+  display: block;
+  max-width: min(100%, 480px);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: repeating-conic-gradient(#ddd 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+}

@@ -64,6 +64,8 @@ const AREAS: Area[] = [
   "sport",
   // Agenda en contacten
   "agenda",
+  // Tools (IT-Tools-achtig)
+  "tools",
 ];
 
 /** Elke tekst met zijn pad; een meervoud ({one, other}) is één blad met al zijn vormen. */

@@ -75,6 +75,18 @@ const en: Translation<typeof nl> = {
   actions: {
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Import into Sport",
+    pdfTools: "PDF tools…",
+    translate: "Translate…",
+    convertImages: "Convert…",
+    ocrImage: "Recognise text…",
+    imageInfo: "Photo information…",
+    collage: "Collage…",
+    favicon: "Favicon pack…",
+    convertDocs: "Convert documents…",
+    extract: "Extract",
+    pack: "Compress to zip",
+    extracted: "Extracted to the folder {name}",
+    packed: "Compressed as {name}",
     open: "Open",
     download: "Download",
     downloadZip: "Download as zip",

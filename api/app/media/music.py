@@ -58,7 +58,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, literal, select, update
+from sqlalchemy import func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
@@ -923,12 +923,17 @@ async def cards(
 
 
 async def album_page(
-    reader: media_items.Reader, library: MediaLibrary, sort: str, cursor: str | None
+    reader: media_items.Reader,
+    library: MediaLibrary,
+    sort: str,
+    cursor: str | None,
+    q: str | None = None,
 ) -> AlbumPage:
     """Eén pagina albums (keyset, ALBUMS_PAGE): op titel, op jaar (nieuwste eerst, zonder jaar
     achteraan) of op toegevoegd (het nieuwste nummer). Alleen albums met een nummer dat nu in de
     bibliotheek ligt (_shown); zoals bij M2 telt de pagina de rijen, dus een pagina kan korter
-    zijn en toch een volgende hebben."""
+    zijn en toch een volgende hebben. `q`: alleen albums waarvan de titel of de albumartiest dat
+    stuk tekst bevat (zoeken, hoofdletters maken niet uit; zoals ?q= bij de lijst van items)."""
     live = _live([library.id])
     year_key = literal(0) - func.coalesce(MediaAlbum.year, 0)
     if sort == "added":
@@ -945,6 +950,14 @@ async def album_page(
         .join(live, live.c.album_id == MediaAlbum.id)
         .where(MediaAlbum.library_id == library.id)
     )
+    if q:
+        pattern = media_items.title_pattern(q)
+        query = query.where(
+            or_(
+                MediaAlbum.title.ilike(pattern, escape="\\"),
+                MediaAlbum.album_artist.ilike(pattern, escape="\\"),
+            )
+        )
     if cursor:
         query = query.where(media_items.after(columns, media_items.decode_cursor(cursor, types)))
     query = query.order_by(*(c.desc() if d else c.asc() for c, d in columns))
