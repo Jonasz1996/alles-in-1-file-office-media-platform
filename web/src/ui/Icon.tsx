@@ -59,6 +59,7 @@ export const ICON_NAMES = [
   "photo",
   "bell",
   "star",
+  "shield",
   "comment",
   "menu",
 ] as const;

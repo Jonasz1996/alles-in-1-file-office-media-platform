@@ -90,7 +90,8 @@ export const LIMITS = {
   // 49,4 KB: slepen van je pc op een map en tussen twee vensters van het platform (UX 1-12)
   // 49,9 KB: het voorbeeldpaneel (knop, toets P en zijn teksten; het paneel zelf is een eigen chunk)
   // 50,1 KB: het welkom in een lege hoofdmap (rondleiding en voorbeeldmappen, UX 1-12)
-  filesRoute: 50.1 * KB,
+  // 50,5 KB: de virusscan (actie, teksten; de dialoog en het paneel laden apart)
+  filesRoute: 50.5 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

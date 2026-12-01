@@ -2101,3 +2101,18 @@ class InsightDashboard(Base):
     filters: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class VirusResult(Base):
+    """De laatste virusscan van een inhoud (plugin virusscan, migratie 0044): van de ronde op de
+    achtergrond of op aanvraag (rechtsklik). Blob = inhoud: alle bestanden met die inhoud delen
+    hem. status: schoon, besmet, te_groot of fout."""
+
+    __tablename__ = "virus_result"
+
+    blob_sha: Mapped[str] = mapped_column(
+        ForeignKey("blob.sha256", ondelete="CASCADE"), primary_key=True
+    )
+    status: Mapped[str] = mapped_column(String(12))
+    signature: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

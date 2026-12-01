@@ -19,6 +19,23 @@ const en: Translation<typeof nl> = {
   path: "Path",
   empty: "This folder is empty.",
   emptyHint: "Drag files here or choose Upload.",
+  virus: {
+    title: "Virus scan: {name}",
+    listing: "Looking up the files…",
+    progress: "{done} of {total} checked…",
+    clean: "Clean",
+    infected: "Infected: {name}",
+    tooBig: "Not scanned: too large",
+    error: "Not scanned: the scanner reported an error",
+    notScanned: "Not scanned yet",
+    allClean: { one: "{n} file checked: clean.", other: "{n} files checked: all clean." },
+    foundSome: { one: "{n} infected file found:", other: "{n} infected files found:" },
+    skipped: { one: "{n} file not scanned (too large or an error).", other: "{n} files not scanned (too large or an error)." },
+    more: "Only the first 5000 files (per content) were checked.",
+    quarantine: "An infected file goes to the trash when quarantine is on; you and the admins get a notification.",
+    label: "Virus scan",
+    scan: "Scan now",
+  },
   welcome: {
     text: "New here? Take the short tour, or start with a few sample folders.",
     tour: "Tour",
@@ -107,6 +124,7 @@ const en: Translation<typeof nl> = {
     folderMenu: "More actions",
   },
   actions: {
+    virusscan: "Virus scan…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Import into Sport",
     pdfTools: "PDF tools…",

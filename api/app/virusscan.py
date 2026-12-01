@@ -10,6 +10,8 @@ Gevonden: elk bestand met die inhoud gaat naar de prullenbak van de eigenaar (op
 "quarantaine", standaard aan; terugzetten kan, de beheerder beslist) en de eigenaar en alle
 beheerders krijgen een melding "virus". De stand (cursor, tellingen, de laatste vondsten,
 of clamd bereikbaar is) staat in de setting "virusscan"; GET /api/v1/admin/virusscan toont hem.
+De uitslag per inhoud (schoon, besmet, te groot, fout) staat in virus_result (0044): Bestanden
+toont hem per bestand, en scan_now() scant één inhoud op aanvraag (rechtsklik, Virusscan).
 
 Is clamd niet bereikbaar, dan blijft de cursor staan en probeert de volgende ronde opnieuw:
 er wordt niets overgeslagen. Inhoud groter dan de optie max_mb wordt niet gescand (geteld als
@@ -32,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import notify, plugins, singleton
 from app.config import Settings
 from app.db import get_engine
-from app.models import Blob, Node, Setting, User
+from app.models import Blob, Node, Setting, User, VirusResult
 from app.storage import BlobStore
 
 log = logging.getLogger("platform.virusscan")
@@ -158,6 +160,45 @@ async def _found(
     return out
 
 
+async def record(
+    session: AsyncSession, sha: str, status: str, signature: str | None = None
+) -> None:
+    """De uitslag van een inhoud bewaren (de vorige vervangen); commit."""
+    row = await session.get(VirusResult, sha)
+    if row is None:
+        session.add(VirusResult(blob_sha=sha, status=status, signature=signature))
+    else:
+        row.status, row.signature, row.scanned_at = status, signature, datetime.now(UTC)
+    await session.commit()
+
+
+async def scan_now(session: AsyncSession, settings: Settings, sha: str, size: int) -> VirusResult:
+    """Eén inhoud nu scannen (op aanvraag). Besmet: zoals in de ronde (prullenbak, meldingen).
+    ClamdError als clamd niet bereikbaar is."""
+    opts = _opts(await plugins.read(session))
+    await session.commit()  # niets openhouden tijdens het scannen
+    if size > opts["max_bytes"]:
+        await record(session, sha, "te_groot")
+    else:
+        path = BlobStore(settings.blob_dir).path(sha)
+        try:
+            signature = await scan_file(opts["host"], opts["port"], path)
+        except ClamdError:
+            if not await ping(opts["host"], opts["port"]):
+                raise
+            await record(session, sha, "fout")
+        else:
+            if signature:
+                log.warning("virusscan (op aanvraag): %s in blob %s", signature, sha)
+                await record(session, sha, "besmet", signature[:200])
+                await _found(session, sha, signature, opts["quarantine"])
+            else:
+                await record(session, sha, "schoon")
+    row = await session.get(VirusResult, sha, populate_existing=True)
+    assert row is not None
+    return row
+
+
 async def run_once(settings: Settings) -> int:
     """Eén ronde; geeft hoeveel inhoud er gescand is."""
     async with singleton.once(settings, "virusscan") as mine:
@@ -200,6 +241,7 @@ async def _round(session: AsyncSession, settings: Settings) -> int:
         try:
             if size > opts["max_bytes"]:
                 st["too_big"] = int(st.get("too_big", 0)) + 1
+                await record(session, sha, "te_groot")
             else:
                 path = blobs.path(sha)
                 if not path.exists():
@@ -207,6 +249,12 @@ async def _round(session: AsyncSession, settings: Settings) -> int:
                 else:
                     signature = await scan_file(opts["host"], opts["port"], path)
                     st["scanned"] = int(st.get("scanned", 0)) + 1
+                    await record(
+                        session,
+                        sha,
+                        "besmet" if signature else "schoon",
+                        (signature or "")[:200] or None,
+                    )
                     if signature:
                         log.warning("virusscan: %s in blob %s", signature, sha)
                         files = await _found(session, sha, signature, opts["quarantine"])
@@ -229,6 +277,7 @@ async def _round(session: AsyncSession, settings: Settings) -> int:
                 # overslaan en tellen, anders blijft de cursor hier eeuwig staan
                 log.warning("virusscan: blob %s niet gescand: %s", sha, exc)
                 st["errors"] = int(st.get("errors", 0)) + 1
+                await record(session, sha, "fout")
                 st["cursor"] = [created.isoformat(), sha]
                 await _save(session, st)
                 done += 1

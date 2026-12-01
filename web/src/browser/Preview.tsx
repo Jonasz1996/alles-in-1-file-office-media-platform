@@ -1,12 +1,14 @@
 // Het voorbeeldpaneel rechts in Bestanden (UX 1-12, knop "Voorbeeld" of toets P): wat je
 // aanklikt, zie je groot met zijn gegevens, zonder het te openen. Een eigen chunk: pas als het
 // paneel aan staat. Op een smal scherm is het er niet (browser.css).
-import type { JSX } from "react";
+import { type JSX, useEffect, useState } from "react";
 import type { FileNode } from "../api";
-import { fmt, t } from "../i18n";
+import { errorText, fmt, t } from "../i18n";
+import { pluginOn } from "../plugins";
 import { Thumb } from "../Thumb";
 import { Button } from "../ui/Button";
 import { usePreviewRecord } from "./previews";
+import { type ScanResult, scanNow, scanStatus, scanText } from "./VirusScan";
 
 /** De soort zoals een mens hem leest: Map, of het mime-type (image/jpeg → JPEG-afbeelding). */
 export function kindText(node: Pick<FileNode, "kind" | "mime" | "name">): string {
@@ -25,6 +27,49 @@ export function kindText(node: Pick<FileNode, "kind" | "mime" | "name">): string
             ? t("browser.preview.text")
             : t("browser.preview.file");
   return ext ? `${ext} · ${what}` : what;
+}
+
+/** De virusscan van één bestand (plugin virusscan): de laatste uitslag en Nu scannen. */
+function VirusRow({ node }: { node: FileNode }): JSX.Element {
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setResult(null);
+    setFailed(null);
+    scanStatus(node.id)
+      .then((r) => live && setResult(r))
+      .catch(() => live && setFailed(t("browser.virus.notScanned")));
+    return () => {
+      live = false;
+    };
+  }, [node.id, node.etag]);
+  return (
+    <>
+      <dt>{t("browser.virus.label")}</dt>
+      <dd className={`browser-virus browser-virus-${result?.status ?? "laden"}`}>
+        {failed ?? (result ? scanText(result) : "…")}{" "}
+        <Button
+          variant="link"
+          busy={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              setResult(await scanNow(node.id));
+              setFailed(null);
+            } catch (e) {
+              setFailed(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {t("browser.virus.scan")}
+        </Button>
+      </dd>
+    </>
+  );
 }
 
 export default function Preview({
@@ -71,6 +116,7 @@ export default function Preview({
             )}
             <dt>{t("browser.preview.modified")}</dt>
             <dd>{fmt.dateTime(one.modified_at)}</dd>
+            {one.kind === "file" && pluginOn("virusscan") && <VirusRow node={one} />}
             {one.owner && (
               <>
                 <dt>{t("browser.preview.owner")}</dt>
