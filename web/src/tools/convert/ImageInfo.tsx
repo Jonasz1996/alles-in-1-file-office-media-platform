@@ -22,6 +22,8 @@ interface Info {
   bits?: number;
   alpha?: boolean;
   dpi?: number | null;
+  /** Naam van het kleurprofiel (sRGB, Display P3 ...) */
+  icc_name?: string | null;
   exif: Record<string, unknown>;
   gps: Record<string, unknown>;
   place: { lat: number; lon: number } | null;
@@ -98,6 +100,7 @@ export function ImageInfo(): JSX.Element {
           <OutLine label={t("tools.imageInfo.format")} value={`${info.format} · ${info.mode}${info.frames > 1 ? ` · ${info.frames}×` : ""}`} />
           <OutLine label={t("tools.imageInfo.size")} value={`${info.width} × ${info.height}`} />
           {info.dpi ? <OutLine label={t("tools.imageInfo.dpi")} value={t("tools.imageInfo.dpiValue", { n: info.dpi, cm: ((info.width / info.dpi) * 2.54).toFixed(1), cmh: ((info.height / info.dpi) * 2.54).toFixed(1) })} /> : null}
+          {info.icc_name ? <OutLine label={t("tools.imageInfo.iccName")} value={info.icc_name} /> : null}
           {info.bits !== undefined && (
             <OutLine
               label={t("tools.imageInfo.depth")}
