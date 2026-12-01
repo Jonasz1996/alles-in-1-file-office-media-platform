@@ -23,6 +23,8 @@ dependencies = [
     "pypdfium2>=5.14.0",
     "mutagen>=1.48.1",
     "yt-dlp>=2025.10.22",
+    # SFTP voor de plugin nas-sftp (docs/nas-protocollen.md); pure Python op cryptography
+    "asyncssh>=2.24",
 ]
 
 [project.optional-dependencies]

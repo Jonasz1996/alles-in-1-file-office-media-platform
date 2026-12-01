@@ -1398,6 +1398,7 @@ const en: Translation<typeof nl> = {
     install: "Install",
     upload: "Install from file",
     options: "Settings",
+    panel: { nas: "Users and rights" },
     saveOptions: "Save settings",
     secretFilled: "Filled in (leave empty to keep the old value)",
     uploadHint: "No internet on the server? Download the zip file yourself and choose it here.",
@@ -1417,6 +1418,17 @@ const en: Translation<typeof nl> = {
       removed: "{name} is removed",
       saved: "The settings of {name} are saved",
     },
+  },
+  nasAccess: {
+    intro:
+      "Who may reach their own files over SFTP, FTP, NFS or SMB. Log in with the email address and an app password (Account → App passwords). Deleting moves to the trash, overwriting keeps the old content as a version.",
+    on: "on",
+    off: "off (turn the plugin on)",
+    fingerprint: "fingerprint",
+    user: "User",
+    levelFor: "Access of {user} over {protocol}",
+    level: { off: "No access", read: "Read", write: "Read and write" },
+    saved: "Access saved",
   },
 };
 
