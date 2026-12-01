@@ -19,6 +19,18 @@ export default {
     task: "Taak",
     empty: "Geen afspraken in deze maand.",
   },
+  // BACKLOG punt 58: zoeken in de agenda
+  search: {
+    label: "Zoeken in de agenda",
+    results: "Zoekresultaten",
+    none: "Niets gevonden op titel of plaats.",
+  },
+  // BACKLOG punt 51: verjaardagen uit de contacten (BDAY)
+  birthdays: {
+    show: "Verjaardagen",
+    line: "Verjaardag van {name}",
+    withAge: "{name} wordt {age}",
+  },
   contacts: {
     search: "Zoeken op naam",
     empty: "Nog geen contacten.",

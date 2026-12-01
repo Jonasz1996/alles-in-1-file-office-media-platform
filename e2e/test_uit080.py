@@ -559,10 +559,13 @@ LINKROUTE = "GET /api/v#/admin/links"
 # test_agenda_abonnementen.py en web/src/admin/subscriptions.test.ts)
 ABOBLOK = '  - region "Agenda-abonnementen":'
 ABOROUTE = "GET /api/v#/admin/agenda/subscriptions"
+# Wie het achtergrondwerk deed (punt 55), op het overzicht van /beheer
+ACHTERBLOK = '    - region "Rondes op één node":'
+ACHTERROUTE = "GET /api/v#/admin/background"
 
 
 def zonder_log(boom: list[str]) -> list[str]:
-    for blok in (LOGBLOK, LINKBLOK, ABOBLOK):
+    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK):
         if blok not in boom:
             continue
         i = boom.index(blok)
@@ -745,7 +748,8 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
         pagina["api"] = [
             r
             for r in pagina["api"]
-            if r not in (LOGROUTE, LINKROUTE, ABOROUTE, MELDINGEN, PASSKEYROUTE, FAVROUTE)
+            if r
+            not in (LOGROUTE, LINKROUTE, ABOROUTE, ACHTERROUTE, MELDINGEN, PASSKEYROUTE, FAVROUTE)
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen

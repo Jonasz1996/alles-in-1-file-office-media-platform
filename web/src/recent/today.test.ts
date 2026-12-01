@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Task } from "../agenda/api";
+import type { AgendaEvent, Task } from "../agenda/api";
 import type { Notice } from "../notify/api";
-import { newComments, todayRange, todaysTasks } from "./TodayPage";
+import { newComments, todayRange, todaysEvents, todaysTasks } from "./TodayPage";
 
 const task = (over: Partial<Task>): Task => ({ id: "1", calendar_id: "c", summary: "x", due: null, done: false, etag: "e", ...over });
 const notice = (over: Partial<Notice>): Notice => ({ id: "1", at: "2026-11-30T10:00:00Z", kind: "comment", params: {}, link: null, read: false, ...over });
@@ -46,5 +46,16 @@ describe("Vandaag (punt 46)", () => {
     expect(startPage()).toBeNull();
     vi.unstubAllGlobals();
     expect(startPage()).toBeNull();
+  });
+});
+
+describe("verjaardagen op Vandaag (punt 51)", () => {
+  it("alleen die van vandaag, gewone afspraken altijd", () => {
+    const ev = (id: string, component: string, starts_at: string): AgendaEvent => ({
+      id, calendar_id: "c", component, summary: id, starts_at, ends_at: starts_at, all_day: component === "BDAY", repeats: false,
+    });
+    const now = new Date(2026, 6, 7, 10, 0);
+    const list = [ev("gisteren", "BDAY", "2026-07-06T00:00:00Z"), ev("eva", "BDAY", "2026-07-07T00:00:00Z"), ev("vergadering", "VEVENT", "2026-07-06T23:30:00Z")];
+    expect(todaysEvents(list, now).map((e) => e.id)).toEqual(["eva", "vergadering"]);
   });
 });

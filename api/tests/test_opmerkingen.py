@@ -119,3 +119,52 @@ async def test_hooguit_per_minuut(client, admin, monkeypatch):
     r = await client.post(f"/api/v1/files/{a}/comments", json={"text": "te veel"}, headers=headers)
     assert r.status_code == 429 and code_of(r) == "rate_limited"
     assert r.headers["Retry-After"] == "60"
+
+
+async def test_vermelden(client, admin):
+    """@Naam (BACKLOG punt 49): wie genoemd is, krijgt een mention; de rest een comment."""
+    headers, _ = admin
+    jonas = await me_of(client, headers)
+    eva = await new_user(client, headers, "eva@example.nl")
+    bram = await new_user(client, headers, "bram@example.nl")
+    vreemd = await new_user(client, headers, "vreemd@example.nl")
+    gezin = await mkdir(client, headers, jonas["root_id"], "Gezin")
+    for who in (eva, bram):
+        r = await client.post(
+            f"/api/v1/files/{gezin}/shares",
+            json={"user_id": (await me_of(client, who))["id"], "permission": "read"},
+            headers=headers,
+        )
+        assert r.status_code == 201
+
+    # Wie het ziet, staat bij people (ook de eigenaar), wie het niet ziet niet
+    body = (await client.get(url(gezin), headers=eva)).json()
+    assert [p["name"] for p in body["people"]] == ["bram", "eva", "Jonas"]
+
+    text = "Hoi @Eva, kijk eens. @vreemd en @Jonasje tellen niet; mail@bram ook niet"
+    r = await client.post(url(gezin), json={"text": text}, headers=headers)
+    assert r.status_code == 201
+
+    def kinds(items: list[dict]) -> list[str]:
+        return [n["kind"] for n in items if n["kind"] in ("comment", "mention")]
+
+    async def notes(who) -> list[dict]:
+        return (await client.get("/api/v1/notifications", headers=who)).json()["items"]
+
+    assert kinds(await notes(eva)) == ["mention"]
+    assert kinds(await notes(bram)) == ["comment"]
+    assert kinds(await notes(vreemd)) == []
+    [m] = [n for n in await notes(eva) if n["kind"] == "mention"]
+    assert m["params"]["by"] == "Jonas" and m["link"] == f"/map/{gezin}"
+
+
+def test_mentioned_langste_naam_wint():
+    import uuid
+
+    from app.routers.comments import Person, mentioned
+
+    eva, evap = Person(id=uuid.uuid4(), name="Eva"), Person(id=uuid.uuid4(), name="Eva Peeters")
+    assert mentioned("@Eva Peeters, hoi", [eva, evap]) == {evap.id}
+    assert mentioned("@eva en @Eva Peeters", [eva, evap]) == {eva.id, evap.id}
+    assert mentioned("@@Eva", [eva]) == set()
+    assert mentioned("(@Eva)", [eva]) == {eva.id}

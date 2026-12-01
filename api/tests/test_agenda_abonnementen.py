@@ -32,13 +32,23 @@ def bron(monkeypatch):
     state = {"tekst": feed(("kerst", "20261225", "Kerstmis"), ("nj", "20270101", "Nieuwjaar"))}
     state["urls"] = []
 
-    async def fetch(url, *, allow_lan=False):
+    state["vroeg"] = []  # (etag, modified) per ophaling
+    state["etag"] = None  # een ETag die de bron meegeeft; dan 304 bij dezelfde
+
+    async def fetch_page(url, *, allow_lan=False, etag=None, modified=None):
+        import hashlib
+
         state["urls"].append((url, allow_lan))
+        state["vroeg"].append((etag, modified))
         if isinstance(state["tekst"], Exception):
             raise state["tekst"]
-        return state["tekst"]
+        if etag is not None and etag == state["etag"]:
+            return None
+        raw = state["tekst"].encode()
+        sha = hashlib.sha256(raw).hexdigest()
+        return subscriptions.Page(state["tekst"], state["etag"], None, sha)
 
-    monkeypatch.setattr(subscriptions, "fetch", fetch)
+    monkeypatch.setattr(subscriptions, "fetch_page", fetch_page)
     return state
 
 
@@ -229,3 +239,50 @@ async def test_limieten_en_de_beheerder(client, admin, bron, monkeypatch):
         c["name"] for c in (await client.get("/api/v1/agenda", headers=eva)).json()["calendars"]
     ]
     assert names == ["Persoonlijk", "School"]
+
+
+async def test_zuinig_verversen(client, admin, settings, bron):
+    """BACKLOG punt 50: met een ETag vraagt de server de volgende keer met If-None-Match; een
+    304 of dezelfde inhoud laat de items staan zoals ze waren."""
+    import uuid
+
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.db import get_engine
+    from app.models import DavCollection, DavObject
+
+    headers, _ = admin
+    bron["etag"] = '"v1"'
+    r = await client.post("/api/v1/agenda/subscriptions", json={"url": URL}, headers=headers)
+    assert r.status_code == 201, r.text
+    sub = r.json()
+    maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+
+    async def state() -> tuple[DavCollection, int]:
+        async with maker() as session:
+            c = await session.get(DavCollection, uuid.UUID(sub["id"]))
+            seq = c.seq
+            n = len((await session.scalars(select(DavObject).where(
+                DavObject.collection_id == c.id, DavObject.deleted.is_(False)))).all())  # fmt: skip
+            assert n == 2
+            return c, seq
+
+    c, seq = await state()
+    assert c.source_etag == '"v1"' and c.source_hash
+    # Ververs: de bron zegt 304
+    r = await client.post(f"/api/v1/agenda/collections/{sub['id']}/refresh", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["items"] == 2 and r.json()["refresh_error"] is None
+    assert bron["vroeg"][-1] == ('"v1"', None)
+    assert (await state())[1] == seq
+    # Zonder ETag, zelfde inhoud: ook niets te doen
+    bron["etag"] = None
+    r = await client.post(f"/api/v1/agenda/collections/{sub['id']}/refresh", headers=headers)
+    assert r.status_code == 200 and r.json()["items"] == 2
+    assert (await state())[1] == seq
+    # Nieuwe inhoud: wel vergeleken
+    bron["tekst"] = feed(("kerst", "20261225", "Kerstmis"), ("pasen", "20270328", "Pasen"))
+    r = await client.post(f"/api/v1/agenda/collections/{sub['id']}/refresh", headers=headers)
+    assert r.json()["items"] == 2
+    assert (await state())[1] > seq

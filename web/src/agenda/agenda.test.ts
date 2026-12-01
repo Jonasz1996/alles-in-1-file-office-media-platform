@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type AgendaEvent, bodyOf, byDay, dayKey, type EventDetail, formOf, fullUrl, monthRange, linesOf, newForm, nextDay } from "./api";
 
 function ev(starts_at: string, all_day = false, id = starts_at): AgendaEvent {
@@ -104,5 +104,24 @@ describe("abonnementen (BACKLOG punt 34)", () => {
     expect(writable([c("a"), c("b", "https://x.org/a.ics"), c("c")]).map((x) => x.id)).toEqual(["a", "c"]);
     // Een agenda die iemand met je deelde om te lezen ook niet (BACKLOG punt 14)
     expect(writable([{ ...c("d"), permission: "read" }, { ...c("e"), permission: "write" }]).map((x) => x.id)).toEqual(["e"]);
+  });
+});
+
+describe("verjaardagen aan of uit (punt 51)", () => {
+  it("staan standaard aan en de keuze blijft", async () => {
+    const { showBirthdays, setShowBirthdays } = await import("./api");
+    // Zonder opslag (privévenster): gewoon aan
+    expect(showBirthdays()).toBe(true);
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+    expect(showBirthdays()).toBe(true);
+    setShowBirthdays(false);
+    expect(showBirthdays()).toBe(false);
+    setShowBirthdays(true);
+    expect(showBirthdays()).toBe(true);
+    vi.unstubAllGlobals();
   });
 });

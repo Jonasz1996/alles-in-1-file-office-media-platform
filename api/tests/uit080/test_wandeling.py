@@ -128,6 +128,7 @@ FASE11 = (
     "/api/v1/admin/links",
     # Agenda-abonnementen voor de beheerder (BACKLOG punt 40)
     "/api/v1/admin/agenda",
+    "/api/v1/admin/background",
     # Favorieten (0031)
     "/api/v1/favorites",
     "/api/v1/activity",

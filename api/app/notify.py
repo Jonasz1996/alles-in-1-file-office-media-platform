@@ -11,6 +11,8 @@ Wat er een melding geeft:
   (BACKLOG punt 16; hoogstens één keer per dag), met een link naar /beheer/opslag;
 - comment: iemand schreef een opmerking onder een map of bestand dat je ziet (BACKLOG punt 33),
   met een link naar die map (of de map erboven);
+- mention: iemand noemde je met @Naam in een opmerking (BACKLOG punt 49), zelfde params en link
+  als comment;
 - reminder: een afspraak begint zo (BACKLOG punt 37, app.reminders), met een link naar /agenda.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
@@ -38,7 +40,9 @@ from app.models import Notification, SecurityEvent
 
 log = logging.getLogger("platform.notify")
 
-Kind = Literal["share", "new_device", "quota", "request", "task", "disk", "comment", "reminder"]
+Kind = Literal[
+    "share", "new_device", "quota", "request", "task", "disk", "comment", "reminder", "mention"
+]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)
 PER_USER = 200

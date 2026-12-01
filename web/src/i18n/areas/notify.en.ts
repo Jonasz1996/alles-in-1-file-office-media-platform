@@ -23,6 +23,7 @@ const en: Translation<typeof nl> = {
     failed: "{what} failed: “{title}”",
   },
   comment: "{by} commented on “{name}”: {text}",
+  mention: "{by} mentioned you on “{name}”: {text}",
   reminder: "Reminder: {title}, {when} ({calendar})",
   unknown: "Notification",
 };

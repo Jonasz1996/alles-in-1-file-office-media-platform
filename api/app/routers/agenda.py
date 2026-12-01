@@ -2,8 +2,13 @@
 (routers/caldav.py), om te lezen. Toevoegen en wijzigen gebeurt in de agenda- of contactenapp.
 
 GET /api/v1/agenda                       → Overview: agenda's, adresboeken en de adressen
-GET /api/v1/agenda/events?start=&end=    → [EventOut] die in [start, end) vallen (max. 62 dagen)
+GET /api/v1/agenda/events?start=&end=    → [EventOut] die in [start, end) vallen (max. 62 dagen);
+                                          een herhalende afspraak één keer per keer (punt 47);
+                                          &birthdays=true: ook de verjaardagen uit de
+                                          adresboeken (punt 51, component BDAY)
 GET /api/v1/agenda/contacts?q=           → [ContactOut] op naam (max. 2000)
+GET /api/v1/agenda/search?q=             → [SearchHit] afspraken en taken op titel of plaats
+                                          (punt 58), wat komt eerst
 
 Afspraken maken en wijzigen (BACKLOG punt 17), als gewone iCalendar in dezelfde agenda, zodat
 DAVx⁵ en Thunderbird ze bij de volgende synchronisatie zien:
@@ -12,7 +17,8 @@ POST   /api/v1/agenda/events              EventIn → 201 EventDetail
 PUT    /api/v1/agenda/events/{id}         EventIn (+ If-Match: etag) → EventDetail
                                           | 409 agenda_changed | 409 agenda_repeats
 DELETE /api/v1/agenda/events/{id}         (+ If-Match) → 204 | 409 agenda_changed
-Een herhalende afspraak (RRULE) of een taak wijzigt de web-app niet: dat blijft in de app.
+Een herhalende afspraak (RRULE) of een taak wijzigt de web-app niet: dat blijft in de app. Ze
+toont wel elke keer (app/recur.py).
 
 Contacten maken en wijzigen (BACKLOG punt 18), als vCard 3.0 in hetzelfde adresboek:
 GET    /api/v1/agenda/contacts/{id}       → ContactDetail (met etag)
@@ -40,16 +46,16 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import ical, notify, subscriptions
+from app import ical, notify, recur, subscriptions
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -58,6 +64,7 @@ from app.routers import caldav
 from app.security import CurrentUser
 
 router = APIRouter(prefix="/api/v1/agenda", tags=["agenda"])
+Config = Annotated[Settings, Depends(get_settings)]
 MAX_SPAN = timedelta(days=62)
 MAX_EVENTS = 1000
 MAX_CONTACTS = 2000
@@ -98,8 +105,11 @@ class EventOut(BaseModel):
     starts_at: datetime
     ends_at: datetime
     all_day: bool
-    # Herhaalt zich (RRULE): de web-app toont alleen de eerste keer
+    # Herhaalt zich (RRULE): elke keer is een eigen regel met hetzelfde id (BACKLOG punt 47)
     repeats: bool
+    # Een verjaardag uit een contact (BACKLOG punt 51, component BDAY): id is het contact,
+    # calendar_id het adresboek; age als het geboortejaar bekend is
+    age: int | None = None
 
 
 class ContactOut(BaseModel):
@@ -160,7 +170,12 @@ def _all_day(o: DavObject) -> bool:
 
 @router.get("/events", response_model=list[EventOut])
 async def events(
-    user: CurrentUser, session: Session, start: datetime, end: datetime
+    user: CurrentUser,
+    session: Session,
+    settings: Config,
+    start: datetime,
+    end: datetime,
+    birthdays: bool = False,
 ) -> list[EventOut]:
     if start.tzinfo is None or end.tzinfo is None:
         raise fail(422, "invalid_input", "Geef begin en einde met tijdzone", field="start")
@@ -174,25 +189,173 @@ async def events(
             DavObject.deleted.is_(False),
             DavObject.starts_at.is_not(None),
             DavObject.starts_at < end,
-            # Een afspraak zonder duur (einde = begin) telt op zijn begin
-            (DavObject.ends_at > start) | (DavObject.starts_at >= start),
+            or_(
+                # Een afspraak zonder duur (einde = begin) telt op zijn begin
+                DavObject.ends_at > start,
+                DavObject.starts_at >= start,
+                # Een herhalende afspraak die vroeger begon (BACKLOG punt 47)
+                DavObject.data.contains("RRULE"),
+            ),
         )
         .order_by(DavObject.starts_at, DavObject.name)
         .limit(MAX_EVENTS)
     )
-    return [
-        EventOut(
-            id=o.id,
-            calendar_id=o.collection_id,
-            component=o.component,
-            summary=o.summary,
-            starts_at=o.starts_at,
-            ends_at=o.ends_at or o.starts_at,
-            all_day=_all_day(o),
-            repeats=_repeats(o),
+    out: list[EventOut] = []
+    for o in rows:
+        first = recur.aware(o.starts_at)
+        last = recur.aware(o.ends_at or o.starts_at)
+        repeats = _repeats(o)
+        times = (
+            recur.occurrences(o.data, first, last, start, end, settings.timezone)
+            if repeats and o.component == "VEVENT"
+            else [recur.Occurrence(first, last)]
         )
-        for o in rows
-    ]
+        out += [
+            EventOut(
+                id=o.id,
+                calendar_id=o.collection_id,
+                component=o.component,
+                summary=t.summary or o.summary,
+                starts_at=t.start,
+                ends_at=t.end,
+                all_day=_all_day(o),
+                repeats=repeats,
+            )
+            for t in times
+        ]
+    if birthdays:
+        out += await _birthdays(session, user, start, end)
+    out.sort(key=lambda e: (e.starts_at, e.component != "BDAY"))
+    return out[:MAX_EVENTS]
+
+
+class SearchHit(EventOut):
+    location: str = ""
+
+
+MAX_HITS = 100
+
+
+@router.get("/search", response_model=list[SearchHit])
+async def search(
+    user: CurrentUser,
+    session: Session,
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+) -> list[SearchHit]:
+    """Afspraken en taken op titel of plaats (BACKLOG punt 58), over alle maanden en alle
+    agenda's die je ziet (ook gedeelde en abonnementen). Eerst wat nog komt (het vroegste
+    eerst), dan wat voorbij is (het laatste eerst); hooguit MAX_HITS. Een herhalende afspraak
+    staat er één keer in, met zijn eerste keer."""
+    needle = q.strip()
+    if len(needle) < 2:
+        raise fail(422, "invalid_input", "Typ minstens twee tekens", field="q")
+    like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    ids = list(await _calendars(session, user))
+    rows = await session.scalars(
+        select(DavObject)
+        .where(
+            DavObject.collection_id.in_(ids),
+            DavObject.deleted.is_(False),
+            DavObject.component.in_(("VEVENT", "VTODO")),
+            or_(
+                DavObject.summary.ilike(like, escape="\\"), DavObject.data.ilike(like, escape="\\")
+            ),
+        )
+        .limit(2000)
+    )
+    low = needle.casefold()
+    now = datetime.now(UTC)
+    hits: list[SearchHit] = []
+    for o in rows:
+        place = ical.event_text(o.data)["location"] if o.component == "VEVENT" else ""
+        if low not in (o.summary or "").casefold() and low not in place.casefold():
+            continue  # het stond ergens anders in de tekst (beschrijving, UID, ...)
+        # Een taak zonder begin staat op zijn einddatum (DUE), anders op de laatste wijziging
+        start = recur.aware(o.starts_at or o.ends_at or o.updated_at)
+        hits.append(
+            SearchHit(
+                id=o.id,
+                calendar_id=o.collection_id,
+                component=o.component,
+                summary=o.summary,
+                starts_at=start,
+                ends_at=recur.aware(o.ends_at) if o.ends_at else start,
+                all_day=_all_day(o),
+                repeats=_repeats(o),
+                location=place[:300],
+            )
+        )
+    coming = sorted((h for h in hits if h.ends_at >= now), key=lambda h: h.starts_at)
+    past = sorted((h for h in hits if h.ends_at < now), key=lambda h: h.starts_at, reverse=True)
+    return (coming + past)[:MAX_HITS]
+
+
+BDAY = re.compile(r"^(?:(\d{4})|--)-?(\d{2})-?(\d{2})")
+
+
+def birthday_of(data: str) -> tuple[int | None, int, int] | None:
+    """BDAY uit een vCard: (jaar of None, maand, dag). 19900707, 1990-07-07, --0707 en
+    1990-07-07T00:00:00Z mogen; 1604 (iOS zonder jaar) telt als geen jaar."""
+    for line in ical.unfold(data):
+        name, params, value = ical.split(line)
+        if name.rsplit(".", 1)[-1] != "BDAY":
+            continue
+        m = BDAY.match(value.strip())
+        if not m:
+            return None
+        year = int(m.group(1)) if m.group(1) else None
+        month, day = int(m.group(2)), int(m.group(3))
+        if not (1 <= month <= 12 and 1 <= day <= 31):
+            return None
+        if year is not None and (year <= 1604 or params.get("X-APPLE-OMIT-YEAR")):
+            year = None
+        return year, month, day
+    return None
+
+
+async def _birthdays(session, user, start: datetime, end: datetime) -> list[EventOut]:
+    """De verjaardagen uit de eigen en gedeelde adresboeken die in [start, end) vallen, als
+    afspraak van een hele dag."""
+    books = list(await _calendars(session, user, "addressbook"))
+    rows = await session.scalars(
+        select(DavObject).where(
+            DavObject.collection_id.in_(books),
+            DavObject.deleted.is_(False),
+            DavObject.data.contains("BDAY"),
+        )
+    )
+    out: list[EventOut] = []
+    for o in rows:
+        born = birthday_of(o.data)
+        if born is None:
+            continue
+        year, month, day = born
+        for y in range(start.year - 1, end.year + 1):
+            try:
+                at = date(y, month, day)
+            except ValueError:
+                if (month, day) != (2, 29):
+                    continue
+                at = date(y, 2, 28)  # 29 februari, in een gewoon jaar op de 28e
+            begin = datetime(at.year, at.month, at.day, tzinfo=UTC)
+            if not (begin < end and begin + timedelta(days=1) > start):
+                continue
+            if year is not None and y < year:
+                continue
+            out.append(
+                EventOut(
+                    id=o.id,
+                    calendar_id=o.collection_id,
+                    component="BDAY",
+                    summary=o.summary or o.name,
+                    starts_at=begin,
+                    ends_at=begin + timedelta(days=1),
+                    all_day=True,
+                    repeats=True,
+                    age=y - year if year is not None else None,
+                )
+            )
+    return out
 
 
 def _contact(o: DavObject) -> ContactOut:
@@ -238,8 +401,6 @@ async def contacts(
 
 
 # --- Afspraken maken en wijzigen (BACKLOG punt 17) ---------------------------------------------
-
-Config = Annotated[Settings, Depends(get_settings)]
 
 
 class EventIn(BaseModel):

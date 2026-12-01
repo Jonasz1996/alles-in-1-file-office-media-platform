@@ -15,7 +15,9 @@ legen is geen nieuws), weggooien wel.
 
 `record_nodes` en `record` schrijven in een eigen sessie met een eigen commit, ná de commit van
 het verzoek, en een fout breekt het verzoek nooit (zoals app.securitylog). Wat ouder is dan
-`KEEP`, gaat weg (hooguit één keer per uur, bij het schrijven).
+`KEEP`, gaat weg (hooguit één keer per uur, bij het schrijven), in stukken van `PURGE_CHUNK`
+rijen met elk een eigen commit (BACKLOG punt 56): zo houdt PostgreSQL geen lange lock op een
+grote tabel, en een ronde doet er hooguit `PURGE_ROUNDS`; de rest komt het volgende uur.
 """
 
 from __future__ import annotations
@@ -42,6 +44,8 @@ Action = Literal[
 ACTIONS: tuple[str, ...] = Action.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)
 PURGE_EVERY_S = 3600.0
+PURGE_CHUNK = 5000
+PURGE_ROUNDS = 20
 # Zoveel regels per keer hooguit (een bulkactie over duizenden bestanden): de rest telt
 # mee in `detail` van de laatste regel ("+N")
 MAX_ROWS = 200
@@ -119,12 +123,32 @@ async def record_nodes(
                         detail=extra[:255] if extra else None,
                     )
                 )
+            await own.commit()
             if time.monotonic() - _last_purge > PURGE_EVERY_S:
                 _last_purge = time.monotonic()
-                await own.execute(delete(Activity).where(Activity.at < now - KEEP))
-            await own.commit()
+                await purge(own, now - KEEP)
     except Exception:  # noqa: BLE001 - de activiteit breekt het verzoek nooit
         log.exception("activiteit: %s niet bewaard", action)
+
+
+async def purge(session: AsyncSession, before: datetime) -> int:
+    """Haalt de regels van voor `before` weg, per PURGE_CHUNK met een eigen commit; geeft
+    hoeveel."""
+    gone = 0
+    for _ in range(PURGE_ROUNDS):
+        ids = (
+            await session.scalars(
+                select(Activity.id).where(Activity.at < before).limit(PURGE_CHUNK)
+            )
+        ).all()
+        if not ids:
+            break
+        await session.execute(delete(Activity).where(Activity.id.in_(ids)))
+        await session.commit()
+        gone += len(ids)
+        if len(ids) < PURGE_CHUNK:
+            break
+    return gone
 
 
 async def from_notify(

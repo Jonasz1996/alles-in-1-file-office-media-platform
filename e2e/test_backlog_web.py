@@ -161,6 +161,16 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
     page.keyboard.press("Escape")
 
+    # Sneltoetsen (punt 57): C opent de opmerkingen van de gekozen map, A zijn activiteit
+    row.click()
+    page.keyboard.press("c")
+    expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
+    page.keyboard.press("Escape")
+    row.click()
+    page.keyboard.press("a")
+    expect(page.get_by_role("heading", name="Activiteit: Reis", exact=True)).to_be_visible()
+    page.go_back()
+
     page.get_by_role("link", name="Activiteit", exact=True).click()
     expect(page).to_have_url(re.compile(r"/activiteit$"))
     regel = page.get_by_role("listitem").filter(has_text="Reis")
@@ -177,6 +187,61 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     page.get_by_role("link", name="Activiteit", exact=True).click()
     expect(page).to_have_url(re.compile(r"/activiteit\?map=[0-9a-f-]+$"))
     expect(page.get_by_role("heading", name="Activiteit: Reis", exact=True)).to_be_visible()
+
+
+def test_opmerking_vermelden(browsers, server: Server, user_factory) -> None:
+    """@vermelden (punt 49): Mila typt @No, kiest Noor met Enter en plaatst; Noor krijgt een
+    eigen melding en de naam staat in kleur in de opmerking."""
+    mila = user_factory(name="Mila Meld")
+    noor = user_factory(name="Noor Noemen")
+    map_id = server.call(
+        mila, "POST", f"/api/v1/files/{mila.root_id}/folders", json={"name": "Feest"}
+    ).json()["id"]
+    noor_id = server.call(noor, "GET", "/api/v1/auth/me").json()["id"]
+    server.call(
+        mila, "POST", f"/api/v1/files/{map_id}/shares",
+        json={"user_id": noor_id, "permission": "read"}, expect=201,
+    )  # fmt: skip
+    page = browsers.context_as(mila).new_page()
+    page.goto("/")
+    page.get_by_role("row").filter(has_text="Feest").click(button="right")
+    page.get_by_role("menuitem", name="Opmerkingen", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Opmerkingen bij Feest", exact=True)
+    veld = dialog.get_by_role("textbox", name="Nieuwe opmerking", exact=True)
+    expect(dialog.get_by_text("Typ @ en een naam")).to_be_visible()
+    veld.press_sequentially("Wie brengt taart, @No")
+    keuze = dialog.get_by_role("listbox", name="Iemand vermelden", exact=True)
+    expect(keuze.get_by_role("option")).to_have_text(["@Noor Noemen"])
+    veld.press("Enter")
+    expect(veld).to_have_value("Wie brengt taart, @Noor Noemen ")
+    expect(keuze).to_have_count(0)
+    veld.press_sequentially("?")
+    dialog.get_by_role("button", name="Plaatsen", exact=True).click()
+    expect(dialog.locator(".comment-mention")).to_have_text("@Noor Noemen")
+    items = server.call(noor, "GET", "/api/v1/notifications").json()["items"]
+    assert [n["kind"] for n in items if n["kind"] in ("mention", "comment")] == ["mention"]
+
+
+def test_agenda_zoeken(browsers, server: Server, user_factory) -> None:
+    """Zoeken in de agenda (punt 58): een afspraak van volgend jaar vinden op titel en openen."""
+    zara = user_factory(name="Zara Zoek")
+    cal = server.call(zara, "GET", "/api/v1/agenda").json()["calendars"][0]["id"]
+    server.call(
+        zara, "POST", "/api/v1/agenda/events",
+        json={"calendar_id": cal, "summary": "Tandarts controle", "location": "Gent",
+              "start": "2030-03-14T09:00:00+01:00", "end": "2030-03-14T09:30:00+01:00"},
+        expect=201,
+    )  # fmt: skip
+    page = browsers.context_as(zara).new_page()
+    page.goto("/agenda")
+    page.get_by_label("Zoeken in de agenda", exact=True).fill("tandarts")
+    resultaten = page.get_by_role("region", name="Zoekresultaten", exact=True)
+    expect(resultaten).to_contain_text("Gent")
+    resultaten.get_by_role("button", name="Tandarts controle", exact=True).click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.get_by_label("Zoeken in de agenda", exact=True).fill("bestaatniet")
+    expect(page.get_by_text("Niets gevonden op titel of plaats.")).to_be_visible()
 
 
 def test_agenda_delen(browsers, user_factory) -> None:
@@ -372,6 +437,11 @@ def test_vandaag(browsers, server: Server, user_factory) -> None:
     expect(page).to_have_url(re.compile(r"/vandaag$"))
     taken = page.get_by_role("region", name="Taken", exact=True)
     expect(taken.get_by_text("Vuilnis buiten")).to_be_visible()
+    # Afvinken (punt 48): de taak blijft doorgestreept staan en is af op de server
+    taken.get_by_label("Vuilnis buiten").check()
+    expect(page.get_by_text("Vuilnis buiten is af").first).to_be_visible()
+    [taak] = server.call(vera, "GET", "/api/v1/agenda/tasks").json()
+    assert taak["done"] is True
     bestanden = page.get_by_role("region", name="Laatste bestanden", exact=True)
     expect(bestanden.get_by_role("link", name="agenda-notities.txt")).to_be_visible()
     expect(page.get_by_text("Geen afspraken vandaag.")).to_be_visible()

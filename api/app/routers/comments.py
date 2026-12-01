@@ -13,10 +13,15 @@ DELETE /api/v1/comments/{comment_id}      → 204; wie schreef, of de eigenaar v
                                             niet ziet)
 
 Geen album (die staat buiten de boom): 422 album, zoals bij tags en versies.
+
+Vermelden (BACKLOG punt 49): `@Naam` van iemand die het ziet (CommentsOut.people) geeft die
+persoon een melding van de soort mention ("Jonas noemde je ...") in plaats van comment. De naam
+is de weergavenaam, ook met spaties; de langste die past, wint ("@Eva Peeters" boven "@Eva").
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -51,9 +56,41 @@ class CommentOut(BaseModel):
     can_delete: bool
 
 
+class Person(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
 class CommentsOut(BaseModel):
     comments: list[CommentOut]
     more: bool
+    # Wie het ziet en dus te @vermelden is (BACKLOG punt 49), op naam
+    people: list[Person] = []
+
+
+async def _people(session, node) -> list[Person]:
+    """De eigenaar en wie het via een deling ziet."""
+    seen = await access.watchers(session, [node.id])
+    ids = {node.owner_id, *seen.get(node.id, {})}
+    rows = (
+        await session.execute(
+            select(User.id, User.display_name).where(User.id.in_(ids), User.disabled_at.is_(None))
+        )
+    ).all()
+    return sorted((Person(id=i, name=n) for i, n in rows if n), key=lambda p: p.name.lower())
+
+
+def mentioned(text: str, people: list[Person]) -> set[uuid.UUID]:
+    """Wie met @Naam in de tekst staat. Een langere naam gaat voor, zodat "@Eva Peeters" niet
+    ook Eva noemt; een naam moet heel staan (niet "@Evan" voor Eva)."""
+    found: set[uuid.UUID] = set()
+    rest = text
+    for p in sorted(people, key=lambda p: -len(p.name)):
+        pattern = re.compile(r"(?<![\w@])@" + re.escape(p.name) + r"(?![\w])", re.IGNORECASE)
+        if pattern.search(rest):
+            found.add(p.id)
+            rest = pattern.sub(" ", rest)
+    return found
 
 
 def _out(c: Comment, user: User, owner: bool, names: dict) -> CommentOut:
@@ -96,7 +133,11 @@ async def comments(node_id: uuid.UUID, user: CurrentUser, session: Session) -> C
         else {}
     )
     owner = found.permission == "owner"
-    return CommentsOut(comments=[_out(c, user, owner, names) for c in rows], more=more)
+    return CommentsOut(
+        comments=[_out(c, user, owner, names) for c in rows],
+        more=more,
+        people=await _people(session, found.node),
+    )
 
 
 @router.post("/files/{node_id}/comments", status_code=201, response_model=CommentOut)
@@ -125,17 +166,18 @@ async def add_comment(
     comment = Comment(node_id=node.id, author_id=user.id, text=text)
     session.add(comment)
     await session.commit()
-    # Wie het ziet: de eigenaar en wie het via een deling ziet (niet wie schreef)
-    seen = await access.watchers(session, [node.id])
-    receivers = ({node.owner_id} | set(seen.get(node.id, {}))) - {user.id}
+    # Wie het ziet: de eigenaar en wie het via een deling ziet (niet wie schreef); wie met
+    # @Naam genoemd is, krijgt een mention in plaats van een comment
+    people = await _people(session, node)
+    receivers = {p.id for p in people} - {user.id}
+    named = mentioned(text, people) & receivers
     folder = node.id if node.kind == "dir" else node.parent_id
-    await notify.add(
-        session,
-        receivers,
-        "comment",
-        {"by": user.display_name, "name": node.name, "text": text[:120]},
-        f"/map/{folder}" if folder else None,
-    )
+    link = f"/map/{folder}" if folder else None
+    params = {"by": user.display_name, "name": node.name, "text": text[:120]}
+    if named:
+        await notify.add(session, named, "mention", params, link)
+    if receivers - named:
+        await notify.add(session, receivers - named, "comment", params, link)
     return _out(comment, user, found.permission == "owner", {user.id: user.display_name})
 
 

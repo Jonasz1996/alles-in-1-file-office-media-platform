@@ -39,6 +39,21 @@ const en: Translation<typeof nl> = {
     up: "ok",
     down: "down",
   },
+  // BACKLOG item 55: who does the background work
+  background: {
+    title: "Rounds on one node",
+    intro: "Rounds that run on one node at a time: which node did them last. In the cluster this moves after an outage.",
+    round: "Round",
+    last: "Last",
+    state: "Result",
+    ok: "done ({seconds} s)",
+    failed: "failed: {error}",
+    names: {
+      "agenda-abonnementen": "Refreshing calendar subscriptions",
+      "agenda-herinneringen": "Appointment reminders",
+      mediabeheer: "Media management (search and download)",
+    },
+  },
   overview: {
     cards: "Summary",
     version: "Version",

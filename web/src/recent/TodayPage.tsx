@@ -5,7 +5,7 @@
 
 import { type JSX, useEffect, useState } from "react";
 import { api } from "../api";
-import { type AgendaEvent, overdue, type Task, tasks } from "../agenda/api";
+import { type AgendaEvent, overdue, setTaskDone, showBirthdays, type Task, tasks } from "../agenda/api";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { type Notice, list as notices, noticeText } from "../notify/api";
@@ -14,6 +14,7 @@ import { parentHref } from "../search/hits";
 import { Thumb } from "../Thumb";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
+import { toast } from "../ui/toast";
 import { recent, type RecentPage } from "./api";
 import { setStartPage, startPage } from "./start";
 import "./recent.css";
@@ -36,6 +37,13 @@ function useLoad<T>(load: () => Promise<T>): Loaded<T> {
 }
 
 /** De grenzen van vandaag in de tijdzone van de browser, als ISO. */
+/** Verjaardagen (00:00 UTC) alleen als ze vandaag in deze tijdzone vallen (BACKLOG punt 51). */
+export function todaysEvents(list: readonly AgendaEvent[], now: Date = new Date()): AgendaEvent[] {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return list.filter((e) => e.component !== "BDAY" || e.starts_at.startsWith(today));
+}
+
 export function todayRange(now: Date = new Date()): { start: string; end: string } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -79,10 +87,48 @@ function Block<T>({
   );
 }
 
+/** De taken van vandaag, af te vinken (BACKLOG punt 48). Een afgevinkte taak blijft doorgestreept
+staan tot je de pagina opnieuw opent, zodat je je vergissing nog kunt terugdraaien. */
+function TodayTasks({ list }: { list: readonly Task[] }): JSX.Element {
+  const [items, setItems] = useState<Task[]>(() => [...list]);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function toggle(task: Task, done: boolean) {
+    setBusy(task.id);
+    setItems((l) => l.map((x) => (x.id === task.id ? { ...x, done } : x)));
+    try {
+      const saved = await setTaskDone(task, done);
+      setItems((l) => l.map((x) => (x.id === task.id ? saved : x)));
+      toast(done ? t("recent.start.taskDone", { name: task.summary }) : t("recent.start.taskOpen", { name: task.summary }));
+    } catch (e) {
+      setItems((l) => l.map((x) => (x.id === task.id ? task : x)));
+      toast(errorText(e), { kind: "error" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <ul>
+      {items.map((task) => (
+        <li key={task.id} data-done={task.done || undefined}>
+          <label className="check">
+            <input type="checkbox" checked={task.done} disabled={busy === task.id} onChange={(e) => void toggle(task, e.target.checked)} />
+            <span className={task.done ? "muted agenda-task-done" : undefined}>{task.summary || t("recent.start.untitled")}</span>
+          </label>
+          {overdue(task) && <span className="field-error"> · {t("recent.start.late")}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function TodayPage(_: RouteProps): JSX.Element {
   const events = useLoad(() => {
     const { start, end } = todayRange();
-    return api.request<AgendaEvent[]>("GET", `/api/v1/agenda/events?${new URLSearchParams({ start, end })}`);
+    const params = new URLSearchParams({ start, end });
+    if (showBirthdays()) params.set("birthdays", "true");
+    return api.request<AgendaEvent[]>("GET", `/api/v1/agenda/events?${params}`).then(todaysEvents);
   });
   const todo = useLoad(() => tasks().then((list) => todaysTasks(list)));
   const files = useLoad<RecentPage>(() => recent(8));
@@ -101,9 +147,13 @@ export default function TodayPage(_: RouteProps): JSX.Element {
             ) : (
               <ul>
                 {list.map((e) => (
-                  <li key={e.id}>
+                  <li key={`${e.id}-${e.starts_at}`}>
                     <span className="muted recent-meta">{e.all_day ? t("recent.start.allDay") : fmt.time(e.starts_at)}</span>{" "}
-                    {e.summary || t("recent.start.untitled")}
+                    {e.component === "BDAY"
+                      ? e.age
+                        ? t("recent.start.birthdayAge", { name: e.summary ?? "", age: e.age })
+                        : t("recent.start.birthday", { name: e.summary ?? "" })
+                      : e.summary || t("recent.start.untitled")}
                   </li>
                 ))}
               </ul>
@@ -115,14 +165,7 @@ export default function TodayPage(_: RouteProps): JSX.Element {
             list.length === 0 ? (
               <p className="muted">{t("recent.start.noTasks")}</p>
             ) : (
-              <ul>
-                {list.map((task) => (
-                  <li key={task.id}>
-                    {task.summary}
-                    {overdue(task) && <span className="field-error"> · {t("recent.start.late")}</span>}
-                  </li>
-                ))}
-              </ul>
+              <TodayTasks list={list} />
             )
           }
         </Block>

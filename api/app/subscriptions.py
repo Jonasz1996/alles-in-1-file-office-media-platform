@@ -8,6 +8,11 @@ item (ical.split_calendar), een ongewijzigd item blijft staan (zelfde etag, geen
 voor sync-collection), wat uit de bron verdween, gaat weg. `loop` doet dat elke kwartier voor
 de abonnementen die langer dan `EVERY` niet ververst zijn.
 
+Zuinig (BACKLOG punt 50): de server onthoudt de ETag en Last-Modified van het antwoord en vraagt
+de volgende keer met If-None-Match en If-Modified-Since; een 304 ververst alleen refreshed_at.
+Geeft de bron die niet mee, dan slaat een gelijke inhoud (sha-256 in source_hash) het hele
+vergelijken per item over.
+
 Veiligheid: alleen http(s) (webcal:// wordt https://), hooguit `MAX_BYTES` en `TIMEOUT_S`, en
 geen adres binnen het eigen netwerk (loopback, link-local, privé) tenzij een beheerder het
 abonnement neemt: anders kon elke gebruiker via de server diensten in het LAN aftasten. Elke
@@ -17,15 +22,17 @@ doorverwijzing wordt opnieuw nagekeken.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import ipaddress
 import logging
 import socket
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urljoin, urlsplit
 
 import anyio
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import ical
@@ -75,20 +82,40 @@ async def _check_host(url: str, allow_lan: bool) -> None:
             raise SubscribeError("Een adres in het eigen netwerk kan alleen de beheerder kiezen")
 
 
-async def fetch(url: str, *, allow_lan: bool = False) -> str:
-    """De tekst achter het adres (hooguit MAX_BYTES), na elke doorverwijzing opnieuw
-    nagekeken. SubscribeError als het niet lukt."""
+@dataclass
+class Page:
+    text: str
+    etag: str | None
+    modified: str | None
+    sha: str
+
+
+async def fetch_page(
+    url: str,
+    *,
+    allow_lan: bool = False,
+    etag: str | None = None,
+    modified: str | None = None,
+) -> Page | None:
+    """Het antwoord achter het adres (hooguit MAX_BYTES), na elke doorverwijzing opnieuw
+    nagekeken; None als de bron met 304 zegt dat er niets veranderde (met etag of modified van
+    de vorige keer). SubscribeError als het niet lukt."""
     url = clean_url(url)
+    headers = {"Accept": "text/calendar, */*;q=0.5"}
+    if etag:
+        headers["If-None-Match"] = etag
+    if modified:
+        headers["If-Modified-Since"] = modified
     async with httpx.AsyncClient(timeout=TIMEOUT_S, follow_redirects=False) as client:
         for _ in range(MAX_REDIRECTS + 1):
             await _check_host(url, allow_lan)
             try:
-                async with client.stream(
-                    "GET", url, headers={"Accept": "text/calendar, */*;q=0.5"}
-                ) as r:
+                async with client.stream("GET", url, headers=headers) as r:
                     if r.is_redirect and "location" in r.headers:
                         url = clean_url(urljoin(url, r.headers["location"]))
                         continue
+                    if r.status_code == 304 and (etag or modified):
+                        return None
                     if r.status_code != 200:
                         raise SubscribeError(f"Het adres gaf {r.status_code}")
                     chunks, size = [], 0
@@ -98,10 +125,22 @@ async def fetch(url: str, *, allow_lan: bool = False) -> str:
                             raise SubscribeError("De agenda is te groot")
                         chunks.append(chunk)
                     raw = b"".join(chunks)
+                    return Page(
+                        text=raw.decode("utf-8", errors="replace"),
+                        etag=(r.headers.get("etag") or "")[:300] or None,
+                        modified=(r.headers.get("last-modified") or "")[:100] or None,
+                        sha=hashlib.sha256(raw).hexdigest(),
+                    )
             except httpx.HTTPError as exc:
                 raise SubscribeError("Het adres reageert niet") from exc
-            return raw.decode("utf-8", errors="replace")
     raise SubscribeError("Te veel doorverwijzingen")
+
+
+async def fetch(url: str, *, allow_lan: bool = False) -> str:
+    """De tekst achter het adres (zonder voorwaarden: altijd een antwoord)."""
+    page = await fetch_page(url, allow_lan=allow_lan)
+    assert page is not None
+    return page.text
 
 
 async def refresh(
@@ -113,7 +152,17 @@ async def refresh(
 
     assert c.source_url
     try:
-        text = await fetch(c.source_url, allow_lan=allow_lan)
+        page = await fetch_page(
+            c.source_url, allow_lan=allow_lan, etag=c.source_etag, modified=c.source_modified
+        )
+        if page is None or page.sha == c.source_hash:
+            # Niets veranderd (304, of dezelfde inhoud): niets te vergelijken
+            c.refreshed_at, c.refresh_error = datetime.now(UTC), None
+            if page is not None:
+                c.source_etag, c.source_modified = page.etag, page.modified
+            await session.commit()
+            return await _count(session, c)
+        text = page.text
         if "BEGIN:VCALENDAR" not in text.upper():
             raise SubscribeError("Op dat adres staat geen agenda (iCal)")
         items = ical.split_calendar(text)[:MAX_ITEMS]
@@ -148,8 +197,18 @@ async def refresh(
     for name in set(gone) - keep:
         await caldav.remove_object(session, c, name, sync=True)
     c.refreshed_at, c.refresh_error = datetime.now(UTC), None
+    c.source_etag, c.source_modified, c.source_hash = page.etag, page.modified, page.sha
     await session.commit()
     return len(keep)
+
+
+async def _count(session: AsyncSession, c: DavCollection) -> int:
+    n = await session.scalar(
+        select(func.count())
+        .select_from(DavObject)
+        .where(DavObject.collection_id == c.id, DavObject.deleted.is_(False))
+    )
+    return n or 0
 
 
 async def due(session: AsyncSession, now: datetime | None = None) -> list[DavCollection]:

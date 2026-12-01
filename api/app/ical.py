@@ -76,7 +76,7 @@ def when(value: str, params: dict[str, str], default_tz: str = "UTC") -> datetim
         except (ZoneInfoNotFoundError, ValueError):
             zone = ZoneInfo("UTC")
         return naive.replace(tzinfo=zone).astimezone(UTC)
-    except ValueError:
+    except (ValueError, OverflowError):  # 99991231T230000 in een zone voor UTC (punt 52)
         return None
 
 
@@ -90,7 +90,10 @@ def duration(value: str) -> timedelta | None:
     if not m or not any(m.group(i) for i in range(2, 7)):
         return None
     w, d, h, mi, sec = (int(m.group(i) or 0) for i in range(2, 7))
-    length = timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=sec)
+    try:
+        length = timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=sec)
+    except OverflowError:  # P999999999999W (BACKLOG punt 52)
+        return None
     return -length if m.group(1) == "-" else length
 
 
@@ -128,10 +131,13 @@ def parse_calendar(text: str, default_tz: str = "UTC") -> Parsed:
             end = when(value, params, default_tz)
         elif name == "DURATION":
             length = duration(value)
-    if start is not None and end is None and length is not None:
-        end = start + length
-    if start is not None and end is None:
-        end = start + (timedelta(days=1) if all_day else timedelta(0))
+    try:
+        if start is not None and end is None and length is not None:
+            end = start + length
+        if start is not None and end is None:
+            end = start + (timedelta(days=1) if all_day else timedelta(0))
+    except OverflowError:  # voorbij het jaar 9999 (BACKLOG punt 52)
+        end = start
     return Parsed(uid, component, start, end, summary)
 
 

@@ -35,7 +35,11 @@ klaar. Apps kunnen er meer maken (MKCALENDAR/MKCOL), hernoemen en een kleur geve
 - Bewaakt ETags (If-Match, If-None-Match), zodat twee toestellen elkaars wijziging
   niet zomaar overschrijven, en weigert twee items met hetzelfde UID in één agenda.
 - Haalt begin, einde en titel uit elk item voor een latere agendaweergave in de
-  web-app. Herhalingen (RRULE) worden niet uitgerekend: de app doet dat zelf.
+  web-app. Een herhalende afspraak (RRULE) rekent de web-app uit voor de maand die je bekijkt
+  (`app/recur.py`): elke dag, week (op gekozen dagen), maand (bv. de tweede dinsdag of de
+  laatste vrijdag) of jaar, met een einddatum of een aantal keer, overgeslagen keren (EXDATE) en
+  een keer die je in je app verzette. De tijd blijft die van de eerste keer, ook na de overgang
+  naar zomer- of wintertijd.
 
 In de web-app staat alles op **/agenda** (accountmenu → Agenda en contacten): je
 afspraken per maand, je contacten met zoeken, en een tabblad Verbinden met de adressen
@@ -58,8 +62,8 @@ dezelfde agenda, dus je telefoon (DAVx⁵) en Thunderbird zien het bij de volgen
 synchronisatie. Herinneringen en andere velden die een app zette, blijven staan; alleen titel,
 tijden, plaats en beschrijving veranderen.
 
-Een **herhalende** afspraak of een **taak** toont de web-app alleen: die wijzig je in je
-agenda-app. Wijzigde iemand de afspraak intussen op een ander toestel, dan vraagt de web-app je
+Een **herhalende** afspraak staat op elke dag waarop hij valt, maar wijzigen doe je in je
+agenda-app; een **taak** ook. Wijzigde iemand de afspraak intussen op een ander toestel, dan vraagt de web-app je
 om opnieuw te laden in plaats van die wijziging te overschrijven.
 
 ## Contacten maken in de web-app
@@ -112,11 +116,20 @@ Per gebruiker kunnen er hooguit 20 abonnementen zijn. De beheerder ziet ze allem
 
 ## Herinneringen
 
+**Zoeken**: het veld **Zoeken in de agenda** boven de maand vindt afspraken en taken op titel of
+plaats, in alle maanden en alle agenda's die je ziet (ook gedeelde en abonnementen). Wat nog
+komt staat eerst; een herhalende afspraak staat er één keer in.
+
+**Verjaardagen**: staat er een verjaardag (BDAY) bij een contact, dan toont de agenda die op
+de dag zelf, met de leeftijd als het geboortejaar bekend is ("Eva wordt 36"); 29 februari staat
+in een gewoon jaar op de 28e. Het vinkje **Verjaardagen** naast de maand zet ze aan of uit (in
+deze browser); Vandaag volgt die keuze.
+
 Voor een afspraak begint, komt er een melding in het belletje (en in de app, als die open
 staat): standaard een kwartier ervoor, of op de tijd van de herinnering (VALARM) die je in je
 agenda-app instelde, hooguit een dag vooruit. De eigenaar krijgt hem en iedereen met wie de
 agenda gedeeld is. Geen herinnering zonder VALARM voor een afspraak van de hele dag of uit een
-abonnement; een herhalende afspraak krijgt er (nog) geen. Elke afspraak krijgt er één, ook in
+abonnement. Een herhalende afspraak krijgt er een voor elke keer. Elke afspraak krijgt er één, ook in
 een cluster met meer nodes; verschuift hij, dan komt er een nieuwe voor het nieuwe begin
 (`app/reminders.py`, migratie 0036).
 

@@ -142,18 +142,18 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
-| 47 | bug, feature | **Herhalende afspraken in de maand.** Een afspraak met RRULE (dagelijks, wekelijks met BYDAY, maandelijks, jaarlijks; INTERVAL, COUNT, UNTIL, EXDATE) staat nu alleen op de eerste dag. Eigen uitvouwer, ook voor Vandaag en de herinneringen. | open |
-| 48 | UX | **Taken afvinken op Vandaag.** Een vinkje per taak, zoals op de tab Taken, zonder naar de agenda te gaan. | open |
-| 49 | feature | **@vermelden in opmerkingen.** `@naam` (wie de map of het bestand ziet) geeft die persoon een melding, ook als hij geen eigenaar of meekijker is; in de tekst als naam getoond. | open |
-| 50 | perf | **Abonnementen zuinig ophalen.** ETag en Last-Modified bewaren en meesturen (If-None-Match, If-Modified-Since): een 304 kost geen download en geen parse. | open |
-| 51 | feature | **Verjaardagen als agenda.** Een agenda "Verjaardagen" uit de BDAY van je contacten (zoals Nextcloud), alleen lezen, ook in CalDAV. | open |
-| 52 | tests | **De iCal-parser onder druk.** Een eigen generator voor rare invoer (lange regels, gevouwen UTF-8, ontbrekende END, dubbele UID, tijdzones) tegen split_calendar, parse_calendar en de herinneringen: nooit een uitzondering, altijd een begrensd resultaat. | open |
-| 53 | docs | **API-overzicht voor scripts.** `docs/api.md`: inloggen met een app-wachtwoord of token, en voorbeelden met curl voor bestanden, delen, agenda, activiteit en opmerkingen; verwijst naar /api/docs. | open |
+| 47 | bug, feature | **Herhalende afspraken in de maand.** Een afspraak met RRULE (dagelijks, wekelijks met BYDAY, maandelijks, jaarlijks; INTERVAL, COUNT, UNTIL, EXDATE) staat nu alleen op de eerste dag. Eigen uitvouwer, ook voor Vandaag en de herinneringen. | klaar, PR #189 |
+| 48 | UX | **Taken afvinken op Vandaag.** Een vinkje per taak, zoals op de tab Taken, zonder naar de agenda te gaan. | klaar, PR #189 |
+| 49 | feature | **@vermelden in opmerkingen.** `@naam` (wie de map of het bestand ziet) geeft die persoon een melding, ook als hij geen eigenaar of meekijker is; in de tekst als naam getoond. | klaar, PR #189 |
+| 50 | perf | **Abonnementen zuinig ophalen.** ETag en Last-Modified bewaren en meesturen (If-None-Match, If-Modified-Since): een 304 kost geen download en geen parse. | klaar, PR #189 |
+| 51 | feature | **Verjaardagen als agenda.** Een agenda "Verjaardagen" uit de BDAY van je contacten (zoals Nextcloud), alleen lezen, ook in CalDAV. | klaar, PR #189 |
+| 52 | tests | **De iCal-parser onder druk.** Een eigen generator voor rare invoer (lange regels, gevouwen UTF-8, ontbrekende END, dubbele UID, tijdzones) tegen split_calendar, parse_calendar en de herinneringen: nooit een uitzondering, altijd een begrensd resultaat. | klaar, PR #189 |
+| 53 | docs | **API-overzicht voor scripts.** `docs/api.md`: inloggen met een app-wachtwoord of token, en voorbeelden met curl voor bestanden, delen, agenda, activiteit en opmerkingen; verwijst naar /api/docs. | klaar, PR #189 |
 | 54 | integratie | **SSO: groepen uit Authentik.** Bij inloggen via Authentik de groepen (claim `groups`) overnemen als platformgroepen, zodat delen met een groep ook voor SSO-gebruikers klopt. Pas na #46 en in overleg met de Tools-thread. | open |
-| 55 | integratie | **ClusterForge: wie doet het achtergrondwerk.** Op /beheer (en in /health/details van de Tools-thread) per achtergrondronde welke node hem laatst draaide en wanneer, zodat je ziet dat het slot van punt 45 werkt. | open |
-| 56 | perf | **Activiteit opruimen in stukken.** De purge van 90 dagen in stukken van 5000 rijen, zodat PostgreSQL geen lange lock houdt op een grote tabel. | open |
-| 57 | UX | **Sneltoetsen voor samenwerken.** In Bestanden: `C` opent de opmerkingen van het gekozen item, `A` de activiteit van de map; in het toetsenbordoverzicht. | open |
-| 58 | feature | **Zoeken in de agenda.** Een zoekveld op /agenda dat afspraken en taken op titel en plaats vindt, over alle maanden heen (ook gedeelde agenda's en abonnementen). | open |
+| 55 | integratie | **ClusterForge: wie doet het achtergrondwerk.** Op /beheer (en in /health/details van de Tools-thread) per achtergrondronde welke node hem laatst draaide en wanneer, zodat je ziet dat het slot van punt 45 werkt. | klaar (platformkant), PR #189 |
+| 56 | perf | **Activiteit opruimen in stukken.** De purge van 90 dagen in stukken van 5000 rijen, zodat PostgreSQL geen lange lock houdt op een grote tabel. | klaar, PR #189 |
+| 57 | UX | **Sneltoetsen voor samenwerken.** In Bestanden: `C` opent de opmerkingen van het gekozen item, `A` de activiteit van de map; in het toetsenbordoverzicht. | klaar, PR #189 |
+| 58 | feature | **Zoeken in de agenda.** Een zoekveld op /agenda dat afspraken en taken op titel en plaats vindt, over alle maanden heen (ook gedeelde agenda's en abonnementen). | klaar, PR #189 |
 
 ### Klaar
 
