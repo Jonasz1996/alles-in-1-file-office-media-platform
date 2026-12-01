@@ -27,6 +27,7 @@ const pdf = () => import("./pdf/PdfTool");
 const tr = () => import("./translate/Translate");
 const conv = () => import("./convert/ImageConvert");
 const docs = () => import("./convert/DocConvert");
+const more = () => import("./dev/MoreTools");
 
 export const TOOLS: readonly ToolDef[] = [
   // Omzetten (fase 10): afbeeldingen; audio en video volgen
@@ -68,6 +69,23 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "color", cat: "numbers", icon: "image", keywords: "kleur color hex rgb hsl contrast", load: () => num().then((m) => m.Color) },
   { id: "subnet", cat: "network", icon: "share", keywords: "ip ipv4 subnet cidr netmask", load: () => num().then((m) => m.Subnet) },
   { id: "chmod", cat: "network", icon: "settings", keywords: "chmod rechten permissions linux", load: () => num().then((m) => m.Chmod) },
+  // Meer uit IT-Tools (dev/MoreTools.tsx)
+  { id: "totp", cat: "security", icon: "keyboard", keywords: "totp otp 2fa authenticator code tweestaps", load: () => more().then((m) => m.Totp) },
+  { id: "basicauth", cat: "security", icon: "user", keywords: "basic auth authorization header http", load: () => more().then((m) => m.BasicAuth) },
+  { id: "bits", cat: "data", icon: "list", keywords: "binair binary hex ascii unicode codepunt tekst", load: () => more().then((m) => m.TextBits) },
+  { id: "yaml", cat: "data", icon: "document", keywords: "yaml yml json omzetten", load: () => more().then((m) => m.Yaml) },
+  { id: "xml", cat: "data", icon: "document", keywords: "xml opmaken inspringen minify format", load: () => more().then((m) => m.Xml) },
+  { id: "mime", cat: "data", icon: "file", keywords: "mime type content-type extensie", load: () => more().then((m) => m.Mime) },
+  { id: "nato", cat: "text", icon: "language", keywords: "nato spellingsalfabet alfa bravo spellen", load: () => more().then((m) => m.Nato) },
+  { id: "calc", cat: "numbers", icon: "grid", keywords: "rekenmachine calculator som procent wortel", load: () => more().then((m) => m.Calc) },
+  { id: "units", cat: "numbers", icon: "zoom-in", keywords: "eenheden omrekenen lengte gewicht temperatuur data snelheid oppervlakte inhoud", load: () => more().then((m) => m.Units) },
+  { id: "dates", cat: "numbers", icon: "history", keywords: "datum verschil dagen weken werkdagen weeknummer optellen", load: () => more().then((m) => m.DateCalc) },
+  { id: "cron", cat: "numbers", icon: "history", keywords: "cron crontab planning schema", load: () => more().then((m) => m.Cron) },
+  { id: "roman", cat: "numbers", icon: "list", keywords: "romeinse cijfers roman", load: () => more().then((m) => m.Roman) },
+  { id: "docker", cat: "network", icon: "archive", keywords: "docker run compose yaml container", load: () => more().then((m) => m.Docker) },
+  { id: "ipv6", cat: "network", icon: "share", keywords: "ipv6 adres ula verkorten uitschrijven", load: () => more().then((m) => m.Ipv6) },
+  { id: "mac", cat: "network", icon: "tag", keywords: "mac adres hardware willekeurig", load: () => more().then((m) => m.Mac) },
+  { id: "http", cat: "network", icon: "info", keywords: "http status code 404 500", load: () => more().then((m) => m.HttpStatus) },
 ];
 
 export function findTool(id: string): ToolDef | undefined {

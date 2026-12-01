@@ -14,8 +14,11 @@ Alles draait in de browser: wat je invult, gaat niet naar de server. Uitzonderin
 | Tekst | regex, schrijfwijze (camelCase, slug, …), regels bewerken, tekst tellen, tekstverschil, lorem ipsum |
 | Data en formaten | Base64 (ook bestanden), URL coderen en in stukken, HTML-entities, JSON, CSV ↔ JSON |
 | Beveiliging | JWT lezen, hashes (MD5, SHA-1, SHA-256, SHA-512, HMAC), UUID v4/v7 en ULID, wachtwoord, QR-code (ook wifi) |
-| Getallen, tijd en kleur | tijdstempel, talstelsels, kleur (hex/rgb/hsl en contrast) |
-| Netwerk en systeem | IPv4-subnet, chmod |
+| Getallen, tijd en kleur | tijdstempel, talstelsels, kleur (hex/rgb/hsl en contrast), rekenmachine, eenheden, datums (verschil, werkdagen, weeknummer), cron, Romeinse cijfers |
+| Netwerk en systeem | IPv4-subnet, chmod, docker run → compose, IPv6 (kort/lang, soort, ULA-prefix), MAC-adressen, HTTP-statuscodes |
+
+Daarbij (deel 7): TOTP-codes en Basic-auth (Beveiliging), tekst als bits, JSON → YAML, XML en
+MIME-types (Data), NATO-alfabet (Tekst).
 
 De hashes zijn eigen code (`web/src/tools/lib/hash.ts`), niet `crypto.subtle`: die bestaat alleen
 op https, en het platform draait in het LAN ook op gewoon http. Kopiëren werkt om dezelfde reden
@@ -130,5 +133,27 @@ voortgang; de kopie komt naast het origineel. Wat kan (de office-conversie van f
 Wat niet naar het gekozen formaat kan (of het al is), wordt overgeslagen. De office-server
 moet aan staan; de grens van de conversie (10 per 10 minuten per gebruiker) geldt ook hier.
 Markdown en HTML naar PDF kan de office-server niet: dat blijft open.
+
+## Deel 7: meer uit IT-Tools
+
+Zestien hulpjes erbij, zodat de container IT-Tools weg kan (welke tool waar zit:
+[tools-containers.md](tools-containers.md)). Ook in de browser, zonder bibliotheken; het
+rekenwerk staat in `web/src/tools/lib/more.ts` (getest in `more.test.ts`), de schermen in
+`web/src/tools/dev/MoreTools.tsx`.
+
+- **TOTP-codes**: een geheim maken, de code van nu, de vorige en de volgende (RFC 6238, SHA-1,
+  6 cijfers, 30 s), en de `otpauth://`-link. Met de eigen HMAC (geen `crypto.subtle`, dus ook op
+  http).
+- **Basic-auth**: de kop `Authorization: Basic …`.
+- **Cron**: de volgende acht keren dat een regel afgaat (ook `@daily` en namen als `mon-fri`).
+- **Datums**: verschil in jaren/maanden/dagen en in totalen, werkdagen, ISO-weeknummer, dagen
+  optellen.
+- **Eenheden**: lengte, gewicht, temperatuur, data (kB en KiB), tijd, snelheid, oppervlakte,
+  inhoud.
+- **Rekenmachine**: `+ − × ÷ % ^`, haakjes, procenten (21%), functies en pi/e; zonder `eval`.
+- **docker run → compose**: de bekende opties (poorten, volumes, omgeving, netwerk, herstart,
+  GPU, …); wat niet lukt, staat als commentaar onderaan.
+- **IPv6**, **MAC-adressen**, **tekst als bits**, **JSON → YAML**, **XML**, **Romeinse cijfers**,
+  **NATO-alfabet**, **HTTP-statuscodes** en **MIME-types**.
 
 Beheer en problemen: [runbooks/tools.md](runbooks/tools.md).
