@@ -91,6 +91,12 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Tekst uit een foto bewaren:** na Tekstherkenning staat er een knop **Als .txt downloaden**.
 - **Afdrukmaat:** Foto-informatie toont de resolutie (dpi) en hoe groot de foto daarmee afgedrukt
   wordt, als die in het bestand staat.
+- **Fletse of te felle kleuren:** bij Afbeeldingen omzetten **Verzadiging** (0 is zwart-wit, 100
+  blijft gelijk, hoger is feller). **Ruis verminderen** (1 tot 3) haalt korrel uit een donkere foto,
+  en **Vignet** maakt de hoeken donkerder zodat het oog naar het midden gaat.
+- **Zachte overgangen:** bij Animatie **Overvloeien** (1 tot 5 tussenbeelden) laat elk beeld in het
+  volgende overlopen in plaats van te springen.
+- **Kleurprofiel:** Foto-informatie toont het kleurprofiel (bijv. sRGB of Display P3).
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
 

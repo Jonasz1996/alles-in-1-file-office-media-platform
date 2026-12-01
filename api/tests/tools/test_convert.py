@@ -887,3 +887,72 @@ def test_foto_informatie_dpi(tmp_path):
     plain = tmp_path / "b.png"
     Image.new("RGB", (10, 10)).save(plain)
     assert work.info(plain)["dpi"] is None
+
+
+def test_verzadiging_ruis_en_vignet(tmp_path):
+    """saturation 0 = grijs, 200 = feller; denoise haalt een los puntje weg; vignette maakt de
+    hoeken donkerder en laat het midden; buiten het bereik ongeldig (punten 144 tot 146)."""
+    src = tmp_path / "in.png"
+    Image.new("RGB", (40, 40), (200, 100, 50)).save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "saturation": 0})
+    r, g, b = Image.open(path).convert("RGB").getpixel((5, 5))
+    assert r == g == b
+    path, _ = work.convert(src, tmp_path, {"format": "png", "saturation": 200})
+    r, g, b = Image.open(path).convert("RGB").getpixel((5, 5))
+    assert r > 200 and b < 50
+
+    speck = Image.new("RGB", (40, 40), (100, 100, 100))
+    speck.putpixel((20, 20), (255, 255, 255))
+    speck.save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "denoise": 1})
+    assert Image.open(path).convert("RGB").getpixel((20, 20)) == (100, 100, 100)
+
+    Image.new("RGB", (100, 100), (200, 200, 200)).save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "vignette": 100})
+    out = Image.open(path).convert("RGB")
+    assert out.getpixel((50, 50)) == (200, 200, 200)
+    assert out.getpixel((0, 0))[0] < 60
+
+    # Doorzichtigheid blijft
+    Image.new("RGBA", (40, 40), (200, 100, 50, 80)).save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "vignette": 50, "denoise": 2})
+    assert Image.open(path).getpixel((20, 20))[3] == 80
+
+    for bad in ({"saturation": 301}, {"denoise": 4}, {"vignette": 101}):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"format": "png", **bad})
+
+
+def test_naam_van_het_kleurprofiel(tmp_path):
+    """info geeft de naam van het ICC-profiel; zonder of met een kapot profiel None (punt 149)."""
+    from PIL import ImageCms
+
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    src = tmp_path / "in.jpg"
+    Image.new("RGB", (10, 10), "red").save(src, icc_profile=srgb)
+    got = work.info(src)
+    assert got["icc"] is True and got["icc_name"] == "sRGB built-in"
+    Image.new("RGB", (10, 10), "red").save(src)
+    assert work.info(src)["icc_name"] is None
+    Image.new("RGB", (10, 10), "red").save(src, icc_profile=b"geen profiel")
+    assert work.info(src)["icc_name"] is None
+
+
+def test_animatie_overvloeien(tmp_path):
+    """fade 2: tussen elk paar twee gemengde beelden, ook terug naar het eerste bij herhalen;
+    zonder herhalen eindigt hij op het laatste; buiten 0..5 ongeldig (punt 150)."""
+    paths = []
+    for n, color in enumerate(((0, 0, 0), (255, 255, 255))):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", (20, 20), color).save(p)
+        paths.append(p)
+    path, _ = work.animate(paths, tmp_path, {"fade": 2, "delay": 300})
+    gif = Image.open(path)
+    assert gif.n_frames == 6
+    gif.seek(1)
+    middle = gif.convert("RGB").getpixel((5, 5))[0]
+    assert 40 < middle < 215
+    path, _ = work.animate(paths, tmp_path, {"fade": 2, "loop": False, "format": "webp"})
+    assert Image.open(path).n_frames == 4
+    with pytest.raises(ValueError):
+        work.animate(paths, tmp_path, {"fade": 6})
