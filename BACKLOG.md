@@ -1,5 +1,54 @@
 # Backlog
 
+Elke thread houdt hier zijn eigen blok bij; bovenaan wat nu loopt. Elk punt wordt één PR met
+groene CI, gestapeld in de volgorde van de lijst. Wat Jonas zelf moet doen (mergen, credentials,
+iets wat niet terug kan) staat apart onderaan het blok.
+
+## Afspelen en speler (thread "Video afspelen op Android-Chrome fixen")
+
+Stapel: #17 → #26 → #42 → #43 → #44 → #45 → #47 → #48 → #51 → #52, elk op de vorige.
+
+| # | Punt | Soort | Stand |
+|---|------|-------|-------|
+| 1 | Afspeeldiagnose: i-knop, `source` in play, logregel `afspelen …` | bug/diagnose | PR #17 |
+| 2 | Android-Chrome: native HLS alleen zonder MSE, terugval op MSE bij media_decode, e2e Android | bug | PR #17 |
+| 3 | Stil of zonder beeld bij direct afspelen herkennen → terugval; runbook; e2e AC-3 in .mp4 | bug/tests/docs | PR #26 |
+| 4 | Fouten van de speler naar de server melden (`POST …/play-report`), zodat ze in de log staan zonder screenshot | diagnose | PR (play-report) |
+| 5 | Scherm blijft aan tijdens afspelen (Screen Wake Lock) | UX | PR (wake lock) |
+| 6 | Volledig scherm op een gsm draait naar liggend (`screen.orientation.lock`) | UX | PR (liggend) |
+| 7 | Media Session: titel, poster en knoppen op het vergrendelscherm en in de melding van Android | feature (zoals Plex/Jellyfin) | PR (stand + tijdbalk; titel en knoppen waren er al) |
+| 8 | Afspeelsnelheid 0,5×–2× in het menu | feature | PR (snelheid) |
+| 9 | Dubbeltik links/rechts = 10 s terug/vooruit op touch | UX (zoals YouTube) | PR (dubbeltik) |
+| 10 | Docs: `docs/media/afspelen.md`: hoe de server direct/remux/transcode kiest, met de regel voor native HLS | docs | PR (docs) |
+| 11 | Security: de play-report-route begrenzen (grootte, rate limit, geen vrije tekst in de log) | security | PR (play-report) |
+| 12 | Tests: unit-tests voor de keuze van de engine (`engineKind`) per browserprofiel (Safari, Firefox, Android, webOS) | tests | PR (engine-tests) |
+
+### Ronde 2 (2026-11-30, na punt 1–12)
+
+Gestapeld op #52, elk op de vorige.
+
+| # | Punt | Soort | Stand |
+|---|------|-------|-------|
+| 13 | Eén tik op de gsm terwijl de knoppen weg zijn toont alleen de knoppen (pauzeert niet per ongeluk) | bug/UX | PR (tik) |
+| 14 | Snelheid: sneltoetsen `>`/`<` en de keuze onthouden op dit toestel | UX | PR (snelkeys) |
+| 15 | Lang drukken op de gsm = 2× zolang je drukt | UX (zoals YouTube) | PR (lang) |
+| 16 | Slaaptimer: stop na deze aflevering of na 15/30/60 min | feature (zoals Plex) | PR (slaap) |
+| 17 | Casten naar de tv via de Remote Playback API (bij direct afspelen) | feature (zoals Plex/Jellyfin) | PR (cast) |
+| 18 | Beeld-in-beeld vanzelf als je de app verlaat tijdens het spelen (Android-Chrome) | UX | PR (pip) |
+| 19 | Beheer → Media: de laatste afspeelmeldingen, zonder `docker logs` | diagnose | PR (beheer) |
+| 20 | Ondertitels: grootte en achtergrond kiezen | feature (zoals Plex/Jellyfin) | PR (ondertitel) |
+| 21 | Tijd tot het eerste beeld meten en in de logregel zetten | performance/diagnose | PR (ttff) |
+| 22 | e2e: snelheid en dubbeltik in een Android-context | tests | PR (e2e) |
+| 23 | Security: grenzen op het clientprofiel van play (aantal codecs, lengte van strings) nalopen en testen | security | PR (profiel) |
+
+Buiten dit blok (andere threads): SSO via Authentik, integratie met ClusterForge.
+
+### Voor Jonas (gebundeld)
+- Mergen in volgorde: #17 → #26 → #42 → #43 → #44 → #45 → #47 → #48 → #51 → #52, daarna ronde 2.
+- Testen op de gsm: zie de testlijst in elke PR.
+
+## Thread "Backlog zelfstandig afwerken"
+
 Werklijst van de thread "Backlog zelfstandig afwerken" (gestart 30-11-2026). Elk punt wordt een
 eigen PR met groene CI en een testlijst van hoogstens 5 stappen. De PR's staan op elkaar, in de
 volgorde van deze lijst. Werk dat al in een andere open PR zit (Tools-tab, Torrents, Android-
@@ -8,7 +57,7 @@ Tools-thread houdt een eigen lijst bij in `docs/backlog-tools.md` (op zijn stape
 
 Status: `open`, `bezig`, `PR #n` (klaar, wacht op test/merge), `gemerged`.
 
-## Ideeën van Jonas (30-11) — gaan voor
+### Ideeën van Jonas (30-11) — gaan voor
 
 | # | Idee | Stand | Status |
 |---|------|-------|--------|
@@ -17,7 +66,7 @@ Status: `open`, `bezig`, `PR #n` (klaar, wacht op test/merge), `gemerged`.
 | J3 | Automatische ondertitels lokaal met Whisper, op de RTX 3060 Ti binnen het GPU-venster (:20-:35) | **Nieuw.** Zelfde opzet als de upscaler: een eigen worker op jbogaertmedia2 vraagt werk alleen binnen het venster, draait Whisper op de GPU en zet een `.srt` naast de video. Instellen op /beheer → Media; knop "Ondertitels maken" bij een film of aflevering. | PR #49 |
 | J4 | Fotobibliotheek met gezichts- en objectherkenning (Immich vervangen) | **Grotendeels gebouwd** (fase 6): foto's, tijdlijn, kaart, albums, gezichten/personen en zoeken op beeld (SigLIP), plus automatisch uploaden van de camera in de Android-app. Staat in het cluster nog uit (container analyse). Wat nog ontbreekt t.o.v. Immich: automatische labels per foto (objecten zoals "hond", "strand") om op te bladeren. Gebouwd als pagina **Ontdekken** (personen, plaatsen, dingen) op wat er al is; echte labels per foto pas als de drempels van zoeken op beeld (BZ4) betrouwbaar zijn. | PR #53 |
 
-## Werklijst
+### Werklijst
 
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
@@ -34,7 +83,7 @@ Status: `open`, `bezig`, `PR #n` (klaar, wacht op test/merge), `gemerged`.
 | 11 | feature | **Agenda en contacten (CalDAV/CardDAV).** Vervangt Nextcloud Agenda/Contacten: eigen DAV-server op de bestaande WebDAV-basis, werkt met DAVx⁵ en Thunderbird; eenvoudige weergave in de web-app. | PR #76 (server) + PR (web-app /agenda) |
 | 12 | performance | **Statische bestanden voorgecomprimeerd.** De web-build levert `.br`/`.gz` naast de bestanden en de server geeft die rechtstreeks, met lange cache voor bestanden met een hash in de naam. | al gebouwd (fase 3: vite schrijft .br/.gz, app en nginx geven ze met immutable cache) |
 
-## Werklijst 2 (30-11, na punt 1-12)
+### Werklijst 2 (30-11, na punt 1-12)
 
 Gecontroleerd tegen wat er al is: versies, prullenbak met bewaartermijn, wachtwoord/vervaldatum
 op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier dus niet.
@@ -89,6 +138,6 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 45 | integratie | **ClusterForge: achtergrondwerk op één node.** Het verversen van abonnementen (en andere lussen zonder job-rij) alleen op de node die de leider is, zodat drie nodes niet drie keer ophalen. | open |
 | 46 | UX | **Startpagina Vandaag.** Afspraken en taken van vandaag, de laatste bestanden en nieuwe opmerkingen op één pagina, als je wilt de eerste pagina na het inloggen. | open |
 
-## Klaar
+### Klaar
 
 (nog niets)
