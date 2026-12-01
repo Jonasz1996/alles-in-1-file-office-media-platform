@@ -396,6 +396,29 @@ def test_van_je_pc_op_een_map_slepen(
     expect(row(page, "op-doel.txt")).to_have_count(0)
 
 
+def test_voorbeeldpaneel(
+    server: Server, user_factory: Callable[..., Account], context_as: Callable[..., Any]
+) -> None:
+    """Toets P zet het voorbeeldpaneel aan; een bestand aanklikken toont rechts zijn gegevens
+    zonder het te openen (UX 1-12)."""
+    user = user_factory()
+    tree = small_tree(server, user)
+    page = open_folder(context_as(user), tree.work)
+    page.set_viewport_size({"width": 1400, "height": 900})
+    toggle = page.get_by_role("button", name="Voorbeeld", exact=True)
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    page.locator("body").press("p")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    paneel = page.get_by_role("complementary", name="Voorbeeld")
+    expect(paneel).to_contain_text("Klik een bestand")
+    pick(page, "a.txt")
+    expect(paneel.locator(".browser-preview-name")).to_have_text("a.txt")
+    expect(paneel).to_contain_text("Grootte")
+    expect(page.locator(".viewer")).to_have_count(0)
+    paneel.get_by_role("button", name="Verbergen").click()
+    expect(paneel).to_have_count(0)
+
+
 def test_delen_op_een_selectie_opent_de_deeldialoog(
     server: Server, user_factory: Callable[..., Account], context_as: Callable[..., Any]
 ) -> None:
