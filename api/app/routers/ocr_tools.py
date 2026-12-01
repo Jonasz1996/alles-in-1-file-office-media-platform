@@ -22,6 +22,7 @@ from typing import Annotated
 import anyio
 import anyio.to_thread
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from pydantic import BaseModel
 
 from app import errors
 from app.config import Settings, get_settings
@@ -34,6 +35,11 @@ from app.security import CurrentUser
 router = APIRouter(prefix="/api/v1/tools", tags=["tools"])
 
 MAX_BYTES = 50 * 1024 * 1024
+
+
+class OcrOut(BaseModel):
+    text: str
+    words: int
 
 
 async def recognise(settings: Settings, path: Path) -> dict:
@@ -65,7 +71,7 @@ async def recognise(settings: Settings, path: Path) -> dict:
     return {"text": store.text_of(words), "words": len(words)}
 
 
-@router.post("/ocr")
+@router.post("/ocr", response_model=OcrOut)
 async def ocr_image(
     user: CurrentUser,
     session: Session,
@@ -74,6 +80,7 @@ async def ocr_image(
     file: Annotated[UploadFile | None, File()] = None,
     id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - de naam in het formulier
 ) -> dict:
+    """De tekst van één afbeelding (upload of id uit Bestanden), herkend door de mediaworker."""
     if (file is None) == (id is None):
         raise _fail("invalid_input")
     source: Path | None = None

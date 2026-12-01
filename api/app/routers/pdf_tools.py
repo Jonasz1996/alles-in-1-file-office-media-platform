@@ -124,6 +124,17 @@ class ToolSlots:
 SLOTS = ToolSlots()
 API_DIR = Path(__file__).resolve().parents[2]
 
+FILE_RESPONSES = {
+    200: {
+        "description": "Het resultaat, of JSON bij info, inspect en save",
+        "content": {
+            "application/pdf": {},
+            "application/zip": {},
+            "application/json": {},
+        },
+    }
+}
+
 # Wat er achter de naam van het resultaat komt, per bewerking
 SUFFIX = {
     "merge": "samengevoegd",
@@ -332,7 +343,10 @@ MIME = {
 }
 
 
-@router.post("/{op}")
+@router.post(
+    "/{op}",
+    responses=FILE_RESPONSES,
+)
 async def pdf_tool(
     op: str,
     user: CurrentUser,
@@ -344,6 +358,10 @@ async def pdf_tool(
     opts: Annotated[str, Form(max_length=10_000)] = "{}",
     save: Annotated[bool, Form()] = False,
 ):
+    """Een PDF-bewerking (op: merge, insert, pages, …; zie OPS) op uploads (`files`) of
+    bestanden uit Bestanden (`ids`). Zonder `save` het resultaat als download (PDF, of een zip
+    bij meerdere bestanden); met `save` 201 {nodes} naast het origineel. info en inspect geven
+    JSON."""
     if op not in OPS and op not in ("info", "inspect"):
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:

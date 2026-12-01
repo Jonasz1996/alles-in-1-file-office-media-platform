@@ -47,6 +47,19 @@ from app.routers.office_saveas import copy_target
 from app.routers.pdf_tools import SLOTS, WorkerCrash, _digest, run_worker
 from app.security import CurrentUser
 
+IMAGE_RESPONSES = {
+    200: {
+        "description": "De afbeelding, of JSON bij opslaan in Bestanden",
+        "content": {
+            "image/jpeg": {},
+            "image/png": {},
+            "image/webp": {},
+            "image/avif": {},
+            "application/json": {},
+        },
+    }
+}
+
 router = APIRouter(prefix="/api/v1/tools/convert", tags=["tools"])
 
 MAX_BYTES = 200 * 1024 * 1024
@@ -73,7 +86,10 @@ def _fail(code: str):
     return errors.fail(422, "invalid_input", "Ongeldige invoer")
 
 
-@router.post("/image")
+@router.post(
+    "/image",
+    responses=IMAGE_RESPONSES,
+)
 async def convert_image(
     user: CurrentUser,
     session: Session,
@@ -84,6 +100,8 @@ async def convert_image(
     opts: Annotated[str, Form(max_length=2000)] = "{}",
     mode: Annotated[str, Form(pattern="^(download|copy|replace)$")] = "download",
 ):
+    """Een afbeelding omzetten (formaat, kleiner, draaien, metadata weg): als download, of als kopie
+    of vervanging in Bestanden."""
     if (file is None) == (id is None) or (mode != "download" and id is None):
         raise _fail("invalid_input")
     try:

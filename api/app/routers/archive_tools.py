@@ -210,6 +210,7 @@ async def extract(
     blobs: Store,
     settings: Annotated[Settings, Depends(get_settings)],
 ):
+    """Een zip of tar uit Bestanden uitpakken in een nieuwe map ernaast."""
     found = await get_access(session, user, body.id, "read")
     node = found.node
     if node.kind != "file" or not node.blob_id:
@@ -360,6 +361,7 @@ async def pack(
     blobs: Store,
     settings: Annotated[Settings, Depends(get_settings)],
 ):
+    """Bestanden en mappen inpakken als zip of tar.gz, naast het eerste item."""
     tops = await archive.checked(session, user, body.ids)
     entries = await archive.entries_of(session, tops, blobs)
     total = await anyio.to_thread.run_sync(_total, entries)

@@ -28,6 +28,15 @@ from app.db import Session
 from app.models import Setting
 from app.security import AdminUser, CurrentUser
 
+SVG_RESPONSES = {
+    200: {
+        "description": "De QR-code",
+        "content": {
+            "image/svg+xml": {},
+        },
+    }
+}
+
 router = APIRouter(prefix="/api/v1/tools", tags=["tools"])
 
 SETTING = "tools_shortcuts"
@@ -98,8 +107,9 @@ class QrIn(BaseModel):
     ecc: Literal["l", "m", "q", "h"] = "m"
 
 
-@router.post("/qr")
+@router.post("/qr", responses=SVG_RESPONSES)
 async def qr(body: QrIn, user: CurrentUser) -> Response:
+    """Een QR-code als SVG (tekst, link of wifi)."""
     code = segno.make(body.text, error=body.ecc, micro=False)
     out = io.BytesIO()
     code.save(out, kind="svg", scale=8, border=2, xmldecl=False, svgns=True)
