@@ -543,6 +543,50 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
     ),
+    Plugin(
+        id="nas-ftp",
+        category="functie",
+        name="FTP en FTPS",
+        name_en="FTP and FTPS",
+        description=(
+            "Je bestanden via FTP, voor oude apparaten en programma's (scanners, camera's, "
+            "FileZilla). Standaard alleen versleuteld (FTPS). Opent een poort en een kleine "
+            "reeks passieve poorten."
+        ),
+        description_en=(
+            "Your files over FTP, for older devices and programs (scanners, cameras, FileZilla). "
+            "Encrypted only (FTPS) by default. Opens a port and a small range of passive ports."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.ftp:serve",),
+        options=(
+            Option(key="port", label="Poort", label_en="Port", kind="number", default=2121),
+            Option(
+                key="passive",
+                label="Passieve poorten",
+                label_en="Passive ports",
+                default="30000-30009",
+                help="Van-tot; publiceer ze allemaal",
+                help_en="From-to; publish all of them",
+            ),
+            Option(
+                key="public_ip",
+                label="Extern adres (IPv4)",
+                label_en="External address (IPv4)",
+                help="Het IP dat clients bereiken (de server of de VIP); leeg = automatisch",
+                help_en="The IP clients reach (the server or the VIP); empty = automatic",
+            ),
+            Option(
+                key="tls_only",
+                label="Alleen versleuteld (FTPS)",
+                label_en="Encrypted only (FTPS)",
+                kind="bool",
+                default=True,
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
+    ),
 )
 
 

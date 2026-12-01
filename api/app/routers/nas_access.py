@@ -70,6 +70,10 @@ def _protocols(state: dict, settings: Settings) -> list[ProtocolOut]:
 
             item.port = sftp.port_of(state)
             item.fingerprint = sftp.fingerprint(settings)
+        elif proto == "ftp":
+            from app.nas import ftp
+
+            item.port = ftp.conf_of(state).port
         out.append(item)
     return out
 

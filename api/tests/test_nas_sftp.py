@@ -61,10 +61,10 @@ async def set_level(client, headers, user_id: str, level: str) -> dict:
 async def test_rechten_lezen_schrijven_en_prullenbak(client, admin, settings, rt):
     headers, _ = admin
     body = (await client.get(ACCESS, headers=headers)).json()
-    [proto] = body["protocols"]
+    proto = next(p for p in body["protocols"] if p["id"] == "sftp")
     assert proto["id"] == "sftp" and proto["on"] is False and proto["port"] == 2222
     me = body["users"][0]
-    assert me["levels"] == {"sftp": "off"}
+    assert me["levels"]["sftp"] == "off"
     login, password = await app_password(client, headers)
 
     port = free_port()
@@ -85,7 +85,8 @@ async def test_rechten_lezen_schrijven_en_prullenbak(client, admin, settings, rt
             with pytest.raises(asyncssh.ChannelOpenError):
                 await conn.run("ls", check=True)
 
-        assert (await client.get(ACCESS, headers=headers)).json()["protocols"][0]["fingerprint"]
+            protos = (await client.get(ACCESS, headers=headers)).json()["protocols"]
+        assert next(p for p in protos if p["id"] == "sftp")["fingerprint"]
         await set_level(client, headers, me["id"], "write")
         async with connect(port, login, password) as conn, conn.start_sftp_client() as c:
             await c.mkdir("/Documenten")
