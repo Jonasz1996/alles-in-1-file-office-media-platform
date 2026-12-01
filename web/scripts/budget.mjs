@@ -67,7 +67,11 @@ export const LIMITS = {
   // alleen zijn naam in de preload-lijst van de lazy routes (±40 B). Zijn code zit er niet in.
   // 102,2 KB: NAS-toegang (Beheer → Plugins) voegt een lazy chunk toe; in de eerste lading
   // verandert alleen de preload-lijst (de grens werd met 2 bytes overschreden)
-  initialJs: 102.2 * KB,
+  // 102,5 KB: Inzichten (docs/inzichten.md) zet een menu-item in de balk, alleen als de plugin aan
+  // staat. Daarvoor zit de kleine ingang src/plugins/index.ts (±0,3 KB, usePlugins) nu in de
+  // eerste lading in plaats van in de route Bestanden (die werd 0,3 KB kleiner); de pagina zelf
+  // (src/insights/) is een eigen chunk en nooit in de eerste lading
+  initialJs: 102.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -117,7 +121,7 @@ export const MEDIA_PAGES = {
 /** Plugins (docs/plugins.md, richtlijn 1 en 7): hun code zit nooit in de eerste lading en nooit in de
  * route Bestanden, zodat een plugin die uit staat de web-app niets kost. Alleen de kleine ingang
  * src/plugins/index.ts (pluginOn) mag erin. Elke plugin met eigen web-code zet hier zijn map bij. */
-export const PLUGIN_MODULE = /^src\/(admin\/(PluginsTab|NasAccess)\.tsx|tools\/(video|vector|photo|craft)\/)/;
+export const PLUGIN_MODULE = /^src\/(admin\/(PluginsTab|NasAccess)\.tsx|tools\/(video|vector|photo|craft)\/|insights\/)/;
 /** Modules van fase 5 die nooit in de eerste lading horen (alleen media/index.ts wel). */
 const MEDIA_MODULE = /^src\/(media|player|music)\//;
 const MEDIA_ENTRY = "src/media/index.ts";
