@@ -26,6 +26,18 @@ interface Config {
   error: string | null;
   url: string | null;
   has_key: boolean;
+  local?: { ready: boolean; pairs: string[]; state: string; error: string } | null;
+}
+
+function LocalState({ local }: { local: NonNullable<Config["local"]> }): JSX.Element {
+  const text = local.ready
+    ? t("tools.translate.localReady", { pairs: local.pairs.join(", ") })
+    : local.state === "fout"
+      ? t("tools.translate.localError", { error: local.error })
+      : local.state === "bezig"
+        ? t("tools.translate.localBusy")
+        : t("tools.translate.localWait");
+  return <p className="muted">{text}</p>;
 }
 
 const API = "/api/v1/tools/translate";
@@ -82,6 +94,12 @@ function Settings({ config, onClose, onSaved }: { config: Config; onClose(): voi
       }
     >
       <p className="muted">{t("tools.translate.settingsHint")}</p>
+      {config.local && (
+        <>
+          <LocalState local={config.local} />
+          <p className="muted">{t("tools.translate.localHint")}</p>
+        </>
+      )}
       <Field label={t("tools.translate.url")} hint={t("tools.translate.urlHint")}>
         {(c) => <input {...c} type="url" value={url} onChange={(e) => setUrl(e.target.value)} />}
       </Field>
@@ -201,6 +219,7 @@ export function Translate(): JSX.Element {
               ? t("tools.translate.offAdmin")
               : t("tools.translate.off")}
         </p>
+        {config.local && <LocalState local={config.local} />}
         <Row>{settingsButton}</Row>
         {dialog}
       </>
