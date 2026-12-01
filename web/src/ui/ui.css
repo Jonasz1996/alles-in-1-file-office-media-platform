@@ -11,6 +11,21 @@
   align-items: center;
 }
 
+/* Een link die een knop is (naar een andere pagina): ziet eruit als een gewone knop, niet als
+   een onderstreepte link (bijv. Live tv, Verzoeken en Torrents op /media) */
+a.btn {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+a.btn:hover {
+  border-color: var(--accent);
+}
+
 .icon-button {
   display: inline-grid;
   place-items: center;
@@ -276,6 +291,14 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* De knoppen naast de titel: met ruimte ertussen (ook als er een link-als-knop bij staat) */
+.page-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
 }
 
 /* Gebruikte ruimte */
