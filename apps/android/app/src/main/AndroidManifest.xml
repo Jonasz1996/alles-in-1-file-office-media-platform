@@ -78,6 +78,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Widget "Verder kijken" (0.2.42, ContinueWidget.kt) -->
+        <receiver
+            android:name=".ContinueWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/continue_widget_info" />
+        </receiver>
+
         <!-- Muziek op de achtergrond: melding, vergrendelscherm, koptelefoon (music/MusicService.kt) -->
         <service
             android:name=".music.MusicService"
@@ -85,8 +97,16 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <!-- Android Auto en andere bladeraars (0.2.41, music/MusicTree.kt) -->
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Android Auto: een muziek-app -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
 
         <!-- Chromecast (media/Cast.kt) -->
         <meta-data

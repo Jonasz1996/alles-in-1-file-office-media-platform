@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,14 +54,62 @@ import org.platform.app.ui.PhotoScreen
 import org.platform.app.ui.Pip
 import org.platform.app.ui.ServerScreen
 import org.platform.app.ui.UpdateCheck
+import org.platform.app.ui.ViewerScreen
 
 // AppCompatActivity (een FragmentActivity): de cast-knop opent zijn keuzevenster als fragment
 class MainActivity : AppCompatActivity() {
+    // Een pagina om te openen (snelkoppeling of widget), met een teller: twee keer dezelfde tik opent ze twee keer
+    private var openRoute by mutableStateOf<Pair<String, Long>?>(null)
+
+    private fun takeRoute(intent: android.content.Intent?) {
+        shortcutRoute(intent)?.let { openRoute = it to System.nanoTime() }
+    }
+
+    // App-vergrendeling (0.2.43): zolang locked, alleen het slot
+    private var locked by mutableStateOf(false)
+    private var unlockedAt = 0L
+    private var backgroundAt = 0L
+    private var prompting = false
+
+    private fun unlock() {
+        if (prompting) return
+        prompting = true
+        org.platform.app.ui.AppLock.prompt(this) {
+            unlockedAt = android.os.SystemClock.elapsedRealtime()
+            locked = false
+        }
+        // De prompt meldt een annulering niet altijd: de knop op het slot probeert opnieuw
+        window.decorView.postDelayed({ prompting = false }, 1500)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val on = org.platform.app.ui.AppLock.enabled(this)
+        org.platform.app.ui.AppLock.secure(this, on)
+        if (on && org.platform.app.ui.AppLock.needsUnlock(unlockedAt, backgroundAt, android.os.SystemClock.elapsedRealtime())) {
+            locked = true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (locked) unlock()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        backgroundAt = android.os.SystemClock.elapsedRealtime()
+        // Het venster is weggeveegd: de video niet onzichtbaar laten doorspelen
+        if (Pip.inPip) Pip.onClosed?.invoke()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as PlatformApp
         ssoReturn(intent)
+        takeRoute(intent)
+        ContinueWidget.refreshAll(this)
         setContent {
             PlatformTheme {
                 var stage by remember {
@@ -72,10 +121,18 @@ class MainActivity : AppCompatActivity() {
                         },
                     )
                 }
-                when (stage) {
-                    "server" -> ServerScreen(app) { stage = "login" }
-                    "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
-                    else -> Main(app, shortcutRoute(intent)) { stage = "login" }
+                // Het slot ligt erboven: wat eronder open staat (de speler, de pagina) blijft
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    when (stage) {
+                        "server" -> ServerScreen(app) { stage = "login" }
+                        "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
+                        else -> Main(app, openRoute) { stage = "login" }
+                    }
+                    if (locked) {
+                        androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            org.platform.app.ui.LockedScreen { unlock() }
+                        }
+                    }
                 }
             }
         }
@@ -86,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         ssoReturn(intent)
+        takeRoute(intent)
     }
 
     private fun ssoReturn(intent: android.content.Intent?) {
@@ -104,11 +162,6 @@ class MainActivity : AppCompatActivity() {
         Pip.inPip = isInPictureInPictureMode
     }
 
-    override fun onStop() {
-        super.onStop()
-        // Het venster is weggeveegd: de video niet onzichtbaar laten doorspelen
-        if (Pip.inPip) Pip.onClosed?.invoke()
-    }
 }
 
 @Composable
@@ -121,13 +174,15 @@ fun PlatformTheme(content: @Composable () -> Unit) {
 private val TABS = listOf("media", "music", "files", "sync")
 
 @Composable
-private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
+private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "media"
     UpdateCheck(app)
     // Een snelkoppeling van het icoon (0.2.17): meteen naar muziek, offline of live tv
-    androidx.compose.runtime.LaunchedEffect(start) {
+    // en sinds 0.2.42 een film uit de widget "Verder kijken"
+    androidx.compose.runtime.LaunchedEffect(open) {
+        val start = open?.first
         when (start) {
             null -> {}
             "music" -> go(nav, start)
@@ -215,6 +270,14 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
             composable("files/{id}") { e ->
                 FilesScreen(app, e.arguments?.getString("id"), open = { nav.navigate(it) })
             }
+            composable("view/{kind}/{node}/{name}") { e ->
+                ViewerScreen(
+                    app,
+                    e.arguments?.getString("kind").orEmpty(),
+                    e.arguments?.getString("node").orEmpty(),
+                    e.arguments?.getString("name").orEmpty(),
+                )
+            }
             composable("photo/{folder}/{node}") { e ->
                 PhotoScreen(app, e.arguments?.getString("folder").orEmpty(), e.arguments?.getString("node").orEmpty())
             }
@@ -226,8 +289,13 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml), alleen deze drie. */
 private val SHORTCUTS = setOf("music", "media/offline", "live")
 
+private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
+
+/** Een pagina die een intent van buiten mag openen (puur, getest in PureTest): de drie snelkoppelingen, of een film (widget). */
+fun allowedRoute(route: String?): String? = route?.takeIf { it in SHORTCUTS || PLAY.matches(it) }
+
 private fun shortcutRoute(intent: android.content.Intent?): String? =
-    intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route")?.takeIf { it in SHORTCUTS }
+    allowedRoute(intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route"))
 
 private fun go(nav: NavHostController, tab: String) {
     nav.navigate(tab) {

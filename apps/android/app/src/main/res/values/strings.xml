@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="lock_title">Platform ontgrendelen</string>
+    <string name="lock_unlock">Ontgrendelen</string>
+    <string name="lock_section">Beveiliging</string>
+    <string name="lock_setting">App vergrendelen</string>
+    <string name="lock_hint">Bij het openen en na een minuut weg: vingerafdruk, gezicht of de pincode van dit toestel. "Recente apps" toont dan geen inhoud.</string>
+    <string name="lock_unavailable">Vergrendelen kan pas als dit toestel een schermvergrendeling heeft.</string>
+    <string name="widget_description">De films en afleveringen die je aan het kijken bent</string>
+    <string name="widget_login">Log in in de Platform-app.</string>
+    <string name="widget_offline">Geen verbinding met het platform.</string>
+    <string name="widget_empty">Niets om verder te kijken.</string>
+    <string name="upload_busy">%1$d%% van %2$s</string>
+    <string name="upload_busy_unknown">%1$s verstuurd</string>
+    <string name="upload_stop">Upload stoppen</string>
+    <string name="view_failed">Dit bestand kan de app niet tonen. Download het en open het in een andere app.</string>
+    <string name="view_page">Pagina %1$d</string>
     <string name="search_all">Zoeken in films, series en muziek</string>
     <string name="music_offline">Offline</string>
     <string name="music_offline_ready">Offline: %1$d van %2$d</string>

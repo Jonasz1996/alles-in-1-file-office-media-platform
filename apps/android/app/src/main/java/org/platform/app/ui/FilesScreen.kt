@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -34,7 +34,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,7 +53,6 @@ import kotlinx.serialization.builtins.serializer
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody
 import okio.BufferedSink
-import okio.source
 import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.Api
@@ -61,6 +62,9 @@ import org.platform.app.api.Listing
 import org.platform.app.api.NewFolder
 import org.platform.app.api.Rename
 import org.platform.app.sync.Remote
+
+/** Zoveel bestanden per keer (0.2.38). */
+const val FILES_PAGE = 200
 
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
 private enum class FileAction { Menu, Rename, Trash }
@@ -75,7 +79,28 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val path = if (folderId == null) "/api/v1/files/root" else "/api/v1/files/$folderId/children"
-    Loaded(folderId, { app.api.get(path, Listing.serializer()) }) { listing, reload ->
+    // In pagina's (0.2.38): een map met duizenden bestanden opent meteen, de rest komt bij het scrollen
+    Loaded(folderId, { app.api.get("$path?limit=$FILES_PAGE", Listing.serializer()) }) { listing, reload ->
+        val more = remember(listing) { mutableStateListOf<FileNode>() }
+        var next by remember(listing) { mutableStateOf(listing.next) }
+        var loadingMore by remember(listing) { mutableStateOf(false) }
+        val children = listing.children + more
+        fun loadMore() {
+            val cursor = next ?: return
+            if (loadingMore) return
+            loadingMore = true
+            scope.launch {
+                try {
+                    val page = app.api.get("$path?limit=$FILES_PAGE&after=${Api.q(cursor)}", Listing.serializer())
+                    more.addAll(page.children)
+                    next = page.next
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
+                } finally {
+                    loadingMore = false
+                }
+            }
+        }
         val uploaded = stringResource(R.string.uploaded)
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
@@ -149,6 +174,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
             },
         ) { padding ->
             LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                item(key = "uploads") { UploadList() }
                 item {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
@@ -167,10 +193,11 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                         }
                     }
                 }
-                if (listing.children.isEmpty()) {
+                if (children.isEmpty()) {
                     item { Text(stringResource(R.string.empty_folder), modifier = Modifier.padding(16.dp)) }
                 }
-                items(listing.children, key = { it.id }) { n ->
+                itemsIndexed(children, key = { _, n -> n.id }) { i, n ->
+                    if (i >= children.size - 30 && next != null) LaunchedEffect(children.size) { loadMore() }
                     ListItem(
                         leadingContent = {
                             Icon(
@@ -181,7 +208,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                         headlineContent = { Text(n.name) },
                         supportingContent = { if (n.kind != "dir") Text(size(n.size)) },
                         modifier = Modifier.combinedClickable(
-                            onClickLabel = stringResource(if (n.kind == "dir" || isPhoto(n.mime)) R.string.files_open else R.string.files_download),
+                            onClickLabel = stringResource(if (n.kind == "dir" || isPhoto(n.mime) || viewKind(n) != null) R.string.files_open else R.string.files_download),
                             onLongClickLabel = if (n.permission != "read") stringResource(R.string.files_actions) else null,
                             onLongClick = if (n.permission != "read") ({
                                 target = n
@@ -191,6 +218,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             when {
                                 n.kind == "dir" -> open("files/${n.id}")
                                 isPhoto(n.mime) -> open("photo/${listing.folder.id}/${n.id}")
+                                viewKind(n) != null -> open("view/${viewKind(n)}/${n.id}/${Uri.encode(n.name)}")
                                 else -> scope.launch { download(app, context, n) }
                             }
                         },
@@ -278,11 +306,25 @@ suspend fun upload(
         }
     }
     val type = resolver.getType(uri)?.toMediaTypeOrNull()
+    // Voortgang (0.2.40): in stukken schrijven en bijhouden; stoppen breekt de upload af
+    val track = Uploads.start(display ?: "upload", length)
     val body = object : RequestBody() {
         override fun contentType() = type
         override fun contentLength() = length
         override fun writeTo(sink: BufferedSink) {
-            resolver.openInputStream(uri)!!.source().use { sink.writeAll(it) }
+            track.done.longValue = 0
+            resolver.openInputStream(uri)!!.use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var sent = 0L
+                while (true) {
+                    if (track.stopped) throw UploadStopped()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    sink.write(buffer, 0, n)
+                    sent += n
+                    track.done.longValue = sent
+                }
+            }
         }
     }
     val q = buildString {
@@ -290,7 +332,11 @@ suspend fun upload(
         append("&conflict=").append(conflict)
         if (mtime != null) append("&mtime=").append(mtime)
     }
-    app.api.call("PUT", "/api/v1/files/$folderId/upload$q", body).use {
-        app.api.json.decodeFromString(FileNode.serializer(), it.body!!.string())
+    try {
+        app.api.call("PUT", "/api/v1/files/$folderId/upload$q", body).use {
+            app.api.json.decodeFromString(FileNode.serializer(), it.body!!.string())
+        }
+    } finally {
+        Uploads.end(track)
     }
 }

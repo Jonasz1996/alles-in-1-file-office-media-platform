@@ -317,4 +317,58 @@ class PureTest {
         assertEquals("/api/v1/media/libraries/f1/items?limit=20&q=de+nacht", org.platform.app.media.searchPath(films, "de nacht"))
         assertEquals("/api/v1/media/libraries/m1/albums?q=AC%2FDC", org.platform.app.media.searchPath(muziek, "AC/DC"))
     }
+
+    @Test
+    fun bekijkenInDeApp() {
+        val v = { mime: String?, name: String, size: Long -> org.platform.app.ui.viewKind(mime, name, size) }
+        assertEquals("pdf", v("application/pdf", "factuur.pdf", 3_000_000))
+        assertEquals("pdf", v(null, "scan.PDF", 10))
+        assertEquals(null, v("application/pdf", "groot.pdf", 200L * 1024 * 1024))
+        assertEquals("text", v("text/plain", "notitie.txt", 100))
+        assertEquals("text", v("application/octet-stream", "config.yml", 100))
+        assertEquals("text", v("application/json", "data", 100))
+        assertEquals(null, v("text/plain", "enorm.log", 3L * 1024 * 1024))
+        assertEquals(null, v("image/jpeg", "foto.jpg", 100))
+    }
+
+    @Test
+    fun voortgangVanEenUpload() {
+        assertEquals(0f, org.platform.app.ui.uploadFraction(10, -1))
+        assertEquals(0.5f, org.platform.app.ui.uploadFraction(50, 100))
+        assertEquals(1f, org.platform.app.ui.uploadFraction(150, 100))
+    }
+
+    @Test
+    fun boomVoorDeAuto() {
+        val t = org.platform.app.music.MusicTree
+        assertEquals("root" to "", t.parse("root"))
+        assertEquals("offline" to "", t.parse("offline"))
+        assertEquals("lib" to "abc", t.parse("lib:abc"))
+        assertEquals("album" to "x-1", t.parse("album:x-1"))
+        assertEquals("track" to "0000-1111", t.parse("0000-1111"))
+    }
+
+    @Test
+    fun widgetEnRoutes() {
+        val film = org.platform.app.api.Card(node_id = "n", title = "Nemo", kind = "movie",
+            progress = org.platform.app.api.CardProgress(position_ms = 30_000, duration_ms = 120_000))
+        assertEquals("Nemo · 25%", widgetLine(film))
+        val ep = org.platform.app.api.Card(node_id = "e", title = "Serie", kind = "episode", season = 2, episode = 5)
+        assertEquals("Serie · S02E05", widgetLine(ep))
+        assertEquals("music", allowedRoute("music"))
+        assertEquals("play/0000000a-0000-0000-0000-000000000001", allowedRoute("play/0000000a-0000-0000-0000-000000000001"))
+        assertNull(allowedRoute("files/../x"))
+        assertNull(allowedRoute("play/abc"))
+        assertNull(allowedRoute(null))
+    }
+
+    @Test
+    fun vergrendelen() {
+        val lock = org.platform.app.ui.AppLock
+        assertTrue(lock.needsUnlock(0, 0, 1_000))  // nog nooit ontgrendeld
+        assertFalse(lock.needsUnlock(1_000, 0, 5_000))  // niet weg geweest
+        assertFalse(lock.needsUnlock(1_000, 2_000, 50_000))  // 48 s weg: binnen de minuut
+        assertTrue(lock.needsUnlock(1_000, 2_000, 70_000))  // 68 s weg
+        assertFalse(lock.needsUnlock(10_000, 2_000, 90_000))  // weg geweest vóór het ontgrendelen
+    }
 }

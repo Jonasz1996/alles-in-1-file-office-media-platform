@@ -15,8 +15,18 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.runBlocking
@@ -39,8 +49,9 @@ fun musicUri(node: String): Uri = Uri.parse("$MUSIC_SCHEME://$node")
  * verlopen is, geeft een fout; dan één keer opnieuw (nieuwe sessie).
  */
 @OptIn(UnstableApi::class)
-class MusicService : MediaSessionService() {
-    private var session: MediaSession? = null
+class MusicService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val resolved = ConcurrentHashMap<String, Pair<Uri, Long>>()
 
     private fun resolve(app: PlatformApp, node: String): Uri {
@@ -83,8 +94,33 @@ class MusicService : MediaSessionService() {
                 player.play()
             }
         })
-        session = MediaSession.Builder(this, player)
-            .setCallback(object : MediaSession.Callback {
+        // Een MediaLibrarySession (0.2.41): Android Auto bladert in de boom van MusicTree
+        session = MediaLibrarySession.Builder(this, player, object : MediaLibrarySession.Callback {
+                override fun onGetLibraryRoot(
+                    session: MediaLibrarySession,
+                    browser: MediaSession.ControllerInfo,
+                    params: LibraryParams?,
+                ): ListenableFuture<LibraryResult<MediaItem>> =
+                    Futures.immediateFuture(LibraryResult.ofItem(MusicTree.root(), params))
+
+                override fun onGetChildren(
+                    session: MediaLibrarySession,
+                    browser: MediaSession.ControllerInfo,
+                    parentId: String,
+                    page: Int,
+                    pageSize: Int,
+                    params: LibraryParams?,
+                ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                    val result = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+                    scope.launch {
+                        val all = runCatching { MusicTree.children(app, this@MusicService, parentId) }.getOrDefault(emptyList())
+                        val from = (page.coerceAtLeast(0).toLong() * pageSize.coerceAtLeast(1)).coerceAtMost(all.size.toLong()).toInt()
+                        val to = (from.toLong() + pageSize.coerceAtLeast(1)).coerceAtMost(all.size.toLong()).toInt()
+                        result.set(LibraryResult.ofItemList(ImmutableList.copyOf(all.subList(from, to)), params))
+                    }
+                    return result
+                }
+
                 // Een item van de app heeft alleen de node-id (mediaId): het adres hier invullen
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
@@ -94,11 +130,10 @@ class MusicService : MediaSessionService() {
                     Futures.immediateFuture(
                         mediaItems.map { it.buildUpon().setUri(musicUri(it.mediaId)).build() }.toMutableList(),
                     )
-            })
-            .build()
+            }).build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
@@ -111,6 +146,7 @@ class MusicService : MediaSessionService() {
             release()
         }
         session = null
+        scope.cancel()
         super.onDestroy()
     }
 }

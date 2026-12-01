@@ -1,5 +1,7 @@
 # Runbook: client-apps (Android, desktop, webOS)
 
+Voor gebruikers (gezin, vrienden) is er een korte handleiding: `docs/handleiding-apps.md`.
+
 Voor de beheerder. Hoe de apps op het platform komen, hoe updates werken en wat je doet als
 iets niet lukt.
 
@@ -166,6 +168,8 @@ van het platform (tenzij de beheerder "alleen SSO" aanzet; dat bestaat nog niet)
 - **De tv-app (webOS).** Het `.ipk` maakt elke node zelf uit `apps/webos` in het image (geen
   gedeelde map nodig); `/api/v1/apps/versions` geeft de versie, zodat de tv-app het zegt als er
   een nieuwere is.
+- **Laatste ronde.** Als beheerder toont `/apps` wanneer het platform de apps laatst ophaalde en of
+  dat mislukte (`GET /api/v1/apps/status`, uit `status.json` in de gedeelde map).
 - **Failover tijdens het kijken of luisteren.** De stream-sessies leven in het geheugen van de
   app. Na een failover geeft een oude sessie 410 (of de verbinding valt even weg):
   - muziek (Android) probeert één keer met een nieuwe sessie en speelt verder;

@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="lock_title">Unlock Platform</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_section">Security</string>
+    <string name="lock_setting">Lock the app</string>
+    <string name="lock_hint">When opening and after a minute away: fingerprint, face or this device\'s PIN. "Recent apps" then shows no content.</string>
+    <string name="lock_unavailable">Locking needs a screen lock on this device.</string>
+    <string name="widget_description">The movies and episodes you are watching</string>
+    <string name="widget_login">Sign in to the Platform app.</string>
+    <string name="widget_offline">No connection to the platform.</string>
+    <string name="widget_empty">Nothing to continue.</string>
+    <string name="upload_busy">%1$d%% of %2$s</string>
+    <string name="upload_busy_unknown">%1$s sent</string>
+    <string name="upload_stop">Stop upload</string>
+    <string name="view_failed">The app cannot show this file. Download it and open it in another app.</string>
+    <string name="view_page">Page %1$d</string>
     <string name="search_all">Search movies, shows and music</string>
     <string name="music_offline">Offline</string>
     <string name="music_offline_ready">Offline: %1$d of %2$d</string>

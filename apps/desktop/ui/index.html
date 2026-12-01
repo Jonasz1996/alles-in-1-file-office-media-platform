@@ -53,7 +53,11 @@
       <button id="unpick">Niet meer synchroniseren</button>
       <button id="now">Nu synchroniseren</button>
     </div>
+    <p>Meer mappen (elk met een eigen map op het platform):</p>
+    <ul id="extra"></ul>
+    <div class="row"><button id="add">Nog een map</button></div>
     <label>Elke zoveel minuten (en meteen na een wijziging)<input id="interval" type="number" min="1" max="1440"></label>
+    <label>Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)<input id="limit" type="number" min="0" max="1000000"></label>
     <p class="muted" id="state"></p>
     <p class="error" id="sync-error" hidden></p>
     <div class="row"><button id="logout">Uitloggen</button></div>
@@ -83,7 +87,19 @@ async function refresh() {
   $("who").textContent = s.user ? `Ingelogd als ${s.user}` : "";
   $("folder").textContent = s.folder || "geen";
   $("unpick").hidden = !s.folder;
+  const list = $("extra");
+  list.replaceChildren(...(s.extra || []).map((f) => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = f;
+    const off = document.createElement("button");
+    off.textContent = "Niet meer";
+    off.onclick = async () => { await invoke("remove_folder", { folder: f }); await refresh(); };
+    li.append(name, " ", off);
+    return li;
+  }));
   if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
+  if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
   let state = s.running ? `Bezig: ${s.current || "…"}` :
     s.last_run ? `Laatst: ${new Date(s.last_run * 1000).toLocaleString()}` : "Nog niet gesynchroniseerd";
   if (s.counts && !s.running) {
@@ -127,8 +143,20 @@ $("sso").onclick = async () => {
 };
 $("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };
+$("add").onclick = async () => {
+  try {
+    await invoke("add_folder");
+    await refresh();
+  } catch (e) {
+    await refresh();
+    // Na refresh: die toont anders alleen de fout van de laatste ronde
+    $("sync-error").textContent = String(e);
+    $("sync-error").hidden = false;
+  }
+};
 $("now").onclick = async () => { await invoke("sync_now"); setTimeout(refresh, 500); };
 $("interval").onchange = async () => { await invoke("set_interval", { minutes: Number($("interval").value) || 15 }); };
+$("limit").onchange = async () => { await invoke("set_limit", { kbps: Math.max(0, Number($("limit").value) || 0) }); };
 $("logout").onclick = async () => { await invoke("logout"); await refresh(); };
 $("open").onclick = () => invoke("open_platform");
 invoke("app_version").then((v) => { $("version").textContent = `Versie ${v}`; });

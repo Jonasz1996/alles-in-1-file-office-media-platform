@@ -64,6 +64,16 @@ installeer het installatiebestand uit de release `clients`.
 | 54 | contract3 | — | contracttests profielen en ondertitel-vertraging |
 | 55 | webosupdate | webOS 1.0.1 | melding bij een nieuwere tv-app (+ server `/apps/versions`) |
 | 56 | appscluster | server | `/apps` na een failover |
+| 57 | paginas | Android 0.2.38 | grote mappen in pagina's |
+| 58 | bekijken | Android 0.2.39 | pdf en tekst in de app |
+| 59 | uploads | Android 0.2.40 | uploads met voortgang |
+| 60 | auto | Android 0.2.41 | muziek in Android Auto |
+| 61 | rusttests | — | meer tests voor de desktop-app |
+| 62 | bandbreedte | desktop 0.2.7 | grens voor uploaden en downloaden |
+| 63 | widget | Android 0.2.42 | widget "Verder kijken" |
+| 64 | vergrendeling | Android 0.2.43 | app vergrendelen |
+| 65 | beheerapps | server + web | /apps: status van het ophalen |
+| 66 | mappen | desktop 0.2.8 | meer dan één map |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -71,7 +81,7 @@ Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat o
 
 Alles in één keer testen hoeft niet. Na het mergen kun je in rondes testen; per ronde één APK (die
 van de laatste branch van de ronde) en het platform met alles tot daar. Rijen met alleen tests of
-documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54) vragen niets: groen in Actions is genoeg.
+documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54, 61) vragen niets: groen in Actions is genoeg.
 
 | Ronde | Rijen | Wat installeren | Waar vooral op letten |
 |---|---|---|---|
@@ -81,9 +91,9 @@ documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54) vragen niets: groen in Acti
 | D. Bibliotheek en zoeken | 9, 17, 33, 36, 41, 51 | APK van `…-zoekalles` | zoeken, sorteren, posters, TalkBack, live tv |
 | E. Bestanden | 45, 48, 49 | APK van `…-fotos` | delen, beheren, foto's |
 | F. Toestel | 16, 18, 23 | dezelfde APK, ook op de tv | Android TV, back-up, snelkoppelingen |
-| G. Desktop | 8, 24, 34, 42, 53 | desktop 0.2.6 | autostart, tooltip, pauze, conflicten |
+| G. Desktop | 8, 24, 34, 42, 53, 62, 66 | desktop 0.2.8 | autostart, tooltip, pauze, conflicten |
 | H. Inloggen via Authentik | 37–38, 52 | eerst #46, `…-sso-server`, `…-sso-cluster` op het platform | Android en desktop, ook met een failover |
-| I. Tv en cluster | 55, 56 | webOS 1.0.1, cluster | update-melding, `/apps` na een failover |
+| I. Tv en cluster | 55, 56, 65 | webOS 1.0.1, cluster | update-melding, `/apps` na een failover |
 
 De laatste APK (`…-zoekalles` of later) bevat alles: wie maar één keer wil installeren, neemt die en
 loopt de rondes af.
@@ -283,3 +293,39 @@ melding.
 
 **56. appscluster.** (Cluster.) (1) `/apps` → **Nu ophalen** en tijdens het ophalen een failover: op de
 nieuwe node toont `/apps` wat al binnen was. (2) Nog eens **Nu ophalen**: de rest komt erbij.
+
+**57. paginas.** (1) Bestanden → een map met meer dan 200 bestanden (bv. Camera-uploads): ze opent
+meteen. (2) Naar beneden scrollen: de lijst loopt door tot het laatste bestand, zonder dubbele.
+
+**58. bekijken.** (1) Bestanden → tik op een pdf: de pagina's onder elkaar, scrollen gaat vlot. (2)
+Tik op een .txt of .md: de tekst, te selecteren. (3) Een .docx: wordt gedownload zoals vroeger.
+
+**59. uploads.** (1) Bestanden → Uploaden → een grote video: bovenaan de naam, procent en een balk.
+(2) Kruisje: de upload stopt ("Gestopt"), het bestand staat niet op het platform. (3) Een foto delen
+vanuit Galerij en meteen Bestanden openen: ook die staat in de lijst tot hij klaar is.
+
+**60. auto.** (1) Telefoon aan de auto (of de app "Android Auto" met de Desktop Head Unit). Een app
+die niet uit de Play Store komt, moet eerst toegestaan worden: Android Auto → Instellingen → versie
+10× tikken → ontwikkelaar → "Onbekende bronnen". (2) Muziek-icoon "Platform": bibliotheken → album →
+nummer speelt. (3) Zonder verbinding: alleen "Offline" met de offline albums.
+
+**62. bandbreedte.** (Desktop 0.2.7.) (1) Venster → "Hooguit zoveel KB/s" op 500. (2) Een bestand
+van 50 MB in de map zetten: de upload duurt ongeveer 100 s (taakbeheer: ~0,5 MB/s). (3) Terug op 0:
+weer op volle snelheid.
+
+**63. widget.** (1) Lang drukken op het beginscherm → Widgets → Platform → "Verder kijken". (2) De
+widget toont tot drie films of afleveringen met procent. (3) Tik op een regel: de film speelt verder.
+(4) Uitgelogd: "Log in in de Platform-app".
+
+**64. vergrendeling.** (1) Synchroniseren → Beveiliging → "App vergrendelen" aan. (2) App sluiten en
+openen: vingerafdruk of pincode gevraagd. (3) "Recente apps": de app is een leeg vlak. (4) Muziek
+spelen, 30 s naar een andere app en terug: geen vraag; na 2 minuten wel, de muziek speelt door.
+
+**65. beheerapps.** (Platform op deze branch, als beheerder.) (1) `/apps`: onder de knop "Laatste
+ronde van het ophalen: …". (2) Bij elke app: "op het platform sinds …". (3) Als gewone gebruiker:
+geen van beide.
+
+**66. mappen.** (Desktop 0.2.8.) (1) Venster → "Nog een map" → bv. Afbeeldingen: hij staat in de
+lijst, op het platform komt een map "Afbeeldingen". (2) Een bestand erin: na de ronde op het platform.
+(3) Een map binnen de hoofdmap kiezen: melding "synchroniseert al". (4) "Niet meer": de bestanden
+blijven aan beide kanten staan.

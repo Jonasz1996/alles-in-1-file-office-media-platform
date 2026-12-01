@@ -4,7 +4,8 @@
 //! ingelogd. Uitloggen wist het (en trekt het op het platform in).
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Config {
@@ -23,6 +24,19 @@ pub struct Config {
     /// Synchroniseren gepauzeerd (0.2.5, systeemvak): geen rondes tot het weer aan staat
     #[serde(default)]
     pub paused: bool,
+    /// Hooguit zoveel KB/s per richting (0.2.7); 0: geen grens
+    #[serde(default)]
+    pub limit_kbps: u64,
+    /// Meer mappen (0.2.8): elk met hun eigen map op het platform en hun eigen stand
+    #[serde(default)]
+    pub extra: Vec<Extra>,
+}
+
+/// Een extra map van deze computer en zijn map op het platform (id; leeg: nog te maken).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Extra {
+    pub folder: PathBuf,
+    pub remote_folder: Option<String>,
 }
 
 fn default_interval() -> u64 {
@@ -41,6 +55,24 @@ fn path() -> PathBuf {
 
 pub fn state_path() -> PathBuf {
     dir().join("sync-state.json")
+}
+
+/// De stand van een extra map: een eigen bestand per map (de hash van het pad).
+pub fn extra_state_path(folder: &Path) -> PathBuf {
+    dir().join(format!("sync-state-{}.json", path_key(folder)))
+}
+
+/// 16 hex-tekens uit het pad (puur, getest).
+pub fn path_key(folder: &Path) -> String {
+    let digest = Sha256::digest(folder.to_string_lossy().as_bytes());
+    digest.iter().take(8).map(|b| format!("{b:02x}")).collect()
+}
+
+/// Mag deze map erbij? Niet dezelfde als of binnen/boven een map die al synchroniseert.
+pub fn overlaps(new: &Path, existing: &[&Path]) -> bool {
+    existing
+        .iter()
+        .any(|e| new == *e || new.starts_with(e) || e.starts_with(new))
 }
 
 pub fn load() -> Config {
@@ -71,4 +103,25 @@ pub fn update(change: impl FnOnce(&mut Config)) -> anyhow::Result<Config> {
     change(&mut cfg);
     save(&cfg)?;
     Ok(cfg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sleutel_en_overlap() {
+        let a = Path::new("/home/jonas/Documenten");
+        assert_eq!(path_key(a).len(), 16);
+        assert_eq!(path_key(a), path_key(Path::new("/home/jonas/Documenten")));
+        assert_ne!(path_key(a), path_key(Path::new("/home/jonas/Foto's")));
+        let b = Path::new("/home/jonas/Foto's");
+        assert!(!overlaps(b, &[a]));
+        assert!(overlaps(a, &[a]));
+        assert!(overlaps(Path::new("/home/jonas/Documenten/Werk"), &[a]));
+        assert!(overlaps(Path::new("/home/jonas"), &[a]));
+        // Een oude instelling zonder extra mappen leest nog
+        let cfg: Config = serde_json::from_str(r#"{"server":null,"refresh_token":null,"user":null,"folder":null,"remote_folder":null,"last_run":null,"last_error":null}"#).unwrap();
+        assert!(cfg.extra.is_empty());
+    }
 }
