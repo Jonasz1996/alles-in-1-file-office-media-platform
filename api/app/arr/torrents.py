@@ -15,8 +15,9 @@ downloaden via qBittorrent, de voortgang volgen en daarna vanzelf importeren.
   Wie het vroeg, krijgt een melding.
 
 Een vastgelopen download haalt de app niet zelf weg (een mens koos hem): de pagina toont het en
-de beheerder kan hem stoppen. Laat de import iets in de staging staan, dan probeert `leftovers`
-het elk uur opnieuw, een dag lang.
+de beheerder kan hem stoppen. Lukt het klaarzetten niet (bv. de schijf vol), dan blijft de
+download staan met de reden en probeert de volgende ronde het opnieuw. Laat de import iets in
+de staging staan, dan probeert `leftovers` het elk uur opnieuw, een dag lang.
 """
 
 from __future__ import annotations
@@ -335,50 +336,74 @@ async def follow(
     }
     now = _now()
     for row in rows:
-        if row.state == "importing":
-            await _import(session, row)
-            continue
-        torrent = torrents.get(tag_of(row.id))
-        created = engine._aware(row.created_at) or now
-        if torrent is None:
-            if now - created > timedelta(minutes=10):
-                await _fail(session, row, "niet meer in qBittorrent")
-            continue
-        if torrent.progress > row.progress:
-            row.progress = torrent.progress
-            row.updated_at = now
-        if torrent.stage == "fout":
-            await q.delete([torrent.hash], files=True)
-            await _fail(session, row, "qBittorrent meldt een fout")
-            continue
-        if torrent.stage != "klaar" and torrent.progress < 1.0:
-            await session.commit()
-            continue
-        done = torrent.completion_on
-        if done and now - datetime.fromtimestamp(done, UTC) < timedelta(seconds=engine.SETTLE_S):
-            await session.commit()
-            continue
-        library = await session.get(MediaLibrary, row.library_id) if row.library_id else None
-        source = engine.local_path(settings, conf, torrent.content_path)
+        try:
+            await _follow_one(session, settings, conf, q, row, torrents.get(tag_of(row.id)), now)
+        except (qbit.QBitError, asyncio.CancelledError):
+            raise
+        except Exception:  # noqa: BLE001 - één download houdt de rest niet tegen
+            log.exception("torrents: %s volgen mislukte", row.release)
+            await session.rollback()
+
+
+async def _follow_one(
+    session: AsyncSession,
+    settings: Settings,
+    conf: arr_settings.QBitConf,
+    q: qbit.QBit,
+    row: TorrentDownload,
+    torrent: qbit.Torrent | None,
+    now: datetime,
+) -> None:
+    if row.state == "importing":
+        await _import(session, row)
+        return
+    created = engine._aware(row.created_at) or now
+    if torrent is None:
+        if now - created > timedelta(minutes=10):
+            await _fail(session, row, "niet meer in qBittorrent")
+        return
+    if torrent.progress > row.progress:
+        row.progress = torrent.progress
+        row.updated_at = now
+    if torrent.stage == "fout":
+        await q.delete([torrent.hash], files=True)
+        await _fail(session, row, "qBittorrent meldt een fout")
+        return
+    if torrent.stage != "klaar" and torrent.progress < 1.0:
+        await session.commit()
+        return
+    done = torrent.completion_on
+    if done and now - datetime.fromtimestamp(done, UTC) < timedelta(seconds=engine.SETTLE_S):
+        await session.commit()
+        return
+    library = await session.get(MediaLibrary, row.library_id) if row.library_id else None
+    source = engine.local_path(settings, conf, torrent.content_path)
+    try:
         staged = (
             await asyncio.to_thread(stage, settings, row, library, source)
             if source is not None and library is not None and source.exists()
             else None
         )
-        await q.delete([torrent.hash], files=False)
-        if source is not None:
-            await asyncio.to_thread(engine._remove_download, settings, source)
-        if staged is None:
-            reason = (
-                "de bibliotheek is weg" if library is None else "niets bruikbaars in de download"
-            )
-            await _fail(session, row, reason)
-            continue
-        row.state = "importing"
-        row.staged = str(staged)
+    except OSError as exc:
+        # Bv. de schijf vol: de download blijft staan en de volgende ronde probeert het opnieuw
+        row.reason = f"klaarzetten mislukt: {exc.strerror or exc}"[:200]
         row.updated_at = now
         await session.commit()
-        await _import(session, row)
+        log.warning("torrents: %s klaarzetten mislukt: %s", row.release, exc)
+        return
+    await q.delete([torrent.hash], files=False)
+    if source is not None:
+        await asyncio.to_thread(engine._remove_download, settings, source)
+    if staged is None:
+        reason = "de bibliotheek is weg" if library is None else "niets bruikbaars in de download"
+        await _fail(session, row, reason)
+        return
+    row.state = "importing"
+    row.reason = None
+    row.staged = str(staged)
+    row.updated_at = now
+    await session.commit()
+    await _import(session, row)
 
 
 async def leftovers(session: AsyncSession, settings: Settings) -> None:
