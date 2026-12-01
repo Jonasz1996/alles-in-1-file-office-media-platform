@@ -15,6 +15,12 @@ De regel gaat via de logger uvicorn.error.afspelen: die van uvicorn heeft een ha
 from __future__ import annotations
 
 import logging
+import time
+import uuid
+from collections import deque
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.media import profile as profiles
 from app.media.types import ClientProfile, Plan, Probe, SourceInfo, Stream
@@ -90,3 +96,65 @@ def write(
         log.info("%s", line(node_id, profile, probe, audio, plan=plan, error=error))
     except Exception:  # noqa: BLE001 - alleen diagnose
         log.debug("afspeellog mislukt", exc_info=True)
+
+
+# --- de melding van de speler (POST …/play-report) ----------------------------------------------
+
+# Alleen vaste woorden en getallen: geen vrije tekst van de client in de log (security, backlog 11)
+Code = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,40}$")]
+REPORT_RATE = 10  # per gebruiker per minuut
+REPORT_WINDOW_S = 60.0
+_reports: dict[uuid.UUID, deque[float]] = {}
+
+
+class PlayReport(BaseModel):
+    """Wat de speler meldt als afspelen mislukt of terugvalt (backlog 4). Onbekende velden: 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event: Literal["failed", "fallback"]
+    engine: Literal["file", "mse", "mms", "hls", "none"] = "none"
+    mode: Literal["direct", "remux", "transcode", "audio"] | None = None
+    error: Code | None = None
+    status: int | None = Field(default=None, ge=0, le=999)
+    media_error: int | None = Field(default=None, ge=0, le=4)
+    missing: Literal["audio", "picture"] | None = None
+    at_s: float | None = Field(default=None, ge=0, le=1e6)
+
+
+def allow_report(user_id: uuid.UUID, now: float | None = None) -> bool:
+    """Hooguit REPORT_RATE meldingen per gebruiker per minuut (de rest: 429)."""
+    t = time.monotonic() if now is None else now
+    q = _reports.setdefault(user_id, deque())
+    while q and q[0] <= t - REPORT_WINDOW_S:
+        q.popleft()
+    if len(q) >= REPORT_RATE:
+        return False
+    q.append(t)
+    if len(_reports) > 10_000:  # nooit onbegrensd groeien
+        stale = [k for k, v in _reports.items() if not v or v[-1] <= t - REPORT_WINDOW_S]
+        for key in stale:
+            _reports.pop(key, None)
+    return True
+
+
+def report_line(node_id: object, client: str, r: PlayReport) -> str:
+    parts = [
+        f"afspeelmelding node={node_id} client={client[:64]!r} {r.event}",
+        f"engine={r.engine}",
+        f"mode={r.mode or '-'}",
+        f"fout={r.error or '-'}" + (f"/{r.status}" if r.status is not None else ""),
+        f"videofout={r.media_error if r.media_error is not None else '-'}",
+    ]
+    if r.missing:
+        parts.append(f"ontbrak={r.missing}")
+    if r.at_s is not None:
+        parts.append(f"op={r.at_s:.1f}s")
+    return " ".join(parts)
+
+
+def write_report(node_id: object, client: str, r: PlayReport) -> None:
+    try:
+        log.info("%s", report_line(node_id, client, r))
+    except Exception:  # noqa: BLE001 - alleen diagnose
+        log.debug("afspeelmelding mislukt", exc_info=True)

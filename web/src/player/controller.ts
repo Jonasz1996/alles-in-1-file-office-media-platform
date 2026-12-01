@@ -8,7 +8,7 @@
 // nooit twee open blijven. Een fout tijdens het spelen (een segment, het bestand) probeert eerst
 // hetzelfde adres opnieuw, en bij 410 de stap op de positie van nu.
 
-import { getCodecs, play } from "../media/api";
+import { getCodecs, play, type PlayReport, playReport } from "../media/api";
 import type { ClientProfile, PlayOut, Quality } from "../media/types";
 import { buildProfile, type Size, withoutFile } from "./caps";
 import { type AnyEngine, createEngine, type EngineKind, engineKind } from "./engine";
@@ -60,6 +60,8 @@ export interface ControllerDeps {
   play(nodeId: string, body: ReturnType<typeof playBody>): Promise<PlayOut>;
   engine(video: HTMLVideoElement, out: PlayOut, ev: Parameters<typeof createEngine>[2]): AnyEngine;
   recovery: Omit<RecoverDeps, "attempt" | "renew" | "ahead" | "notice" | "cancelled">;
+  /** Een melding naar de server (afspeeldiagnose); zonder: niets melden */
+  report?(nodeId: string, body: PlayReport): Promise<void>;
 }
 
 const DEFAULT_DEPS: ControllerDeps = {
@@ -68,7 +70,19 @@ const DEFAULT_DEPS: ControllerDeps = {
   play,
   engine: (video, out, ev) => createEngine(video, out, ev),
   recovery: { health: () => health(), sleep, now: Date.now },
+  report: playReport,
 };
+
+/** De code van een fout (StreamError of ApiError), alleen als het een eenvoudig woord is. */
+function codeOf(e: unknown): string | null {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^[a-z0-9_]{1,40}$/.test(code) ? code : null;
+}
+
+function statusOf(e: unknown): number | null {
+  const status = (e as { status?: unknown } | null)?.status;
+  return typeof status === "number" && status >= 0 && status <= 999 ? status : null;
+}
 
 const ABORT = (): DOMException => new DOMException("afgebroken", "AbortError");
 
@@ -285,12 +299,29 @@ export class Controller {
   /** Speelt de browser het bestand of native HLS toch niet (media_decode, terwijl canPlayType
    * ja zei: Android-Chrome), en kan hij MSE of MMS, dan één keer opnieuw zonder bestand en
    * zonder native HLS: de server kiest dan remux of transcode voor MSE. */
+  /** Eén melding naar de server, nooit een fout. */
+  private report(event: PlayReport["event"], e: unknown): void {
+    const engine = this.lastKind === "mse" && this.profile?.engines?.mms ? "mms" : (this.lastKind ?? "none");
+    const at = this.position();
+    void this.deps.report?.(this.nodeId, {
+      event,
+      engine,
+      mode: this.lastPlay?.mode ?? null,
+      error: codeOf(e),
+      status: statusOf(e),
+      media_error: this.mediaError?.code ?? null,
+      missing: this.missing,
+      at_s: Number.isFinite(at) ? Math.round(at * 10) / 10 : null,
+    });
+  }
+
   private fallBack(e: unknown, from: AnyEngine): boolean {
     const profile = this.profile;
     if (this.fellBack || from.kind === "mse" || !profile) return false;
     if (!(profile.engines?.mse || profile.engines?.mms)) return false;
     if ((e as { code?: unknown } | null)?.code !== "media_decode") return false;
     this.fellBack = true;
+    this.report("fallback", e);
     this.profile = withoutFile(profile);
     this.mediaError = null;
     void this.change({});
@@ -308,6 +339,7 @@ export class Controller {
       return;
     }
     this.lastError = outcome.error;
+    this.report("failed", outcome.error);
     this.ev.failed(outcome.error, {
       unreachable: "unreachable" in outcome,
       loop: "loop" in outcome && outcome.loop === true,
