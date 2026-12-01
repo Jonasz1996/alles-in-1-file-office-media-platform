@@ -1,0 +1,121 @@
+"""Client-apps 0.2: de versie per app (label van de asset in de release `clients`) en de
+update-check van de desktop-app (GET /api/v1/apps/versions, zonder login). Plus de CORS-kop op
+/api/v1/stream/ voor de Chromecast-ontvanger."""
+
+import hashlib
+import json
+import os
+
+import httpx
+import pytest
+
+from app import client_fetch
+
+
+@pytest.mark.anyio
+async def test_versies_zonder_login_en_in_de_lijst(client, admin, settings):
+    headers, _ = admin
+    folder = settings.data_dir / "apps"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "platform-windows.exe").write_bytes(b"MZ")
+    (folder / "platform-android.apk").write_bytes(b"PK")
+    # linux heeft een versie maar geen bestand: telt niet
+    (folder / "versions.json").write_text(
+        json.dumps(
+            {
+                "platform-windows.exe": "0.2.0",
+                "platform-android.apk": "0.2.0",
+                "platform-linux.deb": "0.2.0",
+            }
+        )
+    )
+    r = await client.get("/api/v1/apps/versions")
+    assert r.status_code == 200
+    assert r.json() == {"android": "0.2.0", "windows": "0.2.0"}
+    r = await client.get("/api/v1/apps", headers=headers)
+    by_id = {a["id"]: a for a in r.json()}
+    assert by_id["windows"]["version"] == "0.2.0"
+    assert by_id["linux"]["state"] == "later"
+
+
+@pytest.mark.anyio
+async def test_versies_leeg_zonder_bestanden(client):
+    r = await client.get("/api/v1/apps/versions")
+    assert r.status_code == 200
+    assert r.json() == {}
+
+
+def test_label_wordt_versie():
+    assert client_fetch._version("0.2.0") == "0.2.0"
+    assert client_fetch._version("v0.2.1") == "0.2.1"
+    assert client_fetch._version("") is None
+    assert client_fetch._version("<script>") is None
+    assert client_fetch._version(None) is None
+    assert client_fetch._version("1" * 40) is None
+
+
+@pytest.mark.anyio
+async def test_fetch_bewaart_de_versie(settings, monkeypatch, tmp_path):
+    settings.clients_repo = "iemand/repo"
+    release = {
+        "assets": [
+            {
+                "name": "platform-windows.exe",
+                "label": "0.2.0",
+                "size": 2,
+                "updated_at": "2026-11-29T20:00:00Z",
+                "url": "https://api.github.com/asset/1",
+            }
+        ]
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/tags/clients"):
+            return httpx.Response(200, json=release)
+        return httpx.Response(200, content=b"MZ")
+
+    real = httpx.AsyncClient
+
+    def fake_client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(client_fetch.httpx, "AsyncClient", fake_client)
+    assert await client_fetch.fetch(settings) == ["platform-windows.exe"]
+    folder = client_fetch.apps_dir(settings)
+    assert client_fetch.versions(folder) == {"platform-windows.exe": "0.2.0"}
+    # Een tweede ronde zonder nieuw bestand houdt de versie
+    assert await client_fetch.fetch(settings) == []
+    assert client_fetch.versions(folder) == {"platform-windows.exe": "0.2.0"}
+
+
+@pytest.mark.anyio
+async def test_stream_mag_van_een_andere_origin(client):
+    # Ook een fout onder /api/v1/stream/ krijgt de koppen van Keuze 35 en nu ACAO *
+    r = await client.get("/api/v1/stream/onbekend.abc/master.m3u8")
+    assert r.headers["access-control-allow-origin"] == "*"
+    assert r.headers["cross-origin-resource-policy"] == "same-origin"
+    r = await client.options(
+        "/api/v1/stream/onbekend.abc/0.m4s",
+        headers={"Origin": "https://www.gstatic.com", "Access-Control-Request-Method": "GET"},
+    )
+    assert r.status_code == 204
+    assert r.headers["access-control-allow-origin"] == "*"
+    assert "Range" in r.headers["access-control-allow-headers"]
+
+
+@pytest.mark.anyio
+async def test_sha256_zonder_login_en_vernieuwd_na_wijziging(client, settings):
+    folder = settings.data_dir / "apps"
+    folder.mkdir(parents=True, exist_ok=True)
+    apk = folder / "platform-android.apk"
+    apk.write_bytes(b"PK-eerste")
+    r = await client.get("/api/v1/apps/sha256")
+    assert r.status_code == 200
+    assert r.json() == {"android": hashlib.sha256(b"PK-eerste").hexdigest()}
+    # Een nieuwe APK (andere grootte en mtime): een nieuwe som, niet die uit het geheugen
+    apk.write_bytes(b"PK-tweede-versie")
+    st = apk.stat()
+    os.utime(apk, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    r = await client.get("/api/v1/apps/sha256")
+    assert r.json() == {"android": hashlib.sha256(b"PK-tweede-versie").hexdigest()}
