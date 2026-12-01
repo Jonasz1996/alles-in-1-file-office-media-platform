@@ -6,11 +6,11 @@ from app.cluster import cluster_status
 NODES = [("node1", "10.0.0.1"), ("node2", "10.0.0.2"), ("node3", "10.0.0.3")]
 
 
-def fake_cluster(down: frozenset[str] = frozenset()):
+def fake_cluster(down: frozenset[str] = frozenset(), app: frozenset[str] = frozenset()):
     """Nep-antwoorden van etcd, Patroni, SeaweedFS en Traefik; `down` = onbereikbare IP's."""
 
     def handler(request: httpx.Request) -> httpx.Response:
-        ip, port, path = request.url.host, request.url.port, request.url.path
+        ip, port, path = request.url.host, request.url.port or 80, request.url.path
         if ip in down:
             raise httpx.ConnectError("onbereikbaar", request=request)
         primary = "10.0.0.2" if "10.0.0.1" in down else "10.0.0.1"
@@ -49,6 +49,8 @@ def fake_cluster(down: frozenset[str] = frozenset()):
                 return httpx.Response(200, text="OK")
             case 8000, "/health":
                 return httpx.Response(200, json={"status": "ok"})
+            case 80, "/health" if ip in app:
+                return httpx.Response(200, json={"status": "ok"})
         return httpx.Response(404)
 
     return handler
@@ -80,3 +82,25 @@ async def test_geen_meerderheid():
     s = await status(frozenset({"10.0.0.1", "10.0.0.2"}))
     assert s.status == "down"
     assert any("meerderheid" in m for m in s.messages)
+
+
+async def status_cf(app: frozenset[str]):
+    """Zoals ClusterForge: geen rand, de app op poort 80 en op één node tegelijk."""
+    async with httpx.AsyncClient(transport=httpx.MockTransport(fake_cluster(app=app))) as c:
+        return await cluster_status(c, NODES, edge_port=0, api_port=80, app_one_node=True)
+
+
+@pytest.mark.anyio
+async def test_clusterforge_geen_rand_en_app_op_een_node():
+    s = await status_cf(frozenset({"10.0.0.2"}))
+    assert all("traefik" not in n.checks for n in s.nodes)
+    assert [n.checks["api"] for n in s.nodes] == [False, True, False]
+    # Alleen de volle disk van node3; de nodes zonder app zijn niet onbereikbaar
+    assert s.messages == ["node3: datadisk meer dan 80 % vol."]
+
+
+@pytest.mark.anyio
+async def test_clusterforge_app_nergens():
+    s = await status_cf(frozenset())
+    assert "app_down" in [n.code for n in s.notices]
+    assert not any("onbereikbaar" in m for m in s.messages)
