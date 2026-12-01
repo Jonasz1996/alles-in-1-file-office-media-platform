@@ -23,7 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
-from app import access, albums_rule, errors, events
+from app import access, albums_rule, errors, events, securitylog
 from app.db import Session
 from app.models import Group, GroupMember, Node, Share, User
 from app.people.types import RuleItemsPrivate
@@ -347,6 +347,14 @@ async def create_link(
     [out] = await shares_out(session, [share])
     if node.kind == "album":
         out.rule_items_private = await albums_rule.private_count(session, node.id)
+    await securitylog.record(
+        session,
+        "link_created",
+        user_id=user.id,
+        detail=f"{body.permission}: {node.name}"
+        + (" (wachtwoord)" if password_hash else "")
+        + (f" tot {expires_at.date()}" if expires_at else ""),
+    )
     return out
 
 
@@ -426,8 +434,11 @@ async def delete_share(share_id: uuid.UUID, user: CurrentUser, session: Session)
     share = await own_share(session, user, share_id)
     receivers = await grantees(session, share)
     node_id, owner_id = share.node_id, share.owner_id
+    was_link = share.token is not None
     await session.delete(share)
     await session.commit()
+    if was_link:
+        await securitylog.record(session, "link_removed", user_id=owner_id, detail=str(node_id))
     announce(receivers, "share.deleted", share_id, node_id)
     await uploads.release(session, owner_id, receivers)
 

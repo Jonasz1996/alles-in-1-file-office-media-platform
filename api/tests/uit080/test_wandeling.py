@@ -65,6 +65,8 @@ NIEUW = {
     "arr_whisper": 0,
     # De teller van foute wachtwoorden per account (0026)
     "login_guard": 0,
+    # Het beveiligingslog (0027): de wandeling maakt de accounts en meldt zich aan
+    "security_event": 4,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -79,6 +81,8 @@ FASE11 = (
     "/api/v1/upscaler",
     # Whisper-ondertitels (0025): de ondertitelaar
     "/api/v1/whisper",
+    # Het beveiligingslog (0027)
+    "/api/v1/admin/security/events",
     "/api/v1/admin/media/stats",
     "/api/v1/admin/media/profiles",
     "/api/v1/media/sub-offset/",
