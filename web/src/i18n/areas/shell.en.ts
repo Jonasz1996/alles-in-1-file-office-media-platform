@@ -42,6 +42,7 @@ const en: Translation<typeof nl> = {
     theme: "Theme",
     language: "Language",
     shortcuts: "Keyboard shortcuts",
+    tour: "Tour",
     logout: "Log out",
   },
   theme: {

@@ -45,6 +45,7 @@ export default {
     theme: "Thema",
     language: "Taal",
     shortcuts: "Sneltoetsen",
+    tour: "Rondleiding",
     logout: "Uitloggen",
   },
   theme: {
