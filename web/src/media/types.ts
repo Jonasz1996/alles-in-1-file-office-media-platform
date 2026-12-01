@@ -529,6 +529,14 @@ export interface PlayUrls {
 }
 
 /** POST …/play → 200 */
+/** De bron zoals de server hem kent (afspeeldiagnose). */
+export interface SourceInfo {
+  container?: string | null;
+  video?: string | null;
+  audio?: string | null;
+  audio_channels?: number | null;
+}
+
 export interface PlayOut {
   /** <node_name>.<24 willekeurige bytes>: een sleutel in het pad. Nooit in localStorage of een log */
   sid: string;
@@ -553,6 +561,8 @@ export interface PlayOut {
   quality: { current: Quality; options: Quality[] };
   /** Mode audio (Keuze 38) */
   gapless?: Gapless | null;
+  /** De bron voor de i-knop (afspeeldiagnose) */
+  source?: SourceInfo | null;
   /** De servertijd van de start; gaat mee met elke PUT van de voortgang (Keuze 36) */
   started_at: string;
   expires_at: string;
