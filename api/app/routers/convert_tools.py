@@ -231,3 +231,61 @@ async def convert_image(
     except BaseException:
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
         raise
+
+
+@router.post("/info")
+async def image_info(
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile | None, File()] = None,
+    id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - zo heet het veld
+) -> dict:
+    """Foto-informatie: formaat, maat en EXIF (ook GPS, met de plek in graden) van één
+    afbeelding, zonder de pixels te decoderen. Het lezen gebeurt in een eigen proces, zoals bij
+    omzetten; niets wordt bewaard."""
+    if (file is None) == (id is None):
+        raise _fail("invalid_input")
+    source: Path | None = None
+    if id is not None:
+        node = (await get_access(session, user, id, "read")).node
+        if node.kind != "file" or not node.blob_id:
+            raise errors.fail(422, "not_a_file", "Alleen bestanden")
+        blob = await session.get(Blob, node.blob_id)
+        if blob is None:
+            raise errors.fail(404, "not_found", "Niet gevonden")
+        source = blobs.path(blob.sha256)
+    await session.commit()
+
+    await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
+    try:
+        if source is None:
+            assert file is not None
+            source = work / "in"
+            total = 0
+            async with await anyio.open_file(source, "wb") as out:
+                while chunk := await file.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
+                    await out.write(chunk)
+        async with SLOTS.hold(user.id, "info"):
+            try:
+                answer = await run_worker(
+                    {
+                        "op": "info",
+                        "source": str(source),
+                        "max_pixels": settings.preview_max_pixels,
+                        "memory_mb": 512,
+                    },
+                    "app.convert.work",
+                )
+            except WorkerCrash:
+                raise _fail("convert_unreadable") from None
+        if "error" in answer:
+            raise _fail(answer["error"])
+        return answer
+    finally:
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)

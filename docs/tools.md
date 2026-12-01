@@ -247,3 +247,13 @@ Tool **Markdown naar HTML** (`/tools/markdown`): de HTML komt uit een eigen klei
 afbeeldingen, lijnen en tabellen; alle tekst ge-escaped, links alleen http(s), mailto of
 relatief), om te kopiëren of als .html te downloaden. Het voorbeeld tekent de viewer van
 Bestanden (`viewer/markdown.ts`, React-elementen): nergens innerHTML.
+
+## Foto-informatie (backlog-tools punt 27)
+
+Tool **Foto-informatie** (`/tools/image-info`): `POST /api/v1/tools/convert/info` (upload of
+`id` uit Bestanden) leest met Pillow in de werker het formaat, de afmetingen, de kleurmodus,
+het aantal frames, of er een kleurprofiel is, de EXIF-velden (camera, lens, datum, belichting)
+en de GPS-plek. De werker draait met 512 MB en telt als zware tool (`SLOTS`, soort `info`).
+De browser kan HEIC niet lezen, daarom gebeurt het op de server. De plek staat als breedte en
+lengte (te kopiëren); met **Locatie eruit** bij Afbeeldingen omzetten haal je ze
+weg.
