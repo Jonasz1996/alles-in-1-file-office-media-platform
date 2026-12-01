@@ -1,7 +1,8 @@
 // Een editor in de browser als plugin: de web-build in een iframe op dezelfde origin
 // (/editors/<kind>/). Met de bridge (WordCraft, GridCraft, DeckCraft, PdfCraft) via ?host=parent:
-// openen uit Bestanden (?ids=<id>, rechtsklik via tools/editors.ts) en opslaan in Bestanden. Los (PhotoCraft,
-// DesignCraft, EffectCraft, LightCraft): los, openen met de bestandskiezer, opslaan = downloaden.
+// openen uit Bestanden (?ids=<id>, rechtsklik via tools/editors.ts) en opslaan in Bestanden. Zonder bridge
+// (PhotoCraft, DesignCraft, EffectCraft, LightCraft, …): de pagina kijkt mee in hun venster
+// (hostless.ts) en vraagt bij openen en opslaan telkens: je pc of Bestanden.
 import { EditorHint } from "../EditorHint";
 import { type ComponentType, type JSX, useEffect, useRef, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
@@ -11,6 +12,7 @@ import { toast } from "../../ui/toast";
 import { MAX_OPEN_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
 import { CraftTarget, parseCraft } from "./bridge";
+import { useHostless } from "./Hostless";
 
 interface EditorApp {
   /** De plugin-id, ook de tool-id (/tools/<id>) */
@@ -51,6 +53,7 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
   const [dirty, setDirty] = useState(false);
   const [file, setFile] = useState<FileNode | null>(null);
   const name = t(`tools.items.${app.id}.name` as MessageKey);
+  const hostless = useHostless(frame, !app.bridge);
 
   // Staat de plugin aan en is hij geïnstalleerd?
   useEffect(() => {
@@ -144,6 +147,7 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
         className="tools-video-frame"
         src={app.bridge ? `${base}?host=parent` : base}
         title={name}
+        onLoad={hostless.attach}
         allow="fullscreen; clipboard-read; clipboard-write"
         allowFullScreen
       />
@@ -153,6 +157,7 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
           {t("tools.video.licenses")}
         </a>
       </p>
+      {hostless.dialogs}
     </div>
   );
 }

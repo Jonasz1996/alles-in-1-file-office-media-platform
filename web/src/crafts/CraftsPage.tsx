@@ -75,6 +75,16 @@ function useAdminStates(): {
   return { states, reload };
 }
 
+/** De editors per soort (UX 1-12); een nieuwe editor zonder soort komt bij "Overig" (misc). */
+const GROUPS: [string, string[]][] = [
+  ["document", ["doc-edit", "sheet-edit", "slides-edit", "pdf-edit", "layout-edit"]],
+  ["image", ["photo-edit", "raw-edit", "vector-edit", "ui-design"]],
+  ["video", ["video-edit", "effects-edit", "audio-edit"]],
+  ["3d", ["cad-edit", "material-edit", "texture-paint"]],
+  ["misc", []],
+];
+const GROUP_OF = new Map(GROUPS.flatMap(([g, ids]) => ids.map((id) => [id, g] as const)));
+
 function Card({ d, s, on, onInstall }: { d: ToolDef; s?: CraftState; on: boolean; onInstall?: () => void }): JSX.Element {
   const installing = s?.state === "installing";
   return (
@@ -174,33 +184,41 @@ function Overview(): JSX.Element {
         {t("tools.crafts.title")}
       </PageTitle>
       <p className="tools-intro muted">{t(admin ? "tools.crafts.introAdmin" : "tools.crafts.intro")}</p>
-      {admin && plugins?.has("tpb") && (
-        <ul className="tools-grid">
-          <li className="tools-card-item">
-            <Link to="/media/torrents" className="tools-card">
-              <Icon name="download" size={20} />
-              <span className="tools-card-text">
-                <span className="tools-card-name">{t("tools.crafts.torrents")}</span>
-                <span className="tools-card-desc muted">{t("tools.crafts.torrentsDesc")}</span>
-              </span>
-            </Link>
-          </li>
-        </ul>
-      )}
       {shown.length === 0 ? (
         <p>{t("tools.crafts.none")}</p>
       ) : (
-        <ul className="tools-grid">
-          {shown.map((d) => (
-            <Card
-              key={d.id}
-              d={d}
-              s={by.get(d.plugin as string)}
-              on={on(d)}
-              onInstall={admin ? () => void install(d.plugin as string) : undefined}
-            />
-          ))}
-        </ul>
+        GROUPS.map(([g]) => {
+          const list = shown.filter((d) => (GROUP_OF.get(d.id) ?? "misc") === g);
+          const torrents = g === "video" && admin && plugins?.has("tpb");
+          if (list.length === 0 && !torrents) return null;
+          return (
+            <section key={g} className="tools-section" aria-labelledby={`studio-${g}`}>
+              <h2 id={`studio-${g}`}>{t(`tools.crafts.groups.${g}` as MessageKey)}</h2>
+              <ul className="tools-grid">
+                {list.map((d) => (
+                  <Card
+                    key={d.id}
+                    d={d}
+                    s={by.get(d.plugin as string)}
+                    on={on(d)}
+                    onInstall={admin ? () => void install(d.plugin as string) : undefined}
+                  />
+                ))}
+                {torrents && (
+                  <li className="tools-card-item">
+                    <Link to="/media/torrents" className="tools-card">
+                      <Icon name="download" size={20} />
+                      <span className="tools-card-text">
+                        <span className="tools-card-name">{t("tools.crafts.torrents")}</span>
+                        <span className="tools-card-desc">{t("tools.crafts.torrentsDesc")}</span>
+                      </span>
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            </section>
+          );
+        })
       )}
     </main>
   );

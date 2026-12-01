@@ -35,7 +35,10 @@ export default {
     comments: "Nieuwe opmerkingen",
     noComments: "Geen nieuwe opmerkingen.",
     toActivity: "Naar Activiteit",
-    first: "Open Vandaag als eerste pagina na het inloggen (in deze browser)",
+    addEvent: "Afspraak toevoegen",
+    addTask: "Taak toevoegen",
+    toFiles: "Naar Bestanden",
+    firstWhere: "Vandaag als eerste pagina openen? Dat stel je in bij Account → Taal en weergave.",
   },
   // BACKLOG punt 32: de pagina /activiteit (ook per map: ?map=<id>)
   activity: {

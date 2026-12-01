@@ -90,11 +90,15 @@ a.media-card:hover .media-card-title {
   transform-origin: left center;
 }
 
+/* Twee regels voor een lange titel (serie + aflevering), daarna pas "…" (UX 1-12) */
 .media-card-title {
+  display: -webkit-box;
   font-weight: 600;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .media-card-sub {
@@ -137,6 +141,7 @@ a.media-card:hover .media-card-title {
   list-style: none;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  scrollbar-width: thin;
 }
 
 .media-libraries {
@@ -461,4 +466,25 @@ a.media-card:hover .media-card-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* De kop van een rij met pijltjes (rows/RowHead.tsx, UX 1-12); de schuifbalk zelf weg */
+.media-row-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.media-row-arrows {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.media-row {
+  scrollbar-width: none;
+}
+
+.media-row::-webkit-scrollbar {
+  display: none;
 }

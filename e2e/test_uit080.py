@@ -630,6 +630,41 @@ TORRENTBAR = "GET /api/v#/arr/torrents/downloads"
 INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
 
 
+# 1-12 (Jonas): Agenda als tab in het hoofdmenu (na Vandaag, pas als de plugins geladen zijn,
+# zoals Inzichten) en Dubbel als knop "Dubbele bestanden" bovenaan Bestanden in plaats van in het
+# hoofdmenu. Beide uit de boom van nu; Dubbel komt niet meer in het menu (met_081)
+AGENDA = ['    - link "Agenda":', "      - /url: /agenda"]
+DUBBEL_KNOP = 'link "Dubbele bestanden":'
+
+
+THEMA_UITLEG = "    - paragraph: Het thema geldt op dit apparaat; de taal ook bij je account."
+START_VANDAAG = [
+    '    - checkbox "Open Vandaag als eerste pagina na het inloggen (in deze browser)"',
+    "    - text: Open Vandaag als eerste pagina na het inloggen (in deze browser)",
+]
+
+
+def zonder_nieuw(boom: list[str], key: str) -> list[str]:
+    """Zonder de link Agenda in het menu, en op Bestanden (/) zonder de knop Dubbele bestanden
+    (op /fotos stond die link al in 0.8.0)."""
+    uit: list[str] = []
+    i = 0
+    while i < len(boom):
+        if boom[i : i + 2] == AGENDA:
+            i += 2
+            continue
+        knop = tuple(r.strip() for r in boom[i : i + 2]) in (
+            (f"- {DUBBEL_KNOP}", "- /url: /dubbel"),
+            ('- link "Prullenbak":', "- /url: /prullenbak"),
+        )
+        if key.endswith(" /") and knop:
+            i += 2
+            continue
+        uit.append(boom[i])
+        i += 1
+    return uit
+
+
 def zonder_inzichten(boom: list[str]) -> list[str]:
     uit: list[str] = []
     i = 0
@@ -749,19 +784,24 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     plekken = [i for i in range(len(boom) - 1) if boom[i : i + 2] == PRULLENBAK]
     assert len(plekken) == (1 if key in MENU_082 else 0), (key, plekken)
     if key in MENU_082:
-        i = plekken[0] + 2
-        boom = boom[:i] + DUBBEL + boom[i:]
-        j = i + len(DUBBEL)
+        # Dubbel stond hier tot 1-12, en Prullenbak zelf ook: nu knoppen in Bestanden
+        # (zonder_nieuw hieronder)
+        assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
+        j = plekken[0]
+        boom = boom[:j] + boom[j + 2 :]
         if boom[j : j + 2] == BEHEER_LINK:
             j += 2
         boom = boom[:j] + APPS_LINK + boom[j:]
         # Het eerste "Gedeeld met mij" is dat van het menu (op /gedeeld staat er nog een in de tabs)
-        assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
         i = boom.index(GEDEELD)
         boom = boom[:i] + SPORT + boom[i:]
     if HOOFDMENU in boom:
         i = boom.index(GEDEELD, boom.index(HOOFDMENU))
         boom = boom[:i] + TOOLS + (CRAFTS if key in MENU_082 else []) + boom[i:]
+    # 1-12: "Vandaag als eerste pagina" staat bij Account → Taal en weergave (was op Vandaag)
+    if key in MENU_082 and key.endswith(" /account"):
+        i = boom.index(THEMA_UITLEG) + 1
+        boom = boom[:i] + START_VANDAAG + boom[i:]
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
@@ -803,8 +843,9 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
         for key, pagina in verwacht.items():
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
-    for pagina in nu.values():
-        pagina["boom"] = zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"])))
+    for key, pagina in nu.items():
+        boom = zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"])))
+        pagina["boom"] = zonder_nieuw(boom, key)
         pagina["api"] = [
             r
             for r in pagina["api"]

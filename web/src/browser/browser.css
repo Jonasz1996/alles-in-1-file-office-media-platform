@@ -126,7 +126,8 @@
 }
 
 .file-head {
-  color: var(--muted);
+  color: var(--fg);
+  font-weight: 600;
   font-size: var(--text-s);
   border-bottom-color: var(--line-strong);
 }
@@ -249,7 +250,8 @@
 
 .file-row .cell-size,
 .file-row .cell-date {
-  color: var(--muted);
+  /* Leesbaarder dan --muted (UX 1-12), nog wel rustiger dan de naam */
+  color: color-mix(in srgb, var(--fg) 80%, var(--bg));
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
 }
@@ -261,6 +263,11 @@
 
 .file-row .cell-size {
   text-align: right;
+}
+
+/* Een map heeft geen grootte: een streepje in plaats van niets (alleen te zien, niet voorgelezen) */
+.file-body .cell-size:empty::after {
+  content: "—" / "";
 }
 
 /* Grootte en datum passen altijd in hun kolom: geen eigen clip per cel (minder werk per rij bij
