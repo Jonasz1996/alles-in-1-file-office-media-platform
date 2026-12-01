@@ -85,6 +85,8 @@ export function tabKeys(): readonly { combo: string; tab: TabInfo }[] {
 export const SEARCH_TAB_AREAS: readonly Area[] = ["photos_faces", "beeld"];
 
 const MediaTab = lazy(() => import("./admin/MediaTab"));
+// NAS-sync (alleen op /beheer/opslag; eigen chunk)
+const NasBlock = lazy(() => import("./admin/NasBlock"));
 const DownloadsTab = lazy(() => import("./admin/DownloadsTab"));
 const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AREAS);
 
@@ -127,7 +129,14 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
       <div className="admin-panel">
         {current.id === "overview" && <Overview />}
         {current.id === "users" && <Users currentUser={user} />}
-        {current.id === "storage" && <Storage />}
+        {current.id === "storage" && (
+          <>
+            <Storage />
+            <Suspense fallback={null}>
+              <NasBlock />
+            </Suspense>
+          </>
+        )}
         {current.id === "jobs" && <Jobs />}
         {current.id === "groups" && <BeheerGroups />}
         {current.id === "security" && <SecurityTab />}

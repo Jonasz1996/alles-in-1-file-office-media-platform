@@ -1,0 +1,12 @@
+# NAS-sync in twee richtingen (api/app/nassync.py, docs/runbooks/nas-sync.md): de share van de NAS
+# in de app, op /nas. install.sh neemt dit bestand alleen mee als NAS_DIR in /opt/platform/.env
+# naar een bestaande map wijst (bijv. NAS_DIR=/mnt/nas/platform, een NFS-mount op de host of in
+# de LXC). De bestanden daarin moeten van uid 10001 zijn (mapall in de NFS-export van TrueNAS).
+# Zonder NAS_DIR verandert er niets: de sync bestaat dan niet.
+
+services:
+  platform:
+    environment:
+      PLATFORM_NAS_DIR: /nas
+    volumes:
+      - ${NAS_DIR:?NAS_DIR}:/nas

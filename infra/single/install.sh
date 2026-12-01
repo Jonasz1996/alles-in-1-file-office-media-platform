@@ -1113,6 +1113,12 @@ compose_files() {
   fi
   if [ "${5:-0}" = 1 ]; then compose+=(-f "$dir/compose.arr.yaml"); fi
   if [ "${6:-0}" = 1 ]; then compose+=(-f "$dir/compose.youtube.yaml"); fi
+  # NAS-sync: alleen als NAS_DIR in .env naar een bestaande map wijst (compose.nas.yaml)
+  local nas
+  nas=$(sed -n 's/^NAS_DIR=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)
+  if [ -n "$nas" ] && [ -d "$nas" ] && [ -f "$dir/compose.nas.yaml" ]; then
+    compose+=(-f "$dir/compose.nas.yaml")
+  fi
 }
 
 # Na de app (en vóór office): de worker in zijn container, en daarna de staat van media. Lukt

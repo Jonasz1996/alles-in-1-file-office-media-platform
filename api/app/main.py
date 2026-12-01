@@ -54,6 +54,7 @@ from app.routers import (
     admin_iptv,
     admin_links,
     admin_media,
+    admin_nas,
     admin_office,
     admin_search,
     admin_securitylog,
@@ -635,6 +636,12 @@ async def lifespan(app: FastAPI):
         from app import blobsplit
 
         split_task = asyncio.create_task(blobsplit.loop(settings), name="blobsplit")
+    # NAS-sync in twee richtingen (app/nassync.py); alleen met PLATFORM_NAS_DIR
+    nas_task = None
+    if settings.nas_dir is not None:
+        from app import nassync
+
+        nas_task = asyncio.create_task(nassync.loop(settings), name="nas-sync")
     log.info("Platform %s gestart (%s), data in %s", __version__, settings.mode, settings.data_dir)
     with _streams_end_on_signal(app):
         yield
@@ -655,6 +662,8 @@ async def lifespan(app: FastAPI):
         arr_task.cancel()
     if clients_task is not None:
         clients_task.cancel()
+    if nas_task is not None:
+        nas_task.cancel()
     if youtube_task is not None:
         youtube_task.cancel()
     if split_task is not None:
@@ -745,6 +754,7 @@ app.include_router(admin_securitylog.router)
 app.include_router(admin_links.router)
 app.include_router(admin_agenda.router)
 app.include_router(admin_background.router)
+app.include_router(admin_nas.router)
 app.include_router(arr_whisper.router)
 app.include_router(arr_whisper.admin_router)
 app.include_router(arr_whisper.worker_router)

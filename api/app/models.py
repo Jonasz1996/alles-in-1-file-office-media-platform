@@ -1987,3 +1987,42 @@ class TorrentDownload(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NasUser(Base):
+    """NAS-sync in twee richtingen (app/nassync.py): per gebruiker of zijn bestanden met een map
+    op de NAS gesynct worden, en hoe de laatste ronde ging. held: waarom de sync stilstaat tot
+    een beheerder bevestigt (te veel verwijderingen, de map op de NAS is weg); confirm: de
+    volgende ronde mag dat toch doorvoeren (één keer)."""
+
+    __tablename__ = "nas_user"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    folder: Mapped[str] = mapped_column(String(255))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    held: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confirm: Mapped[bool] = mapped_column(Boolean, default=False)
+    stats: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class NasEntry(Base):
+    """Wat er na de vorige ronde aan beide kanten hetzelfde was, per pad (zoals op de NAS, met
+    / ertussen): de basis om te zien wie wat veranderde. Een bestand: sha256 en grootte van de
+    inhoud, mtime_ns op de NAS. node_id zonder foreign key: de node kan intussen weg zijn."""
+
+    __tablename__ = "nas_entry"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    path: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(4))  # file of dir
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    mtime_ns: Mapped[int] = mapped_column(BigInteger, default=0)
+    node_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)

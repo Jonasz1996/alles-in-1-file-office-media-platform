@@ -83,6 +83,9 @@ NIEUW = {
     "comment": 0,
     # Agenda's delen (0035): de wandeling deelt er geen
     "dav_share": 0,
+    # NAS-sync (0039): de wandeling zet niemand aan
+    "nas_user": 0,
+    "nas_entry": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -96,6 +99,7 @@ FASE11 = (
     "/api/v1/media/subtitles",
     "/api/v1/upscaler",
     "/api/v1/upscale",
+    "/api/v1/admin/nas",
     # Whisper-ondertitels (0025): de ondertitelaar
     "/api/v1/whisper",
     # Het beveiligingslog (0027)
