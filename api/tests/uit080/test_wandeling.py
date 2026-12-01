@@ -270,7 +270,9 @@ def test_elke_route_en_de_stand_zoals_in_080(tmp_path):
     # /admin/oidc (inloggen via Authentik) met een lege body: de rij auth_oidc
     assert [k for k in stand["setting"] if k not in ("arr_settings", "auth_oidc")] == oud["setting"]
     assert oud["setting"] == ["https", "security"]
-    assert stand["bestanden"] == oud["bestanden"]
+    # apps/status.json: de wandeling roept POST /api/v1/apps/refresh aan (client-apps); die
+    # bewaart de uitkomst van het ophalen bij GitHub (hier mislukt) voor /apps
+    assert [b for b in stand["bestanden"] if b != "apps/status.json"] == oud["bestanden"]
     rijen = {t: n for t, n in stand["rijen"].items() if t in oud["rijen"]}
     rijen["setting"] -= "arr_settings" in stand["setting"]
     rijen["setting"] -= "auth_oidc" in stand["setting"]
