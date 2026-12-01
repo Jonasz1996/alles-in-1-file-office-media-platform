@@ -52,6 +52,7 @@ import CleanupBlock from "./CleanupBlock";
 import IptvBlock from "./IptvBlock";
 import KidsLockBlock from "./KidsLockBlock";
 import { CopiesNote, CopiesSelect, copiesSaved, setLibraryCopies } from "./LibraryCopies";
+import PlayLogBlock from "./PlayLogBlock";
 import StatsBlock from "./StatsBlock";
 import SubsBlock from "./SubsBlock";
 import UpscaleBlock from "./UpscaleBlock";
@@ -263,6 +264,7 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
       <WhisperBlock />
       <KidsLockBlock />
       <StatsBlock />
+      <PlayLogBlock />
       <CleanupBlock />
       <IptvBlock />
       <Import imported={imported} reload={reload} />

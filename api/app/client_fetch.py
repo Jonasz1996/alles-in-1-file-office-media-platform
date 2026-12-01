@@ -6,7 +6,9 @@ downloadpagina /apps ze van de eigen server geeft (ook zonder internet bij wie d
 
 Bij de start en daarna elke 6 uur; een beheerder kan ook meteen laten ophalen
 (POST /api/v1/apps/refresh). Een bestand wordt alleen opnieuw gehaald als het op GitHub nieuwer
-is (updated_at van de asset, bewaard in apps/manifest.json). Alleen in productie: tests en de
+is (updated_at van de asset, bewaard in apps/manifest.json). Het label van de asset is de versie
+van de app (de workflows zetten het); die gaat naar apps/versions.json, voor /apps en de
+update-check van de desktop-app. Alleen in productie: tests en de
 ontwikkelomgeving gaan niet naar het internet.
 """
 
@@ -16,6 +18,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from pathlib import Path
 
 import httpx
@@ -40,12 +43,38 @@ def apps_dir(settings: Settings) -> Path:
     return settings.data_dir / "apps"
 
 
-def _manifest(folder: Path) -> dict[str, str]:
+def _manifest(folder: Path, name: str = "manifest.json") -> dict[str, str]:
     try:
-        data = json.loads((folder / "manifest.json").read_text("utf-8"))
+        data = json.loads((folder / name).read_text("utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def _write_json(path: Path, data: dict) -> None:
+    """Eerst een tijdelijk bestand, dan vervangen: in het cluster staat de map op de gedeelde
+    mount, en een failover midden in het schrijven mag geen half bestand achterlaten."""
+    tmp = path.with_name(f".{path.name}.part")
+    tmp.write_text(json.dumps(data), "utf-8")
+    os.replace(tmp, path)
+
+
+def versions(folder: Path) -> dict[str, str]:
+    """De versie per bestand (uit het label van de asset), voor zover bekend."""
+    return {k: v for k, v in _manifest(folder, "versions.json").items() if isinstance(v, str)}
+
+
+_VERSION_CHARS = set("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-+")
+
+
+def _version(label: object) -> str | None:
+    """Een versie als "0.2.0" uit het label; iets anders telt niet."""
+    if not isinstance(label, str):
+        return None
+    label = label.strip().removeprefix("v")
+    if not label or len(label) > 32 or not set(label) <= _VERSION_CHARS:
+        return None
+    return label
 
 
 async def fetch(settings: Settings) -> list[str]:
@@ -56,6 +85,7 @@ async def fetch(settings: Settings) -> list[str]:
     folder = apps_dir(settings)
     folder.mkdir(parents=True, exist_ok=True)
     seen = _manifest(folder)
+    known = versions(folder)
     got: list[str] = []
     async with httpx.AsyncClient(
         timeout=httpx.Timeout(30, read=300), follow_redirects=True
@@ -72,6 +102,8 @@ async def fetch(settings: Settings) -> list[str]:
             if name not in NAMES or int(asset.get("size") or 0) > MAX_BYTES:
                 continue
             stamp = str(asset.get("updated_at") or "")
+            if (version := _version(asset.get("label"))) is not None:
+                known[name] = version
             target = folder / name
             if seen.get(name) == stamp and target.is_file():
                 continue
@@ -90,18 +122,43 @@ async def fetch(settings: Settings) -> list[str]:
             os.replace(tmp, target)
             seen[name] = stamp
             got.append(name)
-    (folder / "manifest.json").write_text(json.dumps(seen), "utf-8")
+            # Na elk bestand bewaren: valt de ronde daarna weg (failover, netwerk), dan hoeft
+            # de volgende ronde (op deze of een andere node) dit bestand niet opnieuw te halen
+            _write_json(folder / "manifest.json", seen)
+            _write_json(folder / "versions.json", known)
+    _write_json(folder / "manifest.json", seen)
+    _write_json(folder / "versions.json", known)
     if got:
         log.info("client-apps opgehaald: %s", ", ".join(got))
     return got
+
+
+def record(settings: Settings, error: str | None) -> None:
+    """De laatste ronde (tijd en fout) in status.json, voor /apps bij een beheerder. Op de gedeelde
+    map: na een failover ziet de andere node hem ook."""
+    folder = apps_dir(settings)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        _write_json(folder / "status.json", {"at": at, "error": (error or "")[:300] or None})
+    except OSError as exc:
+        log.warning("status van client-apps niet bewaard: %s", exc)
+
+
+def status(settings: Settings) -> dict:
+    """{"at", "error"} van de laatste ronde, of leeg als er nog geen was."""
+    data = _manifest(apps_dir(settings), "status.json")
+    return {"at": data.get("at"), "error": data.get("error")}
 
 
 async def loop(settings: Settings) -> None:
     while True:
         try:
             await fetch(settings)
+            record(settings, None)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - de volgende ronde opnieuw
             log.warning("client-apps ophalen mislukte: %s", exc)
+            record(settings, str(exc))
         await asyncio.sleep(ROUND_S)

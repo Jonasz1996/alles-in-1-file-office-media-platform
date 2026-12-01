@@ -37,6 +37,9 @@ const en: Translation<typeof nl> = {
     refresh: "Fetch latest apps",
     refreshHint: "The platform also fetches the apps GitHub builds by itself, every 6 hours.",
     refreshed: "The latest apps are on the platform.",
+    lastRound: "Last fetch round: {date}.",
+    lastError: "It failed: {error}",
+    fetched: "· on the platform since {date}",
     later: "Coming later.",
     webos: {
       name: "LG webOS TV",

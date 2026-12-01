@@ -74,6 +74,19 @@ export default {
   actions: {
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Importeren in Sport",
+    // Tools: de PDF-tools met de gekozen bestanden
+    pdfTools: "PDF-tools…",
+    translate: "Vertalen…",
+    convertImages: "Omzetten…",
+    ocrImage: "Tekst herkennen…",
+    imageInfo: "Foto-informatie…",
+    collage: "Collage…",
+    favicon: "Favicon-pakket…",
+    convertDocs: "Documenten omzetten…",
+    extract: "Uitpakken",
+    pack: "Inpakken als zip",
+    extracted: "Uitgepakt in de map {name}",
+    packed: "Ingepakt als {name}",
     open: "Openen",
     download: "Downloaden",
     downloadZip: "Downloaden als zip",

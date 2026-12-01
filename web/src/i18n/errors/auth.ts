@@ -21,6 +21,9 @@ export default {
     en: "Your session was just renewed in another tab; please try again",
   },
   session_not_found: { en: "Session not found" },
+  sso_unreachable: {
+    en: "The login provider cannot be reached or the issuer is wrong",
+  },
   setup_done: { en: "There already is an administrator" },
   totp_already_on: { en: "Two-factor authentication is already on" },
   totp_off: { en: "Two-factor authentication is not on" },

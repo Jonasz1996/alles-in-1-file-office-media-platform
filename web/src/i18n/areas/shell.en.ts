@@ -18,6 +18,8 @@ const en: Translation<typeof nl> = {
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",
+    // Tools (IT-Tools-achtig), ook voor een gast
+    tools: "Tools",
   },
   search: {
     region: "Search everything",
