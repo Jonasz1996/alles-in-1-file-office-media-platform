@@ -45,6 +45,7 @@ class Runtime:
     def __init__(self, app: FastAPI, settings: Settings) -> None:
         self.app = app
         self.settings = settings
+        plugins.force = settings.plugins_force
         self.routes: dict[str, list[BaseRoute]] = {}
         self.tasks: dict[str, list[asyncio.Task]] = {}
         # Plugin-id → de laatste fout bij koppelen of in een taak (voor /beheer)

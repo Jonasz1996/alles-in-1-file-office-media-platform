@@ -15,7 +15,7 @@ overgang staat alles wat er nu is standaard geïnstalleerd en aan.
 | 4 | Zware dingen buiten het basisimage | editors als download naar `data_dir/plugins/`; GPU-werk blijft in de aparte workers (upscaler, ondertitelaar) |
 | 5 | Niet in het kritieke pad | geen plugin-check op bladeren/afspelen/zoeken; achtergrondwerk via de taakwachtrij met haar limieten (GPU-venster :20-:35) |
 | 6 | Manifest, aan/uit zonder herstart | `catalog.Plugin`: versie, rechten, afhankelijkheden, migraties, routers, taken |
-| 7 | Perf-budget in CI | eigen PR: opstarttijd, eerste pagina en bundelgrootte met alle plugins uit vs aan |
+| 7 | Perf-budget in CI | vast: `api/tests/test_plugins_kosten.py` (een plugin die uit staat, wordt niet geïmporteerd) en `npm run budget` (geen plugin-code in de eerste lading of Bestanden); gemeten: `e2e/perf/plugins_budget.py` (opstarttijd, geheugen, eerste pagina met `PLATFORM_PLUGINS_FORCE=uit` tegenover `=aan`) in de job Prestaties |
 | 8 | Een plugin-fout laat de kern niet vallen | fout bij koppelen of in een taak: alleen die plugin, zichtbaar in /beheer; taken herstarten na 60 s |
 | 9 | Nextcloud alleen via een adapter | onderzoek in `docs/plugins-nextcloud.md`, nooit in de kern |
 
