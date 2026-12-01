@@ -50,17 +50,23 @@ CONVERT_KEYS = [
     "round",
     "border",
     "shift_date",
+    "logo",
+    "sepia",
+    "invert",
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],
-    "split": ["mode", "spec", "n"],
+    "split": ["mode", "spec", "n", "level"],
     "stamp": ["kind", "text", "position", "size", "opacity", "start"],
     "to_images": ["format", "dpi", "spec"],
     "compress": ["dpi", "quality"],
     "crop": ["top", "right", "bottom", "left", "spec"],
     "nup": ["n", "size"],
     "redact": ["find", "boxes", "dpi"],
-    "pages": ["spec"],
+    "pages": ["spec", "password"],
+    "add_blank": ["spec", "count"],
+    "merge": ["interleave", "reverse", "password"],
+    "thumbs": ["height", "password", "start", "count"],
 }
 
 
@@ -90,7 +96,7 @@ async def test_omzetten(client, admin):
             await _check(r, f"{r.request.url.path} {key}={value!r}")
 
 
-async def test_favicon_en_collage(client, admin):
+async def test_favicon_collage_en_animatie(client, admin):
     jonas, _ = admin
     data = _png()
     for key in ["fit", "background", "name"]:
@@ -102,10 +108,13 @@ async def test_favicon_en_collage(client, admin):
                 headers=jonas,
             )
             await _check(r, f"{r.request.url.path} {key}={value!r}")
-    for key in ["layout", "size", "gap", "cols", "background", "format"]:
-        for value in WEIRD:
+    for path, keys in (
+        ("collage", ["layout", "size", "gap", "cols", "background", "format", "order"]),
+        ("animate", ["size", "delay", "loop", "background", "format", "order"]),
+    ):
+        for key, value in ((k, v) for k in keys for v in WEIRD):
             r = await client.post(
-                "/api/v1/tools/convert/collage",
+                f"/api/v1/tools/convert/{path}",
                 files=[
                     ("files", ("a.png", data, "image/png")),
                     ("files", ("b.png", data, "image/png")),
@@ -129,3 +138,20 @@ async def test_pdf(client, admin):
                     headers=jonas,
                 )
                 await _check(r, f"{op} {key}={value!r}")
+
+
+async def test_pdf_dubbelzijdig(client, admin):
+    """Om en om samenvoegen met twee PDF's en rare waarden voor reverse."""
+    jonas, _ = admin
+    data = _pdf()
+    for value in WEIRD:
+        r = await client.post(
+            "/api/v1/tools/pdf/merge",
+            files=[
+                ("files", ("a.pdf", data, "application/pdf")),
+                ("files", ("b.pdf", data, "application/pdf")),
+            ],
+            data={"opts": json.dumps({"interleave": True, "reverse": value})},
+            headers=jonas,
+        )
+        await _check(r, f"merge reverse={value!r}")

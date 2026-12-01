@@ -35,8 +35,8 @@ meteen in Bestanden opslaan, naast het origineel.
 
 | Groep | Voorbeelden |
 |-------|-------------|
-| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, helderheid en contrast, tekst erop, locatie eruit, opnamedatum verschuiven), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, bewegende GIF van meerdere foto's, documenten (Word naar PDF en terug) |
-| PDF | samenvoegen, pagina's invoegen, splitsen, pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg, formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken |
+| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, sepia, kleuren omkeren, helderheid en contrast, tekst of logo erop, locatie eruit, opnamedatum verschuiven), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, bewegende GIF van meerdere foto's, documenten (Word naar PDF en terug) |
+| PDF | samenvoegen (ook om en om, voor dubbelzijdig scannen), pagina's invoegen, splitsen (ook per bladwijzer, met de titel in de bestandsnaam), pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg of invoegen, formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken |
 | Tekst | tekst uit een afbeelding (OCR), numeronym, tekst verbergen, tekens bekijken (Unicode), lijsten vergelijken, vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
 | Data en formaten | JSON, JSON vergelijken, SQL opmaken, Markdown naar HTML, CSV naar JSON, JSON naar YAML, TOML, XML, Base64, URL coderen, MIME-types |
 | Beveiliging | wachtwoord maken, wachtwoordsterkte, hash, QR-code (ook voor wifi), streepjescode (Code 128, EAN-13), allebei ook als PNG, TOTP-codes, JWT lezen, UUID |
@@ -48,13 +48,19 @@ meteen in Bestanden opslaan, naast het origineel.
 ## Handig om te weten
 
 - **Pagina's kiezen, weghalen of draaien:** onder de opties staan kleine voorbeelden van de
-  pagina's. Klik erop om het nummer in het bereik te zetten, of (bij draaien) om die ene pagina een
+  pagina's. In het bereik kan ook **even** of **oneven** (bijvoorbeeld alleen de oneven pagina's
+  draaien). Klik op een voorbeeld om het nummer in het bereik te zetten, of (bij draaien) om die ene pagina een
   kwartslag te draaien.
 - **Pagina's herschikken:** klik bij Pagina's kiezen op **Herschikken door te slepen** en sleep de
   pagina's in de goede volgorde (of gebruik de pijltjes). Met het kruisje valt een pagina weg.
 - **Weglakken:** typ woorden die weg moeten, of sleep een vak over het voorbeeld van de pagina.
   Zonder muis vul je links, boven, breedte en hoogte in en klik je **Vak toevoegen**.
 - **Collage:** in de lijst zet je de afbeeldingen met de pijltjes in de goede volgorde.
+- **Eigen voorinstelling:** bij Afbeeldingen omzetten klik je **Huidige instellingen bewaren als
+  voorinstelling**, geef je een naam en klik je **Bewaren**. De naam staat dan bij de snelkeuzes
+  bovenaan (in deze browser; met het kruisje haal je hem weg).
+- **PDF splitsen per bladwijzer:** kies bij Splitsen **Per bladwijzer**; elk deel krijgt de titel
+  van zijn bladwijzer in de naam.
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
 

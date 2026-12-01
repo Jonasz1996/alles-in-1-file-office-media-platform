@@ -11,8 +11,11 @@ opts (alles optioneel):
 - quality: 1..100 (jpg, webp, avif); max_side: px (verkleinen, nooit vergroten); percent: 1..100;
 - target_kb: hooguit zoveel KB (jpg, webp, avif): de kwaliteit zoekt zichzelf, zo nodig kleiner;
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
+- sepia: true (bruine oude-foto-tint), invert: true (kleuren omkeren, negatief);
 - round: true (rond bijsnijden: het midden als cirkel, erbuiten doorzichtig);
 - border: {size: 1..25 (% van de korte kant), color: #rrggbb} (een kader, na de tekst erop);
+- logo: {position, size: 5..80 (% van de breedte), opacity: 5..100} met het beeld in het verzoek
+  als "logo" (een pad): een logo erop, na de tekst en vóór het kader;
 - strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats);
 - shift_date: minuten (+ of -, hooguit 100 jaar): de opnamedatums in EXIF verschuiven, voor een
   camera die op de verkeerde tijd stond.
@@ -152,7 +155,27 @@ def _adjust(img, opts: dict):
             img.putalpha(rgba.getchannel("A"))
         else:
             img = ImageOps.grayscale(img)
+    if opts.get("sepia"):
+        img = _keep_alpha(
+            img, lambda rgb: ImageOps.colorize(ImageOps.grayscale(rgb), SEPIA_DARK, SEPIA_LIGHT)
+        )
+    if opts.get("invert"):
+        img = _keep_alpha(img, ImageOps.invert)
     return img
+
+
+SEPIA_DARK = (40, 26, 13)
+SEPIA_LIGHT = (255, 240, 205)
+
+
+def _keep_alpha(img, fn):
+    """fn op de kleuren (RGB), de doorzichtigheid blijft zoals ze was."""
+    if "A" in img.getbands() or img.mode == "P":
+        rgba = img.convert("RGBA")
+        out = fn(rgba.convert("RGB")).convert("RGBA")
+        out.putalpha(rgba.getchannel("A"))
+        return out
+    return fn(img.convert("RGB"))
 
 
 MARK_POSITIONS = (
@@ -268,7 +291,56 @@ def _shift_dates(exif, minutes) -> int:
     return done
 
 
-def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> tuple[Path, str]:
+def _logo(img, logo_path: Path | None, spec):
+    """Een logo (met zijn doorzichtigheid) op het beeld: `size` % van de breedte, op `position`
+    zoals bij de tekst, met dezelfde marge (3 % van de korte zijde)."""
+    from PIL import Image, ImageOps
+
+    if not isinstance(spec, dict) or logo_path is None:
+        raise ValueError("logo")
+    position = spec.get("position") or "bottom-right"
+    size = spec.get("size", 20)
+    opacity = spec.get("opacity", 100)
+    if position not in MARK_POSITIONS:
+        raise ValueError("logo")
+    if type(size) not in (int, float) or type(opacity) not in (int, float):
+        raise ValueError("logo")
+    if not (5 <= size <= 80 and 5 <= opacity <= 100):
+        raise ValueError("logo")
+    try:
+        mark = Image.open(logo_path)
+        mark.draft("RGBA", (4000, 4000))
+        mark = ImageOps.exif_transpose(mark).convert("RGBA")
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise Fail("convert_too_big") from None
+    except Exception:  # noqa: BLE001 - alles wat Pillow niet leest
+        raise Fail("convert_logo") from None
+    base = img.convert("RGBA")
+    w, h = base.size
+    lw = max(1, round(w * size / 100))
+    lh = max(1, round(mark.height * lw / mark.width))
+    margin = max(4, round(min(w, h) * 0.03))
+    if lh > h - 2 * margin:  # een hoog logo past niet: dan op de hoogte passen
+        lh = max(1, h - 2 * margin)
+        lw = max(1, round(mark.width * lh / mark.height))
+    mark = mark.resize((lw, lh), Image.Resampling.LANCZOS)
+    if opacity < 100:
+        alpha = mark.getchannel("A").point(lambda a: round(a * opacity / 100))
+        mark.putalpha(alpha)
+    vert, _, horiz = position.partition("-") if position != "center" else ("center", "", "center")
+    x = {"left": margin, "center": (w - lw) // 2, "right": w - margin - lw}[horiz]
+    y = {"top": margin, "center": (h - lh) // 2, "bottom": h - margin - lh}[vert]
+    base.alpha_composite(mark, (int(x), int(y)))
+    return base if "A" in img.getbands() or img.mode == "P" else base.convert("RGB")
+
+
+def convert(
+    source: Path,
+    out: Path,
+    opts: dict,
+    max_pixels: int = 100_000_000,
+    logo: Path | None = None,
+) -> tuple[Path, str]:
     Image = _pillow(max_pixels)
     from PIL import ImageOps
 
@@ -347,6 +419,8 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
     # Tekst erop (watermerk), na alle bewerkingen
     if opts.get("mark"):
         img = _mark(img, opts["mark"])
+    if opts.get("logo"):
+        img = _logo(img, logo, opts["logo"])
 
     # Een kader eromheen (in procent van de korte kant, zodat een reeks foto's gelijk oogt)
     if opts.get("border"):
@@ -615,6 +689,8 @@ def collage(
 
 
 ANIMATE_MAX_IMAGES = 100
+# Alle beelden samen (breedte x hoogte x aantal): zo blijft de werker ruim onder zijn 2 GB
+ANIMATE_MAX_PIXELS = 40_000_000
 
 
 def animate(
@@ -638,7 +714,7 @@ def animate(
         raise ValueError("loop")
     background = _hex_color(opts.get("background"), "#ffffff")
 
-    frames = []
+    frames: list = []
     for source in sources:
         try:
             img = Image.open(source)
@@ -653,11 +729,14 @@ def animate(
         frames.append(img)
     width = max(f.width for f in frames)
     height = max(f.height for f in frames)
+    if width * height * len(frames) > ANIMATE_MAX_PIXELS:
+        raise Fail("convert_too_big")
     sheets = []
-    for f in frames:
+    for i, f in enumerate(frames):
         sheet = Image.new("RGBA", (width, height), (*background, 255))
         sheet.alpha_composite(f, ((width - f.width) // 2, (height - f.height) // 2))
         sheets.append(sheet.convert("RGB"))
+        frames[i] = None  # het RGBA-beeld is niet meer nodig
     path = out / f"animatie.{fmt}"
     params: dict = {"save_all": True, "append_images": sheets[1:], "duration": delay}
     if loop:
@@ -808,6 +887,7 @@ def run(request: dict) -> dict:
             Path(request["out"]),
             request.get("opts") or {},
             int(request.get("max_pixels") or 100_000_000),
+            Path(request["logo"]) if request.get("logo") else None,
         )
     except Fail as e:
         return {"error": e.code}

@@ -783,3 +783,18 @@ p.tools-diff {
 .tools-thumb-tools {
   display: flex;
 }
+
+/* Eigen voorinstellingen bij omzetten: de knop met een kruisje erbij */
+.tools-chip-own {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tools-preset-save {
+  margin-block: 0 var(--space-3);
+}
+
+.tools-preset-save summary {
+  cursor: pointer;
+}

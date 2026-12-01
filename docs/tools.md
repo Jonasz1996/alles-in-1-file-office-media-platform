@@ -6,6 +6,42 @@ weg kunnen. Alles is zelf gebouwd, zonder extra bibliotheken.
 
 Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 
+## Inhoud
+
+- [Deel 1: hulpjes in de browser en snelkoppelingen](#deel-1-hulpjes-in-de-browser-en-snelkoppelingen)
+- [Deel 2: PDF-tools (Stirling-achtig)](#deel-2-pdf-tools-stirling-achtig)
+- [Deel 3: Vertalen (LibreTranslate-achtig)](#deel-3-vertalen-libretranslate-achtig)
+- [Deel 4: Afbeeldingen omzetten (fase 10, eerste stuk)](#deel-4-afbeeldingen-omzetten-fase-10-eerste-stuk)
+- [Deel 5: Archieven (fase 10)](#deel-5-archieven-fase-10)
+- [Deel 6: Documenten omzetten (fase 10)](#deel-6-documenten-omzetten-fase-10)
+- [Deel 7: meer uit IT-Tools](#deel-7-meer-uit-it-tools)
+- [Deel 8: meer PDF-bewerkingen (wat Stirling PDF nog meer kon)](#deel-8-meer-pdf-bewerkingen-wat-stirling-pdf-nog-meer-kon)
+- [Handtekening zetten (backlog-tools punt 14)](#handtekening-zetten-backlog-tools-punt-14)
+- [Tekst uit een afbeelding (backlog-tools punt 15)](#tekst-uit-een-afbeelding-backlog-tools-punt-15)
+- [Pagina's invoegen (backlog-tools punt 16)](#paginas-invoegen-backlog-tools-punt-16)
+- [Nog vier hulpjes uit IT-Tools (backlog-tools punt 17)](#nog-vier-hulpjes-uit-it-tools-backlog-tools-punt-17)
+- [Rekenhulpjes (backlog-tools punt 24)](#rekenhulpjes-backlog-tools-punt-24)
+- [Markdown naar HTML (backlog-tools punt 25)](#markdown-naar-html-backlog-tools-punt-25)
+- [Foto-informatie (backlog-tools punt 27)](#foto-informatie-backlog-tools-punt-27)
+- [Afbeelding bijsnijden (backlog-tools punt 26)](#afbeelding-bijsnijden-backlog-tools-punt-26)
+- [Kleuren uit een afbeelding (backlog-tools punt 28)](#kleuren-uit-een-afbeelding-backlog-tools-punt-28)
+- [Foto's bewerken (backlog-tools punt 33)](#fotos-bewerken-backlog-tools-punt-33)
+- [Exact formaat (backlog-tools punt 34)](#exact-formaat-backlog-tools-punt-34)
+- [Zoeken met een tikfout (backlog-tools punt 40)](#zoeken-met-een-tikfout-backlog-tools-punt-40)
+- [Groottegrens vóór het uploaden (backlog-tools punt 41)](#groottegrens-vóór-het-uploaden-backlog-tools-punt-41)
+- [TOML en tekst-hulpjes (backlog-tools punten 37 en 38)](#toml-en-tekst-hulpjes-backlog-tools-punten-37-en-38)
+- [Tekst op foto's (backlog-tools punt 36)](#tekst-op-fotos-backlog-tools-punt-36)
+- [PDF weglakken (backlog-tools punt 42)](#pdf-weglakken-backlog-tools-punt-42)
+- [PDF-metadata wissen (backlog-tools punt 43)](#pdf-metadata-wissen-backlog-tools-punt-43)
+- [Bijsnijden met het toetsenbord (backlog-tools punt 48)](#bijsnijden-met-het-toetsenbord-backlog-tools-punt-48)
+- [Kleuren uit afbeelding: verkleind inlezen (backlog-tools punt 49)](#kleuren-uit-afbeelding-verkleind-inlezen-backlog-tools-punt-49)
+- [Streepjescode (backlog-tools punt 47)](#streepjescode-backlog-tools-punt-47)
+- [Favicon-pakket (backlog-tools punt 45)](#favicon-pakket-backlog-tools-punt-45)
+- [Collage (backlog-tools punt 46)](#collage-backlog-tools-punt-46)
+- [Dubbelzijdig samenvoegen (backlog-tools punt 83)](#dubbelzijdig-samenvoegen-backlog-tools-punt-83)
+- [Animatie (backlog-tools punt 77)](#animatie-backlog-tools-punt-77)
+- [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
+
 ## Deel 1: hulpjes in de browser en snelkoppelingen
 
 Alles draait in de browser: wat je invult, gaat niet naar de server. Uitzondering: de QR-code
@@ -46,7 +82,7 @@ Een nieuwe tool: een regel in `web/src/tools/registry.ts`, een component, en
 ## Deel 2: PDF-tools (Stirling-achtig)
 
 Twaalf bewerkingen in de groep **PDF** op /tools (en nog acht in deel 8): samenvoegen (ook met
-afbeeldingen ertussen), splitsen (per pagina, per aantal, per bereik), pagina's kiezen of
+afbeeldingen ertussen), splitsen (per pagina, per aantal, per bereik, per bladwijzer met `level` 1 tot 3), pagina's kiezen of
 herschikken, pagina's weghalen, draaien, kleiner maken, afbeeldingen naar PDF (A4, Letter of zo
 groot als de foto), PDF naar afbeeldingen (PNG/JPG), paginanummers, watermerk, wachtwoord eraf en
 de tekst eruit.
@@ -379,6 +415,15 @@ computer of uit Bestanden (`?ids=`). Het werk doet de omzetwerker (`collage()` i
 `app/convert/work.py`); het geheel blijft onder 40 megapixel. Route
 `POST /api/v1/tools/convert/collage`.
 
+## Dubbelzijdig samenvoegen (backlog-tools punt 83)
+
+Een scanner zonder dubbelzijdig scannen geeft twee PDF's: eerst alle voorkanten, dan (de stapel
+omgedraaid) alle achterkanten, vaak van achter naar voor. Bij **PDF samenvoegen** met precies twee
+PDF's staat **Om en om (dubbelzijdig gescand)**: het resultaat is voorkant 1, achterkant 1,
+voorkant 2, ... Standaard worden de achterkanten omgekeerd; vink dat uit als de scanner ze al in
+de goede volgorde gaf. Wat over is (meer voorkanten dan achterkanten) komt achteraan. In de werker:
+`merge` met `interleave` (`_interleave()` in `app/pdftools/work.py`).
+
 ## Animatie (backlog-tools punt 77)
 
 Tools → Omzetten → **Animatie (GIF)** maakt van 2 tot 100 afbeeldingen een bewegende GIF of
@@ -420,6 +465,12 @@ De voorbeelden blijven in de browser bewaard zolang de pagina openstaat (de laat
 per bestand, grootte en wachtwoord): wie met een PDF uit Bestanden van Pagina's kiezen naar
 weghalen of draaien gaat, krijgt ze meteen, zonder nieuwe vraag aan de server (backlog-tools
 punt 82).
+
+**Logo erop** bij Afbeeldingen omzetten (backlog-tools punt 86): kies een PNG, WebP of JPG
+(hooguit 20 MB; een PNG met doorzichtige achtergrond werkt het best), de plaats zoals bij de tekst,
+de breedte in procent van de foto en de zichtbaarheid. Voor een reeks foto's gaat hetzelfde logo
+mee met elke foto. In de werker `_logo()`, na de tekst en vóór het kader; een logo dat niet te
+lezen is geeft `convert_logo`.
 
 **Opnamedatum verschuiven** bij Afbeeldingen omzetten (backlog-tools punt 80): dagen, uren en
 minuten, ook negatief, voor een camera die op de verkeerde tijd stond. De werker verschuift

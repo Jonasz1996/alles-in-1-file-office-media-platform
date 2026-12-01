@@ -78,6 +78,16 @@ export function Base64(): JSX.Element {
   );
 }
 
+/** decodeURIComponent, maar een kapotte %-code (zoals "%E0") laat de tekst staan in plaats van
+ * de tool te laten vallen. */
+export function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 export function Url(): JSX.Element {
   const [input, setInput] = useState("");
   const [whole, setWhole] = useState(false);
@@ -104,7 +114,10 @@ export function Url(): JSX.Element {
           <OutLine label={t("tools.url.protocol")} value={parts.protocol} />
           <OutLine label={t("tools.url.host")} value={parts.hostname} />
           <OutLine label={t("tools.url.port")} value={parts.port} />
-          <OutLine label={t("tools.url.path")} value={decodeURIComponent(parts.pathname)} />
+          {parts.username && <OutLine label={t("tools.url.user")} value={safeDecode(parts.username)} />}
+          {parts.password && <OutLine label={t("tools.url.password")} value={safeDecode(parts.password)} />}
+          <OutLine label={t("tools.url.origin")} value={parts.origin} />
+          <OutLine label={t("tools.url.path")} value={safeDecode(parts.pathname)} />
           {[...parts.searchParams].map(([k, v], i) => (
             <OutLine key={`${k}-${i}`} label={`${t("tools.url.query")}: ${k}`} value={v} />
           ))}

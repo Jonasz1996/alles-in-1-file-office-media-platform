@@ -24,7 +24,6 @@ import tempfile
 import uuid
 from pathlib import Path, PurePosixPath
 from typing import Annotated
-from urllib.parse import quote
 
 import anyio
 import anyio.to_thread
@@ -35,6 +34,7 @@ from starlette.background import BackgroundTask
 from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
+from app.disposition import attachment
 from app.models import Blob, Node, User
 from app.routers.files import (
     Store,
@@ -78,6 +78,9 @@ MIME = {
 }
 
 
+LOGO_MAX_BYTES = 20 * 1024 * 1024
+
+
 def _fail(code: str):
     if code == "convert_unreadable":
         return errors.fail(422, "convert_unreadable", "Deze afbeelding kon niet worden gelezen")
@@ -85,6 +88,8 @@ def _fail(code: str):
         return errors.fail(422, "convert_too_big", "Deze afbeelding heeft te veel pixels")
     if code == "convert_failed":
         return errors.fail(422, "convert_failed", "Opslaan in dit formaat lukte niet")
+    if code == "convert_logo":
+        return errors.fail(422, "convert_logo", "Het logo kon niet worden gelezen")
     return errors.fail(422, "invalid_input", "Ongeldige invoer")
 
 
@@ -101,9 +106,11 @@ async def convert_image(
     id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - zo heet het veld
     opts: Annotated[str, Form(max_length=2000)] = "{}",
     mode: Annotated[str, Form(pattern="^(download|copy|replace)$")] = "download",
+    logo: Annotated[UploadFile | None, File()] = None,
 ):
     """Een afbeelding omzetten (formaat, kleiner, draaien, metadata weg): als download, of als kopie
-    of vervanging in Bestanden."""
+    of vervanging in Bestanden. Met `logo` (een afbeelding, hooguit 20 MB) en `opts.logo` komt
+    dat logo erop."""
     if (file is None) == (id is None) or (mode != "download" and id is None):
         raise _fail("invalid_input")
     try:
@@ -144,6 +151,16 @@ async def convert_image(
                 raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
             name = node.name
             source = blobs.path(blob.sha256)
+        logo_path: Path | None = None
+        if logo is not None:
+            logo_path = work / "logo"
+            total = 0
+            async with await anyio.open_file(logo_path, "wb") as out:
+                while chunk := await logo.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > LOGO_MAX_BYTES:
+                        raise errors.fail(413, "too_large", "Het logo is te groot (hooguit 20 MB)")
+                    await out.write(chunk)
         folder = await copy_target(session, user, node) if mode == "copy" and node else None
         await session.commit()
 
@@ -157,6 +174,7 @@ async def convert_image(
                         "source": str(source),
                         "out": str(out_dir),
                         "opts": options,
+                        "logo": str(logo_path) if logo_path else None,
                         "max_pixels": settings.preview_max_pixels,
                         "memory_mb": 2048,
                     },
@@ -174,13 +192,11 @@ async def convert_image(
         result = f"{stem}.{ext}"
 
         if mode == "download":
-            ascii_name = result.encode("ascii", "replace").decode().replace('"', "'")
             return FileResponse(
                 path,
                 media_type=MIME[ext],
                 headers={
-                    "Content-Disposition": f'attachment; filename="{ascii_name}"; '
-                    f"filename*=UTF-8''{quote(result)}",
+                    "Content-Disposition": attachment(result, f"afbeelding.{ext}"),
                     "Cache-Control": "no-store",
                 },
                 background=BackgroundTask(shutil.rmtree, work, True),
@@ -400,11 +416,10 @@ async def favicon_pack(
     except BaseException:
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
         raise
-    ascii_name = f"{name}.zip".encode("ascii", "replace").decode().replace('"', "'")
     return FileResponse(
         path,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{ascii_name}"'},
+        headers={"Content-Disposition": attachment(f"{name}.zip", "favicon.zip")},
         background=BackgroundTask(shutil.rmtree, work, True),
     )
 
@@ -508,7 +523,7 @@ async def _combine(
     return FileResponse(
         path,
         media_type=MIME[ext],
-        headers={"Content-Disposition": f'attachment; filename="{name}.{ext}"'},
+        headers={"Content-Disposition": attachment(f"{name}.{ext}")},
         background=BackgroundTask(shutil.rmtree, work, True),
     )
 

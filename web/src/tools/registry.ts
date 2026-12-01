@@ -57,6 +57,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-nup", cat: "pdf", icon: "grid", keywords: "pdf 2 4 per vel blad n-up afdrukken boekje", load: () => pdf().then((m) => m.PdfNup) },
   { id: "pdf-scale", cat: "pdf", icon: "pdf", keywords: "pdf schalen formaat a4 letter verkleinen vergroten", load: () => pdf().then((m) => m.PdfScale) },
   { id: "pdf-blank", cat: "pdf", icon: "pdf", keywords: "pdf lege paginas verwijderen blanco scan achterkant", load: () => pdf().then((m) => m.PdfBlank) },
+  { id: "pdf-add_blank", cat: "pdf", icon: "pdf", keywords: "pdf lege pagina invoegen toevoegen blanco notities dubbelzijdig printen", load: () => pdf().then((m) => m.PdfAddBlank) },
   { id: "pdf-extract_images", cat: "pdf", icon: "image", keywords: "pdf afbeeldingen eruit halen extract fotos", load: () => pdf().then((m) => m.PdfExtractImages) },
   { id: "pdf-add_image", cat: "pdf", icon: "image", keywords: "pdf logo handtekening afbeelding toevoegen stempel", load: () => pdf().then((m) => m.PdfAddImage) },
   { id: "pdf-sign", cat: "pdf", icon: "rename", keywords: "pdf handtekening ondertekenen tekenen signature sign", load: () => pdf().then((m) => m.PdfSign) },

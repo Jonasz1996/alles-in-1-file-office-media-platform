@@ -13,7 +13,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
   OCR 51 MB, vertalen 3 MB, de rest 1 MB).
 - **Zware tools** (PDF, omzetten, favicon, collage, animatie, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
   op de server tegelijk (`pdf_tools.SLOTS`; in `.env`: `TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`), anders meteen 429 `rate_limited`. Te zien in
-  `/metrics` (`platform_tools_running`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`,
+  `/metrics` (`platform_tools_running`, `platform_tools_slots_total`, `platform_tools_slots_per_user`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`,
   `platform_tools_refused_total`).
 - **Werkprocessen:** PDF en omzetten draaien in een eigen proces met een geheugengrens; een
   kapot bestand laat hooguit dat proces vallen. Tijdelijke mappen ruimt `app/tmpclean.py` op.
@@ -28,12 +28,12 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 | `GET /api/v1/tools/shortcuts` | | `{items, can_edit}` | |
 | `PUT /api/v1/tools/shortcuts` | `{items: [{name, url, description}]}`, hooguit 50, alleen http(s) | `{items, can_edit}` | 403 (geen beheerder), 422 |
 | `POST /api/v1/tools/qr` | `{text}` (1 tot 2000 tekens) | SVG | 422 |
-| `POST /api/v1/tools/pdf/{op}` | multipart: `files` en/of `ids` (hooguit 100, samen 500 MB), `opts` (JSON), `save` | PDF, zip of `201 {nodes}`; `info`/`inspect` geven JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_no_images`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
-| `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext` |
+| `POST /api/v1/tools/pdf/{op}` | multipart: `files` en/of `ids` (hooguit 100, samen 500 MB), `opts` (JSON), `save` | PDF, zip of `201 {nodes}`; `info`/`inspect` geven JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_no_images`, `pdf_no_bookmarks`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
+| `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace, `logo` (een afbeelding, 20 MB, met `opts.logo`) | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext`, `convert_logo` |
 | `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (met `id`) | zip of `201 NodeOut` ("<naam> favicon.zip") | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png, `order` (indexen in eerst de uploads, dan de ids)), `save` (alleen met `ids`) | JPG of PNG, of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/animate` | multipart: `files` en/of `ids` (2 tot 100, samen 200 MB), `opts` (`size` 50 tot 1000, `delay` ms per beeld 20 tot 10000, `loop` true/false, `background`, `format` gif/webp, `order` zoals bij collage), `save` (alleen met `ids`) | GIF of WebP (`animatie.<ext>`), of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/animate` | multipart: `files` en/of `ids` (2 tot 100, samen 200 MB), `opts` (`size` 50 tot 1000, `delay` ms per beeld 20 tot 10000, `loop` true/false, `background`, `format` gif/webp, `order` zoals bij collage; alle beelden samen hooguit 40 megapixel), `save` (alleen met `ids`) | GIF of WebP (`animatie.<ext>`), of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
 | `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
 | `POST /api/v1/tools/translate` | `{text, source, target}` (20.000 tekens) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |
@@ -44,17 +44,59 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 Documenten omzetten gebruikt de office-route van fase 4
 (`POST /api/v1/office/files/{id}/convert-to`).
 
+## Voorbeelden met curl
+
+Inloggen geeft een access-token (een kwartier geldig; met 2FA ook `"code"`). Zet het in een
+variabele en stuur het mee als `Authorization: Bearer`. `jq` haalt het token uit het antwoord.
+
+```sh
+SERVER=http://192.0.2.10
+TOKEN=$(curl -s "$SERVER/api/v1/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email": "jij@example.org", "password": "..."}' | jq -r .access_token)
+```
+
+Twee PDF's samenvoegen (de volgorde is die van de `files`):
+
+```sh
+curl -s "$SERVER/api/v1/tools/pdf/merge" -H "Authorization: Bearer $TOKEN" \
+  -F files=@deel1.pdf -F files=@deel2.pdf -o samen.pdf
+```
+
+Een foto naar WebP, hooguit 1600 px, zonder plaatsgegevens:
+
+```sh
+curl -s "$SERVER/api/v1/tools/convert/image" -H "Authorization: Bearer $TOKEN" \
+  -F file=@foto.heic -F 'opts={"format": "webp", "max_side": 1600, "strip": "gps"}' -o foto.webp
+```
+
+Een collage van twee foto's naast elkaar, 600 px hoog:
+
+```sh
+curl -s "$SERVER/api/v1/tools/convert/collage" -H "Authorization: Bearer $TOKEN" \
+  -F files=@a.jpg -F files=@b.jpg -F 'opts={"layout": "row", "size": 600}' -o collage.jpg
+```
+
+Met een bestand uit Bestanden in plaats van een upload: `-F ids=<id>` (PDF, collage) of
+`-F id=<id>` (omzetten). Bij een fout is het antwoord JSON (`-o` schrijft dan die JSON weg; met
+`-f` stopt curl met een foutcode).
+
 ## PDF-bewerkingen (`op`)
 
+Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (alles omgekeerd),
+`even` en `oneven` (of `odd`). Leeg is alle pagina's.
+
 `merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
-`unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`, `ocr`,
+`unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`,
+`add_blank` (`spec`: na welke pagina's, leeg = na elke; `count` 1 tot 10), `ocr`,
 `extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
-bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200). De opties per bewerking staan bovenaan `app/pdftools/work.py`.
+bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200, in stukken met `start` en `count`; de web-app vraagt eerst 12, dan de rest). De opties per bewerking staan bovenaan `app/pdftools/work.py`. `split` met `mode: "bookmarks"` maakt een deel per bladwijzer op `level` (1 tot 3), met de titel in de naam (`pdf_no_bookmarks` als er geen zijn). `merge` met
+`interleave: true` (precies twee PDF's: voorkanten en achterkanten) voegt om en om samen;
+`reverse` (standaard `true`) neemt de achterkanten van achter naar voor.
 
 ## Opties bij omzetten (`opts` van convert/image)
 
 `format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
-`flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `brightness`, `contrast`, `sharpness`,
-`mark {text, position, size, opacity}`, `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
+`flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `sepia`, `invert`, `brightness`, `contrast`, `sharpness`,
+`mark {text, position, size, opacity}`, `logo {position, size (% van de breedte, 5 tot 80), opacity}` (met het bestand `logo`), `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
 rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,
 rond, tekst erop, kader, metadata.

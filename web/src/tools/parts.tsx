@@ -335,3 +335,14 @@ export function downloadBlob(blob: Blob, name: string): void {
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** Een klein voorbeeld van een afbeelding van je computer (een object-URL, weer vrijgegeven). */
+export function LocalThumb({ file }: { file: File }): JSX.Element {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  return <span className="thumb thumb-32">{url && <img src={url} alt="" loading="lazy" decoding="async" />}</span>;
+}

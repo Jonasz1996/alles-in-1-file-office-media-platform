@@ -90,43 +90,73 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 53 | Robuustheid: opties van het verkeerde type (tekst waar een getal hoort, lijst waar een object hoort) geven 422, nooit 500, bij omzetten, favicon, collage en PDF | security/tests | #134 | klaar: `tests/tools/test_opts_types.py`; vond één fout (PDF `spec` als getal liet de werker vallen, gemeld als kapotte PDF); de werkers vangen nu ook AttributeError en OverflowError als invalid_input |
 | 54 | `/metrics`: hoe lang tools duren (`platform_tools_seconds{kind}`), naast het aantal | performance | #136 | klaar: histogram per soort (0,5 s tot 600 s), in `ToolSlots.hold`; runbook gezondheid bijgewerkt |
 | 55 | Bestanden: "Collage…" bij meerdere afbeeldingen en "Favicon-pakket…" bij één | UX | #137 | klaar: twee acties in de groep Omzetten |
-| 56 | Collage en favicon: ook "Opslaan in Bestanden" naast het origineel | feature | #?? | klaar: `save` op beide routes (alleen met bestanden uit Bestanden), knop in beide tools |
-| 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | #?? | klaar: `lib/svgpng.ts` (canvas in de browser), met e2e |
-| 58 | Collage: volgorde wijzigen en een afbeelding weghalen | UX | #?? | klaar: lijst met pijltjes en weghalen, ook gemengd (computer en Bestanden) via `opts.order`; e2e uitgebreid |
-| 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | #?? | klaar: vier getallen en "Vak toevoegen", met e2e |
-| 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | #?? | klaar: nieuwe JSON-bewerking `thumbs` (tot 300 pagina's), klikken zet het nummer in het bereik; ook bij weghalen; met e2e |
-| 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | #?? | klaar: `test_streepjescode` |
+| 56 | Collage en favicon: ook "Opslaan in Bestanden" naast het origineel | feature | #146 | klaar: `save` op beide routes (alleen met bestanden uit Bestanden), knop in beide tools |
+| 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | #147 | klaar: `lib/svgpng.ts` (canvas in de browser), met e2e |
+| 58 | Collage: volgorde wijzigen en een afbeelding weghalen | UX | #148 | klaar: lijst met pijltjes en weghalen, ook gemengd (computer en Bestanden) via `opts.order`; e2e uitgebreid |
+| 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | #149 | klaar: vier getallen en "Vak toevoegen", met e2e |
+| 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | #150 | klaar: nieuwe JSON-bewerking `thumbs` (tot 300 pagina's), klikken zet het nummer in het bereik; ook bij weghalen; met e2e |
+| 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | #151 | klaar: `test_streepjescode` |
 | 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | (nog geen PR) | klaar: `docs/tools-containers.md` bijgewerkt (stand 30/11 laat, tabel per container) |
 
 ### Ronde 7 (30-11 laat, toen ronde 6 klaar was)
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
-| 63 | PDF-pagina's tekenen met een pixelgrens: een extreem grote of smalle pagina wordt kleiner getekend in plaats van de werker te laten vallen | security/robuustheid | #?? | klaar: `_render` met 60 MP en 20.000 px als grens voor to_images, compress, blank, redact en thumbs; de paginamaat blijft gelijk |
-| 64 | Omzetten: doelgrootte ("hooguit 500 KB"), de kwaliteit zoekt zichzelf | feature | #?? | klaar: `target_kb` (jpg, webp, avif): halveren tussen kwaliteit 20 en de gekozen, zo nodig het beeld kleiner |
-| 65 | Hoeveel zware tools tegelijk: instelbaar in `.env` (`TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`) | performance | #?? | klaar: `PLATFORM_TOOLS_SLOTS_*` in de app, doorgegeven in `infra/single/compose.yaml` (standaard 2 en 1) |
-| 66 | `/metrics`: geweigerd (429) per soort | observability | #?? | klaar: `platform_tools_refused_by_kind_total{kind}`, naast het totaal |
-| 67 | PDF draaien per pagina: op een voorbeeld klikken draait die pagina | UX | #?? | klaar: `rotate` kent `pages` ({nr: hoek}); klikken draait een kwartslag; met e2e |
-| 68 | e2e: collage en favicon opslaan uit Bestanden | tests | #?? | klaar: `test_collage_en_favicon_opslaan_uit_bestanden` |
-| 69 | Omzetten: kleine voorbeelden van de gekozen afbeeldingen in de lijst | UX | #?? | klaar: van je computer een object-URL, uit Bestanden de bestaande thumbnail (usePreviews) |
-| 70 | Kleurcontrast: twee kleuren met het oordeel van WCAG (AA, AAA, grote tekst) | feature | #?? | klaar: tool Kleurcontrast; het oordeel op het niet-afgeronde getal (#777 op wit is 4,48: geen AA) |
-| 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | #?? | klaar: groepen bijgewerkt en een stuk "Handig om te weten" |
-| 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | #?? | klaar: `test_heic_in_favicon_en_collage` (werkte al; nu vastgelegd) |
+| 63 | PDF-pagina's tekenen met een pixelgrens: een extreem grote of smalle pagina wordt kleiner getekend in plaats van de werker te laten vallen | security/robuustheid | #153 | klaar: `_render` met 60 MP en 20.000 px als grens voor to_images, compress, blank, redact en thumbs; de paginamaat blijft gelijk |
+| 64 | Omzetten: doelgrootte ("hooguit 500 KB"), de kwaliteit zoekt zichzelf | feature | #156 | klaar: `target_kb` (jpg, webp, avif): halveren tussen kwaliteit 20 en de gekozen, zo nodig het beeld kleiner |
+| 65 | Hoeveel zware tools tegelijk: instelbaar in `.env` (`TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`) | performance | #154 | klaar: `PLATFORM_TOOLS_SLOTS_*` in de app, doorgegeven in `infra/single/compose.yaml` (standaard 2 en 1) |
+| 66 | `/metrics`: geweigerd (429) per soort | observability | #155 | klaar: `platform_tools_refused_by_kind_total{kind}`, naast het totaal |
+| 67 | PDF draaien per pagina: op een voorbeeld klikken draait die pagina | UX | #159 | klaar: `rotate` kent `pages` ({nr: hoek}); klikken draait een kwartslag; met e2e |
+| 68 | e2e: collage en favicon opslaan uit Bestanden | tests | #158 | klaar: `test_collage_en_favicon_opslaan_uit_bestanden` |
+| 69 | Omzetten: kleine voorbeelden van de gekozen afbeeldingen in de lijst | UX | #160 | klaar: van je computer een object-URL, uit Bestanden de bestaande thumbnail (usePreviews) |
+| 70 | Kleurcontrast: twee kleuren met het oordeel van WCAG (AA, AAA, grote tekst) | feature | #157 | klaar: tool Kleurcontrast; het oordeel op het niet-afgeronde getal (#777 op wit is 4,48: geen AA) |
+| 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | #162 | klaar: groepen bijgewerkt en een stuk "Handig om te weten" |
+| 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | #161 | klaar: `test_heic_in_favicon_en_collage` (werkte al; nu vastgelegd) |
 
 ### Ronde 8 (30-11 nacht, toen ronde 7 klaar was)
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
-| 73 | Resultaten van de tools (PDF, SVG, zip, afbeelding) met `Content-Security-Policy: sandbox`, zoals downloads uit Bestanden | security | #?? | klaar: in `app/bodylimit.py` voor alles onder /api/v1/tools/ dat geen JSON is |
-| 74 | Docs-test: elke route onder /api/v1/tools staat in `docs/tools-api.md` | tests/docs | #?? | klaar: `tests/test_docs_tools_api.py` (uit de OpenAPI van de app) |
-| 75 | Foto's: rand of kader (kleur, dikte) | feature | #?? | klaar: `border {size %, color}` na de tekst erop, ook bij grijs en CMYK |
-| 76 | Foto's: rond bijsnijden voor een profielfoto (doorzichtige PNG) | feature | #?? | klaar: `round: true` na bewerken; zachte rand (4x getekend); bij JPG witte hoeken |
-| 77 | GIF-animatie van meerdere afbeeldingen (snelheid, herhalen) | feature | #?? | klaar: tool Animatie (GIF of WebP, 2 tot 100 beelden); `POST /api/v1/tools/convert/animate`, deelt met collage de lijst en `_combine()`; met e2e |
-| 78 | Streepjescode: vaste lijst van 50 teksten vergeleken met python-barcode (vastgelegd in een fixture) | tests | #?? | klaar: `barcode.fixture.test.ts` leest beide codes terug met een eigen decoder; onze code is nooit langer. Vond: een tekst die met 5+ cijfers begint (12345A) kostte één teken te veel (nu meteen set C), en python-barcode 0.16 maakt zelf van een paar "99" een onleesbare code. Opnieuw maken: `web/scripts/barcode-fixture.py` |
-| 79 | PDF: pagina's herschikken door de voorbeelden te slepen | UX | #?? | klaar: knop Herschikken door te slepen bij Pagina's kiezen; slepen, pijltjes (toetsenbord) en weglaten; het bereik volgt (`orderToSpec`); met e2e |
-| 80 | Foto's: EXIF-datum verschuiven (camera stond op de verkeerde tijd) | feature | #?? | klaar: `shift_date` (minuten) in de omzetwerker; in de tool dagen, uren en minuten; met e2e. Ook de opties `target_kb`, `round`, `border` en `shift_date` zitten nu in de typetest |
-| 81 | e2e: kleurcontrast en QR-code als PNG | tests | #?? | klaar: `test_kleurcontrast` (#777 op wit, omwisselen, ongeldige kleur) en `test_qr_als_png` (twee keer de SVG, stille zone, zoekvakjes) |
-| 82 | Paginavoorbeelden onthouden per bestand zolang de pagina openstaat (niet opnieuw vragen na wisselen van tool) | performance | #?? | klaar: cache in `PageThumbs.tsx` (4 bestanden, sleutel bestand + grootte + wachtwoord); e2e telt één vraag over drie tools |
+| 73 | Resultaten van de tools (PDF, SVG, zip, afbeelding) met `Content-Security-Policy: sandbox`, zoals downloads uit Bestanden | security | #163 | klaar: in `app/bodylimit.py` voor alles onder /api/v1/tools/ dat geen JSON is |
+| 74 | Docs-test: elke route onder /api/v1/tools staat in `docs/tools-api.md` | tests/docs | #164 | klaar: `tests/test_docs_tools_api.py` (uit de OpenAPI van de app) |
+| 75 | Foto's: rand of kader (kleur, dikte) | feature | #165 | klaar: `border {size %, color}` na de tekst erop, ook bij grijs en CMYK |
+| 76 | Foto's: rond bijsnijden voor een profielfoto (doorzichtige PNG) | feature | #166 | klaar: `round: true` na bewerken; zachte rand (4x getekend); bij JPG witte hoeken |
+| 77 | GIF-animatie van meerdere afbeeldingen (snelheid, herhalen) | feature | #167 | klaar: tool Animatie (GIF of WebP, 2 tot 100 beelden); `POST /api/v1/tools/convert/animate`, deelt met collage de lijst en `_combine()`; met e2e |
+| 78 | Streepjescode: vaste lijst van 50 teksten vergeleken met python-barcode (vastgelegd in een fixture) | tests | #168 | klaar: `barcode.fixture.test.ts` leest beide codes terug met een eigen decoder; onze code is nooit langer. Vond: een tekst die met 5+ cijfers begint (12345A) kostte één teken te veel (nu meteen set C), en python-barcode 0.16 maakt zelf van een paar "99" een onleesbare code. Opnieuw maken: `web/scripts/barcode-fixture.py` |
+| 79 | PDF: pagina's herschikken door de voorbeelden te slepen | UX | #169 | klaar: knop Herschikken door te slepen bij Pagina's kiezen; slepen, pijltjes (toetsenbord) en weglaten; het bereik volgt (`orderToSpec`); met e2e |
+| 80 | Foto's: EXIF-datum verschuiven (camera stond op de verkeerde tijd) | feature | #170 | klaar: `shift_date` (minuten) in de omzetwerker; in de tool dagen, uren en minuten; met e2e. Ook de opties `target_kb`, `round`, `border` en `shift_date` zitten nu in de typetest |
+| 81 | e2e: kleurcontrast en QR-code als PNG | tests | #171 | klaar: `test_kleurcontrast` (#777 op wit, omwisselen, ongeldige kleur) en `test_qr_als_png` (twee keer de SVG, stille zone, zoekvakjes) |
+| 82 | Paginavoorbeelden onthouden per bestand zolang de pagina openstaat (niet opnieuw vragen na wisselen van tool) | performance | #172 | klaar: cache in `PageThumbs.tsx` (4 bestanden, sleutel bestand + grootte + wachtwoord); e2e telt één vraag over drie tools |
+
+### Ronde 9 (30-11 nacht, toen ronde 8 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 83 | PDF: dubbelzijdig scannen samenvoegen (voorkanten en achterkanten om en om, achterkanten omgekeerd) | feature | #173 | klaar: `merge` met `interleave` en `reverse`; vinkje bij PDF samenvoegen met precies twee PDF's; met e2e |
+| 84 | Animatie en collage: grens op het totaal aantal pixels van alle beelden samen (geheugen van de werker) | security/performance | #174 | klaar: animatie hooguit 40 megapixel samen (`ANIMATE_MAX_PIXELS`, anders `convert_too_big`), en elk RGBA-beeld valt weg zodra het op zijn vel staat; collage had al `COLLAGE_MAX_PIXELS` op het resultaat |
+| 85 | Typetest ook voor de opties van collage, animatie en favicon | tests | #175 | klaar: ook animatie, `order`, PDF `merge` (om en om), `thumbs` en `password`. Vond: een wachtwoord dat geen tekst is liet de PDF-werker vallen (gemeld als kapotte PDF); `info`, `inspect` en `thumbs` vingen typefouten niet op. Nu `invalid_input` |
+| 86 | Foto's: een logo (afbeelding) als watermerk, zoals de tekst erop (plaats, grootte, doorzichtig) | feature | #182 | klaar: veld `logo` bij convert/image met `opts.logo`; in de tool een knop Logo erop zetten met plaats, breedte en zichtbaarheid; met e2e (eerst stond hier slug, dat bestond al) |
+| 87 | Tool URL coderen: het adres in stukken robuust maken, met gebruiker, wachtwoord en origin | bug/UX | #176 | klaar: de stukken bestonden al, maar een kapotte %-code in het pad (`/%E0`) liet de tool vallen (`decodeURIComponent` gooit); nu `safeDecode`. Gebruiker, wachtwoord (met waarschuwing) en origin erbij; met e2e |
+| 88 | PDF-bereik: `even` en `oneven` (bijvoorbeeld alleen de oneven pagina's draaien) | feature | #177 | klaar: in `parse_spec` (ook `odd`), voor elke bewerking met een bereik; de uitleg van het bereik blijft nu staan als het aantal pagina's bekend is (dat stond er dubbel) |
+| 89 | Metrics: mislukte zware tools per soort en foutcode (`platform_tools_errors_total`) voor Zabbix | feature/ClusterForge | #178 | klaar: geteld in `run_worker` (foutcode uit het antwoord, `crash`, `timeout`), de soort komt via een contextvar uit `hold()`; runbook gezondheid bijgewerkt |
+| 90 | Tools zoeken vindt ook de naam in de andere taal (Engels of Nederlands) | UX | #179 | klaar: bij de eerste zoekopdracht laadt `loadAreaIn()` de namen en omschrijvingen in de andere taal (een eigen chunk, niet in de hoofdbundel); met e2e |
+| 91 | docs/tools-api.md: voorbeelden met curl voor PDF samenvoegen, afbeelding omzetten en collage | docs | #180 | klaar: inloggen (token), samenvoegen, omzetten, collage, en ids uit Bestanden; `test_de_curl_voorbeelden_kloppen` controleert de routes en de JSON van de opts |
+| 92 | PDF: lege pagina's invoegen (na pagina n, of na elke pagina, voor notities of dubbelzijdig printen) | feature | #181 | klaar: bewerking `add_blank` (spec, count), tool Lege pagina's invoegen; even groot als de pagina ervoor; met e2e (eerst stond hier ULID, dat bestond al) |
+
+### Ronde 10 (30-11 nacht, toen ronde 9 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 93 | Collage en animatie: kleine voorbeelden in de lijst | UX | #186 | klaar: `ImageList` toont `LocalThumb` (nu in `tools/parts.tsx`) of de thumbnail uit Bestanden; e2e `test_collage` kijkt het na |
+| 94 | PDF splitsen per bladwijzer | feature | #186 | klaar: `split` met `mode: "bookmarks"` en `level` (1 tot 3), `bookmark_groups()`; titels veilig in de naam (`_title`), pagina's vóór de eerste bladwijzer een eigen deel; fout `pdf_no_bookmarks` |
+| 95 | Foto's: sepia en kleuren omkeren | feature | #186 | klaar: `sepia` en `invert` na zwart-wit in `_adjust()`, de doorzichtigheid blijft; twee vinkjes bij Afbeeldingen omzetten |
+| 96 | Omzetten: eigen voorinstellingen bewaren | UX | #186 | klaar: `convert/presets.ts` (localStorage, hooguit 12, alleen bekende opties bij het lezen), knop met kruisje bij de snelkeuzes; vitest en e2e `test_eigen_voorinstelling` |
+| 97 | PDF-voorbeelden in stukken laden (de eerste meteen) | performance | #186 | klaar: `thumbs` kent `start` en `count`; `PageThumbs` vraagt eerst 12 (`FIRST`), dan de rest in één tweede vraag (twee keer uploaden in plaats van vele); e2e `test_paginavoorbeelden_in_stukken` |
+| 98 | docs/tools.md: inhoudsopgave, met test | docs | #186 | klaar: `## Inhoud` bovenaan, `tests/test_docs_tools_toc.py` vergelijkt met de koppen en maakt hem opnieuw (`python -m tests.test_docs_tools_toc`) |
+| 99 | /metrics: de grenzen van de zware tools als gauge | ClusterForge | #186 | klaar: `platform_tools_slots_total` en `platform_tools_slots_per_user` naast `platform_tools_running`; runbook gezondheid |
+| 100 | e2e: animatie en collage opslaan in Bestanden | tests | #186 | klaar: `test_collage_animatie_en_favicon_opslaan_uit_bestanden` (naam, mime en grootte van animatie.gif) |
+| 101 | Downloadnamen op één plek veilig maken (aanhalingstekens, backslash, stuurtekens, lange namen) | security | #183 | klaar: `app/disposition.py` (`attachment()`), gebruikt door PDF, omzetten, favicon, collage, animatie, vertalen en archief; `tests/test_disposition.py` |
+| 102 | Elke tool heeft een kop en alle invoer een label (e2e loopt alle tools af) | toegankelijkheid | #186 | klaar: `test_elke_tool_heeft_een_kop_en_labels` (één h1 per tool, elk invoerveld een naam); alle tools waren al in orde, de test bewaakt het |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

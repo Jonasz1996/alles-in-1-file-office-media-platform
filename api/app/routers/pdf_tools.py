@@ -15,13 +15,15 @@ POST /api/v1/tools/pdf/inspect  idem -> alles over de PDF als JSON (metadata, ma
 Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en hooguit 2
 tegelijk op de server en 1 per gebruiker (SLOTS; anders 429 rate_limited). Fouten: 404
 not_found; 413 too_large; 422 invalid_input, not_a_file, pdf_unreadable, pdf_password, pdf_pages,
-pdf_too_many, pdf_image, pdf_ocr, pdf_ocr_locked, pdf_ocr_pages, pdf_no_images; 429
+pdf_too_many, pdf_image, pdf_ocr, pdf_ocr_locked, pdf_ocr_pages, pdf_no_images,
+pdf_no_bookmarks; 429
 rate_limited; 504 pdf_timeout.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import json
 import logging
@@ -47,6 +49,7 @@ from starlette.background import BackgroundTask
 from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
+from app.disposition import attachment
 from app.models import Blob
 from app.routers.files import NodeOut, Store, get_access, one_out, place_file
 from app.routers.office_saveas import copy_target
@@ -74,6 +77,7 @@ OPS = (
     "nup",
     "scale",
     "blank",
+    "add_blank",
     "ocr",
     "extract_images",
     "add_image",
@@ -88,12 +92,15 @@ TIMEOUT = 600.0
 MEMORY_MB = 2048
 
 
+_KIND: contextvars.ContextVar[str] = contextvars.ContextVar("tools_kind", default="other")
+
+
 class ToolSlots:
     """Zware tools (PDF, omzetten, archieven, OCR): hooguit `total` tegelijk op de server en
     `per_user` per gebruiker; is er geen plek, dan meteen 429 (niet wachten). Eén proces, één
     event loop: tellen en verhogen gebeurt zonder await ertussen, dus zonder lock. `runs`,
-    `refused` en de duur (`seconds`: per soort een histogram met BUCKETS) tellen voor /metrics
-    (sinds de start van dit proces)."""
+    `refused`, de duur (`seconds`: per soort een histogram met BUCKETS) en de mislukte
+    (`failed`: per soort en foutcode) tellen voor /metrics (sinds de start van dit proces)."""
 
     BUCKETS = (0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0)
 
@@ -105,6 +112,13 @@ class ToolSlots:
         self.refused_kind: dict[str, int] = {}
         # soort -> (aantal per bucket, niet opgeteld; som in seconden; aantal)
         self.seconds: dict[str, tuple[list[int], float, int]] = {}
+        # (soort, foutcode) -> aantal; de soort komt uit hold(), via een contextvar
+        self.failed: dict[tuple[str, str], int] = {}
+
+    def fail(self, code: str) -> None:
+        """Een mislukte bewerking tellen bij de soort van de hold() waarin ze liep."""
+        key = (_KIND.get(), code)
+        self.failed[key] = self.failed.get(key, 0) + 1
 
     def observe(self, kind: str, seconds: float) -> None:
         counts, total, n = self.seconds.get(kind) or ([0] * len(self.BUCKETS), 0.0, 0)
@@ -130,9 +144,11 @@ class ToolSlots:
         self.users[user_id] = self.users.get(user_id, 0) + 1
         self.runs[kind] = self.runs.get(kind, 0) + 1
         started = time.monotonic()
+        token = _KIND.set(kind)
         try:
             yield
         finally:
+            _KIND.reset(token)
             self.observe(kind, time.monotonic() - started)
             left = self.users[user_id] - 1
             if left:
@@ -181,6 +197,7 @@ SUFFIX = {
     "nup": "",
     "scale": "",
     "blank": "",
+    "add_blank": "met lege pagina's",
     "ocr": "",
     "extract_images": "",
     "add_image": "met afbeelding",
@@ -199,6 +216,7 @@ MESSAGES = {
     "pdf_ocr": "Tekstherkenning lukte niet (staat de mediaworker aan, met OCR?)",
     "pdf_ocr_locked": "Haal eerst het wachtwoord eraf (Wachtwoord eraf), dan tekstherkenning",
     "pdf_no_images": "Er staan geen afbeeldingen in deze pagina's",
+    "pdf_no_bookmarks": "Deze PDF heeft geen bladwijzers (op dat niveau)",
     "pdf_redact_none": "Die woorden staan niet (als tekst) in deze PDF",
     "pdf_redact_many": "Te veel treffers om weg te lakken (hooguit 500)",
     "invalid_input": "Ongeldige invoer",
@@ -316,6 +334,7 @@ async def run_worker(request: dict, module: str = "app.pdftools.work") -> dict:
             except ProcessLookupError:
                 pass
             await proc.wait()
+        SLOTS.fail("timeout")
         raise errors.fail(
             504, "pdf_timeout", "Dit duurde te lang; probeer minder pagina's"
         ) from None
@@ -329,8 +348,12 @@ async def run_worker(request: dict, module: str = "app.pdftools.work") -> dict:
         raise
     if proc.returncode != 0:
         log.warning("tools: het werk (%s) stopte met %s: %s", module, proc.returncode, err[-500:])
+        SLOTS.fail("crash")
         raise WorkerCrash()
-    return json.loads(out)
+    answer = json.loads(out)
+    if isinstance(answer, dict) and isinstance(answer.get("error"), str):
+        SLOTS.fail(answer["error"])
+    return answer
 
 
 async def _digest(path: Path) -> tuple[str, int]:
@@ -360,10 +383,7 @@ def _zip(files: list[tuple[Path, str]], target: Path) -> None:
 
 
 def _disposition(name: str) -> str:
-    from urllib.parse import quote
-
-    ascii_name = name.encode("ascii", "replace").decode().replace('"', "'").replace("?", "_")
-    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
+    return attachment(name, "document.pdf")
 
 
 MIME = {

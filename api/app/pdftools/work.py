@@ -29,6 +29,8 @@ Bewerkingen (opts tussen haakjes):
 - nup (n 2 | 4, size): 2 of 4 pagina's per vel;
 - scale (size "a4" | "letter", landscape): elke pagina geschaald naar dat formaat;
 - blank (level %): (bijna) lege pagina's weg, bijv. de achterkanten van een scan;
+- add_blank (spec, count 1..10): na deze pagina's (leeg = na elke) zoveel lege pagina's, even
+  groot als de pagina ervoor;
 - ocr (layers): een onzichtbare tekstlaag over gescande pagina's, zodat je kunt zoeken en
   kopiëren; het beeld blijft zoals het was. De woorden komen van de mediaworker (de router);
 - extract_images: de afbeeldingen eruit (JPEG blijft JPEG);
@@ -61,6 +63,7 @@ ERRORS = (
     "pdf_image",
     "pdf_ocr",
     "pdf_no_images",
+    "pdf_no_bookmarks",
     "pdf_redact_none",
     "pdf_redact_many",
 )
@@ -80,7 +83,8 @@ class Fail(Exception):
 
 def parse_spec(spec: str | None, count: int) -> list[int]:
     """ "1-3,5,7-" (vanaf 1, volgorde blijft, dubbel mag) naar indexen vanaf 0. Leeg = alle.
-    "r" of "-r" achter een bereik keert het om ("5-1" kan ook). Buiten het document: Fail."""
+    "r" of "-r" achter een bereik keert het om ("5-1" kan ook). "even" en "oneven" (of "odd")
+    zijn de even of oneven pagina's. Buiten het document: Fail."""
     spec = (spec or "").replace(" ", "")
     if not spec:
         return list(range(count))
@@ -90,6 +94,12 @@ def parse_spec(spec: str | None, count: int) -> list[int]:
             continue
         if part in ("r", "rev"):
             out.extend(reversed(range(count)))
+            continue
+        if part.lower() == "even":
+            out.extend(range(1, count, 2))  # pagina 2, 4, ... (vanaf 0: 1, 3, ...)
+            continue
+        if part.lower() in ("oneven", "odd"):
+            out.extend(range(0, count, 2))
             continue
         if "-" in part:
             a, b = part.split("-", 1)
@@ -121,6 +131,8 @@ def _ranges(spec: str, count: int) -> list[list[int]]:
 def _open(path: str, password: str | None = None):
     import pypdfium2 as pdfium
 
+    if password and not isinstance(password, str):
+        raise ValueError("password")  # een getal of lijst liet pdfium vallen (punt 85)
     try:
         doc = pdfium.PdfDocument(path, password=password or None)
     except pdfium.PdfiumError as e:
@@ -204,6 +216,8 @@ def _image_page(dest, path: str, size: str = "fit", margin_mm: float = 0, landsc
 
 
 def op_merge(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    if opts.get("interleave"):
+        return _interleave(sources, out, opts)
     dest = _new()
     for path in sources:
         if _is_pdf(path):
@@ -214,6 +228,51 @@ def op_merge(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
             _image_page(dest, path)
         if len(dest) > MAX_PAGES:
             raise Fail("pdf_too_many")
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
+def _interleave(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Dubbelzijdig gescand: de eerste PDF heeft de voorkanten, de tweede de achterkanten
+    (`reverse`, standaard aan: van achter naar voor gescand). Om en om; wat over is, komt
+    achteraan."""
+    reverse = opts.get("reverse", True)
+    if len(sources) != 2 or not isinstance(reverse, bool) or not all(map(_is_pdf, sources)):
+        raise ValueError("interleave")
+    fronts = _open(sources[0], opts.get("password"))
+    backs = _open(sources[1], opts.get("password"))
+    if len(fronts) + len(backs) > MAX_PAGES:
+        raise Fail("pdf_too_many")
+    back_order = list(range(len(backs)))
+    if reverse:
+        back_order.reverse()
+    dest = _new()
+    for i in range(max(len(fronts), len(backs))):
+        if i < len(fronts):
+            dest.import_pages(fronts, [i])
+        if i < len(back_order):
+            dest.import_pages(backs, [back_order[i]])
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
+def op_add_blank(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    src = _open(sources[0], opts.get("password"))
+    count = opts.get("count", 1)
+    if type(count) is not int or not 1 <= count <= 10:
+        raise ValueError("count")
+    after = set(parse_spec(opts.get("spec"), len(src)))
+    if len(src) + len(after) * count > MAX_PAGES:
+        raise Fail("pdf_too_many")
+    dest = _new()
+    for i in range(len(src)):
+        dest.import_pages(src, [i])
+        if i in after:
+            width, height = src[i].get_size()
+            for _ in range(count):
+                dest.new_page(width, height)
     target = out / "out.pdf"
     _save(dest, target)
     return [(target, "")]
@@ -260,11 +319,52 @@ def op_remove(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str
     return [(target, "")]
 
 
+MAX_TITLE = 80
+
+
+def _title(text: str) -> str:
+    """Een bladwijzer als stuk van een bestandsnaam: zonder stuurtekens en / \\ : * ? " < > |."""
+    text = "".join(" " if ord(c) < 32 or c in '/\\:*?"<>|' else c for c in text)
+    return " ".join(text.split())[:MAX_TITLE].strip()
+
+
+def bookmark_groups(src, level: int = 1) -> list[tuple[list[int], str]]:
+    """Per bladwijzer op `level` (1 = bovenste) de pagina's tot de volgende, met de titel.
+    Pagina's vóór de eerste bladwijzer vormen een eigen deel zonder titel. Bladwijzers zonder
+    geldige pagina tellen niet; twee op dezelfde pagina: de eerste wint."""
+    count = len(src)
+    marks: dict[int, str] = {}
+    for bm in src.get_toc(max_depth=level):
+        if bm.level != level - 1:
+            continue
+        dest = bm.get_dest()
+        index = dest.get_index() if dest is not None else None
+        if index is None or not 0 <= index < count or index in marks:
+            continue
+        marks[index] = _title(bm.get_title() or "")
+    if not marks:
+        raise Fail("pdf_no_bookmarks")
+    starts = sorted(marks)
+    if starts[0] > 0:
+        starts.insert(0, 0)
+        marks[0] = ""
+    ends = [*starts[1:], count]
+    return [(list(range(a, b)), marks[a]) for a, b in zip(starts, ends, strict=True)]
+
+
 def op_split(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     src = _open(sources[0], opts.get("password"))
     count = len(src)
     mode = opts.get("mode", "each")
-    if mode == "ranges":
+    titles: list[str] = []
+    if mode == "bookmarks":
+        level = int(opts.get("level", 1))
+        if not 1 <= level <= 3:
+            raise ValueError("level")
+        parts = bookmark_groups(src, level)
+        groups = [g for g, _ in parts]
+        titles = [t for _, t in parts]
+    elif mode == "ranges":
         groups = _ranges(opts.get("spec", ""), count)
     else:
         n = 1 if mode == "each" else max(1, int(opts.get("n", 1)))
@@ -277,7 +377,9 @@ def op_split(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
         _save(dest, target)
         dest.close()
         first, last = group[0] + 1, group[-1] + 1
-        files.append((target, f"p{first}" if first == last else f"p{first}-{last}"))
+        pages = f"p{first}" if first == last else f"p{first}-{last}"
+        title = titles[k - 1] if titles else ""
+        files.append((target, f"{k:02d} {title}" if title else pages))
     return files
 
 
@@ -971,6 +1073,7 @@ OPS = {
     "nup": op_nup,
     "scale": op_scale,
     "blank": op_blank,
+    "add_blank": op_add_blank,
     "ocr": op_ocr,
     "extract_images": op_extract_images,
     "add_image": op_add_image,
@@ -985,7 +1088,9 @@ THUMB_PAGES = 300
 
 def thumbs(sources: list[str], opts: dict) -> dict:
     """Kleine voorbeelden van de pagina's (hooguit THUMB_PAGES), als data-URL's (JPEG), voor het
-    scherm "Pagina's kiezen of herschikken". `height` in pixels (40 tot 200, standaard 120)."""
+    scherm "Pagina's kiezen of herschikken". `height` in pixels (40 tot 200, standaard 120).
+    In stukken (backlog-tools punt 97): `start` (vanaf 0) en `count` (1 tot THUMB_PAGES); het
+    antwoord zegt vanaf welke pagina (`start`)."""
     import base64
     import io
 
@@ -995,10 +1100,12 @@ def thumbs(sources: list[str], opts: dict) -> dict:
         return {"error": e.code}
     try:
         height = max(40, min(200, int(opts.get("height") or 120)))
+        start = max(0, min(THUMB_PAGES, int(opts.get("start") or 0)))
+        count = max(1, min(THUMB_PAGES, int(opts.get("count") or THUMB_PAGES)))
     except (TypeError, ValueError):
         return {"error": "invalid_input"}
     out = []
-    for i in range(min(len(src), THUMB_PAGES)):
+    for i in range(start, min(len(src), THUMB_PAGES, start + count)):
         page = src[i]
         _w, h = page.get_size()
         img = _render(page, height / max(h, 1))[0].to_pil().convert("RGB")
@@ -1006,23 +1113,18 @@ def thumbs(sources: list[str], opts: dict) -> dict:
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=70)
         out.append("data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode())
-    return {"pages": len(src), "thumbs": out}
+    return {"pages": len(src), "start": start, "thumbs": out}
 
 
 def run(request: dict) -> dict:
     op = request["op"]
     sources = [str(s) for s in request["sources"]]
     opts = request.get("opts") or {}
-    if op == "info":
-        return info(sources, opts)
-    if op == "inspect":
-        return inspect(sources, opts)
-    if op == "thumbs":
-        return thumbs(sources, opts)
-    fn = OPS[op]
-    out = Path(request["out"])
     try:
-        files = fn(sources, out, opts)
+        # Zonder bestand terug: het antwoord zelf (info, inspect, thumbs)
+        if op in ("info", "inspect", "thumbs"):
+            return {"info": info, "inspect": inspect, "thumbs": thumbs}[op](sources, opts)
+        files = OPS[op](sources, Path(request["out"]), opts)
     except Fail as e:
         return {"error": e.code}
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):

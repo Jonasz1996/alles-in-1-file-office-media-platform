@@ -44,6 +44,55 @@ def test_elke_tool_opent(context_as, user_factory):
         expect(main.locator(".tools-tool > p[role=alert]"), tool).to_have_count(0)
 
 
+UNLABELED = """root => [...root.querySelectorAll('input, select, textarea')]
+  .filter((e) => {
+    if (e.type === 'hidden') return false;
+    if (e.getAttribute('aria-label')?.trim() || e.getAttribute('aria-labelledby')) return false;
+    if (e.labels && e.labels.length > 0) return false;
+    return !e.title;
+  })
+  .map((e) => e.outerHTML.slice(0, 120))"""
+
+
+def test_elke_tool_heeft_een_kop_en_labels(context_as, user_factory):
+    """Toegankelijkheid (backlog-tools punt 102): elke tool heeft één kop op niveau 1 en elk
+    invoerveld een naam (label, aria-label of aria-labelledby), ook de verborgen bestandskiezers."""
+    user = user_factory(name="Tools Labels")
+    page = context_as(user).new_page()
+    problems = {}
+    for tool in TOOL_IDS:
+        page.goto(f"/tools/{tool}")
+        main = page.locator("#inhoud")
+        expect(main.locator(".tools-tool")).to_be_visible()
+        expect(main.locator(".tools-tool > .spinner-wrap")).to_have_count(0)
+        expect(main.get_by_role("heading", level=1), tool).to_have_count(1)
+        bad = main.evaluate(UNLABELED)
+        if bad:
+            problems[tool] = bad
+    assert not problems, problems
+
+
+def test_eigen_voorinstelling(context_as, user_factory):
+    """Afbeeldingen omzetten: de huidige instellingen bewaren onder een naam; na herladen zet
+    die knop ze terug, en het kruisje haalt hem weg (backlog-tools punt 96)."""
+    user = user_factory(name="Tools Voorinstelling")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    sepia = page.get_by_label("Sepia (oude foto)")
+    sepia.check()
+    page.get_by_text("Huidige instellingen bewaren als voorinstelling").click()
+    page.get_by_label("Naam", exact=True).fill("Oud")
+    page.get_by_role("button", name="Bewaren", exact=True).click()
+    page.reload()
+    expect(sepia).not_to_be_checked()
+    page.get_by_role("button", name="Oud", exact=True).click()
+    expect(sepia).to_be_checked()
+    page.get_by_role("button", name="Oud weghalen uit de voorinstellingen").click()
+    expect(page.get_by_role("button", name="Oud", exact=True)).to_have_count(0)
+    page.reload()
+    expect(page.get_by_role("button", name="Oud", exact=True)).to_have_count(0)
+
+
 def test_favoriet_bovenaan(context_as, user_factory):
     user = user_factory(name="Tools Ster")
     page = context_as(user).new_page()
@@ -60,6 +109,15 @@ def test_favoriet_bovenaan(context_as, user_factory):
     page.goto("/tools")
     expect(page.get_by_role("region", name="Favorieten")).to_have_count(0)
     expect(page.get_by_role("region", name="Recent gebruikt").get_by_role("link")).to_have_count(1)
+
+
+def test_zoeken_in_beide_talen(context_as, user_factory):
+    """In het Nederlands vindt een Engels woord uit de omschrijving ("stacked") de collage."""
+    user = user_factory(name="Tools Zoektaal")
+    page = context_as(user).new_page()
+    page.goto("/tools")
+    page.get_by_role("searchbox").fill("stacked")
+    expect(page.get_by_role("link", name=re.compile("^Collage"))).to_be_visible()
 
 
 def test_handtekening_zetten(context_as, user_factory, tmp_path):
@@ -155,6 +213,35 @@ def test_exif_datum_verschuiven(context_as, user_factory):
     assert Image.open(got.value.path()).getexif()[0x0132] == "2025:06:02 14:00:00"
 
 
+def test_logo_erop(context_as, user_factory):
+    """Een blauw logo in het midden, half zo breed als de foto."""
+    import io
+
+    from PIL import Image
+
+    def png(size, color):
+        buf = io.BytesIO()
+        Image.new("RGB", size, color).save(buf, "PNG")
+        return buf.getvalue()
+
+    user = user_factory(name="Tools Logo")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "foto.png", "mimeType": "image/png", "buffer": png((200, 200), "white")}
+    )
+    page.get_by_label("Logo erop zetten", exact=True).set_input_files(
+        {"name": "logo.png", "mimeType": "image/png", "buffer": png((20, 20), "blue")}
+    )
+    page.get_by_label("Plaats van het logo").select_option("center")
+    page.get_by_label("Breedte van het logo (%)").fill("50")
+    page.get_by_label("Zichtbaarheid van het logo (%)").fill("100")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    img = Image.open(got.value.path()).convert("RGB")
+    assert img.getpixel((100, 100)) == (0, 0, 255) and img.getpixel((5, 5)) == (255, 255, 255)
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io
@@ -214,6 +301,11 @@ def test_collage(context_as, user_factory):
         Image.new("RGB", (100, 100), color).save(buf, "PNG")
         files.append({"name": name, "mimeType": "image/png", "buffer": buf.getvalue()})
     page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    # Elke afbeelding in de lijst heeft een klein voorbeeld
+    thumbs = page.locator(".tools-pdf-list .thumb img")
+    expect(thumbs).to_have_count(2)
+    expect(thumbs.first).to_have_js_property("complete", True)
+    assert thumbs.first.evaluate("i => i.naturalWidth") == 100
     page.get_by_label("Tussenruimte (px)").fill("0")
     page.get_by_label("Hoogte (px)").fill("100")
     page.get_by_role("button", name="b.png naar voren").click()
@@ -383,6 +475,20 @@ def test_kleurcontrast(context_as, user_factory):
     expect(page.get_by_text(re.compile(r"Contrast .* : 1"))).to_have_count(0)
 
 
+def test_url_ontleden(context_as, user_factory):
+    """Een adres met gebruiker, wachtwoord en een kapotte %-code: de stukken verschijnen, de tool
+    valt niet."""
+    user = user_factory(name="Tools Url")
+    page = context_as(user).new_page()
+    page.goto("/tools/url")
+    page.get_by_role("textbox").first.fill("https://jan:geheim@example.org:8443/%E0?a=1#top")
+    line = page.locator(".tools-line")
+    expect(line.filter(has_text="Wachtwoord (staat leesbaar in de URL)")).to_contain_text("geheim")
+    expect(line.filter(has_text="Pad")).to_contain_text("/%E0")
+    expect(line.filter(has_text="Oorsprong (origin)")).to_contain_text("https://example.org:8443")
+    expect(line.filter(has_text="Parameters: a")).to_contain_text("1")
+
+
 def test_qr_als_png(context_as, user_factory):
     """De QR-code als PNG: vierkant, twee keer de maat van de SVG, met de zoekvakjes zwart."""
     from PIL import Image
@@ -446,6 +552,28 @@ def test_paginavoorbeelden(context_as, user_factory):
     assert len(pdfium.PdfDocument(dl.value.path())) == 2
 
 
+def test_paginavoorbeelden_in_stukken(context_as, user_factory):
+    """Een lange PDF (30 pagina's): eerst 12 voorbeelden, dan de rest in één tweede vraag
+    (backlog-tools punt 97)."""
+    user = user_factory(name="Tools Stukken")
+    page = context_as(user).new_page()
+    answers: list[tuple[int, int]] = []
+
+    def seen(res):
+        if "/tools/pdf/thumbs" in res.url and res.ok:
+            body = res.json()
+            answers.append((body["start"], len(body["thumbs"])))
+
+    page.on("response", seen)
+    page.goto("/tools/pdf-pages")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "dertig.pdf", "mimeType": "application/pdf", "buffer": _pdf(30, 300)}
+    )
+    expect(page.get_by_role("button", name="Pagina 30 toevoegen aan het bereik")).to_be_visible()
+    expect(page.locator(".tools-thumbs img")).to_have_count(30)
+    assert answers == [(0, 12), (12, 18)]
+
+
 def test_streepjescode(context_as, user_factory):
     """Code 128 staat meteen in beeld; EAN-13 vult het controlecijfer aan en weigert een fout."""
     user = user_factory(name="Tools Streep")
@@ -465,9 +593,9 @@ def test_streepjescode(context_as, user_factory):
     expect(img).to_have_count(0)
 
 
-def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, server):
-    """Uit Bestanden: collage en favicon-pakket komen met "Opslaan in Bestanden" naast het
-    origineel."""
+def test_collage_animatie_en_favicon_opslaan_uit_bestanden(context_as, user_factory, server):
+    """Uit Bestanden: collage, animatie en favicon-pakket komen met "Opslaan in Bestanden" naast
+    het origineel (backlog-tools punt 100)."""
     import io
 
     from PIL import Image
@@ -495,6 +623,11 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
     main.get_by_role("button", name="Opslaan in Bestanden").click()
     expect(main.get_by_role("link", name="collage.jpg")).to_be_visible()
 
+    page.goto(f"/tools/animation?ids={','.join(ids)}")
+    expect(main.get_by_text("blauw.png", exact=True)).to_be_visible()
+    main.get_by_role("button", name="Opslaan in Bestanden").click()
+    expect(main.get_by_role("link", name="animatie.gif")).to_be_visible()
+
     page.goto(f"/tools/favicon?ids={ids[0]}")
     main.get_by_role("button", name="Opslaan in Bestanden").click()
     expect(main.get_by_role("link", name="rood favicon.zip")).to_be_visible()
@@ -503,7 +636,10 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
         n["name"]
         for n in server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
     }
-    assert {"collage.jpg", "rood favicon.zip"} <= names
+    assert {"collage.jpg", "animatie.gif", "rood favicon.zip"} <= names
+    children = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
+    gif = next(n for n in children if n["name"] == "animatie.gif")
+    assert gif["mime"] == "image/gif" and gif["size"] > 0
 
 
 def test_paginas_slepen(context_as, user_factory):
@@ -586,6 +722,54 @@ def test_draaien_per_pagina(context_as, user_factory):
         page.get_by_role("button", name="Downloaden", exact=True).click()
     doc = pdfium.PdfDocument(dl.value.path())
     assert [doc[i].get_rotation() for i in range(3)] == [0, 180, 0]
+
+
+def test_dubbelzijdig_samenvoegen(context_as, user_factory):
+    """Voorkanten en achterkanten (van achter naar voor gescand) om en om samenvoegen."""
+    import io
+
+    import pypdfium2 as pdfium
+
+    def widths(ws):
+        doc = pdfium.PdfDocument.new()
+        for w in ws:
+            doc.new_page(w, 300)
+        buf = io.BytesIO()
+        doc.save(buf)
+        return buf.getvalue()
+
+    user = user_factory(name="Tools Dubbelzijdig")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-merge")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        [
+            {"name": "voor.pdf", "mimeType": "application/pdf", "buffer": widths([101, 102])},
+            {"name": "achter.pdf", "mimeType": "application/pdf", "buffer": widths([202, 201])},
+        ]
+    )
+    page.get_by_label("Om en om (dubbelzijdig gescand)").check()
+    expect(page.get_by_label("Achterkanten van achter naar voor gescand")).to_be_checked()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    out = pdfium.PdfDocument(dl.value.path())
+    assert [round(out[i].get_width()) for i in range(len(out))] == [101, 201, 102, 202]
+
+
+def test_lege_paginas_invoegen(context_as, user_factory):
+    """Na pagina 2 twee lege pagina's: vijf pagina's in de download."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Leeg")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-add_blank")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": _pdf(3, 300)}
+    )
+    page.get_by_role("textbox", name="Na welke pagina’s").fill("2")
+    page.get_by_label("Hoeveel lege pagina’s").fill("2")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    assert len(pdfium.PdfDocument(dl.value.path())) == 5
 
 
 def _pdf(pages: int, width: int) -> bytes:

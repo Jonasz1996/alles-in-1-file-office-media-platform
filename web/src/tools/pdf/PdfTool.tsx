@@ -34,6 +34,7 @@ export type PdfOp =
   | "nup"
   | "scale"
   | "blank"
+  | "add_blank"
   | "ocr"
   | "extract_images"
   | "add_image"
@@ -63,6 +64,7 @@ export const PDF_OPS: readonly PdfOp[] = [
   "nup",
   "scale",
   "blank",
+  "add_blank",
   "extract_images",
   "add_image",
   "sign",
@@ -118,7 +120,9 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
     case "watermark":
       return { op: "stamp", opts: { kind: "text", text: o.text, position: o.position, size: o.size, opacity: o.opacity / 100 } };
     case "split":
-      return { op, opts: { mode: o.mode, spec: o.spec, n: o.n } };
+      return { op, opts: { mode: o.mode, spec: o.spec, n: o.n, level: o.bmLevel } };
+    case "merge":
+      return o.interleave ? { op, opts: { interleave: true, reverse: o.reverseBacks } } : { op, opts: { spec: o.spec } };
     case "rotate":
       return Object.keys(o.turns).length ? { op, opts: { pages: o.turns } } : { op, opts: { angle: o.angle, spec: o.spec } };
     case "compress":
@@ -135,6 +139,8 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
       return { op, opts: { size: o.paper === "letter" ? "letter" : "a4", landscape: o.orient === "auto" ? undefined : o.orient === "landscape" } };
     case "blank":
       return { op, opts: { level: o.level } };
+    case "add_blank":
+      return { op, opts: { spec: o.spec, count: o.count } };
     case "ocr":
       return { op, opts: { spec: o.spec } };
     case "extract_images":
@@ -154,8 +160,10 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
 
 interface Opts {
   spec: string;
-  mode: "each" | "ranges" | "every";
+  mode: "each" | "ranges" | "every" | "bookmarks";
   n: number;
+  /** Splitsen per bladwijzer: het niveau (1 = bovenste) */
+  bmLevel: number;
   angle: 90 | 180 | 270;
   dpi: number;
   quality: number;
@@ -185,6 +193,11 @@ interface Opts {
   turns: Record<number, number>;
   /** Pagina's herschikken door te slepen: de nieuwe volgorde (null = met de hand) */
   order: number[] | null;
+  /** Samenvoegen: dubbelzijdig gescand, om en om (achterkanten eventueel omgekeerd) */
+  interleave: boolean;
+  reverseBacks: boolean;
+  /** Lege pagina's invoegen: zoveel na elke gekozen pagina */
+  count: number;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -192,6 +205,7 @@ function defaults(op: PdfOp): Opts {
     spec: "",
     mode: "each",
     n: 2,
+    bmLevel: 1,
     angle: 90,
     dpi: op === "compress" ? 120 : 150,
     quality: 70,
@@ -218,6 +232,9 @@ function defaults(op: PdfOp): Opts {
     boxes: [],
     turns: {},
     order: null,
+    interleave: false,
+    reverseBacks: true,
+    count: 1,
   };
 }
 
@@ -272,6 +289,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
   }, [ids]);
 
   const used = multi ? sources : sources.slice(0, 1);
+  // Dubbelzijdig samenvoegen kan alleen met precies twee PDF's (voorkanten, dan achterkanten)
+  const twoPdfs = op === "merge" && used.length === 2 && used.every((u) => /\.pdf$/i.test(u.name));
   const fromFiles = used.some((s) => s.id);
 
   // Het aantal pagina's van de eerste PDF (voor de bereiken)
@@ -327,7 +346,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     setError(null);
     setSaved([]);
     setReport(null);
-    const { op: serverOp, opts } = request(op, o);
+    const { op: serverOp, opts } = request(op, { ...o, interleave: o.interleave && twoPdfs });
     if (o.password) opts.password = o.password;
     const form = new FormData();
     // De server zet eerst de uploads en dan de bestanden uit Bestanden op een rij: bij samenvoegen
@@ -378,7 +397,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     !((op === "add_image" || op === "sign") && !image) &&
     !(op === "crop" && !(o.top || o.right || o.bottom || o.left)) &&
     !(op === "redact" && !terms(o.text).length && !o.boxes.length);
-  const rangeHint = pages ? t("tools.pdf.pagesKnown", { n: pages }) : t("tools.pdf.specHint");
+  // Het aantal pagina's staat al bij het bestand; hier blijft de uitleg van het bereik staan
+  const rangeHint = t("tools.pdf.specHint");
 
   return (
     <>
@@ -537,6 +557,15 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           </Row>
         )}
         {op === "scale" && <p className="muted">{t("tools.pdf.scaleNote")}</p>}
+        {op === "add_blank" && (
+          <>
+            <Row>
+              <TextBox label={t("tools.pdf.blankAfter")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.blankAfterAll")} />
+              <NumberInput label={t("tools.pdf.blankCount")} value={o.count} min={1} max={10} onChange={(v) => set({ count: v })} />
+            </Row>
+            <p className="muted">{t("tools.pdf.blankAddHint")}</p>
+          </>
+        )}
         {op === "blank" && (
           <>
             <Row>
@@ -580,6 +609,15 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             </Row>
           </>
         )}
+        {twoPdfs && (
+          <>
+            <Row>
+              <Check label={t("tools.pdf.interleave")} checked={o.interleave} onChange={(v) => set({ interleave: v })} />
+              {o.interleave && <Check label={t("tools.pdf.reverseBacks")} checked={o.reverseBacks} onChange={(v) => set({ reverseBacks: v })} />}
+            </Row>
+            {o.interleave && <p className="muted">{t("tools.pdf.interleaveHint")}</p>}
+          </>
+        )}
         {op === "insert" && (
           <>
             <Row>
@@ -621,10 +659,12 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
                   ["each", t("tools.pdf.splitEach")],
                   ["every", t("tools.pdf.splitEvery")],
                   ["ranges", t("tools.pdf.splitRanges")],
+                  ["bookmarks", t("tools.pdf.splitBookmarks")],
                 ]}
                 onChange={(v) => set({ mode: v })}
               />
               {o.mode === "every" && <NumberInput label={t("tools.pdf.splitN")} value={o.n} min={1} max={1000} onChange={(v) => set({ n: v })} />}
+              {o.mode === "bookmarks" && <NumberInput label={t("tools.pdf.splitLevel")} value={o.bmLevel} min={1} max={3} onChange={(v) => set({ bmLevel: v })} />}
             </Row>
             {o.mode === "ranges" && (
               <TextBox label={t("tools.pdf.splitSpec")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder="1-3, 4-10, 11-" />
@@ -869,6 +909,7 @@ export const PdfCrop = () => <PdfTool op="crop" />;
 export const PdfNup = () => <PdfTool op="nup" />;
 export const PdfScale = () => <PdfTool op="scale" />;
 export const PdfBlank = () => <PdfTool op="blank" />;
+export const PdfAddBlank = () => <PdfTool op="add_blank" />;
 export const PdfOcr = () => <PdfTool op="ocr" />;
 export const PdfExtractImages = () => <PdfTool op="extract_images" />;
 export const PdfAddImage = () => <PdfTool op="add_image" />;

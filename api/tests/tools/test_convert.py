@@ -349,6 +349,22 @@ def test_animatie(tmp_path):
         work.animate(paths[:1], tmp_path, {})
 
 
+def test_animatie_pixelgrens(tmp_path, monkeypatch):
+    """Alle beelden samen boven ANIMATE_MAX_PIXELS: convert_too_big, en geen bestand."""
+    paths = []
+    for n in range(3):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", (100, 100), "red").save(p)
+        paths.append(p)
+    monkeypatch.setattr(work, "ANIMATE_MAX_PIXELS", 100 * 100 * 3 - 1)
+    with pytest.raises(work.Fail) as fail:
+        work.animate(paths, tmp_path, {"size": 100})
+    assert fail.value.args[0] == "convert_too_big"
+    assert not (tmp_path / "animatie.gif").exists()
+    monkeypatch.setattr(work, "ANIMATE_MAX_PIXELS", 100 * 100 * 3)
+    assert work.animate(paths, tmp_path, {"size": 100})[1] == "gif"
+
+
 async def test_animatie_route(client, admin):
     jonas, _ = admin
 
@@ -532,3 +548,92 @@ def test_exif_datum_verschuiven(tmp_path):
     for bad in (True, "60", 1.5, work.MAX_SHIFT_MINUTES + 1):
         with pytest.raises(ValueError):
             work.convert(src, tmp_path, {"shift_date": bad})
+
+
+def test_logo_erop(tmp_path):
+    """Een rood logo (doorzichtige rand) rechtsonder, 25 % van de breedte, met de marge."""
+    src = tmp_path / "foto.png"
+    Image.new("RGB", (400, 200), "white").save(src)
+    logo = tmp_path / "logo.png"
+    mark = Image.new("RGBA", (40, 20), (0, 0, 0, 0))
+    mark.paste((255, 0, 0, 255), (5, 5, 35, 15))
+    mark.save(logo)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "logo": {"size": 25}}, logo=logo)
+    img = Image.open(path).convert("RGB")
+    margin = 6  # 3 % van 200
+    # Het logo wordt 100 x 50 px, rechtsonder op 6 px van de rand
+    assert img.getpixel((400 - margin - 50, 200 - margin - 25)) == (255, 0, 0)
+    assert img.getpixel((400 - margin - 98, 200 - margin - 48)) == (255, 255, 255)  # doorzichtig
+    assert img.getpixel((10, 10)) == (255, 255, 255)
+
+    path, _ = work.convert(
+        src,
+        tmp_path,
+        {"format": "png", "logo": {"position": "top-left", "size": 25, "opacity": 50}},
+        logo=logo,
+    )
+    r, g, _b = Image.open(path).convert("RGB").getpixel((margin + 50, margin + 25))
+    assert r == 255 and 120 <= g <= 135  # half doorzichtig rood op wit
+
+    for bad in ({"size": 2}, {"opacity": 0}, {"position": "ergens"}, {"size": "20"}, "ja"):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"logo": bad}, logo=logo)
+    with pytest.raises(ValueError):
+        work.convert(src, tmp_path, {"logo": {"size": 20}})  # geen logo meegestuurd
+    kapot = tmp_path / "kapot.png"
+    kapot.write_bytes(b"geen afbeelding")
+    with pytest.raises(work.Fail):
+        work.convert(src, tmp_path, {"logo": {"size": 20}}, logo=kapot)
+
+
+async def test_logo_route(client, admin):
+    jonas, _ = admin
+
+    def png(size, color, mode="RGB"):
+        buf = io.BytesIO()
+        Image.new(mode, size, color).save(buf, "PNG")
+        return buf.getvalue()
+
+    r = await client.post(
+        "/api/v1/tools/convert/image",
+        files={
+            "file": ("foto.png", png((200, 200), "white"), "image/png"),
+            "logo": ("logo.png", png((20, 20), "blue"), "image/png"),
+        },
+        data={"opts": json.dumps({"format": "png", "logo": {"position": "center", "size": 50}})},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert Image.open(io.BytesIO(r.content)).convert("RGB").getpixel((100, 100)) == (0, 0, 255)
+    r = await client.post(
+        "/api/v1/tools/convert/image",
+        files={
+            "file": ("foto.png", png((200, 200), "white"), "image/png"),
+            "logo": ("logo.png", b"kapot", "image/png"),
+        },
+        data={"opts": json.dumps({"logo": {"size": 50}})},
+        headers=jonas,
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "convert_logo"
+
+
+def test_sepia_en_omkeren(tmp_path):
+    """Sepia: wit wordt crème, zwart donkerbruin; omkeren: rood wordt cyaan; alpha blijft."""
+    src = tmp_path / "in.png"
+    img = Image.new("RGBA", (20, 10), (255, 255, 255, 255))
+    img.paste((0, 0, 0, 255), (0, 0, 10, 10))
+    img.putpixel((19, 9), (255, 0, 0, 0))
+    img.save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "sepia": True})
+    out = Image.open(path).convert("RGBA")
+    assert (
+        out.getpixel((15, 5))[:3] == work.SEPIA_LIGHT
+        and out.getpixel((5, 5))[:3] == work.SEPIA_DARK
+    )
+    assert out.getpixel((19, 9))[3] == 0
+
+    rood = tmp_path / "rood.jpg"
+    Image.new("RGB", (10, 10), (255, 0, 0)).save(rood, quality=100)
+    path, _ = work.convert(rood, tmp_path, {"format": "png", "invert": True})
+    r, g, b = Image.open(path).convert("RGB").getpixel((5, 5))
+    assert r < 10 and g > 245 and b > 245

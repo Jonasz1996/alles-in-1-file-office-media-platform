@@ -8,9 +8,10 @@ import { errorText, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
 import { Thumb, usePreviews } from "../../Thumb";
-import { Button } from "../../ui/Button";
-import { Check, downloadBlob, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
+import { Button, IconButton } from "../../ui/Button";
+import { Check, downloadBlob, FileButton, FilePicker, LocalThumb, NumberInput, Pick, Row, TextBox } from "../parts";
 import { type Crop, CropBox, FULL } from "./CropBox";
+import { loadPresets, type Preset, presetName, storePresets, withoutPreset, withPreset } from "./presets";
 
 type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
 type Strip = "" | "gps" | "all";
@@ -28,6 +29,8 @@ interface Opts {
   aspect: Aspect;
   crop: Crop;
   gray: boolean;
+  sepia: boolean;
+  invert: boolean;
   brightness: number;
   contrast: number;
   sharpness: number;
@@ -49,9 +52,22 @@ interface Opts {
   shiftDays: number;
   shiftHours: number;
   shiftMinutes: number;
+  /** Logo erop (het bestand zelf staat apart, niet in de opties) */
+  logoPos: string;
+  logoSize: number;
+  logoOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+
+/** Eigen voorinstellingen: wat afwijkt van START, zonder het bijsnijvak (dat hoort bij één foto). */
+export function presetOpts(o: Opts): Partial<Opts> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (k !== "crop" && v !== (START as unknown as Record<string, unknown>)[k]) out[k] = v;
+  }
+  return out as Partial<Opts>;
+}
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
@@ -76,17 +92,6 @@ interface Item {
   node?: FileNode;
 }
 
-/** Een klein voorbeeld van een afbeelding van je computer (een object-URL, weer vrijgegeven). */
-function LocalThumb({ file }: { file: File }): JSX.Element {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file]);
-  return <span className="thumb thumb-32">{url && <img src={url} alt="" loading="lazy" decoding="async" />}</span>;
-}
-
 function fileName(res: Response, fallback: string): string {
   const star = /filename\*=UTF-8''([^;]+)/i.exec(res.headers.get("Content-Disposition") ?? "");
   return star ? decodeURIComponent(star[1]) : fallback;
@@ -97,14 +102,19 @@ export function shiftMinutes(o: Pick<Opts, "shiftDays" | "shiftHours" | "shiftMi
   return o.shiftDays * 1440 + o.shiftHours * 60 + o.shiftMinutes;
 }
 
-function payload(o: Opts): string {
+const ACCEPT_LOGO = "image/png,image/webp,image/jpeg,.png,.webp,.jpg,.jpeg";
+
+function payload(o: Opts, logo = false): string {
   const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
   if (o.fit) out.size = { w: o.w, h: o.h, fit: o.fit };
   else if (o.max_side > 0) out.max_side = o.max_side;
   if (o.gray) out.gray = true;
+  if (o.sepia) out.sepia = true;
+  if (o.invert) out.invert = true;
   if (o.markText.trim()) out.mark = { text: o.markText.trim(), position: o.markPos, size: o.markSize, opacity: o.markOpacity };
   if (o.borderSize > 0) out.border = { size: o.borderSize, color: o.borderColor };
   if (o.round) out.round = true;
+  if (logo) out.logo = { position: o.logoPos, size: o.logoSize, opacity: o.logoOpacity };
   const shift = shiftMinutes(o);
   if (shift && o.strip !== "all") out.shift_date = shift;
   for (const key of ["brightness", "contrast", "sharpness"] as const) if (o[key] !== 100) out[key] = o[key];
@@ -120,9 +130,16 @@ export function ImageConvert(): JSX.Element {
   const ids = query.get("ids") ?? "";
   const [items, setItems] = useState<Item[]>([]);
   const [o, setO] = useState<Opts>(START);
+  const [logo, setLogo] = useState<File | null>(null);
   const [mode, setMode] = useState<Mode>("copy");
   const [running, setRunning] = useState(false);
   const set = (p: Partial<Opts>) => setO({ ...o, ...p });
+  const [mine, setMine] = useState<Preset<Opts>[]>(() => loadPresets(START, ["crop"]));
+  const [newName, setNewName] = useState("");
+  function keepMine(next: Preset<Opts>[]): void {
+    setMine(next);
+    storePresets(next);
+  }
   const [preview, setPreview] = useState<string | null>(null);
   const only = items.length === 1 ? items[0] : null;
 
@@ -181,7 +198,8 @@ export function ImageConvert(): JSX.Element {
       const form = new FormData();
       if (it.file) form.append("file", it.file);
       if (it.id) form.append("id", it.id);
-      form.append("opts", payload(o));
+      form.append("opts", payload(o, !!logo));
+      if (logo) form.append("logo", logo);
       form.append("mode", it.id ? mode : "download");
       let next: Item;
       try {
@@ -211,7 +229,31 @@ export function ImageConvert(): JSX.Element {
             {t(`tools.convert.preset.${p.key}` as MessageKey)}
           </button>
         ))}
+        {mine.map((p) => (
+          <span key={p.name} className="tools-chip-own">
+            <button type="button" className="tools-chip" onClick={() => setO({ ...START, crop: o.crop, ...p.opts })}>
+              {p.name}
+            </button>
+            <IconButton icon="close" label={t("tools.convert.presetRemove", { name: p.name })} onClick={() => keepMine(withoutPreset(mine, p.name))} />
+          </span>
+        ))}
       </div>
+      <details className="tools-preset-save">
+        <summary>{t("tools.convert.presetSave")}</summary>
+        <Row>
+          <TextBox label={t("tools.convert.presetName")} value={newName} onChange={setNewName} rows={1} mono={false} />
+          <Button
+            disabled={!presetName(newName)}
+            onClick={() => {
+              keepMine(withPreset(mine, newName, presetOpts(o)));
+              setNewName("");
+            }}
+          >
+            {t("tools.convert.presetSaveButton")}
+          </Button>
+        </Row>
+        <p className="muted">{t("tools.convert.presetHint")}</p>
+      </details>
 
       <section className="tools-pdf-sources" aria-labelledby="conv-src">
         <h3 id="conv-src">{t("tools.pdf.sourcesMany")}</h3>
@@ -338,6 +380,8 @@ export function ImageConvert(): JSX.Element {
         )}
         <Row>
           <Check label={t("tools.convert.gray")} checked={o.gray} onChange={(v) => set({ gray: v })} />
+          <Check label={t("tools.convert.sepia")} checked={o.sepia} onChange={(v) => set({ sepia: v })} />
+          <Check label={t("tools.convert.invert")} checked={o.invert} onChange={(v) => set({ invert: v })} />
           <Check label={t("tools.convert.round")} checked={o.round} onChange={(v) => set({ round: v })} />
           <NumberInput label={t("tools.convert.brightness")} value={o.brightness} min={0} max={300} onChange={(v) => set({ brightness: v })} />
           <NumberInput label={t("tools.convert.contrast")} value={o.contrast} min={0} max={300} onChange={(v) => set({ contrast: v })} />
@@ -358,6 +402,31 @@ export function ImageConvert(): JSX.Element {
             />
             <NumberInput label={t("tools.convert.markSize")} value={o.markSize} min={1} max={50} onChange={(v) => set({ markSize: v })} />
             <NumberInput label={t("tools.pdf.opacity")} value={o.markOpacity} min={5} max={100} onChange={(v) => set({ markOpacity: v })} />
+          </Row>
+        )}
+        <Row>
+          <FileButton label={logo ? t("tools.convert.logoOther") : t("tools.convert.logoPick")} accept={ACCEPT_LOGO} onFile={setLogo} />
+          {logo && (
+            <>
+              <span className="muted">{logo.name}</span>
+              <Button variant="ghost" onClick={() => setLogo(null)}>
+                {t("tools.convert.logoRemove")}
+              </Button>
+            </>
+          )}
+        </Row>
+        {logo && (
+          <Row>
+            <Pick
+              label={t("tools.convert.logoPos")}
+              value={o.logoPos}
+              options={(["bottom-right", "bottom-left", "bottom-center", "top-right", "top-left", "top-center", "center"] as const).map(
+                (p) => [p, t(`tools.convert.markPos.${p}` as MessageKey)] as const,
+              )}
+              onChange={(v) => set({ logoPos: v })}
+            />
+            <NumberInput label={t("tools.convert.logoSize")} value={o.logoSize} min={5} max={80} onChange={(v) => set({ logoSize: v })} />
+            <NumberInput label={t("tools.convert.logoOpacity")} value={o.logoOpacity} min={5} max={100} onChange={(v) => set({ logoOpacity: v })} />
           </Row>
         )}
         <Row>
