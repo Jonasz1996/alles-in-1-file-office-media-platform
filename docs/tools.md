@@ -72,3 +72,24 @@ er de plaats voor: een tweede klasse naast `Libre` met `languages()` en `transla
 
 API: `GET/PUT /api/v1/tools/translate/config`, `POST /api/v1/tools/translate`,
 `POST /api/v1/tools/translate/file`.
+
+## Deel 4: Afbeeldingen omzetten (fase 10, eerste stuk)
+
+Tool **Afbeeldingen omzetten** (groep Omzetten): formaat (JPG, PNG, WebP, AVIF, GIF, BMP, TIFF,
+ICO, PDF of hetzelfde), kwaliteit, langste zijde (alleen verkleinen), draaien, spiegelen, en
+metadata laten staan, alleen de locatie weg of alles weg. HEIC wordt JPG. De richting uit EXIF
+wordt altijd toegepast; het kleurprofiel blijft. Snelkeuzes: HEIC naar JPG, kleiner voor
+WhatsApp, zonder locatie, zonder metadata, voor een website (WebP).
+
+- Bronnen: van je computer (resultaat als download) of uit Bestanden: foto's kiezen →
+  **Omzetten…** (`/tools/image?ids=`, hooguit 500). Per bestand, met voortgang.
+- Met bestanden uit Bestanden: **naast het origineel** (nieuwe naam) of **als nieuwe versie**
+  (alleen in hetzelfde formaat; het oude blijft in de versies).
+- Het werk doet `api/app/convert/work.py` in een eigen proces, zoals de PDF-tools (zelfde
+  plaatsen: hooguit 2 tegelijk).
+
+API: `POST /api/v1/tools/convert/image` (multipart: `file` of `id`, `opts` als JSON, `mode`
+download | copy | replace).
+
+Audio en video omzetten (rest van fase 10) vraagt een nieuwe opdracht in de mediaworker; nog niet
+gebouwd.

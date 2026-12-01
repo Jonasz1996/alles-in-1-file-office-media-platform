@@ -72,6 +72,7 @@ export default {
     // Tools: de PDF-tools met de gekozen bestanden
     pdfTools: "PDF-tools…",
     translate: "Vertalen…",
+    convertImages: "Omzetten…",
     open: "Openen",
     download: "Downloaden",
     downloadZip: "Downloaden als zip",

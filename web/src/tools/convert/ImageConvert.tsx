@@ -1,0 +1,267 @@
+// Afbeeldingen omzetten en bewerken (fase 10, eerste stuk): formaat, kleiner maken, draaien,
+// spiegelen, metadata of alleen de plaats weg. Uit Bestanden (?ids=) per bestand, met voortgang:
+// naast het origineel of als nieuwe versie; van je computer als download.
+
+import { type JSX, useEffect, useState } from "react";
+import { api, errorFromBody, type FileNode } from "../../api";
+import { errorText, type MessageKey, t } from "../../i18n";
+import { Link, nodeHref } from "../../links";
+import { useLocation } from "../../router";
+import { Button } from "../../ui/Button";
+import { Check, downloadBlob, NumberInput, Pick, Row } from "../parts";
+
+type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
+type Strip = "" | "gps" | "all";
+type Mode = "copy" | "replace";
+
+interface Opts {
+  format: Format;
+  quality: number;
+  max_side: number;
+  rotate: 0 | 90 | 180 | 270;
+  flip: "" | "h" | "v";
+  strip: Strip;
+}
+
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "" };
+
+const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
+  { key: "heic", opts: { format: "jpg", quality: 90, max_side: 0, strip: "" } },
+  { key: "small", opts: { format: "jpg", quality: 80, max_side: 1600, strip: "gps" } },
+  { key: "noGps", opts: { format: "", strip: "gps", max_side: 0 } },
+  { key: "noMeta", opts: { format: "", strip: "all", max_side: 0 } },
+  { key: "web", opts: { format: "webp", quality: 80, max_side: 2048, strip: "all" } },
+];
+
+const IMAGE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif|ico)$/i;
+
+interface Item {
+  key: string;
+  name: string;
+  id?: string;
+  file?: File;
+  state: "wait" | "busy" | "done" | "error";
+  error?: string;
+  result?: FileNode;
+}
+
+function fileName(res: Response, fallback: string): string {
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(res.headers.get("Content-Disposition") ?? "");
+  return star ? decodeURIComponent(star[1]) : fallback;
+}
+
+function payload(o: Opts): string {
+  const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
+  if (o.max_side > 0) out.max_side = o.max_side;
+  if (["jpg", "webp", "avif"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
+  return JSON.stringify(out);
+}
+
+export function ImageConvert(): JSX.Element {
+  const { query } = useLocation();
+  const ids = query.get("ids") ?? "";
+  const [items, setItems] = useState<Item[]>([]);
+  const [o, setO] = useState<Opts>(START);
+  const [mode, setMode] = useState<Mode>("copy");
+  const [running, setRunning] = useState(false);
+  const set = (p: Partial<Opts>) => setO({ ...o, ...p });
+
+  useEffect(() => {
+    let live = true;
+    const list = ids.split(",").filter(Boolean).slice(0, 500);
+    Promise.all(list.map((id) => api.request<FileNode>("GET", `/api/v1/files/${encodeURIComponent(id)}`).catch(() => null))).then((nodes) => {
+      if (!live) return;
+      setItems(
+        nodes
+          .filter((n): n is FileNode => !!n && n.kind === "file" && IMAGE.test(n.name))
+          .map((n) => ({ key: n.id, name: n.name, id: n.id, state: "wait" })),
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [ids]);
+
+  const cloud = items.some((i) => i.id);
+  const done = items.filter((i) => i.state === "done").length;
+  const failed = items.filter((i) => i.state === "error").length;
+  const replaceBlocked = mode === "replace" && o.format !== "";
+
+  async function runAll(): Promise<void> {
+    setRunning(true);
+    let list: Item[] = items.map((i) => ({ ...i, state: "wait", error: undefined, result: undefined }));
+    setItems(list);
+    for (let k = 0; k < list.length; k++) {
+      const it = list[k];
+      list = list.map((x, j) => (j === k ? { ...x, state: "busy" } : x));
+      setItems(list);
+      const form = new FormData();
+      if (it.file) form.append("file", it.file);
+      if (it.id) form.append("id", it.id);
+      form.append("opts", payload(o));
+      form.append("mode", it.id ? mode : "download");
+      let next: Item;
+      try {
+        const res = await api.rawRequest("/api/v1/tools/convert/image", { method: "POST", body: form });
+        if (!res.ok) {
+          next = { ...it, state: "error", error: errorText(errorFromBody(res.status, await res.json().catch(() => null))) };
+        } else if (it.id) {
+          next = { ...it, state: "done", result: (await res.json()) as FileNode };
+        } else {
+          downloadBlob(await res.blob(), fileName(res, it.name));
+          next = { ...it, state: "done" };
+        }
+      } catch (e) {
+        next = { ...it, state: "error", error: errorText(e) };
+      }
+      list = list.map((x, j) => (j === k ? next : x));
+      setItems(list);
+    }
+    setRunning(false);
+  }
+
+  return (
+    <>
+      <div className="tools-pdf-ops" role="group" aria-label={t("tools.convert.presets")}>
+        {PRESETS.map((p) => (
+          <button key={p.key} type="button" className="tools-chip" onClick={() => set(p.opts)}>
+            {t(`tools.convert.preset.${p.key}` as MessageKey)}
+          </button>
+        ))}
+      </div>
+
+      <section className="tools-pdf-sources" aria-labelledby="conv-src">
+        <h3 id="conv-src">{t("tools.pdf.sourcesMany")}</h3>
+        {items.length ? (
+          <ol className="tools-pdf-list">
+            {items.map((it) => (
+              <li key={it.key}>
+                <span className="tools-pdf-name">{it.name}</span>
+                <span className={it.state === "error" ? "tools-bad" : it.state === "done" ? "tools-ok" : "muted"}>
+                  {t(`tools.convert.state.${it.state}`)}
+                  {it.error ? `: ${it.error}` : ""}
+                </span>
+                {it.result && <Link to={nodeHref(it.result)}>{it.result.name}</Link>}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="muted">{t("tools.convert.noSources")}</p>
+        )}
+        <Row>
+          <LocalFiles
+            onFiles={(files) =>
+              setItems([...items.filter((i) => i.id || i.state === "wait"), ...files.map((f, i) => ({ key: `f-${Date.now()}-${i}`, name: f.name, file: f, state: "wait" as const }))])
+            }
+          />
+          {items.length > 0 && (
+            <Button variant="ghost" icon="close" disabled={running} onClick={() => setItems([])}>
+              {t("tools.clear")}
+            </Button>
+          )}
+        </Row>
+      </section>
+
+      <section className="tools-pdf-opts" aria-label={t("tools.pdf.options")}>
+        <Row>
+          <Pick
+            label={t("tools.pdf.format")}
+            value={o.format}
+            options={[
+              ["", t("tools.convert.same")],
+              ["jpg", "JPG"],
+              ["png", "PNG"],
+              ["webp", "WebP"],
+              ["avif", "AVIF"],
+              ["gif", "GIF"],
+              ["bmp", "BMP"],
+              ["tiff", "TIFF"],
+              ["ico", "ICO"],
+              ["pdf", "PDF"],
+            ]}
+            onChange={(v) => set({ format: v })}
+          />
+          {(o.format === "jpg" || o.format === "webp" || o.format === "avif" || o.format === "") && (
+            <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
+          )}
+          <NumberInput label={t("tools.convert.maxSide")} value={o.max_side} min={0} max={20000} onChange={(v) => set({ max_side: v })} />
+        </Row>
+        <p className="muted">{t("tools.convert.maxSideHint")}</p>
+        <Row>
+          <Pick
+            label={t("tools.pdf.angle")}
+            value={o.rotate}
+            options={[
+              [0, t("tools.convert.noRotate")],
+              [90, t("tools.pdf.angle90")],
+              [180, t("tools.pdf.angle180")],
+              [270, t("tools.pdf.angle270")],
+            ]}
+            onChange={(v) => set({ rotate: v })}
+          />
+          <Pick
+            label={t("tools.convert.flip")}
+            value={o.flip}
+            options={[
+              ["", t("tools.convert.noFlip")],
+              ["h", t("tools.convert.flipH")],
+              ["v", t("tools.convert.flipV")],
+            ]}
+            onChange={(v) => set({ flip: v })}
+          />
+          <Pick
+            label={t("tools.convert.meta")}
+            value={o.strip}
+            options={[
+              ["", t("tools.convert.keepMeta")],
+              ["gps", t("tools.convert.stripGps")],
+              ["all", t("tools.convert.stripAll")],
+            ]}
+            onChange={(v) => set({ strip: v })}
+          />
+        </Row>
+        {cloud && (
+          <Row>
+            <Check label={t("tools.convert.replace")} checked={mode === "replace"} onChange={(v) => setMode(v ? "replace" : "copy")} />
+          </Row>
+        )}
+        {cloud && <p className={replaceBlocked ? "tools-bad" : "muted"}>{mode === "replace" ? t("tools.convert.replaceHint") : t("tools.convert.copyHint")}</p>}
+      </section>
+
+      <Row>
+        <Button variant="primary" busy={running} disabled={!items.length || running || replaceBlocked} onClick={() => void runAll()}>
+          {t("tools.convert.go")}
+        </Button>
+        {(running || done + failed > 0) && (
+          <span aria-live="polite">
+            {t("tools.convert.progress", { done, total: items.length })}
+            {failed > 0 && ` · ${t("tools.convert.failed", { n: failed })}`}
+          </span>
+        )}
+      </Row>
+      {running && <progress className="tools-progress" max={items.length} value={done + failed} />}
+    </>
+  );
+}
+
+function LocalFiles({ onFiles }: { onFiles(f: File[]): void }): JSX.Element {
+  return (
+    <span className="tools-file">
+      <input
+        id="conv-local"
+        type="file"
+        multiple
+        accept="image/*,.heic,.heif"
+        className="tools-offscreen"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          if (files.length) onFiles(files);
+          e.target.value = "";
+        }}
+      />
+      <label htmlFor="conv-local" className="btn">
+        {t("tools.pdf.addFiles")}
+      </label>
+    </span>
+  );
+}

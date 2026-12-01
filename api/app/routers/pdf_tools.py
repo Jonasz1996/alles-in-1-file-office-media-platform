@@ -135,12 +135,17 @@ def result_name(op: str, first: str, suffix: str, ext: str) -> str:
     return f"{_stem(first)}{label}.{ext}"
 
 
-async def _run(request: dict) -> dict:
-    """Het werk in een eigen proces, met een tijdgrens; bij overschrijden de hele groep weg."""
+class WorkerCrash(Exception):
+    """Het proces stopte met een fout (een bestand dat het liet vallen, of te veel geheugen)."""
+
+
+async def run_worker(request: dict, module: str = "app.pdftools.work") -> dict:
+    """Het werk in een eigen proces, met een tijdgrens; bij overschrijden de hele groep weg.
+    Ook voor Omzetten (app.convert.work)."""
     proc = await asyncio.create_subprocess_exec(
         sys.executable,
         "-m",
-        "app.pdftools.work",
+        module,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
@@ -168,8 +173,8 @@ async def _run(request: dict) -> dict:
             await proc.wait()
         raise
     if proc.returncode != 0:
-        log.warning("pdf-tools: het werk stopte met %s: %s", proc.returncode, err[-500:])
-        raise _fail("pdf_unreadable")
+        log.warning("tools: het werk (%s) stopte met %s: %s", module, proc.returncode, err[-500:])
+        raise WorkerCrash()
     return json.loads(out)
 
 
@@ -277,15 +282,18 @@ async def pdf_tool(
         async with SLOTS:
             out_dir = work / "out"
             out_dir.mkdir()
-            answer = await _run(
-                {
-                    "op": op,
-                    "sources": sources,
-                    "out": str(out_dir),
-                    "opts": options,
-                    "memory_mb": MEMORY_MB,
-                }
-            )
+            try:
+                answer = await run_worker(
+                    {
+                        "op": op,
+                        "sources": sources,
+                        "out": str(out_dir),
+                        "opts": options,
+                        "memory_mb": MEMORY_MB,
+                    }
+                )
+            except WorkerCrash:
+                raise _fail("pdf_unreadable") from None
         if "error" in answer:
             raise _fail(answer["error"])
         if op == "info":

@@ -47,7 +47,7 @@ function Overview(): JSX.Element {
     });
   }, [q]);
   return (
-    <div className="tools-page">
+    <main className="wide tools-page">
       <PageTitle>{t("tools.title")}</PageTitle>
       <p className="tools-intro muted">{t("tools.intro")}</p>
       <input
@@ -83,7 +83,7 @@ function Overview(): JSX.Element {
           ))}
         </>
       )}
-    </div>
+    </main>
   );
 }
 
@@ -101,7 +101,7 @@ function OneTool({ d }: { d: ToolDef }): JSX.Element {
     };
   }, [d]);
   return (
-    <div className="tools-page">
+    <main className="wide tools-page">
       <Link to="/tools" className="tools-back">
         <Icon name="chevron-left" size={16} />
         {t("tools.back")}
@@ -109,7 +109,7 @@ function OneTool({ d }: { d: ToolDef }): JSX.Element {
       <PageTitle>{name(d)}</PageTitle>
       <p className="tools-intro muted">{desc(d)}</p>
       <div className="tools-tool">{error ? <p role="alert">{error}</p> : Comp ? <Comp /> : <Spinner />}</div>
-    </div>
+    </main>
   );
 }
 

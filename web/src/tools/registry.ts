@@ -5,8 +5,8 @@
 import type { ComponentType } from "react";
 import type { IconName } from "../ui/Icon";
 
-export type ToolCategory = "pdf" | "text" | "data" | "security" | "numbers" | "network";
-export const CATEGORIES: readonly ToolCategory[] = ["pdf", "text", "data", "security", "numbers", "network"];
+export type ToolCategory = "convert" | "pdf" | "text" | "data" | "security" | "numbers" | "network";
+export const CATEGORIES: readonly ToolCategory[] = ["convert", "pdf", "text", "data", "security", "numbers", "network"];
 
 export interface ToolDef {
   id: string;
@@ -25,8 +25,11 @@ const sec = () => import("./dev/SecurityTools");
 const num = () => import("./dev/NumberTools");
 const pdf = () => import("./pdf/PdfTool");
 const tr = () => import("./translate/Translate");
+const conv = () => import("./convert/ImageConvert");
 
 export const TOOLS: readonly ToolDef[] = [
+  // Omzetten (fase 10): afbeeldingen; audio en video volgen
+  { id: "image", cat: "convert", icon: "image", keywords: "afbeelding foto omzetten heic jpg png webp avif verkleinen exif gps metadata draaien", load: () => conv().then((m) => m.ImageConvert) },
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
   { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },
   { id: "pdf-split", cat: "pdf", icon: "pdf", keywords: "pdf splitsen split", load: () => pdf().then((m) => m.PdfSplit) },

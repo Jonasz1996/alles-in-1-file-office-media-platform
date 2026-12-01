@@ -73,6 +73,7 @@ const en: Translation<typeof nl> = {
     sport: "Import into Sport",
     pdfTools: "PDF tools…",
     translate: "Translate…",
+    convertImages: "Convert…",
     open: "Open",
     download: "Download",
     downloadZip: "Download as zip",
