@@ -43,6 +43,7 @@ Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 - [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
 - [Video monteren](#video-monteren)
 - [Tekenen](#tekenen)
+- [De andere editors (plugins)](#de-andere-editors-plugins)
 - [Alle tools](#alle-tools)
 
 ## Deel 1: hulpjes in de browser en snelkoppelingen
