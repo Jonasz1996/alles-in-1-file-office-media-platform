@@ -113,3 +113,20 @@ niet mogelijk zonder extra bibliotheek.
 
 API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id}`,
 `POST /api/v1/tools/archive/pack {ids, name, format: zip|tar.gz}`.
+
+## Deel 6: Documenten omzetten (fase 10)
+
+Tool **Documenten omzetten** (groep Omzetten) en **Documenten omzetten…** in het actiemenu van
+Bestanden (documenten, werkbladen, presentaties; hooguit 200 tegelijk). Per bestand, met
+voortgang; de kopie komt naast het origineel. Wat kan (de office-conversie van fase 4,
+`POST /api/v1/office/files/{id}/convert-to`, geen nieuwe API):
+
+| Bron | Naar |
+|------|------|
+| docx, doc, odt, rtf, docm, txt | pdf, docx, odt, rtf, txt |
+| xlsx, xls, ods, xlsm, csv | pdf, xlsx, ods, csv |
+| pptx, ppt, odp, pptm | pdf, pptx, odp |
+
+Wat niet naar het gekozen formaat kan (of het al is), wordt overgeslagen. De office-server
+moet aan staan; de grens van de conversie (10 per 10 minuten per gebruiker) geldt ook hier.
+Markdown en HTML naar PDF kan de office-server niet: dat blijft open.

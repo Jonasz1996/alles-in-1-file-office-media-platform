@@ -74,6 +74,7 @@ const en: Translation<typeof nl> = {
     pdfTools: "PDF tools…",
     translate: "Translate…",
     convertImages: "Convert…",
+    convertDocs: "Convert documents…",
     extract: "Extract",
     pack: "Compress to zip",
     extracted: "Extracted to the folder {name}",

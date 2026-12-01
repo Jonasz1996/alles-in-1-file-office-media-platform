@@ -46,6 +46,7 @@ export default {
   },
   items: {
     image: { name: "Afbeeldingen omzetten", desc: "Formaat, kleiner, draaien, metadata of locatie weg" },
+    document: { name: "Documenten omzetten", desc: "Word, Excel, PowerPoint en OpenDocument naar PDF of elkaar" },
     translate: { name: "Vertalen", desc: "Tekst en ondertitels vertalen" },
     "pdf-merge": { name: "PDF's samenvoegen", desc: "Meerdere PDF's (en afbeeldingen) tot één PDF" },
     "pdf-split": { name: "PDF splitsen", desc: "Per pagina, per aantal of per bereik" },
@@ -177,6 +178,17 @@ export default {
       busy: "Bezig…",
       done: "Klaar",
       error: "Mislukt",
+    },
+  },
+  docs: {
+    noSources: "Kies in Bestanden documenten, werkbladen of presentaties en dan “Documenten omzetten…”.",
+    hint: "De kopie komt naast het origineel; het origineel blijft. Wat niet naar dit formaat kan (of het al is), wordt overgeslagen. Het omzetten doet de office-server; hooguit 10 per 10 minuten.",
+    state: {
+      wait: "Wacht",
+      busy: "Bezig…",
+      done: "Klaar",
+      error: "Mislukt",
+      skip: "Overgeslagen",
     },
   },
   translate: {

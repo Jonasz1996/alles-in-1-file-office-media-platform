@@ -47,6 +47,7 @@ const en: Translation<typeof nl> = {
   },
   items: {
     image: { name: "Convert images", desc: "Format, smaller, rotate, remove metadata or location" },
+    document: { name: "Convert documents", desc: "Word, Excel, PowerPoint and OpenDocument to PDF or each other" },
     translate: { name: "Translate", desc: "Translate text and subtitles" },
     "pdf-merge": { name: "Merge PDFs", desc: "Several PDFs (and images) into one PDF" },
     "pdf-split": { name: "Split a PDF", desc: "Per page, per number of pages or per range" },
@@ -178,6 +179,17 @@ const en: Translation<typeof nl> = {
       busy: "Working…",
       done: "Done",
       error: "Failed",
+    },
+  },
+  docs: {
+    noSources: "In Files, choose documents, spreadsheets or presentations and then “Convert documents…”.",
+    hint: "The copy goes next to the original; the original stays. Anything that cannot become this format (or already is) is skipped. The office server does the conversion; at most 10 per 10 minutes.",
+    state: {
+      wait: "Waiting",
+      busy: "Working…",
+      done: "Done",
+      error: "Failed",
+      skip: "Skipped",
     },
   },
   translate: {
