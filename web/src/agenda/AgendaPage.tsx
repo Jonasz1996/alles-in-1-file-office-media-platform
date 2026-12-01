@@ -1,6 +1,7 @@
 // /agenda: je afspraken per maand, je contacten en hoe je een app verbindt (BACKLOG punt 11).
 // Afspraken maken, wijzigen en verwijderen kan hier ook (BACKLOG punt 17, EventDialog.tsx);
-// herhalingen, taken en contacten wijzig je in de app (DAVx⁵, iOS, Thunderbird). De default export is de pagina van de route, in een eigen chunk.
+// herhalingen, taken en contacten wijzig je in de app (DAVx⁵, iOS, Thunderbird). Onder Verbinden:
+// importeren en exporteren als .ics of .vcf (BACKLOG punt 27). De default export is de pagina van de route, in een eigen chunk.
 
 import { type JSX, useEffect, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
@@ -19,7 +20,9 @@ import {
   type Contact,
   contacts,
   events,
+  exportCollection,
   fullUrl,
+  importInto,
   type Overview,
   overview,
 } from "./api";
@@ -220,7 +223,7 @@ function CopyRow({ label, value }: { label: string; value: string }): JSX.Elemen
   );
 }
 
-function ConnectTab({ info }: { info: Overview | null }): JSX.Element {
+function ConnectTab({ info, onChanged }: { info: Overview | null; onChanged: () => void }): JSX.Element {
   if (!info) return <Spinner />;
   const origin = window.location.origin;
   const count = (n: number) => t("agenda.connect.items", { n });
@@ -241,20 +244,70 @@ function ConnectTab({ info }: { info: Overview | null }): JSX.Element {
         <li>{t("agenda.connect.apple")}</li>
         <li>{t("agenda.connect.thunderbird")}</li>
       </ul>
-      <ul className="agenda-collections muted">
+      <h2>{t("agenda.transfer.title")}</h2>
+      <p className="muted">{t("agenda.transfer.intro")}</p>
+      <ul className="agenda-collections">
         {[...info.calendars, ...info.addressbooks].map((c) => (
-          <li key={c.id}>
-            {c.name}: {count(c.items)}
-          </li>
+          <TransferRow key={c.id} c={c} count={count(c.items)} onDone={onChanged} />
         ))}
       </ul>
     </>
   );
 }
 
+/** Eén agenda of adresboek: exporteren als bestand, of een .ics/.vcf importeren (BACKLOG punt 27). */
+function TransferRow({ c, count, onDone }: { c: Overview["calendars"][number]; count: string; onDone: () => void }): JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const ext = c.kind === "calendar" ? ".ics" : ".vcf";
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await work();
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function pick() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = c.kind === "calendar" ? ".ics,text/calendar" : ".vcf,text/vcard";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      void run(async () => {
+        const r = await importInto(c.id, await file.text());
+        toast(t("agenda.transfer.done", { added: r.added, updated: r.updated }));
+        if (r.failed.length) toast(t("agenda.transfer.failed", { n: r.failed.length }), { kind: "error" });
+        onDone();
+      });
+    };
+    input.click();
+  }
+
+  return (
+    <li>
+      <span>
+        {c.name} <span className="muted">({count})</span>
+      </span>{" "}
+      <Button busy={busy} onClick={() => void run(() => exportCollection(c.id, `${c.name}${ext}`))}>
+        {t("agenda.transfer.export", { ext })}
+      </Button>{" "}
+      <Button busy={busy} onClick={pick}>
+        {t("agenda.transfer.import", { ext })}
+      </Button>
+    </li>
+  );
+}
+
 export default function AgendaPage(_props: RouteProps): JSX.Element {
   const [tab, setTab] = useState<Tab>("calendar");
-  const { data: info, error } = useLoad(overview, []);
+  // Na een import opnieuw laden (de aantallen per agenda en adresboek)
+  const [round, setRound] = useState(0);
+  const { data: info, error } = useLoad(overview, [round]);
   const tabs = (["calendar", "contacts", "connect"] as const).map((id) => ({ id, label: t(`agenda.tabs.${id}`) }));
   return (
     <div className="agenda-page">
@@ -265,7 +318,7 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
       <div {...tabPanelProps(PREFIX, tab)}>
         {tab === "calendar" && <CalendarTab info={info} />}
         {tab === "contacts" && <ContactsTab info={info} />}
-        {tab === "connect" && <ConnectTab info={info} />}
+        {tab === "connect" && <ConnectTab info={info} onChanged={() => setRound((n) => n + 1)} />}
       </div>
     </div>
   );

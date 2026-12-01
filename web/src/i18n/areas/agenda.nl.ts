@@ -25,6 +25,14 @@ export default {
     email: "E-mail",
     phone: "Telefoon",
   },
+  transfer: {
+    title: "Importeren en exporteren",
+    intro: "Overstappen van Google, Outlook of Nextcloud: exporteer daar je agenda (.ics) of contacten (.vcf) en importeer het bestand hier. Opnieuw importeren maakt geen dubbele items.",
+    export: "Exporteren ({ext})",
+    import: "Importeren ({ext})…",
+    done: "Geïmporteerd: {added} nieuw, {updated} bijgewerkt",
+    failed: { one: "{n} item paste niet in deze agenda", other: "{n} items pasten niet in deze agenda" },
+  },
   connect: {
     intro: "Zo zet je je agenda en contacten op je telefoon of in Thunderbird. Je hebt een app-wachtwoord nodig; je gewone wachtwoord werkt hier niet.",
     appPassword: "App-wachtwoord maken op Account",

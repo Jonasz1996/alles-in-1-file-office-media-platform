@@ -27,6 +27,14 @@ const en: Translation<typeof nl> = {
     email: "Email",
     phone: "Phone",
   },
+  transfer: {
+    title: "Import and export",
+    intro: "Moving from Google, Outlook or Nextcloud: export your calendar (.ics) or contacts (.vcf) there and import the file here. Importing again creates no duplicates.",
+    export: "Export ({ext})",
+    import: "Import ({ext})…",
+    done: "Imported: {added} new, {updated} updated",
+    failed: { one: "{n} item did not fit this calendar", other: "{n} items did not fit this calendar" },
+  },
   connect: {
     intro: "How to set up your calendar and contacts on your phone or in Thunderbird. You need an app password; your normal password does not work here.",
     appPassword: "Create an app password on Account",

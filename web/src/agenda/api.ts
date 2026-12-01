@@ -242,3 +242,33 @@ export function updateContact(id: string, body: ContactBody, etag: string): Prom
 export function deleteContact(id: string, etag: string): Promise<void> {
   return api.request<void>("DELETE", `${API}/contacts/${encodeURIComponent(id)}`, undefined, { headers: { "If-Match": etag } });
 }
+
+// --- Importeren en exporteren (BACKLOG punt 27) ---
+
+export interface ImportResult {
+  added: number;
+  updated: number;
+  failed: string[];
+}
+
+/** Een .ics of .vcf inlezen in deze agenda of dit adresboek. */
+export function importInto(collectionId: string, data: string): Promise<ImportResult> {
+  return api.request<ImportResult>("POST", `/api/v1/agenda/collections/${collectionId}/import`, { data });
+}
+
+/** De bestandsnaam uit Content-Disposition, of de reserve. */
+export function fileNameOf(header: string | null, fallback: string): string {
+  const m = header?.match(/filename="([^"]+)"/);
+  return m ? m[1] : fallback;
+}
+
+/** De hele agenda (.ics) of het adresboek (.vcf) als bestand downloaden. */
+export async function exportCollection(collectionId: string, fallback: string): Promise<void> {
+  const res = await api.rawRequest(`/api/v1/agenda/collections/${collectionId}/export`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileNameOf(res.headers.get("Content-Disposition"), fallback);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

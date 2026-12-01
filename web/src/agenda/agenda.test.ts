@@ -76,3 +76,11 @@ describe("agenda: contacten (punt 18)", () => {
     expect(linesOf(Array.from({ length: 12 }, (_, i) => `${i}`).join("\n"))).toHaveLength(10);
   });
 });
+
+describe("fileNameOf (BACKLOG punt 27)", () => {
+  it("haalt de naam uit Content-Disposition", async () => {
+    const { fileNameOf } = await import("./api");
+    expect(fileNameOf('attachment; filename="Persoonlijk.ics"', "x.ics")).toBe("Persoonlijk.ics");
+    expect(fileNameOf(null, "x.vcf")).toBe("x.vcf");
+  });
+});
