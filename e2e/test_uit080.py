@@ -646,7 +646,10 @@ def zonder_nieuw(boom: list[str], key: str) -> list[str]:
         if boom[i : i + 2] == AGENDA:
             i += 2
             continue
-        knop = boom[i].strip() == f"- {DUBBEL_KNOP}" and boom[i + 1].strip() == "- /url: /dubbel"
+        knop = tuple(r.strip() for r in boom[i : i + 2]) in (
+            (f"- {DUBBEL_KNOP}", "- /url: /dubbel"),
+            ('- link "Prullenbak":', "- /url: /prullenbak"),
+        )
         if key.endswith(" /") and knop:
             i += 2
             continue
@@ -774,13 +777,15 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     plekken = [i for i in range(len(boom) - 1) if boom[i : i + 2] == PRULLENBAK]
     assert len(plekken) == (1 if key in MENU_082 else 0), (key, plekken)
     if key in MENU_082:
-        # Dubbel stond hier tot 1-12; nu een knop in Bestanden (zonder_nieuw hieronder)
-        j = plekken[0] + 2
+        # Dubbel stond hier tot 1-12, en Prullenbak zelf ook: nu knoppen in Bestanden
+        # (zonder_nieuw hieronder)
+        assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
+        j = plekken[0]
+        boom = boom[:j] + boom[j + 2 :]
         if boom[j : j + 2] == BEHEER_LINK:
             j += 2
         boom = boom[:j] + APPS_LINK + boom[j:]
         # Het eerste "Gedeeld met mij" is dat van het menu (op /gedeeld staat er nog een in de tabs)
-        assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
         i = boom.index(GEDEELD)
         boom = boom[:i] + SPORT + boom[i:]
     if HOOFDMENU in boom:

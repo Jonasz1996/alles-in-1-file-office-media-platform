@@ -7,6 +7,7 @@ const en: Translation<typeof nl> = {
   favorites: "Favorites",
   activity: "Activity",
   dupes: "Duplicate files",
+  trashPage: "Trash",
   favorite: { added: "\"{name}\" added to your favorites", removed: "\"{name}\" removed from your favorites" },
   selected: { one: "{n} selected", other: "{n} selected" },
   myFiles: "My files",

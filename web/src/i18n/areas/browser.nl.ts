@@ -6,6 +6,7 @@ export default {
   favorites: "Favorieten",
   activity: "Activiteit",
   dupes: "Dubbele bestanden",
+  trashPage: "Prullenbak",
   favorite: { added: "\"{name}\" staat bij je favorieten", removed: "\"{name}\" is uit je favorieten" },
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",
