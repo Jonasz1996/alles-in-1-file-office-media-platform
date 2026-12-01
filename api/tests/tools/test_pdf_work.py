@@ -254,3 +254,35 @@ def test_flatten(tmp_path):
     doc.close()
     _size, box = ink_box(r["files"][0]["path"], scale=1)
     assert box is not None
+
+
+def test_inspect(tmp_path):
+    a = make_pdf(tmp_path / "a.pdf", 3)
+    doc = pdfium.PdfDocument(str(a))
+    page = doc[0]
+    import ctypes
+
+    import pypdfium2.raw as c
+
+    font = c.FPDFText_LoadStandardFont(doc.raw, b"Helvetica")
+    obj = c.FPDFPageObj_CreateTextObj(doc.raw, font, ctypes.c_float(12))
+    wide = "Hallo\x00".encode("utf-16-le")
+    c.FPDFText_SetText(obj, ctypes.cast(ctypes.c_char_p(wide), ctypes.POINTER(c.FPDF_WCHAR)))
+    c.FPDFPage_InsertObject(page.raw, obj)
+    page.gen_content()
+    page.close()
+    doc.save(str(tmp_path / "b.pdf"))
+    doc.close()
+
+    got = work.run({"op": "inspect", "sources": [str(tmp_path / "b.pdf")], "opts": {}})
+    assert got["pages"] == 3 and got["version"] >= 13
+    assert got["page_sizes"] == [{"size": "71 × 99 mm", "count": 3}]
+    assert got["fonts"] == [{"name": "Helvetica", "embedded": False}]
+    assert got["encrypted"] is False and got["permissions"] is None
+    assert got["form"] is None and got["signatures"] == 0 and got["attachments"] == 0
+    assert isinstance(got["toc"], list)
+    junk = tmp_path / "x.pdf"
+    junk.write_bytes(b"%PDF-1.4 kapot")
+    assert work.run({"op": "inspect", "sources": [str(junk)], "opts": {}}) == {
+        "error": "pdf_unreadable"
+    }

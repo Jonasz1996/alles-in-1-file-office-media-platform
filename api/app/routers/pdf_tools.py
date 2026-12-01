@@ -9,6 +9,8 @@ POST /api/v1/tools/pdf/{op}     multipart: files (0..n), ids ("id,id,..."), opts
     - save=true (alleen met ids): het resultaat als nieuw bestand naast het eerste bestand uit
       Bestanden (of in je eigen hoofdmap, zoals bij Omzetten) -> 201 {nodes: [NodeOut]}.
 POST /api/v1/tools/pdf/info     idem, alleen de eerste bron -> {pages} (voor de web-app)
+POST /api/v1/tools/pdf/inspect  idem -> alles over de PDF als JSON (metadata, maten, lettertypen,
+                                beveiliging, formulier, handtekeningen, bijlagen, inhoud)
 
 Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en
 hooguit SLOTS tegelijk op de server (anders 429 rate_limited). Fouten: 404 not_found; 413
@@ -300,7 +302,7 @@ async def pdf_tool(
     opts: Annotated[str, Form(max_length=10_000)] = "{}",
     save: Annotated[bool, Form()] = False,
 ):
-    if op not in OPS and op != "info":
+    if op not in OPS and op not in ("info", "inspect"):
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:
         options = json.loads(opts or "{}")
@@ -372,8 +374,10 @@ async def pdf_tool(
                 raise _fail("pdf_unreadable") from None
         if "error" in answer:
             raise _fail(answer["error"])
-        if op == "info":
-            return {"pages": answer["pages"]}
+        if op in ("info", "inspect"):
+            # Geen bestand: de werkmap meteen weg (info liet hem eerder staan)
+            await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+            return {"pages": answer["pages"]} if op == "info" else answer
 
         # Logo erop: de naam komt van de PDF, ook als de afbeelding eerst kwam
         first = names[0]

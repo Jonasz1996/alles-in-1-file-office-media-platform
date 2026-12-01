@@ -33,7 +33,8 @@ export type PdfOp =
   | "ocr"
   | "extract_images"
   | "add_image"
-  | "flatten";
+  | "flatten"
+  | "inspect";
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
 export const PDF_OPS: readonly PdfOp[] = [
@@ -57,12 +58,30 @@ export const PDF_OPS: readonly PdfOp[] = [
   "extract_images",
   "add_image",
   "flatten",
+  "inspect",
 ];
 
 /** Meer dan één bron (in volgorde), en afbeeldingen als bron. */
 const MULTI: ReadonlySet<PdfOp> = new Set(["merge", "images"]);
 const ACCEPT_PDF = ".pdf,application/pdf";
 const ACCEPT_IMG = "image/*,.heic,.heif";
+
+/** Wat /tools/pdf/inspect teruggeeft (app/pdftools/work.inspect). */
+interface Report {
+  pages: number;
+  version: number | null;
+  metadata: Record<string, string>;
+  page_sizes: { size: string; count: number }[];
+  fonts: { name: string; embedded: boolean }[];
+  fonts_partial: boolean;
+  encrypted: boolean;
+  permissions: Record<string, boolean> | null;
+  form: string | null;
+  signatures: number;
+  attachments: number;
+  tagged: boolean;
+  toc: { title: string; level: number; page: number | null }[];
+}
 
 interface Source {
   key: string;
@@ -191,6 +210,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
   const [saved, setSaved] = useState<FileNode[]>([]);
   // Logo erop: de afbeelding komt altijd van je computer
   const [image, setImage] = useState<File | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
   const multi = MULTI.has(op);
   const set = (p: Partial<Opts>) => setO({ ...o, ...p });
 
@@ -253,6 +273,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     setBusy(save ? "save" : "download");
     setError(null);
     setSaved([]);
+    setReport(null);
     const { op: serverOp, opts } = request(op, o);
     if (o.password) opts.password = o.password;
     const form = new FormData();
@@ -276,7 +297,9 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
         setError(await errorOf(res));
         return;
       }
-      if (save) {
+      if (serverOp === "inspect") {
+        setReport((await res.json()) as Report);
+      } else if (save) {
         const body = (await res.json()) as { nodes: FileNode[] };
         setSaved(body.nodes);
         toast(t("tools.pdf.savedToast", { n: body.nodes.length }));
@@ -598,10 +621,16 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
       </section>
 
       <Row>
-        <Button variant="primary" icon="download" busy={busy === "download"} disabled={!ready || busy !== null} onClick={() => void run(false)}>
-          {t("tools.pdf.download")}
+        <Button
+          variant="primary"
+          icon={op === "inspect" ? "search" : "download"}
+          busy={busy === "download"}
+          disabled={!ready || busy !== null}
+          onClick={() => void run(false)}
+        >
+          {op === "inspect" ? t("tools.pdf.inspectRun") : t("tools.pdf.download")}
         </Button>
-        {fromFiles && (
+        {fromFiles && op !== "inspect" && (
           <Button icon="folder" busy={busy === "save"} disabled={!ready || busy !== null} onClick={() => void run(true)}>
             {t("tools.pdf.save")}
           </Button>
@@ -609,6 +638,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
       </Row>
       {busy && <p className="muted">{t("tools.pdf.busy")}</p>}
       {error && <p role="alert">{error}</p>}
+      {report && <ReportView report={report} />}
       {saved.length > 0 && (
         <ul className="tools-pdf-saved">
           {saved.map((n) => (
@@ -619,6 +649,66 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
         </ul>
       )}
     </>
+  );
+}
+
+function ReportView({ report: r }: { report: Report }): JSX.Element {
+  const yes = (v: boolean) => (v ? t("tools.pdf.yes") : t("tools.pdf.no"));
+  const rows: [string, string][] = [
+    [t("tools.pdf.inspect.pages"), String(r.pages)],
+    [t("tools.pdf.inspect.version"), r.version ? `PDF ${Math.floor(r.version / 10)}.${r.version % 10}` : "?"],
+    ...Object.entries(r.metadata).map(([k, v]) => [k, v] as [string, string]),
+    [t("tools.pdf.inspect.sizes"), r.page_sizes.map((x) => `${x.size} (${x.count}×)`).join(", ")],
+    [t("tools.pdf.inspect.encrypted"), yes(r.encrypted)],
+    [t("tools.pdf.inspect.form"), r.form ?? t("tools.pdf.no")],
+    [t("tools.pdf.inspect.signatures"), String(r.signatures)],
+    [t("tools.pdf.inspect.attachments"), String(r.attachments)],
+    [t("tools.pdf.inspect.tagged"), yes(r.tagged)],
+  ];
+  if (r.permissions) {
+    const denied = Object.entries(r.permissions)
+      .filter(([, ok]) => !ok)
+      .map(([k]) => k);
+    rows.push([t("tools.pdf.inspect.denied"), denied.length ? denied.join(", ") : t("tools.pdf.inspect.none")]);
+  }
+  return (
+    <section className="tools-pdf-report" aria-label={t("tools.pdf.inspectTitle")}>
+      <table className="tools-table">
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <th scope="row">{k}</th>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h4>{t("tools.pdf.inspect.fonts")}</h4>
+      {r.fonts.length ? (
+        <ul>
+          {r.fonts.map((f) => (
+            <li key={f.name}>
+              {f.name} <span className="muted">{f.embedded ? t("tools.pdf.inspect.embedded") : t("tools.pdf.inspect.notEmbedded")}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">{t("tools.pdf.inspect.noFonts")}</p>
+      )}
+      {r.fonts_partial && <p className="muted">{t("tools.pdf.inspect.fontsPartial")}</p>}
+      {r.toc.length > 0 && (
+        <>
+          <h4>{t("tools.pdf.inspect.toc")}</h4>
+          <ul>
+            {r.toc.map((x, i) => (
+              <li key={i} style={{ marginInlineStart: `${x.level}rem` }}>
+                {x.title} {x.page !== null && <span className="muted">{t("tools.pdf.inspect.page", { n: x.page })}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -677,3 +767,4 @@ export const PdfOcr = () => <PdfTool op="ocr" />;
 export const PdfExtractImages = () => <PdfTool op="extract_images" />;
 export const PdfAddImage = () => <PdfTool op="add_image" />;
 export const PdfFlatten = () => <PdfTool op="flatten" />;
+export const PdfInspect = () => <PdfTool op="inspect" />;

@@ -35,7 +35,9 @@ Bewerkingen (opts tussen haakjes):
 - flatten: formuliervelden en opmerkingen vast in de pagina (niet meer te wijzigen);
 - add_image (position, width mm, margin mm, opacity, spec): een afbeelding (logo, handtekening)
   op de pagina's; de tweede bron is de afbeelding (welke PDF is, ziet het werk zelf);
-- info: aantal pagina's en of er een wachtwoord op zit (voor de web-app).
+- info: aantal pagina's en of er een wachtwoord op zit (voor de web-app);
+- inspect: alles over de PDF als JSON (metadata, versie, pagina's en maten, lettertypen,
+  beveiliging, formulier, handtekeningen, bijlagen, inhoudsopgave), zonder bestand.
 """
 
 from __future__ import annotations
@@ -707,6 +709,90 @@ def info(sources: list[str], opts: dict) -> dict:
     return {"pages": len(src)}
 
 
+PERMISSIONS = {  # de bits van /P (PDF 1.7, tabel 22), vanaf 1
+    "print": 3,
+    "modify": 4,
+    "copy": 5,
+    "annotate": 6,
+    "fill_forms": 9,
+    "assemble": 11,
+    "print_high": 12,
+}
+FONT_PAGES = 50
+MAX_FONTS = 100
+
+
+def _font_name(font, getter) -> str:
+    import ctypes
+
+    n = getter(font, None, 0)
+    if n <= 0:
+        return ""
+    buf = ctypes.create_string_buffer(n)
+    getter(font, buf, n)
+    return buf.value.decode("utf-8", "replace")
+
+
+def inspect(sources: list[str], opts: dict) -> dict:
+    """Alles wat pdfium over het document zegt, als JSON (voor de tool PDF-info)."""
+    import pypdfium2.raw as c
+
+    try:
+        src = _open(sources[0], opts.get("password"))
+    except Fail as e:
+        return {"error": e.code}
+    meta = {k: v for k, v in src.get_metadata_dict(skip_empty=True).items() if v}
+    sizes: dict[str, int] = {}
+    for i in range(len(src)):
+        w, h = src.get_page_size(i)
+        key = f"{round(w * 25.4 / 72)} × {round(h * 25.4 / 72)} mm"
+        sizes[key] = sizes.get(key, 0) + 1
+    fonts: dict[str, bool] = {}
+    for i in range(min(len(src), FONT_PAGES)):
+        page = src[i]
+        for obj in page.get_objects(filter=[c.FPDF_PAGEOBJ_TEXT], max_depth=4):
+            font = c.FPDFTextObj_GetFont(obj.raw)
+            if not font:
+                continue
+            name = _font_name(font, c.FPDFFont_GetBaseFontName) or _font_name(
+                font, c.FPDFFont_GetFamilyName
+            )
+            if name and name not in fonts and len(fonts) < MAX_FONTS:
+                fonts[name] = bool(c.FPDFFont_GetIsEmbedded(font))
+        page.close()
+    perms_raw = c.FPDF_GetDocPermissions(src.raw) & 0xFFFFFFFF
+    encrypted = c.FPDF_GetSecurityHandlerRevision(src.raw) != -1
+    formtype = src.get_formtype()
+    toc = []
+    for item in src.get_toc(max_depth=3):
+        if len(toc) >= 200:
+            break
+        toc.append(
+            {
+                "title": str(item.get_title())[:200],
+                "level": item.level,
+                "page": (item.page_index + 1) if item.page_index is not None else None,
+            }
+        )
+    return {
+        "pages": len(src),
+        "version": src.get_version(),
+        "metadata": {k: str(v)[:500] for k, v in meta.items()},
+        "page_sizes": [{"size": k, "count": n} for k, n in sizes.items()],
+        "fonts": [{"name": k, "embedded": v} for k, v in sorted(fonts.items())],
+        "fonts_partial": len(src) > FONT_PAGES,
+        "encrypted": encrypted,
+        "permissions": {k: bool(perms_raw & (1 << (bit - 1))) for k, bit in PERMISSIONS.items()}
+        if encrypted
+        else None,
+        "form": {0: None, 1: "AcroForm", 2: "XFA", 3: "XFA"}.get(formtype),
+        "signatures": c.FPDF_GetSignatureCount(src.raw),
+        "attachments": src.count_attachments(),
+        "tagged": bool(src.is_tagged()),
+        "toc": toc,
+    }
+
+
 OPS = {
     "merge": op_merge,
     "pages": op_pages,
@@ -736,6 +822,8 @@ def run(request: dict) -> dict:
     opts = request.get("opts") or {}
     if op == "info":
         return info(sources, opts)
+    if op == "inspect":
+        return inspect(sources, opts)
     fn = OPS[op]
     out = Path(request["out"])
     try:
