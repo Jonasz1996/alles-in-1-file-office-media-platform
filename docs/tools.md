@@ -341,3 +341,9 @@ niet op de pagina's, dus die gaan niet mee; inhoudsopgave en bijlagen ook niet. 
 
 Het voorbeeld bij **Vrij** bijsnijden is te focussen (Tab): de pijltjes verschuiven het vak 1%
 (met Shift 10%), met Alt maken ze het groter of kleiner. `nudge()` in `convert/CropBox.tsx`.
+
+## Kleuren uit afbeelding: verkleind inlezen (backlog-tools punt 49)
+
+`createImageBitmap(file, { resizeWidth: 200 })` laat de browser de foto meteen klein decoderen,
+in plaats van eerst alle pixels van bijv. 48 MP (bijna 200 MB RGBA) en dan te verkleinen. Kent
+de browser die optie niet, dan valt hij terug op gewoon inlezen.

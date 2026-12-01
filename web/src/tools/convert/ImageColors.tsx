@@ -8,8 +8,18 @@ import { FilePicker, NumberInput, OutBox, OutLine, Row } from "../parts";
 
 const SIDE = 200;
 
+/** Al verkleind inlezen waar de browser dat kan (een foto van 48 MP decodeert anders volledig);
+ * de breedte op SIDE houdt de verhouding. Lukt dat niet, dan gewoon. */
+async function decode(file: File): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file, { resizeWidth: SIDE, resizeQuality: "medium" });
+  } catch {
+    return createImageBitmap(file);
+  }
+}
+
 async function pixelsOf(file: File): Promise<Uint8ClampedArray> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await decode(file);
   const scale = Math.min(1, SIDE / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale));
   const h = Math.max(1, Math.round(bitmap.height * scale));

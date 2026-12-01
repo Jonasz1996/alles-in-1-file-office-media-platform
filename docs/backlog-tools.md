@@ -78,7 +78,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 46 | Afbeeldingen naast of onder elkaar plakken (eenvoudige collage) | feature | | |
 | 47 | Barcode maken (Code 128 en EAN-13) als SVG, eigen code | feature | | |
 | 48 | Bijsnijden ook met het toetsenbord (pijltjes verschuiven het vak) | toegankelijkheid | #?? | klaar, wacht op CI |
-| 49 | Kleuren uit afbeelding: grote foto's verkleind inlezen (sneller, minder geheugen) | performance | | |
+| 49 | Kleuren uit afbeelding: grote foto's verkleind inlezen (sneller, minder geheugen) | performance | #?? | klaar, wacht op CI |
 | 50 | e2e: omzetten uit Bestanden en opslaan naast het origineel | tests | | |
 | 51 | Snelkoppelingen: ook in de browser alleen http(s), links met noopener | security | | |
 | 52 | `docs/api/tools.md`: alle tools-routes op één plek (invoer, grenzen, foutcodes) | docs | | |
