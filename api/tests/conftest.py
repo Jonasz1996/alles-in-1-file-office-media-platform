@@ -1,3 +1,4 @@
+import dataclasses
 import logging
 import os
 import uuid
@@ -11,6 +12,8 @@ from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.main import app
 from app.migrate import upgrade
+from app.plugins import catalog
+from app.plugins import runtime as plugin_runtime
 from app.security import SecurityConfig, SecurityPolicy, login_limiter
 
 # De eerste map-node per map (zie pytest_make_collect_report hieronder)
@@ -259,6 +262,21 @@ def _plugins_cache_leeg():
     plugins.reset_cache()
 
 
+@pytest.fixture(autouse=True)
+def _geen_plugintaken(monkeypatch):
+    """De achtergrondtaken van ingebouwde plugins (bv. agenda: abonnementen en herinneringen)
+    lopen in tests niet vanzelf, zoals vroeger de taken uit de lifespan: tests roepen hun
+    ronde zelf aan (subscriptions.refresh_due, reminders.run_once)."""
+    monkeypatch.setattr(
+        catalog,
+        "PLUGINS",
+        tuple(
+            dataclasses.replace(p, tasks=()) if p.builtin and p.tasks else p
+            for p in catalog.PLUGINS
+        ),
+    )
+
+
 @pytest.fixture
 def certs(settings):
     """CertManager zonder achtergrondtaak; tests zetten zelf certificaten neer."""
@@ -272,8 +290,18 @@ async def client(settings, certs):
     # De meeste tests gaan niet over 2FA: die draaien zonder verplichte 2FA
     app.state.security = SecurityPolicy(SecurityConfig(require_2fa=False))
     login_limiter.reset()
+    # Ingebouwde plugins staan standaard aan: hun routes zoals de lifespan ze koppelt (die loopt
+    # in tests niet). Een test die "uit" nagaat, haalt ze weg (builtin_routes)
+    builtin = plugin_runtime.Runtime(app, settings)
+    for p in catalog.PLUGINS:
+        if p.builtin and p.default_on and p.routers:
+            builtin._mount(p)
+    app.state.builtin_routes = builtin
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
+    for plugin_id in list(builtin.routes):
+        builtin._unmount(plugin_id)
+    del app.state.builtin_routes
     app.dependency_overrides.clear()
     del app.state.certs
     del app.state.security

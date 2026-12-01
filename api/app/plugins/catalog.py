@@ -441,6 +441,29 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.editors:texture",),
         permissions=(),
     ),
+    # Agenda, contacten en taken (BACKLOG punt 11 en verder): de web-pagina /agenda, CalDAV en
+    # CardDAV voor DAVx⁵ en Thunderbird, gedeelde agenda's, abonnementen en herinneringen.
+    # Vervangt de losse Agenda-app (docs/agenda-plugin.md). Ingebouwd: standaard aan, zodat
+    # bijwerken niets verandert; uit = geen routes, geen taken, de gegevens blijven.
+    Plugin(
+        id="agenda",
+        category="functie",
+        name="Agenda",
+        name_en="Calendar",
+        description="Agenda's, taken en contacten: in de web-app, en op je telefoon of in "
+        "Thunderbird via CalDAV en CardDAV. Delen met anderen, abonnementen op iCal-adressen en "
+        "herinneringen. Uit: ook de synchronisatie met je apps stopt; je gegevens blijven.",
+        description_en="Calendars, tasks and contacts: in the web app, and on your phone or in "
+        "Thunderbird via CalDAV and CardDAV. Sharing, iCal subscriptions and reminders. Off: "
+        "syncing with your apps stops too; your data stays.",
+        routers=(
+            "app.routers.agenda:router",
+            "app.routers.admin_agenda:router",
+            "app.routers.caldav:router",
+        ),
+        tasks=("app.subscriptions:loop", "app.reminders:loop"),
+        permissions=("netwerk", "achtergrond"),
+    ),
 )
 
 

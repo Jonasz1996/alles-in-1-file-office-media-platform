@@ -7,6 +7,7 @@ import { api, type SecurityConfig } from "../api";
 import { errorText, fmt, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
+import { usePlugins } from "../plugins";
 import { adminApi, type HttpsDetails } from "./api";
 import { httpsErrors } from "./format";
 import LinksBlock from "./LinksBlock";
@@ -16,13 +17,16 @@ import SubscriptionsBlock from "./SubscriptionsBlock";
 import { usePolling } from "./usePolling";
 
 export function SecurityTab(): JSX.Element {
+  // De agenda-abonnementen horen bij de plugin "agenda" (nog onbekend telt als aan)
+  const plugins = usePlugins();
+  const agendaOn = plugins === null || plugins.has("agenda");
   return (
     <>
       <TwoFactor />
       <SsoBlock />
       <Https />
       <LinksBlock />
-      <SubscriptionsBlock />
+      {agendaOn && <SubscriptionsBlock />}
       <SecurityLogBlock />
     </>
   );

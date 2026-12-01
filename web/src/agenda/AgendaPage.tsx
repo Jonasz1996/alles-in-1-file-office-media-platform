@@ -6,6 +6,7 @@
 import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
 import { Link } from "../links";
+import { usePlugins } from "../plugins";
 import type { RouteProps } from "../router";
 import { Button, IconButton } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -546,6 +547,16 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
   const [round, setRound] = useState(0);
   const { data: info, error } = useLoad(overview, [round]);
   const tabs = (["calendar", "tasks", "contacts", "connect"] as const).map((id) => ({ id, label: t(`agenda.tabs.${id}`) }));
+  // De agenda is een plugin (standaard aan): uit = een uitleg in plaats van een fout
+  const plugins = usePlugins();
+  if (plugins !== null && !plugins.has("agenda")) {
+    return (
+      <div className="agenda-page">
+        <PageTitle>{t("agenda.title")}</PageTitle>
+        <EmptyState icon="warning" title={t("agenda.off")} />
+      </div>
+    );
+  }
   return (
     <div className="agenda-page">
       <PageTitle>{t("agenda.title")}</PageTitle>

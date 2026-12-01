@@ -4,6 +4,7 @@ import type nl from "./agenda.nl";
 const en: Translation<typeof nl> = {
   title: "Calendar and contacts",
   intro: "Your appointments and contacts, the same as on your phone or in Thunderbird. You can also create and change appointments and contacts here; change repeating appointments in that app.",
+  off: "The calendar is turned off. An administrator can turn it on in Admin → Plugins; your events and contacts are kept.",
   tabs: {
     label: "Calendar and contacts",
     calendar: "Calendar",
