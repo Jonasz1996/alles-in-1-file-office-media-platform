@@ -41,7 +41,17 @@ Veilig:
   `.verwijderd`, `.zfs`, `@eaDir`, `#recycle`, `.DS_Store`, `Thumbs.db`, `desktop.ini`.
 
 Er wordt nooit iets definitief gewist: het platform gebruikt de prullenbak, de NAS de map
-`.verwijderd`. De sync verandert niets aan de blob-opslag of aan de rsync-kopie op de NAS.
+`.verwijderd`. De gewone sync verandert niets aan de blob-opslag of aan de rsync-kopie op de NAS.
+Bibliotheken doen er niet aan mee.
+
+NAS-map (0040, run_map): een bibliotheek kan in plaats van in de blob-opslag op de NAS staan, in
+`<PLATFORM_NAS_DIR>/<map>`, met één kopie. Dezelfde ronde, met deze verschillen: wat van de NAS
+komt, wordt niet gekopieerd (de blob is een symlink naar het bestand op de NAS, _link); er zijn
+geen versies (squash); en na elke ronde zet relink() elke blob van de map recht: een symlink
+volgt een hernoemd of opzij gezet bestand, en een gewone blob die nu ook (nagekeken) op de NAS
+staat en alleen in deze map gebruikt wordt, wordt een symlink. BlobStore.adopt maakt er weer
+een gewoon bestand van zodra dezelfde inhoud ergens anders binnenkomt, en blobsplit laat
+symlinks staan.
 """
 
 from __future__ import annotations
@@ -67,7 +77,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import singleton
 from app.config import Settings
 from app.db import get_engine
-from app.models import NasEntry, NasUser, Node, Setting, User
+from app.models import (
+    Blob,
+    MediaLibrary,
+    NasEntry,
+    NasMap,
+    NasMapEntry,
+    NasUser,
+    Node,
+    Setting,
+    User,
+    Version,
+)
 from app.storage import BlobStore
 
 log = logging.getLogger("platform.nassync")
@@ -80,6 +101,7 @@ KEEP_DAYS = 30
 MIN_AGE_S = 60  # een bestand op de NAS moet zo lang stil staan
 HOLD_SHARE = 0.25
 HOLD_MIN = 50
+FREE_SHARE = 0.95  # wat een ronde naar de NAS schrijft, moet erop passen, met wat marge
 SKIP = {".zfs", "@eaDir", "#recycle", ".DS_Store", "Thumbs.db", "desktop.ini", ".snapshot"}
 CHUNK = 1024 * 1024
 
@@ -254,8 +276,14 @@ def _changed_below(top: str, items: dict, s: dict[str, SItem], *, side: str) -> 
 # De twee kanten lezen
 
 
-async def platform_side(session: AsyncSession, user: User) -> dict[str, PItem]:
-    """De levende bestanden en mappen van de hoofdmap van user, per pad zoals op de NAS."""
+async def platform_side(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    root_id: uuid.UUID,
+    skip: frozenset[uuid.UUID] = frozenset(),
+) -> dict[str, PItem]:
+    """De levende bestanden en mappen onder root_id (van owner_id), per pad zoals op de NAS.
+    skip: mappen die niet meedoen, met alles eronder (de bibliotheken, bij de gewone sync)."""
     rows = (
         await session.execute(
             select(
@@ -266,14 +294,14 @@ async def platform_side(session: AsyncSession, user: User) -> dict[str, PItem]:
                 Node.blob_id,
                 Node.size,
                 Node.modified_at,
-            ).where(Node.owner_id == user.id, Node.kind.in_(("file", "dir")), Node.dead == 0)
+            ).where(Node.owner_id == owner_id, Node.kind.in_(("file", "dir")), Node.dead == 0)
         )
     ).all()
     children: dict[uuid.UUID | None, list[Any]] = {}
     for r in rows:
         children.setdefault(r.parent_id, []).append(r)
     out: dict[str, PItem] = {}
-    stack: list[tuple[uuid.UUID, str]] = [(user.root_id, "")] if user.root_id else []
+    stack: list[tuple[uuid.UUID, str]] = [(root_id, "")]
     while stack:
         parent, prefix = stack.pop()
         for r in sorted(children.get(parent, []), key=lambda r: r.name):
@@ -281,8 +309,8 @@ async def platform_side(session: AsyncSession, user: User) -> dict[str, PItem]:
             if not prefix and name == TRASH:
                 continue
             path = _join(prefix, name)
-            if path in out:  # twee namen die op de NAS gelijk zouden zijn: de eerste wint
-                continue
+            if path in out or r.id in skip:  # twee namen die op de NAS gelijk zouden zijn: de
+                continue  # eerste wint
             out[path] = PItem(r.kind, r.id, r.blob_id, r.size, r.modified_at)
             if r.kind == "dir":
                 stack.append((r.id, path))
@@ -311,8 +339,25 @@ def nas_side(base: Path) -> dict[str, NItem]:
     return out
 
 
-async def state_of(session: AsyncSession, user_id: uuid.UUID) -> dict[str, SItem]:
-    rows = await session.scalars(select(NasEntry).where(NasEntry.user_id == user_id))
+@dataclass(frozen=True)
+class Scope:
+    """Wat een ronde synct: de hoofdmap van een gebruiker (nas_entry, twee kopieën) of een
+    bibliotheek met een NAS-map (nas_map_entry, één kopie: mode "map")."""
+
+    model: Any  # NasEntry of NasMapEntry
+    key: str  # user_id of library_id
+    id: uuid.UUID
+    root_id: uuid.UUID
+    owner_id: uuid.UUID
+    mode: str = "copy"  # copy of map
+
+    @property
+    def column(self) -> Any:
+        return getattr(self.model, self.key)
+
+
+async def state_of(session: AsyncSession, scope: Scope) -> dict[str, SItem]:
+    rows = await session.scalars(select(scope.model).where(scope.column == scope.id))
     return {r.path: SItem(r.kind, r.sha256, r.size, r.mtime_ns, r.node_id) for r in rows}
 
 
@@ -375,6 +420,20 @@ def _stage(path: Path, tmp_dir: Path) -> tuple[Path, str, int, os.stat_result] |
     return Path(name), digest.hexdigest(), size, after
 
 
+def _link(path: Path, tmp_dir: Path) -> tuple[Path, str, int, os.stat_result] | None:
+    """NAS-map: telt de sha van een bestand op de NAS zonder het te kopiëren, en zet in de
+    werkmap van de BlobStore een symlink ernaar. Die gaat met adopt() als blob op zijn plek: de
+    inhoud staat dan maar één keer, op de NAS. None: het veranderde tijdens het lezen."""
+    found = _sha_of(path)
+    if found is None:
+        return None
+    sha, size, st = found
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    link = tmp_dir / f"nas-{uuid.uuid4().hex}"
+    os.symlink(path.absolute(), link)
+    return link, sha, size, st
+
+
 def _write(source: Path, target: Path, mtime: datetime | None) -> os.stat_result:
     """Zet de inhoud van source als target op de NAS: eerst een tijdelijke naam, dan hernoemen."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -392,7 +451,7 @@ def _write(source: Path, target: Path, mtime: datetime | None) -> os.stat_result
     return os.stat(target, follow_symlinks=False)
 
 
-def _aside(base: Path, path: str, today: date) -> None:
+def _aside(base: Path, path: str, today: date) -> Path:
     """Een bestand of map op de NAS naar .verwijderd/<datum>/<pad>."""
     source = base / path
     target = base / TRASH / today.isoformat() / path
@@ -402,6 +461,7 @@ def _aside(base: Path, path: str, today: date) -> None:
         n += 1
         target = target.with_name(f"{Path(path).name} ({n})")
     os.rename(source, target)
+    return target
 
 
 def _purge(base: Path, today: date) -> int:
@@ -441,7 +501,8 @@ class Held(Exception):
 class Round:
     session: AsyncSession
     blobs: BlobStore
-    user: User
+    user: User  # de eigenaar: van de hoofdmap, of van de bibliotheek
+    scope: Scope
     base: Path
     p: dict[str, PItem]
     n: dict[str, NItem]
@@ -451,34 +512,41 @@ class Round:
     errors: list[str] = field(default_factory=list)
     dirty: set[str] = field(default_factory=set)
     gone: set[str] = field(default_factory=set)
+    # NAS-map: inhoud die in deze ronde op de NAS opzij ging (sha → (oud pad, nieuw pad))
+    moved: dict[str, tuple[Path, Path]] = field(default_factory=dict)
+    # NAS-map: de sha's van wat in deze ronde veranderde of wegging (nakijken in relink)
+    touched: set[str] = field(default_factory=set)
 
     # --- S bijhouden
 
     def keep(self, path: str, item: SItem) -> None:
+        old = self.s.get(path)
+        if old is not None and old.sha and old.sha != item.sha:
+            self.touched.add(old.sha)
         self.s[path] = item
         self.dirty.add(path)
         self.gone.discard(path)
 
     def drop(self, top: str) -> None:
         for path in [p for p in self.s if _under(p, top)]:
+            if self.s[path].sha:
+                self.touched.add(self.s[path].sha)  # type: ignore[arg-type]
             del self.s[path]
             self.gone.add(path)
             self.dirty.discard(path)
 
     async def save(self) -> None:
-        uid = self.user.id
+        model, column = self.scope.model, self.scope.column
         paths = list(self.gone | self.dirty)
         for i in range(0, len(paths), 500):
             await self.session.execute(
-                delete(NasEntry).where(
-                    NasEntry.user_id == uid, NasEntry.path.in_(paths[i : i + 500])
-                )
+                delete(model).where(column == self.scope.id, model.path.in_(paths[i : i + 500]))
             )
         for path in self.dirty:
             e = self.s[path]
             self.session.add(
-                NasEntry(
-                    user_id=uid,
+                model(
+                    **{self.scope.key: self.scope.id},
                     path=path,
                     kind=e.kind,
                     sha256=e.sha,
@@ -495,7 +563,7 @@ class Round:
         self.stats["fouten"] += 1
         if len(self.errors) < 20:
             self.errors.append(f"{path}: {exc}")
-        log.warning("nas-sync %s: %s: %s", self.user.id, path, exc)
+        log.warning("nas-sync %s: %s: %s", self.scope.id, path, exc)
 
     # --- het platform
 
@@ -504,7 +572,7 @@ class Round:
         from app.routers.files import notify, sibling
 
         if not path:
-            return await self.session.get(Node, self.user.root_id)  # type: ignore[return-value]
+            return await self.session.get(Node, self.scope.root_id)  # type: ignore[return-value]
         item = self.p.get(path)
         if item is not None and item.kind == "dir":
             node = await self.session.get(Node, item.node_id)
@@ -536,7 +604,10 @@ class Round:
         if self.now.timestamp() - nitem.mtime_ns / 1e9 < MIN_AGE_S:
             self.stats["wacht"] += 1
             return
-        staged = await anyio.to_thread.run_sync(_stage, self.base / path, self.blobs.tmp)
+        if self.scope.mode == "map":
+            staged = await anyio.to_thread.run_sync(_link, self.base / path, self.blobs.tmp)
+        else:
+            staged = await anyio.to_thread.run_sync(_stage, self.base / path, self.blobs.tmp)
         if staged is None:
             self.stats["wacht"] += 1
             return
@@ -561,6 +632,8 @@ class Round:
                     tmp,
                     actor=self.user,
                     only=node.id,
+                    # Een NAS-map heeft geen versies: de oude inhoud staat niet meer op de NAS
+                    squash=node.blob_id if self.scope.mode == "map" else None,
                     client_mtime=mtime,
                 )
             else:
@@ -634,7 +707,14 @@ class Round:
         self.stats["mappen_nas"] += 1
 
     async def aside(self, path: str) -> None:
-        await anyio.to_thread.run_sync(_aside, self.base, path, self.now.date())
+        moved = await anyio.to_thread.run_sync(_aside, self.base, path, self.now.date())
+        if self.scope.mode == "map":
+            # De blobs die naar iets in deze map wezen, wijzen nu naar .verwijderd (zo kan het
+            # nog uit de prullenbak van het platform terug, tot beide het na 30 dagen wissen)
+            for p, e in self.s.items():
+                if e.kind == "file" and e.sha and _under(p, path):
+                    rest = p[len(path) :].lstrip("/")
+                    self.moved[e.sha] = (self.base / p, moved / rest if rest else moved)
         self.drop(path)
         self.stats["naar_verwijderd"] += 1
 
@@ -663,33 +743,76 @@ async def run_user(
     now: datetime | None = None,
 ) -> dict[str, int]:
     """Eén ronde voor één gebruiker. Held: niets gedaan (reden in nu.held, door de aanroeper
-    bewaard)."""
-    now = now or datetime.now(UTC)
+    bewaard). De bibliotheken in zijn boom doen niet mee: dat is media, geen gewone bestanden
+    (een bibliotheek kan wel zelf een NAS-map hebben, run_map)."""
     user = await session.get(User, nu.user_id)
     if user is None or user.root_id is None:
         raise Held("de gebruiker heeft geen hoofdmap")
-    base = nas_dir / nu.folder
-    s = await state_of(session, user.id)
+    scope = Scope(NasEntry, "user_id", user.id, user.root_id, user.id)
+    skip = frozenset(await session.scalars(select(MediaLibrary.root_id)))
+    return await _run(session, blobs, nas_dir / nu.folder, user, scope, nu.confirm, now, skip)
+
+
+async def run_map(
+    session: AsyncSession,
+    blobs: BlobStore,
+    nas_dir: Path,
+    nm: NasMap,
+    *,
+    now: datetime | None = None,
+) -> dict[str, int]:
+    """Eén ronde voor een bibliotheek met een NAS-map (één kopie, zie relink)."""
+    lib = await session.get(MediaLibrary, nm.library_id)
+    user = await session.get(User, lib.owner_id) if lib else None
+    if lib is None or user is None:
+        raise Held("de bibliotheek is weg")
+    scope = Scope(NasMapEntry, "library_id", lib.id, lib.root_id, lib.owner_id, mode="map")
+    # Andere bibliotheken die in deze zitten, doen hier niet mee
+    skip = frozenset(
+        await session.scalars(select(MediaLibrary.root_id).where(MediaLibrary.id != lib.id))
+    )
+    return await _run(session, blobs, nas_dir / nm.folder, user, scope, nm.confirm, now, skip)
+
+
+async def _run(
+    session: AsyncSession,
+    blobs: BlobStore,
+    base: Path,
+    user: User,
+    scope: Scope,
+    confirm: bool,
+    now: datetime | None,
+    skip: frozenset[uuid.UUID],
+) -> dict[str, int]:
+    now = now or datetime.now(UTC)
+    s = await state_of(session, scope)
     if not await anyio.to_thread.run_sync(base.is_dir):
-        if s and not nu.confirm:
+        if s and not confirm:
             raise Held("de map op de NAS is weg (is de share gemount?)")
         await anyio.to_thread.run_sync(lambda: base.mkdir(parents=True, exist_ok=True))
-    if s and not nu.confirm:
+    if s and not confirm:
         # Een lege map waar al bestanden gesynct werden: een share die niet gemount is
         empty = not await anyio.to_thread.run_sync(lambda: any(os.scandir(base)))
         if empty and any(e.kind == "file" for e in s.values()):
             raise Held("de map op de NAS is leeg (is de share gemount?)")
-    p = await platform_side(session, user)
+    p = await platform_side(session, scope.owner_id, scope.root_id, skip)
     n = await anyio.to_thread.run_sync(nas_side, base)
     await session.commit()  # de leestransactie dicht
     plan = decide(p, n, s)
     gone = plan.deletions(s)
     files = sum(1 for e in s.values() if e.kind == "file")
-    if gone > max(HOLD_MIN, files * HOLD_SHARE) and not nu.confirm:
+    if gone > max(HOLD_MIN, files * HOLD_SHARE) and not confirm:
         raise Held(f"{gone} van {files} bestanden zouden verdwijnen")
-    r = Round(session, blobs, user, base, p, n, s, now)
+    need = sum(p[x].size for x in plan.push if p[x].kind == "file")
+    if need:
+        free = await anyio.to_thread.run_sync(lambda: shutil.disk_usage(base).free)
+        if need > free * FREE_SHARE:
+            raise Held(f"te weinig plaats op de NAS: {need} bytes nodig, {free} vrij")
+    r = Round(session, blobs, user, scope, base, p, n, s, now)
     await _apply(r, plan)
     await r.save()
+    if scope.mode == "map":
+        await relink(r)
     r.stats["weg_uit_verwijderd"] += await anyio.to_thread.run_sync(_purge, base, now.date())
     out = {k: v for k, v in r.stats.items() if v}
     out["bestanden"] = sum(1 for e in r.s.values() if e.kind == "file")
@@ -821,6 +944,117 @@ async def _apply(r: Round, plan: Plan) -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# NAS-map: één kopie (de blob is een symlink naar het bestand op de NAS)
+
+
+def _relink(blob: Path, target: Path) -> None:
+    """Zet blob als symlink naar target (eerst een tijdelijke naam ernaast, dan hernoemen)."""
+    blob.parent.mkdir(parents=True, exist_ok=True)
+    tmp = blob.parent / f".{blob.name}.nas-{uuid.uuid4().hex}"
+    os.symlink(target, tmp)
+    try:
+        os.replace(tmp, blob)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
+
+
+def _look(blob: Path) -> tuple[str, Path | None]:
+    """("link", doel), ("file", None) of ("none", None)."""
+    try:
+        st = os.lstat(blob)
+    except FileNotFoundError:
+        return "none", None
+    if stat.S_ISLNK(st.st_mode):
+        return "link", Path(os.readlink(blob))
+    return ("file", None) if stat.S_ISREG(st.st_mode) else ("none", None)
+
+
+async def relink(r: Round) -> None:
+    """Na een ronde van een NAS-map: elke blob van deze map wijst naar een bestand op de NAS dat
+    die inhoud heeft.
+
+    - een symlink naar een pad dat weg is of veranderde (hernoemd, verplaatst, opzij in
+      .verwijderd, overschreven): naar een pad met die inhoud, als er een is;
+    - een blob die er niet is (maar wel gebruikt wordt): de symlink opnieuw;
+    - een gewone blob (nieuw in het platform, en nu ook op de NAS): wordt een symlink, als
+      alleen bestanden in deze map hem gebruiken (geen versies, niets elders) en het bestand op
+      de NAS echt die inhoud heeft. Pas dan staat de inhoud maar één keer.
+    """
+    holders: dict[str, list[Path]] = {}
+    for path, e in r.s.items():
+        ni = r.n.get(path)
+        if e.kind != "file" or not e.sha or ni is None or ni.kind != "file":
+            continue
+        if (ni.size, ni.mtime_ns) == (e.size, e.mtime_ns):
+            holders.setdefault(e.sha, []).append(r.base / path)
+    shas = sorted(set(holders) | r.touched | set(r.moved))
+    if not shas:
+        return
+    mine = {pi.node_id for pi in r.p.values() if pi.kind == "file"}
+    users: dict[str, set[uuid.UUID]] = {}
+    versioned: set[str] = set()
+    for i in range(0, len(shas), 500):
+        part = shas[i : i + 500]
+        for sha, node_id in await r.session.execute(
+            select(Node.blob_id, Node.id).where(Node.blob_id.in_(part))
+        ):
+            users.setdefault(sha, set()).add(node_id)
+        versioned.update(
+            await r.session.scalars(select(Version.blob_id).where(Version.blob_id.in_(part)))
+        )
+        known = set(await r.session.scalars(select(Blob.sha256).where(Blob.sha256.in_(part))))
+        for sha in part:
+            if sha not in known:
+                users.pop(sha, None)
+    await r.session.commit()
+    base = r.base.absolute()
+    for sha in shas:
+        if sha not in users:
+            continue  # niemand gebruikt de inhoud nog: het opruimen haalt de blob weg
+        blob = r.blobs.path(sha)
+        found = holders.get(sha, [])
+        if not found and sha in r.moved:
+            found = [r.moved[sha][1]]
+        want = found[0].absolute() if found else None
+        checked = None
+        what, target = await anyio.to_thread.run_sync(_look, blob)
+        if what == "link":
+            if target is None or not _under(str(target), str(base)):
+                continue  # niet van deze map
+            if target in (f.absolute() for f in found):
+                continue
+            if want is None:
+                r.stats["zonder_inhoud"] += 1
+                continue
+            key = "blob_verlegd"
+        elif what == "none":
+            if want is None:
+                continue
+            key = "blob_verlegd"
+        elif want is not None and users[sha] <= mine and sha not in versioned:
+            # Nog twee kopieën: de NAS-kopie eerst nakijken (buiten het slot: dat duurt), dan
+            # pas de blob weg
+            checked = await anyio.to_thread.run_sync(_sha_of, want)
+            if checked is None or checked[0] != sha:
+                continue
+            key = "een_kopie"
+        else:
+            continue
+        async with r.blobs.lock:
+            # Intussen niets veranderd aan de blob, en (bij een_kopie) niet aan de NAS-kopie?
+            if await anyio.to_thread.run_sync(_look, blob) != (what, target):
+                continue
+            if checked is not None:
+                st = await anyio.to_thread.run_sync(os.stat, want)
+                if (st.st_size, st.st_mtime_ns) != (checked[2].st_size, checked[2].st_mtime_ns):
+                    continue
+            await anyio.to_thread.run_sync(_relink, blob, want)
+            r.stats[key] += 1
+
+
+# ---------------------------------------------------------------------------------------------
 # De lus
 
 
@@ -834,28 +1068,34 @@ async def conf(session: AsyncSession) -> dict[str, Any]:
 
 
 async def run_all(settings: Settings, session: AsyncSession) -> int:
-    """Een ronde voor elke gebruiker die aan staat; geeft hoeveel."""
+    """Een ronde voor elke gebruiker en elke NAS-map die aan staat; geeft hoeveel lukten."""
     assert settings.nas_dir is not None
     blobs = BlobStore(settings.blob_dir)
     users = (await session.scalars(select(NasUser).where(NasUser.enabled.is_(True)))).all()
+    maps = (await session.scalars(select(NasMap).where(NasMap.enabled.is_(True)))).all()
+    jobs: list[tuple[Any, Any, Any]] = [(NasUser, nu.user_id, run_user) for nu in users]
+    jobs += [(NasMap, nm.library_id, run_map) for nm in maps]
     done = 0
-    for nu in users:
+    for model, key, fn in jobs:
         started = datetime.now(UTC)
+        row = await session.get(model, key)
+        if row is None:
+            continue
         try:
-            stats = await run_user(session, blobs, settings.nas_dir, nu)
-            nu.held, nu.last_error, nu.last_ok_at, nu.stats = None, None, started, stats
+            stats = await fn(session, blobs, settings.nas_dir, row)
+            row.held, row.last_error, row.last_ok_at, row.stats = None, None, started, stats
             done += 1
         except Held as exc:
             await session.rollback()
-            nu = await session.get(NasUser, nu.user_id)  # type: ignore[assignment]
-            nu.held = str(exc)
-        except Exception as exc:  # noqa: BLE001 - de volgende gebruiker gaat gewoon door
-            log.exception("nas-sync %s", nu.user_id)
+            row = await session.get(model, key)
+            row.held = str(exc)
+        except Exception as exc:  # noqa: BLE001 - de volgende gaat gewoon door
+            log.exception("nas-sync %s", key)
             await session.rollback()
-            nu = await session.get(NasUser, nu.user_id)  # type: ignore[assignment]
-            nu.last_error = f"{type(exc).__name__}: {exc}"[:2000]
-        nu.last_run_at = started
-        nu.confirm = False
+            row = await session.get(model, key)
+            row.last_error = f"{type(exc).__name__}: {exc}"[:2000]
+        row.last_run_at = started
+        row.confirm = False
         await session.commit()
     return done
 
@@ -897,6 +1137,18 @@ def default_folder(user: User) -> str:
     """De standaardnaam van de map op de NAS: het deel van het e-mailadres voor de @."""
     local = (user.email or str(user.id)).split("@")[0]
     return "".join(c if c.isalnum() or c in "._-" else "_" for c in local) or str(user.id)
+
+
+def check_path(name: str) -> str:
+    """Een geldige map voor een NAS-map onder PLATFORM_NAS_DIR: een of meer stukken met /
+    ertussen (bijv. media/films), elk zoals check_folder."""
+    parts = [check_folder(x) for x in name.strip().strip("/").split("/")]
+    return "/".join(parts)
+
+
+def overlaps(a: str, b: str) -> bool:
+    """Of twee mappen onder PLATFORM_NAS_DIR in elkaar zitten (of dezelfde zijn)."""
+    return _under(a, b) or _under(b, a)
 
 
 def check_folder(name: str) -> str:

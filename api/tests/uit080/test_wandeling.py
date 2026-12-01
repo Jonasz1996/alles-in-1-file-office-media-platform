@@ -86,6 +86,9 @@ NIEUW = {
     # NAS-sync (0039): de wandeling zet niemand aan
     "nas_user": 0,
     "nas_entry": 0,
+    # NAS-map (0040): de wandeling zet geen bibliotheek op de NAS
+    "nas_map": 0,
+    "nas_map_entry": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)

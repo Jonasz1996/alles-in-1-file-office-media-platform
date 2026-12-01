@@ -5,7 +5,9 @@ eigen map. Wat je op de NAS verandert (via SMB of NFS), komt binnen een paar min
 platform, en omgekeerd. Beslist door Jonas op 1-12-2026 (voorstel "NAS-sync per bestand"). De
 code staat in `api/app/nassync.py`, de pagina op /beheer → Opslag.
 
-Films, series en muziek horen hier niet bij: die krijgen een eigen NAS-map (route B, apart).
+Bibliotheken (films, series, muziek, video's) doen hier niet mee, ook niet als ze in iemands
+hoofdmap staan. Per bibliotheek kies je apart: gewone opslag (blob) of een **NAS-map** (één
+kopie, zie hieronder). Beide kunnen naast elkaar.
 
 ## Hoe het werkt
 
@@ -22,12 +24,37 @@ Films, series en muziek horen hier niet bij: die krijgen een eigen NAS-map (rout
   (niet opnieuw gekopieerd). In het platform blijft het dezelfde node, met versies en delingen.
 - Niet gesynct: de prullenbak, oude versies, albums, wat anderen met je deelden.
 
+## NAS-map: een bibliotheek op de NAS (één kopie)
+
+Per bibliotheek op /beheer → Opslag → "Bibliotheken op de NAS": het vinkje **Op de NAS** en een
+map (standaard `media/<naam>`, bijv. `media/films`, onder dezelfde share). Zonder vinkje blijft
+de bibliotheek in de gewone opslag. Migratie 0040.
+
+- De inhoud staat maar één keer: op de NAS. In de blob-opslag staat alleen een symlink naar het
+  bestand op de NAS. Wat je via de share in de map zet (een film, een seizoen), komt na een ronde
+  in de bibliotheek, zonder kopie in het platform.
+- Staat er al iets in de bibliotheek als je ze op de NAS zet, dan gaat dat bij de eerste ronde
+  naar de NAS. Pas als het daar staat en de inhoud nagekeken is (sha256), wordt de blob een
+  symlink. Past het niet op de NAS, dan staat de sync stil ("te weinig plaats op de NAS").
+- Uitzetten verhuist niets terug: de bestanden worden verder van de NAS gelezen, alleen de sync
+  stopt. De map kan niet meer veranderen zodra er iets gesynct is.
+- Geen versies: wordt een bestand op de NAS overschreven, dan is de oude inhoud weg.
+- Gewist op de NAS (via de share) is echt weg (behalve in de snapshots of de prullenbak van
+  TrueNAS); in het platform gaat het naar de prullenbak, maar zonder inhoud. Gewist in het
+  platform gaat op de NAS naar `.verwijderd/` (30 dagen) en blijft zo terug te halen.
+- Komt dezelfde inhoud ook ergens anders in het platform binnen (iemand uploadt dezelfde film),
+  dan wordt de blob weer een gewoon bestand, zodat dat bestand heel blijft als de NAS verandert.
+- Replicatie per bibliotheek (blobsplit) slaat de symlinks over: de NAS regelt zelf zijn kopieën.
+- De app (en elke node met de app) moet de share zien op `/nas`, anders kan ze die bestanden niet
+  openen. De mediaworker krijgt de bestanden van de app en heeft zelf geen mount nodig.
+
 ## Veiligheidsstop
 
 De sync doet niets en meldt op /beheer "Staat stil" als:
 
 - de map op de NAS weg of leeg is terwijl er al gesynct werd (de share is niet gemount);
-- in één ronde meer dan een kwart van de bestanden (en minstens 50) zou verdwijnen.
+- in één ronde meer dan een kwart van de bestanden (en minstens 50) zou verdwijnen;
+- wat de ronde naar de NAS zou schrijven, niet op de NAS past.
 
 Klopt het toch (je ruimde echt veel op), druk dan **Toch doorvoeren**: de volgende ronde voert
 het één keer door.

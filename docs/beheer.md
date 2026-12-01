@@ -77,7 +77,8 @@ Op **/beheer → Beveiliging**:
 - Wie een upscaling of ondertitels startte, krijgt een melding als dat klaar of mislukt is.
 - **NAS-sync** (/beheer → Opslag): gewone bestanden in twee richtingen met een map op de NAS, per
   gebruiker aan te zetten; verwijderd gaat aan de andere kant 30 dagen naar de prullenbak of naar
-  `.verwijderd/`. Alleen met `NAS_DIR` in .env. Runbook: `docs/runbooks/nas-sync.md` (migratie 0039).
+  `.verwijderd/`. Per bibliotheek kies je gewone opslag of een **NAS-map** (één kopie, op de NAS).
+  Alleen met `NAS_DIR` in .env. Runbook: `docs/runbooks/nas-sync.md` (migratie 0039 en 0040).
 - **AI-vergroten** (Bestanden, rechtsklik op een foto of video): ook gewone gebruikers kunnen een
   eigen foto (×2 of ×4) of video (AI 4K) in de rij van de upscaler zetten, hooguit 20 tegelijk per
   gebruiker. Stijl *natuurlijk* (foto's, film) of *animatie* (tekeningen, tekenfilm). De
