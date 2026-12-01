@@ -22,6 +22,37 @@ body {
   outline-offset: 2px;
 }
 
+/* Eigen achtergrond (huisstijl in /beheer, branding.ts): altijd het hele scherm, passend op de
+   kortste kant en de langste afgeknipt (cover), vast achter elke pagina. Een vaste laag in plaats
+   van background-attachment: fixed, dat op iOS niet werkt. De pagina staat op een paneel en de
+   bovenbalk is half doorzichtig, zodat de tekst leesbaar blijft. */
+:root.brand-bg,
+:root.brand-bg body {
+  background: transparent;
+}
+
+:root.brand-bg body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg) var(--brand-bg) center / cover no-repeat;
+}
+
+:root.brand-bg .topbar {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+:root.brand-bg main:not(.login) {
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--space-4));
+  margin-block: var(--space-4);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(12px);
+}
+
 main {
   max-width: 48rem;
   margin: 0 auto;

@@ -51,6 +51,9 @@ export default {
     remove: "Standaard terugzetten",
     saved: "Huisstijl bewaard",
     removed: "Standaard teruggezet",
+    accent: "Accentkleur",
+    accentHint: "Knoppen, links en de selectie, in het lichte en het donkere thema. De tekst op de knoppen wordt vanzelf wit of zwart.",
+    saveAccent: "Kleur bewaren",
     tooLarge: "Te groot (hooguit {mb} MB)",
   },
   background: {

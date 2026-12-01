@@ -8,9 +8,11 @@ export type BrandingKind = "logo" | "background";
 export interface Branding {
   logo: string | null;
   background: string | null;
+  /** "#rrggbb", of null voor het standaardblauw */
+  accent?: string | null;
 }
 
-const NONE: Branding = { logo: null, background: null };
+const NONE: Branding = { logo: null, background: null, accent: null };
 let current: Branding = NONE;
 let loading: Promise<Branding> | null = null;
 const listeners = new Set<(b: Branding) => void>();
@@ -21,8 +23,23 @@ export function brandingUrl(kind: BrandingKind, v: string): string {
 }
 
 export function setBranding(b: Branding): void {
-  current = { logo: b.logo ?? null, background: b.background ?? null };
+  current = { logo: b.logo ?? null, background: b.background ?? null, accent: b.accent ?? null };
+  applyBackground(current.background);
+  applyAccent(current.accent ?? null);
   for (const l of listeners) l(current);
+}
+
+/** De achtergrond op elke pagina (zoals bij Nextcloud): een klasse op <html> en het adres in
+ * --brand-bg; base.css legt hem schermvullend achter alles en de pagina's op een paneel. */
+export function applyBackground(v: string | null, root: HTMLElement | undefined = globalThis.document?.documentElement): void {
+  if (!root) return;
+  if (v) {
+    root.style.setProperty("--brand-bg", `url("${brandingUrl("background", v)}")`);
+    root.classList.add("brand-bg");
+  } else {
+    root.style.removeProperty("--brand-bg");
+    root.classList.remove("brand-bg");
+  }
 }
 
 export function loadBranding(fetchFn: typeof fetch = fetch): Promise<Branding> {
@@ -47,4 +64,31 @@ export function useBranding(): Branding {
     };
   }, []);
   return b;
+}
+
+const ACCENT_VARS = ["--accent", "--focus", "--accent-fg", "--selected", "--selected-fg"];
+
+/** Tekst op de accentkleur: zwart op een lichte kleur, wit op een donkere (WCAG-luminantie). */
+export function accentText(hex: string): string {
+  const lin = (i: number) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const l = 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
+  // Het punt waar zwart en wit even veel contrast geven
+  return l > 0.179 ? "#1a1a1a" : "#ffffff";
+}
+
+/** De accentkleur (huisstijl): knoppen, links, focus en de selectie, in beide thema's. */
+export function applyAccent(hex: string | null, root: HTMLElement | undefined = globalThis.document?.documentElement): void {
+  if (!root) return;
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) {
+    for (const v of ACCENT_VARS) root.style.removeProperty(v);
+    return;
+  }
+  root.style.setProperty("--accent", hex);
+  root.style.setProperty("--focus", hex);
+  root.style.setProperty("--accent-fg", accentText(hex));
+  root.style.setProperty("--selected", `color-mix(in srgb, ${hex} 22%, var(--bg))`);
+  root.style.setProperty("--selected-fg", `color-mix(in srgb, ${hex} 55%, var(--fg))`);
 }

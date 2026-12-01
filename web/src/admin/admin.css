@@ -356,3 +356,8 @@ td.admin-usage.bad {
   height: 100%;
   object-fit: cover;
 }
+
+.branding-preview.branding-accent {
+  width: 160px;
+  height: 40px;
+}

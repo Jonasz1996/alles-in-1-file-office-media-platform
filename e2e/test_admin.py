@@ -304,6 +304,7 @@ def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin
     """Zoals bij Nextcloud: een eigen logo (bovenbalk en inlogscherm) en een achtergrond voor
     het inlogscherm, gekozen in /beheer; Standaard terugzetten haalt ze weer weg."""
     import base64
+    import os
 
     png = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
@@ -319,22 +320,47 @@ def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin
     expect(page.locator(".topbar .brand-logo")).to_be_visible()
     with page.expect_file_chooser() as chooser:
         block.get_by_role("button", name="Achtergrond kiezen…", exact=True).click()
-    chooser.value.set_files(str(tmp_path / "logo.png"))
+    chooser.value.set_files(os.environ.get("HUISSTIJL_BG") or str(tmp_path / "logo.png"))
     expect(block.get_by_role("img", name="Achtergrond", exact=True)).to_be_visible()
+
+    # De accentkleur: meteen te zien, bewaard voor iedereen
+    block.get_by_label("Accentkleur", exact=True).fill("#a0144b")
+    block.get_by_role("button", name="Kleur bewaren", exact=True).click()
+    expect(block.get_by_role("button", name="Kleur bewaren", exact=True)).to_be_disabled()
+    assert (
+        server.call(ui_admin, "GET", "/api/v1/branding", expect=200).json()["accent"] == "#a0144b"
+    )
+
+    # Op elke pagina, schermvullend, met de inhoud op een paneel (zoals bij Nextcloud)
+    page.goto("/")
+    expect(page.locator("html.brand-bg")).to_have_count(1)
+    expect(page.get_by_role("heading", name="Bestanden", exact=True)).to_be_visible()
+    accent = "getComputedStyle(document.documentElement).getPropertyValue('--accent')"
+    assert page.evaluate(accent).strip() == "#a0144b"
+    layer = page.evaluate("getComputedStyle(document.body, '::before').backgroundImage")
+    assert "branding/background" in layer, layer
+    assert page.evaluate("getComputedStyle(document.body, '::before').backgroundSize") == "cover"
+    if os.environ.get("HUISSTIJL_SHOTS"):
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            page.screenshot(path=f"{os.environ['HUISSTIJL_SHOTS']}/bestanden-{theme}.png")
 
     login = new_context().new_page()
     login.goto("/")
     expect(login.locator("img.login-logo.custom")).to_be_visible()
-    expect(login.locator("main.login-custom")).to_have_attribute(
-        "style", re.compile("branding/background")
-    )
+    expect(login.locator("html.brand-bg")).to_have_count(1)
+    if os.environ.get("HUISSTIJL_SHOTS"):
+        login.screenshot(path=f"{os.environ['HUISSTIJL_SHOTS']}/inloggen.png")
 
+    page.goto("/beheer")
     reset = block.get_by_role("button", name="Standaard terugzetten", exact=True)
-    for left in (1, 0):
+    for left in (2, 1, 0):
         reset.first.click()
         expect(reset).to_have_count(left)
     expect(page.locator(".topbar .brand-logo")).to_have_count(0)
     assert server.call(ui_admin, "GET", "/api/v1/branding", expect=200).json() == {
         "logo": None,
         "background": None,
+        "accent": None,
     }
+    assert page.evaluate(accent).strip() != "#a0144b"

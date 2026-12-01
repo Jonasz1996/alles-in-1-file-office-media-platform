@@ -22,7 +22,11 @@ def _lege_cache():
 
 async def test_logo_en_achtergrond(client, admin):
     headers, _ = admin
-    assert (await client.get("/api/v1/branding")).json() == {"logo": None, "background": None}
+    assert (await client.get("/api/v1/branding")).json() == {
+        "logo": None,
+        "background": None,
+        "accent": None,
+    }
     assert (await client.get("/api/v1/branding/logo")).status_code == 404
 
     r = await client.put("/api/v1/admin/branding/logo", headers=headers, content=PNG)
@@ -30,7 +34,7 @@ async def test_logo_en_achtergrond(client, admin):
     v = r.json()["logo"]
     assert v and r.json()["background"] is None
     r = await client.put("/api/v1/admin/branding/background", headers=headers, content=WEBP)
-    assert r.json() == {"logo": v, "background": r.json()["background"]}
+    assert r.json() == {"logo": v, "background": r.json()["background"], "accent": None}
 
     # Openbaar (het inlogscherm), met de juiste v voor altijd in de cache
     assert (await client.get("/api/v1/branding")).json()["logo"] == v
@@ -75,3 +79,18 @@ async def test_alleen_afbeeldingen_niet_te_groot_en_alleen_beheerders(client, ad
         await client.delete("/api/v1/admin/branding/background", headers=eva)
     ).status_code == 403
     assert (await client.put("/api/v1/admin/branding/logo", content=PNG)).status_code == 401
+
+
+async def test_accentkleur(client, admin):
+    headers, _ = admin
+    r = await client.put("/api/v1/admin/branding", headers=headers, json={"accent": "#E0457B"})
+    assert r.status_code == 200 and r.json()["accent"] == "#e0457b"
+    assert (await client.get("/api/v1/branding")).json()["accent"] == "#e0457b"
+    for bad in ("red", "#fff", "#12345g", "url(x)"):
+        r = await client.put("/api/v1/admin/branding", headers=headers, json={"accent": bad})
+        assert r.status_code == 422, bad
+    r = await client.put("/api/v1/admin/branding", headers=headers, json={"accent": None})
+    assert r.json()["accent"] is None
+    assert (
+        await client.put("/api/v1/admin/branding", json={"accent": "#000000"})
+    ).status_code == 401
