@@ -30,6 +30,8 @@ const en: Translation<typeof nl> = {
     sso_disabled: "This account is blocked.",
     sso_expired: "Signing in took too long or started in another window. Try again.",
     sso_off: "Signing in through the provider is off.",
+    sso_not_linked:
+      "An account with this email address already exists. Sign in with your password and link the provider under Account.",
   },
   offlineTitle: "No connection to the server",
   offlineText: "Check your connection. We will try again as soon as you are back online.",

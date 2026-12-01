@@ -1,4 +1,5 @@
-// /account: je opslag, taal en thema, 2FA, je wachtwoord en waar je ingelogd bent. De
+// /account: je opslag, taal en thema, 2FA, je wachtwoord, de koppeling met de provider (SSO) en
+// waar je ingelogd bent. De
 // herstelcodes (RecoveryCodes) toont App na 2FA aanzetten of nieuwe codes.
 //
 // Fase 6 (Z6, Keuze 44): het blok Foto's (photos/people/PhotoSettingsBlock.tsx) is een eigen
@@ -9,7 +10,7 @@
 // /account). De twee zinnen staan in het gebied about (routes.tsx laadt het mee).
 
 import { type FormEvent, type JSX, useCallback, useEffect, useState } from "react";
-import { type Api, type AppPassword, api, type TotpSetup, type User } from "./api";
+import { type Api, type AppPassword, api, type SsoLink, type TotpSetup, type User } from "./api";
 import { useCurrentUser, useShellActions } from "./currentUser";
 import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
@@ -53,6 +54,25 @@ export function Account({
   // Na een nieuw wachtwoord (of 2FA aan of uit) zijn de andere sessies uitgelogd: de lijst
   // opnieuw ophalen
   const [passwordChanged, setPasswordChanged] = useState(0);
+  // Inloggen via de provider: null zolang onbekend (of de server het niet kent)
+  const [sso, setSso] = useState<SsoLink | null>(null);
+  const loadSso = useCallback(() => {
+    api.ssoLink().then(setSso, () => setSso(null));
+  }, []);
+  useEffect(loadSso, [loadSso, passwordChanged]);
+  // Terug van de provider na koppelen: /account?sso=<code>
+  useEffect(() => {
+    if (!sso) return;
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("sso");
+    if (!code) return;
+    url.searchParams.delete("sso");
+    window.history.replaceState(window.history.state, "", url);
+    const label = { label: sso.label };
+    if (code === "sso_linked") toast(t("account.sso.sso_linked", label), { kind: "ok" });
+    else if (code === "sso_taken") toast(t("account.sso.sso_taken", label), { kind: "error" });
+    else toast(t("account.sso.failed"), { kind: "error" });
+  }, [sso]);
 
   // Na reset-account: alleen een eigen wachtwoord kiezen; daarna (opnieuw ophalen) 2FA
   if (user.password_change_required) return <TempPassword user={user} onChange={onChange} />;
@@ -92,6 +112,10 @@ export function Account({
           <PhotoSettingsBlock />
         </LazySlot>
       )}
+      {user.totp_setup_required && sso && !sso.own_password && (
+        // 2FA aanzetten vraagt een wachtwoord: een account van een SSO-login kiest er eerst een
+        <PasswordChange totpEnabled={false} firstFor={sso.label} onChanged={() => setPasswordChanged((n) => n + 1)} />
+      )}
       <section aria-labelledby="account-2fa">
         <h2 id="account-2fa">{t("account.totp.title")}</h2>
         {user.totp_enabled ? <TotpOn onChange={onChange} onCodes={onCodes} /> : <TotpOff onEnabled={onCodes} />}
@@ -103,7 +127,12 @@ export function Account({
       )}
       {!user.totp_setup_required && (
         <>
-          <PasswordChange totpEnabled={user.totp_enabled} onChanged={() => setPasswordChanged((n) => n + 1)} />
+          <PasswordChange
+            totpEnabled={user.totp_enabled}
+            firstFor={sso && !sso.own_password ? sso.label : undefined}
+            onChanged={() => setPasswordChanged((n) => n + 1)}
+          />
+          {sso?.enabled && <SsoBlock state={sso} totpEnabled={user.totp_enabled} onChange={loadSso} />}
           <Sessions reload={`${passwordChanged}-${user.totp_enabled}`} />
           {user.role !== "guest" && <AppPasswords email={user.email} />}
           <section aria-labelledby="account-about">
@@ -255,11 +284,14 @@ function TempPassword({ user, onChange }: { user: User; onChange: () => void }):
 function PasswordChange({
   totpEnabled,
   temporary = false,
+  firstFor,
   onChanged,
 }: {
   totpEnabled: boolean;
   /** Het huidige wachtwoord is het tijdelijke van reset-account */
   temporary?: boolean;
+  /** Het account kwam van een SSO-login (deze provider) en heeft nog geen eigen wachtwoord */
+  firstFor?: string;
   onChanged: () => void;
 }) {
   const empty = { current: "", next: "", repeat: "", code: "" };
@@ -296,11 +328,14 @@ function PasswordChange({
 
   return (
     <section aria-labelledby="account-password">
-      <h2 id="account-password">{t("account.password.title")}</h2>
+      <h2 id="account-password">{firstFor ? t("account.password.firstTitle") : t("account.password.title")}</h2>
+      {firstFor && <p>{t("account.password.first", { label: firstFor })}</p>}
       <form className="stack" onSubmit={submit}>
-        <Field label={temporary ? t("account.tempPasswordCurrent") : t("account.password.current")}>
-          {(c) => <input {...c} type="password" autoComplete="current-password" required {...field("current")} />}
-        </Field>
+        {!firstFor && (
+          <Field label={temporary ? t("account.tempPasswordCurrent") : t("account.password.current")}>
+            {(c) => <input {...c} type="password" autoComplete="current-password" required {...field("current")} />}
+          </Field>
+        )}
         <Field label={t("account.password.next")} hint={t("account.password.hint", { min: MIN_PASSWORD })}>
           {(c) => (
             <input
@@ -342,6 +377,113 @@ function PasswordChange({
         )}
         {error && <p role="alert">{error}</p>}
       </form>
+    </section>
+  );
+}
+
+/** Koppelen met de provider: altijd met je wachtwoord (en 2FA) bevestigd, nooit vanzelf. */
+function SsoBlock({
+  state,
+  totpEnabled,
+  onChange,
+}: {
+  state: SsoLink;
+  totpEnabled: boolean;
+  onChange: () => void;
+}): JSX.Element {
+  const label = { label: state.label };
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ password: "", code: "" });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function start(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { url } = await api.ssoLinkStart(form.password, totpEnabled ? form.code : undefined);
+      window.location.assign(url);
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  async function unlink() {
+    const yes = await confirm({
+      title: t("account.sso.unlinkTitle", label),
+      message: t("account.sso.unlinkText", label),
+      confirm: t("account.sso.unlink"),
+      danger: true,
+    });
+    if (!yes) return;
+    try {
+      await api.ssoUnlink();
+      onChange();
+    } catch (err) {
+      toast(errorText(err), { kind: "error" });
+    }
+  }
+
+  return (
+    <section aria-labelledby="account-sso">
+      <h2 id="account-sso">{t("account.sso.title", label)}</h2>
+      {state.linked ? (
+        <>
+          <p>{t("account.sso.linked", label)}</p>
+          {state.own_password ? (
+            <div className="toolbar">
+              <Button onClick={unlink}>{t("account.sso.unlink")}</Button>
+            </div>
+          ) : (
+            <p className="muted">{t("account.sso.needPassword")}</p>
+          )}
+        </>
+      ) : (
+        <>
+          <p>{t("account.sso.notLinked", label)}</p>
+          {!open ? (
+            <div className="toolbar">
+              <Button onClick={() => setOpen(true)}>{t("account.sso.link", label)}</Button>
+            </div>
+          ) : (
+            <form className="stack" onSubmit={start}>
+              <p className="muted">{t("account.sso.confirm", label)}</p>
+              <Field label={t("account.sso.password")}>
+                {(c) => (
+                  <input
+                    {...c}
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  />
+                )}
+              </Field>
+              {totpEnabled && (
+                <Field label={t("account.sso.code")}>
+                  {(c) => (
+                    <input
+                      {...c}
+                      autoComplete="one-time-code"
+                      required
+                      value={form.code}
+                      onChange={(e) => setForm({ ...form, code: e.target.value })}
+                    />
+                  )}
+                </Field>
+              )}
+              <div className="toolbar">
+                <Button type="submit" busy={busy}>
+                  {t("account.sso.link", label)}
+                </Button>
+              </div>
+              {error && <p role="alert">{error}</p>}
+            </form>
+          )}
+        </>
+      )}
     </section>
   );
 }

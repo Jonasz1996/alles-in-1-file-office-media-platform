@@ -43,6 +43,29 @@ def apps_dir(settings: Settings) -> Path:
     return settings.data_dir / "apps"
 
 
+class NoAccess(OSError):
+    """De map voor de apps kan niet gemaakt of beschreven worden (in het cluster: de gedeelde
+    datamap is van root en de map apps bestaat nog niet)."""
+
+
+def ready(folder: Path) -> Path:
+    """Maakt de map als ze er niet is, en kijkt of het platform erin mag schrijven. Anders
+    NoAccess met wat je eraan doet, in plaats van een kale "Permission denied"."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except PermissionError:
+        pass
+    if folder.is_dir() and os.access(folder, os.W_OK | os.X_OK):
+        return folder
+    uid = os.getuid()
+    raise NoAccess(
+        f"de map {folder} {'mag niet beschreven worden' if folder.is_dir() else 'bestaat niet'}"
+        f" en het platform (uid {uid}) mag ze niet maken. Eenmalig, als root op de server (in het"
+        f" cluster op één node, in de gedeelde datamap): mkdir -p <datamap>/{folder.name} &&"
+        f" chown {uid}:{uid} <datamap>/{folder.name}"
+    )
+
+
 def _manifest(folder: Path, name: str = "manifest.json") -> dict[str, str]:
     try:
         data = json.loads((folder / name).read_text("utf-8"))
@@ -82,8 +105,7 @@ async def fetch(settings: Settings) -> list[str]:
     repo = settings.clients_repo
     if not repo:
         return []
-    folder = apps_dir(settings)
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = ready(apps_dir(settings))
     seen = _manifest(folder)
     known = versions(folder)
     got: list[str] = []
