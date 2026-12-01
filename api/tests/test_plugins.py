@@ -214,3 +214,15 @@ async def test_kapotte_plugin_laat_de_kern_draaien(client, admin, monkeypatch, s
     finally:
         await r.stop()
         del app.state.plugins
+
+
+async def test_koppelen_wikkelt_de_lifespan_niet_steeds_opnieuw_in(rt):
+    """include_router (FastAPI 0.150+) zet de lifespan van de app in die van de router. Elke
+    koppeling deed dat opnieuw; met een app die vaak start (de tests) groeide dat tot een
+    RecursionError bij het starten. De lifespan blijft wat hij was."""
+    voor = app.router.lifespan_context
+    for _ in range(3):
+        await rt.sync({"demo": {"installed": True, "enabled": False}})
+        await rt.sync({"demo": {"installed": True, "enabled": True}})
+    assert "demo" in rt.routes
+    assert app.router.lifespan_context is voor

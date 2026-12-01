@@ -64,9 +64,18 @@ class Runtime:
     def _mount(self, plugin: catalog.Plugin) -> None:
         routes = self.app.router.routes
         added: list[BaseRoute] = []
+        # include_router (FastAPI 0.150+) wikkelt de lifespan van de app elke keer in die van de
+        # router, ook als die er geen heeft. Na de start draait die lifespan niet meer, maar de
+        # app in de tests start vaak opnieuw: dan groeide de ketting tot een RecursionError bij
+        # het starten. Plugins hebben geen eigen lifespan (hun taken start sync()), dus houden
+        # we de oude.
+        lifespan = self.app.router.lifespan_context
         for ref in plugin.routers:
             before = len(routes)
-            self.app.include_router(load(ref))
+            try:
+                self.app.include_router(load(ref))
+            finally:
+                self.app.router.lifespan_context = lifespan
             added.extend(routes[before:])
             del routes[before:]
         at = self._insert_at()
