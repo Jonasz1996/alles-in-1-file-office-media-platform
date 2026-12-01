@@ -63,6 +63,8 @@ NIEUW = {
     "torrent_download": 0,
     # Whisper-ondertitels (0025): de wandeling zet niets in de rij
     "arr_whisper": 0,
+    # De teller van foute wachtwoorden per account (0026)
+    "login_guard": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)

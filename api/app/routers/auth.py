@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 
-from app import errors, jobs, resetcode, totp, userdelete
+from app import errors, jobs, loginguard, resetcode, totp, userdelete
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media import sessions as media_sessions
@@ -589,8 +589,17 @@ async def login(
     user = await session.scalar(select(User).where(func.lower(User.email) == body.email.lower()))
     # Ook zonder account argon2 draaien: aan de tijd zie je dan niet of het adres bestaat
     password_ok = await check_password(user.password_hash if user else None, body.password)
+    # Teller per account (app/loginguard.py): op slot telt ook het juiste wachtwoord niet, maar
+    # dat hoort alleen wie het juiste wachtwoord gaf
+    if user is not None and (until := await loginguard.locked_until(session, user)):
+        if password_ok:
+            raise loginguard.locked_error(until)
+        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+    if user is not None and not password_ok:
+        await loginguard.failed(session, user, client_ip(request))
     if user is None or not password_ok:
         raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+    await loginguard.succeeded(session, user)
     # Een tijdelijk wachtwoord (reset-account) werkt maar even. Pas na het juiste wachtwoord
     # gemeld, dus het verraadt niet of een account bestaat.
     if user.password_temp_until is not None:

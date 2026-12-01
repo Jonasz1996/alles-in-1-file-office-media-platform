@@ -90,6 +90,22 @@ class User(Base):
     )
 
 
+class LoginGuard(Base):
+    """Foute wachtwoorden op rij per account (BACKLOG punt 3), naast de limiet per IP. Vanaf
+    app.loginguard.FREE fouten is het account even op slot, ook voor het juiste wachtwoord.
+    Een eigen tabel (niet in user): een rij alleen voor wie ooit fout typte."""
+
+    __tablename__ = "login_guard"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class AccountReset(Base):
     """Logboek van de resets met `app.cli reset-account`: één rij per reset. Bewust zonder
     foreign key, zodat de rij blijft als het account later verwijderd wordt."""
