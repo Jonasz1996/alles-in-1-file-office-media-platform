@@ -11,6 +11,7 @@ import { navigate, useLocation } from "../../router";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
+import { type RedactBox, RedactBoxes } from "./RedactBoxes";
 import { SignaturePad } from "./SignaturePad";
 import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 
@@ -140,7 +141,7 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
     case "insert":
       return { op, opts: { after: o.after, spec: o.spec } };
     case "redact":
-      return { op, opts: { find: terms(o.text), match_case: o.matchCase } };
+      return { op, opts: { find: terms(o.text), match_case: o.matchCase, boxes: o.boxes } };
     case "sign":
       return { op: "add_image", opts: { position: o.position, width: o.width, margin: o.margin, opacity: 1, spec: o.spec } };
     case "add_image":
@@ -177,6 +178,8 @@ interface Opts {
   width: number;
   after: number;
   matchCase: boolean;
+  /** Weglakken: getekende vakken */
+  boxes: RedactBox[];
 }
 
 function defaults(op: PdfOp): Opts {
@@ -207,6 +210,7 @@ function defaults(op: PdfOp): Opts {
     width: op === "sign" ? 50 : 40,
     after: 1,
     matchCase: false,
+    boxes: [],
   };
 }
 
@@ -292,6 +296,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     const extra = files.map((f, i) => ({ key: `f-${Date.now()}-${i}-${f.name}`, name: f.name, size: f.size, file: f }));
     setSources(multi ? [...sources, ...extra] : extra.slice(0, 1));
     setSaved([]);
+    // Vakken horen bij de pagina's van het vorige bestand
+    if (!multi) setO((prev) => ({ ...prev, boxes: [] }));
   }
 
   function move(i: number, by: number): void {
@@ -356,7 +362,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     !(op === "split" && o.mode === "ranges" && !o.spec.trim()) &&
     !((op === "add_image" || op === "sign") && !image) &&
     !(op === "crop" && !(o.top || o.right || o.bottom || o.left)) &&
-    !(op === "redact" && !terms(o.text).length);
+    !(op === "redact" && !terms(o.text).length && !o.boxes.length);
   const rangeHint = pages ? t("tools.pdf.pagesKnown", { n: pages }) : t("tools.pdf.specHint");
 
   return (
@@ -597,6 +603,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
               <Check label={t("tools.pdf.matchCase")} checked={o.matchCase} onChange={(v) => set({ matchCase: v })} />
             </Row>
             <p className="muted">{t("tools.pdf.redactHint")}</p>
+            <RedactBoxes source={used[0] ?? null} password={o.password} pages={pages} value={o.boxes} onChange={(boxes) => set({ boxes })} />
           </>
         )}
         {op === "compress" && (

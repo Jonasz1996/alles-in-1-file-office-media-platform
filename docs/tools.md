@@ -375,3 +375,11 @@ kolommen vanzelf of zelf gekozen), met tussenruimte en achtergrondkleur, als JPG
 computer of uit Bestanden (`?ids=`). Het werk doet de omzetwerker (`collage()` in
 `app/convert/work.py`); het geheel blijft onder 40 megapixel. Route
 `POST /api/v1/tools/convert/collage`.
+
+## Weglakken met vakken (backlog-tools punt 44)
+
+Bij **PDF weglakken** kun je naast zoekwoorden ook vakken tekenen: kies een pagina, sleep met de
+muis een vak over het voorbeeld, en het vak komt in de lijst eronder (daar verwijder je het ook).
+Het voorbeeld tekent de server met `to_images` (60 dpi, JPG); de vakken gaan als `boxes`
+(`{page, x, y, w, h}`, delen van 0 tot 1 van de pagina zoals je ze ziet) naar `redact`. Zoekwoorden
+en vakken mogen samen; één van beide is genoeg.

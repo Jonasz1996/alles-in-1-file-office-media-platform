@@ -616,6 +616,34 @@ p.tools-diff {
   pointer-events: none;
 }
 
+/* Weglakken met vakken */
+.tools-redact .tools-crop-area img {
+  max-height: 36rem;
+  border: 1px solid var(--line);
+}
+
+.tools-redact-box {
+  position: absolute;
+  background: rgb(0 0 0 / 80%);
+  pointer-events: none;
+}
+
+.tools-redact-draft {
+  background: rgb(0 0 0 / 40%);
+  outline: 2px dashed #fff;
+}
+
+.tools-redact-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.tools-redact-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Kleuren uit een afbeelding */
 .tools-colors-preview {
   display: block;
