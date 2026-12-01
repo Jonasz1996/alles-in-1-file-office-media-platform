@@ -131,6 +131,30 @@ def test_afbeelding_bijsnijden(context_as, user_factory):
     assert abs(w - 200) <= 4 and abs(h - 100) <= 4
 
 
+def test_exif_datum_verschuiven(context_as, user_factory):
+    """Opnamedatum verschuiven: een dag en twee uur later staat ook zo in de download."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Datum")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    exif = Image.Exif()
+    exif[0x0132] = "2025:06:01 12:00:00"
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 40), "blue").save(buf, "JPEG", exif=exif.tobytes())
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "foto.jpg", "mimeType": "image/jpeg", "buffer": buf.getvalue()}
+    )
+    dates = page.get_by_role("group", name="Opnamedatum verschuiven")
+    dates.get_by_label("Dagen").fill("1")
+    dates.get_by_label("Uren").fill("2")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    assert Image.open(got.value.path()).getexif()[0x0132] == "2025:06:02 14:00:00"
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io
@@ -205,6 +229,33 @@ def test_collage(context_as, user_factory):
         " return Array.from(x.getImageData(20, 50, 1, 1).data) }"
     )
     assert left[2] > 200 and left[0] < 50
+
+
+def test_animatie(context_as, user_factory):
+    """Twee afbeeldingen als GIF: de animatie verschijnt met twee beelden van de gekozen grootte."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Animatie")
+    page = context_as(user).new_page()
+    page.goto("/tools/animation")
+    files = []
+    for name, color in (("a.png", (255, 0, 0)), ("b.png", (0, 0, 255))):
+        buf = io.BytesIO()
+        Image.new("RGB", (100, 100), color).save(buf, "PNG")
+        files.append({"name": name, "mimeType": "image/png", "buffer": buf.getvalue()})
+    page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    page.get_by_label("Grootte (px)").fill("60")
+    page.get_by_label("Tijd per beeld (ms)").fill("200")
+    page.get_by_role("button", name="Animatie maken").click()
+    img = page.get_by_role("img", name="De animatie")
+    expect(img).to_be_visible()
+    assert img.evaluate("i => i.naturalWidth") == 60
+    with page.expect_download() as info:
+        page.get_by_role("button", name="Downloaden").click()
+    gif = Image.open(info.value.path())
+    assert gif.format == "GIF" and gif.n_frames == 2 and gif.info["duration"] == 200
 
 
 def test_omzetten_uit_bestanden(context_as, user_factory, server):
@@ -310,6 +361,50 @@ def test_streepjescode_als_png(context_as, user_factory):
     assert min(img.getpixel((x, img.height // 3)) for x in range(img.width)) == 0
 
 
+def test_kleurcontrast(context_as, user_factory):
+    """#777 op wit: 4,48 en dus geen AA voor gewone tekst, wel voor grote tekst; omwisselen
+    ruilt de kleuren."""
+    import re
+
+    user = user_factory(name="Tools Contrast")
+    page = context_as(user).new_page()
+    page.goto("/tools/contrast")
+    page.get_by_role("textbox", name="Tekstkleur").fill("#777777")
+    page.get_by_role("textbox", name="Achtergrond").fill("#ffffff")
+    expect(page.get_by_text(re.compile(r"Contrast 4[.,]48 : 1"))).to_be_visible()
+    rows = page.get_by_role("row")
+    expect(rows.filter(has_text="AA, gewone tekst (4,5)")).to_contain_text("voldoet niet")
+    expect(rows.filter(has_text="AA, grote tekst (3)")).to_contain_text("voldoet")
+    expect(rows.filter(has_text="AA, grote tekst (3)")).not_to_contain_text("niet")
+    page.get_by_role("button", name="Omwisselen").click()
+    expect(page.get_by_role("textbox", name="Tekstkleur")).to_have_value("#ffffff")
+    expect(page.get_by_role("textbox", name="Achtergrond")).to_have_value("#777777")
+    page.get_by_role("textbox", name="Tekstkleur").fill("geen kleur")
+    expect(page.get_by_text(re.compile(r"Contrast .* : 1"))).to_have_count(0)
+
+
+def test_qr_als_png(context_as, user_factory):
+    """De QR-code als PNG: vierkant, twee keer de maat van de SVG, met de zoekvakjes zwart."""
+    from PIL import Image
+
+    user = user_factory(name="Tools Qr")
+    page = context_as(user).new_page()
+    page.goto("/tools/qr")
+    page.get_by_role("textbox", name="Tekst of link").fill("https://example.org")
+    page.get_by_role("button", name="Maken", exact=True).click()
+    qr = page.get_by_role("img", name="QR-code")
+    expect(qr).to_be_visible()
+    svg_width = qr.evaluate("i => i.naturalWidth")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="PNG downloaden").click()
+    assert dl.value.suggested_filename == "qr.png"
+    img = Image.open(dl.value.path()).convert("L")
+    assert img.width == img.height == svg_width * 2
+    assert img.getpixel((1, 1)) == 255  # stille zone
+    dark = [img.getpixel((x, x)) for x in range(img.width // 8)]
+    assert min(dark) == 0 and max(dark) == 255
+
+
 def test_weglakken_zonder_muis(context_as, user_factory):
     """Een vak met getallen: links 50, boven 50, 40 breed, 40 hoog wordt zwart."""
     import pypdfium2 as pdfium
@@ -409,6 +504,67 @@ def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, serv
         for n in server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
     }
     assert {"collage.jpg", "rood favicon.zip"} <= names
+
+
+def test_paginas_slepen(context_as, user_factory):
+    """Pagina's herschikken: pagina 3 naar voren slepen, pagina 1 een plaats naar achteren; het
+    bereik volgt en de download heeft die volgorde."""
+    import io
+
+    import pypdfium2 as pdfium
+
+    doc = pdfium.PdfDocument.new()
+    for width in (100, 200, 300):
+        doc.new_page(width, 400)
+    buf = io.BytesIO()
+    doc.save(buf)
+
+    user = user_factory(name="Tools Slepen")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-pages")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": buf.getvalue()}
+    )
+    page.get_by_role("button", name="Herschikken door te slepen").click()
+    expect(page.locator("textarea").first).to_have_value("1-3")
+    order = page.get_by_role("list", name="Volgorde van de pagina's")
+    expect(order.get_by_role("img", name="Pagina 3")).to_be_visible()
+    order.get_by_role("listitem").nth(2).drag_to(order.get_by_role("listitem").nth(0))
+    expect(page.locator("textarea").first).to_have_value("3, 1-2")
+    page.get_by_role("button", name="Pagina 1 naar achteren").click()
+    expect(page.locator("textarea").first).to_have_value("3-1")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    out = pdfium.PdfDocument(dl.value.path())
+    assert [round(out[i].get_width()) for i in range(len(out))] == [300, 200, 100]
+
+
+def test_paginavoorbeelden_onthouden(context_as, user_factory, server):
+    """Een PDF uit Bestanden: na wisselen naar weghalen en draaien worden de voorbeelden niet
+    opnieuw gevraagd."""
+    user = user_factory(name="Tools Duimcache")
+    home = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["folder"]["id"]
+    r = server.call(
+        user,
+        "PUT",
+        f"/api/v1/files/{home}/upload",
+        params={"name": "drie.pdf"},
+        content=_pdf(3, 300),
+    )
+    assert r.status_code == 201, r.text
+    asked: list[str] = []
+    page = context_as(user).new_page()
+    page.on(
+        "request", lambda req: asked.append(req.url) if "/tools/pdf/thumbs" in req.url else None
+    )
+    page.goto(f"/tools/pdf-pages?ids={r.json()['id']}")
+    expect(page.get_by_role("button", name="Pagina 3 toevoegen aan het bereik")).to_be_visible()
+    nav = page.get_by_role("navigation", name="PDF")
+    nav.get_by_role("link", name="Pagina's weghalen").click()
+    expect(page.get_by_role("button", name="Pagina 3 toevoegen aan het bereik")).to_be_visible()
+    nav.get_by_role("link", name="PDF draaien").click()
+    expect(page.get_by_role("button", name="Pagina 3 draaien (nu 0°)")).to_be_visible()
+    assert len(asked) == 1
 
 
 def test_draaien_per_pagina(context_as, user_factory):

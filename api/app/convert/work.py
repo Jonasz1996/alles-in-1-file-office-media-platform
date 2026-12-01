@@ -11,7 +11,11 @@ opts (alles optioneel):
 - quality: 1..100 (jpg, webp, avif); max_side: px (verkleinen, nooit vergroten); percent: 1..100;
 - target_kb: hooguit zoveel KB (jpg, webp, avif): de kwaliteit zoekt zichzelf, zo nodig kleiner;
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
-- strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats).
+- round: true (rond bijsnijden: het midden als cirkel, erbuiten doorzichtig);
+- border: {size: 1..25 (% van de korte kant), color: #rrggbb} (een kader, na de tekst erop);
+- strip: "" | "all" | "gps" (alle metadata weg, of alleen de plaats);
+- shift_date: minuten (+ of -, hooguit 100 jaar): de opnamedatums in EXIF verschuiven, voor een
+  camera die op de verkeerde tijd stond.
 
 De richting uit EXIF wordt altijd toegepast (het beeld staat daarna recht, zonder EXIF-draaiing).
 Alleen Pillow en pillow-heif (al in de app).
@@ -51,6 +55,11 @@ READ_AS = {
     "HEIF": "jpg",  # HEIC terugschrijven kan niet: dan JPG
 }
 GPS_TAG = 0x8825
+EXIF_IFD = 0x8769
+# DateTime (IFD0), DateTimeOriginal en DateTimeDigitized (Exif-IFD)
+DATE_TAGS = (0x0132,)
+EXIF_DATE_TAGS = (0x9003, 0x9004)
+MAX_SHIFT_MINUTES = 100 * 366 * 24 * 60
 ORIENTATION = 0x0112
 
 
@@ -157,6 +166,45 @@ MARK_POSITIONS = (
 )
 
 
+def _round(img):
+    """Het vierkant in het midden, met een zachte cirkel als alfa (4x groter getekend en dan
+    verkleind, zodat de rand niet trapt)."""
+    from PIL import Image, ImageChops, ImageDraw
+
+    side = min(img.size)
+    left, top = (img.width - side) // 2, (img.height - side) // 2
+    img = img.crop((left, top, left + side, top + side)).convert("RGBA")
+    big = Image.new("L", (side * 4, side * 4), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, side * 4 - 1, side * 4 - 1), fill=255)
+    mask = big.resize((side, side), Image.Resampling.LANCZOS)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    return img
+
+
+def _border(img, border):
+    """Een effen kader: size 1 tot 25 (% van de korte kant), color #rrggbb."""
+    from PIL import ImageOps
+
+    if not isinstance(border, dict):
+        raise ValueError("kader")
+    size = float(border.get("size") or 0)
+    if not 0 < size <= 25:
+        raise ValueError("kader")
+    px = max(1, round(min(img.size) * size / 100))
+    rgb = _hex_color(border.get("color"), "#ffffff")
+    if img.mode in ("P", "1", "I", "F", "I;16"):
+        img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+    fill = (*rgb, 255) if img.mode in ("RGBA", "LA") else rgb
+    if img.mode == "L":
+        fill = round(0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2])
+    elif img.mode == "LA":
+        fill = (round(0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]), 255)
+    elif img.mode == "CMYK":
+        img = img.convert("RGB")
+        fill = rgb
+    return ImageOps.expand(img, border=px, fill=fill)
+
+
 def _mark(img, mark):
     """Een tekst op het beeld: wit met een donkere rand, zodat hij op elke achtergrond leesbaar
     is. size = hoogte van de letters in % van de korte zijde, opacity 5..100 %."""
@@ -196,6 +244,28 @@ def _mark(img, mark):
     )
     out = Image.alpha_composite(base, layer)
     return out if "A" in img.getbands() or img.mode == "P" else out.convert("RGB")
+
+
+def _shift_dates(exif, minutes) -> int:
+    """De opnamedatums ("JJJJ:MM:DD UU:MM:SS") `minutes` verschuiven; geeft het aantal terug.
+    Een datum die niet te lezen is (of 0000:00:00) blijft zoals hij was."""
+    from datetime import datetime, timedelta
+
+    if type(minutes) is not int or abs(minutes) > MAX_SHIFT_MINUTES:
+        raise ValueError("shift_date")
+    done = 0
+    for ifd, tags in ((exif, DATE_TAGS), (exif.get_ifd(EXIF_IFD), EXIF_DATE_TAGS)):
+        for tag in tags:
+            value = ifd.get(tag)
+            if not isinstance(value, str):
+                continue
+            try:
+                when = datetime.strptime(value.strip("\x00 ")[:19], "%Y:%m:%d %H:%M:%S")
+                ifd[tag] = (when + timedelta(minutes=minutes)).strftime("%Y:%m:%d %H:%M:%S")
+            except (ValueError, OverflowError):
+                continue
+            done += 1
+    return done
 
 
 def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> tuple[Path, str]:
@@ -270,9 +340,17 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
     # Bewerken: zwart-wit en helderheid, contrast, scherpte in procenten (100 = zoals het is)
     img = _adjust(img, opts)
 
+    # Rond (profielfoto): het midden als vierkant, buiten de cirkel doorzichtig (of wit bij JPG)
+    if opts.get("round"):
+        img = _round(img)
+
     # Tekst erop (watermerk), na alle bewerkingen
     if opts.get("mark"):
         img = _mark(img, opts["mark"])
+
+    # Een kader eromheen (in procent van de korte kant, zodat een reeks foto's gelijk oogt)
+    if opts.get("border"):
+        img = _border(img, opts["border"])
 
     # Metadata: de richting is al toegepast; GPS of alles weg naar keuze
     strip = opts.get("strip") or ""
@@ -282,6 +360,8 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
         del exif[ORIENTATION]
     if strip == "gps" and GPS_TAG in exif:
         del exif[GPS_TAG]
+    if opts.get("shift_date"):
+        _shift_dates(exif, opts["shift_date"])
 
     # Kleurmodus per doel
     if pil_format in ("JPEG", "BMP", "PDF") and img.mode not in ("RGB", "L", "CMYK"):
@@ -534,6 +614,62 @@ def collage(
     return path, fmt
 
 
+ANIMATE_MAX_IMAGES = 100
+
+
+def animate(
+    sources: list[Path], out: Path, opts: dict, max_pixels: int = 100_000_000
+) -> tuple[Path, str]:
+    """Een animatie (GIF of WebP) van 2 tot ANIMATE_MAX_IMAGES beelden, in deze volgorde: elk
+    beeld past in een vak van `size` px (het grootste wordt de maat, de rest gecentreerd op de
+    achtergrond), `delay` ms per beeld, `loop` (standaard aan)."""
+    Image = _pillow(max_pixels)
+    from PIL import ImageOps
+
+    if not 2 <= len(sources) <= ANIMATE_MAX_IMAGES:
+        raise ValueError("aantal")
+    size = max(50, min(1000, int(opts.get("size") or 480)))
+    delay = max(20, min(10_000, int(opts.get("delay") or 500)))
+    fmt = opts.get("format") or "gif"
+    if fmt not in ("gif", "webp"):
+        raise ValueError("formaat")
+    loop = opts.get("loop", True)
+    if not isinstance(loop, bool):
+        raise ValueError("loop")
+    background = _hex_color(opts.get("background"), "#ffffff")
+
+    frames = []
+    for source in sources:
+        try:
+            img = Image.open(source)
+            img.draft("RGB", (size * 2, size * 2))
+            img = ImageOps.exif_transpose(img)
+            img = img.convert("RGBA")
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+            raise Fail("convert_too_big") from None
+        except Exception:  # noqa: BLE001 - alles wat Pillow niet leest
+            raise Fail("convert_unreadable") from None
+        img.thumbnail((size, size), Image.Resampling.LANCZOS)
+        frames.append(img)
+    width = max(f.width for f in frames)
+    height = max(f.height for f in frames)
+    sheets = []
+    for f in frames:
+        sheet = Image.new("RGBA", (width, height), (*background, 255))
+        sheet.alpha_composite(f, ((width - f.width) // 2, (height - f.height) // 2))
+        sheets.append(sheet.convert("RGB"))
+    path = out / f"animatie.{fmt}"
+    params: dict = {"save_all": True, "append_images": sheets[1:], "duration": delay}
+    if loop:
+        params["loop"] = 0
+    if fmt == "gif":
+        params["optimize"] = True
+        sheets[0].save(path, "GIF", **params)
+    else:
+        sheets[0].save(path, "WEBP", quality=80, **params)
+    return path, fmt
+
+
 FAVICON_PNGS = (
     ("favicon-16x16.png", 16),
     ("favicon-32x32.png", 32),
@@ -622,6 +758,19 @@ def favicon(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
 
 
 def run(request: dict) -> dict:
+    if request.get("op") == "animate":
+        try:
+            path, ext = animate(
+                [Path(p) for p in request["sources"]],
+                Path(request["out"]),
+                request.get("opts") or {},
+                int(request.get("max_pixels") or 100_000_000),
+            )
+        except Fail as e:
+            return {"error": e.code}
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            return {"error": "invalid_input"}
+        return {"path": str(path), "ext": ext}
     if request.get("op") == "collage":
         try:
             path, ext = collage(

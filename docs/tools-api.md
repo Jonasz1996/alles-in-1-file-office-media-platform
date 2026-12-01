@@ -11,7 +11,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 - **Groottegrens vooraf** (`app/bodylimit.py`): onder `/api/v1/tools/` weigert de server een te
   grote body meteen met 413 `too_large`, nog vóór het uploaden (PDF 501 MB, omzetten 201 MB,
   OCR 51 MB, vertalen 3 MB, de rest 1 MB).
-- **Zware tools** (PDF, omzetten, favicon, collage, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
+- **Zware tools** (PDF, omzetten, favicon, collage, animatie, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
   op de server tegelijk (`pdf_tools.SLOTS`; in `.env`: `TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`), anders meteen 429 `rate_limited`. Te zien in
   `/metrics` (`platform_tools_running`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`,
   `platform_tools_refused_total`).
@@ -33,6 +33,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 | `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (met `id`) | zip of `201 NodeOut` ("<naam> favicon.zip") | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png, `order` (indexen in eerst de uploads, dan de ids)), `save` (alleen met `ids`) | JPG of PNG, of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/animate` | multipart: `files` en/of `ids` (2 tot 100, samen 200 MB), `opts` (`size` 50 tot 1000, `delay` ms per beeld 20 tot 10000, `loop` true/false, `background`, `format` gif/webp, `order` zoals bij collage), `save` (alleen met `ids`) | GIF of WebP (`animatie.<ext>`), of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
 | `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
 | `POST /api/v1/tools/translate` | `{text, source, target}` (20.000 tekens) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |
@@ -54,6 +55,6 @@ bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height
 
 `format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
 `flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `brightness`, `contrast`, `sharpness`,
-`mark {text, position, size, opacity}`, `strip` (`gps` of `all`). Volgorde in de werker:
+`mark {text, position, size, opacity}`, `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
 rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,
-tekst erop, metadata.
+rond, tekst erop, kader, metadata.

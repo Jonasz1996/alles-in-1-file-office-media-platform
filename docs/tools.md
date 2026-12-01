@@ -355,7 +355,10 @@ ASCII) of een EAN-13 als SVG, helemaal in de browser (`web/src/tools/lib/barcode
 bibliotheek). Code 128 gebruikt set B en schakelt voor reeksen van minstens 4 cijfers naar set C
 (twee cijfers per symbool). Bij EAN-13 geef je 12 cijfers en komt het controlecijfer erbij, of 13
 en dan wordt het nagekeken. Hoogte, streepdikte en tekst eronder zijn in te stellen; de stille
-zone (10 modules) zit er altijd bij. De uitvoer is vergeleken met python-barcode (zie de test).
+zone (10 modules) zit er altijd bij. De uitvoer is vergeleken met python-barcode: 50 vaste
+teksten en 10 EAN-13's in `barcode.fixture.json` (backlog-tools punt 78). De test leest beide codes
+terug; onze code geeft de tekst en is nooit langer. Bij een paar "99" in set C is de code van
+python-barcode 0.16 zelf onleesbaar, die teksten staan apart in de test.
 
 ## Favicon-pakket (backlog-tools punt 45)
 
@@ -375,6 +378,15 @@ kolommen vanzelf of zelf gekozen), met tussenruimte en achtergrondkleur, als JPG
 computer of uit Bestanden (`?ids=`). Het werk doet de omzetwerker (`collage()` in
 `app/convert/work.py`); het geheel blijft onder 40 megapixel. Route
 `POST /api/v1/tools/convert/collage`.
+
+## Animatie (backlog-tools punt 77)
+
+Tools → Omzetten → **Animatie (GIF)** maakt van 2 tot 100 afbeeldingen een bewegende GIF of
+WebP, in de volgorde van de lijst (dezelfde lijst met pijltjes als bij Collage). Je kiest de tijd
+per beeld (20 ms tot 10 s), de grootte van het vak (50 tot 1000 px; kleinere beelden komen in het
+midden op de achtergrondkleur) en of hij blijft herhalen. Het werk doet de omzetwerker
+(`animate()` in `app/convert/work.py`); collage en animatie delen in de router `_combine()`
+(uploads en ids, volgorde, opslaan naast de eerste). Route `POST /api/v1/tools/convert/animate`.
 
 ## Weglakken met vakken (backlog-tools punt 44)
 
@@ -398,6 +410,23 @@ Bij **Pagina's kiezen of herschikken** en **Pagina's weghalen** staan kleine voo
 (bewerking `thumbs`, tot 300 pagina's); klik erop om het nummer achteraan in het bereik te zetten
 (backlog-tools punt 60).
 
+Met **Herschikken door te slepen** (bij Pagina's kiezen, PDF tot 300 pagina's) staan alle pagina's
+in een genummerde lijst: sleep een pagina naar haar nieuwe plaats, of gebruik de pijltjes (zonder
+muis), en het kruisje laat een pagina weg. Het bereik volgt vanzelf, opeenvolgende pagina's als
+`a-b` (ook achteruit, `5-3`): `orderToSpec()` in `PageThumbs.tsx`. Zelf in het bereik typen zet
+het slepen uit (backlog-tools punt 79).
+
+De voorbeelden blijven in de browser bewaard zolang de pagina openstaat (de laatste 4 bestanden,
+per bestand, grootte en wachtwoord): wie met een PDF uit Bestanden van Pagina's kiezen naar
+weghalen of draaien gaat, krijgt ze meteen, zonder nieuwe vraag aan de server (backlog-tools
+punt 82).
+
+**Opnamedatum verschuiven** bij Afbeeldingen omzetten (backlog-tools punt 80): dagen, uren en
+minuten, ook negatief, voor een camera die op de verkeerde tijd stond. De werker verschuift
+`DateTime`, `DateTimeOriginal` en `DateTimeDigitized` (`_shift_dates()` in
+`app/convert/work.py`); een datum die niet te lezen is blijft staan. Met "Alles weg" bij metadata
+valt de keuze weg, er is dan geen datum meer.
+
 **Hooguit (KB)** bij Afbeeldingen omzetten (backlog-tools punt 64): voor JPG, WebP en AVIF zoekt de
 server de hoogste kwaliteit (tot de gekozen) die onder de grens blijft; past het op kwaliteit 20
 nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.
@@ -405,3 +434,9 @@ nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.
 **Kleurcontrast** (Tools → Getallen, backlog-tools punt 70): tekstkleur op achtergrond, met de
 verhouding en het oordeel van WCAG 2.2 (AA en AAA, gewone en grote tekst, knoppen en randen). Het
 oordeel gebruikt het niet-afgeronde getal.
+
+**Kader** bij Afbeeldingen omzetten (backlog-tools punt 75): een effen rand in procent van de korte
+kant (zo oogt een reeks foto's van verschillende grootte gelijk), in een kleur naar keuze.
+
+**Rond (profielfoto)** bij Afbeeldingen omzetten (backlog-tools punt 76): het midden als cirkel,
+erbuiten doorzichtig bij PNG, WebP of AVIF (wit bij JPG), met een zachte rand.

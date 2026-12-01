@@ -46,6 +46,10 @@ CONVERT_KEYS = [
     "sharpness",
     "mark",
     "strip",
+    "target_kb",
+    "round",
+    "border",
+    "shift_date",
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],

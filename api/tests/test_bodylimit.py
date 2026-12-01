@@ -62,3 +62,21 @@ async def test_zonder_lengte_telt_ze_mee(monkeypatch):
     await ToolsBodyLimit(route)(scope, receive, send)
     assert seen == ["http.request", "http.disconnect"]
     assert [m.get("status") for m in sent if m["type"] == "http.response.start"] == [413]
+
+
+async def test_resultaten_in_een_sandbox(client, admin):
+    """Een SVG of PDF van de tools krijgt CSP sandbox; JSON niet (dat is geen pagina)."""
+    jonas, _ = admin
+    r = await client.post("/api/v1/tools/qr", json={"text": "hallo"}, headers=jonas)
+    assert r.status_code == 200 and r.headers["content-security-policy"] == "sandbox"
+    r = await client.get("/api/v1/tools/shortcuts", headers=jonas)
+    assert r.status_code == 200 and "content-security-policy" not in r.headers
+
+
+def test_sandbox_laat_een_eigen_csp_staan():
+    start = {
+        "type": "http.response.start",
+        "status": 200,
+        "headers": [(b"content-security-policy", b"x")],
+    }
+    assert bodylimit._sandboxed(start) is start

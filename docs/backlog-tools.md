@@ -113,6 +113,21 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | #?? | klaar: groepen bijgewerkt en een stuk "Handig om te weten" |
 | 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | #?? | klaar: `test_heic_in_favicon_en_collage` (werkte al; nu vastgelegd) |
 
+### Ronde 8 (30-11 nacht, toen ronde 7 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 73 | Resultaten van de tools (PDF, SVG, zip, afbeelding) met `Content-Security-Policy: sandbox`, zoals downloads uit Bestanden | security | #?? | klaar: in `app/bodylimit.py` voor alles onder /api/v1/tools/ dat geen JSON is |
+| 74 | Docs-test: elke route onder /api/v1/tools staat in `docs/tools-api.md` | tests/docs | #?? | klaar: `tests/test_docs_tools_api.py` (uit de OpenAPI van de app) |
+| 75 | Foto's: rand of kader (kleur, dikte) | feature | #?? | klaar: `border {size %, color}` na de tekst erop, ook bij grijs en CMYK |
+| 76 | Foto's: rond bijsnijden voor een profielfoto (doorzichtige PNG) | feature | #?? | klaar: `round: true` na bewerken; zachte rand (4x getekend); bij JPG witte hoeken |
+| 77 | GIF-animatie van meerdere afbeeldingen (snelheid, herhalen) | feature | #?? | klaar: tool Animatie (GIF of WebP, 2 tot 100 beelden); `POST /api/v1/tools/convert/animate`, deelt met collage de lijst en `_combine()`; met e2e |
+| 78 | Streepjescode: vaste lijst van 50 teksten vergeleken met python-barcode (vastgelegd in een fixture) | tests | #?? | klaar: `barcode.fixture.test.ts` leest beide codes terug met een eigen decoder; onze code is nooit langer. Vond: een tekst die met 5+ cijfers begint (12345A) kostte één teken te veel (nu meteen set C), en python-barcode 0.16 maakt zelf van een paar "99" een onleesbare code. Opnieuw maken: `web/scripts/barcode-fixture.py` |
+| 79 | PDF: pagina's herschikken door de voorbeelden te slepen | UX | #?? | klaar: knop Herschikken door te slepen bij Pagina's kiezen; slepen, pijltjes (toetsenbord) en weglaten; het bereik volgt (`orderToSpec`); met e2e |
+| 80 | Foto's: EXIF-datum verschuiven (camera stond op de verkeerde tijd) | feature | #?? | klaar: `shift_date` (minuten) in de omzetwerker; in de tool dagen, uren en minuten; met e2e. Ook de opties `target_kb`, `round`, `border` en `shift_date` zitten nu in de typetest |
+| 81 | e2e: kleurcontrast en QR-code als PNG | tests | #?? | klaar: `test_kleurcontrast` (#777 op wit, omwisselen, ongeldige kleur) en `test_qr_als_png` (twee keer de SVG, stille zone, zoekvakjes) |
+| 82 | Paginavoorbeelden onthouden per bestand zolang de pagina openstaat (niet opnieuw vragen na wisselen van tool) | performance | #?? | klaar: cache in `PageThumbs.tsx` (4 bestanden, sleutel bestand + grootte + wachtwoord); e2e telt één vraag over drie tools |
+
 ## Wat Jonas zelf moet doen (gebundeld)
 
 - **Mergen** in deze volgorde: #20 → #21 → #22 → #23 → #32 → #34 → #35 → #39 → #40 → de PR's

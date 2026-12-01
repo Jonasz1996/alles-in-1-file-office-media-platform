@@ -321,6 +321,62 @@ async def test_collage_route(client, admin):
     assert r.status_code == 422
 
 
+def test_animatie(tmp_path):
+    """Elk beeld een frame in een vak van `size`, `delay` ms per frame, herhalen standaard aan."""
+    paths = []
+    for n, (size, color) in enumerate((((200, 100), (255, 0, 0)), ((100, 100), (0, 0, 255)))):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", size, color).save(p)
+        paths.append(p)
+    path, ext = work.animate(paths, tmp_path, {"size": 100, "delay": 250})
+    img = Image.open(path)
+    assert ext == "gif" and img.size == (100, 100) and img.n_frames == 2
+    assert img.info["duration"] == 250 and img.info.get("loop") == 0
+    # Liggend beeld gecentreerd op wit
+    frame = img.convert("RGB")
+    assert frame.getpixel((50, 5)) == (255, 255, 255) and frame.getpixel((50, 50)) == (255, 0, 0)
+    img.seek(1)
+    assert img.convert("RGB").getpixel((50, 50)) == (0, 0, 255)
+
+    path, ext = work.animate(paths * 2, tmp_path, {"format": "webp", "loop": False})
+    img = Image.open(path)
+    assert ext == "webp" and img.n_frames == 4
+
+    for bad in ({"format": "png"}, {"loop": "ja"}):
+        with pytest.raises(ValueError):
+            work.animate(paths, tmp_path, bad)
+    with pytest.raises(ValueError):
+        work.animate(paths[:1], tmp_path, {})
+
+
+async def test_animatie_route(client, admin):
+    jonas, _ = admin
+
+    def png(color):
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), color).save(buf, "PNG")
+        return buf.getvalue()
+
+    files = [
+        ("files", ("a.png", png("red"), "image/png")),
+        ("files", ("b.png", png("blue"), "image/png")),
+    ]
+    r = await client.post(
+        "/api/v1/tools/convert/animate",
+        files=files,
+        data={"opts": json.dumps({"size": 50, "order": [1, 0]})},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/gif"
+    assert "animatie.gif" in r.headers["content-disposition"]
+    img = Image.open(io.BytesIO(r.content))
+    assert img.n_frames == 2 and img.convert("RGB").getpixel((25, 25)) == (0, 0, 255)
+
+    r = await client.post("/api/v1/tools/convert/animate", files=files[:1], data={}, headers=jonas)
+    assert r.status_code == 422
+
+
 async def test_collage_en_favicon_opslaan(client, admin):
     """Met save komen collage en favicon-pakket naast het origineel; zonder ids kan dat niet."""
     from tests.test_files import put, root
@@ -410,3 +466,69 @@ def test_heic_in_favicon_en_collage(tmp_path):
     Image.new("RGB", (80, 80), "red").save(png)
     path, _ = work.collage([heic, png], tmp_path, {"layout": "row", "size": 80, "format": "png"})
     assert Image.open(path).size == (120 + 80, 80)
+
+
+def test_kader(tmp_path):
+    """Een kader van 10% van de korte kant, in de gekozen kleur; onzin is ValueError."""
+    src = tmp_path / "blauw.png"
+    Image.new("RGB", (200, 100), (0, 0, 255)).save(src)
+    path, _ = work.convert(
+        src, tmp_path, {"format": "png", "border": {"size": 10, "color": "#ff0000"}}
+    )
+    img = Image.open(path).convert("RGB")
+    assert img.size == (220, 120)
+    assert img.getpixel((2, 2)) == (255, 0, 0) and img.getpixel((110, 60)) == (0, 0, 255)
+    gray = tmp_path / "grijs.png"
+    Image.new("L", (50, 50), 0).save(gray)
+    (tmp_path / "g").mkdir()
+    path, _ = work.convert(gray, tmp_path / "g", {"border": {"size": 10, "color": "#ffffff"}})
+    assert Image.open(path).getpixel((0, 0)) == 255
+    for bad in ({"size": 0}, {"size": 30}, "rood", {"size": "x"}):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"border": bad})
+
+
+def test_rond(tmp_path):
+    """Rond: een vierkant met doorzichtige hoeken; als JPG worden de hoeken wit."""
+    src = tmp_path / "groen.jpg"
+    Image.new("RGB", (300, 200), (0, 200, 0)).save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "round": True})
+    img = Image.open(path)
+    assert img.size == (200, 200) and img.mode == "RGBA"
+    assert img.getpixel((2, 2))[3] == 0 and img.getpixel((100, 100))[3] == 255
+    (tmp_path / "j").mkdir()
+    path, _ = work.convert(src, tmp_path / "j", {"format": "jpg", "round": True})
+    corner = Image.open(path).convert("RGB").getpixel((2, 2))
+    assert min(corner) > 240
+
+
+def test_exif_datum_verschuiven(tmp_path):
+    """shift_date verschuift DateTime, DateTimeOriginal en DateTimeDigitized; de rest blijft."""
+    src = tmp_path / "in.jpg"
+    exif = Image.Exif()
+    exif[0x0132] = "2024:12:31 23:30:00"
+    exif[0x010F] = "Camera BV"
+    exif.get_ifd(work.EXIF_IFD).update(
+        {0x9003: "2024:12:31 23:30:00", 0x9004: "0000:00:00 00:00:00"}
+    )
+    Image.new("RGB", (40, 30), "red").save(src, "JPEG", exif=exif.tobytes())
+
+    path, _ = work.convert(src, tmp_path, {"format": "jpg", "shift_date": 90})
+    out = Image.open(path).getexif()
+    assert out[0x0132] == "2025:01:01 01:00:00" and out[0x010F] == "Camera BV"
+    inner = out.get_ifd(work.EXIF_IFD)
+    assert inner[0x9003] == "2025:01:01 01:00:00"
+    assert inner[0x9004] == "0000:00:00 00:00:00"  # onleesbaar: blijft
+
+    path, _ = work.convert(src, tmp_path, {"format": "jpg", "shift_date": -60 * 24 * 365})
+    assert Image.open(path).getexif()[0x0132] == "2024:01:01 23:30:00"
+
+    # Een foto zonder datums: gewoon omgezet
+    bare = tmp_path / "kaal.png"
+    Image.new("RGB", (10, 10)).save(bare)
+    path, _ = work.convert(bare, tmp_path, {"format": "jpg", "shift_date": 5})
+    assert Image.open(path).size == (10, 10)
+
+    for bad in (True, "60", 1.5, work.MAX_SHIFT_MINUTES + 1):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"shift_date": bad})

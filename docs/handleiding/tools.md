@@ -35,7 +35,7 @@ meteen in Bestanden opslaan, naast het origineel.
 
 | Groep | Voorbeelden |
 |-------|-------------|
-| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, helderheid en contrast, tekst erop, locatie eruit), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, documenten (Word naar PDF en terug) |
+| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, helderheid en contrast, tekst erop, locatie eruit, opnamedatum verschuiven), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, bewegende GIF van meerdere foto's, documenten (Word naar PDF en terug) |
 | PDF | samenvoegen, pagina's invoegen, splitsen, pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg, formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken |
 | Tekst | tekst uit een afbeelding (OCR), numeronym, tekst verbergen, tekens bekijken (Unicode), lijsten vergelijken, vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
 | Data en formaten | JSON, JSON vergelijken, SQL opmaken, Markdown naar HTML, CSV naar JSON, JSON naar YAML, TOML, XML, Base64, URL coderen, MIME-types |
@@ -50,10 +50,12 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Pagina's kiezen, weghalen of draaien:** onder de opties staan kleine voorbeelden van de
   pagina's. Klik erop om het nummer in het bereik te zetten, of (bij draaien) om die ene pagina een
   kwartslag te draaien.
+- **Pagina's herschikken:** klik bij Pagina's kiezen op **Herschikken door te slepen** en sleep de
+  pagina's in de goede volgorde (of gebruik de pijltjes). Met het kruisje valt een pagina weg.
 - **Weglakken:** typ woorden die weg moeten, of sleep een vak over het voorbeeld van de pagina.
   Zonder muis vul je links, boven, breedte en hoogte in en klik je **Vak toevoegen**.
 - **Collage:** in de lijst zet je de afbeeldingen met de pijltjes in de goede volgorde.
-- **Uit Bestanden gekozen?** Dan kun je collage en favicon-pakket ook meteen **Opslaan in
+- **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
 
 ## Vanuit Bestanden

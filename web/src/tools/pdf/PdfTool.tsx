@@ -11,7 +11,7 @@ import { navigate, useLocation } from "../../router";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
-import { appendPage, nextTurn, PageThumbs } from "./PageThumbs";
+import { appendPage, nextTurn, orderToSpec, PageThumbs } from "./PageThumbs";
 import { type RedactBox, RedactBoxes } from "./RedactBoxes";
 import { SignaturePad } from "./SignaturePad";
 import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
@@ -183,6 +183,8 @@ interface Opts {
   boxes: RedactBox[];
   /** Draaien per pagina (paginanummer -> hoek) */
   turns: Record<number, number>;
+  /** Pagina's herschikken door te slepen: de nieuwe volgorde (null = met de hand) */
+  order: number[] | null;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -215,6 +217,7 @@ function defaults(op: PdfOp): Opts {
     matchCase: false,
     boxes: [],
     turns: {},
+    order: null,
   };
 }
 
@@ -309,7 +312,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     setSources(multi ? [...sources, ...extra] : extra.slice(0, 1));
     setSaved([]);
     // Vakken horen bij de pagina's van het vorige bestand
-    if (!multi) setO((prev) => ({ ...prev, boxes: [], turns: {} }));
+    if (!multi) setO((prev) => ({ ...prev, boxes: [], turns: {}, order: null }));
   }
 
   function move(i: number, by: number): void {
@@ -433,10 +436,29 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           <TextBox
             label={op === "pages" ? t("tools.pdf.specKeep") : t("tools.pdf.specRemove")}
             value={o.spec}
-            onChange={(v) => set({ spec: v })}
+            onChange={(v) => set({ spec: v, order: null })}
             rows={1}
             placeholder={op === "pages" ? "1-3, 5, 8-" : "2, 4-6"}
           />
+        )}
+        {op === "pages" && pages !== null && pages > 1 && pages <= 300 && (
+          <Row>
+            {o.order ? (
+              <Button variant="ghost" onClick={() => set({ order: null, spec: "" })}>
+                {t("tools.pdf.orderStop")}
+              </Button>
+            ) : (
+              <Button
+                icon="move"
+                onClick={() => {
+                  const all = Array.from({ length: pages }, (_, i) => i + 1);
+                  set({ order: all, spec: orderToSpec(all) });
+                }}
+              >
+                {t("tools.pdf.orderStart")}
+              </Button>
+            )}
+          </Row>
         )}
         {op === "rotate" && (
           <PageThumbs
@@ -447,7 +469,13 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           />
         )}
         {(op === "pages" || op === "remove") && (
-          <PageThumbs source={pages !== null && used[0] && /\.pdf$/i.test(used[0].name) ? used[0] : null} password={o.password} onPick={(n) => set({ spec: appendPage(o.spec, n) })} />
+          <PageThumbs
+            source={pages !== null && used[0] && /\.pdf$/i.test(used[0].name) ? used[0] : null}
+            password={o.password}
+            onPick={(n) => set({ spec: appendPage(o.spec, n) })}
+            order={op === "pages" && o.order ? o.order : undefined}
+            onOrder={(order) => set({ order, spec: orderToSpec(order) })}
+          />
         )}
         {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images" || op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image" || op === "sign") && (
           <p className="muted">{rangeHint}</p>
