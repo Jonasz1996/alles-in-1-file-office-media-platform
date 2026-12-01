@@ -33,8 +33,23 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 18 | Tellers in /metrics: tool-bewerkingen per soort, en hoe vaak "te druk" | integratie | #82 | klaar, wacht op CI |
 | 19 | SSO-logins in het beveiligingslog (na #46 en #71 van de Backlog-thread) | security | | wacht op merge |
 | 20 | De tools-API in de OpenAPI nalopen (tags, beschrijvingen) voor de eigen clientgenerator | docs | #83 | klaar, wacht op CI |
-| 21 | e2e: PDF samenvoegen echt via de pagina, met opslaan in Bestanden | tests | #?? | klaar, wacht op CI |
+| 21 | e2e: PDF samenvoegen echt via de pagina, met opslaan in Bestanden | tests | #84 | klaar, wacht op CI |
 | 22 | Documenten vertalen (.docx/.odt via office naar tekst en terug) | feature | | later |
+
+### Ronde 3 (30-11 19:00, toen ronde 2 klaar was op 19 en 22 na)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 23 | QR-code lezen uit een afbeelding of met de camera | feature | | niet gebouwd: de browser kan het alleen op Android en macOS (BarcodeDetector), een eigen QR-lezer is te groot |
+| 24 | Rekenhulpjes uit IT-Tools: wachtwoordsterkte, percentage, IBAN controleren, lijsten vergelijken | feature | #?? | klaar, wacht op CI |
+| 25 | Markdown naar HTML, met voorbeeld (eigen kleine omzetter) | feature | | |
+| 26 | Afbeelding bijsnijden in de browser (bij Afbeeldingen omzetten) | feature | | |
+| 27 | Foto-informatie: EXIF en GPS bekijken, in de browser | feature | | |
+| 28 | Kleuren uit een afbeelding (palet) | feature | | |
+| 29 | Tekstverschil ook per woord | UX | | |
+| 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | | |
+| 31 | `docs/tools-containers.md` bijwerken met ronde 2 en 3 | docs | | |
+| 32 | Sneltoets `/` om op /tools te zoeken | UX | | |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 
@@ -42,6 +57,8 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
   van deze backlog.
 - **Authentik (punt 1):** in Authentik een OAuth2/OpenID-provider en applicatie maken; de
   redirect-URI staat in /beheer → Inloggen via Authentik. Client-ID en -geheim daar invullen.
+- **GitHub Actions:** de rij is lang (30-11 avond: 75 runs wachten, een run doet er uren over),
+  omdat alle threads tegelijk pushen. Niets kapot; de PR's worden groen zodra hun beurt komt.
 - **Audio en video omzetten (punt 3):** vraagt een nieuwe opdracht in de mediaworker (een
   nieuwe versie van de worker uitrollen). Wil je dat? Dan bouw ik het.
 - **Vertaalmotor (punt 12):** huggingface.co toestaan in de cloudomgeving van deze threads (de

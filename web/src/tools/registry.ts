@@ -104,6 +104,10 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "sql", cat: "data", icon: "list", keywords: "sql opmaken format formatter query mooi", load: () => more3().then((m) => m.SqlFormat) },
   { id: "useragent", cat: "network", icon: "info", keywords: "user-agent useragent browser toestel parser", load: () => more3().then((m) => m.UserAgentTool) },
   { id: "keycode", cat: "network", icon: "keyboard", keywords: "toets toetscode keycode key code event toetsenbord", load: () => more3().then((m) => m.KeyCodes) },
+  { id: "pwstrength", cat: "security", icon: "warning", keywords: "wachtwoord sterkte password strength entropie", load: () => more3().then((m) => m.PasswordStrength) },
+  { id: "percent", cat: "numbers", icon: "list", keywords: "percentage procent korting verandering", load: () => more3().then((m) => m.Percentage) },
+  { id: "iban", cat: "numbers", icon: "check", keywords: "iban rekeningnummer bank controleren", load: () => more3().then((m) => m.Iban) },
+  { id: "lists", cat: "text", icon: "list", keywords: "lijst lijsten vergelijken verschil doorsnede unie", load: () => more3().then((m) => m.ListCompareTool) },
 ];
 
 export function findTool(id: string): ToolDef | undefined {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSql, jsonDiff, parseUserAgent } from "./more2";
+import { checkIban, compareLists, formatSql, jsonDiff, parseUserAgent, passwordStrength, percentChange, percentOf, whatPercent } from "./more2";
 
 describe("jsonDiff", () => {
   it("geeft toegevoegd, weg en anders met een pad", () => {
@@ -67,5 +67,43 @@ describe("parseUserAgent", () => {
     });
     expect(parseUserAgent("Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36").device).toBe("tablet");
     expect(parseUserAgent("curl/8.5.0")).toMatchObject({ browser: "curl", device: "bot" });
+  });
+});
+
+
+describe("rekenhulpjes", () => {
+  it("schat de sterkte van een wachtwoord", () => {
+    expect(passwordStrength("").bits).toBe(0);
+    expect(passwordStrength("wachtwoord123").label).toBe("veryWeak");
+    expect(passwordStrength("aaaa1234").notes).toEqual(expect.arrayContaining(["repeat", "sequence", "short"]));
+    const strong = passwordStrength("k7#Qm!v2Lr9@Xp4Z");
+    expect(strong.label).toBe("veryStrong");
+    expect(strong.seconds).toBeGreaterThan(1e9);
+  });
+
+  it("rekent percentages", () => {
+    expect(percentOf(21, 200)).toBe(42);
+    expect(whatPercent(30, 120)).toBe(25);
+    expect(percentChange(80, 100)).toBe(25);
+    expect(percentChange(100, 80)).toBe(-20);
+    expect(Number.isNaN(whatPercent(1, 0))).toBe(true);
+  });
+
+  it("controleert een IBAN", () => {
+    expect(checkIban("BE68 5390 0754 7034")).toEqual({ ok: true, country: "BE", formatted: "BE68 5390 0754 7034", reason: "" });
+    expect(checkIban("nl91abna0417164300").ok).toBe(true);
+    expect(checkIban("BE68 5390 0754 7035").reason).toBe("checksum");
+    expect(checkIban("BE68 5390 0754 703").reason).toBe("length");
+    expect(checkIban("12 3456").reason).toBe("chars");
+  });
+
+  it("vergelijkt twee lijsten", () => {
+    expect(compareLists("appel\npeer\n\nappel\nKiwi", "kiwi\nbanaan\npeer", true)).toEqual({
+      onlyA: ["appel"],
+      onlyB: ["banaan"],
+      both: ["peer", "Kiwi"],
+      union: ["appel", "peer", "Kiwi", "banaan"],
+    });
+    expect(compareLists("Kiwi", "kiwi").both).toEqual([]);
   });
 });
