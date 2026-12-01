@@ -61,6 +61,28 @@ NIEUW = {
     # De pagina Torrents (0024): de wandeling zoekt en downloadt niets
     "torrent_request": 0,
     "torrent_download": 0,
+    # Whisper-ondertitels (0025): de wandeling zet niets in de rij
+    "arr_whisper": 0,
+    # De teller van foute wachtwoorden per account (0026)
+    "login_guard": 0,
+    # Het beveiligingslog (0027): de wandeling maakt de accounts en meldt zich aan
+    "security_event": 4,
+    # Agenda's en adresboeken (0028): GET /api/v1/agenda maakt de eerste keer een agenda en een
+    # adresboek aan, voor elk van de drie accounts die de wandeling aanmeldt
+    "dav_collection": 6,
+    "dav_object": 0,
+    # Meldingen (0029): de wandeling deelt (melding voor wie het krijgt) en logt opnieuw in
+    "notification": 0,
+    # Passkeys (0030): de wandeling voegt er geen toe
+    "passkey": 0,
+    # Favorieten (0031): de wandeling zet geen ster
+    "favorite": 0,
+    # Activiteit (0032): de mappen en bestanden die de wandeling maakt
+    "activity": 3,
+    # Opmerkingen (0033): de wandeling schrijft er geen
+    "comment": 0,
+    # Agenda's delen (0035): de wandeling deelt er geen
+    "dav_share": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -73,6 +95,11 @@ FASE11 = (
     "/api/v1/media/collections",
     "/api/v1/media/subtitles",
     "/api/v1/upscaler",
+    "/api/v1/upscale",
+    # Whisper-ondertitels (0025): de ondertitelaar
+    "/api/v1/whisper",
+    # Het beveiligingslog (0027)
+    "/api/v1/admin/security/events",
     "/api/v1/admin/media/stats",
     "/api/v1/admin/media/profiles",
     "/api/v1/media/sub-offset/",
@@ -91,6 +118,37 @@ FASE11 = (
     "/api/v1/admin/iptv",
     # Sport (vervangt Endurain): activiteiten uit GPX en TCX
     "/api/v1/sport/",
+    # Agenda en contacten (0028): lezen in de web-app
+    "/api/v1/agenda",
+    # Meldingen (0029): het belletje
+    "/api/v1/notifications",
+    # Passkeys (0030): beheren en inloggen
+    "/api/v1/auth/passkey",
+    "/api/v1/recent",
+    # Alle openbare links voor de beheerder (BACKLOG punt 22)
+    "/api/v1/admin/links",
+    # Agenda-abonnementen voor de beheerder (BACKLOG punt 40)
+    "/api/v1/admin/agenda",
+    "/api/v1/admin/background",
+    # Favorieten (0031)
+    "/api/v1/favorites",
+    "/api/v1/activity",
+    "/api/v1/comments",
+    "/api/v1/files/{node_id}/comments",
+    # QR-code bij een openbare link (punt 26)
+    "/api/v1/qr",
+    # Tools (/tools): snelkoppelingen, QR, PDF-tools, vertalen en omzetten
+    "/api/v1/tools/",
+    # Inloggen via Authentik (OIDC; BACKLOG.md punt 1)
+    "/api/v1/auth/oidc",
+    "/api/v1/admin/oidc",
+    # Gezondheid met details en metrics voor ClusterForge/Zabbix (alleen met PLATFORM_HEALTH_TOKEN)
+    "/health/details",
+    "/metrics",
+    # Afspelen: de speler meldt een mislukte start, terugval of het eerste beeld (play-report)
+    "/api/v1/media/{node_id}/play-report",
+    # /beheer → Media: het afspeellog (de laatste regels afspelen en afspeelmelding)
+    "/api/v1/admin/media/afspeellog",
 )
 
 
@@ -123,15 +181,24 @@ ERBIJ_082 = (
 OPENAPI = "GET /api/openapi.json"
 
 
+# Velden die er na 0.8.0 bij kwamen in elk antwoord van hun soort, zonder dat iets van 0.8.0
+# verandert: password_change_required (account resetten, 0018; hier altijd false) in elke
+# gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node
+NIEUWE_VELDEN = ("password_change_required", "comments")
+
+
 def zonder_reset(waarde):
-    """Account resetten (0018) zet in elke gebruiker het veld password_change_required (hier altijd
-    false): zonder dat veld moet een antwoord gelijk zijn aan dat van 0.8.0."""
+    """Zonder NIEUWE_VELDEN moet een antwoord gelijk zijn aan dat van 0.8.0."""
     if isinstance(waarde, dict):
-        return {k: zonder_reset(v) for k, v in waarde.items() if k != "password_change_required"}
+        return {k: zonder_reset(v) for k, v in waarde.items() if k not in NIEUWE_VELDEN}
     if isinstance(waarde, list):
         return [zonder_reset(v) for v in waarde]
     # Een lijst bewaart elke vorm als tekst (wandel.vorm, json.dumps met sort_keys)
-    if isinstance(waarde, str) and waarde.startswith("{") and "password_change_required" in waarde:
+    if (
+        isinstance(waarde, str)
+        and waarde.startswith("{")
+        and any(f'"{k}"' in waarde for k in NIEUWE_VELDEN)
+    ):
         return json.dumps(zonder_reset(json.loads(waarde)), sort_keys=True)
     return waarde
 
@@ -199,11 +266,13 @@ def test_elke_route_en_de_stand_zoals_in_080(tmp_path):
     assert stand["jobs"] == oud["jobs"] == ["preview queued", "preview queued",
                                             "preview.recheck queued"]  # fmt: skip
     # arr_settings: de wandeling roept ook de routes van fase 11 aan (bv. als beheerder een
-    # koppeling vergeten), en die schrijven de instellingen van mediabeheer
-    assert [k for k in stand["setting"] if k != "arr_settings"] == oud["setting"]
+    # koppeling vergeten), en die schrijven de instellingen van mediabeheer; zo ook PUT
+    # /admin/oidc (inloggen via Authentik) met een lege body: de rij auth_oidc
+    assert [k for k in stand["setting"] if k not in ("arr_settings", "auth_oidc")] == oud["setting"]
     assert oud["setting"] == ["https", "security"]
     assert stand["bestanden"] == oud["bestanden"]
     rijen = {t: n for t, n in stand["rijen"].items() if t in oud["rijen"]}
     rijen["setting"] -= "arr_settings" in stand["setting"]
+    rijen["setting"] -= "auth_oidc" in stand["setting"]
     assert rijen == oud["rijen"]
     assert {t: n for t, n in stand["rijen"].items() if t not in oud["rijen"]} == NIEUW

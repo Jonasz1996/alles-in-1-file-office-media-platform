@@ -4,7 +4,7 @@
 // De API: GET /api/v1/apps. Downloaden gaat met het token (fetch), dus via een blob.
 
 import { type JSX, useEffect, useState } from "react";
-import { api, formatBytes } from "../api";
+import { api, formatBytes, formatDate } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, t } from "../i18n";
 import type { RouteProps } from "../router";
@@ -19,6 +19,13 @@ interface ClientApp {
   version: string | null;
   file: string | null;
   size: number | null;
+  fetched_at?: string | null;
+}
+
+// De laatste ronde van het ophalen (alleen voor een beheerder): GET /api/v1/apps/status
+interface FetchStatus {
+  at: string | null;
+  error: string | null;
 }
 
 async function download(app: ClientApp): Promise<void> {
@@ -58,6 +65,15 @@ export default function AppsPage(_: RouteProps): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const admin = useCurrentUser()?.role === "admin";
+  const [status, setStatus] = useState<FetchStatus | null>(null);
+
+  function loadStatus() {
+    if (!admin) return;
+    api
+      .request<FetchStatus>("GET", "/api/v1/apps/status")
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  }
 
   async function refresh() {
     setBusy("refresh");
@@ -68,6 +84,7 @@ export default function AppsPage(_: RouteProps): JSX.Element {
       toast(errorText(e), { kind: "error" });
     } finally {
       setBusy(null);
+      loadStatus();
     }
   }
 
@@ -76,7 +93,8 @@ export default function AppsPage(_: RouteProps): JSX.Element {
       .request<ClientApp[]>("GET", "/api/v1/apps")
       .then(setApps)
       .catch((e) => setError(errorText(e)));
-  }, []);
+    loadStatus();
+  }, [admin]);
 
   async function get(app: ClientApp) {
     setBusy(app.id);
@@ -101,6 +119,12 @@ export default function AppsPage(_: RouteProps): JSX.Element {
           <span className="muted">{t("about.apps.refreshHint")}</span>
         </p>
       )}
+      {admin && status?.at && (
+        <p className="muted" data-apps-status="">
+          {t("about.apps.lastRound", { date: formatDate(status.at) })}
+          {status.error ? ` ${t("about.apps.lastError", { error: status.error })}` : ""}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {apps?.map((app) => (
         <section key={app.id} aria-labelledby={`apps-${app.id}`} data-app={app.id}>
@@ -117,6 +141,7 @@ export default function AppsPage(_: RouteProps): JSX.Element {
                 <span className="muted">
                   {app.version ? t("about.apps.version", { version: app.version }) : ""}
                   {app.size ? ` ${formatBytes(app.size)}` : ""}
+                  {admin && app.fetched_at ? ` ${t("about.apps.fetched", { date: formatDate(app.fetched_at) })}` : ""}
                 </span>
               </p>
               <Steps platform={app.platform} />

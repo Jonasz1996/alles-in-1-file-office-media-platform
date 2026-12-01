@@ -1,0 +1,38 @@
+// Knop "Ondertitels maken" op de pagina van een film of aflevering. Alleen voor beheerders: zet
+// de video in de rij van de ondertitelaar (Whisper op de RTX 3060 Ti). De rij en het venster
+// staan op /beheer → Media (admin/WhisperBlock.tsx); het ontwerp in docs/whisper.md.
+import { type JSX, useState } from "react";
+import { api } from "../api";
+import { useCurrentUser } from "../currentUser";
+import { errorText, t } from "../i18n";
+import { Button } from "../ui/Button";
+import { toast } from "../ui/toast";
+
+export function WhisperButton({
+  nodeId,
+  kind,
+}: {
+  nodeId: string;
+  kind: string;
+}): JSX.Element | null {
+  const me = useCurrentUser();
+  const [busy, setBusy] = useState(false);
+  if (me?.role !== "admin" || !["movie", "episode", "video"].includes(kind))
+    return null;
+  return (
+    <Button
+      busy={busy}
+      data-whisper=""
+      onClick={() => {
+        setBusy(true);
+        api
+          .request<unknown>("POST", "/api/v1/arr/whisper", { node_id: nodeId })
+          .then(() => toast(t("media.whisper.queued"), { kind: "ok" }))
+          .catch((e) => toast(errorText(e), { kind: "error" }))
+          .finally(() => setBusy(false));
+      }}
+    >
+      {t("media.whisper.button")}
+    </Button>
+  );
+}

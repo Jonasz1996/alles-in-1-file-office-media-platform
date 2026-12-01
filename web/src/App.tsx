@@ -54,6 +54,7 @@ import {
   useNavSectionOverride,
   useRestoreScroll,
 } from "./router";
+import { startPage } from "./recent/start";
 import { allowed, isPublicPath, publicRoutes, type Resolved, resolve } from "./routes";
 import { AppBarSearch } from "./search/AppBarSearch";
 import { NoAccess } from "./shellPages";
@@ -301,6 +302,8 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   const login = useCallback((u: User) => {
     if (applyAccountLocale(u.locale)) return; // de pagina herlaadt in de taal van het account
     setUser(u);
+    // De eerste pagina na het inloggen (BACKLOG punt 46): Vandaag, als je dat koos
+    if (u.role !== "guest" && startPage() && window.location.pathname === "/") navigate(startPage() ?? "/", { replace: true });
   }, []);
 
   const check = useCallback(() => {
@@ -473,6 +476,9 @@ function PlainRecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => 
 /** De uploadlade (upload/index.ts, P3), alleen als er iets in de wachtrij staat: anders hoeven
  * zijn chunk en dat van de wachtrij niet te laden. m.UploadTray is zelf al lazy (lazyWithAreas)
  * en React weigert een lazy die op een lazy uitkomt: daarom een gewone component eromheen. */
+// Het belletje met meldingen (notify/Bell.tsx): een eigen chunk, de eerste lading blijft klein
+const Bell = lazy(() => import("./notify/Bell"));
+
 const UploadTray = lazy(() =>
   import("./upload/index").then((m) => {
     const Tray = m.UploadTray;
@@ -549,6 +555,8 @@ function TopBar({
     ...(setupRequired
       ? []
       : [{ id: "account", label: t("shell.account.account"), icon: "user" as const, onSelect: () => navigate("/account") }]),
+    // Agenda en contacten (CalDAV/CardDAV): alleen lezen, en hoe je een app verbindt
+    ...(setupRequired ? [] : [{ id: "agenda", label: t("shell.account.agenda"), icon: "list" as const, onSelect: () => navigate("/agenda") }]),
     {
       id: "theme",
       label: t("shell.account.theme"),
@@ -590,11 +598,13 @@ function TopBar({
       <strong className="brand">{t("shell.brand")}</strong>
       {!setupRequired && (
         <nav aria-label={t("shell.nav.label")}>
+          {!guest && link("/vandaag", t("shell.nav.today"), "today")}
           {!guest && link("/", t("shell.nav.files"), "files")}
           {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
           {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
           {!guest && link("/sport", t("shell.nav.sport"), "sport")}
+          {link("/tools", t("shell.nav.tools"), "tools")}
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
           {!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}
           {!guest && link("/dubbel", t("shell.nav.dupes"), "dupes")}
@@ -603,6 +613,13 @@ function TopBar({
       )}
       <span className="spacer" />
       {!setupRequired && <AppBarSearch />}
+      {!setupRequired && (
+        <ChunkBoundary>
+          <Suspense fallback={null}>
+            <Bell />
+          </Suspense>
+        </ChunkBoundary>
+      )}
       <MenuButton
         items={items}
         label={t("shell.account.menu", { name: user.display_name })}

@@ -1,0 +1,130 @@
+// De lijst van tools op /tools. Elke tool laadt pas als je hem opent (een eigen chunk per groep),
+// zodat de overzichtspagina klein blijft. Een nieuwe tool: een regel hier, een component en
+// tools.items.<id> in de woordenboeken.
+
+import type { ComponentType } from "react";
+import type { IconName } from "../ui/Icon";
+
+export type ToolCategory = "convert" | "pdf" | "text" | "data" | "security" | "numbers" | "network";
+export const CATEGORIES: readonly ToolCategory[] = ["convert", "pdf", "text", "data", "security", "numbers", "network"];
+
+export interface ToolDef {
+  id: string;
+  cat: ToolCategory;
+  icon: IconName;
+  /** Extra zoekwoorden (naast de naam en de omschrijving) */
+  keywords: string;
+  load(): Promise<ComponentType>;
+  /** Niet voor een gast (heeft eigen bestanden nodig) */
+  own?: boolean;
+}
+
+const text = () => import("./dev/TextTools");
+const data = () => import("./dev/DataTools");
+const sec = () => import("./dev/SecurityTools");
+const num = () => import("./dev/NumberTools");
+const pdf = () => import("./pdf/PdfTool");
+const tr = () => import("./translate/Translate");
+const conv = () => import("./convert/ImageConvert");
+const docs = () => import("./convert/DocConvert");
+const more = () => import("./dev/MoreTools");
+const more3 = () => import("./dev/MoreTools3");
+
+export const TOOLS: readonly ToolDef[] = [
+  // Omzetten (fase 10): afbeeldingen; audio en video volgen
+  { id: "image", cat: "convert", icon: "image", keywords: "afbeelding foto omzetten heic jpg png webp avif verkleinen exif gps metadata draaien bijsnijden crop", load: () => conv().then((m) => m.ImageConvert) },
+  { id: "document", cat: "convert", icon: "document", keywords: "document word docx odt rtf txt pdf excel xlsx ods csv powerpoint pptx odp omzetten", load: () => docs().then((m) => m.DocConvert) },
+  { id: "image-info", cat: "convert", icon: "info", keywords: "foto informatie exif gps locatie camera metadata afbeelding", load: () => import("./convert/ImageInfo").then((m) => m.ImageInfo) },
+  { id: "favicon", cat: "convert", icon: "image", keywords: "favicon icoon ico apple-touch-icon manifest website pwa", load: () => import("./convert/Favicon").then((m) => m.Favicon) },
+  { id: "animation", cat: "convert", icon: "image", keywords: "animatie gif webp bewegend geanimeerd diavoorstelling frames afbeeldingen na elkaar", load: () => import("./convert/Animation").then((m) => m.Animation) },
+  { id: "collage", cat: "convert", icon: "image", keywords: "collage samenvoegen naast elkaar onder elkaar raster foto afbeeldingen plakken", load: () => import("./convert/Collage").then((m) => m.Collage) },
+  // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
+  { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },
+  { id: "pdf-insert", cat: "pdf", icon: "pdf", keywords: "pdf pagina invoegen toevoegen insert tussenvoegen", load: () => pdf().then((m) => m.PdfInsert) },
+  { id: "pdf-split", cat: "pdf", icon: "pdf", keywords: "pdf splitsen split", load: () => pdf().then((m) => m.PdfSplit) },
+  { id: "pdf-pages", cat: "pdf", icon: "pdf", keywords: "pdf paginas kiezen herschikken volgorde extract", load: () => pdf().then((m) => m.PdfPages) },
+  { id: "pdf-remove", cat: "pdf", icon: "pdf", keywords: "pdf paginas verwijderen weghalen delete", load: () => pdf().then((m) => m.PdfRemove) },
+  { id: "pdf-rotate", cat: "pdf", icon: "rotate", keywords: "pdf draaien roteren rotate", load: () => pdf().then((m) => m.PdfRotate) },
+  { id: "pdf-compress", cat: "pdf", icon: "zoom-out", keywords: "pdf comprimeren kleiner compress verkleinen", load: () => pdf().then((m) => m.PdfCompress) },
+  { id: "pdf-images", cat: "pdf", icon: "image", keywords: "afbeeldingen foto jpg png naar pdf scan", load: () => pdf().then((m) => m.PdfImages) },
+  { id: "pdf-to_images", cat: "pdf", icon: "image", keywords: "pdf naar afbeeldingen jpg png", load: () => pdf().then((m) => m.PdfToImages) },
+  { id: "pdf-numbers", cat: "pdf", icon: "list", keywords: "pdf paginanummers nummeren", load: () => pdf().then((m) => m.PdfNumbers) },
+  { id: "pdf-watermark", cat: "pdf", icon: "tag", keywords: "pdf watermerk stempel concept", load: () => pdf().then((m) => m.PdfWatermark) },
+  { id: "pdf-unlock", cat: "pdf", icon: "settings", keywords: "pdf wachtwoord ontgrendelen unlock beveiliging", load: () => pdf().then((m) => m.PdfUnlock) },
+  { id: "pdf-text", cat: "pdf", icon: "document", keywords: "pdf tekst eruit halen extract txt", load: () => pdf().then((m) => m.PdfText) },
+  { id: "pdf-ocr", cat: "pdf", icon: "search", keywords: "pdf ocr tekstherkenning scan doorzoekbaar zoeken kopieren", load: () => pdf().then((m) => m.PdfOcr) },
+  { id: "pdf-crop", cat: "pdf", icon: "pdf", keywords: "pdf bijsnijden crop marges snijden", load: () => pdf().then((m) => m.PdfCrop) },
+  { id: "pdf-nup", cat: "pdf", icon: "grid", keywords: "pdf 2 4 per vel blad n-up afdrukken boekje", load: () => pdf().then((m) => m.PdfNup) },
+  { id: "pdf-scale", cat: "pdf", icon: "pdf", keywords: "pdf schalen formaat a4 letter verkleinen vergroten", load: () => pdf().then((m) => m.PdfScale) },
+  { id: "pdf-blank", cat: "pdf", icon: "pdf", keywords: "pdf lege paginas verwijderen blanco scan achterkant", load: () => pdf().then((m) => m.PdfBlank) },
+  { id: "pdf-add_blank", cat: "pdf", icon: "pdf", keywords: "pdf lege pagina invoegen toevoegen blanco notities dubbelzijdig printen", load: () => pdf().then((m) => m.PdfAddBlank) },
+  { id: "pdf-extract_images", cat: "pdf", icon: "image", keywords: "pdf afbeeldingen eruit halen extract fotos", load: () => pdf().then((m) => m.PdfExtractImages) },
+  { id: "pdf-add_image", cat: "pdf", icon: "image", keywords: "pdf logo handtekening afbeelding toevoegen stempel", load: () => pdf().then((m) => m.PdfAddImage) },
+  { id: "pdf-sign", cat: "pdf", icon: "rename", keywords: "pdf handtekening ondertekenen tekenen signature sign", load: () => pdf().then((m) => m.PdfSign) },
+  { id: "pdf-flatten", cat: "pdf", icon: "pdf", keywords: "pdf plat maken flatten formulier vastzetten opmerkingen", load: () => pdf().then((m) => m.PdfFlatten) },
+  { id: "pdf-redact", cat: "pdf", icon: "pdf", keywords: "pdf weglakken redact zwart anonimiseren privacy iban rijksregisternummer", load: () => pdf().then((m) => m.PdfRedact) },
+  { id: "pdf-strip_meta", cat: "pdf", icon: "pdf", keywords: "pdf metadata wissen auteur titel privacy eigenschappen", load: () => pdf().then((m) => m.PdfStripMeta) },
+  { id: "pdf-inspect", cat: "pdf", icon: "info", keywords: "pdf info eigenschappen metadata lettertypen versie beveiliging", load: () => pdf().then((m) => m.PdfInspect) },
+  { id: "pdf-compare", cat: "pdf", icon: "pdf", keywords: "pdf vergelijken compare verschil diff twee versies", load: () => import("./pdf/PdfCompare").then((m) => m.PdfCompare) },
+  // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt
+  { id: "translate", cat: "text", icon: "language", keywords: "vertalen translate taal ondertitels srt libretranslate", load: () => tr().then((m) => m.Translate) },
+  { id: "ocr-image", cat: "text", icon: "image", keywords: "ocr tekst uit afbeelding foto scan schermafdruk herkennen image to text", load: () => import("./ocr/OcrImage").then((m) => m.OcrImage) },
+  { id: "base64", cat: "data", icon: "file", keywords: "base64 encode decode data-url", load: () => text().then((m) => m.Base64) },
+  { id: "url", cat: "data", icon: "link", keywords: "url uri percent encode decode query", load: () => text().then((m) => m.Url) },
+  { id: "entities", cat: "data", icon: "document", keywords: "html entities escape", load: () => text().then((m) => m.Entities) },
+  { id: "json", cat: "data", icon: "document", keywords: "json format pretty minify validate", load: () => data().then((m) => m.Json) },
+  { id: "csv", cat: "data", icon: "grid", keywords: "csv json tabel excel", load: () => data().then((m) => m.Csv) },
+  { id: "jwt", cat: "security", icon: "info", keywords: "jwt token decode bearer", load: () => data().then((m) => m.Jwt) },
+  { id: "regex", cat: "text", icon: "search", keywords: "regex regexp patroon match replace", load: () => data().then((m) => m.Regex) },
+  { id: "case", cat: "text", icon: "rename", keywords: "case hoofdletters camel snake kebab slug", load: () => text().then((m) => m.Case) },
+  { id: "lines", cat: "text", icon: "list", keywords: "regels sorteren dubbel uniek sort unique", load: () => text().then((m) => m.Lines) },
+  { id: "stats", cat: "text", icon: "info", keywords: "tellen woorden tekens count words", load: () => text().then((m) => m.Stats) },
+  { id: "diff", cat: "text", icon: "history", keywords: "diff vergelijken compare verschil", load: () => text().then((m) => m.Diff) },
+  { id: "lorem", cat: "text", icon: "document", keywords: "lorem ipsum opvultekst placeholder", load: () => text().then((m) => m.Lorem) },
+  { id: "hash", cat: "security", icon: "check", keywords: "hash md5 sha1 sha256 sha512 hmac checksum", load: () => sec().then((m) => m.Hash) },
+  { id: "uuid", cat: "security", icon: "tag", keywords: "uuid guid ulid id", load: () => sec().then((m) => m.Uuid) },
+  { id: "password", cat: "security", icon: "settings", keywords: "wachtwoord password generator", load: () => sec().then((m) => m.Password) },
+  { id: "qr", cat: "security", icon: "grid", keywords: "qr code wifi", load: () => sec().then((m) => m.Qr) },
+  { id: "barcode", cat: "security", icon: "grid", keywords: "barcode streepjescode code128 ean ean13 ean-13 label", load: () => import("./dev/Barcode").then((m) => m.Barcode) },
+  { id: "time", cat: "numbers", icon: "history", keywords: "tijd unix epoch timestamp datum", load: () => num().then((m) => m.Time) },
+  { id: "base", cat: "numbers", icon: "list", keywords: "binair hex octaal decimaal base radix", load: () => num().then((m) => m.Base) },
+  { id: "color", cat: "numbers", icon: "image", keywords: "kleur color hex rgb hsl contrast", load: () => num().then((m) => m.Color) },
+  { id: "contrast", cat: "numbers", icon: "image", keywords: "contrast wcag kleur toegankelijkheid a11y leesbaarheid aa aaa", load: () => import("./dev/Contrast").then((m) => m.Contrast) },
+  { id: "image-colors", cat: "numbers", icon: "image", keywords: "kleuren palet afbeelding foto kleur hex huisstijl", load: () => import("./convert/ImageColors").then((m) => m.ImageColors) },
+  { id: "subnet", cat: "network", icon: "share", keywords: "ip ipv4 subnet cidr netmask", load: () => num().then((m) => m.Subnet) },
+  { id: "chmod", cat: "network", icon: "settings", keywords: "chmod rechten permissions linux", load: () => num().then((m) => m.Chmod) },
+  // Meer uit IT-Tools (dev/MoreTools.tsx)
+  { id: "totp", cat: "security", icon: "keyboard", keywords: "totp otp 2fa authenticator code tweestaps", load: () => more().then((m) => m.Totp) },
+  { id: "basicauth", cat: "security", icon: "user", keywords: "basic auth authorization header http", load: () => more().then((m) => m.BasicAuth) },
+  { id: "bits", cat: "data", icon: "list", keywords: "binair binary hex ascii unicode codepunt tekst", load: () => more().then((m) => m.TextBits) },
+  { id: "yaml", cat: "data", icon: "document", keywords: "yaml yml json omzetten", load: () => more().then((m) => m.Yaml) },
+  { id: "toml", cat: "data", icon: "document", keywords: "toml json omzetten config cargo pyproject", load: () => import("./dev/Toml").then((m) => m.Toml) },
+  { id: "markdown", cat: "data", icon: "document", keywords: "markdown md html omzetten voorbeeld preview", load: () => import("./dev/Markdown").then((m) => m.Markdown) },
+  { id: "xml", cat: "data", icon: "document", keywords: "xml opmaken inspringen minify format", load: () => more().then((m) => m.Xml) },
+  { id: "mime", cat: "data", icon: "file", keywords: "mime type content-type extensie", load: () => more().then((m) => m.Mime) },
+  { id: "nato", cat: "text", icon: "language", keywords: "nato spellingsalfabet alfa bravo spellen", load: () => more().then((m) => m.Nato) },
+  { id: "numeronym", cat: "text", icon: "language", keywords: "numeronym i18n k8s afkorting", load: () => import("./dev/TextTools2").then((m) => m.Numeronym) },
+  { id: "obfuscate", cat: "text", icon: "settings", keywords: "verbergen obfuscate maskeren sterretjes geheim", load: () => import("./dev/TextTools2").then((m) => m.Obfuscate) },
+  { id: "chars", cat: "text", icon: "search", keywords: "unicode teken code utf8 onzichtbaar zero width", load: () => import("./dev/TextTools2").then((m) => m.Chars) },
+  { id: "calc", cat: "numbers", icon: "grid", keywords: "rekenmachine calculator som procent wortel", load: () => more().then((m) => m.Calc) },
+  { id: "units", cat: "numbers", icon: "zoom-in", keywords: "eenheden omrekenen lengte gewicht temperatuur data snelheid oppervlakte inhoud", load: () => more().then((m) => m.Units) },
+  { id: "dates", cat: "numbers", icon: "history", keywords: "datum verschil dagen weken werkdagen weeknummer optellen", load: () => more().then((m) => m.DateCalc) },
+  { id: "cron", cat: "numbers", icon: "history", keywords: "cron crontab planning schema", load: () => more().then((m) => m.Cron) },
+  { id: "roman", cat: "numbers", icon: "list", keywords: "romeinse cijfers roman", load: () => more().then((m) => m.Roman) },
+  { id: "docker", cat: "network", icon: "archive", keywords: "docker run compose yaml container", load: () => more().then((m) => m.Docker) },
+  { id: "ipv6", cat: "network", icon: "share", keywords: "ipv6 adres ula verkorten uitschrijven", load: () => more().then((m) => m.Ipv6) },
+  { id: "mac", cat: "network", icon: "tag", keywords: "mac adres hardware willekeurig", load: () => more().then((m) => m.Mac) },
+  { id: "http", cat: "network", icon: "info", keywords: "http status code 404 500", load: () => more().then((m) => m.HttpStatus) },
+  { id: "jsondiff", cat: "data", icon: "list", keywords: "json vergelijken diff verschil compare", load: () => more3().then((m) => m.JsonDiff) },
+  { id: "sql", cat: "data", icon: "list", keywords: "sql opmaken format formatter query mooi", load: () => more3().then((m) => m.SqlFormat) },
+  { id: "useragent", cat: "network", icon: "info", keywords: "user-agent useragent browser toestel parser", load: () => more3().then((m) => m.UserAgentTool) },
+  { id: "keycode", cat: "network", icon: "keyboard", keywords: "toets toetscode keycode key code event toetsenbord", load: () => more3().then((m) => m.KeyCodes) },
+  { id: "pwstrength", cat: "security", icon: "warning", keywords: "wachtwoord sterkte password strength entropie", load: () => more3().then((m) => m.PasswordStrength) },
+  { id: "percent", cat: "numbers", icon: "list", keywords: "percentage procent korting verandering", load: () => more3().then((m) => m.Percentage) },
+  { id: "iban", cat: "numbers", icon: "check", keywords: "iban rekeningnummer bank controleren", load: () => more3().then((m) => m.Iban) },
+  { id: "lists", cat: "text", icon: "list", keywords: "lijst lijsten vergelijken verschil doorsnede unie", load: () => more3().then((m) => m.ListCompareTool) },
+];
+
+export function findTool(id: string): ToolDef | undefined {
+  return TOOLS.find((x) => x.id === id);
+}
