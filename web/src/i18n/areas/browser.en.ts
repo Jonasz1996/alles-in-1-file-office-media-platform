@@ -76,6 +76,8 @@ const en: Translation<typeof nl> = {
     convertImages: "Convert…",
     ocrImage: "Recognise text…",
     imageInfo: "Photo information…",
+    collage: "Collage…",
+    favicon: "Favicon pack…",
     convertDocs: "Convert documents…",
     extract: "Extract",
     pack: "Compress to zip",

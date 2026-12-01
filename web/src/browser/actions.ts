@@ -410,6 +410,24 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel) => navigate(`/tools/image-info?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
+    // Tools: 2 tot 20 afbeeldingen als collage (/tools/collage)
+    id: "collage",
+    labelKey: "browser.actions.collage",
+    icon: "image",
+    group: "convert",
+    when: (sel) => (sel.length >= 2 && sel.length <= 20 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/collage?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
+  },
+  {
+    // Tools: één afbeelding naar een favicon-pakket (/tools/favicon)
+    id: "favicon",
+    labelKey: "browser.actions.favicon",
+    icon: "image",
+    group: "convert",
+    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/favicon?ids=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
     // Archieven (fase 10): uitpakken in een nieuwe map naast het archief
     id: "extract",
     labelKey: "browser.actions.extract",
