@@ -126,6 +126,62 @@ class SecurityEvent(Base):
     detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
+class DavCollection(Base):
+    """Een agenda (CalDAV) of adresboek (CardDAV) van een gebruiker (BACKLOG punt 11).
+    seq: de teller voor sync-collection; elke wijziging aan een object zet hem één hoger."""
+
+    __tablename__ = "dav_collection"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "kind", "slug", name="uq_dav_collection_slug"),
+        CheckConstraint("kind IN ('calendar', 'addressbook')", name="ck_dav_collection_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(12))
+    slug: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    color: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Voor een agenda: welke onderdelen erin mogen (VEVENT,VTODO)
+    components: Mapped[str] = mapped_column(String(64), default="VEVENT,VTODO")
+    seq: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DavObject(Base):
+    """Eén afspraak, taak (iCalendar) of contact (vCard) in een DavCollection, als tekst zoals
+    de client hem stuurde. deleted: een grafsteen voor sync-collection (de client hoort dat hij
+    weg is); seq: de stand van de collectie bij de laatste wijziging."""
+
+    __tablename__ = "dav_object"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "name", name="uq_dav_object_name"),
+        Index("ix_dav_object_seq", "collection_id", "seq"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("dav_collection.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String(255))
+    uid: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    component: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    etag: Mapped[str] = mapped_column(String(64))
+    data: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    # Voor de web-app: het begin en einde (afspraken) of de naam (contacten), uit de tekst
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    summary: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    seq: Mapped[int] = mapped_column(Integer, default=0)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class AccountReset(Base):
     """Logboek van de resets met `app.cli reset-account`: één rij per reset. Bewust zonder
     foreign key, zodat de rij blijft als het account later verwijderd wordt."""

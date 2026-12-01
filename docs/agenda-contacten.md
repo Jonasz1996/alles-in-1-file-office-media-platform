@@ -1,0 +1,47 @@
+# Agenda en contacten (CalDAV en CardDAV)
+
+Het platform bewaart zelf agenda's en adresboeken, zodat telefoon, Thunderbird en
+de agenda van macOS of iOS ermee kunnen synchroniseren. Het is een eigen server
+(`api/app/routers/caldav.py`), geen Radicale of Nextcloud. De adressen zijn
+dezelfde als bij Nextcloud, dus apps die Nextcloud kennen vinden alles vanzelf.
+
+## Verbinden
+
+Je hebt een **app-wachtwoord** nodig (Account → App-wachtwoorden). Je gewone
+wachtwoord werkt hier niet, zodat tweestapsverificatie niet omzeild kan worden.
+
+| App | Wat invullen |
+|-----|--------------|
+| DAVx⁵ (Android) | "Aanmelden met URL en gebruikersnaam": `https://media.jbogaert.be`, je e-mailadres, het app-wachtwoord |
+| iOS / macOS | Instellingen → Agenda → Account → Andere → CalDAV-account; server `media.jbogaert.be`. Contacten idem met CardDAV |
+| Thunderbird | Nieuwe agenda → Op het netwerk: `https://media.jbogaert.be/remote.php/dav/` |
+
+Rechtstreekse adressen, als een app daarom vraagt:
+
+- Agenda's: `https://<server>/remote.php/dav/calendars/<e-mail>/`
+- Adresboeken: `https://<server>/remote.php/dav/addressbooks/users/<e-mail>/`
+- `/.well-known/caldav` en `/.well-known/carddav` sturen door naar `/remote.php/dav/`.
+
+De eerste keer staan er een agenda "Persoonlijk" en een adresboek "Contacten"
+klaar. Apps kunnen er meer maken (MKCALENDAR/MKCOL), hernoemen en een kleur geven.
+
+## Wat de server doet
+
+- Bewaart elke afspraak, taak of kaart als de tekst die de app stuurde (iCalendar
+  of vCard), tot 1 MB per item.
+- Synchroniseert met `sync-collection` (alleen wat veranderde sinds de vorige keer),
+  plus `calendar-multiget`, `addressbook-multiget` en een eenvoudige `calendar-query`
+  (per soort onderdeel, zonder tijdfilter).
+- Bewaakt ETags (If-Match, If-None-Match), zodat twee toestellen elkaars wijziging
+  niet zomaar overschrijven, en weigert twee items met hetzelfde UID in één agenda.
+- Haalt begin, einde en titel uit elk item voor een latere agendaweergave in de
+  web-app. Herhalingen (RRULE) worden niet uitgerekend: de app doet dat zelf.
+
+Niet (nog): agenda's delen met anderen, uitnodigingen per e-mail (scheduling),
+vrij/bezet-opvragen, en een agenda- of contactenpagina in de web-app.
+
+## Opslag en back-up
+
+Twee tabellen in de database (`dav_collection`, `dav_object`, migratie 0028). Ze
+gaan mee in de gewone back-up. Terugzetten naar een versie vóór 0028 gooit ze weg
+(`app.cli db downgrade` waarschuwt daarvoor).

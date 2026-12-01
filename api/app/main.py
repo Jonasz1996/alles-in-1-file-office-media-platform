@@ -66,6 +66,7 @@ from app.routers import (
     auth_oidc,
     batch,
     beeld,
+    caldav,
     client_apps,
     convert_tools,
     dav,
@@ -723,6 +724,7 @@ app.include_router(stream_file.router)
 app.include_router(nc_ocs.router)
 app.include_router(nc_ocs.api)
 app.include_router(dav.router)
+app.include_router(caldav.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)

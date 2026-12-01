@@ -57,6 +57,9 @@ NA_080 = (
     "/login/v2",
     "/ocs/",
     "/api/v1/account/app-passwords",
+    # Agenda en contacten (CalDAV/CardDAV, tests/test_caldav.py)
+    "/.well-known/caldav",
+    "/.well-known/carddav",
 )
 VOLGORDE = ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE")
 GROOT = 4096  # een grotere vorm (de openapi.json) bewaren we als zijn sha256

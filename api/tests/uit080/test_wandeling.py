@@ -67,6 +67,9 @@ NIEUW = {
     "login_guard": 0,
     # Het beveiligingslog (0027): de wandeling maakt de accounts en meldt zich aan
     "security_event": 4,
+    # Agenda's en adresboeken (0028): de wandeling gebruikt geen CalDAV of CardDAV
+    "dav_collection": 0,
+    "dav_object": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
