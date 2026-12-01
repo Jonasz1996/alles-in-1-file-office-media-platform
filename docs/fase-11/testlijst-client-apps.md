@@ -51,8 +51,42 @@ installeer het installatiebestand uit de release `clients`.
 | 42 | pauze | desktop 0.2.5 | synchronisatie pauzeren |
 | 43 | foutmeldingen | Android 0.2.30 | fouten van de speler in gewone taal |
 | 44 | opslag | Android 0.2.31 | offline opslag en alles wissen |
+| 45 | delen | Android 0.2.32 | delen naar het platform |
+| 46 | contract2 | — | contracttests live tv en item |
+| 47 | muziekzoeken | Android 0.2.33 | muziek zoeken (+ server `?q=` op albums) |
+| — | readme, runbook-sso | — | README Android, runbook SSO |
+| 48 | bestanden | Android 0.2.34 | nieuwe map, hernoemen, prullenbak |
+| 49 | fotos | Android 0.2.35 | foto's bekijken |
+| 50 | muziekoffline | Android 0.2.36 | muziek offline per album |
+| 51 | zoekalles | Android 0.2.37 | zoeken over alle bibliotheken |
+| 52 | sso-cluster (op sso-server) | server | app-code ondertekend, werkt op elke node |
+| 53 | meldingen | desktop 0.2.6 | melding bij een conflict |
+| 54 | contract3 | — | contracttests profielen en ondertitel-vertraging |
+| 55 | webosupdate | webOS 1.0.1 | melding bij een nieuwere tv-app (+ server `/apps/versions`) |
+| 56 | appscluster | server | `/apps` na een failover |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
+
+## Testrondes
+
+Alles in één keer testen hoeft niet. Na het mergen kun je in rondes testen; per ronde één APK (die
+van de laatste branch van de ronde) en het platform met alles tot daar. Rijen met alleen tests of
+documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54) vragen niets: groen in Actions is genoeg.
+
+| Ronde | Rijen | Wat installeren | Waar vooral op letten |
+|---|---|---|---|
+| A. Spelen | 1–2, 5–10, 15–21, 29–31, 39, 43 | APK van `…-foutmeldingen` | de speler: sporen, ondertitels, kwaliteit, spoelen, volgende, fouten |
+| B. Offline | 6, 32, 44, 50 | APK van `…-muziekoffline` | downloaden, wifi, opslag, muziek zonder verbinding |
+| C. Muziek | 14, 22, 27, 40, 47 | APK van `…-muziekzoeken` | wachtrij, slaaptimer, zoeken |
+| D. Bibliotheek en zoeken | 9, 17, 33, 36, 41, 51 | APK van `…-zoekalles` | zoeken, sorteren, posters, TalkBack, live tv |
+| E. Bestanden | 45, 48, 49 | APK van `…-fotos` | delen, beheren, foto's |
+| F. Toestel | 16, 18, 23 | dezelfde APK, ook op de tv | Android TV, back-up, snelkoppelingen |
+| G. Desktop | 8, 24, 34, 42, 53 | desktop 0.2.6 | autostart, tooltip, pauze, conflicten |
+| H. Inloggen via Authentik | 37–38, 52 | eerst #46, `…-sso-server`, `…-sso-cluster` op het platform | Android en desktop, ook met een failover |
+| I. Tv en cluster | 55, 56 | webOS 1.0.1, cluster | update-melding, `/apps` na een failover |
+
+De laatste APK (`…-zoekalles` of later) bevat alles: wie maar één keer wil installeren, neemt die en
+loopt de rondes af.
 
 ## Testen
 
@@ -206,3 +240,46 @@ wissen": vraag met het aantal en de grootte. (3) Annuleren: niets weg. (4) Wisse
 **45. delen.** (1) In Galerij een foto → Delen → "Naar het platform": melding "1 bestand gaat naar
 het platform…", daarna "staat op het platform". (2) Op de website: map "Gedeeld vanaf Android" met
 de foto. (3) Drie foto's tegelijk delen: alle drie komen erbij. (4) Uitgelogd delen: "Log eerst in".
+
+**46. contract2.** Alleen tests: in Actions zijn "Android-app" (ContractTest) en de API-tests
+(`test_app_contract.py`) groen. Niets op het toestel.
+
+**47. muziekzoeken.** (Platform op deze branch.) (1) Muziek → typ een deel van een albumtitel: alleen
+die albums. (2) Typ een artiest: zijn albums. (3) Iets dat niet bestaat: "Niets gevonden". (4) Kruisje:
+alles terug.
+
+**48. bestanden.** (1) Bestanden → map-icoon naast het pad → "Test": de map staat er. (2) Lang drukken
+op de map → Hernoemen → "Test 2". (3) Nog eens "Test 2" als naam bij een andere map: "Er bestaat al
+iets met deze naam". (4) Lang drukken → Naar de prullenbak → bevestigen: weg, en op de website in de
+prullenbak.
+
+**49. fotos.** (1) Bestanden → een map met foto's → tik op een foto: ze opent zwart op het hele
+scherm. (2) Veeg links: de volgende, bovenaan "2/…". (3) Knijp of dubbeltik: inzoomen, met één vinger
+schuiven; dubbeltik terug. (4) Pijltje rechtsboven: de foto staat in Downloads.
+
+**50. muziekoffline.** (1) Muziek → een album → "Offline": "Offline: 0 van …" telt op tot alles er is.
+(2) Vliegtuigmodus → Offline-pagina → onder "Muziek" het album → tik → Afspelen: het speelt. (3) "Van
+het toestel": weg uit de offline-pagina; met verbinding speelt het album weer van het platform.
+
+**51. zoekalles.** (Platform met de branches zoeken en muziekzoeken.) (1) Start → vergrootglas: het
+toetsenbord komt meteen. (2) Typ een deel van een filmtitel: een rij onder de naam van de bibliotheek.
+(3) Typ een artiest: zijn albums onder de muziekbibliotheek; tik opent het album. (4) Onzin: "Niets
+gevonden".
+
+**52. sso-cluster.** (Platform met sso-server en sso-cluster.) (1) Android: Inloggen met Authentik
+werkt zoals in rij sso-app. (2) In het cluster: log in, en zet tijdens het inloggen in de browser de
+actieve node uit (failover); na de terugkeer naar de app lukt het inwisselen toch.
+
+**53. meldingen.** (Desktop 0.2.6.) (1) Verander een gesynchroniseerd tekstbestand hier én op de
+website, voor de volgende ronde. (2) Na de ronde: een melding "Platform: conflict" met de naam. (3) Op
+het platform staat de kopie "(conflict …)".
+
+**54. contract3.** Alleen tests: in Actions zijn "Android-app" (ContractTest) en de API-tests groen.
+
+**55. webosupdate.** (1) Installeer de huidige tv-app (1.0.0) en zet het platform op deze branch
+(appinfo 1.0.1). (2) Open de app op de tv: scherm "Nieuwe versie van de tv-app" met 1.0.1; OK →
+de tv-stand. (3) Opnieuw openen: geen melding meer. (4) Installeer het nieuwe .ipk van /apps: geen
+melding.
+
+**56. appscluster.** (Cluster.) (1) `/apps` → **Nu ophalen** en tijdens het ophalen een failover: op de
+nieuwe node toont `/apps` wat al binnen was. (2) Nog eens **Nu ophalen**: de rest komt erbij.

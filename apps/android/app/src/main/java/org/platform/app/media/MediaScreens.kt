@@ -137,7 +137,7 @@ fun Poster(app: PlatformApp, card: Card, modifier: Modifier = Modifier, onClick:
 }
 
 @Composable
-private fun CardRow(app: PlatformApp, title: String, cards: List<Card>, open: (String) -> Unit) {
+fun CardRow(app: PlatformApp, title: String, cards: List<Card>, open: (String) -> Unit) {
     if (cards.isEmpty()) return
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -159,6 +159,10 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
             item {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.media), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    // Zoeken over alles (0.2.37)
+                    IconButton(onClick = { open("media/search") }) {
+                        Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_all))
+                    }
                     ProfileButton(app) { reloadHome() }
                     TextButton(onClick = { open("live") }) { Text(stringResource(R.string.live)) }
                     TextButton(onClick = { open("media/offline") }) { Text(stringResource(R.string.offline)) }

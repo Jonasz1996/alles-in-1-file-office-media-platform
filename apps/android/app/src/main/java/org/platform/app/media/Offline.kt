@@ -58,6 +58,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import org.platform.app.api.ApiException
 import org.platform.app.api.ProgressIn
+import org.platform.app.music.MusicOffline
 import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -321,6 +322,7 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
             files = Offline.files(context)
         }
     }
+    var albums by remember { mutableStateOf(MusicOffline.albums(context)) }
     var wifi by remember { mutableStateOf(Offline.wifiOnly(context)) }
     var confirmClear by remember { mutableStateOf(false) }
     val busy = running.map { it.name }.toSet()
@@ -370,7 +372,7 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
                 }
             }
         }
-        if (ready.isEmpty() && running.isEmpty()) {
+        if (ready.isEmpty() && running.isEmpty() && albums.isEmpty()) {
             item(key = "empty") { Text(stringResource(R.string.offline_empty), modifier = Modifier.padding(16.dp)) }
         }
         items(running, key = { "r${it.id}" }) { r ->
@@ -392,6 +394,24 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
                     }
                 },
             )
+        }
+        // Muziek offline (0.2.36): de albums, tik om te spelen
+        if (albums.isNotEmpty()) {
+            item(key = "music") {
+                Text(stringResource(R.string.offline_music), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp))
+            }
+            items(albums, key = { "m${it.album.id}" }) { a ->
+                ListItem(
+                    headlineContent = { Text(a.album.title) },
+                    supportingContent = { Text(stringResource(R.string.offline_music_album, a.album.album_artist, a.tracks.size)) },
+                    trailingContent = {
+                        IconButton(onClick = { MusicOffline.delete(context, a.album.id); albums = MusicOffline.albums(context) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.offline_delete))
+                        }
+                    },
+                    modifier = Modifier.clickable { open("music/album/${a.album.id}") },
+                )
+            }
         }
         items(ready, key = { it.name }) { f ->
             val subs = Offline.subtitles(f).mapNotNull { it.second }.distinct()

@@ -3,9 +3,9 @@
 GET /api/v1/apps                → [ClientApp] (welke apps er zijn, en of ze al te downloaden zijn)
 GET /api/v1/apps/webos.ipk      → het .ipk voor de LG webOS-tv, met het adres van dit platform
 GET /api/v1/apps/file/{name}    → een gebouwde app uit data_dir/apps (bijv. platform-android.apk)
-GET /api/v1/apps/versions       → {id: versie} van de gebouwde apps, ZONDER login (de update-check
-                                  van de desktop-app, ook als die niet ingelogd is; versies zijn
-                                  geen geheim)
+GET /api/v1/apps/versions       → {id: versie} van de gebouwde apps en de webOS-app, ZONDER login
+                                  (de update-check van de apps, ook als die niet ingelogd zijn;
+                                  versies zijn geen geheim)
 GET /api/v1/apps/sha256         → {id: sha256} van dezelfde bestanden, ook zonder login: de
                                   update-check van Android en desktop controleert de download
                                   ermee voor hij installeert (een halve of beschadigde download)
@@ -189,14 +189,23 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
 
 @router.get("/versions", response_model=dict[str, str])
 async def app_versions(settings: Settings = Depends(get_settings)):  # noqa: B008
-    """De versie van elke gebouwde app die er is, zonder login: {"windows": "0.2.0", …}."""
+    """De versie van elke gebouwde app die er is, zonder login: {"windows": "0.2.0", …}. Ook
+    "webos" (uit appinfo.json): de tv-app zegt het dan als er een nieuwere .ipk is."""
     built = _built_dir(settings)
     known = client_fetch.versions(built)
-    return {
+    out = {
         app_id: known[name]
         for app_id, _, name in BUILT
         if name in known and (built / name).is_file()
     }
+    folder = _webos_dir(settings)
+    if folder is not None:
+        try:
+            info = json.loads((folder / "appinfo.json").read_text("utf-8"))
+            out["webos"] = str(info["version"])
+        except (OSError, ValueError, KeyError):
+            pass
+    return out
 
 
 # sha256 per bestand, onthouden zolang grootte en mtime gelijk blijven (een APK is ~30 MB)

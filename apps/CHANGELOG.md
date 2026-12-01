@@ -5,6 +5,16 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.37** — Zoeken over alles: het vergrootglas op de start zoekt in alle bibliotheken
+  tegelijk (films, series, video's en muziek), met een rij per bibliotheek.
+- **0.2.36** — Muziek offline: knop "Offline" op een album; de nummers spelen daarna van het
+  toestel, ook zonder verbinding. De albums staan op de offline-pagina (spelen, verwijderen).
+- **0.2.35** — Foto's bekijken: een afbeelding in Bestanden opent in de app; vegen naar de
+  volgende foto van de map, knijpen of dubbeltikken om te zoomen, knop om te downloaden.
+- **0.2.34** — Bestanden beheren: een nieuwe map (knop naast het pad), en lang drukken op een
+  bestand of map om te hernoemen of naar de prullenbak te zetten.
+- **0.2.33** — Muziek: zoekveld boven de albums, zoekt in de titel en de artiest (vraagt de
+  server van deze branch: `?q=` op de albums).
 - **0.2.32** — Delen naar het platform: kies "Naar het platform" bij Delen in een andere app
   (foto, pdf, …); het bestand komt in de map "Gedeeld vanaf Android".
 - **0.2.31** — Offline: hoeveel ruimte de films samen innemen, en "Alles wissen" (met een
@@ -71,6 +81,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.6** — Een melding van het systeem als de synchronisatie een conflict vindt, met de
+  naam van het bestand (beide versies blijven bewaard).
 - **0.2.5** — Synchronisatie pauzeren met een vinkje in het systeemvak (bv. op een trage
   verbinding); weer aan zetten start meteen een ronde.
 - **0.2.4** — Inloggen via Authentik in de standaardbrowser (knop bij het inloggen, als het
@@ -86,4 +98,7 @@ desktop: "Over deze app") en op `/apps`.
 
 ## webOS (LG-tv)
 
-- Geen eigen versies: de tv-app opent de tv-stand van het platform; die is altijd de nieuwste.
+- **1.0.1** — Zegt het één keer als er op het platform een nieuwere tv-app (.ipk) staat. Het
+  instelscherm flitst niet meer even op bij het opstarten.
+- 1.0.0: de tv-app opent de tv-stand van het platform; die is altijd de nieuwste, dus de app zelf
+  hoeft zelden bij.

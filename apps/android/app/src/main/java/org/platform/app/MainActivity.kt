@@ -41,6 +41,7 @@ import org.platform.app.media.MediaHomeScreen
 import org.platform.app.media.OfflinePlayer
 import org.platform.app.media.OfflineScreen
 import org.platform.app.media.PlayerScreen
+import org.platform.app.media.SearchScreen
 import org.platform.app.media.ShowScreen
 import org.platform.app.music.AlbumScreen
 import org.platform.app.music.MusicBar
@@ -48,6 +49,7 @@ import org.platform.app.music.MusicScreen
 import org.platform.app.sync.SyncScreen
 import org.platform.app.ui.FilesScreen
 import org.platform.app.ui.LoginScreen
+import org.platform.app.ui.PhotoScreen
 import org.platform.app.ui.Pip
 import org.platform.app.ui.ServerScreen
 import org.platform.app.ui.UpdateCheck
@@ -189,6 +191,7 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
             composable("media/show/{id}") { e ->
                 ShowScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
             }
+            composable("media/search") { SearchScreen(app, open = { nav.navigate(it) }) }
             composable("media/offline") { OfflineScreen(app, open = { nav.navigate(it) }) }
             composable("offline/{name}") { e ->
                 OfflinePlayer(app, android.net.Uri.decode(e.arguments?.getString("name").orEmpty()))
@@ -211,6 +214,9 @@ private fun Main(app: PlatformApp, start: String?, onLoggedOut: () -> Unit) {
             composable("files") { FilesScreen(app, null, open = { nav.navigate(it) }) }
             composable("files/{id}") { e ->
                 FilesScreen(app, e.arguments?.getString("id"), open = { nav.navigate(it) })
+            }
+            composable("photo/{folder}/{node}") { e ->
+                PhotoScreen(app, e.arguments?.getString("folder").orEmpty(), e.arguments?.getString("node").orEmpty())
             }
             composable("sync") { SyncScreen(app) }
         }

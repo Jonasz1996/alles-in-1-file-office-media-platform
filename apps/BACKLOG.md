@@ -6,12 +6,33 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Vierde ronde (30-11), op volgorde van prioriteit:
+Zesde ronde (30-11), op volgorde van prioriteit:
 
-1. **Tests: contract live tv en item** (tests). `LiveChannels` en `Item` in de contracttests.
-2. **Android: muziek zoeken** (feature). Zoekveld bij de albums (server `?q=` zoals bij media).
-3. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
-4. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
+1. **Android: grote mappen in pagina's** (perf). Bestanden haalt nu een hele map in één keer
+   (`/children` zonder limit); een map met duizenden foto's is traag. In pagina's van 200
+   (`limit`/`after`), de volgende bij het scrollen.
+2. **Android: pdf en tekst bekijken** (feature). Een pdf of .txt in Bestanden opent in de app
+   (PdfRenderer van Android, tekst in een scrollvak) in plaats van te downloaden.
+3. **Android: uploads met voortgang** (UX). Een lijst met wat nog naar het platform gaat (delen,
+   uploaden), met procent en stoppen, zoals de offline-pagina.
+4. **Android: muziek in de auto** (feature). Android Auto bladert in albums (MediaLibraryService
+   met een boom: bibliotheken → albums → nummers).
+5. **Android: widget "Verder kijken"** (feature). Een widget op het beginscherm met de eerste
+   films uit "Verder kijken".
+6. **Security: app-vergrendeling** (security). Optioneel ontgrendelen met vingerafdruk of
+   pincode van het toestel bij het openen (BiometricPrompt), en geen inhoud in "Recente apps".
+7. **Desktop: meer dan één map** (feature). Meerdere mappen van de computer elk met hun eigen
+   map op het platform synchroniseren.
+8. **Desktop: bandbreedte beperken** (perf). Een grens voor uploaden en downloaden in de
+   instellingen, voor trage verbindingen.
+9. **Tests: conflictnamen en tooltip** (tests). Meer Rust-tests voor `conflict_name`, `skip` en de
+   teksten van het systeemvak.
+10. **Docs: handleiding voor gebruikers** (docs). Een korte handleiding per app voor gezinsleden
+    (installeren, inloggen, offline), los van het runbook voor de beheerder.
+11. **ClusterForge: client-apps in /beheer** (ClusterForge). Op de statuspagina: welke apps er
+    zijn, welke versie en wanneer ze opgehaald zijn, per node.
+12. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
+    zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
 
 ## Klaar
 
@@ -60,3 +81,17 @@ Vierde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.30: fouten van de speler in gewone taal (branch `claude/project-thread-krh9f8-foutmeldingen`)
 - Android 0.2.31: offline opslag en alles wissen (branch `claude/project-thread-krh9f8-opslag`)
 - Android 0.2.32: delen naar het platform (branch `claude/project-thread-krh9f8-delen`)
+- Tests: contract live tv en item, `item.json` en `live_channels.json` (branch `claude/project-thread-krh9f8-contract2`)
+- Android 0.2.33: muziek zoeken, server `?q=` op de albums (branch `claude/project-thread-krh9f8-muziekzoeken`)
+- README Android: overzicht van alle functies per onderwerp (branch `claude/project-thread-krh9f8-readme`)
+- Runbook: inloggen via Authentik in de apps (branch `claude/project-thread-krh9f8-runbook-sso`)
+- Android 0.2.34: bestanden beheren, nieuwe map, hernoemen, prullenbak (branch `claude/project-thread-krh9f8-bestanden`)
+- Android 0.2.35: foto's bekijken met vegen en zoomen (branch `claude/project-thread-krh9f8-fotos`)
+- Android 0.2.36: muziek offline per album (branch `claude/project-thread-krh9f8-muziekoffline`)
+- Android 0.2.37: zoeken over alle bibliotheken (branch `claude/project-thread-krh9f8-zoekalles`)
+- SSO: app-code ondertekend, werkt op elke node van het cluster (branch `claude/project-thread-krh9f8-sso-cluster`, op `…-sso-server`)
+- Desktop 0.2.6: melding bij een conflict (branch `claude/project-thread-krh9f8-meldingen`)
+- Tests: contract profielen en ondertitel-vertraging (branch `claude/project-thread-krh9f8-contract3`)
+- webOS 1.0.1: melding bij een nieuwere tv-app, `/apps/versions` geeft ook webos (branch `claude/project-thread-krh9f8-webosupdate`)
+- ClusterForge: `/apps` na een failover, manifest per bestand en atomair (branch `claude/project-thread-krh9f8-appscluster`)
+- Testlijst: tabel volledig en testrondes A–I (branch `claude/project-thread-krh9f8-testlijst2`)

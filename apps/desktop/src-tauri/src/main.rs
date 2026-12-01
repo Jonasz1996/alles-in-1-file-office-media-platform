@@ -26,6 +26,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindow};
+use tauri_plugin_notification::NotificationExt;
 use tokio::sync::{Mutex, Notify};
 
 struct App {
@@ -305,6 +306,15 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
         match result {
             Ok(Some(c)) => {
+                // Een conflict (0.2.6): een melding van het systeem, met de naam
+                if let Some((title, body)) = conflict_note(&c.conflict_paths) {
+                    let _ = handle
+                        .notification()
+                        .builder()
+                        .title(title)
+                        .body(body)
+                        .show();
+                }
                 let now = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .map(|d| d.as_secs())
@@ -323,6 +333,31 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         *app.running.lock().await = false;
         app.now.lock().await.clear();
         let _ = handle.emit("sync", "done");
+    }
+}
+
+/// De melding bij conflicten (titel, tekst), of None zonder conflict. Beide versies blijven:
+/// die van het platform staat hier, die van deze computer als kopie op het platform.
+fn conflict_note(paths: &[String]) -> Option<(String, String)> {
+    match paths {
+        [] => None,
+        [one] => Some((
+            "Platform: conflict".to_owned(),
+            format!(
+                "{one} was hier en op het platform veranderd. Beide versies zijn bewaard: die van deze computer staat als kopie (conflict) op het platform."
+            ),
+        )),
+        many => {
+            let shown: Vec<&str> = many.iter().take(3).map(String::as_str).collect();
+            let more = if many.len() > 3 { ", …" } else { "" };
+            Some((
+                format!("Platform: {} conflicten", many.len()),
+                format!(
+                    "{}{more}: beide versies zijn telkens bewaard (kopie met \"conflict\" op het platform).",
+                    shown.join(", ")
+                ),
+            ))
+        }
     }
 }
 
@@ -404,6 +439,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(shared.clone())
         .invoke_handler(tauri::generate_handler![
             status,
@@ -555,6 +591,7 @@ mod tests {
             down: 0,
             conflicts: 1,
             removed: 0,
+            conflict_paths: vec![],
         };
         assert_eq!(
             tray_text(Tray::Done(&c)),
@@ -565,11 +602,25 @@ mod tests {
             down: 0,
             conflicts: 0,
             removed: 0,
+            conflict_paths: vec![],
         };
         assert!(tray_text(Tray::Done(&none)).contains("niets veranderd"));
         let long = "x".repeat(300) + "\ntweede";
         let t = tray_text(Tray::Failed(&long));
         assert!(t.ends_with(&"x".repeat(100)));
         assert!(!t.contains("tweede"));
+    }
+
+    #[test]
+    fn melding_bij_conflicten() {
+        assert!(conflict_note(&[]).is_none());
+        let (title, body) = conflict_note(&["Docs/plan.odt".to_owned()]).unwrap();
+        assert_eq!(title, "Platform: conflict");
+        assert!(body.starts_with("Docs/plan.odt was hier"));
+        let many: Vec<String> = (1..=5).map(|i| format!("f{i}.txt")).collect();
+        let (title, body) = conflict_note(&many).unwrap();
+        assert_eq!(title, "Platform: 5 conflicten");
+        assert!(body.starts_with("f1.txt, f2.txt, f3.txt, …: beide"));
+        assert!(!body.contains("f4.txt"));
     }
 }

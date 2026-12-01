@@ -44,6 +44,8 @@ class MusicService : MediaSessionService() {
     private val resolved = ConcurrentHashMap<String, Pair<Uri, Long>>()
 
     private fun resolve(app: PlatformApp, node: String): Uri {
+        // Offline (0.2.36): staat het nummer helemaal op het toestel, dan van daar
+        MusicOffline.local(this, node)?.let { return Uri.fromFile(it) }
         val now = SystemClock.elapsedRealtime()
         resolved[node]?.let { (uri, at) -> if (now - at < 20 * 60_000) return uri }
         val out = runBlocking {

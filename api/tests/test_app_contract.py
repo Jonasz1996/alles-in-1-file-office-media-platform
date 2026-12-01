@@ -14,9 +14,12 @@ from pathlib import Path
 
 import pytest
 
-from app.media.types import AlbumDetail, CardPage, MediaHome, PlayOut, ShowDetail
+from app.media.types import AlbumDetail, CardPage, Item, MediaHome, PlayOut, ShowDetail
 from app.routers.auth import Tokens
 from app.routers.files import Listing
+from app.routers.iptv import Channels
+from app.routers.media_profiles import ProfilesOut
+from app.routers.media_suboffset import SubOffsetIn, SubOffsetOut
 
 FIXTURES = Path(__file__).resolve().parents[2] / "apps/android/app/src/test/resources/api"
 # De desktop-app (cargo test, api.rs): inloggen en een map
@@ -28,6 +31,10 @@ MODELS = {
     "show_detail": ShowDetail,
     "play_out": PlayOut,
     "album_detail": AlbumDetail,
+    "item": Item,
+    "live_channels": Channels,
+    "profiles": ProfilesOut,
+    "sub_offset": SubOffsetOut,
 }
 
 
@@ -73,3 +80,10 @@ def test_contract_met_de_desktop_app(name: str):
     raw = json.loads((DESKTOP / f"{name}.json").read_text("utf-8"))
     model = DESKTOP_MODELS[name].model_validate(raw)
     assert _missing(raw, model.model_dump(mode="json")) == []
+
+
+@pytest.mark.skipif(not FIXTURES.is_dir(), reason="de apps staan niet in deze checkout")
+def test_de_app_stuurt_een_geldige_vertraging():
+    """De app (SubOffset in Models.kt) PUT dezelfde velden terug als ze leest."""
+    raw = json.loads((FIXTURES / "sub_offset.json").read_text("utf-8"))
+    assert SubOffsetIn.model_validate(raw).offset_ms == -1250

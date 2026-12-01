@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="search_all">Search movies, shows and music</string>
+    <string name="music_offline">Offline</string>
+    <string name="music_offline_ready">Offline: %1$d of %2$d</string>
+    <string name="music_offline_delete">Remove from device</string>
+    <string name="offline_music">Music</string>
+    <string name="offline_music_album">%1$s · %2$d tracks</string>
+    <string name="photos_none">No photos in this folder.</string>
+    <string name="photos_failed">This photo could not be loaded.</string>
+    <string name="files_new_folder">New folder</string>
+    <string name="files_rename">Rename</string>
+    <string name="files_trash">Move to trash</string>
+    <string name="files_trash_title">Move “%1$s” to the trash?</string>
+    <string name="files_trash_text">You can restore it from the trash on the website.</string>
+    <string name="files_name">Name</string>
+    <string name="files_name_taken">Something with this name already exists in this folder.</string>
+    <string name="files_open">Open</string>
+    <string name="files_download">Download</string>
+    <string name="files_actions">Rename or delete</string>
+    <string name="music_search">Search albums or artists</string>
     <string name="share_label">To the platform</string>
     <string name="share_login_first">Sign in to the Platform app first.</string>
     <plurals name="share_busy">

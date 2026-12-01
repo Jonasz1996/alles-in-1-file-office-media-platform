@@ -31,7 +31,9 @@ async def test_versies_zonder_login_en_in_de_lijst(client, admin, settings):
     )
     r = await client.get("/api/v1/apps/versions")
     assert r.status_code == 200
-    assert r.json() == {"android": "0.2.0", "windows": "0.2.0"}
+    got = r.json()
+    got.pop("webos", None)  # de webOS-app uit de checkout (eigen test hieronder)
+    assert got == {"android": "0.2.0", "windows": "0.2.0"}
     r = await client.get("/api/v1/apps", headers=headers)
     by_id = {a["id"]: a for a in r.json()}
     assert by_id["windows"]["version"] == "0.2.0"
@@ -39,10 +41,31 @@ async def test_versies_zonder_login_en_in_de_lijst(client, admin, settings):
 
 
 @pytest.mark.anyio
-async def test_versies_leeg_zonder_bestanden(client):
+async def test_versies_leeg_zonder_bestanden(client, settings, tmp_path, monkeypatch):
+    from app.routers import client_apps
+
+    monkeypatch.setattr(client_apps, "_webos_dir", lambda _s: None)
     r = await client.get("/api/v1/apps/versions")
     assert r.status_code == 200
     assert r.json() == {}
+
+
+@pytest.mark.anyio
+async def test_versie_van_de_webos_app(client, settings, tmp_path, monkeypatch):
+    """De tv-app vraagt /versions en zegt het als er een nieuwere .ipk is (webOS 1.0.1)."""
+    from app.routers import client_apps
+
+    folder = tmp_path / "webos"
+    folder.mkdir()
+    for name in client_apps.WEBOS_FILES:
+        (folder / name).write_bytes(b"x")
+    (folder / "appinfo.json").write_text(json.dumps({"id": "org.platform.tv", "version": "1.2.3"}))
+    monkeypatch.setattr(client_apps, "_webos_dir", lambda _s: folder)
+    r = await client.get("/api/v1/apps/versions")
+    assert r.json() == {"webos": "1.2.3"}
+    (folder / "appinfo.json").write_text("kapot")
+    r = await client.get("/api/v1/apps/versions")
+    assert r.status_code == 200 and r.json() == {}
 
 
 def test_label_wordt_versie():
@@ -119,3 +142,42 @@ async def test_sha256_zonder_login_en_vernieuwd_na_wijziging(client, settings):
     os.utime(apk, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
     r = await client.get("/api/v1/apps/sha256")
     assert r.json() == {"android": hashlib.sha256(b"PK-tweede-versie").hexdigest()}
+
+
+@pytest.mark.anyio
+async def test_fetch_onthoudt_wat_lukte_als_de_ronde_wegvalt(settings, monkeypatch):
+    """Cluster: valt een ronde halverwege weg, dan staat wat al binnen was in manifest en
+    versions.json (atomair geschreven), en de volgende ronde haalt alleen de rest."""
+    settings.clients_repo = "iemand/repo"
+    assets = [
+        {"name": n, "label": "0.3.0", "size": 2, "updated_at": "2026-12-01T08:00:00Z",
+         "url": f"https://api.github.com/asset/{i}"}
+        for i, n in enumerate(("platform-windows.exe", "platform-android.apk"))
+    ]  # fmt: skip
+    calls: list[str] = []
+    broken = {"on": True}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/tags/clients"):
+            return httpx.Response(200, json={"assets": assets})
+        calls.append(request.url.path)
+        if request.url.path.endswith("/1") and broken["on"]:
+            return httpx.Response(502)
+        return httpx.Response(200, content=b"PK")
+
+    real = httpx.AsyncClient
+
+    def fake_client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(client_fetch.httpx, "AsyncClient", fake_client)
+    with pytest.raises(httpx.HTTPStatusError):
+        await client_fetch.fetch(settings)
+    folder = client_fetch.apps_dir(settings)
+    assert client_fetch.versions(folder) == {"platform-windows.exe": "0.3.0"}
+    assert not list(folder.glob(".*.json.part"))
+    broken["on"] = False
+    calls.clear()
+    assert await client_fetch.fetch(settings) == ["platform-android.apk"]
+    assert calls == ["/asset/1"]

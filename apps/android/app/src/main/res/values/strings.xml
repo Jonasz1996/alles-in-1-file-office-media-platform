@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="search_all">Zoeken in films, series en muziek</string>
+    <string name="music_offline">Offline</string>
+    <string name="music_offline_ready">Offline: %1$d van %2$d</string>
+    <string name="music_offline_delete">Van het toestel</string>
+    <string name="offline_music">Muziek</string>
+    <string name="offline_music_album">%1$s · %2$d nummers</string>
+    <string name="photos_none">Geen foto\'s in deze map.</string>
+    <string name="photos_failed">Deze foto lukte niet.</string>
+    <string name="files_new_folder">Nieuwe map</string>
+    <string name="files_rename">Hernoemen</string>
+    <string name="files_trash">Naar de prullenbak</string>
+    <string name="files_trash_title">„%1$s” naar de prullenbak?</string>
+    <string name="files_trash_text">Je zet het terug via de prullenbak op de website.</string>
+    <string name="files_name">Naam</string>
+    <string name="files_name_taken">Er bestaat al iets met deze naam in deze map.</string>
+    <string name="files_open">Openen</string>
+    <string name="files_download">Downloaden</string>
+    <string name="files_actions">Hernoemen of weggooien</string>
+    <string name="music_search">Album of artiest zoeken</string>
     <string name="app_name">Platform</string>
     <string name="share_label">Naar het platform</string>
     <string name="share_login_first">Log eerst in in de Platform-app.</string>

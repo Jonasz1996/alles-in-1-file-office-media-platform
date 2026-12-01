@@ -280,4 +280,41 @@ class PureTest {
         assertEquals(R.string.play_err_format, playbackError(androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, null))
         assertEquals(R.string.play_err_other, playbackError(1000, null))
     }
+
+    @Test
+    fun geldigeNaam() {
+        assertTrue(org.platform.app.ui.validName("Foto's 2026"))
+        assertTrue(org.platform.app.ui.validName("  rapport.pdf "))
+        assertFalse(org.platform.app.ui.validName("   "))
+        assertFalse(org.platform.app.ui.validName(".."))
+        assertFalse(org.platform.app.ui.validName("a/b"))
+        assertFalse(org.platform.app.ui.validName("a\\b"))
+        assertFalse(org.platform.app.ui.validName("tab\tnaam"))
+        assertFalse(org.platform.app.ui.validName("x".repeat(256)))
+    }
+
+    @Test
+    fun fotoOfNiet() {
+        assertTrue(org.platform.app.ui.isPhoto("image/jpeg"))
+        assertTrue(org.platform.app.ui.isPhoto("image/heic"))
+        assertFalse(org.platform.app.ui.isPhoto("image/svg+xml"))
+        assertFalse(org.platform.app.ui.isPhoto("application/pdf"))
+        assertFalse(org.platform.app.ui.isPhoto(null))
+    }
+
+    @Test
+    fun mapVanEenAlbum() {
+        val id = "0000-aaaa-1111"
+        assertEquals(id, org.platform.app.music.MusicOffline.safeId(id))
+        // Nooit een pad uit een id
+        assertEquals("etcpasswd", org.platform.app.music.MusicOffline.safeId("../etc/passwd"))
+    }
+
+    @Test
+    fun zoekenOverAlles() {
+        val films = org.platform.app.api.Library("f1", "Films", "movies", "r1")
+        val muziek = org.platform.app.api.Library("m1", "Muziek", "music", "r2")
+        assertEquals("/api/v1/media/libraries/f1/items?limit=20&q=de+nacht", org.platform.app.media.searchPath(films, "de nacht"))
+        assertEquals("/api/v1/media/libraries/m1/albums?q=AC%2FDC", org.platform.app.media.searchPath(muziek, "AC/DC"))
+    }
 }

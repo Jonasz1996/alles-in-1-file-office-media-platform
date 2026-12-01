@@ -8,23 +8,38 @@ import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -43,8 +58,18 @@ import org.platform.app.api.Api
 import org.platform.app.api.DownloadLink
 import org.platform.app.api.FileNode
 import org.platform.app.api.Listing
+import org.platform.app.api.NewFolder
+import org.platform.app.api.Rename
+import org.platform.app.sync.Remote
 
-/** De bestanden van het platform: mappen openen, een bestand downloaden, iets uploaden. */
+/** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
+private enum class FileAction { Menu, Rename, Trash }
+
+/**
+ * De bestanden van het platform: mappen openen, een bestand downloaden, iets uploaden, en sinds
+ * 0.2.34 een nieuwe map, hernoemen en naar de prullenbak (lang drukken op een bestand of map).
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
     val context = LocalContext.current
@@ -64,9 +89,57 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                 }
             }
         }
+        val writable = listing.folder.permission != "read"
+        // Lang drukken: eerst de keuze, dan het venster van die keuze
+        var target by remember(folderId) { mutableStateOf<FileNode?>(null) }
+        var action by remember(folderId) { mutableStateOf<FileAction?>(null) }
+        var creating by remember(folderId) { mutableStateOf(false) }
+        fun close() {
+            target = null
+            action = null
+            creating = false
+        }
+        fun act(block: suspend () -> Unit) {
+            scope.launch {
+                try {
+                    block()
+                    close()
+                    reload()
+                } catch (e: Exception) {
+                    Toast.makeText(context, fileError(context, e), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        val node = target
+        when {
+            creating -> NameDialog(R.string.files_new_folder, "", { close() }) { name ->
+                act { app.api.send("POST", "/api/v1/files/${listing.folder.id}/folders", NewFolder.serializer(), NewFolder(name), FileNode.serializer()) }
+            }
+            node != null && action == FileAction.Menu -> AlertDialog(
+                onDismissRequest = { close() },
+                title = { Text(node.name) },
+                text = {
+                    Column {
+                        TextButton(onClick = { action = FileAction.Rename }) { Text(stringResource(R.string.files_rename)) }
+                        TextButton(onClick = { action = FileAction.Trash }) { Text(stringResource(R.string.files_trash)) }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) } },
+            )
+            node != null && action == FileAction.Rename -> NameDialog(R.string.files_rename, node.name, { close() }) { name ->
+                act { app.api.send("PATCH", "/api/v1/files/${node.id}", Rename.serializer(), Rename(name), FileNode.serializer()) }
+            }
+            node != null && action == FileAction.Trash -> AlertDialog(
+                onDismissRequest = { close() },
+                title = { Text(stringResource(R.string.files_trash_title, node.name)) },
+                text = { Text(stringResource(R.string.files_trash_text)) },
+                confirmButton = { TextButton(onClick = { act { Remote.trash(app, node.id) } }) { Text(stringResource(R.string.files_trash)) } },
+                dismissButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
         Scaffold(
             floatingActionButton = {
-                if (listing.folder.permission != "read") {
+                if (writable) {
                     ExtendedFloatingActionButton(
                         onClick = { pick.launch(arrayOf("*/*")) },
                         icon = { Icon(Icons.Filled.Upload, contentDescription = null) },
@@ -77,11 +150,22 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         ) { padding ->
             LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 item {
-                    Text(
-                        listing.path.joinToString(" / ") { it.name }.ifEmpty { listing.folder.name },
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            listing.path.joinToString(" / ") { it.name }.ifEmpty { listing.folder.name },
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).padding(vertical = 16.dp),
+                        )
+                        if (writable) {
+                            IconButton(onClick = { creating = true }) {
+                                Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.files_new_folder))
+                            }
+                        }
+                    }
                 }
                 if (listing.children.isEmpty()) {
                     item { Text(stringResource(R.string.empty_folder), modifier = Modifier.padding(16.dp)) }
@@ -96,8 +180,19 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                         },
                         headlineContent = { Text(n.name) },
                         supportingContent = { if (n.kind != "dir") Text(size(n.size)) },
-                        modifier = Modifier.clickable {
-                            if (n.kind == "dir") open("files/${n.id}") else scope.launch { download(app, context, n) }
+                        modifier = Modifier.combinedClickable(
+                            onClickLabel = stringResource(if (n.kind == "dir" || isPhoto(n.mime)) R.string.files_open else R.string.files_download),
+                            onLongClickLabel = if (n.permission != "read") stringResource(R.string.files_actions) else null,
+                            onLongClick = if (n.permission != "read") ({
+                                target = n
+                                action = FileAction.Menu
+                            }) else null,
+                        ) {
+                            when {
+                                n.kind == "dir" -> open("files/${n.id}")
+                                isPhoto(n.mime) -> open("photo/${listing.folder.id}/${n.id}")
+                                else -> scope.launch { download(app, context, n) }
+                            }
                         },
                     )
                 }
@@ -105,6 +200,38 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         }
     }
 }
+
+/** Een venster met één naam (nieuwe map, hernoemen). */
+@Composable
+private fun NameDialog(title: Int, start: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var name by remember { mutableStateOf(start) }
+    val valid = validName(name)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(255) },
+                singleLine = true,
+                label = { Text(stringResource(R.string.files_name)) },
+                isError = name.isNotEmpty() && !valid,
+            )
+        },
+        confirmButton = { TextButton(enabled = valid && name.trim() != start, onClick = { onDone(name.trim()) }) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Een naam die het platform aanneemt: niet leeg, geen / of \\, niet . of .. (zie clean_name). */
+fun validName(name: String): Boolean {
+    val t = name.trim()
+    return t.isNotEmpty() && t.length <= 255 && t != "." && t != ".." && '/' !in t && '\\' !in t && t.none { it.code < 32 || it.code == 127 }
+}
+
+private fun fileError(context: Context, e: Exception): String =
+    if (e is org.platform.app.api.ApiException && e.code == "name_taken") context.getString(R.string.files_name_taken)
+    else e.message ?: e.toString()
 
 fun size(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())

@@ -50,6 +50,14 @@ def _manifest(folder: Path, name: str = "manifest.json") -> dict[str, str]:
         return {}
 
 
+def _write_json(path: Path, data: dict) -> None:
+    """Eerst een tijdelijk bestand, dan vervangen: in het cluster staat de map op de gedeelde
+    mount, en een failover midden in het schrijven mag geen half bestand achterlaten."""
+    tmp = path.with_name(f".{path.name}.part")
+    tmp.write_text(json.dumps(data), "utf-8")
+    os.replace(tmp, path)
+
+
 def versions(folder: Path) -> dict[str, str]:
     """De versie per bestand (uit het label van de asset), voor zover bekend."""
     return {k: v for k, v in _manifest(folder, "versions.json").items() if isinstance(v, str)}
@@ -113,8 +121,12 @@ async def fetch(settings: Settings) -> list[str]:
             os.replace(tmp, target)
             seen[name] = stamp
             got.append(name)
-    (folder / "manifest.json").write_text(json.dumps(seen), "utf-8")
-    (folder / "versions.json").write_text(json.dumps(known), "utf-8")
+            # Na elk bestand bewaren: valt de ronde daarna weg (failover, netwerk), dan hoeft
+            # de volgende ronde (op deze of een andere node) dit bestand niet opnieuw te halen
+            _write_json(folder / "manifest.json", seen)
+            _write_json(folder / "versions.json", known)
+    _write_json(folder / "manifest.json", seen)
+    _write_json(folder / "versions.json", known)
     if got:
         log.info("client-apps opgehaald: %s", ", ".join(got))
     return got
