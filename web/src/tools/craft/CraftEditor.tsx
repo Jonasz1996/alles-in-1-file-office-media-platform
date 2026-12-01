@@ -8,11 +8,13 @@ import { type ComponentType, type JSX, useEffect, useRef, useState } from "react
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, type MessageKey, t } from "../../i18n";
 import { useLocation } from "../../router";
+import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toast";
 import { MAX_OPEN_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
 import { CraftTarget, parseCraft } from "./bridge";
 import { useHostless } from "./Hostless";
+import { injectFile } from "./hostless";
 
 interface EditorApp {
   /** De plugin-id, ook de tool-id (/tools/<id>) */
@@ -53,7 +55,30 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
   const [dirty, setDirty] = useState(false);
   const [file, setFile] = useState<FileNode | null>(null);
   const name = t(`tools.items.${app.id}.name` as MessageKey);
-  const hostless = useHostless(frame, !app.bridge);
+  // Ook met de bridge: exports (downloads) en de eigen Openen-knop van de editor gaan zo via Bestanden
+  const hostless = useHostless(frame, true);
+
+  // De knop Openen boven de editor: van je pc of uit Bestanden (zoals bij de PDF-tools)
+  async function openFile() {
+    const picked = await hostless.choose();
+    const win = frame.current?.contentWindow as (Window & typeof globalThis) | null | undefined;
+    if (!picked || !win) return;
+    try {
+      if (app.bridge) {
+        if (picked.file.size > MAX_OPEN_BYTES) throw new Error(t("tools.craft.tooBig"));
+        const node = picked.node;
+        const folder = node?.parent_id ?? (await api.root()).folder.id;
+        target.current = new CraftTarget(folder, node ? { id: node.id, name: node.name, etag: node.etag } : null);
+        setFile(node);
+        const bytes = await picked.file.arrayBuffer();
+        win.postMessage({ type: `${app.prefix}:open`, name: picked.file.name, bytes }, location.origin, [bytes]);
+      } else {
+        injectFile(win, picked.file);
+      }
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    }
+  }
 
   // Staat de plugin aan en is hij geïnstalleerd?
   useEffect(() => {
@@ -142,6 +167,12 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
         {dirty && ` · ${t("tools.video.dirty")}`}
       </EditorHint>
       {problem && <p role="alert">{problem}</p>}
+      <div className="tools-editor-bar">
+        <Button icon="folder" onClick={() => void openFile()}>
+          {t("tools.craft.open")}
+        </Button>
+        <span className="muted small">{t("tools.craft.saveWhere")}</span>
+      </div>
       <iframe
         ref={frame}
         className="tools-video-frame"

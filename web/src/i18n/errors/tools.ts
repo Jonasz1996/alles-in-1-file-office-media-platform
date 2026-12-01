@@ -17,7 +17,8 @@ export default {
   translate_off: { en: "Translation has not been set up yet" },
   translate_unreachable: { en: "The translation server cannot be reached" },
   translate_failed: { en: "Translation failed" },
-  translate_format: { en: "Only text (.txt, .md) and subtitles (.srt, .vtt)" },
+  translate_format: { en: "Only text (.txt, .md), subtitles (.srt, .vtt), documents (.docx, .odt) and PDFs from Files" },
+  translate_no_text: { en: "No text has been found in this PDF (yet); a scan is read first" },
   // Omzetten (api/app/routers/convert_tools.py)
   convert_unreadable: { en: "This image could not be read" },
   convert_too_big: { en: "This image has too many pixels" },

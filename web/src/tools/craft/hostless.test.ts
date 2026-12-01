@@ -147,3 +147,15 @@ describe("de editors zonder bridge", () => {
     expect(acceptOf(undefined)).toBe("");
   });
 });
+
+describe("een gekozen bestand in de editor zetten", () => {
+  it("accept-lijsten", async () => {
+    const { fits } = await import("./hostless");
+    const png = { name: "Foto.PNG", type: "image/png" };
+    expect(fits("", png)).toBe(true);
+    expect(fits(".png,.jpg", png)).toBe(true);
+    expect(fits("image/*", png)).toBe(true);
+    expect(fits("audio/*,.wav", png)).toBe(false);
+    expect(fits("image/png", png)).toBe(true);
+  });
+});

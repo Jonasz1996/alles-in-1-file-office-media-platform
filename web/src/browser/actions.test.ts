@@ -237,7 +237,8 @@ describe("de haken van office (fase 4)", () => {
     expect(availability(action("pdf"), [fileNode({ id: "x", name: "notities.txt" })], env).visible).toBe(false);
     expect(availability(action("pdf"), [doc, fileNode({ id: "b", name: "b.docx" })], env).visible).toBe(false);
     const ids = actionMenuItems([doc], env, () => {}).map((i) => i.id);
-    expect(ids.indexOf("pdf")).toBe(ids.indexOf("trash") - 1);
+    // Daarna nog Vertalen (een docx), dan de prullenbak
+    expect(ids.slice(ids.indexOf("pdf"), ids.indexOf("trash"))).toEqual(["pdf", "translate"]);
   });
 
   it("een andere status: wie het register toont, hoort het", () => {

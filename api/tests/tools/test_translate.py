@@ -111,3 +111,108 @@ async def test_routes(client, admin, monkeypatch):
     )
     assert r.status_code == 201, r.text
     assert r.json()["name"] == "notities.en.txt"
+
+
+def _zip(parts: dict[str, bytes]) -> bytes:
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in parts.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+DOCX_XML = (
+    b'<?xml version="1.0"?><w:document xmlns:w="w"><w:body>'
+    b'<w:p><w:pPr><w:pStyle w:val="Kop1"/></w:pPr><w:r><w:t>Hallo </w:t></w:r>'
+    b"<w:r><w:rPr><w:b/></w:rPr><w:t>wereld &amp; zo</w:t></w:r></w:p>"
+    b"<w:p><w:r><w:t></w:t></w:r></w:p>"
+    b"<w:p><w:r><w:t>Tot ziens</w:t></w:r></w:p>"
+    b"</w:body></w:document>"
+)
+ODT_XML = (
+    b'<?xml version="1.0"?><office:document-content xmlns:office="o" xmlns:text="t">'
+    b'<office:body><office:text><text:h text:outline-level="1">Titel</text:h>'
+    b'<text:p text:style-name="P1">Een<text:s/><text:span>zin</text:span></text:p>'
+    b"</office:text></office:body></office:document-content>"
+)
+
+
+def test_docx_en_odt_per_alinea():
+    import io
+    import zipfile
+
+    from app.translate import files
+
+    data = _zip({"[Content_Types].xml": b"<x/>", "word/document.xml": DOCX_XML})
+    doc = files.Document("docx", data)
+    assert doc.parts() == ["Hallo wereld & zo", "Tot ziens"]
+    out = doc.rebuild(["Hello world & so", "Goodbye"])
+    xml = zipfile.ZipFile(io.BytesIO(out)).read("word/document.xml")
+    # De stijl van de alinea blijft, de tekst komt in het eerste stuk
+    assert b'<w:pStyle w:val="Kop1"/>' in xml
+    assert b'<w:t xml:space="preserve">Hello world &amp; so</w:t>' in xml
+    assert b"Goodbye" in xml and b"Tot ziens" not in xml
+    assert zipfile.ZipFile(io.BytesIO(out)).read("[Content_Types].xml") == b"<x/>"
+
+    data = _zip({"mimetype": b"application/vnd.oasis.opendocument.text", "content.xml": ODT_XML})
+    doc = files.Document("odt", data)
+    assert doc.parts() == ["Titel", "Een zin"]
+    xml = zipfile.ZipFile(io.BytesIO(doc.rebuild(["Title", "A sentence"]))).read("content.xml")
+    assert b'<text:h text:outline-level="1">Title</text:h>' in xml
+    assert b'<text:p text:style-name="P1">A sentence</text:p>' in xml
+
+    import pytest as _pytest
+
+    with _pytest.raises(files.DocError):
+        files.Document("docx", b"geen zip")
+
+
+async def test_docx_vertalen_en_pdf_uit_de_index(client, admin, monkeypatch, settings):
+    from app.translate import engine as eng
+
+    jonas, _ = admin
+
+    class Motor:
+        async def translate(self, parts, source, target):
+            return [f"[{target}]{p}" for p in parts], "nl"
+
+    monkeypatch.setattr(eng, "pick", lambda settings, conf: Motor())
+    docx = _zip({"word/document.xml": DOCX_XML})
+    r = await client.post(
+        "/api/v1/tools/translate/file",
+        files={"file": ("brief.docx", docx, "application/octet-stream")},
+        data={"target": "en"},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert "brief.en.docx" in r.headers["content-disposition"]
+    assert r.headers["content-type"].startswith("application/vnd.openxml")
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.db import get_engine
+    from app.models import BlobText, Node
+    from tests.test_files import put, root
+
+    home = (await root(client, jonas))["folder"]["id"]
+    pdf = (await put(client, jonas, home, "rapport.pdf", b"%PDF-1.4 nep")).json()
+    r = await client.post(
+        "/api/v1/tools/translate/file", data={"id": pdf["id"], "target": "en"}, headers=jonas
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "translate_no_text"
+    async with async_sessionmaker(get_engine(settings))() as db:
+        import uuid
+
+        node = await db.get(Node, uuid.UUID(pdf["id"]))
+        db.add(BlobText(blob_sha=node.blob_id, body="Eerste alinea\n\nTweede"))
+        await db.commit()
+    r = await client.post(
+        "/api/v1/tools/translate/file",
+        data={"id": pdf["id"], "target": "en", "save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "rapport.en.txt"

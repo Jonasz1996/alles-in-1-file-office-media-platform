@@ -1,4 +1,5 @@
-// Openen uit en opslaan naar Bestanden voor de editors zonder bridge (hostless.ts): de vragen
+// Openen uit en opslaan naar Bestanden voor de editors (hostless.ts; ook naast de bridge, voor
+// exports en de eigen Openen-knop van de editor): de vragen
 // "van je pc of uit Bestanden?" en "naar Bestanden of naar je pc?".
 import { type JSX, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
@@ -38,7 +39,25 @@ async function folderOf(id: string | null): Promise<Folder> {
 }
 
 /** Geeft de dialogen en de functie die het iframe na elke load aan de haak slaat. */
-export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: boolean): { attach: () => void; dialogs: JSX.Element } {
+export interface Hostless {
+  attach: () => void;
+  dialogs: JSX.Element;
+  /** De knop Openen boven de editor: dezelfde vraag (pc of Bestanden); node als het uit Bestanden kwam */
+  choose: () => Promise<{ file: File; node: FileNode | null } | null>;
+}
+
+/** De gewone bestandskiezer van de pc, vanuit de pagina zelf. */
+function fromPc(): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: boolean): Hostless {
   const [asking, setAsking] = useState<((r: Picked) => void) | null>(null);
   const [browsing, setBrowsing] = useState(false);
   const [saving, setSaving] = useState<{ name: string; blob: Blob } | null>(null);
@@ -49,6 +68,7 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
   const [doc, setDoc] = useState<{ doc: Doc; folder: string } | null>(null);
   const resolver = useRef<((r: Picked) => void) | null>(null);
   const undo = useRef<(() => void) | null>(null);
+  const pickedNode = useRef<FileNode | null>(null);
 
   const attach = useCallback(() => {
     undo.current?.();
@@ -71,6 +91,21 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
   }, [frame, on]);
 
   useEffect(() => () => undo.current?.(), []);
+
+  const choose = useCallback(async () => {
+    pickedNode.current = null;
+    const r = await new Promise<Picked>((resolve) => {
+      resolver.current?.(null);
+      resolver.current = resolve;
+      setAsking(() => resolve);
+    });
+    if (r === "pc") {
+      const file = await fromPc();
+      return file ? { file, node: null } : null;
+    }
+    if (!r?.length) return null;
+    return { file: r[0], node: pickedNode.current };
+  }, []);
 
   // De map voor opslaan: die van het laatste bestand, anders je hoofdmap
   useEffect(() => {
@@ -101,6 +136,7 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
       const res = await api.rawRequest(`/api/v1/files/${encodeURIComponent(node.id)}/content`);
       if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => ({})));
       const blob = await res.blob();
+      pickedNode.current = node;
       answer([new File([blob], node.name, { type: node.mime ?? blob.type })]);
       if (node.parent_id) {
         setDoc({ doc: { id: node.id, name: node.name, etag: node.etag }, folder: node.parent_id });
@@ -212,5 +248,5 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
       )}
     </>
   );
-  return { attach, dialogs };
+  return { attach, dialogs, choose };
 }
