@@ -142,11 +142,13 @@ async def library_items(
     sort: Literal["title", "added", "year"] = "title",
     cursor: Annotated[str | None, Query(max_length=500)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = ITEMS_PAGE,
+    q: Annotated[str | None, Query(max_length=100)] = None,
 ):
     runtime.require(request)
     found = await media_library.get_seen(session, user, library_id)
     reader = media_items.Reader(session, settings, user)
-    return await media_items.page(reader, found.library, type, sort, cursor, limit)
+    text = (q or "").strip() or None
+    return await media_items.page(reader, found.library, type, sort, cursor, limit, text)
 
 
 @router.get("/items/{node_id}", response_model=Item)
