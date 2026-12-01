@@ -74,7 +74,6 @@ fun target(card: Card): String? = when {
     else -> null
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 /** Wat TalkBack over een poster zegt naast de titel: (gezien, procent gekeken), of null. */
 fun posterState(card: Card): Pair<Boolean, Int>? {
     if (card.watched) return true to 100
@@ -83,6 +82,7 @@ fun posterState(card: Card): Pair<Boolean, Int>? {
     return false to (p.position_ms * 100 / p.duration_ms).toInt().coerceIn(1, 99)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Poster(app: PlatformApp, card: Card, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val context = LocalContext.current
