@@ -385,22 +385,6 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
         return true
     }
 
-    /** Een (nieuwe) sessie op de telefoon, vanaf `startMs`. */
-    suspend fun startLocal(startMs: Long?, replace: String?) {
-        val out = app.api.send(
-            "POST", "/api/v1/media/$node/play", PlayIn.serializer(),
-            PlayIn(
-                audio = audio,
-                subtitle = burned,
-                start_ms = startMs ?: 0,
-                replace = replace,
-                quality = quality ?: defaultQuality(metered(context), mobileLimit),
-            ),
-            PlayOut.serializer(),
-        )!!
-        load(out, startMs ?: out.start_ms)
-    }
-
     /**
      * De sessie `out` in de speler zetten op `at`. Losse ondertitels als WebVTT (subs/{id}.vtt), alleen
      * wat klaar is (pending geeft 202). Een ondertitel met een vertraging (0.2.27) haalt de app zelf,
@@ -435,6 +419,22 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
         player.setMediaItem(item, at)
         player.prepare()
         player.playWhenReady = true
+    }
+
+    /** Een (nieuwe) sessie op de telefoon, vanaf `startMs`. */
+    suspend fun startLocal(startMs: Long?, replace: String?) {
+        val out = app.api.send(
+            "POST", "/api/v1/media/$node/play", PlayIn.serializer(),
+            PlayIn(
+                audio = audio,
+                subtitle = burned,
+                start_ms = startMs ?: 0,
+                replace = replace,
+                quality = quality ?: defaultQuality(metered(context), mobileLimit),
+            ),
+            PlayOut.serializer(),
+        )!!
+        load(out, startMs ?: out.start_ms)
     }
 
     /** Naar de Chromecast: een sessie met het profiel voor de cast, op dezelfde plek. */
