@@ -44,7 +44,7 @@ from app.arr import settings as arr_settings
 from app.arr.release import parse_release
 from app.config import Settings
 from app.db import get_engine
-from app.models import MediaLibrary, TorrentDownload, TorrentRequest
+from app.models import MediaLibrary, Node, TorrentDownload, TorrentRequest
 
 log = logging.getLogger("platform.arr.torrents")
 
@@ -251,16 +251,19 @@ async def start(
     q: qbit.QBit,
     conf: arr_settings.QBitConf,
     hit: Hit,
-    library: MediaLibrary,
+    library: MediaLibrary | None,
     user_id: uuid.UUID,
     request: TorrentRequest | None,
+    folder: Node | None = None,
 ) -> TorrentDownload:
+    """library of folder: waar het komt (een bibliotheek, of een gewone map in Bestanden)."""
     row = TorrentDownload(
         id=uuid.uuid4(),
         release=hit.title[:500],
         indexer=hit.indexer[:200],
         size=hit.size,
-        library_id=library.id,
+        library_id=library.id if library is not None else None,
+        folder_id=folder.id if folder is not None else None,
         request_id=request.id if request is not None else None,
         started_by=user_id,
         state="downloading",
@@ -277,8 +280,13 @@ async def start(
     await session.commit()
     if request is not None:
         tell_request(request)
-    log.info("torrents: %s gekozen voor %s", row.release, library.name)
+    where = library.name if library is not None else folder.name if folder is not None else "?"
+    log.info("torrents: %s gekozen voor %s", row.release, where)
     return row
+
+
+def _gone(row: TorrentDownload) -> str:
+    return "de map is weg" if row.folder_id is not None else "de bibliotheek is weg"
 
 
 def tell_request(row: TorrentRequest) -> None:
@@ -345,25 +353,47 @@ async def _fail(session: AsyncSession, row: TorrentDownload, reason: str) -> Non
     log.info("torrents: %s mislukt: %s", row.release, reason)
 
 
-async def _import(session: AsyncSession, row: TorrentDownload) -> None:
+async def _folder(session: AsyncSession, row: TorrentDownload) -> Node | None:
+    """De gewone map van deze download, als hij er nog is (niet in de prullenbak)."""
+    if row.folder_id is None:
+        return None
+    node = await session.get(Node, row.folder_id)
+    return node if node is not None and node.kind == "dir" and node.deleted_at is None else None
+
+
+async def _start_import(session: AsyncSession, row: TorrentDownload) -> str | None:
+    """De import naar de bibliotheek of de map; de naam ervan, of None als die weg is."""
+    if row.folder_id is not None:
+        folder = await _folder(session, row)
+        if folder is None:
+            return None
+        await engine.start_import_folder(row.staged or "", folder.id, folder.owner_id)
+        return folder.name
     library = await session.get(MediaLibrary, row.library_id) if row.library_id else None
     if library is None:
-        await _fail(session, row, "de bibliotheek is weg")
-        return
+        return None
+    await engine.start_import(row.staged or "", library)
+    return library.name
+
+
+async def _import(session: AsyncSession, row: TorrentDownload) -> None:
     try:
-        await engine.start_import(row.staged or "", library)
+        where = await _start_import(session, row)
     except HTTPException as exc:
         detail = exc.detail if isinstance(exc.detail, dict) else {}
         if detail.get("code") == "media_import_busy":
             return  # er loopt al een import: volgende ronde
         await _fail(session, row, f"import: {detail.get('code', exc.status_code)}")
         return
+    if where is None:
+        await _fail(session, row, _gone(row))
+        return
     row.state = "imported"
     row.progress = 1.0
     row.reason = None
     row.updated_at = row.done_at = _now()
     await session.commit()
-    log.info("torrents: %s geïmporteerd in %s", row.release, library.name)
+    log.info("torrents: %s geïmporteerd in %s", row.release, where)
     if row.request_id is not None:
         request = await session.get(TorrentRequest, row.request_id)
         if request is not None:
@@ -429,13 +459,17 @@ async def _follow_one(
         await session.commit()
         return
     library = await session.get(MediaLibrary, row.library_id) if row.library_id else None
+    folder = await _folder(session, row)
+    there = folder is not None if row.folder_id is not None else library is not None
     source = engine.local_path(settings, conf, torrent.content_path)
     try:
-        staged = (
-            await asyncio.to_thread(stage, settings, row, library, source)
-            if source is not None and library is not None and source.exists()
-            else None
-        )
+        if source is None or not there or not source.exists():
+            staged = None
+        elif library is not None and row.folder_id is None:
+            staged = await asyncio.to_thread(stage, settings, row, library, source)
+        else:
+            # Een gewone map: alle bestanden met de mappen van de torrent
+            staged = await asyncio.to_thread(stage_tree, settings, row, source)
     except OSError as exc:
         # Bv. de schijf vol: de download blijft staan en de volgende ronde probeert het opnieuw
         row.reason = f"klaarzetten mislukt: {exc.strerror or exc}"[:200]
@@ -447,7 +481,7 @@ async def _follow_one(
     if source is not None:
         await asyncio.to_thread(engine._remove_download, settings, source)
     if staged is None:
-        reason = "de bibliotheek is weg" if library is None else "niets bruikbaars in de download"
+        reason = _gone(row) if not there else "niets bruikbaars in de download"
         await _fail(session, row, reason)
         return
     row.state = "importing"
@@ -475,11 +509,9 @@ async def leftovers(session: AsyncSession, settings: Settings) -> None:
         folder = engine.staging_dir(settings) / str(row.id)
         if not folder.is_dir() or not await asyncio.to_thread(engine._files, folder):
             continue
-        library = await session.get(MediaLibrary, row.library_id) if row.library_id else None
-        if library is None:
-            continue
         try:
-            await engine.start_import(row.staged, library)
+            if await _start_import(session, row) is None:
+                continue
         except HTTPException:
             return  # er loopt een import: volgende ronde
         row.updated_at = now

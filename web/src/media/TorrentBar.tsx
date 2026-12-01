@@ -22,6 +22,7 @@ interface Active {
   state: string;
   progress: number;
   speed: number | null;
+  target_id: string | null;
 }
 
 export default function TorrentBar(): JSX.Element | null {
@@ -77,9 +78,15 @@ function Bar(): JSX.Element | null {
               const p = Math.round(d.progress * 100);
               return (
                 <li key={d.id}>
-                  <span className="torrent-bar-name" title={d.release}>
-                    {d.release}
-                  </span>
+                  {d.target_id ? (
+                    <Link to={`/map/${d.target_id}`} className="torrent-bar-name" title={t("media.torrents.toFolder")}>
+                      {d.release}
+                    </Link>
+                  ) : (
+                    <span className="torrent-bar-name" title={d.release}>
+                      {d.release}
+                    </span>
+                  )}
                   <span className="muted">
                     {d.state === "importing" ? t("media.torrents.state.importing") : `${p}%`}
                     {d.state === "downloading" && d.speed ? ` · ${fmt.bytes(d.speed)}/s` : ""}
