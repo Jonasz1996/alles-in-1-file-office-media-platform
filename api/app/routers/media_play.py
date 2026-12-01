@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -44,6 +44,7 @@ from app.media import (
     client,
     decide,
     keyframes,
+    playlog,
     runtime,
     sessions,
     streams,
@@ -496,11 +497,18 @@ async def start(
     # Een wissel (replace): de plaats van de oude sessie telt niet mee, want die gaat in
     # dezelfde beurt dicht (na-controle golf 2). Alles hierin is synchroon.
     replaced = sessions.replaced_grant(body.replace, viewer.user.id, viewer.link_id)
+    audio = decide.pick_audio(probe, choice.audio) or decide.default_audio(probe)
     with admission.replacing(replaced):
         budget = admission.view(viewer.user.id, viewer.link_id)
-        plan = decide_or_worker(state, probe, profile, choice, policy, budget)
-        need_worker(state, plan)
-        need_tonemap(state, plan)
+        try:
+            plan = decide_or_worker(state, probe, profile, choice, policy, budget)
+            need_worker(state, plan)
+            need_tonemap(state, plan)
+        except HTTPException as exc:
+            code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
+            playlog.write(node.id, profile, probe, audio, error=code or str(exc.status_code))
+            raise
+        playlog.write(node.id, profile, probe, audio, plan=plan)
         try:
             grant = admission.reserve(plan, viewer.user.id, viewer.link_id)
         except media_errors.MediaBusy as exc:
@@ -522,7 +530,6 @@ async def start(
     except BaseException:
         admission.release(grant)
         raise
-    audio = decide.pick_audio(probe, choice.audio) or decide.default_audio(probe)
     mime = decide.mime(probe, plan, audio)
     duration = probe.duration_ms or 0
     s.mime = file_mime(mime)
@@ -590,12 +597,33 @@ async def start(
             options=quality_options(probe, policy.max_height, policy.transcode),
         ),
         gapless=gapless(probe) if probe.video() is None else None,
+        source=playlog.source_info(probe, audio),
         started_at=s.created_at,
         expires_at=s.created_at + timedelta(seconds=sessions.MAX_AGE),
     )
 
 
 # --- de routes ------------------------------------------------------------------------------------
+
+
+@router.post("/{node_id}/play-report", status_code=204)
+async def play_report(
+    node_id: uuid.UUID,
+    body: playlog.PlayReport,
+    user: CurrentUser,
+    request: Request,
+    session: Session,
+):
+    """De speler meldt een mislukte start of een terugval (backlog 4): één regel in de log, met
+    alleen vaste woorden en getallen. 204; 429 rate_limited boven 10 per minuut; 404 zonder
+    leesrecht. De client-naam komt uit de User-Agent (begrensd, met repr in de log)."""
+    runtime.require(request)
+    await readable_file(session, user, node_id)
+    await session.close()
+    if not playlog.allow_report(user.id):
+        raise errors.fail(429, "rate_limited", "Te veel meldingen", headers={"Retry-After": "60"})
+    playlog.write_report(node_id, request.headers.get("user-agent", "")[:64], body)
+    return Response(status_code=204)
 
 
 @router.get("/{node_id}/codecs", response_model=CodecsOut)
