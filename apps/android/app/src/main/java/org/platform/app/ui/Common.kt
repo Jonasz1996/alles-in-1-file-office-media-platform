@@ -22,11 +22,45 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.platform.app.R
 import org.platform.app.api.ApiException
+import androidx.annotation.OptIn
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import java.io.IOException
+
+/** De HTTP-status achter een fout van de speler (410: sessie verlopen), of null. */
+@OptIn(UnstableApi::class)
+fun httpStatus(e: Throwable): Int? {
+    var c: Throwable? = e
+    while (c != null) {
+        if (c is HttpDataSource.InvalidResponseCodeException) return c.responseCode
+        c = c.cause
+    }
+    return null
+}
+
+/**
+ * Een fout van de speler in gewone taal (0.2.30), in plaats van een technische code: wat er mis
+ * is en wat je kunt doen. De code staat er tussen haakjes achter, voor wie het meldt.
+ */
+fun playbackError(code: Int, http: Int?): Int = when {
+    http == 410 || http == 404 -> R.string.play_err_session
+    http == 401 || http == 403 -> R.string.play_err_access
+    http != null && http >= 500 -> R.string.play_err_server
+    code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+        code == PlaybackException.ERROR_CODE_TIMEOUT -> R.string.error_network
+    code in 3001..3999 || code == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+        code == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
+        code == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> R.string.play_err_format
+    code in 4001..4999 -> R.string.play_err_decoder
+    else -> R.string.play_err_other
+}
 
 /** Een fout als tekst voor de gebruiker. */
 @Composable
 fun errorText(e: Throwable): String = when {
+    e is PlaybackException -> stringResource(playbackError(e.errorCode, httpStatus(e))) + " (${e.errorCodeName})"
     e is ApiException && e.code == "media_off" -> stringResource(R.string.media_off)
     e is ApiException && e.status > 0 -> e.message ?: "HTTP ${e.status}"
     e is IOException -> stringResource(R.string.error_network)

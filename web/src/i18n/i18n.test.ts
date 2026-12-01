@@ -71,6 +71,8 @@ const AREAS: Area[] = [
   "recent",
   // Opmerkingen
   "comments",
+  // Tools (IT-Tools-achtig)
+  "tools",
 ];
 
 /** Elke tekst met zijn pad; een meervoud ({one, other}) is één blad met al zijn vormen. */

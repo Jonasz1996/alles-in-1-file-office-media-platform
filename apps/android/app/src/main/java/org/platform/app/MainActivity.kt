@@ -1,14 +1,17 @@
 package org.platform.app
 
+import android.content.res.Configuration
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,17 +42,74 @@ import org.platform.app.media.MediaHomeScreen
 import org.platform.app.media.OfflinePlayer
 import org.platform.app.media.OfflineScreen
 import org.platform.app.media.PlayerScreen
+import org.platform.app.media.SearchScreen
 import org.platform.app.media.ShowScreen
+import org.platform.app.music.AlbumScreen
+import org.platform.app.music.MusicBar
+import org.platform.app.music.MusicScreen
 import org.platform.app.sync.SyncScreen
 import org.platform.app.ui.FilesScreen
 import org.platform.app.ui.LoginScreen
+import org.platform.app.ui.PhotoScreen
+import org.platform.app.ui.Pip
 import org.platform.app.ui.ServerScreen
+import org.platform.app.ui.UpdateCheck
+import org.platform.app.ui.ViewerScreen
 
-class MainActivity : ComponentActivity() {
+// AppCompatActivity (een FragmentActivity): de cast-knop opent zijn keuzevenster als fragment
+class MainActivity : AppCompatActivity() {
+    // Een pagina om te openen (snelkoppeling of widget), met een teller: twee keer dezelfde tik opent ze twee keer
+    private var openRoute by mutableStateOf<Pair<String, Long>?>(null)
+
+    private fun takeRoute(intent: android.content.Intent?) {
+        shortcutRoute(intent)?.let { openRoute = it to System.nanoTime() }
+    }
+
+    // App-vergrendeling (0.2.43): zolang locked, alleen het slot
+    private var locked by mutableStateOf(false)
+    private var unlockedAt = 0L
+    private var backgroundAt = 0L
+    private var prompting = false
+
+    private fun unlock() {
+        if (prompting) return
+        prompting = true
+        org.platform.app.ui.AppLock.prompt(this) {
+            unlockedAt = android.os.SystemClock.elapsedRealtime()
+            locked = false
+        }
+        // De prompt meldt een annulering niet altijd: de knop op het slot probeert opnieuw
+        window.decorView.postDelayed({ prompting = false }, 1500)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val on = org.platform.app.ui.AppLock.enabled(this)
+        org.platform.app.ui.AppLock.secure(this, on)
+        if (on && org.platform.app.ui.AppLock.needsUnlock(unlockedAt, backgroundAt, android.os.SystemClock.elapsedRealtime())) {
+            locked = true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (locked) unlock()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        backgroundAt = android.os.SystemClock.elapsedRealtime()
+        // Het venster is weggeveegd: de video niet onzichtbaar laten doorspelen
+        if (Pip.inPip) Pip.onClosed?.invoke()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as PlatformApp
+        ssoReturn(intent)
+        takeRoute(intent)
+        ContinueWidget.refreshAll(this)
         setContent {
             PlatformTheme {
                 var stage by remember {
@@ -60,14 +121,47 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                 }
-                when (stage) {
-                    "server" -> ServerScreen(app) { stage = "login" }
-                    "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
-                    else -> Main(app) { stage = "login" }
+                // Het slot ligt erboven: wat eronder open staat (de speler, de pagina) blijft
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    when (stage) {
+                        "server" -> ServerScreen(app) { stage = "login" }
+                        "login" -> LoginScreen(app, onOtherServer = { stage = "server" }) { stage = "main" }
+                        else -> Main(app, openRoute) { stage = "login" }
+                    }
+                    if (locked) {
+                        androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            org.platform.app.ui.LockedScreen { unlock() }
+                        }
+                    }
                 }
             }
         }
     }
+
+    // Terug uit de browser na inloggen via Authentik (singleTask: dezelfde activity)
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ssoReturn(intent)
+        takeRoute(intent)
+    }
+
+    private fun ssoReturn(intent: android.content.Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "platform" && data.host == "auth") org.platform.app.ui.Sso.incoming = data
+    }
+
+    // Beeld-in-beeld (ui/Pip.kt): bij "home" tijdens een video naar een klein venster
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        Pip.enter(this)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        Pip.inPip = isInPictureInPictureMode
+    }
+
 }
 
 @Composable
@@ -77,16 +171,32 @@ fun PlatformTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-private val TABS = listOf("media", "files", "sync")
+private val TABS = listOf("media", "music", "files", "sync")
 
 @Composable
-private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
+private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "media"
+    UpdateCheck(app)
+    // Een snelkoppeling van het icoon (0.2.17): meteen naar muziek, offline of live tv
+    // en sinds 0.2.42 een film uit de widget "Verder kijken"
+    androidx.compose.runtime.LaunchedEffect(open) {
+        val start = open?.first
+        when (start) {
+            null -> {}
+            "music" -> go(nav, start)
+            else -> nav.navigate(start) { launchSingleTop = true }
+        }
+    }
+    // Voortgang van offline kijken die nog niet op het platform staat
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
     Scaffold(
         bottomBar = {
             if (!route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/")) {
+              Column {
+                MusicBar()
                 NavigationBar {
                     TABS.forEach { tab ->
                         NavigationBarItem(
@@ -96,6 +206,7 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
                                 Icon(
                                     when (tab) {
                                         "media" -> Icons.Filled.Movie
+                                        "music" -> Icons.Filled.MusicNote
                                         "files" -> Icons.Filled.Folder
                                         else -> Icons.Filled.Sync
                                     },
@@ -107,6 +218,7 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
                                     stringResource(
                                         when (tab) {
                                             "media" -> R.string.media
+                                            "music" -> R.string.music
                                             "files" -> R.string.files
                                             else -> R.string.sync
                                         },
@@ -116,6 +228,7 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
                         )
                     }
                 }
+              }
             }
         },
     ) { padding ->
@@ -133,25 +246,64 @@ private fun Main(app: PlatformApp, onLoggedOut: () -> Unit) {
             composable("media/show/{id}") { e ->
                 ShowScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
             }
-            composable("media/offline") { OfflineScreen(open = { nav.navigate(it) }) }
+            composable("media/search") { SearchScreen(app, open = { nav.navigate(it) }) }
+            composable("media/offline") { OfflineScreen(app, open = { nav.navigate(it) }) }
             composable("offline/{name}") { e ->
-                OfflinePlayer(android.net.Uri.decode(e.arguments?.getString("name").orEmpty()))
+                OfflinePlayer(app, android.net.Uri.decode(e.arguments?.getString("name").orEmpty()))
             }
             composable("play/{node}") { e ->
-                PlayerScreen(app, e.arguments?.getString("node").orEmpty(), onDone = { nav.popBackStack() })
+                PlayerScreen(
+                    app,
+                    e.arguments?.getString("node").orEmpty(),
+                    onDone = { nav.popBackStack() },
+                    // De volgende aflevering in de plaats van deze (terug gaat naar de serie)
+                    onNext = { id -> nav.navigate("play/$id") { popUpTo("play/{node}") { inclusive = true } } },
+                )
             }
             composable("live") { LiveScreen(app, open = { nav.navigate(it) }) }
             composable("live/{id}") { e ->
                 LivePlayerScreen(app, e.arguments?.getString("id").orEmpty(), onDone = { nav.popBackStack() })
             }
+            composable("music") { MusicScreen(app, open = { nav.navigate(it) }) }
+            composable("music/album/{id}") { e -> AlbumScreen(app, e.arguments?.getString("id").orEmpty()) }
             composable("files") { FilesScreen(app, null, open = { nav.navigate(it) }) }
+            // Gedeeld met mij (0.2.50): een eigen naam, niet files/{id}
+            composable("files_shared") { org.platform.app.ui.SharedScreen(app, open = { nav.navigate(it) }) }
+            composable("files_trash") { org.platform.app.ui.TrashScreen(app) }
+            // Bestanden zoeken (0.2.53): "all" of een map-id
+            composable("files_search/{in}") { e ->
+                val inFolder = e.arguments?.getString("in")?.takeIf { it != "all" }
+                org.platform.app.ui.FileSearchScreen(app, inFolder, open = { nav.navigate(it) })
+            }
             composable("files/{id}") { e ->
                 FilesScreen(app, e.arguments?.getString("id"), open = { nav.navigate(it) })
+            }
+            composable("view/{kind}/{node}/{name}") { e ->
+                ViewerScreen(
+                    app,
+                    e.arguments?.getString("kind").orEmpty(),
+                    e.arguments?.getString("node").orEmpty(),
+                    e.arguments?.getString("name").orEmpty(),
+                )
+            }
+            composable("photo/{folder}/{node}") { e ->
+                PhotoScreen(app, e.arguments?.getString("folder").orEmpty(), e.arguments?.getString("node").orEmpty())
             }
             composable("sync") { SyncScreen(app) }
         }
     }
 }
+
+/** De pagina van een snelkoppeling (res/xml/shortcuts.xml), alleen deze drie. */
+private val SHORTCUTS = setOf("music", "media/offline", "live")
+
+private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
+
+/** Een pagina die een intent van buiten mag openen (puur, getest in PureTest): de drie snelkoppelingen, of een film (widget). */
+fun allowedRoute(route: String?): String? = route?.takeIf { it in SHORTCUTS || PLAY.matches(it) }
+
+private fun shortcutRoute(intent: android.content.Intent?): String? =
+    allowedRoute(intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route"))
 
 private fun go(nav: NavHostController, tab: String) {
     nav.navigate(tab) {

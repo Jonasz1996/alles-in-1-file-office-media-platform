@@ -10,6 +10,12 @@ on:
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
+
+# Een nieuwere push op dezelfde branch stopt de oude run (Actions zit vaak vol; Jonas, 30-11)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: APK bouwen
@@ -31,6 +37,8 @@ jobs:
       - name: Debug-APK
         # Maven Central geeft soms 429 (te veel verzoeken): dan na een minuut nog eens
         run: ./gradlew --no-daemon assembleDebug || (sleep 60 && ./gradlew --no-daemon assembleDebug)
+      - name: Tests op de JVM (app/src/test)
+        run: ./gradlew --no-daemon testDebugUnitTest || (sleep 60 && ./gradlew --no-daemon testDebugUnitTest)
       - name: Release-APK (alleen met de sleutel in de geheimen van het repo)
         if: ${{ env.KEYSTORE_B64 != '' }}
         env:
@@ -57,7 +65,9 @@ jobs:
           gh release view clients >/dev/null 2>&1 || gh release create clients --prerelease \
             --title "Client-apps" --notes "De gebouwde apps; het platform haalt ze zelf op voor /apps." \
             --target "${{ github.sha }}" || true
-          gh release upload clients out/platform-android.apk --clobber
+          # Het label is de versie (versionName): het platform toont die op /apps
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+          gh release upload clients "out/platform-android.apk#${version}" --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: platform-android
