@@ -86,22 +86,31 @@ MEMORY_MB = 2048
 
 
 class ToolSlots:
-    """Zware tools (PDF, omzetten, archieven): hooguit `total` tegelijk op de server en `per_user`
-    per gebruiker; is er geen plek, dan meteen 429 (niet wachten). Eén proces, één event loop:
-    tellen en verhogen gebeurt zonder await ertussen, dus zonder lock."""
+    """Zware tools (PDF, omzetten, archieven, OCR): hooguit `total` tegelijk op de server en
+    `per_user` per gebruiker; is er geen plek, dan meteen 429 (niet wachten). Eén proces, één
+    event loop: tellen en verhogen gebeurt zonder await ertussen, dus zonder lock. `runs` en
+    `refused` tellen voor /metrics (sinds de start van dit proces)."""
 
     def __init__(self, total: int = 2, per_user: int = 1):
         self.total, self.per_user = total, per_user
         self.users: dict[uuid.UUID, int] = {}
+        self.runs: dict[str, int] = {}
+        self.refused = 0
 
     def busy(self, user_id: uuid.UUID) -> bool:
         return sum(self.users.values()) >= self.total or self.users.get(user_id, 0) >= self.per_user
 
-    @asynccontextmanager
-    async def hold(self, user_id: uuid.UUID) -> AsyncIterator[None]:
+    def check(self, user_id: uuid.UUID) -> None:
+        """429 als er nu geen plek is (vóór het werk begint: geen werkmap voor niets)."""
         if self.busy(user_id):
+            self.refused += 1
             raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+
+    @asynccontextmanager
+    async def hold(self, user_id: uuid.UUID, kind: str = "other") -> AsyncIterator[None]:
+        self.check(user_id)
         self.users[user_id] = self.users.get(user_id, 0) + 1
+        self.runs[kind] = self.runs.get(kind, 0) + 1
         try:
             yield
         finally:
@@ -386,9 +395,8 @@ async def pdf_tool(
         target_folder = await copy_target(session, user, first_node) if save else None
         await session.commit()  # niets openhouden tijdens het rekenen
 
-        if SLOTS.busy(user.id):
-            raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
-        async with SLOTS.hold(user.id):
+        SLOTS.check(user.id)
+        async with SLOTS.hold(user.id, "pdf"):
             out_dir = work / "out"
             out_dir.mkdir()
             if op == "ocr":

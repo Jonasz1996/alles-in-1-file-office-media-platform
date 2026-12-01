@@ -56,3 +56,24 @@ async def test_opslag_weg_is_down(client, settings, monkeypatch):
     assert r.status_code == 503 and r.json()["status"] == "down"
     r = await client.get("/metrics", headers=TOKEN)
     assert "platform_up 0" in r.text and "platform_storage_writable 0" in r.text
+
+
+async def test_metrics_van_de_zware_tools(client, settings, monkeypatch):
+    import uuid
+
+    from fastapi import HTTPException
+
+    from app.routers import pdf_tools
+
+    settings.health_token = "test-gezondheid"
+    slots = pdf_tools.ToolSlots()
+    monkeypatch.setattr(pdf_tools, "SLOTS", slots)
+    eva = uuid.uuid4()
+    async with slots.hold(eva, "pdf"):
+        with pytest.raises(HTTPException):
+            slots.check(eva)
+        r = await client.get("/metrics", headers=TOKEN)
+    assert "platform_tools_running 1" in r.text
+    assert 'platform_tools_runs_total{kind="pdf"} 1' in r.text
+    assert "platform_tools_refused_total 1" in r.text
+    assert r.text.count("# TYPE platform_tools_runs_total counter") == 1
