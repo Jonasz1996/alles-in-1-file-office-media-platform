@@ -3,6 +3,8 @@ export default {
   title: "Bestanden",
   // BACKLOG punt 13: de knop naar /recent boven Mijn bestanden
   recent: "Recent",
+  favorites: "Favorieten",
+  favorite: { added: "\"{name}\" staat bij je favorieten", removed: "\"{name}\" is uit je favorieten" },
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",
   // BACKLOG punt 9: de waarschuwing bovenaan Bestanden vanaf 90 % van de limiet
@@ -102,6 +104,8 @@ export default {
     share: "Delen…",
     addToAlbum: "Toevoegen aan album…",
     versions: "Versies…",
+    favorite: "Aan favorieten toevoegen",
+    unfavorite: "Uit favorieten halen",
     trash: "Naar prullenbak",
   },
   reasons: {

@@ -72,6 +72,8 @@ In de browser vind je ze onder **Agenda**. Meer uitleg: [agenda-contacten.md](ag
 ## 7. Handig om te weten
 
 - **Recent** (boven de lijst van je bestanden) toont wat je het laatst hebt gewijzigd.
+- Geef een map of bestand een ster met **Aan favorieten toevoegen** in zijn menu; je vindt ze
+  terug onder **Favorieten**, naast Recent.
 - **Nieuw** maakt een map, document, werkblad, presentatie, tekstbestand of notitie.
 - Weggegooid? Het staat nog in de **Prullenbak** en je kunt het daar terugzetten, tot de
   bewaartermijn voorbij is (die stelt de beheerder in) of tot je de prullenbak leegmaakt.

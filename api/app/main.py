@@ -73,6 +73,7 @@ from app.routers import (
     convert_tools,
     dav,
     duplicates,
+    favorites,
     files,
     folder_tree,
     geo,
@@ -734,6 +735,7 @@ app.include_router(caldav.router)
 app.include_router(agenda.router)
 app.include_router(notifications.router)
 app.include_router(recent.router)
+app.include_router(favorites.router)
 app.include_router(passkeys.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)

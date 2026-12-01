@@ -20,6 +20,7 @@ import { canEdit, openEditor } from "../office/actions";
 import { officeStatus } from "../office/api";
 import { canPdf, downloadPdf } from "../office/pdf";
 import type { HookState } from "../office/types";
+import { isFavorite, setFavorite, subscribeFavorites } from "../favorites/store";
 import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
@@ -315,6 +316,28 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel, ctx) => ctx.ui.versions(sel[0]),
   },
   {
+    // Favorieten (BACKLOG punt 25): een ster bij één eigen map of bestand. Pas zichtbaar als de
+    // lijst geladen is (Files.tsx laadt hem), zodat de tekst klopt. Geen sneltoets
+    id: "favorite",
+    labelKey: (sel) => (single(sel) && isFavorite(sel[0].id) ? "browser.actions.unfavorite" : "browser.actions.favorite"),
+    icon: "star",
+    group: "info",
+    when: (sel, _folder, env) =>
+      single(sel) && !env.guest && sel[0].kind !== "album" && permissionOf(sel[0]) === "owner" && isFavorite(sel[0].id) !== null
+        ? OK
+        : HIDDEN,
+    run: async (sel) => {
+      const node = sel[0];
+      const on = !isFavorite(node.id);
+      try {
+        await setFavorite(node.id, on);
+        toast(t(on ? "browser.favorite.added" : "browser.favorite.removed", { name: node.name }));
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
     // Omzetten (fase 10): documenten via de office-conversie, naast het origineel
     id: "convertDocs",
     labelKey: "browser.actions.convertDocs",
@@ -464,6 +487,11 @@ let version = 0;
 // Een andere status van office (aan, uit, weg): de haken hierboven veranderen mee, dus wie het
 // register toont, tekent opnieuw
 officeStatus.subscribe(() => {
+  version++;
+  for (const l of [...listeners]) l();
+});
+// En voor de favorieten (BACKLOG punt 25): de lijst geladen of een ster erbij of eraf
+subscribeFavorites(() => {
   version++;
   for (const l of [...listeners]) l();
 });
