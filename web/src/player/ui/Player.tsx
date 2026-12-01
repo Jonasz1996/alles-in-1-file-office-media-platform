@@ -55,6 +55,7 @@ import {
   textTracks,
   toggleSubtitle,
 } from "../tracks";
+import { positionState, publishState } from "../mediasession";
 import { browserOrientationEnv, followFullscreen } from "../orientation";
 import { parseTrickVtt, type TrickCue } from "../trick";
 import { browserWakeEnv, ScreenAwake } from "../wakelock";
@@ -961,6 +962,21 @@ export default function Player(props: PlayerProps): JSX.Element {
     };
     // position() en duration lezen de handlers op het moment zelf
   }, [title, artist, poster, prev, next, go, seek]);
+
+  // De stand in de melding en op het vergrendelscherm: tijdbalk en spelen/pauze (backlog 7)
+  const second = Math.floor(time);
+  useEffect(() => {
+    const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
+    publishState(ms, paused, positionState(duration, position(), video.current?.playbackRate ?? 1));
+    // position() leest de stand op het moment zelf; elke seconde is genoeg
+  }, [paused, duration, second]);
+  useEffect(
+    () => () => {
+      const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
+      if (ms) ms.playbackState = "none";
+    },
+    [],
+  );
 
   // --- tekenen ---
   const v = video.current;
