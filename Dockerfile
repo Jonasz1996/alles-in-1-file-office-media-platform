@@ -7,34 +7,8 @@ RUN npm ci
 COPY web ./
 RUN npm run build
 
-# De video-editor in de browser (Tools → Video monteren, web/src/tools/video): de web-build van
-# FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0), een vaste versie met haar
-# sha256. Een andere versie is een bewuste wijziging hier (versie en sha256 samen). De naam en het
-# logo van ArtCraft gebruiken we niet; LICENSE en NOTICE gaan mee. De wasm en js ook gecomprimeerd
-# (gzip): ±70 MB wordt een download van ±15 MB.
-# Tekenen (Tools → Tekenen, web/src/tools/vector) op dezelfde manier: de web-build van VectorCraft
-# (github.com/storytold/vectorcraft, MIT of Apache-2.0). Die wasm is groot (±200 MB, gzip ±60 MB).
-FROM python:3.12-slim AS editors
-ARG FILMCRAFT_VERSION=0.21.0
-ARG VECTORCRAFT_VERSION=0.25.1
-ADD --checksum=sha256:7d4106842646bcd68401a7ccab31cf129e2c3171ed7c18a58a5dfca891869a1f \
-    https://github.com/storytold/filmcraft/releases/download/v${FILMCRAFT_VERSION}/filmcraft-web-${FILMCRAFT_VERSION}.zip \
-    /tmp/filmcraft.zip
-ADD --checksum=sha256:30d177e3ca8aa37ed88ea2d3ea2518b52b1d96edc47e7b5cfbed3bc616515b53 \
-    https://github.com/storytold/vectorcraft/releases/download/v${VECTORCRAFT_VERSION}/vectorcraft-web-${VECTORCRAFT_VERSION}.zip \
-    /tmp/vectorcraft.zip
-RUN python -m zipfile -e /tmp/filmcraft.zip /tmp/fc \
-    && python -m zipfile -e /tmp/vectorcraft.zip /tmp/vc \
-    && mkdir -p /editors \
-    && mv /tmp/fc/filmcraft-web-${FILMCRAFT_VERSION} /editors/video \
-    && mv /tmp/vc/vectorcraft-web-${VECTORCRAFT_VERSION} /editors/vector \
-    && rm -rf /tmp/fc /tmp/vc /tmp/filmcraft.zip /tmp/vectorcraft.zip \
-    && rm -f /editors/*/.htaccess /editors/*/_headers \
-    && for f in /editors/*/*.wasm /editors/*/*.js /editors/*/index.html; do \
-         python -c "import gzip,shutil,sys; s=open(sys.argv[1],'rb'); d=gzip.open(sys.argv[1]+'.gz','wb',9); shutil.copyfileobj(s,d); d.close(); s.close()" "$f"; \
-       done \
-    && test -f /editors/video/index.html && test -f /editors/video/filmcraft_web_bg.wasm \
-    && test -f /editors/vector/index.html
+# De editors in de browser (Video monteren, Tekenen) zitten NIET in het image: het zijn plugins
+# met download (docs/plugins.md, api/app/plugins/catalog.py). /beheer → Plugins haalt ze op.
 
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
@@ -99,7 +73,6 @@ COPY api/migrations ./migrations
 # de standaardbibliotheek; hij maakt zijn boom in /data/cache en ruimt hem weer op
 COPY tools/zoekbench/bench.py ./tools/zoekbench/bench.py
 COPY --from=web /src/dist ./web
-COPY --from=editors /editors ./editors
 # De app voor de LG webOS-tv (fase 11, stap 9): de downloadpagina maakt er het .ipk van
 COPY apps/webos ./clients/webos
 

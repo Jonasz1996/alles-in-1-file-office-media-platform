@@ -21,6 +21,7 @@ import { officeStatus } from "../office/api";
 import { canPdf, downloadPdf } from "../office/pdf";
 import type { HookState } from "../office/types";
 import { isFavorite, setFavorite, subscribeFavorites } from "../favorites/store";
+import { pluginOn } from "../plugins";
 import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
@@ -539,21 +540,21 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel) => navigate(`/tools/translate?id=${encodeURIComponent(sel[0].id)}`),
   },
   {
-    // Tools: een video of project monteren in de browser (/tools/video-edit)
+    // Tools: een video of project monteren in de browser (/tools/video-edit), plugin video-edit
     id: "videoEdit",
     labelKey: "browser.actions.videoEdit",
     icon: "video",
     group: "convert",
-    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VIDEO_EDIT_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VIDEO_EDIT_FILE.test(sel[0].name) && pluginOn("video-edit") ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/video-edit?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
-    // Tools: een vectortekening openen in de browser (/tools/vector-edit)
+    // Tools: een vectortekening openen in de browser (/tools/vector-edit), plugin vector-edit
     id: "vectorEdit",
     labelKey: "browser.actions.vectorEdit",
     icon: "image",
     group: "convert",
-    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VECTOR_EDIT_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VECTOR_EDIT_FILE.test(sel[0].name) && pluginOn("vector-edit") ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/vector-edit?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {

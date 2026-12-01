@@ -82,7 +82,55 @@ class Plugin:
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
 # regel toe (docs/plugins.md, "Volgorde van het werk").
-PLUGINS: tuple[Plugin, ...] = ()
+PLUGINS: tuple[Plugin, ...] = (
+    # Video monteren in de browser: FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0).
+    # De naam en het logo van ArtCraft gebruiken we niet. Web: web/src/tools/video.
+    Plugin(
+        id="video-edit",
+        category="editor",
+        name="Video monteren",
+        name_en="Video editing",
+        description="Video's en clips knippen en monteren in de browser (FilmCraft). Opent en "
+        "bewaart in Bestanden; de server doet niets.",
+        description_en="Cut and edit videos and clips in the browser (FilmCraft). Opens and "
+        "saves in Files; the server does nothing.",
+        version="0.21.0",
+        asset=Asset(
+            version="0.21.0",
+            url="https://github.com/storytold/filmcraft/releases/download/v0.21.0/"
+            "filmcraft-web-0.21.0.zip",
+            sha256="7d4106842646bcd68401a7ccab31cf129e2c3171ed7c18a58a5dfca891869a1f",
+            size=23_520_826,
+            root="filmcraft-web-0.21.0",
+            required=("index.html", "filmcraft_web_bg.wasm"),
+        ),
+        routers=("app.routers.editors:video",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    # Tekenen in de browser: VectorCraft (github.com/storytold/vectorcraft, MIT of Apache-2.0).
+    # De wasm is groot (±200 MB uitgepakt): daarom een download, niet in het image.
+    Plugin(
+        id="vector-edit",
+        category="editor",
+        name="Tekenen",
+        name_en="Drawing",
+        description="Vectortekeningen en logo's maken en bewerken (svg, eps, ai) in de browser "
+        "(VectorCraft). Opent en bewaart in Bestanden.",
+        description_en="Create and edit vector drawings and logos (svg, eps, ai) in the browser "
+        "(VectorCraft). Opens and saves in Files.",
+        version="0.25.1",
+        asset=Asset(
+            version="0.25.1",
+            url="https://github.com/storytold/vectorcraft/releases/download/v0.25.1/"
+            "vectorcraft-web-0.25.1.zip",
+            sha256="30d177e3ca8aa37ed88ea2d3ea2518b52b1d96edc47e7b5cfbed3bc616515b53",
+            size=68_668_329,
+            root="vectorcraft-web-0.25.1",
+        ),
+        routers=("app.routers.editors:vector",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+)
 
 
 def by_id() -> dict[str, Plugin]:

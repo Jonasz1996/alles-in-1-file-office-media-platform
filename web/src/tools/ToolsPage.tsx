@@ -10,7 +10,8 @@ import { Icon } from "../ui/Icon";
 import { useShortcuts } from "../ui/keys";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
-import { CATEGORIES, findTool, TOOLS, type ToolDef } from "./registry";
+import { usePlugins } from "../plugins";
+import { CATEGORIES, findTool, type ToolDef, visibleTools } from "./registry";
 import { pushRecent, toggleFavorite, useToolPrefs } from "./prefs";
 import { score } from "./lib/fuzzy";
 import { ShortcutsSection } from "./Shortcuts";
@@ -97,16 +98,19 @@ function Overview(): JSX.Element {
   const other = useOtherLanguage(q.trim() !== "");
   const { favorites, recent } = useToolPrefs();
   const search = useRef<HTMLInputElement>(null);
+  const plugins = usePlugins();
+  const tools = useMemo(() => visibleTools(plugins), [plugins]);
+  const shown = (ids: string[]) => byIds(ids).filter((d) => tools.includes(d));
   useShortcuts([{ combo: "/", label: t("tools.searchKey"), run: () => search.current?.focus() }]);
   const hits = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return null;
     // Exacte treffers eerst, dan die met een tikfout (lib/fuzzy.ts)
-    return TOOLS.map((d) => ({ d, s: score(fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id} ${other[d.id] ?? ""}`), words) }))
+    return tools.map((d) => ({ d, s: score(fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id} ${other[d.id] ?? ""}`), words) }))
       .filter((x) => x.s > 0)
       .sort((x, y) => y.s - x.s)
       .map((x) => x.d);
-  }, [q, other]);
+  }, [q, other, tools]);
   return (
     <main className="wide tools-page">
       <PageTitle>{t("tools.title")}</PageTitle>
@@ -130,19 +134,19 @@ function Overview(): JSX.Element {
       ) : (
         <>
           {favorites.length > 0 && (
-            <Section id="favorites" title={t("tools.favorites")} tools={byIds(favorites)} favs={favorites} />
+            <Section id="favorites" title={t("tools.favorites")} tools={shown(favorites)} favs={favorites} />
           )}
           {recent.some((id) => !favorites.includes(id)) && (
             <Section
               id="recent"
               title={t("tools.recent")}
-              tools={byIds(recent.filter((id) => !favorites.includes(id)))}
+              tools={shown(recent.filter((id) => !favorites.includes(id)))}
               favs={favorites}
             />
           )}
           <ShortcutsSection />
           {CATEGORIES.map((c) => (
-            <Section key={c} id={c} title={t(`tools.cats.${c}`)} tools={TOOLS.filter((d) => d.cat === c)} favs={favorites} />
+            <Section key={c} id={c} title={t(`tools.cats.${c}`)} tools={tools.filter((d) => d.cat === c)} favs={favorites} />
           ))}
         </>
       )}

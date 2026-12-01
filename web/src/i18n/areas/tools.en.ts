@@ -120,7 +120,7 @@ const en: Translation<typeof nl> = {
     dirty: "not saved",
     tooBig: "This file is too large to edit in the browser (at most 512 MB).",
     failed: "The video editor could not start: {error}. It needs a recent browser with WebGPU or WebGL2 (Chrome, Edge, Firefox or Safari on a computer).",
-    missing: "The video editor is not part of this installation.",
+    missing: "This editor is a plugin that is not installed or turned off. An admin can turn it on in Admin → Plugins.",
     saved: "Saved to Files: {name}",
     saveFailed: "Saving to Files failed",
     about: "Everything happens in your browser, not on the server. The editor is FilmCraft (MIT or Apache-2.0).",
