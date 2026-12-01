@@ -9,12 +9,13 @@ import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, type MessageKey, t } from "../../i18n";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/toast";
 import { MAX_OPEN_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
 import { CraftTarget, parseCraft } from "./bridge";
-import { useHostless } from "./Hostless";
-import { injectFile } from "./hostless";
+import { download, type SaveWhere, useHostless } from "./Hostless";
+import { injectFile, pressSave } from "./hostless";
 
 interface EditorApp {
   /** De plugin-id, ook de tool-id (/tools/<id>) */
@@ -57,6 +58,28 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
   const name = t(`tools.items.${app.id}.name` as MessageKey);
   // Ook met de bridge: exports (downloads) en de eigen Openen-knop van de editor gaan zo via Bestanden
   const hostless = useHostless(frame, true);
+
+  // De knop Opslaan: eerst waar (pc of Bestanden), dan Ctrl+S in de editor. Met de bridge komt
+  // het als bericht binnen (saveTo), zonder als download (hostless.expectSave)
+  const [asking, setAsking] = useState(false);
+  const saveTo = useRef<SaveWhere | null>(null);
+  function saveIn(where: SaveWhere) {
+    setAsking(false);
+    const win = frame.current?.contentWindow as (Window & typeof globalThis) | null | undefined;
+    if (!win) return;
+    const before = saved.current;
+    saveTo.current = where;
+    const arrived = hostless.expectSave(where);
+    frame.current?.focus();
+    pressSave(win);
+    window.setTimeout(() => {
+      if (saved.current === before && !arrived()) {
+        saveTo.current = null;
+        toast(t("tools.craft.saveMenu"));
+      }
+    }, 4000);
+  }
+  const saved = useRef(0);
 
   // De knop Openen boven de editor: van je pc of uit Bestanden (zoals bij de PDF-tools)
   async function openFile() {
@@ -130,9 +153,16 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
         else if (msg.kind === "dirty") setDirty(msg.dirty);
         else if (msg.kind === "failed") setProblem(t("tools.craft.failed", { error: msg.error }));
         else {
+          saved.current++;
+          const where = saveTo.current;
+          saveTo.current = null;
+          if (where === "pc") {
+            download(msg.name, new Blob([msg.bytes]));
+            return;
+          }
           if (!target.current) throw new Error(t("tools.video.saveFailed"));
-          const saved = await target.current.save(msg, deps);
-          toast(t("tools.video.saved", { name: saved.name }));
+          const made = await target.current.save(msg, deps);
+          toast(t("tools.video.saved", { name: made.name }));
         }
       } catch (e) {
         toast(errorText(e), { kind: "error" });
@@ -171,6 +201,9 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
         <Button icon="folder" onClick={() => void openFile()}>
           {t("tools.craft.open")}
         </Button>
+        <Button icon="download" onClick={() => setAsking(true)}>
+          {t("tools.craft.save")}
+        </Button>
         <span className="muted small">{t("tools.craft.saveWhere")}</span>
       </div>
       <iframe
@@ -189,6 +222,24 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
         </a>
       </p>
       {hostless.dialogs}
+      {asking && (
+        <Dialog
+          title={t("tools.craft.saveAsk")}
+          size="s"
+          onClose={() => setAsking(false)}
+          actions={
+            <>
+              <Button onClick={() => setAsking(false)}>{t("common.cancel")}</Button>
+              <Button onClick={() => saveIn("pc")}>{t("tools.craft.savePc")}</Button>
+              <Button variant="primary" data-autofocus onClick={() => saveIn("files")}>
+                {t("tools.craft.saveFiles")}
+              </Button>
+            </>
+          }
+        >
+          <p>{t("tools.craft.saveWhereAsk")}</p>
+        </Dialog>
+      )}
     </div>
   );
 }

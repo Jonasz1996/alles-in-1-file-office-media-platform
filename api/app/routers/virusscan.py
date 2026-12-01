@@ -81,9 +81,14 @@ async def scan_file(
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:
         row = await virusscan.scan_now(session, settings, blob.sha256, blob.size)
-    except virusscan.ClamdError:
+    except virusscan.ClamdError as exc:
+        # Met de oorzaak (adres, poort, wat er misging): dan zie je meteen of het de instelling
+        # of de scanner zelf is
         raise errors.fail(
-            503, "virusscan_unreachable", "De virusscanner (ClamAV) is niet bereikbaar"
+            503,
+            "virusscan_unreachable",
+            f"De virusscanner (ClamAV) is niet bereikbaar: {exc}",
+            cause=str(exc),
         ) from None
     return _out(row)
 

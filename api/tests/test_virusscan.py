@@ -193,6 +193,8 @@ async def test_status_per_bestand_en_scannen_op_aanvraag(client, admin, settings
         weg = await client.post(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)
         assert weg.status_code == 503
         assert weg.json()["detail"]["code"] == "virusscan_unreachable"
+        # Met de oorzaak: adres en poort
+        assert "127.0.0.1:1" in weg.json()["detail"]["message"]
     finally:
         r._unmount("virusscan")
     # Uit: geen route

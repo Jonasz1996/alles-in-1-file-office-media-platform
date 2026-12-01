@@ -313,6 +313,18 @@ export class GaplessRun {
     }
     await this.idle();
     const sb = this.buffer;
+    // Het vorige nummer kan midden in een mediasegment geëindigd zijn (een stream die stopte of
+    // een bestand dat zo eindigt): dan staat de parser op PARSING_MEDIA_SEGMENT en weigert de
+    // browser een nieuwe timestampOffset ("may not be set while the SourceBuffer's append state
+    // is 'PARSING_MEDIA_SEGMENT'"). abort() zet hem terug; het venster en de offset zetten we
+    // hieronder toch opnieuw.
+    if (source.readyState === "open") {
+      try {
+        sb.abort();
+      } catch {
+        /* al weg of gesloten: dan faalt het zetten hieronder met een echte reden */
+      }
+    }
     const mode: AppendMode = track.sequence ? "sequence" : "segments";
     if (sb.mode !== mode) sb.mode = mode;
     // Eerst het eind open, dan het begin, dan het eind: start < end blijft altijd waar

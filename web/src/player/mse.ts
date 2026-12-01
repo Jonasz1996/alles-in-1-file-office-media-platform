@@ -595,6 +595,13 @@ export class MseLoader {
       if (mimeChanged) {
         const sb = sbNow as SourceBuffer & { changeType?: (type: string) => void };
         if (!sb.changeType) throw new StreamError(415, "Ander formaat", "media_unsupported");
+        // Midden in een segment (PARSING_MEDIA_SEGMENT) weigert de browser changeType en een
+        // nieuwe timestampOffset: eerst de parser terugzetten
+        try {
+          sb.abort();
+        } catch {
+          /* gesloten: changeType geeft dan de echte fout */
+        }
         sb.changeType(src.map.mime);
         sb.timestampOffset = src.map.offset;
       }

@@ -20,6 +20,7 @@ Fouten: 404 not_found; 413 too_large; 422 invalid_input, translate_format;
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import tempfile
 import uuid
@@ -40,6 +41,7 @@ from app.routers.office_saveas import copy_target
 from app.security import AdminUser, CurrentUser
 from app.translate import engine, files
 
+log = logging.getLogger("platform.translate")
 router = APIRouter(prefix="/api/v1/tools/translate", tags=["tools"])
 Config = Annotated[Settings, Depends(get_settings)]
 
@@ -52,6 +54,29 @@ DOC_TYPES = {
     "odt": "application/vnd.oasis.opendocument.text",
 }
 LANG = r"^(auto|[a-z]{2,3}([-_][A-Za-z]{2,4})?)$"
+
+
+# Zoveel tekens uit een PDF hooguit (de motor vertaalt in stukken)
+MAX_PDF_CHARS = 500_000
+
+
+async def _pdf_text(path: Path) -> str:
+    """De tekst van een PDF via de worker (Op.TEXT); leeg als dat niet lukt."""
+    from app.extract import batch
+
+    try:
+        fd = batch.open_blob(path)
+    except OSError:
+        return ""
+    try:
+        ran = await batch.via_worker([fd], ["pdf"], max_chars=MAX_PDF_CHARS)
+    except Exception:  # noqa: BLE001 - worker weg of druk: dan de tekst van het zoeken
+        log.warning("vertalen: de tekst van een PDF lezen via de worker mislukte", exc_info=True)
+        return ""
+    finally:
+        os.close(fd)
+    found = ran.found[0] if ran.found else None
+    return found.text if found is not None and found.state != "failed" else ""
 
 
 def _engine_fail(e: engine.EngineError):
@@ -184,14 +209,19 @@ async def translate_file(
             raise errors.fail(404, "not_found", "Niet gevonden")
         name = node.name
         if files.kind_of(name) == files.PDF:
-            # Niet de PDF zelf lezen (pdfium alleen in het kind): de tekst van het zoeken
-            row = await session.get(BlobText, blob.sha256)
-            text_of_pdf = row.body if row is not None else ""
+            # De tekstlaag van de PDF zelf (de lezer van zoeken, in de worker: pdfium nooit in
+            # het app-proces); lukt dat niet, dan wat het zoeken en de OCR al lazen
+            await session.commit()
+            text_of_pdf = await _pdf_text(blobs.path(blob.sha256))
+            if not text_of_pdf.strip():
+                row = await session.get(BlobText, blob.sha256)
+                if row is not None:
+                    text_of_pdf = "\n\n".join(p for p in (row.body, row.ocr) if p.strip())
             if not text_of_pdf.strip():
                 raise errors.fail(
                     422,
                     "translate_no_text",
-                    "In deze PDF is (nog) geen tekst gevonden; een scan wordt eerst gelezen",
+                    "In deze PDF is geen tekst gevonden (een scan zonder tekstlaag: eerst OCR)",
                 )
             data = b""
         else:
