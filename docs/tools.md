@@ -145,21 +145,28 @@ gebouwd.
 
 In Bestanden, in het actiemenu:
 
-- **Uitpakken** (op één zip, tar, tar.gz, tgz, tar.bz2 of tar.xz): in een nieuwe map naast het
-  archief, met de naam van het archief ("vakantie.zip" → map "vakantie"; bestaat die al, dan
-  "vakantie (1)"). Alleen gewone bestanden en mappen; links en paden met ".." vallen weg.
-  Hooguit 10.000 items en 20 GB uitgepakt (en het quotum); een zip met een wachtwoord of een
-  kapot archief geeft een melding.
+- **Uitpakken** (op één zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz of tar.zst): in een
+  nieuwe map naast het archief, met de naam van het archief ("vakantie.zip" → map "vakantie";
+  bestaat die al, dan "vakantie (1)"). Alleen gewone bestanden en mappen; links en paden met ".."
+  vallen weg. Hooguit 10.000 items en 20 GB uitgepakt (en het quotum); een archief met een
+  wachtwoord of een kapot archief geeft een melding.
+- **Uitpakken naar…**: hetzelfde, in een map die je kiest (waar je mag schrijven). Staat er in het
+  archief bovenaan maar één map of bestand, dan komt dat er rechtstreeks in; anders een map met
+  de naam van het archief.
 - **Inpakken als zip** (op een selectie, naast **Downloaden als zip**): een zip-bestand in
   Bestanden, naast het eerste gekozen item. Tekst en documenten worden gecomprimeerd; foto's,
-  video en andere archieven gaan er zo in. De API kan ook tar.gz.
+  video en andere archieven gaan er zo in.
+- **Inpakken als…**: met een eigen naam; de extensie kiest zip, 7z, tar of tar.gz. Een 7z met
+  vooral foto's en video gaat zonder compressie (veel sneller), anders LZMA2 op een lage stand.
 
-Het lezen gebeurt met zipfile en tarfile uit Python (geen extra bibliotheek), naar eigen
-tijdelijke namen: een naam uit het archief komt nooit op de schijf van de server. 7z is (nog)
-niet mogelijk zonder extra bibliotheek.
+Zip en tar leest de app met zipfile en tarfile uit Python; 7z, rar (ook rar 5) en tar.zst met
+libarchive, rechtstreeks via ctypes (`api/app/libarchive.py`, geen extra Python-pakket; in het
+image via het Debian-pakket `libarchive-tools`). Alleen die formaten staan aan: nooit alle
+formaten van libarchive, want sommige (mtree) lezen bestanden van de server zelf. Alles gaat naar
+eigen tijdelijke namen: een naam uit het archief komt nooit op de schijf van de server.
 
-API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id}`,
-`POST /api/v1/tools/archive/pack {ids, name, format: zip|tar.gz}`.
+API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id, folder_id?}`,
+`POST /api/v1/tools/archive/pack {ids, name, format: zip|7z|tar|tar.gz}`.
 
 ## Deel 6: Documenten omzetten (fase 10)
 

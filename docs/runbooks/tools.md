@@ -14,7 +14,7 @@ nieuwe instellingen in `.env`. Alleen Vertalen heeft een adres nodig (hieronder)
 | QR-code | app (`segno`) | niets |
 | PDF-tools | eigen proces per verzoek (`app.pdftools.work`) | pypdfium2, Pillow (al in de app); OCR: de mediaworker |
 | Afbeeldingen omzetten | eigen proces per verzoek (`app.convert.work`) | Pillow, pillow-heif |
-| Archieven | app, in een thread (zipfile, tarfile) | niets |
+| Archieven | app, in een thread (zipfile, tarfile; 7z, rar en tar.zst met libarchive) | libarchive (in het image) |
 | Documenten omzetten | de office-server (fase 4) | office aan |
 | Vertalen | een server met de API van LibreTranslate | adres (en eventueel sleutel) |
 

@@ -5,7 +5,7 @@
 // werkt zijn lijst bij zonder alles opnieuw te laden. Hernoemen naar een andere extensie vraagt
 // eerst (renameCheck.ts): omzetten als de editor dat kan, anders een waarschuwing.
 
-import { type ReactNode, Suspense, useMemo, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useMemo, useRef, useState } from "react";
 import { api, type FileNode } from "../api";
 import { crossApi, type ItemResult } from "../crossApi";
 import { FolderPicker } from "../FolderPicker";
@@ -24,6 +24,9 @@ import type { BrowserUi } from "./actions";
 import { clipboard, ownerOf, planTransfer } from "./clipboard";
 import { type RenameDeps, renameWithCheck } from "./renameCheck";
 import { offerUndo } from "./undo";
+
+// "Uitpakken naar…" (archive.tsx) laadt pas bij het kiezen
+const ExtractPicker = lazy(() => import("./archive").then((m) => ({ default: m.ExtractPicker })));
 
 export interface UiHooks {
   /** De map die open staat (begin van de kiezer, doel van plakken); null: geen (Zoeken) */
@@ -49,7 +52,8 @@ type Open =
   | { kind: "tags"; node: FileNode }
   | { kind: "share"; nodes: readonly FileNode[] }
   | { kind: "versions"; node: FileNode }
-  | { kind: "album"; nodes: readonly FileNode[] };
+  | { kind: "album"; nodes: readonly FileNode[] }
+  | { kind: "extract"; node: FileNode };
 
 /** Klikt een downloadlink aan (een bestand of een zip): de browser downloadt hem. */
 function follow(url: string, name: string): void {
@@ -213,6 +217,9 @@ export function useBrowserUi(h: UiHooks): BrowserUiResult {
       addToAlbum(nodes) {
         setOpen({ kind: "album", nodes });
       },
+      extractTo(node) {
+        setOpen({ kind: "extract", node });
+      },
       async trash(nodes) {
         const ids = nodes.map((n) => n.id);
         try {
@@ -280,6 +287,24 @@ export function useBrowserUi(h: UiHooks): BrowserUiResult {
         }}
         onClose={close}
       />
+    );
+  } else if (open?.kind === "extract") {
+    dialogs = (
+      <Suspense fallback={null}>
+        <ExtractPicker
+          node={open.node}
+          startId={h.startId !== undefined ? h.startId : (h.folder?.id ?? null)}
+          onClose={close}
+          onDone={(made, folder) => {
+            if (latest.current.folder?.id === folder.id) latest.current.onUpsert?.([made]);
+          }}
+          onError={(message) => {
+            const onError = latest.current.onError;
+            if (onError) onError(message);
+            else toast(message, { kind: "error" });
+          }}
+        />
+      </Suspense>
     );
   } else if (open?.kind === "tags") {
     const id = open.node.id;

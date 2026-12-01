@@ -2,19 +2,23 @@
 De gewone zip-download van een selectie (POST /api/v1/archive/link) blijft zoals hij is.
 
 POST /api/v1/tools/archive/pack {ids, name, format}  -> 201 NodeOut
-    De gekozen mappen en bestanden als één archief (zip of tar.gz) naast het eerste gekozen
+    De gekozen mappen en bestanden als één archief (zip, 7z, tar of tar.gz) naast het eerste gekozen
     item (of in je eigen hoofdmap, zoals bij omzetten: office_saveas.copy_target). In een zip
     worden tekst en documenten gecomprimeerd; wat al gecomprimeerd is (foto's, video, zip)
     gaat er zo in. Hooguit archive.MAX_ENTRIES items en MAX_PACK bytes.
-POST /api/v1/tools/archive/extract {id}  -> 201 NodeOut (de nieuwe map)
-    Een zip, tar, tar.gz, tgz, tar.bz2 of tar.xz uitpakken in een nieuwe map naast het archief,
-    met de naam van het archief zonder extensie ("foto's.zip" -> map "foto's"; bestaat die al,
-    dan "foto's (1)"). Alleen gewone bestanden en mappen; links, apparaten en paden met ".."
-    vallen weg, en een naam met / of \\ of stuurtekens wordt netjes gemaakt. Hooguit
-    MAX_MEMBERS items en MAX_EXTRACT bytes uitgepakt (en het quotum van de eigenaar): wat
-    groter blijkt (ook een zip-bom die over zijn eigen opgave heen gaat) stopt met 413.
+POST /api/v1/tools/archive/extract {id, folder_id?}  -> 201 NodeOut (de nieuwe map)
+    Een zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz of tar.zst uitpakken in een nieuwe map
+    naast het archief, met de naam van het archief zonder extensie ("foto's.zip" -> map "foto's";
+    bestaat die al, dan "foto's (1)"). Met folder_id ("Uitpakken naar..."): in die map, waar je
+    moet kunnen schrijven. Staat er in het archief bovenaan maar één map of bestand, dan komt dat
+    er rechtstreeks in (zonder extra map eromheen); anders een map met de naam van het archief.
+    Alleen gewone bestanden en mappen; links, apparaten en paden met ".." vallen weg, en een
+    naam met / of \\ of stuurtekens wordt netjes gemaakt. Hooguit MAX_MEMBERS items en
+    MAX_EXTRACT bytes uitgepakt (en het quotum van de eigenaar): wat groter blijkt (ook een
+    zip-bom die over zijn eigen opgave heen gaat) stopt met 413.
 
-Het lezen gebeurt in een thread met de standaardbibliotheek (zipfile, tarfile), naar eigen
+Het lezen gebeurt in een thread: zip en tar met de standaardbibliotheek (zipfile, tarfile), 7z,
+rar en tar.zst met libarchive (app/libarchive.py, via ctypes), allemaal naar eigen
 tijdelijke bestandsnamen: een naam uit het archief komt nooit op de schijf van de server.
 Samen met de PDF-tools en het omzetten hooguit 2 tegelijk en 1 per gebruiker (pdf_tools.SLOTS,
 anders 429).
@@ -43,7 +47,7 @@ import anyio.to_thread
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from app import errors
+from app import errors, libarchive
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Blob, Node
@@ -60,6 +64,7 @@ from app.routers.files import (
     place_file,
     room_left,
 )
+from app.routers.office_new import target_folder
 from app.routers.office_saveas import copy_target
 from app.routers.pdf_tools import SLOTS, _digest
 from app.security import CurrentUser
@@ -73,7 +78,9 @@ MAX_PACK = 20 * 1024**3
 # en inpakken staan naast de blob-opslag): een groot archief mag de opslag niet vol zetten
 RESERVE = 2 * 1024**3
 BLOCK = 1024 * 1024
-ARCHIVE = re.compile(r"\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$", re.IGNORECASE)
+ARCHIVE = re.compile(r"\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\.(gz|bz2|xz|zst))$", re.IGNORECASE)
+# De eerste bytes van wat libarchive leest (7z, rar 1.5-4, rar 5, zstd); de rest leest Python zelf
+MAGIC = (b"7z\xbc\xaf\x27\x1c", b"Rar!\x1a\x07", b"\x28\xb5\x2f\xfd")
 # Al gecomprimeerd: in een zip gaan die er zonder nieuwe compressie in (sneller, even groot)
 PACKED = re.compile(
     r"\.(jpe?g|png|gif|webp|avif|heic|heif|mp4|m4v|mkv|mov|webm|avi|mp3|m4a|aac|ogg|opus|"
@@ -168,7 +175,16 @@ def unpack(path: Path, out: Path, limit: int) -> list[Member]:
         members.append(Member(parts, False, tmp, _when(mtime)))
 
     try:
-        if zipfile.is_zipfile(path):
+        with open(path, "rb") as f:
+            head = f.read(8)
+        if head.startswith(MAGIC):
+
+            def entry(e: libarchive.Entry, data) -> None:
+                if e.is_dir or e.is_file:  # een link of iets anders: niet uitpakken
+                    add(e.name, e.is_dir, lambda: data, e.mtime)
+
+            libarchive.read(path, entry)
+        elif zipfile.is_zipfile(path):
             with zipfile.ZipFile(path) as zf:
                 for info in zf.infolist():
                     kind = stat.S_IFMT(info.external_attr >> 16)
@@ -185,14 +201,30 @@ def unpack(path: Path, out: Path, limit: int) -> list[Member]:
                         add(info.name, False, lambda i=info: tf.extractfile(i), info.mtime)
     except Fail:
         raise
-    except (zipfile.BadZipFile, tarfile.TarError, EOFError, OSError, ValueError, RuntimeError):
-        # RuntimeError: een zip met een wachtwoord
+    except (
+        zipfile.BadZipFile,
+        tarfile.TarError,
+        libarchive.ArchiveError,
+        EOFError,
+        OSError,
+        ValueError,
+        RuntimeError,
+    ):
+        # RuntimeError: een zip met een wachtwoord; ArchiveError: ook een 7z of rar met een
+        # wachtwoord
         raise Fail("archive_unreadable") from None
     return members
 
 
 class Extract(BaseModel):
     id: uuid.UUID
+    # "Uitpakken naar...": deze map in plaats van de map van het archief
+    folder_id: uuid.UUID | None = None
+
+
+def single_top(members: list[Member]) -> bool:
+    """Staat er bovenaan maar één map of bestand? (Dan geen extra map eromheen.)"""
+    return len({m.parts[0] for m in members}) == 1
 
 
 async def _mkdir(session, parent: Node, name: str) -> Node:
@@ -218,7 +250,10 @@ async def extract(
     blob = await session.get(Blob, node.blob_id)
     if blob is None:
         raise errors.fail(404, "not_found", "Niet gevonden")
-    target = await copy_target(session, user, node)
+    if body.folder_id is None:
+        target = await copy_target(session, user, node)
+    else:
+        target = await target_folder(session, user, body.folder_id)
     room = await room_left(session, target.owner)
     limit = MAX_EXTRACT if room is None else min(MAX_EXTRACT, room)
     name = ARCHIVE.sub("", node.name) or PurePosixPath(node.name).stem or "archief"
@@ -244,10 +279,18 @@ async def extract(
         if not members:
             raise _fail("archive_empty")
 
-        # Eén map voor het hele archief; daaronder de mappen zoals in het archief
-        top = await _mkdir(session, target.parent, await free_name(session, target.parent.id, name))
-        await notify(session, top, "node.created")
-        folders: dict[tuple[str, ...], Node] = {(): top}
+        # Eén map voor het hele archief; daaronder de mappen zoals in het archief. Bij een
+        # gekozen map met maar één item bovenaan in het archief: dat item rechtstreeks erin
+        direct = body.folder_id is not None and single_top(members)
+        if direct:
+            top = None
+            folders: dict[tuple[str, ...], Node] = {(): target.parent}
+        else:
+            top = await _mkdir(
+                session, target.parent, await free_name(session, target.parent.id, name)
+            )
+            await notify(session, top, "node.created")
+            folders = {(): top}
 
         async def folder_of(parts: tuple[str, ...]) -> Node:
             if parts in folders:
@@ -256,6 +299,8 @@ async def extract(
             folders[parts] = await _mkdir(
                 session, parent, await free_name(session, parent.id, parts[-1])
             )
+            if parent is target.parent:  # de bovenste map bij rechtstreeks uitpakken
+                await notify(session, folders[parts], "node.created")
             return folders[parts]
 
         for m in members:
@@ -264,7 +309,7 @@ async def extract(
                 continue
             parent = await folder_of(m.parts[:-1])
             sha, size = await _digest(m.tmp)
-            await place_file(
+            placed = await place_file(
                 session,
                 blobs,
                 target.owner,
@@ -279,6 +324,10 @@ async def extract(
                 client_mtime=m.mtime,
                 tz=settings.timezone,
             )
+            if top is None and len(m.parts) == 1:
+                top = placed  # één bestand bovenaan, rechtstreeks in de gekozen map
+        if top is None:
+            top = folders[(members[0].parts[0],)]
         out = await one_out(session, user, top)
         return Response(out.model_dump_json(), status_code=201, media_type="application/json")
     finally:
@@ -291,7 +340,7 @@ async def extract(
 class Pack(BaseModel):
     ids: list[uuid.UUID] = Field(min_length=1, max_length=archive.MAX_IDS)
     name: str = Field(default="", max_length=255)
-    format: Literal["zip", "tar.gz"] = "zip"
+    format: Literal["zip", "7z", "tar", "tar.gz"] = "zip"
 
 
 def free_space(path: Path) -> int:
@@ -302,28 +351,41 @@ def free_space(path: Path) -> int:
         return 0
 
 
+def _size(e: archive.Entry) -> int:
+    if e.source is None:
+        return 0
+    try:
+        return e.source.stat().st_size
+    except OSError:
+        return 0
+
+
 def _total(entries: list[archive.Entry]) -> int:
-    total = 0
-    for e in entries:
-        if e.source is not None:
-            try:
-                total += e.source.stat().st_size
-            except OSError:
-                pass
-    return total
+    return sum(_size(e) for e in entries)
+
+
+def _stamp(moment: datetime) -> float:
+    return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).timestamp()
 
 
 def pack_into(entries: list[archive.Entry], target: Path, fmt: str) -> None:
     """Schrijft het archief naar target (in een thread). Een bestand dat op schijf ontbreekt,
     slaat hij over."""
-    if fmt == "tar.gz":
-        with tarfile.open(target, "w:gz", compresslevel=6) as tf:
+    if fmt == "7z":
+        # Zonder compressie als het meeste al gecomprimeerd is (foto's, video): veel sneller
+        packed = sum(_size(e) for e in entries if PACKED.search(e.path))
+        items = [
+            libarchive.WriteItem(e.path, e.kind == "dir", e.source, _stamp(e.modified_at))
+            for e in entries
+        ]
+        libarchive.write_7z(target, items, store=packed * 2 > _total(entries))
+        return
+    if fmt in ("tar", "tar.gz"):
+        mode, opts = ("w:gz", {"compresslevel": 6}) if fmt == "tar.gz" else ("w", {})
+        with tarfile.open(target, mode, **opts) as tf:
             for e in entries:
                 info = tarfile.TarInfo(e.path)
-                moment = e.modified_at
-                info.mtime = int(
-                    (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).timestamp()
-                )
+                info.mtime = int(_stamp(e.modified_at))
                 if e.kind == "dir":
                     info.type, info.mode = tarfile.DIRTYPE, 0o755
                     tf.addfile(info)
@@ -361,7 +423,7 @@ async def pack(
     blobs: Store,
     settings: Annotated[Settings, Depends(get_settings)],
 ):
-    """Bestanden en mappen inpakken als zip of tar.gz, naast het eerste item."""
+    """Bestanden en mappen inpakken als zip, 7z, tar of tar.gz, naast het eerste item."""
     tops = await archive.checked(session, user, body.ids)
     entries = await archive.entries_of(session, tops, blobs)
     total = await anyio.to_thread.run_sync(_total, entries)
@@ -371,10 +433,14 @@ async def pack(
         raise _fail("archive_too_big")
     first = tops[0]
     target = await copy_target(session, user, first)
-    ext = "tar.gz" if body.format == "tar.gz" else "zip"
+    if body.format == "7z" and not libarchive.available():
+        raise errors.fail(422, "invalid_input", "Inpakken als 7z kan niet op deze server")
+    ext = body.format
     base = archive.zip_name(body.name or (first.name if len(tops) == 1 else "archief"))
-    if base.lower().endswith(".tar.gz"):
-        base = base[:-7]
+    for known in (".tar.gz", ".tar", ".7z"):
+        if base.lower().endswith(known):
+            base = base[: -len(known)].rstrip() or "archief"
+            break
     await session.commit()
 
     SLOTS.check(user.id, "pack")

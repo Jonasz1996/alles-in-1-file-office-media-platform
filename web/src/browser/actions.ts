@@ -64,6 +64,8 @@ export interface BrowserUi {
   share(nodes: readonly FileNode[]): void;
   versions(node: FileNode): void;
   addToAlbum(nodes: readonly FileNode[]): void;
+  /** Een archief uitpakken in een map die je kiest */
+  extractTo(node: FileNode): void;
   trash(nodes: readonly FileNode[]): void;
 }
 
@@ -99,7 +101,7 @@ const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
 /** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
 const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
 /** Archieven die de server kan uitpakken (api/app/routers/archive_tools.py) */
-const ARCHIVE_FILE = /\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$/i;
+const ARCHIVE_FILE = /\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\.(gz|bz2|xz|zst))$/i;
 
 /** Een archief-actie op de server; klaar of mislukt als melding. */
 async function archiveCall(path: string, body: unknown): Promise<void> {
@@ -197,6 +199,15 @@ const BUILT_IN: BrowserAction[] = [
     group: "open",
     when: (sel, _folder, env) => (!env.guest && sel.length > 0 && sel.length <= 10_000 ? OK : HIDDEN),
     run: (sel) => archiveCall("pack", { ids: sel.map((n) => n.id) }),
+  },
+  {
+    // Dezelfde selectie, met een eigen naam en formaat (7z, tar, tar.gz)
+    id: "packAs",
+    labelKey: "browser.actions.packAs",
+    icon: "archive",
+    group: "open",
+    when: (sel, _folder, env) => (!env.guest && sel.length > 0 && sel.length <= 10_000 ? OK : HIDDEN),
+    run: (sel) => import("./archive").then((m) => m.packAs(sel)),
   },
   {
     id: "rename",
@@ -435,6 +446,15 @@ const BUILT_IN: BrowserAction[] = [
     group: "convert",
     when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => archiveCall("extract", { id: sel[0].id }),
+  },
+  {
+    // Uitpakken in een map die je kiest (de kiezer van verplaatsen)
+    id: "extractTo",
+    labelKey: "browser.actions.extractTo",
+    icon: "folder",
+    group: "convert",
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel, ctx) => ctx.ui.extractTo(sel[0]),
   },
   {
     // Tools: een tekst of ondertitel vertalen (opslaan naast het origineel kan daar)

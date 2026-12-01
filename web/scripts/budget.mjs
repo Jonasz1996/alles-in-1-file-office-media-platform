@@ -60,7 +60,9 @@ export const LIMITS = {
   // 101 KB: live tv (IPTV) voegt een route en een gebied toe aan de eerste lading (zat op de grens;
   // Sport, PR #13, verhoogde hem om dezelfde reden naar 101 KB)
   initialJs: 101 * KB,
-  filesRoute: 46 * KB,
+  // 47 KB: "Uitpakken naar…" en "Inpakken als…" (7z, tar) in het menu van Bestanden; de kiezer en
+  // de dialoog laden pas bij het kiezen (browser/archive.tsx), de teksten staan wel in de route
+  filesRoute: 47 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
