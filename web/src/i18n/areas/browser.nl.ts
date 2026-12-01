@@ -209,6 +209,7 @@ export default {
     mine: "Mijn bestanden",
     shared: "Gedeeld met mij",
     noShared: "Er zijn geen mappen met je gedeeld.",
+    empty: "Deze map is leeg.",
     noFolders: "Hier zijn geen submappen.",
     newFolder: "Nieuwe map",
     owner: "van {name}",
