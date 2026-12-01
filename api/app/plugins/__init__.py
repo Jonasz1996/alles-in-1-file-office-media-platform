@@ -1,0 +1,145 @@
+"""Plugins (docs/plugins.md): de stand per plugin, en hoe de rest van het platform daarop let.
+
+- De routers en taken van een plugin koppelt app/plugins/runtime.py alleen als hij aan staat
+  (uit = niet geïmporteerd, geen route, geen taak).
+- `require(id)`: een dependency voor een route die in een router van de kern staat maar bij een
+  plugin hoort (bv. een rechtsklik-actie in files.py); uit = 404 plugin_off.
+- `on(id)`: de laatst gelezen stand in dit proces, voor workers en periodieke taken (sync).
+- `asset_dir(settings, id)`: de map met de bestanden van een plugin met download, of None.
+
+De stand staat in setting "plugins" (een JSON per plugin-id). Een plugin zonder rij krijgt de
+standaard uit de catalogus. Elk proces houdt de stand CACHE_S seconden vast; wie iets wijzigt,
+werkt zijn eigen geheugen meteen bij (`store`), andere nodes volgen binnen CACHE_S.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import errors
+from app.config import Settings
+from app.db import get_session
+from app.models import Setting
+from app.plugins import catalog
+
+KEY = "plugins"
+CACHE_S = 5.0
+
+_cache: dict[str, dict[str, Any]] | None = None
+_read_at = 0.0
+_lock = asyncio.Lock()
+
+
+def _default(plugin: catalog.Plugin) -> dict[str, Any]:
+    on = plugin.default_on
+    return {"installed": on, "enabled": on}
+
+
+def effective(raw: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """De stand van elke plugin in de catalogus: de rij, of de standaard."""
+    raw = raw or {}
+    out: dict[str, dict[str, Any]] = {}
+    for plugin in catalog.PLUGINS:
+        row = raw.get(plugin.id)
+        out[plugin.id] = {**_default(plugin), **row} if isinstance(row, dict) else _default(plugin)
+    return out
+
+
+def _is_on(state: dict[str, dict[str, Any]], plugin_id: str) -> bool:
+    row = state.get(plugin_id)
+    if row is None:
+        # Niet in de catalogus: geen plugin, dus nooit uit te zetten
+        return plugin_id not in catalog.by_id()
+    if not (row.get("installed") and row.get("enabled")):
+        return False
+    plugin = catalog.by_id()[plugin_id]
+    return all(_is_on(state, dep) for dep in plugin.requires)
+
+
+async def read(session: AsyncSession, *, fresh: bool = False) -> dict[str, dict[str, Any]]:
+    """De stand, uit het geheugen als die jonger is dan CACHE_S (fresh: altijd uit de database)."""
+    global _cache, _read_at
+    if not fresh and _cache is not None and time.monotonic() - _read_at < CACHE_S:
+        return effective(_cache)
+    row = await session.get(Setting, KEY, populate_existing=True)
+    _cache = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    _read_at = time.monotonic()
+    return effective(_cache)
+
+
+async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[str, Any]:
+    """Wijzigt de rij van één plugin (en commit). Geeft de nieuwe stand van die plugin."""
+    global _cache, _read_at
+    async with _lock:
+        row = await session.get(Setting, KEY, populate_existing=True)
+        value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+        plugin = catalog.by_id()[plugin_id]
+        current = value.get(plugin_id)
+        merged = {**_default(plugin), **(current if isinstance(current, dict) else {}), **changes}
+        value[plugin_id] = merged
+        if row is None:
+            session.add(Setting(key=KEY, value=value))
+        else:
+            row.value = value  # een nieuw dict: SQLAlchemy ziet de wijziging
+        await session.commit()
+        _cache, _read_at = value, time.monotonic()
+        return effective(value)[plugin_id]
+
+
+def on(plugin_id: str) -> bool:
+    """De laatst gelezen stand in dit proces (voor workers; sync). Nog niets gelezen: de
+    standaard uit de catalogus."""
+    return _is_on(effective(_cache), plugin_id)
+
+
+def is_on(state: dict[str, dict[str, Any]], plugin_id: str) -> bool:
+    return _is_on(state, plugin_id)
+
+
+def require(plugin_id: str):
+    """Een dependency: 404 plugin_off als de plugin uit staat of niet geïnstalleerd is."""
+
+    async def check(session: Annotated[AsyncSession, Depends(get_session)]) -> None:
+        if not _is_on(await read(session), plugin_id):
+            raise errors.fail(
+                404,
+                "plugin_off",
+                "Deze plugin staat uit of is niet geïnstalleerd",
+                plugin=plugin_id,
+            )
+
+    check.__name__ = f"plugin_{plugin_id.replace('-', '_')}"
+    return check
+
+
+def plugins_dir(settings: Settings) -> Path:
+    return settings.data_dir / "plugins"
+
+
+def asset_dir(settings: Settings, plugin_id: str, version: str | None = None) -> Path | None:
+    """De map met de uitgepakte bestanden van een plugin met download (data_dir/plugins/<id>/
+    <versie>), als die bestaat. Zonder versie: de geïnstalleerde uit de stand in dit proces."""
+    if version is None:
+        row = effective(_cache).get(plugin_id) or {}
+        version = row.get("version")
+    if not version:
+        return None
+    path = plugins_dir(settings) / plugin_id / version
+    return path if path.is_dir() else None
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def reset_cache() -> None:
+    """Voor tests: het geheugen leeg."""
+    global _cache, _read_at
+    _cache, _read_at = None, 0.0

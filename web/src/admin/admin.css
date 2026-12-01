@@ -282,3 +282,34 @@ td.admin-usage.bad {
     grid-template-columns: 1fr;
   }
 }
+
+/* /beheer/plugins (PluginsTab.tsx) */
+.plugin-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+}
+
+.plugin-card h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--fg);
+  font-size: var(--text-m);
+}
+
+.plugin-state {
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.plugin-state.on {
+  color: var(--ok, var(--accent));
+}
+
+.plugin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3) !important;
+}

@@ -1,0 +1,144 @@
+# Plugins
+
+Stand: 1-12-2026, thread "Pluginsysteem bouwen". Vraag van Jonas: eigen features en integraties als
+plugin kunnen installeren, zodat het systeem lichter wordt; de editors (Video monteren, Tekenen, …)
+als plugins; later de bestaande integraties ook. Op dit moment gebruikt Jonas alles, dus bij de
+overgang staat alles wat er nu is standaard geïnstalleerd en aan.
+
+**Snelheid is prioriteit 1.** De richtlijnen van Jonas (1-12) en waar ze in dit ontwerp zitten:
+
+| # | Richtlijn | Hoe |
+|---|---|---|
+| 1 | Kern klein; uit = nul kost | uit = module niet geïmporteerd, geen route, geen taak, geen JS geladen (zie "Wat uit betekent") |
+| 2 | Lazy loading | backend: import pas bij aanzetten (`runtime.py`); web: elke plugin een eigen chunk achter `pluginOn()` |
+| 3 | Vaste extensiepunten | manifest: `routers`, `tasks`; web: Tools-register, rechtsklik-acties, menu, beheerblokken met een `plugin`-veld. Geen monkeypatching |
+| 4 | Zware dingen buiten het basisimage | editors als download naar `data_dir/plugins/`; GPU-werk blijft in de aparte workers (upscaler, ondertitelaar) |
+| 5 | Niet in het kritieke pad | geen plugin-check op bladeren/afspelen/zoeken; achtergrondwerk via de taakwachtrij met haar limieten (GPU-venster :20-:35) |
+| 6 | Manifest, aan/uit zonder herstart | `catalog.Plugin`: versie, rechten, afhankelijkheden, migraties, routers, taken |
+| 7 | Perf-budget in CI | eigen PR: opstarttijd, eerste pagina en bundelgrootte met alle plugins uit vs aan |
+| 8 | Een plugin-fout laat de kern niet vallen | fout bij koppelen of in een taak: alleen die plugin, zichtbaar in /beheer; taken herstarten na 60 s |
+| 9 | Nextcloud alleen via een adapter | onderzoek in `docs/plugins-nextcloud.md`, nooit in de kern |
+
+## Wat een plugin is
+
+Een plugin is een **eigen** stuk van het platform dat je in **/beheer → Plugins** installeert,
+aan- en uitzet en verwijdert. Geen code van derden die we niet kennen: de lijst van plugins staat in
+de code (`api/app/plugins/catalog.py`). Zo blijft alles nagekeken, getest en in één image, en kan
+een plugin niets wat de rest van het platform niet mag.
+
+Er zijn twee soorten:
+
+| Soort | Waar de code staat | Installeren | Verwijderen |
+|---|---|---|---|
+| **ingebouwd** (bv. Sport, Live tv, Torrents) | in het image | zet hem alleen "geïnstalleerd" | zet hem uit en verbergt hem; je gegevens blijven bewaard |
+| **met download** (bv. de editors) | zware bestanden buiten het image | de server haalt de bestanden op (vaste versie, sha256 gecontroleerd) naar `data_dir/plugins/<id>/` | de bestanden gaan weg; je eigen bestanden in Bestanden blijven |
+
+Een plugin met download maakt het **image** lichter: Tekenen (±200 MB wasm) en Video monteren
+(±70 MB) zitten er niet meer in. Wie ze niet gebruikt, haalt ze nooit binnen.
+
+## Manifest
+
+Elke plugin is één `catalog.Plugin` in `api/app/plugins/catalog.py`: `id`, `category` (editor,
+integratie, functie), naam en beschrijving (nl en en), `version`, `asset` (download: adres, sha256,
+grootte), `requires` (andere plugins), `routers` en `tasks` (als `"module:naam"`), `permissions`
+(ter info in /beheer) en `migrations`.
+
+Migraties van een plugin staan in de gewone Alembic-keten (één head). Hun tabellen blijven bestaan
+als de plugin uit staat of verwijderd is: zo gaat er nooit data verloren, en aanzetten hoeft
+niets te migreren. Een lege tabel kost niets.
+
+## Wat "uit" betekent
+
+Een plugin die uit staat (of niet geïnstalleerd is):
+
+- **API**: zijn routers worden niet geïmporteerd en niet gekoppeld (`app/plugins/runtime.py`).
+  Een verzoek valt door naar de rest en geeft 404. Aanzetten importeert de module en zet de routes
+  vóór de catch-all van de web-app, zonder herstart; uitzetten haalt ze weg.
+- **Achtergrond**: zijn `tasks` lopen niet. Aanzetten start ze, uitzetten annuleert ze. Een taak
+  die faalt, raakt alleen die plugin (in /beheer zichtbaar) en start na 60 s opnieuw.
+- **Kosten van de kern**: één opzoeking op de primaire sleutel van setting "plugins" per 5 s per
+  proces (om andere nodes te volgen), los van het aantal verzoeken. Niets op het pad van bladeren,
+  afspelen of zoeken.
+- Een route in een router van de kern die bij een plugin hoort (bv. een actie in files.py) krijgt
+  `Depends(plugins.require("<id>"))`: uit = `404 plugin_off`.
+- **Web-app**: menu-items, Tools-kaarten, rechtsklik-acties en beheerblokken van de plugin zijn
+  weg. Hun code staat in een eigen chunk die de browser dan nooit laadt (`usePlugins()` /
+  `pluginOn("<id>")` in `web/src/plugins/`).
+- **Statische bestanden** (editors): `/editors/<soort>/` geeft 404 `editor_missing`.
+
+Gegevens worden bij uitzetten of verwijderen **nooit** gewist. Opnieuw installeren of aanzetten
+brengt alles terug zoals het was.
+
+## Waar de stand staat
+
+In de tabel `setting`, sleutel `plugins` (geen migratie nodig):
+
+```json
+{"video-edit": {"installed": true, "enabled": true, "version": "0.21.0", "installed_at": "…"},
+ "sport": {"installed": true, "enabled": false}}
+```
+
+Een plugin zonder rij krijgt de standaard uit de catalogus: **ingebouwde plugins standaard
+geïnstalleerd en aan** (zo verandert er niets bij het bijwerken), plugins met download standaard
+niet geïnstalleerd.
+
+Elk proces houdt de stand in het geheugen en leest hem elke `CACHE_S` (5 s) opnieuw; wie iets
+wijzigt, koppelt in zijn eigen proces meteen. Op een andere node van het cluster duurt het hoogstens
+5 s. De bestanden van een plugin met download staan in `data_dir`, in het cluster dus op
+SeaweedFS, en zijn op elke node dezelfde.
+
+## Installeren met download
+
+`POST /api/v1/admin/plugins/{id}/install`:
+
+1. De server haalt het zip-bestand op van het vaste adres uit de catalogus (GitHub-release, vaste
+   versie), naar een tijdelijk bestand in `data_dir/plugins/.tmp/`.
+2. Controle van de sha256. Klopt die niet: stoppen, niets geïnstalleerd, foutmelding in /beheer.
+3. Uitpakken (veilig: geen paden buiten de map), wat de catalogus zegt weglaten (`.htaccess`), de
+   grote bestanden ook gzippen (zoals de Dockerfile het eerst deed), controleren dat de verwachte
+   bestanden er zijn.
+4. Pas dan de map op zijn plaats zetten (`data_dir/plugins/<id>/<versie>/`) en de stand schrijven.
+
+Het loopt op de achtergrond; /beheer toont de voortgang. Geen internet op de server? Dan kan de
+beheerder hetzelfde zip-bestand zelf uploaden (`POST …/{id}/upload`): dezelfde controle op sha256.
+
+Een nieuwe versie van een editor is een wijziging in de catalogus (versie + sha256). Na het
+bijwerken toont /beheer "Bijwerken naar x.y.z"; de oude versie blijft werken tot je bijwerkt.
+
+## API
+
+| Route | Wie | Wat |
+|---|---|---|
+| `GET /api/v1/plugins` | iedereen die ingelogd is | `{"on": ["sport", …]}`: welke plugins aan staan (de web-app, `web/src/plugins/`) |
+| `GET /api/v1/admin/plugins` | beheerder | alle plugins met stand, versie, grootte, voortgang |
+| `POST /api/v1/admin/plugins/{id}/install` | beheerder | installeren (met download: 202, op de achtergrond) |
+| `POST /api/v1/admin/plugins/{id}/upload` | beheerder | installeren uit een zelf geüpload zip-bestand |
+| `POST /api/v1/admin/plugins/{id}/enable` / `disable` | beheerder | aan- of uitzetten |
+| `DELETE /api/v1/admin/plugins/{id}` | beheerder | verwijderen (zie boven: gegevens blijven) |
+
+## Volgorde van het werk
+
+Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
+
+1. **Kern**: manifest, stand, koppelen zonder herstart, API, /beheer → Plugins, `pluginOn()` in de
+   web-app. (De eerste PR.)
+2. **Editors**: Video monteren (#201) en Tekenen (#202) worden plugins met download; de stage
+   `editors` verdwijnt uit de Dockerfile.
+3. **Foto bewerken** (PhotoCraft) als derde editor-plugin. Upstream heeft nog geen host-bridge;
+   zie `docs/plugins-editors.md` zodra die PR er is.
+4. **Bestaande features**, elk een eigen PR, standaard geïnstalleerd en aan: Sport, Live tv (IPTV),
+   YouTube, Torrents/Prowlarr, Film/serie downloaden (arr), Upscaling, Ondertitels (Whisper),
+   Agenda, Tools, Office. Per PR: `routers` en `tasks` in het manifest, menu en
+   beheerblokken via `pluginOn`, en een test dat "uit" echt 404 geeft en dat de gegevens blijven.
+5. **Perf-budget in CI** (richtlijn 7): opstarttijd van de API, tijd tot de eerste pagina en de
+   grootte van de eerste lading, met alle plugins uit en alle aan; falen bij een regressie.
+6. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+   `docs/plugins-nextcloud.md`.
+
+## Wat bewust niet
+
+- Geen plugins van derden uploaden met eigen Python- of JavaScript-code: dat zou elke beheerder
+  een volledige toegang tot de server geven en de CSP doorbreken. Wie een nieuwe plugin wil,
+  bouwt hem in het repo.
+- Een module die al geïmporteerd was, blijft na uitzetten in het geheugen van dat proces (Python
+  kan een import niet netjes terugdraaien). Na de volgende herstart is ook die weg.
