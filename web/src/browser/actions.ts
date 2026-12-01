@@ -392,6 +392,15 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel) => navigate(`/tools/image?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
   },
   {
+    // Tools: de tekst van één afbeelding herkennen (de mediaworker, /tools/ocr-image)
+    id: "ocrImage",
+    labelKey: "browser.actions.ocrImage",
+    icon: "search",
+    group: "convert",
+    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/ocr-image?ids=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
     // Archieven (fase 10): uitpakken in een nieuwe map naast het archief
     id: "extract",
     labelKey: "browser.actions.extract",

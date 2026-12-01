@@ -41,13 +41,13 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
 | 23 | QR-code lezen uit een afbeelding of met de camera | feature | | niet gebouwd: de browser kan het alleen op Android en macOS (BarcodeDetector), een eigen QR-lezer is te groot |
-| 24 | Rekenhulpjes uit IT-Tools: wachtwoordsterkte, percentage, IBAN controleren, lijsten vergelijken | feature | #?? | klaar, wacht op CI |
-| 25 | Markdown naar HTML, met voorbeeld (eigen kleine omzetter) | feature | #?? | klaar, wacht op CI |
+| 24 | Rekenhulpjes uit IT-Tools: wachtwoordsterkte, percentage, IBAN controleren, lijsten vergelijken | feature | #86 | klaar, wacht op CI |
+| 25 | Markdown naar HTML, met voorbeeld (eigen kleine omzetter) | feature | #87 | klaar, wacht op CI |
 | 26 | Afbeelding bijsnijden in de browser (bij Afbeeldingen omzetten) | feature | | |
 | 27 | Foto-informatie: EXIF en GPS bekijken, in de browser | feature | | |
 | 28 | Kleuren uit een afbeelding (palet) | feature | | |
 | 29 | Tekstverschil ook per woord | UX | | |
-| 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | | |
+| 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | #?? | klaar, wacht op CI |
 | 31 | `docs/tools-containers.md` bijwerken met ronde 2 en 3 | docs | | |
 | 32 | Sneltoets `/` om op /tools te zoeken | UX | | |
 

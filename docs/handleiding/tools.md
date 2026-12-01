@@ -45,6 +45,10 @@ meteen in Bestanden opslaan, naast het origineel.
 
 **Snelkoppelingen** zijn links naar andere diensten die je beheerder heeft toegevoegd.
 
+## Vanuit Bestanden
+
+Bij een afbeelding in **Bestanden** kies je **Tekst herkennen…** (rechtermuisknop of de drie puntjes) om de tekst eruit te halen. Bij PDF's, afbeeldingen en documenten staan ook **PDF-tools…**, **Omzetten…** en **Documenten omzetten…**.
+
 ## Archieven
 
 Zip- en tar-bestanden pak je uit in **Bestanden**: klik met de rechtermuisknop (of de drie puntjes)
