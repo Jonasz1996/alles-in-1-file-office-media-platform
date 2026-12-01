@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# Eén run per PR (of per branch bij een push): een nieuwe push annuleert de run van dezelfde PR die
+# nog loopt of wacht. Zo staan er geen verouderde runs in de wachtrij (30-11-2026: zes projecten
+# samen, max 20 jobs tegelijk op Free)
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 # De jobs die ffmpeg uit apt halen draaien vast op ubuntu-24.04 (ffmpeg 6.1). ubuntu-latest werd
 # in november 2026 Ubuntu 26.04 met ffmpeg 8.0, en daar geeft de probe van de worker geen
 # last_frame_ms meer en weigert mjpeg een frame voorbij het einde (open punt in docs/fase-5/README.md).
