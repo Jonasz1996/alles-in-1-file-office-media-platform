@@ -49,3 +49,15 @@ vrij/bezet-opvragen, en afspraken maken in de web-app.
 Twee tabellen in de database (`dav_collection`, `dav_object`, migratie 0028). Ze
 gaan mee in de gewone back-up. Terugzetten naar een versie vóór 0028 gooit ze weg
 (`app.cli db downgrade` waarschuwt daarvoor).
+
+## Afspraken maken in de web-app
+
+Op **/agenda** kun je ook zelf een afspraak maken (knop **Nieuwe afspraak**), en een afspraak
+wijzigen of verwijderen door op de titel te klikken. Het platform schrijft gewone iCalendar in
+dezelfde agenda, dus je telefoon (DAVx⁵) en Thunderbird zien het bij de volgende
+synchronisatie. Herinneringen en andere velden die een app zette, blijven staan; alleen titel,
+tijden, plaats en beschrijving veranderen.
+
+Een **herhalende** afspraak of een **taak** toont de web-app alleen: die wijzig je in je
+agenda-app. Wijzigde iemand de afspraak intussen op een ander toestel, dan vraagt de web-app je
+om opnieuw te laden in plaats van die wijziging te overschrijven.

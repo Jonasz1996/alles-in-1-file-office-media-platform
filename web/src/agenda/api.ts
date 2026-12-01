@@ -87,3 +87,119 @@ export function byDay(list: readonly AgendaEvent[]): [string, AgendaEvent[]][] {
 export function fullUrl(origin: string, path: string): string {
   return origin.replace(/\/$/, "") + path;
 }
+
+// --- Afspraken maken en wijzigen (BACKLOG punt 17) ---------------------------------------------
+
+export interface EventDetail extends AgendaEvent {
+  location: string;
+  description: string;
+  etag: string;
+  /** Een gewone afspraak (geen taak, geen herhaling): de web-app mag hem wijzigen */
+  editable: boolean;
+}
+
+/** Wat het formulier toont: datums JJJJ-MM-DD en tijden UU:MM in de tijdzone van de browser.
+ * Bij een hele dag is endDate de laatste dag (inclusief). */
+export interface EventForm {
+  calendar_id: string;
+  summary: string;
+  allDay: boolean;
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
+  location: string;
+  description: string;
+}
+
+export interface EventBody {
+  calendar_id: string;
+  summary: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  location: string;
+  description: string;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/** De dag na een datum (JJJJ-MM-DD), zonder tijdzone. */
+export function nextDay(date: string, days = 1): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Een leeg formulier voor een dag: van 9 tot 10 uur. */
+export function newForm(calendarId: string, day: string): EventForm {
+  return {
+    calendar_id: calendarId,
+    summary: "",
+    allDay: false,
+    startDate: day,
+    startTime: "09:00",
+    endDate: day,
+    endTime: "10:00",
+    location: "",
+    description: "",
+  };
+}
+
+export function formOf(e: EventDetail): EventForm {
+  if (e.all_day) {
+    const first = e.starts_at.slice(0, 10);
+    const last = nextDay(e.ends_at.slice(0, 10), -1);
+    return {
+      ...newForm(e.calendar_id, first),
+      summary: e.summary ?? "",
+      allDay: true,
+      endDate: last < first ? first : last,
+      location: e.location,
+      description: e.description,
+    };
+  }
+  const start = new Date(e.starts_at);
+  const end = new Date(e.ends_at);
+  return {
+    calendar_id: e.calendar_id,
+    summary: e.summary ?? "",
+    allDay: false,
+    startDate: localDate(start),
+    startTime: localTime(start),
+    endDate: localDate(end),
+    endTime: localTime(end),
+    location: e.location,
+    description: e.description,
+  };
+}
+
+/** Het formulier als body voor de server; null als het einde voor het begin ligt. */
+export function bodyOf(f: EventForm): EventBody | null {
+  const base = { calendar_id: f.calendar_id, summary: f.summary.trim(), all_day: f.allDay, location: f.location.trim(), description: f.description.trim() };
+  if (f.allDay) {
+    if (f.endDate < f.startDate) return null;
+    return { ...base, start: `${f.startDate}T00:00:00Z`, end: `${nextDay(f.endDate)}T00:00:00Z` };
+  }
+  const start = new Date(`${f.startDate}T${f.startTime}`);
+  const end = new Date(`${f.endDate}T${f.endTime}`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return null;
+  return { ...base, start: start.toISOString(), end: end.toISOString() };
+}
+
+export function getEvent(id: string): Promise<EventDetail> {
+  return api.request<EventDetail>("GET", `${API}/events/${encodeURIComponent(id)}`);
+}
+
+export function createEvent(body: EventBody): Promise<EventDetail> {
+  return api.request<EventDetail>("POST", `${API}/events`, body);
+}
+
+export function updateEvent(id: string, body: EventBody, etag: string): Promise<EventDetail> {
+  return api.request<EventDetail>("PUT", `${API}/events/${encodeURIComponent(id)}`, body, { headers: { "If-Match": etag } });
+}
+
+export function deleteEvent(id: string, etag: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/events/${encodeURIComponent(id)}`, undefined, { headers: { "If-Match": etag } });
+}

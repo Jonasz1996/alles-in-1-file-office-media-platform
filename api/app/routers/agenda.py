@@ -4,6 +4,16 @@
 GET /api/v1/agenda                       → Overview: agenda's, adresboeken en de adressen
 GET /api/v1/agenda/events?start=&end=    → [EventOut] die in [start, end) vallen (max. 62 dagen)
 GET /api/v1/agenda/contacts?q=           → [ContactOut] op naam (max. 2000)
+
+Afspraken maken en wijzigen (BACKLOG punt 17), als gewone iCalendar in dezelfde agenda, zodat
+DAVx⁵ en Thunderbird ze bij de volgende synchronisatie zien:
+GET    /api/v1/agenda/events/{id}         → EventDetail (met plaats, beschrijving en etag)
+POST   /api/v1/agenda/events              EventIn → 201 EventDetail
+PUT    /api/v1/agenda/events/{id}         EventIn (+ If-Match: etag) → EventDetail
+                                          | 409 agenda_changed | 409 agenda_repeats
+DELETE /api/v1/agenda/events/{id}         (+ If-Match) → 204 | 409 agenda_changed
+Een herhalende afspraak (RRULE) of een taak wijzigt de web-app niet: dat blijft in de app.
+Tijden gaan als UTC in de agenda; een hele dag als datum (einde exclusief, zoals in EventOut).
 """
 
 from __future__ import annotations
@@ -13,11 +23,12 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Header, Query, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app import ical
+from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
 from app.models import DavCollection, DavObject
@@ -135,7 +146,7 @@ async def events(
             starts_at=o.starts_at,
             ends_at=o.ends_at or o.starts_at,
             all_day=_all_day(o),
-            repeats="\nRRULE" in o.data or "\rRRULE" in o.data,
+            repeats=_repeats(o),
         )
         for o in rows
     ]
@@ -187,3 +198,178 @@ async def contacts(
         query.order_by(DavObject.summary, DavObject.name).limit(MAX_CONTACTS)
     )
     return sorted((_contact(o) for o in rows), key=lambda c: c.name.casefold())
+
+
+# --- Afspraken maken en wijzigen (BACKLOG punt 17) ---------------------------------------------
+
+Config = Annotated[Settings, Depends(get_settings)]
+
+
+class EventIn(BaseModel):
+    calendar_id: uuid.UUID
+    summary: str = Field(min_length=1, max_length=300)
+    start: datetime
+    end: datetime
+    all_day: bool = False
+    location: str = Field(default="", max_length=300)
+    description: str = Field(default="", max_length=4000)
+
+
+class EventDetail(EventOut):
+    location: str
+    description: str
+    etag: str
+    # Maakt de web-app hem zelf aan of wijzigt hij hem: een VEVENT zonder herhaling
+    editable: bool
+
+
+def _repeats(o: DavObject) -> bool:
+    return "\nRRULE" in o.data or "\rRRULE" in o.data
+
+
+def _detail(o: DavObject) -> EventDetail:
+    text = ical.event_text(o.data)
+    repeats = _repeats(o)
+    return EventDetail(
+        id=o.id,
+        calendar_id=o.collection_id,
+        component=o.component,
+        summary=o.summary,
+        starts_at=o.starts_at or datetime.min,
+        ends_at=o.ends_at or o.starts_at or datetime.min,
+        all_day=_all_day(o),
+        repeats=repeats,
+        location=text["location"],
+        description=text["description"],
+        etag=o.etag,
+        editable=o.component == "VEVENT" and not repeats,
+    )
+
+
+async def _own_event(session, user, event_id: uuid.UUID) -> tuple[DavCollection, DavObject]:
+    row = (
+        await session.execute(
+            select(DavCollection, DavObject)
+            .join(DavObject, DavObject.collection_id == DavCollection.id)
+            .where(
+                DavObject.id == event_id,
+                DavObject.deleted.is_(False),
+                DavCollection.owner_id == user.id,
+                DavCollection.kind == "calendar",
+            )
+        )
+    ).first()
+    if row is None:
+        raise fail(404, "not_found", "Die afspraak bestaat niet")
+    return row[0], row[1]
+
+
+async def _own_calendar(session, user, calendar_id: uuid.UUID) -> DavCollection:
+    await caldav.collections(session, user, "calendar")
+    c = await session.get(DavCollection, calendar_id)
+    if c is None or c.owner_id != user.id or c.kind != "calendar":
+        raise fail(404, "not_found", "Die agenda bestaat niet")
+    if "VEVENT" not in c.components.split(","):
+        raise fail(
+            422, "invalid_input", "In deze agenda passen geen afspraken", field="calendar_id"
+        )
+    return c
+
+
+def _check_times(body: EventIn) -> None:
+    if body.start.tzinfo is None or body.end.tzinfo is None:
+        raise fail(422, "invalid_input", "Geef begin en einde met tijdzone", field="start")
+    if body.end < body.start:
+        raise fail(422, "invalid_input", "Het einde ligt voor het begin", field="end")
+
+
+def _dav_fail(exc: caldav.DavError):
+    if exc.status == 412:
+        return fail(409, "agenda_changed", "De afspraak is intussen gewijzigd; laad opnieuw")
+    if exc.status == 404:
+        return fail(404, "not_found", "Die afspraak bestaat niet")
+    return fail(422, "invalid_input", exc.message or "Dat kan niet in deze agenda")
+
+
+@router.get("/events/{event_id}", response_model=EventDetail)
+async def event(event_id: uuid.UUID, user: CurrentUser, session: Session) -> EventDetail:
+    _c, o = await _own_event(session, user, event_id)
+    return _detail(o)
+
+
+@router.post("/events", status_code=201, response_model=EventDetail)
+async def create_event(
+    body: EventIn, user: CurrentUser, session: Session, settings: Config
+) -> EventDetail:
+    _check_times(body)
+    c = await _own_calendar(session, user, body.calendar_id)
+    uid = f"{uuid.uuid4()}@platform"
+    data = ical.build_event(
+        uid,
+        body.summary,
+        body.start,
+        body.end,
+        all_day=body.all_day,
+        location=body.location,
+        description=body.description,
+    )
+    name = f"{uid.split('@')[0]}.ics"
+    try:
+        await caldav.store_object(session, settings, c, name, data, if_none_match="*")
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    o = await caldav.live_object(session, c, name)
+    assert o is not None
+    return _detail(o)
+
+
+@router.put("/events/{event_id}", response_model=EventDetail)
+async def update_event(
+    event_id: uuid.UUID,
+    body: EventIn,
+    user: CurrentUser,
+    session: Session,
+    settings: Config,
+    if_match: Annotated[str | None, Header()] = None,
+) -> EventDetail:
+    _check_times(body)
+    c, o = await _own_event(session, user, event_id)
+    if o.component != "VEVENT" or _repeats(o):
+        raise fail(409, "agenda_repeats", "Wijzig een herhalende afspraak of taak in je app")
+    if body.calendar_id != c.id:
+        raise fail(422, "invalid_input", "Een afspraak verhuizen kan niet", field="calendar_id")
+    try:
+        data = ical.edit_event(
+            o.data,
+            body.summary,
+            body.start,
+            body.end,
+            all_day=body.all_day,
+            location=body.location,
+            description=body.description,
+        )
+    except ValueError as exc:
+        raise fail(409, "agenda_repeats", "Wijzig deze afspraak in je app") from exc
+    name = o.name
+    try:
+        await caldav.store_object(session, settings, c, name, data, if_match=if_match or "*")
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    fresh = await caldav.live_object(session, c, name)
+    assert fresh is not None
+    return _detail(fresh)
+
+
+@router.delete("/events/{event_id}", status_code=204)
+async def delete_event(
+    event_id: uuid.UUID,
+    user: CurrentUser,
+    session: Session,
+    if_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    c, o = await _own_event(session, user, event_id)
+    try:
+        await caldav.remove_object(session, c, o.name, if_match)
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
