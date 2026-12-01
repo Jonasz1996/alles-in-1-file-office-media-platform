@@ -65,7 +65,10 @@ meeste werk en het meeste risico; daarom als laatste.
   plugin aan staat, kost niets: er luistert dan niets.
 - De firewall (thread "Firewall stapsgewijs dichtzetten"): deze poorten alleen vanuit het LAN.
 - Single install: `infra/single/compose.yaml` publiceert 2222 (SFTP; `SFTP_PORT` in `.env` kiest de
-  poort op de host). De volgende protocollen voegen hun poorten daar toe.
+  poort op de host), 2121 (FTP; `FTP_PORT`) en 30000-30009 (passief FTP). De volgende protocollen
+  voegen hun poorten daar toe.
+- FTP achter Docker-NAT: vul bij de plugin het **Extern adres** in (het IP van de server of de VIP),
+  anders geeft PASV een intern adres. EPSV (de meeste moderne clients) heeft dat niet nodig.
 
 ## Volgorde
 

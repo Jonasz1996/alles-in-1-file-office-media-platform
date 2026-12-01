@@ -20,6 +20,10 @@ services:
       - "${HTTPS_PORT:-443}:8443"
       # SFTP (plugin nas-sftp, docs/nas-protocollen.md): luistert pas als de plugin aan staat
       - "${SFTP_PORT:-2222}:2222"
+      # FTP en FTPS (plugin nas-ftp): de controlepoort en de passieve poorten (zelfde nummers als
+      # in de instellingen van de plugin)
+      - "${FTP_PORT:-2121}:2121"
+      - "30000-30009:30000-30009"
     environment:
       PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
