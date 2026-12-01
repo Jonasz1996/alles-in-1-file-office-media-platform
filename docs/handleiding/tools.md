@@ -36,7 +36,7 @@ meteen in Bestanden opslaan, naast het origineel.
 | Groep | Voorbeelden |
 |-------|-------------|
 | Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, locatie eruit), documenten (Word naar PDF en terug) |
-| PDF | samenvoegen, splitsen, pagina's kiezen of draaien, kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg, formulier vastzetten, PDF-info, twee PDF's vergelijken |
+| PDF | samenvoegen, pagina's invoegen, splitsen, pagina's kiezen of draaien, kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg, formulier vastzetten, PDF-info, twee PDF's vergelijken |
 | Tekst | tekst uit een afbeelding (OCR), vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
 | Data en formaten | JSON, CSV naar JSON, JSON naar YAML, XML, Base64, URL coderen, MIME-types |
 | Beveiliging | wachtwoord maken, hash, QR-code (ook voor wifi), TOTP-codes, JWT lezen, UUID |

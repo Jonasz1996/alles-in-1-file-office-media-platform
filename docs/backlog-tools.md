@@ -26,8 +26,8 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
 | 13 | PDF naar afbeeldingen (elke pagina als PNG of JPG, in een zip) | feature | (#21) | bestond al: "PDF naar afbeeldingen" |
-| 14 | Handtekening zetten: tekenen of een afbeelding, op een plek op de pagina | feature | | |
-| 15 | Tekst uit een afbeelding (OCR via de mediaworker, zoals bij PDF) | feature | | |
+| 14 | Handtekening zetten: tekenen of een afbeelding, op een plek op de pagina | feature | #77 | klaar, wacht op CI |
+| 15 | Tekst uit een afbeelding (OCR via de mediaworker, zoals bij PDF) | feature | #78 | klaar, wacht op CI |
 | 16 | Pagina's van een andere PDF invoegen op een gekozen plek | feature | | |
 | 17 | Nog hulpjes uit IT-Tools: JSON vergelijken, SQL opmaken, user-agent lezen, toetscodes | feature | | |
 | 18 | Tellers in /metrics: tool-bewerkingen per soort, en hoe vaak "te druk" | integratie | | |

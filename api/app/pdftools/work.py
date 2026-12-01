@@ -195,6 +195,24 @@ def op_merge(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
     return [(target, "")]
 
 
+def op_insert(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """De pagina's van de tweede PDF (spec, leeg = alle) in de eerste, na pagina `after` (0 =
+    vooraan; groter dan het document = achteraan). Een wachtwoord geldt voor de eerste."""
+    if len(sources) != 2 or not all(_is_pdf(p) for p in sources):
+        raise ValueError("bronnen")
+    dest = _open(sources[0], opts.get("password"))
+    src = _open(sources[1])
+    after = max(0, min(len(dest), int(opts.get("after", len(dest)))))
+    pages = parse_spec(opts.get("spec"), len(src))
+    if len(dest) + len(pages) > MAX_PAGES:
+        raise Fail("pdf_too_many")
+    dest.import_pages(src, pages, after)
+    src.close()
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
 def op_pages(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     src = _open(sources[0], opts.get("password"))
     order = parse_spec(opts.get("spec"), len(src))
@@ -795,6 +813,7 @@ def inspect(sources: list[str], opts: dict) -> dict:
 
 OPS = {
     "merge": op_merge,
+    "insert": op_insert,
     "pages": op_pages,
     "remove": op_remove,
     "split": op_split,

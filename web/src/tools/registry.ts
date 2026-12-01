@@ -35,6 +35,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "document", cat: "convert", icon: "document", keywords: "document word docx odt rtf txt pdf excel xlsx ods csv powerpoint pptx odp omzetten", load: () => docs().then((m) => m.DocConvert) },
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
   { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },
+  { id: "pdf-insert", cat: "pdf", icon: "pdf", keywords: "pdf pagina invoegen toevoegen insert tussenvoegen", load: () => pdf().then((m) => m.PdfInsert) },
   { id: "pdf-split", cat: "pdf", icon: "pdf", keywords: "pdf splitsen split", load: () => pdf().then((m) => m.PdfSplit) },
   { id: "pdf-pages", cat: "pdf", icon: "pdf", keywords: "pdf paginas kiezen herschikken volgorde extract", load: () => pdf().then((m) => m.PdfPages) },
   { id: "pdf-remove", cat: "pdf", icon: "pdf", keywords: "pdf paginas verwijderen weghalen delete", load: () => pdf().then((m) => m.PdfRemove) },
