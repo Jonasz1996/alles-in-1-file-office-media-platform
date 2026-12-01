@@ -594,6 +594,8 @@ export class Api {
   /** Nieuwe inhoud voor een bestaand bestand; de vorige blijft bewaard als versie. Via het
    * bestand zelf: zo kan het ook als alleen dit bestand met je gedeeld is (de map erboven zie
    * je dan niet). */
+  /** Een bestand als body (geen JSON), met een JSON-antwoord: zoals het logo in /beheer. */
+  putBlob = <T>(path: string, file: Blob) => this.json<T>(path, { method: "PUT", body: file });
   replaceContent = (id: string, file: Blob) =>
     this.json<FileNode>(`/api/v1/files/${id}/content`, { method: "PUT", body: file });
   versions = (id: string) => this.json<FileVersion[]>(`/api/v1/files/${id}/versions`);

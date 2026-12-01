@@ -78,7 +78,18 @@ async def test_de_video_editor(client, admin, rt, settings, tmp_path):
     assert r.headers["content-type"].startswith("text/javascript")
     assert r.headers["cache-control"] == "no-cache"  # zonder ?v= niet voor altijd
 
-    for bad in ("/editors/video/../../geheim.txt", "/editors/video/nope.js"):
+    # app/snippets/… dat alleen bovenaan staat (PhotoCraft 0.23.1): het bestand van bovenaan
+    (site / "snippets" / "eframe-1").mkdir(parents=True)
+    (site / "snippets" / "eframe-1" / "inline0.js").write_text("export const x = 1")
+    r = await client.get("/editors/video/app/snippets/eframe-1/inline0.js")
+    assert r.status_code == 200 and r.text == "export const x = 1"
+
+    for bad in (
+        "/editors/video/../../geheim.txt",
+        "/editors/video/nope.js",
+        "/editors/video/app/snippets/../../../geheim.txt",
+        "/editors/video/app/snippets/nope.js",
+    ):
         assert (await client.get(bad)).status_code == 404, bad
     # Tekenen staat nog uit: geen route
     assert (await client.get("/editors/vector/")).status_code == 404

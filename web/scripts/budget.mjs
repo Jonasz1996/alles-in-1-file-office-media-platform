@@ -77,7 +77,8 @@ export const LIMITS = {
   // 102,9 KB: het zoekveld zoekt in een map van Bestanden alleen daaronder (Ctrl+F, 1-12)
   // 103,2 KB: sneltoetsen overal (Alt+Shift+letter naar elk onderdeel, UX 1-12)
   // 103,5 KB: de rondleiding (accountmenu en de schakel; de kaarten zijn een eigen chunk, UX 1-12)
-  initialJs: 103.5 * KB,
+  // 104,0 KB: eigen logo en achtergrond (huisstijl in /beheer; bovenbalk en inlogscherm, 1-12)
+  initialJs: 104.0 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

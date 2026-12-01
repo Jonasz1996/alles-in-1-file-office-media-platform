@@ -54,6 +54,12 @@ def _router(kind: str, plugin_id: str) -> APIRouter:
         root = root.resolve()
         rel = path or "index.html"
         candidate = (root / rel).resolve()
+        # PhotoCraft 0.23.1: de glue in app/ laadt ./snippets/… naast zichzelf (app/snippets/),
+        # maar de zip heeft die map alleen bovenaan. Zonder dit blijft hij op "Loading PhotoCraft…"
+        # hangen (404 op app/snippets/eframe-…/inline0.js). Dan die van bovenaan
+        if not candidate.is_file() and "/snippets/" in f"/{rel}":
+            rel = "snippets/" + rel.split("snippets/", 1)[1]
+            candidate = (root / rel).resolve()
         if (
             not candidate.is_relative_to(root)
             or not candidate.is_file()
