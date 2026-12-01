@@ -511,10 +511,11 @@ video (mp4, m4v, mov, webm, mkv) of een project (`.fcproj`) → **Video monteren
 video-editor met tijdlijn (knippen, sporen, titels, ondertitels, exporteren naar mp4 en meer)
 die helemaal in de browser draait: de server en zijn videokaart doen niets.
 
-- De editor is de web-build van FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0),
-  een vaste versie die het image met haar sha256 binnenhaalt (`Dockerfile`, stage `editors`) en
-  onder `/editors/video/` serveert, met een eigen CSP (`api/app/main.py`). Een nieuwe versie is
-  een bewuste wijziging: versie en sha256 samen.
+- Een **plugin** (`video-edit`, docs/plugins.md): eerst installeren in Beheer → Plugins. De
+  server haalt dan de web-build van FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0)
+  op, een vaste versie met haar sha256 (`api/app/plugins/catalog.py`), en serveert ze onder
+  `/editors/video/` met een eigen CSP (`api/app/routers/editors.py`). Een nieuwe versie is een
+  bewuste wijziging: versie en sha256 samen. Uit: geen kaart in Tools, geen rechtsklik, geen route.
 - De pagina praat met de editor via `postMessage` (`web/src/tools/video/bridge.ts`): wat je
   opent, gaat uit Bestanden naar de editor (hooguit 512 MB); opslaan en exporteren komt in
   Bestanden, naast wat je opende of in je hoofdmap. Het project zelf opslaan maakt een nieuwe
@@ -528,8 +529,9 @@ Tools → Omzetten → **Tekenen** (`/tools/vector-edit`), of in Bestanden recht
 svgz, eps, ai of `.vectorcraft` → **Tekenen**. Een vector-editor (pen, vormen, tekst, lagen,
 tekengebieden; exporteren naar svg, pdf, png en meer) die helemaal in de browser draait.
 
-- De web-build van VectorCraft (github.com/storytold/vectorcraft, MIT of Apache-2.0), een vaste
-  versie met haar sha256 (`Dockerfile`, stage `editors`), onder `/editors/vector/`.
+- Een **plugin** (`vector-edit`): de web-build van VectorCraft (github.com/storytold/vectorcraft,
+  MIT of Apache-2.0), een vaste versie met haar sha256, die Beheer → Plugins ophaalt (±69 MB
+  download, ±200 MB uitgepakt; niet meer in het image), onder `/editors/vector/`.
 - Hij heeft geen berichten zoals de video-editor, maar `window.vectorcraft`: de pagina zet
   `captureDownloads(true)`, zodat opslaan en exporteren in de pagina blijft, en kijkt elke 2
   seconden wat er nieuw of veranderd is (`web/src/tools/vector/kept.ts`). Een naam die al bekend

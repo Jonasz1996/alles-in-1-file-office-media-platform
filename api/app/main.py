@@ -923,49 +923,9 @@ async def office_closed(path: str = ""):
     raise errors.fail(404, "not_found", "Niet gevonden")
 
 
-# De editors in de browser (/editors/<soort>/, config.editors_dir): een statische site van
-# derden, in een iframe van de web-app op dezelfde origin (dat moet: de pagina en de editor
-# praten met postMessage, tools/video in de web-app). Hun index.html heeft inline scripts en
-# stijlen en laadt WebAssembly: daarom hier een eigen, ruimere CSP, alleen onder /editors/. Geen
-# verbindingen naar buiten (connect-src 'self'), en alleen in een frame van onszelf.
-EDITOR_KINDS = frozenset({"video", "vector"})
-# Een bestand met de hash van de build in zijn naam (vector: app-4fcc8b2396f911d4_bg.wasm)
-EDITOR_HASHED = re.compile(r".*-[0-9a-f]{16}(_bg)?\.(wasm|js)")
-EDITOR_CSP = (
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
-    "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
-    "font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; "
-    "object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
-)
-
-
-@app.api_route("/editors/{kind}/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
-async def editor_file(
-    kind: str, path: str, request: Request, settings: Annotated[Settings, Depends(get_settings)]
-):
-    """Een bestand van een editor; de map zelf geeft index.html. Ontbreekt de editor (niet in
-    dit image, of de ontwikkelomgeving), dan 404 editor_missing."""
-    root = (settings.editors_dir / kind).resolve()
-    if kind not in EDITOR_KINDS or not (root / "index.html").is_file():
-        raise errors.fail(404, "editor_missing", "Deze editor zit niet in deze installatie")
-    rel = path or "index.html"
-    candidate = (root / rel).resolve()
-    if (
-        not candidate.is_relative_to(root)
-        or not candidate.is_file()
-        or candidate.name.endswith((".gz", ".br"))
-    ):
-        raise errors.fail(404, "not_found", "Niet gevonden")
-    response = _web_file(request, candidate, rel)
-    response.headers["Content-Security-Policy"] = EDITOR_CSP
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"  # anders DENY (SECURITY_HEADERS)
-    # De glue en de wasm laadt index.html met ?v=<build> (video) of met de hash in de naam
-    # (vector): die mogen voor altijd in de cache
-    hashed = candidate.suffix in (".wasm", ".js") and (
-        "v" in request.query_params or EDITOR_HASHED.fullmatch(candidate.name) is not None
-    )
-    response.headers["Cache-Control"] = IMMUTABLE if hashed else "no-cache"
-    return response
+# De editors in de browser (/editors/<soort>/) zijn plugins (docs/plugins.md): hun routes staan in
+# app/routers/editors.py en bestaan alleen als de plugin aan staat. De catch-all hieronder geeft
+# voor /editors/ nooit index.html.
 
 
 @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)

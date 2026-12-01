@@ -43,10 +43,6 @@ class Settings(BaseSettings):
     plugins_force: str = ""
     # Gebouwde web-app die de API zelf serveert (leeg of niet aanwezig = alleen API)
     web_dist: Path = Path("web")
-    # Editors die in de browser draaien (WebAssembly), per soort een map met een statische site:
-    # editors/video (FilmCraft, MIT/Apache-2.0; het image haalt een vaste versie binnen). Leeg of
-    # niet aanwezig: geen editor (de web-app zegt dat)
-    editors_dir: Path = Path("editors")
     # De client-apps die de downloadpagina aanbiedt (fase 11, stap 9): de bron van de webOS-app
     # (apps/webos in het repo); een gebouwde app (bijv. android.apk) in data_dir/apps
     clients_dir: Path = Path("clients")

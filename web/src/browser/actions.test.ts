@@ -22,6 +22,7 @@ import {
 } from "./actions";
 import { packFormat, packName } from "./archive";
 import { dirNode, fileNode } from "./testNodes";
+import { resetPlugins, setPlugins } from "../plugins";
 
 const anna = { id: "anna", display_name: "Anna" };
 const env: ActionEnv = { folder: dirNode({ id: "map", parent_id: "root" }), clip: null, me: "ik", guest: false };
@@ -384,5 +385,20 @@ describe("AI-vergroten", () => {
     expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" }), fileNode({ id: "b", name: "b.jpg" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "r", name: "a.jpg", owner: anna, permission: "read" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "g", name: "a.jpg" })], { ...env, guest: true }).visible).toBe(false);
+  });
+});
+
+describe("editors zijn plugins (docs/plugins.md)", () => {
+  afterEach(() => resetPlugins());
+
+  it("Video monteren en Tekenen alleen als hun plugin aan staat", () => {
+    const video = [fileNode({ id: "v", name: "clip.mp4" })];
+    const svg = [fileNode({ id: "s", name: "logo.svg" })];
+    resetPlugins();
+    expect(availability(action("videoEdit"), video, env).visible).toBe(false);
+    expect(availability(action("vectorEdit"), svg, env).visible).toBe(false);
+    setPlugins(["video-edit"]);
+    expect(availability(action("videoEdit"), video, env).visible).toBe(true);
+    expect(availability(action("vectorEdit"), svg, env).visible).toBe(false);
   });
 });

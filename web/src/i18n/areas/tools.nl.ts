@@ -118,7 +118,7 @@ export default {
     dirty: "niet opgeslagen",
     tooBig: "Dit bestand is te groot om in de browser te monteren (hooguit 512 MB).",
     failed: "De video-editor kon niet starten: {error}. Hij heeft een recente browser met WebGPU of WebGL2 nodig (Chrome, Edge, Firefox of Safari op een computer).",
-    missing: "De video-editor zit niet in deze installatie.",
+    missing: "Deze editor is een plugin die niet geïnstalleerd is of uit staat. Een beheerder zet hem aan in Beheer → Plugins.",
     saved: "Opgeslagen in Bestanden: {name}",
     saveFailed: "Opslaan in Bestanden mislukte",
     about: "Alles gebeurt in je browser, niet op de server. De editor is FilmCraft (MIT of Apache-2.0).",

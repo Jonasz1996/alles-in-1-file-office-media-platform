@@ -62,7 +62,10 @@ export const LIMITS = {
   // 102 KB: de backlog van 30-11 (belletje, passkey-knop, knop Recent, Nieuw → Notitie) liet de
   // eerste lading op 101,00 KB staan; alles daarvan laadt al lazy, wat overblijft zijn de routes,
   // lader-items en een paar teksten in de schil
-  initialJs: 102 * KB,
+  // 102,1 KB: het pluginsysteem (docs/plugins.md). Zijn ingang (src/plugins/index.ts, ±0,3 KB) is
+  // een eigen chunk die de route Bestanden, Tools en /beheer delen; in de eerste lading staat
+  // alleen zijn naam in de preload-lijst van de lazy routes (±40 B). Zijn code zit er niet in.
+  initialJs: 102.1 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
