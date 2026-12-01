@@ -229,6 +229,7 @@ class DavCollection(Base):
     __table_args__ = (
         UniqueConstraint("owner_id", "kind", "slug", name="uq_dav_collection_slug"),
         CheckConstraint("kind IN ('calendar', 'addressbook')", name="ck_dav_collection_kind"),
+        Index("ix_dav_collection_feed_key", "feed_key", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -251,6 +252,8 @@ class DavCollection(Base):
     source_etag: Mapped[str | None] = mapped_column(String(300), nullable=True)
     source_modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
     source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Het geheime iCal-adres /ics/<login>/<slug>.ics?key=… (plugin agenda, 0042); leeg = geen
+    feed_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

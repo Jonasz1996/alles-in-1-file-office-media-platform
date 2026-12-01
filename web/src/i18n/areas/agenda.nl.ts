@@ -94,6 +94,17 @@ export default {
     late: "te laat: {date}",
     remove: "Taak {title} weggooien",
   },
+  // Het iCal-adres van een agenda (plugin agenda, docs/agenda-plugin.md)
+  feed: {
+    heading: "iCal-adres (alleen lezen)",
+    intro: "Voor je homepagina of een app die alleen een iCal-adres kan volgen. Werkt zonder inloggen: wie het adres heeft, kan de agenda lezen. Maak een nieuw adres als het uitlekt; het oude werkt dan niet meer.",
+    make: "iCal-adres maken",
+    url: "iCal-adres",
+    renew: "Nieuw adres",
+    stop: "Uitzetten",
+    made: "Nieuw iCal-adres gemaakt",
+    stopped: "iCal-adres uitgezet",
+  },
   connect: {
     intro: "Zo zet je je agenda en contacten op je telefoon of in Thunderbird. Je hebt een app-wachtwoord nodig; je gewone wachtwoord werkt hier niet.",
     appPassword: "App-wachtwoord maken op Account",

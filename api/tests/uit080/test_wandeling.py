@@ -164,6 +164,8 @@ FASE11 = (
     "/api/v1/admin/plugins",
     # Inzichten (plugin inzichten, docs/inzichten.md): bronnen, vragen en dashboards
     "/api/v1/insights",
+    # Het iCal-adres van een agenda, zonder inloggen (plugin agenda, docs/agenda-plugin.md)
+    "/ics/",
 )
 
 

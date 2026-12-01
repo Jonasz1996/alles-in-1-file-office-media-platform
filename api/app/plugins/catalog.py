@@ -677,10 +677,13 @@ PLUGINS: tuple[Plugin, ...] = (
         "syncing with your apps stops too; your data stays.",
         routers=(
             "app.routers.agenda:router",
+            "app.routers.agenda_feed:router",
             "app.routers.admin_agenda:router",
             "app.routers.caldav:router",
         ),
         tasks=("app.subscriptions:loop", "app.reminders:loop"),
+        # Het iCal-adres (dav_collection.feed_key); de tabellen van de agenda zelf zijn ouder
+        migrations=("0042",),
         permissions=("netwerk", "achtergrond"),
     ),
 )
