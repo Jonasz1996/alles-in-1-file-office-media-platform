@@ -243,8 +243,41 @@ class DavCollection(Base):
     # Voor een agenda: welke onderdelen erin mogen (VEVENT,VTODO)
     components: Mapped[str] = mapped_column(String(64), default="VEVENT,VTODO")
     seq: Mapped[int] = mapped_column(Integer, default=0)
+    # Een abonnement (BACKLOG punt 34): het iCal-adres; dan alleen lezen (app.subscriptions)
+    source_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DavShare(Base):
+    """Een agenda gedeeld met een gebruiker of een groep (BACKLOG punt 14), om te lezen (read)
+    of ook te wijzigen (write). In CalDAV staat hij bij de ander als gedeeld-<id>; weg met de
+    agenda, de gebruiker of de groep."""
+
+    __tablename__ = "dav_share"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "grantee_id", name="uq_dav_share_user"),
+        UniqueConstraint("collection_id", "group_id", name="uq_dav_share_group"),
+        CheckConstraint("permission IN ('read', 'write')", name="ck_dav_share_permission"),
+        CheckConstraint(
+            "(grantee_id IS NULL) <> (group_id IS NULL)", name="ck_dav_share_one_target"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("dav_collection.id", ondelete="CASCADE"), index=True
+    )
+    grantee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_group.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    permission: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class DavObject(Base):
@@ -256,6 +289,7 @@ class DavObject(Base):
     __table_args__ = (
         UniqueConstraint("collection_id", "name", name="uq_dav_object_name"),
         Index("ix_dav_object_seq", "collection_id", "seq"),
+        Index("ix_dav_object_starts", "starts_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -275,6 +309,8 @@ class DavObject(Base):
     seq: Mapped[int] = mapped_column(Integer, default=0)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Het begin waarvoor de herinnering al ging (app.reminders, BACKLOG punt 37)
+    reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AccountReset(Base):

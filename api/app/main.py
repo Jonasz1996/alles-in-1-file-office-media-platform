@@ -560,6 +560,14 @@ async def lifespan(app: FastAPI):
     await certs.start()
     app.state.certs = certs
     cleaner = asyncio.create_task(uploads.cleanup_loop(settings), name="uploads opruimen")
+    # Agenda-abonnementen (BACKLOG punt 34): elk kwartier wat langer dan een uur niet ververst is
+    from app import subscriptions
+
+    subs_task = asyncio.create_task(subscriptions.loop(settings), name="agenda-abonnementen")
+    # Herinneringen bij afspraken (BACKLOG punt 37): elke minuut
+    from app import reminders
+
+    reminders_task = asyncio.create_task(reminders.loop(settings), name="agenda-herinneringen")
     tmp_cleaner = asyncio.create_task(tmpclean.loop(settings), name="tijdelijke bestanden")
     # Eerst wat bij een crash bleef liggen terug in de rij (en weg, voor tussenbestanden) en
     # previews voor oudere inhoud, dan pas de workers
@@ -628,6 +636,8 @@ async def lifespan(app: FastAPI):
     media_runtime.unbind()
     await analyse_monitor.stop()  # na de rijen: een taak van de rij analyse leest de stand
     cleaner.cancel()
+    subs_task.cancel()
+    reminders_task.cancel()
     tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()

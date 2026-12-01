@@ -26,6 +26,9 @@ describe("meldingen", () => {
     expect(noticeText(n("task", { task: "upscale", state: "failed", title: "Inception.mkv", reason: "CUDA" }))).toBe(
       "Upscaling mislukt: “Inception.mkv” (CUDA)",
     );
+    expect(noticeText(n("reminder", { title: "Tandarts", at: "2026-12-10T18:00:00Z", calendar: "Persoonlijk" }))).toMatch(
+      /^Herinnering: Tandarts, .*2026.* \(Persoonlijk\)$/,
+    );
     expect(noticeText(n("iets-nieuws", {}))).toBe("Melding");
   });
 

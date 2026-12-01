@@ -88,3 +88,56 @@ weggooien. Afvinken zet `STATUS:COMPLETED`, `COMPLETED` en `PERCENT-COMPLETE:100
 op datum; een open taak met een datum in het verleden staat in het rood ("te laat").
 API: `GET/POST /api/v1/agenda/tasks`, `PUT /api/v1/agenda/tasks/{id}/done`, `DELETE
 /api/v1/agenda/tasks/{id}` (met If-Match, 409 agenda_changed als de telefoon sneller was).
+
+## Abonneren op een agenda
+
+Onder **Agenda → Verbinden → Abonneren op een agenda** plak je een iCal-adres (`webcal://…` of
+`https://….ics`), bijvoorbeeld de feestdagen, de schoolkalender of die van de sportclub. Het
+platform haalt de agenda meteen op en daarna elk uur (`app/subscriptions.py`); je ziet hem in de
+web-app en in je agenda-app (DAVx⁵, Thunderbird) als een gewone agenda, maar alleen om te lezen:
+CalDAV weigert schrijven met 403 en de web-app toont geen knoppen om te wijzigen.
+
+- Wat uit de bron verdwijnt, verdwijnt ook hier; een ongewijzigde afspraak blijft dezelfde.
+- Lukt het ophalen niet, dan blijft de vorige inhoud staan en zie je de reden onder Verbinden.
+- **Nu verversen** haalt hem meteen opnieuw op; **Opzeggen** haalt de agenda en zijn afspraken weg.
+- Veiligheid: alleen `http(s)`, hooguit 10 MB en 20 seconden, en nooit een adres op de server
+  zelf (loopback) of link-local. Een adres in het eigen netwerk (bv. `192.168.x.x`) mag alleen de
+  beheerder kiezen, zodat een gebruiker via de server geen diensten in het LAN kan aftasten.
+
+API: `POST /api/v1/agenda/subscriptions {url, name?}`, `POST /api/v1/agenda/collections/{id}/refresh`
+en `DELETE /api/v1/agenda/collections/{id}` (alleen voor een abonnement).
+
+## Herinneringen
+
+Voor een afspraak begint, komt er een melding in het belletje (en in de app, als die open
+staat): standaard een kwartier ervoor, of op de tijd van de herinnering (VALARM) die je in je
+agenda-app instelde, hooguit een dag vooruit. De eigenaar krijgt hem en iedereen met wie de
+agenda gedeeld is. Geen herinnering zonder VALARM voor een afspraak van de hele dag of uit een
+abonnement; een herhalende afspraak krijgt er (nog) geen. Elke afspraak krijgt er één, ook in
+een cluster met meer nodes; verschuift hij, dan komt er een nieuwe voor het nieuwe begin
+(`app/reminders.py`, migratie 0036).
+
+## Agenda's en adresboeken delen
+
+Onder **Agenda → Verbinden → Agenda's en adresboeken delen** deel je een eigen agenda of
+adresboek met iemand of met een groep, om te **lezen** of te **bewerken** (tabel `dav_share`, migratie 0035). De ander krijgt een
+melding en ziet de agenda:
+
+- in de web-app, in de maand en bij Taken (met "van <naam>" onder Verbinden → Met jou gedeeld);
+- in zijn agenda-app als `…/calendars/<eigen login>/gedeeld-<id>/`, met als naam
+  "<agenda> (<eigenaar>)". DAVx⁵ en Thunderbird vinden hem vanzelf bij de volgende synchronisatie.
+
+Met leesrecht weigert CalDAV schrijven (403) en toont de web-app geen knoppen; met bewerkrecht
+mag de ander afspraken en taken maken, wijzigen en verwijderen. De agenda hernoemen of
+weghalen blijft voor de eigenaar. Een abonnement deel je altijd om te lezen.
+
+Een adresboek gaat net zo: de ander ziet de contacten in de web-app en in zijn contacten-app als
+`…/addressbooks/users/<eigen login>/gedeeld-<id>/`; met bewerkrecht mag hij contacten toevoegen
+en wijzigen.
+
+Wie iets gedeeld kreeg, haalt het zelf weg met **Verlaten** onder Met jou gedeeld. Kwam de
+deling via een groep, dan beslist de eigenaar (de API geeft dan `via_group`).
+
+API: `GET`/`POST /api/v1/agenda/collections/{id}/shares` (`{user_id | group_id, permission}`;
+nog eens posten wijzigt het recht), `DELETE /api/v1/agenda/shares/{id}` en, om te verlaten,
+`DELETE /api/v1/agenda/collections/{id}/share`.

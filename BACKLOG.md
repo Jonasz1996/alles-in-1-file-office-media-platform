@@ -91,7 +91,7 @@ op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
 | 13 | feature | **Recent.** Pagina met je laatst gewijzigde en geüploade bestanden over alle mappen heen, nieuwste bovenaan (zoals "Recent" in Nextcloud). Favorieten zijn niet nodig: tags per gebruiker met een filter in Zoeken bestaan al. | PR #100 |
-| 14 | feature | **Agenda's delen.** Een agenda delen met een groep of gebruiker (lezen of bewerken), net als mappen; DAVx⁵ toont dan ook de gedeelde agenda. | open |
+| 14 | feature | **Agenda's delen.** Een agenda delen met een groep of gebruiker (lezen of bewerken), net als mappen; DAVx⁵ toont dan ook de gedeelde agenda. | PR (Agenda) |
 | 15 | feature | **Meldingen bij taken.** Melding als een import, upscaling of ondertitel-taak die jij startte klaar is of mislukt (punt 7 deed delen, verzoeken, opslag en aanmeldingen). | PR #101 |
 | 16 | integratie | **Beheerdersmelding bij weinig schijfruimte.** Beheerders krijgen een melding als de datamap meer dan 80 % vol is (dezelfde grens als de waarschuwing op /beheer) (één keer per dag), zodat het ook in het cluster opvalt voor uploads mislukken. | PR #102 |
 | 17 | feature | **Afspraken maken in de web-app.** /agenda toont nu alleen; afspraak toevoegen, wijzigen en verwijderen (schrijft gewone iCalendar naar dezelfde agenda, dus DAVx⁵ ziet het meteen). | PR #103 |
@@ -119,7 +119,24 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 31 | security | **Veiligheidskoppen getest.** Eén test die bij elke soort antwoord (pagina, API, bestand, openbare link, WebDAV) de koppen nagaat: CSP, HSTS op https, nosniff, frame-ancestors, referrer-policy. | PR (test_veiligheidskoppen) |
 | 32 | feature | **Activiteit.** Per map en voor jezelf: wie wat toevoegde, wijzigde, verwijderde of deelde, de nieuwste eerst (zoals Nextcloud Activiteit). Migratie. | PR (Samenwerken) |
 | 33 | feature | **Opmerkingen bij bestanden.** Een gesprekje onder een bestand of map voor wie erbij mag, met een melding voor de anderen. Migratie. | PR (Samenwerken) |
-| 34 | integratie | **Agenda-abonnementen.** Een iCal-adres (feestdagen, school, sportclub) toevoegen als agenda die alleen leest en elk uur ververst. | open |
+| 34 | integratie | **Agenda-abonnementen.** Een iCal-adres (feestdagen, school, sportclub) toevoegen als agenda die alleen leest en elk uur ververst. | PR (Agenda) |
+
+## Werklijst 4 (30-11 nacht, na punt 25-34 en 14)
+
+| # | Soort | Punt | Status |
+|---|-------|------|--------|
+| 35 | feature | **Adresboeken delen.** Zoals agenda's (punt 14): een adresboek delen met iemand of een groep, lezen of bewerken; in CardDAV als `gedeeld-<id>`. | PR (Agenda) |
+| 36 | UX | **Een gedeelde agenda verlaten.** Wie een agenda kreeg, kan hem onder Verbinden zelf weghalen (nu kan alleen de eigenaar stoppen). | PR (Agenda) |
+| 37 | feature | **Herinneringen bij afspraken.** Een melding in het belletje een kwartier (of de VALARM-tijd) voor een afspraak begint, ook voor gedeelde agenda's. | PR (Agenda) |
+| 38 | UX | **Opmerkingen zichtbaar in de lijst.** Een klein tekstballon-icoon met het aantal bij mappen en bestanden met opmerkingen; klikken opent het gesprek. | open |
+| 39 | UX | **Activiteit filteren.** Alleen wat anderen deden, of alleen één soort (toegevoegd, verwijderd, gedeeld); onthouden per gebruiker. | open |
+| 40 | security | **Limieten op opmerkingen en abonnementen.** Hooguit 30 opmerkingen per minuut per gebruiker en 20 abonnementen per gebruiker; de beheerder ziet abonnementen met fouten. | open |
+| 41 | perf | **Activiteit zonder verrassingen.** Een test dat GET /activity en het schrijven bij een bulkactie (1000 bestanden) een vast aantal queries doen, en de index op (owner_id, at) echt gebruikt wordt (PostgreSQL EXPLAIN). | open |
+| 42 | tests | **Abonnementen end-to-end.** Een nep-iCal-server in de e2e-harnas (beheerder, eigen netwerk) en de knoppen Abonneren, Nu verversen en Opzeggen in de browser. | open |
+| 43 | docs | **Beheerdershandleiding bijwerken.** Activiteit (90 dagen), opmerkingen, abonnementen (de regel voor het eigen netwerk) en gedeelde agenda's in docs/beheer.md. | open |
+| 44 | feature | **Versies van tekst vergelijken.** In Versies… van een tekst- of markdownbestand: de verschillen met de huidige versie naast elkaar. | open |
+| 45 | integratie | **ClusterForge: achtergrondwerk op één node.** Het verversen van abonnementen (en andere lussen zonder job-rij) alleen op de node die de leider is, zodat drie nodes niet drie keer ophalen. | open |
+| 46 | UX | **Startpagina Vandaag.** Afspraken en taken van vandaag, de laatste bestanden en nieuwe opmerkingen op één pagina, als je wilt de eerste pagina na het inloggen. | open |
 
 ### Klaar
 

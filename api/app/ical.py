@@ -418,6 +418,17 @@ def _blocks(lines: list[str], names: tuple[str, ...]) -> list[tuple[str, list[st
     return out
 
 
+def calendar_name(text: str) -> str | None:
+    """De naam van een agenda (X-WR-CALNAME), uit de kop vóór het eerste onderdeel."""
+    head: list[str] = []
+    for line in _lines(text):
+        if line.upper().startswith("BEGIN:") and line.upper() != "BEGIN:VCALENDAR":
+            break
+        head.append(line)
+    name = _prop(head, "X-WR-CALNAME")
+    return unescape(name)[:200] or None if name else None
+
+
 def _prop(block: list[str], key: str) -> str | None:
     for line in block:
         if line[:1] in (" ", "\t"):

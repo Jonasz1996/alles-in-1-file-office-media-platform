@@ -69,6 +69,9 @@ Je agenda en contacten staan op het platform en synchroniseren met je telefoon:
 
 In de browser vind je ze onder **Agenda**. Meer uitleg: [agenda-contacten.md](agenda-contacten.md).
 
+Onder **Verbinden** kun je ook je agenda delen met je gezin (lezen of bewerken) en abonneren op
+een agenda van buiten, zoals de feestdagen of de schoolkalender.
+
 ## 7. Handig om te weten
 
 - **Recent** (boven de lijst van je bestanden) toont wat je het laatst hebt gewijzigd.
