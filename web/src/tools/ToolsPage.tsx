@@ -100,7 +100,8 @@ function Overview(): JSX.Element {
   const { favorites, recent } = useToolPrefs();
   const search = useRef<HTMLInputElement>(null);
   const plugins = usePlugins();
-  const tools = useMemo(() => visibleTools(plugins), [plugins]);
+  // De editors (plugins) staan in Studio (/studio), niet nog eens hier
+  const tools = useMemo(() => visibleTools(plugins).filter((d) => !d.plugin), [plugins]);
   const shown = (ids: string[]) => byIds(ids).filter((d) => tools.includes(d));
   useShortcuts([{ combo: "/", label: t("tools.searchKey"), run: () => search.current?.focus() }]);
   const hits = useMemo(() => {
@@ -115,7 +116,9 @@ function Overview(): JSX.Element {
   return (
     <main className="wide tools-page">
       <PageTitle>{t("tools.title")}</PageTitle>
-      <p className="tools-intro muted">{t("tools.intro")}</p>
+      <p className="tools-intro muted">
+        {t("tools.intro")} <Link to="/studio">{t("tools.inStudio")}</Link>
+      </p>
       <input
         ref={search}
         type="search"
@@ -147,7 +150,9 @@ function Overview(): JSX.Element {
           )}
           <ShortcutsSection />
           {CATEGORIES.map((c) => (
-            <Section key={c} id={c} title={t(`tools.cats.${c}`)} tools={tools.filter((d) => d.cat === c)} favs={favorites} />
+            tools.some((d) => d.cat === c) && (
+              <Section key={c} id={c} title={t(`tools.cats.${c}`)} tools={tools.filter((d) => d.cat === c)} favs={favorites} />
+            )
           ))}
         </>
       )}

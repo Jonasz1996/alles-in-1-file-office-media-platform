@@ -4,6 +4,7 @@ export default {
   title: "Tools",
   intro: "Handige hulpmiddelen, gewoon in het platform. Wat je hier invult, blijft in je browser (behalve bij de QR-code, PDF, omzetten en vertalen: die doet de server).",
   search: "Zoek een tool",
+  inStudio: "De editors (tekst, foto, video, audio, CAD, …) staan in Studio.",
   searchKey: "Een tool zoeken",
   noMatch: "Geen tool gevonden voor “{q}”",
   back: "Alle tools",
