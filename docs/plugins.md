@@ -150,7 +150,9 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 7. **Het platform als NAS** (`docs/nas-protocollen.md`): `nas` (NAS-toegang: rechten per gebruiker
    en protocol, ingebouwd en aan) en per protocol een plugin die standaard **uit** staat
    (`off_by_default`: hij opent een poort). Eerst `nas-sftp`; daarna FTP, NFS en SMB.
-8. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+8. **Inzichten** (`inzichten`, ingebouwd, aan): dashboards en monitoring, zie
+   `docs/inzichten.md`. Eigen migratie (0041), een meter-taak en eigen grafieken.
+9. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 
 ## Wat bewust niet
