@@ -123,6 +123,8 @@ export const routes: readonly RouteDef[] = [
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)
   route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),
+  // Inzichten (plugin inzichten, docs/inzichten.md): dashboards en monitoring, een eigen chunk
+  route("/inzichten/:id?", () => import("./insights/InsightsPage"), ["insights"], "insights.title", "insights", own),
   // Tools (IT-Tools-achtig, en snelkoppelingen): één chunk voor het overzicht, elke groep tools
   // laadt apart (tools/registry.ts). Ook voor een gast (de tools draaien in de browser)
   route("/tools/:tool?", () => import("./tools/ToolsPage"), ["tools"], "tools.title", "tools"),

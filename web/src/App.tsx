@@ -67,6 +67,7 @@ import { OfflineScreen } from "./ui/OfflineScreen";
 import { setTheme, type Theme, useTheme } from "./ui/theme";
 import { announce, ToastRegion } from "./ui/toast";
 import { uploadStatus } from "./uploadStatus";
+import { usePlugins } from "./plugins";
 
 // --- pagina's laden ---
 
@@ -532,6 +533,8 @@ function TopBar({
   const theme = useTheme();
   const current = override ?? section;
   const guest = user.role === "guest";
+  // Inzichten is een plugin: het menu-item alleen als hij aan staat (docs/plugins.md)
+  const plugins = usePlugins();
   // Fase 5: Media en Muziek alleen als media aan staat (een gast: met een gedeelde bibliotheek)
   const media = showMediaNav(useMediaStatus(!setupRequired), guest);
 
@@ -604,6 +607,7 @@ function TopBar({
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
           {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
           {!guest && link("/sport", t("shell.nav.sport"), "sport")}
+          {!guest && plugins?.has("inzichten") && link("/inzichten", t("shell.nav.insights"), "insights")}
           {link("/tools", t("shell.nav.tools"), "tools")}
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
           {!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}

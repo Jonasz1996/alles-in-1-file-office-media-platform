@@ -24,6 +24,8 @@ const en: Translation<typeof nl> = {
   },
   comment: "{by} commented on “{name}”: {text}",
   mention: "{by} mentioned you on “{name}”: {text}",
+  // Inzichten: een drempel is overschreden of weer normaal (alleen beheerders)
+  insight: { firing: "Insights: {name}{node} ({value})", resolved: "Insights: {name}{node} is back to normal ({value})", on: " on {node}" },
   reminder: "Reminder: {title}, {when} ({calendar})",
   unknown: "Notification",
 };

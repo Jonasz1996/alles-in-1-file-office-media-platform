@@ -102,6 +102,8 @@ const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
 const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
+/** Inzichten (plugin): een tabel als bron. */
+const DATASET_FILE = /\.(csv|tsv|xlsx)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
 /** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
 const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
@@ -537,6 +539,15 @@ const BUILT_IN: BrowserAction[] = [
     group: "convert",
     when: (sel) => (single(sel) && sel[0].kind === "file" && TRANSLATE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/translate?id=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Inzichten (plugin): een CSV- of Excel-bestand als bron, in een nieuw eigen dashboard
+    id: "insights",
+    labelKey: "browser.actions.insights",
+    icon: "grid",
+    group: "convert",
+    when: (sel, _folder, env) => (!env.guest && pluginOn("inzichten") && single(sel) && sel[0].kind === "file" && DATASET_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/inzichten?bron=${encodeURIComponent(sel[0].id)}`),
   },
   {
     // De editors in de browser (plugins, tools/editors.ts): de eerste die dit bestand opent en

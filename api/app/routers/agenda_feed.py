@@ -102,7 +102,7 @@ async def feed(
     slug = name.removesuffix(".ics")
     if not key or slug == name:
         return _missing()
-    # De sleutel is uniek (0041): die zoekt de agenda; gebruikersnaam (of het hele e-mailadres)
+    # De sleutel is uniek (0042): die zoekt de agenda; gebruikersnaam (of het hele e-mailadres)
     # en agenda moeten er dan bij passen. Twee gebruikers met dezelfde naam vóór de @ botsen zo
     # nooit
     row = (
