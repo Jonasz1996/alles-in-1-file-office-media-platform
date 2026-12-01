@@ -61,6 +61,19 @@ const en: Translation<typeof nl> = {
     hint: "Drag over the preview to choose the box. Cropping happens before rotating and resizing.",
     oneOnly: "Free cropping works on one image at a time. Pick a ratio for several.",
   },
+  favicon: {
+    pick: "Choose image",
+    pickOther: "Other image",
+    fromFiles: "The image chosen in Files",
+    fit: "Not square",
+    fitPad: "Pad (transparent)",
+    fitCrop: "Cut out the middle",
+    background: "Background (Apple, manifest)",
+    name: "Site name (for the manifest)",
+    make: "Make package",
+    html: "Put this in the <head> of your site",
+    hint: "The zip holds favicon.ico (16, 32 and 48 px), PNGs up to 512 px, apple-touch-icon (180 px, with background) and site.webmanifest. Start from a square image of at least 512 px.",
+  },
   imageInfo: {
     pick: "Choose image",
     pickOther: "Other image",
@@ -218,6 +231,7 @@ const en: Translation<typeof nl> = {
   items: {
     image: { name: "Convert images", desc: "Format, smaller, rotate, remove metadata or location" },
     document: { name: "Convert documents", desc: "Word, Excel, PowerPoint and OpenDocument to PDF or each other" },
+    favicon: { name: "Favicon pack", desc: "One image to every favicon size, as a zip" },
     "image-info": { name: "Photo info", desc: "Camera, date, exposure and location (EXIF) of a photo" },
     translate: { name: "Translate", desc: "Translate text and subtitles" },
     "ocr-image": { name: "Text from image", desc: "The text of a photo, scan or screenshot (OCR)" },

@@ -1,6 +1,7 @@
 """Omzetten en bewerken van afbeeldingen op /tools (fase 10, eerste stuk). Het werk doet
 app/convert/work.py in een eigen proces.
 
+POST /api/v1/tools/convert/favicon  multipart: file óf id, opts (fit, background, name) -> zip
 POST /api/v1/tools/convert/image    multipart: file óf id, opts (JSON, zie work.py), mode
     mode download (standaard): het resultaat als download;
     mode copy (met id): als nieuw bestand naast het origineel, "<stam>.<ext>" (bestaat dat al,
@@ -289,3 +290,85 @@ async def image_info(
         return answer
     finally:
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+
+
+@router.post("/favicon", responses={200: {"content": {"application/zip": {}}}})
+async def favicon_pack(
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile | None, File()] = None,
+    id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - zo heet het veld
+    opts: Annotated[str, Form(max_length=500)] = "{}",
+):
+    """Favicon-pakket: één afbeelding naar een zip met favicon.ico, PNG's van 16 tot 512 px,
+    apple-touch-icon, site.webmanifest en de HTML-regels. opts: fit (pad of crop), background
+    (#rrggbb, voor apple-touch-icon en het manifest), name (voor het manifest)."""
+    if (file is None) == (id is None):
+        raise _fail("invalid_input")
+    try:
+        options = json.loads(opts or "{}")
+        if not isinstance(options, dict):
+            raise ValueError
+    except ValueError:
+        raise _fail("invalid_input") from None
+    source: Path | None = None
+    name = "favicon"
+    if id is not None:
+        node = (await get_access(session, user, id, "read")).node
+        if node.kind != "file" or not node.blob_id:
+            raise errors.fail(422, "not_a_file", "Alleen bestanden")
+        blob = await session.get(Blob, node.blob_id)
+        if blob is None:
+            raise errors.fail(404, "not_found", "Niet gevonden")
+        if blob.size > MAX_BYTES:
+            raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
+        source = blobs.path(blob.sha256)
+    await session.commit()
+
+    await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
+    try:
+        if source is None:
+            assert file is not None
+            source = work / "in"
+            total = 0
+            async with await anyio.open_file(source, "wb") as out:
+                while chunk := await file.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
+                    await out.write(chunk)
+        SLOTS.check(user.id)
+        async with SLOTS.hold(user.id, "favicon"):
+            out_dir = work / "out"
+            out_dir.mkdir()
+            try:
+                answer = await run_worker(
+                    {
+                        "op": "favicon",
+                        "source": str(source),
+                        "out": str(out_dir),
+                        "opts": options,
+                        "max_pixels": settings.preview_max_pixels,
+                        "memory_mb": 2048,
+                    },
+                    "app.convert.work",
+                )
+            except WorkerCrash:
+                raise _fail("convert_unreadable") from None
+        if "error" in answer:
+            raise _fail(answer["error"])
+        path = Path(answer["path"])
+        if path.parent != out_dir:
+            raise _fail("invalid_input")
+    except BaseException:
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+        raise
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}.zip"'},
+        background=BackgroundTask(shutil.rmtree, work, True),
+    )

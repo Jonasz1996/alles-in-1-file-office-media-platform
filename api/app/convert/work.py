@@ -405,7 +405,107 @@ def info(source: Path, max_pixels: int = 100_000_000) -> dict:
     }
 
 
+FAVICON_PNGS = (
+    ("favicon-16x16.png", 16),
+    ("favicon-32x32.png", 32),
+    ("favicon-48x48.png", 48),
+    ("android-chrome-192x192.png", 192),
+    ("android-chrome-512x512.png", 512),
+)
+FAVICON_HTML = """<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+"""
+
+
+def _hex_color(value: object, default: str) -> tuple[int, int, int]:
+    text = str(value or default).lstrip("#")
+    if len(text) != 6 or any(c not in "0123456789abcdefABCDEF" for c in text):
+        text = default.lstrip("#")
+    return (int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16))
+
+
+def favicon(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> Path:
+    """Eén afbeelding naar een favicon-pakket (zip): favicon.ico (16, 32, 48), PNG's tot 512,
+    apple-touch-icon (180, zonder doorzichtigheid), site.webmanifest en de HTML-regels.
+    Niet-vierkant: midden eruit (fit crop) of aanvullen tot een vierkant (fit pad)."""
+    import io
+    import zipfile
+
+    Image = _pillow(max_pixels)
+    from PIL import ImageOps
+
+    try:
+        img = Image.open(source)
+        img = ImageOps.exif_transpose(img)
+        img.load()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise Fail("convert_too_big") from None
+    except Exception:  # noqa: BLE001 - alles wat Pillow niet leest
+        raise Fail("convert_unreadable") from None
+    img = img.convert("RGBA")
+    side = min(img.size) if opts.get("fit") == "crop" else max(img.size)
+    if opts.get("fit") == "crop":
+        left, top = (img.width - side) // 2, (img.height - side) // 2
+        img = img.crop((left, top, left + side, top + side))
+    elif img.width != img.height:
+        square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        square.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+        img = square
+    big = img.resize((512, 512), Image.Resampling.LANCZOS) if side > 512 else img
+    background = _hex_color(opts.get("background"), "#ffffff")
+    name = str(opts.get("name") or "")[:60].strip() or "Site"
+
+    def sized(px: int):
+        return big.resize((px, px), Image.Resampling.LANCZOS)
+
+    zip_path = out / "favicon.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+
+        def put(filename: str, image, fmt: str = "PNG", **kw) -> None:
+            buf = io.BytesIO()  # ICO en PNG willen kunnen terugspringen; een zip-stroom niet
+            image.save(buf, fmt, **kw)
+            z.writestr(filename, buf.getvalue())
+
+        for filename, px in FAVICON_PNGS:
+            put(filename, sized(px))
+        touch = Image.new("RGB", (180, 180), background)
+        icon = sized(180)
+        touch.paste(icon, (0, 0), icon)
+        put("apple-touch-icon.png", touch)
+        put("favicon.ico", sized(48), "ICO", sizes=[(16, 16), (32, 32), (48, 48)])
+        manifest = {
+            "name": name,
+            "short_name": name[:12],
+            "icons": [
+                {"src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png"},
+                {"src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png"},
+            ],
+            "theme_color": "#{:02x}{:02x}{:02x}".format(*background),
+            "background_color": "#{:02x}{:02x}{:02x}".format(*background),
+            "display": "standalone",
+        }
+        z.writestr("site.webmanifest", json.dumps(manifest, indent=2, ensure_ascii=False))
+        z.writestr("favicon.html", FAVICON_HTML)
+    return zip_path
+
+
 def run(request: dict) -> dict:
+    if request.get("op") == "favicon":
+        try:
+            path = favicon(
+                Path(request["source"]),
+                Path(request["out"]),
+                request.get("opts") or {},
+                int(request.get("max_pixels") or 100_000_000),
+            )
+        except Fail as e:
+            return {"error": e.code}
+        except (ValueError, KeyError, TypeError):
+            return {"error": "invalid_input"}
+        return {"path": str(path), "ext": "zip"}
     if request.get("op") == "info":
         try:
             return info(Path(request["source"]), int(request.get("max_pixels") or 100_000_000))

@@ -60,6 +60,19 @@ export default {
     hint: "Sleep over het voorbeeld om het vak te kiezen, of klik erop en gebruik de pijltjes. Bijsnijden gebeurt vóór draaien en kleiner maken.",
     oneOnly: "Vrij bijsnijden kan bij één afbeelding tegelijk. Kies een verhouding voor meerdere.",
   },
+  favicon: {
+    pick: "Afbeelding kiezen",
+    pickOther: "Andere afbeelding",
+    fromFiles: "De gekozen afbeelding uit Bestanden",
+    fit: "Niet vierkant",
+    fitPad: "Aanvullen (doorzichtig)",
+    fitCrop: "Midden eruit knippen",
+    background: "Achtergrond (Apple, manifest)",
+    name: "Naam van de site (voor het manifest)",
+    make: "Pakket maken",
+    html: "Zet dit in de <head> van je site",
+    hint: "De zip bevat favicon.ico (16, 32 en 48 px), PNG's tot 512 px, apple-touch-icon (180 px, met achtergrond) en site.webmanifest. Begin met een vierkante afbeelding van minstens 512 px.",
+  },
   imageInfo: {
     pick: "Afbeelding kiezen",
     pickOther: "Andere afbeelding",
@@ -217,6 +230,7 @@ export default {
   items: {
     image: { name: "Afbeeldingen omzetten", desc: "Formaat, kleiner, draaien, metadata of locatie weg" },
     document: { name: "Documenten omzetten", desc: "Word, Excel, PowerPoint en OpenDocument naar PDF of elkaar" },
+    favicon: { name: "Favicon-pakket", desc: "Eén afbeelding naar alle favicon-maten, als zip" },
     "image-info": { name: "Foto-informatie", desc: "Camera, datum, belichting en locatie (EXIF) van een foto" },
     translate: { name: "Vertalen", desc: "Tekst en ondertitels vertalen" },
     "ocr-image": { name: "Tekst uit afbeelding", desc: "De tekst van een foto, scan of schermafdruk (OCR)" },
