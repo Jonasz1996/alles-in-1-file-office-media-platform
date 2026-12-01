@@ -13,6 +13,8 @@ from typing import Literal
 
 Category = Literal["editor", "integratie", "functie"]
 
+_STORYTOLD = "https://github.com/storytold"
+
 
 @dataclass(frozen=True)
 class Asset:
@@ -129,6 +131,201 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         routers=("app.routers.editors:vector",),
         permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    # De andere editors uit dezelfde familie (github.com/storytold, MIT of Apache-2.0;
+    # docs/tools.md, "De andere editors"). Met de bridge ?host=parent: openen en opslaan in
+    # Bestanden. Los: alleen in de browser. Versies en sha256 vast, nagekeken op 1-12-2026.
+    Plugin(
+        id="doc-edit",
+        category="editor",
+        name="Tekstverwerker",
+        name_en="Word processor",
+        description=(
+            "Word-documenten (docx, doc, odt, rtf) schrijven en opmaken in de browser "
+            "(WordCraft). Opent en bewaart in Bestanden."
+        ),
+        description_en=(
+            "Write and format Word documents (docx, doc, odt, rtf) in the browser (WordCraft). "
+            "Opens and saves in Files."
+        ),
+        version="0.19.1",
+        asset=Asset(
+            version="0.19.1",
+            url=f"{_STORYTOLD}/wordcraft/releases/download/v0.19.1/wordcraft-web-0.19.1.zip",
+            sha256="4124c4979e85619f00c12129b87164c841befeffafd752ab07cfe6ddc02a051a",
+            size=24_860_696,
+            root="wordcraft-web-0.19.1",
+        ),
+        routers=("app.routers.editors:word",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    Plugin(
+        id="sheet-edit",
+        category="editor",
+        name="Rekenblad",
+        name_en="Spreadsheet",
+        description=(
+            "Rekenbladen (xlsx, xls, ods, csv) met formules in de browser (GridCraft). Opent en "
+            "bewaart in Bestanden."
+        ),
+        description_en=(
+            "Spreadsheets (xlsx, xls, ods, csv) with formulas in the browser (GridCraft). Opens "
+            "and saves in Files."
+        ),
+        version="0.20.0",
+        asset=Asset(
+            version="0.20.0",
+            url=f"{_STORYTOLD}/gridcraft/releases/download/v0.20.0/gridcraft-web-0.20.0.zip",
+            sha256="0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e",
+            size=14_452_431,
+            root="gridcraft-web-0.20.0",
+        ),
+        routers=("app.routers.editors:sheet",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    Plugin(
+        id="slides-edit",
+        category="editor",
+        name="Presentaties",
+        name_en="Presentations",
+        description=(
+            "Presentaties (pptx, ppt) maken en geven in de browser (DeckCraft). Opent en bewaart "
+            "in Bestanden."
+        ),
+        description_en=(
+            "Make and give presentations (pptx, ppt) in the browser (DeckCraft). Opens and saves "
+            "in Files."
+        ),
+        version="0.20.0",
+        asset=Asset(
+            version="0.20.0",
+            url=f"{_STORYTOLD}/deckcraft/releases/download/v0.20.0/deckcraft-web-0.20.0.zip",
+            sha256="43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551",
+            size=14_201_850,
+            root="deckcraft-web-0.20.0",
+        ),
+        routers=("app.routers.editors:slides",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    Plugin(
+        id="pdf-edit",
+        category="editor",
+        name="PDF-editor",
+        name_en="PDF editor",
+        description=(
+            "PDF's lezen, ordenen, aantekenen en bewerken in de browser (PdfCraft). Opent en "
+            "bewaart in Bestanden."
+        ),
+        description_en=(
+            "Read, organize, annotate and edit PDFs in the browser (PdfCraft). Opens and saves in"
+            " Files."
+        ),
+        version="0.23.1",
+        asset=Asset(
+            version="0.23.1",
+            url=f"{_STORYTOLD}/pdfcraft/releases/download/v0.23.1/pdfcraft-web-0.23.1.zip",
+            sha256="8d21491560e09f699fe20f4925abd8c729e4162ce441e1fd14ace1e9c639afd3",
+            size=49_206_799,
+            root="pdfcraft-web-0.23.1",
+        ),
+        routers=("app.routers.editors:pdf",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    Plugin(
+        id="photo-edit",
+        category="editor",
+        name="Foto bewerken",
+        name_en="Photo editing",
+        description=(
+            "Lagen, maskers en retoucheren in de browser (PhotoCraft). Los: openen met de "
+            "bestandskiezer, opslaan downloadt."
+        ),
+        description_en=(
+            "Layers, masks and retouching in the browser (PhotoCraft). Standalone: open with the "
+            "file picker, saving downloads."
+        ),
+        version="0.23.1",
+        asset=Asset(
+            version="0.23.1",
+            url=f"{_STORYTOLD}/photocraft/releases/download/v0.23.1/photocraft-web-0.23.1.zip",
+            sha256="3a498eb517bca6cec89f9c6b1fc6448269a05428c8a3a4637c16817da157f03c",
+            size=16_064_050,
+            root="photocraft-web-0.23.1",
+        ),
+        routers=("app.routers.editors:photo",),
+        permissions=(),
+    ),
+    Plugin(
+        id="layout-edit",
+        category="editor",
+        name="Opmaak",
+        name_en="Layout",
+        description=(
+            "Folders, brochures en pagina's opmaken in de browser (DesignCraft). Los: opslaan "
+            "downloadt."
+        ),
+        description_en=(
+            "Lay out flyers, brochures and pages in the browser (DesignCraft). Standalone: saving"
+            " downloads."
+        ),
+        version="0.22.0",
+        asset=Asset(
+            version="0.22.0",
+            url=f"{_STORYTOLD}/designcraft/releases/download/v0.22.0/designcraft-web-0.22.0.zip",
+            sha256="8c7359147ee37299e06c3b3a1bac14bdae28abe1f69f6c0a05522358959ddaa9",
+            size=32_451_081,
+            root="designcraft-web-0.22.0",
+        ),
+        routers=("app.routers.editors:layout",),
+        permissions=(),
+    ),
+    Plugin(
+        id="effects-edit",
+        category="editor",
+        name="Effecten",
+        name_en="Effects",
+        description=(
+            "Motion graphics en visuele effecten in de browser (EffectCraft). Los: opslaan "
+            "downloadt."
+        ),
+        description_en=(
+            "Motion graphics and visual effects in the browser (EffectCraft). Standalone: saving "
+            "downloads."
+        ),
+        version="0.26.0",
+        asset=Asset(
+            version="0.26.0",
+            url=f"{_STORYTOLD}/effectcraft/releases/download/v0.26.0/effectcraft-web-0.26.0.zip",
+            sha256="90a61a506926a33ea283c4949bbb3eb0856373e91dae989dd5ce2b213e663c9a",
+            size=28_492_575,
+            root="effectcraft-web-0.26.0",
+        ),
+        routers=("app.routers.editors:effects",),
+        permissions=(),
+    ),
+    Plugin(
+        id="raw-edit",
+        category="editor",
+        name="RAW ontwikkelen",
+        name_en="RAW development",
+        description=(
+            "Foto's en RAW-bestanden ontwikkelen in de browser (LightCraft). Los: de bibliotheek "
+            "staat in je browser."
+        ),
+        description_en=(
+            "Develop photos and RAW files in the browser (LightCraft). Standalone: the library "
+            "lives in your browser."
+        ),
+        version="0.22.0",
+        asset=Asset(
+            version="0.22.0",
+            url=f"{_STORYTOLD}/lightcraft/releases/download/v0.22.0/lightcraft-web-0.22.0.zip",
+            sha256="396e1bc37c89a9066aa11ecc7362aea3842fd9c4cb85c9f8d6e1f2143cd23d28",
+            size=79_720_557,
+            root="lightcraft-web-0.22.0",
+        ),
+        routers=("app.routers.editors:raw",),
+        permissions=(),
     ),
 )
 

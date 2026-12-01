@@ -116,7 +116,7 @@ describe("het register", () => {
     const groups = browserActions().map((a) => GROUPS.indexOf(a.group));
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
     // Omzetten heeft in fase 4 alleen "Downloaden als PDF" (de haak van office)
-    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate", "videoEdit", "vectorEdit"]);
+    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate", "editIn"]);
   });
 
   it("labels: per selectie en pas bij het tonen vertaald", () => {
@@ -391,14 +391,17 @@ describe("AI-vergroten", () => {
 describe("editors zijn plugins (docs/plugins.md)", () => {
   afterEach(() => resetPlugins());
 
-  it("Video monteren en Tekenen alleen als hun plugin aan staat", () => {
+  it("Bewerken in een editor alleen als zijn plugin aan staat", () => {
     const video = [fileNode({ id: "v", name: "clip.mp4" })];
     const svg = [fileNode({ id: "s", name: "logo.svg" })];
+    const docx = [fileNode({ id: "d", name: "Brief.docx" })];
     resetPlugins();
-    expect(availability(action("videoEdit"), video, env).visible).toBe(false);
-    expect(availability(action("vectorEdit"), svg, env).visible).toBe(false);
-    setPlugins(["video-edit"]);
-    expect(availability(action("videoEdit"), video, env).visible).toBe(true);
-    expect(availability(action("vectorEdit"), svg, env).visible).toBe(false);
+    expect(availability(action("editIn"), video, env).visible).toBe(false);
+    expect(availability(action("editIn"), svg, env).visible).toBe(false);
+    setPlugins(["video-edit", "doc-edit"]);
+    expect(availability(action("editIn"), video, env).visible).toBe(true);
+    expect(actionLabel(action("editIn"), video)).toBe("Video monteren");
+    expect(availability(action("editIn"), svg, env).visible).toBe(false);
+    expect(actionLabel(action("editIn"), docx)).toBe("Tekstverwerker");
   });
 });

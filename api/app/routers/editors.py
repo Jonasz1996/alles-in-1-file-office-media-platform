@@ -20,8 +20,9 @@ from app import errors, plugins
 from app.config import Settings, get_settings
 from app.db import Session
 
-# Een bestand met de hash van de build in zijn naam (vector: app-4fcc8b2396f911d4_bg.wasm)
-EDITOR_HASHED = re.compile(r".*-[0-9a-f]{16}(_bg)?\.(wasm|js)")
+# Een bestand met de hash van de build in zijn naam (vector: app-4fcc8b2396f911d4_bg.wasm; de
+# opstarter van PhotoCraft heeft er 15)
+EDITOR_HASHED = re.compile(r".*-[0-9a-f]{15,16}(_bg|_loader)?\.(wasm|js)")
 EDITOR_CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
     "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
@@ -75,3 +76,12 @@ def _router(kind: str, plugin_id: str) -> APIRouter:
 
 video = _router("video", "video-edit")
 vector = _router("vector", "vector-edit")
+# De andere editors (docs/tools.md, "De andere editors")
+word = _router("word", "doc-edit")
+sheet = _router("sheet", "sheet-edit")
+slides = _router("slides", "slides-edit")
+pdf = _router("pdf", "pdf-edit")
+photo = _router("photo", "photo-edit")
+layout = _router("layout", "layout-edit")
+effects = _router("effects", "effects-edit")
+raw = _router("raw", "raw-edit")

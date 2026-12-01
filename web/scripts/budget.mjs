@@ -72,7 +72,10 @@ export const LIMITS = {
   // zelf laadt lazy
   // 49 KB: "Uitpakken naar…" en "Inpakken als…" (7z, rar, tar) in het menu van Bestanden; de
   // kiezer en de dialoog laden pas bij het kiezen (browser/archive.tsx)
-  filesRoute: 49 * KB,
+  // 49,1 KB: de andere editors als plugins (docs/plugins.md). Eén rechtsklik "Bewerken in …" met
+  // de bestandstypes per editor (src/tools/editors.ts, ±0,4 KB) vervangt die van video en tekenen;
+  // de editors zelf en hun brug laden pas bij het openen
+  filesRoute: 49.1 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

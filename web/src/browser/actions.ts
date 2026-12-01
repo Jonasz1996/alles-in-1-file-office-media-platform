@@ -22,6 +22,7 @@ import { canPdf, downloadPdf } from "../office/pdf";
 import type { HookState } from "../office/types";
 import { isFavorite, setFavorite, subscribeFavorites } from "../favorites/store";
 import { pluginOn } from "../plugins";
+import { editorFor } from "../tools/editors";
 import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
@@ -101,8 +102,6 @@ const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
 const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
-const VIDEO_EDIT_FILE = /\.(mp4|m4v|mov|webm|mkv|fcproj)$/i;
-const VECTOR_EDIT_FILE = /\.(svg|svgz|eps|ai|vectorcraft)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
 /** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
 const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
@@ -540,22 +539,14 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel) => navigate(`/tools/translate?id=${encodeURIComponent(sel[0].id)}`),
   },
   {
-    // Tools: een video of project monteren in de browser (/tools/video-edit), plugin video-edit
-    id: "videoEdit",
-    labelKey: "browser.actions.videoEdit",
-    icon: "video",
+    // De editors in de browser (plugins, tools/editors.ts): de eerste die dit bestand opent en
+    // aan staat, op /tools/<id>?ids=<id>. Video monteren, Tekenen, Tekstverwerker, Rekenblad, …
+    id: "editIn",
+    labelKey: (sel) => `browser.actions.editIn.${sel[0] ? editorFor(sel[0].name, pluginOn) ?? "video-edit" : "video-edit"}` as MessageKey,
+    icon: "rename",
     group: "convert",
-    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VIDEO_EDIT_FILE.test(sel[0].name) && pluginOn("video-edit") ? OK : HIDDEN),
-    run: (sel) => navigate(`/tools/video-edit?ids=${encodeURIComponent(sel[0].id)}`),
-  },
-  {
-    // Tools: een vectortekening openen in de browser (/tools/vector-edit), plugin vector-edit
-    id: "vectorEdit",
-    labelKey: "browser.actions.vectorEdit",
-    icon: "image",
-    group: "convert",
-    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VECTOR_EDIT_FILE.test(sel[0].name) && pluginOn("vector-edit") ? OK : HIDDEN),
-    run: (sel) => navigate(`/tools/vector-edit?ids=${encodeURIComponent(sel[0].id)}`),
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && editorFor(sel[0].name, pluginOn) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/${editorFor(sel[0].name, pluginOn)}?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
     id: "trash",
