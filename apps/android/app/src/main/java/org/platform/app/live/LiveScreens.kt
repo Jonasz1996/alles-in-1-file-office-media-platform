@@ -57,7 +57,10 @@ import org.platform.app.api.Api
 import org.platform.app.api.LiveChannel
 import org.platform.app.api.LiveChannels
 import org.platform.app.ui.Loaded
+import org.platform.app.ui.Pip
+import org.platform.app.ui.PipVideo
 import org.platform.app.ui.errorText
+import org.platform.app.ui.imageRequest
 
 /**
  * Live tv (IPTV): de kanalen met wat er nu op is, zoeken en alleen favorieten. Een kanaal
@@ -104,7 +107,7 @@ fun LiveScreen(app: PlatformApp, open: (String) -> Unit) {
                             Box(Modifier.width(56.dp).height(36.dp)) {
                                 c.logo?.let {
                                     AsyncImage(
-                                        model = app.api.url(it),
+                                        model = imageRequest(LocalContext.current, app.api.url(it)),
                                         contentDescription = null,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize(),
@@ -187,9 +190,12 @@ fun LivePlayerScreen(app: PlatformApp, channelId: String, onDone: () -> Unit) {
         }
     }
 
+    PipVideo(active = error == null) { player.pause() }
+    val pip = Pip.inPip
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { this.player = player } },
+            factory = { ctx -> PlayerView(ctx).apply { this.player = player; isFocusable = true; requestFocus() } },
+            update = { it.useController = !pip },
             modifier = Modifier.fillMaxSize(),
         )
         val err = error
@@ -204,7 +210,7 @@ fun LivePlayerScreen(app: PlatformApp, channelId: String, onDone: () -> Unit) {
         } else if (player.playbackState == Player.STATE_IDLE && channel == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
-        channel?.let { c ->
+        channel?.takeIf { !pip }?.let { c ->
             Text(
                 listOfNotNull(c.name, c.now?.title).joinToString(" · "),
                 color = Color.White,
