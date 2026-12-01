@@ -56,7 +56,7 @@ export class KeptWatcher {
   }
 
   private async store(name: string, bytes: Uint8Array, deps: SaveDeps): Promise<Doc> {
-    const body = new Blob([bytes]);
+    const body = new Blob([bytes.slice()]);
     const doc = this.docs.get(name);
     if (doc) {
       const etag = await deps.overwrite(doc, body);
