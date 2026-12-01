@@ -28,7 +28,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import quote
 
 import anyio
 import anyio.from_thread
@@ -44,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import access, errors
 from app.config import Settings, get_settings
 from app.db import Session
+from app.disposition import attachment
 from app.models import Node, User
 from app.routers import files
 from app.security import CurrentUser, active_user
@@ -306,9 +306,7 @@ async def _stream(entries: list[Entry]) -> AsyncIterator[bytes]:
 
 
 def _disposition(name: str) -> str:
-    filename = f"{name}.zip"
-    ascii_name = filename.encode("ascii", "replace").decode().replace("?", "_").replace('"', "_")
-    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+    return attachment(f"{name}.zip", "archief.zip")
 
 
 @router.get("/archive")

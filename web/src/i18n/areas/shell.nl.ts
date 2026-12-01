@@ -18,6 +18,8 @@ export default {
     dupes: "Dubbel",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",
+    // Tools (IT-Tools-achtig), ook voor een gast
+    tools: "Tools",
   },
   // Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+K (Keuze 45). De suggesties en de
   // pagina /zoeken zijn van Z4
