@@ -1007,8 +1007,26 @@ export default function Player(props: PlayerProps): JSX.Element {
     });
     set("previoustrack", prev ? () => go(prev) : null);
     set("nexttrack", next ? () => go(next.nodeId) : null);
+    // Beeld-in-beeld vanzelf als de kijker het tabblad of de app verlaat terwijl er gespeeld
+    // wordt (backlog 18): Chrome roept deze actie dan zelf aan (automatic picture-in-picture)
+    const pip = v as PipVideo | null;
+    set(
+      "enterpictureinpicture" as MediaSessionAction,
+      pipAvailable(pip) && typeof pip?.requestPictureInPicture === "function"
+        ? () => void pip.requestPictureInPicture().catch(() => {})
+        : null,
+    );
     return () => {
-      for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto", "previoustrack", "nexttrack"] as const) {
+      for (const a of [
+        "play",
+        "pause",
+        "seekbackward",
+        "seekforward",
+        "seekto",
+        "previoustrack",
+        "nexttrack",
+        "enterpictureinpicture" as MediaSessionAction,
+      ] as const) {
         set(a, null);
       }
       ms.metadata = null;
@@ -1373,6 +1391,8 @@ export default function Player(props: PlayerProps): JSX.Element {
         className="player-video"
         playsInline
         preload="auto"
+        // Safari en een geïnstalleerde app: beeld-in-beeld vanzelf bij het verlaten (backlog 18)
+        {...{ autopictureinpicture: "" }}
         poster={props.poster ?? undefined}
         onClick={onPictureClick}
         onDoubleClick={onPictureDouble}
