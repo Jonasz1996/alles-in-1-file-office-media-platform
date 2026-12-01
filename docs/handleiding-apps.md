@@ -30,13 +30,29 @@ zonder verbinding. Standaard downloadt de app alleen via wifi (schakelaar bovena
 *Achteraan toevoegen*. Tik op de balk onderaan voor de wachtrij, herhalen, willekeurig en de
 slaaptimer. In de auto werkt het met Android Auto.
 
-**Bestanden.** Tab *Bestanden*: mappen openen, foto's bekijken (vegen, knijpen om te zoomen), pdf
-en tekst lezen, uploaden (knop onderaan). Lang drukken op een bestand: hernoemen of naar de
-prullenbak (terug te zetten op de website). Iets delen vanuit een andere app → *Naar het platform*:
-het komt in de map "Gedeeld vanaf Android".
+**Bestanden.** Tab *Bestanden*: mappen openen, zoeken (vergrootglas; in een map alleen daarin),
+sorteren op naam, datum of grootte, foto's bekijken (vegen, knijpen om te zoomen), pdf en tekst
+lezen, een nieuwe map maken, uploaden (knop onderaan). Bovenaan zie je hoe ver een upload is; met
+het kruisje stop je hem. Lang drukken op een bestand: *Link delen* (een link om te bekijken, voor
+wie geen account heeft; zonder einde of voor 1 of 7 dagen, en daar trek je een link ook weer in),
+*Opslaan op telefoon*, hernoemen of naar de prullenbak (terugzetten via *Prullenbak* bovenaan
+Bestanden). Iets delen vanuit een andere app → *Naar het platform*: het komt in de map "Gedeeld
+vanaf Android".
+
+**Gedeeld met mij.** Bovenaan *Bestanden* staat *Gedeeld met mij*: de mappen en bestanden die
+iemand met je deelde. Je ziet van wie, en of je er ook iets in mag zetten.
 
 **Synchroniseren.** In *Synchroniseren* zet je camera-upload aan (nieuwe foto's gaan vanzelf naar
 "Camera-uploads") of houd je een map van je telefoon gelijk met een map op het platform.
+
+**Snel openen.** Lang drukken op het icoon van de app: meteen naar muziek, offline of live tv. Op
+het beginscherm kun je de widget *Verder kijken* zetten (lang drukken op een lege plek → Widgets →
+Platform): tik op een film en hij speelt verder.
+
+**Vergrendelen.** In *Synchroniseren* → *Beveiliging* → *App vergrendelen*. Bij het openen, en als
+de app langer dan een minuut weg was, vraagt ze je vingerafdruk, gezicht of de pincode van je
+telefoon. Bij "recente apps" zie je dan geen inhoud. Dat kan alleen als je telefoon zelf een
+schermvergrendeling heeft.
 
 ## Android TV en Google TV
 
@@ -57,11 +73,23 @@ daarna in het systeemvak (rechtsonder bij Windows).
 **Een map synchroniseren.** Venster openen (klik op het icoon) → inloggen → map kiezen. Wat je in
 die map zet, staat ook op het platform, en omgekeerd. Was een bestand aan beide kanten veranderd,
 dan blijven beide versies: je krijgt een melding, en die van je computer staat op het platform als
-kopie met "conflict" in de naam.
+kopie met "conflict" in de naam. In het venster staat de lijst met conflicten, met een knop om de
+map te openen.
 
 **Systeemvak.** *Nu synchroniseren*, *Synchronisatie pauzeren* (bijvoorbeeld op een trage
 verbinding) en *Starten bij aanmelden*. Met de muis op het icoon zie je wanneer het laatst
 gesynchroniseerd werd.
+
+**Meer mappen.** Met *Nog een map* synchroniseer je een tweede (of derde) map, elk met een eigen
+map op het platform. *Niet meer* stopt alleen het synchroniseren: de bestanden blijven staan, op je
+computer en op het platform.
+
+**Iets overslaan.** Zet in de map een tekstbestand `.platformignore` met één patroon per regel,
+bijvoorbeeld `*.tmp`, `node_modules/` (een map) of `Werk/oud/*`. Wat erop past, blijft staan waar
+het staat en gaat niet mee. Tijdelijke bestanden van Office (`~$…`) slaat de app altijd over.
+
+**Trage verbinding.** Vul bij *Hooguit zoveel KB/s* een grens in (bijvoorbeeld 500), dan houdt de
+synchronisatie de rest van je verbinding vrij. 0 is geen grens.
 
 ## iPhone en iPad
 
@@ -73,4 +101,5 @@ als een app.
 - **Inloggen lukt niet:** klopt het adres (met `https://`)? Werkt het in de browser?
 - **Een film speelt niet:** kies in de speler een lagere kwaliteit; de foutmelding zegt wat er mis
   is en wat je kunt doen.
-- **Iets anders:** stuur de beheerder wat je deed en wat de app zei.
+- **Iets anders:** stuur de beheerder wat je deed en wat de app zei. Op de computer: venster →
+  *Logboek openen* en het bestand van vandaag meesturen.

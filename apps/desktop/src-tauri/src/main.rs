@@ -15,6 +15,8 @@
 mod api;
 mod autostart;
 mod config;
+mod ignore;
+mod log;
 mod sso;
 mod sync;
 mod update;
@@ -34,6 +36,8 @@ struct App {
     wake: Notify,
     running: Mutex<bool>,
     last: Mutex<Option<sync::Counts>>,
+    /// De conflicten sinds de start of het wissen, nieuwste eerst (0.2.11)
+    conflicts: Mutex<Vec<sync::Conflict>>,
     now: Mutex<String>,
     watcher: std::sync::Mutex<Option<notify::RecommendedWatcher>>,
     /// De versie waarvoor de update-check al vroeg (Later: niet opnieuw tot de volgende start)
@@ -57,6 +61,10 @@ struct Status {
     counts: Option<sync::Counts>,
     paused: bool,
     limit_kbps: u64,
+    conflicts: Vec<sync::Conflict>,
+    /// Het huidige bestand (0.2.13): procent (null als onbekend) en de grootte
+    percent: Option<u8>,
+    bytes_total: u64,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -84,6 +92,9 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
         running: *app.running.lock().await,
         current: app.now.lock().await.clone(),
         counts: app.last.lock().await.clone(),
+        conflicts: app.conflicts.lock().await.clone(),
+        percent: api::percent(api::transfer().0, api::transfer().1),
+        bytes_total: api::transfer().1,
     })
 }
 
@@ -147,6 +158,7 @@ async fn login(
                     return Err("totp_required".into());
                 }
             }
+            log::line(&format!("inloggen mislukte: {e}"));
             Err(err(e))
         }
     }
@@ -262,6 +274,50 @@ async fn update_now(handle: AppHandle, app: State<'_, Shared>) -> Result<(), Str
     Ok(())
 }
 
+/// Een gesynchroniseerde map openen in Verkenner, Bestanden of Finder (0.2.9). Zonder map: de
+/// hoofdmap. Een bestand (bv. een conflictkopie): de map waarin het staat. Alleen binnen een
+/// map die de app synchroniseert.
+#[tauri::command]
+fn open_folder(folder: Option<String>) -> Result<(), String> {
+    let roots = config::load().folders();
+    let target = match folder {
+        Some(f) => std::path::PathBuf::from(f),
+        None => roots.first().cloned().ok_or("Nog geen map gekozen")?,
+    };
+    if !config::inside(&target, &roots) {
+        return Err("Deze map synchroniseert de app niet".into());
+    }
+    let dir = if target.is_file() {
+        target.parent().map(|p| p.to_path_buf()).unwrap_or(target)
+    } else {
+        target
+    };
+    reveal(&dir).map_err(err)
+}
+
+fn reveal(dir: &std::path::Path) -> anyhow::Result<()> {
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(program)
+        .arg(dir)
+        .spawn()
+        .map_err(|e| anyhow::anyhow!("de map openen: {e}"))?;
+    Ok(())
+}
+
+/// De map met het logboek openen (0.2.12)
+#[tauri::command]
+fn open_logs() -> Result<(), String> {
+    let dir = log::dir();
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    reveal(&dir).map_err(err)
+}
+
 #[tauri::command]
 fn app_version() -> &'static str {
     update::CURRENT
@@ -373,8 +429,16 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
         match result {
             Ok(Some(c)) => {
+                // Logboek (0.2.12): alleen rondes waarin iets veranderde
+                if c.up + c.down + c.conflicts + c.removed > 0 {
+                    log::line(&tray_text(Tray::Done(&c)));
+                }
+                for x in &c.conflict_paths {
+                    log::line(&format!("conflict: {} (in {})", x.path, x.dir));
+                }
                 // Een conflict (0.2.6): een melding van het systeem, met de naam
-                if let Some((title, body)) = conflict_note(&c.conflict_paths) {
+                let paths: Vec<String> = c.conflict_paths.iter().map(|x| x.path.clone()).collect();
+                if let Some((title, body)) = conflict_note(&paths) {
                     let _ = handle
                         .notification()
                         .builder()
@@ -390,21 +454,38 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
                     cfg.last_run = Some(now);
                     cfg.last_error = None;
                 });
+                remember(&mut *app.conflicts.lock().await, &c.conflict_paths);
                 *app.last.lock().await = Some(c);
             }
             Ok(None) => {}
             Err(e) => {
+                log::line(&format!("synchroniseren mislukte: {e:#}"));
                 let _ = config::update(|cfg| cfg.last_error = Some(e.to_string()));
             }
         }
         *app.running.lock().await = false;
         app.now.lock().await.clear();
+        api::transfer_done();
         let _ = handle.emit("sync", "done");
     }
 }
 
 /// De melding bij conflicten (titel, tekst), of None zonder conflict. Beide versies blijven:
 /// die van het platform staat hier, die van deze computer als kopie op het platform.
+/// Nieuwe conflicten vooraan in de lijst van het venster, hooguit 20
+fn remember(list: &mut Vec<sync::Conflict>, new: &[sync::Conflict]) {
+    for c in new.iter().rev() {
+        list.insert(0, c.clone());
+    }
+    list.truncate(20);
+}
+
+#[tauri::command]
+async fn clear_conflicts(app: State<'_, Shared>) -> Result<(), String> {
+    app.conflicts.lock().await.clear();
+    Ok(())
+}
+
 fn conflict_note(paths: &[String]) -> Option<(String, String)> {
     match paths {
         [] => None,
@@ -493,6 +574,7 @@ fn main() {
         wake: Notify::new(),
         running: Mutex::new(false),
         last: Mutex::new(None),
+        conflicts: Mutex::new(Vec::new()),
         now: Mutex::new(String::new()),
         watcher: std::sync::Mutex::new(None),
         update_asked: Mutex::new(None),
@@ -525,12 +607,18 @@ fn main() {
             open_platform,
             check_update,
             update_now,
-            app_version
+            app_version,
+            open_folder,
+            clear_conflicts,
+            open_logs
         ])
         .setup(move |app| {
+            log::line(&format!("start, versie {}", update::CURRENT));
             let open = MenuItem::with_id(app, "open", "Platform openen", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "Instellingen", true, None::<&str>)?;
             let now = MenuItem::with_id(app, "sync", "Nu synchroniseren", true, None::<&str>)?;
+            // Map openen (0.2.9): de hoofdmap in Verkenner, Bestanden of Finder
+            let folder = MenuItem::with_id(app, "folder", "Map openen", true, None::<&str>)?;
             let upd =
                 MenuItem::with_id(app, "update", "Op updates controleren", true, None::<&str>)?;
             // Starten bij aanmelden (0.2.2): een vinkje, zelf gebouwd in autostart.rs
@@ -553,8 +641,10 @@ fn main() {
             )?;
             let pause_item = pause.clone();
             let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
-            let menu =
-                Menu::with_items(app, &[&open, &settings, &now, &pause, &upd, &login, &quit])?;
+            let menu = Menu::with_items(
+                app,
+                &[&open, &folder, &settings, &now, &pause, &upd, &login, &quit],
+            )?;
             let login_item = login.clone();
             let tray_app = shared.clone();
             let tray = TrayIconBuilder::with_id("tray")
@@ -573,6 +663,14 @@ fn main() {
                         }
                     }
                     "sync" => tray_app.wake.notify_one(),
+                    "folder" => {
+                        // Nog geen map: het venster, om er een te kiezen
+                        if open_folder(None).is_err() {
+                            if let Some(w) = show(handle) {
+                                open_settings(&w);
+                            }
+                        }
+                    }
                     "update" => {
                         tauri::async_runtime::spawn(update::ask(
                             handle.clone(),
@@ -584,7 +682,7 @@ fn main() {
                         // Het vinkje is al omgezet; lukt het niet, dan terugzetten en melden
                         let want = !autostart::enabled();
                         if let Err(e) = autostart::set(want) {
-                            eprintln!("starten bij aanmelden: {e:#}");
+                            log::line(&format!("starten bij aanmelden: {e:#}"));
                         }
                         let _ = login_item.set_checked(autostart::enabled());
                     }
@@ -605,7 +703,7 @@ fn main() {
                 .build(app);
             if let Err(e) = tray {
                 // Zonder systeemvak (bv. op een telefoon) werkt de app gewoon verder
-                eprintln!("geen systeemvak: {e}");
+                log::line(&format!("geen systeemvak: {e}"));
             }
             watch(&shared);
             let handle = app.handle().clone();
@@ -679,6 +777,22 @@ mod tests {
         let t = tray_text(Tray::Failed(&long));
         assert!(t.ends_with(&"x".repeat(100)));
         assert!(!t.contains("tweede"));
+    }
+
+    #[test]
+    fn conflicten_onthouden() {
+        let c = |n: u64| sync::Conflict {
+            path: format!("p{n}"),
+            dir: "/m".into(),
+            at: n,
+        };
+        let mut list = vec![c(1)];
+        remember(&mut list, &[c(2), c(3)]);
+        assert_eq!(list, vec![c(2), c(3), c(1)]);
+        let many: Vec<_> = (10..40).map(c).collect();
+        remember(&mut list, &many);
+        assert_eq!(list.len(), 20);
+        assert_eq!(list[0], c(10));
     }
 
     #[test]

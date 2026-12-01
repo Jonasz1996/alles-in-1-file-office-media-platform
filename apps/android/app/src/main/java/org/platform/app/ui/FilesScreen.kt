@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -21,7 +22,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderShared
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -66,8 +70,26 @@ import org.platform.app.sync.Remote
 /** Zoveel bestanden per keer (0.2.38). */
 const val FILES_PAGE = 200
 
+/** Sorteren in Bestanden (0.2.46): naam (de volgorde van de server), datum of grootte. */
+val FILE_SORTS = listOf("name", "date", "size")
+
+/**
+ * De volgorde op het scherm (puur, getest in PureTest). Mappen altijd eerst; "name" laat de
+ * volgorde van de server staan. Datum en grootte: nieuwste of grootste eerst, gelijk op naam.
+ */
+fun sortFiles(list: List<FileNode>, sort: String): List<FileNode> {
+    if (sort == "name") return list
+    val (dirs, files) = list.partition { it.kind == "dir" }
+    val byName = compareBy<FileNode> { it.name.lowercase() }
+    val order = when (sort) {
+        "date" -> compareByDescending<FileNode> { it.modified_at.orEmpty() }.then(byName)
+        else -> compareByDescending<FileNode> { it.size }.then(byName)
+    }
+    return (if (sort == "date") dirs.sortedWith(order) else dirs) + files.sortedWith(order)
+}
+
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
-private enum class FileAction { Menu, Rename, Trash }
+private enum class FileAction { Menu, Rename, Trash, Links }
 
 /**
  * De bestanden van het platform: mappen openen, een bestand downloaden, iets uploaden, en sinds
@@ -84,7 +106,11 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         val more = remember(listing) { mutableStateListOf<FileNode>() }
         var next by remember(listing) { mutableStateOf(listing.next) }
         var loadingMore by remember(listing) { mutableStateOf(false) }
-        val children = listing.children + more
+        // Sorteren (0.2.46): één keuze voor alle mappen. Op datum of grootte haalt de app eerst
+        // alle pagina's van de map op (de server sorteert alleen op naam), dan sorteert ze zelf.
+        val sortPrefs = remember { context.getSharedPreferences("files_sort", android.content.Context.MODE_PRIVATE) }
+        var sort by remember { mutableStateOf(sortPrefs.getString("sort", null)?.takeIf { it in FILE_SORTS } ?: "name") }
+        val children = sortFiles(listing.children + more, sort)
         fun loadMore() {
             val cursor = next ?: return
             if (loadingMore) return
@@ -101,19 +127,32 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                 }
             }
         }
-        val uploaded = stringResource(R.string.uploaded)
+        LaunchedEffect(sort, next, loadingMore) {
+            if (sort != "name" && next != null && !loadingMore) loadMore()
+        }
+        // Uploaden in UploadService (0.2.48): gaat door buiten dit scherm; daarna opnieuw laden
+        val started = stringResource(R.string.upload_started)
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
-            scope.launch {
-                try {
-                    uris.forEach { upload(app, context, listing.folder.id, it) }
-                    Toast.makeText(context, uploaded, Toast.LENGTH_SHORT).show()
-                    reload()
-                } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
-                }
+            UploadService.start(context, listing.folder.id, uris)
+            Toast.makeText(context, started, Toast.LENGTH_SHORT).show()
+        }
+        // Meldingen (0.2.49): op Android 13+ eenmalig vragen voor de eerste upload, anders zie je de
+        // voortgang en het resultaat niet. Nee is ook goed: de upload gaat gewoon.
+        val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            pick.launch(arrayOf("*/*"))
+        }
+        fun startUpload() {
+            if (needsNotifyAsk(context)) {
+                markNotifyAsked(context)
+                askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                pick.launch(arrayOf("*/*"))
             }
         }
+        val seen = remember { Uploads.finished.intValue }
+        val finished = Uploads.finished.intValue
+        LaunchedEffect(finished) { if (finished != seen) reload() }
         val writable = listing.folder.permission != "read"
         // Lang drukken: eerst de keuze, dan het venster van die keuze
         var target by remember(folderId) { mutableStateOf<FileNode?>(null) }
@@ -145,12 +184,24 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                 title = { Text(node.name) },
                 text = {
                     Column {
+                        if (node.permission == "owner") {
+                            // Link delen (0.2.44), links beheren en vervaldatum (0.2.52)
+                            TextButton(onClick = { action = FileAction.Links }) { Text(stringResource(R.string.files_share)) }
+                        }
+                        if (node.kind != "dir") {
+                            // Opslaan op telefoon (0.2.45): ook een pdf, tekst of foto, die openen anders in de app
+                            TextButton(onClick = {
+                                close()
+                                scope.launch { download(app, context, node) }
+                            }) { Text(stringResource(R.string.files_save)) }
+                        }
                         TextButton(onClick = { action = FileAction.Rename }) { Text(stringResource(R.string.files_rename)) }
                         TextButton(onClick = { action = FileAction.Trash }) { Text(stringResource(R.string.files_trash)) }
                     }
                 },
                 confirmButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) } },
             )
+            node != null && action == FileAction.Links -> LinksDialog(app, node) { close() }
             node != null && action == FileAction.Rename -> NameDialog(R.string.files_rename, node.name, { close() }) { name ->
                 act { app.api.send("PATCH", "/api/v1/files/${node.id}", Rename.serializer(), Rename(name), FileNode.serializer()) }
             }
@@ -166,7 +217,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
             floatingActionButton = {
                 if (writable) {
                     ExtendedFloatingActionButton(
-                        onClick = { pick.launch(arrayOf("*/*")) },
+                        onClick = { startUpload() },
                         icon = { Icon(Icons.Filled.Upload, contentDescription = null) },
                         text = { Text(stringResource(R.string.upload)) },
                     )
@@ -186,12 +237,63 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                         )
+                        // Zoeken (0.2.53): vanuit de hoofdmap overal, anders in deze map
+                        IconButton(onClick = { open("files_search/${folderId ?: "all"}") }) {
+                            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.files_search))
+                        }
                         if (writable) {
                             IconButton(onClick = { creating = true }) {
                                 Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.files_new_folder))
                             }
                         }
                     }
+                }
+                if (folderId == null) {
+                    // Gedeeld met mij (0.2.50): alleen in de hoofdmap
+                    item(key = "shared") {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Filled.FolderShared, contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.files_shared)) },
+                            modifier = Modifier.clickable { open("files_shared") },
+                        )
+                    }
+                    // Prullenbak (0.2.51): terugzetten in de app
+                    item(key = "trash") {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.trash_title)) },
+                            modifier = Modifier.clickable { open("files_trash") },
+                        )
+                    }
+                }
+                if (children.size > 1 || next != null) {
+                    item(key = "sort") {
+                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FILE_SORTS.forEach { key ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = sort == key,
+                                    onClick = {
+                                        sort = key
+                                        sortPrefs.edit().putString("sort", key).apply()
+                                    },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                when (key) {
+                                                    "date" -> R.string.files_sort_date
+                                                    "size" -> R.string.files_sort_size
+                                                    else -> R.string.files_sort_name
+                                                },
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (sort != "name" && next != null) {
+                    item(key = "sorting") { Text(stringResource(R.string.files_sorting), modifier = Modifier.padding(16.dp)) }
                 }
                 if (children.isEmpty()) {
                     item { Text(stringResource(R.string.empty_folder), modifier = Modifier.padding(16.dp)) }

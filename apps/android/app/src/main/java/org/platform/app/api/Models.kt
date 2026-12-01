@@ -234,6 +234,8 @@ data class FileNode(
     val modified_at: String? = null,
     val parent_id: String? = null,
     val permission: String = "owner",
+    // Alleen in de prullenbak (0.2.51): wanneer weggegooid
+    val deleted_at: String? = null,
 )
 
 @Serializable
@@ -347,4 +349,56 @@ data class LiveChannels(
     val configured: Boolean = false,
     val channels: List<LiveChannel> = emptyList(),
     val groups: List<String> = emptyList(),
+)
+
+// POST/GET /api/v1/files/{id}/links|shares (api/app/routers/shares.py): Link delen (0.2.44)
+@Serializable
+data class NewLink(val permission: String = "read", val label: String? = null, val expires_at: String? = null)
+
+@Serializable
+data class ShareLink(val url: String, val label: String? = null, val has_password: Boolean = false)
+
+@Serializable
+data class ShareOut(
+    val id: String,
+    val type: String, // user | group | link
+    val permission: String,
+    val expires_at: String? = null,
+    val link: ShareLink? = null,
+)
+
+// GET /api/v1/shared-with-me (api/app/routers/shares.py): Gedeeld met mij (0.2.50)
+@Serializable
+data class OwnerRef(val id: String, val display_name: String)
+
+@Serializable
+data class SharedItem(
+    val share_id: String,
+    val node: FileNode,
+    val permission: String,
+    val via: String = "user", // user | group
+    val owner: OwnerRef? = null,
+)
+
+// GET /api/v1/search (api/app/search/types.py): bestanden zoeken (0.2.53)
+@Serializable
+data class PathPart(val id: String, val name: String)
+
+@Serializable
+data class SnippetPart(val t: String, val m: Boolean = false)
+
+@Serializable
+data class FileHit(
+    val node: FileNode,
+    val path: List<PathPart> = emptyList(),
+    val match: String = "name",
+    val snippet: List<SnippetPart>? = null,
+)
+
+@Serializable
+data class FileSearchPage(
+    val results: List<FileHit> = emptyList(),
+    val more: Boolean = false,
+    val offset: Int = 0,
+    val after: Long? = null,
 )

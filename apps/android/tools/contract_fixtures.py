@@ -13,6 +13,8 @@ from app.media.types import MediaHome, CardPage, ShowDetail, PlayOut, AlbumDetai
 from app.routers.iptv import Channels
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetOut
+from app.routers.shares import ShareOut, SharedItem
+from app.search.types import SearchPage
 
 out = sys.argv[1]
 U = lambda n: str(uuid.UUID(int=n))
@@ -203,6 +205,74 @@ data = {
     ),
     # Eén vertraging zoals GET …/sub-offset/{node} ze in een lijst geeft, en de app ze terug PUT
     "sub_offset": (SubOffsetOut, {"sub_id": "e3", "label": "Nederlands", "offset_ms": -1250}),
+    # Een publieke link zoals POST /files/{id}/links hem geeft (Android 0.2.44, Link delen)
+    "share_link": (
+        ShareOut,
+        {
+            "id": U(90),
+            "node_id": U(91),
+            "type": "link",
+            "permission": "read",
+            "created_at": "2026-11-30T12:00:00Z",
+            "expires_at": None,
+            "link": {"url": "/s/" + "t" * 43, "label": "Android", "has_password": False},
+        },
+    ),
+    # Eén regel van GET /shared-with-me (Android 0.2.50, Gedeeld met mij)
+    "shared_item": (
+        SharedItem,
+        {
+            "share_id": U(92),
+            "node": {
+                "id": U(93),
+                "parent_id": None,
+                "name": "Vakantie 2026",
+                "kind": "dir",
+                "mime": None,
+                "size": 0,
+                "etag": "e93",
+                "created_at": "2026-11-30T12:00:00Z",
+                "modified_at": "2026-11-30T12:00:00Z",
+                "deleted_at": None,
+                "permission": "read",
+                "owner": {"id": U(94), "display_name": "Ines"},
+                "shared": True,
+            },
+            "permission": "read",
+            "via": "user",
+            "owner": {"id": U(94), "display_name": "Ines"},
+            "created_at": "2026-11-30T12:00:00Z",
+        },
+    ),
+    # Eén pagina van GET /search (Android 0.2.53, bestanden zoeken), na ronde B
+    "file_search": (
+        SearchPage,
+        {
+            "results": [
+                {
+                    "node": {
+                        "id": U(95),
+                        "parent_id": U(96),
+                        "name": "offerte.pdf",
+                        "kind": "file",
+                        "mime": "application/pdf",
+                        "size": 12345,
+                        "etag": "e95",
+                        "created_at": "2026-11-30T12:00:00Z",
+                        "modified_at": "2026-11-30T12:00:00Z",
+                        "deleted_at": None,
+                    },
+                    "path": [{"id": U(2), "name": "Jonas"}, {"id": U(96), "name": "Werk"}],
+                    "match": "text",
+                    "snippet": [{"t": "de ", "m": False}, {"t": "offerte", "m": True}],
+                }
+            ],
+            "more": True,
+            "offset": 0,
+            "after": 4242,
+            "ranked": True,
+        },
+    ),
 }
 for name, (model, raw) in data.items():
     obj = model.model_validate(raw)

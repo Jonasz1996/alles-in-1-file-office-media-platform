@@ -6,7 +6,7 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Zesde ronde (30-11), op volgorde van prioriteit:
+Achtste ronde (30-11), op volgorde van prioriteit:
 
 1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
@@ -83,3 +83,22 @@ Zesde ronde (30-11), op volgorde van prioriteit:
 - Android 0.2.43: app-vergrendeling met BiometricPrompt en FLAG_SECURE (branch `claude/project-thread-krh9f8-vergrendeling`)
 - /apps voor de beheerder: laatste ronde van het ophalen (ook de fout) en per app sinds wanneer, `GET /api/v1/apps/status` (branch `claude/project-thread-krh9f8-beheerapps`). Per node hoeft niet: de map is gedeeld.
 - Desktop 0.2.8: meer dan één map synchroniseren (branch `claude/project-thread-krh9f8-mappen`)
+- Handleiding: app-slot, widget, snelkoppelingen, uploads stoppen, meer mappen, bandbreedte (branch `claude/project-thread-krh9f8-handleiding2`)
+- Android 0.2.44: link delen vanuit Bestanden (branch `claude/project-thread-krh9f8-deellink`)
+- Android 0.2.45: opslaan op telefoon vanuit het menu van een bestand; downloaden bestond al bij een tik op een bestand dat niet in de app opent (branch `claude/project-thread-krh9f8-bewaren`)
+- Desktop 0.2.9: map openen in het systeemvak en het venster (branch `claude/project-thread-krh9f8-mapopenen`)
+- Desktop 0.2.10: bestanden overslaan met `.platformignore` (branch `claude/project-thread-krh9f8-overslaan`)
+- Desktop 0.2.11: conflicten in het venster, bewaard tot je ze wist (hooguit 20) (branch `claude/project-thread-krh9f8-conflicten`)
+- Android 0.2.46: sorteren in Bestanden; op datum of grootte haalt de app eerst de hele map op (branch `claude/project-thread-krh9f8-bestandensorteren`)
+- Android 0.2.47: recente zoekopdrachten (branch `claude/project-thread-krh9f8-recent`)
+- Server: app-code raden liep al tegen de inloglimiet (10 per 5 min per IP); nu met test (branch `claude/project-thread-krh9f8-appcodelimiet`, op `…-sso-cluster`)
+- Android 0.2.48: uploads in een foreground service, lopen door buiten het scherm (branch `claude/project-thread-krh9f8-uploaddienst`)
+- Android 0.2.49: meldingen vragen bij de eerste upload (branch `claude/project-thread-krh9f8-meldingtoestaan`)
+- Android 0.2.50: gedeeld met mij (branch `claude/project-thread-krh9f8-gedeeld`)
+- Android 0.2.51: prullenbak met terugzetten (branch `claude/project-thread-krh9f8-prullenbak`)
+- Android 0.2.52: links beheren (opnieuw delen, intrekken) en een vervaldatum kiezen (branch `claude/project-thread-krh9f8-links`)
+- Android 0.2.53: bestanden zoeken met de zoekfunctie van het platform (branch `claude/project-thread-krh9f8-bestandenzoeken`)
+- Desktop 0.2.12: logboek per dag en *Logboek openen* (branch `claude/project-thread-krh9f8-logboek`)
+- Desktop 0.2.13: voortgang per bestand in het venster (branch `claude/project-thread-krh9f8-voortgang`)
+- Runbook: bestanden in de apps (uploaddienst, deellinks, zoeken, prullenbak, logboek, `.platformignore`) (branch `claude/project-thread-krh9f8-runbook3`)
+- Tests: melding na een upload (`uploadNote`) op de JVM (branch `claude/project-thread-krh9f8-uploadtest`)

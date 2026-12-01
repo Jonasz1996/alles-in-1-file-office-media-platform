@@ -34,6 +34,7 @@ class PlatformApp : Application(), ImageLoaderFactory {
     suspend fun signOut() {
         api.logout()
         profileAsked = false
+        org.platform.app.media.RecentSearches.clear(this)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             org.platform.app.music.SleepTimer.cancel()
             val f = org.platform.app.music.Music.controller(this@PlatformApp)

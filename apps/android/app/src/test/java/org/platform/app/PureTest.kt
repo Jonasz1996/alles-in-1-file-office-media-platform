@@ -371,4 +371,90 @@ class PureTest {
         assertTrue(lock.needsUnlock(1_000, 2_000, 70_000))  // 68 s weg
         assertFalse(lock.needsUnlock(10_000, 2_000, 90_000))  // weg geweest vóór het ontgrendelen
     }
+
+    @Test
+    fun linkOpnieuwGebruiken() {
+        fun link(perm: String = "read", expires: String? = null, pw: Boolean = false, url: String = "/s/a") =
+            org.platform.app.api.ShareOut(id = url, type = "link", permission = perm, expires_at = expires,
+                link = org.platform.app.api.ShareLink(url = url, has_password = pw))
+        val user = org.platform.app.api.ShareOut(id = "u", type = "user", permission = "read")
+        assertNull(org.platform.app.ui.reusableLink(emptyList()))
+        assertNull(org.platform.app.ui.reusableLink(listOf(user, link(perm = "upload"), link(pw = true), link(expires = "2027-01-01T00:00:00Z"))))
+        assertEquals("/s/b", org.platform.app.ui.reusableLink(listOf(user, link(pw = true), link(url = "/s/b"), link(url = "/s/c"))))
+    }
+
+    @Test
+    fun bestandenSorteren() {
+        fun f(name: String, kind: String = "file", size: Long = 0, at: String? = null) =
+            org.platform.app.api.FileNode(id = name, name = name, kind = kind, size = size, modified_at = at)
+        val list = listOf(
+            f("B", "dir", at = "2026-01-01T00:00:00Z"), f("a", "dir", at = "2026-06-01T00:00:00Z"),
+            f("x.txt", size = 10, at = "2026-03-01T00:00:00Z"), f("y.txt", size = 99, at = "2026-02-01T00:00:00Z"),
+            f("z.txt", size = 10, at = null),
+        )
+        val sort = org.platform.app.ui::sortFiles
+        assertEquals(list, sort(list, "name"))
+        assertEquals(listOf("a", "B", "x.txt", "y.txt", "z.txt"), sort(list, "date").map { it.name })
+        assertEquals(listOf("B", "a", "y.txt", "x.txt", "z.txt"), sort(list, "size").map { it.name })
+    }
+
+    @Test
+    fun recentGezocht() {
+        val add = org.platform.app.media::addRecent
+        assertEquals(listOf("nemo"), add(emptyList(), " nemo ", 5))
+        assertEquals(listOf("Nemo", "up"), add(listOf("up", "nemo"), "Nemo", 5))
+        assertEquals(listOf("up"), add(listOf("up"), "  ", 5))
+        assertEquals(listOf("f", "a", "b", "c", "d"), add(listOf("a", "b", "c", "d", "e"), "f", 5))
+        assertEquals(listOf("a b"), add(emptyList(), "a\nb", 5))
+    }
+
+    @Test
+    fun gedeeldMetMij() {
+        fun item(kind: String, name: String, mime: String? = null) = org.platform.app.api.SharedItem(
+            share_id = "s", permission = "read",
+            node = org.platform.app.api.FileNode(id = "n1", name = name, kind = kind, mime = mime, size = 10),
+        )
+        assertEquals("files/n1", org.platform.app.ui.sharedRoute(item("dir", "Vakantie")))
+        assertNull(org.platform.app.ui.sharedRoute(item("file", "foto.zip", "application/zip")))
+    }
+
+    @Test
+    fun prullenbakDatum() {
+        val zone = java.time.ZoneId.of("Europe/Brussels")
+        val nl = java.util.Locale("nl", "BE")
+        assertTrue(org.platform.app.ui.deletedLabel("2026-11-30T20:15:00Z", zone, nl).contains("21:15"))
+        assertEquals("", org.platform.app.ui.deletedLabel(null, zone, nl))
+        assertEquals("", org.platform.app.ui.deletedLabel("gisteren", zone, nl))
+    }
+
+    @Test
+    fun vervaldatumVanEenLink() {
+        val now = java.time.Instant.parse("2026-11-30T20:00:00Z")
+        assertNull(org.platform.app.ui.expiryIso(null, now))
+        assertEquals("2026-12-01T20:00:00Z", org.platform.app.ui.expiryIso(1, now))
+        assertEquals("2026-12-07T20:00:00Z", org.platform.app.ui.expiryIso(7, now))
+        assertEquals(listOf(null, 1, 7), org.platform.app.ui.LINK_DAYS)
+    }
+
+    @Test
+    fun bestandenZoeken() {
+        val path = org.platform.app.ui::fileSearchPath
+        assertEquals("/api/v1/search?limit=30&q=plan+a", path(" plan a ", null, null))
+        assertEquals("/api/v1/search?limit=30&q=x&in=m1", path("x", "m1", null))
+        val page = org.platform.app.api.FileSearchPage(more = true, offset = 0)
+        assertEquals("/api/v1/search?limit=30&q=x&offset=30", path("x", null, page))
+        assertEquals("/api/v1/search?limit=30&q=x&after=99", path("x", null, page.copy(after = 99)))
+        assertNull(path("x", null, page.copy(more = false)))
+        assertNull(path("x", null, page.copy(offset = 990)))
+    }
+
+    @Test
+    fun meldingNaEenUpload() {
+        val note = org.platform.app.ui::uploadNote
+        val res = org.platform.app.ui::UploadResult
+        assertNull(note(res(0, 2, null), null))  // alles gestopt: niets melden
+        assertEquals(org.platform.app.ui.UploadNote.Done(3, null), note(res(3, 0, null), null))
+        assertEquals(org.platform.app.ui.UploadNote.Done(1, "Gedeeld vanaf Android"), note(res(1, 1, null), "Gedeeld vanaf Android"))
+        assertEquals(org.platform.app.ui.UploadNote.Failed("weg"), note(res(2, 0, "weg"), null))
+    }
 }

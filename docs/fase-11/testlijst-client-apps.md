@@ -74,6 +74,25 @@ installeer het installatiebestand uit de release `clients`.
 | 64 | vergrendeling | Android 0.2.43 | app vergrendelen |
 | 65 | beheerapps | server + web | /apps: status van het ophalen |
 | 66 | mappen | desktop 0.2.8 | meer dan één map |
+| 67 | handleiding2 | docs | handleiding bijgewerkt |
+| 68 | deellink | Android 0.2.44 | link delen vanuit Bestanden |
+| 69 | bewaren | Android 0.2.45 | opslaan op telefoon |
+| 70 | mapopenen | desktop 0.2.9 | map openen |
+| 71 | overslaan | desktop 0.2.10 | .platformignore |
+| 72 | conflicten | desktop 0.2.11 | conflicten in het venster |
+| 73 | bestandensorteren | Android 0.2.46 | sorteren in Bestanden |
+| 74 | recent | Android 0.2.47 | recente zoekopdrachten |
+| 75 | appcodelimiet | server (op sso-cluster) | test: app-code raden geeft 429 |
+| 76 | uploaddienst | Android 0.2.48 | uploads lopen door buiten het scherm |
+| 77 | meldingtoestaan | Android 0.2.49 | meldingen vragen bij de eerste upload |
+| 78 | gedeeld | Android 0.2.50 | gedeeld met mij |
+| 79 | prullenbak | Android 0.2.51 | prullenbak, terugzetten |
+| 80 | links | Android 0.2.52 | links beheren, vervaldatum |
+| 81 | bestandenzoeken | Android 0.2.53 | bestanden zoeken |
+| 82 | logboek | desktop 0.2.12 | logboek |
+| 83 | voortgang | desktop 0.2.13 | voortgang per bestand |
+| 84 | runbook3 | docs | runbook: bestanden in de apps |
+| 85 | uploadtest | tests | melding na een upload getest |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -329,3 +348,83 @@ geen van beide.
 lijst, op het platform komt een map "Afbeeldingen". (2) Een bestand erin: na de ronde op het platform.
 (3) Een map binnen de hoofdmap kiezen: melding "synchroniseert al". (4) "Niet meer": de bestanden
 blijven aan beide kanten staan.
+
+**67. handleiding2.** Alleen tekst: `docs/handleiding-apps.md` lezen (app-slot, widget, meer mappen,
+bandbreedte). Niets te testen.
+
+**68. deellink.** (1) Bestanden → lang drukken op een eigen bestand → "Link delen": het deelvenster
+opent met een adres `…/s/…`. (2) Het adres in een privévenster openen: het bestand is te zien. (3)
+Nog eens "Link delen": hetzelfde adres (op de website onder Delen staat één link). (4) In een map die
+met jou gedeeld is: geen "Link delen".
+
+**69. bewaren.** (1) Bestanden → lang drukken op een pdf → "Opslaan op telefoon": melding van de
+download, daarna staat hij in Downloads. (2) Lang drukken op een map: geen "Opslaan op telefoon".
+
+**70. mapopenen.** (Desktop 0.2.9.) (1) Systeemvak → "Map openen": de gesynchroniseerde map opent
+in Verkenner (of Bestanden/Finder). (2) Venster → knop "Map openen": idem. (3) Zonder gekozen map:
+"Map openen" in het systeemvak opent het venster.
+
+**71. overslaan.** (Desktop 0.2.10.) (1) In de gesynchroniseerde map een tekstbestand
+`.platformignore` met de regel `*.tmp`. (2) `test.tmp` en `test.txt` in de map zetten → Nu
+synchroniseren: alleen `test.txt` komt op het platform. (3) Op het platform een `x.tmp` uploaden: hij
+komt niet naar de computer. (4) De regel weghalen: beide `.tmp`-bestanden gaan weer mee.
+
+**72. conflicten.** (Desktop 0.2.11.) (1) Synchronisatie pauzeren; `plan.txt` op de computer én op
+het platform anders aanpassen. (2) Pauze uit: melding "conflict", in het venster staat `plan.txt`
+onder "Conflicten". (3) "Map openen": de map met `plan.txt` (na de volgende ronde ook de kopie met
+"conflict"). (4) "Lijst wissen": de lijst is weg.
+
+**73. bestandensorteren.** (1) Bestanden → een map: bovenaan Naam / Datum / Grootte. (2) Datum: het
+nieuwste bestand bovenaan, mappen eerst. (3) Grootte: het grootste bestand bovenaan. (4) App sluiten en
+openen: de keuze is bewaard. (5) Een map met meer dan 200 bestanden op Grootte: kort "Alles ophalen
+om te sorteren…", daarna de juiste volgorde.
+
+**74. recent.** (1) Start → vergrootglas → "nemo" → een film openen. (2) Terug, zoekveld leeg maken:
+onder "Recent gezocht" staat "nemo". (3) Tik erop: hij zoekt opnieuw. (4) "Wissen": de lijst is
+weg. (5) Iets zoeken, uitloggen en weer inloggen: de lijst is leeg.
+
+**75. appcodelimiet.** Alleen een test (`api/tests/test_auth_oidc.py`); de limiet zelf zat er al.
+Niets te testen op een toestel.
+
+**76. uploaddienst.** (1) Bestanden → Uploaden → een grote video: melding "Uploaden naar het
+platform", bovenaan Bestanden de voortgang. (2) Meteen naar Muziek gaan en de app wegvegen: de
+upload loopt door, daarna een melding "1 bestand staat op het platform". (3) Vanuit Galerij drie foto's
+delen → Platform: het venster sluit meteen, de melding zegt "3 bestanden staan op het platform in
+„Gedeeld vanaf Android”". (4) Een upload stoppen met het kruisje: geen foutmelding.
+
+**77. meldingtoestaan.** (Android 13 of nieuwer.) (1) Instellingen → Apps → Platform → Meldingen uit.
+(2) Bestanden → Uploaden: eerst de vraag "Meldingen toestaan?", daarna de bestandskiezer. (3) Nog eens
+Uploaden: geen vraag meer, ook niet als je Nee zei.
+
+**78. gedeeld.** (1) Op de website een map met jouw account delen vanaf een ander account (lezen).
+(2) App → Bestanden → "Gedeeld met mij": de map staat er, "van <naam>, alleen lezen". (3) Openen: de
+inhoud, zonder Uploaden-knop. (4) Delen met schrijven: wel Uploaden.
+
+**79. prullenbak.** (1) Bestanden → lang drukken op een bestand → Naar de prullenbak. (2) Terug naar de
+hoofdmap → "Prullenbak": het bestand staat er met datum en uur. (3) "Terugzetten": melding, het
+bestand staat weer in zijn map. (4) Lege prullenbak: "De prullenbak is leeg."
+
+**80. links.** (1) Lang drukken op een eigen bestand → "Link delen": een venster met "Nieuwe link" en
+Zonder einde / 1 dag / 7 dagen. (2) "1 dag" → "Link delen": het deelvenster; op de website staat de
+link met een vervaldatum van morgen. (3) Opnieuw "Link delen": de link staat bij "Links die er al
+zijn", "Tot …". (4) "Intrekken": de link is weg, het adres geeft in een privévenster een fout.
+
+**81. bestandenzoeken.** (1) Bestanden (hoofdmap) → vergrootglas → een woord uit een pdf: de pdf staat
+in de lijst met de map en een stukje tekst. (2) Tikken: de pdf opent in de app. (3) In een map het
+vergrootglas: "Zoeken in deze map", alleen resultaten daaruit. (4) Veel resultaten: "Meer laden"
+onderaan.
+
+**82. logboek.** (Desktop 0.2.12.) (1) Venster → "Logboek openen": een map met een bestand van vandaag
+(`JJJJ-MM-DD.log`) met "start, versie 0.2.12". (2) Een bestand in de gesynchroniseerde map zetten →
+Nu synchroniseren: een regel "gesynchroniseerd (1 naar het platform)". (3) Netwerk uit → Nu
+synchroniseren: een regel "synchroniseren mislukte: …". Geen wachtwoord of token in het bestand.
+
+**83. voortgang.** (Desktop 0.2.13.) (1) Een bestand van 1 GB in de gesynchroniseerde map zetten en het
+venster open laten. (2) Onder de knoppen: "Bezig: <naam> (…% van 1.0 GB)", het procent loopt op. (3)
+Na de ronde: weer "Laatst: …".
+
+**84. runbook3.** Alleen tekst: `docs/runbooks/client-apps.md`, sectie "Bestanden in de apps". Niets te
+testen.
+
+**85. uploadtest.** Alleen een JVM-test (PureTest `meldingNaEenUpload`); Actions → Android-app moet groen
+zijn. Niets te testen op een toestel.

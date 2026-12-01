@@ -122,4 +122,32 @@ class ContractTest {
         val sent = json.parseToJsonElement(json.encodeToString(SubOffset.serializer(), o)).toString()
         assertTrue(sent.contains("\"offset_ms\":-1250"))
     }
+
+    @Test
+    fun linkDelen() {
+        val s = read("share_link", org.platform.app.api.ShareOut.serializer())
+        assertEquals("link", s.type)
+        assertEquals("read", s.permission)
+        assertEquals(s.link!!.url, org.platform.app.ui.reusableLink(listOf(s)))
+        assertTrue(s.link!!.url.startsWith("/s/"))
+    }
+
+    @Test
+    fun gedeeldMetMij() {
+        val s = read("shared_item", org.platform.app.api.SharedItem.serializer())
+        assertEquals("dir", s.node.kind)
+        assertEquals("read", s.node.permission)
+        assertEquals("Ines", s.owner!!.display_name)
+        assertEquals("files/${s.node.id}", org.platform.app.ui.sharedRoute(s))
+    }
+
+    @Test
+    fun bestandenZoeken() {
+        val p = read("file_search", org.platform.app.api.FileSearchPage.serializer())
+        val hit = p.results.single()
+        assertEquals("offerte.pdf", hit.node.name)
+        assertEquals("Jonas / Werk", org.platform.app.ui.hitWhere(hit))
+        assertEquals("de offerte", hit.snippet!!.joinToString("") { it.t })
+        assertEquals("/api/v1/search?limit=30&q=offerte&after=4242", org.platform.app.ui.fileSearchPath("offerte", null, p))
+    }
 }

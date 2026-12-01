@@ -44,6 +44,9 @@ object Uploads {
     private val ids = AtomicLong()
     val active = mutableStateListOf<Upload>()
 
+    /** Telt op na elke rij van UploadService (0.2.48): Bestanden laadt dan opnieuw. */
+    val finished = androidx.compose.runtime.mutableIntStateOf(0)
+
     fun start(name: String, total: Long): Upload = Upload(ids.incrementAndGet(), name, total).also { u ->
         android.os.Handler(android.os.Looper.getMainLooper()).post { active.add(u) }
     }

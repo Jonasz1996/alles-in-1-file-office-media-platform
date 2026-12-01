@@ -75,6 +75,26 @@ pub fn overlaps(new: &Path, existing: &[&Path]) -> bool {
         .any(|e| new == *e || new.starts_with(e) || e.starts_with(new))
 }
 
+impl Config {
+    /// Alle mappen die de app synchroniseert: de hoofdmap eerst, dan de extra mappen
+    pub fn folders(&self) -> Vec<PathBuf> {
+        self.folder
+            .iter()
+            .cloned()
+            .chain(self.extra.iter().map(|e| e.folder.clone()))
+            .collect()
+    }
+}
+
+/// Ligt `path` in (of is het) een van deze mappen, zonder ".." om eruit te klimmen? Het venster
+/// mag alleen zo'n map laten openen, geen willekeurig pad (0.2.9).
+pub fn inside(path: &Path, roots: &[PathBuf]) -> bool {
+    !path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+        && roots.iter().any(|r| path.starts_with(r))
+}
+
 pub fn load() -> Config {
     std::fs::read(path())
         .ok()
@@ -123,5 +143,31 @@ mod tests {
         // Een oude instelling zonder extra mappen leest nog
         let cfg: Config = serde_json::from_str(r#"{"server":null,"refresh_token":null,"user":null,"folder":null,"remote_folder":null,"last_run":null,"last_error":null}"#).unwrap();
         assert!(cfg.extra.is_empty());
+    }
+
+    #[test]
+    fn alleen_binnen_een_map() {
+        let roots = vec![PathBuf::from("/home/jonas/Documenten")];
+        assert!(inside(Path::new("/home/jonas/Documenten"), &roots));
+        assert!(inside(
+            Path::new("/home/jonas/Documenten/Werk/a (conflict).txt"),
+            &roots
+        ));
+        assert!(!inside(Path::new("/home/jonas/Documenten/../.ssh"), &roots));
+        assert!(!inside(Path::new("/home/jonas/Documenten2"), &roots));
+        assert!(!inside(Path::new("/etc"), &roots));
+        assert!(!inside(Path::new("/home/jonas/Documenten"), &[]));
+        let cfg = Config {
+            folder: Some(PathBuf::from("/a")),
+            extra: vec![Extra {
+                folder: PathBuf::from("/b"),
+                remote_folder: None,
+            }],
+            ..Default::default()
+        };
+        assert_eq!(
+            cfg.folders(),
+            vec![PathBuf::from("/a"), PathBuf::from("/b")]
+        );
     }
 }

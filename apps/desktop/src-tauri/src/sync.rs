@@ -14,6 +14,7 @@
 //! Verborgen bestanden (die met een punt beginnen) en tijdelijke bestanden van
 //! kantoorprogramma's (~$…, .~lock…) gaan niet mee.
 
+use crate::ignore::Ignore;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -36,9 +37,18 @@ pub struct Counts {
     pub down: u32,
     pub conflicts: u32,
     pub removed: u32,
-    /// De paden met een conflict in deze ronde (voor de melding, 0.2.6)
+    /// De conflicten van deze ronde (voor de melding, 0.2.6, en de lijst in het venster, 0.2.11)
     #[serde(skip)]
-    pub conflict_paths: Vec<String>,
+    pub conflict_paths: Vec<Conflict>,
+}
+
+/// Een conflict: het pad vanaf de map, en de map op deze computer waar het bestand staat (de
+/// kopie van deze computer komt er bij de volgende ronde naast, met "conflict" in de naam)
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Conflict {
+    pub path: String,
+    pub dir: String,
+    pub at: u64,
 }
 
 type State = BTreeMap<String, Seen>;
@@ -74,6 +84,13 @@ fn skip(name: &str) -> bool {
         || name == "Thumbs.db"
 }
 
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 fn mtime_ms(meta: &std::fs::Metadata) -> u64 {
     meta.modified()
         .ok()
@@ -98,7 +115,7 @@ fn same(path: &Path, seen: &Seen) -> bool {
 }
 
 /// "2026-11-23 1910" (UTC) uit de seconden sinds 1970, zonder extra crate.
-fn stamp(secs: u64) -> String {
+pub(crate) fn stamp(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rest = secs % 86_400;
     // De kalender van Howard Hinnant (civil_from_days)
@@ -216,7 +233,11 @@ async fn one(
     };
     let old = load_state(state);
     let mut next = State::new();
-    walk(api, folder, &remote, "", &old, &mut next, counts, progress).await?;
+    let ignore = Ignore::load(folder);
+    walk(
+        api, folder, &remote, "", &old, &mut next, &ignore, counts, progress,
+    )
+    .await?;
     save_state(state, &next)?;
     Ok(())
 }
@@ -229,6 +250,7 @@ fn walk<'a>(
     prefix: &'a str,
     old: &'a State,
     next: &'a mut State,
+    ignore: &'a Ignore,
     counts: &'a mut Counts,
     progress: &'a (dyn Fn(&str) + Sync),
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
@@ -237,7 +259,8 @@ fn walk<'a>(
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
             if let Some(name) = entry.file_name().to_str() {
-                if !skip(name) {
+                let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+                if !skip(name) && !ignore.skips(&format!("{prefix}{name}"), name, is_dir) {
                     locals.insert(name.to_owned(), entry.path());
                 }
             }
@@ -246,7 +269,10 @@ fn walk<'a>(
             .children(remote)
             .await?
             .into_iter()
-            .filter(|n| !skip(&n.name))
+            .filter(|n| {
+                !skip(&n.name)
+                    && !ignore.skips(&format!("{prefix}{}", n.name), &n.name, n.kind == "dir")
+            })
             .map(|n| (n.name.clone(), n))
             .collect();
         let names: BTreeSet<String> = locals.keys().chain(remotes.keys()).cloned().collect();
@@ -281,6 +307,7 @@ fn walk<'a>(
                     &sub,
                     old,
                     next,
+                    ignore,
                     counts,
                     progress,
                 )
@@ -330,7 +357,11 @@ fn walk<'a>(
                         api.upload(remote, &conflict_name(&name), lp, "rename", Some(mtime))
                             .await?;
                         api.download(&rn.id, lp).await?;
-                        counts.conflict_paths.push(path.clone());
+                        counts.conflict_paths.push(Conflict {
+                            path: path.clone(),
+                            dir: dir.display().to_string(),
+                            at: now_secs(),
+                        });
                         next.insert(path, local_seen(lp, &rn.etag)?);
                         counts.conflicts += 1;
                     } else if here {

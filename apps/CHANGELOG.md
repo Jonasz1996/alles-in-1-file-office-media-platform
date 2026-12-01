@@ -5,6 +5,27 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.53** — Bestanden zoeken: het vergrootglas in Bestanden zoekt op naam en in de tekst (zoals
+  de website); vanuit een map alleen in die map.
+- **0.2.52** — *Link delen* toont de links die er al zijn (opnieuw delen of intrekken) en maakt een
+  nieuwe link zonder einde, voor 1 dag of voor 7 dagen.
+- **0.2.51** — Bestanden: *Prullenbak* bovenaan de hoofdmap; wat je weggooide zet je er terug.
+  Definitief verwijderen blijft op de website.
+- **0.2.50** — Bestanden: *Gedeeld met mij* bovenaan de hoofdmap, met wat anderen met je delen
+  (van wie, en of je mag schrijven).
+- **0.2.49** — De eerste upload vraagt (Android 13+) één keer of de app meldingen mag tonen: zo
+  zie je de voortgang en het resultaat ook buiten de app.
+- **0.2.48** — Uploads lopen door buiten het scherm: naar een andere tab, de app wegvegen of het
+  delen-venster sluiten breekt een upload niet meer af. Een melding toont de voortgang en het
+  resultaat.
+- **0.2.47** — Zoeken: de laatste vijf zoekopdrachten onder het zoekveld (alleen op dit toestel,
+  weg bij uitloggen of met *Wissen*).
+- **0.2.46** — Bestanden sorteren op naam, datum (nieuwste eerst) of grootte (grootste eerst);
+  de keuze blijft bewaard.
+- **0.2.45** — Bestanden: lang drukken → *Opslaan op telefoon* zet het bestand in Downloads, ook
+  een pdf, tekst of foto (die openen anders in de app).
+- **0.2.44** — Bestanden: lang drukken → *Link delen* maakt een publieke link om te bekijken
+  (of geeft de link die er al is) en opent het deelvenster van Android.
 - **0.2.43** — App vergrendelen (Synchroniseren → Beveiliging): ontgrendelen met vingerafdruk,
   gezicht of de pincode van het toestel; "Recente apps" toont dan geen inhoud.
 - **0.2.42** — Widget "Verder kijken" op het beginscherm: de eerste drie films of afleveringen;
@@ -93,6 +114,15 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.13** — Voortgang per bestand in het venster: "Bezig: video.mp4 (45% van 1.2 GB)".
+- **0.2.12** — Logboek: een bestand per dag (de laatste 7) met de start, rondes waarin iets
+  veranderde, conflicten en fouten. *Logboek openen* in het venster.
+- **0.2.11** — Conflicten in het venster: welk bestand, wanneer, en een knop om de map te openen
+  (de kopie met "conflict" in de naam staat ernaast). *Lijst wissen* maakt ze leeg.
+- **0.2.10** — Bestanden overslaan: een `.platformignore` in de map met patronen (`*.tmp`,
+  `node_modules/`, `Werk/oud/*`). Wat overgeslagen wordt, blijft aan beide kanten staan.
+- **0.2.9** — *Map openen* in het systeemvak en in het venster: de gesynchroniseerde map in
+  Verkenner, Bestanden of Finder.
 - **0.2.8** — Meer dan één map: "Nog een map" in het venster; elke map krijgt een eigen map op
   het platform en een eigen stand.
 - **0.2.7** — Bandbreedte beperken: in het venster een grens in KB/s voor uploaden en
