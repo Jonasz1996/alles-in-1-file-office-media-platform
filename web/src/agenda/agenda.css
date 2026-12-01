@@ -1,0 +1,80 @@
+/* Agenda en contacten (/agenda) */
+.agenda-page {
+  max-width: 52rem;
+}
+.agenda-month {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  flex-wrap: wrap;
+}
+.agenda-month h2 {
+  margin: 0;
+  min-width: 11rem;
+  text-align: center;
+  text-transform: capitalize;
+}
+.agenda-day h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+  text-transform: capitalize;
+}
+.agenda-day ul,
+.agenda-contacts,
+.agenda-collections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agenda-event {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.agenda-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.agenda-time {
+  flex: none;
+  min-width: 7.5rem;
+}
+.agenda-badge {
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  font-size: 0.8em;
+}
+.agenda-contacts li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.agenda-urls {
+  margin: 1rem 0;
+}
+.agenda-copy {
+  margin-bottom: 0.75rem;
+}
+.agenda-copy dt {
+  font-weight: 600;
+}
+.agenda-copy dd {
+  margin: 0.2rem 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.agenda-copy code {
+  overflow-wrap: anywhere;
+}
+.agenda-help li {
+  margin-bottom: 0.4rem;
+}

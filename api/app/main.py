@@ -53,6 +53,7 @@ from app.routers import (
     admin_office,
     admin_search,
     admin_securitylog,
+    agenda,
     albums,
     albums_rule,
     archive,
@@ -725,6 +726,7 @@ app.include_router(nc_ocs.router)
 app.include_router(nc_ocs.api)
 app.include_router(dav.router)
 app.include_router(caldav.router)
+app.include_router(agenda.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)

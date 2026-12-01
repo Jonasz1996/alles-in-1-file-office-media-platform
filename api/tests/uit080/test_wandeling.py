@@ -67,8 +67,9 @@ NIEUW = {
     "login_guard": 0,
     # Het beveiligingslog (0027): de wandeling maakt de accounts en meldt zich aan
     "security_event": 4,
-    # Agenda's en adresboeken (0028): de wandeling gebruikt geen CalDAV of CardDAV
-    "dav_collection": 0,
+    # Agenda's en adresboeken (0028): GET /api/v1/agenda maakt de eerste keer een agenda en een
+    # adresboek aan, voor elk van de drie accounts die de wandeling aanmeldt
+    "dav_collection": 6,
     "dav_object": 0,
 }
 
@@ -104,6 +105,8 @@ FASE11 = (
     "/api/v1/admin/iptv",
     # Sport (vervangt Endurain): activiteiten uit GPX en TCX
     "/api/v1/sport/",
+    # Agenda en contacten (0028): lezen in de web-app
+    "/api/v1/agenda",
     # Tools (/tools): snelkoppelingen, QR, PDF-tools, vertalen en omzetten
     "/api/v1/tools/",
     # Inloggen via Authentik (OIDC; BACKLOG.md punt 1)

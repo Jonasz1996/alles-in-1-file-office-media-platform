@@ -549,6 +549,8 @@ function TopBar({
     ...(setupRequired
       ? []
       : [{ id: "account", label: t("shell.account.account"), icon: "user" as const, onSelect: () => navigate("/account") }]),
+    // Agenda en contacten (CalDAV/CardDAV): alleen lezen, en hoe je een app verbindt
+    ...(setupRequired ? [] : [{ id: "agenda", label: t("shell.account.agenda"), icon: "list" as const, onSelect: () => navigate("/agenda") }]),
     {
       id: "theme",
       label: t("shell.account.theme"),

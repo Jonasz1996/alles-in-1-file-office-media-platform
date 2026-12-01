@@ -1,0 +1,42 @@
+// Agenda en contacten (BACKLOG punt 11): de pagina /agenda (agenda/).
+export default {
+  title: "Agenda en contacten",
+  intro: "Je afspraken en contacten uit je telefoon of Thunderbird. Toevoegen en wijzigen doe je in die app; hier kun je ze bekijken.",
+  tabs: {
+    label: "Agenda en contacten",
+    calendar: "Agenda",
+    contacts: "Contacten",
+    connect: "Verbinden",
+  },
+  calendar: {
+    prev: "Vorige maand",
+    next: "Volgende maand",
+    today: "Vandaag",
+    allDay: "Hele dag",
+    repeats: "Herhaalt",
+    untitled: "(zonder titel)",
+    task: "Taak",
+    empty: "Geen afspraken in deze maand.",
+  },
+  contacts: {
+    search: "Zoeken op naam",
+    empty: "Nog geen contacten.",
+    none: "Geen contact gevonden.",
+    email: "E-mail",
+    phone: "Telefoon",
+  },
+  connect: {
+    intro: "Zo zet je je agenda en contacten op je telefoon of in Thunderbird. Je hebt een app-wachtwoord nodig; je gewone wachtwoord werkt hier niet.",
+    appPassword: "App-wachtwoord maken op Account",
+    login: "Gebruikersnaam",
+    server: "Serveradres",
+    caldav: "Agenda's (CalDAV)",
+    carddav: "Contacten (CardDAV)",
+    android: "Android: installeer DAVx⁵, kies “Aanmelden met URL en gebruikersnaam” en vul het serveradres, je gebruikersnaam en het app-wachtwoord in.",
+    apple: "iPhone en Mac: Instellingen → Agenda → Account toevoegen → Andere → CalDAV-account. Voor contacten hetzelfde met CardDAV.",
+    thunderbird: "Thunderbird: Nieuwe agenda → Op het netwerk, met het serveradres en je gebruikersnaam.",
+    copy: "Kopiëren",
+    copied: "Gekopieerd",
+    items: { one: "{n} item", other: "{n} items" },
+  },
+};

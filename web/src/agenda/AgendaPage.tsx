@@ -1,0 +1,219 @@
+// /agenda: je afspraken per maand, je contacten en hoe je een app verbindt (BACKLOG punt 11).
+// Alleen lezen: toevoegen en wijzigen gebeurt in de app (DAVx⁵, iOS, Thunderbird) via CalDAV en
+// CardDAV. De default export is de pagina van de route, in een eigen chunk.
+
+import { type JSX, useEffect, useState } from "react";
+import { errorText, fmt, locale, t } from "../i18n";
+import { Link } from "../links";
+import type { RouteProps } from "../router";
+import { Button, IconButton } from "../ui/Button";
+import { EmptyState } from "../ui/EmptyState";
+import { Field } from "../ui/Field";
+import { PageTitle } from "../ui/PageTitle";
+import { Spinner } from "../ui/Spinner";
+import { Tabs, tabPanelProps } from "../ui/Tabs";
+import { toast } from "../ui/toast";
+import {
+  type AgendaEvent,
+  byDay,
+  type Contact,
+  contacts,
+  events,
+  fullUrl,
+  type Overview,
+  overview,
+} from "./api";
+import "./agenda.css";
+
+type Tab = "calendar" | "contacts" | "connect";
+const PREFIX = "agenda";
+
+function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null } {
+  const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
+  useEffect(() => {
+    let live = true;
+    setState({ data: null, error: null });
+    load().then(
+      (data) => live && setState({ data, error: null }),
+      (e: unknown) => live && setState({ data: null, error: errorText(e) }),
+    );
+    return () => {
+      live = false;
+    };
+  }, deps);
+  return state;
+}
+
+function monthTitle(year: number, month: number): string {
+  return new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" }).format(new Date(year, month, 1));
+}
+
+function dayTitle(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long" }).format(new Date(y, m - 1, d));
+}
+
+function EventRow({ e, color }: { e: AgendaEvent; color: string | null }): JSX.Element {
+  const time = e.all_day ? t("agenda.calendar.allDay") : `${fmt.time(e.starts_at)}${e.ends_at !== e.starts_at ? `–${fmt.time(e.ends_at)}` : ""}`;
+  return (
+    <li className="agenda-event">
+      <span className="agenda-dot" style={color ? { background: color } : undefined} aria-hidden="true" />
+      <span className="agenda-time muted">{time}</span>
+      <span className="agenda-summary">
+        {e.summary || t("agenda.calendar.untitled")}
+        {e.component === "VTODO" && <span className="agenda-badge">{t("agenda.calendar.task")}</span>}
+        {e.repeats && <span className="agenda-badge">{t("agenda.calendar.repeats")}</span>}
+      </span>
+    </li>
+  );
+}
+
+function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
+  const now = new Date();
+  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const { data, error } = useLoad(() => events(ym.y, ym.m), [ym.y, ym.m]);
+  const colors = new Map((info?.calendars ?? []).map((c) => [c.id, c.color]));
+  const move = (d: number) => setYm(({ y, m }) => ({ y: m + d < 0 ? y - 1 : m + d > 11 ? y + 1 : y, m: (m + d + 12) % 12 }));
+  return (
+    <>
+      <div className="agenda-month">
+        <IconButton icon="chevron-left" label={t("agenda.calendar.prev")} onClick={() => move(-1)} />
+        <h2>{monthTitle(ym.y, ym.m)}</h2>
+        <IconButton icon="chevron-right" label={t("agenda.calendar.next")} onClick={() => move(1)} />
+        <Button variant="ghost" onClick={() => setYm({ y: now.getFullYear(), m: now.getMonth() })}>
+          {t("agenda.calendar.today")}
+        </Button>
+      </div>
+      {error && <p className="field-error">{error}</p>}
+      {!data && !error && <Spinner />}
+      {data && data.length === 0 && <p className="muted">{t("agenda.calendar.empty")}</p>}
+      {data &&
+        byDay(data).map(([day, list]) => (
+          <section key={day} className="agenda-day">
+            <h3>{dayTitle(day)}</h3>
+            <ul>
+              {list.map((e) => (
+                <EventRow key={e.id} e={e} color={colors.get(e.calendar_id) ?? null} />
+              ))}
+            </ul>
+          </section>
+        ))}
+    </>
+  );
+}
+
+function ContactsTab(): JSX.Element {
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(() => setQuery(q), 250);
+    return () => window.clearTimeout(id);
+  }, [q]);
+  const { data, error } = useLoad<Contact[]>(() => contacts(query), [query]);
+  return (
+    <>
+      <Field label={t("agenda.contacts.search")}>
+        {(c) => <input {...c} type="search" value={q} onChange={(e) => setQ(e.target.value)} />}
+      </Field>
+      {error && <p className="field-error">{error}</p>}
+      {!data && !error && <Spinner />}
+      {data && data.length === 0 && <p className="muted">{query ? t("agenda.contacts.none") : t("agenda.contacts.empty")}</p>}
+      {data && data.length > 0 && (
+        <ul className="agenda-contacts">
+          {data.map((c) => (
+            <li key={c.id}>
+              <strong>{c.name}</strong>
+              {c.org && <span className="muted"> · {c.org}</span>}
+              {c.emails.map((m) => (
+                <div key={m}>
+                  <span className="muted">{t("agenda.contacts.email")}: </span>
+                  <a href={`mailto:${m}`}>{m}</a>
+                </div>
+              ))}
+              {c.phones.map((p) => (
+                <div key={p}>
+                  <span className="muted">{t("agenda.contacts.phone")}: </span>
+                  <a href={`tel:${p.replace(/\s/g, "")}`}>{p}</a>
+                </div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function CopyRow({ label, value }: { label: string; value: string }): JSX.Element {
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard");
+      await navigator.clipboard.writeText(value);
+      toast(t("agenda.connect.copied"));
+    } catch {
+      /* zonder klembord: de tekst staat er om te selecteren */
+    }
+  };
+  return (
+    <div className="agenda-copy">
+      <dt>{label}</dt>
+      <dd>
+        <code>{value}</code>
+        <Button variant="ghost" icon="copy" onClick={copy}>
+          {t("agenda.connect.copy")}
+        </Button>
+      </dd>
+    </div>
+  );
+}
+
+function ConnectTab({ info }: { info: Overview | null }): JSX.Element {
+  if (!info) return <Spinner />;
+  const origin = window.location.origin;
+  const count = (n: number) => t("agenda.connect.items", { n });
+  return (
+    <>
+      <p>{t("agenda.connect.intro")}</p>
+      <p>
+        <Link to="/account">{t("agenda.connect.appPassword")}</Link>
+      </p>
+      <dl className="agenda-urls">
+        <CopyRow label={t("agenda.connect.server")} value={origin} />
+        <CopyRow label={t("agenda.connect.login")} value={info.login} />
+        <CopyRow label={t("agenda.connect.caldav")} value={fullUrl(origin, info.caldav)} />
+        <CopyRow label={t("agenda.connect.carddav")} value={fullUrl(origin, info.carddav)} />
+      </dl>
+      <ul className="agenda-help">
+        <li>{t("agenda.connect.android")}</li>
+        <li>{t("agenda.connect.apple")}</li>
+        <li>{t("agenda.connect.thunderbird")}</li>
+      </ul>
+      <ul className="agenda-collections muted">
+        {[...info.calendars, ...info.addressbooks].map((c) => (
+          <li key={c.id}>
+            {c.name}: {count(c.items)}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export default function AgendaPage(_props: RouteProps): JSX.Element {
+  const [tab, setTab] = useState<Tab>("calendar");
+  const { data: info, error } = useLoad(overview, []);
+  const tabs = (["calendar", "contacts", "connect"] as const).map((id) => ({ id, label: t(`agenda.tabs.${id}`) }));
+  return (
+    <div className="agenda-page">
+      <PageTitle>{t("agenda.title")}</PageTitle>
+      <p className="muted">{t("agenda.intro")}</p>
+      {error && <EmptyState icon="warning" title={error} />}
+      <Tabs label={t("agenda.tabs.label")} tabs={tabs} current={tab} onSelect={(id) => setTab(id as Tab)} idPrefix={PREFIX} />
+      <div {...tabPanelProps(PREFIX, tab)}>
+        {tab === "calendar" && <CalendarTab info={info} />}
+        {tab === "contacts" && <ContactsTab />}
+        {tab === "connect" && <ConnectTab info={info} />}
+      </div>
+    </div>
+  );
+}

@@ -4,6 +4,7 @@
 import type about from "./areas/about.nl";
 import type account from "./areas/account.nl";
 import type admin from "./areas/admin.nl";
+import type agenda from "./areas/agenda.nl";
 import type auth from "./areas/auth.nl";
 import type beeld from "./areas/beeld.nl";
 import type browser from "./areas/browser.nl";
@@ -72,6 +73,8 @@ export type Area =
   | "live"
   // Sport: de Strava-vervanger (sport/)
   | "sport"
+  // Agenda en contacten (agenda/, CalDAV en CardDAV)
+  | "agenda"
   // Tools: hulpjes in de browser en snelkoppelingen (tools/)
   | "tools";
 
@@ -140,6 +143,7 @@ export interface Dictionaries {
   about: typeof about;
   live: typeof live;
   sport: typeof sport;
+  agenda: typeof agenda;
   tools: typeof tools;
 }
 
