@@ -743,6 +743,16 @@ class QualityInfo(BaseModel):
     options: list[Quality] = Field(default_factory=list)
 
 
+class SourceInfo(BaseModel):
+    """De bron voor de i-knop van de speler (afspeeldiagnose): container en de codecs van V en
+    het gekozen A, als RFC 6381-string (anders de naam van ffprobe)."""
+
+    container: str | None = None
+    video: str | None = None
+    audio: str | None = None
+    audio_channels: int | None = None
+
+
 class PlayOut(BaseModel):
     """POST …/play → 200. sid: <naam van de node>.<24 willekeurige bytes>, een sleutel in het
     pad; nooit in een log. offset: de timestampOffset van de speler (−1: tfdt = mediatijd + 1 s,
@@ -764,6 +774,7 @@ class PlayOut(BaseModel):
     forced_available: str | None = None
     quality: QualityInfo
     gapless: Gapless | None = None
+    source: SourceInfo | None = None  # afspeeldiagnose (i-knop)
     started_at: datetime
     expires_at: datetime
 

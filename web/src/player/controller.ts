@@ -10,8 +10,8 @@
 
 import { getCodecs, play } from "../media/api";
 import type { ClientProfile, PlayOut, Quality } from "../media/types";
-import { buildProfile, type Size } from "./caps";
-import { type AnyEngine, createEngine, engineKind } from "./engine";
+import { buildProfile, type Size, withoutFile } from "./caps";
+import { type AnyEngine, createEngine, type EngineKind, engineKind } from "./engine";
 import { Stalls } from "./mse";
 import {
   type Choice,
@@ -95,8 +95,20 @@ export class Controller {
   private hidden = false;
   private started = false;
   private last = 0;
+  // Afspeeldiagnose (i-knop): de laatste play, de engine die hij kreeg, de fout van de <video>
+  // en de laatste fout die de kijker zag; ook als het afspelen mislukte
+  lastPlay: PlayOut | null = null;
+  lastKind: EngineKind | null = null;
+  mediaError: { code: number; message: string } | null = null;
+  lastError: unknown = null;
+  /** De browser kon het bestand of native HLS niet spelen: verder zonder (withoutFile) */
+  fellBack = false;
   private readonly onTime = () => {
     if (this.video.readyState >= 1 && !this.video.seeking) this.last = this.video.currentTime;
+  };
+  private readonly onMediaError = () => {
+    const e = this.video.error;
+    if (e) this.mediaError = { code: e.code, message: (e.message || "").slice(0, 200) };
   };
 
   constructor(
@@ -107,6 +119,12 @@ export class Controller {
     private readonly deps: ControllerDeps = DEFAULT_DEPS,
   ) {
     video.addEventListener("timeupdate", this.onTime);
+    video.addEventListener("error", this.onMediaError);
+  }
+
+  /** Het gemeten profiel (afspeeldiagnose), of null als het er nog niet is. */
+  get measuredProfile(): ClientProfile | null {
+    return this.profile;
   }
 
   /** De positie van nu (ook als de video net leeg is na een fout of een wissel). */
@@ -154,7 +172,9 @@ export class Controller {
       closeQuietly(out.sid);
       throw ABORT();
     }
+    this.lastPlay = out;
     const kind = engineKind(out);
+    this.lastKind = kind;
     if (kind === null) {
       closeQuietly(out.sid);
       throw new StreamError(415, "Deze browser kan deze video niet afspelen", "media_decode");
@@ -225,6 +245,7 @@ export class Controller {
   /** Een fout tijdens het spelen, van de engine die nu speelt. */
   private async onError(e: unknown, from: AnyEngine): Promise<void> {
     if (this.closed || from !== this.engine) return;
+    if (this.fallBack(e, from)) return;
     const my = this.seq;
     if (this.healing === my) return;
     this.healing = my;
@@ -243,6 +264,21 @@ export class Controller {
     }
   }
 
+  /** Speelt de browser het bestand of native HLS toch niet (media_decode, terwijl canPlayType
+   * ja zei: Android-Chrome), en kan hij MSE of MMS, dan één keer opnieuw zonder bestand en
+   * zonder native HLS: de server kiest dan remux of transcode voor MSE. */
+  private fallBack(e: unknown, from: AnyEngine): boolean {
+    const profile = this.profile;
+    if (this.fellBack || from.kind === "mse" || !profile) return false;
+    if (!(profile.engines?.mse || profile.engines?.mms)) return false;
+    if ((e as { code?: unknown } | null)?.code !== "media_decode") return false;
+    this.fellBack = true;
+    this.profile = withoutFile(profile);
+    this.mediaError = null;
+    void this.change({});
+    return true;
+  }
+
   private finish(outcome: Outcome): void {
     if (outcome.ok || "cancelled" in outcome || this.closed) return;
     if ("stop" in outcome) {
@@ -253,6 +289,7 @@ export class Controller {
       this.ev.stopped(outcome.stop);
       return;
     }
+    this.lastError = outcome.error;
     this.ev.failed(outcome.error, {
       unreachable: "unreachable" in outcome,
       loop: "loop" in outcome && outcome.loop === true,
@@ -306,6 +343,7 @@ export class Controller {
     this.closed = true;
     this.seq++;
     this.video.removeEventListener("timeupdate", this.onTime);
+    this.video.removeEventListener("error", this.onMediaError);
     this.engine?.destroy();
     this.engine = null;
     closeQuietly(this.out?.sid);

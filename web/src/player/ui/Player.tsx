@@ -6,7 +6,7 @@
 // Op /kijken (where "watch") krijgt hij alle toetsen in een eigen scope "player"; in de viewer
 // (where "viewer") alleen Spatie, K, J, L, M, C, A, P en 0–9 in de scope van de viewer.
 
-import { type JSX, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Fragment, type JSX, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "../../api";
 import { errorText, locale, t } from "../../i18n";
 import { streamUrl } from "../../media";
@@ -15,6 +15,7 @@ import { Spinner } from "../../ui/Spinner";
 import { useScope, useShortcuts } from "../../ui/keys";
 import type { Size } from "../caps";
 import { Controller } from "../controller";
+import { browserDiagEnv, diagRows, diagText } from "../diag";
 import { sessionUrl } from "../engine";
 import {
   bindings,
@@ -191,6 +192,10 @@ export default function Player(props: PlayerProps): JSX.Element {
   const [vtt, setVtt] = useState<Record<string, VttState>>({});
   const [menu, setMenu] = useState<MenuKind | null>(null);
   const [info, setInfo] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!info) setCopied(false);
+  }, [info]);
   // Upscaling in de speler (fase 11, stap 5a): aan tenzij de kijker het uitzette
   const [sharpWanted, setSharpWanted] = useState(() =>
     readStore(UPSCALE_KEY, true, (v): v is boolean => typeof v === "boolean"),
@@ -1089,6 +1094,9 @@ export default function Player(props: PlayerProps): JSX.Element {
               {t("player.errors.download")}
             </button>
           )}
+          <button type="button" className="btn" data-player="diag" onClick={() => setInfo(true)}>
+            {t("player.diag.open")}
+          </button>
           <button
             type="button"
             className="btn primary"
@@ -1115,6 +1123,31 @@ export default function Player(props: PlayerProps): JSX.Element {
           : null;
 
   const reasons = out?.reasons ?? [];
+  // Afspeeldiagnose (i-knop): ook na een mislukte start (dan is er geen out, wel de laatste play)
+  const c = ctl.current;
+  const diagLines = info
+    ? diagRows(
+        {
+          out: c?.lastPlay ?? out,
+          kind: c?.lastKind ?? null,
+          profile: c?.measuredProfile ?? null,
+          mediaError: c?.mediaError ?? null,
+          error: failure?.e ?? c?.lastError ?? null,
+          picture: v ? { width: v.videoWidth, height: v.videoHeight } : null,
+          fellBack: c?.fellBack ?? false,
+        },
+        browserDiagEnv(v),
+      )
+    : [];
+  async function copyDiag() {
+    const text = diagText(diagLines, (k) => t(`player.diag.${k}`));
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // Geen klembord (http zonder https): de tekst staat in het paneel
+    }
+  }
 
   return (
     <div
@@ -1225,12 +1258,13 @@ export default function Player(props: PlayerProps): JSX.Element {
         </section>
       )}
 
-      {info && out && (
-        <section className="player-info" aria-label={t("player.info.title")}>
+      {info && (
+        <section className="player-info" aria-label={t("player.info.title")} data-player-info="">
           <div className="player-info-head">
             <h2>{t("player.info.title")}</h2>
             {button("close", t("player.info.close"), () => setInfo(false))}
           </div>
+          {out && (
           <dl>
             <dt>{t("player.info.mode")}</dt>
             <dd>{t(`player.info.modes.${out.mode}`)}</dd>
@@ -1257,6 +1291,21 @@ export default function Player(props: PlayerProps): JSX.Element {
             <dt>{t("player.info.buffer")}</dt>
             <dd>{t("player.info.seconds", { n: Math.round(ctl.current?.ahead() ?? 0) })}</dd>
           </dl>
+          )}
+          <h3 className="player-diag-head">{t("player.diag.title")}</h3>
+          <dl className="player-diag">
+            {diagLines.map(([k, value]) => (
+              <Fragment key={k}>
+                <dt>{t(`player.diag.${k}`)}</dt>
+                <dd className="player-mono" data-diag={k}>
+                  {value}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+          <button type="button" className="btn" data-player="diag-copy" onClick={() => void copyDiag()}>
+            {copied ? t("player.diag.copied") : t("player.diag.copy")}
+          </button>
         </section>
       )}
 
