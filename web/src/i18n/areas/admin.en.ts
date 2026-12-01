@@ -703,6 +703,13 @@ const en: Translation<typeof nl> = {
         failed: "failed",
       },
     },
+    playlog: {
+      title: "Playback log",
+      hint: "For every play: the device, what it supports and what the server chose. Reports: the player fell back or playback failed. The last 100, until the app restarts.",
+      only: "Reports only",
+      refresh: "Refresh",
+      none: "Nothing played since the app started.",
+    },
     stats: {
       title: "Activity and statistics",
       period: "Period",
