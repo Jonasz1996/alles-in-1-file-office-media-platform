@@ -65,7 +65,9 @@ export const LIMITS = {
   initialJs: 102 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
-  filesRoute: 47 * KB,
+  // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
+  // zelf laadt lazy
+  filesRoute: 48 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

@@ -1,8 +1,12 @@
 # AI-upscaling op de RTX 3060 Ti (fase 11, stap 5c)
 
-De upscaler vergroot gekozen films en afleveringen vooraf met AI (Real-ESRGAN) en zet het
-resultaat als tweede versie `<naam> - AI 4K.mkv` naast het origineel. Hij gebruikt de kaart
-alleen in het venster van /beheer → Media → AI-upscaling (standaard minuut 20 tot 40 van elk
+De upscaler vergroot gekozen video's en foto's vooraf met AI (Real-ESRGAN) en zet het resultaat
+naast het origineel: een video als tweede versie `<naam> - AI 4K.mkv`, een foto als
+`<naam> - AI 2x.jpg` (of 4x, in hetzelfde formaat en met de EXIF van het origineel). Iedereen kiest
+in Bestanden **AI-vergroten…**; een beheerder ook met de knop op de pagina van een film. De modellen
+(`realesrgan-x4plus`, `realesrgan-x4plus-anime`, `realesr-animevideov3`) zitten al in de release
+van Real-ESRGAN die de image binnenhaalt. Hij gebruikt de kaart
+alleen in het venster van /beheer → Media → AI-upscaling (standaard minuut 20 tot 35 van elk
 uur). Zo gaan het AI-verslag (:00 tot :15) en de security-analyse (:45 tot :00) voor. Ontwerp:
 `docs/fase-11/ai-upscaling.md`.
 
@@ -76,7 +80,7 @@ docker run --rm --gpus all debian:bookworm-slim nvidia-smi   # moet de kaart ton
 ## 4. De upscaler starten
 
 1. Op /beheer → Media → AI-upscaling: **Token voor de upscaler maken** en het token kopiëren.
-   Zet daar ook **Aan** en kijk of het venster 20 tot 40 is.
+   Zet daar ook **Aan** en kijk of het venster 20 tot 35 is.
 2. In de LXC van het platform op jbogaertmedia2:
 
 ```bash
@@ -86,7 +90,7 @@ docker compose up -d --build
 docker compose logs -f                    # "het venster gaat dicht" of "klaar" zijn goed
 ```
 
-3. Kies een film met de knop **AI-upscaling** op zijn pagina. Tussen :20 en :40 zie je hem op
+3. Kies een film met de knop **AI-upscaling** op zijn pagina. Tussen :20 en :35 zie je hem op
    /beheer lopen (percentage). Na het venster wacht hij tot het volgende uur.
 
 ## Wat je kunt verwachten

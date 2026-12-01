@@ -114,7 +114,7 @@ describe("het register", () => {
     const groups = browserActions().map((a) => GROUPS.indexOf(a.group));
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
     // Omzetten heeft in fase 4 alleen "Downloaden als PDF" (de haak van office)
-    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["pdf", "sport"]);
+    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["pdf", "upscale", "sport"]);
   });
 
   it("labels: per selectie en pas bij het tonen vertaald", () => {
@@ -343,5 +343,17 @@ describe("sneltoetsen voor samenwerken (punt 57)", () => {
     expect(findAction("activity")?.shortcut).toBe("a");
     const all = browserActions().flatMap((a) => (a.shortcut ? (typeof a.shortcut === "string" ? [a.shortcut] : [...a.shortcut]) : []));
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("AI-vergroten", () => {
+  it("toont AI-vergroten bij één foto of video die je mag bewerken", () => {
+    for (const name of ["a.jpg", "a.PNG", "a.webp", "film.mkv", "clip.mp4"]) {
+      expect(availability(action("upscale"), [fileNode({ id: name, name })], env).visible).toBe(true);
+    }
+    expect(availability(action("upscale"), [fileNode({ id: "h", name: "a.heic" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" }), fileNode({ id: "b", name: "b.jpg" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "r", name: "a.jpg", owner: anna, permission: "read" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "g", name: "a.jpg" })], { ...env, guest: true }).visible).toBe(false);
   });
 });

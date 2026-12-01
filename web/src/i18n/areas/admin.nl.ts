@@ -871,7 +871,9 @@ export default {
     },
     upscale: {
       title: "AI-upscaling (RTX 3060 Ti)",
-      intro: "De upscaler op jbogaertmedia2 vergroot gekozen films en afleveringen vooraf met AI en zet ze als tweede versie (AI 4K) naast het origineel. Hij gebruikt de kaart alleen binnen het venster hieronder, zodat je AI-verslag en de security-analyse voorgaan. Kies een video met de knop AI-upscaling op zijn pagina.",
+      intro: "De upscaler op jbogaertmedia2 vergroot foto's en video's met AI en zet het resultaat naast het origineel (video: AI 4K, foto: AI 2x of 4x). Hij gebruikt de kaart alleen binnen het venster hieronder, zodat je AI-verslag en de security-analyse voorgaan. Kies een video met de knop AI-upscaling op zijn pagina, of een foto of video met AI-vergroten in Bestanden; ook gewone gebruikers kunnen dat.",
+      kind: { image: "foto", video: "video" },
+      preset: { natuurlijk: "natuurlijk", animatie: "animatie" },
       enabled: "Aan",
       start: "Venster van minuut",
       end: "tot minuut",
