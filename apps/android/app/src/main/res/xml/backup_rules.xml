@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6 tot 11 (0.2.12): wat NIET in de Google-back-up gaat. De login is versleuteld met een
+     sleutel uit de Keystore van dit toestel en is op een ander toestel onleesbaar; de rest
+     verwijst naar bestanden, mappen of downloads van dit toestel. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="platform.session.xml" />
+    <exclude domain="sharedpref" path="platform.sync.xml" />
+    <exclude domain="sharedpref" path="update.xml" />
+    <exclude domain="sharedpref" path="offline_pos.xml" />
+    <exclude domain="sharedpref" path="offline_sync.xml" />
+</full-backup-content>
