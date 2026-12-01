@@ -43,6 +43,7 @@ Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 - [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
 - [Video monteren](#video-monteren)
 - [Tekenen](#tekenen)
+- [De andere editors (plugins)](#de-andere-editors-plugins)
 - [Alle tools](#alle-tools)
 
 ## Deel 1: hulpjes in de browser en snelkoppelingen
@@ -539,6 +540,24 @@ tekengebieden; exporteren naar svg, pdf, png en meer) die helemaal in de browser
   wordt een nieuw bestand naast wat je opende, of in je hoofdmap.
 - De eerste keer laden is groot (±60 MB gecomprimeerd); daarna uit de cache van de browser.
 
+## De andere editors (plugins)
+
+Naast Video monteren en Tekenen zijn er dertien editors uit dezelfde familie (github.com/storytold,
+MIT of Apache-2.0), elk een **plugin met download** (docs/plugins.md): eerst installeren in
+Beheer → Plugins. Alles draait in de browser; de server serveert alleen de bestanden onder
+`/editors/<soort>/` (`api/app/routers/editors.py`). De pagina is één component voor allemaal
+(`web/src/tools/craft/`), de lijst staat in `web/src/tools/editors.ts`.
+
+- **Met de bridge** (`?host=parent`, zelfde berichten als Video monteren, met hun eigen voorvoegsel):
+  Tekstverwerker (WordCraft: docx, doc, odt, rtf), Rekenblad (GridCraft: xlsx, xls, ods, csv),
+  Presentaties (DeckCraft: pptx, ppt) en PDF-editor (PdfCraft). In Bestanden rechtsklik → **Bewerken
+  in …**; opslaan geeft een nieuwe versie van dat bestand, exports komen als nieuw bestand ernaast.
+- **Los** (geen bridge upstream): Foto bewerken (PhotoCraft), Opmaak (DesignCraft), Effecten
+  (EffectCraft), RAW ontwikkelen (LightCraft), Audio monteren (SoundCraft), CAD-tekenen (CADCraft),
+  UI-ontwerp (FigCraft), Materialen (MaterialCraft) en Texturen schilderen (TextureCraft). Openen met de bestandskiezer van de browser,
+  opslaan en exporteren downloaden het bestand.
+- Office (OnlyOffice) blijft de standaard voor docx, xlsx en pptx; de editors zijn een keuze ernaast.
+
 ## Alle tools
 
 Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een test in de web-app
@@ -552,6 +571,19 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `favicon` | Favicon-pakket | Omzetten |
 | `video-edit` | Video monteren | Omzetten |
 | `vector-edit` | Tekenen | Omzetten |
+| `doc-edit` | Tekstverwerker | Omzetten |
+| `sheet-edit` | Rekenblad | Omzetten |
+| `slides-edit` | Presentaties | Omzetten |
+| `pdf-edit` | PDF-editor | PDF |
+| `photo-edit` | Foto bewerken | Omzetten |
+| `layout-edit` | Opmaak | Omzetten |
+| `effects-edit` | Effecten | Omzetten |
+| `raw-edit` | RAW ontwikkelen | Omzetten |
+| `audio-edit` | Audio monteren | Omzetten |
+| `cad-edit` | CAD-tekenen | Omzetten |
+| `ui-design` | UI-ontwerp | Omzetten |
+| `material-edit` | Materialen | Omzetten |
+| `texture-paint` | Texturen schilderen | Omzetten |
 | `animation` | Animatie (GIF) | Omzetten |
 | `collage` | Collage | Omzetten |
 | `pdf-merge` | PDF's samenvoegen | PDF |

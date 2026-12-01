@@ -26,7 +26,23 @@ async def test_standaard_niet_geinstalleerd(client, admin, rt):
     headers, _ = admin
     body = (await client.get("/api/v1/admin/plugins", headers=headers)).json()["plugins"]
     editors = {p["id"]: p for p in body if p["category"] == "editor"}
-    assert set(editors) == {"video-edit", "vector-edit"}
+    assert set(editors) == {
+        "video-edit",
+        "vector-edit",
+        "doc-edit",
+        "sheet-edit",
+        "slides-edit",
+        "pdf-edit",
+        "photo-edit",
+        "layout-edit",
+        "effects-edit",
+        "raw-edit",
+        "audio-edit",
+        "cad-edit",
+        "ui-design",
+        "material-edit",
+        "texture-paint",
+    }
     assert not any(p["installed"] or p["builtin"] for p in editors.values())
     assert editors["vector-edit"]["size"] > 60_000_000
     # Uit: geen route; de catch-all geeft ook geen index.html
@@ -86,3 +102,27 @@ async def test_aan_zonder_bestanden(client, admin, rt, settings):
     await rt.refresh()
     r = await client.get("/editors/vector/")
     assert r.status_code == 404 and r.json()["detail"]["code"] == "editor_missing"
+
+
+def test_elke_editor_heeft_een_router_en_een_vaste_download():
+    """Elke editor-plugin wijst naar een router die bestaat, en zijn download is vast (https,
+    versie in het adres, sha256 van 64 tekens). De pagina in de web-app (tools/craft) kent
+    dezelfde ids en soorten; Video monteren en Tekenen hebben een eigen pagina."""
+    from pathlib import Path
+
+    from app.plugins import catalog
+    from app.plugins.runtime import load
+
+    web = (Path(__file__).resolve().parents[2] / "web/src/tools/craft/CraftEditor.tsx").read_text()
+    for plugin in catalog.PLUGINS:
+        if plugin.category != "editor":
+            continue
+        [ref] = plugin.routers
+        assert load(ref) is not None
+        kind = ref.rpartition(":")[2]
+        if kind not in ("video", "vector"):
+            assert f'id: "{plugin.id}", kind: "{kind}"' in web, plugin.id
+        asset = plugin.asset
+        assert asset is not None and asset.url.startswith("https://github.com/storytold/")
+        assert f"/v{asset.version}/" in asset.url and asset.version == plugin.version
+        assert len(asset.sha256) == 64 and asset.size > 1_000_000

@@ -72,7 +72,10 @@ export const LIMITS = {
   // zelf laadt lazy
   // 49 KB: "Uitpakken naar…" en "Inpakken als…" (7z, rar, tar) in het menu van Bestanden; de
   // kiezer en de dialoog laden pas bij het kiezen (browser/archive.tsx)
-  filesRoute: 49 * KB,
+  // 49,1 KB: de andere editors als plugins (docs/plugins.md). Eén rechtsklik "Bewerken in …" met
+  // de bestandstypes per editor (src/tools/editors.ts, ±0,4 KB) vervangt die van video en tekenen;
+  // de editors zelf en hun brug laden pas bij het openen
+  filesRoute: 49.1 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
@@ -112,7 +115,7 @@ export const MEDIA_PAGES = {
 /** Plugins (docs/plugins.md, richtlijn 1 en 7): hun code zit nooit in de eerste lading en nooit in de
  * route Bestanden, zodat een plugin die uit staat de web-app niets kost. Alleen de kleine ingang
  * src/plugins/index.ts (pluginOn) mag erin. Elke plugin met eigen web-code zet hier zijn map bij. */
-export const PLUGIN_MODULE = /^src\/(admin\/PluginsTab\.tsx|tools\/(video|vector|photo)\/)/;
+export const PLUGIN_MODULE = /^src\/(admin\/PluginsTab\.tsx|tools\/(video|vector|photo|craft)\/)/;
 /** Modules van fase 5 die nooit in de eerste lading horen (alleen media/index.ts wel). */
 const MEDIA_MODULE = /^src\/(media|player|music)\//;
 const MEDIA_ENTRY = "src/media/index.ts";
