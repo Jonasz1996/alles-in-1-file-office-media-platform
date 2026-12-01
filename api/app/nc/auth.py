@@ -16,7 +16,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy import func, select, update
 
-from app import errors
+from app import activity, errors
 from app.db import Session
 from app.models import AppPassword, User
 from app.security import RateLimiter, client_ip, hash_token
@@ -83,6 +83,7 @@ async def app_password_user(request: Request, session: Session) -> User:
         )
         await session.commit()
     request.state.app_password_id = row.id
+    activity.ACTOR.set(user.id)  # wie het deed, voor Activiteit (BACKLOG punt 32)
     return user
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""De upscaler (fase 11, stap 5c): vergroot films en afleveringen vooraf met AI op de RTX 3060 Ti.
+"""De upscaler (fase 11, stap 5c): vergroot video's en foto's vooraf met AI op de RTX 3060 Ti.
 
 Draait als eigen container op de node met de kaart (jbogaertmedia2) en praat met de app via
 /api/v1/upscaler (token van /beheer → Media → AI-upscaling). Alleen de standaardbibliotheek van
@@ -7,8 +7,14 @@ Python; ffmpeg (met NVENC), ffprobe, nvidia-smi en realesrgan-ncnn-vulkan staan 
 
 De lus:
 
-1. Elke minuut `claim`. De app geeft alleen werk binnen het venster (standaard :20-:40), met
-   `seconds_left` en de VRAM-grens.
+1. Elke minuut `claim`. De app geeft alleen werk binnen het venster (standaard :20-:35), met
+   `seconds_left`, de VRAM-grens, het soort (video of image) en het model (preset):
+   - natuurlijk: realesrgan-x4plus (foto's en film; ×4, voor ×2 daarna lanczos), het beste
+     voor echte beelden maar per beeld traag;
+   - animatie: bij een foto realesrgan-x4plus-anime, bij een video realesr-animevideov3 (×2,
+     snel; ook bruikbaar voor gewone video).
+   Een foto: in één keer (png erin, ×4 of ×2 eruit als png); de app maakt er weer een jpg, png
+   of webp van, met de EXIF van het origineel. Meer dan MAX_PIXELS: dan ×2, en anders `fail`.
 2. Het origineel naar /work/<job>/source (hervat met Range als het half binnen is).
 3. In stukken van SEGMENT_S seconden, vanaf `segments_done`:
    - genoeg tijd over voor nog een stuk (de duur van het vorige stuk × 1,3), en genoeg vrij
@@ -42,9 +48,11 @@ from urllib.parse import urlsplit
 URL = os.environ.get("PLATFORM_URL", "").rstrip("/")
 TOKEN = os.environ.get("UPSCALER_TOKEN", "")
 WORK = Path(os.environ.get("UPSCALER_WORK", "/work"))
-MODEL = os.environ.get("UPSCALER_MODEL", "realesr-animevideov3")
 GPU = os.environ.get("UPSCALER_GPU", "0")
 SEGMENT_S = 10
+# Met het fotomodel worden de tijdelijke beelden 4× zo groot (×4, daarna pas ×2): kortere stukken
+SEGMENT_S_NATURAL = 2
+MAX_PIXELS = 200_000_000
 POLL_S = 60
 SAFETY = 1.3
 TRIES = 3
@@ -59,6 +67,33 @@ def log(msg: str) -> None:
 
 def segments(duration_s: float, segment_s: int = SEGMENT_S) -> int:
     return max(1, math.ceil(duration_s / segment_s))
+
+
+def segment_s(preset: str) -> int:
+    return SEGMENT_S_NATURAL if preset == "natuurlijk" else SEGMENT_S
+
+
+@dataclass(frozen=True)
+class Plan:
+    model: str  # het model van realesrgan-ncnn-vulkan
+    native: int  # de schaal van het model zelf (-s)
+    scale: int  # wat er gevraagd is; kleiner dan native: daarna lanczos omlaag
+
+
+def plan(kind: str, preset: str, scale: int) -> Plan:
+    """Welk model, en hoe naar de gevraagde schaal."""
+    if kind == "video" and preset != "natuurlijk":
+        return Plan("realesr-animevideov3", 2, 2)
+    model = "realesrgan-x4plus-anime" if preset == "animatie" else "realesrgan-x4plus"
+    return Plan(model, 4, scale)
+
+
+def image_scale(width: int, height: int, scale: int) -> int | None:
+    """De schaal voor een foto onder MAX_PIXELS: de gevraagde, anders ×2, anders None."""
+    for s in (scale, 2):
+        if s <= scale and width * height * s * s <= MAX_PIXELS:
+            return s
+    return None
 
 
 def tile_for(vram_mb: int) -> int:
@@ -119,7 +154,7 @@ def download(job: str, size: int, dest: Path) -> None:
         shutil.copyfileobj(r, f, 4 * 1024 * 1024)
 
 
-def upload(job: str, path: Path) -> int:
+def upload(job: str, path: Path, content_type: str = "video/x-matroska") -> int:
     parts = urlsplit(URL)
     conn_cls = (
         http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
@@ -128,7 +163,7 @@ def upload(job: str, path: Path) -> int:
     size = path.stat().st_size
     conn.putrequest("PUT", f"{parts.path}/api/v1/upscaler/jobs/{job}/result")
     conn.putheader("Authorization", f"Bearer {TOKEN}")
-    conn.putheader("Content-Type", "video/x-matroska")
+    conn.putheader("Content-Type", content_type)
     conn.putheader("Content-Length", str(size))
     conn.endheaders()
     with path.open("rb") as f:
@@ -178,25 +213,62 @@ def free_vram() -> int | None:
     return vram_free_mb(out)
 
 
-def do_segment(source: Path, folder: Path, n: int, info: Probe, vram_mb: int) -> None:
+def do_segment(
+    source: Path, folder: Path, n: int, info: Probe, vram_mb: int, p: Plan, seg_s: int
+) -> None:
     frames, big = folder / "frames", folder / "big"
     for d in (frames, big):
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
-    run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(n * SEGMENT_S), "-t", str(SEGMENT_S),
+    run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(n * seg_s), "-t", str(seg_s),
          "-i", str(source), "-map", "0:v:0", "-vf", f"fps={info.fps}", "-compression_level", "1",
          str(frames / "%06d.png")])  # fmt: skip
     if not any(frames.iterdir()):
         return  # na het laatste beeld: leeg stuk
-    run(["realesrgan-ncnn-vulkan", "-i", str(frames), "-o", str(big), "-n", MODEL, "-s", "2",
-         "-t", str(tile_for(vram_mb)), "-g", GPU, "-f", "png"])  # fmt: skip
+    run(["realesrgan-ncnn-vulkan", "-i", str(frames), "-o", str(big), "-n", p.model,
+         "-s", str(p.native), "-t", str(tile_for(vram_mb)), "-g", GPU, "-f", "png"])  # fmt: skip
+    shrink = (
+        ["-vf", f"scale=iw*{p.scale}/{p.native}:-2:flags=lanczos"] if p.scale < p.native else []
+    )
     tmp = folder / f"seg_{n:05d}.part.mkv"
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-framerate", info.fps,
-         "-i", str(big / "%06d.png"), "-c:v", "hevc_nvenc", "-preset", "p5", "-rc", "vbr",
-         "-cq", "20", "-pix_fmt", "p010le", str(tmp)])  # fmt: skip
+         "-i", str(big / "%06d.png"), *shrink, "-c:v", "hevc_nvenc", "-preset", "p5",
+         "-rc", "vbr", "-cq", "20", "-pix_fmt", "p010le", str(tmp)])  # fmt: skip
     tmp.rename(folder / f"seg_{n:05d}.mkv")
     shutil.rmtree(frames, ignore_errors=True)
     shutil.rmtree(big, ignore_errors=True)
+
+
+def image_size(path: Path) -> tuple[int, int]:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=width,height", "-of", "json", str(path)],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    stream = json.loads(out)["streams"][0]
+    return int(stream["width"]), int(stream["height"])
+
+
+def do_image(source: Path, folder: Path, claim: dict) -> Path:
+    """Een foto: naar png (ffmpeg leest jpg, webp, bmp en tiff), het model, en zo nodig lanczos
+    omlaag naar de gevraagde schaal. Geeft de png van het resultaat."""
+    w, h = image_size(source)
+    scale = image_scale(w, h, int(claim["scale"]))
+    if scale is None:
+        raise RuntimeError("de foto is te groot om te vergroten")
+    p = plan("image", claim["preset"], scale)
+    flat, big, out = folder / "in.png", folder / "big.png", folder / "result.png"
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(source), "-frames:v", "1",
+         str(flat)])  # fmt: skip
+    run(["realesrgan-ncnn-vulkan", "-i", str(flat), "-o", str(big), "-n", p.model,
+         "-s", str(p.native), "-t", str(tile_for(int(claim["vram_mb"]))), "-g", GPU,
+         "-f", "png"])  # fmt: skip
+    if p.scale < p.native:
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(big), "-vf",
+             f"scale={w * p.scale}:{h * p.scale}:flags=lanczos", str(out)])  # fmt: skip
+    else:
+        big.rename(out)
+    return out
 
 
 def finish(source: Path, folder: Path, total: int) -> Path:
@@ -223,13 +295,19 @@ def work(claim: dict) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     source = folder / "source"
     download(job, int(claim["size"]), source)
+    if claim.get("kind") == "image":
+        work_image(claim, folder, source)
+        return
+    preset = claim.get("preset", "animatie")
+    p = plan("video", preset, int(claim["scale"]))
+    seg_s = segment_s(preset)
     info = probe(source)
-    total = segments(info.duration)
+    total = segments(info.duration, seg_s)
     left = float(claim["seconds_left"])
     started = time.monotonic()
     last: float | None = None
     n = int(claim["segments_done"])
-    log(f"{claim['name']}: stuk {n} van {total}, {int(left)} s in het venster")
+    log(f"{claim['name']}: stuk {n} van {total} ({p.model}), {int(left)} s in het venster")
     while n < total:
         remaining = left - (time.monotonic() - started)
         if not time_enough(remaining, last):
@@ -242,7 +320,7 @@ def work(claim: dict) -> None:
         t0 = time.monotonic()
         for attempt in range(TRIES):
             try:
-                do_segment(source, folder, n, info, int(claim["vram_mb"]))
+                do_segment(source, folder, n, info, int(claim["vram_mb"]), p, seg_s)
                 break
             except RuntimeError as exc:
                 if attempt == TRIES - 1:
@@ -263,7 +341,27 @@ def work(claim: dict) -> None:
         if body is not None:
             left, started = float(body["seconds_left"]), time.monotonic()
     result = finish(source, folder, total)
-    status = upload(job, result)
+    deliver(claim, folder, result, "video/x-matroska")
+
+
+def work_image(claim: dict, folder: Path, source: Path) -> None:
+    job = claim["id"]
+    free = free_vram()
+    if free is not None and free < int(claim["vram_mb"]):
+        log(f"te weinig vrij videogeheugen ({free} MB): later verder")
+        return
+    try:
+        result = do_image(source, folder, claim)
+    except (RuntimeError, subprocess.CalledProcessError, KeyError, ValueError) as exc:
+        call("POST", f"/api/v1/upscaler/jobs/{job}/fail", {"reason": str(exc)[:200]})
+        shutil.rmtree(folder, ignore_errors=True)
+        return
+    call("POST", f"/api/v1/upscaler/jobs/{job}/progress", {"segments_done": 1, "segments_total": 1})
+    deliver(claim, folder, result, "image/png")
+
+
+def deliver(claim: dict, folder: Path, result: Path, content_type: str) -> None:
+    status = upload(claim["id"], result, content_type)
     if status == 204:
         log(f"{claim['name']}: klaar")
         shutil.rmtree(folder, ignore_errors=True)

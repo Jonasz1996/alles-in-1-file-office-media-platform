@@ -23,10 +23,16 @@
     background: #2f6fde; color: #fff; }
   input:focus, button:focus { outline: none; border-color: #ffd24a; }
   .error { color: #ff8a80; min-height: 1.4em; }
+  [hidden] { display: none !important; }
 </style>
 <script src="config.js"></script>
 </head>
 <body>
+<main id="update" hidden>
+  <h1>Nieuwe versie van de tv-app</h1>
+  <p id="update-text"></p>
+  <button id="update-ok" type="button">Verder</button>
+</main>
 <main id="setup" hidden>
   <h1>Platform</h1>
   <p>Vul het adres van je platform in, bijvoorbeeld https://media.voorbeeld.be of http://192.168.10.146.</p>
@@ -50,6 +56,58 @@
   function open(base) {
     // De tv-stand van het platform; ?app=webos laat de web-app weten dat ze in de tv-app draait
     window.location.replace(base + "/tv?app=webos");
+  }
+
+  // Update-melding (1.0.1): staat er op het platform een nieuwere .ipk, dan één keer per versie
+  // een scherm met waar je ze haalt. De tv-stand zelf komt altijd van het platform; alleen deze
+  // kleine app wordt niet vanzelf bijgewerkt.
+  var SEEN = "platform.update-seen";
+
+  function newer(a, b) {
+    // true als versie a nieuwer is dan b ("1.0.10" > "1.0.9")
+    var x = String(a).split("."), y = String(b).split(".");
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var p = parseInt(x[i] || "0", 10) || 0, q = parseInt(y[i] || "0", 10) || 0;
+      if (p !== q) return p > q;
+    }
+    return false;
+  }
+
+  function own(done) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", "appinfo.json");
+    xhr.onload = function () {
+      try { done(JSON.parse(xhr.responseText).version); } catch (e) { done(null); }
+    };
+    xhr.onerror = function () { done(null); };
+    xhr.send();
+  }
+
+  function checkUpdate(base, done) {
+    own(function (mine) {
+      if (!mine) return done();
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", base + "/api/v1/apps/versions");
+      xhr.timeout = 5000;
+      xhr.onload = function () {
+        var latest = null;
+        try { latest = JSON.parse(xhr.responseText).webos; } catch (e) {}
+        var seen = null;
+        try { seen = localStorage.getItem(SEEN); } catch (e) {}
+        if (!latest || !newer(latest, mine) || seen === latest) return done();
+        try { localStorage.setItem(SEEN, latest); } catch (e) {}
+        document.getElementById("update-text").textContent =
+          "Versie " + latest + " staat klaar (deze tv heeft " + mine + "). Download het .ipk op " +
+          base + "/apps en installeer het zoals de eerste keer. Je kunt nu gewoon verder.";
+        var screen = document.getElementById("update");
+        var ok = document.getElementById("update-ok");
+        screen.hidden = false;
+        ok.focus();
+        ok.addEventListener("click", function () { screen.hidden = true; done(); });
+      };
+      xhr.onerror = xhr.ontimeout = function () { done(); };
+      xhr.send();
+    });
   }
 
   function check(base, done) {
@@ -109,7 +167,7 @@
       if (cancelled) return;
       check(base, function (ok) {
         if (cancelled) return;
-        ok ? open(base) : showSetup(base);
+        ok ? checkUpdate(base, function () { open(base); }) : showSetup(base);
       });
     }, 1200);
   } else {

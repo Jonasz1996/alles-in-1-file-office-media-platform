@@ -260,6 +260,9 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
                 {t("photos_people.filters.beeld")}
               </Link>
             )}
+            <Link to="/fotos/ontdekken" className="btn">
+              {t("photos.explore.title")}
+            </Link>
             {/* Fase 6 (golf 3): de kaart en de duplicaten (Z5) hadden geen ingang op /fotos */}
             <Link to="/fotos/kaart" className="btn">
               {t("photos.map")}
