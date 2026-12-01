@@ -30,6 +30,7 @@ import shutil
 import signal
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 from collections.abc import AsyncIterator
@@ -90,14 +91,27 @@ MEMORY_MB = 2048
 class ToolSlots:
     """Zware tools (PDF, omzetten, archieven, OCR): hooguit `total` tegelijk op de server en
     `per_user` per gebruiker; is er geen plek, dan meteen 429 (niet wachten). Eén proces, één
-    event loop: tellen en verhogen gebeurt zonder await ertussen, dus zonder lock. `runs` en
-    `refused` tellen voor /metrics (sinds de start van dit proces)."""
+    event loop: tellen en verhogen gebeurt zonder await ertussen, dus zonder lock. `runs`,
+    `refused` en de duur (`seconds`: per soort een histogram met BUCKETS) tellen voor /metrics
+    (sinds de start van dit proces)."""
+
+    BUCKETS = (0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0)
 
     def __init__(self, total: int = 2, per_user: int = 1):
         self.total, self.per_user = total, per_user
         self.users: dict[uuid.UUID, int] = {}
         self.runs: dict[str, int] = {}
         self.refused = 0
+        # soort -> (aantal per bucket, niet opgeteld; som in seconden; aantal)
+        self.seconds: dict[str, tuple[list[int], float, int]] = {}
+
+    def observe(self, kind: str, seconds: float) -> None:
+        counts, total, n = self.seconds.get(kind) or ([0] * len(self.BUCKETS), 0.0, 0)
+        for i, edge in enumerate(self.BUCKETS):
+            if seconds <= edge:
+                counts[i] += 1
+                break
+        self.seconds[kind] = (counts, total + seconds, n + 1)
 
     def busy(self, user_id: uuid.UUID) -> bool:
         return sum(self.users.values()) >= self.total or self.users.get(user_id, 0) >= self.per_user
@@ -113,9 +127,11 @@ class ToolSlots:
         self.check(user_id)
         self.users[user_id] = self.users.get(user_id, 0) + 1
         self.runs[kind] = self.runs.get(kind, 0) + 1
+        started = time.monotonic()
         try:
             yield
         finally:
+            self.observe(kind, time.monotonic() - started)
             left = self.users[user_id] - 1
             if left:
                 self.users[user_id] = left

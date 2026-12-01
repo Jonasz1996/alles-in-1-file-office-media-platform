@@ -13,7 +13,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
   OCR 51 MB, vertalen 3 MB, de rest 1 MB).
 - **Zware tools** (PDF, omzetten, favicon, collage, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
   op de server tegelijk (`pdf_tools.SLOTS`), anders meteen 429 `rate_limited`. Te zien in
-  `/metrics` (`platform_tools_running`, `platform_tools_runs_total{kind}`,
+  `/metrics` (`platform_tools_running`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`,
   `platform_tools_refused_total`).
 - **Werkprocessen:** PDF en omzetten draaien in een eigen proces met een geheugengrens; een
   kapot bestand laat hooguit dat proces vallen. Tijdelijke mappen ruimt `app/tmpclean.py` op.

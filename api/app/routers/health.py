@@ -192,6 +192,20 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
     lines.append("# TYPE platform_tools_runs_total counter")
     for kind in sorted(SLOTS.runs):
         lines.append(f'platform_tools_runs_total{{kind="{_label(kind)}"}} {SLOTS.runs[kind]}')
+    lines.append(
+        "# HELP platform_tools_seconds Hoe lang zware tools duurden per soort, sinds de start."
+    )
+    lines.append("# TYPE platform_tools_seconds histogram")
+    for kind in sorted(SLOTS.seconds):
+        counts, total, n = SLOTS.seconds[kind]
+        label = _label(kind)
+        running = 0
+        for edge, c in zip(SLOTS.BUCKETS, counts, strict=True):
+            running += c
+            lines.append(f'platform_tools_seconds_bucket{{kind="{label}",le="{edge:g}"}} {running}')
+        lines.append(f'platform_tools_seconds_bucket{{kind="{label}",le="+Inf"}} {n}')
+        lines.append(f'platform_tools_seconds_sum{{kind="{label}"}} {total:.3f}')
+        lines.append(f'platform_tools_seconds_count{{kind="{label}"}} {n}')
     metric(
         "tools_refused_total",
         "counter",

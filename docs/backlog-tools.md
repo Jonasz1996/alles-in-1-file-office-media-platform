@@ -87,8 +87,8 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
-| 53 | Robuustheid: opties van het verkeerde type (tekst waar een getal hoort, lijst waar een object hoort) geven 422, nooit 500, bij omzetten, favicon, collage en PDF | security/tests | #?? | klaar: `tests/tools/test_opts_types.py`; vond één fout (PDF `spec` als getal liet de werker vallen, gemeld als kapotte PDF); de werkers vangen nu ook AttributeError en OverflowError als invalid_input |
-| 54 | `/metrics`: hoe lang tools duren (`platform_tools_seconds{kind}`), naast het aantal | performance | | |
+| 53 | Robuustheid: opties van het verkeerde type (tekst waar een getal hoort, lijst waar een object hoort) geven 422, nooit 500, bij omzetten, favicon, collage en PDF | security/tests | #134 | klaar: `tests/tools/test_opts_types.py`; vond één fout (PDF `spec` als getal liet de werker vallen, gemeld als kapotte PDF); de werkers vangen nu ook AttributeError en OverflowError als invalid_input |
+| 54 | `/metrics`: hoe lang tools duren (`platform_tools_seconds{kind}`), naast het aantal | performance | #?? | klaar: histogram per soort (0,5 s tot 600 s), in `ToolSlots.hold`; runbook gezondheid bijgewerkt |
 | 55 | Bestanden: "Collage…" bij meerdere afbeeldingen en "Favicon-pakket…" bij één | UX | | |
 | 56 | Collage en favicon: ook "Opslaan in Bestanden" naast het origineel | feature | | |
 | 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | | |

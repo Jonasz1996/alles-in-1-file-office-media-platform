@@ -6,7 +6,7 @@ alleen met een token:
 | Route | Antwoord |
 |-------|----------|
 | `GET /health/details` | JSON met `status` (`ok`, `degraded`, `down`), versie, node, modus en per onderdeel de stand. **200** bij ok en degraded, **503** bij down. |
-| `GET /metrics` | Prometheus-tekst: `platform_up`, `platform_degraded`, `platform_database_up`, `platform_database_latency_seconds`, `platform_database_migration_current`, `platform_storage_writable`, `platform_storage_free_bytes`, `platform_storage_total_bytes`, `platform_media_worker_up`, `platform_users`, `platform_files`, `platform_blob_bytes`, `platform_info{version,node,mode}`, en de zware tools: `platform_tools_running`, `platform_tools_runs_total{kind}` (pdf, convert, extract, pack, ocr) en `platform_tools_refused_total` (429 "te druk"; tellers sinds de start van het proces, per node). |
+| `GET /metrics` | Prometheus-tekst: `platform_up`, `platform_degraded`, `platform_database_up`, `platform_database_latency_seconds`, `platform_database_migration_current`, `platform_storage_writable`, `platform_storage_free_bytes`, `platform_storage_total_bytes`, `platform_media_worker_up`, `platform_users`, `platform_files`, `platform_blob_bytes`, `platform_info{version,node,mode}`, en de zware tools: `platform_tools_running`, `platform_tools_runs_total{kind}` (pdf, convert, info, favicon, collage, extract, pack, ocr), `platform_tools_seconds{kind}` (histogram van de duur; bijv. p95 met `histogram_quantile(0.95, rate(platform_tools_seconds_bucket[1h]))`) en `platform_tools_refused_total` (429 "te druk"; tellers sinds de start van het proces, per node). |
 
 ## Aanzetten
 
