@@ -2064,3 +2064,35 @@ class NasMapEntry(Base):
     size: Mapped[int] = mapped_column(BigInteger, default=0)
     mtime_ns: Mapped[int] = mapped_column(BigInteger, default=0)
     node_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+
+
+class InsightSample(Base):
+    """Een meetpunt van de plugin Inzichten (app/insights/meter.py): per minuut ("m") en per uur
+    samengevat ("h"), per node ("*" = het hele platform). Ruwe punten blijven 48 uur, uren een
+    jaar. Blijft bestaan als de plugin uit staat."""
+
+    __tablename__ = "insight_sample"
+
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    res: Mapped[str] = mapped_column(String(1), primary_key=True)
+    node: Mapped[str] = mapped_column(String(64), primary_key=True)
+    metric: Mapped[str] = mapped_column(String(32), primary_key=True)
+    value: Mapped[float] = mapped_column(Float)
+
+
+class InsightDashboard(Base):
+    """Een eigen dashboard in Inzichten: naam en tegels (JSON, zie app/insights/dashboards.py).
+    shared: de beheerder deelt het met iedereen (alleen lezen)."""
+
+    __tablename__ = "insight_dashboard"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    tiles: Mapped[list] = mapped_column(JSON, default=list)
+    filters: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

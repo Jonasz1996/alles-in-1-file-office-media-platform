@@ -89,6 +89,9 @@ NIEUW = {
     # NAS-map (0040): de wandeling zet geen bibliotheek op de NAS
     "nas_map": 0,
     "nas_map_entry": 0,
+    # Inzichten (0041): de wandeling maakt geen dashboard en de meter draait niet
+    "insight_sample": 0,
+    "insight_dashboard": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -159,6 +162,8 @@ FASE11 = (
     # Plugins (docs/plugins.md): de lijst voor de web en /beheer → Plugins
     "/api/v1/plugins",
     "/api/v1/admin/plugins",
+    # Inzichten (plugin inzichten, docs/inzichten.md): bronnen, vragen en dashboards
+    "/api/v1/insights",
 )
 
 
