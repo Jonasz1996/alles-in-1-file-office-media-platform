@@ -90,6 +90,7 @@ const en: Translation<typeof nl> = {
     etcd_no_quorum: "etcd has no quorum; failover is not possible.",
     storage_no_leader: "SeaweedFS has no leading master.",
     node_down: "{node}: {parts} unreachable.",
+    app_down: "The app does not answer on any node.",
     jobs_stopped: "Background jobs are not running.",
     jobs_waiting: "The oldest background job has been waiting for {minutes} minutes.",
     https_error: "HTTPS: {reason}",

@@ -89,6 +89,7 @@ export default {
     etcd_no_quorum: "etcd heeft geen meerderheid; failover is niet mogelijk.",
     storage_no_leader: "SeaweedFS heeft geen leidende master.",
     node_down: "{node}: {parts} onbereikbaar.",
+    app_down: "De app antwoordt op geen enkele node.",
     jobs_stopped: "De achtergrondtaken draaien niet.",
     jobs_waiting: "De oudste achtergrondtaak wacht al {minutes} minuten.",
     https_error: "HTTPS: {reason}",
