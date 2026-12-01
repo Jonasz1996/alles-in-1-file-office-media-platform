@@ -221,6 +221,14 @@ def _adjust(img, opts: dict):
             img.putalpha(alpha)
         else:
             img = enhancer(img).enhance(level / 100)
+    if opts.get("gamma") not in (None, "", 100):
+        img = _keep_alpha(img, lambda rgb: _gamma(rgb, opts["gamma"]))
+    if opts.get("keep_color"):
+        img = _keep_alpha(img, lambda rgb: _keep_color(rgb, opts["keep_color"]))
+    if opts.get("effect"):
+        img = _keep_alpha(img, lambda rgb: _effect(rgb, opts["effect"]))
+    if opts.get("posterize"):
+        img = _keep_alpha(img, lambda rgb: _posterize(rgb, opts["posterize"]))
     if opts.get("vignette"):
         img = _keep_alpha(img, lambda rgb: _vignette(rgb, opts["vignette"]))
     if opts.get("gray"):
@@ -251,6 +259,71 @@ def _denoise(rgb, level):
 
 
 VIGNETTE_MAX = 0.85
+EFFECTS = ("emboss", "contour", "edges", "sketch")
+
+
+def _gamma(rgb, gamma):
+    """Gamma (`gamma`, 20 tot 500 %, 100 = gelijk): hoger maakt de schaduwen lichter zonder het
+    wit te laten uitbijten, lager maakt ze donkerder (backlog-tools punt 155)."""
+    value = float(gamma)
+    if not 20 <= value <= 500:
+        raise ValueError("gamma")
+    inv = 100 / value
+    table = [round(255 * (i / 255) ** inv) for i in range(256)]
+    return rgb.point(table * len(rgb.getbands()))
+
+
+def _posterize(rgb, bits):
+    """Posteriseren (`posterize`, 1 tot 7 bits per kleur): vlakke kleuren zoals een affiche
+    (backlog-tools punt 154). 0 of 8 = niets."""
+    from PIL import ImageOps
+
+    level = int(bits)
+    if not 0 <= level <= 8:
+        raise ValueError("posterize")
+    return ImageOps.posterize(rgb, level) if 0 < level < 8 else rgb
+
+
+def _effect(rgb, effect):
+    """Een effect (`effect`, punt 156): reliëf (emboss), contour, randen (edges, wit op zwart)
+    of een potloodschets (sketch: grijs, randen donker op wit)."""
+    from PIL import ImageChops, ImageFilter, ImageOps
+
+    if effect not in EFFECTS:
+        raise ValueError("effect")
+    if effect == "emboss":
+        return rgb.filter(ImageFilter.EMBOSS)
+    if effect == "contour":
+        return rgb.filter(ImageFilter.CONTOUR)
+    gray = ImageOps.grayscale(rgb)
+    edges = gray.filter(ImageFilter.FIND_EDGES)
+    if effect == "edges":
+        return edges.convert(rgb.mode)
+    # Schets: de randen (wat versterkt) omgekeerd, over een lichte versie van het beeld
+    soft = ImageOps.invert(edges.point(lambda v: min(255, v * 3)))
+    light = gray.point(lambda v: 160 + v * 95 // 255)
+    return ImageChops.multiply(soft, light).convert(rgb.mode)
+
+
+def _keep_color(rgb, spec):
+    """Eén kleur behouden (`keep_color {color, tolerance}`, punt 161): de rest wordt grijs. De
+    tint telt (rond de kleurcirkel), met `tolerance` 1 tot 90 graden; grijze pixels nooit."""
+    from PIL import Image, ImageOps
+
+    if not isinstance(spec, dict):
+        raise ValueError("keep_color")
+    tolerance = float(spec.get("tolerance") or 30)
+    if not 1 <= tolerance <= 90:
+        raise ValueError("keep_color")
+    r, g, b = _hex_color(spec.get("color"), "#ff0000")
+    hue = Image.new("RGB", (1, 1), (r, g, b)).convert("HSV").getpixel((0, 0))[0]
+    width = round(tolerance * 256 / 360)
+    h, s, _v = rgb.convert("HSV").split()
+    # Afstand op de cirkel (0..255 rond), en een minimale verzadiging zodat grijs niet meedoet
+    near = h.point(lambda x: 255 if min((x - hue) % 256, (hue - x) % 256) <= width else 0)
+    sat = s.point(lambda x: 255 if x >= 40 else 0)
+    mask = Image.composite(near, Image.new("L", rgb.size, 0), sat)
+    return Image.composite(rgb, ImageOps.grayscale(rgb).convert(rgb.mode), mask)
 
 
 def _vignette(rgb, strength):

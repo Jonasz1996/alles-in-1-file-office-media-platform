@@ -156,7 +156,7 @@ FASE11 = (
     "/api/v1/media/{node_id}/play-report",
     # /beheer → Media: het afspeellog (de laatste regels afspelen en afspeelmelding)
     "/api/v1/admin/media/afspeellog",
-    # Plugins (docs/plugins.md): welke aan staan, en Beheer → Plugins
+    # Plugins (docs/plugins.md): de lijst voor de web en /beheer → Plugins
     "/api/v1/plugins",
     "/api/v1/admin/plugins",
     # Het iCal-adres van een agenda, zonder inloggen (plugin agenda, docs/agenda-plugin.md)

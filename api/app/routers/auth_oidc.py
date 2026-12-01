@@ -6,9 +6,20 @@ Instellingen in de tabel setting, rij `auth_oidc` (geen migratie):
      "create_users", "trust_email", "group", "redirect_base"}
 
 De koppeling provider-gebruiker (het `sub` van de provider) staat in de rij `auth_oidc_links`
-als {sub: user_id}. De eerste keer koppelt het e-mailadres (alleen een geverifieerd adres, of met
-trust_email); daarna telt alleen sub, zodat een ander e-mailadres in Authentik geen ander account
-geeft. Met create_users maakt de eerste login een gewone gebruiker (geen beheerder) aan.
+als {sub: user_id}; alleen sub telt, zodat een ander e-mailadres in Authentik geen ander account
+geeft. SSO komt erbij en vervangt niets: inloggen met wachtwoord (en 2FA) blijft altijd werken.
+
+- Een bestaand account koppelen gebeurt altijd expliciet: de gebruiker logt gewoon in, kiest bij
+  Account "Koppelen", bevestigt met zijn wachtwoord (en 2FA-code) en logt dan bij de provider in.
+  Een SSO-login met het e-mailadres van een bestaand, niet-gekoppeld account geeft sso_not_linked
+  en koppelt of maakt niets.
+- Met create_users maakt een eerste login een gewone gebruiker (geen beheerder) aan, alleen als
+  er nog geen account met dat (geverifieerde, of met trust_email) adres is. Dat account kan zelf
+  een wachtwoord instellen zonder het huidige te kennen (auth.NO_OWN_PASSWORD).
+
+GET    /api/v1/auth/oidc/link     (ingelogd) -> {enabled, label, linked, own_password}
+POST   /api/v1/auth/oidc/link     (ingelogd) {password, code?} -> {url}: naar de provider
+DELETE /api/v1/auth/oidc/link     (ingelogd) -> ontkoppelen (niet zonder eigen wachtwoord)
 
 GET  /api/v1/auth/oidc            -> {enabled, label} (voor het inlogscherm, zonder login)
 GET  /api/v1/auth/oidc/start      -> 302 naar de provider (authorization code met PKCE)
@@ -54,8 +65,17 @@ from app.config import Settings, get_settings
 from app.db import Session
 from app.media.providers.secrets import seal, unseal
 from app.models import Setting, User
-from app.routers.auth import Tokens, create_user, issue_tokens
-from app.security import AdminUser, client_ip, login_limiter
+from app.routers.auth import (
+    Tokens,
+    create_user,
+    end_attempt,
+    has_own_password,
+    issue_tokens,
+    mark_no_own_password,
+    second_factor,
+    start_attempt,
+)
+from app.security import AdminUser, LoggedInUser, check_password, client_ip, login_limiter
 from app.useragent import device_label
 
 log = logging.getLogger("platform.oidc")
@@ -73,10 +93,14 @@ CACHE_S = 3600
 TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 ALGORITHMS = ("RS256", "RS384", "RS512", "ES256", "ES384", "PS256", "HS256")
 CALLBACK = "/api/v1/auth/oidc/callback"
+ACCOUNT = "/account"
 
 # Codes in /?sso=… (de web-app zegt er een zin bij)
 FAILED = "sso_failed"  # de provider of het token klopt niet
 UNKNOWN = "sso_unknown"  # geen account bij dit e-mailadres (en niet automatisch aanmaken)
+NOT_LINKED = "sso_not_linked"  # er is een account met dit adres: eerst zelf koppelen
+TAKEN = "sso_taken"  # (koppelen) dit account bij de provider hangt al aan een ander account
+LINKED = "sso_linked"  # (koppelen) gelukt
 NOT_VERIFIED = "sso_email"  # geen (geverifieerd) e-mailadres van de provider
 GROUP = "sso_group"  # niet in de groep die mag
 DISABLED = "sso_disabled"  # het account is geblokkeerd
@@ -203,13 +227,73 @@ def _pkce() -> tuple[str, str]:
 
 
 def _state_cookie(
-    settings: Settings, state: str, nonce: str, verifier: str, app: dict | None = None
+    settings: Settings,
+    state: str,
+    nonce: str,
+    verifier: str,
+    app: dict | None = None,
+    link: str | None = None,
 ) -> str:
     now = int(time.time())
     body = {"typ": "oidc", "s": state, "n": nonce, "v": verifier, "iat": now, "exp": now + STATE_S}
     if app is not None:
         body["app"] = app
+    if link is not None:
+        body["link"] = link
     return jwt.encode(body, settings.secret(), algorithm="HS256")
+
+
+# --- koppelen vanuit Account ------------------------------------------------------------------
+
+LINK_S = 120
+
+
+def new_link_ticket(settings: Settings, user: User) -> str:
+    """Kort geldig bewijs dat deze gebruiker net met wachtwoord (en 2FA) koppelen bevestigde. De
+    browser neemt het mee naar /start (een navigatie, dus zonder Authorization-header)."""
+    now = int(time.time())
+    body = {"typ": "oidc-link", "sub": str(user.id), "iat": now, "exp": now + LINK_S}
+    return jwt.encode(body, settings.secret(), algorithm="HS256")
+
+
+def read_link_ticket(settings: Settings, ticket: str) -> str:
+    try:
+        body = jwt.decode(ticket, settings.secret(), algorithms=["HS256"])
+        if body.get("typ") != "oidc-link":
+            raise OidcError(EXPIRED)
+        return str(uuid.UUID(str(body["sub"])))
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise OidcError(EXPIRED) from None
+
+
+def links_of(links: dict, user_id: uuid.UUID) -> list[str]:
+    return [sub for sub, uid in links.items() if str(uid) == str(user_id)]
+
+
+def _check_group(conf: dict, claims: dict) -> None:
+    group = (conf.get("group") or "").strip()
+    if group:
+        groups = claims.get("groups")
+        if not isinstance(groups, list) or group not in [str(g) for g in groups]:
+            raise OidcError(GROUP)
+
+
+async def link_user(session, conf: dict, claims: dict, user_id: str) -> User:
+    """Koppelen na een expliciete bevestiging: sub aan dit account (een vorige koppeling van dit
+    account vervalt). Een sub van een ander account blijft van dat account."""
+    _check_group(conf, claims)
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None or user.disabled_at is not None:
+        raise OidcError(DISABLED)
+    sub = str(claims["sub"])
+    links = await _raw(session, LINKS)
+    if sub in links and str(links[sub]) != str(user.id):
+        raise OidcError(TAKEN)
+    for old in links_of(links, user.id):
+        links.pop(old, None)
+    links[sub] = str(user.id)
+    await _put(session, LINKS, links)
+    return user
 
 
 # --- de client-apps ---------------------------------------------------------------------------
@@ -320,13 +404,9 @@ def _read_state(settings: Settings, cookie: str | None) -> dict:
 
 
 async def find_user(session, settings: Settings, conf: dict, claims: dict) -> User:
-    """Het account bij deze claims: via de koppeling (sub), anders het e-mailadres (en dan
-    koppelen), anders aanmaken als dat mag."""
-    group = (conf.get("group") or "").strip()
-    if group:
-        groups = claims.get("groups")
-        if not isinstance(groups, list) or group not in [str(g) for g in groups]:
-            raise OidcError(GROUP)
+    """Het account bij deze claims: via de koppeling (sub), anders aanmaken als dat mag en er
+    nog geen account met dat e-mailadres is. Een bestaand account koppelt nooit vanzelf."""
+    _check_group(conf, claims)
     sub = str(claims["sub"])
     links = await _raw(session, LINKS)
     if sub in links:
@@ -341,19 +421,20 @@ async def find_user(session, settings: Settings, conf: dict, claims: dict) -> Us
     if not isinstance(email, str) or "@" not in email or not verified:
         raise OidcError(NOT_VERIFIED)
     email = email.strip().lower()[:320]
-    user = await session.scalar(select(User).where(func.lower(User.email) == email))
-    if user is None:
-        if not conf.get("create_users"):
-            raise OidcError(UNKNOWN)
-        name = str(claims.get("name") or claims.get("preferred_username") or email)[:200]
-        # Een wachtwoord dat niemand kent: inloggen gaat via de provider (of "kan niet inloggen")
-        user = await create_user(
-            session, email, name, secrets.token_urlsafe(32), "user", settings.default_quota_bytes
-        )
-        log.warning("Inloggen via %s: nieuw account %s", conf.get("label") or "OIDC", user.id)
-    # Een account dat al aan een ander sub hangt, krijgt er geen tweede bij
-    if str(user.id) in {str(v) for v in links.values()}:
+    existing = await session.scalar(select(User.id).where(func.lower(User.email) == email))
+    if existing is not None:
+        # Zelfde adres als een bestaand account: dat koppelt de gebruiker zelf, vanuit Account
+        raise OidcError(NOT_LINKED)
+    if not conf.get("create_users"):
         raise OidcError(UNKNOWN)
+    name = str(claims.get("name") or claims.get("preferred_username") or email)[:200]
+    # Een wachtwoord dat niemand kent; de gebruiker stelt er zelf een in bij Account (zonder het
+    # huidige), zodat gewoon inloggen ook voor dit account werkt
+    user = await create_user(
+        session, email, name, secrets.token_urlsafe(32), "user", settings.default_quota_bytes
+    )
+    await mark_no_own_password(session, user)
+    log.warning("Inloggen via %s: nieuw account %s", conf.get("label") or "OIDC", user.id)
     links[sub] = str(user.id)
     await _put(session, LINKS, links)
     return user
@@ -373,8 +454,8 @@ async def status(session: Session) -> OidcStatus:
     return OidcStatus(enabled=_enabled(conf), label=str(conf.get("label") or "Authentik"))
 
 
-def _back(code: str | None = None) -> RedirectResponse:
-    target = "/" if code is None else f"/?{urlencode({'sso': code})}"
+def _back(code: str | None = None, page: str = "/") -> RedirectResponse:
+    target = page if code is None else f"{page}?{urlencode({'sso': code})}"
     resp = RedirectResponse(target, status_code=302)
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -389,8 +470,14 @@ async def start(request: Request, session: Session, settings: Config) -> Respons
         meta, _jwks = await discover(conf["issuer"])
     except OidcError as e:
         return _back(e.code)
+    link: str | None = None
+    if request.query_params.get("link") is not None:
+        try:
+            link = read_link_ticket(settings, str(request.query_params["link"]))
+        except OidcError as e:
+            return _back(e.code, ACCOUNT)
     try:
-        app = parse_app(request.query_params)
+        app = None if link is not None else parse_app(request.query_params)
     except OidcError as e:
         return _back(e.code)
     state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
@@ -412,7 +499,7 @@ async def start(request: Request, session: Session, settings: Config) -> Respons
     resp.headers["Cache-Control"] = "no-store"
     resp.set_cookie(
         COOKIE,
-        _state_cookie(settings, state, nonce, verifier, app),
+        _state_cookie(settings, state, nonce, verifier, app, link),
         max_age=STATE_S,
         httponly=True,
         secure=settings.secure_cookies or request.url.scheme == "https",
@@ -451,9 +538,11 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
     login_limiter.check(client_ip(request))
     params = request.query_params
     app: dict | None = None
+    link: str | None = None
     try:
         state = _read_state(settings, request.cookies.get(COOKIE))
         app = state.get("app") if isinstance(state.get("app"), dict) else None
+        link = str(state["link"]) if state.get("link") else None
         if not secrets.compare_digest(str(params.get("state", "")), str(state["s"])):
             raise OidcError(EXPIRED)
         if params.get("error") or not params.get("code"):
@@ -469,7 +558,10 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
         claims = verify_id_token(
             tokens["id_token"], meta, jwks, conf["client_id"], secret, state["n"]
         )
-        user = await find_user(session, settings, conf, claims)
+        if link is not None:
+            user = await link_user(session, conf, claims, link)
+        else:
+            user = await find_user(session, settings, conf, claims)
         if user.disabled_at is not None:
             raise OidcError(DISABLED)
     except OidcError as e:
@@ -481,10 +573,20 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
             )
         if app is not None:
             return _to_app(app, error=e.code)
-        resp = _back(e.code)
+        resp = _back(e.code, ACCOUNT if link is not None else "/")
         resp.delete_cookie(COOKIE, path=COOKIE_PATH)
         return resp
     label = str(conf.get("label") or "Authentik")[:40]
+    if link is not None:
+        # Gekoppeld; de gebruiker was al ingelogd, er komen geen nieuwe tokens
+        await session.commit()
+        await securitylog.record(
+            session, "sso_linked", user_id=user.id, email=user.email, ip=client_ip(request),
+            detail=label,
+        )  # fmt: skip
+        resp = _back(LINKED, ACCOUNT)
+        resp.delete_cookie(COOKIE, path=COOKIE_PATH)
+        return resp
     if app is not None:
         # Een app: een eenmalige code terug naar de app (die wisselt hem in met haar verifier)
         await session.commit()
@@ -532,6 +634,78 @@ async def app_token(
         detail=f"{label}, app",
     )
     return tokens
+
+
+class LinkState(BaseModel):
+    enabled: bool
+    label: str
+    linked: bool
+    own_password: bool
+
+
+class LinkIn(BaseModel):
+    password: str = Field(default="", max_length=200)
+    code: str | None = Field(default=None, max_length=32)
+
+
+class LinkStart(BaseModel):
+    url: str
+
+
+@router.get("/api/v1/auth/oidc/link", tags=["account"])
+async def link_state(user: LoggedInUser, session: Session) -> LinkState:
+    conf = await _raw(session)
+    return LinkState(
+        enabled=_enabled(conf),
+        label=str(conf.get("label") or "Authentik"),
+        linked=bool(links_of(await _raw(session, LINKS), user.id)),
+        own_password=await has_own_password(session, user),
+    )
+
+
+@router.post("/api/v1/auth/oidc/link", tags=["account"])
+async def link_start(
+    body: LinkIn, request: Request, user: LoggedInUser, session: Session, settings: Config
+) -> LinkStart:
+    """Koppelen bevestigen met het wachtwoord (en de 2FA-code als die aan staat). Geeft het adres
+    waar de browser heen gaat; na de provider komt hij terug op /account?sso=sso_linked. Een
+    fout telt mee voor dezelfde blokkade als bij 2FA."""
+    if not _enabled(await _raw(session)):
+        raise errors.fail(409, OFF, "Inloggen via een provider staat uit")
+    if user.totp_secret is not None:
+        if not body.code:
+            raise errors.fail(400, "totp_required", "Vul ook de code uit je authenticator-app in")
+        if not await second_factor(session, user, request, body.code, body.password):
+            raise errors.fail(400, "bad_password_or_code", "Wachtwoord of code klopt niet")
+    elif await has_own_password(session, user):
+        failures = await start_attempt(session, user, "pogingen")
+        ok = await check_password(user.password_hash, body.password)
+        await end_attempt(session, user, request, ok, failures, "Fout wachtwoord bij koppelen")
+        if not ok:
+            raise errors.fail(400, "wrong_current_password", "Je huidige wachtwoord klopt niet")
+    else:
+        # Zonder eigen wachtwoord is het account er een van SSO, dus al gekoppeld
+        raise errors.fail(409, "sso_need_password", "Stel eerst een eigen wachtwoord in")
+    ticket = new_link_ticket(settings, user)
+    return LinkStart(url=f"/api/v1/auth/oidc/start?{urlencode({'link': ticket})}")
+
+
+@router.delete("/api/v1/auth/oidc/link", tags=["account"], status_code=204)
+async def unlink(request: Request, user: LoggedInUser, session: Session) -> None:
+    """Ontkoppelen. Niet zonder eigen wachtwoord: dan kon je niet meer inloggen."""
+    if not await has_own_password(session, user):
+        raise errors.fail(409, "sso_need_password", "Stel eerst een eigen wachtwoord in")
+    links = await _raw(session, LINKS)
+    gone = links_of(links, user.id)
+    if not gone:
+        return
+    for sub in gone:
+        links.pop(sub, None)
+    await _put(session, LINKS, links)
+    await session.commit()
+    await securitylog.record(
+        session, "sso_unlinked", user_id=user.id, email=user.email, ip=client_ip(request)
+    )
 
 
 class OidcConfigOut(BaseModel):
