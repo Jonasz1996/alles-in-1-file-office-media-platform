@@ -1,6 +1,8 @@
 // De bestandsbrowser (P2). De teksten van zoeken staan sinds fase 6 (Z4) in het gebied search.
 export default {
   title: "Bestanden",
+  // BACKLOG punt 13: de knop naar /recent boven Mijn bestanden
+  recent: "Recent",
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",
   // BACKLOG punt 9: de waarschuwing bovenaan Bestanden vanaf 90 % van de limiet

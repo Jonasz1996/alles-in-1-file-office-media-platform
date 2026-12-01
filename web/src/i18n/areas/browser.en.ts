@@ -3,6 +3,7 @@ import type nl from "./browser.nl";
 
 const en: Translation<typeof nl> = {
   title: "Files",
+  recent: "Recent",
   selected: { one: "{n} selected", other: "{n} selected" },
   myFiles: "My files",
   quota: {

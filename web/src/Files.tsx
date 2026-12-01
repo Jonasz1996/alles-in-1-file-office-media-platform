@@ -617,7 +617,17 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
           );
         })}
       </nav>
-      <PageTitle>{title}</PageTitle>
+      <PageTitle
+        actions={
+          folderId === null && (
+            <Link to="/recent" className="btn">
+              {t("browser.recent")}
+            </Link>
+          )
+        }
+      >
+        {title}
+      </PageTitle>
       {/* BACKLOG punt 9: vanaf 90 % van je limiet een waarschuwing, zodat een upload niet pas
           bij 100 % mislukt (alleen als de beheerder een limiet zette) */}
       {user && quotaFull(user.used_bytes, user.quota_bytes) && (
