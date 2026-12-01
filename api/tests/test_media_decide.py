@@ -784,3 +784,49 @@ def test_het_plan_is_geldig():
     assert isinstance(plan.audio, AudioEncode) and plan.audio.codec == "aac"
     assert plan.audio.bitrate_k == 160 and plan.audio.channels == 2
     assert Plan.model_validate(plan.model_dump()) == plan
+
+
+# --- Android-Chrome (2026-11-29): native HLS telt niet naast MSE -----------------------------
+
+
+def android_chrome(s: str) -> CodecSupport:
+    """Chrome op Android zoals het zich voordoet: H.264, HEVC, VP9 en AAC via MSE; AC-3 en
+    E-AC-3 zegt canPlayType ja op (het platform), MSE niet; en "maybe" op HLS."""
+    if starts(s, "avc1", "hvc1", "hev1", "vp09", "av01", "mp4a", "opus", "flac"):
+        return BOTH
+    if starts(s, "ac-3", "ec-3", "mp3"):
+        return FILE
+    return NONE
+
+
+def _android(p: Probe) -> ClientProfile:
+    strings = list(P.candidates()) + [s.codec_string for s in p.streams if s.codec_string]
+    return P.merge(
+        P.load(
+            {
+                "v": 1,
+                "base": "web",
+                "client": {"name": "Chrome 142"},
+                "engines": {"mse": True, "mms": False, "native_hls": True},
+                "file": ["video/mp4", "video/webm", "audio/mp4", "audio/mpeg"],
+                "codecs": {s: android_chrome(s).model_dump() for s in dict.fromkeys(strings)},
+            }
+        )
+    )
+
+
+def test_android_chrome_ac3_remux_zet_het_geluid_om_voor_mse():
+    p = probe("h264_ac3_51.mkv", **K)
+    plan = D.decide(p, _android(p), Choice(), LOGGED, FREE)
+    assert plan.mode == "remux"
+    # Niet kopiëren: AC-3 kan alleen als bestand, en native HLS gebruikt de speler hier niet
+    assert plan.audio == AAC
+    assert "audio_codec" in plan.reasons
+
+
+def test_native_hls_telt_wel_zonder_mse():
+    prof = _android(probe("h264_ac3_51.mkv", **K))
+    prof = prof.model_copy(update={"engines": prof.engines.model_copy(update={"mse": False})})
+    assert D.plays(prof, FILE, "mse") is True
+    with_mse = _android(probe("h264_ac3_51.mkv", **K))
+    assert D.plays(with_mse, FILE, "mse") is False

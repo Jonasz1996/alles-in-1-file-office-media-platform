@@ -3,6 +3,12 @@
 GET /api/v1/apps                → [ClientApp] (welke apps er zijn, en of ze al te downloaden zijn)
 GET /api/v1/apps/webos.ipk      → het .ipk voor de LG webOS-tv, met het adres van dit platform
 GET /api/v1/apps/file/{name}    → een gebouwde app uit data_dir/apps (bijv. platform-android.apk)
+GET /api/v1/apps/versions       → {id: versie} van de gebouwde apps, ZONDER login (de update-check
+                                  van de desktop-app, ook als die niet ingelogd is; versies zijn
+                                  geen geheim)
+GET /api/v1/apps/sha256         → {id: sha256} van dezelfde bestanden, ook zonder login: de
+                                  update-check van Android en desktop controleert de download
+                                  ermee voor hij installeert (een halve of beschadigde download)
 
 De webOS-app is klein (apps/webos): ze opent de tv-stand van het platform. Het .ipk maakt de app
 hier zelf (ar met debian-binary, control.tar.gz en data.tar.gz, zoals ares-package), met in
@@ -14,6 +20,8 @@ Alleen voor wie is ingelogd.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import io
 import json
 import tarfile
@@ -25,6 +33,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from app import client_fetch
 from app.config import Settings, get_settings
 from app.errors import fail
 from app.security import AdminUser, CurrentUser
@@ -156,6 +165,7 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
     else:
         out.append(ClientApp(id="webos", platform="webos", state="later"))
     built = _built_dir(settings)
+    known = client_fetch.versions(built)
     for app_id, platform, name in BUILT:
         path = built / name
         if path.is_file():
@@ -164,6 +174,7 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
                     id=app_id,
                     platform=platform,  # type: ignore[arg-type]
                     state="ready",
+                    version=known.get(name),
                     file=f"/api/v1/apps/file/{name}",
                     size=path.stat().st_size,
                 )
@@ -173,6 +184,47 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
     # iPhone en iPad: een eigen app in de App Store kost elk jaar geld; het platform zelf is een
     # web-app (manifest.webmanifest) die je met Safari op het beginscherm zet
     out.append(ClientApp(id="ios", platform="ios", state="web"))
+    return out
+
+
+@router.get("/versions", response_model=dict[str, str])
+async def app_versions(settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De versie van elke gebouwde app die er is, zonder login: {"windows": "0.2.0", …}."""
+    built = _built_dir(settings)
+    known = client_fetch.versions(built)
+    return {
+        app_id: known[name]
+        for app_id, _, name in BUILT
+        if name in known and (built / name).is_file()
+    }
+
+
+# sha256 per bestand, onthouden zolang grootte en mtime gelijk blijven (een APK is ~30 MB)
+_SUMS: dict[str, tuple[int, int, str]] = {}
+
+
+def _sha256(path: Path) -> str:
+    st = path.stat()
+    hit = _SUMS.get(str(path))
+    if hit is not None and hit[0] == st.st_size and hit[1] == st.st_mtime_ns:
+        return hit[2]
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    _SUMS[str(path)] = (st.st_size, st.st_mtime_ns, digest.hexdigest())
+    return digest.hexdigest()
+
+
+@router.get("/sha256", response_model=dict[str, str])
+async def app_sums(settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De sha256 van elk gebouwd bestand dat er is, zonder login: {"android": "ab12…", …}."""
+    built = _built_dir(settings)
+    out: dict[str, str] = {}
+    for app_id, _, name in BUILT:
+        path = built / name
+        if path.is_file():
+            out[app_id] = await asyncio.to_thread(_sha256, path)
     return out
 
 
@@ -196,8 +248,6 @@ async def webos(user: CurrentUser, request: Request, settings: Settings = Depend
 @router.post("/refresh", response_model=list[ClientApp])
 async def refresh(admin: AdminUser, settings: Settings = Depends(get_settings)):  # noqa: B008
     """Meteen de nieuwste apps van GitHub halen (anders elke 6 uur vanzelf)."""
-    from app import client_fetch
-
     try:
         await client_fetch.fetch(settings)
     except Exception as exc:  # noqa: BLE001
