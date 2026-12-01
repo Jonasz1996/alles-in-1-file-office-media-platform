@@ -60,6 +60,7 @@ export default {
     col: { title: "Release", size: "Grootte", seeders: "Seeders / leechers", site: "Site", date: "Datum" },
     download: "Downloaden",
     started: "Gestart: {title}",
+    searchedAgain: "Dit zoekresultaat was verlopen en is opnieuw opgehaald: kies de release nog eens.",
     openRequests: { one: "{n} open verzoek", other: "{n} open verzoeken" },
     noOpen: "Er staan geen verzoeken open.",
     by: "van {name} op {date}",
