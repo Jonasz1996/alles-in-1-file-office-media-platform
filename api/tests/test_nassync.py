@@ -230,3 +230,135 @@ async def test_beheer(client, admin, settings, tmp_path, monkeypatch):
     assert (await client.post("/api/v1/admin/nas/run", headers=headers)).status_code == 204
     # Een gewone gebruiker niet
     assert (await client.get("/api/v1/admin/nas", headers=eva)).status_code == 403
+
+
+# ---------------------------------------------------------------------------------------------
+# NAS-map: een bibliotheek op de NAS, met één kopie (migratie 0040)
+
+
+async def setup_map(client, admin, settings, tmp_path):
+    from app.models import MediaLibrary, NasMap
+
+    eva, home, docs, a, uid, nas = await setup(client, admin, settings, tmp_path)
+    films = await mkdir(client, eva, home, "Films")
+    film = (await put(client, eva, films, "film.mkv", b"film-a")).json()
+    async with maker(settings)() as session:
+        lib = MediaLibrary(owner_id=uid, root_id=uuid.UUID(films), kind="movies", name="Films")
+        session.add(lib)
+        await session.flush()
+        session.add(NasMap(library_id=lib.id, folder="media/films"))
+        await session.commit()
+        lib_id = lib.id
+    nas.mkdir()
+    return eva, films, film, uid, lib_id, nas
+
+
+async def map_sync(settings, nas, lib_id, **kw):
+    from app.models import NasMap
+
+    async with maker(settings)() as session:
+        nm = await session.get(NasMap, lib_id)
+        return await nassync.run_map(session, BlobStore(settings.blob_dir), nas, nm, **kw)
+
+
+async def test_nas_map(client, admin, settings, tmp_path, monkeypatch):
+    monkeypatch.setattr(nassync, "MIN_AGE_S", 0)
+    eva, films, film, uid, lib_id, nas = await setup_map(client, admin, settings, tmp_path)
+    blobs = BlobStore(settings.blob_dir)
+    base = nas / "media" / "films"
+
+    # De eerste ronde: wat er al in de bibliotheek stond, naar de NAS, en dan één kopie
+    stats = await map_sync(settings, nas, lib_id)
+    assert stats["naar_nas"] == 1 and stats["een_kopie"] == 1, stats
+    assert (base / "film.mkv").read_bytes() == b"film-a"
+    async with maker(settings)() as session:
+        blob = blobs.path((await session.get(Node, uuid.UUID(film["id"]))).blob_id)
+    assert blob.is_symlink() and blob.resolve() == (base / "film.mkv").resolve()
+    data = await client.get(f"/api/v1/files/{film['id']}/content", headers=eva)
+    assert data.content == b"film-a"
+    # Replicatie per bibliotheek laat de symlink staan
+    from app import blobsplit
+
+    async with maker(settings)() as session:
+        target = blobs.copies_dir(2)
+        assert not await blobsplit._move(session, blobs, blob.name, target, 3)
+    assert blob.is_symlink()
+
+    # De gewone sync van eva slaat de bibliotheek over
+    await sync(settings, nas, uid)
+    assert (nas / "eva" / "Docs" / "a.txt").exists() and not (nas / "eva" / "Films").exists()
+
+    # Nieuw op de NAS: in het platform, zonder kopie in de blob-opslag
+    (base / "Nieuw").mkdir()
+    (base / "Nieuw" / "nieuw.mkv").write_bytes(b"nieuw")
+    stats = await map_sync(settings, nas, lib_id)
+    assert stats["naar_platform"] == 1, stats
+    async with maker(settings)() as session:
+        node = await session.scalar(select(Node).where(Node.name == "nieuw.mkv"))
+    assert blobs.path(node.blob_id).is_symlink()
+    data = await client.get(f"/api/v1/files/{node.id}/content", headers=eva)
+    assert data.content == b"nieuw"
+
+    # Hernoemd op de NAS: dezelfde node, de symlink wijst mee
+    (base / "Nieuw" / "nieuw.mkv").rename(base / "hernoemd.mkv")
+    stats = await map_sync(settings, nas, lib_id)
+    assert stats.get("verplaatst_platform") == 1 and stats.get("blob_verlegd") == 1, stats
+    data = await client.get(f"/api/v1/files/{node.id}/content", headers=eva)
+    assert data.content == b"nieuw"
+
+    # Gewijzigd op de NAS: nieuwe inhoud, geen versie (die staat niet meer op de NAS)
+    (base / "hernoemd.mkv").write_bytes(b"anders")
+    old(base / "hernoemd.mkv", 7200)
+    stats = await map_sync(settings, nas, lib_id)
+    assert stats["naar_platform"] == 1, stats
+    data = await client.get(f"/api/v1/files/{node.id}/content", headers=eva)
+    assert data.content == b"anders"
+    async with maker(settings)() as session:
+        assert await session.scalar(select(Version.id).where(Version.node_id == node.id)) is None
+
+    # Dezelfde inhoud ergens anders in het platform: de blob wordt weer een gewoon bestand,
+    # zodat dat bestand heel blijft als het op de NAS verandert
+    await put(client, eva, (await root(client, eva))["folder"]["id"], "kopie.mkv", b"anders")
+    async with maker(settings)() as session:
+        sha = (await session.get(Node, node.id)).blob_id
+    assert not blobs.path(sha).is_symlink() and blobs.path(sha).read_bytes() == b"anders"
+    await map_sync(settings, nas, lib_id)
+    assert not blobs.path(sha).is_symlink()  # niet terug: kopie.mkv gebruikt het ook
+
+    # In het platform weggegooid: op de NAS naar .verwijderd, de blob wijst mee
+    assert (await client.delete(f"/api/v1/files/{film['id']}", headers=eva)).status_code == 204
+    await map_sync(settings, nas, lib_id)
+    day = datetime.now(UTC).date().isoformat()
+    target = base / ".verwijderd" / day / "film.mkv"
+    assert target.read_bytes() == b"film-a"
+    assert blob.is_symlink() and blob.resolve() == target.resolve()
+
+
+async def test_nas_map_beheer(client, admin, settings, tmp_path, monkeypatch):
+    headers, _ = admin
+    monkeypatch.setattr(settings, "nas_dir", tmp_path)
+    eva, films, film, uid, lib_id, nas = await setup_map(client, admin, settings, tmp_path)
+    r = (await client.get("/api/v1/admin/nas", headers=headers)).json()
+    [m] = r["maps"]
+    assert (m["name"], m["folder"], m["enabled"]) == ("Films", "media/films", True)
+    url = f"/api/v1/admin/nas/maps/{lib_id}"
+    # In de map van een gebruiker, of erboven: nee
+    r = await client.put(url, json={"enabled": True, "folder": "eva/films"}, headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "nas_folder_taken"
+    r = await client.put(url, json={"enabled": True, "folder": "../x"}, headers=headers)
+    assert r.status_code == 422
+    # Een andere map zolang er nog niets gesynct is: mag
+    r = await client.put(url, json={"enabled": True, "folder": "films"}, headers=headers)
+    assert r.status_code == 200 and r.json()["maps"][0]["folder"] == "films"
+    # Een gebruiker in de map van een bibliotheek: nee
+    r = await client.put(
+        f"/api/v1/admin/nas/users/{uid}", json={"enabled": True, "folder": "films"}, headers=headers
+    )
+    assert r.status_code == 409
+    # Na een ronde ligt de map vast
+    await map_sync(settings, tmp_path, lib_id)
+    r = await client.put(url, json={"enabled": False, "folder": "ander"}, headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "nas_map_in_use"
+    r = await client.put(url, json={"enabled": False, "folder": "films"}, headers=headers)
+    assert r.status_code == 200 and r.json()["maps"][0]["files"] == 1
+    assert (await client.post(f"{url}/confirm", headers=headers)).status_code == 204

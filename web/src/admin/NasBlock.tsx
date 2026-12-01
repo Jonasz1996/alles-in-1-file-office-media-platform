@@ -1,6 +1,7 @@
 // NAS-sync op /beheer → Opslag (api/app/routers/admin_nas.py, api/app/nassync.py): gewone
 // bestanden in twee richtingen met een map op de NAS. Aan of uit, hoe vaak, en per gebruiker de
-// map en hoe de laatste ronde ging. Staat de sync stil (veiligheidsstop: veel verwijderingen of
+// map en hoe de laatste ronde ging. Per bibliotheek: in de gewone opslag of op de NAS (NAS-map,
+// één kopie). Staat de sync stil (veiligheidsstop: veel verwijderingen of
 // een lege map), dan kan de beheerder hier één keer bevestigen. Laadt pas op deze tab (lazy).
 import { type JSX, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
@@ -24,18 +25,52 @@ interface NasUser {
   stats: Record<string, unknown> | null;
 }
 
+interface NasMap {
+  library_id: string;
+  name: string;
+  kind: string;
+  folder: string | null;
+  enabled: boolean;
+  files: number;
+  last_run_at: string | null;
+  last_error: string | null;
+  held: string | null;
+  stats: Record<string, unknown> | null;
+}
+
 interface View {
   available: boolean;
   dir: string | null;
   enabled: boolean;
   every_min: number;
   users: NasUser[];
+  maps: NasMap[];
+}
+
+/** De standaardmap voor een bibliotheek op de NAS: media/ en de naam, zonder vreemde tekens. */
+export function mapDefault(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^[-.]+|-+$/g, "");
+  return `media/${slug || "bibliotheek"}`;
 }
 
 /** De tellers van de laatste ronde als korte tekst: "3 naar de NAS, 1 naar het platform". */
 export function statsText(stats: Record<string, unknown> | null): string {
   if (!stats) return "";
-  const keys = ["naar_nas", "naar_platform", "conflicten", "prullenbak", "naar_verwijderd", "fouten"] as const;
+  const keys = [
+    "naar_nas",
+    "naar_platform",
+    "conflicten",
+    "prullenbak",
+    "naar_verwijderd",
+    "een_kopie",
+    "blob_verlegd",
+    "fouten",
+  ] as const;
   return keys
     .filter((k) => typeof stats[k] === "number" && (stats[k] as number) > 0)
     .map((k) => t(`admin.nas.stat.${k}`, { n: stats[k] as number }))
@@ -47,6 +82,7 @@ export default function NasBlock(): JSX.Element | null {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folders, setFolders] = useState<Record<string, string>>({});
+  const [mapFolders, setMapFolders] = useState<Record<string, string>>({});
 
   const reload = useCallback(async () => setView(await api.request<View>("GET", BASE)), []);
 
@@ -177,6 +213,72 @@ export default function NasBlock(): JSX.Element | null {
                     </p>
                   )}
                   {u.last_error && <p className="muted">{t("admin.nas.error", { error: u.last_error })}</p>}
+                </li>
+              );
+            })}
+          </ul>
+          <h4>{t("admin.nas.maps")}</h4>
+          <p className="muted">{t("admin.nas.mapsIntro")}</p>
+          {view.maps.length === 0 && <p className="muted">{t("admin.nas.mapsNone")}</p>}
+          <ul className="stack" data-admin="nas-maps">
+            {view.maps.map((m) => {
+              const folder = mapFolders[m.library_id] ?? m.folder ?? "";
+              const save = (enabled: boolean) =>
+                void run(`map-${m.library_id}`, async () => {
+                  setView(
+                    await api.request<View>("PUT", `${BASE}/maps/${encodeURIComponent(m.library_id)}`, {
+                      enabled,
+                      folder: folder.trim() || mapDefault(m.name),
+                    }),
+                  );
+                  return null;
+                });
+              return (
+                <li key={m.library_id} data-library={m.name}>
+                  <label>
+                    <input type="checkbox" checked={m.enabled} onChange={(e) => save(e.target.checked)} />{" "}
+                    <strong>{m.name}</strong> <span className="muted">{t("admin.nas.mapOn")}</span>
+                  </label>
+                  <Field label={t("admin.nas.mapFolder")}>
+                    {(c) => (
+                      <input
+                        {...c}
+                        name={`nas-map-${m.library_id}`}
+                        placeholder={mapDefault(m.name)}
+                        value={folder}
+                        onChange={(e) => setMapFolders({ ...mapFolders, [m.library_id]: e.target.value })}
+                        onBlur={() => m.enabled && folder.trim() !== "" && folder !== (m.folder ?? "") && save(true)}
+                      />
+                    )}
+                  </Field>
+                  <p className="muted">
+                    {m.folder === null ? t("admin.nas.mapBlob") : t("admin.nas.mapFiles", { n: m.files })}
+                    {" · "}
+                    {t("admin.nas.mapFolderHint")}
+                  </p>
+                  {m.held && (
+                    <p role="alert">
+                      {t("admin.nas.held", { reason: m.held })}{" "}
+                      <Button
+                        busy={busy === `mconfirm-${m.library_id}`}
+                        onClick={() =>
+                          void run(`mconfirm-${m.library_id}`, async () => {
+                            await api.request<void>("POST", `${BASE}/maps/${encodeURIComponent(m.library_id)}/confirm`);
+                            return t("admin.nas.confirmed");
+                          })
+                        }
+                      >
+                        {t("admin.nas.confirm")}
+                      </Button>
+                    </p>
+                  )}
+                  {m.last_run_at && (
+                    <p className="muted">
+                      {t("admin.nas.last", { when: fmt.dateTime(m.last_run_at) })}
+                      {statsText(m.stats) && ` · ${statsText(m.stats)}`}
+                    </p>
+                  )}
+                  {m.last_error && <p className="muted">{t("admin.nas.error", { error: m.last_error })}</p>}
                 </li>
               );
             })}
