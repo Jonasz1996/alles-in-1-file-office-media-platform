@@ -215,6 +215,7 @@ WEB_CSP = (
 )
 # Bestanden van de web-app en hun media-type; de rest via mimetypes
 WEB_TYPES = {
+    ".wasm": "application/wasm",
     ".js": "text/javascript",
     ".mjs": "text/javascript",
     ".css": "text/css",
@@ -922,6 +923,51 @@ async def office_closed(path: str = ""):
     raise errors.fail(404, "not_found", "Niet gevonden")
 
 
+# De editors in de browser (/editors/<soort>/, config.editors_dir): een statische site van
+# derden, in een iframe van de web-app op dezelfde origin (dat moet: de pagina en de editor
+# praten met postMessage, tools/video in de web-app). Hun index.html heeft inline scripts en
+# stijlen en laadt WebAssembly: daarom hier een eigen, ruimere CSP, alleen onder /editors/. Geen
+# verbindingen naar buiten (connect-src 'self'), en alleen in een frame van onszelf.
+EDITOR_KINDS = frozenset({"video", "vector"})
+# Een bestand met de hash van de build in zijn naam (vector: app-4fcc8b2396f911d4_bg.wasm)
+EDITOR_HASHED = re.compile(r".*-[0-9a-f]{16}(_bg)?\.(wasm|js)")
+EDITOR_CSP = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
+    "font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; "
+    "object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
+)
+
+
+@app.api_route("/editors/{kind}/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+async def editor_file(
+    kind: str, path: str, request: Request, settings: Annotated[Settings, Depends(get_settings)]
+):
+    """Een bestand van een editor; de map zelf geeft index.html. Ontbreekt de editor (niet in
+    dit image, of de ontwikkelomgeving), dan 404 editor_missing."""
+    root = (settings.editors_dir / kind).resolve()
+    if kind not in EDITOR_KINDS or not (root / "index.html").is_file():
+        raise errors.fail(404, "editor_missing", "Deze editor zit niet in deze installatie")
+    rel = path or "index.html"
+    candidate = (root / rel).resolve()
+    if (
+        not candidate.is_relative_to(root)
+        or not candidate.is_file()
+        or candidate.name.endswith((".gz", ".br"))
+    ):
+        raise errors.fail(404, "not_found", "Niet gevonden")
+    response = _web_file(request, candidate, rel)
+    response.headers["Content-Security-Policy"] = EDITOR_CSP
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"  # anders DENY (SECURITY_HEADERS)
+    # De glue en de wasm laadt index.html met ?v=<build> (video) of met de hash in de naam
+    # (vector): die mogen voor altijd in de cache
+    hashed = candidate.suffix in (".wasm", ".js") and (
+        "v" in request.query_params or EDITOR_HASHED.fullmatch(candidate.name) is not None
+    )
+    response.headers["Cache-Control"] = IMMUTABLE if hashed else "no-cache"
+    return response
+
+
 @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 async def web_app(
     path: str, request: Request, settings: Annotated[Settings, Depends(get_settings)]
@@ -929,7 +975,9 @@ async def web_app(
     """Serveert de gebouwde web-app; onbekende paden krijgen index.html (client-side routing).
     Een ontbrekend bestand onder assets/ of met een extensie geeft 404: een oud chunk na een
     nieuwe versie moet hard falen (de app herlaadt dan), niet als index.html terugkomen."""
-    if path in ("api", "office", "internal") or path.startswith(("api/", "office/", "internal/")):
+    if path in ("api", "office", "internal", "editors") or path.startswith(
+        ("api/", "office/", "internal/", "editors/")
+    ):
         raise errors.fail(404, "not_found", "Niet gevonden")
     root = settings.web_dist.resolve()
     index = root / "index.html"

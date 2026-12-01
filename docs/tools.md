@@ -41,6 +41,8 @@ Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 - [Dubbelzijdig samenvoegen (backlog-tools punt 83)](#dubbelzijdig-samenvoegen-backlog-tools-punt-83)
 - [Animatie (backlog-tools punt 77)](#animatie-backlog-tools-punt-77)
 - [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
+- [Video monteren](#video-monteren)
+- [Tekenen](#tekenen)
 - [Alle tools](#alle-tools)
 
 ## Deel 1: hulpjes in de browser en snelkoppelingen
@@ -502,6 +504,39 @@ kant (zo oogt een reeks foto's van verschillende grootte gelijk), in een kleur n
 **Rond (profielfoto)** bij Afbeeldingen omzetten (backlog-tools punt 76): het midden als cirkel,
 erbuiten doorzichtig bij PNG, WebP of AVIF (wit bij JPG), met een zachte rand.
 
+## Video monteren
+
+Tools → Omzetten → **Video monteren** (`/tools/video-edit`), of in Bestanden rechtsklik op een
+video (mp4, m4v, mov, webm, mkv) of een project (`.fcproj`) → **Video monteren**. Een
+video-editor met tijdlijn (knippen, sporen, titels, ondertitels, exporteren naar mp4 en meer)
+die helemaal in de browser draait: de server en zijn videokaart doen niets.
+
+- De editor is de web-build van FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0),
+  een vaste versie die het image met haar sha256 binnenhaalt (`Dockerfile`, stage `editors`) en
+  onder `/editors/video/` serveert, met een eigen CSP (`api/app/main.py`). Een nieuwe versie is
+  een bewuste wijziging: versie en sha256 samen.
+- De pagina praat met de editor via `postMessage` (`web/src/tools/video/bridge.ts`): wat je
+  opent, gaat uit Bestanden naar de editor (hooguit 512 MB); opslaan en exporteren komt in
+  Bestanden, naast wat je opende of in je hoofdmap. Het project zelf opslaan maakt een nieuwe
+  versie van het `.fcproj`-bestand.
+- Nodig: een recente browser op een computer met WebGPU of WebGL2. Op de tv of telefoon is het
+  niet zinvol.
+
+## Tekenen
+
+Tools → Omzetten → **Tekenen** (`/tools/vector-edit`), of in Bestanden rechtsklik op een svg,
+svgz, eps, ai of `.vectorcraft` → **Tekenen**. Een vector-editor (pen, vormen, tekst, lagen,
+tekengebieden; exporteren naar svg, pdf, png en meer) die helemaal in de browser draait.
+
+- De web-build van VectorCraft (github.com/storytold/vectorcraft, MIT of Apache-2.0), een vaste
+  versie met haar sha256 (`Dockerfile`, stage `editors`), onder `/editors/vector/`.
+- Hij heeft geen berichten zoals de video-editor, maar `window.vectorcraft`: de pagina zet
+  `captureDownloads(true)`, zodat opslaan en exporteren in de pagina blijft, en kijkt elke 2
+  seconden wat er nieuw of veranderd is (`web/src/tools/vector/kept.ts`). Een naam die al bekend
+  is (wat je opende of al eens opsloeg) wordt overschreven met een nieuwe versie; een nieuwe naam
+  wordt een nieuw bestand naast wat je opende, of in je hoofdmap.
+- De eerste keer laden is groot (±60 MB gecomprimeerd); daarna uit de cache van de browser.
+
 ## Alle tools
 
 Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een test in de web-app
@@ -513,6 +548,8 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `document` | Documenten omzetten | Omzetten |
 | `image-info` | Foto-informatie | Omzetten |
 | `favicon` | Favicon-pakket | Omzetten |
+| `video-edit` | Video monteren | Omzetten |
+| `vector-edit` | Tekenen | Omzetten |
 | `animation` | Animatie (GIF) | Omzetten |
 | `collage` | Collage | Omzetten |
 | `pdf-merge` | PDF's samenvoegen | PDF |
