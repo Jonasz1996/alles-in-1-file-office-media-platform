@@ -17,8 +17,12 @@ export interface NasAccessData {
 
 const LEVELS: readonly NasLevel[] = ["off", "read", "write"];
 
-/** Hoe je verbindt, bv. "sftp://media.example:2222". */
+/** Hoe je verbindt, bv. "sftp://media.example:2222"; bij NFS het mount-commando (geen portmapper). */
 export function connectUrl(protocol: string, host: string, port: number | null): string {
+  if (protocol === "nfs") {
+    const p = port ?? 2049;
+    return `mount -t nfs -o vers=3,proto=tcp,port=${p},mountport=${p},mountproto=tcp,nolock ${host}:/ /mnt/platform`;
+  }
   return port ? `${protocol}://${host}:${port}` : `${protocol}://${host}`;
 }
 

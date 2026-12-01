@@ -27,7 +27,7 @@ plugin** (docs/plugins.md).
 | `nas` NAS-toegang | – | rechten (setting `nas_access`), Beheer → NAS, het gedeelde bestandslaagje `app/nas/vfs.py` | klein | niets |
 | `nas-sftp` SFTP | 2222 | asyncssh (bibliotheek, pure Python) in het API-proces; hostsleutel in DATA_ROOT/nas | ±1 dag | poort 2222 publiceren |
 | `nas-ftp` FTP en FTPS | 2121 + passief 30000-30009 | eigen asyncio-server; FTPS (AUTH TLS) met het certificaat van het platform | ±1 dag | 2121 en 30000-30009 publiceren |
-| `nas-nfs` NFS | 2049 + 20048 (mountd) | **eigen** NFSv3-server in user space (de nfsd van de kernel kan niet in een unprivileged LXC) | ±3-4 dagen | 2049 en 20048 publiceren |
+| `nas-nfs` NFS | 2049 (MOUNT en NFS samen, TCP) | **eigen** NFSv3-server in user space (de nfsd van de kernel kan niet in een unprivileged LXC) | ±3-4 dagen | 2049/tcp publiceren |
 | `nas-smb` SMB (Windows-shares) | 445 | Samba in een eigen container, op een FUSE-weergave van de bestanden | ±3-5 dagen, risico | 445 publiceren, `/dev/fuse` in de LXC |
 
 ### SFTP (eerst)
@@ -44,10 +44,20 @@ als je het aanzet (wachtwoorden onversleuteld). Passieve modus met een vaste, kl
 ### NFS
 
 De NFS-server van de kernel heeft rechten nodig die een unprivileged LXC niet heeft. Daarom een
-eigen NFSv3-server (RPC/XDR, MOUNT en NFS) die op dezelfde bestandslaag werkt. NFS kent geen
-wachtwoorden: toegang gaat per **IP-adres of subnet → platformgebruiker**, met lezen of lezen en
-schrijven. Koppelen zonder portmapper:
-`mount -t nfs -o vers=3,proto=tcp,port=2049,mountport=20048,nolock <vip>:/ /mnt/platform`.
+eigen NFSv3-server (`app/nas/nfs.py`: RPC/XDR, MOUNT en NFS op **dezelfde** TCP-poort) die op
+dezelfde bestandslaag werkt. NFS kent geen wachtwoorden: toegang gaat per **IP-adres of subnet →
+platformgebruiker** (instelling **Clients** van de plugin, één regel per client:
+`192.168.10.0/24 jonas@…`), met het recht uit Beheer → NAS-toegang (lezen, of lezen en schrijven).
+Koppelen zonder portmapper en zonder lockd:
+
+    mount -t nfs -o vers=3,proto=tcp,port=2049,mountport=2049,mountproto=tcp,nolock \
+        <server>:/ /mnt/platform
+
+`<server>:/` is de enige gebruiker van die client; anders `<server>:/<e-mailadres>`. Schrijven komt
+eerst in een tijdelijk bestand en staat in Bestanden na COMMIT (of `sync`), of na 3 s zonder
+schrijven; overschrijven houdt de oude inhoud als versie, verwijderen gaat naar de prullenbak.
+Symlinks en hard links bestaan niet. Windows: de NFS-client van Windows werkt ook, maar SMB is daar
+handiger.
 
 ### SMB
 
@@ -65,8 +75,8 @@ meeste werk en het meeste risico; daarom als laatste.
   plugin aan staat, kost niets: er luistert dan niets.
 - De firewall (thread "Firewall stapsgewijs dichtzetten"): deze poorten alleen vanuit het LAN.
 - Single install: `infra/single/compose.yaml` publiceert 2222 (SFTP; `SFTP_PORT` in `.env` kiest de
-  poort op de host), 2121 (FTP; `FTP_PORT`) en 30000-30009 (passief FTP). De volgende protocollen
-  voegen hun poorten daar toe.
+  poort op de host), 2121 (FTP; `FTP_PORT`), 30000-30009 (passief FTP) en 2049 (NFS; `NFS_PORT`).
+  Bij NFS moet de poort op de host gelijk zijn aan die in de mount-opties.
 - FTP achter Docker-NAT: vul bij de plugin het **Extern adres** in (het IP van de server of de VIP),
   anders geeft PASV een intern adres. EPSV (de meeste moderne clients) heeft dat niet nodig.
 

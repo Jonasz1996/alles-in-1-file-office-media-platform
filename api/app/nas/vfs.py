@@ -264,3 +264,174 @@ def _hash(path: Path) -> tuple[str, int]:
             digest.update(chunk)
             size += len(chunk)
     return digest.hexdigest(), size
+
+
+EMPTY_SHA = hashlib.sha256(b"").hexdigest()
+
+
+class IdVfs(Vfs):
+    """Dezelfde bestanden, maar op id in plaats van pad (NFS werkt met file handles). Elke
+    bewerking controleert of de gebruiker er nog bij mag, en of het niet in de prullenbak ligt."""
+
+    @staticmethod
+    async def _live(session: AsyncSession, user: User, node_id: uuid.UUID, need: str) -> Node:
+        try:
+            found = await files.get_tree_access(session, user, node_id, need)  # type: ignore[arg-type]
+        except HTTPException as e:
+            raise VfsError("not_found" if e.status_code in (404, 422) else "denied") from None
+        node = found.node
+        if node.deleted_at is not None or await files.is_trashed(session, node):
+            raise VfsError("not_found")
+        return node
+
+    async def root(self) -> Entry:
+        async with self._session() as (session, user):
+            assert user.root_id is not None
+            return _entry(await self._live(session, user, user.root_id, "read"), "/")
+
+    async def entry(self, node_id: uuid.UUID) -> Entry:
+        async with self._session() as (session, user):
+            return _entry(await self._live(session, user, node_id, "read"))
+
+    async def lookup(self, dir_id: uuid.UUID, name: str) -> Entry:
+        async with self._session() as (session, user):
+            folder = await self._live(session, user, dir_id, "read")
+            if folder.kind != "dir":
+                raise VfsError("not_dir")
+            if name == ".":
+                return _entry(folder)
+            if name == "..":
+                parent = folder.parent_id or folder.id
+                if folder.id == user.root_id:
+                    parent = folder.id
+                return _entry(await self._live(session, user, parent, "read"))
+            node = await files.sibling(session, folder.id, name)
+            if node is None:
+                raise VfsError("not_found")
+            return _entry(node)
+
+    async def children(self, dir_id: uuid.UUID) -> list[Entry]:
+        async with self._session() as (session, user):
+            folder = await self._live(session, user, dir_id, "read")
+            if folder.kind != "dir":
+                raise VfsError("not_dir")
+            rows = await session.scalars(
+                select(Node)
+                .where(Node.parent_id == folder.id, Node.deleted_at.is_(None))
+                .order_by(Node.name, Node.id)
+            )
+            return [_entry(n) for n in rows if n.kind in ("dir", "file")]
+
+    async def content_of(self, node_id: uuid.UUID) -> tuple[Path, int]:
+        async with self._session() as (session, user):
+            node = await self._live(session, user, node_id, "read")
+            if node.kind == "dir":
+                raise VfsError("is_dir")
+            if not node.blob_id:
+                return Path(os.devnull), 0
+            return self.blobs.path(node.blob_id), int(node.size or 0)
+
+    async def mkdir_in(self, dir_id: uuid.UUID, name: str) -> Entry:
+        self._write()
+        async with self._session() as (session, user):
+            folder = await self._live(session, user, dir_id, "write")
+            if await files.sibling(session, folder.id, name) is not None:
+                raise VfsError("exists")
+            out = await files.new_folder(folder.id, files.NewFolder(name=name), user, session)
+            node = await session.get(Node, out.id)
+            assert node is not None
+            return _entry(node)
+
+    async def create_in(self, dir_id: uuid.UUID, name: str, *, exclusive: bool) -> Entry:
+        """Een leeg bestand (bestaat het al: dat bestand, of exists bij exclusive)."""
+        self._write()
+        async with self._session() as (session, user):
+            folder = await self._live(session, user, dir_id, "write")
+            existing = await files.sibling(session, folder.id, name)
+            if existing is not None:
+                if exclusive or existing.kind == "dir":
+                    raise VfsError("exists" if exclusive else "is_dir")
+                return _entry(existing)
+            files.clean_name(name)
+        tmp = self.new_temp()
+        try:
+            async with self._session() as (session, user):
+                folder = await self._live(session, user, dir_id, "write")
+                node = await files.place_file(
+                    session, self.blobs, user, folder, files.clean_name(name), "fail",
+                    EMPTY_SHA, 0, tmp, actor=user, tz=self.settings.timezone,
+                )  # fmt: skip
+                return _entry(node)
+        finally:
+            await anyio.Path(tmp).unlink(missing_ok=True)
+
+    async def replace(self, node_id: uuid.UUID, tmp: Path) -> Entry:
+        """Nieuwe inhoud voor dit bestand (de oude wordt een versie; een leeg bestand niet)."""
+        self._write()
+        try:
+            sha, size = await anyio.to_thread.run_sync(_hash, tmp)
+            limit = self.settings.max_upload_bytes
+            if limit and size > limit:
+                raise VfsError("no_room", "Bestand is te groot")
+            async with self._session() as (session, user):
+                node = await self._live(session, user, node_id, "write")
+                if node.kind != "file" or node.parent_id is None:
+                    raise VfsError("is_dir")
+                if node.blob_id == sha:
+                    return _entry(node)
+                parent = await session.get(Node, node.parent_id)
+                assert parent is not None
+                owner = await session.get(User, node.owner_id)
+                assert owner is not None
+                placed = await files.place_file(
+                    session, self.blobs, owner, parent, node.name, "replace", sha, size, tmp,
+                    actor=user, only=node.id, exact=True, squash=EMPTY_SHA,
+                    tz=self.settings.timezone,
+                )  # fmt: skip
+                return _entry(placed)
+        finally:
+            await anyio.Path(tmp).unlink(missing_ok=True)
+
+    async def remove_in(self, dir_id: uuid.UUID, name: str, *, folder: bool) -> None:
+        self._write()
+        async with self._session() as (session, user):
+            parent = await self._live(session, user, dir_id, "write")
+            node = await files.sibling(session, parent.id, name)
+            if node is None:
+                raise VfsError("not_found")
+            if folder and node.kind != "dir":
+                raise VfsError("not_dir")
+            if not folder and node.kind == "dir":
+                raise VfsError("is_dir")
+            if folder:
+                child = await session.scalar(
+                    select(Node.id).where(Node.parent_id == node.id, Node.deleted_at.is_(None))
+                )
+                if child is not None:
+                    raise VfsError("not_empty")
+            await files.trash(node.id, user, session)
+
+    async def rename_in(
+        self, from_dir: uuid.UUID, name: str, to_dir: uuid.UUID, new_name: str
+    ) -> None:
+        """Hernoemen of verplaatsen; een bestaand bestand op de plek van bestemming gaat naar de
+        prullenbak (zoals rename(2))."""
+        self._write()
+        async with self._session() as (session, user):
+            source_dir = await self._live(session, user, from_dir, "write")
+            target_dir = await self._live(session, user, to_dir, "write")
+            node = await files.sibling(session, source_dir.id, name)
+            if node is None:
+                raise VfsError("not_found")
+            files.clean_name(new_name)
+            existing = await files.sibling(session, target_dir.id, new_name)
+            if existing is not None and existing.id != node.id:
+                if existing.kind == "dir":
+                    raise VfsError("exists")
+                await files.trash(existing.id, user, session)
+            change = files.Change(
+                name=new_name if new_name != node.name else None,
+                parent_id=target_dir.id if target_dir.id != node.parent_id else None,
+            )
+            if change.name is not None or change.parent_id is not None:
+                await files.change(node.id, change, user, session, self.blobs)

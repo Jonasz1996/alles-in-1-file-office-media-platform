@@ -74,6 +74,10 @@ def _protocols(state: dict, settings: Settings) -> list[ProtocolOut]:
             from app.nas import ftp
 
             item.port = ftp.conf_of(state).port
+        elif proto == "nfs":
+            from app.nas import nfs
+
+            item.port = nfs.port_of(state)
         out.append(item)
     return out
 
