@@ -144,6 +144,58 @@ def _adjust(img, opts: dict):
     return img
 
 
+MARK_POSITIONS = (
+    "top-left",
+    "top-center",
+    "top-right",
+    "center",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+)
+
+
+def _mark(img, mark):
+    """Een tekst op het beeld: wit met een donkere rand, zodat hij op elke achtergrond leesbaar
+    is. size = hoogte van de letters in % van de korte zijde, opacity 5..100 %."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    if not isinstance(mark, dict):
+        raise ValueError("mark")
+    text = str(mark.get("text") or "").strip()
+    position = mark.get("position") or "bottom-right"
+    size = float(mark.get("size") or 5)
+    opacity = float(mark.get("opacity") or 60)
+    if not text or len(text) > 200 or position not in MARK_POSITIONS:
+        raise ValueError("mark")
+    if not (1 <= size <= 50 and 5 <= opacity <= 100):
+        raise ValueError("mark")
+    base = img.convert("RGBA")
+    w, h = base.size
+    px = max(8, round(min(w, h) * size / 100))
+    font = ImageFont.load_default(px)
+    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    stroke = max(1, px // 16)
+    left, top, right, bottom = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
+    tw, th = right - left, bottom - top
+    margin = max(4, round(min(w, h) * 0.03))
+    vert, _, horiz = position.partition("-") if position != "center" else ("center", "", "center")
+    x = {"left": margin, "center": (w - tw) / 2, "right": w - margin - tw}[horiz]
+    y = {"top": margin, "center": (h - th) / 2, "bottom": h - margin - th}[vert]
+    alpha = round(255 * opacity / 100)
+    draw.text(
+        (x - left, y - top),
+        text,
+        font=font,
+        fill=(255, 255, 255, alpha),
+        stroke_width=stroke,
+        stroke_fill=(0, 0, 0, alpha),
+    )
+    out = Image.alpha_composite(base, layer)
+    return out if "A" in img.getbands() or img.mode == "P" else out.convert("RGB")
+
+
 def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> tuple[Path, str]:
     Image = _pillow(max_pixels)
     from PIL import ImageOps
@@ -215,6 +267,10 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
 
     # Bewerken: zwart-wit en helderheid, contrast, scherpte in procenten (100 = zoals het is)
     img = _adjust(img, opts)
+
+    # Tekst erop (watermerk), na alle bewerkingen
+    if opts.get("mark"):
+        img = _mark(img, opts["mark"])
 
     # Metadata: de richting is al toegepast; GPS of alles weg naar keuze
     strip = opts.get("strip") or ""

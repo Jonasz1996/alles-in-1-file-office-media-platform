@@ -98,6 +98,22 @@ def test_exact_formaat(tmp_path):
         }
 
 
+def test_tekst_erop(tmp_path):
+    src = tmp_path / "foto.png"
+    Image.new("RGB", (400, 200), (0, 0, 255)).save(src)
+    mark = {"text": "© Jonas", "position": "bottom-right", "size": 10, "opacity": 100}
+    path, _ = work.convert(src, tmp_path, {"mark": mark})
+    img = Image.open(path)
+    assert img.mode == "RGB" and img.size == (400, 200)
+    corner = img.crop((200, 100, 400, 200)).getcolors(100_000)
+    assert any(c[1] != (0, 0, 255) for c in corner)  # rechtsonder staat iets
+    assert img.crop((0, 0, 200, 100)).getcolors(10) == [(20000, (0, 0, 255))]  # linksboven niet
+    for bad in ({"text": ""}, {"text": "x", "position": "elders"}, {"text": "x", "size": 90}):
+        assert work.run({"source": str(src), "out": str(tmp_path), "opts": {"mark": bad}}) == {
+            "error": "invalid_input"
+        }
+
+
 async def test_route(client, admin):
     from tests.test_files import put, root
 
