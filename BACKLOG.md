@@ -114,8 +114,8 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 26 | UX | **QR-code bij een openbare link.** In het deelvenster een QR-code om de link met een telefoon te scannen; dezelfde eigen QR-maker als bij 2FA. | PR #125 |
 | 27 | feature | **Agenda en contacten importeren en exporteren.** Een `.ics` of `.vcf` inlezen op /agenda (overstappen van Google of Nextcloud) en alles als bestand downloaden. | PR #127 |
 | 28 | feature | **Taken afvinken.** Taken (VTODO) uit de agenda tonen in de web-app, afvinken en toevoegen; DAVx⁵ en Tasks.org zien hetzelfde. | PR #130 |
-| 29 | tests | **e2e voor beheer en agenda.** Browser-tests voor het linkoverzicht (punt 22), afspraken en contacten bewerken (17, 18) en Nieuw → Notitie (21). | PR (geen migratie) |
-| 30 | docs | **Handleiding voor de beheerder.** Accounts maken en blokkeren, de resetcode, opslag en bewaartermijn, back-up, links en het beveiligingslog, in gewone taal. | open |
+| 29 | tests | **e2e voor beheer en agenda.** Browser-tests voor het linkoverzicht (punt 22), afspraken en contacten bewerken (17, 18) en Nieuw → Notitie (21). | PR #132 |
+| 30 | docs | **Handleiding voor de beheerder.** Accounts maken en blokkeren, de resetcode, opslag en bewaartermijn, back-up, links en het beveiligingslog, in gewone taal. | PR (docs/beheer.md) |
 | 31 | security | **Veiligheidskoppen getest.** Eén test die bij elke soort antwoord (pagina, API, bestand, openbare link, WebDAV) de koppen nagaat: CSP, HSTS op https, nosniff, frame-ancestors, referrer-policy. | open |
 | 32 | feature | **Activiteit.** Per map en voor jezelf: wie wat toevoegde, wijzigde, verwijderde of deelde, de nieuwste eerst (zoals Nextcloud Activiteit). Migratie. | open |
 | 33 | feature | **Opmerkingen bij bestanden.** Een gesprekje onder een bestand of map voor wie erbij mag, met een melding voor de anderen. Migratie. | open |
