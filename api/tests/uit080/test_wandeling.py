@@ -83,6 +83,9 @@ NIEUW = {
     "comment": 0,
     # Agenda's delen (0035): de wandeling deelt er geen
     "dav_share": 0,
+    # NAS-sync (0039): de wandeling zet niemand aan
+    "nas_user": 0,
+    "nas_entry": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
