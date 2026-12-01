@@ -11,7 +11,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 - **Groottegrens vooraf** (`app/bodylimit.py`): onder `/api/v1/tools/` weigert de server een te
   grote body meteen met 413 `too_large`, nog vóór het uploaden (PDF 501 MB, omzetten 201 MB,
   OCR 51 MB, vertalen 3 MB, de rest 1 MB).
-- **Zware tools** (PDF, omzetten, favicon, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
+- **Zware tools** (PDF, omzetten, favicon, collage, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
   op de server tegelijk (`pdf_tools.SLOTS`), anders meteen 429 `rate_limited`. Te zien in
   `/metrics` (`platform_tools_running`, `platform_tools_runs_total{kind}`,
   `platform_tools_refused_total`).
@@ -32,6 +32,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 | `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext` |
 | `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`) | zip | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png) | JPG of PNG | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
 | `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
 | `POST /api/v1/tools/translate` | `{text, source, target}` (20.000 tekens) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |

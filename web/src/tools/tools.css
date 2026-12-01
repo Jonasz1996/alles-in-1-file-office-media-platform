@@ -645,3 +645,11 @@ p.tools-diff {
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
 }
+
+.tools-collage {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin-top: 0.75rem;
+  border: 1px solid var(--line);
+}
