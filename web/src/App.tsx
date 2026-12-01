@@ -54,6 +54,7 @@ import {
   useNavSectionOverride,
   useRestoreScroll,
 } from "./router";
+import { startPage } from "./recent/start";
 import { allowed, isPublicPath, publicRoutes, type Resolved, resolve } from "./routes";
 import { AppBarSearch } from "./search/AppBarSearch";
 import { NoAccess } from "./shellPages";
@@ -301,6 +302,8 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   const login = useCallback((u: User) => {
     if (applyAccountLocale(u.locale)) return; // de pagina herlaadt in de taal van het account
     setUser(u);
+    // De eerste pagina na het inloggen (BACKLOG punt 46): Vandaag, als je dat koos
+    if (u.role !== "guest" && startPage() && window.location.pathname === "/") navigate(startPage() ?? "/", { replace: true });
   }, []);
 
   const check = useCallback(() => {
@@ -595,6 +598,7 @@ function TopBar({
       <strong className="brand">{t("shell.brand")}</strong>
       {!setupRequired && (
         <nav aria-label={t("shell.nav.label")}>
+          {!guest && link("/vandaag", t("shell.nav.today"), "today")}
           {!guest && link("/", t("shell.nav.files"), "files")}
           {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}

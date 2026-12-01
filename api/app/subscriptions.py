@@ -41,6 +41,8 @@ TIMEOUT_S = 20.0
 MAX_BYTES = 10_000_000
 MAX_ITEMS = 5000
 MAX_REDIRECTS = 3
+# Zoveel abonnementen per gebruiker (BACKLOG punt 40): elk wordt elk uur opgehaald
+PER_USER = 20
 
 
 class SubscribeError(Exception):
@@ -163,7 +165,17 @@ async def due(session: AsyncSession, now: datetime | None = None) -> list[DavCol
 
 
 async def refresh_due(settings: Settings) -> int:
-    """Eén ronde: elk abonnement dat aan de beurt is. Geeft hoeveel er ververst zijn."""
+    """Eén ronde: elk abonnement dat aan de beurt is. Geeft hoeveel er ververst zijn. In het
+    cluster op één node tegelijk (app.singleton, BACKLOG punt 45)."""
+    from app import singleton
+
+    async with singleton.once(settings, "agenda-abonnementen") as mine:
+        if not mine:
+            return 0
+        return await _refresh_due(settings)
+
+
+async def _refresh_due(settings: Settings) -> int:
     from app.models import User
 
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)

@@ -46,7 +46,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import ical, notify, subscriptions
@@ -804,7 +804,16 @@ async def subscribe(
     body: SubscribeIn, user: CurrentUser, session: Session, settings: Config
 ) -> CollectionOut:
     """Een iCal-adres als agenda die alleen leest; meteen opgehaald (een fout: 422
-    agenda_subscribe_failed, en dan wordt er niets bewaard). Daarna elk uur."""
+    agenda_subscribe_failed, en dan wordt er niets bewaard). Daarna elk uur. Hooguit
+    subscriptions.PER_USER per gebruiker (BACKLOG punt 40): 422 too_many."""
+    count = await session.scalar(
+        select(func.count())
+        .select_from(DavCollection)
+        .where(DavCollection.owner_id == user.id, DavCollection.source_url.is_not(None))
+    )
+    if (count or 0) >= subscriptions.PER_USER:
+        limit = subscriptions.PER_USER
+        raise fail(422, "too_many", f"Hooguit {limit} abonnementen", max=limit, field="url")
     try:
         url = subscriptions.clean_url(body.url)
         # Eerst kijken of er een agenda staat, voor er iets bewaard wordt

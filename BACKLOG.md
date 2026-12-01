@@ -91,7 +91,7 @@ op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
 | 13 | feature | **Recent.** Pagina met je laatst gewijzigde en geüploade bestanden over alle mappen heen, nieuwste bovenaan (zoals "Recent" in Nextcloud). Favorieten zijn niet nodig: tags per gebruiker met een filter in Zoeken bestaan al. | PR #100 |
-| 14 | feature | **Agenda's delen.** Een agenda delen met een groep of gebruiker (lezen of bewerken), net als mappen; DAVx⁵ toont dan ook de gedeelde agenda. | PR (Agenda) |
+| 14 | feature | **Agenda's delen.** Een agenda delen met een groep of gebruiker (lezen of bewerken), net als mappen; DAVx⁵ toont dan ook de gedeelde agenda. | PR #140 |
 | 15 | feature | **Meldingen bij taken.** Melding als een import, upscaling of ondertitel-taak die jij startte klaar is of mislukt (punt 7 deed delen, verzoeken, opslag en aanmeldingen). | PR #101 |
 | 16 | integratie | **Beheerdersmelding bij weinig schijfruimte.** Beheerders krijgen een melding als de datamap meer dan 80 % vol is (dezelfde grens als de waarschuwing op /beheer) (één keer per dag), zodat het ook in het cluster opvalt voor uploads mislukken. | PR #102 |
 | 17 | feature | **Afspraken maken in de web-app.** /agenda toont nu alleen; afspraak toevoegen, wijzigen en verwijderen (schrijft gewone iCalendar naar dezelfde agenda, dus DAVx⁵ ziet het meteen). | PR #103 |
@@ -117,26 +117,43 @@ bestanden; de QR-code van 2FA kan hergebruikt worden. Punt 14 (agenda's delen) s
 | 29 | tests | **e2e voor beheer en agenda.** Browser-tests voor het linkoverzicht (punt 22), afspraken en contacten bewerken (17, 18) en Nieuw → Notitie (21). | PR #132 |
 | 30 | docs | **Handleiding voor de beheerder.** Accounts maken en blokkeren, de resetcode, opslag en bewaartermijn, back-up, links en het beveiligingslog, in gewone taal. | PR #133 |
 | 31 | security | **Veiligheidskoppen getest.** Eén test die bij elke soort antwoord (pagina, API, bestand, openbare link, WebDAV) de koppen nagaat: CSP, HSTS op https, nosniff, frame-ancestors, referrer-policy. | PR (test_veiligheidskoppen) |
-| 32 | feature | **Activiteit.** Per map en voor jezelf: wie wat toevoegde, wijzigde, verwijderde of deelde, de nieuwste eerst (zoals Nextcloud Activiteit). Migratie. | PR (Samenwerken) |
-| 33 | feature | **Opmerkingen bij bestanden.** Een gesprekje onder een bestand of map voor wie erbij mag, met een melding voor de anderen. Migratie. | PR (Samenwerken) |
-| 34 | integratie | **Agenda-abonnementen.** Een iCal-adres (feestdagen, school, sportclub) toevoegen als agenda die alleen leest en elk uur ververst. | PR (Agenda) |
+| 32 | feature | **Activiteit.** Per map en voor jezelf: wie wat toevoegde, wijzigde, verwijderde of deelde, de nieuwste eerst (zoals Nextcloud Activiteit). Migratie. | PR #139 |
+| 33 | feature | **Opmerkingen bij bestanden.** Een gesprekje onder een bestand of map voor wie erbij mag, met een melding voor de anderen. Migratie. | PR #139 |
+| 34 | integratie | **Agenda-abonnementen.** Een iCal-adres (feestdagen, school, sportclub) toevoegen als agenda die alleen leest en elk uur ververst. | PR #140 |
 
 ## Werklijst 4 (30-11 nacht, na punt 25-34 en 14)
 
 | # | Soort | Punt | Status |
 |---|-------|------|--------|
-| 35 | feature | **Adresboeken delen.** Zoals agenda's (punt 14): een adresboek delen met iemand of een groep, lezen of bewerken; in CardDAV als `gedeeld-<id>`. | PR (Agenda) |
-| 36 | UX | **Een gedeelde agenda verlaten.** Wie een agenda kreeg, kan hem onder Verbinden zelf weghalen (nu kan alleen de eigenaar stoppen). | PR (Agenda) |
-| 37 | feature | **Herinneringen bij afspraken.** Een melding in het belletje een kwartier (of de VALARM-tijd) voor een afspraak begint, ook voor gedeelde agenda's. | PR (Agenda) |
-| 38 | UX | **Opmerkingen zichtbaar in de lijst.** Een klein tekstballon-icoon met het aantal bij mappen en bestanden met opmerkingen; klikken opent het gesprek. | open |
-| 39 | UX | **Activiteit filteren.** Alleen wat anderen deden, of alleen één soort (toegevoegd, verwijderd, gedeeld); onthouden per gebruiker. | open |
-| 40 | security | **Limieten op opmerkingen en abonnementen.** Hooguit 30 opmerkingen per minuut per gebruiker en 20 abonnementen per gebruiker; de beheerder ziet abonnementen met fouten. | open |
-| 41 | perf | **Activiteit zonder verrassingen.** Een test dat GET /activity en het schrijven bij een bulkactie (1000 bestanden) een vast aantal queries doen, en de index op (owner_id, at) echt gebruikt wordt (PostgreSQL EXPLAIN). | open |
-| 42 | tests | **Abonnementen end-to-end.** Een nep-iCal-server in de e2e-harnas (beheerder, eigen netwerk) en de knoppen Abonneren, Nu verversen en Opzeggen in de browser. | open |
-| 43 | docs | **Beheerdershandleiding bijwerken.** Activiteit (90 dagen), opmerkingen, abonnementen (de regel voor het eigen netwerk) en gedeelde agenda's in docs/beheer.md. | open |
-| 44 | feature | **Versies van tekst vergelijken.** In Versies… van een tekst- of markdownbestand: de verschillen met de huidige versie naast elkaar. | open |
-| 45 | integratie | **ClusterForge: achtergrondwerk op één node.** Het verversen van abonnementen (en andere lussen zonder job-rij) alleen op de node die de leider is, zodat drie nodes niet drie keer ophalen. | open |
-| 46 | UX | **Startpagina Vandaag.** Afspraken en taken van vandaag, de laatste bestanden en nieuwe opmerkingen op één pagina, als je wilt de eerste pagina na het inloggen. | open |
+| 35 | feature | **Adresboeken delen.** Zoals agenda's (punt 14): een adresboek delen met iemand of een groep, lezen of bewerken; in CardDAV als `gedeeld-<id>`. | PR #140 |
+| 36 | UX | **Een gedeelde agenda verlaten.** Wie een agenda kreeg, kan hem onder Verbinden zelf weghalen (nu kan alleen de eigenaar stoppen). | PR #140 |
+| 37 | feature | **Herinneringen bij afspraken.** Een melding in het belletje een kwartier (of de VALARM-tijd) voor een afspraak begint, ook voor gedeelde agenda's. | PR #140 |
+| 38 | UX | **Opmerkingen zichtbaar in de lijst.** Een klein tekstballon-icoon met het aantal bij mappen en bestanden met opmerkingen; klikken opent het gesprek. | PR #187 |
+| 39 | UX | **Activiteit filteren.** Alleen wat anderen deden, of alleen één soort (toegevoegd, verwijderd, gedeeld); onthouden per gebruiker. | PR #187 |
+| 40 | security | **Limieten op opmerkingen en abonnementen.** Hooguit 30 opmerkingen per minuut per gebruiker en 20 abonnementen per gebruiker; de beheerder ziet abonnementen met fouten. | PR #187 |
+| 41 | perf | **Activiteit zonder verrassingen.** Een test dat GET /activity en het schrijven bij een bulkactie (1000 bestanden) een vast aantal queries doen, en de index op (owner_id, at) echt gebruikt wordt (PostgreSQL EXPLAIN). | PR #187 |
+| 42 | tests | **Abonnementen end-to-end.** Een nep-iCal-server in de e2e-harnas (beheerder, eigen netwerk) en de knoppen Abonneren, Nu verversen en Opzeggen in de browser. | PR #187 |
+| 43 | docs | **Beheerdershandleiding bijwerken.** Activiteit (90 dagen), opmerkingen, abonnementen (de regel voor het eigen netwerk) en gedeelde agenda's in docs/beheer.md. | PR #187 |
+| 44 | feature | **Versies van tekst vergelijken.** In Versies… van een tekst- of markdownbestand: de verschillen met de huidige versie naast elkaar. | PR #187 |
+| 45 | integratie | **ClusterForge: achtergrondwerk op één node.** Het verversen van abonnementen (en andere lussen zonder job-rij) alleen op de node die de leider is, zodat drie nodes niet drie keer ophalen. | PR #187 |
+| 46 | UX | **Startpagina Vandaag.** Afspraken en taken van vandaag, de laatste bestanden en nieuwe opmerkingen op één pagina, als je wilt de eerste pagina na het inloggen. | PR #187 |
+
+## Werklijst 5 (1-12 nacht, na punt 35-46)
+
+| # | Soort | Punt | Status |
+|---|-------|------|--------|
+| 47 | bug, feature | **Herhalende afspraken in de maand.** Een afspraak met RRULE (dagelijks, wekelijks met BYDAY, maandelijks, jaarlijks; INTERVAL, COUNT, UNTIL, EXDATE) staat nu alleen op de eerste dag. Eigen uitvouwer, ook voor Vandaag en de herinneringen. | open |
+| 48 | UX | **Taken afvinken op Vandaag.** Een vinkje per taak, zoals op de tab Taken, zonder naar de agenda te gaan. | open |
+| 49 | feature | **@vermelden in opmerkingen.** `@naam` (wie de map of het bestand ziet) geeft die persoon een melding, ook als hij geen eigenaar of meekijker is; in de tekst als naam getoond. | open |
+| 50 | perf | **Abonnementen zuinig ophalen.** ETag en Last-Modified bewaren en meesturen (If-None-Match, If-Modified-Since): een 304 kost geen download en geen parse. | open |
+| 51 | feature | **Verjaardagen als agenda.** Een agenda "Verjaardagen" uit de BDAY van je contacten (zoals Nextcloud), alleen lezen, ook in CalDAV. | open |
+| 52 | tests | **De iCal-parser onder druk.** Een eigen generator voor rare invoer (lange regels, gevouwen UTF-8, ontbrekende END, dubbele UID, tijdzones) tegen split_calendar, parse_calendar en de herinneringen: nooit een uitzondering, altijd een begrensd resultaat. | open |
+| 53 | docs | **API-overzicht voor scripts.** `docs/api.md`: inloggen met een app-wachtwoord of token, en voorbeelden met curl voor bestanden, delen, agenda, activiteit en opmerkingen; verwijst naar /api/docs. | open |
+| 54 | integratie | **SSO: groepen uit Authentik.** Bij inloggen via Authentik de groepen (claim `groups`) overnemen als platformgroepen, zodat delen met een groep ook voor SSO-gebruikers klopt. Pas na #46 en in overleg met de Tools-thread. | open |
+| 55 | integratie | **ClusterForge: wie doet het achtergrondwerk.** Op /beheer (en in /health/details van de Tools-thread) per achtergrondronde welke node hem laatst draaide en wanneer, zodat je ziet dat het slot van punt 45 werkt. | open |
+| 56 | perf | **Activiteit opruimen in stukken.** De purge van 90 dagen in stukken van 5000 rijen, zodat PostgreSQL geen lange lock houdt op een grote tabel. | open |
+| 57 | UX | **Sneltoetsen voor samenwerken.** In Bestanden: `C` opent de opmerkingen van het gekozen item, `A` de activiteit van de map; in het toetsenbordoverzicht. | open |
+| 58 | feature | **Zoeken in de agenda.** Een zoekveld op /agenda dat afspraken en taken op titel en plaats vindt, over alle maanden heen (ook gedeelde agenda's en abonnementen). | open |
 
 ### Klaar
 

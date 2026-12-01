@@ -126,6 +126,8 @@ FASE11 = (
     "/api/v1/recent",
     # Alle openbare links voor de beheerder (BACKLOG punt 22)
     "/api/v1/admin/links",
+    # Agenda-abonnementen voor de beheerder (BACKLOG punt 40)
+    "/api/v1/admin/agenda",
     # Favorieten (0031)
     "/api/v1/favorites",
     "/api/v1/activity",
@@ -177,15 +179,24 @@ ERBIJ_082 = (
 OPENAPI = "GET /api/openapi.json"
 
 
+# Velden die er na 0.8.0 bij kwamen in elk antwoord van hun soort, zonder dat iets van 0.8.0
+# verandert: password_change_required (account resetten, 0018; hier altijd false) in elke
+# gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node
+NIEUWE_VELDEN = ("password_change_required", "comments")
+
+
 def zonder_reset(waarde):
-    """Account resetten (0018) zet in elke gebruiker het veld password_change_required (hier altijd
-    false): zonder dat veld moet een antwoord gelijk zijn aan dat van 0.8.0."""
+    """Zonder NIEUWE_VELDEN moet een antwoord gelijk zijn aan dat van 0.8.0."""
     if isinstance(waarde, dict):
-        return {k: zonder_reset(v) for k, v in waarde.items() if k != "password_change_required"}
+        return {k: zonder_reset(v) for k, v in waarde.items() if k not in NIEUWE_VELDEN}
     if isinstance(waarde, list):
         return [zonder_reset(v) for v in waarde]
     # Een lijst bewaart elke vorm als tekst (wandel.vorm, json.dumps met sort_keys)
-    if isinstance(waarde, str) and waarde.startswith("{") and "password_change_required" in waarde:
+    if (
+        isinstance(waarde, str)
+        and waarde.startswith("{")
+        and any(f'"{k}"' in waarde for k in NIEUWE_VELDEN)
+    ):
         return json.dumps(zonder_reset(json.loads(waarde)), sort_keys=True)
     return waarde
 

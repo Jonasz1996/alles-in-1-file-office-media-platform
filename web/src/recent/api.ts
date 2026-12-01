@@ -56,9 +56,52 @@ export interface ActivityPage {
   more: boolean;
 }
 
-export function activity(folder: string | null, before: string | null = null): Promise<ActivityPage> {
+/** De filters van Activiteit (BACKLOG punt 39): wie, en welke soort (een groep acties). */
+export type ActivityWho = "all" | "others" | "me";
+export type ActivityKind = "all" | "added" | "changed" | "deleted" | "shared";
+export const ACTIVITY_KINDS: Record<Exclude<ActivityKind, "all">, string[]> = {
+  added: ["created", "restored"],
+  changed: ["updated", "renamed", "moved"],
+  deleted: ["deleted"],
+  shared: ["shared", "linked"],
+};
+export interface ActivityFilter {
+  who: ActivityWho;
+  kind: ActivityKind;
+}
+export const NO_FILTER: ActivityFilter = { who: "all", kind: "all" };
+
+export function activity(
+  folder: string | null,
+  before: string | null = null,
+  filter: ActivityFilter = NO_FILTER,
+): Promise<ActivityPage> {
   const q = new URLSearchParams({ limit: String(PAGE) });
   if (folder) q.set("folder", folder);
   if (before) q.set("before", before);
+  if (filter.who !== "all") q.set("who", filter.who);
+  if (filter.kind !== "all") for (const a of ACTIVITY_KINDS[filter.kind]) q.append("action", a);
   return api.request<ActivityPage>("GET", `/api/v1/activity?${q}`);
+}
+
+const FILTER_KEY = "activiteit-filter";
+
+/** De laatst gekozen filters, in deze browser (of geen, als er niets of iets vreemds staat). */
+export function savedFilter(): ActivityFilter {
+  try {
+    const v = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "null") as Partial<ActivityFilter> | null;
+    const who = (["all", "others", "me"] as const).find((w) => w === v?.who) ?? "all";
+    const kind = (["all", "added", "changed", "deleted", "shared"] as const).find((k) => k === v?.kind) ?? "all";
+    return { who, kind };
+  } catch {
+    return NO_FILTER;
+  }
+}
+
+export function saveFilter(f: ActivityFilter): void {
+  try {
+    localStorage.setItem(FILTER_KEY, JSON.stringify(f));
+  } catch {
+    // privévenster of geen opslag: dan alleen voor nu
+  }
 }

@@ -109,8 +109,18 @@ async def recipients(session: AsyncSession, c: DavCollection) -> list[uuid.UUID]
 
 
 async def run_once(settings: Settings, now: datetime | None = None) -> int:
-    """Eén ronde: stuurt de herinneringen die nu aan de beurt zijn. Geeft hoeveel."""
-    now = now or datetime.now(UTC)
+    """Eén ronde: stuurt de herinneringen die nu aan de beurt zijn. Geeft hoeveel. In het cluster
+    op één node tegelijk (app.singleton, BACKLOG punt 45); reminded_for houdt het daarnaast
+    bij één melding per afspraak."""
+    from app import singleton
+
+    async with singleton.once(settings, "agenda-herinneringen") as mine:
+        if not mine:
+            return 0
+        return await _run_once(settings, now or datetime.now(UTC))
+
+
+async def _run_once(settings: Settings, now: datetime) -> int:
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     sent = 0
     async with maker() as session:

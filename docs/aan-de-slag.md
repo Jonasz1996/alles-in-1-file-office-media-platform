@@ -78,10 +78,17 @@ een agenda van buiten, zoals de feestdagen of de schoolkalender.
 - Geef een map of bestand een ster met **Aan favorieten toevoegen** in zijn menu; je vindt ze
   terug onder **Favorieten**, naast Recent.
 - **Nieuw** maakt een map, document, werkblad, presentatie, tekstbestand of notitie.
+- **Vandaag** (bovenaan in het menu) zet je afspraken en taken van vandaag, je laatste bestanden
+  en nieuwe opmerkingen op één pagina. Met het vinkje onderaan is dat je eerste pagina na het
+  inloggen (in die browser).
 - **Activiteit** (ook naast Recent, en bovenaan elke map) toont wie wat toevoegde, wijzigde,
-  verplaatste, weggooide of deelde, ook in mappen die je met anderen deelt.
+  verplaatste, weggooide of deelde, ook in mappen die je met anderen deelt. Filter op wie (alleen
+  anderen, alleen jij) en wat (toegevoegd, gewijzigd, verwijderd, gedeeld).
 - **Opmerkingen** in het menu van een map of bestand: een gesprekje voor iedereen die het ziet.
-  De anderen krijgen een melding.
+  De anderen krijgen een melding. Een ballonnetje met het aantal staat naast de naam; een klik
+  erop opent het gesprek.
+- **Versies…** van een tekstbestand: **Vergelijken** zet een eerdere versie naast de huidige,
+  met wat weg ging en wat erbij kwam.
 - Weggegooid? Het staat nog in de **Prullenbak** en je kunt het daar terugzetten, tot de
   bewaartermijn voorbij is (die stelt de beheerder in) of tot je de prullenbak leegmaakt.
 - Het belletje rechtsboven meldt als iemand iets met je deelt, een opmerking schrijft, of als

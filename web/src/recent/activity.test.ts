@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadAreas, resetI18nForTests } from "../i18n";
 import { actionText, whoText } from "./ActivityPage";
 import { type ActivityItem, byDay } from "./api";
@@ -47,5 +47,26 @@ describe("activiteit", () => {
       [0, 2],
       [1, 1],
     ]);
+  });
+});
+
+describe("activiteit: filters (punt 39)", () => {
+  it("onthoudt de keuze en negeert iets vreemds", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+    const { savedFilter, saveFilter, NO_FILTER, ACTIVITY_KINDS } = await import("./api");
+    expect(savedFilter()).toEqual(NO_FILTER);
+    saveFilter({ who: "others", kind: "shared" });
+    expect(savedFilter()).toEqual({ who: "others", kind: "shared" });
+    localStorage.setItem("activiteit-filter", '{"who":"x","kind":"deleted"}');
+    expect(savedFilter()).toEqual({ who: "all", kind: "deleted" });
+    localStorage.setItem("activiteit-filter", "{kapot");
+    expect(savedFilter()).toEqual(NO_FILTER);
+    expect(Object.values(ACTIVITY_KINDS).flat().sort()).toEqual(
+      ["created", "deleted", "linked", "moved", "renamed", "restored", "shared", "updated"],
+    );
   });
 });

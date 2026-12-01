@@ -185,3 +185,47 @@ async def test_eigen_netwerk_niet_voor_een_gewone_gebruiker():
     with pytest.raises(subscriptions.SubscribeError, match="beheerder"):
         await subscriptions._check_host("http://192.168.10.5/a.ics", allow_lan=False)
     await subscriptions._check_host("http://192.168.10.5/a.ics", allow_lan=True)
+
+
+async def test_limieten_en_de_beheerder(client, admin, bron, monkeypatch):
+    """BACKLOG punt 40: hooguit PER_USER abonnementen, en de beheerder ziet ze, fouten eerst."""
+    headers, _ = admin
+    eva = await new_user(client, headers, "eva@example.nl")
+    monkeypatch.setattr(subscriptions, "PER_USER", 2)
+    for name in ("School", "Sport"):
+        r = await client.post(
+            "/api/v1/agenda/subscriptions", json={"url": URL, "name": name}, headers=eva
+        )
+        assert r.status_code == 201, r.text
+    r = await client.post("/api/v1/agenda/subscriptions", json={"url": URL}, headers=eva)
+    assert r.status_code == 422 and code_of(r) == "too_many"
+    assert r.json()["detail"]["params"]["max"] == 2
+
+    # Sport faalt bij het verversen
+    sport = next(
+        c
+        for c in (await client.get("/api/v1/agenda", headers=eva)).json()["calendars"]
+        if c["name"] == "Sport"
+    )
+    bron["tekst"] = subscriptions.SubscribeError("Het adres gaf 404")
+    r = await client.post(f"/api/v1/agenda/collections/{sport['id']}/refresh", headers=eva)
+    assert r.status_code == 422
+
+    url = "/api/v1/admin/agenda/subscriptions"
+    assert (await client.get(url, headers=eva)).status_code == 403
+    page = (await client.get(url, headers=headers)).json()
+    assert page["failing"] == 1
+    assert [(s["name"], s["refresh_error"]) for s in page["subscriptions"]] == [
+        ("Sport", "Het adres gaf 404"),
+        ("School", None),
+    ]
+    assert page["subscriptions"][1]["items"] == 2
+    assert page["subscriptions"][0]["owner_email"] == "eva@example.nl"
+    # Weghalen door de beheerder; een gewone agenda kan zo niet weg
+    assert (await client.delete(f"{url}/{sport['id']}", headers=headers)).status_code == 204
+    persoonlijk = (await client.get("/api/v1/agenda", headers=eva)).json()["calendars"][0]
+    assert (await client.delete(f"{url}/{persoonlijk['id']}", headers=headers)).status_code == 404
+    names = [
+        c["name"] for c in (await client.get("/api/v1/agenda", headers=eva)).json()["calendars"]
+    ]
+    assert names == ["Persoonlijk", "School"]

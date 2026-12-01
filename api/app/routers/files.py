@@ -44,7 +44,18 @@ from app.db import Session
 from app.dbgate import BoostLock
 from app.media import hooks as media_hooks
 from app.mime import read_head, sniff
-from app.models import Blob, GroupMember, Node, NodeTag, Share, Tag, Upload, User, Version
+from app.models import (
+    Blob,
+    Comment,
+    GroupMember,
+    Node,
+    NodeTag,
+    Share,
+    Tag,
+    Upload,
+    User,
+    Version,
+)
 from app.routers.auth import used_bytes
 from app.search import hooks as search_hooks
 from app.security import CurrentUser, active_user, download_token, read_download_token
@@ -144,6 +155,8 @@ class NodeOut(BaseModel):
     owner: OwnerRef | None = None
     # Er staat een deling of link op; alleen de eigenaar ziet dat (voor de rest altijd false)
     shared: bool = False
+    # Hoeveel opmerkingen erbij staan (BACKLOG punt 38); 0 als er geen zijn
+    comments: int = 0
 
     model_config = {"from_attributes": True}
 
@@ -555,6 +568,22 @@ async def shared_ids(
     return set(rows.all())
 
 
+async def comment_counts(
+    session: AsyncSession, node_ids: Iterable[uuid.UUID] | Select
+) -> dict[uuid.UUID, int]:
+    """Hoeveel opmerkingen er bij elk van deze nodes staan (alleen > 0), in één query."""
+    if not isinstance(node_ids, Select):
+        node_ids = list(node_ids)
+        if not node_ids:
+            return {}
+    rows = await session.execute(
+        select(Comment.node_id, func.count())
+        .where(Comment.node_id.in_(node_ids))
+        .group_by(Comment.node_id)
+    )
+    return {node_id: n for node_id, n in rows.all()}
+
+
 async def describe(
     session: AsyncSession,
     user: User,
@@ -578,6 +607,7 @@ async def describe(
     owners = await owner_refs(session, user, {n.owner_id for n in nodes})
     mine = any(n.owner_id == user.id for n in nodes)
     shared = await shared_ids(session, ids) if mine else set()
+    comments = await comment_counts(session, ids)
     result = []
     construct = NodeOut.model_construct
     for node in nodes:
@@ -602,6 +632,7 @@ async def describe(
                 permission=permission if isinstance(permission, str) else permission[node.id],
                 owner=owners.get(owner_id) or OwnerRef(id=owner_id, display_name=""),
                 shared=owner_id == user.id and node.id in shared,
+                comments=comments.get(node.id, 0),
             )
         )
     return result

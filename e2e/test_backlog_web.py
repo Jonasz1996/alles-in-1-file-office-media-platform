@@ -146,9 +146,31 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
 
+    # Het aantal in de lijst (punt 38): na een opmerking staat er een ballonnetje bij de rij
+    expect(row.get_by_role("button", name=re.compile(r"opmerking"))).to_have_count(0)
+    page.reload()
+    row.click(button="right")
+    page.get_by_role("menuitem", name="Opmerkingen", exact=True).click()
+    dialog.get_by_role("textbox", name="Nieuwe opmerking", exact=True).fill("Paspoort mee")
+    dialog.get_by_role("button", name="Plaatsen", exact=True).click()
+    expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.reload()
+    mark = row.get_by_role("button", name="1 opmerking(en): openen", exact=True)
+    mark.click()
+    expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
+    page.keyboard.press("Escape")
+
     page.get_by_role("link", name="Activiteit", exact=True).click()
     expect(page).to_have_url(re.compile(r"/activiteit$"))
     regel = page.get_by_role("listitem").filter(has_text="Reis")
+    expect(regel).to_contain_text("Jij · toegevoegd")
+    # Filteren (punt 39): alleen anderen geeft hier niets; de keuze blijft na herladen
+    page.get_by_label("Wie", exact=True).select_option("others")
+    expect(page.get_by_text("Nog geen activiteit.")).to_be_visible()
+    page.reload()
+    expect(page.get_by_label("Wie", exact=True)).to_have_value("others")
+    page.get_by_label("Wie", exact=True).select_option("all")
     expect(regel).to_contain_text("Jij · toegevoegd")
     regel.get_by_role("link", name="Reis", exact=True).click()
     expect(page).to_have_url(re.compile(r"/map/[0-9a-f-]+$"))
@@ -195,3 +217,166 @@ def test_agenda_delen(browsers, user_factory) -> None:
     other.get_by_role("button", name="Verlaten", exact=True).click()
     toast(other, "Persoonlijk staat niet meer bij jou")
     expect(other.get_by_text("Met jou gedeeld")).to_be_hidden()
+
+
+class _Feed:
+    """Een nep-iCal-server in het eigen netwerk (BACKLOG punt 42): de tekst staat in `tekst`."""
+
+    def __init__(self) -> None:
+        import http.server
+        import ipaddress
+        import socket
+        import threading
+
+        # Het adres van deze machine in het eigen netwerk (geen pakket gaat weg: UDP zonder
+        # sturen). Een runner zonder netwerkkaart heeft er geen: dan overslaan
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("10.255.255.255", 1))
+            self.host = probe.getsockname()[0]
+        except OSError:
+            pytest.skip("geen netwerkkaart voor een adres in het eigen netwerk")
+        finally:
+            probe.close()
+        ip = ipaddress.ip_address(self.host)
+        if ip.is_loopback or ip.is_global:
+            pytest.skip(f"geen adres in het eigen netwerk ({self.host})")
+        feed = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                body = feed.tekst.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/calendar; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_args) -> None:
+                pass
+
+        self.tekst = ""
+        self.httpd = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Handler)
+        self.url = f"http://{self.host}:{self.httpd.server_port}/feestdagen.ics"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def zet(self, *events: tuple[str, str, str]) -> None:
+        body = "".join(
+            f"BEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART;VALUE=DATE:{day}\r\nSUMMARY:{title}\r\n"
+            "END:VEVENT\r\n"
+            for uid, day, title in events
+        )
+        self.tekst = (
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e2e//NL\r\nX-WR-CALNAME:Feestdagen\r\n"
+            f"{body}END:VCALENDAR\r\n"
+        )
+
+
+def test_abonneren_verversen_opzeggen(browsers, admin: Account, user_factory) -> None:
+    """Agenda-abonnementen (punt 34, e2e punt 42): de beheerder abonneert op een adres in het
+    eigen netwerk, ververst en zegt op; een gewone gebruiker mag dat adres niet, en de beheerder
+    ziet het abonnement onder Beveiliging (punt 40)."""
+    feed = _Feed()
+    try:
+        feed.zet(("kerst", "20261225", "Kerstmis"), ("nj", "20270101", "Nieuwjaar"))
+        page = browsers.context_as(admin).new_page()
+        page.goto("/agenda")
+        page.get_by_role("tab", name="Verbinden", exact=True).click()
+        page.get_by_label("Adres van de agenda").fill(feed.url)
+        page.get_by_role("button", name="Abonneren", exact=True).click()
+        toast(page, "Geabonneerd op Feestdagen (2 items)")
+        rij = (
+            page.get_by_role("listitem")
+            .filter(has_text="Feestdagen")
+            .filter(has=page.get_by_role("button", name="Opzeggen", exact=True))
+        )
+        expect(rij).to_contain_text("2")
+
+        feed.zet(("kerst", "20261225", "Kerstmis"), ("nj", "20270101", "Nieuwjaar"),
+                 ("pasen", "20270328", "Pasen"))  # fmt: skip
+        rij.get_by_role("button", name="Nu verversen", exact=True).click()
+        toast(page, "Ververst")
+        expect(rij).to_contain_text("3")
+
+        # De beheerder ziet het onder Beveiliging
+        beheer = browsers.context_as(admin).new_page()
+        beheer.goto("/beheer/beveiliging")
+        blok = beheer.get_by_role("region", name="Agenda-abonnementen")
+        expect(blok.get_by_role("cell", name=re.compile(r"^Feestdagen"))).to_be_visible()
+
+        # Een gewone gebruiker: geen adres in het eigen netwerk
+        gewoon = browsers.context_as(user_factory(name="Gewone Gert")).new_page()
+        gewoon.goto("/agenda")
+        gewoon.get_by_role("tab", name="Verbinden", exact=True).click()
+        gewoon.get_by_label("Adres van de agenda").fill(feed.url)
+        gewoon.get_by_role("button", name="Abonneren", exact=True).click()
+        expect(gewoon.get_by_role("alert")).to_be_visible()
+
+        rij.get_by_role("button", name="Opzeggen", exact=True).click()
+        toast(page, "Abonnement op Feestdagen opgezegd")
+        expect(rij).to_have_count(0)
+    finally:
+        feed.httpd.shutdown()
+
+
+def test_versies_vergelijken(browsers, server: Server, user_factory) -> None:
+    """Versies van een tekstbestand vergelijken (punt 44): Vergelijken naast een eerdere versie
+    toont wat weg ging en wat erbij kwam, naast elkaar."""
+    ida = user_factory(name="Ida Tekst")
+
+    def upload(data: bytes) -> str:
+        r = server.call(
+            ida, "PUT", f"/api/v1/files/{ida.root_id}/upload",
+            params={"name": "plan.txt", "conflict": "replace"}, content=data, expect=(200, 201),
+        )  # fmt: skip
+        return r.json()["id"]
+
+    upload(b"boodschappen\nmelk\nbrood\nkaas\n")
+    upload(b"boodschappen\nmelk\nkrentenbrood\nkaas\neieren\n")
+    page = browsers.context_as(ida).new_page()
+    page.goto("/")
+    row = page.get_by_role("row").filter(has_text="plan.txt")
+    row.click(button="right")
+    page.get_by_role("menuitem", name=re.compile(r"^Versies")).click()
+    versies = page.get_by_role("dialog", name="Versies van plan.txt", exact=True)
+    versies.get_by_role("button", name=re.compile(r"^Versie van .* vergelijken met nu$")).click()
+    diff = page.get_by_role("dialog", name="plan.txt: versie en nu", exact=True)
+    expect(diff.get_by_role("status")).to_have_text("2 regel(s) erbij, 1 eraf")
+    expect(diff.locator("td.diff-del")).to_have_text(["weg: brood"])
+    expect(diff.locator("td.diff-add")).to_have_text(["erbij: krentenbrood", "erbij: eieren"])
+    diff.get_by_role("button", name="Sluiten", exact=True).last.click()
+    expect(diff).to_have_count(0)
+    expect(versies).to_be_visible()
+
+
+def test_vandaag(browsers, server: Server, user_factory) -> None:
+    """De pagina Vandaag (punt 46): de taken van vandaag en de laatste bestanden; met het vinkje
+    is het de eerste pagina na het inloggen."""
+    from datetime import date
+
+    vera = user_factory(name="Vera Vandaag")
+    server.call(
+        vera, "PUT", f"/api/v1/files/{vera.root_id}/upload",
+        params={"name": "agenda-notities.txt"}, content=b"x", expect=201,
+    )  # fmt: skip
+    cal = server.call(vera, "GET", "/api/v1/agenda").json()["calendars"][0]["id"]
+    server.call(
+        vera, "POST", "/api/v1/agenda/tasks",
+        json={"calendar_id": cal, "summary": "Vuilnis buiten", "due": date.today().isoformat()},
+        expect=201,
+    )  # fmt: skip
+    context = browsers.context_as(vera)
+    page = context.new_page()
+    page.goto("/")
+    page.get_by_role("navigation", name="Hoofdmenu").get_by_role("link", name="Vandaag").click()
+    expect(page).to_have_url(re.compile(r"/vandaag$"))
+    taken = page.get_by_role("region", name="Taken", exact=True)
+    expect(taken.get_by_text("Vuilnis buiten")).to_be_visible()
+    bestanden = page.get_by_role("region", name="Laatste bestanden", exact=True)
+    expect(bestanden.get_by_role("link", name="agenda-notities.txt")).to_be_visible()
+    expect(page.get_by_text("Geen afspraken vandaag.")).to_be_visible()
+    vinkje = page.get_by_label("Open Vandaag als eerste pagina na het inloggen (in deze browser)")
+    vinkje.check()
+    expect(vinkje).to_be_checked()
+    page.reload()
+    expect(vinkje).to_be_checked()

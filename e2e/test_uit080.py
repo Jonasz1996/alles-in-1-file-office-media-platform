@@ -555,10 +555,14 @@ LOGROUTE = "GET /api/v#/admin/security/events"
 # wanneer (api/tests/test_admin_links.py en web/src/admin/links.test.ts testen ze)
 LINKBLOK = '  - region "Openbare links":'
 LINKROUTE = "GET /api/v#/admin/links"
+# En de agenda-abonnementen voor de beheerder (BACKLOG punt 40; api/tests/
+# test_agenda_abonnementen.py en web/src/admin/subscriptions.test.ts)
+ABOBLOK = '  - region "Agenda-abonnementen":'
+ABOROUTE = "GET /api/v#/admin/agenda/subscriptions"
 
 
 def zonder_log(boom: list[str]) -> list[str]:
-    for blok in (LOGBLOK, LINKBLOK):
+    for blok in (LOGBLOK, LINKBLOK, ABOBLOK):
         if blok not in boom:
             continue
         i = boom.index(blok)
@@ -656,6 +660,19 @@ def met_activiteit(boom: list[str]) -> list[str]:
     return boom
 
 
+# Vandaag (BACKLOG punt 46): in het hoofdmenu een link naar /vandaag, vóór Bestanden (niet voor
+# een gast: die heeft ook geen Bestanden)
+HOOFDMENU = '  - navigation "Hoofdmenu":'
+VANDAAG = ['    - link "Vandaag":', "      - /url: /vandaag"]
+
+
+def met_vandaag(boom: list[str]) -> list[str]:
+    for i in range(len(boom) - 1):
+        if boom[i] == HOOFDMENU and boom[i + 1] == '    - link "Bestanden":':
+            return boom[: i + 1] + VANDAAG + boom[i + 1 :]
+    return boom
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
     wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport), en Tools in elk hoofdmenu."""
@@ -685,7 +702,7 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
-    return met_recent(key, met_belletje(met_ontdekken(boom)))
+    return met_vandaag(met_recent(key, met_belletje(met_ontdekken(boom))))
 
 
 def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:
@@ -728,7 +745,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
         pagina["api"] = [
             r
             for r in pagina["api"]
-            if r not in (LOGROUTE, LINKROUTE, MELDINGEN, PASSKEYROUTE, FAVROUTE)
+            if r not in (LOGROUTE, LINKROUTE, ABOROUTE, MELDINGEN, PASSKEYROUTE, FAVROUTE)
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen

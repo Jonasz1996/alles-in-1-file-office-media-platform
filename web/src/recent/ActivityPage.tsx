@@ -13,7 +13,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
-import { activity, type ActivityItem, byDay } from "./api";
+import { activity, type ActivityFilter, type ActivityItem, byDay, savedFilter, saveFilter } from "./api";
 import "./recent.css";
 
 /** Wie het deed: Jij, de naam, of iemand via een link of het systeem. */
@@ -37,12 +37,19 @@ export default function ActivityPage(_: RouteProps): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [folderName, setFolderName] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ActivityFilter>(savedFilter);
+
+  function choose(next: Partial<ActivityFilter>) {
+    const f = { ...filter, ...next };
+    setFilter(f);
+    saveFilter(f);
+  }
 
   useEffect(() => {
     let live = true;
     setItems(null);
     setError(null);
-    activity(folder)
+    activity(folder, null, filter)
       .then((p) => {
         if (!live) return;
         setItems(p.items);
@@ -58,13 +65,13 @@ export default function ActivityPage(_: RouteProps): JSX.Element {
     return () => {
       live = false;
     };
-  }, [folder]);
+  }, [folder, filter]);
 
   async function loadMore() {
     if (!items?.length) return;
     setBusy(true);
     try {
-      const p = await activity(folder, items[items.length - 1].at);
+      const p = await activity(folder, items[items.length - 1].at, filter);
       setItems([...items, ...p.items]);
       setMore(p.more);
     } catch (e) {
@@ -92,6 +99,26 @@ export default function ActivityPage(_: RouteProps): JSX.Element {
       <p className="muted">
         {folder ? t("recent.activity.introFolder", { name: folderName ?? "…" }) : t("recent.activity.intro")}
       </p>
+      <div className="activity-filter">
+        <label>
+          {t("recent.activity.filter.who")}{" "}
+          <select aria-label={t("recent.activity.filter.who")} value={filter.who} onChange={(e) => choose({ who: e.target.value as ActivityFilter["who"] })}>
+            <option value="all">{t("recent.activity.filter.everyone")}</option>
+            <option value="others">{t("recent.activity.filter.others")}</option>
+            <option value="me">{t("recent.activity.filter.me")}</option>
+          </select>
+        </label>
+        <label>
+          {t("recent.activity.filter.kind")}{" "}
+          <select aria-label={t("recent.activity.filter.kind")} value={filter.kind} onChange={(e) => choose({ kind: e.target.value as ActivityFilter["kind"] })}>
+            <option value="all">{t("recent.activity.filter.everything")}</option>
+            <option value="added">{t("recent.activity.filter.added")}</option>
+            <option value="changed">{t("recent.activity.filter.changed")}</option>
+            <option value="deleted">{t("recent.activity.filter.deleted")}</option>
+            <option value="shared">{t("recent.activity.filter.shared")}</option>
+          </select>
+        </label>
+      </div>
       {error && <EmptyState icon="warning" title={error} />}
       {!items && !error && <Spinner />}
       {items && items.length === 0 && <EmptyState icon="history" title={t("recent.activity.empty")} />}

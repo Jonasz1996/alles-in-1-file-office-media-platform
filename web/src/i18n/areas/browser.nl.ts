@@ -66,6 +66,7 @@ export default {
     actions: "Acties voor {name}",
     shared: "gedeeld",
     sharedTitle: "Je hebt dit gedeeld, met iemand of via een link",
+    comments: "{count} opmerking(en): openen",
     owner: "van {name}",
     loading: "Laden…",
   },

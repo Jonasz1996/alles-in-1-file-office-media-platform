@@ -6,6 +6,9 @@ GET /api/v1/activity?folder=<id>     → alleen in deze map en alles daaronder (
                                        anders 404 zoals overal)
     &before=<tijd>                   → de volgende pagina: ouder dan dit (de `at` van de laatste)
     &limit=50                        → hooguit 200
+    &who=others                      → alleen wat anderen deden (of een link, of het systeem);
+                                       who=me: alleen wat jij deed (BACKLOG punt 39)
+    &action=created&action=restored  → alleen deze soorten
 
 Per regel: wat (action), de naam en de map erboven van toen, wie het deed (of null: een
 openbare link of het systeem), en `open`: de map om te openen als het er nog is en je het
@@ -16,7 +19,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
@@ -68,6 +71,11 @@ def _under(prefixes: list[str]):
     return [Activity.mpath.startswith(p, autoescape=True) for p in prefixes]
 
 
+ActionName = Literal[
+    "created", "updated", "renamed", "moved", "deleted", "restored", "shared", "linked"
+]
+
+
 @router.get("", response_model=ActivityOut)
 async def activity(
     user: CurrentUser,
@@ -75,6 +83,8 @@ async def activity(
     folder: uuid.UUID | None = None,
     before: datetime | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    who: Literal["all", "others", "me"] = "all",
+    action: Annotated[list[ActionName] | None, Query()] = None,
 ) -> ActivityOut:
     prefixes = await _prefixes(session, user.id)
     if folder is not None:
@@ -85,6 +95,12 @@ async def activity(
         where = [or_(Activity.owner_id == user.id, *_under(prefixes))]
     if before is not None:
         where.append(Activity.at < before)
+    if who == "others":
+        where.append(or_(Activity.actor_id.is_(None), Activity.actor_id != user.id))
+    elif who == "me":
+        where.append(Activity.actor_id == user.id)
+    if action:
+        where.append(Activity.action.in_(action))
     rows = list(
         (
             await session.scalars(
