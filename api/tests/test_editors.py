@@ -128,3 +128,27 @@ def test_elke_editor_heeft_een_router_en_een_vaste_download():
         assert asset is not None and asset.url.startswith("https://github.com/storytold/")
         assert f"/v{asset.version}/" in asset.url and asset.version == plugin.version
         assert len(asset.sha256) == 64 and asset.size > 1_000_000
+
+
+async def test_een_map_zonder_rechten_zegt_wat_je_doet(client, admin, rt, settings, monkeypatch):
+    """Live in het cluster (1-12-2026): "[Errno 13] Permission denied: '/data/plugins'" omdat de
+    gedeelde datamap van root is. Nu een fout met het commando in /beheer."""
+    from app import client_fetch
+    from app.plugins import install
+
+    monkeypatch.setattr(client_fetch.os, "access", lambda *a, **k: False)
+    plugin = catalog.by_id()["video-edit"]
+
+    async def never(url: str):
+        raise AssertionError("mag niet downloaden")
+        yield b""
+
+    await install.run(settings, plugin, never)
+    headers, _ = admin
+    got = next(
+        p
+        for p in (await client.get("/api/v1/admin/plugins", headers=headers)).json()["plugins"]
+        if p["id"] == "video-edit"
+    )
+    assert got["state"] == "error" and got["installed"] is False
+    assert "chown" in got["error"] and "<datamap>/plugins" in got["error"]
