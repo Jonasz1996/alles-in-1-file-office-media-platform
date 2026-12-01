@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app import plugins
 from app.db import get_engine
 from app.main import app
-from app.plugins import runtime
+from app.plugins import catalog, runtime
 
 pytestmark = pytest.mark.anyio
 
@@ -48,7 +48,8 @@ async def test_standaard_niet_geinstalleerd(client, admin, rt):
     # Uit: geen route; de catch-all geeft ook geen index.html
     r = await client.get("/editors/video/")
     assert r.status_code == 404 and r.json()["detail"]["code"] == "not_found"
-    assert (await client.get("/api/v1/plugins", headers=headers)).json()["on"] == []
+    on = (await client.get("/api/v1/plugins", headers=headers)).json()["on"]
+    assert [i for i in on if not catalog.by_id()[i].builtin] == []
 
 
 async def test_de_video_editor(client, admin, rt, settings, tmp_path):
@@ -82,7 +83,8 @@ async def test_de_video_editor(client, admin, rt, settings, tmp_path):
     # Tekenen staat nog uit: geen route
     assert (await client.get("/editors/vector/")).status_code == 404
     assert (await client.get("/editors")).status_code == 404
-    assert (await client.get("/api/v1/plugins", headers=headers)).json()["on"] == ["video-edit"]
+    on = (await client.get("/api/v1/plugins", headers=headers)).json()["on"]
+    assert [i for i in on if not catalog.by_id()[i].builtin] == ["video-edit"]
 
     # Uit: weg, de bestanden blijven; verwijderen: de bestanden weg
     assert (

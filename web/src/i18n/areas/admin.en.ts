@@ -1397,6 +1397,9 @@ const en: Translation<typeof nl> = {
     failure: "Problem in this plugin: {text}. The rest of the platform keeps running.",
     install: "Install",
     upload: "Install from file",
+    options: "Settings",
+    saveOptions: "Save settings",
+    secretFilled: "Filled in (leave empty to keep the old value)",
     uploadHint: "No internet on the server? Download the zip file yourself and choose it here.",
     enable: "Turn on",
     disable: "Turn off",
@@ -1412,6 +1415,7 @@ const en: Translation<typeof nl> = {
       enabled: "{name} is on",
       disabled: "{name} is off",
       removed: "{name} is removed",
+      saved: "The settings of {name} are saved",
     },
   },
 };

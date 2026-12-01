@@ -1416,6 +1416,9 @@ export default {
     failure: "Probleem in deze plugin: {text}. De rest van het platform draait gewoon door.",
     install: "Installeren",
     upload: "Installeren uit bestand",
+    options: "Instellingen",
+    saveOptions: "Instellingen bewaren",
+    secretFilled: "Ingevuld (leeg laten houdt de oude waarde)",
     uploadHint: "Heeft de server geen internet? Download het zip-bestand zelf en kies het hier.",
     enable: "Aanzetten",
     disable: "Uitzetten",
@@ -1432,6 +1435,7 @@ export default {
       enabled: "{name} staat aan",
       disabled: "{name} staat uit",
       removed: "{name} is verwijderd",
+      saved: "De instellingen van {name} zijn bewaard",
     },
   },
 } as const;

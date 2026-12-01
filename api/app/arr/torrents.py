@@ -165,13 +165,13 @@ def recall(user_id: uuid.UUID, token: str, n: int) -> Hit | None:
     return hits[n] if 0 <= n < len(hits) else None
 
 
-async def search(
+async def _prowlarr_raw(
     client: httpx.AsyncClient,
     conf: arr_settings.ProwlarrConf,
     query: str,
     kind: str,
     indexer_ids: list[int],
-) -> list[Hit]:
+) -> list[Any]:
     params: dict[str, object] = {"query": query, "type": "search", "limit": 100}
     if CATEGORIES.get(kind):
         params["categories"] = list(CATEGORIES[kind])
@@ -187,6 +187,58 @@ async def search(
         wait=SEARCH_TIMEOUT,
         max_body=16 * 1024 * 1024,
     )
+    if not isinstance(raw, list):
+        raise prowlarr.ProwlarrError("Prowlarr geeft geen geldige lijst")
+    return raw
+
+
+@dataclass(frozen=True)
+class Extra:
+    """Een zoekbron van een plugin (haak torrent_search): een object met `site_id` (negatief,
+    zodat het nooit een site van Prowlarr is), `name` en `async search(client, options, query,
+    kind) -> rijen zoals Prowlarr`, plus de instellingen van zijn plugin."""
+
+    plugin_id: str
+    source: Any
+    options: dict[str, Any]
+
+
+async def search(
+    client: httpx.AsyncClient,
+    conf: arr_settings.ProwlarrConf | None,
+    query: str,
+    kind: str,
+    site_ids: list[int],
+    extras: list[Extra] = (),  # type: ignore[assignment]
+) -> list[Hit]:
+    """Zoekt bij Prowlarr en bij de zoekbronnen van plugins tegelijk. Een bron van een plugin
+    die faalt, laat de rest niet vallen (richtlijn 8); faalt alles, dan de fout van Prowlarr."""
+    wanted = set(site_ids)
+    prowlarr_ids = [i for i in site_ids if i > 0]
+    jobs: list[Any] = []
+    names: list[str] = []
+    if conf is not None and (not wanted or prowlarr_ids):
+        jobs.append(_prowlarr_raw(client, conf, query, kind, prowlarr_ids))
+        names.append("prowlarr")
+    for extra in extras:
+        if wanted and extra.source.site_id not in wanted:
+            continue
+        jobs.append(extra.source.search(client, extra.options, query, kind))
+        names.append(extra.plugin_id)
+    results = await asyncio.gather(*jobs, return_exceptions=True)
+    raw: list[Any] = []
+    errors: dict[str, BaseException] = {}
+    for name, result in zip(names, results, strict=True):
+        if isinstance(result, BaseException):
+            log.warning("torrents: zoeken bij %s faalt: %s", name, result)
+            errors[name] = result
+        else:
+            raw.extend(result)
+    if not raw and errors:
+        err = errors.get("prowlarr") or next(iter(errors.values()))
+        if isinstance(err, prowlarr.ProwlarrError):
+            raise err
+        raise prowlarr.ProwlarrError(str(err))
     return parse(raw, kind)
 
 

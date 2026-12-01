@@ -37,6 +37,26 @@ class Asset:
     gzip: tuple[str, ...] = (".wasm", ".js", ".html")
 
 
+@dataclass(frozen=True)
+class Option:
+    """Een instelling van een plugin (Beheer → Plugins). De waarde staat in de stand van de
+    plugin (setting "plugins", onder "options"); zonder waarde geldt `default`."""
+
+    key: str
+    label: str
+    label_en: str
+    kind: Literal["text", "url", "number", "bool", "secret"] = "text"
+    default: str | int | bool = ""
+    help: str = ""
+    help_en: str = ""
+
+
+# Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
+# en krijgt alleen die van plugins die aan staan, pas dan geïmporteerd.
+# - torrent_search: een zoekbron voor Media → Torrents (app/arr/torrents.py, `Source`)
+HookPoint = Literal["torrent_search"]
+
+
 # Wat een plugin mag of gebruikt (alleen ter info in /beheer; de code van een plugin is van ons
 # en nagekeken, de rechten zijn er om te tonen wat aanzetten betekent)
 Permission = Literal[
@@ -67,6 +87,10 @@ class Plugin:
     # tot ze geannuleerd wordt. Alleen terwijl de plugin aan staat; een fout stopt alleen haar.
     tasks: tuple[str, ...] = field(default_factory=tuple)
     permissions: tuple[Permission, ...] = field(default_factory=tuple)
+    # Haakpunten als (punt, "module:naam"); uit = niet geïmporteerd
+    hooks: tuple[tuple[HookPoint, str], ...] = field(default_factory=tuple)
+    # Instellingen die /beheer toont
+    options: tuple[Option, ...] = field(default_factory=tuple)
     # Alembic-revisies van deze plugin. Ze staan in de gewone keten (één head): de tabellen
     # blijven er als de plugin uit staat, zodat er nooit data verloren gaat.
     migrations: tuple[str, ...] = field(default_factory=tuple)
@@ -440,6 +464,35 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         routers=("app.routers.editors:texture",),
         permissions=(),
+    ),
+    # Een extra zoekbron bij Media → Torrents: The Pirate Bay via de JSON-API van apibay (zoals
+    # de proxy UnblockedPiratebayClean), zonder container. Ingebouwd: app/arr/tpb.py.
+    Plugin(
+        id="tpb",
+        category="integratie",
+        name="The Pirate Bay",
+        name_en="The Pirate Bay",
+        description=(
+            "Zoekt bij Torrents ook op The Pirate Bay, naast de sites van Prowlarr. Werkt ook "
+            "zonder Prowlarr (alleen qBittorrent nodig)."
+        ),
+        description_en=(
+            "Also searches The Pirate Bay on Torrents, next to the Prowlarr sites. Also works "
+            "without Prowlarr (only qBittorrent needed)."
+        ),
+        hooks=(("torrent_search", "app.arr.tpb:SOURCE"),),
+        options=(
+            Option(
+                key="url",
+                label="Adres van de API",
+                label_en="API address",
+                kind="url",
+                default="https://apibay.org",
+                help="apibay.org of een spiegel ervan, als je provider het blokkeert",
+                help_en="apibay.org or a mirror of it, if your provider blocks it",
+            ),
+        ),
+        permissions=("netwerk",),
     ),
 )
 
