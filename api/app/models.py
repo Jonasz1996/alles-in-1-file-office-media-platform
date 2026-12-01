@@ -1977,6 +1977,8 @@ class TorrentDownload(Base):
     library_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("media_library.id", ondelete="SET NULL"), nullable=True
     )
+    # Of een gewone map in Bestanden (migratie 0043), in plaats van een bibliotheek
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     request_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("torrent_request.id", ondelete="SET NULL"), nullable=True, index=True
     )

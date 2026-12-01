@@ -9,6 +9,8 @@ import { useServerEvents } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
+import { FolderPicker } from "../FolderPicker";
+import { Link } from "../links";
 import { EmptyState } from "../ui/EmptyState";
 import { Field } from "../ui/Field";
 import { PageTitle } from "../ui/PageTitle";
@@ -50,6 +52,7 @@ interface Download {
   indexer: string;
   size: number;
   library: string | null;
+  target_id: string | null;
   state: "downloading" | "importing" | "imported" | "failed" | "stopped";
   reason: string | null;
   progress: number;
@@ -77,6 +80,9 @@ interface Ask {
 type Stage = "wachten" | "metadata" | "downloaden" | "vastgelopen" | "klaar" | "gestopt" | "fout";
 const STAGES: readonly string[] = ["wachten", "metadata", "downloaden", "vastgelopen", "klaar", "gestopt", "fout"];
 const KIND_KEY = { all: "all", movie: "movie", show: "show", music: "music", other: "misc" } as const;
+
+/** De waarde in het keuzeveld voor "een andere map in Bestanden". */
+const FOLDER = "map";
 
 const LIB_KIND: Record<SearchKind, string | null> = { all: null, movie: "movies", show: "shows", music: "music" };
 
@@ -120,11 +126,14 @@ function DownloadRow({ d, admin, busy, onStop }: { d: Download; admin: boolean; 
           {pct}%
         </progress>
       )}
-      {admin && d.state !== "importing" && (
+      {(d.target_id || (admin && d.state !== "importing")) && (
         <div className="toolbar">
-          <Button variant={live ? "danger" : undefined} busy={busy} onClick={onStop}>
-            {live ? t("media.torrents.stop") : t("media.torrents.forget")}
-          </Button>
+          {d.target_id && <Link to={`/map/${d.target_id}`}>{t("media.torrents.toFolder")}</Link>}
+          {admin && d.state !== "importing" && (
+            <Button variant={live ? "danger" : undefined} busy={busy} onClick={onStop}>
+              {live ? t("media.torrents.stop") : t("media.torrents.forget")}
+            </Button>
+          )}
         </div>
       )}
     </li>
@@ -145,6 +154,9 @@ function Torrents(): JSX.Element {
   const [target, setTarget] = useState<string>("");
   // De release waarvoor de dialoog "Waar wil je dit downloaden?" open staat
   const [picking, setPicking] = useState<Hit | null>(null);
+  // Of een gewone map in Bestanden (target === FOLDER), gekozen met de mapkiezer
+  const [folder, setFolder] = useState<{ id: string; name: string } | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const [forAsk, setForAsk] = useState<Ask | null>(null);
   // Verzoek doen (iedereen behalve gasten)
@@ -198,7 +210,7 @@ function Torrents(): JSX.Element {
     return want ? libs.filter((l) => l.kind === want) : libs;
   }, [libs, kind]);
   useEffect(() => {
-    if (!fitting.some((l) => l.id === target)) setTarget(fitting[0]?.id ?? libs[0]?.id ?? "");
+    if (target !== FOLDER && !fitting.some((l) => l.id === target)) setTarget(fitting[0]?.id ?? libs[0]?.id ?? "");
   }, [fitting, libs, target]);
 
   async function run(key: string, fn: () => Promise<string | null>): Promise<void> {
@@ -230,14 +242,14 @@ function Torrents(): JSX.Element {
   }
 
   function take(h: Hit) {
-    if (!found || !target) return;
+    if (!found || !target || (target === FOLDER && !folder)) return;
     setPickError(null);
     void run(`take-${h.n}`, async () => {
       try {
         await api.request<Download>("POST", `${BASE}/downloads`, {
           token: found.token,
           n: h.n,
-          library_id: target,
+          ...(target === FOLDER ? { folder_id: folder?.id } : { library_id: target }),
           request_id: forAsk?.id ?? null,
         });
       } catch (e) {
@@ -432,7 +444,7 @@ function Torrents(): JSX.Element {
           actions={
             <>
               <Button onClick={() => setPicking(null)}>{t("common.cancel")}</Button>
-              <Button variant="primary" busy={busy === `take-${picking.n}`} disabled={!target} onClick={() => take(picking)}>
+              <Button variant="primary" busy={busy === `take-${picking.n}`} disabled={!target || (target === FOLDER && !folder)} onClick={() => take(picking)}>
                 {t("media.torrents.download")}
               </Button>
             </>
@@ -442,24 +454,51 @@ function Torrents(): JSX.Element {
             <p>
               <strong>{picking.title}</strong> · {fmt.bytes(picking.size)}
             </p>
-            {libs.length === 0 ? (
-              <p role="alert">{t("media.torrents.noLibrary")}</p>
-            ) : (
-              <Field label={t("media.torrents.target")} hint={t("media.torrents.targetHelp")}>
-                {(c) => (
-                  <select {...c} name="torrent-target" data-autofocus value={target} onChange={(e) => setTarget(e.target.value)}>
-                    {[...fitting, ...libs.filter((l) => !fitting.includes(l))].map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name} ({t(`media.kinds.${l.kind}`)})
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
+            <Field label={t("media.torrents.target")} hint={target === FOLDER ? t("media.torrents.folderHelp") : t("media.torrents.targetHelp")}>
+              {(c) => (
+                <select
+                  {...c}
+                  name="torrent-target"
+                  data-autofocus
+                  value={target}
+                  onChange={(e) => {
+                    setTarget(e.target.value);
+                    if (e.target.value === FOLDER && !folder) setChoosing(true);
+                  }}
+                >
+                  {[...fitting, ...libs.filter((l) => !fitting.includes(l))].map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} ({t(`media.kinds.${l.kind}`)})
+                    </option>
+                  ))}
+                  <option value={FOLDER}>{t("media.torrents.otherFolder")}</option>
+                </select>
+              )}
+            </Field>
+            {target === FOLDER && (
+              <p>
+                {folder ? t("media.torrents.inFolder", { name: folder.name }) : t("media.torrents.noFolder")}{" "}
+                <Button onClick={() => setChoosing(true)}>{t("media.torrents.chooseFolder")}</Button>
+              </p>
             )}
             {pickError && <p role="alert">{pickError}</p>}
           </div>
         </Dialog>
+      )}
+
+      {choosing && (
+        <FolderPicker
+          title={t("media.torrents.where")}
+          action={t("media.torrents.chooseHere")}
+          startId={folder?.id ?? null}
+          check={(f) => (f.owner && me && f.owner.id !== me.id ? t("media.torrents.notYours") : null)}
+          onPick={(id, f) => {
+            setFolder({ id, name: f.name });
+            setTarget(FOLDER);
+            setChoosing(false);
+          }}
+          onClose={() => setChoosing(false)}
+        />
       )}
 
       {admin && (

@@ -473,3 +473,54 @@ async def test_a_failed_download_puts_the_request_back(client, admin, settings, 
     assert world.qbit.torrents == []
     mine = (await client.get(f"{BASE}/verzoeken", headers=user)).json()
     assert mine[0]["state"] == "pending"  # de beheerder kan een andere release kiezen
+
+
+async def test_naar_een_gewone_map(client, admin, settings, world, monkeypatch):
+    """Niet alleen een bibliotheek: elke map van jou in Bestanden (de mappen van de torrent
+    blijven), en een map van iemand anders kan niet."""
+    from tests.test_files import mkdir, root
+
+    headers, _ = admin
+    home = (await root(client, headers))["folder"]["id"]
+    target = await mkdir(client, headers, home, "Downloads")
+    folder_imports: list[tuple[str, str]] = []
+
+    async def start_import_folder(source, folder_id, owner_id):
+        folder_imports.append((source, str(folder_id)))
+
+    monkeypatch.setattr(engine, "start_import_folder", start_import_folder)
+    found = (await client.get(f"{BASE}/zoek", params={"q": "album"}, headers=headers)).json()
+    r = await client.post(f"{BASE}/downloads", headers=headers,
+                          json={"token": found["token"], "n": 0, "folder_id": target})  # fmt: skip
+    assert r.status_code == 201, r.text
+    assert r.json()["library"] == "Downloads" and r.json()["target_id"] == target
+    first = uuid.UUID(r.json()["id"])
+
+    other, _ = await person(client, headers, "ander@example.com")
+    theirs = await mkdir(client, other, (await root(client, other))["folder"]["id"], "Van mij")
+    r = await client.post(f"{BASE}/downloads", headers=headers,
+                          json={"token": found["token"], "n": 0, "folder_id": theirs})  # fmt: skip
+    assert r.status_code == 422 and "folder_id" in r.text
+
+    name = "Iets (2020)"
+    src = settings.data_dir / "import" / "torrents" / name
+    (src / "sub").mkdir(parents=True)
+    (src / "sub" / "a.txt").write_bytes(b"x")
+    world.qbit.torrents.append(
+        {
+            "hash": "e" * 40,
+            "name": name,
+            "state": "uploading",
+            "progress": 1,
+            "tags": torrents.tag_of(first),
+            "category": "platform",
+            "content_path": f"/downloads/{name}",
+        }
+    )
+    await torrents.tick(settings)
+    top = settings.data_dir / "import" / "arr" / str(first) / name
+    assert [str(p.relative_to(top)) for p in top.rglob("*") if p.is_file()] == ["sub/a.txt"]
+    assert [f for _, f in folder_imports] == [target] and world.imports == []
+    async with maker(settings)() as session:
+        row = await session.get(TorrentDownload, first)
+    assert row is not None and row.state == "imported"

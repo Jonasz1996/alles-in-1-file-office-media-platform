@@ -129,6 +129,31 @@ h1:focus-visible {
   text-decoration: none;
 }
 
+/* Breder dan een telefoon: de balk blijft één regel. Het menu kreeg links bij (Studio, en wat
+   pas na het laden komt: Media, Muziek, Inzichten); liep het over op een tweede regel, dan schoof
+   de hele pagina omlaag (layout shift 0,8 op /fotos bij 1280 px). Wat niet past, scrolt opzij. */
+@media (min-width: 40.01rem) {
+  .topbar {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  /* Alleen het menu geeft ruimte af; de naam in het accountmenu breekt niet op twee regels */
+  .topbar > :not(nav) {
+    flex-shrink: 0;
+  }
+
+  .topbar nav {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    padding-block: 0.2rem;
+    white-space: nowrap;
+    scrollbar-width: none; /* een balk erbij zou de regel hoger maken: opzij met shift+wiel of tab */
+  }
+}
+
 .topbar nav a[aria-current="page"],
 .topbar nav a.active {
   font-weight: 600;
