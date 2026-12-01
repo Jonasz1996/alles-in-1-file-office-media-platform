@@ -1,0 +1,62 @@
+"""Het contract met de Android-app (client-apps 0.2.18).
+
+De JSON in apps/android/app/src/test/resources/api/ is wat de server geeft; de JVM-tests van de
+app (ContractTest.kt) decoderen dezelfde bestanden. Deze test controleert de serverkant: elk
+bestand is nog geldig voor het model, en elk veld erin bestaat nog (een hernoemd of weggehaald
+veld valt hier op, voor de app het merkt). Een nieuw veld met een standaardwaarde mag; een
+nieuw verplicht veld of een ander type niet zonder het bestand (en de app) bij te werken.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.media.types import AlbumDetail, CardPage, MediaHome, PlayOut, ShowDetail
+
+FIXTURES = Path(__file__).resolve().parents[2] / "apps/android/app/src/test/resources/api"
+MODELS = {
+    "media_home": MediaHome,
+    "card_page": CardPage,
+    "show_detail": ShowDetail,
+    "play_out": PlayOut,
+    "album_detail": AlbumDetail,
+}
+
+
+def _missing(expected, actual, path="") -> list[str]:
+    """De paden uit `expected` die in `actual` ontbreken of een andere waarde hebben."""
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return [path or "/"]
+        out: list[str] = []
+        for key, value in expected.items():
+            if key not in actual:
+                out.append(f"{path}/{key}")
+            else:
+                out += _missing(value, actual[key], f"{path}/{key}")
+        return out
+    if isinstance(expected, list):
+        if not isinstance(actual, list) or len(actual) != len(expected):
+            return [path]
+        out = []
+        for i, (e, a) in enumerate(zip(expected, actual, strict=True)):
+            out += _missing(e, a, f"{path}/{i}")
+        return out
+    return [] if expected == actual else [path]
+
+
+@pytest.mark.skipif(not FIXTURES.is_dir(), reason="de apps staan niet in deze checkout")
+@pytest.mark.parametrize("name", sorted(MODELS))
+def test_contract_met_de_app(name: str):
+    raw = json.loads((FIXTURES / f"{name}.json").read_text("utf-8"))
+    model = MODELS[name].model_validate(raw)
+    assert _missing(raw, model.model_dump(mode="json")) == []
+
+
+def test_alle_bestanden_hebben_een_model():
+    if not FIXTURES.is_dir():
+        pytest.skip("de apps staan niet in deze checkout")
+    assert {p.stem for p in FIXTURES.glob("*.json")} == set(MODELS)
