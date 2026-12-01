@@ -59,6 +59,9 @@ CONVERT_KEYS = [
     "transparent",
     "straighten",
     "warmth",
+    "saturation",
+    "denoise",
+    "vignette",
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],

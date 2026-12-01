@@ -469,7 +469,9 @@ def test_warmer_webp_collage_en_minder_kleuren(context_as, user_factory):
     rnd = random.Random(142)
     for name in ("a.png", "b.png"):
         img = Image.new("RGB", (60, 60))
-        img.putdata([(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(3600)])
+        img.putdata(
+            [(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(3600)]
+        )
         out = io.BytesIO()
         img.save(out, "PNG")
         files.append({"name": name, "mimeType": "image/png", "buffer": out.getvalue()})
@@ -494,6 +496,53 @@ def test_warmer_webp_collage_en_minder_kleuren(context_as, user_factory):
     gif = Image.open(got.value.path())
     gif.seek(1)
     assert len(gif.convert("RGB").getcolors(256) or []) <= 4
+
+
+def test_verzadiging_overvloeien_en_kleurprofiel(context_as, user_factory):
+    """Verzadiging 0 maakt grijs, overvloeien geeft tussenbeelden, en Foto-informatie toont het
+    kleurprofiel (punt 147)."""
+    import io
+
+    from PIL import Image, ImageCms
+
+    user = user_factory(name="Tools Verzadiging")
+    page = context_as(user).new_page()
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20), (200, 100, 50)).save(buf, "PNG")
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "oranje.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    page.get_by_label("Verzadiging (%)").fill("0")
+    page.get_by_label("Vignet: hoeken donkerder (0 tot 100)").fill("50")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    r, g, b = Image.open(got.value.path()).convert("RGB").getpixel((10, 10))
+    assert r == g == b
+
+    files = []
+    for name, color in (("zwart.png", (0, 0, 0)), ("wit.png", (255, 255, 255))):
+        out = io.BytesIO()
+        Image.new("RGB", (40, 40), color).save(out, "PNG")
+        files.append({"name": name, "mimeType": "image/png", "buffer": out.getvalue()})
+    page.goto("/tools/animation")
+    page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    page.get_by_label("Grootte (px)").fill("40")
+    page.get_by_label("Overvloeien (tussenbeelden, 0 tot 5)").fill("2")
+    page.get_by_role("button", name="Animatie maken").click()
+    expect(page.get_by_role("img", name="De animatie")).to_be_visible()
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Downloaden").click()
+    assert Image.open(got.value.path()).n_frames == 6
+
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    jpg = io.BytesIO()
+    Image.new("RGB", (20, 20), "red").save(jpg, "JPEG", icc_profile=srgb)
+    page.goto("/tools/image-info")
+    page.get_by_label("Afbeelding kiezen", exact=True).set_input_files(
+        {"name": "profiel.jpg", "mimeType": "image/jpeg", "buffer": jpg.getvalue()}
+    )
+    expect(page.locator(".tools-line", has_text="Kleurprofiel")).to_contain_text("sRGB built-in")
 
 
 def test_kleuren_uit_afbeelding(context_as, user_factory):

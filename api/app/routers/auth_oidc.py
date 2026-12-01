@@ -49,7 +49,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app import errors
+from app import errors, securitylog
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media.providers.secrets import seal, unseal
@@ -475,6 +475,10 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
     except OidcError as e:
         await session.rollback()
         log.info("inloggen via OIDC: %s", e.code)
+        if e.code not in (OFF, EXPIRED):  # zonder geldige state: geen echte poging
+            await securitylog.record(
+                session, "login_failed", ip=client_ip(request), detail=f"sso: {e.code}"
+            )
         if app is not None:
             return _to_app(app, error=e.code)
         resp = _back(e.code)
@@ -490,6 +494,9 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
     device = f"{device_label(request.headers.get('user-agent'))} ({label})"[:200]
     # issue_tokens zet de refresh-cookie op resp; de web-app logt in met /auth/refresh
     await issue_tokens(session, settings, request, resp, user, device)
+    await securitylog.record(
+        session, "sso_login", user_id=user.id, email=user.email, ip=client_ip(request), detail=label
+    )
     return resp
 
 
@@ -513,9 +520,18 @@ async def app_token(
     if user is None or user.disabled_at is not None:
         raise errors.fail(400, APP_BAD, "De code is ongeldig of verlopen; log opnieuw in")
     device = (body.device.strip() or device_label(request.headers.get("user-agent")))[:150]
-    return await issue_tokens(
+    tokens = await issue_tokens(
         session, settings, request, response, user, f"{device} ({label})"[:200]
     )
+    await securitylog.record(
+        session,
+        "sso_login",
+        user_id=user.id,
+        email=user.email,
+        ip=client_ip(request),
+        detail=f"{label}, app",
+    )
+    return tokens
 
 
 class OidcConfigOut(BaseModel):
