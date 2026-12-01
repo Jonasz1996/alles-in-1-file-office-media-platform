@@ -17,7 +17,7 @@ Stapel: #17 → #26 → de PR's hieronder, elk op de vorige.
 | 5 | Scherm blijft aan tijdens afspelen (Screen Wake Lock) | UX | PR (wake lock) |
 | 6 | Volledig scherm op een gsm draait naar liggend (`screen.orientation.lock`) | UX | PR (liggend) |
 | 7 | Media Session: titel, poster en knoppen op het vergrendelscherm en in de melding van Android | feature (zoals Plex/Jellyfin) | PR (stand + tijdbalk; titel en knoppen waren er al) |
-| 8 | Afspeelsnelheid 0,5×–2× in het menu | feature | open |
+| 8 | Afspeelsnelheid 0,5×–2× in het menu | feature | PR (snelheid) |
 | 9 | Dubbeltik links/rechts = 10 s terug/vooruit op touch | UX (zoals YouTube) | open |
 | 10 | Docs: `docs/media/afspelen.md`: hoe de server direct/remux/transcode kiest, met de regel voor native HLS | docs | open |
 | 11 | Security: de play-report-route begrenzen (grootte, rate limit, geen vrije tekst in de log) | security | PR (play-report) |

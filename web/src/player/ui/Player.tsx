@@ -57,6 +57,7 @@ import {
 } from "../tracks";
 import { positionState, publishState } from "../mediasession";
 import { browserOrientationEnv, followFullscreen } from "../orientation";
+import { applySpeed, SPEEDS, speedLabel } from "../speed";
 import { parseTrickVtt, type TrickCue } from "../trick";
 import { browserWakeEnv, ScreenAwake } from "../wakelock";
 import { type PlayerIconName, PIcon } from "./icons";
@@ -93,7 +94,7 @@ export interface PlayerProps {
   onFallback?(): void;
 }
 
-type MenuKind = "quality" | "audio" | "subtitles";
+type MenuKind = "quality" | "audio" | "subtitles" | "speed";
 type VttState = "ready" | "pending" | "failed";
 
 const VOLUME_KEY = "player.volume.v1";
@@ -194,6 +195,7 @@ export default function Player(props: PlayerProps): JSX.Element {
   const subChosen = useRef(false);
   const [vtt, setVtt] = useState<Record<string, VttState>>({});
   const [menu, setMenu] = useState<MenuKind | null>(null);
+  const [speed, setSpeed] = useState(1);
   const [info, setInfo] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -222,6 +224,7 @@ export default function Player(props: PlayerProps): JSX.Element {
     quality: useRef<HTMLButtonElement>(null),
     audio: useRef<HTMLButtonElement>(null),
     subtitles: useRef<HTMLButtonElement>(null),
+    speed: useRef<HTMLButtonElement>(null),
   };
 
   const announce = useCallback((text: string) => {
@@ -375,6 +378,16 @@ export default function Player(props: PlayerProps): JSX.Element {
     if (v.muted !== vol.muted) v.muted = vol.muted;
     writeStore(VOLUME_KEY, vol);
   }, [vol]);
+
+  // De afspeelsnelheid (backlog 8): ook na een nieuwe bron (ander spoor, andere kwaliteit)
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    applySpeed(v, speed);
+    const again = () => applySpeed(v, speed);
+    v.addEventListener("loadedmetadata", again);
+    return () => v.removeEventListener("loadedmetadata", again);
+  }, [speed]);
 
   // Het scherm blijft aan zolang er gespeeld wordt (backlog 5)
   const awake = useRef<ScreenAwake | null>(null);
@@ -1067,6 +1080,16 @@ export default function Player(props: PlayerProps): JSX.Element {
     );
   }
 
+  const speedChoices: MenuChoice[] = SPEEDS.map((r) => ({
+    key: String(r),
+    label: r === 1 ? t("player.speed.normal") : speedLabel(r, loc),
+    checked: r === speed,
+    select: () => {
+      setSpeed(r);
+      announce(t("player.speed.changed", { speed: speedLabel(r, loc) }));
+    },
+  }));
+
   const button = (icon: PlayerIconName, label: string, onClick: () => void, extra: Record<string, unknown> = {}) => (
     <button type="button" className="player-button" aria-label={label} title={label} onClick={onClick} {...extra}>
       <PIcon name={icon} />
@@ -1390,6 +1413,20 @@ export default function Player(props: PlayerProps): JSX.Element {
           {audioTracks.length > 1 && menuButton("audio", "speech", t("player.audio.label"))}
           {((out?.quality.options.length ?? 0) > 1 || where === "watch") &&
             menuButton("quality", "settings", t("player.quality.label"))}
+          <button
+            ref={menuButtons.speed}
+            type="button"
+            className="player-button player-speed"
+            aria-label={t("player.speed.label")}
+            title={t("player.speed.label")}
+            aria-haspopup="menu"
+            aria-expanded={menu === "speed"}
+            aria-controls={menu === "speed" ? "player-menu-speed" : undefined}
+            onClick={() => setMenu((m) => (m === "speed" ? null : "speed"))}
+            data-player="speed"
+          >
+            {speedLabel(speed, loc)}
+          </button>
           {button("info", t("player.info.title"), () => setInfo((x) => !x), { "aria-pressed": info })}
           {pipAvailable(v as PipVideo | null) && button("pip", t("player.pip"), togglePip)}
           {button(full ? "unfull" : "fullscreen", full ? t("player.exitFullscreen") : t("player.fullscreen"), toggleFull)}
@@ -1398,7 +1435,15 @@ export default function Player(props: PlayerProps): JSX.Element {
           <PlayerMenu
             id={`player-menu-${menu}`}
             label={t(`player.${menu}.label`)}
-            choices={menu === "subtitles" ? subChoices : menu === "audio" ? audioChoices : qualityChoices}
+            choices={
+              menu === "subtitles"
+                ? subChoices
+                : menu === "audio"
+                  ? audioChoices
+                  : menu === "speed"
+                    ? speedChoices
+                    : qualityChoices
+            }
             anchor={menuButtons[menu]}
             onClose={() => setMenu(null)}
           />
