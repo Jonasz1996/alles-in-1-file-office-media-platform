@@ -116,6 +116,18 @@ FASE11 = (
     # Passkeys (0030): beheren en inloggen
     "/api/v1/auth/passkey",
     "/api/v1/recent",
+    # Tools (/tools): snelkoppelingen, QR, PDF-tools, vertalen en omzetten
+    "/api/v1/tools/",
+    # Inloggen via Authentik (OIDC; BACKLOG.md punt 1)
+    "/api/v1/auth/oidc",
+    "/api/v1/admin/oidc",
+    # Gezondheid met details en metrics voor ClusterForge/Zabbix (alleen met PLATFORM_HEALTH_TOKEN)
+    "/health/details",
+    "/metrics",
+    # Afspelen: de speler meldt een mislukte start, terugval of het eerste beeld (play-report)
+    "/api/v1/media/{node_id}/play-report",
+    # /beheer → Media: het afspeellog (de laatste regels afspelen en afspeelmelding)
+    "/api/v1/admin/media/afspeellog",
 )
 
 
@@ -224,11 +236,13 @@ def test_elke_route_en_de_stand_zoals_in_080(tmp_path):
     assert stand["jobs"] == oud["jobs"] == ["preview queued", "preview queued",
                                             "preview.recheck queued"]  # fmt: skip
     # arr_settings: de wandeling roept ook de routes van fase 11 aan (bv. als beheerder een
-    # koppeling vergeten), en die schrijven de instellingen van mediabeheer
-    assert [k for k in stand["setting"] if k != "arr_settings"] == oud["setting"]
+    # koppeling vergeten), en die schrijven de instellingen van mediabeheer; zo ook PUT
+    # /admin/oidc (inloggen via Authentik) met een lege body: de rij auth_oidc
+    assert [k for k in stand["setting"] if k not in ("arr_settings", "auth_oidc")] == oud["setting"]
     assert oud["setting"] == ["https", "security"]
     assert stand["bestanden"] == oud["bestanden"]
     rijen = {t: n for t, n in stand["rijen"].items() if t in oud["rijen"]}
     rijen["setting"] -= "arr_settings" in stand["setting"]
+    rijen["setting"] -= "auth_oidc" in stand["setting"]
     assert rijen == oud["rijen"]
     assert {t: n for t, n in stand["rijen"].items() if t not in oud["rijen"]} == NIEUW

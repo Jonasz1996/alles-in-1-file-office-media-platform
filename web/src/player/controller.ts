@@ -8,11 +8,12 @@
 // nooit twee open blijven. Een fout tijdens het spelen (een segment, het bestand) probeert eerst
 // hetzelfde adres opnieuw, en bij 410 de stap op de positie van nu.
 
-import { getCodecs, play } from "../media/api";
+import { getCodecs, play, type PlayReport, playReport } from "../media/api";
 import type { ClientProfile, PlayOut, Quality } from "../media/types";
-import { buildProfile, type Size } from "./caps";
-import { type AnyEngine, createEngine, engineKind } from "./engine";
+import { buildProfile, type Size, withoutFile } from "./caps";
+import { type AnyEngine, createEngine, type EngineKind, engineKind } from "./engine";
 import { Stalls } from "./mse";
+import { CHECK_AFTER_S, type MediaCounters, type Missing, missingTrack } from "./silent";
 import {
   type Choice,
   classify,
@@ -59,6 +60,8 @@ export interface ControllerDeps {
   play(nodeId: string, body: ReturnType<typeof playBody>): Promise<PlayOut>;
   engine(video: HTMLVideoElement, out: PlayOut, ev: Parameters<typeof createEngine>[2]): AnyEngine;
   recovery: Omit<RecoverDeps, "attempt" | "renew" | "ahead" | "notice" | "cancelled">;
+  /** Een melding naar de server (afspeeldiagnose); zonder: niets melden */
+  report?(nodeId: string, body: PlayReport): Promise<void>;
 }
 
 const DEFAULT_DEPS: ControllerDeps = {
@@ -67,7 +70,19 @@ const DEFAULT_DEPS: ControllerDeps = {
   play,
   engine: (video, out, ev) => createEngine(video, out, ev),
   recovery: { health: () => health(), sleep, now: Date.now },
+  report: playReport,
 };
+
+/** De code van een fout (StreamError of ApiError), alleen als het een eenvoudig woord is. */
+function codeOf(e: unknown): string | null {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^[a-z0-9_]{1,40}$/.test(code) ? code : null;
+}
+
+function statusOf(e: unknown): number | null {
+  const status = (e as { status?: unknown } | null)?.status;
+  return typeof status === "number" && status >= 0 && status <= 999 ? status : null;
+}
 
 const ABORT = (): DOMException => new DOMException("afgebroken", "AbortError");
 
@@ -95,8 +110,33 @@ export class Controller {
   private hidden = false;
   private started = false;
   private last = 0;
+  // Afspeeldiagnose (i-knop): de laatste play, de engine die hij kreeg, de fout van de <video>
+  // en de laatste fout die de kijker zag; ook als het afspelen mislukte
+  lastPlay: PlayOut | null = null;
+  lastKind: EngineKind | null = null;
+  mediaError: { code: number; message: string } | null = null;
+  lastError: unknown = null;
+  /** De browser kon het bestand of native HLS niet spelen: verder zonder (withoutFile) */
+  fellBack = false;
+  /** Wat er bij direct afspelen ontbrak (stil, of geen beeld); de reden van de terugval */
+  missing: Missing = null;
+  private trackChecked = false;
+  /** Tijd tot het eerste beeld (ms) van de laatste open(), ook na een terugval (backlog 21) */
+  ttffMs: number | null = null;
+  private openedAt: number | null = null;
+  private readonly onPlaying = () => {
+    if (this.openedAt === null) return;
+    this.ttffMs = Math.max(0, Math.round(performance.now() - this.openedAt));
+    this.openedAt = null;
+    this.report("started", null);
+  };
   private readonly onTime = () => {
     if (this.video.readyState >= 1 && !this.video.seeking) this.last = this.video.currentTime;
+    this.checkTracks();
+  };
+  private readonly onMediaError = () => {
+    const e = this.video.error;
+    if (e) this.mediaError = { code: e.code, message: (e.message || "").slice(0, 200) };
   };
 
   constructor(
@@ -107,6 +147,13 @@ export class Controller {
     private readonly deps: ControllerDeps = DEFAULT_DEPS,
   ) {
     video.addEventListener("timeupdate", this.onTime);
+    video.addEventListener("error", this.onMediaError);
+    video.addEventListener("playing", this.onPlaying);
+  }
+
+  /** Het gemeten profiel (afspeeldiagnose), of null als het er nog niet is. */
+  get measuredProfile(): ClientProfile | null {
+    return this.profile;
   }
 
   /** De positie van nu (ook als de video net leeg is na een fout of een wissel). */
@@ -154,7 +201,9 @@ export class Controller {
       closeQuietly(out.sid);
       throw ABORT();
     }
+    this.lastPlay = out;
     const kind = engineKind(out);
+    this.lastKind = kind;
     if (kind === null) {
       closeQuietly(out.sid);
       throw new StreamError(415, "Deze browser kan deze video niet afspelen", "media_decode");
@@ -174,6 +223,7 @@ export class Controller {
     }
     if (this.cancelled(my)) throw ABORT();
     this.stalls.reset();
+    this.trackChecked = false;
     this.started = true;
     this.ev.session(out, why);
   }
@@ -204,6 +254,8 @@ export class Controller {
     const my = ++this.seq;
     this.choice = { ...choice };
     this.last = startS;
+    this.ttffMs = null;
+    this.openedAt = performance.now();
     await this.guarded(() => startS, false, "start", my);
   }
 
@@ -225,6 +277,7 @@ export class Controller {
   /** Een fout tijdens het spelen, van de engine die nu speelt. */
   private async onError(e: unknown, from: AnyEngine): Promise<void> {
     if (this.closed || from !== this.engine) return;
+    if (this.fallBack(e, from)) return;
     const my = this.seq;
     if (this.healing === my) return;
     this.healing = my;
@@ -243,6 +296,51 @@ export class Controller {
     }
   }
 
+  /** Speelt hij het bestand stil of zonder beeld (geen fout van Chromium), dan media_decode. */
+  private checkTracks(): void {
+    const out = this.out;
+    const engine = this.engine;
+    if (this.trackChecked || !out || !engine || engine.kind !== "file" || this.video.paused) return;
+    const missing = missingTrack(out, this.video as unknown as MediaCounters);
+    if (this.video.currentTime >= CHECK_AFTER_S) this.trackChecked = true;
+    if (!missing) return;
+    this.missing = missing;
+    void this.onError(new StreamError(422, "De browser decodeert dit spoor niet", "media_decode"), engine);
+  }
+
+  /** Speelt de browser het bestand of native HLS toch niet (media_decode, terwijl canPlayType
+   * ja zei: Android-Chrome), en kan hij MSE of MMS, dan één keer opnieuw zonder bestand en
+   * zonder native HLS: de server kiest dan remux of transcode voor MSE. */
+  /** Eén melding naar de server, nooit een fout. */
+  private report(event: PlayReport["event"], e: unknown): void {
+    const engine = this.lastKind === "mse" && this.profile?.engines?.mms ? "mms" : (this.lastKind ?? "none");
+    const at = this.position();
+    void this.deps.report?.(this.nodeId, {
+      event,
+      engine,
+      mode: this.lastPlay?.mode ?? null,
+      error: codeOf(e),
+      status: statusOf(e),
+      media_error: this.mediaError?.code ?? null,
+      missing: this.missing,
+      at_s: Number.isFinite(at) ? Math.round(at * 10) / 10 : null,
+      ttff_ms: event === "started" ? this.ttffMs : null,
+    });
+  }
+
+  private fallBack(e: unknown, from: AnyEngine): boolean {
+    const profile = this.profile;
+    if (this.fellBack || from.kind === "mse" || !profile) return false;
+    if (!(profile.engines?.mse || profile.engines?.mms)) return false;
+    if ((e as { code?: unknown } | null)?.code !== "media_decode") return false;
+    this.fellBack = true;
+    this.report("fallback", e);
+    this.profile = withoutFile(profile);
+    this.mediaError = null;
+    void this.change({});
+    return true;
+  }
+
   private finish(outcome: Outcome): void {
     if (outcome.ok || "cancelled" in outcome || this.closed) return;
     if ("stop" in outcome) {
@@ -253,6 +351,9 @@ export class Controller {
       this.ev.stopped(outcome.stop);
       return;
     }
+    this.lastError = outcome.error;
+    this.openedAt = null;
+    this.report("failed", outcome.error);
     this.ev.failed(outcome.error, {
       unreachable: "unreachable" in outcome,
       loop: "loop" in outcome && outcome.loop === true,
@@ -306,6 +407,8 @@ export class Controller {
     this.closed = true;
     this.seq++;
     this.video.removeEventListener("timeupdate", this.onTime);
+    this.video.removeEventListener("playing", this.onPlaying);
+    this.video.removeEventListener("error", this.onMediaError);
     this.engine?.destroy();
     this.engine = null;
     closeQuietly(this.out?.sid);
