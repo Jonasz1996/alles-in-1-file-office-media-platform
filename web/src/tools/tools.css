@@ -480,3 +480,30 @@
   font-weight: normal;
   white-space: nowrap;
 }
+
+/* Favorieten: de ster naast een kaart (in de hoek) en naast de titel van een tool */
+.tools-card-item {
+  position: relative;
+}
+
+.tools-card-item .tools-card {
+  padding-right: 2.75rem;
+}
+
+.tools-card-item .tools-star {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+.tools-star {
+  color: var(--muted);
+}
+
+.tools-star.on {
+  color: var(--accent);
+}
+
+.tools-star.on svg {
+  fill: currentColor;
+}
