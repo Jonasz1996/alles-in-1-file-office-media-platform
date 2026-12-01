@@ -154,7 +154,8 @@ function Overview(): JSX.Element {
   );
 }
 
-function OneTool({ d }: { d: ToolDef }): JSX.Element {
+/** Eén tool, met een link terug (ook gebruikt door /crafts: crafts/CraftsPage.tsx). */
+export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: string; backLabel?: string }): JSX.Element {
   const [Comp, setComp] = useState<ComponentType | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { favorites } = useToolPrefs();
@@ -171,9 +172,9 @@ function OneTool({ d }: { d: ToolDef }): JSX.Element {
   }, [d]);
   return (
     <main className="wide tools-page">
-      <Link to="/tools" className="tools-back">
+      <Link to={back} className="tools-back">
         <Icon name="chevron-left" size={16} />
-        {t("tools.back")}
+        {backLabel ?? t("tools.back")}
       </Link>
       <PageTitle actions={<Star d={d} on={favorites.includes(d.id)} />}>{name(d)}</PageTitle>
       <p className="tools-intro muted">{desc(d)}</p>

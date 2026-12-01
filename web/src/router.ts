@@ -419,6 +419,7 @@ export type NavSection =
   | "sport"
   | "insights"
   | "tools"
+  | "crafts"
   | "shared"
   | "trash"
   | "dupes"

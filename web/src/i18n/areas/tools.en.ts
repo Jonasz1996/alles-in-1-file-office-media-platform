@@ -114,6 +114,17 @@ const en: Translation<typeof nl> = {
     html: "Put this in the <head> of your site",
     hint: "The zip holds favicon.ico (16, 32 and 48 px), PNGs up to 512 px, apple-touch-icon (180 px, with background) and site.webmanifest. Start from a square image of at least 512 px.",
   },
+  crafts: {
+    title: "Crafts",
+    back: "All crafts",
+    intro: "All editors in one place: text, spreadsheet, slides, PDF, photo, video, drawing, audio, CAD and more. They run in your browser; saving goes to Files.",
+    introAdmin: "All editors in one place. An editor is a download (a few MB up to 200 MB, from GitHub); install it here or in Admin → Plugins. Users only see what is installed.",
+    none: "No editors are installed yet. Ask your administrator.",
+    install: "Install ({size})",
+    enable: "Turn on",
+    installAll: "Install all ({n})",
+    progress: "{done} of {total}",
+  },
   craft: {
     hint: "Start something new, or open a file from Files (right-click, {name}). Saving goes to Files, next to what you opened or in your home folder.",
     opened: "Opened: {name}. Saving makes a new version; exports go to the same folder.",

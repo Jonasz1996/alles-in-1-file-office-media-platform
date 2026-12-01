@@ -266,6 +266,8 @@ SPORT = ['    - link "Sport":', "      - /url: /sport"]
 # ingelogd, ook de gast; dus op elke pagina met het hoofdmenu
 HOOFDMENU = '  - navigation "Hoofdmenu":'
 TOOLS = ['    - link "Tools":', "      - /url: /tools"]
+# Crafts (/crafts, alle editors): direct na Tools, voor dezelfde mensen als Dubbel (niet de gast)
+CRAFTS = ['    - link "Crafts":', "      - /url: /crafts"]
 # Apps (/apps): de link Apps als laatste van het hoofdmenu, na Dubbel en (voor een beheerder)
 # Beheer, voor dezelfde mensen als Dubbel (web/src/App.tsx)
 BEHEER_LINK = ['    - link "Beheer":', "      - /url: /beheer"]
@@ -727,7 +729,7 @@ def met_081(key: str, boom: list[str]) -> list[str]:
         boom = boom[:i] + SPORT + boom[i:]
     if HOOFDMENU in boom:
         i = boom.index(GEDEELD, boom.index(HOOFDMENU))
-        boom = boom[:i] + TOOLS + boom[i:]
+        boom = boom[:i] + TOOLS + (CRAFTS if key in MENU_082 else []) + boom[i:]
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]

@@ -113,6 +113,17 @@ export default {
     html: "Zet dit in de <head> van je site",
     hint: "De zip bevat favicon.ico (16, 32 en 48 px), PNG's tot 512 px, apple-touch-icon (180 px, met achtergrond) en site.webmanifest. Begin met een vierkante afbeelding van minstens 512 px.",
   },
+  crafts: {
+    title: "Crafts",
+    back: "Alle crafts",
+    intro: "Alle editors op één plek: tekst, rekenblad, presentatie, PDF, foto, video, tekenen, audio, CAD en meer. Ze draaien in je browser; opslaan gaat naar Bestanden.",
+    introAdmin: "Alle editors op één plek. Een editor is een download (een paar MB tot 200 MB, van GitHub); installeren doe je hier of in Beheer → Plugins. Gebruikers zien alleen wat geïnstalleerd is.",
+    none: "Er zijn nog geen editors geïnstalleerd. Vraag het aan je beheerder.",
+    install: "Installeren ({size})",
+    enable: "Aanzetten",
+    installAll: "Alles installeren ({n})",
+    progress: "{done} van {total}",
+  },
   craft: {
     hint: "Begin iets nieuws, of open een bestand vanuit Bestanden (rechtsklik, {name}). Opslaan komt in Bestanden, naast wat je opende of in je hoofdmap.",
     opened: "Geopend: {name}. Opslaan geeft een nieuwe versie; exports komen in dezelfde map.",

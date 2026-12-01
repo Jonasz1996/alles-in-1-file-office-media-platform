@@ -609,6 +609,7 @@ function TopBar({
           {!guest && link("/sport", t("shell.nav.sport"), "sport")}
           {!guest && plugins?.has("inzichten") && link("/inzichten", t("shell.nav.insights"), "insights")}
           {link("/tools", t("shell.nav.tools"), "tools")}
+          {!guest && link("/crafts", t("shell.nav.crafts"), "crafts")}
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
           {!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}
           {!guest && link("/dubbel", t("shell.nav.dupes"), "dupes")}

@@ -22,6 +22,7 @@ export default {
     insights: "Inzichten",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
+    crafts: "Crafts",
     // De downloadpagina van de apps (telefoon, computer, tv), na Beheer
     apps: "Apps",
   },
