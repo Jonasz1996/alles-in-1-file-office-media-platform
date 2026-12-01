@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lang drukken op het icoon (0.2.17): meteen naar muziek, offline of live tv (MainActivity) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="music"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_music"
+        android:shortcutShortLabel="@string/shortcut_music">
+        <intent
+            android:action="org.platform.app.OPEN"
+            android:targetPackage="org.platform.app"
+            android:targetClass="org.platform.app.MainActivity">
+            <extra android:name="route" android:value="music" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="offline"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_offline"
+        android:shortcutShortLabel="@string/shortcut_offline">
+        <intent
+            android:action="org.platform.app.OPEN"
+            android:targetPackage="org.platform.app"
+            android:targetClass="org.platform.app.MainActivity">
+            <extra android:name="route" android:value="media/offline" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="live"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_live"
+        android:shortcutShortLabel="@string/shortcut_live">
+        <intent
+            android:action="org.platform.app.OPEN"
+            android:targetPackage="org.platform.app"
+            android:targetClass="org.platform.app.MainActivity">
+            <extra android:name="route" android:value="live" />
+        </intent>
+    </shortcut>
+</shortcuts>
