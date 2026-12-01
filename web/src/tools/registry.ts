@@ -53,6 +53,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-blank", cat: "pdf", icon: "pdf", keywords: "pdf lege paginas verwijderen blanco scan achterkant", load: () => pdf().then((m) => m.PdfBlank) },
   { id: "pdf-extract_images", cat: "pdf", icon: "image", keywords: "pdf afbeeldingen eruit halen extract fotos", load: () => pdf().then((m) => m.PdfExtractImages) },
   { id: "pdf-add_image", cat: "pdf", icon: "image", keywords: "pdf logo handtekening afbeelding toevoegen stempel", load: () => pdf().then((m) => m.PdfAddImage) },
+  { id: "pdf-sign", cat: "pdf", icon: "rename", keywords: "pdf handtekening ondertekenen tekenen signature sign", load: () => pdf().then((m) => m.PdfSign) },
   { id: "pdf-flatten", cat: "pdf", icon: "pdf", keywords: "pdf plat maken flatten formulier vastzetten opmerkingen", load: () => pdf().then((m) => m.PdfFlatten) },
   { id: "pdf-inspect", cat: "pdf", icon: "info", keywords: "pdf info eigenschappen metadata lettertypen versie beveiliging", load: () => pdf().then((m) => m.PdfInspect) },
   { id: "pdf-compare", cat: "pdf", icon: "pdf", keywords: "pdf vergelijken compare verschil diff twee versies", load: () => import("./pdf/PdfCompare").then((m) => m.PdfCompare) },

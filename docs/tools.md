@@ -200,3 +200,11 @@ pikepdf). Zie [tools-containers.md](tools-containers.md).
 Overal waar je een bestand kiest, kun je het ook op de knop **slepen**; bij de PDF-tools en Afbeeldingen omzetten ook **plakken** (Ctrl+V, bijv. een schermafbeelding). Wat niet bij de tool past, valt weg.
 
 Beheer en problemen: [runbooks/tools.md](runbooks/tools.md).
+
+## Handtekening zetten (backlog-tools punt 14)
+
+Tool **Handtekening zetten** (`/tools/pdf-sign`): teken je handtekening in het vak (muis, pen of
+vinger) of kies een afbeelding. De web-app snijdt de tekening bij en stuurt hem als PNG met een
+doorzichtige achtergrond naar dezelfde bewerking als "Logo of afbeelding erop" (`add_image`);
+standaard rechtsonder op de laatste pagina, 50 mm breed. Geen nieuwe API. Dit is een getekende
+handtekening (een afbeelding), geen digitale handtekening met een certificaat.

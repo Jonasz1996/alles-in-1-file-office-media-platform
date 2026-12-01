@@ -507,3 +507,21 @@
 .tools-star.on svg {
   fill: currentColor;
 }
+
+/* Handtekening zetten: het tekenvak (wit, ook in het donkere thema: de inkt is zwart) */
+.tools-sign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.tools-sign-pad {
+  width: min(100%, 37.5rem);
+  aspect-ratio: 3 / 1;
+  background: #fff;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-l);
+  touch-action: none;
+  cursor: crosshair;
+}
