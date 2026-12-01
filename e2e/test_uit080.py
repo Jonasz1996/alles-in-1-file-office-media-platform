@@ -279,6 +279,8 @@ SPORT = ['    - link "Sport":', "      - /url: /sport"]
 # ingelogd, ook de gast; dus op elke pagina met het hoofdmenu
 HOOFDMENU = '  - navigation "Hoofdmenu":'
 TOOLS = ['    - link "Tools":', "      - /url: /tools"]
+# Studio (/studio, alle editors): direct na Tools, voor dezelfde mensen als Dubbel (niet de gast)
+CRAFTS = ['    - link "Studio":', "      - /url: /studio"]
 # Apps (/apps): de link Apps als laatste van het hoofdmenu, na Dubbel en (voor een beheerder)
 # Beheer, voor dezelfde mensen als Dubbel (web/src/App.tsx)
 BEHEER_LINK = ['    - link "Beheer":', "      - /url: /beheer"]
@@ -619,6 +621,22 @@ BELLETJE = '  - button "Meldingen, # ongelezen"'
 # Wat het belletje vraagt: bij het laden en bij elke live melding, dus niet op een vaste plek in
 # de wandeling. Die route telt hier niet mee (api/tests/test_notify.py test hem).
 MELDINGEN = "GET /api/v#/notifications"
+# Plugins (docs/plugins.md): de schil vraagt één keer welke plugins aan staan, en een link van een
+# plugin in het hoofdmenu (Inzichten) komt pas daarna, dus niet op een vaste plek in de wandeling
+PLUGINROUTE = "GET /api/v#/plugins"
+INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
+
+
+def zonder_inzichten(boom: list[str]) -> list[str]:
+    uit: list[str] = []
+    i = 0
+    while i < len(boom):
+        if boom[i : i + 2] == INZICHTEN:
+            i += 2
+            continue
+        uit.append(boom[i])
+        i += 1
+    return uit
 
 
 def met_belletje(boom: list[str]) -> list[str]:
@@ -740,7 +758,7 @@ def met_081(key: str, boom: list[str]) -> list[str]:
         boom = boom[:i] + SPORT + boom[i:]
     if HOOFDMENU in boom:
         i = boom.index(GEDEELD, boom.index(HOOFDMENU))
-        boom = boom[:i] + TOOLS + boom[i:]
+        boom = boom[:i] + TOOLS + (CRAFTS if key in MENU_082 else []) + boom[i:]
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
@@ -783,7 +801,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for pagina in nu.values():
-        pagina["boom"] = zonder_passkeys(zonder_log(pagina["boom"]))
+        pagina["boom"] = zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"])))
         pagina["api"] = [
             r
             for r in pagina["api"]
@@ -795,6 +813,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 ACHTERROUTE,
                 NASROUTE,
                 MELDINGEN,
+                PLUGINROUTE,
                 PASSKEYROUTE,
                 FAVROUTE,
             )
@@ -830,5 +849,7 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
     ):
         expect(main.get_by_role("listitem").filter(has_text=regel)).to_have_text(regel)
     oud = json.loads(OPNAME.read_text())["paginas"]
-    # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7)
-    assert [r for r in verkeer.neem() if r != MELDINGEN] == oud["gijs /bestaat-niet"]["api"]
+    # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7) en de lijst van plugins
+    assert [r for r in verkeer.neem() if r not in (MELDINGEN, PLUGINROUTE)] == oud[
+        "gijs /bestaat-niet"
+    ]["api"]
