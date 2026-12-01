@@ -16,7 +16,7 @@ import pytest
 
 from app.media.types import AlbumDetail, CardPage, Item, MediaHome, PlayOut, ShowDetail
 from app.routers.auth import Tokens
-from app.routers.files import Listing
+from app.routers.files import Listing, NodeOut, VersionOut
 from app.routers.iptv import Channels
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetIn, SubOffsetOut
@@ -40,6 +40,8 @@ MODELS = {
     "share_link": ShareOut,
     "shared_item": SharedItem,
     "file_search": SearchPage,
+    "trash_node": NodeOut,
+    "version": VersionOut,
 }
 
 

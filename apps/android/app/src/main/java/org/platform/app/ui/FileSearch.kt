@@ -151,7 +151,7 @@ fun FileSearchScreen(app: PlatformApp, inFolder: String?, open: (String) -> Unit
                             n.kind == "dir" -> open("files/${n.id}")
                             isPhoto(n.mime) && parent != null -> open("photo/$parent/${n.id}")
                             viewKind(n) != null -> open("view/${viewKind(n)}/${n.id}/${android.net.Uri.encode(n.name)}")
-                            else -> scope.launch { download(app, context, n) }
+                            else -> scope.launch { openWith(app, context, n) }
                         }
                     },
                 )

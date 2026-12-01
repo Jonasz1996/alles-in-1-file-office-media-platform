@@ -5,6 +5,15 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.58** — Bestanden: voor een Word-, Excel- of PowerPoint-bestand *Bewerken in de browser*
+  (de editor van het platform), als office aanstaat.
+- **0.2.57** — Bestanden: lang drukken → *Versies*: eerdere inhoud van een bestand, met wanneer en door
+  wie; *Terugzetten* zet een oude versie terug (de huidige blijft als versie bewaard).
+- **0.2.56** — Bestanden: foto's tonen een miniatuur in de lijst in plaats van een icoon.
+- **0.2.55** — Een bestand dat de app zelf niet toont (docx, xlsx, zip, …) opent met een andere app
+  op de telefoon (*Openen met*) in plaats van alleen naar Downloads te gaan.
+- **0.2.54** — Bestanden: lang drukken → *Verplaatsen* of *Kopiëren naar* een andere map (bladeren
+  vanaf de hoofdmap, *Hierheen*).
 - **0.2.53** — Bestanden zoeken: het vergrootglas in Bestanden zoekt op naam en in de tekst (zoals
   de website); vanuit een map alleen in die map.
 - **0.2.52** — *Link delen* toont de links die er al zijn (opnieuw delen of intrekken) en maakt een
@@ -114,6 +123,7 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.14** — Een melding als synchroniseren mislukt, alleen de eerste keer na een goede ronde.
 - **0.2.13** — Voortgang per bestand in het venster: "Bezig: video.mp4 (45% van 1.2 GB)".
 - **0.2.12** — Logboek: een bestand per dag (de laatste 7) met de start, rondes waarin iets
   veranderde, conflicten en fouten. *Logboek openen* in het venster.

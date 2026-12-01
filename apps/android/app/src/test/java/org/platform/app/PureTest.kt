@@ -457,4 +457,46 @@ class PureTest {
         assertEquals(org.platform.app.ui.UploadNote.Done(1, "Gedeeld vanaf Android"), note(res(1, 1, null), "Gedeeld vanaf Android"))
         assertEquals(org.platform.app.ui.UploadNote.Failed("weg"), note(res(2, 0, "weg"), null))
     }
+
+    @Test
+    fun mapErboven() {
+        fun d(id: String) = org.platform.app.api.FileNode(id = id, name = id, kind = "dir")
+        val root = org.platform.app.api.Listing(folder = d("r"), path = listOf(d("r")))
+        assertNull(org.platform.app.ui.parentOf(root))
+        val deep = org.platform.app.api.Listing(folder = d("b"), path = listOf(d("r"), d("a"), d("b")))
+        assertEquals("a", org.platform.app.ui.parentOf(deep))
+    }
+
+    @Test
+    fun veiligeNaam() {
+        val safe = org.platform.app.ui::safeFileName
+        assertEquals("offerte.docx", safe("offerte.docx"))
+        assertEquals("a_b_c.txt", safe("a/b\\c.txt"))
+        assertEquals("bestand", safe("  "))
+        assertEquals("verborgen", safe(".verborgen"))
+        assertEquals(120, safe("x".repeat(300)).length)
+    }
+
+    @Test
+    fun miniaturenVragen() {
+        fun f(id: String, mime: String?, kind: String = "file") = org.platform.app.api.FileNode(id = id, name = id, kind = kind, mime = mime)
+        val list = listOf(f("a", "image/jpeg"), f("b", "image/svg+xml"), f("c", "application/pdf"), f("d", null, "dir"), f("e", "image/png"))
+        assertEquals(listOf("a", "e"), org.platform.app.ui.photosToAsk(list, emptySet()))
+        assertEquals(listOf("e"), org.platform.app.ui.photosToAsk(list, setOf("a")))
+        val many = (1..600).map { f("p$it", "image/jpeg") }
+        assertEquals(500, org.platform.app.ui.photosToAsk(many, emptySet()).size)
+    }
+
+    @Test
+    fun bewerkenInDeBrowser() {
+        val on = org.platform.app.api.OfficeStatus(enabled = true, editing = true, edit_formats = listOf("docx", "xlsx", "pptx"), max_bytes = 1000)
+        fun f(name: String, size: Long = 10, perm: String = "owner") = org.platform.app.api.FileNode(id = "x", name = name, kind = "file", size = size, permission = perm)
+        val can = org.platform.app.ui::canEditOnWeb
+        assertTrue(can(f("Plan.DOCX"), on))
+        assertFalse(can(f("plan.odt"), on))
+        assertFalse(can(f("plan.docx", size = 2000), on))
+        assertFalse(can(f("plan.docx", perm = "read"), on))
+        assertFalse(can(f("plan.docx"), on.copy(enabled = false)))
+        assertFalse(can(f("plan.docx"), null))
+    }
 }

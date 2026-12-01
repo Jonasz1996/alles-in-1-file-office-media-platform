@@ -75,7 +75,7 @@ fun SharedScreen(app: PlatformApp, open: (String) -> Unit) {
                     },
                     modifier = Modifier.clickable {
                         val route = sharedRoute(s)
-                        if (route != null) open(route) else scope.launch { download(app, context, s.node) }
+                        if (route != null) open(route) else scope.launch { openWith(app, context, s.node) }
                     },
                 )
             }

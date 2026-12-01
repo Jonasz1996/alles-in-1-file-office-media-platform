@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -64,11 +66,24 @@ import org.platform.app.api.DownloadLink
 import org.platform.app.api.FileNode
 import org.platform.app.api.Listing
 import org.platform.app.api.NewFolder
+import org.platform.app.api.MoveTo
 import org.platform.app.api.Rename
 import org.platform.app.sync.Remote
 
 /** Zoveel bestanden per keer (0.2.38). */
 const val FILES_PAGE = 200
+
+/**
+ * Kan dit bestand in de editor van de website (puur, getest in PureTest)? Zoals canEdit op de
+ * website: office aan, een formaat dat bewerkt kan worden, schrijfrecht en niet te groot.
+ */
+fun canEditOnWeb(n: FileNode, office: org.platform.app.api.OfficeStatus?): Boolean =
+    office != null && office.enabled && n.kind == "file" && n.permission != "read" &&
+        n.name.substringAfterLast('.', "").lowercase() in office.edit_formats && n.size <= office.max_bytes
+
+/** De foto's waarvan de miniatuur nog niet gevraagd is, hooguit 500 per keer (puur, getest in PureTest). */
+fun photosToAsk(children: List<FileNode>, asked: Set<String>): List<String> =
+    children.filter { it.kind == "file" && isPhoto(it.mime) && it.id !in asked }.map { it.id }.take(500)
 
 /** Sorteren in Bestanden (0.2.46): naam (de volgorde van de server), datum of grootte. */
 val FILE_SORTS = listOf("name", "date", "size")
@@ -89,7 +104,7 @@ fun sortFiles(list: List<FileNode>, sort: String): List<FileNode> {
 }
 
 /** Wat je met een bestand of map kunt doen (lang drukken, 0.2.34). */
-private enum class FileAction { Menu, Rename, Trash, Links }
+private enum class FileAction { Menu, Rename, Trash, Links, Move, Copy, Versions }
 
 /**
  * De bestanden van het platform: mappen openen, een bestand downloaden, iets uploaden, en sinds
@@ -111,6 +126,26 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
         val sortPrefs = remember { context.getSharedPreferences("files_sort", android.content.Context.MODE_PRIVATE) }
         var sort by remember { mutableStateOf(sortPrefs.getString("sort", null)?.takeIf { it in FILE_SORTS } ?: "name") }
         val children = sortFiles(listing.children + more, sort)
+        // Bewerken in de browser (0.2.58): staat office aan, en welke formaten
+        var office by remember { mutableStateOf<org.platform.app.api.OfficeStatus?>(null) }
+        LaunchedEffect(Unit) {
+            office = runCatching { app.api.get("/api/v1/office/status", org.platform.app.api.OfficeStatus.serializer()) }.getOrNull()
+        }
+        // Miniaturen (0.2.56): de previews van de foto's die geladen zijn, per pagina gevraagd
+        val thumbs = remember(listing) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+        val asked = remember(listing) { mutableSetOf<String>() }
+        LaunchedEffect(listing, children.size) {
+            val want = photosToAsk(children, asked)
+            if (want.isEmpty()) return@LaunchedEffect
+            asked += want
+            runCatching {
+                app.api.send(
+                    "POST", "/api/v1/previews", org.platform.app.api.PreviewRequest.serializer(),
+                    org.platform.app.api.PreviewRequest(want),
+                    kotlinx.serialization.builtins.MapSerializer(String.serializer(), org.platform.app.api.PreviewOut.serializer()),
+                ).orEmpty()
+            }.getOrNull()?.forEach { (id, p) -> p.thumb?.let { thumbs[id] = app.api.url(it) } }
+        }
         fun loadMore() {
             val cursor = next ?: return
             if (loadingMore) return
@@ -196,12 +231,40 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                             }) { Text(stringResource(R.string.files_save)) }
                         }
                         TextButton(onClick = { action = FileAction.Rename }) { Text(stringResource(R.string.files_rename)) }
+                        // Verplaatsen en kopiëren (0.2.54): een map kiezen
+                        if (node.permission == "owner") {
+                            TextButton(onClick = { action = FileAction.Move }) { Text(stringResource(R.string.files_move)) }
+                        }
+                        TextButton(onClick = { action = FileAction.Copy }) { Text(stringResource(R.string.files_copy)) }
+                        if (canEditOnWeb(node, office)) {
+                            TextButton(onClick = {
+                                close()
+                                val url = app.api.url("/bewerken/${node.id}")
+                                runCatching {
+                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)))
+                                }
+                            }) { Text(stringResource(R.string.files_edit_web)) }
+                        }
+                        // Versies (0.2.57): eerdere inhoud terugzetten
+                        if (node.kind != "dir") {
+                            TextButton(onClick = { action = FileAction.Versions }) { Text(stringResource(R.string.files_versions)) }
+                        }
                         TextButton(onClick = { action = FileAction.Trash }) { Text(stringResource(R.string.files_trash)) }
                     }
                 },
                 confirmButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) } },
             )
             node != null && action == FileAction.Links -> LinksDialog(app, node) { close() }
+            node != null && action == FileAction.Versions -> VersionsDialog(app, node) {
+                close()
+                reload()
+            }
+            node != null && action == FileAction.Move -> FolderPicker(app, R.string.files_move, node.id, { close() }) { to ->
+                act { app.api.send("PATCH", "/api/v1/files/${node.id}", MoveTo.serializer(), MoveTo(to), FileNode.serializer()) }
+            }
+            node != null && action == FileAction.Copy -> FolderPicker(app, R.string.files_copy, node.id, { close() }) { to ->
+                act { app.api.send("POST", "/api/v1/files/${node.id}/copy", MoveTo.serializer(), MoveTo(to), FileNode.serializer()) }
+            }
             node != null && action == FileAction.Rename -> NameDialog(R.string.files_rename, node.name, { close() }) { name ->
                 act { app.api.send("PATCH", "/api/v1/files/${node.id}", Rename.serializer(), Rename(name), FileNode.serializer()) }
             }
@@ -302,15 +365,25 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                     if (i >= children.size - 30 && next != null) LaunchedEffect(children.size) { loadMore() }
                     ListItem(
                         leadingContent = {
-                            Icon(
-                                if (n.kind == "dir") Icons.Filled.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
-                                contentDescription = null,
-                            )
+                            val thumb = thumbs[n.id]
+                            if (thumb != null) {
+                                coil.compose.AsyncImage(
+                                    model = imageRequest(context, thumb),
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                                )
+                            } else {
+                                Icon(
+                                    if (n.kind == "dir") Icons.Filled.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
+                                    contentDescription = null,
+                                )
+                            }
                         },
                         headlineContent = { Text(n.name) },
                         supportingContent = { if (n.kind != "dir") Text(size(n.size)) },
                         modifier = Modifier.combinedClickable(
-                            onClickLabel = stringResource(if (n.kind == "dir" || isPhoto(n.mime) || viewKind(n) != null) R.string.files_open else R.string.files_download),
+                            onClickLabel = stringResource(R.string.files_open),
                             onLongClickLabel = if (n.permission != "read") stringResource(R.string.files_actions) else null,
                             onLongClick = if (n.permission != "read") ({
                                 target = n
@@ -321,7 +394,7 @@ fun FilesScreen(app: PlatformApp, folderId: String?, open: (String) -> Unit) {
                                 n.kind == "dir" -> open("files/${n.id}")
                                 isPhoto(n.mime) -> open("photo/${listing.folder.id}/${n.id}")
                                 viewKind(n) != null -> open("view/${viewKind(n)}/${n.id}/${Uri.encode(n.name)}")
-                                else -> scope.launch { download(app, context, n) }
+                                else -> scope.launch { openWith(app, context, n) }
                             }
                         },
                     )

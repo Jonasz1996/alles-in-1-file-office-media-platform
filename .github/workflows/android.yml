@@ -10,6 +10,12 @@ on:
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
+
+# Een nieuwere push op dezelfde branch stopt de oude run (Actions zit vaak vol; Jonas, 30-11)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: APK bouwen

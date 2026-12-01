@@ -93,6 +93,14 @@ installeer het installatiebestand uit de release `clients`.
 | 83 | voortgang | desktop 0.2.13 | voortgang per bestand |
 | 84 | runbook3 | docs | runbook: bestanden in de apps |
 | 85 | uploadtest | tests | melding na een upload getest |
+| 86 | verplaatsen | Android 0.2.54 | verplaatsen en kopiëren |
+| 87 | openenmet | Android 0.2.55 | openen met een andere app |
+| 88 | miniaturen | Android 0.2.56 | miniaturen in Bestanden |
+| 89 | versies | Android 0.2.57 | versies, contract prullenbak en versies |
+| 90 | bewerken | Android 0.2.58 | bewerken in de browser |
+| 91 | foutmelding | desktop 0.2.14 | melding als synchroniseren mislukt |
+| 92 | docs9 | docs | handleiding en runbook bijgewerkt |
+| 93 | pakketten | docs | testen per pakket |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -116,6 +124,25 @@ documentatie (3, 4, 11–13, 25, 26, 28, 35, 46, 54, 61) vragen niets: groen in 
 
 De laatste APK (`…-zoekalles` of later) bevat alles: wie maar één keer wil installeren, neemt die en
 loopt de rondes af.
+
+## Testen per pakket
+
+De stapel gaat als zes PR's naar GitHub (elk op de vorige), plus één PR voor SSO op de server. Test
+per pakket de rijen hieronder; de testrondes A–I hierboven blijven gelden als je liever per
+onderwerp test.
+
+| Pakket | Branch (PR) | Rijen | Wat |
+|---|---|---|---|
+| 1 | `claude/project-thread-krh9f8-pakket-1` (op #37) | 7–30 | speler, updates met sha256, muziek, Android TV, desktop autostart |
+| 2 | `claude/project-thread-krh9f8-pakket-2` | 31–45 (zonder 37) | hoofdstukken, seizoen, live tv, SSO in de app, wachtrij, delen |
+| 3 | `claude/project-thread-krh9f8-pakket-3` | 46–56 (zonder 52) | muziek zoeken en offline, bestanden, foto's, webOS-update |
+| 4 | `claude/project-thread-krh9f8-pakket-4` | 57–66 | grote mappen, pdf/tekst, uploads, Android Auto, widget, slot, meer mappen |
+| 5 | `claude/project-thread-krh9f8-pakket-5` | 67–85 (zonder 75) | link delen, sorteren, uploaddienst, gedeeld, prullenbak, zoeken, logboek |
+| 6 | `claude/project-thread-krh9f8-pakket-6` | 86–93 | verplaatsen, openen met, miniaturen, versies, bewerken in de browser |
+| SSO | `claude/project-thread-krh9f8-sso-pakket` (op #46) | 37, 52, 75 | app-code op de server, werkt op elke node, limiet |
+
+Per pakket hoef je alleen de apps te installeren die erin veranderden (welke versie, staat in
+`apps/CHANGELOG.md`). Rijen met "Alleen tekst" of "Alleen een test" sla je over.
 
 ## Testen
 
@@ -428,3 +455,33 @@ testen.
 
 **85. uploadtest.** Alleen een JVM-test (PureTest `meldingNaEenUpload`); Actions → Android-app moet groen
 zijn. Niets te testen op een toestel.
+
+**86. verplaatsen.** (1) Lang drukken op een bestand → "Verplaatsen": een venster met de mappen van de
+hoofdmap. (2) Een map openen → "Hierheen": het bestand staat daar, niet meer hier. (3) "Kopiëren
+naar" → een map → "Hierheen": het bestand staat op beide plaatsen. (4) Een map in zichzelf: die
+map staat niet in de lijst.
+
+**87. openenmet.** (1) Bestanden → tik op een `.docx`: het keuzevenster "Openen met" met bv. Word of
+Docs. (2) Kiezen: het document opent. (3) Een bestandstype waar geen app voor is (bv. `.xyz`): melding
+"Geen app …", het staat in Downloads.
+
+**88. miniaturen.** (1) Bestanden → een map met foto's: links van elke foto een kleine afbeelding. (2)
+Een map met meer dan 200 foto's: ook bij het scrollen komen de miniaturen. (3) Een net geüploade foto
+toont eerst een icoon (de preview wordt nog gemaakt) en na opnieuw openen de miniatuur.
+
+**89. versies.** (1) Een tekstbestand twee keer aanpassen (op de website of via synchroniseren). (2) App →
+lang drukken op het bestand → "Versies": twee regels met datum, grootte en wie. (3) "Terugzetten" op
+de oudste: melding, het bestand heeft weer de oude inhoud, de vorige inhoud staat bij de versies.
+
+**90. bewerken.** (Office aan op het platform.) (1) Lang drukken op een `.docx` → "Bewerken in de
+browser": de browser opent de editor (eerst inloggen als de browser dat nog niet is). (2) Bij een
+`.pdf` of een map: geen "Bewerken in de browser". (3) Office uit in /beheer: de knop is weg.
+
+**91. foutmelding.** (Desktop 0.2.14.) (1) Netwerk uit → Nu synchroniseren: een systeemmelding
+"synchroniseren mislukt". (2) Nog eens Nu synchroniseren: geen nieuwe melding. (3) Netwerk aan, een
+goede ronde, dan weer uit: opnieuw één melding.
+
+**92. docs9.** Alleen tekst: handleiding (Bestanden, desktop "Hoe ver is het?") en runbook (verplaatsen,
+openen met, bewerken in de browser, miniaturen). Niets te testen.
+
+**93. pakketten.** Alleen tekst: "Testen per pakket" bovenaan dit bestand. Niets te testen.

@@ -6,7 +6,8 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Achtste ronde (30-11), op volgorde van prioriteit:
+Geen nieuwe rondes meer: de stapel gaat eerst als zes pakketten naar GitHub (zie
+`docs/fase-11/testlijst-client-apps.md`, "Testen per pakket"). Wat overblijft:
 
 1. **Android: release kleiner en sneller** (perf, uitgesteld). R8 voor de release-build. Alleen
     zinvol met een release-sleutel in de geheimen; zonder build en toestel niet na te kijken.
@@ -102,3 +103,11 @@ Achtste ronde (30-11), op volgorde van prioriteit:
 - Desktop 0.2.13: voortgang per bestand in het venster (branch `claude/project-thread-krh9f8-voortgang`)
 - Runbook: bestanden in de apps (uploaddienst, deellinks, zoeken, prullenbak, logboek, `.platformignore`) (branch `claude/project-thread-krh9f8-runbook3`)
 - Tests: melding na een upload (`uploadNote`) op de JVM (branch `claude/project-thread-krh9f8-uploadtest`)
+- Android 0.2.54: verplaatsen en kopiëren met een mapkiezer (branch `claude/project-thread-krh9f8-verplaatsen`)
+- Android 0.2.55: openen met een andere app (FileProvider) (branch `claude/project-thread-krh9f8-openenmet`)
+- Android 0.2.56: miniaturen van foto's in Bestanden (branch `claude/project-thread-krh9f8-miniaturen`)
+- Android 0.2.57: versies van een bestand, plus contract-JSON voor prullenbak en versies (branch `claude/project-thread-krh9f8-versies`)
+- Android 0.2.58: bewerken in de browser voor Office-bestanden (branch `claude/project-thread-krh9f8-bewerken`)
+- Desktop 0.2.14: melding bij de eerste mislukte ronde (branch `claude/project-thread-krh9f8-foutmelding`)
+- Handleiding en runbook: verplaatsen, kopiëren, versies, openen met, bewerken in de browser, miniaturen, voortgang (branch `claude/project-thread-krh9f8-docs9`)
+- Testlijst per pakket (zes PR's in plaats van een PR per branch) (branch `claude/project-thread-krh9f8-pakketten`)

@@ -402,3 +402,26 @@ data class FileSearchPage(
     val offset: Int = 0,
     val after: Long? = null,
 )
+
+// PATCH /api/v1/files/{id} met parent_id (verplaatsen) en POST /files/{id}/copy (0.2.54)
+@Serializable
+data class MoveTo(val parent_id: String)
+
+// GET /api/v1/files/{id}/versions en POST …/versions/{vid}/restore (0.2.57)
+@Serializable
+data class VersionOut(
+    val id: String,
+    val size: Long,
+    val created_at: String,
+    val replaced_at: String,
+    val replaced_by: OwnerRef? = null,
+)
+
+// GET /api/v1/office/status (api/app/routers/office_contracts.py): bewerken in de browser (0.2.58)
+@Serializable
+data class OfficeStatus(
+    val enabled: Boolean = false,
+    val editing: Boolean = false,
+    val edit_formats: List<String> = emptyList(),
+    val max_bytes: Long = 0,
+)

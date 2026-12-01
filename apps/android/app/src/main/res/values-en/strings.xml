@@ -65,6 +65,17 @@
     <string name="files_search_all">Search all your files</string>
     <string name="files_search_here">Search this folder</string>
     <string name="files_search_more">Load more</string>
+    <string name="files_move">Move</string>
+    <string name="files_copy">Copy to</string>
+    <string name="picker_up">Up</string>
+    <string name="picker_here">Here</string>
+    <string name="open_with">Open with</string>
+    <string name="open_with_none">No app on this phone can open this; it is now in Downloads.</string>
+    <string name="files_versions">Versions</string>
+    <string name="versions_title">Versions of %1$s</string>
+    <string name="versions_none">There are no earlier versions.</string>
+    <string name="versions_restored">The version is back; the previous content is in the versions.</string>
+    <string name="files_edit_web">Edit in the browser</string>
     <string name="files_rename">Rename</string>
     <string name="files_trash">Move to trash</string>
     <string name="files_trash_title">Move “%1$s” to the trash?</string>
