@@ -116,6 +116,8 @@ FASE11 = (
     # Passkeys (0030): beheren en inloggen
     "/api/v1/auth/passkey",
     "/api/v1/recent",
+    # Alle openbare links voor de beheerder (BACKLOG punt 22)
+    "/api/v1/admin/links",
     # Tools (/tools): snelkoppelingen, QR, PDF-tools, vertalen en omzetten
     "/api/v1/tools/",
     # Inloggen via Authentik (OIDC; BACKLOG.md punt 1)
