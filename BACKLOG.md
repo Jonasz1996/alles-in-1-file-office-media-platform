@@ -99,8 +99,8 @@ op links, uploadlinks en een limiet op linkwachtwoorden bestaan al en staan hier
 | 19 | tests | **e2e voor passkeys met een virtuele sleutel.** Chromium heeft een virtuele authenticator (CDP WebAuthn): toevoegen, uitloggen, inloggen met de passkey, echt in de browser. | PR #105 |
 | 20 | tests | **iCalendar-tests.** Randgevallen voor de agenda: herhalingen (RRULE met UNTIL/COUNT), hele dagen, tijdzones, lange regels. | PR #106 |
 | 21 | UX | **Markdown-notities.** Opgemaakt tonen en bewerken van `.md` bestond al (viewer/TextView.tsx); erbij komt **Nieuw → Notitie** (een leeg `Nieuwe notitie.md`, ook zonder office), dat meteen opent om te typen. Vervangt Nextcloud Notities. | PR #107 |
-| 22 | security | **Overzicht van alle openbare links voor de beheerder.** Op /beheer → Beveiliging: alle actieve lees- en uploadlinks van iedereen, met eigenaar, vervaldatum en een knop intrekken. | PR (geen migratie) |
-| 23 | docs | **Aan de slag (voor gezinsleden).** Korte handleiding: inloggen, app installeren, foto's automatisch uploaden, delen, passkey toevoegen, agenda op de telefoon. | open |
+| 22 | security | **Overzicht van alle openbare links voor de beheerder.** Op /beheer → Beveiliging: alle actieve lees- en uploadlinks van iedereen, met eigenaar, vervaldatum en een knop intrekken. | PR #108 |
+| 23 | docs | **Aan de slag (voor gezinsleden).** Korte handleiding: inloggen, app installeren, foto's automatisch uploaden, delen, passkey toevoegen, agenda op de telefoon. | PR (docs/aan-de-slag.md) |
 | 24 | performance | **Mappen tellen zonder N+1.** Nagaan of de lijst van een map per kind extra queries doet (grootte, aantal, deelstatus) en die bundelen; meten met `e2e/perf/belasting.py`. | open |
 
 ### Klaar

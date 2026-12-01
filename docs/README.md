@@ -19,6 +19,7 @@ Alles wat er over het platform geschreven is, per onderwerp. Het plan zelf staat
 
 | Onderwerp | Document |
 |-----------|----------|
+| **Aan de slag** (voor gezinsleden: inloggen, apps, foto's, delen, agenda) | [aan-de-slag.md](aan-de-slag.md) |
 | Foto's indexeren, thumbnails, direct laden | [fotos-indexeren.md](fotos-indexeren.md) |
 | Live tv (IPTV) | [iptv.md](iptv.md) |
 | Sport (vervangt Endurain) | [sport.md](sport.md) |
