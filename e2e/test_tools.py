@@ -242,6 +242,42 @@ def test_logo_erop(context_as, user_factory):
     assert img.getpixel((100, 100)) == (0, 0, 255) and img.getpixel((5, 5)) == (255, 255, 255)
 
 
+def test_vervagen_en_herhaald_watermerk(context_as, user_factory):
+    """Vervagen maakt de rand tussen zwart en wit grijs; een herhaald watermerk staat in elk
+    kwart van de foto (backlog-tools punt 111)."""
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    img = Image.new("RGB", (200, 200), "black")
+    img.paste((255, 255, 255), (100, 0, 200, 200))
+    img.save(buf, "PNG")
+    photo = {"name": "foto.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    user = user_factory(name="Tools Vervagen")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(photo)
+    page.get_by_label("Vervagen (% van de korte kant, 0 = niet)").fill("5")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    out = Image.open(got.value.path()).convert("L")
+    assert 60 < out.getpixel((100, 100)) < 200 and out.getpixel((5, 100)) < 10
+
+    page.get_by_label("Vervagen (% van de korte kant, 0 = niet)").fill("0")
+    page.get_by_label("Tekst erop (watermerk, leeg = geen)").fill("VOORBEELD")
+    page.get_by_label("Plaats", exact=True).select_option("tile")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    out = Image.open(got.value.path()).convert("RGB")
+    quarters = set()
+    for x in range(0, 100, 2):  # de zwarte helft: wit is daar tekst
+        for y in range(0, 200, 2):
+            if out.getpixel((x, y))[0] > 120:
+                quarters.add((x // 50, y // 100))
+    assert len(quarters) == 4, quarters
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io
@@ -572,6 +608,29 @@ def test_paginavoorbeelden_in_stukken(context_as, user_factory):
     expect(page.get_by_role("button", name="Pagina 30 toevoegen aan het bereik")).to_be_visible()
     expect(page.locator(".tools-thumbs img")).to_have_count(30)
     assert answers == [(0, 12), (12, 18)]
+
+
+def test_splitsen_per_bladwijzer(context_as, user_factory, tmp_path):
+    """PDF splitsen per bladwijzer: een zip met een deel per hoofdstuk, de titel in de naam
+    (backlog-tools punten 94 en 110)."""
+    import zipfile
+
+    from tests.tools.test_pdf_work import bookmarked_pdf
+
+    src = bookmarked_pdf(tmp_path / "boek.pdf", 4, [("Inleiding", 0, []), ("Slot", 2, [])])
+    user = user_factory(name="Tools Bladwijzer")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-split")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "boek.pdf", "mimeType": "application/pdf", "buffer": src.read_bytes()}
+    )
+    page.get_by_label("Splitsen", exact=True).select_option("bookmarks")
+    expect(page.get_by_label("Niveau van de bladwijzers (1 = bovenste)")).to_have_value("1")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    names = sorted(zipfile.ZipFile(dl.value.path()).namelist())
+    assert len(names) == 2
+    assert "01 Inleiding" in names[0] and "02 Slot" in names[1], names
 
 
 def test_streepjescode(context_as, user_factory):

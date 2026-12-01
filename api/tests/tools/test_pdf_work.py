@@ -629,3 +629,33 @@ def test_splitsen_per_bladwijzer(tmp_path):
 def test_bladwijzer_als_naam():
     assert work._title('a/b\\c:d*e?f"g<h>i|j\nk') == "a b c d e f g h i j k"
     assert len(work._title("x" * 500)) == work.MAX_TITLE
+
+
+def test_bereik_fuzz():
+    """parse_spec met willekeurige invoer (backlog-tools punt 108): het antwoord is een lijst
+    geldige indexen (hooguit MAX_PAGES), of Fail of ValueError; nooit iets anders."""
+    import random
+
+    rnd = random.Random(108)
+    pieces = ["1", "2", "3", "10", "0", "-", ",", "r", "rev", "even", "oneven", "odd", " ", "x"]
+    pieces += ["99999", "١", "--", "-1", "2000", "4" * 30]
+    for _ in range(20_000):
+        spec = "".join(rnd.choice(pieces) for _ in range(rnd.randint(0, 8)))
+        count = rnd.randint(0, 12)
+        try:
+            out = work.parse_spec(spec, count)
+        except (work.Fail, ValueError):
+            continue
+        assert 0 < len(out) <= work.MAX_PAGES or (not spec.strip() and len(out) == count)
+        assert all(0 <= i < count for i in out), (spec, count, out)
+
+
+def test_bereik_vult_het_geheugen_niet():
+    """Een lang bereik dat steeds alles herhaalt, stopt bij MAX_PAGES (en snel)."""
+    import time
+
+    for spec in ("r," * 200_000, "1-2000," * 50_000, "even," * 200_000):
+        started = time.monotonic()
+        with pytest.raises(work.Fail):
+            work.parse_spec(spec, 2000)
+        assert time.monotonic() - started < 1

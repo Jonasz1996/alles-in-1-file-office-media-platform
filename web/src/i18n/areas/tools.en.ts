@@ -62,6 +62,10 @@ const en: Translation<typeof nl> = {
     oneOnly: "Free cropping works on one image at a time. Pick a ratio for several.",
   },
   animation: {
+    direction: "Play order",
+    forward: "Forward",
+    reverse: "Backward",
+    bounce: "Back and forth",
     order: "Order in the animation",
     delay: "Time per frame (ms)",
     size: "Size (px)",
@@ -554,6 +558,7 @@ const en: Translation<typeof nl> = {
     markText: "Text on it (watermark, empty = none)",
     markSize: "Text size (% of the short side)",
     markPos: {
+      tile: "Repeated across the whole photo",
       "bottom-right": "Bottom right",
       "bottom-left": "Bottom left",
       "bottom-center": "Bottom centre",
@@ -571,6 +576,8 @@ const en: Translation<typeof nl> = {
     stripAll: "Remove everything",
     sepia: "Sepia (old photo)",
     invert: "Invert colours",
+    blur: "Blur (% of the short side, 0 = off)",
+    pixelate: "Pixelate (% of the short side, 0 = off)",
     logoPick: "Add a logo",
     logoOther: "Other logo",
     logoRemove: "Remove logo",

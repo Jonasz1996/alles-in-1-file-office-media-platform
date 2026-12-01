@@ -61,6 +61,10 @@ export default {
     oneOnly: "Vrij bijsnijden kan bij één afbeelding tegelijk. Kies een verhouding voor meerdere.",
   },
   animation: {
+    direction: "Volgorde afspelen",
+    forward: "Vooruit",
+    reverse: "Achteruit",
+    bounce: "Heen en terug",
     order: "Volgorde in de animatie",
     delay: "Tijd per beeld (ms)",
     size: "Grootte (px)",
@@ -553,6 +557,7 @@ export default {
     markText: "Tekst erop (watermerk, leeg = geen)",
     markSize: "Lettergrootte (% van de korte zijde)",
     markPos: {
+      tile: "Herhaald over de hele foto",
       "bottom-right": "Onderaan rechts",
       "bottom-left": "Onderaan links",
       "bottom-center": "Onderaan in het midden",
@@ -570,6 +575,8 @@ export default {
     stripAll: "Alles weg",
     sepia: "Sepia (oude foto)",
     invert: "Kleuren omkeren",
+    blur: "Vervagen (% van de korte kant, 0 = niet)",
+    pixelate: "Pixeleren (% van de korte kant, 0 = niet)",
     logoPick: "Logo erop zetten",
     logoOther: "Ander logo",
     logoRemove: "Logo weg",

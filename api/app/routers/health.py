@@ -235,6 +235,14 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
         lines.append(
             f'platform_tools_errors_total{{kind="{_label(kind)}",code="{_label(code)}"}} {n}'
         )
+    lines.append(
+        "# HELP platform_tools_pdf_op_seconds Duur van de PDF-bewerkingen per bewerking (som en"
+        " aantal), sinds de start."
+    )
+    lines.append("# TYPE platform_tools_pdf_op_seconds summary")
+    for op, (total, n) in sorted(SLOTS.op_seconds.items()):
+        lines.append(f'platform_tools_pdf_op_seconds_sum{{op="{_label(op)}"}} {total:.3f}')
+        lines.append(f'platform_tools_pdf_op_seconds_count{{op="{_label(op)}"}} {n}')
     if db.state != "down":
         users = await session.scalar(select(func.count()).select_from(User)) or 0
         nodes = await session.scalar(

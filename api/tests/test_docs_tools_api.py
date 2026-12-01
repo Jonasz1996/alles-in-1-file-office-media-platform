@@ -34,3 +34,12 @@ def test_de_curl_voorbeelden_kloppen():
         assert any(rx.match(path) and "post" in ops for rx, ops in templates), path
     for opts in re.findall(r"-F 'opts=(\{.*?\})'", text):
         assert isinstance(json.loads(opts), dict), opts
+
+
+def test_elke_pdf_bewerking_staat_in_de_tabel():
+    """docs/tools-api.md heeft een tabel met elke PDF-bewerking (backlog-tools punt 109)."""
+    from app.routers.pdf_tools import OPS
+
+    text = DOC.read_text(encoding="utf-8")
+    missing = [op for op in (*OPS, "info", "inspect", "thumbs") if f"| `{op}` |" not in text]
+    assert not missing, f"niet in de tabel van docs/tools-api.md: {missing}"

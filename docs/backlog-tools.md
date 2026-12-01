@@ -172,3 +172,21 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
   modellen ophalen en de omzetting controleren), en kiezen of analyse in het cluster aan mag.
 - **Containers weghalen:** IT-Tools en Stirling PDF, als `docs/tools-containers.md` voor jou
   klopt (na de merge van #39 en #40).
+
+### Ronde 11 (30-11 nacht, toen ronde 10 klaar was)
+
+Op branch `-ronde11`, één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 103 | Diep geneste `opts`-JSON gaf 500 (RecursionError in `json.loads`): netjes 422, op één plek | bug/security | #188 | klaar: `app/toolopts.py` (`parse_opts`, hooguit 20 diep), gebruikt door PDF, omzetten, favicon, collage en animatie; `tests/tools/test_toolopts.py` (ook per route) |
+| 104 | Foto's: vervagen en pixeleren (privacy: gezichten, kentekens) | feature | #188 | klaar: `blur` en `pixelate` in % van de korte kant (`_blur()` na de kleuren), twee velden bij Afbeeldingen omzetten; `test_vervagen_en_pixeleren` |
+| 105 | Foto's: tekst als herhaald watermerk over de hele foto | feature | #188 | klaar: `mark.position: "tile"`, één gedraaide stempel geplakt in een raster (`_tile`, hooguit 40 per richting, geen laag groter dan de foto); keuze bij Plaats; twee tests |
+| 106 | Animatie: heen en terug (boomerang) en omgekeerd | feature | #188 | klaar: `direction` (forward, reverse, bounce: 1 2 3 2, zonder de eerste en laatste dubbel); keuze Volgorde afspelen; test |
+| 107 | /metrics: duur per PDF-bewerking (label `op`) | ClusterForge | #188 | klaar: `platform_tools_pdf_op_seconds{op}` (summary: som en aantal), via `SLOTS.hold(..., op)`; runbook gezondheid |
+| 108 | PDF-bereik: fuzztest van `parse_spec` (rare invoer geeft ValueError, nooit iets anders) | tests | #188 | klaar: `test_bereik_fuzz` (20.000 willekeurige bereiken). Vond: `r,r,r,...` of `1-2000,1-2000,...` vulde eerst het geheugen (honderden miljoenen getallen) voor de grens van MAX_PAGES; nu stopt `parse_spec` na elk stuk |
+| 109 | docs/tools-api.md: elke PDF-bewerking met haar opties in een tabel, met test | docs | #188 | klaar: tabel in docs/tools-api.md (bewerking, wat, opties), `test_elke_pdf_bewerking_staat_in_de_tabel` volgt `OPS` |
+| 110 | e2e: PDF splitsen per bladwijzer in de browser | tests | #188 | klaar: `test_splitsen_per_bladwijzer` (zip met "01 Inleiding" en "02 Slot"). Vond: de download gaf soms 429 omdat ons eigen voorwerk (aantal pagina's) de plek nog had; zie 113 |
+| 111 | e2e: vervagen en herhaald watermerk | tests | #188 | klaar: `test_vervagen_en_herhaald_watermerk` (tekst in alle vier de kwarten) |
+| 112 | Handleiding bijwerken voor ronde 11 | docs | #188 | klaar: vervagen, herhaald watermerk en animatie heen en terug in "Handig om te weten" |
+| 113 | Opnieuw proberen bij 429 deed niets: `api.rawRequest` gooit bij 429 een fout, de lussen keken naar `res.status` | bug | #188 | klaar: `whenFree()` in `web/src/tools/busy.ts` (met test), gebruikt door downloaden, aantal pagina's, paginavoorbeelden en het weglakvoorbeeld. Vond de e2e-test van 110: de download gaf soms "Even te druk" |

@@ -13,7 +13,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
   OCR 51 MB, vertalen 3 MB, de rest 1 MB).
 - **Zware tools** (PDF, omzetten, favicon, collage, animatie, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
   op de server tegelijk (`pdf_tools.SLOTS`; in `.env`: `TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`), anders meteen 429 `rate_limited`. Te zien in
-  `/metrics` (`platform_tools_running`, `platform_tools_slots_total`, `platform_tools_slots_per_user`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`,
+  `/metrics` (`platform_tools_running`, `platform_tools_slots_total`, `platform_tools_slots_per_user`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`, `platform_tools_pdf_op_seconds{op}`,
   `platform_tools_refused_total`).
 - **Werkprocessen:** PDF en omzetten draaien in een eigen proces met een geheugengrens; een
   kapot bestand laat hooguit dat proces vallen. Tijdelijke mappen ruimt `app/tmpclean.py` op.
@@ -33,7 +33,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 | `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (met `id`) | zip of `201 NodeOut` ("<naam> favicon.zip") | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png, `order` (indexen in eerst de uploads, dan de ids)), `save` (alleen met `ids`) | JPG of PNG, of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/animate` | multipart: `files` en/of `ids` (2 tot 100, samen 200 MB), `opts` (`size` 50 tot 1000, `delay` ms per beeld 20 tot 10000, `loop` true/false, `background`, `format` gif/webp, `order` zoals bij collage; alle beelden samen hooguit 40 megapixel), `save` (alleen met `ids`) | GIF of WebP (`animatie.<ext>`), of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/animate` | multipart: `files` en/of `ids` (2 tot 100, samen 200 MB), `opts` (`size` 50 tot 1000, `delay` ms per beeld 20 tot 10000, `loop` true/false, `direction` forward/reverse/bounce, `background`, `format` gif/webp, `order` zoals bij collage; alle beelden samen hooguit 40 megapixel), `save` (alleen met `ids`) | GIF of WebP (`animatie.<ext>`), of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
 | `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
 | `POST /api/v1/tools/translate` | `{text, source, target}` (20.000 tekens) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |
@@ -85,18 +85,42 @@ Met een bestand uit Bestanden in plaats van een upload: `-F ids=<id>` (PDF, coll
 Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (alles omgekeerd),
 `even` en `oneven` (of `odd`). Leeg is alle pagina's.
 
-`merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
-`unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`,
-`add_blank` (`spec`: na welke pagina's, leeg = na elke; `count` 1 tot 10), `ocr`,
-`extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
-bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200, in stukken met `start` en `count`; de web-app vraagt eerst 12, dan de rest). De opties per bewerking staan bovenaan `app/pdftools/work.py`. `split` met `mode: "bookmarks"` maakt een deel per bladwijzer op `level` (1 tot 3), met de titel in de naam (`pdf_no_bookmarks` als er geen zijn). `merge` met
-`interleave: true` (precies twee PDF's: voorkanten en achterkanten) voegt om en om samen;
-`reverse` (standaard `true`) neemt de achterkanten van achter naar voor.
+Een wachtwoord (`password`) geldt bij elke bewerking voor de (eerste) PDF. De tabel volgt
+`OPS` in `app/routers/pdf_tools.py`; een test controleert dat elke bewerking erin staat.
+
+| `op` | Wat | Opties |
+|------|-----|--------|
+| `merge` | alle bronnen achter elkaar (PDF's en afbeeldingen door elkaar) | `interleave` (precies twee PDF's, voorkanten en achterkanten om en om), `reverse` (standaard `true`: achterkanten van achter naar voor) |
+| `insert` | de pagina's van de tweede PDF in de eerste | `after` (0 = vooraan), `spec` (van de tweede) |
+| `pages` | alleen deze pagina's, in deze volgorde (ook herschikken) | `spec` |
+| `remove` | deze pagina's weg | `spec` |
+| `split` | een PDF per pagina, per aantal, per bereik of per bladwijzer (zip) | `mode` each/every/ranges/bookmarks, `n`, `spec`, `level` 1 tot 3 (fout `pdf_no_bookmarks`) |
+| `rotate` | draaien | `angle` 90/180/270 en `spec`, of `pages` (`{"3": 90}` per pagina) |
+| `images` | afbeeldingen naar één PDF | `size` a4/letter/fit, `margin` (mm), `landscape` |
+| `to_images` | elke pagina als afbeelding (zip) | `format` png/jpg, `dpi`, `spec` |
+| `compress` | kleiner: elke pagina als JPEG opnieuw | `dpi`, `quality` |
+| `unlock` | het wachtwoord eraf | `password` |
+| `stamp` | paginanummers of een watermerk | `kind` numbers/text, `text` (`{n}`, `{total}`), `position`, `size`, `opacity`, `start`, `spec` |
+| `text` | de tekst eruit als .txt | |
+| `crop` | marges eraf | `top`, `right`, `bottom`, `left` (mm), `spec` |
+| `nup` | 2 of 4 pagina's per vel | `n` 2/4 |
+| `scale` | elke pagina naar een formaat | `size` a4/letter, `landscape` |
+| `blank` | (bijna) lege pagina's weg | `level` (%) |
+| `add_blank` | lege pagina's invoegen | `spec` (na welke, leeg = na elke), `count` 1 tot 10 |
+| `ocr` | een onzichtbare tekstlaag over scans (via de mediaworker) | `layers` |
+| `extract_images` | de afbeeldingen eruit (zip) | `spec` |
+| `add_image` | een afbeelding (logo, handtekening) op de pagina's; de tweede bron is de afbeelding | `position`, `width` (mm), `margin` (mm), `opacity`, `spec` |
+| `flatten` | formuliervelden en opmerkingen vast in de pagina | |
+| `redact` | weglakken (de pagina wordt een beeld) | `find`, `match_case`, `boxes`, `dpi` |
+| `strip_meta` | de metadata eraf | |
+| `info` | aantal pagina's en of er een wachtwoord op zit (JSON) | |
+| `inspect` | alles over de PDF (JSON) | |
+| `thumbs` | paginavoorbeelden als data-URL's (JSON) | `height` 40 tot 200, `start`, `count` (de web-app vraagt eerst 12, dan de rest) |
 
 ## Opties bij omzetten (`opts` van convert/image)
 
 `format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
-`flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `sepia`, `invert`, `brightness`, `contrast`, `sharpness`,
-`mark {text, position, size, opacity}`, `logo {position, size (% van de breedte, 5 tot 80), opacity}` (met het bestand `logo`), `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
+`flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `sepia`, `invert`, `blur` (0 tot 10) en `pixelate` (0 tot 20) in % van de korte kant, `brightness`, `contrast`, `sharpness`,
+`mark {text, position (ook `tile`: herhaald en schuin over de hele foto), size, opacity}`, `logo {position, size (% van de breedte, 5 tot 80), opacity}` (met het bestand `logo`), `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
 rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,
 rond, tekst erop, kader, metadata.

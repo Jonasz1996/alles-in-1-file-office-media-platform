@@ -161,6 +161,27 @@ def _adjust(img, opts: dict):
         )
     if opts.get("invert"):
         img = _keep_alpha(img, ImageOps.invert)
+    return _blur(img, opts)
+
+
+def _blur(img, opts: dict):
+    """Vervagen (`blur`, 0 tot 10) en pixeleren (`pixelate`, 0 tot 20), in procent van de korte
+    kant, zodat het er bij elke maat even sterk uitziet (backlog-tools punt 104)."""
+    from PIL import Image, ImageFilter
+
+    blur = float(opts.get("blur") or 0)
+    pixelate = float(opts.get("pixelate") or 0)
+    if not (0 <= blur <= 10 and 0 <= pixelate <= 20):
+        raise ValueError("blur")
+    short = min(img.size)
+    if img.mode not in ("RGB", "RGBA", "L", "LA") and (blur or pixelate):
+        img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
+    if pixelate:
+        block = max(2, round(short * pixelate / 100))
+        small = (max(1, round(img.width / block)), max(1, round(img.height / block)))
+        img = img.resize(small, Image.Resampling.BOX).resize(img.size, Image.Resampling.NEAREST)
+    if blur:
+        img = img.filter(ImageFilter.GaussianBlur(max(0.5, short * blur / 100)))
     return img
 
 
@@ -239,7 +260,7 @@ def _mark(img, mark):
     position = mark.get("position") or "bottom-right"
     size = float(mark.get("size") or 5)
     opacity = float(mark.get("opacity") or 60)
-    if not text or len(text) > 200 or position not in MARK_POSITIONS:
+    if not text or len(text) > 200 or position not in (*MARK_POSITIONS, "tile"):
         raise ValueError("mark")
     if not (1 <= size <= 50 and 5 <= opacity <= 100):
         raise ValueError("mark")
@@ -252,11 +273,15 @@ def _mark(img, mark):
     stroke = max(1, px // 16)
     left, top, right, bottom = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
     tw, th = right - left, bottom - top
+    alpha = round(255 * opacity / 100)
+    if position == "tile":
+        layer = _tile(text, font, stroke, alpha, base.size, (left, top, tw, th))
+        out = Image.alpha_composite(base, layer)
+        return out if "A" in img.getbands() or img.mode == "P" else out.convert("RGB")
     margin = max(4, round(min(w, h) * 0.03))
     vert, _, horiz = position.partition("-") if position != "center" else ("center", "", "center")
     x = {"left": margin, "center": (w - tw) / 2, "right": w - margin - tw}[horiz]
     y = {"top": margin, "center": (h - th) / 2, "bottom": h - margin - th}[vert]
-    alpha = round(255 * opacity / 100)
     draw.text(
         (x - left, y - top),
         text,
@@ -267,6 +292,39 @@ def _mark(img, mark):
     )
     out = Image.alpha_composite(base, layer)
     return out if "A" in img.getbands() or img.mode == "P" else out.convert("RGB")
+
+
+TILE_ANGLE = 30
+TILE_MAX = 40  # hooguit zoveel keer per richting, hoe smal of groot de foto ook is
+
+
+def _tile(text, font, stroke, alpha, size, box):
+    """De tekst herhaald over het hele beeld, schuin (TILE_ANGLE graden), om de rij een halve
+    stap verschoven (backlog-tools punt 105). Eén gedraaide stempel, die geplakt wordt: geen
+    laag groter dan de foto zelf."""
+    from PIL import Image, ImageDraw
+
+    w, h = size
+    left, top, tw, th = box
+    pad = stroke + 2
+    stamp = Image.new("RGBA", (tw + 2 * pad, th + 2 * pad), (0, 0, 0, 0))
+    ImageDraw.Draw(stamp).text(
+        (pad - left, pad - top),
+        text,
+        font=font,
+        fill=(255, 255, 255, alpha),
+        stroke_width=stroke,
+        stroke_fill=(0, 0, 0, alpha),
+    )
+    stamp = stamp.rotate(TILE_ANGLE, resample=Image.Resampling.BICUBIC, expand=True)
+    sw, sh = stamp.size
+    step_x = max(round(sw * 1.3), -(-max(w, h) // TILE_MAX), 1)
+    step_y = max(round(sh * 1.3), -(-max(w, h) // TILE_MAX), 1)
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for row, y in enumerate(range(-sh // 2, h, step_y)):
+        for x in range(-sw // 2 - (step_x // 2) * (row % 2), w, step_x):
+            layer.paste(stamp, (x, y))  # de stappen zijn groter dan de stempel: geen overlap
+    return layer
 
 
 def _shift_dates(exif, minutes) -> int:
@@ -713,6 +771,9 @@ def animate(
     if not isinstance(loop, bool):
         raise ValueError("loop")
     background = _hex_color(opts.get("background"), "#ffffff")
+    direction = opts.get("direction") or "forward"
+    if direction not in ("forward", "reverse", "bounce"):
+        raise ValueError("direction")
 
     frames: list = []
     for source in sources:
@@ -737,6 +798,11 @@ def animate(
         sheet.alpha_composite(f, ((width - f.width) // 2, (height - f.height) // 2))
         sheets.append(sheet.convert("RGB"))
         frames[i] = None  # het RGBA-beeld is niet meer nodig
+    # Achteruit, of heen en terug (boomerang): de eerste en de laatste niet dubbel
+    if direction == "reverse":
+        sheets.reverse()
+    elif direction == "bounce":
+        sheets += sheets[-2:0:-1]
     path = out / f"animatie.{fmt}"
     params: dict = {"save_all": True, "append_images": sheets[1:], "duration": delay}
     if loop:
