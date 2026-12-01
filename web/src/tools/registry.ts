@@ -81,6 +81,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "uuid", cat: "security", icon: "tag", keywords: "uuid guid ulid id", load: () => sec().then((m) => m.Uuid) },
   { id: "password", cat: "security", icon: "settings", keywords: "wachtwoord password generator", load: () => sec().then((m) => m.Password) },
   { id: "qr", cat: "security", icon: "grid", keywords: "qr code wifi", load: () => sec().then((m) => m.Qr) },
+  { id: "barcode", cat: "security", icon: "grid", keywords: "barcode streepjescode code128 ean ean13 ean-13 label", load: () => import("./dev/Barcode").then((m) => m.Barcode) },
   { id: "time", cat: "numbers", icon: "history", keywords: "tijd unix epoch timestamp datum", load: () => num().then((m) => m.Time) },
   { id: "base", cat: "numbers", icon: "list", keywords: "binair hex octaal decimaal base radix", load: () => num().then((m) => m.Base) },
   { id: "color", cat: "numbers", icon: "image", keywords: "kleur color hex rgb hsl contrast", load: () => num().then((m) => m.Color) },
