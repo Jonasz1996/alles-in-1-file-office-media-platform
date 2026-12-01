@@ -19,6 +19,12 @@ export default {
   path: "Pad",
   empty: "Deze map is leeg.",
   emptyHint: "Sleep bestanden hierheen of kies Uploaden.",
+  welcome: {
+    text: "Nieuw hier? Bekijk de korte rondleiding, of begin met een paar voorbeeldmappen.",
+    tour: "Rondleiding",
+    samples: "Voorbeeldmappen maken",
+    made: { one: "{n} map gemaakt", other: "{n} mappen gemaakt" },
+  },
   loading: "Map laden…",
   gone: "Deze map bestaat niet (meer), of je hebt er geen toegang toe",
   goneShared: "Je hebt geen toegang meer tot deze map",

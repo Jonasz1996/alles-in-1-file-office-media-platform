@@ -21,7 +21,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { api, type FileNode } from "./api";
+import { api, ApiError, type FileNode } from "./api";
+import { makeSampleFolders, openTour } from "./onboarding/tour";
 import {
   type ActionEnv,
   actionLabel,
@@ -368,6 +369,29 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       selection.set(clickSelect(selection.getSnapshot(), [made.id], made.id, { shift: false, toggle: false }));
     } catch (e) {
       toast(errorText(e), { kind: "error" });
+    }
+  }
+
+  // --- een nieuwe gebruiker (UX 1-12, idee 6): een lege eigen hoofdmap toont een welkom met de
+  // rondleiding en voorbeeldmappen (geen venster dat vanzelf opengaat: dat zou een eerste upload
+  // in de weg zitten) ---
+  const welcome = folderId === null && !guest && can.mkdir && snap.status === "ready" && snap.total === 0;
+  const [samples, setSamples] = useState(false);
+  async function addSamples(): Promise<void> {
+    if (!folder) return;
+    setSamples(true);
+    try {
+      const parent = folder.id;
+      const made = await makeSampleFolders(
+        (name) => api.mkdir(parent, name),
+        (e) => e instanceof ApiError && e.code === "name_taken",
+      );
+      store.upsert(made);
+      announce(t("browser.welcome.made", { n: made.length }));
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    } finally {
+      setSamples(false);
     }
   }
 
@@ -795,6 +819,17 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       {ready && snap.total === 0 && snap.ids.length === 0 && (
         <div className="browser-empty">
           <p className="muted">{t("browser.empty")}</p>
+          {welcome && (
+            <div className="browser-welcome">
+              <p>{t("browser.welcome.text")}</p>
+              <p className="browser-welcome-actions">
+                <Button onClick={openTour}>{t("browser.welcome.tour")}</Button>
+                <Button busy={samples} onClick={() => void addSamples()}>
+                  {t("browser.welcome.samples")}
+                </Button>
+              </p>
+            </div>
+          )}
           {can.upload && <p className="muted">{t("browser.emptyHint")}</p>}
         </div>
       )}

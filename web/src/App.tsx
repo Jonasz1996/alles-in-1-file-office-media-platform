@@ -65,6 +65,7 @@ import { Icon } from "./ui/Icon";
 import { MenuButton } from "./ui/Menu";
 import { focusPage, requestPageFocus } from "./ui/PageTitle";
 import { ShortcutHelp, openShortcutHelp } from "./ui/ShortcutHelp";
+import { closeTour, openTour, subscribeTour, tourOpen } from "./onboarding/tour";
 import { navKeys } from "./navKeys";
 import { OfflineScreen } from "./ui/OfflineScreen";
 import { setTheme, type Theme, useTheme } from "./ui/theme";
@@ -223,6 +224,7 @@ function Overlays(): JSX.Element {
       <DialogHost />
       <ToastRegion />
       <ShortcutHelp />
+      <TourHost />
       <AppStatus />
     </>
   );
@@ -484,6 +486,19 @@ function PlainRecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => 
   );
 }
 
+// De rondleiding (onboarding/): de kaarten zijn een eigen chunk, pas als hij opengaat
+const Tour = lazyWithAreas(() => import("./onboarding/Tour"), ["onboarding"]);
+
+function TourHost(): JSX.Element | null {
+  const isOpen = useSyncExternalStore(subscribeTour, tourOpen, tourOpen);
+  if (!isOpen) return null;
+  return (
+    <Suspense fallback={null}>
+      <Tour onClose={closeTour} />
+    </Suspense>
+  );
+}
+
 /** De uploadlade (upload/index.ts, P3), alleen als er iets in de wachtrij staat: anders hoeven
  * zijn chunk en dat van de wachtrij niet te laden. m.UploadTray is zelf al lazy (lazyWithAreas)
  * en React weigert een lazy die op een lazy uitkomt: daarom een gewone component eromheen. */
@@ -623,6 +638,7 @@ function TopBar({
       shortcut: "?",
       onSelect: openShortcutHelp,
     },
+    { id: "tour", label: t("shell.account.tour"), icon: "info", onSelect: openTour },
     { id: "logout", label: t("shell.account.logout"), icon: "logout", separatorBefore: true, onSelect: onLogout },
   ];
 
