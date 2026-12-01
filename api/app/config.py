@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     # Hoeveel kopieën het cluster zelf geeft voor blobs/ (de replicatie van master en filer);
     # een bibliotheek zonder eigen keuze krijgt dit aantal
     blob_default_copies: int = Field(default=3, ge=1, le=3)
+    # NAS-sync (app/nassync.py, docs/runbooks/nas-sync.md): de map waar de share van de NAS in de
+    # container staat (bijv. /nas). Leeg: geen NAS, de sync bestaat dan niet (ook niet op /beheer)
+    nas_dir: Path | None = None
 
     # Poorten in de container. https start pas zodra er een certificaat is; het domein
     # stel je in op /beheer.
