@@ -867,3 +867,11 @@ p.tools-diff {
   border-radius: 0;
   height: 100vh;
 }
+
+/* Boven een editor uit Studio: Openen (van je pc of uit Bestanden) */
+.tools-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

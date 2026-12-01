@@ -101,7 +101,7 @@ const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
 /** De PDF-tools (/tools): PDF's, en afbeeldingen (die worden een PDF). */
 const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
-const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
+const TRANSLATE_FILE = /\.(txt|md|srt|vtt|docx|odt|pdf)$/i;
 /** Inzichten (plugin): een tabel als bron. */
 const DATASET_FILE = /\.(csv|tsv|xlsx)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;

@@ -286,7 +286,7 @@ export function Translate(): JSX.Element {
         </Row>
       )}
       <Row>
-        <FileButton label={t("tools.chooseFile")} accept=".txt,.md,.srt,.vtt,text/plain" onFile={(f) => void translateFile(f, false)} />
+        <FileButton label={t("tools.chooseFile")} accept=".txt,.md,.srt,.vtt,.docx,.odt,text/plain" onFile={(f) => void translateFile(f, false)} />
         {busy === "file" && <Spinner inline />}
       </Row>
       {error && <p role="alert">{error}</p>}

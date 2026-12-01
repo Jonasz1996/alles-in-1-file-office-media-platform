@@ -202,3 +202,42 @@ export function installHostless(win: EditorWindow, hooks: HostlessHooks): () => 
     undo.length = 0;
   };
 }
+
+/**
+ * Een bestand dat de gebruiker buiten de editor koos (de knoppen boven de editor) in de editor
+ * zetten, zoals de editor het zelf zou krijgen: in een bestandskiezer die er al staat (met
+ * "change"), anders als een bestand dat je op de editor laat vallen (drop midden in het venster).
+ * Geeft terug hoe ("input", "drop").
+ */
+export function injectFile(win: Window & typeof globalThis, file: File): "input" | "drop" {
+  const doc = win.document;
+  const dt = new win.DataTransfer();
+  dt.items.add(file);
+  const input = [...doc.querySelectorAll<HTMLInputElement>("input[type=file]")].find((i) => fits(i.accept, file));
+  if (input) {
+    input.files = dt.files;
+    input.dispatchEvent(new win.Event("input", { bubbles: true }));
+    input.dispatchEvent(new win.Event("change", { bubbles: true }));
+    return "input";
+  }
+  const target =
+    doc.elementFromPoint(Math.floor(win.innerWidth / 2), Math.floor(win.innerHeight / 2)) ?? doc.body ?? doc.documentElement;
+  for (const type of ["dragenter", "dragover", "drop"]) {
+    target.dispatchEvent(new win.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }
+  return "drop";
+}
+
+/** Past een bestand bij een accept-lijst (".png,image/*"; leeg = alles)? */
+export function fits(accept: string, file: { name: string; type: string }): boolean {
+  const list = accept
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (!list.length) return true;
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return list.some((a) =>
+    a.startsWith(".") ? name.endsWith(a) : a.endsWith("/*") ? type.startsWith(a.slice(0, -1)) : type === a,
+  );
+}

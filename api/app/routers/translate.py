@@ -8,8 +8,10 @@ PUT  /api/v1/tools/translate/config      (beheerder) {url, key, keep_key} -> ide
      Leeg adres zet Vertalen uit. Een nieuw adres moet de talen kunnen geven (anders 503).
 POST /api/v1/tools/translate             {text, source ("auto"), target} -> {text, detected}
 POST /api/v1/tools/translate/file        multipart: file óf id, source, target, save
-     txt, md, srt of vtt (hooguit 2 MB); de vorm blijft (app/translate/files.py). save=true met
-     een id: naast het origineel als "<naam>.<doel>.<ext>" -> 201 {node}; anders als download.
+     txt, md, srt of vtt (hooguit 2 MB), docx of odt (hooguit 20 MB; de alinea's in hun eigen
+     opmaak), pdf (alleen met id: de tekst die het zoeken al las; het resultaat is een .txt).
+     De vorm blijft (app/translate/files.py). save=true met een id: naast het origineel als
+     "<naam>.<doel>.<ext>" -> 201 {node}; anders als download.
 
 Fouten: 404 not_found; 413 too_large; 422 invalid_input, translate_format;
 502 translate_failed; 503 translate_off, translate_unreachable.
@@ -32,7 +34,7 @@ from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment
-from app.models import Blob
+from app.models import Blob, BlobText
 from app.routers.files import Store, get_access, one_out, place_file
 from app.routers.office_saveas import copy_target
 from app.security import AdminUser, CurrentUser
@@ -43,6 +45,12 @@ Config = Annotated[Settings, Depends(get_settings)]
 
 MAX_TEXT = 20_000
 MAX_FILE = 2 * 1024 * 1024
+# docx en odt: de tekst is maar een deel van het bestand
+MAX_DOC = 20 * 1024 * 1024
+DOC_TYPES = {
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "odt": "application/vnd.oasis.opendocument.text",
+}
 LANG = r"^(auto|[a-z]{2,3}([-_][A-Za-z]{2,4})?)$"
 
 
@@ -163,9 +171,10 @@ async def translate_file(
     if (file is None) == (id is None) or (save and id is None):
         raise errors.fail(422, "invalid_input", "Kies één bestand")
     node = None
+    text_of_pdf: str | None = None
     if file is not None:
         name = (file.filename or "tekst.txt").rsplit("/", 1)[-1]
-        data = await file.read(MAX_FILE + 1)
+        data = await file.read(MAX_DOC + 1)
     else:
         node = (await get_access(session, user, id, "read")).node
         if node.kind != "file" or not node.blob_id:
@@ -173,18 +182,44 @@ async def translate_file(
         blob = await session.get(Blob, node.blob_id)
         if blob is None:
             raise errors.fail(404, "not_found", "Niet gevonden")
-        if blob.size > MAX_FILE:
-            raise errors.fail(413, "too_large", "Te groot om te vertalen (hooguit 2 MB)")
         name = node.name
-        data = await anyio.Path(blobs.path(blob.sha256)).read_bytes()
-    if len(data) > MAX_FILE:
-        raise errors.fail(413, "too_large", "Te groot om te vertalen (hooguit 2 MB)")
+        if files.kind_of(name) == files.PDF:
+            # Niet de PDF zelf lezen (pdfium alleen in het kind): de tekst van het zoeken
+            row = await session.get(BlobText, blob.sha256)
+            text_of_pdf = row.body if row is not None else ""
+            if not text_of_pdf.strip():
+                raise errors.fail(
+                    422,
+                    "translate_no_text",
+                    "In deze PDF is (nog) geen tekst gevonden; een scan wordt eerst gelezen",
+                )
+            data = b""
+        else:
+            if blob.size > MAX_DOC:
+                raise errors.fail(413, "too_large", "Te groot om te vertalen (hooguit 20 MB)")
+            data = await anyio.Path(blobs.path(blob.sha256)).read_bytes()
     kind = files.kind_of(name)
-    if kind is None:
+    if kind is None or (kind == files.PDF and text_of_pdf is None):
         raise errors.fail(
-            422, "translate_format", "Alleen tekst (.txt, .md) en ondertitels (.srt, .vtt)"
+            422,
+            "translate_format",
+            "Alleen tekst (.txt, .md), ondertitels (.srt, .vtt), documenten (.docx, .odt) en "
+            "PDF's uit Bestanden",
         )
-    parts, template = files.segments(kind, files.decode(data))
+    if len(data) > (MAX_DOC if kind in files.DOCS else MAX_FILE):
+        raise errors.fail(413, "too_large", "Te groot om te vertalen")
+    doc = None
+    if kind in files.DOCS:
+        try:
+            doc = files.Document(kind, data)
+        except files.DocError:
+            raise errors.fail(
+                422, "translate_format", "Dit document kan niet gelezen worden"
+            ) from None
+        parts, template = doc.parts(), []
+    else:
+        source_text = text_of_pdf if kind == files.PDF else files.decode(data)
+        parts, template = files.segments("txt" if kind == files.PDF else kind, source_text)
     conf = await engine.load(session, settings)
     folder = await copy_target(session, user, node) if save and node else None
     await session.commit()
@@ -194,14 +229,20 @@ async def translate_file(
         engine.STATS.fail("file", e.code)
         raise _engine_fail(e) from None
     engine.STATS.ok("file", sum(map(len, parts)))
-    out = files.rebuild(template, done).encode("utf-8")
     stem = PurePosixPath(name).stem
-    result = f"{stem}.{target}.{kind}"
+    if doc is not None:
+        out = doc.rebuild(done)
+        media = DOC_TYPES[kind]
+        result = f"{stem}.{target}.{kind}"
+    else:
+        out = files.rebuild(template, done).encode("utf-8")
+        media = "text/plain; charset=utf-8"
+        result = f"{stem}.{target}.{'txt' if kind == files.PDF else kind}"
 
     if folder is None:
         return Response(
             out,
-            media_type="text/plain; charset=utf-8",
+            media_type=media,
             headers={
                 "Content-Disposition": attachment(result, "vertaling.txt"),
                 "Cache-Control": "no-store",

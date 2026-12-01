@@ -12,7 +12,7 @@ import { type JSX, useEffect, useRef, useState, useSyncExternalStore } from "rea
 import { api, type FileNode } from "../api";
 import { useServerEvents } from "../events";
 import { t } from "../i18n";
-import { back, type RouteProps } from "../router";
+import { back, navigate, type RouteProps } from "../router";
 import NotFound from "../shellPages";
 import { Button } from "../ui/Button";
 import { useScope, useShortcuts } from "../ui/keys";
@@ -28,6 +28,8 @@ const PLACEHOLDER = "office-editor";
 const NARROW = "(max-width: 40rem)";
 const INITIAL = initialState();
 const noSubscribe = () => () => {};
+// Vertalen (/tools/translate) kan deze soorten; de rest (een rekenblad, een presentatie) niet
+const TRANSLATABLE = /\.(docx|odt|pdf|txt|md)$/i;
 
 export default function EditorPage({ params }: RouteProps): JSX.Element {
   const status = useOfficeStatus();
@@ -178,6 +180,18 @@ function Editor({ id }: { id: string }): JSX.Element {
               >
                 {t("office.page.saveNow")}
               </Button>
+              {name && TRANSLATABLE.test(name) && (
+                <Button
+                  disabled={state.phase !== "ready"}
+                  onClick={async () => {
+                    // De vertaling gaat uit van wat opgeslagen is: eerst opslaan
+                    await editor?.save();
+                    navigate(`/tools/translate?id=${encodeURIComponent(id)}`);
+                  }}
+                >
+                  {t("office.page.translate")}
+                </Button>
+              )}
             </>
           }
         >
