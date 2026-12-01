@@ -96,6 +96,11 @@ meteen in Bestanden opslaan, naast het origineel.
   en **Vignet** maakt de hoeken donkerder zodat het oog naar het midden gaat.
 - **Zachte overgangen:** bij Animatie **Overvloeien** (1 tot 5 tussenbeelden) laat elk beeld in het
   volgende overlopen in plaats van te springen.
+- **Eén kleur laten opvallen:** bij Afbeeldingen omzetten **Eén kleur behouden**: kies de kleur
+  (bijv. het rood van een jas) en de rest van de foto wordt zwart-wit.
+- **Effecten:** **Effect** geeft reliëf, contour, randen of een potloodschets. **Posteriseren**
+  maakt vlakke kleuren zoals een affiche, en **Gamma** boven 100 maakt donkere schaduwen lichter
+  zonder dat de lucht uitbijt.
 - **Kleurprofiel:** Foto-informatie toont het kleurprofiel (bijv. sRGB of Display P3).
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
