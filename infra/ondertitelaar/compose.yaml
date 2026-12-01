@@ -1,0 +1,25 @@
+# De ondertitelaar (automatische ondertitels met Whisper), alleen op jbogaertmedia2 (de node met
+# de RTX 3060 Ti), naast de upscaler. Vóór de eerste start: de stappen 1 tot 3 van
+# infra/upscaler/README.md (driver, de kaart naar deze LXC, NVIDIA container toolkit). Het token
+# maak je op /beheer → Media → Automatische ondertitels.
+#
+#   cp .env.example .env   # PLATFORM_URL en WHISPER_TOKEN invullen
+#   docker compose up -d --build
+services:
+  ondertitelaar:
+    build: .
+    image: platform-ondertitelaar:local
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      # De audio van de lopende job (een film van 2 uur: ±230 MB) en de stukken
+      - ${WHISPER_WORK_DIR:-./work}:/work
+      # Het model (±1,6 GB voor large-v3-turbo): blijft bij een nieuwe image
+      - ${WHISPER_MODELS_DIR:-./models}:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${WHISPER_GPU:-0}"]
+              capabilities: [gpu, compute, utility]

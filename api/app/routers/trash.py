@@ -146,7 +146,8 @@ async def restore(node_id: uuid.UUID, user: CurrentUser, session: Session, blobs
     async with blobs.lock:  # niet tegelijk met definitief verwijderen, zie change()
         node = await restore_node(session, user, node_id)
         await session.commit()
-    await files.notify(session, node, "node.changed", below=await files.shared_below(session, node))
+    below = await files.shared_below(session, node)
+    await files.notify(session, node, "node.changed", below=below, action="restored")
     return await files.one_out(session, user, node)
 
 
@@ -228,7 +229,7 @@ async def restore_many(
             await session.commit()
             del above
         below = {node.id: await files.shared_below(session, node) for node in restored}
-        await files.notify_many(session, restored, "node.changed", below=below)
+        await files.notify_many(session, restored, "node.changed", below=below, action="restored")
         for out in await files.describe(session, user, restored, "owner"):
             results[out.id] = errors.ItemResult(id=out.id, ok=True, node=out)
     return Results(results=[results[node_id] for node_id in dict.fromkeys(body.ids)])

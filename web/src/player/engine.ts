@@ -37,11 +37,24 @@ export function sessionUrl(sid: string, rel: string): string {
   return rel.startsWith("/") ? rel : streamUrl(sid, rel);
 }
 
-/** Welke engine deze sessie nodig heeft, of null als deze browser hem niet kan spelen. */
-export function engineKind(out: PlayOut): EngineKind | null {
+/** Wat engineKind van de browser vraagt (in tests een nagebootste browser, backlog 12). */
+export interface EngineEnv {
+  /** MediaSource/ManagedMediaSource.isTypeSupported(mime) */
+  mse(mime: string): boolean;
+  /** canPlayType(HLS) !== "" */
+  nativeHls(): boolean;
+}
+
+const BROWSER_ENGINE_ENV: EngineEnv = { mse: mseSupported, nativeHls };
+
+/** Welke engine deze sessie nodig heeft, of null als deze browser hem niet kan spelen.
+ *  MSE gaat voor native HLS: Android-Chrome zegt "maybe" op HLS maar speelt het slecht; zegt MSE
+ *  nee op het mime, dan blijft native HLS de laatste poging (de controller valt bij een
+ *  media_decode terug op MSE zonder bestand, PR #17). */
+export function engineKind(out: PlayOut, env: EngineEnv = BROWSER_ENGINE_ENV): EngineKind | null {
   if (out.urls.file || out.urls.audio) return "file";
-  if (out.urls.map && mseSupported(out.mime)) return "mse";
-  if (out.urls.master && nativeHls()) return "hls";
+  if (out.urls.map && env.mse(out.mime)) return "mse";
+  if (out.urls.master && env.nativeHls()) return "hls";
   return null;
 }
 

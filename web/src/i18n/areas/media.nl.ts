@@ -28,6 +28,10 @@ export default {
     again: "Opnieuw scannen",
     started: "De scan van {name} is gestart.",
   },
+  whisper: {
+    button: "Ondertitels maken",
+    queued: "In de rij voor automatische ondertitels (Whisper). Het gebeurt binnen het venster van de kaart (standaard :20 tot :35); volg het op Beheer → Media.",
+  },
   upscale: {
     button: "AI-upscaling",
     queued: "In de rij voor AI-upscaling. Het gebeurt tussen :20 en :40 van elk uur; volg het op Beheer → Media.",

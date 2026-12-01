@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import events
+from app import events, notify
 from app.arr import settings as arr_settings
 from app.arr.score import BUILTIN
 from app.config import Settings, get_settings
@@ -125,6 +125,12 @@ async def _out(session, row: ArrRequest) -> RequestOut:
 
 async def _admins(session) -> list[uuid.UUID]:
     return list(await session.scalars(select(User.id).where(User.role == "admin")))
+
+
+async def _notify(session, row: ArrRequest) -> None:
+    """Een melding voor wie het vroeg: goedgekeurd, afgewezen of klaar (app.notify)."""
+    params = {"state": row.state, "title": row.title, "year": row.year, "reason": row.reason}
+    await notify.add(session, [row.user_id], "request", params, "/media/verzoeken")
 
 
 def _tell(user_ids, row: ArrRequest) -> None:
@@ -313,6 +319,7 @@ async def approve(
         raise fail(422, "invalid_input", "Onbekend kwaliteitsprofiel", field="profile")
     await _approve(session, settings, row, admin.id, body.library_id, body.profile)
     _tell([row.user_id], row)
+    await _notify(session, row)
     return await _out(session, row)
 
 
@@ -327,6 +334,7 @@ async def decline(request_id: uuid.UUID, body: DeclineIn, admin: AdminUser, sess
     row.decided_at = dt.datetime.now(dt.UTC)
     await session.commit()
     _tell([row.user_id], row)
+    await _notify(session, row)
     return await _out(session, row)
 
 
@@ -389,3 +397,4 @@ async def mark_available(session, wanted_id: uuid.UUID) -> None:
     await session.commit()
     for row in rows:
         _tell([row.user_id], row)
+        await _notify(session, row)
