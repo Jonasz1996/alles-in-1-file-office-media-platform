@@ -48,12 +48,12 @@ import { useDrag } from "./browser/useDrag";
 import { loadView, saveView, useFolderStore, type View } from "./browser/useFolder";
 import { isGuest, useCurrentUser } from "./currentUser";
 import { loadFavorites } from "./favorites/store";
-import { errorText, fmt, t } from "./i18n";
+import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
 import { useOfficeStatus } from "./office";
 import { newItems } from "./office/newItems";
 import { markReady } from "./perf";
-import { type RouteProps, useNavSection, useRestoreScroll } from "./router";
+import { navigate, type RouteProps, useNavSection, useRestoreScroll } from "./router";
 import { SEARCH_INPUT_ID } from "./search/appBar";
 import { ShareDialog } from "./ShareDialog";
 import { canWrite, folderActions, isShared, permissionOf } from "./sharing";
@@ -70,6 +70,18 @@ import { clickSelect, keySelect, SelectionStore, useSelection } from "./ui/selec
 import { announce, toast } from "./ui/toast";
 import { hasFiles, UploadButtons, uploadDropped } from "./upload/index";
 import { useViewerParam, Viewer } from "./viewer";
+
+/** Het voorbeeldpaneel (UX 1-12): een eigen chunk, pas als het aan staat. */
+const Preview = lazyWithAreas(() => import("./browser/Preview"), ["browser"]);
+const PREVIEW_KEY = "browser.preview";
+
+function loadPreview(): boolean {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 import { withViewing } from "./viewer/param";
 import "./files.css";
 import "./share.css";
@@ -197,6 +209,16 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   }, [sel.selected, snap.version]);
   /** Waar een sneltoets op werkt: de selectie, of anders de rij met de focus. */
   const target = selected.length ? selected : focused ? [focused] : [];
+  // Het voorbeeldpaneel: aan of uit, onthouden in deze browser
+  const [preview, setPreviewOn] = useState(loadPreview);
+  function setPreview(on: boolean): void {
+    setPreviewOn(on);
+    try {
+      localStorage.setItem(PREVIEW_KEY, on ? "1" : "0");
+    } catch {
+      // privévenster: alleen voor nu
+    }
+  }
 
   const env: ActionEnv = { folder, clip, me, guest };
   const { ui, dialogs, transfer } = useBrowserUi({
@@ -475,6 +497,11 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
     },
     // Ctrl/Cmd+F is sinds 1-12 het zoekveld bovenaan (zoeken in deze map, search/appBar.ts)
     {
+      combo: "p",
+      label: t("browser.keys.preview"),
+      run: () => setPreview(!preview),
+    },
+    {
       combo: "/",
       label: t("browser.keys.search"),
       run: () => focusInput(SEARCH_INPUT_ID),
@@ -742,6 +769,14 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
             <IconButton icon="list" label={t("browser.view.list")} pressed={view === "list"} onClick={() => setView("list")} />
             <IconButton icon="grid" label={t("browser.view.grid")} pressed={view === "grid"} onClick={() => setView("grid")} />
           </span>
+          <IconButton
+            icon="info"
+            className="browser-preview-toggle"
+            label={t("browser.preview.toggle")}
+            pressed={preview}
+            aria-keyshortcuts="P"
+            onClick={() => setPreview(!preview)}
+          />
           <MenuButton icon="sort-asc" label={t("browser.sort.label")} items={sortItems} />
           {view === "grid" && folderMenu}
           <FilterBox
@@ -767,21 +802,30 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
         <p className="muted">{t("browser.filter.none")}</p>
       )}
 
-      {ready && count > 0 && (
-        <div ref={listRef} className="browser-items">
-          {view === "list" ? (
-            <FileList
-              {...listProps}
-              sort={custom ? sort : SERVER_SORT}
-              sortBlocked={sortBlocked}
-              onSort={changeSort}
-              headerMenu={folderMenu}
-            />
-          ) : (
-            <FileGrid {...listProps} />
-          )}
-        </div>
-      )}
+      <div className={preview ? "browser-body with-preview" : "browser-body"}>
+        {ready && count > 0 && (
+          <div ref={listRef} className="browser-items">
+            {view === "list" ? (
+              <FileList
+                {...listProps}
+                sort={custom ? sort : SERVER_SORT}
+                sortBlocked={sortBlocked}
+                onSort={changeSort}
+                headerMenu={folderMenu}
+              />
+            ) : (
+              <FileGrid {...listProps} />
+            )}
+          </div>
+        )}
+        {preview && ready && (
+          <Preview
+            nodes={target}
+            onOpen={(n) => (n.kind === "dir" ? navigate(`/map/${n.id}`) : setViewing(n.id))}
+            onClose={() => setPreview(false)}
+          />
+        )}
+      </div>
       {/* Onder de lijst (browser.css: onderaan in beeld zolang hij laadt), niet erboven: een regel
           die verdwijnt als alles er is, verschuift de rijen dan niet */}
       {ready && !snap.complete && (

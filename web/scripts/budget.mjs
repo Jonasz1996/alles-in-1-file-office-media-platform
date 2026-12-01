@@ -86,7 +86,8 @@ export const LIMITS = {
   // de bestandstypes per editor (src/tools/editors.ts, ±0,4 KB) vervangt die van video en tekenen;
   // de editors zelf en hun brug laden pas bij het openen
   // 49,4 KB: slepen van je pc op een map en tussen twee vensters van het platform (UX 1-12)
-  filesRoute: 49.4 * KB,
+  // 49,9 KB: het voorbeeldpaneel (knop, toets P en zijn teksten; het paneel zelf is een eigen chunk)
+  filesRoute: 49.9 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
