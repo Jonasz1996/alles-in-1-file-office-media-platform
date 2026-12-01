@@ -689,6 +689,13 @@ export default {
         failed: "mislukt",
       },
     },
+    playlog: {
+      title: "Afspeellog",
+      hint: "Bij elke play: het toestel, wat het kan en wat de server koos. Meldingen: de speler viel terug of het afspelen mislukte. De laatste 100, tot de app herstart.",
+      only: "Alleen meldingen",
+      refresh: "Vernieuwen",
+      none: "Nog niets afgespeeld sinds de app startte.",
+    },
     stats: {
       title: "Activiteit en statistieken",
       period: "Periode",
