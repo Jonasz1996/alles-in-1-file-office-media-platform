@@ -89,6 +89,7 @@ from app.routers import (
     office_pdf,
     office_saveas,
     pages_words,
+    pdf_tools,
     people,
     people_faces,
     photo_prefs,
@@ -707,6 +708,7 @@ app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)
 app.include_router(tools.router)
+app.include_router(pdf_tools.router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,

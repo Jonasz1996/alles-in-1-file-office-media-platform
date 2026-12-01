@@ -1,0 +1,344 @@
+"""De PDF-tools op /tools (Stirling-achtig): samenvoegen, splitsen, pagina's kiezen of weghalen,
+draaien, comprimeren, afbeeldingen naar PDF en terug, paginanummers en watermerk, wachtwoord
+eraf en de tekst eruit. Het werk zelf doet app/pdftools/work.py in een eigen proces.
+
+POST /api/v1/tools/pdf/{op}     multipart: files (0..n), ids ("id,id,..."), opts (JSON), save
+    De bronnen: geüploade bestanden (van je computer) en/of bestanden uit Bestanden (ids, in
+    deze volgorde na de uploads; leesrecht genoeg). Antwoord:
+    - save=false: het resultaat als download (één bestand, of een zip bij meerdere);
+    - save=true (alleen met ids): het resultaat als nieuw bestand naast het eerste bestand uit
+      Bestanden (of in je eigen hoofdmap, zoals bij Omzetten) -> 201 {nodes: [NodeOut]}.
+POST /api/v1/tools/pdf/info     idem, alleen de eerste bron -> {pages} (voor de web-app)
+
+Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en
+hooguit SLOTS tegelijk op de server (anders 429 rate_limited). Fouten: 404 not_found; 413
+too_large; 422 invalid_input, not_a_file, pdf_unreadable, pdf_password, pdf_pages,
+pdf_too_many, pdf_image; 429 rate_limited; 504 pdf_timeout.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import os
+import shutil
+import signal
+import sys
+import tempfile
+import uuid
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Annotated
+
+import anyio
+import anyio.to_thread
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
+
+from app import errors
+from app.config import Settings, get_settings
+from app.db import Session
+from app.models import Blob
+from app.routers.files import NodeOut, Store, get_access, one_out, place_file
+from app.routers.office_saveas import copy_target
+from app.security import CurrentUser
+
+log = logging.getLogger("platform.pdftools")
+
+router = APIRouter(prefix="/api/v1/tools/pdf", tags=["tools"])
+
+OPS = (
+    "merge",
+    "pages",
+    "remove",
+    "split",
+    "rotate",
+    "images",
+    "to_images",
+    "compress",
+    "unlock",
+    "stamp",
+    "text",
+)
+MAX_BYTES = 500 * 1024 * 1024
+MAX_SOURCES = 100
+TIMEOUT = 600.0
+MEMORY_MB = 2048
+SLOTS = asyncio.Semaphore(2)
+API_DIR = Path(__file__).resolve().parents[2]
+
+# Wat er achter de naam van het resultaat komt, per bewerking
+SUFFIX = {
+    "merge": "samengevoegd",
+    "pages": "pagina's",
+    "remove": "pagina's weg",
+    "split": "",
+    "rotate": "gedraaid",
+    "images": "",
+    "to_images": "",
+    "compress": "kleiner",
+    "unlock": "zonder wachtwoord",
+    "stamp": "gestempeld",
+    "text": "",
+}
+
+MESSAGES = {
+    "pdf_unreadable": "Dit is geen leesbare PDF",
+    "pdf_password": "Deze PDF heeft een wachtwoord; vul het in",
+    "pdf_pages": "Die pagina's bestaan niet in dit document",
+    "pdf_too_many": "Te veel pagina's (hooguit 2000)",
+    "pdf_image": "Een van de afbeeldingen kon niet worden gelezen",
+    "invalid_input": "Ongeldige invoer",
+}
+
+
+def _fail(code: str):
+    if code == "invalid_input":
+        return errors.fail(422, "invalid_input", MESSAGES[code])
+    if code == "pdf_unreadable":
+        return errors.fail(422, "pdf_unreadable", MESSAGES[code])
+    if code == "pdf_password":
+        return errors.fail(422, "pdf_password", MESSAGES[code])
+    if code == "pdf_pages":
+        return errors.fail(422, "pdf_pages", MESSAGES[code])
+    if code == "pdf_too_many":
+        return errors.fail(422, "pdf_too_many", MESSAGES[code])
+    if code == "pdf_image":
+        return errors.fail(422, "pdf_image", MESSAGES[code])
+    return errors.fail(422, "invalid_input", MESSAGES["invalid_input"])
+
+
+def _ids(raw: str) -> list[uuid.UUID]:
+    out = []
+    for part in raw.split(","):
+        part = part.strip()
+        if part:
+            try:
+                out.append(uuid.UUID(part))
+            except ValueError:
+                raise _fail("invalid_input") from None
+    return out
+
+
+def _stem(name: str) -> str:
+    stem = PurePosixPath(name).stem or "document"
+    return stem[:180]
+
+
+def result_name(op: str, first: str, suffix: str, ext: str) -> str:
+    """rapport.pdf + merge -> "rapport (samengevoegd).pdf"; split p1-2 -> "rapport (p1-2).pdf"."""
+    parts = [p for p in (SUFFIX.get(op, ""), suffix) if p]
+    label = f" ({', '.join(parts)})" if parts else ""
+    return f"{_stem(first)}{label}.{ext}"
+
+
+async def _run(request: dict) -> dict:
+    """Het werk in een eigen proces, met een tijdgrens; bij overschrijden de hele groep weg."""
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "app.pdftools.work",
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        cwd=str(API_DIR),
+        start_new_session=True,
+    )
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(json.dumps(request).encode()), TIMEOUT)
+    except TimeoutError:
+        with anyio.CancelScope(shield=True):
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            await proc.wait()
+        raise errors.fail(
+            504, "pdf_timeout", "Dit duurde te lang; probeer minder pagina's"
+        ) from None
+    except BaseException:
+        with anyio.CancelScope(shield=True):
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            await proc.wait()
+        raise
+    if proc.returncode != 0:
+        log.warning("pdf-tools: het werk stopte met %s: %s", proc.returncode, err[-500:])
+        raise _fail("pdf_unreadable")
+    return json.loads(out)
+
+
+async def _digest(path: Path) -> tuple[str, int]:
+    def run() -> tuple[str, int]:
+        digest = hashlib.sha256()
+        size = 0
+        with open(path, "rb") as f:
+            while chunk := f.read(1024 * 1024):
+                digest.update(chunk)
+                size += len(chunk)
+        return digest.hexdigest(), size
+
+    return await anyio.to_thread.run_sync(run)
+
+
+def _zip(files: list[tuple[Path, str]], target: Path) -> None:
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
+        taken: set[str] = set()
+        for path, name in files:
+            n, k = name, 2
+            while n in taken:
+                stem, dot, ext = name.rpartition(".")
+                n = f"{stem} ({k}).{ext}" if dot else f"{name} ({k})"
+                k += 1
+            taken.add(n)
+            z.write(path, n)
+
+
+def _disposition(name: str) -> str:
+    from urllib.parse import quote
+
+    ascii_name = name.encode("ascii", "replace").decode().replace('"', "'").replace("?", "_")
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
+
+
+MIME = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "txt": "text/plain"}
+
+
+@router.post("/{op}")
+async def pdf_tool(
+    op: str,
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+    files: Annotated[list[UploadFile], File()] = [],  # noqa: B006 - FastAPI leest dit zo
+    ids: Annotated[str, Form(max_length=40 * MAX_SOURCES)] = "",
+    opts: Annotated[str, Form(max_length=10_000)] = "{}",
+    save: Annotated[bool, Form()] = False,
+):
+    if op not in OPS and op != "info":
+        raise errors.fail(404, "not_found", "Niet gevonden")
+    try:
+        options = json.loads(opts or "{}")
+        if not isinstance(options, dict):
+            raise ValueError
+    except ValueError:
+        raise _fail("invalid_input") from None
+    node_ids = _ids(ids)
+    if not files and not node_ids:
+        raise _fail("invalid_input")
+    if len(files) + len(node_ids) > MAX_SOURCES:
+        raise _fail("invalid_input")
+    if save and not node_ids:
+        raise _fail("invalid_input")
+
+    # De bronnen: eerst de uploads (al op schijf, bij python-multipart), dan uit Bestanden
+    names: list[str] = []
+    total = 0
+    work_root = blobs.tmp
+    await anyio.Path(work_root).mkdir(parents=True, exist_ok=True)
+    work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=work_root)))
+    try:
+        sources: list[str] = []
+        for i, f in enumerate(files):
+            target = work / f"in-{i}"
+            async with await anyio.open_file(target, "wb") as out:
+                while chunk := await f.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        raise errors.fail(413, "too_large", "Samen te groot (hooguit 500 MB)")
+                    await out.write(chunk)
+            sources.append(str(target))
+            names.append((f.filename or "document.pdf").rsplit("/", 1)[-1])
+        first_node = None
+        for node_id in node_ids:
+            node = (await get_access(session, user, node_id, "read")).node
+            if node.kind != "file" or not node.blob_id:
+                raise errors.fail(422, "not_a_file", "Alleen bestanden")
+            blob = await session.get(Blob, node.blob_id)
+            if blob is None:
+                raise errors.fail(404, "not_found", "Niet gevonden")
+            total += blob.size
+            if total > MAX_BYTES:
+                raise errors.fail(413, "too_large", "Samen te groot (hooguit 500 MB)")
+            sources.append(str(blobs.path(blob.sha256)))
+            names.append(node.name)
+            first_node = first_node or node
+        target_folder = await copy_target(session, user, first_node) if save else None
+        await session.commit()  # niets openhouden tijdens het rekenen
+
+        if SLOTS.locked():
+            raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+        async with SLOTS:
+            out_dir = work / "out"
+            out_dir.mkdir()
+            answer = await _run(
+                {
+                    "op": op,
+                    "sources": sources,
+                    "out": str(out_dir),
+                    "opts": options,
+                    "memory_mb": MEMORY_MB,
+                }
+            )
+        if "error" in answer:
+            raise _fail(answer["error"])
+        if op == "info":
+            return {"pages": answer["pages"]}
+
+        made = []
+        for item in answer["files"]:
+            path = Path(item["path"])
+            if path.parent != out_dir:  # alleen wat het werk in out zette
+                raise _fail("invalid_input")
+            ext = path.suffix.lstrip(".") or "pdf"
+            made.append((path, result_name(op, names[0], item["suffix"], ext)))
+
+        if save:
+            nodes: list[NodeOut] = []
+            for path, name in made:
+                sha, size = await _digest(path)
+                placed = await place_file(
+                    session,
+                    blobs,
+                    target_folder.owner,
+                    target_folder.parent,
+                    name,
+                    "rename",
+                    sha,
+                    size,
+                    path,
+                    actor=user,
+                    guard=target_folder.guard,
+                    tz=settings.timezone,
+                )
+                nodes.append(await one_out(session, user, placed))
+            await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+            return Response(
+                json.dumps({"nodes": [n.model_dump(mode="json") for n in nodes]}),
+                status_code=201,
+                media_type="application/json",
+            )
+
+        if len(made) == 1:
+            path, name = made[0]
+            mime = MIME.get(path.suffix.lstrip("."), "application/octet-stream")
+        else:
+            path = work / "resultaat.zip"
+            await anyio.to_thread.run_sync(_zip, made, path)
+            name = f"{_stem(names[0])}.zip"
+            mime = "application/zip"
+        return FileResponse(
+            path,
+            media_type=mime,
+            headers={"Content-Disposition": _disposition(name), "Cache-Control": "no-store"},
+            background=BackgroundTask(shutil.rmtree, work, True),
+        )
+    except BaseException:
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+        raise

@@ -5,8 +5,8 @@
 import type { ComponentType } from "react";
 import type { IconName } from "../ui/Icon";
 
-export type ToolCategory = "text" | "data" | "security" | "numbers" | "network";
-export const CATEGORIES: readonly ToolCategory[] = ["text", "data", "security", "numbers", "network"];
+export type ToolCategory = "pdf" | "text" | "data" | "security" | "numbers" | "network";
+export const CATEGORIES: readonly ToolCategory[] = ["pdf", "text", "data", "security", "numbers", "network"];
 
 export interface ToolDef {
   id: string;
@@ -23,8 +23,22 @@ const text = () => import("./dev/TextTools");
 const data = () => import("./dev/DataTools");
 const sec = () => import("./dev/SecurityTools");
 const num = () => import("./dev/NumberTools");
+const pdf = () => import("./pdf/PdfTool");
 
 export const TOOLS: readonly ToolDef[] = [
+  // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
+  { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },
+  { id: "pdf-split", cat: "pdf", icon: "pdf", keywords: "pdf splitsen split", load: () => pdf().then((m) => m.PdfSplit) },
+  { id: "pdf-pages", cat: "pdf", icon: "pdf", keywords: "pdf paginas kiezen herschikken volgorde extract", load: () => pdf().then((m) => m.PdfPages) },
+  { id: "pdf-remove", cat: "pdf", icon: "pdf", keywords: "pdf paginas verwijderen weghalen delete", load: () => pdf().then((m) => m.PdfRemove) },
+  { id: "pdf-rotate", cat: "pdf", icon: "rotate", keywords: "pdf draaien roteren rotate", load: () => pdf().then((m) => m.PdfRotate) },
+  { id: "pdf-compress", cat: "pdf", icon: "zoom-out", keywords: "pdf comprimeren kleiner compress verkleinen", load: () => pdf().then((m) => m.PdfCompress) },
+  { id: "pdf-images", cat: "pdf", icon: "image", keywords: "afbeeldingen foto jpg png naar pdf scan", load: () => pdf().then((m) => m.PdfImages) },
+  { id: "pdf-to_images", cat: "pdf", icon: "image", keywords: "pdf naar afbeeldingen jpg png", load: () => pdf().then((m) => m.PdfToImages) },
+  { id: "pdf-numbers", cat: "pdf", icon: "list", keywords: "pdf paginanummers nummeren", load: () => pdf().then((m) => m.PdfNumbers) },
+  { id: "pdf-watermark", cat: "pdf", icon: "tag", keywords: "pdf watermerk stempel concept", load: () => pdf().then((m) => m.PdfWatermark) },
+  { id: "pdf-unlock", cat: "pdf", icon: "settings", keywords: "pdf wachtwoord ontgrendelen unlock beveiliging", load: () => pdf().then((m) => m.PdfUnlock) },
+  { id: "pdf-text", cat: "pdf", icon: "document", keywords: "pdf tekst eruit halen extract txt", load: () => pdf().then((m) => m.PdfText) },
   { id: "base64", cat: "data", icon: "file", keywords: "base64 encode decode data-url", load: () => text().then((m) => m.Base64) },
   { id: "url", cat: "data", icon: "link", keywords: "url uri percent encode decode query", load: () => text().then((m) => m.Url) },
   { id: "entities", cat: "data", icon: "document", keywords: "html entities escape", load: () => text().then((m) => m.Entities) },

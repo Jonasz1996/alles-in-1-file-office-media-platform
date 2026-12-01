@@ -69,6 +69,8 @@ export default {
   actions: {
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Importeren in Sport",
+    // Tools: de PDF-tools met de gekozen bestanden
+    pdfTools: "PDF-tools…",
     open: "Openen",
     download: "Downloaden",
     downloadZip: "Downloaden als zip",
