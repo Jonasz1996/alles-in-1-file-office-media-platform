@@ -294,12 +294,23 @@ class Edge:
 STREAM_PREFIX = "/api/v1/stream/"
 CORP = (b"cross-origin-resource-policy", b"same-origin")
 NO_STORE = (b"cache-control", b"no-store")
+# Chromecast (Android-app 0.2): de ontvanger op de tv haalt de HLS-stroom met fetch/XHR vanaf een
+# andere origin (die van Google). CORS-verzoeken vallen niet onder CORP, wel onder CORS: daarom
+# ACAO *. Zonder cookies of login (de sleutel staat in het pad, de sid), dus niets wat een andere
+# site zonder die sleutel kan lezen. Een <video src> van een andere site blijft door CORP geblokt.
+ACAO = (b"access-control-allow-origin", b"*")
+CAST_PREFLIGHT = {
+    "Access-Control-Allow-Methods": "GET, HEAD",
+    "Access-Control-Allow-Headers": "Range",
+    "Access-Control-Max-Age": "600",
+}
 
 
 class StreamHeaders:
     """De koppen van Keuze 35 op elk antwoord onder /api/v1/stream/, ook op een fout:
     Cross-Origin-Resource-Policy: same-origin, nooit Content-Disposition, en no-store als de
-    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen)."""
+    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen). Plus
+    Access-Control-Allow-Origin: * voor de Chromecast-ontvanger (zie ACAO)."""
 
     def __init__(self, app):
         self.app = app
@@ -318,14 +329,19 @@ class StreamHeaders:
                 {"detail": busy.detail}, status_code=busy.status_code, headers=busy.headers
             )
 
+        if scope["method"] == "OPTIONS":
+            # Preflight van de Chromecast-ontvanger (Range op een segment); geen login nodig
+            app = Response(status_code=204, headers=CAST_PREFLIGHT)
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = [
                     (k, v)
                     for k, v in message.get("headers", [])
-                    if k.lower() not in (b"content-disposition", CORP[0])
+                    if k.lower() not in (b"content-disposition", CORP[0], ACAO[0])
                 ]
                 headers.append(CORP)
+                headers.append(ACAO)
                 if not any(k.lower() == NO_STORE[0] for k, _ in headers):
                     headers.append(NO_STORE)
                 message["headers"] = headers
