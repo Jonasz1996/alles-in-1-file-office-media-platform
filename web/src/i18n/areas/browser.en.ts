@@ -207,6 +207,7 @@ const en: Translation<typeof nl> = {
     mine: "My files",
     shared: "Shared with me",
     noShared: "No folders have been shared with you.",
+    empty: "This folder is empty.",
     noFolders: "There are no subfolders here.",
     newFolder: "New folder",
     owner: "of {name}",
