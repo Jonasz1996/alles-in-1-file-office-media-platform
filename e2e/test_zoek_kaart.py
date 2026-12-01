@@ -225,7 +225,7 @@ def test_kaart_met_alleen_het_toetsenbord_en_niets_van_buiten(
     # "Frankrijk, 1 foto" of "1 foto" (zonder plaatsnamen); "11 foto's" past er niet op
     een = kaart.locator('[data-dot][aria-label$="1 foto"]')
     expect(een).to_have_count(1)
-    tab_to(page, een.first, limit=16)  # de balk: 0.8.2 Dubbel, daarna Sport, Tools en Meldingen
+    tab_to(page, een.first, limit=30)  # de hele balk gaat voor
     page.keyboard.press("Enter")
     viewer = page.get_by_role("dialog", name="parijs.jpg", exact=True)
     expect(viewer).to_be_visible()
@@ -236,7 +236,7 @@ def test_kaart_met_alleen_het_toetsenbord_en_niets_van_buiten(
     # --- een stip met twee foto's: Enter zoomt in, de focus gaat naar de kaart ---
     twee = kaart.locator('[data-dot][aria-label$="2 foto\'s"]')
     expect(twee).to_have_count(1)
-    tab_to(page, twee.first, limit=20)
+    tab_to(page, twee.first, limit=30)
     z_voor = z_van(cellen[-1])
     with page.expect_request(lambda r: is_cellen(r.url)) as dichterbij:
         page.keyboard.press("Enter")
@@ -290,7 +290,7 @@ def test_de_focus_valt_niet_naar_de_body(server: Server, user_factory, context_a
     # --- F1: een pijl en + op een stip; daarna Home op de kaart ---
     stip = kaart.locator("[data-dot]").first
     for toets in ("ArrowLeft", "+"):
-        tab_to(page, stip, limit=16)  # de balk met Tools en Meldingen gaat voor
+        tab_to(page, stip, limit=30)  # de hele balk (ook Studio, Inzichten, Apps) gaat voor
         page.keyboard.press(toets)
         expect(kaart).to_be_focused()
         klaar(kaart)
@@ -302,7 +302,7 @@ def test_de_focus_valt_niet_naar_de_body(server: Server, user_factory, context_a
     # (de nacontrole van golf 3 voegde Inzoomen toe: die grens zat er eerst niet in)
     for naam in ("Inzoomen", "Uitzoomen"):
         knop = page.get_by_role("button", name=naam, exact=True)
-        tab_to(page, knop, limit=20)
+        tab_to(page, knop, limit=30)
         expect(knop).not_to_have_attribute("aria-disabled", "true")
         for _ in range(24):
             if knop.get_attribute("aria-disabled") == "true":
@@ -318,7 +318,7 @@ def test_de_focus_valt_niet_naar_de_body(server: Server, user_factory, context_a
     # --- F3: de viewer van de stip in Sydney, de rij Plek, "Op de kaart" ---
     een = kaart.locator('[data-dot][aria-label$="1 foto"]')
     expect(een).to_have_count(1)
-    tab_to(page, een.first, limit=20, back=True)
+    tab_to(page, een.first, limit=30, back=True)
     page.keyboard.press("Enter")
     viewer = page.get_by_role("dialog", name="sydney.jpg", exact=True)
     expect(viewer).to_be_visible()
