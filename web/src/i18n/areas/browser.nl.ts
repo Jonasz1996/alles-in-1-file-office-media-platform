@@ -74,6 +74,7 @@ export default {
     translate: "Vertalen…",
     convertImages: "Omzetten…",
     ocrImage: "Tekst herkennen…",
+    imageInfo: "Foto-informatie…",
     convertDocs: "Documenten omzetten…",
     extract: "Uitpakken",
     pack: "Inpakken als zip",

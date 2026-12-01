@@ -57,13 +57,13 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 
 | # | Punt | Soort | PR | Stand |
 |---|------|-------|----|-------|
-| 33 | Foto's bewerken bij Afbeeldingen omzetten: zwart-wit, helderheid, contrast, scherpte | feature |#?? | klaar, wacht op CI |
-| 34 | Exact formaat (breedte x hoogte): passend bijsnijden of opvullen | feature |#?? | klaar, wacht op CI |
-| 35 | Afbeeldingen naar één PDF (een pagina per foto, uit Bestanden of de computer) | feature | | |
+| 33 | Foto's bewerken bij Afbeeldingen omzetten: zwart-wit, helderheid, contrast, scherpte | feature | #95 | klaar, wacht op CI |
+| 34 | Exact formaat (breedte x hoogte): passend bijsnijden of opvullen | feature | #96 | klaar, wacht op CI |
+| 35 | Afbeeldingen naar één PDF (een pagina per foto, uit Bestanden of de computer) | feature | | bestond al: tool "Afbeeldingen naar PDF" (#21), ook via Bestanden → PDF-tools |
 | 36 | Tekst-watermerk op foto's (zoals bij PDF), met de ingebouwde letter van Pillow | feature | | |
 | 37 | TOML naar JSON en terug (eigen kleine lezer en schrijver) | feature | | |
 | 38 | Tekst: numeronym, tekst verbergen (obfuscate) en Unicode-tekens bekijken | feature | | |
-| 39 | In Bestanden: "Foto-informatie" bij een afbeelding (opent /tools/image-info) | UX | | |
+| 39 | In Bestanden: "Foto-informatie" bij een afbeelding (opent /tools/image-info) | UX | #?? | klaar, wacht op CI |
 | 40 | Zoeken op /tools verdraagt een tikfout ("hiec" vindt HEIC) | UX | | |
 | 41 | Controle: elke tools-route heeft een groottegrens en een test die te groot weigert | security | | |
 | 42 | PDF weglakken: vakken zwart maken en de tekst eronder echt weghalen | feature | | |

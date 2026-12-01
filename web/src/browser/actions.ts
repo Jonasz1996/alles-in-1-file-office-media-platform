@@ -401,6 +401,15 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel) => navigate(`/tools/ocr-image?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
+    // Tools: camera, datum en plek van één foto (/tools/image-info)
+    id: "imageInfo",
+    labelKey: "browser.actions.imageInfo",
+    icon: "info",
+    group: "convert",
+    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/image-info?ids=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
     // Archieven (fase 10): uitpakken in een nieuwe map naast het archief
     id: "extract",
     labelKey: "browser.actions.extract",

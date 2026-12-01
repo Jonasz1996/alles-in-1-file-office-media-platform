@@ -47,7 +47,7 @@ meteen in Bestanden opslaan, naast het origineel.
 
 ## Vanuit Bestanden
 
-Bij een afbeelding in **Bestanden** kies je **Tekst herkennen…** (rechtermuisknop of de drie puntjes) om de tekst eruit te halen. Bij PDF's, afbeeldingen en documenten staan ook **PDF-tools…**, **Omzetten…** en **Documenten omzetten…**.
+Bij een afbeelding in **Bestanden** kies je **Tekst herkennen…** (rechtermuisknop of de drie puntjes) om de tekst eruit te halen, of **Foto-informatie…** voor camera, datum en plek. Bij PDF's, afbeeldingen en documenten staan ook **PDF-tools…**, **Omzetten…** en **Documenten omzetten…**.
 
 ## Archieven
 
