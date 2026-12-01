@@ -99,6 +99,10 @@ FASE11 = (
     # Gezondheid met details en metrics voor ClusterForge/Zabbix (alleen met PLATFORM_HEALTH_TOKEN)
     "/health/details",
     "/metrics",
+    # Afspelen: de speler meldt een mislukte start, terugval of het eerste beeld (play-report)
+    "/api/v1/media/{node_id}/play-report",
+    # /beheer → Media: het afspeellog (de laatste regels afspelen en afspeelmelding)
+    "/api/v1/admin/media/afspeellog",
 )
 
 
