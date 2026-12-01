@@ -25,9 +25,13 @@ const en: Translation<typeof nl> = {
   comment: "{by} commented on “{name}”: {text}",
   mention: "{by} mentioned you on “{name}”: {text}",
   // Inzichten: een drempel is overschreden of weer normaal (alleen beheerders)
-  virus: { found: "Virus found in “{name}”: {signature}", moved: "Virus found in “{name}”: {signature}. The file is now in the trash." },
   insight: { firing: "Insights: {name}{node} ({value})", resolved: "Insights: {name}{node} is back to normal ({value})", on: " on {node}" },
   reminder: "Reminder: {title}, {when} ({calendar})",
+  // Notification centre (UX 1-12)
+  download: { done: "Download finished: {release} is in {where}", failed: "Download failed: {release}" },
+  virus: "Virus scan: “{name}” contains {virus}",
+  backup: { done: "Backup succeeded ({where})", failed: "Backup failed" },
+  filter: { label: "Kind of notifications", all: "All", system: "System", people: "People" },
   unknown: "Notification",
 };
 

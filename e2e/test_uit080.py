@@ -660,6 +660,10 @@ def zonder_nieuw(boom: list[str], key: str) -> list[str]:
         if key.endswith(" /") and knop:
             i += 2
             continue
+        # Het voorbeeldpaneel in Bestanden (UX 1-12): de knop Voorbeeld in de werkbalk
+        if boom[i].strip() == '- button "Voorbeeld"':
+            i += 1
+            continue
         uit.append(boom[i])
         i += 1
     return uit

@@ -473,6 +473,10 @@ async def test_a_failed_download_puts_the_request_back(client, admin, settings, 
     assert world.qbit.torrents == []
     mine = (await client.get(f"{BASE}/verzoeken", headers=user)).json()
     assert mine[0]["state"] == "pending"  # de beheerder kan een andere release kiezen
+    # Het belletje van wie de download startte (meldingencentrum, UX 1-12)
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    [note] = [n for n in notes if n["kind"] == "download"]
+    assert note["params"]["state"] == "failed" and note["link"] == "/media/torrents"
 
 
 async def test_naar_een_gewone_map(client, admin, settings, world, monkeypatch):
@@ -524,3 +528,11 @@ async def test_naar_een_gewone_map(client, admin, settings, world, monkeypatch):
     async with maker(settings)() as session:
         row = await session.get(TorrentDownload, first)
     assert row is not None and row.state == "imported"
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    [note] = [n for n in notes if n["kind"] == "download"]
+    assert note["params"] | {"release": ""} == {
+        "release": "",
+        "state": "done",
+        "where": "Downloads",
+    }
+    assert note["link"] == f"/map/{target}"

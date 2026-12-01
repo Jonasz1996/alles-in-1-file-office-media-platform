@@ -31,6 +31,7 @@ const en: Translation<typeof nl> = {
     region: "Search everything",
     label: "Search",
     placeholder: "Search ({keys})",
+    placeholderFolder: "Search this folder ({keys})",
     key: "Go to the search field",
   },
   account: {

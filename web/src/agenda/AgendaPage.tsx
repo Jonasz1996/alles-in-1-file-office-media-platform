@@ -154,8 +154,9 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
   const { data, error } = useLoad(() => events(ym.y, ym.m, birthdays), [ym.y, ym.m, version, birthdays]);
   const today = todayKey();
   const colors = new Map((info?.calendars ?? []).map((c) => [c.id, c.color]));
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // ?zoek=: van de suggesties bovenaan (Ctrl+F)
+  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get("zoek") ?? "");
+  const [query, setQuery] = useState(() => q.trim());
   useEffect(() => {
     const id = window.setTimeout(() => setQuery(q.trim()), 250);
     return () => window.clearTimeout(id);

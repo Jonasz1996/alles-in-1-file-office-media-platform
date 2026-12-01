@@ -153,7 +153,7 @@ async def _found(
     ).all()
     for n in nodes or [None]:
         to = set(admins) | ({n.owner_id} if n is not None else set())
-        params = {"name": n.name if n else sha[:12], "signature": signature, "moved": quarantine}
+        params = {"name": n.name if n else sha[:12], "virus": signature, "moved": quarantine}
         await notify.add(session, to, "virus", params, "/prullenbak" if quarantine else None)
     return out
 

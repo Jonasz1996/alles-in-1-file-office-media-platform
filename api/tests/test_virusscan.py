@@ -92,7 +92,7 @@ async def test_scan_quarantaine_en_melding(client, admin, settings, clamd):
         rows = (await s.scalars(select(Notification).where(Notification.kind == "virus"))).all()
         admin_id = (await s.scalars(select(User.id).where(User.role == "admin"))).first()
         assert {n.user_id for n in rows} == {eva_id, admin_id}
-        assert rows[0].params["signature"] == "Eicar-Test-Signature"
+        assert rows[0].params["virus"] == "Eicar-Test-Signature"
         st = await virusscan.status(s)
     assert st["scanned"] == 2 and st["infected"] == 1 and st["clamd"] == "ok"
     assert st["found"][0]["files"][0]["name"] == "virus.com"

@@ -63,3 +63,13 @@
 .notice.unread .notice-text span {
   font-weight: 600;
 }
+/* Het meldingencentrum (UX 1-12): Alles, Systeem of Mensen */
+.notify-filter {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+.notify-filter [aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--selected-fg);
+}

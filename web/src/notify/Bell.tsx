@@ -8,7 +8,7 @@ import { useServerEvents } from "../events";
 import { fmt, loadAreas, t } from "../i18n";
 import { navigate } from "../router";
 import { Button, IconButton } from "../ui/Button";
-import { badge, list, markRead, type Notice, type Notices, noticeText, remove } from "./api";
+import { badge, groupOf, list, markRead, type Notice, type NoticeGroup, type Notices, noticeText, remove } from "./api";
 import "./notify.css";
 
 function useNotices(): [Notices | null, () => void] {
@@ -40,6 +40,7 @@ function Row({ n, onOpen, onRemove }: { n: Notice; onOpen(n: Notice): void; onRe
 function Bell(): JSX.Element {
   const [data, reload] = useNotices();
   const [open, setOpen] = useState(false);
+  const [only, setOnly] = useState<NoticeGroup | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const unread = data?.unread ?? 0;
 
@@ -90,9 +91,16 @@ function Bell(): JSX.Element {
               </Button>
             )}
           </div>
+          <div className="notify-filter" role="group" aria-label={t("notify.filter.label")}>
+            {([null, "system", "people"] as const).map((g) => (
+              <Button key={g ?? "all"} variant="ghost" aria-pressed={only === g} onClick={() => setOnly(g)}>
+                {t(g === null ? "notify.filter.all" : g === "system" ? "notify.filter.system" : "notify.filter.people")}
+              </Button>
+            ))}
+          </div>
           {data && data.items.length === 0 && <p className="muted">{t("notify.empty")}</p>}
           <ul>
-            {data?.items.map((n) => (
+            {data?.items.filter((n) => only === null || groupOf(n.kind) === only).map((n) => (
               <Row key={n.id} n={n} onOpen={openNotice} onRemove={(x) => void act(remove(x.id))} />
             ))}
           </ul>

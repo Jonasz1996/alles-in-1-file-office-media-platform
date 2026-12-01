@@ -195,7 +195,7 @@ def test_ctrl_k_en_het_zoekveld_bovenaan(zoek_wereld: ZoekApp, zoek_browsers: Br
     veld = page.get_by_role("search", name="Zoeken in alles").get_by_role(
         "combobox", name="Zoeken", exact=True
     )
-    expect(veld).to_have_attribute("aria-keyshortcuts", "Control+K")
+    expect(veld).to_have_attribute("aria-keyshortcuts", "Control+F")
     expect(veld).to_have_attribute("aria-expanded", "false")
     lijst = page.get_by_role("listbox", name="Suggesties", exact=True)
 
@@ -203,7 +203,7 @@ def test_ctrl_k_en_het_zoekveld_bovenaan(zoek_wereld: ZoekApp, zoek_browsers: Br
     # hij stond
     menu = page.get_by_role("link", name="Bestanden", exact=True)
     menu.focus()
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     expect(veld).to_be_focused()
     page.keyboard.type("iets")
     # Bram is geen gast: de lijst heeft altijd de regel voor zoeken op beeld (Keuze 81)
@@ -223,7 +223,7 @@ def test_ctrl_k_en_het_zoekveld_bovenaan(zoek_wereld: ZoekApp, zoek_browsers: Br
     page.keyboard.press("Escape")
     expect(menu).to_be_focused()
 
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     expect(veld).to_be_focused()
     page.keyboard.type("utrecht")
     with page.expect_response(is_zoeken) as antwoord:
@@ -239,7 +239,7 @@ def test_ctrl_k_en_het_zoekveld_bovenaan(zoek_wereld: ZoekApp, zoek_browsers: Br
 
     # Ook vanuit het veld Zoekwoorden op /zoeken (Ctrl+K typt geen teken)
     page.get_by_role("searchbox", name="Zoekwoorden").focus()
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     expect(veld).to_be_focused()
     expect(page.get_by_role("searchbox", name="Zoekwoorden")).to_have_value("utrecht")
 

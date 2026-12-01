@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadAreas, resetI18nForTests } from "../i18n";
-import { badge, type Notice, noticeText } from "./api";
+import { badge, groupOf, type Notice, noticeText } from "./api";
 
 function n(kind: string, params: Record<string, unknown>): Notice {
   return { id: "1", at: "2026-11-30T18:00:00Z", kind, params, link: null, read: false };
@@ -25,9 +25,6 @@ describe("meldingen", () => {
     expect(noticeText(n("insight", { name: "Wachtrij", node: "", value: "3", state: "resolved" }))).toBe(
       "Inzichten: Wachtrij is weer normaal (3)",
     );
-    expect(noticeText(n("virus", { name: "a.exe", signature: "Eicar-Test-Signature", moved: true }))).toBe(
-      "Virus gevonden in “a.exe”: Eicar-Test-Signature. Het bestand staat nu in de prullenbak.",
-    );
     expect(noticeText(n("disk", { node: "jbogaertmedia", percent: 85 }))).toBe("De datadisk van jbogaertmedia is voor 85% vol");
     expect(noticeText(n("task", { task: "whisper", state: "done", title: "Inception.en.whisper.srt" }))).toBe(
       "Ondertitels klaar: “Inception.en.whisper.srt”",
@@ -45,5 +42,21 @@ describe("meldingen", () => {
     expect(badge(0)).toBe("");
     expect(badge(3)).toBe("3");
     expect(badge(12)).toBe("9+");
+  });
+});
+
+describe("het meldingencentrum (UX 1-12)", () => {
+  it("downloads, virusscan en back-ups als zin", () => {
+    expect(noticeText(n("download", { release: "Film (2020)", state: "done", where: "Films" }))).toBe(
+      "Download klaar: Film (2020) staat in Films",
+    );
+    expect(noticeText(n("download", { release: "Film", state: "failed", reason: "kapot" }))).toBe("Download mislukt: Film (kapot)");
+    expect(noticeText(n("virus", { name: "a.exe", virus: "Eicar" }))).toBe("Virusscan: in “a.exe” zit Eicar");
+    expect(noticeText(n("backup", { state: "failed" }))).toBe("Reservekopie mislukt");
+  });
+
+  it("systeem of mensen", () => {
+    expect(["download", "virus", "backup", "insight", "disk"].map(groupOf)).toEqual(Array(5).fill("system"));
+    expect(["share", "comment", "mention", "request", "reminder"].map(groupOf)).toEqual(Array(5).fill("people"));
   });
 });

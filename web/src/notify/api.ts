@@ -63,10 +63,20 @@ export function noticeText(n: Notice): string {
       const key: MessageKey = str(p.state) === "resolved" ? "notify.insight.resolved" : "notify.insight.firing";
       return t(key, { name: str(p.name), node, value: str(p.value) });
     }
-    case "virus":
-      return t(p.moved ? "notify.virus.moved" : "notify.virus.found", { name: str(p.name), signature: str(p.signature) });
     case "disk":
       return t("notify.disk", { node: str(p.node), percent: str(p.percent) });
+    case "download": {
+      if (str(p.state) !== "failed") return t("notify.download.done", { release: str(p.release), where: str(p.where) });
+      const text = t("notify.download.failed", { release: str(p.release) });
+      return p.reason ? `${text} (${str(p.reason)})` : text;
+    }
+    case "virus":
+      return t("notify.virus", { name: str(p.name), virus: str(p.virus) });
+    case "backup": {
+      if (str(p.state) !== "failed") return t("notify.backup.done", { where: str(p.where) });
+      const text = t("notify.backup.failed");
+      return p.reason ? `${text} (${str(p.reason)})` : text;
+    }
     case "task": {
       const what = str(p.task) === "upscale" ? t("notify.task.upscale") : t("notify.task.whisper");
       if (str(p.state) !== "failed") return t("notify.task.done", { what, title: str(p.title) });
@@ -76,6 +86,14 @@ export function noticeText(n: Notice): string {
     default:
       return t("notify.unknown");
   }
+}
+
+/** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
+ * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
+export type NoticeGroup = "system" | "people";
+const SYSTEM = new Set(["download", "task", "virus", "backup", "insight", "disk", "quota", "new_device"]);
+export function groupOf(kind: string): NoticeGroup {
+  return SYSTEM.has(kind) ? "system" : "people";
 }
 
 /** Wat het belletje als getal toont: niets bij 0, "9+" boven 9. */
