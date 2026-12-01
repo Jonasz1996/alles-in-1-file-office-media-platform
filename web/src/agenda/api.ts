@@ -203,3 +203,42 @@ export function updateEvent(id: string, body: EventBody, etag: string): Promise<
 export function deleteEvent(id: string, etag: string): Promise<void> {
   return api.request<void>("DELETE", `${API}/events/${encodeURIComponent(id)}`, undefined, { headers: { "If-Match": etag } });
 }
+
+// --- Contacten maken en wijzigen (BACKLOG punt 18) ----------------------------------------------
+
+export interface ContactDetail extends Contact {
+  etag: string;
+}
+
+export interface ContactBody {
+  addressbook_id: string;
+  name: string;
+  emails: string[];
+  phones: string[];
+  org: string;
+}
+
+/** Eén regel per adres of nummer in het formulier; lege regels tellen niet. */
+export function linesOf(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+}
+
+export function getContact(id: string): Promise<ContactDetail> {
+  return api.request<ContactDetail>("GET", `${API}/contacts/${encodeURIComponent(id)}`);
+}
+
+export function createContact(body: ContactBody): Promise<ContactDetail> {
+  return api.request<ContactDetail>("POST", `${API}/contacts`, body);
+}
+
+export function updateContact(id: string, body: ContactBody, etag: string): Promise<ContactDetail> {
+  return api.request<ContactDetail>("PUT", `${API}/contacts/${encodeURIComponent(id)}`, body, { headers: { "If-Match": etag } });
+}
+
+export function deleteContact(id: string, etag: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/contacts/${encodeURIComponent(id)}`, undefined, { headers: { "If-Match": etag } });
+}

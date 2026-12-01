@@ -24,6 +24,7 @@ import {
   overview,
 } from "./api";
 import "./agenda.css";
+import { ContactDialog } from "./ContactDialog";
 import { EventDialog } from "./EventDialog";
 
 type Tab = "calendar" | "contacts" | "connect";
@@ -131,19 +132,29 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
   );
 }
 
-function ContactsTab(): JSX.Element {
+function ContactsTab({ info }: { info: Overview | null }): JSX.Element {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
     const id = window.setTimeout(() => setQuery(q), 250);
     return () => window.clearTimeout(id);
   }, [q]);
-  const { data, error } = useLoad<Contact[]>(() => contacts(query), [query]);
+  // BACKLOG punt 18: na bewaren of verwijderen opnieuw laden
+  const [version, setVersion] = useState(0);
+  const [editing, setEditing] = useState<{ id: string | null } | null>(null);
+  const { data, error } = useLoad<Contact[]>(() => contacts(query), [query, version]);
   return (
     <>
-      <Field label={t("agenda.contacts.search")}>
-        {(c) => <input {...c} type="search" value={q} onChange={(e) => setQ(e.target.value)} />}
-      </Field>
+      <div className="agenda-month">
+        <Field label={t("agenda.contacts.search")}>
+          {(c) => <input {...c} type="search" value={q} onChange={(e) => setQ(e.target.value)} />}
+        </Field>
+        {info && info.addressbooks.length > 0 && (
+          <Button variant="primary" onClick={() => setEditing({ id: null })}>
+            {t("agenda.contactEdit.new")}
+          </Button>
+        )}
+      </div>
       {error && <p className="field-error">{error}</p>}
       {!data && !error && <Spinner />}
       {data && data.length === 0 && <p className="muted">{query ? t("agenda.contacts.none") : t("agenda.contacts.empty")}</p>}
@@ -151,7 +162,9 @@ function ContactsTab(): JSX.Element {
         <ul className="agenda-contacts">
           {data.map((c) => (
             <li key={c.id}>
-              <strong>{c.name}</strong>
+              <button type="button" className="link agenda-contact-name" onClick={() => setEditing({ id: c.id })}>
+                {c.name}
+              </button>
               {c.org && <span className="muted"> · {c.org}</span>}
               {c.emails.map((m) => (
                 <div key={m}>
@@ -168,6 +181,17 @@ function ContactsTab(): JSX.Element {
             </li>
           ))}
         </ul>
+      )}
+      {editing && info && (
+        <ContactDialog
+          contactId={editing.id}
+          books={info.addressbooks}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            setVersion((v) => v + 1);
+          }}
+        />
       )}
     </>
   );
@@ -240,7 +264,7 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
       <Tabs label={t("agenda.tabs.label")} tabs={tabs} current={tab} onSelect={(id) => setTab(id as Tab)} idPrefix={PREFIX} />
       <div {...tabPanelProps(PREFIX, tab)}>
         {tab === "calendar" && <CalendarTab info={info} />}
-        {tab === "contacts" && <ContactsTab />}
+        {tab === "contacts" && <ContactsTab info={info} />}
         {tab === "connect" && <ConnectTab info={info} />}
       </div>
     </div>

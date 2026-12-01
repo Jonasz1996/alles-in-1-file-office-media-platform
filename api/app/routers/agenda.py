@@ -13,6 +13,14 @@ PUT    /api/v1/agenda/events/{id}         EventIn (+ If-Match: etag) → EventDe
                                           | 409 agenda_changed | 409 agenda_repeats
 DELETE /api/v1/agenda/events/{id}         (+ If-Match) → 204 | 409 agenda_changed
 Een herhalende afspraak (RRULE) of een taak wijzigt de web-app niet: dat blijft in de app.
+
+Contacten maken en wijzigen (BACKLOG punt 18), als vCard 3.0 in hetzelfde adresboek:
+GET    /api/v1/agenda/contacts/{id}       → ContactDetail (met etag)
+POST   /api/v1/agenda/contacts            ContactIn → 201 ContactDetail
+PUT    /api/v1/agenda/contacts/{id}       ContactIn (+ If-Match) → ContactDetail
+                                          | 409 agenda_changed
+DELETE /api/v1/agenda/contacts/{id}       (+ If-Match) → 204 | 409 agenda_changed
+Alleen naam, e-mail, telefoon en organisatie; foto, adres en de rest blijven zoals de app ze zette.
 Tijden gaan als UTC in de agenda; een hele dag als datum (einde exclusief, zoals in EventOut).
 """
 
@@ -368,6 +376,126 @@ async def delete_event(
     if_match: Annotated[str | None, Header()] = None,
 ) -> Response:
     c, o = await _own_event(session, user, event_id)
+    try:
+        await caldav.remove_object(session, c, o.name, if_match)
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Contacten maken en wijzigen (BACKLOG punt 18) ----------------------------------------------
+
+
+class ContactIn(BaseModel):
+    addressbook_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=200)
+    emails: list[Annotated[str, Field(max_length=200)]] = Field(default=[], max_length=10)
+    phones: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=10)
+    org: str = Field(default="", max_length=200)
+
+
+class ContactDetail(ContactOut):
+    etag: str
+
+
+def _contact_detail(o: DavObject) -> ContactDetail:
+    return ContactDetail(**_contact(o).model_dump(), etag=o.etag)
+
+
+async def _own_contact(session, user, contact_id: uuid.UUID) -> tuple[DavCollection, DavObject]:
+    row = (
+        await session.execute(
+            select(DavCollection, DavObject)
+            .join(DavObject, DavObject.collection_id == DavCollection.id)
+            .where(
+                DavObject.id == contact_id,
+                DavObject.deleted.is_(False),
+                DavCollection.owner_id == user.id,
+                DavCollection.kind == "addressbook",
+            )
+        )
+    ).first()
+    if row is None:
+        raise fail(404, "not_found", "Dat contact bestaat niet")
+    return row[0], row[1]
+
+
+async def _own_book(session, user, book_id: uuid.UUID) -> DavCollection:
+    await caldav.collections(session, user, "addressbook")
+    c = await session.get(DavCollection, book_id)
+    if c is None or c.owner_id != user.id or c.kind != "addressbook":
+        raise fail(404, "not_found", "Dat adresboek bestaat niet")
+    return c
+
+
+def _clean(body: ContactIn) -> tuple[str, list[str], list[str], str]:
+    name = " ".join(body.name.split())
+    if not name:
+        raise fail(422, "invalid_input", "Geef een naam", field="name")
+    emails = [m.strip() for m in body.emails if m.strip()]
+    phones = [p.strip() for p in body.phones if p.strip()]
+    return name, emails, phones, body.org.strip()
+
+
+@router.get("/contacts/{contact_id}", response_model=ContactDetail)
+async def contact(contact_id: uuid.UUID, user: CurrentUser, session: Session) -> ContactDetail:
+    _c, o = await _own_contact(session, user, contact_id)
+    return _contact_detail(o)
+
+
+@router.post("/contacts", status_code=201, response_model=ContactDetail)
+async def create_contact(
+    body: ContactIn, user: CurrentUser, session: Session, settings: Config
+) -> ContactDetail:
+    name, emails, phones, org = _clean(body)
+    c = await _own_book(session, user, body.addressbook_id)
+    uid = str(uuid.uuid4())
+    data = ical.build_card(uid, name, emails, phones, org)
+    file = f"{uid}.vcf"
+    try:
+        await caldav.store_object(session, settings, c, file, data, if_none_match="*")
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    o = await caldav.live_object(session, c, file)
+    assert o is not None
+    return _contact_detail(o)
+
+
+@router.put("/contacts/{contact_id}", response_model=ContactDetail)
+async def update_contact(
+    contact_id: uuid.UUID,
+    body: ContactIn,
+    user: CurrentUser,
+    session: Session,
+    settings: Config,
+    if_match: Annotated[str | None, Header()] = None,
+) -> ContactDetail:
+    name, emails, phones, org = _clean(body)
+    c, o = await _own_contact(session, user, contact_id)
+    if body.addressbook_id != c.id:
+        raise fail(422, "invalid_input", "Een contact verhuizen kan niet", field="addressbook_id")
+    try:
+        data = ical.edit_card(o.data, name, emails, phones, org)
+    except ValueError as exc:
+        raise fail(422, "invalid_input", "Dit contact kan de web-app niet lezen") from exc
+    file = o.name
+    try:
+        await caldav.store_object(session, settings, c, file, data, if_match=if_match or "*")
+    except caldav.DavError as exc:
+        raise _dav_fail(exc) from exc
+    fresh = await caldav.live_object(session, c, file)
+    assert fresh is not None
+    return _contact_detail(fresh)
+
+
+@router.delete("/contacts/{contact_id}", status_code=204)
+async def delete_contact(
+    contact_id: uuid.UUID,
+    user: CurrentUser,
+    session: Session,
+    if_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    c, o = await _own_contact(session, user, contact_id)
     try:
         await caldav.remove_object(session, c, o.name, if_match)
     except caldav.DavError as exc:
