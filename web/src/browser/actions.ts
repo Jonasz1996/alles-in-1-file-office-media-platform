@@ -100,6 +100,7 @@ const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
 const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
+const VIDEO_EDIT_FILE = /\.(mp4|m4v|mov|webm|mkv|fcproj)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
 /** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
 const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
@@ -535,6 +536,15 @@ const BUILT_IN: BrowserAction[] = [
     group: "convert",
     when: (sel) => (single(sel) && sel[0].kind === "file" && TRANSLATE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/translate?id=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Tools: een video of project monteren in de browser (/tools/video-edit)
+    id: "videoEdit",
+    labelKey: "browser.actions.videoEdit",
+    icon: "video",
+    group: "convert",
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VIDEO_EDIT_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/video-edit?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
     id: "trash",

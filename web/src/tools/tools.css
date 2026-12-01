@@ -811,3 +811,14 @@ p.tools-diff {
   border-radius: var(--radius-m);
   background: repeating-conic-gradient(#ddd 0% 25%, transparent 0% 50%) 50% / 16px 16px;
 }
+
+/* Video monteren: de editor vult de breedte en bijna de hele hoogte */
+.tools-video-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 220px);
+  min-height: 480px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: #1b1c1f;
+}

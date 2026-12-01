@@ -113,6 +113,18 @@ export default {
     html: "Zet dit in de <head> van je site",
     hint: "De zip bevat favicon.ico (16, 32 en 48 px), PNG's tot 512 px, apple-touch-icon (180 px, met achtergrond) en site.webmanifest. Begin met een vierkante afbeelding van minstens 512 px.",
   },
+  video: {
+    hint: "Begin een nieuw project, of open een video of project vanuit Bestanden (rechtsklik, Video monteren). Opslaan en exporteren komt in Bestanden, naast wat je opende of in je hoofdmap.",
+    opened: "Geopend: {name}. Opslaan en exporteren komt in dezelfde map.",
+    dirty: "niet opgeslagen",
+    tooBig: "Dit bestand is te groot om in de browser te monteren (hooguit 512 MB).",
+    failed: "De video-editor kon niet starten: {error}. Hij heeft een recente browser met WebGPU of WebGL2 nodig (Chrome, Edge, Firefox of Safari op een computer).",
+    missing: "De video-editor zit niet in deze installatie.",
+    saved: "Opgeslagen in Bestanden: {name}",
+    saveFailed: "Opslaan in Bestanden mislukte",
+    about: "Alles gebeurt in je browser, niet op de server. De editor is FilmCraft (MIT of Apache-2.0).",
+    licenses: "Licenties",
+  },
   imageInfo: {
     pick: "Afbeelding kiezen",
     pickOther: "Andere afbeelding",
@@ -276,6 +288,7 @@ export default {
     newTab: "Opent in een nieuw tabblad",
   },
   items: {
+    "video-edit": { name: "Video monteren", desc: "Video's knippen, monteren en exporteren in je browser" },
     image: { name: "Afbeeldingen omzetten", desc: "Formaat, kleiner, draaien, metadata of locatie weg" },
     document: { name: "Documenten omzetten", desc: "Word, Excel, PowerPoint en OpenDocument naar PDF of elkaar" },
     animation: { name: "Animatie (GIF)", desc: "Afbeeldingen na elkaar als bewegende GIF of WebP" },

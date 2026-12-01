@@ -114,6 +114,18 @@ const en: Translation<typeof nl> = {
     html: "Put this in the <head> of your site",
     hint: "The zip holds favicon.ico (16, 32 and 48 px), PNGs up to 512 px, apple-touch-icon (180 px, with background) and site.webmanifest. Start from a square image of at least 512 px.",
   },
+  video: {
+    hint: "Start a new project, or open a video or project from Files (right-click, Edit video). Saves and exports go to Files, next to what you opened or in your home folder.",
+    opened: "Opened: {name}. Saves and exports go to the same folder.",
+    dirty: "not saved",
+    tooBig: "This file is too large to edit in the browser (at most 512 MB).",
+    failed: "The video editor could not start: {error}. It needs a recent browser with WebGPU or WebGL2 (Chrome, Edge, Firefox or Safari on a computer).",
+    missing: "The video editor is not part of this installation.",
+    saved: "Saved to Files: {name}",
+    saveFailed: "Saving to Files failed",
+    about: "Everything happens in your browser, not on the server. The editor is FilmCraft (MIT or Apache-2.0).",
+    licenses: "Licenses",
+  },
   imageInfo: {
     pick: "Choose image",
     pickOther: "Other image",
@@ -277,6 +289,7 @@ const en: Translation<typeof nl> = {
     newTab: "Opens in a new tab",
   },
   items: {
+    "video-edit": { name: "Edit video", desc: "Cut, edit and export videos in your browser" },
     image: { name: "Convert images", desc: "Format, smaller, rotate, remove metadata or location" },
     document: { name: "Convert documents", desc: "Word, Excel, PowerPoint and OpenDocument to PDF or each other" },
     animation: { name: "Animation (GIF)", desc: "Images one after another as an animated GIF or WebP" },

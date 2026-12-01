@@ -7,6 +7,25 @@ RUN npm ci
 COPY web ./
 RUN npm run build
 
+# De video-editor in de browser (Tools → Video monteren, web/src/tools/video): de web-build van
+# FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0), een vaste versie met haar
+# sha256. Een andere versie is een bewuste wijziging hier (versie en sha256 samen). De naam en het
+# logo van ArtCraft gebruiken we niet; LICENSE en NOTICE gaan mee. De wasm en js ook gecomprimeerd
+# (gzip): ±70 MB wordt een download van ±15 MB.
+FROM python:3.12-slim AS editors
+ARG FILMCRAFT_VERSION=0.21.0
+ADD --checksum=sha256:7d4106842646bcd68401a7ccab31cf129e2c3171ed7c18a58a5dfca891869a1f \
+    https://github.com/storytold/filmcraft/releases/download/v${FILMCRAFT_VERSION}/filmcraft-web-${FILMCRAFT_VERSION}.zip \
+    /tmp/filmcraft.zip
+RUN python -m zipfile -e /tmp/filmcraft.zip /tmp/fc \
+    && mkdir -p /editors \
+    && mv /tmp/fc/filmcraft-web-${FILMCRAFT_VERSION} /editors/video \
+    && rm -f /editors/video/.htaccess /editors/video/_headers \
+    && for f in /editors/video/*.wasm /editors/video/*.js /editors/video/index.html; do \
+         python -c "import gzip,shutil,sys; s=open(sys.argv[1],'rb'); d=gzip.open(sys.argv[1]+'.gz','wb',9); shutil.copyfileobj(s,d); d.close(); s.close()" "$f"; \
+       done \
+    && test -f /editors/video/index.html && test -f /editors/video/filmcraft_web_bg.wasm
+
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -70,6 +89,7 @@ COPY api/migrations ./migrations
 # de standaardbibliotheek; hij maakt zijn boom in /data/cache en ruimt hem weer op
 COPY tools/zoekbench/bench.py ./tools/zoekbench/bench.py
 COPY --from=web /src/dist ./web
+COPY --from=editors /editors ./editors
 # De app voor de LG webOS-tv (fase 11, stap 9): de downloadpagina maakt er het .ipk van
 COPY apps/webos ./clients/webos
 
