@@ -93,6 +93,10 @@ FASE11 = (
     "/api/v1/sport/",
     # Tools (/tools): snelkoppelingen, QR, PDF-tools, vertalen en omzetten
     "/api/v1/tools/",
+    # Afspelen: de speler meldt een mislukte start, terugval of het eerste beeld (play-report)
+    "/api/v1/media/{node_id}/play-report",
+    # /beheer → Media: het afspeellog (de laatste regels afspelen en afspeelmelding)
+    "/api/v1/admin/media/afspeellog",
 )
 
 
