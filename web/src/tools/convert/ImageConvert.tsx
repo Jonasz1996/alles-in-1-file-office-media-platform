@@ -1,5 +1,5 @@
 // Afbeeldingen omzetten en bewerken (fase 10, eerste stuk): formaat, kleiner maken, draaien,
-// spiegelen, metadata of alleen de plaats weg. Uit Bestanden (?ids=) per bestand, met voortgang:
+// spiegelen, bijsnijden, metadata of alleen de plaats weg. Uit Bestanden (?ids=) per bestand, met voortgang:
 // naast het origineel of als nieuwe versie; van je computer als download.
 
 import { type JSX, useEffect, useState } from "react";
@@ -9,10 +9,13 @@ import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
 import { Check, downloadBlob, FilePicker, NumberInput, Pick, Row } from "../parts";
+import { type Crop, CropBox, FULL } from "./CropBox";
 
 type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
 type Strip = "" | "gps" | "all";
 type Mode = "copy" | "replace";
+type Aspect = "" | "free" | "1:1" | "4:3" | "3:4" | "3:2" | "2:3" | "16:9" | "9:16";
+const ASPECTS = ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16"] as const;
 
 interface Opts {
   format: Format;
@@ -21,9 +24,11 @@ interface Opts {
   rotate: 0 | 90 | 180 | 270;
   flip: "" | "h" | "v";
   strip: Strip;
+  aspect: Aspect;
+  crop: Crop;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "" };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, max_side: 0, strip: "" } },
@@ -53,6 +58,8 @@ function fileName(res: Response, fallback: string): string {
 function payload(o: Opts): string {
   const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
   if (o.max_side > 0) out.max_side = o.max_side;
+  if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
+  else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
   if (["jpg", "webp", "avif"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
   return JSON.stringify(out);
 }
@@ -65,6 +72,8 @@ export function ImageConvert(): JSX.Element {
   const [mode, setMode] = useState<Mode>("copy");
   const [running, setRunning] = useState(false);
   const set = (p: Partial<Opts>) => setO({ ...o, ...p });
+  const [preview, setPreview] = useState<string | null>(null);
+  const only = items.length === 1 ? items[0] : null;
 
   useEffect(() => {
     let live = true;
@@ -82,10 +91,31 @@ export function ImageConvert(): JSX.Element {
     };
   }, [ids]);
 
+  // Voorbeeld voor vrij bijsnijden: alleen bij één afbeelding (elk beeld heeft een eigen vak)
+  useEffect(() => {
+    setPreview(null);
+    if (o.aspect !== "free" || !only) return;
+    if (only.file) {
+      const url = URL.createObjectURL(only.file);
+      setPreview(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    let live = true;
+    if (only.id)
+      api
+        .downloadUrl(only.id, true)
+        .then((url) => live && setPreview(url))
+        .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [o.aspect, only?.key]);
+
   const cloud = items.some((i) => i.id);
   const done = items.filter((i) => i.state === "done").length;
   const failed = items.filter((i) => i.state === "error").length;
   const replaceBlocked = mode === "replace" && o.format !== "";
+  const freeBlocked = o.aspect === "free" && items.length > 1;
 
   async function runAll(): Promise<void> {
     setRunning(true);
@@ -220,6 +250,20 @@ export function ImageConvert(): JSX.Element {
             onChange={(v) => set({ strip: v })}
           />
         </Row>
+        <Row>
+          <Pick
+            label={t("tools.crop.label")}
+            value={o.aspect}
+            options={[["", t("tools.crop.none")], ["free", t("tools.crop.free")], ...ASPECTS.map((a) => [a, t("tools.crop.middle", { ratio: a })] as const)]}
+            onChange={(v) => set({ aspect: v, crop: FULL })}
+          />
+        </Row>
+        {o.aspect === "free" &&
+          (freeBlocked ? (
+            <p className="tools-bad">{t("tools.crop.oneOnly")}</p>
+          ) : only ? (
+            <CropBox src={preview} value={o.crop} onChange={(crop) => set({ crop })} />
+          ) : null)}
         {cloud && (
           <Row>
             <Check label={t("tools.convert.replace")} checked={mode === "replace"} onChange={(v) => setMode(v ? "replace" : "copy")} />
@@ -229,7 +273,7 @@ export function ImageConvert(): JSX.Element {
       </section>
 
       <Row>
-        <Button variant="primary" busy={running} disabled={!items.length || running || replaceBlocked} onClick={() => void runAll()}>
+        <Button variant="primary" busy={running} disabled={!items.length || running || replaceBlocked || freeBlocked} onClick={() => void runAll()}>
           {t("tools.convert.go")}
         </Button>
         {(running || done + failed > 0) && (

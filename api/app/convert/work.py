@@ -72,6 +72,44 @@ def _pillow(max_pixels: int):
     return Image
 
 
+ASPECTS = {
+    "1:1": (1, 1),
+    "4:3": (4, 3),
+    "3:4": (3, 4),
+    "3:2": (3, 2),
+    "2:3": (2, 3),
+    "16:9": (16, 9),
+    "9:16": (9, 16),
+}
+
+
+def _crop_box(size: tuple[int, int], crop, aspect) -> tuple[int, int, int, int] | None:
+    """Het vak om bij te snijden in pixels, of None (niets doen). Fout invoer: ValueError."""
+    w, h = size
+    if crop:
+        if not isinstance(crop, dict):
+            raise ValueError("crop")
+        try:
+            x, y, cw, ch = (float(crop[k]) for k in ("x", "y", "w", "h"))
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("crop") from None
+        if not (0 <= x < 1 and 0 <= y < 1 and 0 < cw <= 1 and 0 < ch <= 1):
+            raise ValueError("crop")
+        left, top = round(x * w), round(y * h)
+        right, bottom = min(w, round((x + cw) * w)), min(h, round((y + ch) * h))
+        if right - left < 1 or bottom - top < 1:
+            raise ValueError("crop")
+        return None if (left, top, right, bottom) == (0, 0, w, h) else (left, top, right, bottom)
+    if aspect:
+        if aspect not in ASPECTS:
+            raise ValueError("aspect")
+        a, b = ASPECTS[aspect]
+        cw, ch = (w, max(1, round(w * b / a))) if w * b <= h * a else (max(1, round(h * a / b)), h)
+        left, top = (w - cw) // 2, (h - ch) // 2
+        return None if (cw, ch) == (w, h) else (left, top, left + cw, top + ch)
+    return None
+
+
 def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> tuple[Path, str]:
     Image = _pillow(max_pixels)
     from PIL import ImageOps
@@ -92,6 +130,12 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
     if fmt not in FORMATS:
         raise ValueError("formaat")
     pil_format, ext = FORMATS[fmt]
+
+    # Bijsnijden (na de richting, voor het kleiner maken): een vak in delen van 0 tot 1, of een
+    # verhouding in het midden
+    box = _crop_box(img.size, opts.get("crop"), opts.get("aspect"))
+    if box:
+        img = img.crop(box)
 
     # Formaat van het beeld
     w, h = img.size

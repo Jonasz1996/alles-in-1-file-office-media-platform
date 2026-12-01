@@ -97,6 +97,37 @@ def test_handtekening_zetten(context_as, user_factory, tmp_path):
     assert kinds[0] == [] and pdfium.raw.FPDF_PAGEOBJ_IMAGE in kinds[1]
 
 
+def test_afbeelding_bijsnijden(context_as, user_factory):
+    """Vrij bijsnijden: een vak slepen over het voorbeeld; de download is zo groot als het vak."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Snijden")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    buf = io.BytesIO()
+    Image.new("RGB", (400, 200), "green").save(buf, "PNG")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "groen.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    page.get_by_label("Bijsnijden", exact=True).select_option("free")
+    view = page.get_by_role("img", name="Voorbeeld om bij te snijden")
+    view.scroll_into_view_if_needed()
+    expect(view).to_be_visible()
+    box = view.bounding_box()
+    assert box
+    page.mouse.move(box["x"] + 1, box["y"] + 1)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, steps=5)
+    page.mouse.up()
+    expect(page.get_by_label("Breedte (%)")).to_have_value("50")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    w, h = Image.open(got.value.path()).size
+    assert abs(w - 200) <= 4 and abs(h - 100) <= 4
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
