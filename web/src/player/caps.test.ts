@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { PROFILE_MAX_BYTES, PROFILE_MAX_CODECS } from "../media/types";
-import { baseFor, buildProfile, type CapsEnv, clientName, fit, pickStrings, SIZE_1080, typesFor } from "./caps";
+import {
+  baseFor,
+  buildProfile,
+  type CapsEnv,
+  clientName,
+  fit,
+  pickStrings,
+  SIZE_1080,
+  typesFor,
+  withoutFile,
+} from "./caps";
 
 const CANDIDATES = [
   "avc1.42E01E",
@@ -51,6 +61,26 @@ function chromium(o: Partial<CapsEnv> = {}): CapsEnv & { infos: MediaDecodingCon
     ...o,
   };
 }
+
+describe("native HLS (Android-Chrome, 2026-11-29)", () => {
+  const hls = (t: string) => (t === "application/vnd.apple.mpegurl" ? "maybe" : "");
+  it("met MSE geen native_hls, ook als canPlayType maybe zegt", async () => {
+    const p = await buildProfile({ candidates: [], item: [] }, chromium({ canPlayType: hls }));
+    expect(p.engines).toEqual({ mse: true, mms: false, native_hls: false });
+  });
+  it("zonder MSE (Safari op iOS zonder MMS) wel", async () => {
+    const p = await buildProfile({ candidates: [], item: [] }, chromium({ canPlayType: hls, isTypeSupported: null }));
+    expect(p.engines.native_hls).toBe(true);
+  });
+  it("withoutFile: geen bestand, geen native HLS, file uit per codec", async () => {
+    const p = await buildProfile({ candidates: ["opus"], item: [] }, chromium());
+    const q = withoutFile({ ...p, engines: { ...p.engines, native_hls: true } });
+    expect(q.file).toEqual([]);
+    expect(q.engines).toEqual({ mse: true, mms: false, native_hls: false });
+    expect(q.codecs.opus).toEqual({ ...p.codecs.opus, file: false });
+    expect(p.codecs.opus.file).toBe(true); // het origineel blijft
+  });
+});
 
 describe("het profiel (Keuze 20)", () => {
   it("de vorm van versie 1, met wat de browser mat", async () => {

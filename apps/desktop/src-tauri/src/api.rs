@@ -7,7 +7,8 @@ use futures_util::StreamExt;
 use reqwest::{Body, Client, Method, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 
@@ -137,6 +138,34 @@ impl Api {
         Ok(())
     }
 
+    /// De versie van elke app op het platform (zonder login), voor de update-check.
+    pub async fn versions(&self) -> Result<std::collections::HashMap<String, String>> {
+        let res = self
+            .http
+            .get(format!("{}/api/v1/apps/versions", Self::base()?))
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Err(error_of(res).await);
+        }
+        Ok(res.json().await?)
+    }
+
+    /// De sha256 van de gebouwde apps (`GET /api/v1/apps/sha256`, zonder login).
+    pub async fn sums(&self) -> Result<std::collections::HashMap<String, String>> {
+        let res = self
+            .http
+            .get(format!("{}/api/v1/apps/sha256", Self::base()?))
+            .timeout(Duration::from_secs(120))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Err(error_of(res).await);
+        }
+        Ok(res.json().await?)
+    }
+
     pub async fn login(&self, email: &str, password: &str, code: Option<&str>) -> Result<String> {
         let dev = device();
         let res = self
@@ -148,6 +177,43 @@ impl Api {
                 code,
                 device: &dev,
             })
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Err(error_of(res).await);
+        }
+        let t: Tokens = res.json().await?;
+        self.keep(&t)?;
+        Ok(t.user.display_name)
+    }
+
+    /// Staat inloggen via Authentik aan? Het label voor de knop, of None.
+    pub async fn oidc(&self) -> Result<Option<String>> {
+        #[derive(Deserialize)]
+        struct Status {
+            enabled: bool,
+            #[serde(default)]
+            label: String,
+        }
+        let res = self
+            .http
+            .get(format!("{}/api/v1/auth/oidc", Self::base()?))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Ok(None);
+        }
+        let s: Status = res.json().await?;
+        Ok(s.enabled.then_some(s.label))
+    }
+
+    /// De eenmalige app-code van de browser inwisselen (SSO, desktop 0.2.4).
+    pub async fn sso_token(&self, code: &str, verifier: &str) -> Result<String> {
+        let dev = device();
+        let res = self
+            .http
+            .post(format!("{}/api/v1/auth/oidc/app-token", Self::base()?))
+            .json(&serde_json::json!({"code": code, "verifier": verifier, "device": dev}))
             .send()
             .await?;
         if !res.status().is_success() {
@@ -350,11 +416,27 @@ impl Api {
             path.push_str(&format!("&mtime={m}"));
         }
         let file = file.to_owned();
+        let limit = config::load().limit_kbps * 1024;
         // De body wordt per poging opnieuw geopend (een stream kan maar één keer)
         let open = || -> Option<Body> {
             let f = std::fs::File::open(&file).ok()?;
+            started(f.metadata().map(|m| m.len()).unwrap_or(0));
             let stream = tokio_util::io::ReaderStream::new(tokio::fs::File::from_std(f));
-            Some(Body::wrap_stream(stream))
+            // Elk stuk telt mee voor de voortgang (0.2.13); met een grens (0.2.7) daarna even
+            // wachten als het te snel gaat
+            let counted = futures_util::stream::unfold(
+                (stream, Instant::now(), 0u64),
+                move |(mut stream, start, sent)| async move {
+                    let chunk = stream.next().await?;
+                    let sent = sent + chunk.as_ref().map(|c| c.len() as u64).unwrap_or(0);
+                    DONE.store(sent, Ordering::Relaxed);
+                    if limit > 0 {
+                        tokio::time::sleep(pace(sent, start.elapsed(), limit)).await;
+                    }
+                    Some((chunk, (stream, start, sent)))
+                },
+            );
+            Some(Body::wrap_stream(counted))
         };
         Ok(self.call(Method::PUT, &path, open).await?.json().await?)
     }
@@ -362,9 +444,13 @@ impl Api {
     /// De inhoud van een bestand van het platform naar `target` (eerst naar een tijdelijk
     /// bestand ernaast, dan in één keer op zijn plaats).
     pub async fn download(&self, id: &str, target: &Path) -> Result<()> {
-        let res = self
-            .call(Method::GET, &format!("/api/v1/files/{id}/content"), || None)
-            .await?;
+        self.download_path(&format!("/api/v1/files/{id}/content"), target)
+            .await
+    }
+
+    /// Een GET met login naar `target` (zoals download), bv. een app van /api/v1/apps/file/.
+    pub async fn download_path(&self, path: &str, target: &Path) -> Result<()> {
+        let res = self.call(Method::GET, path, || None).await?;
         let tmp = target.with_file_name(format!(
             ".{}.platform-tmp",
             target
@@ -373,9 +459,19 @@ impl Api {
                 .unwrap_or("download")
         ));
         let mut out = tokio::fs::File::create(&tmp).await?;
+        started(res.content_length().unwrap_or(0));
         let mut stream = res.bytes_stream();
+        let limit = config::load().limit_kbps * 1024;
+        let start = Instant::now();
+        let mut got = 0u64;
         while let Some(chunk) = stream.next().await {
-            out.write_all(&chunk?).await?;
+            let chunk = chunk?;
+            got += chunk.len() as u64;
+            DONE.store(got, Ordering::Relaxed);
+            out.write_all(&chunk).await?;
+            if limit > 0 {
+                tokio::time::sleep(pace(got, start.elapsed(), limit)).await;
+            }
         }
         out.flush().await?;
         drop(out);
@@ -388,5 +484,79 @@ impl Api {
         self.call(Method::DELETE, &format!("/api/v1/files/{id}"), || None)
             .await?;
         Ok(())
+    }
+}
+
+// Voortgang van het bestand dat nu over en weer gaat (0.2.13): één tegelijk (de ronde loopt na
+// elkaar), het venster leest het via status
+static DONE: AtomicU64 = AtomicU64::new(0);
+static TOTAL: AtomicU64 = AtomicU64::new(0);
+
+fn started(total: u64) {
+    TOTAL.store(total, Ordering::Relaxed);
+    DONE.store(0, Ordering::Relaxed);
+}
+
+/// (gedaan, totaal) in bytes; (0, 0) als er niets loopt
+pub fn transfer() -> (u64, u64) {
+    (DONE.load(Ordering::Relaxed), TOTAL.load(Ordering::Relaxed))
+}
+
+/// Na de ronde: niets meer om te tonen
+pub fn transfer_done() {
+    started(0);
+}
+
+/// Hoe ver, in procent (puur, getest hieronder); onbekende grootte: None
+pub fn percent(done: u64, total: u64) -> Option<u8> {
+    (total > 0).then(|| (done.min(total) as u128 * 100 / total as u128) as u8)
+}
+
+/// Hoe lang wachten zodat `bytes` na `elapsed` niet sneller ging dan `limit` bytes/s (0.2.7).
+/// Puur: getest hieronder. Zonder grens (0) nooit.
+pub fn pace(bytes: u64, elapsed: Duration, limit: u64) -> Duration {
+    if limit == 0 {
+        return Duration::ZERO;
+    }
+    let should = Duration::from_secs_f64(bytes as f64 / limit as f64);
+    should.saturating_sub(elapsed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tempo_met_een_grens() {
+        let s = Duration::from_secs;
+        assert_eq!(pace(1_000_000, s(0), 0), Duration::ZERO);
+        // 1 MB aan 100 KB/s duurt 10 s: na 4 s nog 6 s wachten
+        let w = pace(1_024_000, s(4), 102_400);
+        assert!((w.as_secs_f64() - 6.0).abs() < 0.001, "{w:?}");
+        // Al trager dan de grens: niet wachten
+        assert_eq!(pace(100, s(10), 102_400), Duration::ZERO);
+        assert_eq!(percent(0, 0), None);
+        assert_eq!(percent(50, 200), Some(25));
+        assert_eq!(percent(300, 200), Some(100));
+        assert_eq!(percent(u64::MAX / 200, u64::MAX / 100), Some(50));
+    }
+
+    // De JSON komt van de modellen van de server (apps/android/tools/contract_fixtures.py);
+    // api/tests/test_app_contract.py controleert dat de server ze nog zo geeft
+    #[test]
+    fn inloggen_lezen() {
+        let t: Tokens = serde_json::from_str(include_str!("../contract/tokens.json")).unwrap();
+        assert_eq!(t.access_token, "a.b.c");
+        assert_eq!(t.user.display_name, "Test");
+    }
+
+    #[test]
+    fn map_lezen() {
+        let l: Listing = serde_json::from_str(include_str!("../contract/listing.json")).unwrap();
+        assert_eq!(l.folder.name, "Thuis");
+        assert_eq!(l.children.len(), 2);
+        assert_eq!(l.children[0].kind, "dir");
+        assert_eq!(l.children[1].size, 12);
+        assert_eq!(l.children[1].etag, "e4");
     }
 }
