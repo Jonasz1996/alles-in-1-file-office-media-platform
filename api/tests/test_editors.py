@@ -25,6 +25,7 @@ async def test_de_video_editor(client, settings, tmp_path, monkeypatch):
     csp = r.headers["content-security-policy"]
     assert "'wasm-unsafe-eval'" in csp and "frame-ancestors 'self'" in csp
     assert r.headers["cache-control"] == "no-cache"
+    assert r.headers["x-frame-options"] == "SAMEORIGIN"
 
     r = await client.get("/editors/video/app_bg.wasm?v=abc")
     assert r.headers["content-type"] == "application/wasm"

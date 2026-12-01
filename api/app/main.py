@@ -947,6 +947,7 @@ async def editor_file(
         raise errors.fail(404, "not_found", "Niet gevonden")
     response = _web_file(request, candidate, rel)
     response.headers["Content-Security-Policy"] = EDITOR_CSP
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"  # anders DENY (SECURITY_HEADERS)
     # De glue en de wasm laadt index.html met ?v=<build>: die mogen voor altijd in de cache
     hashed = candidate.suffix in (".wasm", ".js") and "v" in request.query_params
     response.headers["Cache-Control"] = IMMUTABLE if hashed else "no-cache"
