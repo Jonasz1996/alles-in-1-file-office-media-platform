@@ -8,19 +8,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.platform.app.api.AudioTrack
 import org.platform.app.api.Card
+import org.platform.app.api.CardProgress
 import org.platform.app.api.ShowSeason
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.media.Offline
+import org.platform.app.live.clockOf
 import org.platform.app.media.audioLabel
+import org.platform.app.media.offsetLabel
+import org.platform.app.media.shiftVtt
+import org.platform.app.media.posterState
+import org.platform.app.media.timeLabel
 import org.platform.app.media.creditsStarted
 import org.platform.app.media.defaultQuality
 import org.platform.app.media.doubleTapTarget
 import org.platform.app.media.nextEpisode
 import org.platform.app.media.retryDelayMs
 import org.platform.app.music.nextRepeat
+import org.platform.app.music.queueIndex
 import org.platform.app.music.sleepMinutesLeft
+import org.platform.app.ui.challengeOf
 import org.platform.app.ui.imageKey
+import org.platform.app.ui.playbackError
+import org.platform.app.ui.randomToken
+import org.platform.app.ui.startUrl
 import org.platform.app.ui.insecureServer
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
@@ -190,5 +201,83 @@ class PureTest {
         assertFalse(creditsStarted(null, 59_000, 60_000))
         // De laatste 2 s: dat doet het einde
         assertFalse(creditsStarted(50_000, 58_500, 60_000))
+    }
+
+    @Test
+    fun tijdLabel() {
+        assertEquals("4:05", timeLabel(245_000))
+        assertEquals("1:02:03", timeLabel(3_723_000))
+        assertEquals("0:00", timeLabel(-5))
+    }
+
+    @Test
+    fun seizoenDownloaden() {
+        fun ep(id: String?, watched: Boolean) = Card(node_id = id, title = "x", kind = "episode", watched = watched)
+        val season = listOf(ep("a", true), ep("b", false), ep(null, false), ep("c", false))
+        assertEquals(listOf("b", "c"), Offline.seasonToDownload(season).map { it.node_id })
+        // Alles gezien: het hele seizoen (met bestand)
+        assertEquals(listOf("a"), Offline.seasonToDownload(listOf(ep("a", true), ep(null, true))).map { it.node_id })
+    }
+
+    @Test
+    fun posterVoorTalkBack() {
+        assertEquals(true to 100, posterState(Card(node_id = "a", title = "x", kind = "movie", watched = true)))
+        assertEquals(false to 25, posterState(Card(node_id = "a", title = "x", kind = "movie", progress = CardProgress(250, 1000))))
+        assertNull(posterState(Card(node_id = "a", title = "x", kind = "movie")))
+    }
+
+    @Test
+    fun uurVanDeGids() {
+        val brussel = java.time.ZoneId.of("Europe/Brussels")
+        assertEquals("21:30", clockOf("2026-11-30T20:30:00Z", brussel))
+        assertEquals("21:30", clockOf("2026-11-30T20:30:00+00:00", brussel))
+        assertNull(clockOf("geen tijd", brussel))
+    }
+
+    @Test
+    fun pkceVoorSso() {
+        // Het voorbeeld uit RFC 7636, bijlage B
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", challengeOf("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+        val v = randomToken(48)
+        assertEquals(64, v.length)
+        assertTrue(v.matches(Regex("[A-Za-z0-9_-]+")))
+        assertEquals(43, challengeOf(v).length)
+        assertEquals(
+            "https://p.example/api/v1/auth/oidc/start?app=android&challenge=c&state=s",
+            startUrl("https://p.example/", "c", "s"),
+        )
+    }
+
+    @Test
+    fun ondertitelVerschuiven() {
+        val vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500 line:90%\nHallo\n\n02:03.000 --> 02:04.000\nDaar"
+        val later = shiftVtt(vtt, 1500)
+        assertTrue(later.contains("00:00:02.500 --> 00:00:04.000 line:90%"))
+        assertTrue(later.contains("00:02:04.500 --> 00:02:05.500"))
+        assertTrue(later.contains("Hallo"))
+        // Vroeger dan 0: wordt 0
+        assertTrue(shiftVtt(vtt, -2000).contains("00:00:00.000 --> 00:00:00.500"))
+        assertEquals("+1,25 s", offsetLabel(1250))
+        assertEquals("−0,5 s", offsetLabel(-500))
+        assertEquals("+2 s", offsetLabel(2000))
+        assertEquals("0 s", offsetLabel(0))
+    }
+
+    @Test
+    fun wachtrijPlek() {
+        assertEquals(3, queueIndex(current = 2, count = 5, next = true))
+        assertEquals(5, queueIndex(current = 2, count = 5, next = false))
+        assertEquals(0, queueIndex(current = -1, count = 0, next = true))
+    }
+
+    @Test
+    fun foutenVanDeSpeler() {
+        val bad = androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        assertEquals(R.string.play_err_session, playbackError(bad, 410))
+        assertEquals(R.string.play_err_access, playbackError(bad, 403))
+        assertEquals(R.string.play_err_server, playbackError(bad, 502))
+        assertEquals(R.string.error_network, playbackError(androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, null))
+        assertEquals(R.string.play_err_format, playbackError(androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, null))
+        assertEquals(R.string.play_err_other, playbackError(1000, null))
     }
 }

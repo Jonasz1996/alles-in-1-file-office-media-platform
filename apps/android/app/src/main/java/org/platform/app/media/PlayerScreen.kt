@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -67,17 +68,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.AudioTrack
 import org.platform.app.api.Card
+import org.platform.app.api.Chapter
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ProgressIn
 import org.platform.app.api.ShowDetail
+import org.platform.app.api.SubOffset
 import org.platform.app.api.ShowSeason
 import org.platform.app.api.SubtitleTrack
 import org.platform.app.ui.Pip
@@ -150,6 +154,71 @@ fun creditsStarted(creditsMs: Long?, position: Long, duration: Long): Boolean {
     return duration <= 0 || position < duration - 2_000
 }
 
+/** Het hoofdstuk waarin `position` valt (het laatste dat begonnen is), of -1. */
+fun chapterAt(chapters: List<Chapter>, position: Long): Int = chapters.indexOfLast { it.start_ms <= position }
+
+/** 1:02:03 of 4:05. */
+fun timeLabel(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+/** "+1,25 s", "−0,5 s", "0 s". */
+fun offsetLabel(ms: Long): String {
+    if (ms == 0L) return "0 s"
+    val sign = if (ms > 0) "+" else "−"
+    val abs = kotlin.math.abs(ms)
+    val text = if (abs % 1000 == 0L) "${abs / 1000}" else "%d,%s".format(abs / 1000, "%03d".format(abs % 1000).trimEnd('0'))
+    return "$sign$text s"
+}
+
+private val VTT_TIME = Regex("(?:(\\d+):)?(\\d{2}):(\\d{2})\\.(\\d{3})")
+
+private fun vttMs(m: MatchResult): Long {
+    val (h, mi, s, ms) = m.destructured
+    return (h.ifEmpty { "0" }.toLong() * 3600 + mi.toLong() * 60 + s.toLong()) * 1000 + ms.toLong()
+}
+
+private fun vttTime(ms: Long): String {
+    val t = ms.coerceAtLeast(0)
+    return "%02d:%02d:%02d.%03d".format(t / 3_600_000, t / 60_000 % 60, t / 1000 % 60, t % 1000)
+}
+
+/**
+ * Een WebVTT met alle tijden `offsetMs` verschoven (positief: later). Alleen de regels met "-->";
+ * een tijd voor 0 wordt 0. Een ondertitel die helemaal voor 0 valt, blijft (0 tot 0) en toont niet.
+ */
+fun shiftVtt(text: String, offsetMs: Long): String = text.lines().joinToString("\n") { line ->
+    if ("-->" !in line) {
+        line
+    } else {
+        val parts = line.split("-->", limit = 2)
+        val start = VTT_TIME.find(parts[0])
+        val end = VTT_TIME.find(parts[1])
+        if (start == null || end == null) {
+            line
+        } else {
+            val rest = parts[1].substring(end.range.last + 1)
+            vttTime(vttMs(start) + offsetMs) + " --> " + vttTime(vttMs(end) + offsetMs) + rest
+        }
+    }
+}
+
+/** De ondertitel ophalen, verschuiven en als bestand in de cache zetten (voor ExoPlayer). */
+private suspend fun shiftedSubtitle(app: PlatformApp, context: Context, url: String, sid: String, id: String, shift: Long): Uri =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val text = app.api.http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { res ->
+            check(res.isSuccessful) { "HTTP ${res.code}" }
+            res.body!!.string()
+        }
+        val dir = java.io.File(context.cacheDir, "subs").apply { mkdirs() }
+        // Oude bestanden opruimen (andere sessies)
+        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000 }?.forEach { it.delete() }
+        val file = java.io.File(dir, "${sid.hashCode().toUInt()}-$id-$shift.vtt")
+        file.writeText(shiftVtt(text, shift))
+        Uri.fromFile(file)
+    }
+
 /** Seconden aftellen voor de volgende aflevering start. */
 const val NEXT_SECONDS = 10
 
@@ -214,6 +283,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     var error by remember(node) { mutableStateOf<Throwable?>(null) }
     var showSkip by remember { mutableStateOf(false) }
     var showTracks by remember { mutableStateOf(false) }
+    var showChapters by remember { mutableStateOf(false) }
     // Wat er nu gekozen is: audio (index in het bestand), ingebrande ondertitel, losse ondertitel
     var audio by remember { mutableStateOf<Int?>(null) }
     var burned by remember { mutableStateOf<String?>(null) }
@@ -221,6 +291,8 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     // Gekozen kwaliteit (0.2.20); null: auto, of 720 op mobiele data
     var quality by remember { mutableStateOf<JsonPrimitive?>(null) }
     var mobileLimit by remember { mutableStateOf(prefs.mobileLimit) }
+    // Vertraging per ondertitel (0.2.27), bewaard op het platform per gebruiker en video
+    var subOffsets by remember(node) { mutableStateOf<Map<String, Long>>(emptyMap()) }
     val player = remember { ExoPlayer.Builder(context).build() }
     val seq = remember { java.util.concurrent.atomic.AtomicLong(0) }
     // Chromecast: null zonder Google Play-services
@@ -326,9 +398,20 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
             ),
             PlayOut.serializer(),
         )!!
-        // Losse ondertitels als WebVTT (subs/{id}.vtt); alleen wat klaar is (pending geeft 202)
+        load(out, startMs ?: out.start_ms)
+    }
+
+    /**
+     * De sessie `out` in de speler zetten op `at`. Losse ondertitels als WebVTT (subs/{id}.vtt), alleen
+     * wat klaar is (pending geeft 202). Een ondertitel met een vertraging (0.2.27) haalt de app zelf,
+     * verschuift hem en speelt hem uit een bestand.
+     */
+    suspend fun load(out: PlayOut, at: Long) {
         val subs = out.tracks.subtitles.filter { it.state == "ready" }.map { t ->
-            MediaItem.SubtitleConfiguration.Builder(Uri.parse(app.api.url("/api/v1/stream/${out.sid}/subs/${t.id}.vtt")))
+            val remote = app.api.url("/api/v1/stream/${out.sid}/subs/${t.id}.vtt")
+            val shift = subOffsets[t.id] ?: 0L
+            val uri = if (shift == 0L) Uri.parse(remote) else runCatching { shiftedSubtitle(app, context, remote, out.sid, t.id, shift) }.getOrElse { Uri.parse(remote) }
+            MediaItem.SubtitleConfiguration.Builder(uri)
                 .setId(t.id)
                 .setMimeType(MimeTypes.TEXT_VTT)
                 .setLanguage(t.lang)
@@ -349,7 +432,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
         }
         player.trackSelectionParameters = b.build()
         play = out
-        player.setMediaItem(item, startMs ?: out.start_ms)
+        player.setMediaItem(item, at)
         player.prepare()
         player.playWhenReady = true
     }
@@ -429,6 +512,10 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     }
 
     LaunchedEffect(node) {
+        // De vertragingen van de vorige keer, voor de eerste sessie start
+        subOffsets = runCatching {
+            app.api.get("/api/v1/media/sub-offset/$node", ListSerializer(SubOffset.serializer())).associate { it.sub_id to it.offset_ms }
+        }.getOrDefault(emptyMap())
         try {
             if (cast?.isCastSessionAvailable == true) startCast() else startLocal(null, null)
         } catch (e: Exception) {
@@ -610,6 +697,11 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                 )
             }
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (session()?.chapters.orEmpty().size > 1) {
+                    IconButton(onClick = { showChapters = true }) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.chapters_title), tint = Color.White)
+                    }
+                }
                 if (play != null || castPlay != null) {
                     IconButton(onClick = { showTracks = true }) {
                         Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.tracks_title), tint = Color.White)
@@ -648,6 +740,12 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     }
 
     val p = session()
+    if (showChapters && p != null) {
+        ChaptersDialog(p.chapters, active().currentPosition, onClose = { showChapters = false }) { c ->
+            showChapters = false
+            active().seekTo(c.start_ms)
+        }
+    }
     if (showTracks && p != null) {
         TracksDialog(
             audioTracks = p.tracks.audio,
@@ -662,6 +760,25 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                 showTracks = false
                 quality = q
                 scope.launch { runCatching { startLocal(player.currentPosition, play?.sid) }.onFailure { error = it } }
+            },
+            subtitleOffset = textId?.let { subOffsets[it] ?: 0L },
+            onSubtitleOffset = textId?.takeIf { !casting && burned == null }?.let { id ->
+                { ms: Long ->
+                    val label = p.tracks.subtitles.firstOrNull { it.id == id }?.label.orEmpty()
+                    subOffsets = subOffsets + (id to ms)
+                    scope.launch {
+                        runCatching {
+                            app.api.send<SubOffset, Unit>("PUT", "/api/v1/media/sub-offset/$node", SubOffset.serializer(), SubOffset(id, label, ms), null)
+                        }
+                        val cur = play
+                        if (cur != null) {
+                            runCatching {
+                                load(cur, player.currentPosition)
+                                selectText(id)
+                            }.onFailure { error = it }
+                        }
+                    }
+                }
             },
             onMobileLimit = { on ->
                 mobileLimit = on
@@ -718,6 +835,34 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     }
 }
 
+/** De hoofdstukken (0.2.22): tik om ernaartoe te gaan; het huidige is gemarkeerd. */
+@Composable
+private fun ChaptersDialog(chapters: List<Chapter>, position: Long, onClose: () -> Unit, onPick: (Chapter) -> Unit) {
+    val now = chapterAt(chapters, position)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.chapters_title)) },
+        text = {
+            LazyColumn {
+                items(chapters.size) { i ->
+                    val c = chapters[i]
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                c.title ?: stringResource(R.string.chapter_n, i + 1),
+                                color = if (i == now) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
+                        supportingContent = { Text(timeLabel(c.start_ms)) },
+                        modifier = Modifier.clickable { onPick(c) },
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
+}
+
 @Composable
 private fun TracksDialog(
     audioTracks: List<AudioTrack>,
@@ -732,6 +877,8 @@ private fun TracksDialog(
     mobileLimit: Boolean = true,
     onQuality: (JsonPrimitive) -> Unit = {},
     onMobileLimit: (Boolean) -> Unit = {},
+    subtitleOffset: Long? = null,
+    onSubtitleOffset: ((Long) -> Unit)? = null,
     subSize: Float = 1f,
     subBox: Boolean = false,
     onStyle: ((Float, Boolean) -> Unit)? = null,
@@ -768,6 +915,22 @@ private fun TracksDialog(
                         headlineContent = { Text(t.label + (if (t.forced) " (forced)" else "") + note + if (t.id == subtitle) " ✓" else "") },
                         modifier = if (t.state == "failed") Modifier else Modifier.clickable { onSubtitle(t) },
                     )
+                }
+                if (onSubtitleOffset != null && subtitleOffset != null) {
+                    item {
+                        // Vertraging van de ondertitel (0.2.27): te vroeg of te laat, per 0,25 s
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            Text(stringResource(R.string.subs_offset), style = MaterialTheme.typography.titleSmall)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { onSubtitleOffset(subtitleOffset - 250) }) { Text("−0,25 s") }
+                                Text(offsetLabel(subtitleOffset))
+                                TextButton(onClick = { onSubtitleOffset(subtitleOffset + 250) }) { Text("+0,25 s") }
+                                if (subtitleOffset != 0L) {
+                                    TextButton(onClick = { onSubtitleOffset(0) }) { Text(stringResource(R.string.subs_offset_reset)) }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (qualities.size > 1) {
                     item { HorizontalDivider() }

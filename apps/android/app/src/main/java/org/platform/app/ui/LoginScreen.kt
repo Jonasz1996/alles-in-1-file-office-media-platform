@@ -83,6 +83,34 @@ fun LoginScreen(app: PlatformApp, onOtherServer: () -> Unit, onDone: () -> Unit)
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val network = stringResource(R.string.error_network)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Inloggen via Authentik (0.2.26): de knop als het platform het aan heeft staan
+    var oidc by remember { mutableStateOf<org.platform.app.api.OidcStatus?>(null) }
+    androidx.compose.runtime.LaunchedEffect(app.session.server) { oidc = app.api.oidc() }
+    val ssoFailed = stringResource(R.string.login_sso_failed)
+    val incoming = Sso.incoming
+    androidx.compose.runtime.LaunchedEffect(incoming) {
+        val uri = incoming ?: return@LaunchedEffect
+        Sso.incoming = null
+        val verifier = Sso.take(context, uri.getQueryParameter("state"))
+        val code = uri.getQueryParameter("code")
+        if (verifier == null || code == null) {
+            error = ssoFailed + (uri.getQueryParameter("error")?.let { " ($it)" } ?: "")
+            return@LaunchedEffect
+        }
+        busy = true
+        error = null
+        try {
+            app.api.ssoToken(code, verifier)
+            onDone()
+        } catch (e: ApiException) {
+            error = e.message
+        } catch (e: Exception) {
+            error = network
+        } finally {
+            busy = false
+        }
+    }
     Column(
         Modifier.fillMaxSize().imePadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, androidx.compose.ui.Alignment.CenterVertically),
@@ -134,6 +162,12 @@ fun LoginScreen(app: PlatformApp, onOtherServer: () -> Unit, onDone: () -> Unit)
                 }
             },
         ) { Text(stringResource(R.string.login_go)) }
+        oidc?.takeIf { it.enabled }?.let { o ->
+            androidx.compose.material3.OutlinedButton(
+                enabled = !busy,
+                onClick = { app.session.server?.let { Sso.begin(context, it) } },
+            ) { Text(stringResource(R.string.login_sso, o.label)) }
+        }
         TextButton(onClick = onOtherServer) { Text(stringResource(R.string.login_other_server)) }
     }
 }

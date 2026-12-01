@@ -6,20 +6,12 @@ gaan naar "Klaar" onderaan, met het PR-nummer of de branch.
 
 ## Open
 
-Derde ronde (30-11), op volgorde van prioriteit:
+Vierde ronde (30-11), op volgorde van prioriteit:
 
-1. **Android: hoofdstukken** (feature). De hoofdstukken van een film in een lijst, tik om te
-   springen.
-2. **Android: seizoen offline** (feature). Een heel seizoen in één keer downloaden.
-3. **Android: toegankelijkheid** (UX). TalkBack-labels voor posters, albums en knoppen zonder
-   tekst.
-4. **Desktop: laatste synchronisatie in het systeemvak** (UX). De tooltip zegt wanneer en hoe het
-   ging.
-5. **Tests: desktop-API** (tests). Rust-tests voor het lezen van de antwoorden van de server.
-6. **Android: tv-gids per zender** (feature). Wat er straks komt, onder de zender.
-7. **SSO via Authentik in de apps** (security/feature). Inloggen via de systeembrowser met
-    OIDC + PKCE, terug naar de app via een eigen adres. Hangt af van SSO op de server (nog niet
-    gebouwd). Ontwerp staat in `docs/fase-11/sso-apps.md`; bouwen zodra de server OIDC heeft.
+1. **Tests: contract live tv en item** (tests). `LiveChannels` en `Item` in de contracttests.
+2. **Android: muziek zoeken** (feature). Zoekveld bij de albums (server `?q=` zoals bij media).
+3. **README Android bijwerken** (docs). Een overzicht van alle functies tot nu.
+4. **Runbook: SSO in de apps** (docs). Wat te doen als de terugkeer naar de app niet lukt.
 
 ## Klaar
 
@@ -54,3 +46,17 @@ Derde ronde (30-11), op volgorde van prioriteit:
 - Testlijst per branch: `docs/fase-11/testlijst-client-apps.md` (branch `claude/project-thread-krh9f8-testlijst`)
 - Android 0.2.20: kwaliteit kiezen, 720p op mobiele data (branch `claude/project-thread-krh9f8-kwaliteit`)
 - Android 0.2.21: aftellen vanaf de aftiteling (branch `claude/project-thread-krh9f8-aftiteling`)
+- Android 0.2.22: hoofdstukken in de speler (branch `claude/project-thread-krh9f8-hoofdstukken`)
+- Android 0.2.23: seizoen offline (branch `claude/project-thread-krh9f8-seizoen`)
+- Android 0.2.24: TalkBack voor posters en muziekbalk (branch `claude/project-thread-krh9f8-toegankelijk`)
+- Desktop 0.2.3: tooltip met de laatste synchronisatie (branch `claude/project-thread-krh9f8-tooltip`)
+- Tests: contract desktop ↔ server (inloggen, map), `cargo test` en pytest (branch `claude/project-thread-krh9f8-desktoptests`)
+- Android 0.2.25: live tv nu en straks (branch `claude/project-thread-krh9f8-tvgids`)
+- SSO via Authentik: server `…-sso-server` (op PR #46: app-code + `/api/v1/auth/oidc/app-token`), Android 0.2.26 en desktop 0.2.4 (branch `claude/project-thread-krh9f8-sso-app`)
+- Android 0.2.27: vertraging van ondertitels (branch `claude/project-thread-krh9f8-ondertitelsync`)
+- Android 0.2.28: muziek hierna of achteraan in de wachtrij (branch `claude/project-thread-krh9f8-wachtrij`)
+- Android 0.2.29: sorteren in een bibliotheek (branch `claude/project-thread-krh9f8-sorteren`)
+- Desktop 0.2.5: synchronisatie pauzeren (branch `claude/project-thread-krh9f8-pauze`)
+- Android 0.2.30: fouten van de speler in gewone taal (branch `claude/project-thread-krh9f8-foutmeldingen`)
+- Android 0.2.31: offline opslag en alles wissen (branch `claude/project-thread-krh9f8-opslag`)
+- Android 0.2.32: delen naar het platform (branch `claude/project-thread-krh9f8-delen`)

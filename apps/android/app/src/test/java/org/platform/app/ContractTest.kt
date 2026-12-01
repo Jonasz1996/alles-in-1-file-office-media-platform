@@ -10,6 +10,7 @@ import org.platform.app.api.CardPage
 import org.platform.app.api.MediaHome
 import org.platform.app.api.PlayOut
 import org.platform.app.api.ShowDetail
+import org.platform.app.media.chapterAt
 import org.platform.app.media.nextEpisode
 import org.platform.app.media.qualityName
 
@@ -58,6 +59,8 @@ class ContractTest {
         assertTrue(out.started_at.startsWith("2026-11-30"))
         // Kwaliteit: woorden en getallen door elkaar ("auto", 1080)
         assertEquals("auto", out.quality?.current?.content)
+        assertEquals("Begin", out.chapters[0].title)
+        assertEquals(1, chapterAt(out.chapters, 700_000))
         assertEquals("1080p", qualityName(out.quality!!.options[1]))
     }
 

@@ -29,6 +29,14 @@ data class LoginIn(val email: String, val password: String, val code: String? = 
 @Serializable
 data class RefreshIn(val refresh_token: String)
 
+/** GET /api/v1/auth/oidc: inloggen via Authentik aan, en de naam op de knop. */
+@Serializable
+data class OidcStatus(val enabled: Boolean = false, val label: String = "Authentik")
+
+/** POST /api/v1/auth/oidc/app-token (SSO in de app, 0.2.26). */
+@Serializable
+data class AppTokenIn(val code: String, val verifier: String, val device: String = "")
+
 
 // --- media ---
 
@@ -149,6 +157,14 @@ data class PlayIn(
     val quality: JsonPrimitive? = null,
 )
 
+/** GET/PUT /api/v1/media/sub-offset/{node}: de vertraging van een ondertitel (0.2.27). */
+@Serializable
+data class SubOffset(val sub_id: String, val label: String = "", val offset_ms: Long = 0)
+
+/** Een hoofdstuk van de film (0.2.22). */
+@Serializable
+data class Chapter(val start_ms: Long, val end_ms: Long = 0, val title: String? = null)
+
 /** De kwaliteit van een sessie: de huidige en wat je kunt kiezen ("auto", "source", 1080, …). */
 @Serializable
 data class QualityInfo(val current: JsonPrimitive, val options: List<JsonPrimitive> = emptyList())
@@ -191,6 +207,7 @@ data class PlayOut(
     val credits_ms: Long? = null,
     val tracks: PlayTracks = PlayTracks(),
     val quality: QualityInfo? = null,
+    val chapters: List<Chapter> = emptyList(),
     val started_at: String,
 )
 

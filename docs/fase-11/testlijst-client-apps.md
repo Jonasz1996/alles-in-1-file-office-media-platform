@@ -37,6 +37,20 @@ installeer het installatiebestand uit de release `clients`.
 | 28 | testlijst | — | dit bestand |
 | 29 | kwaliteit | Android 0.2.20 | kwaliteit kiezen, 720p op mobiele data |
 | 30 | aftiteling | Android 0.2.21 | aftellen vanaf de aftiteling |
+| 31 | hoofdstukken | Android 0.2.22 | hoofdstukken in de speler |
+| 32 | seizoen | Android 0.2.23 | seizoen offline |
+| 33 | toegankelijk | Android 0.2.24 | TalkBack voor posters en muziekbalk |
+| 34 | tooltip | desktop 0.2.3 | tooltip met de laatste synchronisatie |
+| 35 | desktoptests | — | contracttests desktop ↔ server |
+| 36 | tvgids | Android 0.2.25 | live tv: nu en straks |
+| 37 | sso-server (op #46) | server | app-code en `/api/v1/auth/oidc/app-token` |
+| 38 | sso-app | Android 0.2.26, desktop 0.2.4 | inloggen via Authentik in de apps |
+| 39 | ondertitelsync | Android 0.2.27 | vertraging van ondertitels |
+| 40 | wachtrij | Android 0.2.28 | muziek hierna of achteraan |
+| 41 | sorteren | Android 0.2.29 | sorteren in een bibliotheek |
+| 42 | pauze | desktop 0.2.5 | synchronisatie pauzeren |
+| 43 | foutmeldingen | Android 0.2.30 | fouten van de speler in gewone taal |
+| 44 | opslag | Android 0.2.31 | offline opslag en alles wissen |
 
 Branches heten voluit `claude/project-thread-krh9f8-<naam>`; elke branch staat op de vorige.
 
@@ -137,3 +151,58 @@ plek, scherpte lager. (3) Wifi uit, mobiele data: een nieuwe film start in 720p.
 **30. aftiteling.** (1) Aflevering met gedetecteerde aftiteling, naar vlak voor de aftiteling
 spoelen. (2) Bij het begin van de aftiteling: "Volgende aflevering … over 10 s". (3) Annuleren:
 de aftiteling speelt verder, geen nieuw aftellen tot het einde. (4) Niets doen: de volgende start.
+
+**31. hoofdstukken.** (1) Film met hoofdstukken (bv. een Blu-ray-rip). (2) Lijst-knop rechtsboven:
+de hoofdstukken met hun begintijd, het huidige in kleur. (3) Tik: de film springt erheen. (4) Film
+zonder hoofdstukken: geen knop.
+
+**32. seizoen.** (1) Serie openen. (2) Naast een seizoen: "Seizoen downloaden". (3) Melding
+"n afleveringen in de wachtrij": alleen de niet-geziene. (4) Offline-pagina: ze verschijnen als ze
+klaar zijn.
+
+**33. toegankelijk.** (1) TalkBack aan (Instellingen → Toegankelijkheid). (2) Op een half gekeken
+poster: "titel, 40% gekeken". (3) Acties (veeg omhoog-rechts): "Downloaden voor offline".
+(4) Muziekbalk: de knop heet "Afspelen"/"Pauzeren".
+
+**34. tooltip (desktop 0.2.3).** (1) Systeemvak → Nu synchroniseren. (2) Muis op het icoon:
+"bezig…", daarna "gesynchroniseerd (n naar het platform, …)". (3) Platform onbereikbaar: de
+tooltip toont de fout.
+
+**35. desktoptests.** Niets in de app: `cargo test` (desktop) en pytest `test_app_contract.py` groen.
+
+**36. tvgids.** (1) Live tv openen. (2) Onder elke zender met gids: het huidige programma en
+een tweede regel "21:30 · volgende titel" (uur in de tijd van de telefoon).
+
+**37–38. SSO in de apps.** Eerst #46 en `…-sso-server` mergen en SSO instellen in /beheer →
+Beveiliging. (1) Android: uitloggen; op het inlogscherm "Inloggen met Authentik". (2) De browser
+opent Authentik; inloggen (2FA/passkey). (3) De browser gaat terug naar de app: ingelogd.
+(4) Desktop: Instellingen → uitloggen → "Inloggen met Authentik": browser, inloggen, pagina
+"Je kunt dit venster sluiten", de app is ingelogd. (5) Toestellen op de website: het nieuwe
+toestel staat er met "(Authentik)".
+
+**39. ondertitelsync.** (1) Film met een losse ondertitel, die kiezen. (2) Knop rechtsboven:
+"Vertraging van de ondertitel", +0,25 s een paar keer: de ondertitel komt later. (3) Film sluiten
+en opnieuw openen: de vertraging is er nog (ook op de website). (4) "Terug op 0".
+
+**40. wachtrij.** (1) Album A afspelen. (2) Album B: "Hierna afspelen": in de wachtrij staat B na
+het huidige nummer. (3) Album C: "Achteraan toevoegen": C staat helemaal achteraan. (4) Lege
+wachtrij: "Hierna afspelen" begint meteen.
+
+**41. sorteren.** (1) Bibliotheek openen: knoppen Titel, Nieuw, Jaar onder het zoekveld.
+(2) "Nieuw": het laatst toegevoegde eerst. (3) "Jaar": op jaar. (4) Terug en opnieuw openen: de
+keuze blijft. (5) Zoeken werkt samen met de volgorde.
+
+**42. pauze (desktop 0.2.5).** (1) Systeemvak → vinkje "Synchronisatie pauzeren". (2) Een bestand
+in de map zetten: het gaat niet naar het platform; tooltip "gepauzeerd". (3) Vinkje uit: meteen een
+ronde, het bestand staat op het platform.
+
+**43. foutmeldingen.** (1) Film spelen, wifi en data uit tot de 3 pogingen op zijn: "Geen verbinding
+met het platform. (ERROR_CODE_IO_…)". (2) Een bestand dat het toestel niet kan afspelen: de tekst
+zegt een lagere kwaliteit te kiezen.
+
+**44. opslag.** (1) Offline-pagina met minstens 2 films: "In gebruik: … (2 films)". (2) "Alles
+wissen": vraag met het aantal en de grootte. (3) Annuleren: niets weg. (4) Wissen: de lijst is leeg.
+
+**45. delen.** (1) In Galerij een foto → Delen → "Naar het platform": melding "1 bestand gaat naar
+het platform…", daarna "staat op het platform". (2) Op de website: map "Gedeeld vanaf Android" met
+de foto. (3) Drie foto's tegelijk delen: alle drie komen erbij. (4) Uitgelogd delen: "Log eerst in".

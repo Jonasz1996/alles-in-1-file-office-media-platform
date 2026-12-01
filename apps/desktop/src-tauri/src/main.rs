@@ -15,6 +15,7 @@
 mod api;
 mod autostart;
 mod config;
+mod sso;
 mod sync;
 mod update;
 
@@ -52,6 +53,7 @@ struct Status {
     running: bool,
     current: String,
     counts: Option<sync::Counts>,
+    paused: bool,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -63,6 +65,7 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
     let cfg = config::load();
     Ok(Status {
         logged_in: cfg.refresh_token.is_some(),
+        paused: cfg.paused,
         server: cfg.server,
         user: cfg.user,
         folder: cfg.folder.map(|p| p.display().to_string()),
@@ -92,6 +95,24 @@ async fn set_server(app: State<'_, Shared>, url: String) -> Result<String, Strin
     cfg.server = Some(base.clone());
     config::save(&cfg).map_err(err)?;
     Ok(base)
+}
+
+#[tauri::command]
+async fn sso_status(app: State<'_, Shared>) -> Result<Option<String>, String> {
+    // Geen fout tonen als het platform (nog) geen SSO kent: dan gewoon geen knop
+    Ok(app.api.oidc().await.unwrap_or(None))
+}
+
+/// Inloggen via Authentik in de standaardbrowser (sso.rs).
+#[tauri::command]
+async fn sso_login(app: State<'_, Shared>) -> Result<String, String> {
+    let server = config::load().server.ok_or("Geen platform gekozen")?;
+    let (code, verifier) = sso::browser_login(&server)
+        .await
+        .map_err(|e| format!("{e:#}"))?;
+    let name = app.api.sso_token(&code, &verifier).await.map_err(err)?;
+    app.wake.notify_one();
+    Ok(name)
 }
 
 #[tauri::command]
@@ -257,6 +278,13 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
                 tokio::time::sleep(Duration::from_secs(4)).await;
             }
         }
+        if config::load().paused {
+            // Gepauzeerd in het systeemvak: deze ronde overslaan
+            let _ = handle
+                .tray_by_id("tray")
+                .map(|t| t.set_tooltip(Some(tray_text(Tray::Paused))));
+            continue;
+        }
         *app.running.lock().await = true;
         let _ = handle.emit("sync", "start");
         let progress_app = app.clone();
@@ -265,7 +293,16 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
                 *now = p.to_owned();
             }
         };
+        let _ = handle
+            .tray_by_id("tray")
+            .map(|t| t.set_tooltip(Some(tray_text(Tray::Running))));
         let result = sync::run(&app.api, &progress).await;
+        let text = match &result {
+            Ok(Some(c)) => tray_text(Tray::Done(c)),
+            Ok(None) => tray_text(Tray::Idle),
+            Err(e) => tray_text(Tray::Failed(&e.to_string())),
+        };
+        let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
         match result {
             Ok(Some(c)) => {
                 let now = SystemTime::now()
@@ -286,6 +323,48 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         *app.running.lock().await = false;
         app.now.lock().await.clear();
         let _ = handle.emit("sync", "done");
+    }
+}
+
+/// Wat de tooltip van het systeemvak zegt (0.2.3).
+enum Tray<'a> {
+    Idle,
+    Paused,
+    Running,
+    Done(&'a sync::Counts),
+    Failed(&'a str),
+}
+
+fn tray_text(state: Tray) -> String {
+    match state {
+        Tray::Idle => "Platform".to_owned(),
+        Tray::Paused => "Platform: synchroniseren gepauzeerd".to_owned(),
+        Tray::Running => "Platform: bezig met synchroniseren…".to_owned(),
+        Tray::Done(c) => {
+            let mut parts = Vec::new();
+            if c.up > 0 {
+                parts.push(format!("{} naar het platform", c.up));
+            }
+            if c.down > 0 {
+                parts.push(format!("{} binnengehaald", c.down));
+            }
+            if c.removed > 0 {
+                parts.push(format!("{} weg", c.removed));
+            }
+            if c.conflicts > 0 {
+                parts.push(format!("{} conflict(en)", c.conflicts));
+            }
+            if parts.is_empty() {
+                "Platform: gesynchroniseerd, niets veranderd".to_owned()
+            } else {
+                format!("Platform: gesynchroniseerd ({})", parts.join(", "))
+            }
+        }
+        Tray::Failed(e) => {
+            // Een tooltip is kort: de eerste regel, hooguit 100 tekens
+            let first: String = e.lines().next().unwrap_or("").chars().take(100).collect();
+            format!("Platform: synchroniseren mislukt: {first}")
+        }
     }
 }
 
@@ -330,6 +409,8 @@ fn main() {
             status,
             set_server,
             login,
+            sso_status,
+            sso_login,
             logout,
             choose_folder,
             clear_folder,
@@ -355,8 +436,19 @@ fn main() {
                 autostart::enabled(),
                 None::<&str>,
             )?;
+            // Synchroniseren pauzeren (0.2.5): geen rondes tot het vinkje weer uit is
+            let pause = CheckMenuItem::with_id(
+                app,
+                "pause",
+                "Synchronisatie pauzeren",
+                true,
+                config::load().paused,
+                None::<&str>,
+            )?;
+            let pause_item = pause.clone();
             let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &settings, &now, &upd, &login, &quit])?;
+            let menu =
+                Menu::with_items(app, &[&open, &settings, &now, &pause, &upd, &login, &quit])?;
             let login_item = login.clone();
             let tray_app = shared.clone();
             let tray = TrayIconBuilder::with_id("tray")
@@ -389,6 +481,17 @@ fn main() {
                             eprintln!("starten bij aanmelden: {e:#}");
                         }
                         let _ = login_item.set_checked(autostart::enabled());
+                    }
+                    "pause" => {
+                        let on = !config::load().paused;
+                        let _ = config::update(|c| c.paused = on);
+                        let _ = pause_item.set_checked(on);
+                        let text = tray_text(if on { Tray::Paused } else { Tray::Idle });
+                        let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
+                        if !on {
+                            // Weer aan: meteen een ronde
+                            tray_app.wake.notify_one();
+                        }
                     }
                     "quit" => handle.exit(0),
                     _ => {}
@@ -439,4 +542,34 @@ fn main() {
                 show(_handle);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tooltip_van_het_systeemvak() {
+        let c = sync::Counts {
+            up: 2,
+            down: 0,
+            conflicts: 1,
+            removed: 0,
+        };
+        assert_eq!(
+            tray_text(Tray::Done(&c)),
+            "Platform: gesynchroniseerd (2 naar het platform, 1 conflict(en))"
+        );
+        let none = sync::Counts {
+            up: 0,
+            down: 0,
+            conflicts: 0,
+            removed: 0,
+        };
+        assert!(tray_text(Tray::Done(&none)).contains("niets veranderd"));
+        let long = "x".repeat(300) + "\ntweede";
+        let t = tray_text(Tray::Failed(&long));
+        assert!(t.ends_with(&"x".repeat(100)));
+        assert!(!t.contains("tweede"));
+    }
 }

@@ -186,6 +186,43 @@ impl Api {
         Ok(t.user.display_name)
     }
 
+    /// Staat inloggen via Authentik aan? Het label voor de knop, of None.
+    pub async fn oidc(&self) -> Result<Option<String>> {
+        #[derive(Deserialize)]
+        struct Status {
+            enabled: bool,
+            #[serde(default)]
+            label: String,
+        }
+        let res = self
+            .http
+            .get(format!("{}/api/v1/auth/oidc", Self::base()?))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Ok(None);
+        }
+        let s: Status = res.json().await?;
+        Ok(s.enabled.then_some(s.label))
+    }
+
+    /// De eenmalige app-code van de browser inwisselen (SSO, desktop 0.2.4).
+    pub async fn sso_token(&self, code: &str, verifier: &str) -> Result<String> {
+        let dev = device();
+        let res = self
+            .http
+            .post(format!("{}/api/v1/auth/oidc/app-token", Self::base()?))
+            .json(&serde_json::json!({"code": code, "verifier": verifier, "device": dev}))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            return Err(error_of(res).await);
+        }
+        let t: Tokens = res.json().await?;
+        self.keep(&t)?;
+        Ok(t.user.display_name)
+    }
+
     fn keep(&self, t: &Tokens) -> Result<()> {
         config::update(|c| {
             c.refresh_token = Some(t.refresh_token.clone());
@@ -420,5 +457,29 @@ impl Api {
         self.call(Method::DELETE, &format!("/api/v1/files/{id}"), || None)
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // De JSON komt van de modellen van de server (apps/android/tools/contract_fixtures.py);
+    // api/tests/test_app_contract.py controleert dat de server ze nog zo geeft
+    #[test]
+    fn inloggen_lezen() {
+        let t: Tokens = serde_json::from_str(include_str!("../contract/tokens.json")).unwrap();
+        assert_eq!(t.access_token, "a.b.c");
+        assert_eq!(t.user.display_name, "Test");
+    }
+
+    #[test]
+    fn map_lezen() {
+        let l: Listing = serde_json::from_str(include_str!("../contract/listing.json")).unwrap();
+        assert_eq!(l.folder.name, "Thuis");
+        assert_eq!(l.children.len(), 2);
+        assert_eq!(l.children[0].kind, "dir");
+        assert_eq!(l.children[1].size, 12);
+        assert_eq!(l.children[1].etag, "e4");
     }
 }

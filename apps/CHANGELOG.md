@@ -5,6 +5,26 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.32** — Delen naar het platform: kies "Naar het platform" bij Delen in een andere app
+  (foto, pdf, …); het bestand komt in de map "Gedeeld vanaf Android".
+- **0.2.31** — Offline: hoeveel ruimte de films samen innemen, en "Alles wissen" (met een
+  vraag vooraf).
+- **0.2.30** — Fouten van de speler in gewone taal (sessie verlopen, geen toegang, formaat niet
+  ondersteund, …) met wat je kunt doen; de technische code staat erachter.
+- **0.2.29** — Bibliotheek sorteren op titel, nieuw (laatst toegevoegd) of jaar; de app onthoudt
+  de keuze per bibliotheek.
+- **0.2.28** — Muziek: een album "Hierna afspelen" of "Achteraan toevoegen" aan de wachtrij.
+- **0.2.27** — Ondertitels te vroeg of te laat: per 0,25 s verschuiven in de keuze van
+  ondertitels; het platform onthoudt het per film (zoals op de website).
+- **0.2.26** — Inloggen via Authentik: knop op het inlogscherm als het platform het aan heeft;
+  inloggen gebeurt in de browser (2FA en passkeys van Authentik werken), de app krijgt daarna
+  haar eigen tokens. Vraagt de serverkant (branch `…-sso-server`, op PR #46).
+- **0.2.25** — Live tv: onder elke zender ook wat straks komt, met het uur.
+- **0.2.24** — Toegankelijkheid: TalkBack leest bij een poster of je hem zag of hoever je
+  bent, en biedt "Downloaden voor offline" als actie; de afspeelknop van de muziekbalk heeft een naam.
+- **0.2.23** — Offline: een heel seizoen in één keer downloaden (wat je nog niet zag).
+- **0.2.22** — Speler: hoofdstukken van een film in een lijst (knop rechtsboven), tik om te
+  springen.
 - **0.2.21** — Series: het aftellen naar de volgende aflevering begint al bij de aftiteling;
   Annuleren laat je de aftiteling verder kijken.
 - **0.2.20** — Kwaliteit kiezen in de speler (automatisch, origineel, 1080p, 720p, 480p, wat
@@ -51,6 +71,12 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.5** — Synchronisatie pauzeren met een vinkje in het systeemvak (bv. op een trage
+  verbinding); weer aan zetten start meteen een ronde.
+- **0.2.4** — Inloggen via Authentik in de standaardbrowser (knop bij het inloggen, als het
+  platform het aan heeft). Vraagt de serverkant (branch `…-sso-server`).
+- **0.2.3** — De tooltip van het systeemvak zegt hoe de laatste synchronisatie ging (wat er
+  veranderde, of de fout).
 - **0.2.2** — Starten bij aanmelden: een vinkje in het systeemvak; de app start dan alleen in
   het systeemvak.
 - **0.2.1** — Updates: de sha256 van het installatiebestand wordt nagekeken voor het installeren.

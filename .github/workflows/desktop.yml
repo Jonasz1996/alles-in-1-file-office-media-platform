@@ -58,6 +58,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # De tests (update, autostart, systeemvak, contract met de server), alleen op Linux amd64
+      - name: Tests
+        if: matrix.name == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked
       - name: Bouwen
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles ${{ matrix.bundle }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
       - name: Namen voor de downloadpagina

@@ -2,6 +2,7 @@
 
 Vanuit api/:  .venv/bin/python ../apps/android/tools/contract_fixtures.py ../apps/android/app/src/test/resources/api
 Daarna: api/tests/test_app_contract.py en ContractTest.kt (JVM) moeten slagen.
+Schrijft ook de JSON van de desktop-app naar apps/desktop/src-tauri/contract (cargo test).
 """
 
 import json, sys, uuid
@@ -47,11 +48,19 @@ data = {
             "recent": [card(12, year=2024)],
             "released": [],
             "library_rows": [
-                {"library_id": U(1), "name": "Films", "kind": "movies", "cards": [card(13)]}
+                {
+                    "library_id": U(1),
+                    "name": "Films",
+                    "kind": "movies",
+                    "cards": [card(13)],
+                }
             ],
         },
     ),
-    "card_page": (CardPage, {"items": [card(20), card(21, watched=True)], "next": "abc"}),
+    "card_page": (
+        CardPage,
+        {"items": [card(20), card(21, watched=True)], "next": "abc"},
+    ),
     "show_detail": (
         ShowDetail,
         {
@@ -74,13 +83,23 @@ data = {
             "start_ms": 60000,
             "tracks": {
                 "audio": [
-                    {"index": 1, "lang": "nld", "codec": "aac", "channels": 2, "default": True}
+                    {
+                        "index": 1,
+                        "lang": "nld",
+                        "codec": "aac",
+                        "channels": 2,
+                        "default": True,
+                    }
                 ],
                 "subtitles": [
                     {"id": "e3", "lang": "nld", "label": "Nederlands", "default": True},
                     {"id": "x1", "label": "PGS", "state": "burn"},
                 ],
             },
+            "chapters": [
+                {"start_ms": 0, "end_ms": 600000, "title": "Begin"},
+                {"start_ms": 600000, "end_ms": 6000000},
+            ],
             "intro_ms": [5000, 65000],
             "credits_ms": 5800000,
             "quality": {"current": "auto", "options": ["auto", 1080]},
@@ -119,3 +138,56 @@ for name, (model, raw) in data.items():
     with open(f"{out}/{name}.json", "w") as f:
         f.write(json.dumps(obj.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n")
     print(name, "ok")
+
+# De desktop-app (desktop 0.2.4): inloggen en een map lezen
+from app.routers.auth import Tokens  # noqa: E402
+from app.routers.files import Listing  # noqa: E402
+
+desktop = __import__("pathlib").Path(__file__).resolve().parents[2] / "desktop/src-tauri/contract"
+T = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc).isoformat()
+node = lambda n, name, kind, **k: {
+    "id": U(n),
+    "parent_id": U(2) if n != 2 else None,
+    "name": name,
+    "kind": kind,
+    "mime": None if kind == "dir" else "text/plain",
+    "size": 0 if kind == "dir" else 12,
+    "etag": f"e{n}",
+    "created_at": T,
+    "modified_at": T,
+    "deleted_at": None,
+    **k,
+}
+desktop_data = {
+    "tokens": (
+        Tokens,
+        {
+            "access_token": "a.b.c",
+            "refresh_token": "r",
+            "expires_in": 900,
+            "user": {
+                "id": U(7),
+                "email": "test@example.com",
+                "display_name": "Test",
+                "role": "user",
+                "quota_bytes": 0,
+                "root_id": U(2),
+            },
+        },
+    ),
+    "listing": (
+        Listing,
+        {
+            "folder": node(2, "Thuis", "dir"),
+            "path": [node(2, "Thuis", "dir")],
+            "children": [node(3, "Foto's", "dir"), node(4, "notitie.txt", "file")],
+            "total": 2,
+        },
+    ),
+}
+for name, (model, raw) in desktop_data.items():
+    obj = model.model_validate(raw)
+    (desktop / f"{name}.json").write_text(
+        json.dumps(obj.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n", "utf-8"
+    )
+    print("desktop", name, "ok")

@@ -15,8 +15,13 @@ from pathlib import Path
 import pytest
 
 from app.media.types import AlbumDetail, CardPage, MediaHome, PlayOut, ShowDetail
+from app.routers.auth import Tokens
+from app.routers.files import Listing
 
 FIXTURES = Path(__file__).resolve().parents[2] / "apps/android/app/src/test/resources/api"
+# De desktop-app (cargo test, api.rs): inloggen en een map
+DESKTOP = Path(__file__).resolve().parents[2] / "apps/desktop/src-tauri/contract"
+DESKTOP_MODELS = {"tokens": Tokens, "listing": Listing}
 MODELS = {
     "media_home": MediaHome,
     "card_page": CardPage,
@@ -60,3 +65,11 @@ def test_alle_bestanden_hebben_een_model():
     if not FIXTURES.is_dir():
         pytest.skip("de apps staan niet in deze checkout")
     assert {p.stem for p in FIXTURES.glob("*.json")} == set(MODELS)
+
+
+@pytest.mark.skipif(not DESKTOP.is_dir(), reason="de apps staan niet in deze checkout")
+@pytest.mark.parametrize("name", sorted(DESKTOP_MODELS))
+def test_contract_met_de_desktop_app(name: str):
+    raw = json.loads((DESKTOP / f"{name}.json").read_text("utf-8"))
+    model = DESKTOP_MODELS[name].model_validate(raw)
+    assert _missing(raw, model.model_dump(mode="json")) == []

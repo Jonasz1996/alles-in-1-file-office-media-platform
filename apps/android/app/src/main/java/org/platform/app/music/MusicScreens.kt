@@ -93,22 +93,43 @@ object Music {
         return MediaController.Builder(context.applicationContext, token).buildAsync().also { future = it }
     }
 
+    private fun items(app: PlatformApp, tracks: List<MusicTrack>, album: AlbumCard?): List<MediaItem> = tracks.map { t ->
+        MediaItem.Builder()
+            .setMediaId(t.node_id)
+            .setUri(musicUri(t.node_id))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(t.title)
+                    .setArtist(t.artist ?: album?.album_artist)
+                    .setAlbumTitle(album?.title)
+                    .setArtworkUri(album?.cover?.let { Uri.parse(app.api.url(it)) })
+                    .build(),
+            )
+            .build()
+    }
+
+    /**
+     * Nummers aan de wachtrij toevoegen (0.2.28): `next` net na het huidige nummer, anders
+     * achteraan. Is de wachtrij leeg, dan begint het gewoon te spelen.
+     */
+    fun enqueue(app: PlatformApp, context: Context, tracks: List<MusicTrack>, album: AlbumCard?, next: Boolean) {
+        val items = items(app, tracks, album)
+        val f = controller(context)
+        f.addListener({
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            if (c.mediaItemCount == 0) {
+                c.setMediaItems(items)
+                c.prepare()
+                c.play()
+            } else {
+                c.addMediaItems(queueIndex(c.currentMediaItemIndex, c.mediaItemCount, next), items)
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
     /** Een rij nummers afspelen vanaf `start` (shuffle: in willekeurige volgorde). */
     fun play(app: PlatformApp, context: Context, tracks: List<MusicTrack>, start: Int, album: AlbumCard?, shuffle: Boolean = false) {
-        val items = tracks.map { t ->
-            MediaItem.Builder()
-                .setMediaId(t.node_id)
-                .setUri(musicUri(t.node_id))
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(t.title)
-                        .setArtist(t.artist ?: album?.album_artist)
-                        .setAlbumTitle(album?.title)
-                        .setArtworkUri(album?.cover?.let { Uri.parse(app.api.url(it)) })
-                        .build(),
-                )
-                .build()
-        }
+        val items = items(app, tracks, album)
         val f = controller(context)
         f.addListener({
             val c = runCatching { f.get() }.getOrNull() ?: return@addListener
@@ -164,7 +185,10 @@ fun MusicBar() {
                 artist?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
             }
             IconButton(onClick = { if (c.isPlaying) c.pause() else c.play() }) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+                Icon(
+                    if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(if (playing) R.string.music_pause else R.string.music_play),
+                )
             }
             IconButton(onClick = { c.seekToNextMediaItem() }, enabled = hasNext) {
                 Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.music_next))
@@ -173,6 +197,10 @@ fun MusicBar() {
     }
     if (showQueue) QueueDialog(c, tick) { showQueue = false }
 }
+
+/** Waar nummers in de wachtrij komen: net na het huidige (`next`) of achteraan. */
+fun queueIndex(current: Int, count: Int, next: Boolean): Int =
+    if (next && current in 0 until count) current + 1 else count
 
 /** De volgende stand van herhalen: uit → alles → dit nummer → uit. */
 fun nextRepeat(mode: Int): Int = when (mode) {
@@ -347,6 +375,18 @@ fun AlbumScreen(app: PlatformApp, id: String) {
                             OutlinedButton(onClick = { Music.play(app, context, d.tracks, (d.tracks.indices).random(), d.album, shuffle = true) }, enabled = d.tracks.isNotEmpty()) {
                                 Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
                             }
+                        }
+                        // Aan de wachtrij (0.2.28): hierna of achteraan
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val added = stringResource(R.string.music_added)
+                            TextButton(onClick = {
+                                Music.enqueue(app, context, d.tracks, d.album, next = true)
+                                android.widget.Toast.makeText(context, added, android.widget.Toast.LENGTH_SHORT).show()
+                            }, enabled = d.tracks.isNotEmpty()) { Text(stringResource(R.string.music_play_next)) }
+                            TextButton(onClick = {
+                                Music.enqueue(app, context, d.tracks, d.album, next = false)
+                                android.widget.Toast.makeText(context, added, android.widget.Toast.LENGTH_SHORT).show()
+                            }, enabled = d.tracks.isNotEmpty()) { Text(stringResource(R.string.music_add_end)) }
                         }
                     }
                 }
