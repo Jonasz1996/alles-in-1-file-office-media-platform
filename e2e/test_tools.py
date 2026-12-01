@@ -198,6 +198,58 @@ def test_collage(context_as, user_factory):
     assert img.evaluate("i => i.naturalWidth") == 200
 
 
+def test_omzetten_uit_bestanden(context_as, user_factory, server):
+    """Een foto uit Bestanden zonder locatie opslaan: eerst als kopie naast het origineel, dan
+    als nieuwe versie van het origineel zelf."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Omzet")
+    home = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["folder"]["id"]
+    exif = Image.Exif()
+    exif[0x8825] = {1: "N", 2: (50.0, 51.0, 0.0), 3: "E", 4: (4.0, 21.0, 0.0)}
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 80), (10, 200, 10)).save(buf, "JPEG", exif=exif.tobytes())
+    r = server.call(
+        user,
+        "PUT",
+        f"/api/v1/files/{home}/upload",
+        params={"name": "foto.jpg"},
+        content=buf.getvalue(),
+    )
+    assert r.status_code == 201, r.text
+    original = r.json()["id"]
+
+    def gps_of(node_id: str) -> dict:
+        data = server.call(user, "GET", f"/api/v1/files/{node_id}/content", expect=200).content
+        return dict(Image.open(io.BytesIO(data)).getexif().get_ifd(0x8825))
+
+    assert gps_of(original)
+
+    page = context_as(user).new_page()
+    page.goto(f"/tools/image?ids={original}")
+    main = page.locator("#inhoud")
+    expect(main.get_by_text("foto.jpg", exact=True)).to_be_visible()
+    main.get_by_role("button", name="Foto’s zonder locatie").click()
+    main.get_by_role("button", name="Omzetten", exact=True).click()
+    expect(main.get_by_text("Klaar", exact=True)).to_be_visible()
+    listing = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
+    [copy] = [n for n in listing if n["id"] != original]
+    assert copy["name"].endswith(".jpg")
+    assert gps_of(copy["id"]) == {} and gps_of(original)
+
+    page.reload()
+    expect(main.get_by_text("foto.jpg", exact=True)).to_be_visible()
+    main.get_by_role("button", name="Foto’s zonder locatie").click()
+    main.get_by_label("Het origineel vervangen (het oude blijft als versie)").check()
+    main.get_by_role("button", name="Omzetten", exact=True).click()
+    expect(main.get_by_text("Klaar", exact=True)).to_be_visible()
+    assert gps_of(original) == {}
+    versions = server.call(user, "GET", f"/api/v1/files/{original}/versions", expect=200).json()
+    assert len(versions) >= 1
+
+
 def _pdf(pages: int, width: int) -> bytes:
     import io
 
