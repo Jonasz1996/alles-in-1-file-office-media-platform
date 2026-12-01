@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import errors
+from app import activity, errors
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import RefreshToken, Setting, User
@@ -247,6 +247,7 @@ async def logged_in_user(session: Session, claims: Annotated[dict, Depends(acces
     family = claims.get("fam")
     if family and await family_revoked(session, uuid.UUID(family)):
         raise errors.fail(401, "logged_out", "Je bent op dit apparaat uitgelogd; log opnieuw in")
+    activity.ACTOR.set(user.id)  # wie het deed, voor Activiteit (BACKLOG punt 32)
     return user
 
 

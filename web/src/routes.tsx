@@ -69,6 +69,8 @@ export const routes: readonly RouteDef[] = [
   route("/fotos", () => import("./photos/PhotosPage"), photos, "photos.title", "photos", { roles: ["admin", "user"] }),
   route("/albums", () => import("./photos/AlbumsPage"), photos, "photos.albums", "photos", { roles: ["admin", "user"] }),
   route("/album/:id", () => import("./photos/AlbumPage"), photos, "photos.album", "photos"),
+  // Ontdekken (idee J4): personen, plaatsen en dingen; gebruikt ook de teksten van photos_people
+  route("/fotos/ontdekken", () => import("./photos/ExplorePage"), ["photos", "photos_people"], "photos.explore.title", "photos", own),
   // Fase 6 (Z0, Keuze 48): elk een eigen chunk en een eigen gebied, gevuld door Z5 en Z6. Alleen
   // eigen bestanden, dus niet voor gasten (die hebben er geen)
   route("/fotos/kaart", () => import("./photos/map/MapPage"), ["photos_map"], "photos_map.title", "photos", own),
@@ -96,6 +98,9 @@ export const routes: readonly RouteDef[] = [
   route("/media/serie/:id", () => import("./media/ShowPage"), media, "media.show", "media"),
   // Fase 11, stap 6: een film of serie vragen (media/RequestsPage.tsx)
   route("/media/verzoeken", () => import("./media/RequestsPage"), media, "media.requests.title", "media"),
+  // De pagina Torrents: zoeken via Prowlarr, downloaden via qBittorrent, verzoeken in eigen woorden
+  // (media/TorrentsPage.tsx)
+  route("/media/torrents", () => import("./media/TorrentsPage"), media, "media.torrents.title", "media"),
   // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/tv.ts)
   route("/tv", () => import("./tv/TvStart"), media, "media.title", "media"),
   // Live tv (IPTV): de kanalen, de speler en de gids (live/LivePage.tsx)
@@ -105,9 +110,22 @@ export const routes: readonly RouteDef[] = [
   route("/muziek/album/:id", () => import("./music/AlbumPage"), music, "music.album", "music"),
   route("/muziek/artiest/:key", () => import("./music/ArtistPage"), music, "music.artist", "music"),
   route("/muziek/lijst/:id", () => import("./music/PlaylistPage"), music, "music.playlist", "music"),
+  // Recent: je laatst gewijzigde bestanden over alle mappen heen (recent/RecentPage.tsx)
+  route("/recent", () => import("./recent/RecentPage"), ["recent", "browser"], "recent.title", "files", own),
+  // Favorieten: eigen mappen en bestanden met een ster (recent/FavoritesPage.tsx)
+  route("/favorieten", () => import("./recent/FavoritesPage"), ["recent", "browser"], "recent.favorites.title", "files", own),
+  // Vandaag: afspraken, taken, laatste bestanden en nieuwe opmerkingen (recent/TodayPage.tsx)
+  route("/vandaag", () => import("./recent/TodayPage"), ["recent", "agenda", "notify", "browser"], "recent.start.title", "today", own),
+  // Activiteit: wie wat deed, ook per map met ?map=<id> (recent/ActivityPage.tsx)
+  route("/activiteit", () => import("./recent/ActivityPage"), ["recent"], "recent.activity.title", "files"),
+  // Agenda en contacten (CalDAV/CardDAV): lezen en verbinden
+  route("/agenda", () => import("./agenda/AgendaPage"), ["agenda"], "agenda.title", "account"),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)
   route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),
+  // Tools (IT-Tools-achtig, en snelkoppelingen): één chunk voor het overzicht, elke groep tools
+  // laadt apart (tools/registry.ts). Ook voor een gast (de tools draaien in de browser)
+  route("/tools/:tool?", () => import("./tools/ToolsPage"), ["tools"], "tools.title", "tools"),
   // Deze pagina zit in de schil zelf (App gebruikt NoAccess uit hetzelfde bestand): geen chunk
   route("*", () => Promise.resolve({ default: NotFound }), [], "shell.notFound.title", null),
 ];

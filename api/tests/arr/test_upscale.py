@@ -112,3 +112,28 @@ async def test_cancel_stops_worker(client, admin, settings, fake_os, open_window
     assert r.status_code == 409
     async with maker(settings)() as session:
         assert (await session.scalar(select(ArrUpscale.state))) == "cancelled"
+
+
+async def test_mislukt_geeft_een_melding(client, admin, settings, fake_os, open_window):  # noqa: F811
+    """BACKLOG punt 15: mislukt de upscaler, dan krijgt wie de taak startte een melding met de
+    reden en een link naar /beheer/media."""
+    headers, _ = admin
+    node_id = await movie(client, headers, settings)
+    job = (await client.post(BASE, json={"node_id": str(node_id)}, headers=headers)).json()
+    token = (await client.post("/api/v1/admin/arr/upscale/token", headers=headers)).json()["token"]
+    w = {"Authorization": f"Bearer {token}"}
+    body = {"enabled": True, "start": 20, "end": 40, "vram_mb": 4096}
+    assert (await client.put("/api/v1/admin/arr/upscale", json=body, headers=headers)).is_success
+    assert (await client.post("/api/v1/upscaler/claim", headers=w)).status_code == 200
+    r = await client.post(
+        f"/api/v1/upscaler/jobs/{job['id']}/fail", json={"reason": "CUDA out of memory"}, headers=w
+    )
+    assert r.status_code == 204, r.text
+    [note] = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    assert note["kind"] == "task" and note["link"] == "/beheer/media"
+    assert note["params"] == {
+        "task": "upscale",
+        "state": "failed",
+        "title": "Inception (2010).mkv",
+        "reason": "CUDA out of memory",
+    }

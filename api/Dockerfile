@@ -5,9 +5,10 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PLATFORM_DATA_DIR=/data
 WORKDIR /srv
 
-# ffmpeg/ffprobe voor previews van video's (zonder ffmpeg krijgen video's gewoon geen preview)
+# ffmpeg/ffprobe voor previews van video's (zonder ffmpeg krijgen video's gewoon geen preview);
+# libarchive (via libarchive-tools) om 7z en rar uit te pakken (app/libarchive.py)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
+    && apt-get install -y --no-install-recommends ffmpeg libarchive-tools \
     && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml uv.lock ./

@@ -90,6 +90,233 @@ class User(Base):
     )
 
 
+class LoginGuard(Base):
+    """Foute wachtwoorden op rij per account (BACKLOG punt 3), naast de limiet per IP. Vanaf
+    app.loginguard.FREE fouten is het account even op slot, ook voor het juiste wachtwoord.
+    Een eigen tabel (niet in user): een rij alleen voor wie ooit fout typte."""
+
+    __tablename__ = "login_guard"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SecurityEvent(Base):
+    """Het beveiligingslog (BACKLOG punt 2): wie wanneer inlogde of het probeerde, en wat aan
+    accounts, 2FA en publieke links veranderde. Bewust zonder foreign keys: een rij blijft als
+    het account weg is. Alleen via app.securitylog.record; ouder dan KEEP gaat weg."""
+
+    __tablename__ = "security_event"
+    __table_args__ = (Index("ix_security_event_at", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    kind: Mapped[str] = mapped_column(String(32))
+    # Over wie het gaat, en wie het deed (een beheerder; None = de gebruiker zelf of niemand)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    # Het e-mailadres zoals getypt (ook als er geen account bij hoort), ingekort
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class Passkey(Base):
+    """Een passkey (WebAuthn) van een gebruiker (BACKLOG punt 8; app/webauthn.py). public_key is
+    de sleutel als DER SubjectPublicKeyInfo, alg het COSE-algoritme (-7, -8 of -257)."""
+
+    __tablename__ = "passkey"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary(1023), unique=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary(2048))
+    alg: Mapped[int] = mapped_column(Integer)
+    sign_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Favorite(Base):
+    """Een map of bestand dat een gebruiker als favoriet markeerde (BACKLOG punt 25). Alleen eigen
+    mappen en bestanden; weg met de node of de gebruiker."""
+
+    __tablename__ = "favorite"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Activity(Base):
+    """Een regel van Activiteit (BACKLOG punt 32): wie wat deed met een map of bestand. Naam,
+    map erboven en mpath van dat moment (de node kan later weg zijn: geen FK). Alleen via
+    app.activity."""
+
+    __tablename__ = "activity"
+    __table_args__ = (
+        Index("ix_activity_owner_at", "owner_id", "at"),
+        Index("ix_activity_at", "at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # De eigenaar van de node (wiens boom het is)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    # Wie het deed; leeg bij een openbare link of het systeem (of als die gebruiker weg is)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    node_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    name: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(8))
+    action: Mapped[str] = mapped_column(String(16))
+    place: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mpath: Mapped[str] = mapped_column(Text, default="")
+    detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class Comment(Base):
+    """Een opmerking onder een map of bestand (BACKLOG punt 33), voor wie het mag zien. Weg met
+    de node; van een verwijderde gebruiker blijft de tekst staan zonder naam."""
+
+    __tablename__ = "comment"
+    __table_args__ = (Index("ix_comment_node_at", "node_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    author_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    text: Mapped[str] = mapped_column(Text)
+
+
+class Notification(Base):
+    """Een melding voor één gebruiker (BACKLOG punt 7): het belletje bovenaan. kind en params;
+    de web-app maakt er de tekst van in de taal van de gebruiker. Alleen via app.notify.add."""
+
+    __tablename__ = "notification"
+    __table_args__ = (Index("ix_notification_user_at", "user_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    kind: Mapped[str] = mapped_column(String(24))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Waar een klik naartoe gaat (een pad in de web-app), of niets
+    link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DavCollection(Base):
+    """Een agenda (CalDAV) of adresboek (CardDAV) van een gebruiker (BACKLOG punt 11).
+    seq: de teller voor sync-collection; elke wijziging aan een object zet hem één hoger."""
+
+    __tablename__ = "dav_collection"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "kind", "slug", name="uq_dav_collection_slug"),
+        CheckConstraint("kind IN ('calendar', 'addressbook')", name="ck_dav_collection_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(12))
+    slug: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    color: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Voor een agenda: welke onderdelen erin mogen (VEVENT,VTODO)
+    components: Mapped[str] = mapped_column(String(64), default="VEVENT,VTODO")
+    seq: Mapped[int] = mapped_column(Integer, default=0)
+    # Een abonnement (BACKLOG punt 34): het iCal-adres; dan alleen lezen (app.subscriptions)
+    source_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Zuinig verversen (BACKLOG punt 50): ETag, Last-Modified en sha-256 van de vorige keer
+    source_etag: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    source_modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DavShare(Base):
+    """Een agenda gedeeld met een gebruiker of een groep (BACKLOG punt 14), om te lezen (read)
+    of ook te wijzigen (write). In CalDAV staat hij bij de ander als gedeeld-<id>; weg met de
+    agenda, de gebruiker of de groep."""
+
+    __tablename__ = "dav_share"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "grantee_id", name="uq_dav_share_user"),
+        UniqueConstraint("collection_id", "group_id", name="uq_dav_share_group"),
+        CheckConstraint("permission IN ('read', 'write')", name="ck_dav_share_permission"),
+        CheckConstraint(
+            "(grantee_id IS NULL) <> (group_id IS NULL)", name="ck_dav_share_one_target"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("dav_collection.id", ondelete="CASCADE"), index=True
+    )
+    grantee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_group.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    permission: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DavObject(Base):
+    """Eén afspraak, taak (iCalendar) of contact (vCard) in een DavCollection, als tekst zoals
+    de client hem stuurde. deleted: een grafsteen voor sync-collection (de client hoort dat hij
+    weg is); seq: de stand van de collectie bij de laatste wijziging."""
+
+    __tablename__ = "dav_object"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "name", name="uq_dav_object_name"),
+        Index("ix_dav_object_seq", "collection_id", "seq"),
+        Index("ix_dav_object_starts", "starts_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("dav_collection.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String(255))
+    uid: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    component: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    etag: Mapped[str] = mapped_column(String(64))
+    data: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    # Voor de web-app: het begin en einde (afspraken) of de naam (contacten), uit de tekst
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    summary: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    seq: Mapped[int] = mapped_column(Integer, default=0)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Het begin waarvoor de herinnering al ging (app.reminders, BACKLOG punt 37)
+    reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class AccountReset(Base):
     """Logboek van de resets met `app.cli reset-account`: één rij per reset. Bewust zonder
     foreign key, zodat de rij blijft als het account later verwijderd wordt."""
@@ -804,8 +1031,8 @@ class ArrCleanup(Base):
 
 
 class ArrUpscale(Base):
-    """Fase 11, stap 5c: een video die de upscaler (eigen container op de node met de RTX 3060
-    Ti) vooraf met AI vergroot. state: queued | running | done | failed | cancelled.
+    """Fase 11, stap 5c: een video of foto die de upscaler (eigen container op de node met de RTX
+    3060 Ti) vooraf met AI vergroot. state: queued | running | done | failed | cancelled.
     segments_*: stukken van 30 s (de upscaler meldt ze; hervatten gaat per stuk).
     result_node_id: de tweede versie naast het origineel ("<naam> - AI 4K.mkv")."""
 
@@ -829,6 +1056,49 @@ class ArrUpscale(Base):
     result_node_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("node.id", ondelete="SET NULL"), nullable=True
     )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0038: "video" of "image" (een foto), en het model: "natuurlijk" of "animatie"
+    kind: Mapped[str] = mapped_column(String(10), default="video", server_default="video")
+    preset: Mapped[str] = mapped_column(String(20), default="animatie", server_default="animatie")
+
+
+class ArrWhisper(Base):
+    """Automatische ondertitels met Whisper: een video die de ondertitelaar (eigen container op
+    de node met de RTX 3060 Ti, naast de upscaler) uitschrijft. state: queued | running | done |
+    failed | cancelled. chunks_*: stukken audio van 5 minuten (hervatten per stuk). language: wat
+    gevraagd is ("auto" of een code als "nl"); detected: wat Whisper hoorde. task: transcribe (in
+    de gesproken taal) of translate (naar het Engels). result_node_id: de .srt naast de video."""
+
+    __tablename__ = "arr_whisper"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('queued', 'running', 'done', 'failed', 'cancelled')",
+            name="ck_arr_whisper_state",
+        ),
+        CheckConstraint("task IN ('transcribe', 'translate')", name="ck_arr_whisper_task"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), index=True
+    )
+    state: Mapped[str] = mapped_column(String(10), default="queued")
+    task: Mapped[str] = mapped_column(String(10), default="transcribe")
+    language: Mapped[str] = mapped_column(String(8), default="auto")
+    detected: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    chunks_done: Mapped[int] = mapped_column(Integer, default=0)
+    chunks_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    result_node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+    )
+    # Automatisch in de rij gezet (instelling "auto"), of door een beheerder
+    auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )
@@ -1512,6 +1782,40 @@ Index("ix_face_scan_todo", FaceScan.state, FaceScan.owner_id, FaceScan.prio.desc
 Index("ux_blob_embed_sha", BlobEmbed.blob_sha, unique=True)
 
 
+# --- Nextcloud-clients (0023): app-wachtwoorden en de inlogflow v2 ---------------------------
+
+
+class AppPassword(Base):
+    """Een gekoppeld apparaat (Nextcloud-client, rclone). Alleen de SHA-256 van het wachtwoord;
+    dat wachtwoord ziet de gebruiker of de client één keer. Werkt alleen voor WebDAV en de
+    Nextcloud-API's, niet voor /api/v1 (daar blijft 2FA gelden)."""
+
+    __tablename__ = "app_password"
+    __table_args__ = (Index("ix_app_password_user", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NcLoginFlow(Base):
+    """Een lopende inlogflow v2: de client peilt met het poll-token, de browser opent de
+    pagina met het login-token. Na goedkeuren staan login_name en secret (het nieuwe
+    app-wachtwoord) klaar voor één peiling; daarna is de rij weg. Hooguit 20 minuten."""
+
+    __tablename__ = "nc_login_flow"
+
+    poll_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    login_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    client: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    login_name: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    secret: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
 class IptvChannel(Base):
     """Live tv (IPTV, migratie 0022): een kanaal uit de m3u van de beheerder. key is vast over
     een nieuwe lijst heen (een hash van naam en tvg-id, app/iptv/m3u.py): de favorieten hangen
@@ -1617,3 +1921,69 @@ class SportActivity(Base):
     source_sha: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class TorrentRequest(Base):
+    """De pagina Torrents (migratie 0023): een gezinslid vraagt iets in eigen woorden (een film,
+    serie, album of iets anders); een beheerder zoekt het en kiest een release. state: pending
+    (wacht) | downloading (er loopt een download voor) | done (geïmporteerd) | declined (reason)."""
+
+    __tablename__ = "torrent_request"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('pending', 'downloading', 'done', 'declined')",
+            name="ck_torrent_request_state",
+        ),
+        CheckConstraint(
+            "kind IN ('movie', 'show', 'music', 'other')", name="ck_torrent_request_kind"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(String(300))
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    state: Mapped[str] = mapped_column(String(12), default="pending")
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TorrentDownload(Base):
+    """De pagina Torrents (migratie 0023): een release die een beheerder zelf koos uit de
+    zoekresultaten van Prowlarr, met zijn staat. qBittorrent kent hem aan de tag hand-<id>.
+    state: downloading | importing | imported | failed | stopped. Na het downloaden zet de app hem
+    klaar in import/arr/<id>/ en verplaatst de import van fase 5 hem naar library_id; request_id:
+    het verzoek waarvoor hij is (die persoon krijgt een melding)."""
+
+    __tablename__ = "torrent_download"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('downloading', 'importing', 'imported', 'failed', 'stopped')",
+            name="ck_torrent_download_state",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    release: Mapped[str] = mapped_column(String(500))
+    indexer: Mapped[str] = mapped_column(String(200))
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    library_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("media_library.id", ondelete="SET NULL"), nullable=True
+    )
+    request_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("torrent_request.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    started_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    state: Mapped[str] = mapped_column(String(12), default="downloading")
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    staged: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    progress: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

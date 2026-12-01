@@ -104,9 +104,10 @@ INSTELLINGEN = "GET /api/v#/me/photo-settings"
 # schakelaar en het raster verbergt; gezichten (X2b) lezen faces_available uit
 # GET /me/photo-settings, dat met de analyse uit false is. Geen van beide toont iets: de bomen zijn
 # gelijk. ANTWOORD zegt wat die routes in deze wandeling antwoorden.
+APPS = "GET /api/v#/account/app-passwords"
 ERBIJ: dict[str, list[str]] = {
-    "eva /account": [BEELD],
-    "jonas /account": [BEELD],
+    "eva /account": [BEELD, APPS],
+    "jonas /account": [BEELD, APPS],
     f"eva {VIEWER}": [INSTELLINGEN, BEELD],
     "eva /fotos/personen": [INSTELLINGEN],
     "eva /fotos/personen/{persoon}": [INSTELLINGEN],
@@ -115,7 +116,15 @@ ERBIJ: dict[str, list[str]] = {
     "gijs /zoeken?q=strand&mode=image": [BEELD],
     "jonas /zoeken?q=strand&mode=image": [BEELD],
 }
-ANTWOORD = {BEELD: {501}, INSTELLINGEN: {200}}
+# Inloggen via Authentik (OpenID Connect): het inlogscherm vraagt GET /auth/oidc (of er een knop
+# moet staan; zonder instelling niet), dus elke pagina van wie niet is ingelogd; /beheer/beveiliging
+# leest de instelling met GET /admin/oidc en toont het blok erboven (OIDC_ERIN)
+OIDC = "GET /api/v#/auth/oidc"
+OIDC_BEHEER = "GET /api/v#/admin/oidc"
+for _pad in PAGINAS:
+    ERBIJ.setdefault(f"niemand {_pad}", []).append(OIDC)
+ERBIJ.setdefault("jonas /beheer/beveiliging", []).append(OIDC_BEHEER)
+ANTWOORD = {BEELD: {501}, INSTELLINGEN: {200}, APPS: {200}, OIDC: {200}, OIDC_BEHEER: {200}}
 # Wat de web van 0.8.1 (I2) met de analyse uit anders toont dan die van 0.8.0, per pagina, precies:
 # (regel van 0.8.0, regel van nu). Gezichten en zoeken op beeld zeggen dat ze op deze server niet
 # draaien, en op /beheer waar de beheerder ziet waarom, in plaats van "komt later"
@@ -165,11 +174,84 @@ OVER = [
     '      - link "Apps voor je tv en telefoon":',
     "        - /url: /apps",
 ]
+# Het blok "Inloggen via Authentik" op /beheer/beveiliging, vóór HTTPS (web/src/admin/SsoBlock.tsx)
+OIDC_ERIN = [
+    "  - 'region \"Inloggen via Authentik: Uit\"':",
+    "    - 'heading \"Inloggen via Authentik: Uit\" [level=#]'",
+    (
+        '    - paragraph: "Naast het eigen wachtwoord: een knop op het inlogscherm die via '
+        "Authentik (of een andere OpenID Connect-provider) inlogt. Maak in Authentik een "
+        "OAuth#/OpenID-provider (vertrouwelijk, met de redirect-URI hieronder) en een "
+        'applicatie, en vul de gegevens hier in."'
+    ),
+    "    - paragraph:",
+    '      - text: "Redirect-URI voor Authentik:"',
+    "      - code: http://#.#.#.#:#/api/v#/auth/oidc/callback",
+    "    - text: Issuer van de provider",
+    '    - textbox "Issuer van de provider"',
+    '    - text: "In Authentik: de “OpenID Configuration Issuer” van de provider. Client-ID"',
+    '    - textbox "Client-ID"',
+    "    - text: Client-geheim",
+    '    - textbox "Client-geheim"',
+    "    - text: Tekst op de knop (“Inloggen met …”)",
+    '    - textbox "Tekst op de knop (“Inloggen met …”)": Authentik',
+    '    - text: "Alleen voor deze groep (leeg: iedereen in Authentik)"',
+    "    - 'textbox \"Alleen voor deze groep (leeg: iedereen in Authentik)\"'",
+    (
+        '    - text: "De naam van een groep in Authentik; de claim “groups” moet hem '
+        'bevatten. Adres van het platform (leeg: zoals de server het ziet)"'
+    ),
+    "    - 'textbox \"Adres van het platform (leeg: zoals de server het ziet)\"'",
+    "    - text: Nodig achter een proxy met een ander adres, bijv. https://media.jbogaert.be.",
+    '    - checkbox "Nieuwe accounts aanmaken bij de eerste login (als gewone gebruiker)"',
+    "    - text: Nieuwe accounts aanmaken bij de eerste login (als gewone gebruiker)",
+    (
+        '    - checkbox "E-mailadres van de provider vertrouwen, ook als het niet als '
+        'geverifieerd is gemarkeerd"'
+    ),
+    (
+        "    - text: E-mailadres van de provider vertrouwen, ook als het niet als geverifieerd "
+        "is gemarkeerd"
+    ),
+    (
+        "    - paragraph: De eerste keer koppelt het e-mailadres een bestaand account; daarna "
+        "telt alleen het account in Authentik zelf. Beheerders blijven beheerder; nieuwe "
+        "accounts zijn altijd gewone gebruikers."
+    ),
+    '    - button "Opslaan"',
+]
 ERIN: dict[str, tuple[str, list[str]]] = {
     "eva /account": ('- region "Meldingen"', OVER),
     "gijs /account": ('- region "Meldingen"', OVER),
     "jonas /account": ('- region "Meldingen"', OVER),
+    "jonas /beheer/beveiliging": ("  - 'region \"HTTPS: Uit: alleen http\"':", OIDC_ERIN),
 }
+# Fase 7 (Nextcloud-apps, docs/fase-7/nextcloud-en-truenas.md): /account toont voor wie geen gast is
+# "Apps en synchronisatie", vóór "Over dit platform" (web/src/Account.tsx, AppPasswords).
+
+
+def apps(email: str) -> list[str]:
+    return [
+        '  - region "Apps en synchronisatie":',
+        '    - heading "Apps en synchronisatie" [level=#]',
+        "    - paragraph: Koppel de Nextcloud-app (Windows, Mac, Linux, Android, iOS) met je "
+        "serveradres; de app opent zelf een inlogpagina. Voor rclone, TrueNAS of een andere "
+        "WebDAV-client maak je hier een app-wachtwoord.",
+        "    - paragraph:",
+        '      - text: "Serveradres voor de Nextcloud-app:"',
+        "      - code: http://#.#.#.#:#",
+        '      - text: "WebDAV-adres:"',
+        f"      - code: http://#.#.#.#:#/remote.php/dav/files/{email}/",
+        "    - paragraph: Nog geen gekoppelde apps.",
+        "    - text: Naam (bijv. TrueNAS of rclone)",
+        '    - textbox "Naam (bijv. TrueNAS of rclone)"',
+        '    - button "App-wachtwoord maken" [disabled]',
+    ]
+
+
+APPS_ERIN = {"eva /account": apps("eva@voorbeeld.nl"), "jonas /account": apps("jonas@voorbeeld.nl")}
+
+
 # Wat de web van 0.8.2 erbij toont: de link Dubbel (/dubbel) in het hoofdmenu, direct na
 # Prullenbak, voor wie eigen bestanden heeft (niet voor de gast, en zonder login is er geen menu;
 # web/src/App.tsx). Met of zonder de analyse: /dubbel was er al in 0.8.0, alleen via /fotos. Op
@@ -180,6 +262,10 @@ DUBBEL = ['    - link "Dubbel":', "      - /url: /dubbel"]
 # aan staat), voor dezelfde mensen als Dubbel
 GEDEELD = '    - link "Gedeeld met mij":'
 SPORT = ['    - link "Sport":', "      - /url: /sport"]
+# Tools (/tools): de link Tools direct voor "Gedeeld met mij" (na Sport), voor iedereen die is
+# ingelogd, ook de gast; dus op elke pagina met het hoofdmenu
+HOOFDMENU = '  - navigation "Hoofdmenu":'
+TOOLS = ['    - link "Tools":', "      - /url: /tools"]
 MENU_082 = {f"{wie} {pad}" for wie in ("eva", "jonas") for pad in (*PAGINAS, VIEWER)}
 MENU_082.discard(f"eva {VIEWER}")
 
@@ -194,6 +280,13 @@ _MAAND = re.compile(
 )
 _DAG = re.compile(r"\b(maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\b", re.I)
 _GETAL = re.compile(r"\d+")
+# Een grootte in KB of MB (de database groeit met elke migratie over 1 MB heen; 0023 deed dat)
+_KB_MB = re.compile(r"(#(?:,#)?) (?:KB|MB)\b")
+
+
+def eenheid(regel: str) -> str:
+    """KB en MB gelijk, voor de opname van 0.8.0 en voor nu."""
+    return _KB_MB.sub(r"\1 <KB|MB>", regel)
 
 
 def gelijk(tekst: str) -> str:
@@ -202,7 +295,7 @@ def gelijk(tekst: str) -> str:
     tekst = _GELEDEN.sub("<geleden>", tekst)
     tekst = _MAAND.sub("<maand>", tekst)
     tekst = _DAG.sub("<dag>", tekst)
-    return _GETAL.sub("#", tekst)
+    return eenheid(_GETAL.sub("#", tekst))
 
 
 def jpeg() -> bytes:
@@ -433,9 +526,159 @@ VERGETEN_080 = "  - paragraph: Wachtwoord vergeten? Vraag je beheerder om een ni
 KAN_NIET = ["  - paragraph:", '    - button "Wachtwoord vergeten of kan niet inloggen?"']
 
 
+# Ontdekken (idee J4): op /fotos de link naar /fotos/ontdekken, direct voor de link Kaart
+# (web/src/photos/PhotosPage.tsx)
+KAART = re.compile(r'^(\s*)- link "Kaart":$')
+
+
+def met_ontdekken(boom: list[str]) -> list[str]:
+    for i in range(len(boom) - 2, -1, -1):
+        m = KAART.match(boom[i])
+        if m and boom[i + 1].strip() == "- /url: /fotos/kaart":
+            pre = m.group(1)
+            boom = (
+                boom[:i]
+                + [f'{pre}- link "Ontdekken":', f"{pre}  - /url: /fotos/ontdekken"]
+                + boom[i:]
+            )
+    return boom
+
+
+# Het beveiligingslog (BACKLOG punt 2) op /beheer/beveiliging: de rijen zijn de logins van deze
+# run zelf (tijd, volgorde, apparaat), dus niet vast op te nemen. Het blok en zijn route tellen
+# hier niet mee; api/tests/test_securitylog.py en web/src/admin/securityLog.test.ts testen ze.
+LOGBLOK = '  - region "Beveiligingslog":'
+LOGROUTE = "GET /api/v#/admin/security/events"
+
+
+# Zo ook de openbare links (BACKLOG punt 22): de rijen hangen af van wat de wandeling deelt en
+# wanneer (api/tests/test_admin_links.py en web/src/admin/links.test.ts testen ze)
+LINKBLOK = '  - region "Openbare links":'
+LINKROUTE = "GET /api/v#/admin/links"
+# En de agenda-abonnementen voor de beheerder (BACKLOG punt 40; api/tests/
+# test_agenda_abonnementen.py en web/src/admin/subscriptions.test.ts)
+ABOBLOK = '  - region "Agenda-abonnementen":'
+ABOROUTE = "GET /api/v#/admin/agenda/subscriptions"
+# Wie het achtergrondwerk deed (punt 55), op het overzicht van /beheer
+ACHTERBLOK = '    - region "Rondes op één node":'
+ACHTERROUTE = "GET /api/v#/admin/background"
+
+
+def zonder_log(boom: list[str]) -> list[str]:
+    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK):
+        if blok not in boom:
+            continue
+        i = boom.index(blok)
+        insprong = len(blok) - len(blok.lstrip())
+        j = i + 1
+        while j < len(boom) and len(boom[j]) - len(boom[j].lstrip()) > insprong:
+            j += 1
+        boom = boom[:i] + boom[j:]
+    return boom
+
+
+# Meldingen (BACKLOG punt 7): het belletje staat in de balk tussen het zoekveld en het
+# accountmenu, voor iedereen die is ingelogd (web/src/notify/Bell.tsx)
+ZOEKVELD = '    - combobox "Zoeken"'
+BELLETJE = '  - button "Meldingen, # ongelezen"'
+# Wat het belletje vraagt: bij het laden en bij elke live melding, dus niet op een vaste plek in
+# de wandeling. Die route telt hier niet mee (api/tests/test_notify.py test hem).
+MELDINGEN = "GET /api/v#/notifications"
+
+
+def met_belletje(boom: list[str]) -> list[str]:
+    for i in range(len(boom) - 1, -1, -1):
+        if boom[i] == ZOEKVELD and i + 1 < len(boom) and boom[i + 1].startswith('  - button "'):
+            boom = boom[: i + 1] + [BELLETJE] + boom[i + 1 :]
+    return boom
+
+
+# Passkeys (BACKLOG punt 8): onder "Inloggen" de knop "Inloggen met een passkey" en op /account
+# het blok Passkeys. Beide laden lazy na de pagina, dus soms wel en soms niet in de boom; ze tellen
+# hier niet mee (api/tests/test_passkeys.py en web/src/passkeys/webauthn.test.ts testen ze).
+PASSKEY_OF = "  - text: of"
+PASSKEY_KNOP = '  - button "Inloggen met een passkey"'
+PASSKEYBLOK = '  - region "Passkeys":'
+PASSKEYROUTE = "GET /api/v#/auth/passkeys"
+
+
+def zonder_passkeys(boom: list[str]) -> list[str]:
+    uit: list[str] = []
+    i = 0
+    while i < len(boom):
+        if boom[i] == PASSKEY_OF and uit and uit[-1] == '  - button "Inloggen"':
+            i += 2 if i + 1 < len(boom) and boom[i + 1] == PASSKEY_KNOP else 1
+            continue
+        if boom[i] == PASSKEYBLOK:
+            i += 1
+            while i < len(boom) and boom[i].startswith("    "):
+                i += 1
+            continue
+        uit.append(boom[i])
+        i += 1
+    return uit
+
+
+# Recent (BACKLOG punt 13): op de hoofdmap van Bestanden een knop naar /recent, direct na de kop
+# (web/src/Files.tsx); niet in een submap
+KOP_BESTANDEN = '  - heading "Bestanden" [level=#]'
+# Favorieten (BACKLOG punt 25): daarnaast een knop naar /favorieten. De lijst met sterren laadt
+# na de pagina (voor het menu), dus die route telt hier niet mee (api/tests/test_favorites.py)
+RECENT = [
+    '  - link "Recent":',
+    "    - /url: /recent",
+    '  - link "Favorieten":',
+    "    - /url: /favorieten",
+    '  - link "Activiteit":',
+    "    - /url: /activiteit",
+]
+FAVROUTE = "GET /api/v#/favorites/ids"
+
+
+def met_recent(key: str, boom: list[str]) -> list[str]:
+    if "/map/" in key:
+        return met_activiteit(boom)
+    if not key.endswith(" /") or KOP_BESTANDEN not in boom:
+        return boom
+    i = boom.index(KOP_BESTANDEN) + 1
+    return boom[:i] + RECENT + boom[i:]
+
+
+# Activiteit (BACKLOG punt 32): in een geladen submap een knop naar /activiteit?map=<id>, direct
+# na de kop (niet als de map niet (meer) bestaat)
+ACTIVITEIT = ['  - link "Activiteit":', "    - /url: /activiteit?map=<id>"]
+
+
+def met_activiteit(boom: list[str]) -> list[str]:
+    pad = '  - navigation "Pad"'
+    for i, regel in enumerate(boom[:-1]):
+        if regel.startswith(pad) and i + 1 < len(boom):
+            # De kop komt na het pad (en de links erin)
+            for j in range(i + 1, len(boom)):
+                if boom[j].startswith("  - heading "):
+                    if j + 1 < len(boom) and boom[j + 1].startswith("  - alert"):
+                        return boom
+                    return boom[: j + 1] + ACTIVITEIT + boom[j + 1 :]
+            return boom
+    return boom
+
+
+# Vandaag (BACKLOG punt 46): in het hoofdmenu een link naar /vandaag, vóór Bestanden (niet voor
+# een gast: die heeft ook geen Bestanden)
+HOOFDMENU = '  - navigation "Hoofdmenu":'
+VANDAAG = ['    - link "Vandaag":', "      - /url: /vandaag"]
+
+
+def met_vandaag(boom: list[str]) -> list[str]:
+    for i in range(len(boom) - 1):
+        if boom[i] == HOOFDMENU and boom[i + 1] == '    - link "Bestanden":':
+            return boom[: i + 1] + VANDAAG + boom[i + 1 :]
+    return boom
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
-    wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport)."""
+    wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport), en Tools in elk hoofdmenu."""
     if VERGETEN_080 in boom:
         i = boom.index(VERGETEN_080)
         boom = boom[:i] + KAN_NIET + boom[i + 1 :]
@@ -456,7 +699,13 @@ def met_081(key: str, boom: list[str]) -> list[str]:
         assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
         i = boom.index(GEDEELD)
         boom = boom[:i] + SPORT + boom[i:]
-    return boom
+    if HOOFDMENU in boom:
+        i = boom.index(GEDEELD, boom.index(HOOFDMENU))
+        boom = boom[:i] + TOOLS + boom[i:]
+    if key in APPS_ERIN:
+        i = boom.index(OVER[0])
+        boom = boom[:i] + APPS_ERIN[key] + boom[i:]
+    return met_vandaag(met_recent(key, met_belletje(met_ontdekken(boom))))
 
 
 def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:
@@ -492,8 +741,16 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     if not OPNEMEN:
         assert set(ANDERS) | set(ERIN) <= set(oud)
         for key, pagina in verwacht.items():
-            pagina["boom"] = met_081(key, pagina["boom"])
+            pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
+    for pagina in nu.values():
+        pagina["boom"] = zonder_passkeys(zonder_log(pagina["boom"]))
+        pagina["api"] = [
+            r
+            for r in pagina["api"]
+            if r
+            not in (LOGROUTE, LINKROUTE, ABOROUTE, ACHTERROUTE, MELDINGEN, PASSKEYROUTE, FAVROUTE)
+        ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen
     assert {r: s for r, s in antwoorden.items() if r in set().union(*erbij.values())} == {
@@ -525,4 +782,5 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
     ):
         expect(main.get_by_role("listitem").filter(has_text=regel)).to_have_text(regel)
     oud = json.loads(OPNAME.read_text())["paginas"]
-    assert verkeer.neem() == oud["gijs /bestaat-niet"]["api"]
+    # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7)
+    assert [r for r in verkeer.neem() if r != MELDINGEN] == oud["gijs /bestaat-niet"]["api"]

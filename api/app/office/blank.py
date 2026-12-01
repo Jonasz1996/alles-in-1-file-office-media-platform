@@ -28,10 +28,12 @@ import io
 import zipfile
 from typing import Literal
 
-Kind = Literal["docx", "xlsx", "pptx", "txt"]
+Kind = Literal["docx", "xlsx", "pptx", "txt", "md"]
 Language = Literal["nl", "en"]
 
-KINDS: tuple[Kind, ...] = ("docx", "xlsx", "pptx", "txt")
+KINDS: tuple[Kind, ...] = ("docx", "xlsx", "pptx", "txt", "md")
+# Tekst die de web-app zelf bewerkt (viewer/TextView.tsx): kan ook zonder office (BACKLOG punt 21)
+TEXT_KINDS: tuple[Kind, ...] = ("txt", "md")
 
 # De naam van een nieuw document, zonder extensie, per taal (Keuze 24)
 NAMES: dict[Language, dict[Kind, str]] = {
@@ -40,12 +42,14 @@ NAMES: dict[Language, dict[Kind, str]] = {
         "xlsx": "Nieuw werkblad",
         "pptx": "Nieuwe presentatie",
         "txt": "Nieuw tekstbestand",
+        "md": "Nieuwe notitie",
     },
     "en": {
         "docx": "New document",
         "xlsx": "New spreadsheet",
         "pptx": "New presentation",
         "txt": "New text file",
+        "md": "New note",
     },
 }
 # De taal van de tekst (w:lang, a:endParaRPr lang) en de naam van het eerste blad
@@ -100,8 +104,8 @@ def blank(kind: Kind, locale: str | None) -> bytes:
     """Een leeg document van deze soort, in de taal van locale. Elke keer dezelfde bytes."""
     if kind not in KINDS:
         raise ValueError(f"onbekende soort: {kind}")
-    if kind == "txt":
-        return b""  # een leeg tekstbestand: geen bytes (de web-app bewaart UTF-8)
+    if kind in TEXT_KINDS:
+        return b""  # een leeg tekstbestand of notitie: geen bytes (de web-app bewaart UTF-8)
     return _build(kind, language(locale))
 
 

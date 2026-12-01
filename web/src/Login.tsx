@@ -23,15 +23,18 @@ import "./login.css";
 // "Wachtwoord vergeten of kan niet inloggen?" in een eigen chunk (met het gebied reset): niet in de
 // eerste lading
 const CantLogIn = lazyWithAreas(() => import("./CantLogIn"), ["reset"]);
+// Inloggen met een passkey (passkeys/PasskeyLogin.tsx), ook in een eigen chunk
+const PasskeyLogin = lazyWithAreas(() => import("./passkeys/PasskeyLogin"), ["passkeys"]);
 
 const MIN_PASSWORD = 10;
 
 type Step = "login" | "code";
 
 
-/** Wanneer een blokkade (totp_locked) afloopt, als de server het zei. */
+/** Wanneer een blokkade (totp_locked, of login_locked: te veel foute wachtwoorden) afloopt, als de
+ * server het zei. */
 function lockedUntil(e: unknown): number | null {
-  if (!(e instanceof ApiError) || e.code !== "totp_locked") return null;
+  if (!(e instanceof ApiError) || (e.code !== "totp_locked" && e.code !== "login_locked")) return null;
   const until = e.params?.until;
   const at = typeof until === "string" ? Date.parse(until) : Number.NaN;
   if (!Number.isNaN(at)) return at;
@@ -54,6 +57,9 @@ function LockMessage({ until }: { until: number }): JSX.Element {
   );
 }
 
+const SSO_CODES = ["sso_failed", "sso_unknown", "sso_email", "sso_group", "sso_disabled", "sso_expired", "sso_off"] as const;
+type SsoCode = (typeof SSO_CODES)[number];
+
 /** message: waarom je (weer) moet inloggen, bijv. "Dit account is geblokkeerd" uit de refresh. */
 export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; message?: string | null }) {
   const [setup, setSetup] = useState<boolean | null>(() => api.lastRefresh.setupRequired);
@@ -69,6 +75,27 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const [sso, setSso] = useState<{ enabled: boolean; label: string } | null>(null);
+
+  // Inloggen via Authentik (OIDC): de knop als het aan staat, en de reden als het misliep
+  // (de server stuurt terug naar /?sso=<code>)
+  useEffect(() => {
+    let live = true;
+    api
+      .request<{ enabled: boolean; label: string }>("GET", "/api/v1/auth/oidc")
+      .then((s) => live && setSso(s))
+      .catch(() => undefined);
+    const code = new URLSearchParams(window.location.search).get("sso");
+    if (code && SSO_CODES.includes(code as SsoCode)) {
+      setError(t(`auth.sso.${code as SsoCode}`));
+      const url = new URL(window.location.href);
+      url.searchParams.delete("sso");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const checkStatus = useCallback(() => {
     setOffline(false);
@@ -269,6 +296,19 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
             {setup ? t("auth.createAccount") : t("auth.submit")}
           </Button>
         </div>
+        {!setup && step === "login" && (
+          <Suspense>
+            <PasskeyLogin onLoggedIn={onLoggedIn} onError={setError} />
+          </Suspense>
+        )}
+        {!setup && step === "login" && sso?.enabled && (
+          <div className="login-sso">
+            <span className="muted">{t("auth.sso.or")}</span>
+            <a className="btn" href="/api/v1/auth/oidc/start">
+              {t("auth.sso.with", { label: sso.label })}
+            </a>
+          </div>
+        )}
         {!setup && (
           <p className="login-forgot">
             <button type="button" className="link" onClick={() => setHelp(true)}>

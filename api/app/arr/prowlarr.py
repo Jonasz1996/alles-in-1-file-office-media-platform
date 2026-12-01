@@ -82,3 +82,79 @@ async def indexers(client: httpx.AsyncClient, base: str, api_key: str) -> list[I
         except (KeyError, TypeError, ValueError):
             continue
     return sorted(found, key=lambda i: i.name.lower())
+
+
+# --- de rest van de API (de pagina Torrents en de torrentsites op /beheer) -------------------
+
+
+class ProwlarrInvalid(ProwlarrError):
+    """Prowlarr weigert wat we vragen (400): de redenen van Prowlarr zelf, voor de beheerder.
+    Daar staat nooit onze sleutel in (Prowlarr kent die alleen als kop)."""
+
+    def __init__(self, reasons: list[str]):
+        super().__init__("; ".join(reasons)[:500] or "Prowlarr weigert dit")
+        self.reasons = reasons
+
+
+def _reasons(resp: httpx.Response) -> list[str]:
+    """De meldingen uit een 400 van Prowlarr: een lijst van {propertyName, errorMessage}."""
+    try:
+        raw = resp.json()
+    except ValueError:
+        return []
+    items = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
+    out: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("errorMessage") or item.get("message") or item.get("description")
+        if isinstance(text, str) and text.strip():
+            out.append(text.strip()[:300])
+    return out[:5]
+
+
+async def call(
+    client: httpx.AsyncClient,
+    base: str,
+    api_key: str,
+    method: str,
+    path: str,
+    *,
+    json: object = None,
+    params: dict[str, object] | None = None,
+    wait: httpx.Timeout = TIMEOUT,
+    max_body: int = MAX_BODY,
+) -> object:
+    """Eén aanroep van de API van Prowlarr (`/api/v1/...`); geeft de JSON (None bij 204/leeg).
+    Fouten zijn `ProwlarrError` met een vaste reden, of `ProwlarrInvalid` bij een 400."""
+    url = check_base(base) + path
+    try:
+        resp = await client.request(
+            method,
+            url,
+            headers={"X-Api-Key": api_key},
+            json=json,
+            params=params,
+            timeout=wait,
+            follow_redirects=False,
+        )
+    except httpx.TimeoutException as exc:
+        raise ProwlarrError("Prowlarr antwoordt niet op tijd") from exc
+    except httpx.HTTPError as exc:
+        raise ProwlarrError("Prowlarr is niet bereikbaar") from exc
+    if resp.status_code in (401, 403):
+        raise ProwlarrError("Prowlarr weigert de API-sleutel")
+    if resp.status_code == 400:
+        raise ProwlarrInvalid(_reasons(resp))
+    if resp.status_code == 404:
+        raise ProwlarrError("Prowlarr kent dit niet (meer)")
+    if resp.status_code >= 300:
+        raise ProwlarrError(f"Prowlarr antwoordt {resp.status_code}")
+    if len(resp.content) > max_body:
+        raise ProwlarrError("antwoord van Prowlarr te groot")
+    if not resp.content.strip():
+        return None
+    try:
+        return resp.json()
+    except ValueError as exc:
+        raise ProwlarrError("Prowlarr geeft geen geldig antwoord") from exc

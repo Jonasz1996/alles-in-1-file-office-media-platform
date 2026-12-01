@@ -45,7 +45,8 @@ import { useBrowserUi } from "./browser/useBrowserUi";
 import { useDrag } from "./browser/useDrag";
 import { loadView, saveView, useFolderStore, type View } from "./browser/useFolder";
 import { isGuest, useCurrentUser } from "./currentUser";
-import { errorText, t } from "./i18n";
+import { loadFavorites } from "./favorites/store";
+import { errorText, fmt, t } from "./i18n";
 import { Link } from "./links";
 import { useOfficeStatus } from "./office";
 import { newItems } from "./office/newItems";
@@ -62,6 +63,7 @@ import { useScope, useShortcuts, type Shortcut } from "./ui/keys";
 import { Menu, MenuButton } from "./ui/Menu";
 import type { MenuItem } from "./ui/menu";
 import { PageTitle } from "./ui/PageTitle";
+import { quotaFull } from "./ui/quota";
 import { clickSelect, keySelect, SelectionStore, useSelection } from "./ui/selection";
 import { announce, toast } from "./ui/toast";
 import { hasFiles, UploadButtons, uploadDropped } from "./upload/index";
@@ -111,6 +113,10 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   const can = folderActions(folder);
   // Een map van iemand anders hoort bij "Gedeeld met mij" (gasten hebben alleen dat)
   useNavSection(guest || shared ? "shared" : null);
+  // Favorieten (BACKLOG punt 25): de lijst voor het menu, één keer per sessie
+  useEffect(() => {
+    if (me && !guest) loadFavorites(me).catch(() => undefined);
+  }, [me, guest]);
   useActionsVersion();
 
   const [view, setViewState] = useState<View>(loadView);
@@ -616,7 +622,42 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
           );
         })}
       </nav>
-      <PageTitle>{title}</PageTitle>
+      <PageTitle
+        actions={
+          folderId === null ? (
+            <>
+              <Link to="/recent" className="btn">
+                {t("browser.recent")}
+              </Link>
+              <Link to="/favorieten" className="btn">
+                {t("browser.favorites")}
+              </Link>
+              <Link to="/activiteit" className="btn">
+                {t("browser.activity")}
+              </Link>
+            </>
+          ) : (
+            folder && (
+              <Link to={`/activiteit?map=${folder.id}`} className="btn">
+                {t("browser.activity")}
+              </Link>
+            )
+          )
+        }
+      >
+        {title}
+      </PageTitle>
+      {/* BACKLOG punt 9: vanaf 90 % van je limiet een waarschuwing, zodat een upload niet pas
+          bij 100 % mislukt (alleen als de beheerder een limiet zette) */}
+      {user && quotaFull(user.used_bytes, user.quota_bytes) && (
+        <p className="folder-note quota-note" role="status" data-quota="">
+          {t("browser.quota.nearlyFull", {
+            used: fmt.bytes(user.used_bytes),
+            total: fmt.bytes(user.quota_bytes),
+          })}{" "}
+          <Link to="/account">{t("browser.quota.account")}</Link>
+        </p>
+      )}
       {folder && shared && (
         <p className="muted folder-note">
           {folder.owner && <>{t("browser.sharedBy", { name: folder.owner.display_name })} · </>}

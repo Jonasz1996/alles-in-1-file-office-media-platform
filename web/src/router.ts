@@ -411,11 +411,13 @@ export function useRestoreScroll(ready: boolean): void {
 
 // Fase 5 (M0): media en music, de menu-items Media en Muziek
 export type NavSection =
+  | "today"
   | "files"
   | "photos"
   | "media"
   | "music"
   | "sport"
+  | "tools"
   | "shared"
   | "trash"
   | "dupes"

@@ -6,11 +6,12 @@
 
 import { type JSX, memo, type ReactNode, useEffect, useRef } from "react";
 import type { FileNode, Preview } from "../api";
-import { fmt, t } from "../i18n";
+import { errorText, fmt, loadAreas, t } from "../i18n";
 import { isShared } from "../sharing";
 import { TagChips } from "../Tags";
 import { Thumb } from "../Thumb";
 import { Icon } from "../ui/Icon";
+import { toast } from "../ui/toast";
 import { useVirtualRows } from "../ui/virtual";
 import { previewCache, useWindowPreviews } from "./previews";
 import { type RowCallbacks, useRowEvents, useScrollingClass } from "./rowEvents";
@@ -125,6 +126,24 @@ const Row = memo(function Row({
           <span className="shared-mark" title={t("browser.row.sharedTitle")}>
             {t("browser.row.shared")}
           </span>
+        )}
+        {(node.comments ?? 0) > 0 && (
+          <button
+            type="button"
+            className="comment-mark"
+            tabIndex={-1}
+            aria-label={t("browser.row.comments", { count: String(node.comments) })}
+            title={t("browser.row.comments", { count: String(node.comments) })}
+            onClick={(e) => {
+              // Niet ook de rij kiezen of openen (rowEvents)
+              e.stopPropagation();
+              void openComments(node);
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <Icon name="comment" size={16} />
+            {node.comments}
+          </button>
         )}
         {isShared(node) && node.owner && (
           <span className="owner-note">{t("browser.row.owner", { name: node.owner.display_name })}</span>
@@ -315,4 +334,14 @@ export function FileList(p: FileListProps): JSX.Element {
       </div>
     </div>
   );
+}
+
+/** De opmerkingen van één rij openen (BACKLOG punt 38); de dialoog staat in een eigen chunk. */
+async function openComments(node: FileNode): Promise<void> {
+  try {
+    const [m] = await Promise.all([import("../comments/CommentsDialog"), loadAreas(["comments"])]);
+    m.openCommentsDialog(node);
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
 }
