@@ -29,6 +29,8 @@ export type PlayerAction =
   | "next"
   | "info"
   | "upscale"
+  | "slower"
+  | "faster"
   | "escape";
 
 export const DIGITS: readonly Combo[] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -57,6 +59,8 @@ export const KEYMAP: Readonly<Record<PlayerAction, readonly Combo[]>> = {
   next: ["n"],
   info: ["i"],
   upscale: ["u"],
+  slower: ["<"],
+  faster: [">"],
   escape: ["escape"],
 };
 
