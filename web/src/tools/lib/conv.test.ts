@@ -8,6 +8,7 @@ import {
   decodeEntities,
   decodeJwt,
   diffLines,
+  diffWords,
   encodeBase64,
   encodeEntities,
   jsonToCsv,
@@ -106,5 +107,19 @@ describe("tools: de rekenkern", () => {
       { kind: "add", text: "x" },
       { kind: "same", text: "c" },
     ]);
+  });
+});
+
+describe("diffWords", () => {
+  it("geeft de verschillen per woord, samengevoegd", () => {
+    expect(diffWords("De kat zit op de mat.", "De hond zit op de mat!")).toEqual([
+      { kind: "same", text: "De " },
+      { kind: "del", text: "kat" },
+      { kind: "add", text: "hond" },
+      { kind: "same", text: " zit op de mat" },
+      { kind: "del", text: "." },
+      { kind: "add", text: "!" },
+    ]);
+    expect(diffWords("één twee", "één twee")).toEqual([{ kind: "same", text: "één twee" }]);
   });
 });

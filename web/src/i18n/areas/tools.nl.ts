@@ -181,7 +181,7 @@ export default {
     case: { name: "Hoofdletters en schrijfwijze", desc: "HOOFDLETTERS, camelCase, snake_case, slug…" },
     lines: { name: "Regels bewerken", desc: "Sorteren, dubbele weg, lege weg, omdraaien" },
     stats: { name: "Tekst tellen", desc: "Tekens, woorden, regels en leestijd" },
-    diff: { name: "Tekstverschil", desc: "Twee teksten regel per regel vergelijken" },
+    diff: { name: "Tekstverschil", desc: "Twee teksten vergelijken, per regel of per woord" },
     lorem: { name: "Lorem ipsum", desc: "Opvultekst voor een ontwerp" },
     json: { name: "JSON", desc: "Opmaken, verkleinen en controleren" },
     csv: { name: "CSV ↔ JSON", desc: "Een tabel omzetten naar JSON en terug" },
@@ -476,6 +476,8 @@ export default {
     after: "Nieuw",
     same: "Geen verschil",
     summary: "{add} toegevoegd, {del} weg",
+    words: "Per woord (in plaats van per regel)",
+    summaryWords: "{add} stukken toegevoegd, {del} weg",
     tooBig: "Te veel regels om te vergelijken",
   },
   lorem: {

@@ -575,3 +575,13 @@
 .tools-md img {
   max-width: 100%;
 }
+
+/* Tekstverschil per woord: ins en del in de lopende tekst */
+p.tools-diff {
+  font-family: inherit;
+}
+
+.tools-diff ins,
+.tools-diff del {
+  text-decoration-thickness: 1px;
+}

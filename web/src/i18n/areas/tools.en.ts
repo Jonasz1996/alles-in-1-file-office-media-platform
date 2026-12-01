@@ -182,7 +182,7 @@ const en: Translation<typeof nl> = {
     case: { name: "Letter case", desc: "UPPERCASE, camelCase, snake_case, slug…" },
     lines: { name: "Edit lines", desc: "Sort, remove duplicates or empty lines, reverse" },
     stats: { name: "Count text", desc: "Characters, words, lines and reading time" },
-    diff: { name: "Text diff", desc: "Compare two texts line by line" },
+    diff: { name: "Text diff", desc: "Compare two texts, per line or per word" },
     lorem: { name: "Lorem ipsum", desc: "Placeholder text for a design" },
     json: { name: "JSON", desc: "Format, minify and validate" },
     csv: { name: "CSV ↔ JSON", desc: "Convert a table to JSON and back" },
@@ -477,6 +477,8 @@ const en: Translation<typeof nl> = {
     after: "New",
     same: "No difference",
     summary: "{add} added, {del} removed",
+    words: "Per word (instead of per line)",
+    summaryWords: "{add} parts added, {del} removed",
     tooBig: "Too many lines to compare",
   },
   lorem: {
