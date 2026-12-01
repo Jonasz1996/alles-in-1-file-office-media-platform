@@ -338,6 +338,23 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
+    // Opmerkingen (BACKLOG punt 33): een gesprekje onder één map of bestand, voor wie het ziet.
+    // De dialoog staat in een eigen chunk. Geen sneltoets
+    id: "comments",
+    labelKey: "browser.actions.comments",
+    icon: "comment",
+    group: "info",
+    when: (sel) => (single(sel) && sel[0].kind !== "album" ? OK : HIDDEN),
+    run: async (sel) => {
+      try {
+        const [m] = await Promise.all([import("../comments/CommentsDialog"), loadAreas(["comments"])]);
+        m.openCommentsDialog(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
     // Omzetten (fase 10): documenten via de office-conversie, naast het origineel
     id: "convertDocs",
     labelKey: "browser.actions.convertDocs",

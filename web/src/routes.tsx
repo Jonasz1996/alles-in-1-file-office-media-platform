@@ -114,6 +114,8 @@ export const routes: readonly RouteDef[] = [
   route("/recent", () => import("./recent/RecentPage"), ["recent", "browser"], "recent.title", "files", own),
   // Favorieten: eigen mappen en bestanden met een ster (recent/FavoritesPage.tsx)
   route("/favorieten", () => import("./recent/FavoritesPage"), ["recent", "browser"], "recent.favorites.title", "files", own),
+  // Activiteit: wie wat deed, ook per map met ?map=<id> (recent/ActivityPage.tsx)
+  route("/activiteit", () => import("./recent/ActivityPage"), ["recent"], "recent.activity.title", "files"),
   // Agenda en contacten (CalDAV/CardDAV): lezen en verbinden
   route("/agenda", () => import("./agenda/AgendaPage"), ["agenda"], "agenda.title", "account"),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten

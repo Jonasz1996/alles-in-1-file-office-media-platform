@@ -1,0 +1,36 @@
+/* Opmerkingen (BACKLOG punt 33): de dialoog */
+.comments-list {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.comment {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border, #ddd);
+}
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.9em;
+}
+.comment-head .link {
+  margin-left: auto;
+}
+.comment-text {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comments-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+.comments-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}

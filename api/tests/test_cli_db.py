@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0031"
+HEAD = "0033"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -123,6 +123,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0033",
+        "0032",
         "0031",
         "0030",
         "0029",
@@ -142,11 +144,11 @@ def test_welke_revisies_een_downgrade_weghaalt():
         "0013",
     ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0030", 1), ("0029", 2), ("0028", 3), ("0027", 4), ("0026", 5),
-                      ("0025", 6), ("0024", 7), ("0023", 8), ("0022", 9), ("0021", 10),
-                      ("0020", 11), ("0019", 12),
-                      ("0018", 13), ("0016", 14), ("0014", 15), ("0013", 16), ("0012", 17),
-                      ("0011", 18), ("0010", 19), ("0009", 20), ("0007", 22)]:  # fmt: skip
+    for target, n in [("0032", 1), ("0031", 2), ("0030", 3), ("0029", 4), ("0028", 5), ("0027", 6), ("0026", 7),
+                      ("0025", 8), ("0024", 9), ("0023", 10), ("0022", 11), ("0021", 12),
+                      ("0020", 13), ("0019", 14),
+                      ("0018", 15), ("0016", 16), ("0014", 17), ("0013", 18), ("0012", 19),
+                      ("0011", 20), ("0010", 21), ("0009", 22), ("0007", 24)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -173,6 +175,10 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0029"]) == []
     # 0031 (favorieten) ook niet: alleen de sterren gaan weg
     assert cli.lost_lines(["0031"]) == []
+    # 0032 (activiteit) ook niet: alleen de geschiedenis van Activiteit gaat weg
+    assert cli.lost_lines(["0032", "0031"]) == []
+    # 0033 (opmerkingen): wel, alle opmerkingen
+    assert cli.lost_lines(["0033", "0032"]) == [cli.COMMENTS_LOST]
     # 0030 (passkeys): wel, alle passkeys
     assert cli.lost_lines(["0030", "0029"]) == [cli.PASSKEY_LOST]
     # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten
@@ -264,6 +270,7 @@ def test_de_downgrade_vraagt_met_de_regel_van_postgresql(tmp_path, monkeypatch, 
     assert cli._downgrade(settings, "0012", yes=False) == 1
     assert seen == [
         [
+            cli.COMMENTS_LOST,
             cli.PASSKEY_LOST,
             cli.DAV_LOST,
             cli.TORRENTS_LOST,
@@ -277,6 +284,7 @@ def test_de_downgrade_vraagt_met_de_regel_van_postgresql(tmp_path, monkeypatch, 
         ]
         if postgres
         else [
+            cli.COMMENTS_LOST,
             cli.PASSKEY_LOST,
             cli.DAV_LOST,
             cli.TORRENTS_LOST,

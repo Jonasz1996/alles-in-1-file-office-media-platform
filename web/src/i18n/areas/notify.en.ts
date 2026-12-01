@@ -22,6 +22,7 @@ const en: Translation<typeof nl> = {
     done: "{what} done: “{title}”",
     failed: "{what} failed: “{title}”",
   },
+  comment: "{by} commented on “{name}”: {text}",
   unknown: "Notification",
 };
 
