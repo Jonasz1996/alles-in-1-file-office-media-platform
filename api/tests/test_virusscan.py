@@ -146,3 +146,54 @@ async def test_te_groot_en_alleen_nieuw(settings, clamd):
     assert seen == []
     async with maker(settings)() as s:
         assert (await virusscan.status(s))["too_big"] == 1
+
+
+async def test_status_per_bestand_en_scannen_op_aanvraag(client, admin, settings, clamd):
+    """Rechtsklik, Virusscan: de uitslag per bestand (ook van de ronde), nu scannen, en een map
+    als lijst van bestanden (één per inhoud) die de web-app een voor een scant."""
+    from tests.test_files import mkdir, new_user, put, root
+
+    port, _seen = clamd
+    await _set(settings, host="127.0.0.1", port=port, quarantine=True)
+    jonas, _ = admin
+    eva = await new_user(client, jonas, "eva@example.nl")
+    home = (await root(client, eva))["folder"]["id"]
+    folder = await mkdir(client, eva, home, "Downloads")
+    ok = (await put(client, eva, folder, "ok.txt", b"gewoon")).json()
+    (await put(client, eva, folder, "kopie.txt", b"gewoon")).json()
+    bad = (await put(client, eva, folder, "virus.com", EICAR)).json()
+
+    r = runtime.Runtime(app, settings)
+    r._mount(catalog.by_id()["virusscan"])
+    try:
+        got = await client.get(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)
+        assert got.json() == {"status": "niet_gescand", "signature": None, "scanned_at": None}
+        got = await client.post(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)
+        assert got.status_code == 200 and got.json()["status"] == "schoon"
+        assert got.json()["scanned_at"]
+        # De map: één per inhoud (de kopie heeft dezelfde inhoud)
+        lijst = (await client.get(f"/api/v1/virusscan/folders/{folder}", headers=eva)).json()
+        assert sorted(f["name"] for f in lijst["files"]) == ["ok.txt", "virus.com"]
+        assert lijst["more"] is False
+        got = await client.post(f"/api/v1/virusscan/files/{bad['id']}", headers=eva)
+        assert got.json()["status"] == "besmet"
+        assert got.json()["signature"] == "Eicar-Test-Signature"
+        # Quarantaine: in de prullenbak
+        async with maker(settings)() as s:
+            import uuid
+
+            assert (await s.get(Node, uuid.UUID(bad["id"]))).deleted_at is not None
+        # Een ander ziet het niet
+        dirk = await new_user(client, jonas, "dirk@example.nl")
+        nee = await client.get(f"/api/v1/virusscan/files/{ok['id']}", headers=dirk)
+        assert nee.status_code == 404
+        # clamd weg: 503
+        await _set(settings, host="127.0.0.1", port=1)
+        plugins.reset_cache()
+        weg = await client.post(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)
+        assert weg.status_code == 503
+        assert weg.json()["detail"]["code"] == "virusscan_unreachable"
+    finally:
+        r._unmount("virusscan")
+    # Uit: geen route
+    assert (await client.get(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)).status_code == 404

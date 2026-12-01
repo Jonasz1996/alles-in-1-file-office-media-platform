@@ -713,7 +713,7 @@ PLUGINS: tuple[Plugin, ...] = (
             "Needs its own ClamAV container (VIRUSSCAN=aan in .env) with about 1 GB of memory "
             "for the virus definitions."
         ),
-        routers=("app.routers.virusscan:router",),
+        routers=("app.routers.virusscan:router", "app.routers.virusscan:files"),
         tasks=("app.virusscan:loop",),
         options=(
             Option(key="host", label="ClamAV-adres", label_en="ClamAV host", default="clamav"),

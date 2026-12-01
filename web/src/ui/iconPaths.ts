@@ -63,6 +63,7 @@ export const PATHS: Partial<Record<IconName, readonly string[]>> = {
     "M12 17a4 4 0 1 0-4-4 4 4 0 0 0 4 4z",
   ],
   bell: ["M6 16V11a6 6 0 0 1 12 0v5l2 2H4z", "M10 20a2 2 0 0 0 4 0"],
+  shield: ["M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z", "M9 12l2 2 4-4"],
   star: ["M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z"],
   comment: ["M4 5h16v11H9l-5 4z"],
 };

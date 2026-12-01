@@ -327,6 +327,23 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
+    // Virusscan op aanvraag (plugin virusscan): dit bestand, of alles onder deze map. Eigen chunk
+    id: "virusscan",
+    labelKey: "browser.actions.virusscan",
+    icon: "shield",
+    group: "info",
+    when: (sel, _folder, env) =>
+      !env.guest && pluginOn("virusscan") && single(sel) && (sel[0].kind === "file" || sel[0].kind === "dir") ? OK : HIDDEN,
+    run: async (sel) => {
+      try {
+        const m = await import("./VirusScan");
+        m.openVirusScan(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
     id: "versions",
     labelKey: "browser.actions.versions",
     icon: "history",

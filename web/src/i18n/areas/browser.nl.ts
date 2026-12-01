@@ -19,6 +19,23 @@ export default {
   path: "Pad",
   empty: "Deze map is leeg.",
   emptyHint: "Sleep bestanden hierheen of kies Uploaden.",
+  virus: {
+    title: "Virusscan: {name}",
+    listing: "De bestanden opzoeken…",
+    progress: "{done} van {total} nagekeken…",
+    clean: "Schoon",
+    infected: "Besmet: {name}",
+    tooBig: "Niet gescand: te groot",
+    error: "Niet gescand: de scanner gaf een fout",
+    notScanned: "Nog niet gescand",
+    allClean: { one: "{n} bestand nagekeken: schoon.", other: "{n} bestanden nagekeken: alles schoon." },
+    foundSome: { one: "{n} besmet bestand gevonden:", other: "{n} besmette bestanden gevonden:" },
+    skipped: { one: "{n} bestand niet gescand (te groot of een fout).", other: "{n} bestanden niet gescand (te groot of een fout)." },
+    more: "Alleen de eerste 5000 bestanden (per inhoud) zijn nagekeken.",
+    quarantine: "Een besmet bestand gaat naar de prullenbak als quarantaine aan staat; jij en de beheerders krijgen een melding.",
+    label: "Virusscan",
+    scan: "Nu scannen",
+  },
   welcome: {
     text: "Nieuw hier? Bekijk de korte rondleiding, of begin met een paar voorbeeldmappen.",
     tour: "Rondleiding",
@@ -107,6 +124,7 @@ export default {
     folderMenu: "Meer acties",
   },
   actions: {
+    virusscan: "Virusscan…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Importeren in Sport",
     // Tools: de PDF-tools met de gekozen bestanden

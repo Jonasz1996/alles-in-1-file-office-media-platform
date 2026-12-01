@@ -547,3 +547,9 @@
   flex-wrap: wrap;
   gap: var(--space-2, 0.5rem);
 }
+
+/* De virusscan in het voorbeeldpaneel (plugin virusscan) */
+.browser-virus-besmet {
+  color: var(--danger-bg);
+  font-weight: 600;
+}
