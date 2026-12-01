@@ -66,6 +66,7 @@ export default {
   agenda_read_only: { en: "You can only read this" },
   agenda_subscribe_failed: { en: "Subscribing to that address did not work" },
   agenda_feed_subscription: { en: "A subscription already has its own address" },
+  agenda_takeover_failed: { en: "Taking over from that address did not work" },
   comment_empty: { en: "A comment cannot be empty" },
   via_group: { en: "This was shared with a group: ask the owner" },
   not_yours: { en: "Only the author or the owner can remove this" },
