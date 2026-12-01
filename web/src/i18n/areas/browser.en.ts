@@ -5,6 +5,10 @@ const en: Translation<typeof nl> = {
   title: "Files",
   selected: { one: "{n} selected", other: "{n} selected" },
   myFiles: "My files",
+  quota: {
+    nearlyFull: "Your storage is nearly full: {used} of {total}. Clean up (the trash too) or ask the admin for more space.",
+    account: "View your storage",
+  },
   sharedWithMe: "Shared with me",
   path: "Path",
   empty: "This folder is empty.",

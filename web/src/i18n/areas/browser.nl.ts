@@ -3,6 +3,11 @@ export default {
   title: "Bestanden",
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",
+  // BACKLOG punt 9: de waarschuwing bovenaan Bestanden vanaf 90 % van de limiet
+  quota: {
+    nearlyFull: "Je opslag is bijna vol: {used} van {total}. Ruim op (ook de prullenbak) of vraag de beheerder om meer ruimte.",
+    account: "Bekijk je opslag",
+  },
   sharedWithMe: "Gedeeld met mij",
   path: "Pad",
   empty: "Deze map is leeg.",
