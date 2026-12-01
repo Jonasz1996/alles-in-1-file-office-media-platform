@@ -1,5 +1,5 @@
 // AI-upscaling op /beheer → Media (fase 11, stap 5c): aan of uit, het venster (standaard :20 tot
-// :40, want de RTX 3060 Ti is daarbuiten van het AI-verslag en de security-analyse), de grens
+// :35, want de RTX 3060 Ti is daarbuiten van het AI-verslag en de security-analyse), de grens
 // voor het videogeheugen, het token voor de upscaler-container (één keer te zien) en de rij.
 // De API staat in api/app/routers/arr_upscale.py; het ontwerp in docs/fase-11/ai-upscaling.md.
 import { type JSX, useCallback, useEffect, useState } from "react";
@@ -26,6 +26,9 @@ interface Job {
   id: string;
   name: string;
   state: "queued" | "running" | "done" | "failed" | "cancelled";
+  kind: "image" | "video";
+  preset: "natuurlijk" | "animatie";
+  scale: number;
   segments_done: number;
   segments_total: number | null;
   reason: string | null;
@@ -168,7 +171,7 @@ export default function UpscaleBlock(): JSX.Element {
         <ul className="stack" data-arr="upscale-queue">
           {jobs.map((j) => (
             <li key={j.id} data-state={j.state}>
-              <strong>{j.name}</strong> · {progress(j)}
+              <strong>{j.name}</strong> · {t(`admin.media.upscale.kind.${j.kind}`)}, {t(`admin.media.upscale.preset.${j.preset}`)}, ×{j.scale} · {progress(j)}
               {j.state === "failed" && j.reason ? ` · ${j.reason}` : ""}{" "}
               <Button
                 busy={busy === `cancel-${j.id}`}

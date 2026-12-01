@@ -32,3 +32,23 @@ def test_time_and_vram() -> None:
     assert not up.time_enough(38, 30)
     assert up.vram_free_mb("8192, 3000\n") == 5192
     assert up.vram_free_mb("rommel") is None
+
+
+def test_modellen_per_soort_en_stijl() -> None:
+    """Foto's en film met het fotomodel (×4, daarna lanczos naar de vraag), tekeningen met het
+    anime-model, en een video met animatie met het snelle videomodel ×2."""
+    assert up.plan("image", "natuurlijk", 2) == up.Plan("realesrgan-x4plus", 4, 2)
+    assert up.plan("image", "natuurlijk", 4) == up.Plan("realesrgan-x4plus", 4, 4)
+    assert up.plan("image", "animatie", 4) == up.Plan("realesrgan-x4plus-anime", 4, 4)
+    assert up.plan("video", "animatie", 2) == up.Plan("realesr-animevideov3", 2, 2)
+    assert up.plan("video", "natuurlijk", 2) == up.Plan("realesrgan-x4plus", 4, 2)
+    # Met het fotomodel zijn de tijdelijke beelden 4× zo groot: kortere stukken
+    assert up.segment_s("natuurlijk") == 2 and up.segment_s("animatie") == 10
+    assert up.segments(7200, up.segment_s("natuurlijk")) == 3600
+
+
+def test_foto_onder_de_grens() -> None:
+    assert up.image_scale(4000, 3000, 4) == 4  # 192 MP
+    assert up.image_scale(6000, 4000, 4) == 2  # ×4 is 384 MP: dan ×2
+    assert up.image_scale(6000, 4000, 2) == 2
+    assert up.image_scale(12000, 9000, 4) is None  # ook ×2 is te groot

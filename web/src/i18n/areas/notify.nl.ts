@@ -1,0 +1,30 @@
+// Meldingen (BACKLOG punt 7): het belletje bovenaan (notify/).
+export default {
+  bell: "Meldingen, {n} ongelezen",
+  title: "Meldingen",
+  empty: "Geen meldingen.",
+  allRead: "Alles gelezen",
+  remove: "Weghalen",
+  share: "{by} deelde “{name}” met je",
+  newDevice: "Nieuwe aanmelding op je account vanaf {device}. Was jij dat niet? Wijzig je wachtwoord.",
+  quota: "Je opslag is voor {percent}% vol",
+  request: {
+    approved: "Je verzoek “{title}” is goedgekeurd",
+    declined: "Je verzoek “{title}” is afgewezen",
+    available: "“{title}” staat klaar om te kijken",
+  },
+  // BACKLOG punt 15: een taak die jij startte is klaar of mislukt
+  // BACKLOG punt 16: alleen voor beheerders
+  disk: "De datadisk van {node} is voor {percent}% vol",
+  task: {
+    whisper: "Ondertitels",
+    upscale: "Upscaling",
+    done: "{what} klaar: “{title}”",
+    failed: "{what} mislukt: “{title}”",
+  },
+  // BACKLOG punt 33: een nieuwe opmerking onder iets dat je ziet
+  comment: "{by} schreef bij “{name}”: {text}",
+  mention: "{by} noemde je bij “{name}”: {text}",
+  reminder: "Herinnering: {title}, {when} ({calendar})",
+  unknown: "Melding",
+};

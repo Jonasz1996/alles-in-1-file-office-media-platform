@@ -38,4 +38,9 @@ export default {
   totp_required: { en: "Enter the code from your authenticator app" },
   totp_invalid: { en: "The code is incorrect" },
   totp_locked: { en: "Too many failed attempts. Please try again later." },
+  passkey_invalid: { en: "The passkey could not be verified. Please try again." },
+  passkey_unknown: { en: "This passkey does not belong to this platform" },
+  passkey_exists: { en: "This passkey has already been added" },
+  passkey_limit: { en: "Too many passkeys for this account" },
+  login_locked: { en: "Too many wrong passwords for this account. Please try again later." },
 } satisfies Record<string, { en: string }>;

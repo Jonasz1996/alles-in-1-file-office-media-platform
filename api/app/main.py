@@ -45,13 +45,19 @@ from app.office import sweep as office_sweep
 from app.office.proxy import OfficeProxy
 from app.office.state import OfficeState
 from app.routers import (
+    activity,
     admin,
+    admin_agenda,
     admin_arr,
+    admin_background,
     admin_indexers,
     admin_iptv,
+    admin_links,
     admin_media,
     admin_office,
     admin_search,
+    admin_securitylog,
+    agenda,
     albums,
     albums_rule,
     archive,
@@ -60,14 +66,18 @@ from app.routers import (
     arr_requests,
     arr_upscale,
     arr_wanted,
+    arr_whisper,
     auth,
     auth_oidc,
     batch,
     beeld,
+    caldav,
     client_apps,
+    comments,
     convert_tools,
     dav,
     duplicates,
+    favorites,
     files,
     folder_tree,
     geo,
@@ -87,6 +97,7 @@ from app.routers import (
     memories,
     myshares,
     nc_ocs,
+    notifications,
     ocr,
     ocr_tools,
     office,
@@ -95,6 +106,7 @@ from app.routers import (
     office_pdf,
     office_saveas,
     pages_words,
+    passkeys,
     pdf_tools,
     people,
     people_faces,
@@ -103,6 +115,8 @@ from app.routers import (
     photos_map,
     public,
     public_media,
+    qr,
+    recent,
     search,
     shares,
     sport,
@@ -299,12 +313,23 @@ class Edge:
 STREAM_PREFIX = "/api/v1/stream/"
 CORP = (b"cross-origin-resource-policy", b"same-origin")
 NO_STORE = (b"cache-control", b"no-store")
+# Chromecast (Android-app 0.2): de ontvanger op de tv haalt de HLS-stroom met fetch/XHR vanaf een
+# andere origin (die van Google). CORS-verzoeken vallen niet onder CORP, wel onder CORS: daarom
+# ACAO *. Zonder cookies of login (de sleutel staat in het pad, de sid), dus niets wat een andere
+# site zonder die sleutel kan lezen. Een <video src> van een andere site blijft door CORP geblokt.
+ACAO = (b"access-control-allow-origin", b"*")
+CAST_PREFLIGHT = {
+    "Access-Control-Allow-Methods": "GET, HEAD",
+    "Access-Control-Allow-Headers": "Range",
+    "Access-Control-Max-Age": "600",
+}
 
 
 class StreamHeaders:
     """De koppen van Keuze 35 op elk antwoord onder /api/v1/stream/, ook op een fout:
     Cross-Origin-Resource-Policy: same-origin, nooit Content-Disposition, en no-store als de
-    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen)."""
+    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen). Plus
+    Access-Control-Allow-Origin: * voor de Chromecast-ontvanger (zie ACAO)."""
 
     def __init__(self, app):
         self.app = app
@@ -323,14 +348,19 @@ class StreamHeaders:
                 {"detail": busy.detail}, status_code=busy.status_code, headers=busy.headers
             )
 
+        if scope["method"] == "OPTIONS":
+            # Preflight van de Chromecast-ontvanger (Range op een segment); geen login nodig
+            app = Response(status_code=204, headers=CAST_PREFLIGHT)
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = [
                     (k, v)
                     for k, v in message.get("headers", [])
-                    if k.lower() not in (b"content-disposition", CORP[0])
+                    if k.lower() not in (b"content-disposition", CORP[0], ACAO[0])
                 ]
                 headers.append(CORP)
+                headers.append(ACAO)
                 if not any(k.lower() == NO_STORE[0] for k, _ in headers):
                     headers.append(NO_STORE)
                 message["headers"] = headers
@@ -532,6 +562,14 @@ async def lifespan(app: FastAPI):
     await certs.start()
     app.state.certs = certs
     cleaner = asyncio.create_task(uploads.cleanup_loop(settings), name="uploads opruimen")
+    # Agenda-abonnementen (BACKLOG punt 34): elk kwartier wat langer dan een uur niet ververst is
+    from app import subscriptions
+
+    subs_task = asyncio.create_task(subscriptions.loop(settings), name="agenda-abonnementen")
+    # Herinneringen bij afspraken (BACKLOG punt 37): elke minuut
+    from app import reminders
+
+    reminders_task = asyncio.create_task(reminders.loop(settings), name="agenda-herinneringen")
     tmp_cleaner = asyncio.create_task(tmpclean.loop(settings), name="tijdelijke bestanden")
     # Eerst wat bij een crash bleef liggen terug in de rij (en weg, voor tussenbestanden) en
     # previews voor oudere inhoud, dan pas de workers
@@ -600,6 +638,8 @@ async def lifespan(app: FastAPI):
     media_runtime.unbind()
     await analyse_monitor.stop()  # na de rijen: een taak van de rij analyse leest de stand
     cleaner.cancel()
+    subs_task.cancel()
+    reminders_task.cancel()
     tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()
@@ -686,8 +726,16 @@ app.include_router(torrents.router)
 app.include_router(admin_indexers.router)
 app.include_router(client_apps.router)
 app.include_router(arr_upscale.router)
+app.include_router(arr_upscale.user_router)
 app.include_router(arr_upscale.admin_router)
 app.include_router(arr_upscale.worker_router)
+app.include_router(admin_securitylog.router)
+app.include_router(admin_links.router)
+app.include_router(admin_agenda.router)
+app.include_router(admin_background.router)
+app.include_router(arr_whisper.router)
+app.include_router(arr_whisper.admin_router)
+app.include_router(arr_whisper.worker_router)
 app.include_router(media_suboffset.router)
 app.include_router(media_profiles.router)
 app.include_router(media_profiles.admin_router)
@@ -701,6 +749,15 @@ app.include_router(stream_file.router)
 app.include_router(nc_ocs.router)
 app.include_router(nc_ocs.api)
 app.include_router(dav.router)
+app.include_router(caldav.router)
+app.include_router(agenda.router)
+app.include_router(notifications.router)
+app.include_router(recent.router)
+app.include_router(favorites.router)
+app.include_router(activity.router)
+app.include_router(comments.router)
+app.include_router(qr.router)
+app.include_router(passkeys.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)

@@ -62,6 +62,15 @@ const AREAS: Area[] = [
   "live",
   // Sport (de Strava-vervanger)
   "sport",
+  // Agenda en contacten
+  "agenda",
+  // Meldingen
+  "notify",
+  // Passkeys
+  "passkeys",
+  "recent",
+  // Opmerkingen
+  "comments",
   // Tools (IT-Tools-achtig)
   "tools",
 ];

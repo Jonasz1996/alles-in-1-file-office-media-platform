@@ -1,8 +1,18 @@
 // De bestandsbrowser (P2). De teksten van zoeken staan sinds fase 6 (Z4) in het gebied search.
 export default {
   title: "Bestanden",
+  // BACKLOG punt 13: de knop naar /recent boven Mijn bestanden
+  recent: "Recent",
+  favorites: "Favorieten",
+  activity: "Activiteit",
+  favorite: { added: "\"{name}\" staat bij je favorieten", removed: "\"{name}\" is uit je favorieten" },
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",
+  // BACKLOG punt 9: de waarschuwing bovenaan Bestanden vanaf 90 % van de limiet
+  quota: {
+    nearlyFull: "Je opslag is bijna vol: {used} van {total}. Ruim op (ook de prullenbak) of vraag de beheerder om meer ruimte.",
+    account: "Bekijk je opslag",
+  },
   sharedWithMe: "Gedeeld met mij",
   path: "Pad",
   empty: "Deze map is leeg.",
@@ -56,6 +66,7 @@ export default {
     actions: "Acties voor {name}",
     shared: "gedeeld",
     sharedTitle: "Je hebt dit gedeeld, met iemand of via een link",
+    comments: "{count} opmerking(en): openen",
     owner: "van {name}",
     loading: "Laden…",
   },
@@ -101,8 +112,13 @@ export default {
     copyTo: "Kopiëren naar…",
     tags: "Tags…",
     share: "Delen…",
+    upscale: "AI-vergroten…",
     addToAlbum: "Toevoegen aan album…",
     versions: "Versies…",
+    favorite: "Aan favorieten toevoegen",
+    comments: "Opmerkingen",
+    activity: "Activiteit",
+    unfavorite: "Uit favorieten halen",
     trash: "Naar prullenbak",
   },
   reasons: {
@@ -159,6 +175,24 @@ export default {
     count: "{n} van {total}",
     partial: "Alleen wat al geladen is",
     none: "Niets in deze map past bij het filter.",
+  },
+  upscale: {
+    title: "{name} met AI vergroten",
+    style: "Stijl",
+    natural: "Natuurlijk",
+    naturalImage: "Voor foto's: het beste resultaat voor echte beelden.",
+    naturalVideo: "Voor film: het beste resultaat, maar heel traag (een film duurt dagen).",
+    drawing: "Tekening of animatie",
+    drawingHint: "Voor tekeningen, strips en tekenfilm.",
+    fast: "Snel",
+    fastHint: "Goed voor tekenfilm en gewone video; een film duurt ongeveer een dag.",
+    size: "Hoe groot",
+    times: "{n}× zo groot",
+    when: "De videokaart werkt hieraan elk uur van {window}. Je krijgt een melding als het klaar is.",
+    window: ":{start} tot :{end}",
+    start: "Vergroten",
+    queued: "In de rij gezet. De videokaart werkt hieraan elk uur van {window}.",
+    off: "AI-vergroten staat uit op deze server. Een beheerder zet het aan op /beheer → Media.",
   },
   picker: {
     mine: "Mijn bestanden",
@@ -227,6 +261,7 @@ export default {
       xlsx: "Werkblad",
       pptx: "Presentatie",
       txt: "Tekstbestand",
+      md: "Notitie",
       created: "{name} gemaakt",
     },
     keys: {

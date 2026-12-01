@@ -27,6 +27,8 @@ import { offerUndo } from "./undo";
 
 // "Uitpakken naar…" (archive.tsx) laadt pas bij het kiezen
 const ExtractPicker = lazy(() => import("./archive").then((m) => ({ default: m.ExtractPicker })));
+// "AI-vergroten…" (upscale.tsx) laadt pas bij het kiezen
+const UpscaleDialog = lazy(() => import("./upscale").then((m) => ({ default: m.UpscaleDialog })));
 
 export interface UiHooks {
   /** De map die open staat (begin van de kiezer, doel van plakken); null: geen (Zoeken) */
@@ -53,7 +55,8 @@ type Open =
   | { kind: "share"; nodes: readonly FileNode[] }
   | { kind: "versions"; node: FileNode }
   | { kind: "album"; nodes: readonly FileNode[] }
-  | { kind: "extract"; node: FileNode };
+  | { kind: "extract"; node: FileNode }
+  | { kind: "upscale"; node: FileNode };
 
 /** Klikt een downloadlink aan (een bestand of een zip): de browser downloadt hem. */
 function follow(url: string, name: string): void {
@@ -220,6 +223,9 @@ export function useBrowserUi(h: UiHooks): BrowserUiResult {
       extractTo(node) {
         setOpen({ kind: "extract", node });
       },
+      upscale(node) {
+        setOpen({ kind: "upscale", node });
+      },
       async trash(nodes) {
         const ids = nodes.map((n) => n.id);
         try {
@@ -326,6 +332,12 @@ export function useBrowserUi(h: UiHooks): BrowserUiResult {
     dialogs = (
       <Suspense fallback={null}>
         <AddToAlbumDialog nodeIds={open.nodes.map((n) => n.id)} onClose={close} />
+      </Suspense>
+    );
+  } else if (open?.kind === "upscale") {
+    dialogs = (
+      <Suspense fallback={null}>
+        <UpscaleDialog node={open.node} onClose={close} />
       </Suspense>
     );
   }

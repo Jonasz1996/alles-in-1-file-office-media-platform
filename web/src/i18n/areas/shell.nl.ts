@@ -6,6 +6,7 @@ export default {
   navigated: "{title}",
   nav: {
     label: "Hoofdmenu",
+    today: "Vandaag",
     files: "Bestanden",
     photos: "Foto's",
     shared: "Gedeeld met mij",
@@ -32,6 +33,7 @@ export default {
   account: {
     menu: "Accountmenu van {name}",
     account: "Account",
+    agenda: "Agenda en contacten",
     theme: "Thema",
     language: "Taal",
     shortcuts: "Sneltoetsen",

@@ -8,6 +8,7 @@ const en: Translation<typeof nl> = {
   navigated: "{title}",
   nav: {
     label: "Main menu",
+    today: "Today",
     files: "Files",
     photos: "Photos",
     shared: "Shared with me",
@@ -30,6 +31,7 @@ const en: Translation<typeof nl> = {
   account: {
     menu: "Account menu for {name}",
     account: "Account",
+    agenda: "Calendar and contacts",
     theme: "Theme",
     language: "Language",
     shortcuts: "Keyboard shortcuts",

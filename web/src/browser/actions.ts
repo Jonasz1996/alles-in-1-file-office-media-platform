@@ -20,6 +20,7 @@ import { canEdit, openEditor } from "../office/actions";
 import { officeStatus } from "../office/api";
 import { canPdf, downloadPdf } from "../office/pdf";
 import type { HookState } from "../office/types";
+import { isFavorite, setFavorite, subscribeFavorites } from "../favorites/store";
 import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
@@ -66,6 +67,8 @@ export interface BrowserUi {
   addToAlbum(nodes: readonly FileNode[]): void;
   /** Een archief uitpakken in een map die je kiest */
   extractTo(node: FileNode): void;
+  /** Een foto of video met AI laten vergroten (de dialoog laadt pas bij het kiezen) */
+  upscale(node: FileNode): void;
   trash(nodes: readonly FileNode[]): void;
 }
 
@@ -141,6 +144,9 @@ function changeReason(sel: readonly FileNode[]): string {
 function single(sel: readonly FileNode[]): boolean {
   return sel.length === 1;
 }
+
+/** Wat de upscaler kan vergroten (arr_upscale.IMAGE_OUT en VIDEO_EXT) */
+const UPSCALE_FILE = /\.(jpe?g|png|webp|bmp|tiff?|mkv|mp4|m4v|mov|avi|webm|ts|m2ts|wmv|mpe?g)$/i;
 
 function isMedia(node: FileNode): boolean {
   const mime = node.mime ?? "";
@@ -326,6 +332,61 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel, ctx) => ctx.ui.versions(sel[0]),
   },
   {
+    // Favorieten (BACKLOG punt 25): een ster bij één eigen map of bestand. Pas zichtbaar als de
+    // lijst geladen is (Files.tsx laadt hem), zodat de tekst klopt. Geen sneltoets
+    id: "favorite",
+    labelKey: (sel) => (single(sel) && isFavorite(sel[0].id) ? "browser.actions.unfavorite" : "browser.actions.favorite"),
+    icon: "star",
+    group: "info",
+    when: (sel, _folder, env) =>
+      single(sel) && !env.guest && sel[0].kind !== "album" && permissionOf(sel[0]) === "owner" && isFavorite(sel[0].id) !== null
+        ? OK
+        : HIDDEN,
+    run: async (sel) => {
+      const node = sel[0];
+      const on = !isFavorite(node.id);
+      try {
+        await setFavorite(node.id, on);
+        toast(t(on ? "browser.favorite.added" : "browser.favorite.removed", { name: node.name }));
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
+    // Opmerkingen (BACKLOG punt 33): een gesprekje onder één map of bestand, voor wie het ziet.
+    // De dialoog staat in een eigen chunk. Sneltoets C (BACKLOG punt 57)
+    id: "comments",
+    labelKey: "browser.actions.comments",
+    icon: "comment",
+    group: "info",
+    shortcut: "c",
+    when: (sel) => (single(sel) && sel[0].kind !== "album" ? OK : HIDDEN),
+    run: async (sel) => {
+      try {
+        const [m] = await Promise.all([import("../comments/CommentsDialog"), loadAreas(["comments"])]);
+        m.openCommentsDialog(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
+    // Activiteit (BACKLOG punt 57): wie wat deed in de gekozen map, of anders in de map die open
+    // staat. Sneltoets A
+    id: "activity",
+    labelKey: "browser.actions.activity",
+    icon: "history",
+    group: "info",
+    shortcut: "a",
+    withoutSelection: true,
+    when: (sel, folder) => (activityFolder(sel, folder) ? OK : HIDDEN),
+    run: (sel, ctx) => {
+      const target = activityFolder(sel, ctx.folder);
+      if (target) navigate(`/activiteit?map=${encodeURIComponent(target.id)}`);
+    },
+  },
+  {
     // Omzetten (fase 10): documenten via de office-conversie, naast het origineel
     id: "convertDocs",
     labelKey: "browser.actions.convertDocs",
@@ -349,6 +410,16 @@ const BUILT_IN: BrowserAction[] = [
         toast(errorText(e), { kind: "error" });
       }
     },
+  },
+  {
+    // AI-vergroten op de RTX 3060 Ti (api/app/routers/arr_upscale.py): een foto of video in de rij
+    id: "upscale",
+    labelKey: "browser.actions.upscale",
+    icon: "image",
+    group: "convert",
+    when: (sel, _folder, env) =>
+      !env.guest && single(sel) && sel[0].kind === "file" && UPSCALE_FILE.test(sel[0].name) && canWrite(permissionOf(sel[0])) ? OK : HIDDEN,
+    run: (sel, ctx) => ctx.ui.upscale(sel[0]),
   },
   {
     // Sport: eigen GPX-, TCX- of zipbestanden als activiteiten importeren (de Strava-vervanger)
@@ -487,6 +558,11 @@ officeStatus.subscribe(() => {
   version++;
   for (const l of [...listeners]) l();
 });
+// En voor de favorieten (BACKLOG punt 25): de lijst geladen of een ster erbij of eraf
+subscribeFavorites(() => {
+  version++;
+  for (const l of [...listeners]) l();
+});
 // Hetzelfde voor media (fase 5): aan, uit, of een nieuwe bibliotheek
 mediaStatus.subscribe(() => {
   version++;
@@ -521,6 +597,13 @@ export function actionsVersion(): number {
 /** Alle acties, op groep (in de volgorde van GROUPS) en daarbinnen in volgorde van registratie. */
 export function browserActions(): readonly BrowserAction[] {
   return [...registry].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+}
+
+/** De map voor Activiteit: een gekozen map, anders de map die open staat (geen album). */
+export function activityFolder(sel: readonly FileNode[], folder: FileNode | null): FileNode | null {
+  if (sel.length === 1 && sel[0].kind === "dir") return sel[0];
+  if (sel.length > 1) return null;
+  return folder && folder.kind === "dir" ? folder : null;
 }
 
 export function findAction(id: string): BrowserAction | undefined {

@@ -59,10 +59,17 @@ const KB = 1000;
 export const LIMITS = {
   // 101 KB: live tv (IPTV) voegt een route en een gebied toe aan de eerste lading (zat op de grens;
   // Sport, PR #13, verhoogde hem om dezelfde reden naar 101 KB)
-  initialJs: 101 * KB,
-  // 47 KB: "Uitpakken naar…" en "Inpakken als…" (7z, tar) in het menu van Bestanden; de kiezer en
-  // de dialoog laden pas bij het kiezen (browser/archive.tsx), de teksten staan wel in de route
-  filesRoute: 47 * KB,
+  // 102 KB: de backlog van 30-11 (belletje, passkey-knop, knop Recent, Nieuw → Notitie) liet de
+  // eerste lading op 101,00 KB staan; alles daarvan laadt al lazy, wat overblijft zijn de routes,
+  // lader-items en een paar teksten in de schil
+  initialJs: 102 * KB,
+  // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
+  // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
+  // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
+  // zelf laadt lazy
+  // 49 KB: "Uitpakken naar…" en "Inpakken als…" (7z, rar, tar) in het menu van Bestanden; de
+  // kiezer en de dialoog laden pas bij het kiezen (browser/archive.tsx)
+  filesRoute: 49 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

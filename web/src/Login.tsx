@@ -23,15 +23,18 @@ import "./login.css";
 // "Wachtwoord vergeten of kan niet inloggen?" in een eigen chunk (met het gebied reset): niet in de
 // eerste lading
 const CantLogIn = lazyWithAreas(() => import("./CantLogIn"), ["reset"]);
+// Inloggen met een passkey (passkeys/PasskeyLogin.tsx), ook in een eigen chunk
+const PasskeyLogin = lazyWithAreas(() => import("./passkeys/PasskeyLogin"), ["passkeys"]);
 
 const MIN_PASSWORD = 10;
 
 type Step = "login" | "code";
 
 
-/** Wanneer een blokkade (totp_locked) afloopt, als de server het zei. */
+/** Wanneer een blokkade (totp_locked, of login_locked: te veel foute wachtwoorden) afloopt, als de
+ * server het zei. */
 function lockedUntil(e: unknown): number | null {
-  if (!(e instanceof ApiError) || e.code !== "totp_locked") return null;
+  if (!(e instanceof ApiError) || (e.code !== "totp_locked" && e.code !== "login_locked")) return null;
   const until = e.params?.until;
   const at = typeof until === "string" ? Date.parse(until) : Number.NaN;
   if (!Number.isNaN(at)) return at;
@@ -293,6 +296,11 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
             {setup ? t("auth.createAccount") : t("auth.submit")}
           </Button>
         </div>
+        {!setup && step === "login" && (
+          <Suspense>
+            <PasskeyLogin onLoggedIn={onLoggedIn} onError={setError} />
+          </Suspense>
+        )}
         {!setup && step === "login" && sso?.enabled && (
           <div className="login-sso">
             <span className="muted">{t("auth.sso.or")}</span>

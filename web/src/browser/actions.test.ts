@@ -12,6 +12,7 @@ import {
   type BrowserAction,
   browserActions,
   actionsVersion,
+  activityFolder,
   findAction,
   GROUPS,
   libraryHook,
@@ -114,7 +115,7 @@ describe("het register", () => {
     const groups = browserActions().map((a) => GROUPS.indexOf(a.group));
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
     // Omzetten heeft in fase 4 alleen "Downloaden als PDF" (de haak van office)
-    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate"]);
+    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate"]);
   });
 
   it("labels: per selectie en pas bij het tonen vertaald", () => {
@@ -351,5 +352,37 @@ describe("archieven: 7z en rar, uitpakken naar en inpakken als", () => {
     expect(packName([dirNode({ id: "d", name: "Reis" })])).toBe("Reis.zip");
     expect(packName([fileNode({ id: "o", name: "oud.rar" })])).toBe("oud.zip");
     expect(packName([fileNode({ id: "a" }), fileNode({ id: "b" })])).toBe("archief.zip");
+  });
+});
+
+describe("sneltoetsen voor samenwerken (punt 57)", () => {
+  it("A: een gekozen map, anders de map die open staat", () => {
+    const open = dirNode({ id: "open" });
+    const sub = dirNode({ id: "sub" });
+    const file = fileNode({ id: "f" });
+    expect(activityFolder([sub], open)?.id).toBe("sub");
+    expect(activityFolder([file], open)?.id).toBe("open");
+    expect(activityFolder([], open)?.id).toBe("open");
+    expect(activityFolder([sub, file], open)).toBeNull();
+    expect(activityFolder([], null)).toBeNull();
+  });
+
+  it("C en A hangen aan opmerkingen en activiteit, en geen toets dubbel", () => {
+    expect(findAction("comments")?.shortcut).toBe("c");
+    expect(findAction("activity")?.shortcut).toBe("a");
+    const all = browserActions().flatMap((a) => (a.shortcut ? (typeof a.shortcut === "string" ? [a.shortcut] : [...a.shortcut]) : []));
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("AI-vergroten", () => {
+  it("toont AI-vergroten bij één foto of video die je mag bewerken", () => {
+    for (const name of ["a.jpg", "a.PNG", "a.webp", "film.mkv", "clip.mp4"]) {
+      expect(availability(action("upscale"), [fileNode({ id: name, name })], env).visible).toBe(true);
+    }
+    expect(availability(action("upscale"), [fileNode({ id: "h", name: "a.heic" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" }), fileNode({ id: "b", name: "b.jpg" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "r", name: "a.jpg", owner: anna, permission: "read" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "g", name: "a.jpg" })], { ...env, guest: true }).visible).toBe(false);
   });
 });
