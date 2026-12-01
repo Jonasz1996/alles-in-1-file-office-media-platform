@@ -57,6 +57,7 @@ import {
 } from "../tracks";
 import { positionState, publishState } from "../mediasession";
 import { browserOrientationEnv, followFullscreen } from "../orientation";
+import { HOLD_RATE, LongPress } from "../press";
 import { applySpeed, SPEEDS, speedLabel, stepSpeed, validSpeed } from "../speed";
 import { type TapAction, Taps, type Zone } from "../taps";
 import { parseTrickVtt, type TrickCue } from "../trick";
@@ -1038,12 +1039,38 @@ export default function Player(props: PlayerProps): JSX.Element {
   // Waren de knoppen weg bij het neerzetten van de vinger? Dan toont één tik alleen de knoppen
   // (backlog 13); de knoppen komen via wake() op de doos, die na deze handler loopt.
   const tapShowedControls = useRef(false);
+  // Lang drukken = 2× zolang de vinger blijft (backlog 15); de gekozen snelheid blijft staan
+  const [holding, setHolding] = useState(false);
+  const speedNow = useRef(speed);
+  speedNow.current = speed;
+  const press = useRef<LongPress | null>(null);
+  press.current ??= new LongPress(
+    () => {
+      const v = video.current;
+      if (!v || v.paused) return;
+      v.playbackRate = HOLD_RATE;
+      setHolding(true);
+    },
+    () => {
+      const v = video.current;
+      if (v) v.playbackRate = speedNow.current;
+      setHolding(false);
+    },
+  );
+  useEffect(() => () => press.current?.cancel(), []);
   const onPictureDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse") tapShowedControls.current = idle && !paused;
+    if (e.pointerType === "mouse") return;
+    tapShowedControls.current = idle && !paused;
+    press.current?.down(e.clientX, e.clientY);
   };
+  const onPictureMove = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") press.current?.move(e.clientX, e.clientY);
+  };
+  const onPictureCancel = () => press.current?.cancel();
   const onPictureUp = (e: ReactPointerEvent<HTMLElement>) => {
     lastPointer.current = e.pointerType;
     if (e.pointerType === "mouse") return;
+    if (press.current?.up()) return; // een lange druk is geen tik
     const r = e.currentTarget.getBoundingClientRect();
     taps.current?.tap(e.clientX - r.left, r.width, e.timeStamp);
   };
@@ -1303,6 +1330,11 @@ export default function Player(props: PlayerProps): JSX.Element {
         onClick={onPictureClick}
         onDoubleClick={onPictureDouble}
         onPointerDown={onPictureDown}
+        onPointerMove={onPictureMove}
+        onPointerCancel={onPictureCancel}
+        onContextMenu={(e) => {
+          if (lastPointer.current !== "mouse" || holding) e.preventDefault();
+        }}
         onPointerUp={onPictureUp}
       >
         {sid &&
@@ -1327,9 +1359,19 @@ export default function Player(props: PlayerProps): JSX.Element {
         onClick={onPictureClick}
         onDoubleClick={onPictureDouble}
         onPointerDown={onPictureDown}
+        onPointerMove={onPictureMove}
+        onPointerCancel={onPictureCancel}
+        onContextMenu={(e) => {
+          if (lastPointer.current !== "mouse" || holding) e.preventDefault();
+        }}
         onPointerUp={onPictureUp}
       />
       <div ref={cueBox} className="player-cues" hidden={!sharpOn || !sub} aria-hidden />
+      {holding && (
+        <div className="player-holdhint" aria-hidden>
+          {speedLabel(HOLD_RATE, loc)}
+        </div>
+      )}
       {tapHint && (
         <div key={tapHint.n} className="player-taphint" data-zone={tapHint.zone} aria-hidden>
           {(tapHint.zone === "left" ? "−" : "+") + t("player.info.seconds", { n: tapHint.total })}
