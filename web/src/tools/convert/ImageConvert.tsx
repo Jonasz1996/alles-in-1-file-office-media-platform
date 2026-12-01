@@ -42,6 +42,12 @@ interface Opts {
   brightness: number;
   contrast: number;
   sharpness: number;
+  /** Verzadiging in % (100 = gelijk, 0 = grijs) */
+  saturation: number;
+  /** Ruis verminderen, 0 tot 3 */
+  denoise: number;
+  /** Hoeken donkerder, 0 tot 100 */
+  vignette: number;
   fit: "" | "crop" | "pad" | "stretch";
   w: number;
   h: number;
@@ -70,7 +76,7 @@ interface Opts {
   logoOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, straighten: 0, warmth: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, straighten: 0, warmth: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, saturation: 100, denoise: 0, vignette: 0, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
 
 /** Eigen voorinstellingen: wat afwijkt van START, zonder het bijsnijvak (dat hoort bij één foto). */
 export function presetOpts(o: Opts): Partial<Opts> {
@@ -142,6 +148,8 @@ function payload(o: Opts, logo = false): string {
   if (o.invert) out.invert = true;
   if (o.blur) out.blur = o.blur;
   if (o.pixelate) out.pixelate = o.pixelate;
+  if (o.denoise) out.denoise = o.denoise;
+  if (o.vignette) out.vignette = o.vignette;
   if (o.markText.trim()) out.mark = { text: o.markText.trim(), position: o.markPos, size: o.markSize, opacity: o.markOpacity };
   if (o.borderSize > 0) out.border = { size: o.borderSize, color: o.borderColor };
   if (o.transpOn) out.transparent = { color: o.transpColor, tolerance: o.transpTol };
@@ -149,7 +157,7 @@ function payload(o: Opts, logo = false): string {
   if (logo) out.logo = { position: o.logoPos, size: o.logoSize, opacity: o.logoOpacity };
   const shift = shiftMinutes(o);
   if (shift && o.strip !== "all") out.shift_date = shift;
-  for (const key of ["brightness", "contrast", "sharpness"] as const) if (o[key] !== 100) out[key] = o[key];
+  for (const key of ["brightness", "contrast", "sharpness", "saturation"] as const) if (o[key] !== 100) out[key] = o[key];
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
   else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
   if (["jpg", "webp", "avif"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
@@ -446,6 +454,9 @@ export function ImageConvert(): JSX.Element {
           <NumberInput label={t("tools.convert.brightness")} value={o.brightness} min={0} max={300} onChange={(v) => set({ brightness: v })} />
           <NumberInput label={t("tools.convert.contrast")} value={o.contrast} min={0} max={300} onChange={(v) => set({ contrast: v })} />
           <NumberInput label={t("tools.convert.sharpness")} value={o.sharpness} min={0} max={300} onChange={(v) => set({ sharpness: v })} />
+          <NumberInput label={t("tools.convert.saturation")} value={o.saturation} min={0} max={300} onChange={(v) => set({ saturation: v })} />
+          <NumberInput label={t("tools.convert.denoise")} value={o.denoise} min={0} max={3} onChange={(v) => set({ denoise: v })} />
+          <NumberInput label={t("tools.convert.vignette")} value={o.vignette} min={0} max={100} onChange={(v) => set({ vignette: v })} />
           <NumberInput label={t("tools.convert.blur")} value={o.blur} min={0} max={10} onChange={(v) => set({ blur: v })} />
           <NumberInput label={t("tools.convert.warmth")} value={o.warmth} min={-100} max={100} onChange={(v) => set({ warmth: v })} />
           <NumberInput label={t("tools.convert.pixelate")} value={o.pixelate} min={0} max={20} onChange={(v) => set({ pixelate: v })} />
