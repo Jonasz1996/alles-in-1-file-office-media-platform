@@ -36,7 +36,13 @@ export interface SourceDef {
   per_user: boolean;
   measures: FieldDef[];
   dims: FieldDef[];
+  /** Alleen bij een eigen bestand (bron "file:<id>"): of er datums zijn, en of het ingekort is. */
+  time?: boolean;
+  truncated?: boolean;
 }
+
+/** Een eigen CSV- of Excel-bestand als bron (api/app/insights/datasets.py). */
+export const FILE_PREFIX = "file:";
 
 export interface Query {
   source: string;
@@ -137,6 +143,10 @@ export const insightsApi = {
   alerts: () => api.request<Alerts>("GET", `${API}/alerts`),
   saveAlerts: (rules: Rule[]) => api.request<Alerts>("PUT", `${API}/alerts`, { rules }),
   sources: () => api.request<SourceDef[]>("GET", `${API}/sources`),
+  fileSource: (nodeId: string) =>
+    api.request<SourceDef>("GET", `${API}/file-sources/${encodeURIComponent(nodeId)}`),
+  fromFile: (nodeId: string) =>
+    api.request<Dashboard>("POST", `${API}/dashboards/from-file`, { node_id: nodeId }),
   queries: (queries: Query[]) =>
     api.request<{ results: (Result | QueryError)[] }>("POST", `${API}/queries`, { queries }),
   dashboards: () => api.request<DashboardSummary[]>("GET", `${API}/dashboards`),

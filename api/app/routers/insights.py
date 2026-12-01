@@ -3,6 +3,8 @@
 GET    /api/v1/insights/sources            → [SourceOut] (wat deze gebruiker mag zien)
 POST   /api/v1/insights/query              Query → Result | 403 insights_admin_only | 422 …
 POST   /api/v1/insights/queries            {"queries": [Query]} → {"results": [Result | Fout]}
+GET    /api/v1/insights/file-sources/{node_id}  → SourceOut van een eigen CSV/xlsx (datasets.py)
+POST   /api/v1/insights/dashboards/from-file    {"node_id"} → 201 DashboardOut met eerste tegels
 GET    /api/v1/insights/dashboards         → [DashboardSummary] (standaard, eigen, gedeeld)
 GET    /api/v1/insights/dashboards/{id}    → DashboardOut | 404 insights_dashboard_not_found
 POST   /api/v1/insights/dashboards         DashboardIn (+ copy_of) → 201 DashboardOut
@@ -28,7 +30,7 @@ from sqlalchemy import func, or_, select
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
-from app.insights import alerts, sources
+from app.insights import alerts, datasets, sources
 from app.insights import dashboards as dash
 from app.insights import query as iq
 from app.models import InsightDashboard, User
@@ -57,6 +59,9 @@ class SourceOut(BaseModel):
     per_user: bool
     measures: list[Field_]
     dims: list[Field_]
+    # Alleen bij een eigen bestand: of er datums zijn (per tijd) en of het ingekort is
+    time: bool = True
+    truncated: bool = False
 
 
 @router.get("/sources", response_model=list[SourceOut])
@@ -79,12 +84,32 @@ async def list_sources(user: CurrentUser) -> list[SourceOut]:
     ]
 
 
+@router.get("/file-sources/{node_id}", response_model=SourceOut)
+async def file_source(
+    node_id: str, user: CurrentUser, session: Session, settings: Conf
+) -> SourceOut:
+    key = datasets.PREFIX + node_id
+    table = await datasets.load(session, settings, user, key)
+    return SourceOut(
+        key=key,
+        label=table.name,
+        label_en=table.name,
+        admin=False,
+        all_time=True,
+        per_user=False,
+        measures=[Field_(**m) for m in datasets.measures(table)],
+        dims=[Field_(**d) for d in datasets.dims(table)],
+        time=table.time_col is not None,
+        truncated=table.truncated,
+    )
+
+
 # --- Vragen --------------------------------------------------------------------------------
 
 
 @router.post("/query", response_model=iq.Result)
 async def run_query(q: iq.Query, user: CurrentUser, session: Session, settings: Conf) -> iq.Result:
-    return await iq.cached(session, q, user, settings.timezone)
+    return await iq.cached(session, q, user, settings.timezone, settings)
 
 
 class QueriesIn(BaseModel):
@@ -109,7 +134,7 @@ async def run_queries(
     out: list[iq.Result | QueryError] = []
     for q in body.queries:
         try:
-            out.append(await iq.cached(session, q, user, settings.timezone))
+            out.append(await iq.cached(session, q, user, settings.timezone, settings))
         except HTTPException as e:
             detail = e.detail if isinstance(e.detail, dict) else {}
             out.append(
@@ -183,9 +208,14 @@ def _not_found() -> HTTPException:
     return fail(404, "insights_dashboard_not_found", "Dashboard niet gevonden")
 
 
-def _check_tiles(tiles: list[dash.Tile], user: User) -> None:
+async def _check_tiles(session: Any, tiles: list[dash.Tile], user: User) -> None:
+    """Elke tegel vraagt iets dat bestaat en dat deze gebruiker mag zien. Bij een eigen bestand:
+    alleen of hij het bestand mag zien (maat en indeling toetst de vraag zelf)."""
     for tile in tiles:
-        iq.check(tile.query, user)
+        if tile.query.source.startswith(datasets.PREFIX):
+            await datasets.node_of(session, user, tile.query.source)
+        else:
+            iq.check(tile.query, user)
 
 
 async def _visible(session: Any, user: User, dashboard_id: str) -> InsightDashboard:
@@ -257,7 +287,7 @@ async def create_dashboard(body: DashboardNew, user: CurrentUser, session: Sessi
         tiles = tiles or source.tiles
         if body.filters == dash.Filters():
             filters = source.filters
-    _check_tiles(tiles, user)
+    await _check_tiles(session, tiles, user)
     now = datetime.now(UTC)
     row = InsightDashboard(
         owner_id=user.id,
@@ -273,12 +303,30 @@ async def create_dashboard(body: DashboardNew, user: CurrentUser, session: Sessi
     return _out(row, user)
 
 
+class FromFile(BaseModel):
+    node_id: uuid.UUID
+
+
+@router.post("/dashboards/from-file", response_model=DashboardOut, status_code=201)
+async def dashboard_from_file(
+    body: FromFile, user: CurrentUser, session: Session, settings: Conf
+) -> DashboardOut:
+    """Een nieuw eigen dashboard voor een CSV- of Excel-bestand, met een eerste set tegels."""
+    key = datasets.PREFIX + str(body.node_id)
+    table = await datasets.load(session, settings, user, key)
+    name = table.name.rsplit(".", 1)[0][:100] or table.name[:100]
+    tiles = [dash.Tile.model_validate(t) for t in datasets.default_tiles(table, key)]
+    return await create_dashboard(
+        DashboardNew(name=name, tiles=tiles, filters=dash.Filters(hours=None)), user, session
+    )
+
+
 @router.put("/dashboards/{dashboard_id}", response_model=DashboardOut)
 async def update_dashboard(
     dashboard_id: str, body: DashboardIn, user: CurrentUser, session: Session
 ) -> DashboardOut:
     row = await _mine(session, user, dashboard_id)
-    _check_tiles(body.tiles, user)
+    await _check_tiles(session, body.tiles, user)
     row.name = body.name
     row.shared = _shared(body, user)
     row.tiles = [t.model_dump(mode="json") for t in body.tiles]

@@ -8,6 +8,9 @@
 - Een gewone gebruiker ziet alleen zijn eigen rijen; een bron voor de beheerder geeft hem 403.
 - `compare`: ook het totaal van de periode ervoor (voor het verschil op een KPI-tegel).
 
+Een bron `file:<node-id>` is een eigen CSV- of Excel-bestand (datasets.py): dezelfde vraag, maar
+gerekend in Python over het gelezen bestand.
+
 Elk antwoord blijft CACHE_S seconden in het geheugen van het proces (per gebruiker en vraag):
 een dashboard dat open staat, vraagt niet elke keer opnieuw aan de database.
 """
@@ -27,8 +30,9 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import dbdialect
+from app.config import Settings
 from app.errors import fail
-from app.insights import sources
+from app.insights import datasets, sources
 from app.insights.sources import Bucket, Ctx, Source
 from app.models import User
 
@@ -42,7 +46,7 @@ RAW_HOURS = 48
 
 
 class Query(BaseModel):
-    source: str = Field(max_length=32)
+    source: str = Field(max_length=64)
     measure: str = Field(max_length=32)
     group: str | None = Field(default=None, max_length=32)
     bucket: Literal["auto", "minute", "hour", "day", "week", "month"] = "auto"
@@ -149,7 +153,14 @@ async def _total(
     return _value(await session.scalar(stmt))
 
 
-async def run(session: AsyncSession, q: Query, user: User, tz: str) -> Result:
+async def run(
+    session: AsyncSession, q: Query, user: User, tz: str, settings: Settings | None = None
+) -> Result:
+    if q.source.startswith(datasets.PREFIX):
+        if settings is None:
+            raise fail(422, "insights_source_unknown", "Onbekende bron", source=q.source)
+        table = await datasets.load(session, settings, user, q.source)
+        return Result(**datasets.run(table, q, datasets.now_local(tz), auto_bucket))
     source = check(q, user)
     measure = source.measure(q.measure)
     assert measure is not None
@@ -234,14 +245,16 @@ def _key(q: Query, user: User) -> str:
     return f"{user.id}|{user.role}|{json.dumps(q.model_dump(mode='json'), sort_keys=True)}"
 
 
-async def cached(session: AsyncSession, q: Query, user: User, tz: str) -> Result:
+async def cached(
+    session: AsyncSession, q: Query, user: User, tz: str, settings: Settings | None = None
+) -> Result:
     key = _key(q, user)
     now = time.monotonic()
     hit = _cache.get(key)
     if hit is not None and now - hit[0] < CACHE_S:
         return hit[1]
     try:
-        result = await asyncio.wait_for(run(session, q, user, tz), TIMEOUT_S)
+        result = await asyncio.wait_for(run(session, q, user, tz, settings), TIMEOUT_S)
     except TimeoutError:
         raise fail(504, "insights_timeout", "Deze vraag duurde te lang") from None
     if len(_cache) >= CACHE_MAX:

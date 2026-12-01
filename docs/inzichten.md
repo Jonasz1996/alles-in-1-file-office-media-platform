@@ -37,6 +37,24 @@ knop **Drempels** en een balk "Overschreden" boven het dashboard.
 Elke tegel heeft een knop **Als CSV downloaden** (in de browser gemaakt, puntkomma's, in het
 Nederlands met decimale komma, zodat Excel hem meteen goed opent).
 
+## Eigen bestanden (CSV en Excel)
+
+`api/app/insights/datasets.py`: een CSV (ook `;` en decimale komma, utf-8 of Windows-1252), TSV of
+xlsx (eerste werkblad) uit Bestanden is een bron `file:<node-id>`. De eerste rij zijn de
+kolomnamen; per kolom bepalen we de soort: getallen geven de maten "Som van …" en "Gemiddelde van
+…" (plus altijd "Aantal rijen"), de eerste datumkolom is de tijd (per dag, week, maand; periode
+vanaf nu), tekstkolommen zijn indelingen en filters. Grenzen: 25 MB, 100.000 rijen, 50 kolommen.
+Gerekend in Python, niet in de database; het gelezen bestand blijft in een kleine cache per inhoud
+(16 bestanden), dus een gewijzigd bestand wordt vanzelf opnieuw gelezen.
+
+- `GET /api/v1/insights/file-sources/{node_id}`: de bron (maten, indelingen, of er datums zijn).
+- `POST /api/v1/insights/dashboards/from-file {"node_id"}`: een nieuw eigen dashboard met tegels
+  (aantal, som, gemiddelde, per maand, per eerste tekstkolom, top-tabel).
+- Bestanden: rechtsklik op een .csv, .tsv of .xlsx → **Analyseren in Inzichten** (alleen als de
+  plugin aan staat).
+- Wie het bestand niet mag zien (geen eigenaar, geen deling), krijgt 404, ook in een gedeeld
+  dashboard.
+
 ## Rechten
 
 - Een gewone gebruiker ziet alleen zijn eigen rijen (bestanden, kijken, torrents, activiteit,
@@ -51,6 +69,7 @@ Nederlands met decimale komma, zodat Excel hem meteen goed opent).
   wachtrij); de grote tellingen één keer per uur. Niets in het pad van een verzoek.
 - Vragen alleen als iemand een dashboard open heeft, met cache.
 
-## Volgende PR's
+## Later
 
-2. Eigen CSV/Excel uit Bestanden als bron (Jonas 1-12: ja, na de rest).
+- Meer werkbladen dan het eerste, en kolommen samenvoegen over twee bestanden (zoals een relatie in
+  Power BI): nog niet gebouwd.

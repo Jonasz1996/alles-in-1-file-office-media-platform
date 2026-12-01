@@ -8,7 +8,7 @@ import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { api, type User } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, fmt, locale, t } from "../i18n";
-import { navigate, type RouteProps } from "../router";
+import { navigate, type RouteProps, useQueryParam } from "../router";
 import { Button, IconButton } from "../ui/Button";
 import { confirm, prompt } from "../ui/dialogs";
 import { EmptyState } from "../ui/EmptyState";
@@ -25,6 +25,7 @@ import {
   type Query,
   type QueryError,
   type Result,
+  FILE_PREFIX,
   type SourceDef,
   PERIODS,
   type Tile,
@@ -71,7 +72,10 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
   const me = useCurrentUser();
   const admin = me?.role === "admin";
   const [list, setList] = useState<DashboardSummary[] | null>(null);
-  const [sources, setSources] = useState<SourceDef[]>([]);
+  const [builtIn, setBuiltIn] = useState<SourceDef[]>([]);
+  // Eigen bestanden die tegels als bron gebruiken: per bron, bij het eerste gebruik geladen
+  const [files, setFiles] = useState<ReadonlyMap<string, SourceDef | null>>(new Map());
+  const [fromFile, setFromFile] = useQueryParam("bron");
   const [board, setBoard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<string>("");
@@ -94,7 +98,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
 
   useEffect(() => {
     Promise.all([loadList(), insightsApi.sources()])
-      .then(([, s]) => setSources(s))
+      .then(([, s]) => setBuiltIn(s))
       .catch((e) => setError(errorText(e)));
     if (admin) api.users().then(setUsers, () => {});
   }, [admin, loadList]);
@@ -117,8 +121,42 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
     };
   }, [id]);
 
-  const byKey = useMemo(() => new Map(sources.map((s) => [s.key, s])), [sources]);
+  // Vanuit Bestanden ("Analyseren in Inzichten"): een nieuw dashboard voor dat bestand
+  useEffect(() => {
+    if (!fromFile) return;
+    insightsApi.fromFile(fromFile).then(
+      async (made) => {
+        await loadList();
+        navigate(`/inzichten/${made.id}`, { replace: true });
+      },
+      (e) => {
+        toast(errorText(e), { kind: "error" });
+        setFromFile(null, { replace: true });
+      },
+    );
+  }, [fromFile, loadList, setFromFile]);
+
   const tiles = useMemo(() => ordered(editing ? draft : (board?.tiles ?? [])), [editing, draft, board]);
+
+  useEffect(() => {
+    const missing = [...new Set(tiles.map((tile) => tile.query.source))].filter(
+      (key) => key.startsWith(FILE_PREFIX) && !files.has(key),
+    );
+    if (!missing.length) return;
+    setFiles((m) => new Map([...m, ...missing.map((key) => [key, null] as const)]));
+    for (const key of missing) {
+      insightsApi.fileSource(key.slice(FILE_PREFIX.length)).then(
+        (def) => setFiles((m) => new Map(m).set(key, def)),
+        () => {}, // De tegel zelf zegt wat er mis is (geen toegang, geen tabel)
+      );
+    }
+  }, [tiles, files]);
+
+  const sources = useMemo(
+    () => [...builtIn, ...[...files.values()].filter((s): s is SourceDef => s !== null)],
+    [builtIn, files],
+  );
+  const byKey = useMemo(() => new Map(sources.map((s) => [s.key, s])), [sources]);
   const hours = period === "" ? board?.filters.hours : period === "all" ? null : Number(period);
   const queries = useMemo(
     () => tiles.map((tile) => effective(tile, byKey.get(tile.query.source), { hours, userId, cross })),

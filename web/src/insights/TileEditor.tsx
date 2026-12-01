@@ -128,7 +128,7 @@ export function TileEditor({
           {(c) => (
             <select {...c} value={group} onChange={(e) => setGroup(e.target.value)}>
               <option value="">{t("insights.editor.none")}</option>
-              <option value="time">{t("insights.editor.time")}</option>
+              {source?.time !== false && <option value="time">{t("insights.editor.time")}</option>}
               {source?.dims.map((d) => (
                 <option key={d.key} value={d.key}>
                   {label(d)}
