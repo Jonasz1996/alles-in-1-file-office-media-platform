@@ -49,7 +49,7 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 29 | Tekstverschil ook per woord | UX | | |
 | 30 | In Bestanden: "Tekst herkennen" bij een afbeelding (opent /tools/ocr-image) | UX | #?? | klaar, wacht op CI |
 | 31 | `docs/tools-containers.md` bijwerken met ronde 2 en 3 | docs | | |
-| 32 | Sneltoets `/` om op /tools te zoeken | UX | | |
+| 32 | Sneltoets `/` om op /tools te zoeken | UX | #?? | klaar, wacht op CI |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

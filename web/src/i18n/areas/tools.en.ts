@@ -5,6 +5,7 @@ const en: Translation<typeof nl> = {
   title: "Tools",
   intro: "Handy utilities, right inside the platform. What you enter here stays in your browser (except for the QR code, PDF, converting and translating: the server does those).",
   search: "Search for a tool",
+  searchKey: "Search for a tool",
   noMatch: "No tool found for “{q}”",
   back: "All tools",
   markdown: {

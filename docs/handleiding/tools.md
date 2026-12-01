@@ -5,7 +5,7 @@ geen andere website of app voor nodig.
 
 ## Een tool vinden
 
-- **Zoeken:** typ bovenaan een paar letters, bijvoorbeeld `pdf`, `qr` of `sha`. Alleen de tools die
+- **Zoeken:** druk op `/` of klik bovenaan en typ een paar letters, bijvoorbeeld `pdf`, `qr` of `sha`. Alleen de tools die
   passen, blijven staan.
 - **Favorieten:** klik op de ster bij een tool (of naast de titel als hij open is). Je favorieten
   staan daarna bovenaan. Klik nog eens om hem weg te halen.
