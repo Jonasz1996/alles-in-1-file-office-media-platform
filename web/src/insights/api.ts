@@ -108,7 +108,34 @@ export interface DashboardIn {
   copy_of?: string;
 }
 
+export interface Rule {
+  id: string;
+  name: string;
+  metric: string;
+  how: "avg" | "max" | "min";
+  op: ">" | "<";
+  threshold: number;
+  minutes: number;
+  enabled: boolean;
+}
+
+export interface Firing {
+  rule: string;
+  name: string;
+  metric: string;
+  node: string;
+  value: number;
+  since: string;
+}
+
+export interface Alerts {
+  rules: Rule[];
+  firing: Firing[];
+}
+
 export const insightsApi = {
+  alerts: () => api.request<Alerts>("GET", `${API}/alerts`),
+  saveAlerts: (rules: Rule[]) => api.request<Alerts>("PUT", `${API}/alerts`, { rules }),
   sources: () => api.request<SourceDef[]>("GET", `${API}/sources`),
   queries: (queries: Query[]) =>
     api.request<{ results: (Result | QueryError)[] }>("POST", `${API}/queries`, { queries }),
@@ -122,4 +149,23 @@ export const insightsApi = {
 
 export function isError(r: Result | QueryError | undefined): r is QueryError {
   return !!r && "code" in r;
+}
+
+/** Een tegel als CSV (puntkomma, zoals Excel in België en Nederland het verwacht). */
+export function toCsv(
+  result: Result,
+  labels: { key: string; series: string; value: string },
+  comma = true,
+): string {
+  const num = (v: number) => (comma ? String(v).replace(".", ",") : String(v));
+  const cell = (v: string) => (/[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const split = result.rows.some((r) => r.series != null);
+  const head = split ? [labels.key, labels.series, labels.value] : [labels.key, labels.value];
+  const lines = [head.map(cell).join(";")];
+  if (!result.rows.length && result.total != null) lines.push([labels.value, num(result.total)].map(cell).join(";"));
+  for (const r of result.rows) {
+    const row = split ? [r.key, r.series ?? "", num(r.value)] : [r.key, num(r.value)];
+    lines.push(row.map(cell).join(";"));
+  }
+  return `\ufeff${lines.join("\r\n")}\r\n`;
 }

@@ -8,6 +8,8 @@ GET    /api/v1/insights/dashboards/{id}    → DashboardOut | 404 insights_dashb
 POST   /api/v1/insights/dashboards         DashboardIn (+ copy_of) → 201 DashboardOut
 PUT    /api/v1/insights/dashboards/{id}    DashboardIn → DashboardOut (alleen de eigenaar)
 DELETE /api/v1/insights/dashboards/{id}    → 204 (alleen de eigenaar)
+GET    /api/v1/insights/alerts             → AlertsOut (beheerder): drempels en wat overschreden is
+PUT    /api/v1/insights/alerts             {"rules": [Rule]} → AlertsOut (beheerder)
 
 Alleen gekoppeld als de plugin aan staat (app/plugins/runtime.py). Een gewone gebruiker ziet
 alleen zijn eigen gegevens; Systeem, Taken, Downloads en Beveiliging zijn voor de beheerder.
@@ -26,11 +28,11 @@ from sqlalchemy import func, or_, select
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
+from app.insights import alerts, sources
 from app.insights import dashboards as dash
 from app.insights import query as iq
-from app.insights import sources
 from app.models import InsightDashboard, User
-from app.security import CurrentUser
+from app.security import AdminUser, CurrentUser
 
 router = APIRouter(prefix="/api/v1/insights", tags=["inzichten"])
 Conf = Annotated[Settings, Depends(get_settings)]
@@ -292,3 +294,30 @@ async def delete_dashboard(dashboard_id: str, user: CurrentUser, session: Sessio
     await session.delete(row)
     await session.commit()
     return Response(status_code=204)
+
+
+# --- Monitoring (drempels) -----------------------------------------------------------------
+
+
+class AlertsIn(BaseModel):
+    rules: list[alerts.Rule] = Field(max_length=alerts.MAX_RULES)
+
+
+class AlertsOut(BaseModel):
+    rules: list[alerts.Rule]
+    firing: list[alerts.Firing]
+
+
+@router.get("/alerts", response_model=AlertsOut)
+async def get_alerts(admin: AdminUser, session: Session) -> AlertsOut:
+    return AlertsOut(rules=await alerts.rules(session), firing=await alerts.firing(session))
+
+
+@router.put("/alerts", response_model=AlertsOut)
+async def put_alerts(body: AlertsIn, admin: AdminUser, session: Session) -> AlertsOut:
+    ids = [r.id for r in body.rules]
+    if len(set(ids)) != len(ids):
+        raise fail(422, "insights_rule_duplicate", "Twee regels met dezelfde id")
+    await alerts.save_rules(session, body.rules)
+    await session.commit()
+    return await get_alerts(admin, session)

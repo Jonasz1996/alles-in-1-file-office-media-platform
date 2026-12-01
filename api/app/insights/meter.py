@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import dbdialect, singleton
 from app.config import Settings
 from app.db import get_engine
+from app.insights import alerts
 from app.models import Blob, InsightSample, Job, Node, User
 
 log = logging.getLogger("platform.insights")
@@ -252,6 +253,7 @@ class Meter:
             async with self.maker() as session:
                 values = await platform_metrics(session, self.settings, hourly)
                 await store(session, at, PLATFORM, values)
+                await alerts.evaluate(session, now)
                 if hourly:
                     await summarize(session, hour - timedelta(hours=1))
                     await prune(session, now)
