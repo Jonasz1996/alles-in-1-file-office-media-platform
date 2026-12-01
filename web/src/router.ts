@@ -422,6 +422,7 @@ export type NavSection =
   | "trash"
   | "dupes"
   | "admin"
+  | "apps"
   | "account";
 
 const sectionListeners = new Set<() => void>();

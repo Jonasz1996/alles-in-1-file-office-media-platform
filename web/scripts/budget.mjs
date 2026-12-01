@@ -106,6 +106,10 @@ export const MEDIA_PAGES = {
   "src/media/ShowPage.tsx": ["media"],
   "src/player/WatchPage.tsx": ["player", "media"],
 };
+/** Plugins (docs/plugins.md, richtlijn 1 en 7): hun code zit nooit in de eerste lading en nooit in de
+ * route Bestanden, zodat een plugin die uit staat de web-app niets kost. Alleen de kleine ingang
+ * src/plugins/index.ts (pluginOn) mag erin. Elke plugin met eigen web-code zet hier zijn map bij. */
+export const PLUGIN_MODULE = /^src\/(admin\/PluginsTab\.tsx|tools\/(video|vector|photo)\/)/;
 /** Modules van fase 5 die nooit in de eerste lading horen (alleen media/index.ts wel). */
 const MEDIA_MODULE = /^src\/(media|player|music)\//;
 const MEDIA_ENTRY = "src/media/index.ts";
@@ -267,6 +271,13 @@ function main() {
     check("route Bestanden", size, LIMITS.filesRoute, [...filesGroup].sort().join(", "));
   } else {
     problems.push("geen chunk voor src/Files.tsx gevonden");
+  }
+
+  // Plugins: niets in de eerste lading of in de route Bestanden
+  for (const f of new Set([...initial, ...filesGroup])) {
+    for (const m of chunks[f].modules) {
+      if (PLUGIN_MODULE.test(m)) problems.push(`plugin-module ${m} zit in de eerste lading of in Bestanden (${f})`);
+    }
   }
 
   // 3. Fase 5: elke mediapagina, de speler en muziek (Keuze 33)

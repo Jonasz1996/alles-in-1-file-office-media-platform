@@ -21,6 +21,7 @@ const en: Translation<typeof nl> = {
     sport: "Sport",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
+    apps: "Apps",
   },
   search: {
     region: "Search everything",

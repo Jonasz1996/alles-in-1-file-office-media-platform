@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app import db
+from app import db, plugins
 from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.main import app
@@ -248,6 +248,15 @@ async def settings(tmp_path, database_url_head):
     # snelheidstests) trager naarmate de run langer is
     await db.get_engine(s).dispose()
     db._engine.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _plugins_cache_leeg():
+    """De stand van de plugins (app/plugins) is per proces gecachet; elke test heeft een eigen
+    database, dus elke test begint leeg."""
+    plugins.reset_cache()
+    yield
+    plugins.reset_cache()
 
 
 @pytest.fixture

@@ -30,6 +30,9 @@ def _opts(rnd: random.Random) -> dict:
         "brightness": rnd.randint(0, 300),
         "contrast": rnd.randint(0, 300),
         "sharpness": rnd.randint(0, 300),
+        "saturation": rnd.randint(0, 300),
+        "denoise": rnd.randint(0, 3),
+        "vignette": rnd.randint(0, 100),
         "round": rnd.random() < 0.2,
         "transparent": {
             "color": rnd.choice(["#ffffff", "#ff0000"]),
@@ -104,6 +107,7 @@ def test_collage_en_animatie_fuzz(tmp_path):
                 "format": rnd.choice(["gif", "webp"]),
                 "direction": rnd.choice(["forward", "reverse", "bounce"]),
                 "colors": rnd.choice([2, 16, 256]),
+                "fade": rnd.choice([0, 0, 1, 3]),
                 "background": "#123456",
             }
         try:

@@ -37,6 +37,10 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "image-info", cat: "convert", icon: "info", keywords: "foto informatie exif gps locatie camera metadata afbeelding", load: () => import("./convert/ImageInfo").then((m) => m.ImageInfo) },
   { id: "favicon", cat: "convert", icon: "image", keywords: "favicon icoon ico apple-touch-icon manifest website pwa", load: () => import("./convert/Favicon").then((m) => m.Favicon) },
   { id: "animation", cat: "convert", icon: "image", keywords: "animatie gif webp bewegend geanimeerd diavoorstelling frames afbeeldingen na elkaar", load: () => import("./convert/Animation").then((m) => m.Animation) },
+  // Video monteren in de browser (FilmCraft in het image, tools/video/bridge.ts)
+  { id: "video-edit", cat: "convert", icon: "video", keywords: "video monteren knippen bewerken editor film tijdlijn montage clip ondertitels exporteren mp4 fcproj", own: true, load: () => import("./video/VideoEditor").then((m) => m.VideoEditor) },
+  // Tekenen in de browser (VectorCraft in het image, tools/vector/kept.ts)
+  { id: "vector-edit", cat: "convert", icon: "image", keywords: "tekenen vector illustratie logo svg pdf eps ai pen bezier vormen editor illustrator", own: true, load: () => import("./vector/VectorEditor").then((m) => m.VectorEditor) },
   { id: "collage", cat: "convert", icon: "image", keywords: "collage samenvoegen naast elkaar onder elkaar raster foto afbeeldingen plakken", load: () => import("./convert/Collage").then((m) => m.Collage) },
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
   { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },

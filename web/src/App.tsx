@@ -609,6 +609,7 @@ function TopBar({
           {!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}
           {!guest && link("/dubbel", t("shell.nav.dupes"), "dupes")}
           {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
+          {!guest && link("/apps", t("shell.nav.apps"), "apps")}
         </nav>
       )}
       <span className="spacer" />
