@@ -7,6 +7,12 @@ const en: Translation<typeof nl> = {
   search: "Search for a tool",
   noMatch: "No tool found for “{q}”",
   back: "All tools",
+  markdown: {
+    input: "Markdown",
+    view: "Show",
+    preview: "Preview",
+    download: "Download HTML",
+  },
   pw: {
     input: "Password",
     show: "Show",
@@ -194,6 +200,7 @@ const en: Translation<typeof nl> = {
     basicauth: { name: "Basic auth", desc: "The Authorization header for a user and password" },
     bits: { name: "Text as bits", desc: "Text to binary, hex, decimal or code points and back" },
     yaml: { name: "JSON to YAML", desc: "A JSON value as YAML" },
+    markdown: { name: "Markdown to HTML", desc: "With preview, to copy or download" },
     xml: { name: "XML", desc: "Indent it or put it on one line" },
     mime: { name: "MIME types", desc: "Which type goes with which extension" },
     jsondiff: { name: "Compare JSON", desc: "What differs between two JSON values" },

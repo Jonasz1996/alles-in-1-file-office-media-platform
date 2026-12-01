@@ -239,3 +239,11 @@ bits uit de soorten tekens en de lengte, min herhaling, reeksen en bekende woord
 miljard pogingen per seconde), **Percentage** (X% van Y, X als % van Y, verandering van X naar
 Y), **IBAN controleren** (lengte per land, mod 97) en **Lijsten vergelijken** (alleen in A, alleen
 in B, in beide, samen). QR-codes lezen (punt 23) is niet gebouwd: zie `backlog-tools.md`.
+
+## Markdown naar HTML (backlog-tools punt 25)
+
+Tool **Markdown naar HTML** (`/tools/markdown`): de HTML komt uit een eigen kleine omzetter
+(`lib/markdown.ts`: koppen, nadruk, code, codeblokken, geneste lijsten, citaten, links,
+afbeeldingen, lijnen en tabellen; alle tekst ge-escaped, links alleen http(s), mailto of
+relatief), om te kopiëren of als .html te downloaden. Het voorbeeld tekent de viewer van
+Bestanden (`viewer/markdown.ts`, React-elementen): nergens innerHTML.
