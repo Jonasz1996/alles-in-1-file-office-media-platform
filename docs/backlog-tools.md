@@ -14,9 +14,9 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 4 | PDF's vergelijken (tekst van twee PDF's naast elkaar, met de verschillen) | feature | #58 | klaar, wacht op CI |
 | 5 | PDF-info: metadata, pagina's, maten, lettertypen, of er formulieren/handtekeningen zijn | feature | #54 | klaar, wacht op CI |
 | 6 | Bestanden slepen en plakken op elke tool-pagina (nu alleen een knop) | UX | #60 | klaar, wacht op CI |
-| 7 | Favoriete en recent gebruikte tools bovenaan /tools | UX | | |
+| 7 | Favoriete en recent gebruikte tools bovenaan /tools | UX | #66 | klaar, wacht op CI |
 | 8 | Zware tools per gebruiker begrenzen (nu alleen 2 tegelijk voor de hele server) | security | | |
-| 9 | Opruimen van achtergebleven tijdelijke mappen van de tools bij het starten | robuustheid | | |
+| 9 | Opruimen van achtergebleven tijdelijke mappen van de tools (bij het starten wiste elke node de gedeelde map helemaal; in het cluster nu alleen wat ouder is dan 6 uur, plus elk uur) | robuustheid | #67? | klaar, wacht op CI |
 | 10 | e2e-rooktest: elke tool op /tools opent zonder fout (Playwright) | tests | | |
 | 11 | Handleiding voor gebruikers: "Tools" in de hulp van de app | docs | | |
 | 12 | Eigen vertaalmotor (OPUS-MT in analyse), zodat LibreTranslate weg kan | feature | | geblokkeerd (zie onder) |

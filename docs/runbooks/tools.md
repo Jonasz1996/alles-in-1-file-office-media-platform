@@ -83,3 +83,11 @@ docker exec -it <app-container> python -c "import urllib.request; print(urllib.r
   tijdelijke naam. Paden met `..`, links en apparaten vallen weg.
 - Het adres van Vertalen kan alleen een beheerder zetten. De app stuurt er alleen de tekst
   heen, nooit een login of cookie.
+
+## Tijdelijke bestanden
+
+Elke tool werkt in een eigen map onder `<data>/blobs/.tmp` en ruimt die zelf op. Wat een kill
+(OOM, stroom weg) achterliet, ruimt `app/tmpclean.py` op: standalone bij het starten alles, in
+het cluster bij het starten alleen wat ouder is dan 6 uur (de datamap is gedeeld; een andere node
+kan nog bezig zijn), en op elke node elk uur wat ouder is dan 6 uur. Zie je daar toch veel staan,
+kijk dan naar de log-regel "oude tijdelijke bestanden opgeruimd".
