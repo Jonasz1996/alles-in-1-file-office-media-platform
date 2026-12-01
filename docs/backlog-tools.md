@@ -64,7 +64,7 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 37 | TOML naar JSON en terug (eigen kleine lezer en schrijver) | feature | | |
 | 38 | Tekst: numeronym, tekst verbergen (obfuscate) en Unicode-tekens bekijken | feature | | |
 | 39 | In Bestanden: "Foto-informatie" bij een afbeelding (opent /tools/image-info) | UX | #?? | klaar, wacht op CI |
-| 40 | Zoeken op /tools verdraagt een tikfout ("hiec" vindt HEIC) | UX | | |
+| 40 | Zoeken op /tools verdraagt een tikfout ("hiec" vindt HEIC) | UX | #?? | klaar, wacht op CI |
 | 41 | Controle: elke tools-route heeft een groottegrens en een test die te groot weigert | security | | |
 | 42 | PDF weglakken: vakken zwart maken en de tekst eronder echt weghalen | feature | | |
 

@@ -31,6 +31,9 @@ def test_elke_tool_opent(context_as, user_factory):
     search = page.get_by_role("searchbox", name="Zoek een tool")
     expect(search).to_be_focused()
     expect(search).to_have_value("")
+    # Een tikfout vindt de tool toch
+    search.fill("hiec")
+    expect(page.get_by_role("link", name=re.compile("Afbeeldingen omzetten"))).to_be_visible()
     for tool in TOOL_IDS:
         page.goto(f"/tools/{tool}")
         main = page.locator("#inhoud")

@@ -6,7 +6,7 @@ geen andere website of app voor nodig.
 ## Een tool vinden
 
 - **Zoeken:** druk op `/` of klik bovenaan en typ een paar letters, bijvoorbeeld `pdf`, `qr` of `sha`. Alleen de tools die
-  passen, blijven staan.
+  passen, blijven staan. Een tikfout mag (`hiec` vindt HEIC), maar exacte treffers staan eerst.
 - **Favorieten:** klik op de ster bij een tool (of naast de titel als hij open is). Je favorieten
   staan daarna bovenaan. Klik nog eens om hem weg te halen.
 - **Recent gebruikt:** de laatste zes tools die je opende, staan onder je favorieten.
