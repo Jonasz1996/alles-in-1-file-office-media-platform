@@ -73,7 +73,10 @@ jobs:
           gh release view clients >/dev/null 2>&1 || gh release create clients --prerelease \
             --title "Client-apps" --notes "De gebouwde apps; het platform haalt ze zelf op voor /apps." \
             --target "${{ github.sha }}" || true
-          gh release upload clients out/* --clobber
+          # Het label is de versie (tauri.conf.json): /apps toont ze en de app zelf kijkt ermee
+          # of er een nieuwere is (update-check)
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          for f in out/*; do gh release upload clients "${f}#${version}" --clobber; done
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.out }}

@@ -207,10 +207,20 @@ class CodecSupport(_Loose):
     power: bool | None = None
 
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
 class ProfileClient(_Loose):
     kind: Literal["web", "tv", "android", "windows", "other"] = "web"
     name: Annotated[str, Field(max_length=64)] = ""
     app: Annotated[str, Field(max_length=32)] = ""
+
+    @field_validator("name", "app", mode="after")
+    @classmethod
+    def _geen_stuurtekens(cls, value: str) -> str:
+        """Vrije tekst van de client komt in de logregel `afspelen …` en op /beheer: geen
+        regeleinden of andere stuurtekens (een valse logregel), backlog 23."""
+        return _CONTROL.sub(" ", value).strip()
 
 
 class ProfileEngines(_Loose):
@@ -743,6 +753,16 @@ class QualityInfo(BaseModel):
     options: list[Quality] = Field(default_factory=list)
 
 
+class SourceInfo(BaseModel):
+    """De bron voor de i-knop van de speler (afspeeldiagnose): container en de codecs van V en
+    het gekozen A, als RFC 6381-string (anders de naam van ffprobe)."""
+
+    container: str | None = None
+    video: str | None = None
+    audio: str | None = None
+    audio_channels: int | None = None
+
+
 class PlayOut(BaseModel):
     """POST …/play → 200. sid: <naam van de node>.<24 willekeurige bytes>, een sleutel in het
     pad; nooit in een log. offset: de timestampOffset van de speler (−1: tfdt = mediatijd + 1 s,
@@ -764,6 +784,7 @@ class PlayOut(BaseModel):
     forced_available: str | None = None
     quality: QualityInfo
     gapless: Gapless | None = None
+    source: SourceInfo | None = None  # afspeeldiagnose (i-knop)
     started_at: datetime
     expires_at: datetime
 
