@@ -53,6 +53,26 @@ class Api(private val session: Session) {
         }
     }
 
+    /** Staat inloggen via Authentik (OIDC) aan op dit platform? Zonder login; null bij een fout. */
+    suspend fun oidc(): OidcStatus? = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder().url(url("/api/v1/auth/oidc")).build()
+            http.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) null else json.decodeFromString(OidcStatus.serializer(), res.body!!.string())
+            }
+        }.getOrNull()
+    }
+
+    /** De eenmalige app-code van de terugkeer uit de browser inwisselen (SSO, 0.2.26). */
+    suspend fun ssoToken(code: String, verifier: String): Tokens = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(AppTokenIn.serializer(), AppTokenIn(code, verifier, device()))
+        val req = Request.Builder().url(url("/api/v1/auth/oidc/app-token")).post(body.toRequestBody(jsonType)).build()
+        http.newCall(req).execute().use { res ->
+            check(res)
+            json.decodeFromString(Tokens.serializer(), res.body!!.string()).also { session.store(it) }
+        }
+    }
+
     suspend fun login(email: String, password: String, code: String?): Tokens = withContext(Dispatchers.IO) {
         val body = json.encodeToString(LoginIn.serializer(), LoginIn(email, password, code, device()))
         val req = Request.Builder().url(url("/api/v1/auth/login")).post(body.toRequestBody(jsonType)).build()

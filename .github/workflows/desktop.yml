@@ -11,6 +11,12 @@ on:
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
 
+
+# Een nieuwere push op dezelfde branch stopt de oude run (Actions zit vaak vol; Jonas, 30-11)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Bouwen (${{ matrix.name }})
@@ -58,6 +64,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # De tests (update, autostart, systeemvak, contract met de server), alleen op Linux amd64
+      - name: Tests
+        if: matrix.name == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked
       - name: Bouwen
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles ${{ matrix.bundle }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
       - name: Namen voor de downloadpagina
@@ -73,7 +84,10 @@ jobs:
           gh release view clients >/dev/null 2>&1 || gh release create clients --prerelease \
             --title "Client-apps" --notes "De gebouwde apps; het platform haalt ze zelf op voor /apps." \
             --target "${{ github.sha }}" || true
-          gh release upload clients out/* --clobber
+          # Het label is de versie (tauri.conf.json): /apps toont ze en de app zelf kijkt ermee
+          # of er een nieuwere is (update-check)
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          for f in out/*; do gh release upload clients "${f}#${version}" --clobber; done
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.out }}

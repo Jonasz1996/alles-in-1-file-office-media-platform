@@ -116,7 +116,15 @@ ERBIJ: dict[str, list[str]] = {
     "gijs /zoeken?q=strand&mode=image": [BEELD],
     "jonas /zoeken?q=strand&mode=image": [BEELD],
 }
-ANTWOORD = {BEELD: {501}, INSTELLINGEN: {200}, APPS: {200}}
+# Inloggen via Authentik (OpenID Connect): het inlogscherm vraagt GET /auth/oidc (of er een knop
+# moet staan; zonder instelling niet), dus elke pagina van wie niet is ingelogd; /beheer/beveiliging
+# leest de instelling met GET /admin/oidc en toont het blok erboven (OIDC_ERIN)
+OIDC = "GET /api/v#/auth/oidc"
+OIDC_BEHEER = "GET /api/v#/admin/oidc"
+for _pad in PAGINAS:
+    ERBIJ.setdefault(f"niemand {_pad}", []).append(OIDC)
+ERBIJ.setdefault("jonas /beheer/beveiliging", []).append(OIDC_BEHEER)
+ANTWOORD = {BEELD: {501}, INSTELLINGEN: {200}, APPS: {200}, OIDC: {200}, OIDC_BEHEER: {200}}
 # Wat de web van 0.8.1 (I2) met de analyse uit anders toont dan die van 0.8.0, per pagina, precies:
 # (regel van 0.8.0, regel van nu). Gezichten en zoeken op beeld zeggen dat ze op deze server niet
 # draaien, en op /beheer waar de beheerder ziet waarom, in plaats van "komt later"
@@ -166,10 +174,57 @@ OVER = [
     '      - link "Apps voor je tv en telefoon":',
     "        - /url: /apps",
 ]
+# Het blok "Inloggen via Authentik" op /beheer/beveiliging, vóór HTTPS (web/src/admin/SsoBlock.tsx)
+OIDC_ERIN = [
+    "  - 'region \"Inloggen via Authentik: Uit\"':",
+    "    - 'heading \"Inloggen via Authentik: Uit\" [level=#]'",
+    (
+        '    - paragraph: "Naast het eigen wachtwoord: een knop op het inlogscherm die via '
+        "Authentik (of een andere OpenID Connect-provider) inlogt. Maak in Authentik een "
+        "OAuth#/OpenID-provider (vertrouwelijk, met de redirect-URI hieronder) en een "
+        'applicatie, en vul de gegevens hier in."'
+    ),
+    "    - paragraph:",
+    '      - text: "Redirect-URI voor Authentik:"',
+    "      - code: http://#.#.#.#:#/api/v#/auth/oidc/callback",
+    "    - text: Issuer van de provider",
+    '    - textbox "Issuer van de provider"',
+    '    - text: "In Authentik: de “OpenID Configuration Issuer” van de provider. Client-ID"',
+    '    - textbox "Client-ID"',
+    "    - text: Client-geheim",
+    '    - textbox "Client-geheim"',
+    "    - text: Tekst op de knop (“Inloggen met …”)",
+    '    - textbox "Tekst op de knop (“Inloggen met …”)": Authentik',
+    '    - text: "Alleen voor deze groep (leeg: iedereen in Authentik)"',
+    "    - 'textbox \"Alleen voor deze groep (leeg: iedereen in Authentik)\"'",
+    (
+        '    - text: "De naam van een groep in Authentik; de claim “groups” moet hem '
+        'bevatten. Adres van het platform (leeg: zoals de server het ziet)"'
+    ),
+    "    - 'textbox \"Adres van het platform (leeg: zoals de server het ziet)\"'",
+    "    - text: Nodig achter een proxy met een ander adres, bijv. https://media.jbogaert.be.",
+    '    - checkbox "Nieuwe accounts aanmaken bij de eerste login (als gewone gebruiker)"',
+    "    - text: Nieuwe accounts aanmaken bij de eerste login (als gewone gebruiker)",
+    (
+        '    - checkbox "E-mailadres van de provider vertrouwen, ook als het niet als '
+        'geverifieerd is gemarkeerd"'
+    ),
+    (
+        "    - text: E-mailadres van de provider vertrouwen, ook als het niet als geverifieerd "
+        "is gemarkeerd"
+    ),
+    (
+        "    - paragraph: De eerste keer koppelt het e-mailadres een bestaand account; daarna "
+        "telt alleen het account in Authentik zelf. Beheerders blijven beheerder; nieuwe "
+        "accounts zijn altijd gewone gebruikers."
+    ),
+    '    - button "Opslaan"',
+]
 ERIN: dict[str, tuple[str, list[str]]] = {
     "eva /account": ('- region "Meldingen"', OVER),
     "gijs /account": ('- region "Meldingen"', OVER),
     "jonas /account": ('- region "Meldingen"', OVER),
+    "jonas /beheer/beveiliging": ("  - 'region \"HTTPS: Uit: alleen http\"':", OIDC_ERIN),
 }
 # Fase 7 (Nextcloud-apps, docs/fase-7/nextcloud-en-truenas.md): /account toont voor wie geen gast is
 # "Apps en synchronisatie", vóór "Over dit platform" (web/src/Account.tsx, AppPasswords).
@@ -207,6 +262,10 @@ DUBBEL = ['    - link "Dubbel":', "      - /url: /dubbel"]
 # aan staat), voor dezelfde mensen als Dubbel
 GEDEELD = '    - link "Gedeeld met mij":'
 SPORT = ['    - link "Sport":', "      - /url: /sport"]
+# Tools (/tools): de link Tools direct voor "Gedeeld met mij" (na Sport), voor iedereen die is
+# ingelogd, ook de gast; dus op elke pagina met het hoofdmenu
+HOOFDMENU = '  - navigation "Hoofdmenu":'
+TOOLS = ['    - link "Tools":', "      - /url: /tools"]
 MENU_082 = {f"{wie} {pad}" for wie in ("eva", "jonas") for pad in (*PAGINAS, VIEWER)}
 MENU_082.discard(f"eva {VIEWER}")
 
@@ -576,7 +635,7 @@ def met_recent(key: str, boom: list[str]) -> list[str]:
 
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
-    wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport)."""
+    wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport), en Tools in elk hoofdmenu."""
     if VERGETEN_080 in boom:
         i = boom.index(VERGETEN_080)
         boom = boom[:i] + KAN_NIET + boom[i + 1 :]
@@ -597,6 +656,9 @@ def met_081(key: str, boom: list[str]) -> list[str]:
         assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
         i = boom.index(GEDEELD)
         boom = boom[:i] + SPORT + boom[i:]
+    if HOOFDMENU in boom:
+        i = boom.index(GEDEELD, boom.index(HOOFDMENU))
+        boom = boom[:i] + TOOLS + boom[i:]
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]

@@ -14,6 +14,7 @@
 //! Verborgen bestanden (die met een punt beginnen) en tijdelijke bestanden van
 //! kantoorprogramma's (~$…, .~lock…) gaan niet mee.
 
+use crate::ignore::Ignore;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -36,25 +37,43 @@ pub struct Counts {
     pub down: u32,
     pub conflicts: u32,
     pub removed: u32,
+    /// De conflicten van deze ronde (voor de melding, 0.2.6, en de lijst in het venster, 0.2.11)
+    #[serde(skip)]
+    pub conflict_paths: Vec<Conflict>,
+}
+
+/// Een conflict: het pad vanaf de map, en de map op deze computer waar het bestand staat (de
+/// kopie van deze computer komt er bij de volgende ronde naast, met "conflict" in de naam)
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Conflict {
+    pub path: String,
+    pub dir: String,
+    pub at: u64,
 }
 
 type State = BTreeMap<String, Seen>;
 
-fn load_state() -> State {
-    std::fs::read(config::state_path())
+fn load_state(path: &Path) -> State {
+    std::fs::read(path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
 }
 
-fn save_state(s: &State) -> Result<()> {
+fn save_state(path: &Path, s: &State) -> Result<()> {
     std::fs::create_dir_all(config::dir())?;
-    std::fs::write(config::state_path(), serde_json::to_vec(s)?)?;
+    std::fs::write(path, serde_json::to_vec(s)?)?;
     Ok(())
 }
 
+/// De stand van de hoofdmap vergeten (een andere map gekozen).
 pub fn forget_state() {
     let _ = std::fs::remove_file(config::state_path());
+}
+
+/// De stand van een extra map vergeten (weggehaald).
+pub fn forget_extra(folder: &Path) {
+    let _ = std::fs::remove_file(config::extra_state_path(folder));
 }
 
 fn skip(name: &str) -> bool {
@@ -63,6 +82,13 @@ fn skip(name: &str) -> bool {
         || name.ends_with(".platform-tmp")
         || name == "desktop.ini"
         || name == "Thumbs.db"
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn mtime_ms(meta: &std::fs::Metadata) -> u64 {
@@ -89,7 +115,7 @@ fn same(path: &Path, seen: &Seen) -> bool {
 }
 
 /// "2026-11-23 1910" (UTC) uit de seconden sinds 1970, zonder extra crate.
-fn stamp(secs: u64) -> String {
+pub(crate) fn stamp(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rest = secs % 86_400;
     // De kalender van Howard Hinnant (civil_from_days)
@@ -141,27 +167,49 @@ fn conflict_name(name: &str) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn stamp() {
-        assert_eq!(super::stamp(0), "1970-01-01 0000");
-        assert_eq!(super::stamp(1_795_457_440), "2026-11-23 1810");
-        assert_eq!(super::stamp(951_782_400), "2000-02-29 0000");
-    }
-}
-
-/// Eén ronde. `progress`: het pad dat nu aan de beurt is.
+/// Eén ronde over alle mappen (de hoofdmap en de extra mappen, 0.2.8). `progress`: het pad dat
+/// nu aan de beurt is.
 pub async fn run(api: &Api, progress: &(dyn Fn(&str) + Sync)) -> Result<Option<Counts>> {
     let cfg = config::load();
-    let Some(folder) = cfg.folder.clone() else {
-        return Ok(None);
-    };
     if cfg.refresh_token.is_none() {
         return Ok(None);
     }
-    std::fs::create_dir_all(&folder)?;
-    let remote = match cfg.remote_folder.clone() {
+    // (map hier, map op het platform, standbestand, extra map of niet)
+    let mut pairs: Vec<(PathBuf, Option<String>, PathBuf, bool)> = Vec::new();
+    if let Some(folder) = cfg.folder.clone() {
+        pairs.push((
+            folder,
+            cfg.remote_folder.clone(),
+            config::state_path(),
+            false,
+        ));
+    }
+    for e in &cfg.extra {
+        let state = config::extra_state_path(&e.folder);
+        pairs.push((e.folder.clone(), e.remote_folder.clone(), state, true));
+    }
+    if pairs.is_empty() {
+        return Ok(None);
+    }
+    let mut counts = Counts::default();
+    for (folder, remote, state, extra) in pairs {
+        one(api, &folder, remote, &state, extra, &mut counts, progress).await?;
+    }
+    Ok(Some(counts))
+}
+
+/// Eén map: de map op het platform zo nodig maken (en onthouden), dan vergelijken.
+async fn one(
+    api: &Api,
+    folder: &Path,
+    remote: Option<String>,
+    state: &Path,
+    extra: bool,
+    counts: &mut Counts,
+    progress: &(dyn Fn(&str) + Sync),
+) -> Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let remote = match remote {
         Some(id) => id,
         None => {
             let name = folder
@@ -172,26 +220,26 @@ pub async fn run(api: &Api, progress: &(dyn Fn(&str) + Sync)) -> Result<Option<C
             let root = api.root().await?;
             let id = api.folder(&root.folder.id, &name).await?.id;
             let keep = id.clone();
-            config::update(|c| c.remote_folder = Some(keep))?;
+            let here = folder.to_owned();
+            config::update(|c| {
+                if !extra {
+                    c.remote_folder = Some(keep);
+                } else if let Some(e) = c.extra.iter_mut().find(|e| e.folder == here) {
+                    e.remote_folder = Some(keep);
+                }
+            })?;
             id
         }
     };
-    let old = load_state();
+    let old = load_state(state);
     let mut next = State::new();
-    let mut counts = Counts::default();
+    let ignore = Ignore::load(folder);
     walk(
-        api,
-        &folder,
-        &remote,
-        "",
-        &old,
-        &mut next,
-        &mut counts,
-        progress,
+        api, folder, &remote, "", &old, &mut next, &ignore, counts, progress,
     )
     .await?;
-    save_state(&next)?;
-    Ok(Some(counts))
+    save_state(state, &next)?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -202,6 +250,7 @@ fn walk<'a>(
     prefix: &'a str,
     old: &'a State,
     next: &'a mut State,
+    ignore: &'a Ignore,
     counts: &'a mut Counts,
     progress: &'a (dyn Fn(&str) + Sync),
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
@@ -210,7 +259,8 @@ fn walk<'a>(
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
             if let Some(name) = entry.file_name().to_str() {
-                if !skip(name) {
+                let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+                if !skip(name) && !ignore.skips(&format!("{prefix}{name}"), name, is_dir) {
                     locals.insert(name.to_owned(), entry.path());
                 }
             }
@@ -219,7 +269,10 @@ fn walk<'a>(
             .children(remote)
             .await?
             .into_iter()
-            .filter(|n| !skip(&n.name))
+            .filter(|n| {
+                !skip(&n.name)
+                    && !ignore.skips(&format!("{prefix}{}", n.name), &n.name, n.kind == "dir")
+            })
             .map(|n| (n.name.clone(), n))
             .collect();
         let names: BTreeSet<String> = locals.keys().chain(remotes.keys()).cloned().collect();
@@ -254,6 +307,7 @@ fn walk<'a>(
                     &sub,
                     old,
                     next,
+                    ignore,
                     counts,
                     progress,
                 )
@@ -303,6 +357,11 @@ fn walk<'a>(
                         api.upload(remote, &conflict_name(&name), lp, "rename", Some(mtime))
                             .await?;
                         api.download(&rn.id, lp).await?;
+                        counts.conflict_paths.push(Conflict {
+                            path: path.clone(),
+                            dir: dir.display().to_string(),
+                            at: now_secs(),
+                        });
                         next.insert(path, local_seen(lp, &rn.etag)?);
                         counts.conflicts += 1;
                     } else if here {
@@ -325,4 +384,60 @@ fn walk<'a>(
         }
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn stamp() {
+        assert_eq!(super::stamp(0), "1970-01-01 0000");
+        assert_eq!(super::stamp(1_795_457_440), "2026-11-23 1810");
+        assert_eq!(super::stamp(951_782_400), "2000-02-29 0000");
+    }
+
+    #[test]
+    fn overslaan() {
+        for name in [
+            ".git",
+            ".DS_Store",
+            "~$rapport.docx",
+            "x.platform-tmp",
+            "desktop.ini",
+            "Thumbs.db",
+        ] {
+            assert!(super::skip(name), "{name} moet overgeslagen worden");
+        }
+        for name in ["rapport.docx", "foto.jpg", "Map", "a~$b"] {
+            assert!(!super::skip(name), "{name} hoort erbij");
+        }
+    }
+
+    #[test]
+    fn naam_bij_een_conflict() {
+        let n = super::conflict_name("plan.odt");
+        assert!(n.starts_with("plan (conflict "), "{n}");
+        assert!(n.ends_with(").odt"), "{n}");
+        // Zonder extensie, en een naam die met een punt begint: achteraan
+        assert!(super::conflict_name("LEESMIJ").starts_with("LEESMIJ (conflict "));
+        assert!(super::conflict_name(".env").starts_with(".env (conflict "));
+        // Alleen de laatste extensie blijft achteraan
+        assert!(super::conflict_name("archief.tar.gz").ends_with(").gz"));
+        // De kopie wordt nooit zelf overgeslagen
+        assert!(!super::skip(&super::conflict_name("plan.odt")));
+    }
+
+    #[test]
+    fn zelfde_bestand() {
+        let dir = std::env::temp_dir().join(format!("platform-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.txt");
+        std::fs::write(&f, b"hallo").unwrap();
+        let seen = super::local_seen(&f, "e1").unwrap();
+        assert_eq!(seen.size, 5);
+        assert!(super::same(&f, &seen));
+        std::fs::write(&f, b"hallo wereld").unwrap();
+        assert!(!super::same(&f, &seen));
+        assert!(!super::same(&dir.join("weg.txt"), &seen));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

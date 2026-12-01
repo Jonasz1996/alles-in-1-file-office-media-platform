@@ -1,5 +1,6 @@
-// /beheer/beveiliging: 2FA verplicht stellen en HTTPS (domein, Let's Encrypt, de status van het
-// certificaat en de https-poort), de openbare links en het beveiligingslog. Fouten van het certificaat staan er op code, vertaald.
+// /beheer/beveiliging: 2FA verplicht stellen, inloggen via Authentik (SsoBlock), HTTPS (domein,
+// Let's Encrypt, de status van het certificaat en de https-poort), de openbare links en het
+// beveiligingslog. Fouten van het certificaat staan er op code, vertaald.
 
 import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { api, type SecurityConfig } from "../api";
@@ -10,12 +11,14 @@ import { adminApi, type HttpsDetails } from "./api";
 import { httpsErrors } from "./format";
 import LinksBlock from "./LinksBlock";
 import SecurityLogBlock from "./SecurityLogBlock";
+import { SsoBlock } from "./SsoBlock";
 import { usePolling } from "./usePolling";
 
 export function SecurityTab(): JSX.Element {
   return (
     <>
       <TwoFactor />
+      <SsoBlock />
       <Https />
       <LinksBlock />
       <SecurityLogBlock />
