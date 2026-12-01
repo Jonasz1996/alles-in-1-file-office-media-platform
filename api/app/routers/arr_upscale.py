@@ -34,7 +34,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import errors
+from app import errors, notify
 from app.arr import upscale, whisper
 from app.config import Settings, get_settings
 from app.db import Session
@@ -344,7 +344,9 @@ async def result(
         row.result_node_id = placed.id
         row.reason = None
         row.seen_at = row.updated_at = _now()
+        by, title, folder = row.created_by, placed.name, placed.parent_id
         await session.commit()
+        await notify.task(session, by, "upscale", "done", title, folder_id=folder)
     return Response(status_code=204)
 
 
@@ -354,5 +356,8 @@ async def failed(job_id: uuid.UUID, body: FailIn, conf: Worker, session: Session
     row.state = "failed"
     row.reason = body.reason
     row.seen_at = row.updated_at = _now()
+    node = await session.get(Node, row.node_id)
+    by, title, reason = row.created_by, node.name if node else "", body.reason
     await session.commit()
+    await notify.task(session, by, "upscale", "failed", title, reason=reason)
     return Response(status_code=204)

@@ -13,5 +13,12 @@ export default {
     declined: "Je verzoek “{title}” is afgewezen",
     available: "“{title}” staat klaar om te kijken",
   },
+  // BACKLOG punt 15: een taak die jij startte is klaar of mislukt
+  task: {
+    whisper: "Ondertitels",
+    upscale: "Upscaling",
+    done: "{what} klaar: “{title}”",
+    failed: "{what} mislukt: “{title}”",
+  },
   unknown: "Melding",
 };

@@ -99,6 +99,10 @@ async def test_queue_and_worker(client, admin, settings, fake_os, open_window): 
         result = await session.get(Node, uuid.UUID(row["result_node_id"]))
         assert result.name == "Inception (2010).en.whisper.srt"
         assert result.parent_id == video.parent_id and result.owner_id == video.owner_id
+    # BACKLOG punt 15: wie de taak startte krijgt een melding, met een link naar de map
+    [note] = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    assert note["kind"] == "task" and note["link"] == f"/map/{video.parent_id}"
+    assert note["params"] == {"task": "whisper", "state": "done", "title": result.name}
 
 
 async def test_gpu_shared_with_upscaler(client, admin, settings, fake_os, window_600):  # noqa: F811

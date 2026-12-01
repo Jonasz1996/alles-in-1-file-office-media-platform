@@ -4,7 +4,9 @@ Wat er een melding geeft:
 - share: iemand deelde een map, bestand of album met je (of met een groep waar je in zit);
 - new_device: er is ingelogd op je account vanaf een apparaat dat nog niet eerder inlogde;
 - quota: je opslag is voor 90 % of meer vol (hoogstens één keer per dag);
-- request: je verzoek om een film of serie is goedgekeurd, afgewezen of staat klaar.
+- request: je verzoek om een film of serie is goedgekeurd, afgewezen of staat klaar;
+- task: een taak die jij startte (ondertitels met Whisper, upscaling) is klaar of mislukt
+  (BACKLOG punt 15), met een link naar de map van het resultaat of naar /beheer/media.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -31,7 +33,7 @@ from app.models import Notification, SecurityEvent
 
 log = logging.getLogger("platform.notify")
 
-Kind = Literal["share", "new_device", "quota", "request"]
+Kind = Literal["share", "new_device", "quota", "request", "task"]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)
 PER_USER = 200
@@ -135,3 +137,24 @@ async def quota(session: AsyncSession, user_id: uuid.UUID, quota_bytes: int, lef
         return
     used = max(0.0, min(1.0, 1 - left / quota_bytes))
     await add(session, [user_id], "quota", {"percent": round(used * 100)}, "/")
+
+
+async def task(
+    session: AsyncSession,
+    user_id: uuid.UUID | None,
+    name: Literal["whisper", "upscale"],
+    state: Literal["done", "failed"],
+    title: str,
+    *,
+    reason: str | None = None,
+    folder_id: uuid.UUID | None = None,
+) -> None:
+    """Een taak van user_id is klaar of mislukt. Klaar: de link gaat naar de map met het
+    resultaat; mislukt (of zonder map): naar /beheer/media, waar de rij staat."""
+    if user_id is None:
+        return
+    params: dict[str, Any] = {"task": name, "state": state, "title": title}
+    if reason:
+        params["reason"] = reason[:200]
+    link = f"/map/{folder_id}" if state == "done" and folder_id else "/beheer/media"
+    await add(session, [user_id], "task", params, link)
