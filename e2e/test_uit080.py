@@ -207,6 +207,10 @@ DUBBEL = ['    - link "Dubbel":', "      - /url: /dubbel"]
 # aan staat), voor dezelfde mensen als Dubbel
 GEDEELD = '    - link "Gedeeld met mij":'
 SPORT = ['    - link "Sport":', "      - /url: /sport"]
+# Tools (/tools): de link Tools direct voor "Gedeeld met mij" (na Sport), voor iedereen die is
+# ingelogd, ook de gast; dus op elke pagina met het hoofdmenu
+HOOFDMENU = '  - navigation "Hoofdmenu":'
+TOOLS = ['    - link "Tools":', "      - /url: /tools"]
 MENU_082 = {f"{wie} {pad}" for wie in ("eva", "jonas") for pad in (*PAGINAS, VIEWER)}
 MENU_082.discard(f"eva {VIEWER}")
 
@@ -469,7 +473,7 @@ KAN_NIET = ["  - paragraph:", '    - button "Wachtwoord vergeten of kan niet inl
 
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
-    wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport)."""
+    wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport), en Tools in elk hoofdmenu."""
     if VERGETEN_080 in boom:
         i = boom.index(VERGETEN_080)
         boom = boom[:i] + KAN_NIET + boom[i + 1 :]
@@ -490,6 +494,9 @@ def met_081(key: str, boom: list[str]) -> list[str]:
         assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
         i = boom.index(GEDEELD)
         boom = boom[:i] + SPORT + boom[i:]
+    if HOOFDMENU in boom:
+        i = boom.index(GEDEELD, boom.index(HOOFDMENU))
+        boom = boom[:i] + TOOLS + boom[i:]
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]

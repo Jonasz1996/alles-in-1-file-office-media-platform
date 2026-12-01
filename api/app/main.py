@@ -102,6 +102,7 @@ from app.routers import (
     stream,
     stream_audio,
     stream_file,
+    tools,
     torrents,
     trash,
     uploads,
@@ -705,6 +706,7 @@ app.include_router(dav.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)
+app.include_router(tools.router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,

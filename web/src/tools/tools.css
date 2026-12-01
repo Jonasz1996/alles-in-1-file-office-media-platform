@@ -1,0 +1,353 @@
+/* Tools (/tools): het overzicht met kaarten en de tools zelf. Kleuren alleen uit de tokens. */
+
+.tools-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-6);
+  max-width: 72rem;
+}
+
+.tools-intro {
+  margin: 0;
+  max-width: 48rem;
+}
+
+.tools-search {
+  width: min(28rem, 100%);
+}
+
+.tools-section h2 {
+  font-size: var(--text-l);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.tools-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.tools-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-2);
+}
+
+.tools-card {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  height: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.tools-card:hover {
+  border-color: var(--accent);
+}
+
+.tools-card > svg {
+  flex: none;
+  color: var(--accent);
+  margin-top: 0.1rem;
+}
+
+.tools-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.tools-card-name {
+  font-weight: 600;
+}
+
+.tools-card-desc {
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.tools-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: max-content;
+}
+
+.tools-tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tools-tool h3 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-m);
+}
+
+.tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+.tools-row label.check,
+.tools-tool label.check {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.tools-pick {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tools-pick input[type="number"] {
+  width: 6rem;
+}
+
+.tools-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.tools-box textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.tools-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tools-box-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tools-mono,
+.tools-line-value,
+.tools-diff,
+.tools-password code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-s);
+}
+
+.tools-two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.tools-lines {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-line {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.tools-line:first-child {
+  border-top: 0;
+}
+
+.tools-line-label {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.tools-line-value {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (max-width: 40rem) {
+  .tools-line {
+    grid-template-columns: 1fr auto;
+  }
+
+  .tools-line-label {
+    grid-column: 1 / -1;
+  }
+}
+
+.tools-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.tools-stats div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.tools-stats dt {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.tools-stats dd {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+
+.tools-diff {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.tools-diff-add {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+.tools-diff-del {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+
+.tools-prose p {
+  max-width: 48rem;
+}
+
+.tools-ok {
+  color: var(--ok);
+}
+
+.tools-bad {
+  color: var(--bad);
+}
+
+.tools-matches {
+  margin: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.tools-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tools-password code {
+  font-size: var(--text-l);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.tools-qr {
+  width: min(18rem, 100%);
+  height: auto;
+  padding: var(--space-2);
+  background: var(--qr-bg);
+  border-radius: var(--radius-m);
+}
+
+.tools-swatch {
+  width: 8rem;
+  height: 4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.tools-chmod {
+  border-collapse: collapse;
+  width: max-content;
+}
+
+.tools-chmod th,
+.tools-chmod td {
+  padding: var(--space-1) var(--space-3);
+  text-align: center;
+}
+
+.tools-chmod th[scope="row"] {
+  text-align: left;
+}
+
+.tools-file {
+  display: inline-flex;
+}
+
+.tools-file label.btn {
+  cursor: pointer;
+}
+
+.tools-offscreen {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.tools-file input:focus-visible + label {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tools-sc-edit {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tools-sc-edit li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)) auto;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.tools-sc-edit input {
+  width: 100%;
+}
+
+.tools-sc-buttons {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-self: center;
+}
