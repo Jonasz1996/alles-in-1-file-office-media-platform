@@ -89,6 +89,10 @@ fun LoginScreen(app: PlatformApp, onOtherServer: () -> Unit, onDone: () -> Unit)
     ) {
         Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineMedium)
         Text(app.session.server.orEmpty(), style = MaterialTheme.typography.bodySmall)
+        if (insecureServer(app.session.server.orEmpty())) {
+            // Een wachtwoord over http naar een publiek adres: iedereen onderweg kan het lezen
+            Text(stringResource(R.string.login_insecure), color = MaterialTheme.colorScheme.error)
+        }
         OutlinedTextField(
             value = email, onValueChange = { email = it }, singleLine = true,
             label = { Text(stringResource(R.string.login_email)) },
