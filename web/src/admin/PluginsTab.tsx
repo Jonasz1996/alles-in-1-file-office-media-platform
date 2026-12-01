@@ -35,6 +35,32 @@ export interface AdminPlugin {
   progress: [number, number] | null;
   permissions: string[];
   failure: string | null;
+  options: PluginOption[];
+}
+
+export interface PluginOption {
+  key: string;
+  label: string;
+  label_en: string;
+  kind: "text" | "url" | "number" | "bool" | "secret";
+  help: string;
+  help_en: string;
+  value: string | number | boolean | null;
+  filled: boolean;
+}
+
+type OptionValues = Record<string, string | number | boolean>;
+
+/** Wat er naar PUT …/options gaat: alleen wat anders is dan nu (een leeg geheim niet). */
+export function changedOptions(options: readonly PluginOption[], values: OptionValues): OptionValues {
+  const out: OptionValues = {};
+  for (const o of options) {
+    if (!(o.key in values)) continue;
+    const v = values[o.key];
+    if (o.kind === "secret" ? v === "" : v === o.value) continue;
+    out[o.key] = o.kind === "number" ? Number(v) : v;
+  }
+  return out;
 }
 
 const CATEGORIES: readonly PluginCategory[] = ["editor", "integratie", "functie"];
@@ -85,6 +111,20 @@ export default function PluginsTab(): JSX.Element {
     try {
       await api.request<AdminPlugin>(method, `${URL}/${p.id}${path}`);
       toast(t(done, { name: pluginName(p) }), { kind: "ok" });
+      setError(null);
+      await polled.reload();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveOptions(p: AdminPlugin, values: OptionValues) {
+    setBusy(p.id);
+    try {
+      await api.request<AdminPlugin>("PUT", `${URL}/${p.id}/options`, { values });
+      toast(t("admin.plugins.done.saved", { name: pluginName(p) }), { kind: "ok" });
       setError(null);
       await polled.reload();
     } catch (e) {
@@ -159,6 +199,7 @@ export default function PluginsTab(): JSX.Element {
                   onDisable={() => act(p, "POST", "/disable", "admin.plugins.done.disabled")}
                   onRemove={() => remove(p)}
                   onUpload={(f) => upload(p, f)}
+                  onOptions={(v) => saveOptions(p, v)}
                 />
               ))}
             </ul>
@@ -178,9 +219,10 @@ interface CardProps {
   onDisable(): void;
   onRemove(): void;
   onUpload(file: File): void;
+  onOptions(values: OptionValues): void;
 }
 
-function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, onUpload }: CardProps): JSX.Element {
+function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, onUpload, onOptions }: CardProps): JSX.Element {
   const file = useRef<HTMLInputElement>(null);
   const installing = p.state === "installing";
   const outdated = p.installed && !p.builtin && p.available_version && p.version !== p.available_version;
@@ -211,6 +253,7 @@ function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, on
           {t("admin.plugins.failure", { text: p.failure })}
         </p>
       )}
+      {p.installed && p.options.length > 0 && <PluginOptions p={p} busy={busy} onSave={onOptions} />}
       <p className="plugin-actions">
         {!p.installed && (
           <Button variant="primary" busy={busy || installing} onClick={onInstall}>
@@ -257,5 +300,55 @@ function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, on
         )}
       </p>
     </li>
+  );
+}
+
+function PluginOptions({ p, busy, onSave }: { p: AdminPlugin; busy: boolean; onSave(values: OptionValues): void }): JSX.Element {
+  const [values, setValues] = useState<OptionValues>({});
+  const en = locale() === "en";
+  const value = (o: PluginOption) => values[o.key] ?? (o.kind === "secret" ? "" : (o.value ?? ""));
+  const set = (key: string, v: string | boolean) => setValues((old) => ({ ...old, [key]: v }));
+  return (
+    <details className="plugin-options">
+      <summary>{t("admin.plugins.options")}</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(changedOptions(p.options, values));
+          setValues({});
+        }}
+      >
+        {p.options.map((o) => {
+          const id = `plugin-${p.id}-${o.key}`;
+          const help = en ? o.help_en : o.help;
+          return (
+            <p key={o.key}>
+              {o.kind === "bool" ? (
+                <label htmlFor={id}>
+                  <input id={id} type="checkbox" checked={value(o) === true} onChange={(e) => set(o.key, e.target.checked)} />{" "}
+                  {en ? o.label_en : o.label}
+                </label>
+              ) : (
+                <>
+                  <label htmlFor={id}>{en ? o.label_en : o.label}</label>
+                  <input
+                    id={id}
+                    type={o.kind === "secret" ? "password" : o.kind === "number" ? "number" : o.kind === "url" ? "url" : "text"}
+                    value={String(value(o))}
+                    placeholder={o.kind === "secret" && o.filled ? t("admin.plugins.secretFilled") : undefined}
+                    autoComplete="off"
+                    onChange={(e) => set(o.key, e.target.value)}
+                  />
+                </>
+              )}
+              {help && <small className="muted"> {help}</small>}
+            </p>
+          );
+        })}
+        <Button type="submit" busy={busy}>
+          {t("admin.plugins.saveOptions")}
+        </Button>
+      </form>
+    </details>
   );
 }

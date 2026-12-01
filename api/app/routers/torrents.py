@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
-from app import events
+from app import events, plugins
 from app.arr import prowlarr, qbit, torrents
 from app.arr import settings as arr_settings
 from app.config import Settings, get_settings
@@ -147,10 +147,20 @@ def _off():
     )
 
 
+async def _extras(session) -> list[torrents.Extra]:
+    """De zoekbronnen van plugins die aan staan (haak torrent_search, bv. The Pirate Bay)."""
+    state = await plugins.read(session)
+    return [
+        torrents.Extra(plugin_id, source, plugins.options_of(state, plugin_id))
+        for plugin_id, source in plugins.hooks(state, "torrent_search")
+    ]
+
+
 @router.get("", response_model=Status)
 async def status(user: CurrentUser, session: Session, settings: Config):
     _no_guest(user)
     p, q = await _confs(session, settings)
+    extras = await _extras(session)
     admin = user.role == "admin"
     sites: list[Site] = []
     if admin and p is not None:
@@ -160,7 +170,10 @@ async def status(user: CurrentUser, session: Session, settings: Config):
             sites = [Site(id=s.id, name=s.name) for s in found]
         except prowlarr.ProwlarrError:
             sites = []
-    return Status(ready=p is not None and q is not None, admin=admin, sites=sites)
+    if admin:
+        sites += [Site(id=e.source.site_id, name=e.source.name) for e in extras]
+    ready = q is not None and (p is not None or bool(extras))
+    return Status(ready=ready, admin=admin, sites=sites)
 
 
 @router.get("/zoek", response_model=SearchOut)
@@ -173,11 +186,12 @@ async def search(
     site: Annotated[list[int] | None, Query(max_length=50)] = None,
 ):
     p, _ = await _confs(session, settings)
-    if p is None:
+    extras = await _extras(session)
+    if p is None and not extras:
         raise _off()
     try:
         async with arr_settings.http_client() as client:
-            hits = await torrents.search(client, p, q.strip(), kind, site or [])
+            hits = await torrents.search(client, p, q.strip(), kind, site or [], extras)
     except prowlarr.ProwlarrError as exc:
         raise _link_error(exc) from None
     token = torrents.remember(admin.id, hits)
@@ -229,8 +243,8 @@ async def _download_out(session, row: TorrentDownload, live=None) -> DownloadOut
 
 @router.post("/downloads", status_code=201, response_model=DownloadOut)
 async def download(body: DownloadIn, admin: AdminUser, session: Session, settings: Config):
-    p, q = await _confs(session, settings)
-    if p is None or q is None:
+    _, q = await _confs(session, settings)
+    if q is None:
         raise _off()
     hit = torrents.recall(admin.id, body.token, body.n)
     if hit is None:
