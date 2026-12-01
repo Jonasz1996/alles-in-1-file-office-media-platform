@@ -635,6 +635,12 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
               <Link to="/activiteit" className="btn">
                 {t("browser.activity")}
               </Link>
+              {/* Dubbele bestanden: hier in plaats van in het hoofdmenu (Jonas, 1-12) */}
+              {!guest && (
+                <Link to="/dubbel" className="btn">
+                  {t("browser.dupes")}
+                </Link>
+              )}
             </>
           ) : (
             folder && (

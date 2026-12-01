@@ -76,7 +76,7 @@ export const routes: readonly RouteDef[] = [
   route("/fotos/kaart", () => import("./photos/map/MapPage"), ["photos_map"], "photos_map.title", "photos", own),
   route("/fotos/personen", () => import("./photos/people/PeoplePage"), people, "photos_people.title", "photos", own),
   route("/fotos/personen/:id", () => import("./photos/people/PersonPage"), people, "photos_people.person", "photos", own),
-  route("/dubbel", () => import("./dupes/DupesPage"), ["dupes"], "dupes.title", "dupes", own),
+  route("/dubbel", () => import("./dupes/DupesPage"), ["dupes"], "dupes.title", "files", own),
   route("/beheer/:tab?", () => import("./Beheer"), ["admin"], "admin.title", "admin", { roles: ["admin"] }),
   // Account linkt naar /over (I2): daarom ook het gebied about (het woordenboek van /over; de link
   // gebruikt er twee zinnen van)
@@ -119,7 +119,7 @@ export const routes: readonly RouteDef[] = [
   // Activiteit: wie wat deed, ook per map met ?map=<id> (recent/ActivityPage.tsx)
   route("/activiteit", () => import("./recent/ActivityPage"), ["recent"], "recent.activity.title", "files"),
   // Agenda en contacten (CalDAV/CardDAV): lezen en verbinden
-  route("/agenda", () => import("./agenda/AgendaPage"), ["agenda"], "agenda.title", "account"),
+  route("/agenda", () => import("./agenda/AgendaPage"), ["agenda"], "agenda.title", "agenda"),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)
   route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),

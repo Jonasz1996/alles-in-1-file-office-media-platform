@@ -14,6 +14,7 @@ import {
 } from "./media";
 import { allowed, isPublicPath, publicRoutes, resolve, routes } from "./routes";
 import app from "./App.tsx?raw";
+import files from "./Files.tsx?raw";
 
 describe("match", () => {
   it("vaste paden en parameters", () => {
@@ -131,8 +132,8 @@ describe("de routetabel", () => {
       ["/fotos/kaart", "/fotos/kaart", {}, ["photos_map"], "photos_map.title", "photos"],
       ["/fotos/personen", "/fotos/personen", {}, ["photos_people"], "photos_people.title", "photos"],
       ["/fotos/personen/p%201", "/fotos/personen/:id", { id: "p 1" }, ["photos_people"], "photos_people.person", "photos"],
-      // 0.8.2: /dubbel heeft een eigen link in het hoofdmenu (Dubbel), dus een eigen sectie
-      ["/dubbel", "/dubbel", {}, ["dupes"], "dupes.title", "dupes"],
+      // /dubbel: sinds 1-12 een knop in Bestanden (niet meer in het hoofdmenu), dus sectie files
+      ["/dubbel", "/dubbel", {}, ["dupes"], "dupes.title", "files"],
     ];
     for (const [href, pattern, params, areas, title, section] of cases) {
       const r = resolve(href);
@@ -156,13 +157,14 @@ describe("de routetabel", () => {
     expect(resolve("/dubbel/x").def.pattern).toBe("*");
   });
 
-  it("0.8.2: het hoofdmenu heeft Dubbel (/dubbel), direct na Prullenbak en net als die niet voor een gast", () => {
+  it("1-12: Dubbel staat niet meer in het hoofdmenu maar in Bestanden; Agenda wel, na Vandaag", () => {
     const nav = app.slice(app.indexOf('<nav aria-label={t("shell.nav.label")}>'), app.indexOf("</nav>"));
     const regels = nav.split("\n").map((r) => r.trim());
-    const prullenbak = regels.indexOf('{!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}');
-    expect(prullenbak).toBeGreaterThan(0);
-    expect(regels[prullenbak + 1]).toBe('{!guest && link("/dubbel", t("shell.nav.dupes"), "dupes")}');
-    expect(nav.match(/\/dubbel/g)).toHaveLength(1);
+    expect(nav).not.toContain("/dubbel");
+    const vandaag = regels.indexOf('{!guest && link("/vandaag", t("shell.nav.today"), "today")}');
+    expect(vandaag).toBeGreaterThan(0);
+    expect(regels[vandaag + 1]).toBe('{!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}');
+    expect(files).toContain('<Link to="/dubbel" className="btn">');
   });
 
   it("publieke links staan buiten de login", () => {
