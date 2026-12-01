@@ -9,6 +9,7 @@ import { type AgendaEvent, overdue, setTaskDone, showBirthdays, type Task, tasks
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { type Notice, list as notices, noticeText } from "../notify/api";
+import { usePlugins } from "../plugins";
 import type { RouteProps } from "../router";
 import { parentHref } from "../search/hits";
 import { Thumb } from "../Thumb";
@@ -134,41 +135,48 @@ export default function TodayPage(_: RouteProps): JSX.Element {
   const files = useLoad<RecentPage>(() => recent(8));
   const comments = useLoad(() => notices().then((n) => newComments(n.items)));
   const [first, setFirst] = useState(() => startPage() === "/vandaag");
+  // Afspraken en taken alleen als de plugin "agenda" aan staat (nog onbekend telt als aan)
+  const plugins = usePlugins();
+  const agendaOn = plugins === null || plugins.has("agenda");
 
   return (
     <main className="wide recent-page today-page">
       <PageTitle>{t("recent.start.title")}</PageTitle>
       <p className="muted">{fmt.date(new Date().toISOString(), "long")}</p>
       <div className="today-grid">
-        <Block id="today-events" title={t("recent.start.events")} state={events} more={{ to: "/agenda", label: t("recent.start.toAgenda") }}>
-          {(list) =>
-            list.length === 0 ? (
-              <p className="muted">{t("recent.start.noEvents")}</p>
-            ) : (
-              <ul>
-                {list.map((e) => (
-                  <li key={`${e.id}-${e.starts_at}`}>
-                    <span className="muted recent-meta">{e.all_day ? t("recent.start.allDay") : fmt.time(e.starts_at)}</span>{" "}
-                    {e.component === "BDAY"
-                      ? e.age
-                        ? t("recent.start.birthdayAge", { name: e.summary ?? "", age: e.age })
-                        : t("recent.start.birthday", { name: e.summary ?? "" })
-                      : e.summary || t("recent.start.untitled")}
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </Block>
-        <Block id="today-tasks" title={t("recent.start.tasks")} state={todo} more={{ to: "/agenda", label: t("recent.start.toTasks") }}>
-          {(list) =>
-            list.length === 0 ? (
-              <p className="muted">{t("recent.start.noTasks")}</p>
-            ) : (
-              <TodayTasks list={list} />
-            )
-          }
-        </Block>
+        {agendaOn && (
+          <>
+            <Block id="today-events" title={t("recent.start.events")} state={events} more={{ to: "/agenda", label: t("recent.start.toAgenda") }}>
+              {(list) =>
+                list.length === 0 ? (
+                  <p className="muted">{t("recent.start.noEvents")}</p>
+                ) : (
+                  <ul>
+                    {list.map((e) => (
+                      <li key={`${e.id}-${e.starts_at}`}>
+                        <span className="muted recent-meta">{e.all_day ? t("recent.start.allDay") : fmt.time(e.starts_at)}</span>{" "}
+                        {e.component === "BDAY"
+                          ? e.age
+                            ? t("recent.start.birthdayAge", { name: e.summary ?? "", age: e.age })
+                            : t("recent.start.birthday", { name: e.summary ?? "" })
+                          : e.summary || t("recent.start.untitled")}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            </Block>
+            <Block id="today-tasks" title={t("recent.start.tasks")} state={todo} more={{ to: "/agenda", label: t("recent.start.toTasks") }}>
+              {(list) =>
+                list.length === 0 ? (
+                  <p className="muted">{t("recent.start.noTasks")}</p>
+                ) : (
+                  <TodayTasks list={list} />
+                )
+              }
+            </Block>
+          </>
+        )}
         <Block id="today-files" title={t("recent.start.files")} state={files} more={{ to: "/recent", label: t("recent.start.toRecent") }}>
           {(page) =>
             page.results.length === 0 ? (

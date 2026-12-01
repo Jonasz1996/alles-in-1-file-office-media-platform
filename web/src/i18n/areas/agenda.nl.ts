@@ -2,6 +2,7 @@
 export default {
   title: "Agenda en contacten",
   intro: "Je afspraken en contacten, dezelfde als op je telefoon of in Thunderbird. Afspraken en contacten kun je hier ook maken en wijzigen; herhalende afspraken wijzig je in die app.",
+  off: "De agenda staat uit. Een beheerder zet hem aan in Beheer → Plugins; je afspraken en contacten zijn bewaard.",
   tabs: {
     label: "Agenda en contacten",
     calendar: "Agenda",

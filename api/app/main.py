@@ -48,7 +48,6 @@ from app.plugins.runtime import Runtime as PluginRuntime
 from app.routers import (
     activity,
     admin,
-    admin_agenda,
     admin_arr,
     admin_background,
     admin_indexers,
@@ -59,7 +58,6 @@ from app.routers import (
     admin_office,
     admin_search,
     admin_securitylog,
-    agenda,
     albums,
     albums_rule,
     archive,
@@ -73,7 +71,6 @@ from app.routers import (
     auth_oidc,
     batch,
     beeld,
-    caldav,
     client_apps,
     comments,
     convert_tools,
@@ -570,14 +567,7 @@ async def lifespan(app: FastAPI):
     await plugin_runtime.start()
     app.state.certs = certs
     cleaner = asyncio.create_task(uploads.cleanup_loop(settings), name="uploads opruimen")
-    # Agenda-abonnementen (BACKLOG punt 34): elk kwartier wat langer dan een uur niet ververst is
-    from app import subscriptions
-
-    subs_task = asyncio.create_task(subscriptions.loop(settings), name="agenda-abonnementen")
-    # Herinneringen bij afspraken (BACKLOG punt 37): elke minuut
-    from app import reminders
-
-    reminders_task = asyncio.create_task(reminders.loop(settings), name="agenda-herinneringen")
+    # Agenda-abonnementen en herinneringen: taken van de plugin "agenda" (app/plugins/catalog.py)
     tmp_cleaner = asyncio.create_task(tmpclean.loop(settings), name="tijdelijke bestanden")
     # Eerst wat bij een crash bleef liggen terug in de rij (en weg, voor tussenbestanden) en
     # previews voor oudere inhoud, dan pas de workers
@@ -662,8 +652,6 @@ async def lifespan(app: FastAPI):
     media_runtime.unbind()
     await analyse_monitor.stop()  # na de rijen: een taak van de rij analyse leest de stand
     cleaner.cancel()
-    subs_task.cancel()
-    reminders_task.cancel()
     tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()
@@ -760,7 +748,6 @@ app.include_router(arr_upscale.admin_router)
 app.include_router(arr_upscale.worker_router)
 app.include_router(admin_securitylog.router)
 app.include_router(admin_links.router)
-app.include_router(admin_agenda.router)
 app.include_router(admin_background.router)
 app.include_router(admin_nas.router)
 app.include_router(arr_whisper.router)
@@ -779,8 +766,6 @@ app.include_router(stream_file.router)
 app.include_router(nc_ocs.router)
 app.include_router(nc_ocs.api)
 app.include_router(dav.router)
-app.include_router(caldav.router)
-app.include_router(agenda.router)
 app.include_router(notifications.router)
 app.include_router(recent.router)
 app.include_router(favorites.router)
