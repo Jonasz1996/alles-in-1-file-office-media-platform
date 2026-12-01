@@ -169,6 +169,36 @@ class Libre:
         return out, detected
 
 
+def pick(settings: Settings, conf: Conf) -> Any:
+    """De motor voor dit verzoek: de eigen (plugin vertalen-lokaal) als die aan staat en klaar
+    is, anders LibreTranslate. Pas hier geïmporteerd: uit = geen import."""
+    from app import plugins  # noqa: PLC0415
+
+    if plugins.on("vertalen-lokaal"):
+        from app.translate import local  # noqa: PLC0415
+
+        if local.ready(settings):
+            return local.Local(settings)
+    return Libre(conf)
+
+
+def local_info(settings: Settings) -> dict[str, Any] | None:
+    """Voor de beheerder: de stand van de eigen motor, of None als de plugin uit staat."""
+    from app import plugins  # noqa: PLC0415
+
+    if not plugins.on("vertalen-lokaal"):
+        return None
+    from app.translate import local, local_fetch  # noqa: PLC0415
+
+    status = local_fetch.read_status(settings)
+    return {
+        "ready": local.ready(settings),
+        "pairs": sorted(f"{a}-{b}" for a, b in local.installed_pairs(settings)),
+        "state": str(status.get("state") or "wacht"),
+        "error": str(status.get("error") or ""),
+    }
+
+
 def _batches(texts: list[str]) -> list[list[str]]:
     batches: list[list[str]] = []
     cur: list[str] = []

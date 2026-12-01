@@ -692,6 +692,36 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0042",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Eigen vertaalmotor (docs/vertalen-lokaal.md): OPUS-MT op de processor in plaats van een
+    # LibreTranslate-server. Standaard uit: aanzetten haalt de rekenkern (~50 MB) en per taal
+    # twee modellen (~300 MB elk). Uit = Vertalen gebruikt weer LibreTranslate (als ingesteld).
+    Plugin(
+        id="vertalen-lokaal",
+        category="functie",
+        name="Vertalen (eigen motor)",
+        name_en="Translate (own engine)",
+        description="Vertalen op je eigen server, zonder LibreTranslate: open vertaalmodellen "
+        "(OPUS-MT) op de processor. Per taal ongeveer 600 MB; andere talen gaan via het Engels. "
+        "Werkt in Tools → Vertalen en met rechtsklik → Vertalen in Bestanden.",
+        description_en="Translate on your own server, without LibreTranslate: open translation "
+        "models (OPUS-MT) on the CPU. About 600 MB per language; other pairs go via English. "
+        "Works in Tools → Translate and with right-click → Translate in Files.",
+        tasks=("app.translate.local_fetch:serve",),
+        off_by_default=True,
+        permissions=("netwerk", "achtergrond"),
+        options=(
+            Option(
+                key="languages",
+                label="Talen",
+                label_en="Languages",
+                default="nl",
+                help="Codes met komma's, bv. nl, fr, de. Engels zit er altijd bij. Wordt binnen "
+                "het uur opgehaald.",
+                help_en="Codes separated by commas, e.g. nl, fr, de. English is always included. "
+                "Fetched within the hour.",
+            ),
+        ),
+    ),
 )
 
 
