@@ -57,6 +57,7 @@ export const ICON_NAMES = [
   "history",
   "new-folder",
   "photo",
+  "bell",
   "star",
 ] as const;
 

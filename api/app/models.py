@@ -126,6 +126,23 @@ class SecurityEvent(Base):
     detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
+class Notification(Base):
+    """Een melding voor één gebruiker (BACKLOG punt 7): het belletje bovenaan. kind en params;
+    de web-app maakt er de tekst van in de taal van de gebruiker. Alleen via app.notify.add."""
+
+    __tablename__ = "notification"
+    __table_args__ = (Index("ix_notification_user_at", "user_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    kind: Mapped[str] = mapped_column(String(24))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Waar een klik naartoe gaat (een pad in de web-app), of niets
+    link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class DavCollection(Base):
     """Een agenda (CalDAV) of adresboek (CardDAV) van een gebruiker (BACKLOG punt 11).
     seq: de teller voor sync-collection; elke wijziging aan een object zet hem één hoger."""

@@ -1,0 +1,137 @@
+"""Meldingen: het belletje bovenaan in de web-app (BACKLOG punt 7).
+
+Wat er een melding geeft:
+- share: iemand deelde een map, bestand of album met je (of met een groep waar je in zit);
+- new_device: er is ingelogd op je account vanaf een apparaat dat nog niet eerder inlogde;
+- quota: je opslag is voor 90 % of meer vol (hoogstens één keer per dag);
+- request: je verzoek om een film of serie is goedgekeurd, afgewezen of staat klaar.
+
+Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
+taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
+commit, ná de commit van het verzoek, en een fout breekt het verzoek nooit. Na het schrijven
+gaat er een live gebeurtenis "notification" naar de ontvangers (app.events), zodat het
+belletje meteen bijwerkt. Per gebruiker blijven de nieuwste `PER_USER`, en niets ouder dan
+`KEEP`.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import events
+from app.models import Notification, SecurityEvent
+
+log = logging.getLogger("platform.notify")
+
+Kind = Literal["share", "new_device", "quota", "request"]
+KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
+KEEP = timedelta(days=90)
+PER_USER = 200
+PURGE_EVERY_S = 3600.0
+QUOTA_FULL = 0.9
+QUOTA_AGAIN = timedelta(days=1)
+_last_purge = 0.0
+
+
+async def add(
+    session: AsyncSession,
+    user_ids: Iterable[uuid.UUID],
+    kind: Kind,
+    params: dict[str, Any] | None = None,
+    link: str | None = None,
+) -> None:
+    global _last_purge
+    users = list(dict.fromkeys(user_ids))
+    if not users:
+        return
+    try:
+        async with AsyncSession(session.bind, expire_on_commit=False) as own:
+            now = datetime.now(UTC)
+            for user_id in users:
+                own.add(
+                    Notification(user_id=user_id, at=now, kind=kind, params=params or {}, link=link)
+                )
+            await own.flush()
+            for user_id in users:
+                await _trim(own, user_id)
+            if time.monotonic() - _last_purge > PURGE_EVERY_S:
+                _last_purge = time.monotonic()
+                await own.execute(delete(Notification).where(Notification.at < now - KEEP))
+            await own.commit()
+    except Exception:  # noqa: BLE001 - een melding breekt het verzoek nooit
+        log.exception("melding %s niet bewaard", kind)
+        return
+    events.publish(users, "notification", {"kind": kind})
+
+
+async def _trim(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Alleen de nieuwste PER_USER van deze gebruiker houden."""
+    cutoff = await session.scalar(
+        select(Notification.at)
+        .where(Notification.user_id == user_id)
+        .order_by(Notification.at.desc())
+        .offset(PER_USER)
+        .limit(1)
+    )
+    if cutoff is not None:
+        await session.execute(
+            delete(Notification).where(Notification.user_id == user_id, Notification.at <= cutoff)
+        )
+
+
+async def new_device(
+    session: AsyncSession, user_id: uuid.UUID, device: str, ip: str | None
+) -> None:
+    """Na een geslaagde login (vóór securitylog.record van die login): een melding als dit
+    apparaat (het label, bijv. "Firefox op Windows") nooit eerder inlogde. De allereerste
+    login van een account geeft er geen."""
+    try:
+        before = await session.scalar(
+            select(func.count())
+            .select_from(SecurityEvent)
+            .where(SecurityEvent.user_id == user_id, SecurityEvent.kind == "login_ok")
+        )
+        if not before:
+            return
+        seen = await session.scalar(
+            select(func.count())
+            .select_from(SecurityEvent)
+            .where(
+                SecurityEvent.user_id == user_id,
+                SecurityEvent.kind == "login_ok",
+                SecurityEvent.detail == device[:300],
+            )
+        )
+    except Exception:  # noqa: BLE001
+        log.exception("melding new_device: log niet gelezen")
+        return
+    if not seen:
+        await add(session, [user_id], "new_device", {"device": device[:300], "ip": ip}, "/account")
+
+
+async def quota(session: AsyncSession, user_id: uuid.UUID, quota_bytes: int, left: int) -> None:
+    """Bij het controleren van de ruimte (files.room_left): 90 % of meer vol, en vandaag nog
+    geen melding daarover."""
+    if quota_bytes <= 0 or left > quota_bytes * (1 - QUOTA_FULL):
+        return
+    recent = await session.scalar(
+        select(func.count())
+        .select_from(Notification)
+        .where(
+            Notification.user_id == user_id,
+            Notification.kind == "quota",
+            Notification.at > datetime.now(UTC) - QUOTA_AGAIN,
+        )
+    )
+    if recent:
+        return
+    used = max(0.0, min(1.0, 1 - left / quota_bytes))
+    await add(session, [user_id], "quota", {"percent": round(used * 100)}, "/")

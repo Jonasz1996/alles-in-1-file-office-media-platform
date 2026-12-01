@@ -1,0 +1,30 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadAreas, resetI18nForTests } from "../i18n";
+import { badge, type Notice, noticeText } from "./api";
+
+function n(kind: string, params: Record<string, unknown>): Notice {
+  return { id: "1", at: "2026-11-30T18:00:00Z", kind, params, link: null, read: false };
+}
+
+beforeAll(async () => {
+  resetI18nForTests("nl");
+  await loadAreas(["notify"]);
+});
+
+describe("meldingen", () => {
+  it("maakt de zin bij elke soort", () => {
+    expect(noticeText(n("share", { by: "Ines", name: "Vakantie" }))).toBe("Ines deelde “Vakantie” met je");
+    expect(noticeText(n("quota", { percent: 95 }))).toBe("Je opslag is voor 95% vol");
+    expect(noticeText(n("request", { state: "declined", title: "Inception", reason: "Al gezien" }))).toBe(
+      "Je verzoek “Inception” is afgewezen (Al gezien)",
+    );
+    expect(noticeText(n("request", { state: "available", title: "Inception" }))).toBe("“Inception” staat klaar om te kijken");
+    expect(noticeText(n("iets-nieuws", {}))).toBe("Melding");
+  });
+
+  it("het getal op het belletje", () => {
+    expect(badge(0)).toBe("");
+    expect(badge(3)).toBe("3");
+    expect(badge(12)).toBe("9+");
+  });
+});

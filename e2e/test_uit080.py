@@ -562,6 +562,22 @@ def zonder_log(boom: list[str]) -> list[str]:
     return boom[:i] + boom[j:]
 
 
+# Meldingen (BACKLOG punt 7): het belletje staat in de balk tussen het zoekveld en het
+# accountmenu, voor iedereen die is ingelogd (web/src/notify/Bell.tsx)
+ZOEKVELD = '    - combobox "Zoeken"'
+BELLETJE = '  - button "Meldingen, # ongelezen"'
+# Wat het belletje vraagt: bij het laden en bij elke live melding, dus niet op een vaste plek in
+# de wandeling. Die route telt hier niet mee (api/tests/test_notify.py test hem).
+MELDINGEN = "GET /api/v#/notifications"
+
+
+def met_belletje(boom: list[str]) -> list[str]:
+    for i in range(len(boom) - 1, -1, -1):
+        if boom[i] == ZOEKVELD and i + 1 < len(boom) and boom[i + 1].startswith('  - button "'):
+            boom = boom[: i + 1] + [BELLETJE] + boom[i + 1 :]
+    return boom
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
     wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport), en Tools in elk hoofdmenu."""
@@ -591,7 +607,7 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
-    return met_ontdekken(boom)
+    return met_belletje(met_ontdekken(boom))
 
 
 def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:
@@ -631,7 +647,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for pagina in nu.values():
         pagina["boom"] = zonder_log(pagina["boom"])
-        pagina["api"] = [r for r in pagina["api"] if r != LOGROUTE]
+        pagina["api"] = [r for r in pagina["api"] if r not in (LOGROUTE, MELDINGEN)]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen
     assert {r: s for r, s in antwoorden.items() if r in set().union(*erbij.values())} == {
@@ -663,4 +679,5 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
     ):
         expect(main.get_by_role("listitem").filter(has_text=regel)).to_have_text(regel)
     oud = json.loads(OPNAME.read_text())["paginas"]
-    assert verkeer.neem() == oud["gijs /bestaat-niet"]["api"]
+    # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7)
+    assert [r for r in verkeer.neem() if r != MELDINGEN] == oud["gijs /bestaat-niet"]["api"]

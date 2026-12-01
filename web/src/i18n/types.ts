@@ -13,6 +13,7 @@ import type dupes from "./areas/dupes.nl";
 import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
+import type notify from "./areas/notify.nl";
 import type ocr from "./areas/ocr.nl";
 import type office from "./areas/office.nl";
 import type photos from "./areas/photos.nl";
@@ -75,6 +76,8 @@ export type Area =
   | "sport"
   // Agenda en contacten (agenda/, CalDAV en CardDAV)
   | "agenda"
+  // Meldingen: het belletje bovenaan (notify/)
+  | "notify"
   // Tools: hulpjes in de browser en snelkoppelingen (tools/)
   | "tools";
 
@@ -144,6 +147,7 @@ export interface Dictionaries {
   live: typeof live;
   sport: typeof sport;
   agenda: typeof agenda;
+  notify: typeof notify;
   tools: typeof tools;
 }
 

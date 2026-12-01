@@ -23,7 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
-from app import access, albums_rule, errors, events, securitylog
+from app import access, albums_rule, errors, events, notify, securitylog
 from app.db import Session
 from app.models import Group, GroupMember, Node, Share, User
 from app.people.types import RuleItemsPrivate
@@ -309,7 +309,15 @@ async def create_share(
         if body.group_id is not None and await session.get(Group, body.group_id) is None:
             raise errors.fail(404, "group_not_found", "Groep niet gevonden") from None
         raise errors.fail(409, "already_shared", "Al gedeeld met deze persoon of groep") from None
-    announce(await grantees(session, share), "share.created", share.id, share.node_id)
+    receivers = await grantees(session, share)
+    announce(receivers, "share.created", share.id, share.node_id)
+    await notify.add(
+        session,
+        receivers,
+        "share",
+        {"name": node.name, "kind": node.kind, "by": user.display_name},
+        "/gedeeld",
+    )
     [out] = await shares_out(session, [share])
     if node.kind == "album":
         out.rule_items_private = await albums_rule.private_count(session, node.id)

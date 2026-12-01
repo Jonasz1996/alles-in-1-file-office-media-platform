@@ -473,6 +473,9 @@ function PlainRecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => 
 /** De uploadlade (upload/index.ts, P3), alleen als er iets in de wachtrij staat: anders hoeven
  * zijn chunk en dat van de wachtrij niet te laden. m.UploadTray is zelf al lazy (lazyWithAreas)
  * en React weigert een lazy die op een lazy uitkomt: daarom een gewone component eromheen. */
+// Het belletje met meldingen (notify/Bell.tsx): een eigen chunk, de eerste lading blijft klein
+const Bell = lazy(() => import("./notify/Bell"));
+
 const UploadTray = lazy(() =>
   import("./upload/index").then((m) => {
     const Tray = m.UploadTray;
@@ -606,6 +609,13 @@ function TopBar({
       )}
       <span className="spacer" />
       {!setupRequired && <AppBarSearch />}
+      {!setupRequired && (
+        <ChunkBoundary>
+          <Suspense fallback={null}>
+            <Bell />
+          </Suspense>
+        </ChunkBoundary>
+      )}
       <MenuButton
         items={items}
         label={t("shell.account.menu", { name: user.display_name })}
