@@ -224,6 +224,7 @@ export default {
       xlsx: "Werkblad",
       pptx: "Presentatie",
       txt: "Tekstbestand",
+      md: "Notitie",
       created: "{name} gemaakt",
     },
     keys: {
