@@ -131,7 +131,9 @@ async def translate(
         parts, template = files.segments("txt", body.text)
         done, detected = await engine.Libre(conf).translate(parts, body.source, body.target)
     except engine.EngineError as e:
+        engine.STATS.fail("text", e.code)
         raise _engine_fail(e) from None
+    engine.STATS.ok("text", sum(map(len, parts)))
     return TranslateOut(text=files.rebuild(template, done), detected=detected)
 
 
@@ -178,7 +180,9 @@ async def translate_file(
     try:
         done, detected = await engine.Libre(conf).translate(parts, source, target)
     except engine.EngineError as e:
+        engine.STATS.fail("file", e.code)
         raise _engine_fail(e) from None
+    engine.STATS.ok("file", sum(map(len, parts)))
     out = files.rebuild(template, done).encode("utf-8")
     stem = PurePosixPath(name).stem
     result = f"{stem}.{target}.{kind}"

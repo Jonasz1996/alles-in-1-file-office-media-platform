@@ -243,6 +243,7 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
     for op, (total, n) in sorted(SLOTS.op_seconds.items()):
         lines.append(f'platform_tools_pdf_op_seconds_sum{{op="{_label(op)}"}} {total:.3f}')
         lines.append(f'platform_tools_pdf_op_seconds_count{{op="{_label(op)}"}} {n}')
+    _translate_metrics(lines)
     if db.state != "down":
         users = await session.scalar(select(func.count()).select_from(User)) or 0
         nodes = await session.scalar(
@@ -257,3 +258,29 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
         media_type="text/plain; version=0.0.4; charset=utf-8",
         headers={"Cache-Control": "no-store"},
     )
+
+
+def _translate_metrics(lines: list[str]) -> None:
+    """Vertalen (backlog-tools punt 118): verzoeken, tekens en fouten per soort (text of file)."""
+    from app.translate.engine import STATS
+
+    lines.append(
+        "# HELP platform_tools_translate_total Gelukte vertalingen per soort, sinds de start."
+    )
+    lines.append("# TYPE platform_tools_translate_total counter")
+    for kind, n in sorted(STATS.requests.items()):
+        lines.append(f'platform_tools_translate_total{{kind="{_label(kind)}"}} {n}')
+    lines.append(
+        "# HELP platform_tools_translate_chars_total Vertaalde tekens per soort, sinds de start."
+    )
+    lines.append("# TYPE platform_tools_translate_chars_total counter")
+    for kind, n in sorted(STATS.chars.items()):
+        lines.append(f'platform_tools_translate_chars_total{{kind="{_label(kind)}"}} {n}')
+    lines.append(
+        "# HELP platform_tools_translate_errors_total Mislukte vertalingen per soort en foutcode,"
+        " sinds de start."
+    )
+    lines.append("# TYPE platform_tools_translate_errors_total counter")
+    for (kind, code), n in sorted(STATS.failed.items()):
+        labels = f'kind="{_label(kind)}",code="{_label(code)}"'
+        lines.append(f"platform_tools_translate_errors_total{{{labels}}} {n}")

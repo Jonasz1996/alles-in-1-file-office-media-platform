@@ -68,6 +68,14 @@ meteen in Bestanden opslaan, naast het origineel.
   boomerang) of **Achteruit**.
 - **PDF splitsen per bladwijzer:** kies bij Splitsen **Per bladwijzer**; elk deel krijgt de titel
   van zijn bladwijzer in de naam.
+- **Witte achtergrond weg (logo):** vink bij Afbeeldingen omzetten **Een kleur doorzichtig maken**
+  aan, kies de kleur en een kleine marge (5 tot 15 %), en kies PNG of WebP als formaat.
+- **Flets of met een kleurzweem?** Vink **Automatisch verbeteren** aan: het contrast en de kleuren
+  worden per foto rechtgezet.
+- **Een scan nog kleiner:** vink bij PDF kleiner maken **In grijstinten** aan.
+- **Kleurdiepte:** Foto-informatie toont nu ook de bits per kanaal en of er doorzichtigheid in zit.
+- **"Even te druk"** zie je zelden nog: een tool die op een andere van jou moet wachten, probeert
+  het na een tel zelf opnieuw.
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
 

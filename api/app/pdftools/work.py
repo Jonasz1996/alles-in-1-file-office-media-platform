@@ -457,12 +457,14 @@ def op_to_images(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, 
 def op_compress(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     dpi = max(50, min(MAX_DPI, int(opts.get("dpi", 120))))
     quality = max(20, min(95, int(opts.get("quality", 70))))
+    gray = opts.get("gray") is True
     src = _open(sources[0], opts.get("password"))
     dest = _new()
     for i in range(len(src)):
         page = src[i]
         bitmap, scale = _render(page, dpi / 72)
-        img = bitmap.to_pil().convert("RGB")
+        # Grijs (punt 117): één kanaal in plaats van drie, voor scans van tekst nog kleiner
+        img = bitmap.to_pil().convert("L" if gray else "RGB")
         page.close()
         _pil_page(dest, img, scale * 72, quality)
     target = out / "out.pdf"

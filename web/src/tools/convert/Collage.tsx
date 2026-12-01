@@ -4,6 +4,7 @@
 
 import { type JSX, useEffect, useId, useMemo, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
+import { whenFree } from "../busy";
 import { errorText, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
@@ -146,7 +147,7 @@ export function Collage(): JSX.Element {
     form.append("opts", JSON.stringify({ layout, size, gap, cols: layout === "grid" ? cols : 0, background, format, order: parts.order }));
     form.append("save", save ? "true" : "false");
     try {
-      const res = await api.rawRequest("/api/v1/tools/convert/collage", { method: "POST", body: form });
+      const res = await whenFree(() => api.rawRequest("/api/v1/tools/convert/collage", { method: "POST", body: form }));
       if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => null));
       if (save) {
         setSaved((await res.json()) as FileNode);

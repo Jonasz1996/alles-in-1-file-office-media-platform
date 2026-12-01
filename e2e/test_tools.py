@@ -278,6 +278,95 @@ def test_vervagen_en_herhaald_watermerk(context_as, user_factory):
     assert len(quarters) == 4, quarters
 
 
+def _busy_once(page, pattern: str) -> list[int]:
+    """Het eerste verzoek naar pattern krijgt 429 (alsof een andere zware tool van jou nog
+    bezig is); de volgende gaan gewoon door. Geeft de lijst van wat de browser kreeg."""
+    seen: list[int] = []
+
+    def handle(route):
+        if not seen:
+            seen.append(429)
+            route.fulfill(
+                status=429,
+                content_type="application/json",
+                body='{"detail": {"code": "rate_limited", "message": "Even te druk"}}',
+            )
+            return
+        seen.append(200)
+        route.continue_()
+
+    page.route(pattern, handle)
+    return seen
+
+
+def test_te_druk_wacht_en_probeert_opnieuw(context_as, user_factory):
+    """Bij 429 wacht een zware tool even en probeert opnieuw, zonder foutmelding (punt 121):
+    bij een PDF-bewerking en bij omzetten."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Druk")
+    page = context_as(user).new_page()
+    seen = _busy_once(page, "**/api/v1/tools/pdf/add_blank")
+    page.goto("/tools/pdf-add_blank")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": _pdf(3, 300)}
+    )
+    with page.expect_download():
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    assert seen == [429, 200]
+    assert page.get_by_role("alert").count() == 0
+
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 40), "red").save(buf, "PNG")
+    seen = _busy_once(page, "**/api/v1/tools/convert/image")
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "foto.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    with page.expect_download():
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    assert seen == [429, 200]
+
+
+def test_doorzichtige_kleur_en_automatisch_verbeteren(context_as, user_factory):
+    """Wit wordt doorzichtig, rood blijft; een flets beeld wordt zwart en wit (punt 122)."""
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    img = Image.new("RGB", (100, 50), "white")
+    img.paste((200, 30, 30), (50, 0, 100, 50))
+    img.save(buf, "PNG")
+    user = user_factory(name="Tools Doorzichtig")
+    page = context_as(user).new_page()
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "logo.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    page.get_by_label("Een kleur doorzichtig maken").check()
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    out = Image.open(got.value.path()).convert("RGBA")
+    assert out.getpixel((10, 25))[3] == 0 and out.getpixel((80, 25)) == (200, 30, 30, 255)
+
+    page.goto("/tools/image")
+    buf = io.BytesIO()
+    img = Image.new("RGB", (100, 10), (100, 100, 100))
+    img.paste((150, 150, 150), (50, 0, 100, 10))
+    img.save(buf, "PNG")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "flets.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    page.get_by_label("Automatisch verbeteren").check()
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    out = Image.open(got.value.path()).convert("L")
+    assert out.getpixel((10, 5)) < 10 and out.getpixel((90, 5)) > 245
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io

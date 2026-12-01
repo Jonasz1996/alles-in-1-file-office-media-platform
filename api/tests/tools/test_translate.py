@@ -60,6 +60,7 @@ async def test_motor_batches():
 
 async def test_routes(client, admin, monkeypatch):
     jonas, _ = admin
+    monkeypatch.setattr(engine, "STATS", engine.Stats())
     r = await client.get("/api/v1/tools/translate/config", headers=jonas)
     assert r.json()["configured"] is False
     r = await client.post(
@@ -85,6 +86,9 @@ async def test_routes(client, admin, monkeypatch):
         headers=jonas,
     )
     assert r.json() == {"text": "[en]hallo\n\n[en]wereld", "detected": "nl"}
+    # Tellers voor /metrics (punt 118): de fout van daarnet en nu de tekens van twee alinea's
+    assert engine.STATS.failed == {("text", "translate_off"): 1}
+    assert engine.STATS.requests == {"text": 1} and engine.STATS.chars == {"text": 11}
 
     r = await client.post(
         "/api/v1/tools/translate/file",
