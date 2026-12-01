@@ -29,6 +29,10 @@ export default {
     active: "bezig op dit toestel",
     unavailable: "kan niet op dit toestel",
   },
+  cast: {
+    label: "Casten naar de tv",
+    connected: "Speelt op de tv (tik om te stoppen of te wisselen)",
+  },
   sleep: {
     label: "Slaaptimer",
     off: "Uit",

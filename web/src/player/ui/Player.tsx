@@ -57,6 +57,7 @@ import {
 } from "../tracks";
 import { positionState, publishState } from "../mediasession";
 import { browserOrientationEnv, followFullscreen } from "../orientation";
+import { castButton, type CastState, remoteOf, watchCast } from "../cast";
 import { HOLD_RATE, LongPress } from "../press";
 import { autoNextAllowed, minutesLeft, SLEEP_CHOICES, type SleepChoice, sleepDeadline } from "../sleep";
 import { applySpeed, SPEEDS, speedLabel, stepSpeed, validSpeed } from "../speed";
@@ -401,6 +402,25 @@ export default function Player(props: PlayerProps): JSX.Element {
     v.addEventListener("loadedmetadata", again);
     return () => v.removeEventListener("loadedmetadata", again);
   }, [speed]);
+
+  // Casten naar de tv (backlog 17): alleen bij het bestand, met een toestel in de buurt
+  const [castAvail, setCastAvail] = useState(false);
+  const [castState, setCastState] = useState<CastState>("disconnected");
+  useEffect(() => {
+    const r = remoteOf(video.current);
+    if (!r) return;
+    const update = () => setCastState(r.state);
+    update();
+    for (const ev of ["connect", "connecting", "disconnect"] as const) r.addEventListener(ev, update);
+    const stop = watchCast(r, setCastAvail);
+    return () => {
+      stop();
+      for (const ev of ["connect", "connecting", "disconnect"] as const) r.removeEventListener(ev, update);
+    };
+  }, []);
+  const cast = useCallback(() => {
+    void remoteOf(video.current)?.prompt().catch(() => {});
+  }, []);
 
   // Het scherm blijft aan zolang er gespeeld wordt (backlog 5)
   const awake = useRef<ScreenAwake | null>(null);
@@ -1571,6 +1591,11 @@ export default function Player(props: PlayerProps): JSX.Element {
           </button>
           {where === "watch" && menuButton("sleep", "moon", t("player.sleep.label"))}
           {button("info", t("player.info.title"), () => setInfo((x) => !x), { "aria-pressed": info })}
+          {castButton(ctl.current?.lastKind ?? null, remoteOf(v), castAvail) &&
+            button("cast", castState === "connected" ? t("player.cast.connected") : t("player.cast.label"), cast, {
+              "aria-pressed": castState !== "disconnected",
+              "data-player": "cast",
+            })}
           {pipAvailable(v as PipVideo | null) && button("pip", t("player.pip"), togglePip)}
           {button(full ? "unfull" : "fullscreen", full ? t("player.exitFullscreen") : t("player.fullscreen"), toggleFull)}
         </div>
