@@ -264,14 +264,14 @@ def _plugins_cache_leeg():
 
 @pytest.fixture(autouse=True)
 def _geen_plugintaken(monkeypatch):
-    """De achtergrondtaken van ingebouwde plugins (bv. agenda: abonnementen en herinneringen)
-    lopen in tests niet vanzelf, zoals vroeger de taken uit de lifespan: tests roepen hun
+    """De achtergrondtaken van ingebouwde plugins die standaard aan staan (bv. agenda:
+    abonnementen en herinneringen) lopen in tests niet vanzelf, zoals vroeger de taken uit de lifespan: tests roepen hun
     ronde zelf aan (subscriptions.refresh_due, reminders.run_once)."""
     monkeypatch.setattr(
         catalog,
         "PLUGINS",
         tuple(
-            dataclasses.replace(p, tasks=()) if p.builtin and p.tasks else p
+            dataclasses.replace(p, tasks=()) if p.default_on and p.tasks else p
             for p in catalog.PLUGINS
         ),
     )
