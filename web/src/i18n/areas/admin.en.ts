@@ -215,6 +215,8 @@ const en: Translation<typeof nl> = {
       link_created: "Public link created",
       link_removed: "Public link revoked",
       sso_login: "Signed in via SSO",
+      sso_linked: "SSO linked",
+      sso_unlinked: "SSO unlinked",
     },
   },
   sso: {
@@ -235,7 +237,7 @@ const en: Translation<typeof nl> = {
     baseHint: "Needed behind a proxy with another address, e.g. https://media.example.com.",
     createUsers: "Create new accounts on first sign-in (as a regular user)",
     trustEmail: "Trust the provider’s email address, also when it is not marked as verified",
-    linkNote: "The first time, the email address links an existing account; after that only the Authentik account itself counts. Admins stay admins; new accounts are always regular users.",
+    linkNote: "An existing account is never linked automatically: the user signs in with their password and links it under Account. After that only the account at the provider counts. Signing in with password and 2FA always keeps working. New accounts (only when no account has that address yet) are regular users.",
     save: "Save",
     saved: "Sign in with Authentik saved",
     turnOff: "Turn off",

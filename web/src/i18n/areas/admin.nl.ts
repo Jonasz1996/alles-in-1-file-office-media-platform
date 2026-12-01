@@ -215,6 +215,8 @@ export default {
       link_created: "Publieke link gemaakt",
       link_removed: "Publieke link ingetrokken",
       sso_login: "Aangemeld via SSO",
+      sso_linked: "SSO gekoppeld",
+      sso_unlinked: "SSO ontkoppeld",
     },
   },
   sso: {
@@ -235,7 +237,7 @@ export default {
     baseHint: "Nodig achter een proxy met een ander adres, bijv. https://media.jbogaert.be.",
     createUsers: "Nieuwe accounts aanmaken bij de eerste login (als gewone gebruiker)",
     trustEmail: "E-mailadres van de provider vertrouwen, ook als het niet als geverifieerd is gemarkeerd",
-    linkNote: "De eerste keer koppelt het e-mailadres een bestaand account; daarna telt alleen het account in Authentik zelf. Beheerders blijven beheerder; nieuwe accounts zijn altijd gewone gebruikers.",
+    linkNote: "Een bestaand account koppelt nooit vanzelf: de gebruiker logt in met zijn wachtwoord en koppelt bij Account. Daarna telt alleen het account bij de provider zelf. Inloggen met wachtwoord en 2FA blijft altijd werken. Nieuwe accounts (alleen als er nog geen account met dat adres is) zijn gewone gebruikers.",
     save: "Opslaan",
     saved: "Inloggen via Authentik opgeslagen",
     turnOff: "Uitzetten",
