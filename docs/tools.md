@@ -266,3 +266,11 @@ voorbeeld of vul links, boven, breedte en hoogte in procenten in (alleen bij é�
 heeft geen voorbeeld, de percentages werken wel). De werker krijgt `aspect` of `crop`
 (`{x, y, w, h}` in delen van 0 tot 1) en snijdt na het rechtzetten (EXIF), vóór draaien en
 kleiner maken, zoals de browser het voorbeeld toont.
+
+## Kleuren uit een afbeelding (backlog-tools punt 28)
+
+Tool **Kleuren uit afbeelding** (`/tools/image-colors`): helemaal in de browser. Het beeld gaat
+verkleind (hooguit 200 px) op een canvas; `lib/palette.ts` telt de pixels in emmers van 4 bits
+per kanaal, neemt de grootste emmers die minstens 48 uit elkaar liggen (een tint telt mee bij
+de kleur waar ze op lijkt) en laat tinten onder 1% weg. Uitvoer: hex, rgb, aandeel en een
+blok CSS-variabelen. HEIC kan de browser niet lezen: eerst omzetten.
