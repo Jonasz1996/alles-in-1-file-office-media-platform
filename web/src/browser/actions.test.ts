@@ -22,6 +22,7 @@ import {
 } from "./actions";
 import { packFormat, packName } from "./archive";
 import { dirNode, fileNode } from "./testNodes";
+import { resetPlugins, setPlugins } from "../plugins";
 
 const anna = { id: "anna", display_name: "Anna" };
 const env: ActionEnv = { folder: dirNode({ id: "map", parent_id: "root" }), clip: null, me: "ik", guest: false };
@@ -115,7 +116,7 @@ describe("het register", () => {
     const groups = browserActions().map((a) => GROUPS.indexOf(a.group));
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
     // Omzetten heeft in fase 4 alleen "Downloaden als PDF" (de haak van office)
-    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate"]);
+    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate", "editIn"]);
   });
 
   it("labels: per selectie en pas bij het tonen vertaald", () => {
@@ -384,5 +385,23 @@ describe("AI-vergroten", () => {
     expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" }), fileNode({ id: "b", name: "b.jpg" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "r", name: "a.jpg", owner: anna, permission: "read" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "g", name: "a.jpg" })], { ...env, guest: true }).visible).toBe(false);
+  });
+});
+
+describe("editors zijn plugins (docs/plugins.md)", () => {
+  afterEach(() => resetPlugins());
+
+  it("Bewerken in een editor alleen als zijn plugin aan staat", () => {
+    const video = [fileNode({ id: "v", name: "clip.mp4" })];
+    const svg = [fileNode({ id: "s", name: "logo.svg" })];
+    const docx = [fileNode({ id: "d", name: "Brief.docx" })];
+    resetPlugins();
+    expect(availability(action("editIn"), video, env).visible).toBe(false);
+    expect(availability(action("editIn"), svg, env).visible).toBe(false);
+    setPlugins(["video-edit", "doc-edit"]);
+    expect(availability(action("editIn"), video, env).visible).toBe(true);
+    expect(actionLabel(action("editIn"), video)).toBe("Video monteren");
+    expect(availability(action("editIn"), svg, env).visible).toBe(false);
+    expect(actionLabel(action("editIn"), docx)).toBe("Tekstverwerker");
   });
 });

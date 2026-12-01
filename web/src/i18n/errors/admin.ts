@@ -49,4 +49,11 @@ export default {
   arr_torrent_expired: { en: "This search result has expired; search again" },
   arr_indexer_invalid: { en: "Prowlarr refuses this: {reason}" },
   arr_no_library: { en: "There is no library for films or shows to put it in yet" },
+  // /beheer → Plugins (api/app/routers/plugins.py)
+  plugin_off: { en: "This plugin is turned off or not installed" },
+  plugin_not_found: { en: "This plugin does not exist" },
+  plugin_busy: { en: "This plugin is already being installed" },
+  plugin_builtin: { en: "This plugin does not need a file" },
+  plugin_upload_too_large: { en: "This file is larger than expected" },
+  plugin_not_installed: { en: "Install this plugin first" },
 } satisfies Record<string, { en: string }>;

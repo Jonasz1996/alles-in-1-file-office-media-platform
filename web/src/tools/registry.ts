@@ -17,6 +17,13 @@ export interface ToolDef {
   load(): Promise<ComponentType>;
   /** Niet voor een gast (heeft eigen bestanden nodig) */
   own?: boolean;
+  /** Hoort bij deze plugin (docs/plugins.md): alleen zichtbaar als die aan staat */
+  plugin?: string;
+}
+
+/** De tools die je ziet: zonder plugin, of met een plugin die aan staat. */
+export function visibleTools(on: ReadonlySet<string> | null): readonly ToolDef[] {
+  return TOOLS.filter((d) => !d.plugin || (on?.has(d.plugin) ?? false));
 }
 
 const text = () => import("./dev/TextTools");
@@ -29,6 +36,8 @@ const conv = () => import("./convert/ImageConvert");
 const docs = () => import("./convert/DocConvert");
 const more = () => import("./dev/MoreTools");
 const more3 = () => import("./dev/MoreTools3");
+// De editors-plugins met de bridge of los (tools/craft, tools/editors.ts)
+const craft = (id: string) => () => import("./craft/CraftEditor").then((m) => m.editorPage(id));
 
 export const TOOLS: readonly ToolDef[] = [
   // Omzetten (fase 10): afbeeldingen; audio en video volgen
@@ -37,6 +46,25 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "image-info", cat: "convert", icon: "info", keywords: "foto informatie exif gps locatie camera metadata afbeelding", load: () => import("./convert/ImageInfo").then((m) => m.ImageInfo) },
   { id: "favicon", cat: "convert", icon: "image", keywords: "favicon icoon ico apple-touch-icon manifest website pwa", load: () => import("./convert/Favicon").then((m) => m.Favicon) },
   { id: "animation", cat: "convert", icon: "image", keywords: "animatie gif webp bewegend geanimeerd diavoorstelling frames afbeeldingen na elkaar", load: () => import("./convert/Animation").then((m) => m.Animation) },
+  // Video monteren in de browser (plugin video-edit: FilmCraft als download, tools/video/bridge.ts)
+  { id: "video-edit", cat: "convert", icon: "video", keywords: "video monteren knippen bewerken editor film tijdlijn montage clip ondertitels exporteren mp4 fcproj", own: true, plugin: "video-edit", load: () => import("./video/VideoEditor").then((m) => m.VideoEditor) },
+  // Tekenen in de browser (plugin vector-edit: VectorCraft als download, tools/vector/kept.ts)
+  { id: "vector-edit", cat: "convert", icon: "image", keywords: "tekenen vector illustratie logo svg pdf eps ai pen bezier vormen editor illustrator", own: true, plugin: "vector-edit", load: () => import("./vector/VectorEditor").then((m) => m.VectorEditor) },
+  // De andere editors als plugin (tools/editors.ts): met de bridge (openen en opslaan in Bestanden)
+  { id: "doc-edit", cat: "convert", icon: "document", keywords: "tekstverwerker word docx odt rtf brief document schrijven bewerken editor", own: true, plugin: "doc-edit", load: craft("doc-edit") },
+  { id: "sheet-edit", cat: "convert", icon: "grid", keywords: "rekenblad spreadsheet excel xlsx ods csv tabel formules bewerken editor", own: true, plugin: "sheet-edit", load: craft("sheet-edit") },
+  { id: "slides-edit", cat: "convert", icon: "document", keywords: "presentatie dia's slides powerpoint pptx bewerken editor", own: true, plugin: "slides-edit", load: craft("slides-edit") },
+  { id: "pdf-edit", cat: "pdf", icon: "pdf", keywords: "pdf bewerken lezen annoteren ordenen ondertekenen formulier editor", own: true, plugin: "pdf-edit", load: craft("pdf-edit") },
+  // ... en los in de browser (openen met de bestandskiezer, opslaan = downloaden)
+  { id: "photo-edit", cat: "convert", icon: "image", keywords: "foto bewerken photoshop lagen maskers psd retoucheren editor", own: true, plugin: "photo-edit", load: craft("photo-edit") },
+  { id: "layout-edit", cat: "convert", icon: "document", keywords: "opmaak dtp indesign pagina folder brochure tijdschrift editor", own: true, plugin: "layout-edit", load: craft("layout-edit") },
+  { id: "effects-edit", cat: "convert", icon: "video", keywords: "effecten motion graphics after effects animatie compositie vfx editor", own: true, plugin: "effects-edit", load: craft("effects-edit") },
+  { id: "raw-edit", cat: "convert", icon: "image", keywords: "raw ontwikkelen lightroom fotobibliotheek belichting kleur editor", own: true, plugin: "raw-edit", load: craft("raw-edit") },
+  { id: "audio-edit", cat: "convert", icon: "video", keywords: "audio geluid monteren mixen opnemen podcast muziek sporen wav mp3 daw pro tools editor", own: true, plugin: "audio-edit", load: craft("audio-edit") },
+  { id: "cad-edit", cat: "convert", icon: "grid", keywords: "cad technisch tekenen plattegrond dxf dwg autocad maten lagen editor", own: true, plugin: "cad-edit", load: craft("cad-edit") },
+  { id: "ui-design", cat: "convert", icon: "image", keywords: "ui ux ontwerp design prototype mockup wireframe scherm app website figma editor", own: true, plugin: "ui-design", load: craft("ui-design") },
+  { id: "material-edit", cat: "convert", icon: "image", keywords: "materiaal pbr textuur nodes 3d substance designer normal roughness editor", own: true, plugin: "material-edit", load: craft("material-edit") },
+  { id: "texture-paint", cat: "convert", icon: "image", keywords: "textuur schilderen 3d model gltf obj substance painter penseel editor", own: true, plugin: "texture-paint", load: craft("texture-paint") },
   { id: "collage", cat: "convert", icon: "image", keywords: "collage samenvoegen naast elkaar onder elkaar raster foto afbeeldingen plakken", load: () => import("./convert/Collage").then((m) => m.Collage) },
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
   { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },

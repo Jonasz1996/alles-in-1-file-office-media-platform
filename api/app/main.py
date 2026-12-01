@@ -44,6 +44,7 @@ from app.office import runtime as office_runtime
 from app.office import sweep as office_sweep
 from app.office.proxy import OfficeProxy
 from app.office.state import OfficeState
+from app.plugins.runtime import Runtime as PluginRuntime
 from app.routers import (
     activity,
     admin,
@@ -131,6 +132,7 @@ from app.routers import (
     viewer,
 )
 from app.routers import events as live_events
+from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
 from app.routers import translate as translate_routes
 from app.routers import youtube as youtube_routes
@@ -213,6 +215,7 @@ WEB_CSP = (
 )
 # Bestanden van de web-app en hun media-type; de rest via mimetypes
 WEB_TYPES = {
+    ".wasm": "application/wasm",
     ".js": "text/javascript",
     ".mjs": "text/javascript",
     ".css": "text/css",
@@ -561,6 +564,10 @@ async def lifespan(app: FastAPI):
         events.hub = events.Hub()
     certs = CertManager(settings)
     await certs.start()
+    # Plugins (docs/plugins.md): alleen wat aan staat, wordt geïmporteerd en gekoppeld
+    plugin_runtime = PluginRuntime(app, settings)
+    app.state.plugins = plugin_runtime
+    await plugin_runtime.start()
     app.state.certs = certs
     cleaner = asyncio.create_task(uploads.cleanup_loop(settings), name="uploads opruimen")
     # Agenda-abonnementen (BACKLOG punt 34): elk kwartier wat langer dan een uur niet ververst is
@@ -668,6 +675,7 @@ async def lifespan(app: FastAPI):
         youtube_task.cancel()
     if split_task is not None:
         split_task.cancel()
+    await plugin_runtime.stop()
     await certs.stop()
     log.info("Platform %s gestopt", __version__)
 
@@ -789,6 +797,8 @@ app.include_router(ocr_tools.router)
 app.include_router(translate_routes.router)
 app.include_router(convert_tools.router)
 app.include_router(archive_tools.router)
+app.include_router(plugin_routes.router)
+app.include_router(plugin_routes.admin_router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,
@@ -913,6 +923,11 @@ async def office_closed(path: str = ""):
     raise errors.fail(404, "not_found", "Niet gevonden")
 
 
+# De editors in de browser (/editors/<soort>/) zijn plugins (docs/plugins.md): hun routes staan in
+# app/routers/editors.py en bestaan alleen als de plugin aan staat. De catch-all hieronder geeft
+# voor /editors/ nooit index.html.
+
+
 @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 async def web_app(
     path: str, request: Request, settings: Annotated[Settings, Depends(get_settings)]
@@ -920,7 +935,9 @@ async def web_app(
     """Serveert de gebouwde web-app; onbekende paden krijgen index.html (client-side routing).
     Een ontbrekend bestand onder assets/ of met een extensie geeft 404: een oud chunk na een
     nieuwe versie moet hard falen (de app herlaadt dan), niet als index.html terugkomen."""
-    if path in ("api", "office", "internal") or path.startswith(("api/", "office/", "internal/")):
+    if path in ("api", "office", "internal", "editors") or path.startswith(
+        ("api/", "office/", "internal/", "editors/")
+    ):
         raise errors.fail(404, "not_found", "Niet gevonden")
     root = settings.web_dist.resolve()
     index = root / "index.html"

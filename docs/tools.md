@@ -41,6 +41,9 @@ Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 - [Dubbelzijdig samenvoegen (backlog-tools punt 83)](#dubbelzijdig-samenvoegen-backlog-tools-punt-83)
 - [Animatie (backlog-tools punt 77)](#animatie-backlog-tools-punt-77)
 - [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
+- [Video monteren](#video-monteren)
+- [Tekenen](#tekenen)
+- [De andere editors (plugins)](#de-andere-editors-plugins)
 - [Alle tools](#alle-tools)
 
 ## Deel 1: hulpjes in de browser en snelkoppelingen
@@ -502,6 +505,59 @@ kant (zo oogt een reeks foto's van verschillende grootte gelijk), in een kleur n
 **Rond (profielfoto)** bij Afbeeldingen omzetten (backlog-tools punt 76): het midden als cirkel,
 erbuiten doorzichtig bij PNG, WebP of AVIF (wit bij JPG), met een zachte rand.
 
+## Video monteren
+
+Tools → Omzetten → **Video monteren** (`/tools/video-edit`), of in Bestanden rechtsklik op een
+video (mp4, m4v, mov, webm, mkv) of een project (`.fcproj`) → **Video monteren**. Een
+video-editor met tijdlijn (knippen, sporen, titels, ondertitels, exporteren naar mp4 en meer)
+die helemaal in de browser draait: de server en zijn videokaart doen niets.
+
+- Een **plugin** (`video-edit`, docs/plugins.md): eerst installeren in Beheer → Plugins. De
+  server haalt dan de web-build van FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0)
+  op, een vaste versie met haar sha256 (`api/app/plugins/catalog.py`), en serveert ze onder
+  `/editors/video/` met een eigen CSP (`api/app/routers/editors.py`). Een nieuwe versie is een
+  bewuste wijziging: versie en sha256 samen. Uit: geen kaart in Tools, geen rechtsklik, geen route.
+- De pagina praat met de editor via `postMessage` (`web/src/tools/video/bridge.ts`): wat je
+  opent, gaat uit Bestanden naar de editor (hooguit 512 MB); opslaan en exporteren komt in
+  Bestanden, naast wat je opende of in je hoofdmap. Het project zelf opslaan maakt een nieuwe
+  versie van het `.fcproj`-bestand.
+- Nodig: een recente browser op een computer met WebGPU of WebGL2. Op de tv of telefoon is het
+  niet zinvol.
+
+## Tekenen
+
+Tools → Omzetten → **Tekenen** (`/tools/vector-edit`), of in Bestanden rechtsklik op een svg,
+svgz, eps, ai of `.vectorcraft` → **Tekenen**. Een vector-editor (pen, vormen, tekst, lagen,
+tekengebieden; exporteren naar svg, pdf, png en meer) die helemaal in de browser draait.
+
+- Een **plugin** (`vector-edit`): de web-build van VectorCraft (github.com/storytold/vectorcraft,
+  MIT of Apache-2.0), een vaste versie met haar sha256, die Beheer → Plugins ophaalt (±69 MB
+  download, ±200 MB uitgepakt; niet meer in het image), onder `/editors/vector/`.
+- Hij heeft geen berichten zoals de video-editor, maar `window.vectorcraft`: de pagina zet
+  `captureDownloads(true)`, zodat opslaan en exporteren in de pagina blijft, en kijkt elke 2
+  seconden wat er nieuw of veranderd is (`web/src/tools/vector/kept.ts`). Een naam die al bekend
+  is (wat je opende of al eens opsloeg) wordt overschreven met een nieuwe versie; een nieuwe naam
+  wordt een nieuw bestand naast wat je opende, of in je hoofdmap.
+- De eerste keer laden is groot (±60 MB gecomprimeerd); daarna uit de cache van de browser.
+
+## De andere editors (plugins)
+
+Naast Video monteren en Tekenen zijn er dertien editors uit dezelfde familie (github.com/storytold,
+MIT of Apache-2.0), elk een **plugin met download** (docs/plugins.md): eerst installeren in
+Beheer → Plugins. Alles draait in de browser; de server serveert alleen de bestanden onder
+`/editors/<soort>/` (`api/app/routers/editors.py`). De pagina is één component voor allemaal
+(`web/src/tools/craft/`), de lijst staat in `web/src/tools/editors.ts`.
+
+- **Met de bridge** (`?host=parent`, zelfde berichten als Video monteren, met hun eigen voorvoegsel):
+  Tekstverwerker (WordCraft: docx, doc, odt, rtf), Rekenblad (GridCraft: xlsx, xls, ods, csv),
+  Presentaties (DeckCraft: pptx, ppt) en PDF-editor (PdfCraft). In Bestanden rechtsklik → **Bewerken
+  in …**; opslaan geeft een nieuwe versie van dat bestand, exports komen als nieuw bestand ernaast.
+- **Los** (geen bridge upstream): Foto bewerken (PhotoCraft), Opmaak (DesignCraft), Effecten
+  (EffectCraft), RAW ontwikkelen (LightCraft), Audio monteren (SoundCraft), CAD-tekenen (CADCraft),
+  UI-ontwerp (FigCraft), Materialen (MaterialCraft) en Texturen schilderen (TextureCraft). Openen met de bestandskiezer van de browser,
+  opslaan en exporteren downloaden het bestand.
+- Office (OnlyOffice) blijft de standaard voor docx, xlsx en pptx; de editors zijn een keuze ernaast.
+
 ## Alle tools
 
 Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een test in de web-app
@@ -513,6 +569,21 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `document` | Documenten omzetten | Omzetten |
 | `image-info` | Foto-informatie | Omzetten |
 | `favicon` | Favicon-pakket | Omzetten |
+| `video-edit` | Video monteren | Omzetten |
+| `vector-edit` | Tekenen | Omzetten |
+| `doc-edit` | Tekstverwerker | Omzetten |
+| `sheet-edit` | Rekenblad | Omzetten |
+| `slides-edit` | Presentaties | Omzetten |
+| `pdf-edit` | PDF-editor | PDF |
+| `photo-edit` | Foto bewerken | Omzetten |
+| `layout-edit` | Opmaak | Omzetten |
+| `effects-edit` | Effecten | Omzetten |
+| `raw-edit` | RAW ontwikkelen | Omzetten |
+| `audio-edit` | Audio monteren | Omzetten |
+| `cad-edit` | CAD-tekenen | Omzetten |
+| `ui-design` | UI-ontwerp | Omzetten |
+| `material-edit` | Materialen | Omzetten |
+| `texture-paint` | Texturen schilderen | Omzetten |
 | `animation` | Animatie (GIF) | Omzetten |
 | `collage` | Collage | Omzetten |
 | `pdf-merge` | PDF's samenvoegen | PDF |

@@ -60,15 +60,18 @@ const MEDIA_TAB: TabInfo = { id: "media", path: "media", label: "admin.media.tab
 /** Film/serie downloaden (fase 11), direct na Media en met dezelfde voorwaarde. */
 const DOWNLOADS_TAB: TabInfo = { id: "downloads", path: "downloaden", label: "admin.downloads.tab" };
 
-/** Het negende tabblad (fase 6), altijd, als laatste. */
+/** Het negende tabblad (fase 6), altijd. */
 const SEARCH_TAB: TabInfo = { id: "search", path: "zoeken", label: "admin.search.tab" };
+
+/** Plugins (docs/plugins.md), altijd, als laatste. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
+const PLUGINS_TAB: TabInfo = { id: "plugins", path: "plugins", label: "admin.tabs.plugins" };
 
 /** De tabbladen bij deze status: zonder office en media (of als de server het niet zegt) die van
  * fase 3, en Zoeken en foto's. */
 export function tabsFor(status: Pick<OfficeStatus, "state"> | null, media = false): readonly TabInfo[] {
   const tabs = status && status.state !== "off" ? [...TABS, OFFICE_TAB] : [...TABS];
   if (media) tabs.push(MEDIA_TAB, DOWNLOADS_TAB);
-  tabs.push(SEARCH_TAB);
+  tabs.push(SEARCH_TAB, PLUGINS_TAB);
   return tabs;
 }
 
@@ -89,6 +92,7 @@ const MediaTab = lazy(() => import("./admin/MediaTab"));
 const NasBlock = lazy(() => import("./admin/NasBlock"));
 const DownloadsTab = lazy(() => import("./admin/DownloadsTab"));
 const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AREAS);
+const PluginsTab = lazy(() => import("./admin/PluginsTab"));
 
 export function tabHref(path: string): string {
   return path ? `/beheer/${path}` : "/beheer";
@@ -154,6 +158,11 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
         {current.id === "search" && (
           <Suspense fallback={<p>{t("common.loading")}</p>}>
             <SearchTab />
+          </Suspense>
+        )}
+        {current.id === "plugins" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <PluginsTab />
           </Suspense>
         )}
       </div>

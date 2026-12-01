@@ -1,0 +1,216 @@
+"""Plugins (docs/plugins.md, app/plugins, app/routers/plugins.py)."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import zipfile
+
+import pytest
+
+from app import plugins
+from app.main import app
+from app.plugins import catalog, install, runtime
+from tests import plugin_demo
+from tests.factories import code_of
+from tests.test_files import new_user
+
+pytestmark = pytest.mark.anyio
+ADMIN = "/api/v1/admin/plugins"
+
+
+def _zip(files: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+EDITOR_ZIP = _zip(
+    {
+        "demo-web-1.0/index.html": b"<html>demo</html>",
+        "demo-web-1.0/app.wasm": b"\0asm" + b"x" * 100,
+        "demo-web-1.0/.htaccess": b"deny",
+        "anders/negeer.txt": b"nee",
+    }
+)
+
+DEMO = catalog.Plugin(
+    id="demo",
+    category="functie",
+    routers=("tests.plugin_demo:router",),
+    tasks=("tests.plugin_demo:task",),
+    permissions=("achtergrond",),
+)
+EDITOR = catalog.Plugin(
+    id="demo-editor",
+    category="editor",
+    asset=catalog.Asset(
+        version="1.0",
+        url="https://example.invalid/demo.zip",
+        sha256=hashlib.sha256(EDITOR_ZIP).hexdigest(),
+        size=len(EDITOR_ZIP),
+        root="demo-web-1.0",
+    ),
+)
+EXTRA = catalog.Plugin(id="demo-extra", category="functie", requires=("demo",))
+
+
+@pytest.fixture
+async def rt(monkeypatch, settings, client):
+    monkeypatch.setattr(catalog, "PLUGINS", (DEMO, EDITOR, EXTRA))
+    plugin_demo.runs.clear()
+    r = runtime.Runtime(app, settings)
+    app.state.plugins = r
+    await r.start()
+    yield r
+    await r.stop()
+    del app.state.plugins
+
+
+async def _fetch_ok(url: str):
+    assert url == EDITOR.asset.url
+    for i in range(0, len(EDITOR_ZIP), 50):
+        yield EDITOR_ZIP[i : i + 50]
+
+
+async def test_ingebouwd_standaard_aan_en_uit_is_echt_weg(client, admin, rt):
+    headers, _ = admin
+    # Standaard: ingebouwd = geïnstalleerd en aan (zo verandert er niets bij het bijwerken)
+    assert (await client.get("/api/v1/demo-plugin", headers=headers)).json() == {"hallo": "plugin"}
+    assert plugin_demo.runs == ["start"]
+    on = (await client.get("/api/v1/plugins", headers=headers)).json()["on"]
+    assert on == ["demo", "demo-extra"]
+
+    body = (await client.get(ADMIN, headers=headers)).json()["plugins"]
+    demo = next(p for p in body if p["id"] == "demo")
+    assert demo["builtin"] and demo["installed"] and demo["enabled"] and demo["active"]
+    assert demo["permissions"] == ["achtergrond"]
+    editor = next(p for p in body if p["id"] == "demo-editor")
+    assert not editor["installed"] and not editor["active"] and editor["size"] == len(EDITOR_ZIP)
+
+    # Uit: geen route meer, de taak gestopt, en wat ervan afhangt ook uit
+    r = await client.post(f"{ADMIN}/demo/disable", headers=headers)
+    assert r.status_code == 200 and r.json()["active"] is False
+    assert (await client.get("/api/v1/demo-plugin", headers=headers)).status_code == 404
+    assert plugin_demo.runs == ["start", "stop"]
+    assert "demo" not in rt.routes
+    assert (await client.get("/api/v1/plugins", headers=headers)).json()["on"] == []
+
+    # Weer aan: alles terug, zonder herstart
+    assert (await client.post(f"{ADMIN}/demo/enable", headers=headers)).status_code == 200
+    assert (await client.get("/api/v1/demo-plugin", headers=headers)).status_code == 200
+    assert plugin_demo.runs == ["start", "stop", "start"]
+    # De route staat vóór de catch-all van de web-app
+    routes = app.router.routes
+    [mine] = rt.routes["demo"]
+    catch_all = next(
+        i for i, r in enumerate(routes) if getattr(r, "path", None) == runtime.CATCH_ALL
+    )
+    assert routes.index(mine) < catch_all
+
+
+async def test_verwijderen_en_opnieuw_installeren(client, admin, rt):
+    headers, _ = admin
+    r = await client.delete(f"{ADMIN}/demo", headers=headers)
+    assert r.status_code == 200 and r.json()["installed"] is False
+    r = await client.post(f"{ADMIN}/demo/enable", headers=headers)
+    assert r.status_code == 409 and code_of(r) == "plugin_not_installed"
+    r = await client.post(f"{ADMIN}/demo/install", headers=headers)
+    assert r.status_code == 200 and r.json()["active"] is True
+    assert (await client.get("/api/v1/demo-plugin", headers=headers)).status_code == 200
+
+
+async def test_alleen_beheerder(client, admin, rt):
+    headers, _ = admin
+    eva = await new_user(client, headers, "eva@example.nl")
+    assert (await client.get(ADMIN, headers=eva)).status_code == 403
+    assert (await client.post(f"{ADMIN}/demo/disable", headers=eva)).status_code == 403
+    assert (await client.get("/api/v1/plugins", headers=eva)).status_code == 200
+    assert (await client.get("/api/v1/plugins")).status_code == 401
+    r = await client.post(f"{ADMIN}/bestaat-niet/install", headers=headers)
+    assert r.status_code == 404 and code_of(r) == "plugin_not_found"
+
+
+async def test_download_installeren_en_verwijderen(client, admin, rt, settings, monkeypatch):
+    headers, _ = admin
+    monkeypatch.setattr(install, "fetch", _fetch_ok)
+    r = await client.post(f"{ADMIN}/demo-editor/install", headers=headers)
+    assert r.status_code == 202 and r.json()["state"] == "installing"
+    await install.wait("demo-editor")
+    body = next(
+        p
+        for p in (await client.get(ADMIN, headers=headers)).json()["plugins"]
+        if p["id"] == "demo-editor"
+    )
+    assert (
+        body["state"] == "ok" and body["installed"] and body["active"] and body["version"] == "1.0"
+    )
+
+    root = plugins.asset_dir(settings, "demo-editor", "1.0")
+    assert root is not None
+    assert (root / "index.html").read_bytes() == b"<html>demo</html>"
+    assert (root / "app.wasm.gz").is_file() and (root / "index.html.gz").is_file()
+    assert not (root / ".htaccess").exists() and not (root / "negeer.txt").exists()
+    assert list((settings.data_dir / "plugins" / ".tmp").iterdir()) == []
+
+    r = await client.delete(f"{ADMIN}/demo-editor", headers=headers)
+    assert r.status_code == 200 and r.json()["installed"] is False
+    assert not (settings.data_dir / "plugins" / "demo-editor").exists()
+
+
+async def test_download_met_verkeerde_sha256_installeert_niets(
+    client, admin, rt, settings, monkeypatch
+):
+    headers, _ = admin
+
+    async def fetch_bad(url):
+        yield EDITOR_ZIP + b"extra"
+
+    monkeypatch.setattr(install, "fetch", fetch_bad)
+    assert (await client.post(f"{ADMIN}/demo-editor/install", headers=headers)).status_code == 202
+    await install.wait("demo-editor")
+    body = next(
+        p
+        for p in (await client.get(ADMIN, headers=headers)).json()["plugins"]
+        if p["id"] == "demo-editor"
+    )
+    assert body["state"] == "error" and "Controlegetal" in body["error"] and not body["installed"]
+    assert not (settings.data_dir / "plugins" / "demo-editor").exists()
+
+
+async def test_installeren_uit_upload(client, admin, rt, settings):
+    headers, _ = admin
+    r = await client.post(f"{ADMIN}/demo-editor/upload", headers=headers, content=EDITOR_ZIP)
+    assert r.status_code == 202, r.text
+    await install.wait("demo-editor")
+    assert plugins.asset_dir(settings, "demo-editor", "1.0") is not None
+    r = await client.post(f"{ADMIN}/demo/upload", headers=headers, content=b"x")
+    assert r.status_code == 409 and code_of(r) == "plugin_builtin"
+
+
+def test_uitpakken_weigert_paden_buiten_de_map(tmp_path):
+    bad = tmp_path / "bad.zip"
+    bad.write_bytes(_zip({"../weg.txt": b"x", "index.html": b"y"}))
+    asset = catalog.Asset(version="1", url="", sha256="", size=1)
+    with pytest.raises(install.InstallError):
+        install.unpack(bad, asset, tmp_path / "uit")
+    assert not (tmp_path / "weg.txt").exists()
+
+
+async def test_kapotte_plugin_laat_de_kern_draaien(client, admin, monkeypatch, settings):
+    headers, _ = admin
+    broken = catalog.Plugin(id="kapot", category="functie", routers=("tests.bestaat_niet:router",))
+    monkeypatch.setattr(catalog, "PLUGINS", (broken,))
+    r = runtime.Runtime(app, settings)
+    app.state.plugins = r
+    try:
+        await r.start()
+        assert "Koppelen mislukt" in r.failures["kapot"]
+        body = (await client.get(ADMIN, headers=headers)).json()["plugins"]
+        assert "Koppelen mislukt" in body[0]["failure"]
+        assert (await client.get("/api/v1/auth/me", headers=headers)).status_code == 200
+    finally:
+        await r.stop()
+        del app.state.plugins

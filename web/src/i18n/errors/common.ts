@@ -56,6 +56,8 @@ export default {
   forbidden: { en: "You are not allowed to do this" },
   unauthorized: { en: "Not signed in or the token is not valid" },
   clients_fetch: { en: "Fetching the apps from GitHub failed" },
+  clients_dir: { en: "The apps cannot be stored: the server may not write to its apps folder" },
+  editor_missing: { en: "This editor is not part of this installation" },
   // Agenda in de web-app (BACKLOG punt 17; api/app/routers/agenda.py). Hier en niet in een eigen
   // catalogus: elk bestand is een extra lader in de eerste lading, en die zit aan het budget.
   agenda_changed: { en: "The appointment was changed in the meantime. Reload and try again." },

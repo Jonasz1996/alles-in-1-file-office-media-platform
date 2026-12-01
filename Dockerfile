@@ -7,6 +7,9 @@ RUN npm ci
 COPY web ./
 RUN npm run build
 
+# De editors in de browser (Video monteren, Tekenen) zitten NIET in het image: het zijn plugins
+# met download (docs/plugins.md, api/app/plugins/catalog.py). /beheer → Plugins haalt ze op.
+
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \

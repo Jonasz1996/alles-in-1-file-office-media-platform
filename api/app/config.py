@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     # Leeg = SQLite in data_dir; anders bijv. postgresql+asyncpg://user:pw@host/db
     database_url: str = ""
+    # Plugins (docs/plugins.md): leeg = de stand uit /beheer; "uit" of "aan" = alle plugins uit of
+    # aan, ongeacht de stand (voor het perf-budget in CI, e2e/perf/plugins_budget.py)
+    plugins_force: str = ""
     # Gebouwde web-app die de API zelf serveert (leeg of niet aanwezig = alleen API)
     web_dist: Path = Path("web")
     # De client-apps die de downloadpagina aanbiedt (fase 11, stap 9): de bron van de webOS-app
@@ -122,6 +125,15 @@ class Settings(BaseSettings):
 
     # Cluster (later): "node1=192.168.50.11,node2=..."
     cluster_nodes: str = ""
+    # Systeemstatus van het cluster: de poort van de rand (Traefik, het ontwerp met Ansible; 0 =
+    # geen rand, niet nakijken) en van de app op elke node. ClusterForge heeft geen rand en zet de
+    # app op poort 80, op één node tegelijk (PLATFORM_CLUSTER_APP_ONE_NODE=true): een node zonder
+    # app is dan niet onbereikbaar.
+    cluster_edge_port: int = 8082
+    cluster_api_port: int = 8000
+    cluster_app_one_node: bool = False
+    # De commit van deze versie (ClusterForge zet hem), naast het versienummer op /beheer
+    commit: str = ""
 
     # Office (fase 4): de document server van OnlyOffice in een eigen container op het
     # interne netwerk. Leeg = geen office; de app is dan precies fase 3.

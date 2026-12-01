@@ -21,6 +21,8 @@ import { officeStatus } from "../office/api";
 import { canPdf, downloadPdf } from "../office/pdf";
 import type { HookState } from "../office/types";
 import { isFavorite, setFavorite, subscribeFavorites } from "../favorites/store";
+import { pluginOn } from "../plugins";
+import { editorFor } from "../tools/editors";
 import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
@@ -535,6 +537,16 @@ const BUILT_IN: BrowserAction[] = [
     group: "convert",
     when: (sel) => (single(sel) && sel[0].kind === "file" && TRANSLATE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/translate?id=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // De editors in de browser (plugins, tools/editors.ts): de eerste die dit bestand opent en
+    // aan staat, op /tools/<id>?ids=<id>. Video monteren, Tekenen, Tekstverwerker, Rekenblad, …
+    id: "editIn",
+    labelKey: (sel) => `browser.actions.editIn.${sel[0] ? editorFor(sel[0].name, pluginOn) ?? "video-edit" : "video-edit"}` as MessageKey,
+    icon: "rename",
+    group: "convert",
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && editorFor(sel[0].name, pluginOn) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/${editorFor(sel[0].name, pluginOn)}?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
     id: "trash",
