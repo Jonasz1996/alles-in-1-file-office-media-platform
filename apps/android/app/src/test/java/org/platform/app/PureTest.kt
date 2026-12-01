@@ -1,0 +1,194 @@
+package org.platform.app
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.platform.app.api.AudioTrack
+import org.platform.app.api.Card
+import org.platform.app.api.ShowSeason
+import org.platform.app.api.ClientProfile
+import org.platform.app.api.PlayIn
+import org.platform.app.media.Offline
+import org.platform.app.media.audioLabel
+import org.platform.app.media.creditsStarted
+import org.platform.app.media.defaultQuality
+import org.platform.app.media.doubleTapTarget
+import org.platform.app.media.nextEpisode
+import org.platform.app.media.retryDelayMs
+import org.platform.app.music.nextRepeat
+import org.platform.app.music.sleepMinutesLeft
+import org.platform.app.ui.imageKey
+import org.platform.app.ui.insecureServer
+import org.platform.app.ui.newer
+import org.platform.app.ui.sha256
+
+/** Tests op de JVM (geen toestel nodig): de stukken zonder Android. */
+class PureTest {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+
+    @Test
+    fun versiesVergelijken() {
+        assertTrue(newer("0.2.0", "0.1.0"))
+        assertTrue(newer("0.10.0", "0.9.9"))
+        assertTrue(newer("v1.0.0", "0.9.0"))
+        assertFalse(newer("0.2.0", "0.2.0"))
+        assertFalse(newer("0.1.9", "0.2.0"))
+        assertFalse(newer("0.2.0-rc1", "0.2.0"))
+    }
+
+    @Test
+    fun hetGewoneProfielStuurtAlleenBaseEnClient() {
+        // De server neemt voor de rest het basisprofiel android-exo: niets anders meesturen
+        val out = json.encodeToString(PlayIn.serializer(), PlayIn())
+        assertFalse(out, out.contains("\"engines\""))
+        assertFalse(out, out.contains("\"file\""))
+        assertFalse(out, out.contains("\"codecs\""))
+        assertTrue(out, out.contains("\"base\":\"android-exo\""))
+    }
+
+    @Test
+    fun hetProfielVoorDeChromecastIsAltijdHls() {
+        val out = json.encodeToString(ClientProfile.serializer(), ClientProfile.chromecast())
+        assertTrue(out, out.contains("\"file\":[]"))
+        assertTrue(out, out.contains("\"native_hls\":true"))
+        assertTrue(out, out.contains("\"name\":\"chromecast\""))
+        assertTrue(out, out.contains("avc1.640028"))
+    }
+
+    @Test
+    fun audioLabels() {
+        assertEquals("Commentaar (AC3 5.1)", audioLabel(AudioTrack(index = 2, title = "Commentaar", codec = "ac3", channels = 6), 2))
+        assertEquals("Spoor 3", audioLabel(AudioTrack(index = 4), 3))
+    }
+
+    @Test
+    fun sha256VanDeDownload() {
+        // De bekende testvector, en een stroom groter dan de buffer van 64 KB
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            sha256("abc".byteInputStream()),
+        )
+        assertEquals(64, sha256(ByteArray(200_000) { (it % 251).toByte() }.inputStream()).length)
+    }
+
+    @Test
+    fun httpNaarEenPubliekAdresIsOnveilig() {
+        assertTrue(insecureServer("http://media.jbogaert.be"))
+        assertTrue(insecureServer("http://81.82.83.84:8080"))
+        assertTrue(insecureServer("http://172.32.0.1"))
+        assertFalse(insecureServer("https://media.jbogaert.be"))
+        assertFalse(insecureServer("http://192.168.10.146"))
+        assertFalse(insecureServer("http://10.0.0.5:8080"))
+        assertFalse(insecureServer("http://172.20.1.1"))
+        assertFalse(insecureServer("http://100.101.102.103"))
+        assertFalse(insecureServer("http://localhost:8000"))
+        assertFalse(insecureServer("http://nas"))
+        assertFalse(insecureServer("http://platform.lan"))
+        assertFalse(insecureServer("http://[fd00::1]"))
+        assertFalse(insecureServer("geen adres"))
+    }
+
+    @Test
+    fun offlineWachtrij() {
+        val start = java.time.Instant.parse("2026-11-30T20:00:00Z")
+        assertNull(Offline.entry(1_000, 0, start, 5))
+        // Midden in de film: stop op die plek, seq = het tijdstip
+        val mid = Offline.progressOf(Offline.entry(600_000, 5_400_000, start, 42)!!, "tel-offline")!!
+        assertEquals(600_000L, mid.position_ms)
+        assertEquals("stop", mid.event)
+        assertEquals(42L, mid.seq)
+        assertEquals("2026-11-30T20:00:00Z", mid.started_at)
+        assertEquals("tel-offline", mid.origin)
+        // In de laatste minuut: gezien, op het einde
+        val end = Offline.progressOf(Offline.entry(5_350_000, 5_400_000, start, 43)!!, "x")!!
+        assertEquals("end", end.event)
+        assertEquals(5_400_000L, end.position_ms)
+        // Kapotte regel, te lange origin
+        assertNull(Offline.progressOf("{kapot", "x"))
+        assertEquals(64, Offline.progressOf(Offline.entry(1, 100_000, start, 1)!!, "o".repeat(80))!!.origin.length)
+        assertTrue(Offline.dropAfter(404))
+        assertTrue(Offline.dropAfter(410))
+        assertFalse(Offline.dropAfter(500))
+        assertFalse(Offline.dropAfter(401))
+    }
+
+    @Test
+    fun herhalenRondgaan() {
+        val off = androidx.media3.common.Player.REPEAT_MODE_OFF
+        val all = androidx.media3.common.Player.REPEAT_MODE_ALL
+        val one = androidx.media3.common.Player.REPEAT_MODE_ONE
+        assertEquals(all, nextRepeat(off))
+        assertEquals(one, nextRepeat(all))
+        assertEquals(off, nextRepeat(one))
+    }
+
+    @Test
+    fun posterSleutelZonderHandtekening() {
+        // exp en sig wisselen, het plaatje (sha in het pad) niet: dezelfde sleutel
+        val a = "https://p.example/api/v1/media/art/ab12/w512.webp?exp=100&sig=xyz"
+        val b = "https://p.example/api/v1/media/art/ab12/w512.webp?exp=200&sig=klm"
+        assertEquals(imageKey(a), imageKey(b))
+        assertEquals("https://p.example/api/v1/media/art/ab12/w512.webp", imageKey(a))
+        // v (PDF-generatie) hoort bij de inhoud en blijft
+        assertEquals("/api/v1/previews/ab/256.webp?v=3", imageKey("/api/v1/previews/ab/256.webp?exp=1&v=3&sig=s"))
+        assertEquals("/zonder/query.png", imageKey("/zonder/query.png"))
+    }
+
+    @Test
+    fun herstelDrieKeer() {
+        assertEquals(1_000L, retryDelayMs(1))
+        assertEquals(6_000L, retryDelayMs(3))
+        assertNull(retryDelayMs(4))
+    }
+
+    @Test
+    fun dubbeltikSpoelen() {
+        // Links terug, rechts vooruit, midden niets; nooit voor 0 of voorbij het einde
+        assertEquals(20_000L, doubleTapTarget(10f, 900, 30_000, 60_000))
+        assertEquals(40_000L, doubleTapTarget(800f, 900, 30_000, 60_000))
+        assertNull(doubleTapTarget(450f, 900, 30_000, 60_000))
+        assertEquals(0L, doubleTapTarget(10f, 900, 4_000, 60_000))
+        assertEquals(60_000L, doubleTapTarget(800f, 900, 55_000, 60_000))
+        assertEquals(40_000L, doubleTapTarget(800f, 900, 30_000, -1))
+    }
+
+    @Test
+    fun volgendeAflevering() {
+        fun ep(id: String?, s: Int, e: Int) = Card(node_id = id, title = "S${s}E$e", kind = "episode", season = s, episode = e)
+        val seasons = listOf(
+            ShowSeason(1, listOf(ep("a", 1, 1), ep("b", 1, 2))),
+            ShowSeason(2, listOf(ep(null, 2, 1), ep("c", 2, 2))),
+        )
+        assertEquals("b", nextEpisode(seasons, "a")?.node_id)
+        // Over het seizoen heen, en een aflevering zonder bestand overslaan
+        assertEquals("c", nextEpisode(seasons, "b")?.node_id)
+        assertNull(nextEpisode(seasons, "c"))
+        assertNull(nextEpisode(seasons, "x"))
+    }
+
+    @Test
+    fun slaaptimerMinuten() {
+        assertEquals(15, sleepMinutesLeft(15 * 60_000L, 0))
+        assertEquals(1, sleepMinutesLeft(10_000L, 0))
+        assertEquals(0, sleepMinutesLeft(5, 10))
+    }
+
+    @Test
+    fun kwaliteitOpMobieleData() {
+        assertEquals(720, defaultQuality(metered = true, mobileLimit = true)?.content?.toInt())
+        assertNull(defaultQuality(metered = true, mobileLimit = false))
+        assertNull(defaultQuality(metered = false, mobileLimit = true))
+    }
+
+    @Test
+    fun aftitelingBegonnen() {
+        assertTrue(creditsStarted(50_000, 51_000, 60_000))
+        assertFalse(creditsStarted(50_000, 49_000, 60_000))
+        assertFalse(creditsStarted(null, 59_000, 60_000))
+        // De laatste 2 s: dat doet het einde
+        assertFalse(creditsStarted(50_000, 58_500, 60_000))
+    }
+}
