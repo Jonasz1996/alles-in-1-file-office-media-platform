@@ -74,7 +74,10 @@ export const LIMITS = {
   // 102,6 KB: de downloadbalk van Torrents rechtsonder (media/TorrentBar.tsx) is een eigen chunk;
   // in de eerste lading zit alleen de lazy() met zijn plek in de schil (±0,1 KB)
   // 102,7 KB: het hamburgermenu op een telefoon (knop, icoon en de groepen in het menu, UX 1-12)
-  initialJs: 102.7 * KB,
+  // 102,9 KB: het zoekveld zoekt in een map van Bestanden alleen daaronder (Ctrl+F, 1-12)
+  // 103,2 KB: sneltoetsen overal (Alt+Shift+letter naar elk onderdeel, UX 1-12)
+  // 103,5 KB: de rondleiding (accountmenu en de schakel; de kaarten zijn een eigen chunk, UX 1-12)
+  initialJs: 103.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -84,7 +87,10 @@ export const LIMITS = {
   // 49,1 KB: de andere editors als plugins (docs/plugins.md). Eén rechtsklik "Bewerken in …" met
   // de bestandstypes per editor (src/tools/editors.ts, ±0,4 KB) vervangt die van video en tekenen;
   // de editors zelf en hun brug laden pas bij het openen
-  filesRoute: 49.1 * KB,
+  // 49,4 KB: slepen van je pc op een map en tussen twee vensters van het platform (UX 1-12)
+  // 49,9 KB: het voorbeeldpaneel (knop, toets P en zijn teksten; het paneel zelf is een eigen chunk)
+  // 50,1 KB: het welkom in een lege hoofdmap (rondleiding en voorbeeldmappen, UX 1-12)
+  filesRoute: 50.1 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

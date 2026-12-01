@@ -30,6 +30,8 @@ pytestmark = pytest.mark.zoek
 API = "/api/v1"
 ROWS = "#inhoud [role=grid] [role=row][aria-rowindex][data-index]"  # zonder de kopregel
 PDF = "Kwartaalverslag.pdf"
+# Een suggestie: de naam, met de eigenschappen erachter
+MET_EIGENSCHAPPEN = re.compile("^" + re.escape(PDF) + r"( · .+)?$")
 NOTITIES = 33  # meer dan een pagina van 30: "Meer laden"
 WACHT_S = 60.0
 
@@ -175,7 +177,7 @@ def test_ctrl_k_typen_pijl_en_enter_opent_het_bestand(z4: Z4App, z4_browsers: Br
     page = z4_browsers.context_as(z4.admin).new_page()
     page.goto("/")
     expect(page.get_by_role("grid")).to_be_visible()
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     expect(veld(page)).to_be_focused()
 
     with page.expect_response(is_suggestie) as antwoord:
@@ -184,7 +186,8 @@ def test_ctrl_k_typen_pijl_en_enter_opent_het_bestand(z4: Z4App, z4_browsers: Br
     assert [n["name"] for n in namen] == [PDF]
     lijst = page.get_by_role("listbox", name="Suggesties")
     beeld = "Zoek 'kwartaal' op wat er op je foto's staat"
-    expect(lijst.get_by_role("option")).to_have_text([PDF, beeld])
+    # De naam met zijn eigenschappen erachter (map, grootte, datum; Ctrl+K, 1-12)
+    expect(lijst.get_by_role("option")).to_have_text([MET_EIGENSCHAPPEN, beeld])
     expect(veld(page)).to_have_attribute("aria-expanded", "true")
 
     page.keyboard.press("ArrowDown")
@@ -222,7 +225,7 @@ def test_van_een_woord_uit_de_tekst_naar_de_viewer_met_de_markering(
     page.on("request", lambda r: woorden.append(r.url) if "/words?" in r.url else None)
     page.goto("/")
     expect(page.get_by_role("grid")).to_be_visible()
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     page.keyboard.type("paginawoord3")
     with page.expect_response(is_zoeken) as antwoord:
         page.keyboard.press("Enter")
@@ -313,12 +316,12 @@ def test_na_esc_of_enter_geen_suggesties_van_de_vorige_vraag(
     lijst = page.get_by_role("listbox", name="Suggesties")
 
     def typ_kwartaal() -> None:
-        page.keyboard.press("Control+k")
+        page.keyboard.press("Control+f")
         expect(veld(page)).to_be_focused()
         with page.expect_response(is_suggestie) as antwoord:
             page.keyboard.type("kwartaal")
         assert [n["name"] for n in antwoord.value.json()["names"]] == [PDF]
-        expect(lijst.get_by_role("option").first).to_have_text(PDF)
+        expect(lijst.get_by_role("option").first).to_have_text(MET_EIGENSCHAPPEN)
 
     def geen_lijst() -> None:
         expect(veld(page)).to_be_focused()
@@ -347,5 +350,5 @@ def test_na_esc_of_enter_geen_suggesties_van_de_vorige_vraag(
         page.keyboard.press("Enter")
     assert [h["node"]["id"] for h in antwoord.value.json()["results"]] == [z4.pdf]
     expect(page).to_have_url(re.compile(r"/zoeken\?q=kwartaal$"))
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     geen_lijst()

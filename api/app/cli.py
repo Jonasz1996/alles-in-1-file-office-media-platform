@@ -41,6 +41,12 @@ is db-downgrade 0010, naar 0.7.1 db-downgrade 0009. Houdt een ander proces de da
 lukt dat laatste niet binnen 10 s: de downgrade is dan gedaan, maar het commando zegt het op
 stderr en eindigt met exitcode 3. Stop dan de app en draai `python -m app.cli db-checkpoint`.
 
+    docker exec <container> python -m app.cli backup-melding gelukt|mislukt [--waar …] [--reden …]
+
+backup-melding zet een melding in het belletje van elke beheerder (meldingencentrum, UX 1-12): voor
+een reservekopie die buiten de app gemaakt is (cluster: platform-ctl.sh db-backup met pg_dump).
+db-backup doet het zelf.
+
 db-backup maakt een reservekopie van de database met sqlite3.Connection.backup, terwijl de app
 draait (Keuze 52 van fase 6). Het bestand komt in /data/backup en heet naar de alembic-head en
 de tijd: platform-0012-<tijd>.db. Per head blijft de nieuwste; zo staat de kopie van vóór een
@@ -814,7 +820,48 @@ PG_BACKUP = (
 )
 
 
+async def tell_backup(settings: Settings, state: str, where: str = "", reason: str = "") -> None:
+    """Een melding "backup" (done of failed) voor alle beheerders (meldingencentrum, UX 1-12)."""
+    from app import notify
+
+    async with AsyncSession(get_engine(settings)) as session:
+        admins = list(await session.scalars(select(User.id).where(User.role == "admin")))
+        params = {"state": state, "where": where[:200]}
+        if reason:
+            params["reason"] = reason[:200]
+        link = None if state == "done" else "/beheer/opslag"
+        await notify.add(session, admins, "backup", params, link)
+
+
+def _tell_backup(settings: Settings, state: str, where: str = "", reason: str = "") -> None:
+    """tell_backup vanuit een commando; een fout breekt het commando niet."""
+
+    async def run() -> None:
+        try:
+            await tell_backup(settings, state, where, reason)
+        finally:
+            await get_engine(settings).dispose()
+
+    try:
+        asyncio.run(run())
+    except Exception as exc:  # noqa: BLE001 - de kopie zelf is wat telt
+        logging.getLogger("platform.cli").warning("backup-melding mislukt: %s", exc)
+
+
+def _backup_notice(settings: Settings, state: str, where: str, reason: str) -> int:
+    _tell_backup(settings, "failed" if state == "mislukt" else "done", where, reason)
+    print("De melding staat in het belletje van de beheerders.")
+    return 0
+
+
 def _backup(settings: Settings) -> int:
+    code = _backup_inner(settings)
+    if code == 1:
+        _tell_backup(settings, "failed", reason="db-backup")
+    return code
+
+
+def _backup_inner(settings: Settings) -> int:
     try:
         target = db_backup(settings)
     except NotSqlite:
@@ -837,6 +884,7 @@ def _backup(settings: Settings) -> int:
         return 1
     mb = target.stat().st_size / 1_000_000
     print(f"De reservekopie staat in {target} ({mb:.1f} MB).")
+    _tell_backup(settings, "done", target.name)
     return 0
 
 
@@ -1081,6 +1129,12 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser(
         "db-backup", help="een reservekopie van de database maken, terwijl de app draait"
     )
+    melding = commands.add_parser(
+        "backup-melding", help="een melding over een reservekopie in het belletje van de beheerders"
+    )
+    melding.add_argument("state", choices=["gelukt", "mislukt"])
+    melding.add_argument("--waar", default="", help="waar de kopie staat (een naam, geen geheim)")
+    melding.add_argument("--reden", default="", help="waarom het mislukte")
     copy = commands.add_parser(
         "db-copy", help="de database (SQLite) overzetten naar PostgreSQL, voor het cluster"
     )
@@ -1165,6 +1219,8 @@ def main(argv: list[str] | None = None) -> int:
         return keycheck.wipe_tables()
     if args.command == "db-backup":
         return _backup(settings)
+    if args.command == "backup-melding":
+        return _backup_notice(settings, args.state, args.waar, args.reden)
     if args.command == "db-copy":
         return _db_copy(settings, args.doel, args.leegmaken)
     if args.command == "db-downgrade":

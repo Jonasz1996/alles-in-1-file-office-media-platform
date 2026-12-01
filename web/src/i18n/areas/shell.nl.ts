@@ -5,6 +5,7 @@ export default {
   pageTitle: "{title} · Platform",
   navigated: "{title}",
   nav: {
+    go: "Naar {name}",
     label: "Hoofdmenu",
     toggle: "Menu",
     agenda: "Agenda",
@@ -34,6 +35,7 @@ export default {
     region: "Zoeken in alles",
     label: "Zoeken",
     placeholder: "Zoeken ({keys})",
+    placeholderFolder: "Zoeken in deze map ({keys})",
     key: "Naar het zoekveld",
   },
   account: {
@@ -43,6 +45,7 @@ export default {
     theme: "Thema",
     language: "Taal",
     shortcuts: "Sneltoetsen",
+    tour: "Rondleiding",
     logout: "Uitloggen",
   },
   theme: {
@@ -62,6 +65,7 @@ export default {
     open: "Sneltoetsen tonen",
     empty: "Hier zijn geen sneltoetsen.",
     scopes: {
+      agenda: "Agenda",
       global: "Overal",
       dialog: "In een venster",
       menu: "In een menu",

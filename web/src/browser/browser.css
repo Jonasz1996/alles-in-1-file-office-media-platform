@@ -468,3 +468,82 @@
   font-size: var(--text-s);
   white-space: nowrap;
 }
+
+/* Het voorbeeldpaneel rechts (UX 1-12): naast de lijst op een breed scherm, op een smal scherm
+   niet (daar opent een tik het bestand gewoon) */
+.browser-body.with-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.browser-preview {
+  position: sticky;
+  top: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  grid-column: 2;
+}
+
+.browser-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.browser-preview-head h2 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.browser-preview-thumb {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+}
+
+.browser-preview-name {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.browser-preview-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.browser-preview-facts dt {
+  color: var(--muted);
+}
+
+.browser-preview-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 64rem) {
+  .browser-body.with-preview {
+    display: block;
+  }
+
+  .browser-preview,
+  .browser-preview-toggle {
+    display: none;
+  }
+}
+
+/* Het welkom in een lege eigen hoofdmap (UX 1-12, idee 6) */
+.browser-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}

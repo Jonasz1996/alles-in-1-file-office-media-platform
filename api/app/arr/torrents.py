@@ -38,7 +38,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events
+from app import events, notify
 from app.arr import engine, prowlarr, qbit, score
 from app.arr import settings as arr_settings
 from app.arr.release import parse_release
@@ -351,6 +351,26 @@ async def _fail(session: AsyncSession, row: TorrentDownload, reason: str) -> Non
             tell_request(request)
     await session.commit()
     log.info("torrents: %s mislukt: %s", row.release, reason)
+    await _tell(session, row, "failed")
+
+
+async def _tell(session: AsyncSession, row: TorrentDownload, state: str, where: str = "") -> None:
+    """Een melding in het belletje voor wie de download startte (meldingencentrum, UX 1-12):
+    klaar met een link naar de map of de bibliotheek, mislukt met een link naar Torrents."""
+    if row.started_by is None:
+        return
+    if state == "failed":
+        link = "/media/torrents"
+    elif row.folder_id is not None:
+        link = f"/map/{row.folder_id}"
+    elif row.library_id is not None:
+        link = f"/media/bibliotheek/{row.library_id}"
+    else:
+        link = "/media/torrents"
+    params = {"release": row.release[:200], "state": state, "where": where[:200]}
+    if state == "failed" and row.reason:
+        params["reason"] = row.reason
+    await notify.add(session, [row.started_by], "download", params, link)
 
 
 async def _folder(session: AsyncSession, row: TorrentDownload) -> Node | None:
@@ -394,6 +414,7 @@ async def _import(session: AsyncSession, row: TorrentDownload) -> None:
     row.updated_at = row.done_at = _now()
     await session.commit()
     log.info("torrents: %s geïmporteerd in %s", row.release, where)
+    await _tell(session, row, "done", where)
     if row.request_id is not None:
         request = await session.get(TorrentRequest, row.request_id)
         if request is not None:

@@ -1,5 +1,6 @@
 // Het zoekveld in de balk bovenaan (fase 6, Z0 en Z4; Keuze 45 en 46), in de initiële JS: een
-// combobox. Ctrl/Cmd+K zet de focus erop en Enter gaat naar /zoeken?q=…. Na de eerste toets laadt
+// combobox. Ctrl/Cmd+F (tot 1-12 Ctrl/Cmd+K) zet de focus erop. In een map van Bestanden zoekt
+// Enter alleen wat daaronder zit (&in=<map>); de lijst heeft dan een regel om overal te zoeken en Enter gaat naar /zoeken?q=…. Na de eerste toets laadt
 // de lijst met suggesties (Suggest.tsx, een eigen chunk met het gebied search); die luistert zelf
 // naar ↓, ↑, Enter op een optie en Esc zolang de lijst open is, en zet hier de aria-attributen.
 //
@@ -14,9 +15,9 @@
 
 import { type ComponentType, type FormEvent, type JSX, type KeyboardEvent, useCallback, useRef, useState } from "react";
 import { loadAreas, t } from "../i18n";
-import { navigate } from "../router";
+import { navigate, useLocation } from "../router";
 import { formatCombo, isMacPlatform, useShortcuts } from "../ui/keys";
-import { ariaKeys, MAX_QUERY, SEARCH_INPUT_ID, SEARCH_KEY, SUGGEST_LIST_ID, searchShortcut, searchTarget } from "./appBar";
+import { ariaKeys, folderOf, MAX_QUERY, SEARCH_INPUT_ID, SEARCH_KEY, SUGGEST_LIST_ID, searchShortcut, searchTarget } from "./appBar";
 import type { ComboState } from "./combo";
 import type { SuggestProps } from "./Suggest";
 
@@ -39,6 +40,7 @@ export function AppBarSearch(): JSX.Element {
   const back = useRef<Element | null>(null);
   const [Suggest, setSuggest] = useState<SuggestView | null>(null);
   const [combo, setCombo] = useState<ComboState>({ open: false, active: null });
+  const folder = folderOf(useLocation().path);
   const chosen = useCallback(() => {
     back.current = null;
   }, []);
@@ -56,7 +58,7 @@ export function AppBarSearch(): JSX.Element {
   function submit(e: FormEvent): void {
     e.preventDefault();
     const el = field.current;
-    const to = el && searchTarget(el.value);
+    const to = el && searchTarget(el.value, folder);
     if (!to) return;
     el.value = "";
     back.current = null;
@@ -89,7 +91,7 @@ export function AppBarSearch(): JSX.Element {
         aria-activedescendant={combo.active ?? undefined}
         aria-label={t("shell.search.label")}
         aria-keyshortcuts={ariaKeys(isMacPlatform())}
-        placeholder={t("shell.search.placeholder", { keys: formatCombo(SEARCH_KEY) })}
+        placeholder={t(folder ? "shell.search.placeholderFolder" : "shell.search.placeholder", { keys: formatCombo(SEARCH_KEY) })}
         maxLength={MAX_QUERY}
         enterKeyHint="search"
         autoComplete="off"
@@ -98,7 +100,7 @@ export function AppBarSearch(): JSX.Element {
         }}
         onKeyDown={keyDown}
       />
-      {Suggest && <Suggest field={field} onState={setCombo} onChosen={chosen} />}
+      {Suggest && <Suggest field={field} folder={folder} onState={setCombo} onChosen={chosen} />}
     </form>
   );
 }

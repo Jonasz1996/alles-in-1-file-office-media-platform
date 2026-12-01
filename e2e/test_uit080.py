@@ -644,6 +644,9 @@ START_VANDAAG = [
 ]
 
 
+WELKOM_KNOPPEN = ('- button "Rondleiding"', '- button "Voorbeeldmappen maken"')
+
+
 def zonder_nieuw(boom: list[str], key: str) -> list[str]:
     """Zonder de link Agenda in het menu, en op Bestanden (/) zonder de knop Dubbele bestanden
     (op /fotos stond die link al in 0.8.0)."""
@@ -659,6 +662,18 @@ def zonder_nieuw(boom: list[str], key: str) -> list[str]:
         )
         if key.endswith(" /") and knop:
             i += 2
+            continue
+        # Het voorbeeldpaneel in Bestanden (UX 1-12): de knop Voorbeeld in de werkbalk
+        if boom[i].strip() == '- button "Voorbeeld"':
+            i += 1
+            continue
+        # Het welkom in een lege eigen hoofdmap (UX 1-12, idee 6): tekst en twee knoppen
+        r = boom[i].strip()
+        if r.startswith("- paragraph: Nieuw hier?") or r in WELKOM_KNOPPEN:
+            i += 1
+            continue
+        if r == "- paragraph:" and i + 1 < len(boom) and boom[i + 1].strip() in WELKOM_KNOPPEN:
+            i += 1
             continue
         uit.append(boom[i])
         i += 1

@@ -64,9 +64,16 @@ async def test_namen_die_je_mag_zien_het_voorvoegsel_eerst(client, settings):
     eva, bram, dirk = [await kop(client, naam) for naam in ("eva", "bram", "dirk")]
     # De prullenbak (Oud verslag.txt) en het album niet
     found = await _suggest(client, eva, "verslag")
-    assert found["names"] == [
-        {"id": str(w.ids["doc"]), "name": "Verslag kwartaal.docx", "kind": "file"}
-    ]
+    [doc] = found["names"]
+    assert {k: doc[k] for k in ("id", "name", "kind")} == {
+        "id": str(w.ids["doc"]),
+        "name": "Verslag kwartaal.docx",
+        "kind": "file",
+    }
+    # De eigenschappen voor Ctrl+K: soort, grootte, datum en de map
+    assert doc["mime"].endswith("wordprocessingml.document")
+    assert doc["size"] > 0 and doc["modified_at"]
+    assert doc["folder"] == "Werk"
     found = await _suggest(client, eva, "utrecht")
     assert set(_namen(found)) == {
         "IMG_utrecht.jpg",
@@ -75,7 +82,10 @@ async def test_namen_die_je_mag_zien_het_voorvoegsel_eerst(client, settings):
     }
     assert str(w.ids["album"]) not in {n["id"] for n in found["names"]}
     # Een map, met kind
-    assert (await _suggest(client, eva, "werk"))["names"][0] == {
+    werk = (await _suggest(client, eva, "werk"))["names"][0]
+    # In de hoofdmap: geen mapnaam
+    assert werk["folder"] is None
+    assert {k: werk[k] for k in ("id", "name", "kind")} == {
         "id": str(w.ids["werk"]),
         "name": "Werk",
         "kind": "dir",

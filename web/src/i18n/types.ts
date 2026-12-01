@@ -13,6 +13,7 @@ import type dupes from "./areas/dupes.nl";
 import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
+import type onboarding from "./areas/onboarding.nl";
 import type notify from "./areas/notify.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
@@ -84,6 +85,8 @@ export type Area =
   | "agenda"
   // Meldingen: het belletje bovenaan (notify/)
   | "notify"
+  // De rondleiding voor nieuwe gebruikers (onboarding/)
+  | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
   | "passkeys"
   // Recent: je laatst gewijzigde bestanden (recent/)
@@ -161,6 +164,7 @@ export interface Dictionaries {
   insights: typeof insights;
   agenda: typeof agenda;
   notify: typeof notify;
+  onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;
   comments: typeof comments;

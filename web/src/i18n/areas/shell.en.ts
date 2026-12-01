@@ -7,6 +7,7 @@ const en: Translation<typeof nl> = {
   pageTitle: "{title} · Platform",
   navigated: "{title}",
   nav: {
+    go: "Go to {name}",
     label: "Main menu",
     toggle: "Menu",
     agenda: "Calendar",
@@ -31,6 +32,7 @@ const en: Translation<typeof nl> = {
     region: "Search everything",
     label: "Search",
     placeholder: "Search ({keys})",
+    placeholderFolder: "Search this folder ({keys})",
     key: "Go to the search field",
   },
   account: {
@@ -40,6 +42,7 @@ const en: Translation<typeof nl> = {
     theme: "Theme",
     language: "Language",
     shortcuts: "Keyboard shortcuts",
+    tour: "Tour",
     logout: "Log out",
   },
   theme: {
@@ -59,6 +62,7 @@ const en: Translation<typeof nl> = {
     open: "Show keyboard shortcuts",
     empty: "There are no shortcuts here.",
     scopes: {
+      agenda: "Calendar",
       global: "Everywhere",
       dialog: "In a dialog",
       menu: "In a menu",

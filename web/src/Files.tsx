@@ -21,7 +21,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { api, type FileNode } from "./api";
+import { api, ApiError, type FileNode } from "./api";
+import { makeSampleFolders, openTour } from "./onboarding/tour";
 import {
   type ActionEnv,
   actionLabel,
@@ -33,10 +34,12 @@ import {
   subscribeActions,
 } from "./browser/actions";
 import { actionShortcuts } from "./browser/actionKeys";
+import { browserApi } from "./browser/api";
 import { clipboard } from "./browser/clipboard";
+import { dragState, hasNodes } from "./browser/dragState";
 import { FileGrid } from "./browser/FileGrid";
 import { FileList } from "./browser/FileList";
-import { FILTER_INPUT_ID, FilterBox } from "./browser/FilterBox";
+import { FilterBox } from "./browser/FilterBox";
 import { filterIds } from "./browser/filter";
 import { focusRow, rowElement } from "./browser/rowEvents";
 import { isServerSort, nextSort, SERVER_SORT, type Sort, type SortKey, sortIds } from "./browser/sort";
@@ -46,12 +49,12 @@ import { useDrag } from "./browser/useDrag";
 import { loadView, saveView, useFolderStore, type View } from "./browser/useFolder";
 import { isGuest, useCurrentUser } from "./currentUser";
 import { loadFavorites } from "./favorites/store";
-import { errorText, fmt, t } from "./i18n";
+import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
 import { useOfficeStatus } from "./office";
 import { newItems } from "./office/newItems";
 import { markReady } from "./perf";
-import { type RouteProps, useNavSection, useRestoreScroll } from "./router";
+import { navigate, type RouteProps, useNavSection, useRestoreScroll } from "./router";
 import { SEARCH_INPUT_ID } from "./search/appBar";
 import { ShareDialog } from "./ShareDialog";
 import { canWrite, folderActions, isShared, permissionOf } from "./sharing";
@@ -68,6 +71,18 @@ import { clickSelect, keySelect, SelectionStore, useSelection } from "./ui/selec
 import { announce, toast } from "./ui/toast";
 import { hasFiles, UploadButtons, uploadDropped } from "./upload/index";
 import { useViewerParam, Viewer } from "./viewer";
+
+/** Het voorbeeldpaneel (UX 1-12): een eigen chunk, pas als het aan staat. */
+const Preview = lazyWithAreas(() => import("./browser/Preview"), ["browser"]);
+const PREVIEW_KEY = "browser.preview";
+
+function loadPreview(): boolean {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 import { withViewing } from "./viewer/param";
 import "./files.css";
 import "./share.css";
@@ -195,6 +210,16 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   }, [sel.selected, snap.version]);
   /** Waar een sneltoets op werkt: de selectie, of anders de rij met de focus. */
   const target = selected.length ? selected : focused ? [focused] : [];
+  // Het voorbeeldpaneel: aan of uit, onthouden in deze browser
+  const [preview, setPreviewOn] = useState(loadPreview);
+  function setPreview(on: boolean): void {
+    setPreviewOn(on);
+    try {
+      localStorage.setItem(PREVIEW_KEY, on ? "1" : "0");
+    } catch {
+      // privévenster: alleen voor nu
+    }
+  }
 
   const env: ActionEnv = { folder, clip, me, guest };
   const { ui, dialogs, transfer } = useBrowserUi({
@@ -286,10 +311,25 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
     me,
     setDropId,
     transfer: (nodes, to, mode) => void transfer(nodes, to, mode),
+    // Van je pc op een map in de lijst of in het pad: in die map (synchroon, vóór elke await)
+    upload: {
+      can: (target) => canWrite(permissionOf(target)),
+      drop: (dt, target) => {
+        setDragging(false);
+        uploadDropped(dt, target.id);
+        announce(t("browser.uploadInto", { name: target.name }));
+      },
+    },
+    lookup: (ids) => browserApi.lookup(ids),
   });
 
   function onPageDragOver(e: DragEvent<HTMLElement>) {
     drag.edge(e);
+    // Uit een ander venster van het platform, op de lege ruimte: in de map die open staat
+    if (folder && !dragState.get() && hasNodes(e.dataTransfer)) {
+      drag.target(folder).onDragOver(e);
+      return;
+    }
     if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault(); // anders opent de browser het bestand
     e.dataTransfer.dropEffect = can.upload ? "copy" : "none";
@@ -298,6 +338,10 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
 
   function onPageDrop(e: DragEvent<HTMLElement>) {
     setDragging(false);
+    if (folder && !dragState.get() && hasNodes(e.dataTransfer)) {
+      drag.target(folder).onDrop(e);
+      return;
+    }
     if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault();
     // Synchroon, vóór elke await: daarna is dataTransfer leeg
@@ -325,6 +369,29 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       selection.set(clickSelect(selection.getSnapshot(), [made.id], made.id, { shift: false, toggle: false }));
     } catch (e) {
       toast(errorText(e), { kind: "error" });
+    }
+  }
+
+  // --- een nieuwe gebruiker (UX 1-12, idee 6): een lege eigen hoofdmap toont een welkom met de
+  // rondleiding en voorbeeldmappen (geen venster dat vanzelf opengaat: dat zou een eerste upload
+  // in de weg zitten) ---
+  const welcome = folderId === null && !guest && can.mkdir && snap.status === "ready" && snap.total === 0;
+  const [samples, setSamples] = useState(false);
+  async function addSamples(): Promise<void> {
+    if (!folder) return;
+    setSamples(true);
+    try {
+      const parent = folder.id;
+      const made = await makeSampleFolders(
+        (name) => api.mkdir(parent, name),
+        (e) => e instanceof ApiError && e.code === "name_taken",
+      );
+      store.upsert(made);
+      announce(t("browser.welcome.made", { n: made.length }));
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    } finally {
+      setSamples(false);
     }
   }
 
@@ -452,11 +519,11 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       when: () => newMenu && newButton.current !== null,
       run: () => openNewMenu("first"),
     },
+    // Ctrl/Cmd+F is sinds 1-12 het zoekveld bovenaan (zoeken in deze map, search/appBar.ts)
     {
-      combo: "mod+f",
-      label: t("browser.keys.filter"),
-      // Staat de focus al in het filter, dan is een tweede Ctrl/Cmd+F weer van de browser
-      run: () => focusInput(FILTER_INPUT_ID),
+      combo: "p",
+      label: t("browser.keys.preview"),
+      run: () => setPreview(!preview),
     },
     {
       combo: "/",
@@ -726,6 +793,14 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
             <IconButton icon="list" label={t("browser.view.list")} pressed={view === "list"} onClick={() => setView("list")} />
             <IconButton icon="grid" label={t("browser.view.grid")} pressed={view === "grid"} onClick={() => setView("grid")} />
           </span>
+          <IconButton
+            icon="info"
+            className="browser-preview-toggle"
+            label={t("browser.preview.toggle")}
+            pressed={preview}
+            aria-keyshortcuts="P"
+            onClick={() => setPreview(!preview)}
+          />
           <MenuButton icon="sort-asc" label={t("browser.sort.label")} items={sortItems} />
           {view === "grid" && folderMenu}
           <FilterBox
@@ -744,6 +819,17 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       {ready && snap.total === 0 && snap.ids.length === 0 && (
         <div className="browser-empty">
           <p className="muted">{t("browser.empty")}</p>
+          {welcome && (
+            <div className="browser-welcome">
+              <p>{t("browser.welcome.text")}</p>
+              <p className="browser-welcome-actions">
+                <Button onClick={openTour}>{t("browser.welcome.tour")}</Button>
+                <Button busy={samples} onClick={() => void addSamples()}>
+                  {t("browser.welcome.samples")}
+                </Button>
+              </p>
+            </div>
+          )}
           {can.upload && <p className="muted">{t("browser.emptyHint")}</p>}
         </div>
       )}
@@ -751,21 +837,30 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
         <p className="muted">{t("browser.filter.none")}</p>
       )}
 
-      {ready && count > 0 && (
-        <div ref={listRef} className="browser-items">
-          {view === "list" ? (
-            <FileList
-              {...listProps}
-              sort={custom ? sort : SERVER_SORT}
-              sortBlocked={sortBlocked}
-              onSort={changeSort}
-              headerMenu={folderMenu}
-            />
-          ) : (
-            <FileGrid {...listProps} />
-          )}
-        </div>
-      )}
+      <div className={preview ? "browser-body with-preview" : "browser-body"}>
+        {ready && count > 0 && (
+          <div ref={listRef} className="browser-items">
+            {view === "list" ? (
+              <FileList
+                {...listProps}
+                sort={custom ? sort : SERVER_SORT}
+                sortBlocked={sortBlocked}
+                onSort={changeSort}
+                headerMenu={folderMenu}
+              />
+            ) : (
+              <FileGrid {...listProps} />
+            )}
+          </div>
+        )}
+        {preview && ready && (
+          <Preview
+            nodes={target}
+            onOpen={(n) => (n.kind === "dir" ? navigate(`/map/${n.id}`) : setViewing(n.id))}
+            onClose={() => setPreview(false)}
+          />
+        )}
+      </div>
       {/* Onder de lijst (browser.css: onderaan in beeld zolang hij laadt), niet erboven: een regel
           die verdwijnt als alles er is, verschuift de rijen dan niet */}
       {ready && !snap.complete && (
