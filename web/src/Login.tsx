@@ -57,7 +57,7 @@ function LockMessage({ until }: { until: number }): JSX.Element {
   );
 }
 
-const SSO_CODES = ["sso_failed", "sso_unknown", "sso_email", "sso_group", "sso_disabled", "sso_expired", "sso_off"] as const;
+const SSO_CODES = ["sso_failed", "sso_unknown", "sso_email", "sso_group", "sso_disabled", "sso_expired", "sso_off", "sso_not_linked"] as const;
 type SsoCode = (typeof SSO_CODES)[number];
 
 /** message: waarom je (weer) moet inloggen, bijv. "Dit account is geblokkeerd" uit de refresh. */
