@@ -12,7 +12,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
   grote body meteen met 413 `too_large`, nog vóór het uploaden (PDF 501 MB, omzetten 201 MB,
   OCR 51 MB, vertalen 3 MB, de rest 1 MB).
 - **Zware tools** (PDF, omzetten, favicon, collage, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
-  op de server tegelijk (`pdf_tools.SLOTS`), anders meteen 429 `rate_limited`. Te zien in
+  op de server tegelijk (`pdf_tools.SLOTS`; in `.env`: `TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`), anders meteen 429 `rate_limited`. Te zien in
   `/metrics` (`platform_tools_running`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`,
   `platform_tools_refused_total`).
 - **Werkprocessen:** PDF en omzetten draaien in een eigen proces met een geheugengrens; een
@@ -31,8 +31,8 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 | `POST /api/v1/tools/pdf/{op}` | multipart: `files` en/of `ids` (hooguit 100, samen 500 MB), `opts` (JSON), `save` | PDF, zip of `201 {nodes}`; `info`/`inspect` geven JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_no_images`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
 | `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext` |
 | `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`) | zip | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png) | JPG of PNG | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (met `id`) | zip of `201 NodeOut` ("<naam> favicon.zip") | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png, `order` (indexen in eerst de uploads, dan de ids)), `save` (alleen met `ids`) | JPG of PNG, of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
 | `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
 | `POST /api/v1/tools/translate` | `{text, source, target}` (20.000 tekens) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |
@@ -48,11 +48,11 @@ Documenten omzetten gebruikt de office-route van fase 4
 `merge`, `insert`, `pages`, `remove`, `split`, `rotate`, `images`, `to_images`, `compress`,
 `unlock`, `stamp` (paginanummers en watermerk), `text`, `crop`, `nup`, `scale`, `blank`, `ocr`,
 `extract_images`, `add_image` (logo, handtekening), `flatten`, `redact`, `strip_meta`, en zonder
-bestand `info` en `inspect`. De opties per bewerking staan bovenaan `app/pdftools/work.py`.
+bestand `info`, `inspect` en `thumbs` (paginavoorbeelden als data-URL's, `height` 40 tot 200). De opties per bewerking staan bovenaan `app/pdftools/work.py`.
 
 ## Opties bij omzetten (`opts` van convert/image)
 
-`format`, `quality`, `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
+`format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
 `flip`, `crop {x, y, w, h}` of `aspect`, `gray`, `brightness`, `contrast`, `sharpness`,
 `mark {text, position, size, opacity}`, `strip` (`gps` of `all`). Volgorde in de werker:
 rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,

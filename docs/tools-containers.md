@@ -16,14 +16,14 @@ ClusterForge). Weghalen doet Jonas zelf, als de lijst hieronder voor hem klopt.
 | OTP-codegenerator, Basic-auth | TOTP-codes, Basic-auth |
 | JWT parser | JWT lezen |
 | Base64 (tekst en bestand), URL encode/parse, HTML-entities | Base64, URL, HTML-entities |
-| JSON prettify/minify, JSON diff, JSON ↔ CSV, JSON → YAML, XML formatter, SQL prettify, Markdown → HTML | JSON, JSON vergelijken, CSV ↔ JSON, JSON naar YAML, XML, SQL opmaken, Markdown naar HTML |
+| JSON prettify/minify, JSON diff, JSON ↔ CSV, JSON → YAML, TOML ↔ JSON, XML formatter, SQL prettify, Markdown → HTML | JSON, JSON vergelijken, CSV ↔ JSON, JSON naar YAML, TOML, XML, SQL opmaken, Markdown naar HTML |
 | Case converter, slugify, text statistics, diff, lorem ipsum, list converter | Schrijfwijze, Regels bewerken, Tekst tellen, Tekstverschil (per regel of per woord), Lorem ipsum, Lijsten vergelijken |
-| Text to binary / unicode, NATO-alfabet, Romeinse cijfers | Tekst als bits, NATO-alfabet, Romeinse cijfers |
+| Text to binary / unicode, NATO-alfabet, Romeinse cijfers, numeronym, string obfuscator, Unicode-tekens | Tekst als bits, NATO-alfabet, Romeinse cijfers, Numeronym, Tekst verbergen, Tekens bekijken |
 | Integer base converter, color converter, math evaluator, unit/temperature, percentage, IBAN validator | Talstelsels, Kleur, Rekenmachine, Eenheden, Percentage, IBAN controleren |
 | Date-time converter, crontab, ETA/chronometer* | Tijdstempel, Datums, Cron |
 | IPv4 subnet, IPv6 ULA, MAC generator, chmod, docker run → compose | IPv4-subnet, IPv6, MAC-adressen, chmod, docker run naar compose |
 | HTTP status codes, MIME types, user-agent parser, keycode info | HTTP-statuscodes, MIME-types, User-agent lezen, Toetscodes |
-| QR-code (ook wifi) | QR-code |
+| QR-code (ook wifi) | QR-code (SVG en PNG); daarbovenop Streepjescode (Code 128, EAN-13) |
 | Regex tester | Reguliere expressie |
 
 \* Niet gebouwd, met reden: encryptie, RSA en bcrypt vragen `crypto.subtle` (alleen op https;
@@ -46,10 +46,12 @@ dan komt die erbij.
 | Sign (getekende handtekening), add pages from another PDF | Handtekening zetten, Pagina's invoegen |
 | OCR op een afbeelding (image → text) | Tekst uit afbeelding (ook vanuit Bestanden) |
 | Compare, get info on PDF | PDF's vergelijken, PDF-info |
-| Add password, sign with certificate (digitaal), change metadata, repair | niet: pypdfium2 kan niet versleutelen, ondertekenen of metadata schrijven |
+| Redact (zoekwoorden en vakken), remove metadata | PDF weglakken (zoekwoorden, getekende vakken of met getallen), PDF-metadata wissen |
+| Select pages met voorbeelden | Paginavoorbeelden bij kiezen en weghalen |
+| Add password, sign with certificate (digitaal), change metadata (nieuwe waarden), repair | niet: pypdfium2 kan niet versleutelen, ondertekenen of metadata schrijven (wissen kan wel) |
 
-**Kan weg:** zodra deel 8 gemerged is, tenzij Jonas een wachtwoord zetten, digitaal ondertekenen
-of metadata wijzigen nodig heeft (dat zou een extra bibliotheek vragen, zoals pikepdf).
+**Kan weg:** zodra de stapel tot en met de paginavoorbeelden gemerged is, tenzij Jonas een
+wachtwoord zetten, digitaal ondertekenen of metadata wijzigen nodig heeft (dat zou een extra bibliotheek vragen, zoals pikepdf).
 
 ## LibreTranslate
 
@@ -57,7 +59,16 @@ Het platform doet de pagina, de bestanden (txt, md, srt, vtt) en de instellingen
 vertalen zelf gaat nog naar een LibreTranslate-server. **Kan weg:** pas als de eigen
 vertaalmotor er is (OPUS-MT-modellen in het platform; zie deel 3 van [tools.md](tools.md)).
 
-## Stand 30/11 avond
+## Stand 30/11 laat
 
-Alles hierboven zit in de stapel PR's tot en met #89 (zie `docs/backlog-tools.md`). Na de merge
-van die stapel missen IT-Tools en Stirling PDF alleen nog wat met een sterretje of "niet" staat.
+Alles hierboven zit in de stapel PR's van de Tools-thread (zie `docs/backlog-tools.md`, rondes 1
+tot 6; de merge-volgorde staat onderaan dat bestand). Na die merge:
+
+| Container | Kan weg? | Wat er nog ontbreekt |
+|-----------|----------|----------------------|
+| IT-Tools | ja | alleen wat met een sterretje staat (encryptie, RSA, bcrypt, BIP39, stopwatch) |
+| Stirling PDF | ja, tenzij je het hieronder nodig hebt | wachtwoord zetten, digitaal ondertekenen, metadata nieuwe waarden geven |
+| LibreTranslate | nee | de eigen vertaalmotor (OPUS-MT): de modellen zijn vanuit de bouwomgeving niet op te halen |
+
+Extra's die geen van de drie had: favicon-pakket, collage, foto-informatie, kleuren uit een
+afbeelding, tekst op foto's, exact formaat.

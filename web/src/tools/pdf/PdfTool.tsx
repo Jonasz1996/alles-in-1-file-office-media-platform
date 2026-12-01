@@ -11,6 +11,7 @@ import { navigate, useLocation } from "../../router";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toast";
+import { appendPage, nextTurn, PageThumbs } from "./PageThumbs";
 import { type RedactBox, RedactBoxes } from "./RedactBoxes";
 import { SignaturePad } from "./SignaturePad";
 import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
@@ -119,7 +120,7 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
     case "split":
       return { op, opts: { mode: o.mode, spec: o.spec, n: o.n } };
     case "rotate":
-      return { op, opts: { angle: o.angle, spec: o.spec } };
+      return Object.keys(o.turns).length ? { op, opts: { pages: o.turns } } : { op, opts: { angle: o.angle, spec: o.spec } };
     case "compress":
       return { op, opts: { dpi: o.dpi, quality: o.quality } };
     case "images":
@@ -180,6 +181,8 @@ interface Opts {
   matchCase: boolean;
   /** Weglakken: getekende vakken */
   boxes: RedactBox[];
+  /** Draaien per pagina (paginanummer -> hoek) */
+  turns: Record<number, number>;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -211,6 +214,7 @@ function defaults(op: PdfOp): Opts {
     after: 1,
     matchCase: false,
     boxes: [],
+    turns: {},
   };
 }
 
@@ -277,11 +281,19 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     if (first.file) form.append("files", first.file);
     if (first.id) form.append("ids", first.id);
     form.append("opts", JSON.stringify({ password: o.password || undefined }));
-    api
-      .rawRequest("/api/v1/tools/pdf/info", { method: "POST", body: form })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b: { pages?: number } | null) => live && setPages(b?.pages ?? null))
-      .catch(() => undefined);
+    // Bij 429 (nog een zware tool van jou bezig) even wachten en opnieuw
+    (async () => {
+      for (let attempt = 0; attempt < 5 && live; attempt++) {
+        const r = await api.rawRequest("/api/v1/tools/pdf/info", { method: "POST", body: form }).catch(() => null);
+        if (r?.status === 429) {
+          await new Promise((done) => window.setTimeout(done, 700));
+          continue;
+        }
+        const b = r?.ok ? ((await r.json()) as { pages?: number }) : null;
+        if (live) setPages(b?.pages ?? null);
+        return;
+      }
+    })();
     return () => {
       live = false;
     };
@@ -297,7 +309,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     setSources(multi ? [...sources, ...extra] : extra.slice(0, 1));
     setSaved([]);
     // Vakken horen bij de pagina's van het vorige bestand
-    if (!multi) setO((prev) => ({ ...prev, boxes: [] }));
+    if (!multi) setO((prev) => ({ ...prev, boxes: [], turns: {} }));
   }
 
   function move(i: number, by: number): void {
@@ -425,6 +437,17 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             rows={1}
             placeholder={op === "pages" ? "1-3, 5, 8-" : "2, 4-6"}
           />
+        )}
+        {op === "rotate" && (
+          <PageThumbs
+            source={pages !== null && used[0] && /\.pdf$/i.test(used[0].name) ? used[0] : null}
+            password={o.password}
+            turns={o.turns}
+            onPick={(n) => set({ turns: nextTurn(o.turns, n) })}
+          />
+        )}
+        {(op === "pages" || op === "remove") && (
+          <PageThumbs source={pages !== null && used[0] && /\.pdf$/i.test(used[0].name) ? used[0] : null} password={o.password} onPick={(n) => set({ spec: appendPage(o.spec, n) })} />
         )}
         {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images" || op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image" || op === "sign") && (
           <p className="muted">{rangeHint}</p>
@@ -595,6 +618,14 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             <TextBox label={t("tools.pdf.specWhich")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.all")} />
           </Row>
         )}
+        {op === "rotate" && Object.keys(o.turns).length > 0 && (
+          <Row>
+            <span className="muted">{t("tools.pdf.turnsActive", { n: Object.keys(o.turns).length })}</span>
+            <Button variant="ghost" onClick={() => set({ turns: {} })}>
+              {t("tools.pdf.turnsReset")}
+            </Button>
+          </Row>
+        )}
         {op === "strip_meta" && <p className="muted">{t("tools.pdf.stripMetaHint")}</p>}
         {op === "redact" && (
           <>
@@ -603,7 +634,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
               <Check label={t("tools.pdf.matchCase")} checked={o.matchCase} onChange={(v) => set({ matchCase: v })} />
             </Row>
             <p className="muted">{t("tools.pdf.redactHint")}</p>
-            <RedactBoxes source={used[0] ?? null} password={o.password} pages={pages} value={o.boxes} onChange={(boxes) => set({ boxes })} />
+            <RedactBoxes source={pages !== null ? (used[0] ?? null) : null} password={o.password} pages={pages} value={o.boxes} onChange={(boxes) => set({ boxes })} />
           </>
         )}
         {op === "compress" && (

@@ -212,6 +212,13 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
         "Hoe vaak een zware tool 429 (te druk) gaf, sinds de start.",
         SLOTS.refused,
     )
+    lines.append(
+        "# HELP platform_tools_refused_by_kind_total Geweigerd (429) per soort, sinds de start."
+    )
+    lines.append("# TYPE platform_tools_refused_by_kind_total counter")
+    for kind in sorted(SLOTS.refused_kind):
+        n = SLOTS.refused_kind[kind]
+        lines.append(f'platform_tools_refused_by_kind_total{{kind="{_label(kind)}"}} {n}')
     if db.state != "down":
         users = await session.scalar(select(func.count()).select_from(User)) or 0
         nodes = await session.scalar(

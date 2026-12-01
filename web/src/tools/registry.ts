@@ -87,6 +87,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "time", cat: "numbers", icon: "history", keywords: "tijd unix epoch timestamp datum", load: () => num().then((m) => m.Time) },
   { id: "base", cat: "numbers", icon: "list", keywords: "binair hex octaal decimaal base radix", load: () => num().then((m) => m.Base) },
   { id: "color", cat: "numbers", icon: "image", keywords: "kleur color hex rgb hsl contrast", load: () => num().then((m) => m.Color) },
+  { id: "contrast", cat: "numbers", icon: "image", keywords: "contrast wcag kleur toegankelijkheid a11y leesbaarheid aa aaa", load: () => import("./dev/Contrast").then((m) => m.Contrast) },
   { id: "image-colors", cat: "numbers", icon: "image", keywords: "kleuren palet afbeelding foto kleur hex huisstijl", load: () => import("./convert/ImageColors").then((m) => m.ImageColors) },
   { id: "subnet", cat: "network", icon: "share", keywords: "ip ipv4 subnet cidr netmask", load: () => num().then((m) => m.Subnet) },
   { id: "chmod", cat: "network", icon: "settings", keywords: "chmod rechten permissions linux", load: () => num().then((m) => m.Chmod) },

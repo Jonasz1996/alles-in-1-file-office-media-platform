@@ -89,14 +89,29 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 |---|------|-------|----|-------|
 | 53 | Robuustheid: opties van het verkeerde type (tekst waar een getal hoort, lijst waar een object hoort) geven 422, nooit 500, bij omzetten, favicon, collage en PDF | security/tests | #134 | klaar: `tests/tools/test_opts_types.py`; vond één fout (PDF `spec` als getal liet de werker vallen, gemeld als kapotte PDF); de werkers vangen nu ook AttributeError en OverflowError als invalid_input |
 | 54 | `/metrics`: hoe lang tools duren (`platform_tools_seconds{kind}`), naast het aantal | performance | #136 | klaar: histogram per soort (0,5 s tot 600 s), in `ToolSlots.hold`; runbook gezondheid bijgewerkt |
-| 55 | Bestanden: "Collage…" bij meerdere afbeeldingen en "Favicon-pakket…" bij één | UX | #?? | klaar: twee acties in de groep Omzetten |
-| 56 | Collage en favicon: ook "Opslaan in Bestanden" naast het origineel | feature | | |
-| 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | | |
-| 58 | Collage: volgorde wijzigen en een afbeelding weghalen | UX | | |
-| 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | | |
-| 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | | |
-| 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | | |
-| 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | | |
+| 55 | Bestanden: "Collage…" bij meerdere afbeeldingen en "Favicon-pakket…" bij één | UX | #137 | klaar: twee acties in de groep Omzetten |
+| 56 | Collage en favicon: ook "Opslaan in Bestanden" naast het origineel | feature | #?? | klaar: `save` op beide routes (alleen met bestanden uit Bestanden), knop in beide tools |
+| 57 | QR-code en streepjescode ook als PNG downloaden (voor Word of een etiketprinter) | feature | #?? | klaar: `lib/svgpng.ts` (canvas in de browser), met e2e |
+| 58 | Collage: volgorde wijzigen en een afbeelding weghalen | UX | #?? | klaar: lijst met pijltjes en weghalen, ook gemengd (computer en Bestanden) via `opts.order`; e2e uitgebreid |
+| 59 | Weglakvakken ook zonder muis (vak met getallen toevoegen) | toegankelijkheid | #?? | klaar: vier getallen en "Vak toevoegen", met e2e |
+| 60 | PDF "Pagina's kiezen of herschikken": kleine voorbeelden per pagina | UX | #?? | klaar: nieuwe JSON-bewerking `thumbs` (tot 300 pagina's), klikken zet het nummer in het bereik; ook bij weghalen; met e2e |
+| 61 | e2e: streepjescode (Code 128 in beeld, EAN-13 met fout controlecijfer) | tests | #?? | klaar: `test_streepjescode` |
+| 62 | Docs: welke losse container (IT-Tools, Stirling PDF, LibreTranslate) is nu vervangen en wat nog niet | docs | (nog geen PR) | klaar: `docs/tools-containers.md` bijgewerkt (stand 30/11 laat, tabel per container) |
+
+### Ronde 7 (30-11 laat, toen ronde 6 klaar was)
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 63 | PDF-pagina's tekenen met een pixelgrens: een extreem grote of smalle pagina wordt kleiner getekend in plaats van de werker te laten vallen | security/robuustheid | #?? | klaar: `_render` met 60 MP en 20.000 px als grens voor to_images, compress, blank, redact en thumbs; de paginamaat blijft gelijk |
+| 64 | Omzetten: doelgrootte ("hooguit 500 KB"), de kwaliteit zoekt zichzelf | feature | #?? | klaar: `target_kb` (jpg, webp, avif): halveren tussen kwaliteit 20 en de gekozen, zo nodig het beeld kleiner |
+| 65 | Hoeveel zware tools tegelijk: instelbaar in `.env` (`TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`) | performance | #?? | klaar: `PLATFORM_TOOLS_SLOTS_*` in de app, doorgegeven in `infra/single/compose.yaml` (standaard 2 en 1) |
+| 66 | `/metrics`: geweigerd (429) per soort | observability | #?? | klaar: `platform_tools_refused_by_kind_total{kind}`, naast het totaal |
+| 67 | PDF draaien per pagina: op een voorbeeld klikken draait die pagina | UX | #?? | klaar: `rotate` kent `pages` ({nr: hoek}); klikken draait een kwartslag; met e2e |
+| 68 | e2e: collage en favicon opslaan uit Bestanden | tests | #?? | klaar: `test_collage_en_favicon_opslaan_uit_bestanden` |
+| 69 | Omzetten: kleine voorbeelden van de gekozen afbeeldingen in de lijst | UX | #?? | klaar: van je computer een object-URL, uit Bestanden de bestaande thumbnail (usePreviews) |
+| 70 | Kleurcontrast: twee kleuren met het oordeel van WCAG (AA, AAA, grote tekst) | feature | #?? | klaar: tool Kleurcontrast; het oordeel op het niet-afgeronde getal (#777 op wit is 4,48: geen AA) |
+| 71 | Handleiding: de tools van ronde 5 tot 7 erin, met waar je ze vindt | docs | #?? | klaar: groepen bijgewerkt en een stuk "Handig om te weten" |
+| 72 | Collage en favicon: HEIC-foto's uit de iPhone (test met een echte HEIC als pillow-heif er is) | tests | #?? | klaar: `test_heic_in_favicon_en_collage` (werkte al; nu vastgelegd) |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 

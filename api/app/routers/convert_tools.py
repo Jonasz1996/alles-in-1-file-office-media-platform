@@ -147,7 +147,7 @@ async def convert_image(
         folder = await copy_target(session, user, node) if mode == "copy" and node else None
         await session.commit()
 
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "convert")
         async with SLOTS.hold(user.id, "convert"):
             out_dir = work / "out"
             out_dir.mkdir()
@@ -293,6 +293,31 @@ async def image_info(
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
 
 
+async def _save_next_to(
+    session, blobs, settings, user, folder, filename: str, path: Path, work: Path
+):
+    """Het resultaat als nieuw bestand in `folder` (copy_target van het origineel; bestaat de
+    naam al, dan een nieuwe naam) -> 201 NodeOut. Ruimt de werkmap op."""
+    sha, size = await _digest(path)
+    placed = await place_file(
+        session,
+        blobs,
+        folder.owner,
+        folder.parent,
+        filename,
+        "rename",
+        sha,
+        size,
+        path,
+        actor=user,
+        guard=folder.guard,
+        tz=settings.timezone,
+    )
+    out = await one_out(session, user, placed)
+    await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+    return Response(out.model_dump_json(), status_code=201, media_type="application/json")
+
+
 @router.post("/favicon", responses={200: {"content": {"application/zip": {}}}})
 async def favicon_pack(
     user: CurrentUser,
@@ -302,11 +327,13 @@ async def favicon_pack(
     file: Annotated[UploadFile | None, File()] = None,
     id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - zo heet het veld
     opts: Annotated[str, Form(max_length=500)] = "{}",
+    save: Annotated[bool, Form()] = False,
 ):
     """Favicon-pakket: één afbeelding naar een zip met favicon.ico, PNG's van 16 tot 512 px,
     apple-touch-icon, site.webmanifest en de HTML-regels. opts: fit (pad of crop), background
-    (#rrggbb, voor apple-touch-icon en het manifest), name (voor het manifest)."""
-    if (file is None) == (id is None):
+    (#rrggbb, voor apple-touch-icon en het manifest), name (voor het manifest). Met `save` (en
+    `id`) als "<naam> favicon.zip" naast het origineel -> 201 NodeOut."""
+    if (file is None) == (id is None) or (save and id is None):
         raise _fail("invalid_input")
     try:
         options = json.loads(opts or "{}")
@@ -326,6 +353,8 @@ async def favicon_pack(
         if blob.size > MAX_BYTES:
             raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
         source = blobs.path(blob.sha256)
+        name = f"{PurePosixPath(node.name).stem or 'afbeelding'} favicon"
+    folder = await copy_target(session, user, node) if save and id is not None else None
     await session.commit()
 
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
@@ -341,7 +370,7 @@ async def favicon_pack(
                     if total > MAX_BYTES:
                         raise errors.fail(413, "too_large", "Te groot (hooguit 200 MB)")
                     await out.write(chunk)
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "favicon")
         async with SLOTS.hold(user.id, "favicon"):
             out_dir = work / "out"
             out_dir.mkdir()
@@ -364,13 +393,18 @@ async def favicon_pack(
         path = Path(answer["path"])
         if path.parent != out_dir:
             raise _fail("invalid_input")
+        if folder is not None:
+            return await _save_next_to(
+                session, blobs, settings, user, folder, f"{name}.zip", path, work
+            )
     except BaseException:
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
         raise
+    ascii_name = f"{name}.zip".encode("ascii", "replace").decode().replace('"', "'")
     return FileResponse(
         path,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{name}.zip"'},
+        headers={"Content-Disposition": f'attachment; filename="{ascii_name}"'},
         background=BackgroundTask(shutil.rmtree, work, True),
     )
 
@@ -384,10 +418,13 @@ async def collage(
     files: Annotated[list[UploadFile], File()] = [],  # noqa: B006 - FastAPI leest dit zo
     ids: Annotated[str, Form(max_length=40 * 20)] = "",
     opts: Annotated[str, Form(max_length=500)] = "{}",
+    save: Annotated[bool, Form()] = False,
 ):
     """Collage: 2 tot 20 afbeeldingen naast elkaar, onder elkaar of in een raster, als JPG of
     PNG. opts: layout (row, column, grid), size (hoogte, breedte of vakje in px), gap, cols,
-    background (#rrggbb), format (jpg, png). Uploads (`files`) en/of uit Bestanden (`ids`)."""
+    background (#rrggbb), format (jpg, png), order (de volgorde als indexen in eerst de uploads,
+    dan de ids). Uploads (`files`) en/of uit Bestanden (`ids`). Met
+    `save` (alleen met `ids`) als "collage.<ext>" naast de eerste -> 201 NodeOut."""
     try:
         options = json.loads(opts or "{}")
         if not isinstance(options, dict):
@@ -395,7 +432,7 @@ async def collage(
     except ValueError:
         raise _fail("invalid_input") from None
     node_ids = _ids(ids)
-    if not 2 <= len(files) + len(node_ids) <= 20:
+    if not 2 <= len(files) + len(node_ids) <= 20 or (save and (files or not node_ids)):
         raise _fail("invalid_input")
 
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
@@ -403,6 +440,7 @@ async def collage(
     try:
         sources: list[str] = []
         total = 0
+        first_node: Node | None = None
         for i, f in enumerate(files):
             target = work / f"in-{i}"
             async with await anyio.open_file(target, "wb") as out:
@@ -423,9 +461,19 @@ async def collage(
             if total > MAX_BYTES:
                 raise errors.fail(413, "too_large", "Samen te groot (hooguit 200 MB)")
             sources.append(str(blobs.path(blob.sha256)))
+            first_node = first_node or node
+        folder = await copy_target(session, user, first_node) if save and first_node else None
         await session.commit()
+        # De volgorde in de collage: indexen in [uploads..., ids...] (zonder: die volgorde)
+        order = options.get("order")
+        if order is not None:
+            if not isinstance(order, list) or sorted(o for o in order if type(o) is int) != list(
+                range(len(sources))
+            ):
+                raise _fail("invalid_input")
+            sources = [sources[i] for i in order]
 
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "collage")
         async with SLOTS.hold(user.id, "collage"):
             out_dir = work / "out"
             out_dir.mkdir()
@@ -449,6 +497,10 @@ async def collage(
         ext = str(answer["ext"])
         if path.parent != out_dir or ext not in ("jpg", "png"):
             raise _fail("invalid_input")
+        if folder is not None:
+            return await _save_next_to(
+                session, blobs, settings, user, folder, f"collage.{ext}", path, work
+            )
     except BaseException:
         await anyio.to_thread.run_sync(shutil.rmtree, work, True)
         raise

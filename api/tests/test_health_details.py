@@ -72,10 +72,14 @@ async def test_metrics_van_de_zware_tools(client, settings, monkeypatch):
     async with slots.hold(eva, "pdf"):
         with pytest.raises(HTTPException):
             slots.check(eva)
+        with pytest.raises(HTTPException):
+            slots.check(eva, "pdf")
         r = await client.get("/metrics", headers=TOKEN)
     assert "platform_tools_running 1" in r.text
     assert 'platform_tools_runs_total{kind="pdf"} 1' in r.text
-    assert "platform_tools_refused_total 1" in r.text
+    assert "platform_tools_refused_total 2" in r.text
+    assert 'platform_tools_refused_by_kind_total{kind="pdf"} 1' in r.text
+    assert 'platform_tools_refused_by_kind_total{kind="other"} 1' in r.text
     assert r.text.count("# TYPE platform_tools_runs_total counter") == 1
 
 

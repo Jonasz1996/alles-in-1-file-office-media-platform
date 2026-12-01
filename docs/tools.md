@@ -383,3 +383,25 @@ muis een vak over het voorbeeld, en het vak komt in de lijst eronder (daar verwi
 Het voorbeeld tekent de server met `to_images` (60 dpi, JPG); de vakken gaan als `boxes`
 (`{page, x, y, w, h}`, delen van 0 tot 1 van de pagina zoals je ze ziet) naar `redact`. Zoekwoorden
 en vakken mogen samen; één van beide is genoeg.
+
+Uit Bestanden gekozen (`?ids=`) kunnen collage en favicon-pakket ook **Opslaan in Bestanden**:
+het resultaat komt naast het (eerste) origineel, als `collage.jpg` of `<naam> favicon.zip`
+(backlog-tools punt 56).
+
+QR-code en streepjescode kun je ook als **PNG** downloaden (backlog-tools punt 57): de browser
+tekent de SVG op een canvas, vier keer zo groot (QR twee keer), zonder vervaging.
+
+Zonder muis: onder het voorbeeld vul je links, boven, breedte en hoogte in (procent van de pagina)
+en klik je **Vak toevoegen** (backlog-tools punt 59).
+
+Bij **Pagina's kiezen of herschikken** en **Pagina's weghalen** staan kleine voorbeelden van de pagina's
+(bewerking `thumbs`, tot 300 pagina's); klik erop om het nummer achteraan in het bereik te zetten
+(backlog-tools punt 60).
+
+**Hooguit (KB)** bij Afbeeldingen omzetten (backlog-tools punt 64): voor JPG, WebP en AVIF zoekt de
+server de hoogste kwaliteit (tot de gekozen) die onder de grens blijft; past het op kwaliteit 20
+nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.
+
+**Kleurcontrast** (Tools → Getallen, backlog-tools punt 70): tekstkleur op achtergrond, met de
+verhouding en het oordeel van WCAG 2.2 (AA en AAA, gewone en grote tekst, knoppen en randen). Het
+oordeel gebruikt het niet-afgeronde getal.

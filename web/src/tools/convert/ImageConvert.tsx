@@ -2,11 +2,12 @@
 // spiegelen, bijsnijden, zwart-wit, helderheid en contrast, metadata of alleen de plaats weg. Uit Bestanden (?ids=) per bestand, met voortgang:
 // naast het origineel of als nieuwe versie; van je computer als download.
 
-import { type JSX, useEffect, useState } from "react";
+import { type JSX, useEffect, useMemo, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
 import { useLocation } from "../../router";
+import { Thumb, usePreviews } from "../../Thumb";
 import { Button } from "../../ui/Button";
 import { Check, downloadBlob, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 import { type Crop, CropBox, FULL } from "./CropBox";
@@ -37,9 +38,11 @@ interface Opts {
   markPos: string;
   markSize: number;
   markOpacity: number;
+  /** Hooguit zoveel KB (0 = geen grens) */
+  targetKb: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0 };
 
 const PRESETS: readonly { key: string; opts: Partial<Opts> }[] = [
   { key: "heic", opts: { format: "jpg", quality: 90, fit: "", max_side: 0, strip: "" } },
@@ -60,6 +63,19 @@ interface Item {
   state: "wait" | "busy" | "done" | "error";
   error?: string;
   result?: FileNode;
+  /** Uit Bestanden: het bestand zelf (voor de thumbnail) */
+  node?: FileNode;
+}
+
+/** Een klein voorbeeld van een afbeelding van je computer (een object-URL, weer vrijgegeven). */
+function LocalThumb({ file }: { file: File }): JSX.Element {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  return <span className="thumb thumb-32">{url && <img src={url} alt="" loading="lazy" decoding="async" />}</span>;
 }
 
 function fileName(res: Response, fallback: string): string {
@@ -77,6 +93,7 @@ function payload(o: Opts): string {
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
   else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
   if (["jpg", "webp", "avif"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
+  if (o.targetKb > 0 && ["jpg", "webp", "avif", ""].includes(o.format)) out.target_kb = o.targetKb;
   return JSON.stringify(out);
 }
 
@@ -99,7 +116,7 @@ export function ImageConvert(): JSX.Element {
       setItems(
         nodes
           .filter((n): n is FileNode => !!n && n.kind === "file" && IMAGE.test(n.name))
-          .map((n) => ({ key: n.id, name: n.name, id: n.id, state: "wait" })),
+          .map((n) => ({ key: n.id, name: n.name, id: n.id, node: n, state: "wait" })),
       );
     });
     return () => {
@@ -128,6 +145,8 @@ export function ImageConvert(): JSX.Element {
   }, [o.aspect, only?.key]);
 
   const cloud = items.some((i) => i.id);
+  const nodes = useMemo(() => items.flatMap((i) => (i.node ? [i.node] : [])), [items]);
+  const previews = usePreviews(nodes);
   const done = items.filter((i) => i.state === "done").length;
   const failed = items.filter((i) => i.state === "error").length;
   const replaceBlocked = mode === "replace" && o.format !== "";
@@ -182,6 +201,7 @@ export function ImageConvert(): JSX.Element {
           <ol className="tools-pdf-list">
             {items.map((it) => (
               <li key={it.key}>
+                {it.file ? <LocalThumb file={it.file} /> : it.node ? <Thumb node={it.node} preview={previews[it.node.id]} /> : null}
                 <span className="tools-pdf-name">{it.name}</span>
                 <span className={it.state === "error" ? "tools-bad" : it.state === "done" ? "tools-ok" : "muted"}>
                   {t(`tools.convert.state.${it.state}`)}
@@ -228,7 +248,10 @@ export function ImageConvert(): JSX.Element {
             onChange={(v) => set({ format: v })}
           />
           {(o.format === "jpg" || o.format === "webp" || o.format === "avif" || o.format === "") && (
-            <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
+            <>
+              <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
+              <NumberInput label={t("tools.convert.targetKb")} value={o.targetKb} min={0} max={100000} onChange={(v) => set({ targetKb: v })} />
+            </>
           )}
           <Pick
             label={t("tools.convert.size")}

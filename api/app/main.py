@@ -534,6 +534,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.started_at = datetime.now(UTC)
     RateLimiter.enabled = settings.rate_limits
+    pdf_tools.configure_slots(settings)
     if not settings.rate_limits:
         log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
     settings.data_dir.mkdir(parents=True, exist_ok=True)

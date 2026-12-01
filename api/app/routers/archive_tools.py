@@ -224,7 +224,7 @@ async def extract(
     name = ARCHIVE.sub("", node.name) or PurePosixPath(node.name).stem or "archief"
     await session.commit()
 
-    SLOTS.check(user.id)
+    SLOTS.check(user.id, "extract")
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     # Uitpakken staat even dubbel op de schijf (tijdelijk en daarna in de opslag)
     disk = await anyio.to_thread.run_sync(free_space, Path(blobs.tmp)) // 2
@@ -377,7 +377,7 @@ async def pack(
         base = base[:-7]
     await session.commit()
 
-    SLOTS.check(user.id)
+    SLOTS.check(user.id, "pack")
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
     try:

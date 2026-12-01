@@ -7,6 +7,7 @@ import { Button } from "../../ui/Button";
 import { Spinner } from "../../ui/Spinner";
 import { entropyBits, type PasswordOptions, password, passwordAlphabet, ulid, uuid4, uuid7 } from "../lib/conv";
 import { digest, HASHES, type HashName, hex, hmac, utf8 } from "../lib/hash";
+import { svgToPng } from "../lib/svgpng";
 import { Check, CopyButton, downloadBlob, FileButton, NumberInput, OutBox, OutLine, Pick, Row, TextBox } from "../parts";
 
 const MAX_HASH_FILE = 64 * 1024 * 1024;
@@ -224,6 +225,11 @@ export function Qr(): JSX.Element {
         {svg && (
           <Button icon="download" onClick={() => downloadBlob(svg.blob, "qr.svg")}>
             {t("tools.download")}
+          </Button>
+        )}
+        {svg && (
+          <Button icon="download" onClick={() => void svgToPng(svg.blob, 2).then((png) => downloadBlob(png, "qr.png"))}>
+            {t("tools.qr.png")}
           </Button>
         )}
       </Row>

@@ -291,9 +291,122 @@ async def test_collage_route(client, admin):
     assert r.status_code == 200, r.text
     assert r.headers["content-type"] == "image/jpeg"
     assert Image.open(io.BytesIO(r.content)).size == (100, 50)
+    # Volgorde omdraaien: blauw links
+    r = await client.post(
+        "/api/v1/tools/convert/collage",
+        files=[
+            ("files", ("a.png", png("red"), "image/png")),
+            ("files", ("b.png", png("blue"), "image/png")),
+        ],
+        data={"opts": json.dumps({"size": 50, "format": "png", "order": [1, 0]})},
+        headers=jonas,
+    )
+    assert Image.open(io.BytesIO(r.content)).getpixel((10, 25))[:3] == (0, 0, 255)
+    for bad in ([0, 0], [0], [0, 1, 2], "10", [0, "1"]):
+        r = await client.post(
+            "/api/v1/tools/convert/collage",
+            files=[
+                ("files", ("a.png", png("red"), "image/png")),
+                ("files", ("b.png", png("blue"), "image/png")),
+            ],
+            data={"opts": json.dumps({"order": bad})},
+            headers=jonas,
+        )
+        assert r.status_code == 422, bad
     r = await client.post(
         "/api/v1/tools/convert/collage",
         files=[("files", ("a.png", png("red"), "image/png"))],
         headers=jonas,
     )
     assert r.status_code == 422
+
+
+async def test_collage_en_favicon_opslaan(client, admin):
+    """Met save komen collage en favicon-pakket naast het origineel; zonder ids kan dat niet."""
+    from tests.test_files import put, root
+
+    jonas, _ = admin
+    home = (await root(client, jonas))["folder"]["id"]
+    ids = []
+    for name, color in (("a.png", "red"), ("b.png", "blue")):
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), color).save(buf, "PNG")
+        ids.append((await put(client, jonas, home, name, buf.getvalue())).json()["id"])
+
+    r = await client.post(
+        "/api/v1/tools/convert/collage",
+        data={
+            "ids": ",".join(ids),
+            "opts": json.dumps({"size": 50, "format": "png"}),
+            "save": "true",
+        },
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "collage.png" and r.json()["parent_id"] == home
+
+    r = await client.post(
+        "/api/v1/tools/convert/favicon",
+        data={"id": ids[0], "save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "a favicon.zip"
+
+    r = await client.post(
+        "/api/v1/tools/convert/favicon",
+        files={"file": ("a.png", b"x", "image/png")},
+        data={"save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 422
+
+
+def test_doelgrootte(tmp_path):
+    """target_kb: het resultaat past, en een ruime grens houdt de gekozen kwaliteit."""
+    import random
+
+    rnd = random.Random(1)
+    img = Image.new("RGB", (800, 600))
+    img.putdata(
+        [(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(800 * 600)]
+    )
+    src = tmp_path / "ruis.png"
+    img.save(src)
+    for kb in (40, 150):
+        out = tmp_path / str(kb)
+        out.mkdir()
+        path, ext = work.convert(src, out, {"format": "jpg", "target_kb": kb})
+        assert ext == "jpg" and path.stat().st_size <= kb * 1024
+    # Zo klein dat het beeld zelf kleiner moet
+    out = tmp_path / "klein"
+    out.mkdir()
+    path, _ = work.convert(src, out, {"format": "webp", "target_kb": 10})
+    assert path.stat().st_size <= 10 * 1024 and Image.open(path).width < 800
+    # Ruim: dezelfde grootte als zonder doel
+    out = tmp_path / "ruim"
+    out.mkdir()
+    a, _ = work.convert(src, out, {"format": "jpg", "quality": 60, "target_kb": 100_000})
+    b, _ = work.convert(src, tmp_path, {"format": "jpg", "quality": 60})
+    assert a.stat().st_size == b.stat().st_size
+
+
+def test_heic_in_favicon_en_collage(tmp_path):
+    """Een HEIC van een iPhone (gemaakt met pillow-heif) werkt in favicon en collage."""
+    import zipfile
+
+    pillow_heif = pytest.importorskip("pillow_heif")
+    heic = tmp_path / "foto.heic"
+    pillow_heif.from_pillow(Image.new("RGB", (120, 80), (0, 160, 0))).save(heic, quality=90)
+
+    out = tmp_path / "fav"
+    out.mkdir()
+    with zipfile.ZipFile(work.favicon(heic, out, {"fit": "crop"})) as z:
+        icon = Image.open(io.BytesIO(z.read("favicon-32x32.png"))).convert("RGB")
+        r, g, b = icon.getpixel((16, 16))
+        assert g > 120 and r < 60 and b < 60
+
+    png = tmp_path / "rood.png"
+    Image.new("RGB", (80, 80), "red").save(png)
+    path, _ = work.collage([heic, png], tmp_path, {"layout": "row", "size": 80, "format": "png"})
+    assert Image.open(path).size == (120 + 80, 80)

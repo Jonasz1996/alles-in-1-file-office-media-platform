@@ -373,3 +373,87 @@ def test_metadata_eraf(tmp_path):
     assert pages_of(out) == 3
     meta = work.inspect([out], {})["metadata"]
     assert "Jonas" not in str(meta) and "Intern" not in str(meta)
+
+
+def test_paginavoorbeelden(tmp_path):
+    """thumbs: per pagina een kleine JPEG als data-URL, met de gevraagde hoogte."""
+    import base64
+    import io
+
+    import pypdfium2 as pdfium
+    from PIL import Image
+
+    doc = pdfium.PdfDocument.new()
+    doc.new_page(200, 400)
+    doc.new_page(400, 200)
+    src = tmp_path / "twee.pdf"
+    doc.save(src)
+    answer = work.run({"op": "thumbs", "sources": [str(src)], "opts": {"height": 80}})
+    assert answer["pages"] == 2 and len(answer["thumbs"]) == 2
+    sizes = []
+    for url in answer["thumbs"]:
+        assert url.startswith("data:image/jpeg;base64,")
+        sizes.append(Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).size)
+    assert sizes == [(40, 80), (160, 80)]
+    assert work.run({"op": "thumbs", "sources": [str(src)], "opts": {"height": "x"}}) == {
+        "error": "invalid_input"
+    }
+
+
+def test_pixelgrens_bij_tekenen(tmp_path, monkeypatch):
+    """Een reuzenpagina wordt kleiner getekend (niet de werker laten vallen), en bij kleiner maken
+    blijft de paginamaat gelijk."""
+    import pypdfium2 as pdfium
+    from PIL import Image
+
+    monkeypatch.setattr(work, "MAX_RENDER_PIXELS", 1_000_000)
+    monkeypatch.setattr(work, "MAX_RENDER_SIDE", 2000)
+    doc = pdfium.PdfDocument.new()
+    doc.new_page(3000, 3000)  # ruim 1 m: op 300 dpi 12500 px breed
+    doc.new_page(3000, 2)  # lang en smal
+    src = tmp_path / "groot.pdf"
+    doc.save(src)
+
+    out = tmp_path / "beelden"
+    out.mkdir()
+    answer = work.run(
+        {"op": "to_images", "sources": [str(src)], "out": str(out), "opts": {"dpi": 300}}
+    )
+    sizes = [Image.open(f["path"]).size for f in answer["files"]]
+    assert sizes[0] == (1000, 1000)
+    assert sizes[1][0] == 2000
+
+    out2 = tmp_path / "klein"
+    out2.mkdir()
+    answer = work.run(
+        {"op": "compress", "sources": [str(src)], "out": str(out2), "opts": {"dpi": 300}}
+    )
+    small = pdfium.PdfDocument(answer["files"][0]["path"])
+    assert [round(x) for x in small.get_page_size(0)] == [3000, 3000]
+
+
+def test_draaien_per_pagina(tmp_path):
+    """pages: elke pagina een eigen hoek; 0 laat staan; onzin is invalid_input."""
+    import pypdfium2 as pdfium
+
+    doc = pdfium.PdfDocument.new()
+    for _ in range(3):
+        doc.new_page(200, 300)
+    src = tmp_path / "drie.pdf"
+    doc.save(src)
+    out = tmp_path / "uit"
+    out.mkdir()
+    answer = work.run(
+        {
+            "op": "rotate",
+            "sources": [str(src)],
+            "out": str(out),
+            "opts": {"pages": {"1": 90, "2": 0, "3": 180}},
+        }
+    )
+    done = pdfium.PdfDocument(answer["files"][0]["path"])
+    assert [done[i].get_rotation() for i in range(3)] == [90, 0, 180]
+    for bad in ({"4": 90}, {"1": 45}, {"1": 0}, [1], {"x": 90}):
+        assert work.run(
+            {"op": "rotate", "sources": [str(src)], "out": str(out), "opts": {"pages": bad}}
+        ) == {"error": "invalid_input"}

@@ -192,10 +192,19 @@ def test_collage(context_as, user_factory):
     page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
     page.get_by_label("Tussenruimte (px)").fill("0")
     page.get_by_label("Hoogte (px)").fill("100")
+    page.get_by_role("button", name="b.png naar voren").click()
     page.get_by_role("button", name="Collage maken").click()
     img = page.get_by_role("img", name="De collage")
     expect(img).to_be_visible()
     assert img.evaluate("i => i.naturalWidth") == 200
+    # Blauw (b.png) staat nu links
+    left = img.evaluate(
+        "i => { const c = document.createElement('canvas');"
+        " c.width = i.naturalWidth; c.height = i.naturalHeight;"
+        " const x = c.getContext('2d'); x.drawImage(i, 0, 0);"
+        " return Array.from(x.getImageData(20, 50, 1, 1).data) }"
+    )
+    assert left[2] > 200 and left[0] < 50
 
 
 def test_omzetten_uit_bestanden(context_as, user_factory, server):
@@ -234,6 +243,8 @@ def test_omzetten_uit_bestanden(context_as, user_factory, server):
     main.get_by_role("button", name="Foto’s zonder locatie").click()
     main.get_by_role("button", name="Omzetten", exact=True).click()
     expect(main.get_by_text("Klaar", exact=True)).to_be_visible()
+    # Een klein voorbeeld (thumbnail of icoon) staat voor de naam
+    expect(main.locator(".tools-pdf-list .thumb").first).to_be_visible()
     listing = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
     [copy] = [n for n in listing if n["id"] != original]
     assert copy["name"].endswith(".jpg")
@@ -281,6 +292,144 @@ def test_weglakken_met_vak(context_as, user_factory):
     w, h = img.size
     assert img.getpixel((int(w * 0.3), int(h * 0.2))) < 30
     assert img.getpixel((int(w * 0.8), int(h * 0.8))) > 225
+
+
+def test_streepjescode_als_png(context_as, user_factory):
+    """De streepjescode als PNG: vier keer de maat van de SVG, wit met zwarte strepen."""
+    from PIL import Image
+
+    user = user_factory(name="Tools Png")
+    page = context_as(user).new_page()
+    page.goto("/tools/barcode")
+    expect(page.get_by_role("img", name="Streepjescode")).to_be_visible()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="PNG downloaden").click()
+    assert dl.value.suggested_filename == "code128.png"
+    img = Image.open(dl.value.path()).convert("L")
+    assert img.width > 800 and img.getpixel((5, 5)) == 255
+    assert min(img.getpixel((x, img.height // 3)) for x in range(img.width)) == 0
+
+
+def test_weglakken_zonder_muis(context_as, user_factory):
+    """Een vak met getallen: links 50, boven 50, 40 breed, 40 hoog wordt zwart."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Weglak Toets")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-redact")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "wit.pdf", "mimeType": "application/pdf", "buffer": _pdf(1, 400)}
+    )
+    typed = page.get_by_role("group", name="Vak met getallen (procent van de pagina, zonder muis)")
+    for label, value in (("Links", "50"), ("Boven", "50"), ("Breedte", "40"), ("Hoogte", "40")):
+        typed.get_by_label(label, exact=False).first.fill(value)
+    typed.get_by_role("button", name="Vak toevoegen").click()
+    expect(page.get_by_text("1 vak(ken) getekend")).to_be_visible()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    img = pdfium.PdfDocument(dl.value.path())[0].render(scale=0.5).to_pil().convert("L")
+    w, h = img.size
+    assert img.getpixel((int(w * 0.7), int(h * 0.7))) < 30
+    assert img.getpixel((int(w * 0.2), int(h * 0.2))) > 225
+
+
+def test_paginavoorbeelden(context_as, user_factory):
+    """Pagina's kiezen: de voorbeelden verschijnen, en klikken zet de nummers in het bereik."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Duim")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-pages")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": _pdf(3, 300)}
+    )
+    page.get_by_role("button", name="Pagina 3 toevoegen aan het bereik").click()
+    page.get_by_role("button", name="Pagina 1 toevoegen aan het bereik").click()
+    expect(page.locator("textarea").first).to_have_value("3, 1")
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    assert len(pdfium.PdfDocument(dl.value.path())) == 2
+
+
+def test_streepjescode(context_as, user_factory):
+    """Code 128 staat meteen in beeld; EAN-13 vult het controlecijfer aan en weigert een fout."""
+    user = user_factory(name="Tools Streep")
+    page = context_as(user).new_page()
+    page.goto("/tools/barcode")
+    img = page.get_by_role("img", name="Streepjescode")
+    expect(img).to_be_visible()
+    page.get_by_label("Soort").select_option("ean13")
+    field = page.get_by_label("12 of 13 cijfers")
+    expect(field).to_have_value("400638133393")
+    src = img.get_attribute("src") or ""
+    assert "4006381333931" in src.replace("%20", " ")
+    field.fill("4006381333932")
+    expect(page.get_by_role("alert")).to_have_text(
+        "Het laatste cijfer klopt niet als controlecijfer."
+    )
+    expect(img).to_have_count(0)
+
+
+def test_collage_en_favicon_opslaan_uit_bestanden(context_as, user_factory, server):
+    """Uit Bestanden: collage en favicon-pakket komen met "Opslaan in Bestanden" naast het
+    origineel."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Opslaan")
+    home = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["folder"]["id"]
+    ids = []
+    for name, color in (("rood.png", (255, 0, 0)), ("blauw.png", (0, 0, 255))):
+        buf = io.BytesIO()
+        Image.new("RGB", (60, 60), color).save(buf, "PNG")
+        r = server.call(
+            user,
+            "PUT",
+            f"/api/v1/files/{home}/upload",
+            params={"name": name},
+            content=buf.getvalue(),
+        )
+        assert r.status_code == 201, r.text
+        ids.append(r.json()["id"])
+
+    page = context_as(user).new_page()
+    page.goto(f"/tools/collage?ids={','.join(ids)}")
+    main = page.locator("#inhoud")
+    expect(main.get_by_text("rood.png", exact=True)).to_be_visible()
+    main.get_by_role("button", name="Opslaan in Bestanden").click()
+    expect(main.get_by_role("link", name="collage.jpg")).to_be_visible()
+
+    page.goto(f"/tools/favicon?ids={ids[0]}")
+    main.get_by_role("button", name="Opslaan in Bestanden").click()
+    expect(main.get_by_role("link", name="rood favicon.zip")).to_be_visible()
+
+    names = {
+        n["name"]
+        for n in server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
+    }
+    assert {"collage.jpg", "rood favicon.zip"} <= names
+
+
+def test_draaien_per_pagina(context_as, user_factory):
+    """PDF draaien: twee keer op pagina 2 klikken draait alleen die pagina 180°."""
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Draai")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-rotate")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "drie.pdf", "mimeType": "application/pdf", "buffer": _pdf(3, 300)}
+    )
+    page.get_by_role("button", name="Pagina 2 draaien (nu 0°)").click()
+    page.get_by_role("button", name="Pagina 2 draaien (nu 90°)").click()
+    expect(
+        page.get_by_text("Eén pagina draait zoals op de voorbeelden", exact=False)
+    ).to_be_visible()
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    doc = pdfium.PdfDocument(dl.value.path())
+    assert [doc[i].get_rotation() for i in range(3)] == [0, 180, 0]
 
 
 def _pdf(pages: int, width: int) -> bytes:

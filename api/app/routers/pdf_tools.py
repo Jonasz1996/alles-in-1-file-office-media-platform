@@ -102,6 +102,7 @@ class ToolSlots:
         self.users: dict[uuid.UUID, int] = {}
         self.runs: dict[str, int] = {}
         self.refused = 0
+        self.refused_kind: dict[str, int] = {}
         # soort -> (aantal per bucket, niet opgeteld; som in seconden; aantal)
         self.seconds: dict[str, tuple[list[int], float, int]] = {}
 
@@ -116,15 +117,16 @@ class ToolSlots:
     def busy(self, user_id: uuid.UUID) -> bool:
         return sum(self.users.values()) >= self.total or self.users.get(user_id, 0) >= self.per_user
 
-    def check(self, user_id: uuid.UUID) -> None:
+    def check(self, user_id: uuid.UUID, kind: str = "other") -> None:
         """429 als er nu geen plek is (vóór het werk begint: geen werkmap voor niets)."""
         if self.busy(user_id):
             self.refused += 1
+            self.refused_kind[kind] = self.refused_kind.get(kind, 0) + 1
             raise errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
 
     @asynccontextmanager
     async def hold(self, user_id: uuid.UUID, kind: str = "other") -> AsyncIterator[None]:
-        self.check(user_id)
+        self.check(user_id, kind)
         self.users[user_id] = self.users.get(user_id, 0) + 1
         self.runs[kind] = self.runs.get(kind, 0) + 1
         started = time.monotonic()
@@ -140,6 +142,15 @@ class ToolSlots:
 
 
 SLOTS = ToolSlots()
+
+
+def configure_slots(settings: Settings) -> None:
+    """De grenzen uit de instellingen (PLATFORM_TOOLS_SLOTS_TOTAL, ..._PER_USER), bij de start.
+    Per gebruiker nooit meer dan op de hele node."""
+    SLOTS.total = max(1, min(64, settings.tools_slots_total))
+    SLOTS.per_user = max(1, min(SLOTS.total, settings.tools_slots_per_user))
+
+
 API_DIR = Path(__file__).resolve().parents[2]
 
 FILE_RESPONSES = {
@@ -384,7 +395,7 @@ async def pdf_tool(
     bestanden uit Bestanden (`ids`). Zonder `save` het resultaat als download (PDF, of een zip
     bij meerdere bestanden); met `save` 201 {nodes} naast het origineel. info en inspect geven
     JSON."""
-    if op not in OPS and op not in ("info", "inspect"):
+    if op not in OPS and op not in ("info", "inspect", "thumbs"):
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:
         options = json.loads(opts or "{}")
@@ -435,7 +446,7 @@ async def pdf_tool(
         target_folder = await copy_target(session, user, first_node) if save else None
         await session.commit()  # niets openhouden tijdens het rekenen
 
-        SLOTS.check(user.id)
+        SLOTS.check(user.id, "pdf")
         async with SLOTS.hold(user.id, "pdf"):
             out_dir = work / "out"
             out_dir.mkdir()
@@ -455,7 +466,7 @@ async def pdf_tool(
                 raise _fail("pdf_unreadable") from None
         if "error" in answer:
             raise _fail(answer["error"])
-        if op in ("info", "inspect"):
+        if op in ("info", "inspect", "thumbs"):
             # Geen bestand: de werkmap meteen weg (info liet hem eerder staan)
             await anyio.to_thread.run_sync(shutil.rmtree, work, True)
             return {"pages": answer["pages"]} if op == "info" else answer
