@@ -336,3 +336,8 @@ Tool **Metadata wissen** (`/tools/pdf-strip_meta`): de werker (`op_strip_meta`) 
 een nieuw, leeg document. Titel, auteur, programma, datums en XMP staan in /Info en de catalogus,
 niet op de pagina's, dus die gaan niet mee; inhoudsopgave en bijlagen ook niet. Controle met
 **PDF-info** (`inspect`).
+
+## Bijsnijden met het toetsenbord (backlog-tools punt 48)
+
+Het voorbeeld bij **Vrij** bijsnijden is te focussen (Tab): de pijltjes verschuiven het vak 1%
+(met Shift 10%), met Alt maken ze het groter of kleiner. `nudge()` in `convert/CropBox.tsx`.
