@@ -57,6 +57,9 @@ function LockMessage({ until }: { until: number }): JSX.Element {
   );
 }
 
+const SSO_CODES = ["sso_failed", "sso_unknown", "sso_email", "sso_group", "sso_disabled", "sso_expired", "sso_off"] as const;
+type SsoCode = (typeof SSO_CODES)[number];
+
 /** message: waarom je (weer) moet inloggen, bijv. "Dit account is geblokkeerd" uit de refresh. */
 export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; message?: string | null }) {
   const [setup, setSetup] = useState<boolean | null>(() => api.lastRefresh.setupRequired);
@@ -72,6 +75,27 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const [sso, setSso] = useState<{ enabled: boolean; label: string } | null>(null);
+
+  // Inloggen via Authentik (OIDC): de knop als het aan staat, en de reden als het misliep
+  // (de server stuurt terug naar /?sso=<code>)
+  useEffect(() => {
+    let live = true;
+    api
+      .request<{ enabled: boolean; label: string }>("GET", "/api/v1/auth/oidc")
+      .then((s) => live && setSso(s))
+      .catch(() => undefined);
+    const code = new URLSearchParams(window.location.search).get("sso");
+    if (code && SSO_CODES.includes(code as SsoCode)) {
+      setError(t(`auth.sso.${code as SsoCode}`));
+      const url = new URL(window.location.href);
+      url.searchParams.delete("sso");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const checkStatus = useCallback(() => {
     setOffline(false);
@@ -276,6 +300,14 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
           <Suspense>
             <PasskeyLogin onLoggedIn={onLoggedIn} onError={setError} />
           </Suspense>
+        )}
+        {!setup && step === "login" && sso?.enabled && (
+          <div className="login-sso">
+            <span className="muted">{t("auth.sso.or")}</span>
+            <a className="btn" href="/api/v1/auth/oidc/start">
+              {t("auth.sso.with", { label: sso.label })}
+            </a>
+          </div>
         )}
         {!setup && (
           <p className="login-forgot">

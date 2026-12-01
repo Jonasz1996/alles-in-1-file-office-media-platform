@@ -6,7 +6,7 @@
 // Op /kijken (where "watch") krijgt hij alle toetsen in een eigen scope "player"; in de viewer
 // (where "viewer") alleen Spatie, K, J, L, M, C, A, P en 0–9 in de scope van de viewer.
 
-import { type JSX, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Fragment, type JSX, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "../../api";
 import { errorText, locale, t } from "../../i18n";
 import { streamUrl } from "../../media";
@@ -15,6 +15,7 @@ import { Spinner } from "../../ui/Spinner";
 import { useScope, useShortcuts } from "../../ui/keys";
 import type { Size } from "../caps";
 import { Controller } from "../controller";
+import { browserDiagEnv, diagRows, diagText } from "../diag";
 import { sessionUrl } from "../engine";
 import {
   bindings,
@@ -54,7 +55,16 @@ import {
   textTracks,
   toggleSubtitle,
 } from "../tracks";
+import { positionState, publishState } from "../mediasession";
+import { browserOrientationEnv, followFullscreen } from "../orientation";
+import { castButton, type CastState, remoteOf, watchCast } from "../cast";
+import { HOLD_RATE, LongPress } from "../press";
+import { autoNextAllowed, minutesLeft, SLEEP_CHOICES, type SleepChoice, sleepDeadline } from "../sleep";
+import { DEFAULT_SUB_STYLE, isSubStyle, nextOf, SUB_BACKS, SUB_SIZES, type SubStyle } from "../substyle";
+import { applySpeed, SPEEDS, speedLabel, stepSpeed, validSpeed } from "../speed";
+import { type TapAction, Taps, type Zone } from "../taps";
 import { parseTrickVtt, type TrickCue } from "../trick";
+import { browserWakeEnv, ScreenAwake } from "../wakelock";
 import { type PlayerIconName, PIcon } from "./icons";
 import { type MenuChoice, PlayerMenu } from "./PlayerMenu";
 import { Seekbar } from "./Seekbar";
@@ -89,12 +99,16 @@ export interface PlayerProps {
   onFallback?(): void;
 }
 
-type MenuKind = "quality" | "audio" | "subtitles";
+type MenuKind = "quality" | "audio" | "subtitles" | "speed" | "sleep";
 type VttState = "ready" | "pending" | "failed";
 
 const VOLUME_KEY = "player.volume.v1";
 const AUTONEXT_KEY = "player.autonext.v1";
 const UPSCALE_KEY = "player.upscale.v1";
+/** De afspeelsnelheid, onthouden op dit toestel (backlog 14) */
+const SPEED_KEY = "player.speed.v1";
+/** Grootte en achtergrond van de ondertitels, onthouden op dit toestel (backlog 20) */
+const SUBSTYLE_KEY = "player.substyle.v1";
 const IDLE_MS = 3000;
 
 function readStore<T>(key: string, fallback: T, ok: (v: unknown) => v is T): T {
@@ -190,7 +204,19 @@ export default function Player(props: PlayerProps): JSX.Element {
   const subChosen = useRef(false);
   const [vtt, setVtt] = useState<Record<string, VttState>>({});
   const [menu, setMenu] = useState<MenuKind | null>(null);
+  const [subStyle, setSubStyle] = useState<SubStyle>(() => readStore(SUBSTYLE_KEY, DEFAULT_SUB_STYLE, isSubStyle));
+  const changeSubStyle = (next: SubStyle) => {
+    setSubStyle(next);
+    writeStore(SUBSTYLE_KEY, next);
+  };
+  const [speed, setSpeed] = useState(() =>
+    readStore(SPEED_KEY, 1, (v): v is number => typeof v === "number" && validSpeed(v) === v),
+  );
   const [info, setInfo] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!info) setCopied(false);
+  }, [info]);
   // Upscaling in de speler (fase 11, stap 5a): aan tenzij de kijker het uitzette
   const [sharpWanted, setSharpWanted] = useState(() =>
     readStore(UPSCALE_KEY, true, (v): v is boolean => typeof v === "boolean"),
@@ -205,6 +231,10 @@ export default function Player(props: PlayerProps): JSX.Element {
   const [card, setCard] = useState<"off" | "shown" | "cancelled">("off");
   const [count, setCount] = useState(COUNTDOWN_S);
   const [autoNext, setAutoNext] = useState(() => readStore(AUTONEXT_KEY, true, (v): v is boolean => typeof v === "boolean"));
+  // De slaaptimer (backlog 16): "episode" houdt de volgende aflevering tegen, minuten pauzeren
+  const [sleep, setSleep] = useState<SleepChoice>("off");
+  const [sleepAt, setSleepAt] = useState<number | null>(null);
+  const goOn = autoNextAllowed(autoNext, sleep);
   const [cues, setCues] = useState<TrickCue[]>([]);
   const [scrubbing, setScrubbing] = useState(false);
   const want = useRef(true);
@@ -214,6 +244,8 @@ export default function Player(props: PlayerProps): JSX.Element {
     quality: useRef<HTMLButtonElement>(null),
     audio: useRef<HTMLButtonElement>(null),
     subtitles: useRef<HTMLButtonElement>(null),
+    speed: useRef<HTMLButtonElement>(null),
+    sleep: useRef<HTMLButtonElement>(null),
   };
 
   const announce = useCallback((text: string) => {
@@ -368,8 +400,66 @@ export default function Player(props: PlayerProps): JSX.Element {
     writeStore(VOLUME_KEY, vol);
   }, [vol]);
 
+  // De afspeelsnelheid (backlog 8): ook na een nieuwe bron (ander spoor, andere kwaliteit)
   useEffect(() => {
-    const onFull = () => setFull(document.fullscreenElement === box.current && box.current !== null);
+    const v = video.current;
+    if (!v) return;
+    applySpeed(v, speed);
+    writeStore(SPEED_KEY, speed);
+    const again = () => applySpeed(v, speed);
+    v.addEventListener("loadedmetadata", again);
+    return () => v.removeEventListener("loadedmetadata", again);
+  }, [speed]);
+
+  // Casten naar de tv (backlog 17): alleen bij het bestand, met een toestel in de buurt
+  const [castAvail, setCastAvail] = useState(false);
+  const [castState, setCastState] = useState<CastState>("disconnected");
+  useEffect(() => {
+    const r = remoteOf(video.current);
+    if (!r) return;
+    const update = () => setCastState(r.state);
+    update();
+    for (const ev of ["connect", "connecting", "disconnect"] as const) r.addEventListener(ev, update);
+    const stop = watchCast(r, setCastAvail);
+    return () => {
+      stop();
+      for (const ev of ["connect", "connecting", "disconnect"] as const) r.removeEventListener(ev, update);
+    };
+  }, []);
+  const cast = useCallback(() => {
+    void remoteOf(video.current)?.prompt().catch(() => {});
+  }, []);
+
+  // Het scherm blijft aan zolang er gespeeld wordt (backlog 5)
+  const awake = useRef<ScreenAwake | null>(null);
+  useEffect(() => {
+    const a = new ScreenAwake(browserWakeEnv());
+    awake.current = a;
+    const onVisible = () => a.resume();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      a.want(false);
+      awake.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    awake.current?.want(phase === "ready" && !paused);
+  }, [phase, paused]);
+
+  // Volledig scherm op een gsm draait naar liggend (backlog 6)
+  const landscape = useRef(false);
+  useEffect(() => {
+    const env = browserOrientationEnv();
+    const onFull = () => {
+      const on = document.fullscreenElement === box.current && box.current !== null;
+      setFull(on);
+      const v = video.current;
+      const picture = v && v.videoWidth > 0 ? { width: v.videoWidth, height: v.videoHeight } : null;
+      void followFullscreen(env, on, picture, landscape.current).then((locked) => {
+        landscape.current = locked;
+      });
+    };
     document.addEventListener("fullscreenchange", onFull);
     return () => document.removeEventListener("fullscreenchange", onFull);
   }, []);
@@ -644,14 +734,14 @@ export default function Player(props: PlayerProps): JSX.Element {
   const go = useCallback((id: string) => latest.current.onGo?.(id), []);
 
   useEffect(() => {
-    if (card !== "shown" || !autoNext || paused || !next) return;
+    if (card !== "shown" || !goOn || paused || !next) return;
     if (count <= 0) {
       go(next.nodeId);
       return;
     }
     const timer = setTimeout(() => setCount((n) => n - 1), 1000);
     return () => clearTimeout(timer);
-  }, [card, autoNext, paused, count, next, go]);
+  }, [card, goOn, paused, count, next, go]);
 
   useEffect(() => {
     const v = video.current;
@@ -660,11 +750,11 @@ export default function Player(props: PlayerProps): JSX.Element {
       const n = latest.current.next;
       if (!n) return;
       // Een film in delen: meteen het volgende deel; een aflevering alleen als de kaart niet weg is
-      if (n.part || (autoNext && card !== "cancelled")) go(n.nodeId);
+      if (n.part || (goOn && card !== "cancelled")) go(n.nodeId);
     };
     v.addEventListener("ended", onEnded);
     return () => v.removeEventListener("ended", onEnded);
-  }, [autoNext, card, go]);
+  }, [goOn, card, go]);
 
   // --- acties ---
   const toggle = useCallback(() => {
@@ -851,6 +941,13 @@ export default function Player(props: PlayerProps): JSX.Element {
       case "upscale":
         chooseSharp(!sharpWanted);
         break;
+      case "slower":
+      case "faster": {
+        const r = stepSpeed(speed, action === "faster" ? 1 : -1);
+        setSpeed(r);
+        announce(t("player.speed.changed", { speed: speedLabel(r, locale()) }));
+        break;
+      }
       case "escape":
         escape();
         break;
@@ -918,14 +1015,131 @@ export default function Player(props: PlayerProps): JSX.Element {
     });
     set("previoustrack", prev ? () => go(prev) : null);
     set("nexttrack", next ? () => go(next.nodeId) : null);
+    // Beeld-in-beeld vanzelf als de kijker het tabblad of de app verlaat terwijl er gespeeld
+    // wordt (backlog 18): Chrome roept deze actie dan zelf aan (automatic picture-in-picture)
+    const pip = v as PipVideo | null;
+    set(
+      "enterpictureinpicture" as MediaSessionAction,
+      pipAvailable(pip) && typeof pip?.requestPictureInPicture === "function"
+        ? () => void pip.requestPictureInPicture().catch(() => {})
+        : null,
+    );
     return () => {
-      for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto", "previoustrack", "nexttrack"] as const) {
+      for (const a of [
+        "play",
+        "pause",
+        "seekbackward",
+        "seekforward",
+        "seekto",
+        "previoustrack",
+        "nexttrack",
+        "enterpictureinpicture" as MediaSessionAction,
+      ] as const) {
         set(a, null);
       }
       ms.metadata = null;
     };
     // position() en duration lezen de handlers op het moment zelf
   }, [title, artist, poster, prev, next, go, seek]);
+
+  // De stand in de melding en op het vergrendelscherm: tijdbalk en spelen/pauze (backlog 7)
+  const second = Math.floor(time);
+  useEffect(() => {
+    if (sleepAt === null || Date.now() < sleepAt) return;
+    video.current?.pause();
+    setSleep("off");
+    setSleepAt(null);
+    announce(t("player.sleep.done"));
+  }, [second, sleepAt, announce]);
+  useEffect(() => {
+    const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
+    publishState(ms, paused, positionState(duration, position(), video.current?.playbackRate ?? 1));
+    // position() leest de stand op het moment zelf; elke seconde is genoeg
+  }, [paused, duration, second]);
+  useEffect(
+    () => () => {
+      const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
+      if (ms) ms.playbackState = "none";
+    },
+    [],
+  );
+
+  // Dubbeltik links/rechts = 10 s terug/vooruit op een aanraakscherm (backlog 9)
+  const [tapHint, setTapHint] = useState<{ zone: Zone; total: number; n: number } | null>(null);
+  const tapHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPointer = useRef<string>("mouse");
+  const tapAct = useRef<(a: TapAction) => void>(() => {});
+  tapAct.current = (a) => {
+    if (a.kind === "single") {
+      if (!tapShowedControls.current) toggle();
+      tapShowedControls.current = false;
+    }
+    else if (a.kind === "full") toggleFull();
+    else {
+      seek(seekBy(position(), a.by, duration));
+      setTapHint((h) => ({
+        zone: a.zone,
+        total: h && h.zone === a.zone ? h.total + Math.abs(a.by) : Math.abs(a.by),
+        n: (h?.n ?? 0) + 1,
+      }));
+      if (tapHintTimer.current) clearTimeout(tapHintTimer.current);
+      tapHintTimer.current = setTimeout(() => setTapHint(null), 800);
+    }
+  };
+  const taps = useRef<Taps | null>(null);
+  taps.current ??= new Taps((a) => tapAct.current(a));
+  useEffect(
+    () => () => {
+      taps.current?.cancel();
+      if (tapHintTimer.current) clearTimeout(tapHintTimer.current);
+    },
+    [],
+  );
+  // Waren de knoppen weg bij het neerzetten van de vinger? Dan toont één tik alleen de knoppen
+  // (backlog 13); de knoppen komen via wake() op de doos, die na deze handler loopt.
+  const tapShowedControls = useRef(false);
+  // Lang drukken = 2× zolang de vinger blijft (backlog 15); de gekozen snelheid blijft staan
+  const [holding, setHolding] = useState(false);
+  const speedNow = useRef(speed);
+  speedNow.current = speed;
+  const press = useRef<LongPress | null>(null);
+  press.current ??= new LongPress(
+    () => {
+      const v = video.current;
+      if (!v || v.paused) return;
+      v.playbackRate = HOLD_RATE;
+      setHolding(true);
+    },
+    () => {
+      const v = video.current;
+      if (v) v.playbackRate = speedNow.current;
+      setHolding(false);
+    },
+  );
+  useEffect(() => () => press.current?.cancel(), []);
+  const onPictureDown = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType === "mouse") return;
+    tapShowedControls.current = idle && !paused;
+    press.current?.down(e.clientX, e.clientY);
+  };
+  const onPictureMove = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") press.current?.move(e.clientX, e.clientY);
+  };
+  const onPictureCancel = () => press.current?.cancel();
+  const onPictureUp = (e: ReactPointerEvent<HTMLElement>) => {
+    lastPointer.current = e.pointerType;
+    if (e.pointerType === "mouse") return;
+    if (press.current?.up()) return; // een lange druk is geen tik
+    const r = e.currentTarget.getBoundingClientRect();
+    taps.current?.tap(e.clientX - r.left, r.width, e.timeStamp);
+  };
+  // De muis: klik en dubbelklik zoals altijd; aanraken loopt via onPictureUp
+  const onPictureClick = () => {
+    if (lastPointer.current === "mouse") toggle();
+  };
+  const onPictureDouble = () => {
+    if (lastPointer.current === "mouse") toggleFull();
+  };
 
   // --- tekenen ---
   const v = video.current;
@@ -962,6 +1176,20 @@ export default function Player(props: PlayerProps): JSX.Element {
         label: t("player.subtitles.later", { offset: offsetText(SUB_MENU_STEP_MS, loc) }),
         checked: false,
         select: () => shiftSub(SUB_MENU_STEP_MS),
+      },
+    );
+    subChoices.push(
+      {
+        key: "size",
+        label: t("player.subtitles.size", { size: t(`player.subtitles.sizes.${subStyle.size}`) }),
+        checked: false,
+        select: () => changeSubStyle({ ...subStyle, size: nextOf(SUB_SIZES, subStyle.size) }),
+      },
+      {
+        key: "back",
+        label: t("player.subtitles.back", { back: t(`player.subtitles.backs.${subStyle.back}`) }),
+        checked: false,
+        select: () => changeSubStyle({ ...subStyle, back: nextOf(SUB_BACKS, subStyle.back) }),
       },
     );
     if (offsetNow) {
@@ -1015,6 +1243,30 @@ export default function Player(props: PlayerProps): JSX.Element {
       },
     );
   }
+
+  const speedChoices: MenuChoice[] = SPEEDS.map((r) => ({
+    key: String(r),
+    label: r === 1 ? t("player.speed.normal") : speedLabel(r, loc),
+    checked: r === speed,
+    select: () => {
+      setSpeed(r);
+      announce(t("player.speed.changed", { speed: speedLabel(r, loc) }));
+    },
+  }));
+
+  const sleepChoices: MenuChoice[] = SLEEP_CHOICES.filter((c) => c !== "episode" || (next && !next.part)).map((c) => ({
+    key: String(c),
+    label:
+      c === "off" ? t("player.sleep.off") : c === "episode" ? t("player.sleep.episode") : t("player.sleep.minutes", { n: c }),
+    hint:
+      c === sleep && sleepAt !== null ? t("player.sleep.left", { n: minutesLeft(sleepAt, Date.now()) }) : undefined,
+    checked: c === sleep,
+    select: () => {
+      setSleep(c);
+      setSleepAt(sleepDeadline(c, Date.now()));
+      announce(c === "off" ? t("player.sleep.off") : t("player.sleep.set"));
+    },
+  }));
 
   const button = (icon: PlayerIconName, label: string, onClick: () => void, extra: Record<string, unknown> = {}) => (
     <button type="button" className="player-button" aria-label={label} title={label} onClick={onClick} {...extra}>
@@ -1089,6 +1341,9 @@ export default function Player(props: PlayerProps): JSX.Element {
               {t("player.errors.download")}
             </button>
           )}
+          <button type="button" className="btn" data-player="diag" onClick={() => setInfo(true)}>
+            {t("player.diag.open")}
+          </button>
           <button
             type="button"
             className="btn primary"
@@ -1115,11 +1370,40 @@ export default function Player(props: PlayerProps): JSX.Element {
           : null;
 
   const reasons = out?.reasons ?? [];
+  // Afspeeldiagnose (i-knop): ook na een mislukte start (dan is er geen out, wel de laatste play)
+  const c = ctl.current;
+  const diagLines = info
+    ? diagRows(
+        {
+          out: c?.lastPlay ?? out,
+          kind: c?.lastKind ?? null,
+          profile: c?.measuredProfile ?? null,
+          mediaError: c?.mediaError ?? null,
+          error: failure?.e ?? c?.lastError ?? null,
+          picture: v ? { width: v.videoWidth, height: v.videoHeight } : null,
+          fellBack: c?.fellBack ?? false,
+          ttffMs: c?.ttffMs ?? null,
+          missing: c?.missing ?? null,
+        },
+        browserDiagEnv(v),
+      )
+    : [];
+  async function copyDiag() {
+    const text = diagText(diagLines, (k) => t(`player.diag.${k}`));
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // Geen klembord (http zonder https): de tekst staat in het paneel
+    }
+  }
 
   return (
     <div
       ref={box}
       className={`player player-${where}${showControls ? "" : " player-idle"}${full ? " player-full" : ""}`}
+      data-sub-size={subStyle.size}
+      data-sub-back={subStyle.back}
       data-state={phase}
       data-mode={out?.mode}
       role="region"
@@ -1132,9 +1416,18 @@ export default function Player(props: PlayerProps): JSX.Element {
         className="player-video"
         playsInline
         preload="auto"
+        // Safari en een geïnstalleerde app: beeld-in-beeld vanzelf bij het verlaten (backlog 18)
+        {...{ autopictureinpicture: "" }}
         poster={props.poster ?? undefined}
-        onClick={toggle}
-        onDoubleClick={toggleFull}
+        onClick={onPictureClick}
+        onDoubleClick={onPictureDouble}
+        onPointerDown={onPictureDown}
+        onPointerMove={onPictureMove}
+        onPointerCancel={onPictureCancel}
+        onContextMenu={(e) => {
+          if (lastPointer.current !== "mouse" || holding) e.preventDefault();
+        }}
+        onPointerUp={onPictureUp}
       >
         {sid &&
           texts
@@ -1155,10 +1448,27 @@ export default function Player(props: PlayerProps): JSX.Element {
         ref={canvas}
         className={`player-canvas${sharpOn ? " player-canvas-on" : ""}`}
         aria-hidden
-        onClick={toggle}
-        onDoubleClick={toggleFull}
+        onClick={onPictureClick}
+        onDoubleClick={onPictureDouble}
+        onPointerDown={onPictureDown}
+        onPointerMove={onPictureMove}
+        onPointerCancel={onPictureCancel}
+        onContextMenu={(e) => {
+          if (lastPointer.current !== "mouse" || holding) e.preventDefault();
+        }}
+        onPointerUp={onPictureUp}
       />
       <div ref={cueBox} className="player-cues" hidden={!sharpOn || !sub} aria-hidden />
+      {holding && (
+        <div className="player-holdhint" aria-hidden>
+          {speedLabel(HOLD_RATE, loc)}
+        </div>
+      )}
+      {tapHint && (
+        <div key={tapHint.n} className="player-taphint" data-zone={tapHint.zone} aria-hidden>
+          {(tapHint.zone === "left" ? "−" : "+") + t("player.info.seconds", { n: tapHint.total })}
+        </div>
+      )}
 
       {where === "watch" && (
         <div className="player-top">
@@ -1202,7 +1512,7 @@ export default function Player(props: PlayerProps): JSX.Element {
             {next.tag && <span className="player-next-tag">{next.tag} · </span>}
             {next.title}
           </p>
-          {autoNext && !paused && <p className="player-next-count">{t("player.next.in", { n: count })}</p>}
+          {goOn && !paused && <p className="player-next-count">{t("player.next.in", { n: count })}</p>}
           <div className="player-next-actions">
             <button type="button" className="btn primary" onClick={() => go(next.nodeId)}>
               {t("player.next.now")}
@@ -1225,12 +1535,13 @@ export default function Player(props: PlayerProps): JSX.Element {
         </section>
       )}
 
-      {info && out && (
-        <section className="player-info" aria-label={t("player.info.title")}>
+      {info && (
+        <section className="player-info" aria-label={t("player.info.title")} data-player-info="">
           <div className="player-info-head">
             <h2>{t("player.info.title")}</h2>
             {button("close", t("player.info.close"), () => setInfo(false))}
           </div>
+          {out && (
           <dl>
             <dt>{t("player.info.mode")}</dt>
             <dd>{t(`player.info.modes.${out.mode}`)}</dd>
@@ -1257,6 +1568,21 @@ export default function Player(props: PlayerProps): JSX.Element {
             <dt>{t("player.info.buffer")}</dt>
             <dd>{t("player.info.seconds", { n: Math.round(ctl.current?.ahead() ?? 0) })}</dd>
           </dl>
+          )}
+          <h3 className="player-diag-head">{t("player.diag.title")}</h3>
+          <dl className="player-diag">
+            {diagLines.map(([k, value]) => (
+              <Fragment key={k}>
+                <dt>{t(`player.diag.${k}`)}</dt>
+                <dd className="player-mono" data-diag={k}>
+                  {value}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+          <button type="button" className="btn" data-player="diag-copy" onClick={() => void copyDiag()}>
+            {copied ? t("player.diag.copied") : t("player.diag.copy")}
+          </button>
         </section>
       )}
 
@@ -1294,7 +1620,27 @@ export default function Player(props: PlayerProps): JSX.Element {
           {audioTracks.length > 1 && menuButton("audio", "speech", t("player.audio.label"))}
           {((out?.quality.options.length ?? 0) > 1 || where === "watch") &&
             menuButton("quality", "settings", t("player.quality.label"))}
+          <button
+            ref={menuButtons.speed}
+            type="button"
+            className="player-button player-speed"
+            aria-label={t("player.speed.label")}
+            title={t("player.speed.label")}
+            aria-haspopup="menu"
+            aria-expanded={menu === "speed"}
+            aria-controls={menu === "speed" ? "player-menu-speed" : undefined}
+            onClick={() => setMenu((m) => (m === "speed" ? null : "speed"))}
+            data-player="speed"
+          >
+            {speedLabel(speed, loc)}
+          </button>
+          {where === "watch" && menuButton("sleep", "moon", t("player.sleep.label"))}
           {button("info", t("player.info.title"), () => setInfo((x) => !x), { "aria-pressed": info })}
+          {castButton(ctl.current?.lastKind ?? null, remoteOf(v), castAvail) &&
+            button("cast", castState === "connected" ? t("player.cast.connected") : t("player.cast.label"), cast, {
+              "aria-pressed": castState !== "disconnected",
+              "data-player": "cast",
+            })}
           {pipAvailable(v as PipVideo | null) && button("pip", t("player.pip"), togglePip)}
           {button(full ? "unfull" : "fullscreen", full ? t("player.exitFullscreen") : t("player.fullscreen"), toggleFull)}
         </div>
@@ -1302,7 +1648,17 @@ export default function Player(props: PlayerProps): JSX.Element {
           <PlayerMenu
             id={`player-menu-${menu}`}
             label={t(`player.${menu}.label`)}
-            choices={menu === "subtitles" ? subChoices : menu === "audio" ? audioChoices : qualityChoices}
+            choices={
+              menu === "subtitles"
+                ? subChoices
+                : menu === "audio"
+                  ? audioChoices
+                  : menu === "speed"
+                    ? speedChoices
+                    : menu === "sleep"
+                      ? sleepChoices
+                      : qualityChoices
+            }
             anchor={menuButtons[menu]}
             onClose={() => setMenu(null)}
           />
