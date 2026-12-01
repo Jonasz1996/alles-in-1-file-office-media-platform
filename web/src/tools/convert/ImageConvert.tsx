@@ -48,6 +48,15 @@ interface Opts {
   denoise: number;
   /** Hoeken donkerder, 0 tot 100 */
   vignette: number;
+  /** Gamma in % (100 = gelijk) */
+  gamma: number;
+  /** Posteriseren: bits per kleur (0 = niet) */
+  posterize: number;
+  effect: "" | "emboss" | "contour" | "edges" | "sketch";
+  /** Eén kleur behouden, de rest grijs */
+  keepOn: boolean;
+  keepColor: string;
+  keepTol: number;
   fit: "" | "crop" | "pad" | "stretch";
   w: number;
   h: number;
@@ -76,7 +85,7 @@ interface Opts {
   logoOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, straighten: 0, warmth: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, saturation: 100, denoise: 0, vignette: 0, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, straighten: 0, warmth: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, saturation: 100, denoise: 0, vignette: 0, gamma: 100, posterize: 0, effect: "", keepOn: false, keepColor: "#ff0000", keepTol: 30, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
 
 /** Eigen voorinstellingen: wat afwijkt van START, zonder het bijsnijvak (dat hoort bij één foto). */
 export function presetOpts(o: Opts): Partial<Opts> {
@@ -150,6 +159,10 @@ function payload(o: Opts, logo = false): string {
   if (o.pixelate) out.pixelate = o.pixelate;
   if (o.denoise) out.denoise = o.denoise;
   if (o.vignette) out.vignette = o.vignette;
+  if (o.gamma !== 100) out.gamma = o.gamma;
+  if (o.posterize) out.posterize = o.posterize;
+  if (o.effect) out.effect = o.effect;
+  if (o.keepOn) out.keep_color = { color: o.keepColor, tolerance: o.keepTol };
   if (o.markText.trim()) out.mark = { text: o.markText.trim(), position: o.markPos, size: o.markSize, opacity: o.markOpacity };
   if (o.borderSize > 0) out.border = { size: o.borderSize, color: o.borderColor };
   if (o.transpOn) out.transparent = { color: o.transpColor, tolerance: o.transpTol };
@@ -457,6 +470,14 @@ export function ImageConvert(): JSX.Element {
           <NumberInput label={t("tools.convert.saturation")} value={o.saturation} min={0} max={300} onChange={(v) => set({ saturation: v })} />
           <NumberInput label={t("tools.convert.denoise")} value={o.denoise} min={0} max={3} onChange={(v) => set({ denoise: v })} />
           <NumberInput label={t("tools.convert.vignette")} value={o.vignette} min={0} max={100} onChange={(v) => set({ vignette: v })} />
+          <NumberInput label={t("tools.convert.gamma")} value={o.gamma} min={20} max={500} onChange={(v) => set({ gamma: v })} />
+          <NumberInput label={t("tools.convert.posterize")} value={o.posterize} min={0} max={7} onChange={(v) => set({ posterize: v })} />
+          <Pick
+            label={t("tools.convert.effect")}
+            value={o.effect}
+            options={(["", "emboss", "contour", "edges", "sketch"] as const).map((e) => [e, t(`tools.convert.effects.${e || "none"}`)] as const)}
+            onChange={(v) => set({ effect: v })}
+          />
           <NumberInput label={t("tools.convert.blur")} value={o.blur} min={0} max={10} onChange={(v) => set({ blur: v })} />
           <NumberInput label={t("tools.convert.warmth")} value={o.warmth} min={-100} max={100} onChange={(v) => set({ warmth: v })} />
           <NumberInput label={t("tools.convert.pixelate")} value={o.pixelate} min={0} max={20} onChange={(v) => set({ pixelate: v })} />
@@ -512,6 +533,18 @@ export function ImageConvert(): JSX.Element {
                 <input type="color" value={o.transpColor} onChange={(e) => set({ transpColor: e.target.value })} />
               </label>
               <NumberInput label={t("tools.convert.transparentTol")} value={o.transpTol} min={0} max={100} onChange={(v) => set({ transpTol: v })} />
+            </>
+          )}
+        </Row>
+        <Row>
+          <Check label={t("tools.convert.keepColor")} checked={o.keepOn} onChange={(v) => set({ keepOn: v })} />
+          {o.keepOn && (
+            <>
+              <label className="tools-pick">
+                {t("tools.convert.keepColorWhich")}
+                <input type="color" value={o.keepColor} onChange={(e) => set({ keepColor: e.target.value })} />
+              </label>
+              <NumberInput label={t("tools.convert.keepColorTol")} value={o.keepTol} min={1} max={90} onChange={(v) => set({ keepTol: v })} />
             </>
           )}
         </Row>
