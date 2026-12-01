@@ -126,6 +126,11 @@ const en: Translation<typeof nl> = {
     about: "Everything happens in your browser, not on the server. The editor is FilmCraft (MIT or Apache-2.0).",
     licenses: "Licenses",
   },
+  vector: {
+    hint: "Start a new drawing, or open an svg, pdf, eps, ai or drawing from Files (right-click, Draw). What you save or export appears in Files within a few seconds, next to what you opened or in your home folder.",
+    failed: "The vector editor did not start. It needs a recent browser with WebGPU or WebGL2 (Chrome, Edge, Firefox or Safari on a computer).",
+    about: "Everything happens in your browser, not on the server. The editor is VectorCraft (MIT or Apache-2.0). The first load takes a while (about 60 MB).",
+  },
   imageInfo: {
     pick: "Choose image",
     pickOther: "Other image",
@@ -290,6 +295,7 @@ const en: Translation<typeof nl> = {
   },
   items: {
     "video-edit": { name: "Edit video", desc: "Cut, edit and export videos in your browser" },
+    "vector-edit": { name: "Draw", desc: "Make vector drawings, logos and illustrations in your browser" },
     image: { name: "Convert images", desc: "Format, smaller, rotate, remove metadata or location" },
     document: { name: "Convert documents", desc: "Word, Excel, PowerPoint and OpenDocument to PDF or each other" },
     animation: { name: "Animation (GIF)", desc: "Images one after another as an animated GIF or WebP" },

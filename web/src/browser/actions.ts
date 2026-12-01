@@ -101,6 +101,7 @@ const PDF_FILE = /\.pdf$/i;
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
 const VIDEO_EDIT_FILE = /\.(mp4|m4v|mov|webm|mkv|fcproj)$/i;
+const VECTOR_EDIT_FILE = /\.(svg|svgz|eps|ai|vectorcraft)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
 /** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
 const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
@@ -545,6 +546,15 @@ const BUILT_IN: BrowserAction[] = [
     group: "convert",
     when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VIDEO_EDIT_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/video-edit?ids=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Tools: een vectortekening openen in de browser (/tools/vector-edit)
+    id: "vectorEdit",
+    labelKey: "browser.actions.vectorEdit",
+    icon: "image",
+    group: "convert",
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && VECTOR_EDIT_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/vector-edit?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
     id: "trash",
