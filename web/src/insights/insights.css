@@ -1,0 +1,435 @@
+/* Inzichten (plugin inzichten). De kleuren van de reeksen staan hier (alleen voor deze pagina),
+   licht en donker apart, met het donker van het thema of van het systeem. */
+
+.ins-page {
+  --ins-1: #257de0;
+  --ins-2: #f47230;
+  --ins-3: #00b894;
+  --ins-4: #f2a600;
+  --ins-5: #ee7fac;
+  --ins-6: #008a17;
+  --ins-7: #6a4ce2;
+  --ins-8: #ec4647;
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+:root[data-theme="dark"] .ins-page {
+  --ins-1: #338ced;
+  --ins-2: #e76624;
+  --ins-3: #00a888;
+  --ins-4: #d28e05;
+  --ins-5: #e24d8b;
+  --ins-6: #0aac23;
+  --ins-7: #9887ef;
+  --ins-8: #eb6263;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ins-page {
+    --ins-1: #338ced;
+    --ins-2: #e76624;
+    --ins-3: #00a888;
+    --ins-4: #d28e05;
+    --ins-5: #e24d8b;
+    --ins-6: #0aac23;
+    --ins-7: #9887ef;
+    --ins-8: #eb6263;
+  }
+}
+
+.ins-side h2 {
+  font-size: var(--text-s);
+  color: var(--muted);
+  margin: var(--space-4) 0 var(--space-1);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ins-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ins-side a {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-m);
+  color: var(--fg);
+  text-decoration: none;
+}
+.ins-side a:hover {
+  background: var(--hover);
+}
+.ins-side a[aria-current="page"] {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
+.ins-side .btn {
+  margin-top: var(--space-4);
+}
+
+.ins-main {
+  min-width: 0;
+}
+.ins-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+.ins-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.ins-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+}
+.ins-tile {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.ins-tile header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.75rem;
+}
+.ins-tile h3 {
+  margin: 0;
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ins-tile-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.ins-tile-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+
+.ins-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+}
+.ins-kpi-value {
+  font-size: 2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.ins-delta {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.ins-nodata {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.ins-plot {
+  position: relative;
+}
+.ins-plot svg {
+  display: block;
+  overflow: visible;
+}
+.ins-axis text {
+  font-size: 11px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ins-gridline {
+  stroke: var(--line);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.ins-base {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.ins-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ins-area {
+  fill: currentColor;
+  opacity: 0.14;
+}
+.ins-dot {
+  fill: currentColor;
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.ins-cross {
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 3;
+}
+.ins-pickable {
+  cursor: pointer;
+}
+
+.ins-tip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-s);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+  z-index: 1;
+}
+.ins-tip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ins-tip-row b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ins-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.ins-legend {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.ins-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ins-legend-col {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  margin: 0;
+  min-width: 0;
+}
+.ins-legend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+.ins-legend-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.ins-donut {
+  display: grid;
+  grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  height: 100%;
+}
+.ins-donut svg {
+  width: 100%;
+  max-height: 100%;
+}
+.ins-donut-center {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--fg);
+}
+
+.ins-barlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ins-barlist-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 35%) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  padding: 3px 0;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--fg);
+  background: none;
+  border: 0;
+  text-align: left;
+}
+button.ins-barlist-row {
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+button.ins-barlist-row:hover {
+  background: var(--hover);
+}
+.ins-barlist-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ins-barlist-track {
+  height: 10px;
+}
+.ins-barlist-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--ins-1);
+  border-radius: 0 4px 4px 0;
+}
+.ins-barlist-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.ins-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-s);
+}
+.ins-table th,
+.ins-table td {
+  padding: 3px var(--space-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.ins-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ins-table th {
+  font-weight: normal;
+}
+
+.ins-editor {
+  display: grid;
+  gap: var(--space-3);
+}
+.ins-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .ins-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ins-side {
+    order: 2;
+  }
+  .ins-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ins-tile {
+    grid-column: auto !important;
+  }
+}
+
+.ins-firing {
+  border: 1px solid var(--bad);
+  border-left-width: 4px;
+  border-radius: var(--radius-m);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+  background: var(--bg);
+}
+.ins-firing ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+.ins-tile-csv {
+  opacity: 0;
+}
+.ins-tile:hover .ins-tile-csv,
+.ins-tile-csv:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .ins-tile-csv {
+    opacity: 1;
+  }
+}
+.ins-rules {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-s);
+}
+.ins-rules th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  padding: var(--space-1);
+}
+.ins-rules td {
+  padding: var(--space-1);
+  vertical-align: middle;
+}
+.ins-rules input:not([type="checkbox"]),
+.ins-rules select {
+  width: 100%;
+  min-width: 4rem;
+}
+.ins-rules-threshold {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+.ins-rules-threshold select {
+  width: auto;
+  min-width: 5.5rem;
+}
+.ins-rules .ins-rules-threshold input {
+  width: 6rem;
+  min-width: 0;
+}
+.ins-rules input[type="number"] {
+  max-width: 6rem;
+}
+.ins-rules-threshold small {
+  white-space: nowrap;
+}

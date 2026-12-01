@@ -58,6 +58,11 @@ export function noticeText(n: Notice): string {
       return t("notify.comment", { by: str(p.by), name: str(p.name), text: str(p.text) });
     case "mention":
       return t("notify.mention", { by: str(p.by), name: str(p.name), text: str(p.text) });
+    case "insight": {
+      const node = str(p.node) ? t("notify.insight.on", { node: str(p.node) }) : "";
+      const key: MessageKey = str(p.state) === "resolved" ? "notify.insight.resolved" : "notify.insight.firing";
+      return t(key, { name: str(p.name), node, value: str(p.value) });
+    }
     case "disk":
       return t("notify.disk", { node: str(p.node), percent: str(p.percent) });
     case "task": {

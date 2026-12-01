@@ -82,6 +82,7 @@ const en: Translation<typeof nl> = {
     sport: "Import into Sport",
     pdfTools: "PDF tools…",
     translate: "Translate…",
+    insights: "Analyse in Insights",
     editIn: {
       "video-edit": "Edit video",
       "vector-edit": "Draw",
