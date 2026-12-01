@@ -37,6 +37,7 @@ export type PdfOp =
   | "add_image"
   | "sign"
   | "flatten"
+  | "redact"
   | "inspect";
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
@@ -63,6 +64,7 @@ export const PDF_OPS: readonly PdfOp[] = [
   "add_image",
   "sign",
   "flatten",
+  "redact",
   "inspect",
 ];
 
@@ -96,6 +98,14 @@ interface Source {
   id?: string;
 }
 
+/** Weglakken: één zoekterm per regel (hooguit 20). */
+export const terms = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+
 /** Wat de server als bewerking krijgt, met de opties. numbers en watermark zijn allebei stamp. */
 function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown> } {
   switch (op) {
@@ -127,6 +137,8 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
       return { op, opts: { spec: o.spec } };
     case "insert":
       return { op, opts: { after: o.after, spec: o.spec } };
+    case "redact":
+      return { op, opts: { find: terms(o.text), match_case: o.matchCase } };
     case "sign":
       return { op: "add_image", opts: { position: o.position, width: o.width, margin: o.margin, opacity: 1, spec: o.spec } };
     case "add_image":
@@ -162,6 +174,7 @@ interface Opts {
   level: number;
   width: number;
   after: number;
+  matchCase: boolean;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -191,6 +204,7 @@ function defaults(op: PdfOp): Opts {
     level: 0.5,
     width: op === "sign" ? 50 : 40,
     after: 1,
+    matchCase: false,
   };
 }
 
@@ -339,7 +353,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     !needsText &&
     !(op === "split" && o.mode === "ranges" && !o.spec.trim()) &&
     !((op === "add_image" || op === "sign") && !image) &&
-    !(op === "crop" && !(o.top || o.right || o.bottom || o.left));
+    !(op === "crop" && !(o.top || o.right || o.bottom || o.left)) &&
+    !(op === "redact" && !terms(o.text).length);
   const rangeHint = pages ? t("tools.pdf.pagesKnown", { n: pages }) : t("tools.pdf.specHint");
 
   return (
@@ -572,6 +587,15 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             <TextBox label={t("tools.pdf.specWhich")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.all")} />
           </Row>
         )}
+        {op === "redact" && (
+          <>
+            <TextBox label={t("tools.pdf.redactTerms")} value={o.text} onChange={(v) => set({ text: v })} rows={4} mono={false} placeholder={t("tools.pdf.redactPlaceholder")} />
+            <Row>
+              <Check label={t("tools.pdf.matchCase")} checked={o.matchCase} onChange={(v) => set({ matchCase: v })} />
+            </Row>
+            <p className="muted">{t("tools.pdf.redactHint")}</p>
+          </>
+        )}
         {op === "compress" && (
           <>
             <Row>
@@ -782,4 +806,5 @@ export const PdfAddImage = () => <PdfTool op="add_image" />;
 export const PdfSign = () => <PdfTool op="sign" />;
 export const PdfInsert = () => <PdfTool op="insert" />;
 export const PdfFlatten = () => <PdfTool op="flatten" />;
+export const PdfRedact = () => <PdfTool op="redact" />;
 export const PdfInspect = () => <PdfTool op="inspect" />;

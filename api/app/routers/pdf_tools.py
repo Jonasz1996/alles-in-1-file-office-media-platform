@@ -78,6 +78,7 @@ OPS = (
     "add_image",
     "insert",
     "flatten",
+    "redact",
 )
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
@@ -157,6 +158,7 @@ SUFFIX = {
     "add_image": "met afbeelding",
     "insert": "aangevuld",
     "flatten": "vast",
+    "redact": "weggelakt",
 }
 
 MESSAGES = {
@@ -168,6 +170,8 @@ MESSAGES = {
     "pdf_ocr": "Tekstherkenning lukte niet (staat de mediaworker aan, met OCR?)",
     "pdf_ocr_locked": "Haal eerst het wachtwoord eraf (Wachtwoord eraf), dan tekstherkenning",
     "pdf_no_images": "Er staan geen afbeeldingen in deze pagina's",
+    "pdf_redact_none": "Die woorden staan niet (als tekst) in deze PDF",
+    "pdf_redact_many": "Te veel treffers om weg te lakken (hooguit 500)",
     "invalid_input": "Ongeldige invoer",
 }
 

@@ -33,6 +33,8 @@ Bewerkingen (opts tussen haakjes):
   kopiëren; het beeld blijft zoals het was. De woorden komen van de mediaworker (de router);
 - extract_images: de afbeeldingen eruit (JPEG blijft JPEG);
 - flatten: formuliervelden en opmerkingen vast in de pagina (niet meer te wijzigen);
+- redact (find, match_case, boxes, dpi): weglakken; de pagina's met iets zwarts worden een beeld,
+  zodat de tekst eronder echt weg is;
 - add_image (position, width mm, margin mm, opacity, spec): een afbeelding (logo, handtekening)
   op de pagina's; de tweede bron is de afbeelding (welke PDF is, ziet het werk zelf);
 - info: aantal pagina's en of er een wachtwoord op zit (voor de web-app);
@@ -58,6 +60,8 @@ ERRORS = (
     "pdf_image",
     "pdf_ocr",
     "pdf_no_images",
+    "pdf_redact_none",
+    "pdf_redact_many",
 )
 MM = 72 / 25.4
 A4 = (595.28, 841.89)
@@ -719,6 +723,95 @@ def op_add_image(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, 
     return [(target, "")]
 
 
+MAX_FIND = 20
+MAX_BOXES = 500
+
+
+Rect = tuple[float, float, float, float]
+
+
+def _find_rects(page, terms: list[str], match_case: bool) -> list[Rect]:
+    """Waar de zoekwoorden op de pagina staan, in PDF-punten (links, onder, rechts, boven)."""
+    text = page.get_textpage()
+    found = []
+    try:
+        for term in terms:
+            searcher = text.search(term, match_case=match_case)
+            while hit := searcher.get_next():
+                index, count = hit
+                for r in range(text.count_rects(index, count)):
+                    found.append(text.get_rect(r))
+                if len(found) > MAX_BOXES:
+                    raise Fail("pdf_redact_many")
+            searcher.close()
+    finally:
+        text.close()
+    return found
+
+
+def _to_device(page, w: int, h: int, x: float, y: float) -> tuple[float, float]:
+    import ctypes
+
+    import pypdfium2.raw as c
+
+    dx, dy = ctypes.c_int(), ctypes.c_int()
+    c.FPDF_PageToDevice(page.raw, 0, 0, w, h, 0, x, y, ctypes.byref(dx), ctypes.byref(dy))
+    return dx.value, dy.value
+
+
+def op_redact(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Weglakken: op elke pagina met iets weg te lakken wordt de pagina een beeld met zwarte
+    vakken, dus de tekst eronder is echt weg (niet alleen bedekt). Vakken komen van `boxes`
+    ([{page (vanaf 1), x, y, w, h}] in delen van 0 tot 1 van de pagina zoals je ze ziet) en van
+    `find` (woorden of zinnen; `match_case`). Andere pagina's blijven zoals ze waren."""
+    from PIL import ImageDraw
+
+    dpi = max(72, min(MAX_DPI, int(opts.get("dpi", 150))))
+    terms = [str(t).strip() for t in (opts.get("find") or []) if str(t).strip()]
+    boxes = opts.get("boxes") or []
+    if len(terms) > MAX_FIND or len(boxes) > MAX_BOXES or not isinstance(boxes, list):
+        raise ValueError("te veel")
+    src = _open(sources[0], opts.get("password"))
+    per_page: dict[int, list[tuple[float, float, float, float]]] = {}
+    for b in boxes:
+        i = int(b["page"]) - 1
+        x, y, w, h = (float(b[k]) for k in ("x", "y", "w", "h"))
+        if not (0 <= i < len(src) and 0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h <= 1):
+            raise ValueError("vak")
+        per_page.setdefault(i, []).append((x, y, min(1.0, x + w), min(1.0, y + h)))
+    found = 0
+    dest = _new()
+    for i in range(len(src)):
+        page = src[i]
+        rects = _find_rects(page, terms, bool(opts.get("match_case"))) if terms else []
+        found += len(rects)
+        if not rects and i not in per_page:
+            page.close()
+            dest.import_pages(src, [i])
+            continue
+        bitmap = page.render(scale=dpi / 72)
+        img = bitmap.to_pil().convert("RGB")
+        w, h = img.size
+        draw = ImageDraw.Draw(img)
+        pad = max(1, round(dpi / 72))
+        for left, bottom, right, top in rects:
+            ax, ay = _to_device(page, w, h, left, bottom)
+            bx, by = _to_device(page, w, h, right, top)
+            draw.rectangle(
+                (min(ax, bx) - pad, min(ay, by) - pad, max(ax, bx) + pad, max(ay, by) + pad),
+                fill="black",
+            )
+        for x0, y0, x1, y1 in per_page.get(i, []):
+            draw.rectangle((x0 * w, y0 * h, x1 * w, y1 * h), fill="black")
+        page.close()
+        _pil_page(dest, img, dpi, 85)
+    if terms and not found and not per_page:
+        raise Fail("pdf_redact_none")
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
 def info(sources: list[str], opts: dict) -> dict:
     try:
         src = _open(sources[0], opts.get("password"))
@@ -832,6 +925,7 @@ OPS = {
     "extract_images": op_extract_images,
     "add_image": op_add_image,
     "flatten": op_flatten,
+    "redact": op_redact,
 }
 
 

@@ -319,3 +319,13 @@ Bij **Afbeeldingen omzetten**: **Tekst erop** zet een watermerk (bijv. "© 2026"
 gekozen foto: plaats, lettergrootte in % van de korte zijde en dekking. Wit met een donkere rand,
 zodat het op elke achtergrond leesbaar is; de letter is de ingebouwde van Pillow
 (`ImageFont.load_default(size)`), dus geen lettertypebestand nodig. Optie `mark`.
+
+## PDF weglakken (backlog-tools punt 42)
+
+Tool **Weglakken** (`/tools/pdf-redact`, Stirling: "Redact"): je typt woorden of zinnen (één per
+regel, hooguit 20); de werker (`op_redact`) zoekt ze met pdfium, en elke pagina met een treffer
+wordt opnieuw opgebouwd als beeld (150 dpi) met zwarte vakken. Zo is de tekst eronder echt weg,
+niet alleen bedekt; de andere pagina's blijven ongewijzigd. Het nieuwe document neemt geen
+metadata over. De API kent ook `boxes` ([{page, x, y, w, h}] in delen van de pagina zoals je
+die ziet, ook bij gedraaide pagina's). Gescande PDF's zonder tekstlaag: eerst OCR.
+Fouten: `pdf_redact_none` (niets gevonden), `pdf_redact_many` (meer dan 500 treffers).
