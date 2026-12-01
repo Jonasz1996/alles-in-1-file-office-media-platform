@@ -26,6 +26,7 @@ from app.models import (
     RecoveryCode,
     RefreshToken,
     ResetRequest,
+    Setting,
     User,
     Version,
 )
@@ -1277,6 +1278,35 @@ async def end_other_sessions(user: CurrentUser, family: TokenFamily, session: Se
     await session.commit()
 
 
+# Accounts die een eerste login via SSO aanmaakte, hebben een wachtwoord dat niemand kent. Hier
+# staat per account de hash van dat wachtwoord ({user_id: hash}, Setting, geen migratie): zolang
+# die nog geldt, mag de gebruiker zelf een wachtwoord instellen zonder het huidige te kennen.
+# Zo blijft gewoon inloggen (wachtwoord + 2FA) altijd mogelijk, ook als de provider plat ligt.
+NO_OWN_PASSWORD = "auth_oidc_nopass"
+
+
+async def has_own_password(session: AsyncSession, user: User) -> bool:
+    row = await session.get(Setting, NO_OWN_PASSWORD)
+    unset = row.value if row is not None and isinstance(row.value, dict) else {}
+    return unset.get(str(user.id)) != user.password_hash
+
+
+async def mark_no_own_password(session: AsyncSession, user: User, own: bool = False) -> None:
+    """Onthoud (own=False) of vergeet (own=True) dat dit account nog geen eigen wachtwoord heeft.
+    Commit niet."""
+    row = await session.get(Setting, NO_OWN_PASSWORD)
+    unset = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    if own:
+        if unset.pop(str(user.id), None) is None:
+            return
+    else:
+        unset[str(user.id)] = user.password_hash
+    if row is None:
+        session.add(Setting(key=NO_OWN_PASSWORD, value=unset))
+    else:
+        row.value = unset
+
+
 @router.post("/auth/password", tags=["account"], status_code=204)
 async def change_password(
     body: PasswordChange,
@@ -1293,10 +1323,13 @@ async def change_password(
     Na reset-account (tijdelijk wachtwoord) mag dit ook nog zonder 2FA: eerst een eigen
     wachtwoord, dan 2FA opnieuw. Anders vraagt verplichte 2FA eerst 2FA (zoals CurrentUser)."""
     temp = user.password_temp_until is not None
-    if not temp and policy.require_2fa and user.totp_secret is None:
+    # Een account van een SSO-login zonder eigen wachtwoord: het huidige is niet nodig (en 2FA
+    # aanzetten vraagt een wachtwoord, dus dat komt daarna)
+    own = await has_own_password(session, user)
+    if not temp and own and policy.require_2fa and user.totp_secret is None:
         raise errors.fail(403, "totp_setup_required", "Zet eerst 2FA aan voor je account.")
     check_new_password(body.new_password)
-    if body.new_password == body.current_password:
+    if own and body.new_password == body.current_password:
         raise errors.fail(422, "password_unchanged", "Kies een ander wachtwoord dan je huidige")
     totp_on = user.totp_secret is not None
     if totp_on and not body.code:
@@ -1304,7 +1337,7 @@ async def change_password(
         raise errors.fail(400, "totp_required", "Vul ook de code uit je authenticator-app in")
     old_hash = user.password_hash
     failures = await start_attempt(session, user, "codes" if totp_on else "pogingen")
-    ok = await check_password(old_hash, body.current_password)
+    ok = not own or await check_password(old_hash, body.current_password)
     if ok and totp_on:
         ok = await use_code(session, user, body.code or "")
     wrong = "Fout wachtwoord of foute code" if totp_on else "Fout wachtwoord"
@@ -1337,6 +1370,8 @@ async def change_password(
             .values(changed_at=datetime.now(UTC))
             .execution_options(synchronize_session=False)
         )
+    if not own:
+        await mark_no_own_password(session, user, own=True)
     await revoke_other_logins(session, user.id, family)
     await session.commit()
     log.info("Gebruiker %s heeft het wachtwoord gewijzigd vanaf %s", user.id, client_ip(request))

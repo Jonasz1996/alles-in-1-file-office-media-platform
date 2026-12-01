@@ -266,6 +266,24 @@ SPORT = ['    - link "Sport":', "      - /url: /sport"]
 # ingelogd, ook de gast; dus op elke pagina met het hoofdmenu
 HOOFDMENU = '  - navigation "Hoofdmenu":'
 TOOLS = ['    - link "Tools":', "      - /url: /tools"]
+# Apps (/apps): de link Apps als laatste van het hoofdmenu, na Dubbel en (voor een beheerder)
+# Beheer, voor dezelfde mensen als Dubbel (web/src/App.tsx)
+BEHEER_LINK = ['    - link "Beheer":', "      - /url: /beheer"]
+APPS_LINK = ['    - link "Apps":', "      - /url: /apps"]
+# Plugins (docs/plugins.md): het laatste tabblad van Beheer, altijd (web/src/Beheer.tsx)
+BEHEER_TABS = '  - navigation "Onderdelen van beheer":'
+PLUGINS_TAB = ['    - link "Plugins":', "      - /url: /beheer/plugins"]
+
+
+def met_plugins(boom: list[str]) -> list[str]:
+    if BEHEER_TABS not in boom:
+        return boom
+    j = boom.index(BEHEER_TABS) + 1
+    while j < len(boom) and boom[j].startswith("    "):
+        j += 1
+    return boom[:j] + PLUGINS_TAB + boom[j:]
+
+
 MENU_082 = {f"{wie} {pad}" for wie in ("eva", "jonas") for pad in (*PAGINAS, VIEWER)}
 MENU_082.discard(f"eva {VIEWER}")
 
@@ -562,10 +580,14 @@ ABOROUTE = "GET /api/v#/admin/agenda/subscriptions"
 # Wie het achtergrondwerk deed (punt 55), op het overzicht van /beheer
 ACHTERBLOK = '    - region "Rondes op één node":'
 ACHTERROUTE = "GET /api/v#/admin/background"
+# NAS-sync (#195, #198) onderaan /beheer/media: de stand hangt af van PLATFORM_NAS_DIR van de
+# server, niet van de web (api/tests/test_nassync.py en web/src/admin/nas.test.ts testen het)
+NASBLOK = '  - region "NAS-sync":'
+NASROUTE = "GET /api/v#/admin/nas"
 
 
 def zonder_log(boom: list[str]) -> list[str]:
-    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK):
+    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK, NASBLOK):
         if blok not in boom:
             continue
         i = boom.index(blok)
@@ -695,6 +717,10 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in MENU_082:
         i = plekken[0] + 2
         boom = boom[:i] + DUBBEL + boom[i:]
+        j = i + len(DUBBEL)
+        if boom[j : j + 2] == BEHEER_LINK:
+            j += 2
+        boom = boom[:j] + APPS_LINK + boom[j:]
         # Het eerste "Gedeeld met mij" is dat van het menu (op /gedeeld staat er nog een in de tabs)
         assert GEDEELD in boom[max(0, plekken[0] - 40) : plekken[0]], (key, GEDEELD)
         i = boom.index(GEDEELD)
@@ -705,7 +731,7 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
-    return met_vandaag(met_recent(key, met_belletje(met_ontdekken(boom))))
+    return met_plugins(met_vandaag(met_recent(key, met_belletje(met_ontdekken(boom)))))
 
 
 def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:
@@ -749,7 +775,16 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
             r
             for r in pagina["api"]
             if r
-            not in (LOGROUTE, LINKROUTE, ABOROUTE, ACHTERROUTE, MELDINGEN, PASSKEYROUTE, FAVROUTE)
+            not in (
+                LOGROUTE,
+                LINKROUTE,
+                ABOROUTE,
+                ACHTERROUTE,
+                NASROUTE,
+                MELDINGEN,
+                PASSKEYROUTE,
+                FAVROUTE,
+            )
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
     # De routes erbij antwoorden zoals in 0.8.0: 501 not_built("X3") en de instellingen

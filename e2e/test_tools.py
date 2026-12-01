@@ -545,6 +545,39 @@ def test_verzadiging_overvloeien_en_kleurprofiel(context_as, user_factory):
     expect(page.locator(".tools-line", has_text="Kleurprofiel")).to_contain_text("sRGB built-in")
 
 
+def test_een_kleur_behouden_en_schets(context_as, user_factory):
+    """Eén kleur behouden maakt de rest grijs; het effect Potloodschets geeft een grijs beeld
+    (punt 159)."""
+    import io
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Kleur")
+    page = context_as(user).new_page()
+    flag = Image.new("RGB", (40, 40), (255, 0, 0))
+    flag.paste((0, 0, 255), (20, 0, 40, 40))
+    buf = io.BytesIO()
+    flag.save(buf, "PNG")
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "vlag.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    page.get_by_label("Eén kleur behouden (de rest zwart-wit)").check()
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    out = Image.open(got.value.path()).convert("RGB")
+    assert out.getpixel((5, 5)) == (255, 0, 0)
+    r, g, b = out.getpixel((35, 5))
+    assert r == g == b
+
+    page.get_by_label("Eén kleur behouden (de rest zwart-wit)").uncheck()
+    page.get_by_label("Effect", exact=True).select_option(label="Potloodschets")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    r, g, b = Image.open(got.value.path()).convert("RGB").getpixel((5, 5))
+    assert r == g == b
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io

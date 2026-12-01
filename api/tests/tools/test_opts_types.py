@@ -62,6 +62,10 @@ CONVERT_KEYS = [
     "saturation",
     "denoise",
     "vignette",
+    "gamma",
+    "posterize",
+    "effect",
+    "keep_color",
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],
