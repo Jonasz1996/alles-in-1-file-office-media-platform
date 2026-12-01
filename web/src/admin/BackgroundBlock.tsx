@@ -13,7 +13,7 @@ export interface BackgroundRound {
   error: string | null;
 }
 
-const KNOWN = ["agenda-abonnementen", "agenda-herinneringen", "mediabeheer"] as const;
+const KNOWN = ["agenda-abonnementen", "agenda-herinneringen", "mediabeheer", "nas-sync"] as const;
 
 /** De naam van een ronde in gewone taal (een onbekende blijft zoals hij is). */
 export function roundName(name: string): string {

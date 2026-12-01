@@ -32,6 +32,8 @@ export default {
   arr_upscale_exists: { en: "This file is already in the queue" },
   arr_upscale_full: { en: "You already have many jobs in the upscaling queue" },
   arr_upscale_kind: { en: "Only a photo (jpg, png, webp) or a video can be upscaled" },
+  nas_off: { en: "No NAS is configured (PLATFORM_NAS_DIR)" },
+  nas_folder_taken: { en: "That folder on the NAS already belongs to someone else" },
   arr_upscale_off: { en: "AI upscaling is turned off" },
   arr_upscale_stopped: { en: "This job is no longer running" },
   arr_whisper_exists: { en: "This video is already in the subtitle queue" },
