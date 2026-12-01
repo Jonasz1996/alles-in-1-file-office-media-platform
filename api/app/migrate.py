@@ -23,6 +23,13 @@ def alembic_config(url: str) -> Config:
     return cfg
 
 
+def head_revision() -> str | None:
+    """De laatste migratie in de code (voor /health/details)."""
+    from alembic.script import ScriptDirectory
+
+    return ScriptDirectory.from_config(alembic_config("sqlite://")).get_current_head()
+
+
 async def upgrade(settings: Settings) -> None:
     cfg = alembic_config(settings.db_url)
 

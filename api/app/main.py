@@ -24,10 +24,11 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel
 
-from app import __version__, client_fetch, errors, events, jobs, photometa, previews
+from app import __version__, client_fetch, errors, events, jobs, photometa, previews, tmpclean
 from app.analyse import monitor as analyse_monitor
 from app.analyse import pgcheck as analyse_pgcheck
 from app.arr import engine as arr_engine
+from app.bodylimit import ToolsBodyLimit
 from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.extract import step as extract_step  # noqa: F401 - registreert de stap text (Z2)
@@ -60,17 +61,20 @@ from app.routers import (
     albums,
     albums_rule,
     archive,
+    archive_tools,
     arr_cleanup,
     arr_requests,
     arr_upscale,
     arr_wanted,
     arr_whisper,
     auth,
+    auth_oidc,
     batch,
     beeld,
     caldav,
     client_apps,
     comments,
+    convert_tools,
     dav,
     duplicates,
     favorites,
@@ -78,6 +82,7 @@ from app.routers import (
     folder_tree,
     geo,
     groups,
+    health,
     iptv,
     jobs_admin,
     media_library,
@@ -94,6 +99,7 @@ from app.routers import (
     nc_ocs,
     notifications,
     ocr,
+    ocr_tools,
     office,
     office_internal,
     office_new,
@@ -101,6 +107,7 @@ from app.routers import (
     office_saveas,
     pages_words,
     passkeys,
+    pdf_tools,
     people,
     people_faces,
     photo_prefs,
@@ -116,6 +123,7 @@ from app.routers import (
     stream,
     stream_audio,
     stream_file,
+    tools,
     torrents,
     trash,
     uploads,
@@ -123,6 +131,7 @@ from app.routers import (
 )
 from app.routers import events as live_events
 from app.routers import previews as preview_routes
+from app.routers import translate as translate_routes
 from app.routers import youtube as youtube_routes
 from app.search import hooks as search_hooks
 from app.security import RateLimiter
@@ -304,12 +313,23 @@ class Edge:
 STREAM_PREFIX = "/api/v1/stream/"
 CORP = (b"cross-origin-resource-policy", b"same-origin")
 NO_STORE = (b"cache-control", b"no-store")
+# Chromecast (Android-app 0.2): de ontvanger op de tv haalt de HLS-stroom met fetch/XHR vanaf een
+# andere origin (die van Google). CORS-verzoeken vallen niet onder CORP, wel onder CORS: daarom
+# ACAO *. Zonder cookies of login (de sleutel staat in het pad, de sid), dus niets wat een andere
+# site zonder die sleutel kan lezen. Een <video src> van een andere site blijft door CORP geblokt.
+ACAO = (b"access-control-allow-origin", b"*")
+CAST_PREFLIGHT = {
+    "Access-Control-Allow-Methods": "GET, HEAD",
+    "Access-Control-Allow-Headers": "Range",
+    "Access-Control-Max-Age": "600",
+}
 
 
 class StreamHeaders:
     """De koppen van Keuze 35 op elk antwoord onder /api/v1/stream/, ook op een fout:
     Cross-Origin-Resource-Policy: same-origin, nooit Content-Disposition, en no-store als de
-    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen)."""
+    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen). Plus
+    Access-Control-Allow-Origin: * voor de Chromecast-ontvanger (zie ACAO)."""
 
     def __init__(self, app):
         self.app = app
@@ -328,14 +348,19 @@ class StreamHeaders:
                 {"detail": busy.detail}, status_code=busy.status_code, headers=busy.headers
             )
 
+        if scope["method"] == "OPTIONS":
+            # Preflight van de Chromecast-ontvanger (Range op een segment); geen login nodig
+            app = Response(status_code=204, headers=CAST_PREFLIGHT)
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = [
                     (k, v)
                     for k, v in message.get("headers", [])
-                    if k.lower() not in (b"content-disposition", CORP[0])
+                    if k.lower() not in (b"content-disposition", CORP[0], ACAO[0])
                 ]
                 headers.append(CORP)
+                headers.append(ACAO)
                 if not any(k.lower() == NO_STORE[0] for k, _ in headers):
                     headers.append(NO_STORE)
                 message["headers"] = headers
@@ -523,6 +548,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.started_at = datetime.now(UTC)
     RateLimiter.enabled = settings.rate_limits
+    pdf_tools.configure_slots(settings)
     if not settings.rate_limits:
         log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -544,6 +570,7 @@ async def lifespan(app: FastAPI):
     from app import reminders
 
     reminders_task = asyncio.create_task(reminders.loop(settings), name="agenda-herinneringen")
+    tmp_cleaner = asyncio.create_task(tmpclean.loop(settings), name="tijdelijke bestanden")
     # Eerst wat bij een crash bleef liggen terug in de rij (en weg, voor tussenbestanden) en
     # previews voor oudere inhoud, dan pas de workers
     try:
@@ -613,6 +640,7 @@ async def lifespan(app: FastAPI):
     cleaner.cancel()
     subs_task.cancel()
     reminders_task.cancel()
+    tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()
     if clients_task is not None:
@@ -635,9 +663,12 @@ app = FastAPI(
 app.add_middleware(OfficeProxy)
 app.add_middleware(JsonCompression)
 app.add_middleware(StreamHeaders)
+app.add_middleware(ToolsBodyLimit)  # vóór multipart: te grote uploads meteen weg
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
 app.include_router(auth.router)
+app.include_router(auth_oidc.router)
+app.include_router(health.router)
 app.include_router(files.router)
 app.include_router(trash.router)
 app.include_router(batch.router)
@@ -730,6 +761,12 @@ app.include_router(passkeys.router)
 app.include_router(iptv.router)
 app.include_router(admin_iptv.router)
 app.include_router(sport.router)
+app.include_router(tools.router)
+app.include_router(pdf_tools.router)
+app.include_router(ocr_tools.router)
+app.include_router(translate_routes.router)
+app.include_router(convert_tools.router)
+app.include_router(archive_tools.router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,
