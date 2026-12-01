@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySpeed, SPEEDS, speedLabel, validSpeed } from "./speed";
+import { applySpeed, SPEEDS, speedLabel, stepSpeed, validSpeed } from "./speed";
 
 describe("afspeelsnelheid", () => {
   it("de lijst loopt van 0,5× tot 2× met 1× erin", () => {
@@ -12,6 +12,14 @@ describe("afspeelsnelheid", () => {
     expect(speedLabel(1.25, "nl")).toBe("1,25×");
     expect(speedLabel(1.25, "en")).toBe("1.25×");
     expect(speedLabel(2, "nl")).toBe("2×");
+  });
+
+  it("sneller en trager met een toets, binnen 0,5×–2×", () => {
+    expect(stepSpeed(1, 1)).toBe(1.25);
+    expect(stepSpeed(1, -1)).toBe(0.75);
+    expect(stepSpeed(2, 1)).toBe(2);
+    expect(stepSpeed(0.5, -1)).toBe(0.5);
+    expect(stepSpeed(3, 1)).toBe(1.25);
   });
 
   it("alleen snelheden uit de lijst", () => {

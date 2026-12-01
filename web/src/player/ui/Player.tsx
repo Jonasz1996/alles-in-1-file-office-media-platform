@@ -57,7 +57,7 @@ import {
 } from "../tracks";
 import { positionState, publishState } from "../mediasession";
 import { browserOrientationEnv, followFullscreen } from "../orientation";
-import { applySpeed, SPEEDS, speedLabel } from "../speed";
+import { applySpeed, SPEEDS, speedLabel, stepSpeed, validSpeed } from "../speed";
 import { type TapAction, Taps, type Zone } from "../taps";
 import { parseTrickVtt, type TrickCue } from "../trick";
 import { browserWakeEnv, ScreenAwake } from "../wakelock";
@@ -101,6 +101,8 @@ type VttState = "ready" | "pending" | "failed";
 const VOLUME_KEY = "player.volume.v1";
 const AUTONEXT_KEY = "player.autonext.v1";
 const UPSCALE_KEY = "player.upscale.v1";
+/** De afspeelsnelheid, onthouden op dit toestel (backlog 14) */
+const SPEED_KEY = "player.speed.v1";
 const IDLE_MS = 3000;
 
 function readStore<T>(key: string, fallback: T, ok: (v: unknown) => v is T): T {
@@ -196,7 +198,9 @@ export default function Player(props: PlayerProps): JSX.Element {
   const subChosen = useRef(false);
   const [vtt, setVtt] = useState<Record<string, VttState>>({});
   const [menu, setMenu] = useState<MenuKind | null>(null);
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState(() =>
+    readStore(SPEED_KEY, 1, (v): v is number => typeof v === "number" && validSpeed(v) === v),
+  );
   const [info, setInfo] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -385,6 +389,7 @@ export default function Player(props: PlayerProps): JSX.Element {
     const v = video.current;
     if (!v) return;
     applySpeed(v, speed);
+    writeStore(SPEED_KEY, speed);
     const again = () => applySpeed(v, speed);
     v.addEventListener("loadedmetadata", again);
     return () => v.removeEventListener("loadedmetadata", again);
@@ -901,6 +906,13 @@ export default function Player(props: PlayerProps): JSX.Element {
       case "upscale":
         chooseSharp(!sharpWanted);
         break;
+      case "slower":
+      case "faster": {
+        const r = stepSpeed(speed, action === "faster" ? 1 : -1);
+        setSpeed(r);
+        announce(t("player.speed.changed", { speed: speedLabel(r, locale()) }));
+        break;
+      }
       case "escape":
         escape();
         break;

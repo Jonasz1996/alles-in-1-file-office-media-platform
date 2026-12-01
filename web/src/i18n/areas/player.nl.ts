@@ -182,6 +182,8 @@ export default {
     next: "Volgende aflevering",
     info: "Info",
     upscale: "Upscaling aan of uit",
+    slower: "Trager afspelen",
+    faster: "Sneller afspelen",
     escape: "Volledig scherm uit, de kaart annuleren of terug",
   },
 } as const;
