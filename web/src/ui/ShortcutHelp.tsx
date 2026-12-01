@@ -35,6 +35,7 @@ const SCOPES: Record<string, MessageKey> = {
   versions: "shell.shortcuts.scopes.versions",
   "upload-conflict": "shell.shortcuts.scopes.uploadConflict",
   admin: "shell.shortcuts.scopes.admin",
+  agenda: "shell.shortcuts.scopes.agenda",
 };
 
 function scopeLabel(scope: string): string {

@@ -12,6 +12,7 @@ const en: Translation<typeof nl> = {
     contacts: "Contacts",
     connect: "Connect",
   },
+  keys: { new: "New event", today: "Go to today", prev: "Previous month", next: "Next month" },
   calendar: {
     prev: "Previous month",
     next: "Next month",
