@@ -82,6 +82,10 @@ export default {
     earlier: "Ondertitel eerder ({offset})",
     later: "Ondertitel later ({offset})",
     resetOffset: "Timing van de ondertitel terugzetten",
+    size: "Grootte: {size}",
+    sizes: { s: "klein", m: "normaal", l: "groot", xl: "heel groot" },
+    back: "Achtergrond: {back}",
+    backs: { none: "geen (met schaduw)", half: "half doorzichtig", solid: "zwart" },
   },
   chapters: {
     untitled: "Hoofdstuk {n}",

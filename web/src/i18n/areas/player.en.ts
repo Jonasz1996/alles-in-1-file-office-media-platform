@@ -83,6 +83,10 @@ const en: Translation<typeof nl> = {
     earlier: "Subtitle earlier ({offset})",
     later: "Subtitle later ({offset})",
     resetOffset: "Reset subtitle timing",
+    size: "Size: {size}",
+    sizes: { s: "small", m: "normal", l: "large", xl: "extra large" },
+    back: "Background: {back}",
+    backs: { none: "none (with shadow)", half: "semi-transparent", solid: "black" },
   },
   chapters: {
     untitled: "Chapter {n}",
