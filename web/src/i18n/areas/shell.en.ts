@@ -7,6 +7,7 @@ const en: Translation<typeof nl> = {
   pageTitle: "{title} · Platform",
   navigated: "{title}",
   nav: {
+    go: "Go to {name}",
     label: "Main menu",
     toggle: "Menu",
     agenda: "Calendar",
@@ -60,6 +61,7 @@ const en: Translation<typeof nl> = {
     open: "Show keyboard shortcuts",
     empty: "There are no shortcuts here.",
     scopes: {
+      agenda: "Calendar",
       global: "Everywhere",
       dialog: "In a dialog",
       menu: "In a menu",

@@ -10,6 +10,7 @@ export default {
     contacts: "Contacten",
     connect: "Verbinden",
   },
+  keys: { new: "Nieuwe afspraak", today: "Naar vandaag", prev: "Vorige maand", next: "Volgende maand" },
   calendar: {
     prev: "Vorige maand",
     next: "Volgende maand",

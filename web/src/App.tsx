@@ -59,11 +59,13 @@ import { allowed, isPublicPath, publicRoutes, type Resolved, resolve } from "./r
 import { AppBarSearch } from "./search/AppBarSearch";
 import { NoAccess } from "./shellPages";
 import { DialogHost } from "./ui/dialogs";
+import { useShortcuts } from "./ui/keys";
 import type { MenuItem } from "./ui/menu";
 import { Icon } from "./ui/Icon";
 import { MenuButton } from "./ui/Menu";
 import { focusPage, requestPageFocus } from "./ui/PageTitle";
 import { ShortcutHelp, openShortcutHelp } from "./ui/ShortcutHelp";
+import { navKeys } from "./navKeys";
 import { OfflineScreen } from "./ui/OfflineScreen";
 import { setTheme, type Theme, useTheme } from "./ui/theme";
 import { announce, ToastRegion } from "./ui/toast";
@@ -554,6 +556,17 @@ function TopBar({
   const [navOpen, setNavOpen] = useState(false);
   const { path } = useLocation();
   useEffect(() => setNavOpen(false), [path]);
+
+  // Sneltoetsen overal (UX 1-12): Alt+Shift+letter naar een onderdeel; ? toont ze allemaal
+  useShortcuts(
+    setupRequired
+      ? []
+      : navKeys({ guest, admin: user.role === "admin", media, plugins }).map((k) => ({
+          combo: k.combo,
+          label: t("shell.nav.go", { name: t(k.label) }),
+          run: () => navigate(k.to),
+        })),
+  );
 
   const link = (to: string, label: string, s: NavSection) => (
     <Link to={to} aria-current={current === s ? "page" : undefined}>
