@@ -201,7 +201,11 @@ def plays(profile: ClientProfile, found: CodecSupport | None, kind: str) -> bool
         return False
     if kind == "file":
         return found.file
-    return (found.mse and _engine(profile)) or (profile.engines.native_hls and found.file)
+    # Native HLS telt alleen voor een speler zonder MSE en MMS, net als streams.native_hls: met
+    # MSE speelt de speler de segmenten zelf, en Chrome op Android zegt "maybe" op HLS terwijl
+    # het E-AC3 alleen als bestand kan (Android-Chrome, 2026-11-29)
+    native = profile.engines.native_hls and not _engine(profile)
+    return (found.mse and _engine(profile)) or (native and found.file)
 
 
 def label(width: int | None, height: int | None) -> int:

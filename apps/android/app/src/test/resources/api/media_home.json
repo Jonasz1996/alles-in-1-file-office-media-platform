@@ -1,0 +1,90 @@
+{
+  "libraries": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Films",
+      "kind": "movies",
+      "root_id": "00000000-0000-0000-0000-000000000002",
+      "mine": true,
+      "item_count": 3,
+      "scan_state": "idle",
+      "scanned_at": null,
+      "online": false,
+      "copies": null
+    }
+  ],
+  "continue": [
+    {
+      "node_id": "00000000-0000-0000-0000-00000000000a",
+      "library_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Titel 10",
+      "year": null,
+      "kind": "movie",
+      "poster": "/api/v1/media/art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w512.webp?sig=x",
+      "progress": {
+        "position_ms": 60000,
+        "duration_ms": 6000000
+      },
+      "watched": false,
+      "show_id": null,
+      "season": null,
+      "episode": null
+    }
+  ],
+  "next_up": [
+    {
+      "node_id": "00000000-0000-0000-0000-00000000000b",
+      "library_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Titel 11",
+      "year": null,
+      "kind": "episode",
+      "poster": "/api/v1/media/art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w512.webp?sig=x",
+      "progress": {
+        "position_ms": 1000,
+        "duration_ms": 2000
+      },
+      "watched": false,
+      "show_id": "00000000-0000-0000-0000-000000000032",
+      "season": 1,
+      "episode": 2
+    }
+  ],
+  "recent": [
+    {
+      "node_id": "00000000-0000-0000-0000-00000000000c",
+      "library_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Titel 12",
+      "year": 2024,
+      "kind": "movie",
+      "poster": "/api/v1/media/art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w512.webp?sig=x",
+      "progress": null,
+      "watched": false,
+      "show_id": null,
+      "season": null,
+      "episode": null
+    }
+  ],
+  "released": [],
+  "library_rows": [
+    {
+      "library_id": "00000000-0000-0000-0000-000000000001",
+      "name": "Films",
+      "kind": "movies",
+      "cards": [
+        {
+          "node_id": "00000000-0000-0000-0000-00000000000d",
+          "library_id": "00000000-0000-0000-0000-000000000001",
+          "title": "Titel 13",
+          "year": null,
+          "kind": "movie",
+          "poster": "/api/v1/media/art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w512.webp?sig=x",
+          "progress": null,
+          "watched": false,
+          "show_id": null,
+          "season": null,
+          "episode": null
+        }
+      ]
+    }
+  ]
+}
