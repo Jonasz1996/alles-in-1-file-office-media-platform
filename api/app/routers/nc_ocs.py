@@ -11,6 +11,7 @@ Eigen code naar de publieke beschrijving van die API's; niets uit Nextcloud geko
 """
 
 import html
+import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -21,13 +22,15 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
-from app import errors
+from app import errors, plugins
 from app.db import Session
 from app.models import AppPassword, NcLoginFlow, User
 from app.nc.auth import DavUser, new_app_password
 from app.routers.auth import locked_until, second_factor, used_bytes
 from app.security import CurrentUser, check_password, client_ip, hash_token, login_limiter
 from app.useragent import device_label
+
+log = logging.getLogger("app.nc")
 
 router = APIRouter(include_in_schema=False)
 # Niet in de OpenAPI: die blijft gelijk aan 0.8.0 (tests/uit080); de web-app kent deze routes zelf
@@ -390,6 +393,11 @@ async def make_app_password(
     row = AppPassword(user_id=user.id, name=body.name.strip(), token_hash=hash_token(secret))
     session.add(row)
     await session.commit()
+    for plugin_id, hook in plugins.hooks(await plugins.read(session), "app_password_created"):
+        try:  # bv. de NT-hash voor SMB (nas-smb); een fout raakt alleen die plugin
+            await hook(session, user, row, secret)
+        except Exception:
+            log.exception("plugin %s: haak app_password_created faalt", plugin_id)
     return AppPasswordMade(
         id=row.id,
         name=row.name,

@@ -37,6 +37,26 @@ class Asset:
     gzip: tuple[str, ...] = (".wasm", ".js", ".html")
 
 
+@dataclass(frozen=True)
+class Option:
+    """Een instelling van een plugin (Beheer → Plugins). De waarde staat in de stand van de
+    plugin (setting "plugins", onder "options"); zonder waarde geldt `default`."""
+
+    key: str
+    label: str
+    label_en: str
+    kind: Literal["text", "url", "number", "bool", "secret"] = "text"
+    default: str | int | bool = ""
+    help: str = ""
+    help_en: str = ""
+
+
+# Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
+# en krijgt alleen die van plugins die aan staan, pas dan geïmporteerd.
+# - torrent_search: een zoekbron voor Media → Torrents (app/arr/torrents.py, `Source`)
+HookPoint = Literal["torrent_search", "app_password_created"]
+
+
 # Wat een plugin mag of gebruikt (alleen ter info in /beheer; de code van een plugin is van ons
 # en nagekeken, de rechten zijn er om te tonen wat aanzetten betekent)
 Permission = Literal[
@@ -67,6 +87,12 @@ class Plugin:
     # tot ze geannuleerd wordt. Alleen terwijl de plugin aan staat; een fout stopt alleen haar.
     tasks: tuple[str, ...] = field(default_factory=tuple)
     permissions: tuple[Permission, ...] = field(default_factory=tuple)
+    # Haakpunten als (punt, "module:naam"); uit = niet geïmporteerd
+    hooks: tuple[tuple[HookPoint, str], ...] = field(default_factory=tuple)
+    # Instellingen die /beheer toont
+    options: tuple[Option, ...] = field(default_factory=tuple)
+    # Ingebouwd maar standaard uit (bv. iets dat een poort opent): eerst bewust aanzetten
+    off_by_default: bool = False
     # Alembic-revisies van deze plugin. Ze staan in de gewone keten (één head): de tabellen
     # blijven er als de plugin uit staat, zodat er nooit data verloren gaat.
     migrations: tuple[str, ...] = field(default_factory=tuple)
@@ -78,8 +104,9 @@ class Plugin:
 
     @property
     def default_on(self) -> bool:
-        """Zonder rij in de stand: ingebouwd = geïnstalleerd en aan, met download = niet."""
-        return self.builtin
+        """Zonder rij in de stand: ingebouwd = geïnstalleerd en aan (behalve off_by_default:
+        geïnstalleerd maar uit), met download = niet."""
+        return self.builtin and not self.off_by_default
 
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
@@ -440,6 +467,175 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         routers=("app.routers.editors:texture",),
         permissions=(),
+    ),
+    # Een extra zoekbron bij Media → Torrents: The Pirate Bay via de JSON-API van apibay (zoals
+    # de proxy UnblockedPiratebayClean), zonder container. Ingebouwd: app/arr/tpb.py.
+    Plugin(
+        id="tpb",
+        category="integratie",
+        name="The Pirate Bay",
+        name_en="The Pirate Bay",
+        description=(
+            "Zoekt bij Torrents ook op The Pirate Bay, naast de sites van Prowlarr. Werkt ook "
+            "zonder Prowlarr (alleen qBittorrent nodig)."
+        ),
+        description_en=(
+            "Also searches The Pirate Bay on Torrents, next to the Prowlarr sites. Also works "
+            "without Prowlarr (only qBittorrent needed)."
+        ),
+        hooks=(("torrent_search", "app.arr.tpb:SOURCE"),),
+        options=(
+            Option(
+                key="url",
+                label="Adres van de API",
+                label_en="API address",
+                kind="url",
+                default="https://apibay.org",
+                help="apibay.org of een spiegel ervan, als je provider het blokkeert",
+                help_en="apibay.org or a mirror of it, if your provider blocks it",
+            ),
+        ),
+        permissions=("netwerk",),
+    ),
+    # Het platform als NAS (docs/nas-protocollen.md): wie mag wat, en Beheer → NAS-toegang.
+    Plugin(
+        id="nas",
+        category="functie",
+        name="NAS-toegang",
+        name_en="NAS access",
+        description=(
+            "Per gebruiker kiezen wie via SFTP, FTP, NFS of SMB bij zijn bestanden mag (lezen, of "
+            "lezen en schrijven). De protocollen zelf zijn aparte plugins."
+        ),
+        description_en=(
+            "Choose per user who may reach their files over SFTP, FTP, NFS or SMB (read, or read "
+            "and write). The protocols themselves are separate plugins."
+        ),
+        routers=("app.routers.nas_access:router",),
+        permissions=("beheer",),
+    ),
+    Plugin(
+        id="nas-sftp",
+        category="functie",
+        name="SFTP",
+        name_en="SFTP",
+        description=(
+            "Je bestanden via SFTP (WinSCP, FileZilla, Cyberduck, sshfs). Inloggen met je "
+            "e-mailadres en een app-wachtwoord; alleen SFTP, geen shell. Opent een poort."
+        ),
+        description_en=(
+            "Your files over SFTP (WinSCP, FileZilla, Cyberduck, sshfs). Log in with your email "
+            "address and an app password; SFTP only, no shell. Opens a port."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.sftp:serve",),
+        options=(
+            Option(
+                key="port",
+                label="Poort",
+                label_en="Port",
+                kind="number",
+                default=2222,
+                help="In de container; publiceer dezelfde poort in compose of ClusterForge",
+                help_en="Inside the container; publish the same port in compose or ClusterForge",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
+    ),
+    Plugin(
+        id="nas-ftp",
+        category="functie",
+        name="FTP en FTPS",
+        name_en="FTP and FTPS",
+        description=(
+            "Je bestanden via FTP, voor oude apparaten en programma's (scanners, camera's, "
+            "FileZilla). Standaard alleen versleuteld (FTPS). Opent een poort en een kleine "
+            "reeks passieve poorten."
+        ),
+        description_en=(
+            "Your files over FTP, for older devices and programs (scanners, cameras, FileZilla). "
+            "Encrypted only (FTPS) by default. Opens a port and a small range of passive ports."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.ftp:serve",),
+        options=(
+            Option(key="port", label="Poort", label_en="Port", kind="number", default=2121),
+            Option(
+                key="passive",
+                label="Passieve poorten",
+                label_en="Passive ports",
+                default="30000-30009",
+                help="Van-tot; publiceer ze allemaal",
+                help_en="From-to; publish all of them",
+            ),
+            Option(
+                key="public_ip",
+                label="Extern adres (IPv4)",
+                label_en="External address (IPv4)",
+                help="Het IP dat clients bereiken (de server of de VIP); leeg = automatisch",
+                help_en="The IP clients reach (the server or the VIP); empty = automatic",
+            ),
+            Option(
+                key="tls_only",
+                label="Alleen versleuteld (FTPS)",
+                label_en="Encrypted only (FTPS)",
+                kind="bool",
+                default=True,
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
+    ),
+    Plugin(
+        id="nas-nfs",
+        category="functie",
+        name="NFS",
+        name_en="NFS",
+        description=(
+            "Je bestanden koppelen als NFS-share (NFSv3, Linux en macOS). Geen wachtwoord: je "
+            "koppelt een IP-adres of subnet aan een gebruiker. Opent één poort."
+        ),
+        description_en=(
+            "Mount your files as an NFS share (NFSv3, Linux and macOS). No password: you map an "
+            "IP address or subnet to a user. Opens one port."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.nfs:serve",),
+        options=(
+            Option(key="port", label="Poort", label_en="Port", kind="number", default=2049),
+            Option(
+                key="clients",
+                label="Clients",
+                label_en="Clients",
+                help="Per regel: IP of subnet en e-mailadres, bv. 192.168.10.0/24 jo@voorbeeld.be",
+                help_en="One per line: IP or subnet and email, e.g. 192.168.10.0/24 jo@example.com",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
+    ),
+    Plugin(
+        id="nas-smb",
+        category="functie",
+        name="SMB (Windows-share)",
+        name_en="SMB (Windows share)",
+        description=(
+            "Je bestanden als netwerkschijf in Windows, macOS en Linux (\\\\server\\platform). "
+            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres en een app-wachtwoord "
+            "dat je maakt nadat SMB aan staat. Opent poort 445."
+        ),
+        description_en=(
+            "Your files as a network drive in Windows, macOS and Linux (\\\\server\\platform). "
+            "Own SMB2 server, signed. Log in with your email and an app password created after "
+            "SMB is on. Opens port 445."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.smb:serve",),
+        hooks=(("app_password_created", "app.nas.smb:remember"),),
+        options=(Option(key="port", label="Poort", label_en="Port", kind="number", default=445),),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
     ),
     # Agenda, contacten en taken (BACKLOG punt 11 en verder): de web-pagina /agenda, CalDAV en
     # CardDAV voor DAVx⁵ en Thunderbird, gedeelde agenda's, abonnementen en herinneringen.
