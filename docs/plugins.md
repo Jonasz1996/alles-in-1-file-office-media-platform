@@ -47,7 +47,9 @@ standaard uit: bv. een plugin die een poort opent).
 - `hooks`: (punt, `"module:naam"`) voor een vast haakpunt in de kern. De kern vraagt
   `plugins.hooks(stand, punt)` en krijgt alleen de haken van plugins die aan staan, pas dan
   geïmporteerd; een haak die niet laadt of faalt, laat de rest werken. Punten nu:
-  `torrent_search` (een extra zoekbron bij Media → Torrents, zie `app/arr/torrents.py`, `Extra`).
+  `torrent_search` (een extra zoekbron bij Media → Torrents, zie `app/arr/torrents.py`, `Extra`)
+  en `app_password_created` (na het maken van een app-wachtwoord, met het wachtwoord zelf; SMB
+  bewaart er de NT-hash van, zie `docs/nas-protocollen.md`).
 - `options`: instellingen (`catalog.Option`: tekst, url, getal, aan/uit of geheim) die
   Beheer → Plugins toont onder **Instellingen**. Ze staan in de stand van de plugin; een geheim gaat
   nooit terug naar de browser. In code: `plugins.options_of(stand, id)`.

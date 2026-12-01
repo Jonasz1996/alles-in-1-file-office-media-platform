@@ -40,6 +40,8 @@ analyse = [
 dev = [
     "pytest>=8",
     "ruff>=0.6",
+    # Een echte SMB-client voor tests/test_nas_smb.py (plugin nas-smb)
+    "smbprotocol>=1.15",
 ]
 
 [tool.uv]
