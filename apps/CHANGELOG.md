@@ -1,0 +1,63 @@
+# Wijzigingslog client-apps
+
+Per app wat er per versie nieuw is. De versie staat in de app (Android: Instellingen → Apps;
+desktop: "Over deze app") en op `/apps`.
+
+## Android
+
+- **0.2.21** — Series: het aftellen naar de volgende aflevering begint al bij de aftiteling;
+  Annuleren laat je de aftiteling verder kijken.
+- **0.2.20** — Kwaliteit kiezen in de speler (automatisch, origineel, 1080p, 720p, 480p, wat
+  de server voor die film toestaat). Op mobiele data standaard hooguit 720p (uit te zetten).
+- **0.2.19** — Uitloggen ruimt op: de muziek stopt, de slaaptimer gaat uit en de posters gaan
+  uit de cache.
+- **0.2.18** — Geen zichtbare wijziging: contracttests met de server (dezelfde JSON getest in
+  de app en op de server), zodat een wijziging aan de API die de app breekt meteen opvalt.
+- **0.2.17** — Snelkoppelingen: lang drukken op het icoon geeft Muziek, Offline en Live tv.
+- **0.2.16** — Muziek: slaaptimer in de wachtrij (15, 30, 60 min of einde van het nummer).
+- **0.2.15** — Series: aan het einde van een aflevering telt de speler 10 s af en start de
+  volgende (Nu afspelen of Annuleren).
+- **0.2.14** — Speler: dubbeltik links spoelt 10 s terug, rechts 10 s vooruit (ook offline).
+- **0.2.13** — Speler: valt de stroom weg (bv. een failover in het cluster), dan start de app
+  zelf een nieuwe sessie op dezelfde plek (tot 3 keer). Lukt dat niet, dan is er een knop
+  Opnieuw.
+- **0.2.12** — Beveiliging: de login gaat niet meer mee in de Google-back-up. Kan de app haar
+  login niet lezen (bv. na het herstellen op een nieuw toestel), dan vraagt ze opnieuw in te
+  loggen in plaats van te crashen.
+- **0.2.11** — Posters laden sneller: ze blijven in een vaste cache (250 MB) en worden niet
+  opnieuw gehaald als het platform een nieuw ondertekend adres geeft.
+- **0.2.10** — Android TV: de app staat in de tv-launcher (met banner) en is met de
+  afstandsbediening te gebruiken; wat de focus heeft, krijgt een rand.
+- **0.2.9** — Ondertitels: grootte (klein tot heel groot) en een donker vlak kiezen in de
+  keuze van audio en ondertitels; de app onthoudt het, ook voor offline films.
+- **0.2.8** — Muziek: wachtrij met vorige/volgende, herhalen en willekeurig (tik op de
+  muziekbalk).
+- **0.2.7** — Waarschuwing op het inlogscherm als het platform http gebruikt naar een publiek
+  adres (je wachtwoord gaat dan leesbaar over het internet).
+- **0.2.6** — Zoeken in een mediabibliotheek (zoekveld boven de posters).
+- **0.2.5** — Updates: de sha256 van de gedownloade APK wordt nagekeken; een beschadigde download
+  gaat weg met een melding.
+- **0.2.4** — Beeld-in-beeld: druk tijdens een film, offline film of live tv op "home" en de
+  video speelt door in een klein venster.
+- **0.2.3** — Offline: alleen via wifi downloaden (standaard aan) en de vrije ruimte op de
+  offline-pagina.
+- **0.2.2** — Chromecast: losse ondertitels gaan mee en wisselen zonder dat de film opnieuw
+  begint.
+- **0.2.1** — Offline kijken telt mee op het platform zodra er weer verbinding is.
+- **0.2.0** — Audiospoor en ondertitels kiezen, muziek op de achtergrond, profielen ("Wie kijkt
+  er?") beheren, films en afleveringen offline met ondertitels, Chromecast, update-check, vaste
+  sleutel (vanaf nu installeert elke APK over de vorige; van 0.1 één keer de oude verwijderen).
+- **0.1.x** — Eerste versie: bestanden, media, live tv, foto's en mappen synchroniseren.
+
+## Desktop (Windows, Linux, macOS)
+
+- **0.2.2** — Starten bij aanmelden: een vinkje in het systeemvak; de app start dan alleen in
+  het systeemvak.
+- **0.2.1** — Updates: de sha256 van het installatiebestand wordt nagekeken voor het installeren.
+- **0.2.0** — Update-check (een minuut na de start, elke 6 uur, en met de hand in het systeemvak),
+  "Over deze app" met de versie.
+- **0.1.x** — Eerste versie: mappen synchroniseren met het platform, systeemvak.
+
+## webOS (LG-tv)
+
+- Geen eigen versies: de tv-app opent de tv-stand van het platform; die is altijd de nieuwste.
