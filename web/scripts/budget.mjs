@@ -85,7 +85,8 @@ export const LIMITS = {
   // 49,1 KB: de andere editors als plugins (docs/plugins.md). Eén rechtsklik "Bewerken in …" met
   // de bestandstypes per editor (src/tools/editors.ts, ±0,4 KB) vervangt die van video en tekenen;
   // de editors zelf en hun brug laden pas bij het openen
-  filesRoute: 49.1 * KB,
+  // 49,4 KB: slepen van je pc op een map en tussen twee vensters van het platform (UX 1-12)
+  filesRoute: 49.4 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
