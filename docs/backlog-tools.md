@@ -31,7 +31,7 @@ Gestapeld op #40 (en die op #39 … #20). Volgorde = volgorde van werken.
 | 16 | Pagina's van een andere PDF invoegen op een gekozen plek | feature | #79 | klaar, wacht op CI |
 | 17 | Nog hulpjes uit IT-Tools: JSON vergelijken, SQL opmaken, user-agent lezen, toetscodes | feature | #80 | klaar, wacht op CI |
 | 18 | Tellers in /metrics: tool-bewerkingen per soort, en hoe vaak "te druk" | integratie | #82 | klaar, wacht op CI |
-| 19 | SSO-logins in het beveiligingslog (na #46 en #71 van de Backlog-thread) | security | | wacht op merge |
+| 19 | SSO-logins in het beveiligingslog (na #46 en #71 van de Backlog-thread) | security | -ronde15 | klaar: `sso_login` bij web en app, mislukte SSO als `login_failed` met de foutcode |
 | 20 | De tools-API in de OpenAPI nalopen (tags, beschrijvingen) voor de eigen clientgenerator | docs | #83 | klaar, wacht op CI |
 | 21 | e2e: PDF samenvoegen echt via de pagina, met opslaan in Bestanden | tests | #84 | klaar, wacht op CI |
 | 22 | Documenten vertalen (.docx/.odt via office naar tekst en terug) | feature | | later |
@@ -241,3 +241,20 @@ Op branch `-ronde14`, één bundel-PR.
 | 141 | Foto-informatie: de resolutie (dpi) uit het bestand tonen | feature | #192 | klaar: `dpi` in convert/info, regel Resolutie met de afdrukmaat in cm; test |
 | 142 | e2e: kleurtemperatuur, WebP-collage, minder kleuren | tests | #192 | klaar: `test_warmer_webp_collage_en_minder_kleuren` |
 | 143 | Handleiding bijwerken voor ronde 14 | docs | #192 | klaar: kleurtemperatuur, minder kleuren, WebP-collage, OCR als .txt en afdrukmaat in "Handig om te weten" |
+
+### Ronde 15 (1-12 nacht, na het samenvoegen van de stapel)
+
+Op branch `-ronde15` (vanaf de basis), één bundel-PR. Punt 19 hierboven staat er ook in.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 144 | Foto's: vignet (hoeken donkerder) | feature | -ronde15 | klaar: `vignette` (0 tot 100, `_vignette`: alleen de buitenste helft, hoeken hooguit 85 % donkerder), veld Vignet; test |
+| 145 | Foto's: verzadiging | feature | -ronde15 | klaar: `saturation` (0 grijs tot 300, 100 = gelijk, `ImageEnhance.Color`), veld Verzadiging; test |
+| 146 | Foto's: ruis verminderen | feature | -ronde15 | klaar: `denoise` (0 tot 3, mediaanfilter 3, 5 of 7 px), veld Ruis verminderen; test |
+| 147 | e2e: verzadiging, vignet, overvloeien en kleurprofiel | tests | -ronde15 | klaar: `test_verzadiging_overvloeien_en_kleurprofiel` |
+| 148 | Handleiding bijwerken voor ronde 15 | docs | -ronde15 | klaar: verzadiging, ruis, vignet, overvloeien en kleurprofiel in "Handig om te weten" |
+| 149 | Foto-informatie: de naam van het kleurprofiel | feature | -ronde15 | klaar: `icc_name` in convert/info (`_icc_name`, hooguit 100 tekens, zonder stuurtekens), regel Kleurprofiel; test |
+| 150 | Animatie: overvloeien tussen de beelden | feature | -ronde15 | klaar: `fade` (0 tot 5 tussenbeelden, samen even lang als één beeld; bij herhalen ook terug naar het eerste), veld Overvloeien; test |
+| 151 | Tests: fuzz met de nieuwe opties | tests | -ronde15 | klaar: verzadiging, ruis en vignet in de omzet-fuzz, `fade` in de animatie-fuzz; `test_opts_types` kent ze |
+| 152 | docs/tools-api.md: nieuwe opties en `icc_name` | docs | -ronde15 | klaar (de docs-test controleert dat elke omzet-optie erin staat) |
+| 153 | Security: geweigerde SSO-pogingen in het beveiligingslog | security | -ronde15 | klaar: `login_failed` met `sso: <code>` (niet bij SSO uit of zonder geldige state, zodat losse hits op de callback het log niet vullen), nooit token of code; test |

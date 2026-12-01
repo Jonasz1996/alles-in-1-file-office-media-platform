@@ -303,3 +303,26 @@ async def test_app_code_raden_loopt_tegen_de_limiet(client):
     r = await client.post("/api/v1/auth/oidc/app-token", json=body)
     assert r.status_code == 429
     assert "retry-after" in r.headers
+
+
+async def test_oidc_komt_in_het_beveiligingslog(client, admin, provider):
+    headers, tokens = admin
+    await configure(client, headers)
+    email = tokens["user"]["email"]
+    r = await sso(client, provider, sub="u1", email=email, email_verified=True)
+    assert sso_code(r) is None
+    r = await sso(client, provider, sub="u2", email="vreemd@example.be", email_verified=True)
+    assert sso_code(r) == "sso_unknown"
+
+    r = await client.get(
+        "/api/v1/admin/security/events", params={"kind": "sso_login"}, headers=headers
+    )
+    (ok,) = r.json()["events"]
+    assert ok["user_name"] == "Jonas" and ok["detail"] == "Authentik" and ok["ip"]
+    r = await client.get(
+        "/api/v1/admin/security/events", params={"kind": "login_failed"}, headers=headers
+    )
+    (bad,) = r.json()["events"]
+    assert bad["detail"] == "sso: sso_unknown" and bad["user_id"] is None
+    # Nooit het token of de code in het log
+    assert "de-code" not in r.text
