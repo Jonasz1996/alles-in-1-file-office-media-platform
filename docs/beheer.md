@@ -75,6 +75,10 @@ Op **/beheer → Beveiliging**:
 - **/beheer → Taken**: wat het platform op de achtergrond doet (voorbeelden maken, indexeren,
   media). Mislukte taken kun je in één keer opnieuw starten.
 - Wie een upscaling of ondertitels startte, krijgt een melding als dat klaar of mislukt is.
+- **AI-vergroten** (Bestanden, rechtsklik op een foto of video): ook gewone gebruikers kunnen een
+  eigen foto (×2 of ×4) of video (AI 4K) in de rij van de upscaler zetten, hooguit 20 tegelijk per
+  gebruiker. Stijl *natuurlijk* (foto's, film) of *animatie* (tekeningen, tekenfilm). De
+  upscaler werkt alleen van :20 tot :35 (instelbaar op /beheer → Media) (migratie 0038).
 - Herinneringen bij afspraken: een kwartier voor het begin (of op de tijd van de herinnering in
   de agenda-app) een melding, voor de eigenaar en wie de agenda gedeeld kreeg. Een cluster stuurt
   er ook maar één.

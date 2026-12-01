@@ -173,12 +173,13 @@ async def task(
     reason: str | None = None,
     folder_id: uuid.UUID | None = None,
 ) -> None:
-    """Een taak van user_id is klaar of mislukt. Klaar: de link gaat naar de map met het
-    resultaat; mislukt (of zonder map): naar /beheer/media, waar de rij staat."""
+    """Een taak van user_id is klaar of mislukt. Met folder_id gaat de link naar die map (het
+    resultaat, of het origineel bij een gebruiker die /beheer niet ziet); anders naar
+    /beheer/media, waar de rij staat."""
     if user_id is None:
         return
     params: dict[str, Any] = {"task": name, "state": state, "title": title}
     if reason:
         params["reason"] = reason[:200]
-    link = f"/map/{folder_id}" if state == "done" and folder_id else "/beheer/media"
+    link = f"/map/{folder_id}" if folder_id else "/beheer/media"
     await add(session, [user_id], "task", params, link)

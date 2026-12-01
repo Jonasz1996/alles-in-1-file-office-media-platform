@@ -891,7 +891,9 @@ const en: Translation<typeof nl> = {
     },
     upscale: {
       title: "AI upscaling (RTX 3060 Ti)",
-      intro: "The upscaler on jbogaertmedia2 enlarges chosen films and episodes in advance with AI and puts them next to the original as a second version (AI 4K). It only uses the card inside the window below, so your AI report and the security analysis go first. Choose a video with the AI upscaling button on its page.",
+      intro: "The upscaler on jbogaertmedia2 enlarges photos and videos with AI and puts the result next to the original (video: AI 4K, photo: AI 2x or 4x). It only uses the card inside the window below, so your AI report and the security analysis go first. Choose a video with the AI upscaling button on its page, or a photo or video with AI enlarge in Files; regular users can do that too.",
+      kind: { image: "photo", video: "video" },
+      preset: { natuurlijk: "natural", animatie: "animation" },
       enabled: "On",
       start: "Window from minute",
       end: "to minute",

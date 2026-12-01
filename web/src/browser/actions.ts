@@ -65,6 +65,8 @@ export interface BrowserUi {
   share(nodes: readonly FileNode[]): void;
   versions(node: FileNode): void;
   addToAlbum(nodes: readonly FileNode[]): void;
+  /** Een foto of video met AI laten vergroten (de dialoog laadt pas bij het kiezen) */
+  upscale(node: FileNode): void;
   trash(nodes: readonly FileNode[]): void;
 }
 
@@ -140,6 +142,9 @@ function changeReason(sel: readonly FileNode[]): string {
 function single(sel: readonly FileNode[]): boolean {
   return sel.length === 1;
 }
+
+/** Wat de upscaler kan vergroten (arr_upscale.IMAGE_OUT en VIDEO_EXT) */
+const UPSCALE_FILE = /\.(jpe?g|png|webp|bmp|tiff?|mkv|mp4|m4v|mov|avi|webm|ts|m2ts|wmv|mpe?g)$/i;
 
 function isMedia(node: FileNode): boolean {
   const mime = node.mime ?? "";
@@ -394,6 +399,16 @@ const BUILT_IN: BrowserAction[] = [
         toast(errorText(e), { kind: "error" });
       }
     },
+  },
+  {
+    // AI-vergroten op de RTX 3060 Ti (api/app/routers/arr_upscale.py): een foto of video in de rij
+    id: "upscale",
+    labelKey: "browser.actions.upscale",
+    icon: "image",
+    group: "convert",
+    when: (sel, _folder, env) =>
+      !env.guest && single(sel) && sel[0].kind === "file" && UPSCALE_FILE.test(sel[0].name) && canWrite(permissionOf(sel[0])) ? OK : HIDDEN,
+    run: (sel, ctx) => ctx.ui.upscale(sel[0]),
   },
   {
     // Sport: eigen GPX-, TCX- of zipbestanden als activiteiten importeren (de Strava-vervanger)

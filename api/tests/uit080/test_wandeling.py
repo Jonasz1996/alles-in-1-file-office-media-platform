@@ -95,6 +95,7 @@ FASE11 = (
     "/api/v1/media/collections",
     "/api/v1/media/subtitles",
     "/api/v1/upscaler",
+    "/api/v1/upscale",
     # Whisper-ondertitels (0025): de ondertitelaar
     "/api/v1/whisper",
     # Het beveiligingslog (0027)

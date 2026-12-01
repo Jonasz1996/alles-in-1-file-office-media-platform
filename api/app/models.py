@@ -1031,8 +1031,8 @@ class ArrCleanup(Base):
 
 
 class ArrUpscale(Base):
-    """Fase 11, stap 5c: een video die de upscaler (eigen container op de node met de RTX 3060
-    Ti) vooraf met AI vergroot. state: queued | running | done | failed | cancelled.
+    """Fase 11, stap 5c: een video of foto die de upscaler (eigen container op de node met de RTX
+    3060 Ti) vooraf met AI vergroot. state: queued | running | done | failed | cancelled.
     segments_*: stukken van 30 s (de upscaler meldt ze; hervatten gaat per stuk).
     result_node_id: de tweede versie naast het origineel ("<naam> - AI 4K.mkv")."""
 
@@ -1062,6 +1062,9 @@ class ArrUpscale(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0038: "video" of "image" (een foto), en het model: "natuurlijk" of "animatie"
+    kind: Mapped[str] = mapped_column(String(10), default="video", server_default="video")
+    preset: Mapped[str] = mapped_column(String(20), default="animatie", server_default="animatie")
 
 
 class ArrWhisper(Base):
