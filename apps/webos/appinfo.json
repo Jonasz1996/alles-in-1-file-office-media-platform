@@ -1,6 +1,6 @@
 {
   "id": "org.platform.tv",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "vendor": "Platform",
   "type": "web",
   "main": "index.html",

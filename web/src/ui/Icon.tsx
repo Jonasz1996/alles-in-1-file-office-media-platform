@@ -58,6 +58,7 @@ export const ICON_NAMES = [
   "new-folder",
   "photo",
   "bell",
+  "star",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
