@@ -1,22 +1,30 @@
 // Huisstijl op /beheer (zoals bij Nextcloud): een eigen logo (bovenbalk en inlogscherm) en een
 // achtergrond voor het inlogscherm. De API staat in api/app/routers/branding.py.
-import { type JSX, useRef, useState } from "react";
+import { type JSX, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { type Branding, type BrandingKind, brandingUrl, setBranding, useBranding } from "../branding";
+import { applyAccent, type Branding, type BrandingKind, brandingUrl, setBranding, useBranding } from "../branding";
 import { errorText, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
 
 const KINDS: BrandingKind[] = ["logo", "background"];
 const MAX_MB: Record<BrandingKind, number> = { logo: 1, background: 5 };
+/** Het standaardblauw (tokens.css --accent in het lichte thema) */
+const DEFAULT_ACCENT = "#1d5fd1";
 
 export default function BrandingBlock(): JSX.Element {
   const brand = useBranding();
-  const [busy, setBusy] = useState<BrandingKind | null>(null);
+  const [busy, setBusy] = useState<BrandingKind | "accent" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputs = useRef<Partial<Record<BrandingKind, HTMLInputElement | null>>>({});
+  const [color, setColor] = useState(brand.accent ?? DEFAULT_ACCENT);
+  useEffect(() => setColor(brand.accent ?? DEFAULT_ACCENT), [brand.accent]);
 
-  async function run(kind: BrandingKind, work: () => Promise<Branding>, done: string) {
+  function saveAccent(accent: string | null) {
+    void run("accent", () => api.request<Branding>("PUT", "/api/v1/admin/branding", { accent }), t(accent ? "admin.branding.saved" : "admin.branding.removed"));
+  }
+
+  async function run(kind: BrandingKind | "accent", work: () => Promise<Branding>, done: string) {
     setBusy(kind);
     setError(null);
     try {
@@ -96,6 +104,41 @@ export default function BrandingBlock(): JSX.Element {
             </li>
           );
         })}
+        <li className="branding-item">
+          <div className="branding-preview branding-accent" style={{ background: color }} aria-hidden="true" />
+          <div>
+            <label htmlFor="branding-accent">
+              <strong>{t("admin.branding.accent")}</strong>
+            </label>
+            <p className="muted">{t("admin.branding.accentHint")}</p>
+            <div className="plugin-actions">
+              <input
+                id="branding-accent"
+                type="color"
+                value={color}
+                onInput={(e) => {
+                  // Meteen zien hoe het wordt; bewaren pas met de knop
+                  setColor(e.currentTarget.value);
+                  applyAccent(e.currentTarget.value);
+                }}
+                onChange={(e) => setColor(e.currentTarget.value)}
+              />
+              <Button
+                variant="primary"
+                busy={busy === "accent"}
+                disabled={color === (brand.accent ?? DEFAULT_ACCENT)}
+                onClick={() => saveAccent(color)}
+              >
+                {t("admin.branding.saveAccent")}
+              </Button>
+              {brand.accent && (
+                <Button variant="ghost" disabled={busy !== null} onClick={() => saveAccent(null)}>
+                  {t("admin.branding.remove")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </li>
       </ul>
     </section>
   );

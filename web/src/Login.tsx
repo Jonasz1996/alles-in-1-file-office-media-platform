@@ -224,10 +224,7 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   const title = setup ? t("auth.setupTitle") : step === "code" ? t("auth.codeTitle") : t("auth.title");
 
   return (
-    <main
-      className={brand.background ? "center login login-custom" : "center login"}
-      style={brand.background ? { backgroundImage: `url("${brandingUrl("background", brand.background)}")` } : undefined}
-    >
+    <main className="center login">
       <form className="card login-card" onSubmit={submit}>
         <img
           className={brand.logo ? "login-logo custom" : "login-logo"}

@@ -26,13 +26,6 @@
   object-fit: contain;
 }
 
-/* Eigen achtergrond: het hele scherm, het formulier blijft leesbaar op zijn kaart */
-.login-custom {
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-}
-
 .login-toggle {
   display: flex;
   gap: var(--space-2);

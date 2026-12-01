@@ -21,7 +21,10 @@ staan in [infra/single/README.md](../infra/single/README.md) (één container) e
 ## Huisstijl: eigen logo en achtergrond
 
 In **Overzicht → Huisstijl** kies je een eigen logo (bovenbalk en inlogscherm) en een achtergrond
-voor het inlogscherm, zoals bij Nextcloud. PNG, JPEG of WebP; het logo hooguit 1 MB, de
+voor elke pagina, zoals bij Nextcloud. De achtergrond vult altijd het hele scherm (de langste kant
+wordt afgeknipt); de pagina's staan erop op een half doorzichtig paneel in de kleur van het thema.
+Daaronder kies je een **accentkleur** (knoppen, links, selectie); de tekst op knoppen wordt vanzelf
+wit of zwart. PNG, JPEG of WebP; het logo hooguit 1 MB, de
 achtergrond hooguit 5 MB. Geen SVG: die kan script bevatten. **Standaard terugzetten** haalt ze
 weer weg. Ze staan in de database, dus in het cluster zien alle nodes hetzelfde
 (API: `api/app/routers/branding.py`).

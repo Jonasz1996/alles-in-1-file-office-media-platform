@@ -7,6 +7,8 @@ GET    /api/v1/branding/{soort}?v=<v>      (openbaar) de afbeelding; met de juis
 PUT    /api/v1/admin/branding/{soort}      (beheerder) de afbeelding als body: PNG, JPEG of WebP;
        logo hooguit 1 MB, achtergrond hooguit 5 MB -> zoals GET /api/v1/branding
 DELETE /api/v1/admin/branding/{soort}      (beheerder) terug naar de standaard
+PUT    /api/v1/admin/branding                {accent: "#rrggbb" | null} (beheerder): de
+       accentkleur van knoppen, links en de selectie; null is weer het standaardblauw
 
 soort: logo of background. In de database (setting "branding", base64), niet op schijf: zo
 zien alle nodes van een cluster dezelfde. Geen SVG (kan script bevatten).
@@ -18,10 +20,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import errors
 from app.db import Session
@@ -52,6 +55,11 @@ def sniff(data: bytes) -> str | None:
 class BrandingOut(BaseModel):
     logo: str | None = None
     background: str | None = None
+    accent: str | None = None
+
+
+class BrandingIn(BaseModel):
+    accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 async def _value(session) -> dict[str, Any]:
@@ -60,8 +68,13 @@ async def _value(session) -> dict[str, Any]:
 
 
 def _out(value: dict[str, Any]) -> BrandingOut:
+    accent = value.get("accent")
     return BrandingOut(
-        logo=(value.get("logo") or {}).get("v"), background=(value.get("background") or {}).get("v")
+        logo=(value.get("logo") or {}).get("v"),
+        background=(value.get("background") or {}).get("v"),
+        accent=accent
+        if isinstance(accent, str) and re.fullmatch(r"#[0-9a-f]{6}", accent)
+        else None,
     )
 
 
@@ -89,6 +102,17 @@ async def get_image(kind: Kind, request: Request, session: Session) -> Response:
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     return Response(cached[2], media_type=cached[1], headers=headers)
+
+
+@router.put("/api/v1/admin/branding")
+async def put_settings(body: BrandingIn, admin: AdminUser, session: Session) -> BrandingOut:
+    value = await _value(session)
+    if body.accent:
+        value["accent"] = body.accent.lower()
+    else:
+        value.pop("accent", None)
+    await _save(session, value)
+    return _out(value)
 
 
 @router.put("/api/v1/admin/branding/{kind}")

@@ -53,6 +53,9 @@ const en: Translation<typeof nl> = {
     remove: "Restore default",
     saved: "Branding saved",
     removed: "Default restored",
+    accent: "Accent colour",
+    accentHint: "Buttons, links and the selection, in the light and the dark theme. Text on buttons turns white or black by itself.",
+    saveAccent: "Save colour",
     tooLarge: "Too large (at most {mb} MB)",
   },
   background: {
