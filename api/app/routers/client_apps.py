@@ -3,6 +3,13 @@
 GET /api/v1/apps                → [ClientApp] (welke apps er zijn, en of ze al te downloaden zijn)
 GET /api/v1/apps/webos.ipk      → het .ipk voor de LG webOS-tv, met het adres van dit platform
 GET /api/v1/apps/file/{name}    → een gebouwde app uit data_dir/apps (bijv. platform-android.apk)
+GET /api/v1/apps/versions       → {id: versie} van de gebouwde apps en de webOS-app, ZONDER login
+                                  (de update-check van de apps, ook als die niet ingelogd zijn;
+                                  versies zijn geen geheim)
+GET /api/v1/apps/status         → {at, error} van de laatste ronde van het ophalen (beheerder)
+GET /api/v1/apps/sha256         → {id: sha256} van dezelfde bestanden, ook zonder login: de
+                                  update-check van Android en desktop controleert de download
+                                  ermee voor hij installeert (een halve of beschadigde download)
 
 De webOS-app is klein (apps/webos): ze opent de tv-stand van het platform. Het .ipk maakt de app
 hier zelf (ar met debian-binary, control.tar.gz en data.tar.gz, zoals ares-package), met in
@@ -14,6 +21,8 @@ Alleen voor wie is ingelogd.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import io
 import json
 import tarfile
@@ -25,6 +34,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from app import client_fetch
 from app.config import Settings, get_settings
 from app.errors import fail
 from app.security import AdminUser, CurrentUser
@@ -42,6 +52,7 @@ class ClientApp(BaseModel):
     version: str | None = None
     file: str | None = None  # het adres om te downloaden
     size: int | None = None
+    fetched_at: str | None = None  # wanneer het bestand op het platform kwam (UTC)
 
 
 # De apps die een beheerder zelf in data_dir/apps legt: (id, platform, bestandsnaam)
@@ -156,6 +167,7 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
     else:
         out.append(ClientApp(id="webos", platform="webos", state="later"))
     built = _built_dir(settings)
+    known = client_fetch.versions(built)
     for app_id, platform, name in BUILT:
         path = built / name
         if path.is_file():
@@ -164,8 +176,12 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
                     id=app_id,
                     platform=platform,  # type: ignore[arg-type]
                     state="ready",
+                    version=known.get(name),
                     file=f"/api/v1/apps/file/{name}",
                     size=path.stat().st_size,
+                    fetched_at=time.strftime(
+                        "%Y-%m-%dT%H:%M:%SZ", time.gmtime(path.stat().st_mtime)
+                    ),
                 )
             )
         else:
@@ -173,6 +189,67 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
     # iPhone en iPad: een eigen app in de App Store kost elk jaar geld; het platform zelf is een
     # web-app (manifest.webmanifest) die je met Safari op het beginscherm zet
     out.append(ClientApp(id="ios", platform="ios", state="web"))
+    return out
+
+
+class FetchStatus(BaseModel):
+    at: str | None = None
+    error: str | None = None
+
+
+@router.get("/status", response_model=FetchStatus)
+async def fetch_status(admin: AdminUser, settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De laatste ronde van het ophalen (beheerder): wanneer, en de fout als het mislukte."""
+    return FetchStatus(**client_fetch.status(settings))
+
+
+@router.get("/versions", response_model=dict[str, str])
+async def app_versions(settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De versie van elke gebouwde app die er is, zonder login: {"windows": "0.2.0", …}. Ook
+    "webos" (uit appinfo.json): de tv-app zegt het dan als er een nieuwere .ipk is."""
+    built = _built_dir(settings)
+    known = client_fetch.versions(built)
+    out = {
+        app_id: known[name]
+        for app_id, _, name in BUILT
+        if name in known and (built / name).is_file()
+    }
+    folder = _webos_dir(settings)
+    if folder is not None:
+        try:
+            info = json.loads((folder / "appinfo.json").read_text("utf-8"))
+            out["webos"] = str(info["version"])
+        except (OSError, ValueError, KeyError):
+            pass
+    return out
+
+
+# sha256 per bestand, onthouden zolang grootte en mtime gelijk blijven (een APK is ~30 MB)
+_SUMS: dict[str, tuple[int, int, str]] = {}
+
+
+def _sha256(path: Path) -> str:
+    st = path.stat()
+    hit = _SUMS.get(str(path))
+    if hit is not None and hit[0] == st.st_size and hit[1] == st.st_mtime_ns:
+        return hit[2]
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    _SUMS[str(path)] = (st.st_size, st.st_mtime_ns, digest.hexdigest())
+    return digest.hexdigest()
+
+
+@router.get("/sha256", response_model=dict[str, str])
+async def app_sums(settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De sha256 van elk gebouwd bestand dat er is, zonder login: {"android": "ab12…", …}."""
+    built = _built_dir(settings)
+    out: dict[str, str] = {}
+    for app_id, _, name in BUILT:
+        path = built / name
+        if path.is_file():
+            out[app_id] = await asyncio.to_thread(_sha256, path)
     return out
 
 
@@ -196,11 +273,11 @@ async def webos(user: CurrentUser, request: Request, settings: Settings = Depend
 @router.post("/refresh", response_model=list[ClientApp])
 async def refresh(admin: AdminUser, settings: Settings = Depends(get_settings)):  # noqa: B008
     """Meteen de nieuwste apps van GitHub halen (anders elke 6 uur vanzelf)."""
-    from app import client_fetch
-
     try:
         await client_fetch.fetch(settings)
+        client_fetch.record(settings, None)
     except Exception as exc:  # noqa: BLE001
+        client_fetch.record(settings, str(exc))
         raise fail(502, "clients_fetch", f"Ophalen bij GitHub mislukte: {exc}") from exc
     return await list_apps(admin, settings)
 

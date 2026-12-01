@@ -1,0 +1,48 @@
+{
+  "configured": true,
+  "channels": [
+    {
+      "id": "00000000-0000-0000-0000-000000000046",
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "Een",
+      "number": 1,
+      "group": "Nieuws",
+      "xmltv_id": "een.be",
+      "logo": null,
+      "favorite": true,
+      "now": {
+        "id": 1,
+        "start": "2026-11-30T19:00:00Z",
+        "stop": "2026-11-30T19:45:00Z",
+        "title": "Journaal",
+        "subtitle": null,
+        "category": null,
+        "episode": null
+      },
+      "next": {
+        "id": 2,
+        "start": "2026-11-30T19:45:00Z",
+        "stop": "2026-11-30T20:30:00Z",
+        "title": "Weer",
+        "subtitle": null,
+        "category": null,
+        "episode": "S1E2"
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000047",
+      "key": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "name": "Zonder gids",
+      "number": null,
+      "group": null,
+      "xmltv_id": null,
+      "logo": null,
+      "favorite": false,
+      "now": null,
+      "next": null
+    }
+  ],
+  "groups": [
+    "Nieuws"
+  ]
+}
