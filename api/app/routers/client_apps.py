@@ -276,6 +276,9 @@ async def refresh(admin: AdminUser, settings: Settings = Depends(get_settings)):
     try:
         await client_fetch.fetch(settings)
         client_fetch.record(settings, None)
+    except client_fetch.NoAccess as exc:
+        client_fetch.record(settings, str(exc))
+        raise fail(500, "clients_dir", f"De apps kunnen niet bewaard worden: {exc}") from exc
     except Exception as exc:  # noqa: BLE001
         client_fetch.record(settings, str(exc))
         raise fail(502, "clients_fetch", f"Ophalen bij GitHub mislukte: {exc}") from exc

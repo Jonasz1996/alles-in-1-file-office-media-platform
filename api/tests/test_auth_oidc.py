@@ -14,6 +14,8 @@ from app.routers import auth_oidc
 
 pytestmark = pytest.mark.anyio
 
+ADMIN_PASSWORD = "lang-genoeg-123"  # conftest.ADMIN
+
 ISSUER = "https://auth.example/application/o/platform/"
 CLIENT = "platform-client"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -69,9 +71,9 @@ async def configure(client, headers, **extra):
     return r.json()
 
 
-async def sso(client, provider, **claims):
+async def sso(client, provider, start="/api/v1/auth/oidc/start", **claims):
     """Start en callback zoals de browser; geeft de redirect van de callback terug."""
-    r = await client.get("/api/v1/auth/oidc/start")
+    r = await client.get(start)
     assert r.status_code == 302
     query = parse_qs(urlsplit(r.headers["location"]).query)
     assert query["code_challenge_method"] == ["S256"] and query["client_id"] == [CLIENT]
@@ -117,23 +119,106 @@ async def test_oidc_uit_en_instellen(client, admin, provider):
     assert r.status_code == 422
 
 
-async def test_oidc_inloggen_en_koppelen(client, admin, provider):
+async def link(client, provider, headers, password=ADMIN_PASSWORD, **claims):
+    """Koppelen vanuit Account: bevestigen met het wachtwoord, dan langs de provider."""
+    r = await client.post("/api/v1/auth/oidc/link", json={"password": password}, headers=headers)
+    assert r.status_code == 200, r.text
+    return await sso(client, provider, start=r.json()["url"], **claims)
+
+
+async def test_oidc_koppelt_nooit_vanzelf(client, admin, provider):
+    """Een SSO-login met het adres van een bestaand account koppelt niets en maakt niets aan,
+    ook niet met create_users: koppelen doet de gebruiker zelf."""
+    headers, tokens = admin
+    await configure(client, headers, create_users=True)
+    email = tokens["user"]["email"]
+    for verified in (True, False):
+        r = await sso(client, provider, sub="u1", email=email.upper(), email_verified=verified)
+        assert sso_code(r) == ("sso_not_linked" if verified else "sso_email")
+        assert r.cookies.get("platform_refresh") is None
+    users = (await client.get("/api/v1/users", headers=headers)).json()
+    assert len(users) == 1
+    state = (await client.get("/api/v1/auth/oidc/link", headers=headers)).json()
+    assert state["linked"] is False and state["own_password"] is True
+    # Gewoon inloggen werkt nog
+    r = await client.post("/api/v1/auth/login", json={"email": email, "password": ADMIN_PASSWORD})
+    assert r.status_code == 200, r.text
+
+
+async def test_oidc_koppelen_vanuit_account(client, admin, provider):
     headers, tokens = admin
     await configure(client, headers)
     email = tokens["user"]["email"]
 
-    # Geverifieerd e-mailadres van een bestaand account: ingelogd en gekoppeld
-    r = await sso(client, provider, sub="u1", email=email, email_verified=True)
-    assert sso_code(r) is None and r.headers["location"] == "/"
-    assert await who(client, r) == email
+    # Zonder het juiste wachtwoord geen koppeling
+    r = await client.post("/api/v1/auth/oidc/link", json={"password": "fout"}, headers=headers)
+    assert r.status_code == 400
+    assert (await client.post("/api/v1/auth/oidc/link", json={"password": "x"})).status_code == 401
 
-    # Daarna telt alleen sub: een ander e-mailadres in Authentik geeft hetzelfde account
+    r = await link(client, provider, headers, sub="u1", email="ander@adres.be")
+    assert r.headers["location"] == "/account?sso=sso_linked"
+    assert r.cookies.get("platform_refresh") is None  # al ingelogd: geen nieuwe tokens
+    assert (await client.get("/api/v1/auth/oidc/link", headers=headers)).json()["linked"]
+
+    # Nu logt u1 in als dit account, welk adres Authentik ook geeft
     r = await sso(client, provider, sub="u1", email="iets@anders.be", email_verified=False)
-    assert await who(client, r) == email
+    assert sso_code(r) is None and await who(client, r) == email
 
-    # Een ander sub met hetzelfde adres: dat account hangt al aan u1
-    r = await sso(client, provider, sub="u2", email=email, email_verified=True)
-    assert sso_code(r) == "sso_unknown"
+    # Een ander account kan u1 niet overnemen
+    r = await client.post(
+        "/api/v1/users",
+        json={"email": "tweede@example.be", "display_name": "Twee", "password": "lang-genoeg-456",
+              "role": "user"},
+        headers=headers,
+    )  # fmt: skip
+    assert r.status_code == 201, r.text
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": "tweede@example.be", "password": "lang-genoeg-456"}
+    )
+    other = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    r = await link(client, provider, other, password="lang-genoeg-456", sub="u1")
+    assert r.headers["location"] == "/account?sso=sso_taken"
+
+    # Ontkoppelen: daarna logt u1 niet meer in
+    r = await client.delete("/api/v1/auth/oidc/link", headers=headers)
+    assert r.status_code == 204
+    r = await sso(client, provider, sub="u1", email=email, email_verified=True)
+    assert sso_code(r) == "sso_not_linked"
+
+
+async def test_oidc_account_zonder_eigen_wachtwoord(client, admin, provider):
+    """Een account dat SSO aanmaakte, stelt zelf een wachtwoord in zonder het huidige: gewoon
+    inloggen werkt dan ook. Ontkoppelen kan pas daarna."""
+    headers, _ = admin
+    await configure(client, headers, create_users=True, trust_email=True)
+    r = await sso(client, provider, sub="n1", email="nieuw@example.be")
+    token = r.cookies.get("platform_refresh")
+    got = await client.post("/api/v1/auth/refresh", json={"refresh_token": token})
+    mine = {"Authorization": f"Bearer {got.json()['access_token']}"}
+    state = (await client.get("/api/v1/auth/oidc/link", headers=mine)).json()
+    assert state == {"enabled": True, "label": "Authentik", "linked": True, "own_password": False}
+    assert (await client.delete("/api/v1/auth/oidc/link", headers=mine)).status_code == 409
+
+    r = await client.post(
+        "/api/v1/auth/password",
+        json={"current_password": "", "new_password": "mijn-eigen-wachtwoord"},
+        headers=mine,
+    )
+    assert r.status_code == 204, r.text
+    r = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "nieuw@example.be", "password": "mijn-eigen-wachtwoord"},
+    )
+    assert r.status_code == 200, r.text
+    mine = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert (await client.get("/api/v1/auth/oidc/link", headers=mine)).json()["own_password"]
+    # Vanaf nu vraagt een wijziging weer het huidige wachtwoord
+    r = await client.post(
+        "/api/v1/auth/password",
+        json={"current_password": "", "new_password": "nog-een-wachtwoord"},
+        headers=mine,
+    )
+    assert r.status_code == 400
 
 
 async def test_oidc_weigert(client, admin, provider):
@@ -205,6 +290,11 @@ async def test_oidc_app_android(client, admin, provider):
     email = tokens["user"]["email"]
     verifier, challenge = _pair()
     params = {"app": "android", "challenge": challenge, "state": "app-state-123"}
+    # Nog niet gekoppeld: de app hoort waarom (en krijgt geen code)
+    r = await app_sso(client, provider, params, sub="u1", email=email, email_verified=True)
+    query = parse_qs(urlsplit(r.headers["location"]).query)
+    assert query["error"] == ["sso_not_linked"] and "code" not in query
+    await link(client, provider, headers, sub="u1")
     r = await app_sso(client, provider, params, sub="u1", email=email, email_verified=True)
     assert r.status_code == 302
     target = r.headers["location"]
@@ -306,10 +396,10 @@ async def test_app_code_raden_loopt_tegen_de_limiet(client):
 
 
 async def test_oidc_komt_in_het_beveiligingslog(client, admin, provider):
-    headers, tokens = admin
+    headers, _ = admin
     await configure(client, headers)
-    email = tokens["user"]["email"]
-    r = await sso(client, provider, sub="u1", email=email, email_verified=True)
+    await link(client, provider, headers, sub="u1")
+    r = await sso(client, provider, sub="u1")
     assert sso_code(r) is None
     r = await sso(client, provider, sub="u2", email="vreemd@example.be", email_verified=True)
     assert sso_code(r) == "sso_unknown"
