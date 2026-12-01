@@ -387,6 +387,7 @@ const en: Translation<typeof nl> = {
   convert: {
     presets: "Quick choices",
     preset: {
+      gray: "Black and white",
       heic: "HEIC to JPG",
       small: "Smaller for WhatsApp or mail",
       noGps: "Photos without location",
@@ -400,6 +401,11 @@ const en: Translation<typeof nl> = {
     maxSideHint: "Images are only shrunk when they are larger; the aspect ratio stays.",
     noRotate: "No",
     flip: "Mirror",
+    gray: "Black and white",
+    brightness: "Brightness (%)",
+    contrast: "Contrast (%)",
+    sharpness: "Sharpness (%)",
+    adjustHint: "100% leaves it as it is; lower is darker, softer or blurrier, higher the opposite.",
     noFlip: "No",
     flipH: "Horizontally",
     flipV: "Vertically",

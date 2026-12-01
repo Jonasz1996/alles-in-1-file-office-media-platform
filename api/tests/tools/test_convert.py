@@ -64,6 +64,25 @@ def test_bijsnijden(tmp_path):
         }
 
 
+def test_bewerken(tmp_path):
+    src = tmp_path / "foto.png"
+    Image.new("RGBA", (40, 20), (200, 100, 50, 128)).save(src)
+    path, _ = work.convert(src, tmp_path, {"gray": True})
+    img = Image.open(path)
+    assert img.mode == "LA" and img.getpixel((0, 0))[1] == 128  # grijs, doorzichtigheid blijft
+    path, _ = work.convert(src, tmp_path, {"brightness": 50, "contrast": 120, "sharpness": 200})
+    r, g, b, a = Image.open(path).getpixel((0, 0))
+    assert a == 128 and r < 200
+    opaque = tmp_path / "vol.png"
+    Image.new("RGB", (40, 20), (200, 100, 50)).save(opaque)
+    path, _ = work.convert(opaque, tmp_path, {"format": "jpg", "brightness": 0})
+    assert Image.open(path).getpixel((0, 0)) == (0, 0, 0)
+    bad = {"brightness": 400}
+    assert work.run({"source": str(src), "out": str(tmp_path), "opts": bad}) == {
+        "error": "invalid_input"
+    }
+
+
 async def test_route(client, admin):
     from tests.test_files import put, root
 

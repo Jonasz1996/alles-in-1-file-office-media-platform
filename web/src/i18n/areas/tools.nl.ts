@@ -386,6 +386,7 @@ export default {
   convert: {
     presets: "Snelkeuzes",
     preset: {
+      gray: "Zwart-wit",
       heic: "HEIC naar JPG",
       small: "Kleiner voor WhatsApp of mail",
       noGps: "Foto’s zonder locatie",
@@ -399,6 +400,11 @@ export default {
     maxSideHint: "Verkleinen gebeurt alleen als het beeld groter is; de verhouding blijft.",
     noRotate: "Niet",
     flip: "Spiegelen",
+    gray: "Zwart-wit",
+    brightness: "Helderheid (%)",
+    contrast: "Contrast (%)",
+    sharpness: "Scherpte (%)",
+    adjustHint: "100% laat het zoals het is; lager is donkerder, zachter of waziger, hoger het omgekeerde.",
     noFlip: "Niet",
     flipH: "Horizontaal",
     flipV: "Verticaal",
