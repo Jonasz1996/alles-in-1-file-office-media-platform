@@ -596,7 +596,7 @@ def run(request: dict) -> dict:
             )
         except Fail as e:
             return {"error": e.code}
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
             return {"error": "invalid_input"}
         return {"path": str(path), "ext": ext}
     if request.get("op") == "favicon":
@@ -609,7 +609,7 @@ def run(request: dict) -> dict:
             )
         except Fail as e:
             return {"error": e.code}
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
             return {"error": "invalid_input"}
         return {"path": str(path), "ext": "zip"}
     if request.get("op") == "info":
@@ -626,7 +626,8 @@ def run(request: dict) -> dict:
         )
     except Fail as e:
         return {"error": e.code}
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        # Opties van het verkeerde type (een getal waar tekst hoort): de invoer, niet het bestand
         return {"error": "invalid_input"}
     return {"path": str(path), "ext": ext}
 

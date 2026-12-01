@@ -957,7 +957,8 @@ def run(request: dict) -> dict:
         files = fn(sources, out, opts)
     except Fail as e:
         return {"error": e.code}
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        # Opties van het verkeerde type (een getal waar tekst hoort): de invoer, niet het bestand
         return {"error": "invalid_input"}
     return {"files": [{"path": str(p), "suffix": s} for p, s in files]}
 
