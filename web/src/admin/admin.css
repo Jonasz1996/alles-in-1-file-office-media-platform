@@ -249,3 +249,36 @@ td.admin-usage.bad {
   max-height: 24rem;
   overflow-y: auto;
 }
+
+/* Afspeellog (backlog 19): één regel per play of melding, lange regels breken af */
+.admin-playlog {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 24rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+}
+
+.admin-playlog li {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-playlog li[data-kind="report"] code {
+  color: var(--warn);
+}
+
+.admin-playlog code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 40rem) {
+  .admin-playlog li {
+    grid-template-columns: 1fr;
+  }
+}
