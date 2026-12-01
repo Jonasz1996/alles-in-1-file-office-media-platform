@@ -14,6 +14,8 @@ export default {
     available: "“{title}” staat klaar om te kijken",
   },
   // BACKLOG punt 15: een taak die jij startte is klaar of mislukt
+  // BACKLOG punt 16: alleen voor beheerders
+  disk: "De datadisk van {node} is voor {percent}% vol",
   task: {
     whisper: "Ondertitels",
     upscale: "Upscaling",

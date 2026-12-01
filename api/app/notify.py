@@ -6,7 +6,9 @@ Wat er een melding geeft:
 - quota: je opslag is voor 90 % of meer vol (hoogstens één keer per dag);
 - request: je verzoek om een film of serie is goedgekeurd, afgewezen of staat klaar;
 - task: een taak die jij startte (ondertitels met Whisper, upscaling) is klaar of mislukt
-  (BACKLOG punt 15), met een link naar de map van het resultaat of naar /beheer/media.
+  (BACKLOG punt 15), met een link naar de map van het resultaat of naar /beheer/media;
+- disk: voor beheerders, de datadisk van deze node is meer dan cluster.DISK_FULL % vol
+  (BACKLOG punt 16; hoogstens één keer per dag), met een link naar /beheer/opslag.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -33,7 +35,7 @@ from app.models import Notification, SecurityEvent
 
 log = logging.getLogger("platform.notify")
 
-Kind = Literal["share", "new_device", "quota", "request", "task"]
+Kind = Literal["share", "new_device", "quota", "request", "task", "disk"]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)
 PER_USER = 200
@@ -124,19 +126,34 @@ async def quota(session: AsyncSession, user_id: uuid.UUID, quota_bytes: int, lef
     geen melding daarover."""
     if quota_bytes <= 0 or left > quota_bytes * (1 - QUOTA_FULL):
         return
+    if await _today(session, user_id, "quota"):
+        return
+    used = max(0.0, min(1.0, 1 - left / quota_bytes))
+    await add(session, [user_id], "quota", {"percent": round(used * 100)}, "/")
+
+
+async def _today(session: AsyncSession, user_id: uuid.UUID, kind: str) -> bool:
+    """Kreeg user_id vandaag (de laatste QUOTA_AGAIN) al een melding van deze soort?"""
     recent = await session.scalar(
         select(func.count())
         .select_from(Notification)
         .where(
             Notification.user_id == user_id,
-            Notification.kind == "quota",
+            Notification.kind == kind,
             Notification.at > datetime.now(UTC) - QUOTA_AGAIN,
         )
     )
-    if recent:
+    return bool(recent)
+
+
+async def disk(
+    session: AsyncSession, user_id: uuid.UUID, node: str, used: int, total: int, full: int
+) -> None:
+    """Voor een beheerder: de datadisk is meer dan full % vol, en vandaag nog geen melding."""
+    if total <= 0 or used * 100 <= total * full or await _today(session, user_id, "disk"):
         return
-    used = max(0.0, min(1.0, 1 - left / quota_bytes))
-    await add(session, [user_id], "quota", {"percent": round(used * 100)}, "/")
+    params = {"node": node, "percent": round(used * 100 / total)}
+    await add(session, [user_id], "disk", params, "/beheer/opslag")
 
 
 async def task(

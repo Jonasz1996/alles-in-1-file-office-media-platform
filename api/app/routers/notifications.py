@@ -5,20 +5,26 @@ POST   /api/v1/notifications/read         → 204; {"ids": [...]} of {"all": tru
 DELETE /api/v1/notifications/{id}         → 204
 
 GET kijkt ook of je opslag bijna vol is (notify.quota): zo komt die melding zonder dat een
-upload hoeft te wachten.
+upload hoeft te wachten. Voor een beheerder kijkt GET ook naar de datadisk van deze node
+(notify.disk, BACKLOG punt 16): meer dan cluster.DISK_FULL % vol geeft één melding per dag.
 """
 
 from __future__ import annotations
 
+import asyncio
+import shutil
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from pathlib import Path
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 
 from app import notify
+from app.cluster import DISK_FULL
+from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
 from app.models import Notification
@@ -48,13 +54,30 @@ class ReadIn(BaseModel):
     all: bool = False
 
 
+def disk_usage(path: Path) -> tuple[int, int]:
+    """(gebruikt, totaal) van de schijf onder path; los, zodat tests hem kunnen vervangen."""
+    found = shutil.disk_usage(path)
+    return found.used, found.total
+
+
 @router.get("", response_model=NotificationsOut)
-async def notifications(user: CurrentUser, session: Session) -> NotificationsOut:
-    user_id, quota = user.id, user.quota_bytes
+async def notifications(
+    user: CurrentUser, session: Session, settings: Annotated[Settings, Depends(get_settings)]
+) -> NotificationsOut:
+    user_id, quota, admin = user.id, user.quota_bytes, user.role == "admin"
     if quota:
         left = quota - await used_bytes(session, user_id)
         await session.commit()  # geen open leestransactie terwijl notify.add schrijft
         await notify.quota(session, user_id, quota, left)
+    if admin:
+        try:
+            found = await asyncio.to_thread(disk_usage, settings.data_dir)
+        except OSError:
+            found = None
+        if found is not None:
+            await session.commit()
+            used, total = found
+            await notify.disk(session, user_id, settings.node_name, used, total, DISK_FULL)
     rows = await session.scalars(
         select(Notification)
         .where(Notification.user_id == user_id)

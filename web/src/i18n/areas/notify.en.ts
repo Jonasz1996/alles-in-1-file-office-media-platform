@@ -15,6 +15,7 @@ const en: Translation<typeof nl> = {
     declined: "Your request “{title}” was declined",
     available: "“{title}” is ready to watch",
   },
+  disk: "The data disk of {node} is {percent}% full",
   task: {
     whisper: "Subtitles",
     upscale: "Upscaling",
