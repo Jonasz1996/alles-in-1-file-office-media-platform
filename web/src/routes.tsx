@@ -128,6 +128,8 @@ export const routes: readonly RouteDef[] = [
   // Tools (IT-Tools-achtig, en snelkoppelingen): één chunk voor het overzicht, elke groep tools
   // laadt apart (tools/registry.ts). Ook voor een gast (de tools draaien in de browser)
   route("/tools/:tool?", () => import("./tools/ToolsPage"), ["tools"], "tools.title", "tools"),
+  // Studio: alle editors (plugins met download) op één plek, installeren voor de beheerder
+  route("/studio/:tool?", () => import("./crafts/CraftsPage"), ["tools"], "tools.crafts.title", "studio", own),
   // Deze pagina zit in de schil zelf (App gebruikt NoAccess uit hetzelfde bestand): geen chunk
   route("*", () => Promise.resolve({ default: NotFound }), [], "shell.notFound.title", null),
 ];

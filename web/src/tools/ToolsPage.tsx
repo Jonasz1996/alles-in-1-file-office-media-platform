@@ -154,10 +154,20 @@ function Overview(): JSX.Element {
   );
 }
 
-function OneTool({ d }: { d: ToolDef }): JSX.Element {
+/** Een editor (plugin) op volledig scherm: het iframe in de tool. */
+function fullscreen(box: HTMLElement | null): void {
+  const frame = box?.querySelector("iframe");
+  frame?.requestFullscreen?.().catch(() => {});
+}
+
+/** Eén tool, met een link terug (ook gebruikt door /studio: crafts/CraftsPage.tsx). Een editor
+ * (een tool van een plugin) krijgt de hele breedte en een knop Volledig scherm. */
+export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: string; backLabel?: string }): JSX.Element {
   const [Comp, setComp] = useState<ComponentType | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { favorites } = useToolPrefs();
+  const box = useRef<HTMLDivElement>(null);
+  const editor = !!d.plugin;
   useEffect(() => {
     pushRecent(d.id);
     let live = true;
@@ -170,14 +180,25 @@ function OneTool({ d }: { d: ToolDef }): JSX.Element {
     };
   }, [d]);
   return (
-    <main className="wide tools-page">
-      <Link to="/tools" className="tools-back">
+    <main className={editor ? "tools-page tools-editor-page" : "wide tools-page"}>
+      <Link to={back} className="tools-back">
         <Icon name="chevron-left" size={16} />
-        {t("tools.back")}
+        {backLabel ?? t("tools.back")}
       </Link>
-      <PageTitle actions={<Star d={d} on={favorites.includes(d.id)} />}>{name(d)}</PageTitle>
-      <p className="tools-intro muted">{desc(d)}</p>
-      <div className="tools-tool">{error ? <p role="alert">{error}</p> : Comp ? <Comp /> : <Spinner />}</div>
+      <PageTitle
+        actions={
+          <>
+            {editor && Comp && (
+              <IconButton icon="fullscreen" label={t("tools.fullscreen")} onClick={() => fullscreen(box.current)} />
+            )}
+            <Star d={d} on={favorites.includes(d.id)} />
+          </>
+        }
+      >
+        {name(d)}
+      </PageTitle>
+      {!editor && <p className="tools-intro muted">{desc(d)}</p>}
+      <div className="tools-tool" ref={box}>{error ? <p role="alert">{error}</p> : Comp ? <Comp /> : <Spinner />}</div>
     </main>
   );
 }
