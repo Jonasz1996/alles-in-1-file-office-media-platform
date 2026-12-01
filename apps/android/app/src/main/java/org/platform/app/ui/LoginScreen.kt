@@ -72,6 +72,16 @@ fun ServerScreen(app: PlatformApp, onDone: () -> Unit) {
     }
 }
 
+/** Een leesbare melding bij de foutcode die het platform na SSO teruggeeft (null: onbekend). */
+fun ssoReason(code: String?): Int? = when (code) {
+    "sso_not_linked" -> R.string.login_sso_not_linked
+    "sso_unknown" -> R.string.login_sso_unknown
+    "sso_disabled" -> R.string.login_sso_disabled
+    "sso_group" -> R.string.login_sso_group
+    "sso_expired", "sso_app" -> R.string.login_sso_expired
+    else -> null
+}
+
 /** Inloggen met e-mail, wachtwoord en (als 2FA aan staat) de code. */
 @Composable
 fun LoginScreen(app: PlatformApp, onOtherServer: () -> Unit, onDone: () -> Unit) {
@@ -95,7 +105,8 @@ fun LoginScreen(app: PlatformApp, onOtherServer: () -> Unit, onDone: () -> Unit)
         val verifier = Sso.take(context, uri.getQueryParameter("state"))
         val code = uri.getQueryParameter("code")
         if (verifier == null || code == null) {
-            error = ssoFailed + (uri.getQueryParameter("error")?.let { " ($it)" } ?: "")
+            val why = uri.getQueryParameter("error")
+            error = ssoReason(why)?.let { context.getString(it) } ?: (ssoFailed + (why?.let { " ($it)" } ?: ""))
             return@LaunchedEffect
         }
         busy = true

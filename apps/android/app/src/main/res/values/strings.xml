@@ -112,6 +112,11 @@
     <string name="login_go">Inloggen</string>
     <string name="login_sso">Inloggen met %1$s</string>
     <string name="login_sso_failed">Inloggen via de browser lukte niet</string>
+    <string name="login_sso_not_linked">Er is al een account met dit e-mailadres. Log in met je wachtwoord en koppel Authentik onder Account.</string>
+    <string name="login_sso_unknown">Er is geen account bij dit e-mailadres. Vraag de beheerder om er een te maken.</string>
+    <string name="login_sso_disabled">Dit account is geblokkeerd.</string>
+    <string name="login_sso_group">Dit account mag niet inloggen via SSO.</string>
+    <string name="login_sso_expired">Het inloggen duurde te lang. Probeer het opnieuw.</string>
     <string name="login_other_server">Ander platform</string>
     <string name="media">Media</string>
     <string name="media_search">Zoeken in deze bibliotheek</string>

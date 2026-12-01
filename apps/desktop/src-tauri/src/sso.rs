@@ -44,6 +44,23 @@ fn random_token(bytes: usize) -> Result<String> {
     Ok(b64url(&buf))
 }
 
+/// Een leesbare melding bij de foutcode die het platform na SSO teruggeeft.
+pub(crate) fn reason(code: &str) -> String {
+    match code {
+        "sso_not_linked" => "Er is al een account met dit e-mailadres. Log in met je wachtwoord \
+            en koppel Authentik onder Account op het platform."
+            .to_owned(),
+        "sso_unknown" => {
+            "Er is geen account bij dit e-mailadres. Vraag de beheerder om er een te maken."
+                .to_owned()
+        }
+        "sso_disabled" => "Dit account is geblokkeerd.".to_owned(),
+        "sso_group" => "Dit account mag niet inloggen via SSO.".to_owned(),
+        "sso_expired" | "sso_app" => "Het inloggen duurde te lang. Probeer het opnieuw.".to_owned(),
+        other => format!("inloggen via de browser lukte niet ({other})"),
+    }
+}
+
 /// De parameters `code`, `state` en `error` uit de eerste regel van een HTTP-verzoek
 /// (`GET /auth?code=…&state=… HTTP/1.1`), of None als het niet /auth is.
 pub fn parse_return(request_line: &str) -> Option<Vec<(String, String)>> {
@@ -137,7 +154,7 @@ pub async fn browser_login(server: &str) -> Result<(String, String)> {
                 bail!("het antwoord van de browser hoort niet bij deze poging");
             }
             if let Some(e) = get("error") {
-                bail!("inloggen via de browser lukte niet ({e})");
+                bail!("{}", reason(&e));
             }
             return match get("code") {
                 Some(code) => Ok(code),
@@ -176,5 +193,14 @@ mod tests {
         assert!(parse_return("GET /favicon.ico HTTP/1.1").is_none());
         let e = parse_return("GET /auth?error=sso_email&state=s HTTP/1.1").unwrap();
         assert_eq!(e[0].1, "sso_email");
+    }
+
+    #[test]
+    fn meldingen_bij_foutcodes() {
+        assert!(reason("sso_not_linked").contains("koppel Authentik"));
+        assert_eq!(
+            reason("sso_raar"),
+            "inloggen via de browser lukte niet (sso_raar)"
+        );
     }
 }

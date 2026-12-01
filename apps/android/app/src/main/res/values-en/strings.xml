@@ -111,6 +111,11 @@
     <string name="login_go">Sign in</string>
     <string name="login_sso">Sign in with %1$s</string>
     <string name="login_sso_failed">Signing in via the browser failed</string>
+    <string name="login_sso_not_linked">An account with this email address already exists. Sign in with your password and link Authentik under Account.</string>
+    <string name="login_sso_unknown">There is no account for this email address. Ask the administrator to create one.</string>
+    <string name="login_sso_disabled">This account is blocked.</string>
+    <string name="login_sso_group">This account may not sign in via SSO.</string>
+    <string name="login_sso_expired">Signing in took too long. Please try again.</string>
     <string name="login_other_server">Other platform</string>
     <string name="media">Media</string>
     <string name="media_search">Search this library</string>

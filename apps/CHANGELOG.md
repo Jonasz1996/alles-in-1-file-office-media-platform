@@ -5,6 +5,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.2.59** — Inloggen met Authentik: een duidelijke melding als het mislukt, bv. "koppel Authentik
+  onder Account" als er al een account met dat e-mailadres is (lokale login blijft altijd werken).
 - **0.2.58** — Bestanden: voor een Word-, Excel- of PowerPoint-bestand *Bewerken in de browser*
   (de editor van het platform), als office aanstaat.
 - **0.2.57** — Bestanden: lang drukken → *Versies*: eerdere inhoud van een bestand, met wanneer en door
@@ -123,6 +125,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.2.15** — Inloggen met Authentik: een duidelijke melding als het mislukt (bv. "koppel Authentik
+  onder Account").
 - **0.2.14** — Een melding als synchroniseren mislukt, alleen de eerste keer na een goede ronde.
 - **0.2.13** — Voortgang per bestand in het venster: "Bezig: video.mp4 (45% van 1.2 GB)".
 - **0.2.12** — Logboek: een bestand per dag (de laatste 7) met de start, rondes waarin iets
