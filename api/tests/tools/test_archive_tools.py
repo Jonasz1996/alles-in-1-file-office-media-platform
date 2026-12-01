@@ -126,3 +126,20 @@ async def test_routes(client, admin):
     )
     assert r.status_code == 201, r.text
     assert r.json()["name"] == "alles.tar.gz"
+
+
+async def test_volle_schijf(client, admin, monkeypatch):
+    """Is de schijf van de server bijna vol, dan stopt uitpakken en inpakken netjes (413)."""
+    from tests.test_files import put, root
+
+    jonas, _ = admin
+    home = (await root(client, jonas))["folder"]["id"]
+    node = (await put(client, jonas, home, "groot.zip", a_zip({"a.bin": b"x" * 5000}))).json()
+    monkeypatch.setattr(archive_tools, "free_space", lambda _path: 2000)
+    r = await client.post("/api/v1/tools/archive/extract", json={"id": node["id"]}, headers=jonas)
+    assert r.status_code == 413 and r.json()["detail"]["code"] == "archive_too_big"
+    monkeypatch.setattr(archive_tools, "free_space", lambda _path: 20)  # minder dan de zip
+    r = await client.post("/api/v1/tools/archive/pack", json={"ids": [node["id"]]}, headers=jonas)
+    assert r.status_code == 413 and r.json()["detail"]["code"] == "archive_too_big"
+    kids = await client.get(f"/api/v1/files/{home}/children", headers=jonas)
+    assert [i["name"] for i in kids.json()["children"]] == ["groot.zip"]  # geen halve map
