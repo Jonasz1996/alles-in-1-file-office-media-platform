@@ -467,3 +467,24 @@ a.media-card:hover .media-card-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* De kop van een rij met pijltjes (rows/RowHead.tsx, UX 1-12); de schuifbalk zelf weg */
+.media-row-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.media-row-arrows {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.media-row {
+  scrollbar-width: none;
+}
+
+.media-row::-webkit-scrollbar {
+  display: none;
+}

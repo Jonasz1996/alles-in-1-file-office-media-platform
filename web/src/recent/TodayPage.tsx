@@ -13,11 +13,11 @@ import { usePlugins } from "../plugins";
 import type { RouteProps } from "../router";
 import { parentHref } from "../search/hits";
 import { Thumb } from "../Thumb";
+import { Icon, type IconName } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import { recent, type RecentPage } from "./api";
-import { setStartPage, startPage } from "./start";
 import "./recent.css";
 
 type Loaded<T> = { data: T } | { error: string } | null;
@@ -124,6 +124,23 @@ function TodayTasks({ list }: { list: readonly Task[] }): JSX.Element {
   );
 }
 
+/** Een lege lijst: een icoon, een zin en eventueel een knop om iets te doen (UX 1-12). */
+function Empty({ icon, text, to, action }: { icon: IconName; text: string; to?: string; action?: string }): JSX.Element {
+  return (
+    <div className="today-empty">
+      <span className="today-empty-icon" aria-hidden="true">
+        <Icon name={icon} size={24} />
+      </span>
+      <p>{text}</p>
+      {to && action && (
+        <Link to={to} className="btn">
+          {action}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export default function TodayPage(_: RouteProps): JSX.Element {
   const events = useLoad(() => {
     const { start, end } = todayRange();
@@ -134,7 +151,6 @@ export default function TodayPage(_: RouteProps): JSX.Element {
   const todo = useLoad(() => tasks().then((list) => todaysTasks(list)));
   const files = useLoad<RecentPage>(() => recent(8));
   const comments = useLoad(() => notices().then((n) => newComments(n.items)));
-  const [first, setFirst] = useState(() => startPage() === "/vandaag");
   // Afspraken en taken alleen als de plugin "agenda" aan staat (nog onbekend telt als aan)
   const plugins = usePlugins();
   const agendaOn = plugins === null || plugins.has("agenda");
@@ -149,7 +165,7 @@ export default function TodayPage(_: RouteProps): JSX.Element {
             <Block id="today-events" title={t("recent.start.events")} state={events} more={{ to: "/agenda", label: t("recent.start.toAgenda") }}>
               {(list) =>
                 list.length === 0 ? (
-                  <p className="muted">{t("recent.start.noEvents")}</p>
+                  <Empty icon="history" text={t("recent.start.noEvents")} to="/agenda" action={t("recent.start.addEvent")} />
                 ) : (
                   <ul>
                     {list.map((e) => (
@@ -169,7 +185,7 @@ export default function TodayPage(_: RouteProps): JSX.Element {
             <Block id="today-tasks" title={t("recent.start.tasks")} state={todo} more={{ to: "/agenda", label: t("recent.start.toTasks") }}>
               {(list) =>
                 list.length === 0 ? (
-                  <p className="muted">{t("recent.start.noTasks")}</p>
+                  <Empty icon="check" text={t("recent.start.noTasks")} to="/agenda" action={t("recent.start.addTask")} />
                 ) : (
                   <TodayTasks list={list} />
                 )
@@ -180,7 +196,7 @@ export default function TodayPage(_: RouteProps): JSX.Element {
         <Block id="today-files" title={t("recent.start.files")} state={files} more={{ to: "/recent", label: t("recent.start.toRecent") }}>
           {(page) =>
             page.results.length === 0 ? (
-              <p className="muted">{t("recent.empty")}</p>
+              <Empty icon="folder" text={t("recent.empty")} to="/" action={t("recent.start.toFiles")} />
             ) : (
               <ul>
                 {page.results.map((hit) => (
@@ -199,7 +215,7 @@ export default function TodayPage(_: RouteProps): JSX.Element {
         <Block id="today-comments" title={t("recent.start.comments")} state={comments} more={{ to: "/activiteit", label: t("recent.start.toActivity") }}>
           {(list) =>
             list.length === 0 ? (
-              <p className="muted">{t("recent.start.noComments")}</p>
+              <Empty icon="comment" text={t("recent.start.noComments")} />
             ) : (
               <ul>
                 {list.map((n) => (
@@ -210,17 +226,10 @@ export default function TodayPage(_: RouteProps): JSX.Element {
           }
         </Block>
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={first}
-          onChange={(e) => {
-            setFirst(e.target.checked);
-            setStartPage(e.target.checked ? "/vandaag" : null);
-          }}
-        />
-        {t("recent.start.first")}
-      </label>
+      {/* De instelling "Vandaag als eerste pagina" staat sinds 1-12 bij Account → Taal en weergave */}
+      <p className="muted small">
+        <Link to="/account#account-look">{t("recent.start.firstWhere")}</Link>
+      </p>
     </main>
   );
 }

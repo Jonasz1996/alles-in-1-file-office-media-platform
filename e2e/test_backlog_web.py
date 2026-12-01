@@ -445,6 +445,9 @@ def test_vandaag(browsers, server: Server, user_factory) -> None:
     bestanden = page.get_by_role("region", name="Laatste bestanden", exact=True)
     expect(bestanden.get_by_role("link", name="agenda-notities.txt")).to_be_visible()
     expect(page.get_by_text("Geen afspraken vandaag.")).to_be_visible()
+    # Lege lijst met een knop (UX 1-12); het vinkje staat sinds 1-12 bij Account
+    expect(page.get_by_role("link", name="Afspraak toevoegen", exact=True)).to_be_visible()
+    page.get_by_role("link", name=re.compile("Account → Taal en weergave")).click()
     vinkje = page.get_by_label("Open Vandaag als eerste pagina na het inloggen (in deze browser)")
     vinkje.check()
     expect(vinkje).to_be_checked()

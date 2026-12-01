@@ -60,6 +60,7 @@ export const ICON_NAMES = [
   "bell",
   "star",
   "comment",
+  "menu",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -68,6 +69,7 @@ export type IconName = (typeof ICON_NAMES)[number];
  * staan er meteen. De rest staat in iconPaths.ts, een eigen chunk. */
 export const SHELL_PATHS: Partial<Record<IconName, readonly string[]>> = {
   close: ["M6 6l12 12", "M18 6L6 18"],
+  menu: ["M4 6h16", "M4 12h16", "M4 18h16"],
   check: ["M5 12.5l4.5 4.5L19 7"],
   "chevron-right": ["M9 6l6 6-6 6"],
   user: ["M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4z", "M4 21a8 8 0 0 1 16 0"],
