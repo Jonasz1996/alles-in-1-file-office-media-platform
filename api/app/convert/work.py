@@ -195,9 +195,11 @@ def _adjust(img, opts: dict):
     # zo gaan een flets contrast en een kleurzweem samen weg (backlog-tools punt 116)
     if opts.get("auto"):
         img = _keep_alpha(img, lambda rgb: ImageOps.autocontrast(rgb, cutoff=AUTO_CUTOFF))
+    if opts.get("denoise"):
+        img = _keep_alpha(img, lambda rgb: _denoise(rgb, opts["denoise"]))
     if opts.get("warmth"):
         img = _keep_alpha(img, lambda rgb: _warmth(rgb, opts["warmth"]))
-    for key in ("brightness", "contrast", "sharpness"):
+    for key in ("brightness", "contrast", "sharpness", "saturation"):
         if key not in opts or opts[key] in (None, ""):
             continue
         level = int(opts[key])
@@ -211,6 +213,7 @@ def _adjust(img, opts: dict):
             "brightness": ImageEnhance.Brightness,
             "contrast": ImageEnhance.Contrast,
             "sharpness": ImageEnhance.Sharpness,
+            "saturation": ImageEnhance.Color,
         }[key]
         if img.mode in ("RGBA", "LA"):  # de doorzichtigheid blijft zoals ze was
             alpha = img.getchannel("A")
@@ -218,6 +221,8 @@ def _adjust(img, opts: dict):
             img.putalpha(alpha)
         else:
             img = enhancer(img).enhance(level / 100)
+    if opts.get("vignette"):
+        img = _keep_alpha(img, lambda rgb: _vignette(rgb, opts["vignette"]))
     if opts.get("gray"):
         if "A" in img.getbands() or img.mode == "P":
             rgba = img.convert("RGBA")
@@ -232,6 +237,38 @@ def _adjust(img, opts: dict):
     if opts.get("invert"):
         img = _keep_alpha(img, ImageOps.invert)
     return _blur(img, opts)
+
+
+def _denoise(rgb, level):
+    """Ruis verminderen (`denoise`, 1 tot 3): een mediaanfilter van 3, 5 of 7 pixels. Haalt
+    korrel en losse puntjes weg en houdt randen scherper dan vervagen (backlog-tools punt 146)."""
+    from PIL import ImageFilter
+
+    level = int(level)
+    if not 0 <= level <= 3:
+        raise ValueError("denoise")
+    return rgb.filter(ImageFilter.MedianFilter(1 + 2 * level)) if level else rgb
+
+
+VIGNETTE_MAX = 0.85
+
+
+def _vignette(rgb, strength):
+    """Vignet (`vignette`, 0 tot 100): de hoeken donkerder, het midden blijft zoals het was. Bij
+    100 worden de uiterste hoeken VIGNETTE_MAX donkerder (backlog-tools punt 144)."""
+    from PIL import Image
+
+    value = float(strength)
+    if not 0 <= value <= 100:
+        raise ValueError("vignette")
+    if not value:
+        return rgb
+    # radial_gradient: 0 in het midden, 255 vanaf de rand van de ingeschreven cirkel (en hoeken);
+    # alleen de buitenste helft telt, zodat het midden onaangeroerd blijft
+    grad = Image.radial_gradient("L").resize(rgb.size, Image.Resampling.BILINEAR)
+    k = value / 100 * VIGNETTE_MAX
+    mask = grad.point(lambda v: round(255 * k * min(1.0, max(0.0, (v - 128) / 127)) ** 2))
+    return Image.composite(Image.new(rgb.mode, rgb.size, 0), rgb, mask)
 
 
 def _blur(img, opts: dict):
@@ -727,6 +764,25 @@ def _bits(mode: str) -> int:
     return 8
 
 
+def _icc_name(raw) -> str | None:
+    """De naam van het kleurprofiel (sRGB, Display P3, Adobe RGB ...), hooguit 100 tekens, zonder
+    stuurtekens (backlog-tools punt 149). Een kapot profiel: None."""
+    if not raw or not isinstance(raw, bytes) or len(raw) > ICC_MAX_BYTES:
+        return None
+    try:
+        import io
+
+        from PIL import ImageCms
+
+        name = ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(raw)))
+    except Exception:  # noqa: BLE001 - een kapot of vreemd profiel: geen naam
+        return None
+    return clean_text(name)[:100] or None
+
+
+ICC_MAX_BYTES = 4_000_000
+
+
 def info(source: Path, max_pixels: int = 100_000_000) -> dict:
     """Wat er in een afbeelding staat, zonder de pixels te decoderen: formaat, maat en de EXIF
     (ook de Exif- en GPS-IFD), met de plek als graden."""
@@ -769,6 +825,7 @@ def info(source: Path, max_pixels: int = 100_000_000) -> dict:
         "mode": img.mode,
         "frames": int(getattr(img, "n_frames", 1) or 1),
         "icc": bool(img.info.get("icc_profile")),
+        "icc_name": _icc_name(img.info.get("icc_profile")),
         # Kleurdiepte per kanaal en doorzichtigheid (punt 120), zonder de pixels te lezen
         "bits": _bits(img.mode),
         "alpha": "A" in img.getbands() or "transparency" in img.info,
@@ -930,6 +987,7 @@ def _caption(sheet, text: str, box: tuple[int, int, int, int], background) -> No
 ANIMATE_MAX_IMAGES = 100
 # Alle beelden samen (breedte x hoogte x aantal): zo blijft de werker ruim onder zijn 2 GB
 ANIMATE_MAX_PIXELS = 40_000_000
+ANIMATE_MAX_FADE = 5
 
 
 def animate(
@@ -958,6 +1016,9 @@ def animate(
     colors = int(opts.get("colors") or 256)
     if not 2 <= colors <= 256:
         raise ValueError("colors")
+    fade = int(opts.get("fade") or 0)
+    if not 0 <= fade <= ANIMATE_MAX_FADE:
+        raise ValueError("fade")
 
     frames: list = []
     for source in sources:
@@ -987,8 +1048,27 @@ def animate(
         sheets.reverse()
     elif direction == "bounce":
         sheets += sheets[-2:0:-1]
+    # Overvloeien (punt 150): `fade` tussenbeelden tussen elk paar, ook terug naar het eerste
+    # als de animatie herhaalt; de tussenbeelden duren samen even lang als één beeld
+    durations: int | list[int] = delay
+    if fade:
+        if width * height * len(sheets) * (fade + 1) > ANIMATE_MAX_PIXELS:
+            raise Fail("convert_too_big")
+        step = max(20, delay // (fade + 1))
+        pairs = list(zip(sheets, sheets[1:] + (sheets[:1] if loop else []), strict=False))
+        mixed, durations = [], []
+        for a, b in pairs:
+            mixed.append(a)
+            durations.append(delay)
+            for n in range(1, fade + 1):
+                mixed.append(Image.blend(a, b, n / (fade + 1)))
+                durations.append(step)
+        if not loop:
+            mixed.append(sheets[-1])
+            durations.append(delay)
+        sheets = mixed
     path = out / f"animatie.{fmt}"
-    params: dict = {"save_all": True, "append_images": sheets[1:], "duration": delay}
+    params: dict = {"save_all": True, "append_images": sheets[1:], "duration": durations}
     if loop:
         params["loop"] = 0
     if fmt == "gif":
