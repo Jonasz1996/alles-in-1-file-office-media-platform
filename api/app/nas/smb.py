@@ -116,6 +116,7 @@ WRITE_DATA, APPEND_DATA, DELETE = 0x2, 0x4, 0x10000
 GENERIC_ALL, GENERIC_WRITE = 0x10000000, 0x40000000
 _WRITES = WRITE_DATA | APPEND_DATA | DELETE | GENERIC_ALL | GENERIC_WRITE
 FULL_ACCESS, READ_ACCESS = 0x001F01FF, 0x001200A9
+MAXIMUM_ALLOWED = 0x02000000
 
 # CREATE
 SUPERSEDE, OPEN, CREATE_NEW, OPEN_IF, OVERWRITE, OVERWRITE_IF = range(6)
@@ -690,7 +691,8 @@ class Connection:
             raise SmbError(ACCESS_DENIED)
         fid = self.next_id()
         h = Handle(fid, sess.id, m.tree_id, target, parent.id if parts else None,
-                   writable=wants_write, delete_on_close=bool(options & DELETE_ON_CLOSE),
+                   writable=wants_write or bool(desired & MAXIMUM_ALLOWED and vfs.writable),
+                   delete_on_close=bool(options & DELETE_ON_CLOSE),
                    )  # fmt: skip
         self.handles[fid] = h
         if action in (0, 3):
