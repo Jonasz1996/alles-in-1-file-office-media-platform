@@ -1,6 +1,6 @@
 // /beheer/plugins (docs/plugins.md): installeren, aan- en uitzetten en verwijderen. De API staat
 // in api/app/routers/plugins.py. Een eigen chunk; de teksten staan in het gebied admin.
-import { type ChangeEvent, type JSX, useRef, useState } from "react";
+import { type ChangeEvent, type JSX, lazy, Suspense, useRef, useState } from "react";
 import { api } from "../api";
 import { errorText, fmt, locale, t } from "../i18n";
 import type { MessageKey } from "../i18n";
@@ -62,6 +62,11 @@ export function changedOptions(options: readonly PluginOption[], values: OptionV
   }
   return out;
 }
+
+/** Een eigen beheerblok in de kaart van een plugin (lazy: laadt pas bij openklappen). */
+const PANELS: Record<string, ReturnType<typeof lazy>> = {
+  nas: lazy(() => import("./NasAccess")),
+};
 
 const CATEGORIES: readonly PluginCategory[] = ["editor", "integratie", "functie"];
 
@@ -254,6 +259,7 @@ function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, on
         </p>
       )}
       {p.installed && p.options.length > 0 && <PluginOptions p={p} busy={busy} onSave={onOptions} />}
+      {p.active && PANELS[p.id] && <PluginPanel id={p.id} />}
       <p className="plugin-actions">
         {!p.installed && (
           <Button variant="primary" busy={busy || installing} onClick={onInstall}>
@@ -349,6 +355,21 @@ function PluginOptions({ p, busy, onSave }: { p: AdminPlugin; busy: boolean; onS
           {t("admin.plugins.saveOptions")}
         </Button>
       </form>
+    </details>
+  );
+}
+
+function PluginPanel({ id }: { id: string }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const Panel = PANELS[id];
+  return (
+    <details className="plugin-options" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>{t(`admin.plugins.panel.${id}` as MessageKey)}</summary>
+      {open && Panel && (
+        <Suspense fallback={<p>{t("common.loading")}</p>}>
+          <Panel />
+        </Suspense>
+      )}
     </details>
   );
 }

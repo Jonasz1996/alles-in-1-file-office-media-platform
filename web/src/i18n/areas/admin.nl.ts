@@ -1414,6 +1414,7 @@ export default {
     install: "Installeren",
     upload: "Installeren uit bestand",
     options: "Instellingen",
+    panel: { nas: "Gebruikers en rechten" },
     saveOptions: "Instellingen bewaren",
     secretFilled: "Ingevuld (leeg laten houdt de oude waarde)",
     uploadHint: "Heeft de server geen internet? Download het zip-bestand zelf en kies het hier.",
@@ -1434,5 +1435,16 @@ export default {
       removed: "{name} is verwijderd",
       saved: "De instellingen van {name} zijn bewaard",
     },
+  },
+  nasAccess: {
+    intro:
+      "Wie via SFTP, FTP, NFS of SMB bij zijn eigen bestanden mag. Inloggen gaat met het e-mailadres en een app-wachtwoord (Account → App-wachtwoorden). Verwijderen gaat naar de prullenbak, overschrijven bewaart de oude inhoud als versie.",
+    on: "aan",
+    off: "uit (zet de plugin aan)",
+    fingerprint: "vingerafdruk",
+    user: "Gebruiker",
+    levelFor: "Toegang van {user} via {protocol}",
+    level: { off: "Geen toegang", read: "Lezen", write: "Lezen en schrijven" },
+    saved: "Toegang bewaard",
   },
 } as const;

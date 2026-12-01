@@ -91,6 +91,8 @@ class Plugin:
     hooks: tuple[tuple[HookPoint, str], ...] = field(default_factory=tuple)
     # Instellingen die /beheer toont
     options: tuple[Option, ...] = field(default_factory=tuple)
+    # Ingebouwd maar standaard uit (bv. iets dat een poort opent): eerst bewust aanzetten
+    off_by_default: bool = False
     # Alembic-revisies van deze plugin. Ze staan in de gewone keten (één head): de tabellen
     # blijven er als de plugin uit staat, zodat er nooit data verloren gaat.
     migrations: tuple[str, ...] = field(default_factory=tuple)
@@ -102,8 +104,9 @@ class Plugin:
 
     @property
     def default_on(self) -> bool:
-        """Zonder rij in de stand: ingebouwd = geïnstalleerd en aan, met download = niet."""
-        return self.builtin
+        """Zonder rij in de stand: ingebouwd = geïnstalleerd en aan (behalve off_by_default:
+        geïnstalleerd maar uit), met download = niet."""
+        return self.builtin and not self.off_by_default
 
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
@@ -493,6 +496,52 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
         permissions=("netwerk",),
+    ),
+    # Het platform als NAS (docs/nas-protocollen.md): wie mag wat, en Beheer → NAS-toegang.
+    Plugin(
+        id="nas",
+        category="functie",
+        name="NAS-toegang",
+        name_en="NAS access",
+        description=(
+            "Per gebruiker kiezen wie via SFTP, FTP, NFS of SMB bij zijn bestanden mag (lezen, of "
+            "lezen en schrijven). De protocollen zelf zijn aparte plugins."
+        ),
+        description_en=(
+            "Choose per user who may reach their files over SFTP, FTP, NFS or SMB (read, or read "
+            "and write). The protocols themselves are separate plugins."
+        ),
+        routers=("app.routers.nas_access:router",),
+        permissions=("beheer",),
+    ),
+    Plugin(
+        id="nas-sftp",
+        category="functie",
+        name="SFTP",
+        name_en="SFTP",
+        description=(
+            "Je bestanden via SFTP (WinSCP, FileZilla, Cyberduck, sshfs). Inloggen met je "
+            "e-mailadres en een app-wachtwoord; alleen SFTP, geen shell. Opent een poort."
+        ),
+        description_en=(
+            "Your files over SFTP (WinSCP, FileZilla, Cyberduck, sshfs). Log in with your email "
+            "address and an app password; SFTP only, no shell. Opens a port."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.sftp:serve",),
+        options=(
+            Option(
+                key="port",
+                label="Poort",
+                label_en="Port",
+                kind="number",
+                default=2222,
+                help="In de container; publiceer dezelfde poort in compose of ClusterForge",
+                help_en="Inside the container; publish the same port in compose or ClusterForge",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
     ),
 )
 

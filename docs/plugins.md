@@ -41,7 +41,8 @@ Een plugin met download maakt het **image** lichter: Tekenen (±200 MB wasm) en 
 Elke plugin is één `catalog.Plugin` in `api/app/plugins/catalog.py`: `id`, `category` (editor,
 integratie, functie), naam en beschrijving (nl en en), `version`, `asset` (download: adres, sha256,
 grootte), `requires` (andere plugins), `routers` en `tasks` (als `"module:naam"`), `permissions`
-(ter info in /beheer), `migrations`, `hooks` en `options`.
+(ter info in /beheer), `migrations`, `hooks`, `options` en `off_by_default` (ingebouwd, maar
+standaard uit: bv. een plugin die een poort opent).
 
 - `hooks`: (punt, `"module:naam"`) voor een vast haakpunt in de kern. De kern vraagt
   `plugins.hooks(stand, punt)` en krijgt alleen de haken van plugins die aan staan, pas dan
@@ -144,7 +145,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 6. **The Pirate Bay** (`tpb`, ingebouwd, aan): een extra zoekbron bij Torrents via de JSON-API van
    apibay (`app/arr/tpb.py`), met het adres als instelling (een spiegel als het geblokkeerd is).
    Werkt ook zonder Prowlarr; alleen qBittorrent is nodig om te downloaden.
-7. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+7. **Het platform als NAS** (`docs/nas-protocollen.md`): `nas` (NAS-toegang: rechten per gebruiker
+   en protocol, ingebouwd en aan) en per protocol een plugin die standaard **uit** staat
+   (`off_by_default`: hij opent een poort). Eerst `nas-sftp`; daarna FTP, NFS en SMB.
+8. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 
 ## Wat bewust niet

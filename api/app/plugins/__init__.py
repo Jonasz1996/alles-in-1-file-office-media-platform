@@ -44,8 +44,7 @@ _lock = asyncio.Lock()
 
 
 def _default(plugin: catalog.Plugin) -> dict[str, Any]:
-    on = plugin.default_on
-    return {"installed": on, "enabled": on}
+    return {"installed": plugin.builtin, "enabled": plugin.default_on}
 
 
 def effective(raw: dict[str, Any] | None) -> dict[str, dict[str, Any]]:

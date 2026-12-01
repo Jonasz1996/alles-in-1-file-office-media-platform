@@ -53,6 +53,7 @@ export default {
   plugin_off: { en: "This plugin is turned off or not installed" },
   plugin_not_found: { en: "This plugin does not exist" },
   plugin_busy: { en: "This plugin is already being installed" },
+  nas_protocol_unknown: { en: "Unknown protocol" },
   plugin_builtin: { en: "This plugin does not need a file" },
   plugin_upload_too_large: { en: "This file is larger than expected" },
   plugin_not_installed: { en: "Install this plugin first" },

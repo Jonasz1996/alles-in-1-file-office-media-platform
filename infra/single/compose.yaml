@@ -18,6 +18,8 @@ services:
     ports:
       - "${PORT:-80}:8080"
       - "${HTTPS_PORT:-443}:8443"
+      # SFTP (plugin nas-sftp, docs/nas-protocollen.md): luistert pas als de plugin aan staat
+      - "${SFTP_PORT:-2222}:2222"
     environment:
       PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
