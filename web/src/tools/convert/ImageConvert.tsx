@@ -25,6 +25,8 @@ interface Opts {
   quality: number;
   max_side: number;
   rotate: 0 | 90 | 180 | 270;
+  /** Scheefstand rechtzetten in graden (-45 tot 45) */
+  straighten: number;
   flip: "" | "h" | "v";
   strip: Strip;
   aspect: Aspect;
@@ -66,7 +68,7 @@ interface Opts {
   logoOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, straighten: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
 
 /** Eigen voorinstellingen: wat afwijkt van START, zonder het bijsnijvak (dat hoort bij één foto). */
 export function presetOpts(o: Opts): Partial<Opts> {
@@ -112,10 +114,25 @@ export function shiftMinutes(o: Pick<Opts, "shiftDays" | "shiftHours" | "shiftMi
 
 const ACCEPT_LOGO = "image/png,image/webp,image/jpeg,.png,.webp,.jpg,.jpeg";
 
+/** Hoogstens zo groot is het voorbeeld (px, langste kant) */
+export const SAMPLE_SIDE = 480;
+
+/** De opts voor een klein voorbeeld (punt 131): dezelfde bewerkingen, maar klein, zonder
+ * doelgrootte en in een formaat dat de browser kan tonen. */
+export function samplePayload(json: string): string {
+  const out = JSON.parse(json) as Record<string, unknown>;
+  const side = typeof out.max_side === "number" && out.max_side > 0 ? out.max_side : SAMPLE_SIDE;
+  out.max_side = Math.min(side, SAMPLE_SIDE);
+  delete out.target_kb;
+  if (["pdf", "ico", "tiff", "bmp", "avif"].includes(String(out.format))) out.format = "png";
+  return JSON.stringify(out);
+}
+
 function payload(o: Opts, logo = false): string {
   const out: Record<string, unknown> = { format: o.format, rotate: o.rotate, flip: o.flip, strip: o.strip };
   if (o.fit) out.size = { w: o.w, h: o.h, fit: o.fit };
   else if (o.max_side > 0) out.max_side = o.max_side;
+  if (o.straighten) out.straighten = o.straighten;
   if (o.auto) out.auto = true;
   if (o.gray) out.gray = true;
   if (o.sepia) out.sepia = true;
@@ -153,6 +170,32 @@ export function ImageConvert(): JSX.Element {
     storePresets(next);
   }
   const [preview, setPreview] = useState<string | null>(null);
+  const [sample, setSample] = useState<string | null>(null);
+  const [sampling, setSampling] = useState(false);
+  const [sampleError, setSampleError] = useState<string | null>(null);
+  useEffect(() => () => void (sample && URL.revokeObjectURL(sample)), [sample]);
+
+  /** Een klein voorbeeld van de eerste afbeelding met de huidige instellingen (punt 131) */
+  async function makeSample(): Promise<void> {
+    const it = items[0];
+    if (!it) return;
+    setSampling(true);
+    setSampleError(null);
+    const form = new FormData();
+    if (it.file) form.append("file", it.file);
+    if (it.id) form.append("id", it.id);
+    form.append("opts", samplePayload(payload(o, !!logo)));
+    if (logo) form.append("logo", logo);
+    form.append("mode", "download");
+    try {
+      const res = await whenFree(() => api.rawRequest("/api/v1/tools/convert/image", { method: "POST", body: form }));
+      setSample(URL.createObjectURL(await res.blob()));
+    } catch (e) {
+      setSampleError(errorText(e));
+    } finally {
+      setSampling(false);
+    }
+  }
   const only = items.length === 1 ? items[0] : null;
 
   useEffect(() => {
@@ -368,6 +411,7 @@ export function ImageConvert(): JSX.Element {
             ]}
             onChange={(v) => set({ flip: v })}
           />
+          <NumberInput label={t("tools.convert.straighten")} value={o.straighten} min={-45} max={45} onChange={(v) => set({ straighten: v })} />
           <Pick
             label={t("tools.convert.meta")}
             value={o.strip}
@@ -492,6 +536,9 @@ export function ImageConvert(): JSX.Element {
         <Button variant="primary" busy={running} disabled={!items.length || running || replaceBlocked || freeBlocked} onClick={() => void runAll()}>
           {t("tools.convert.go")}
         </Button>
+        <Button variant="ghost" busy={sampling} disabled={!items.length || sampling || running} onClick={() => void makeSample()}>
+          {t("tools.convert.sample")}
+        </Button>
         {(running || done + failed > 0) && (
           <span aria-live="polite">
             {t("tools.convert.progress", { done, total: items.length })}
@@ -499,6 +546,13 @@ export function ImageConvert(): JSX.Element {
           </span>
         )}
       </Row>
+      {sampleError && <p role="alert">{sampleError}</p>}
+      {sample && (
+        <figure className="tools-sample">
+          <img src={sample} alt={t("tools.convert.sampleAlt")} />
+          <figcaption className="muted">{t("tools.convert.sampleHint")}</figcaption>
+        </figure>
+      )}
       {running && <progress className="tools-progress" max={items.length} value={done + failed} />}
     </>
   );

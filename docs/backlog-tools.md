@@ -207,3 +207,20 @@ Op branch `-ronde12`, één bundel-PR.
 | 121 | e2e: twee zware tools tegelijk (de tweede wacht en lukt) | tests | #190 | klaar: `test_te_druk_wacht_en_probeert_opnieuw` (de eerste aanvraag krijgt 429 via `page.route`; bij PDF en omzetten komt de download zonder foutmelding) |
 | 122 | e2e: doorzichtige kleur en automatisch verbeteren | tests | #190 | klaar: `test_doorzichtige_kleur_en_automatisch_verbeteren` |
 | 123 | Handleiding bijwerken voor ronde 12 | docs | #190 | klaar: doorzichtige kleur, automatisch verbeteren, PDF in grijstinten, kleurdiepte en minder "Even te druk" in "Handig om te weten" |
+
+### Ronde 13 (1-12 nacht, toen ronde 12 klaar was)
+
+Op branch `-ronde13`, één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 124 | Collage: afgeronde hoeken per foto | feature | #191 | klaar: `radius` (0 tot 50 % van de korte kant, `_rounded`), veld Ronde hoeken; test |
+| 125 | Favicon: ook een maskable icoon (veilige zone) in het manifest | feature | #191 | klaar: `maskable-512x512.png` (logo op 56 % in de veilige zone) met `purpose: maskable` in het manifest; test |
+| 126 | Foto's: een scheve foto rechtzetten (-45 tot 45 graden, zonder lege hoeken) | feature | #191 | klaar: `straighten` (-45 tot 45 graden, `_straighten` snijdt het grootste rechte vak eruit), veld Rechtzetten; test (geen lege hoeken) |
+| 127 | Collage: een onderschrift onderaan | feature | #191 | klaar: `caption` (hooguit 200 tekens, `_caption`: zwart of wit naar de achtergrond, kleiner tot het past), veld Onderschrift; test |
+| 128 | Tests: willekeurige geldige combinaties van omzet-opties geven nooit een crash | tests | #191 | klaar: `tests/tools/test_convert_fuzz.py` (1000 willekeurige geldige combinaties op vier soorten beelden); vond niets |
+| 129 | docs/tools.md: elke tool uit de lijst staat erin, met test | docs | #191 | klaar: sectie Alle tools in docs/tools.md (id, naam, groep) en `src/tools/docs.test.ts` die `TOOLS` volgt |
+| 130 | e2e: collage met hoeken en onderschrift, favicon maskable | tests | #191 | klaar: `test_collage_hoeken_onderschrift_en_maskable` |
+| 131 | Afbeeldingen omzetten: een klein voorbeeld van de instellingen vóór het omzetten | feature | #191 | klaar: knop Voorbeeld (`samplePayload`: hooguit 480 px, zonder doelgrootte, PNG als de browser het formaat niet toont), met test |
+| 132 | e2e: rechtzetten en voorbeeld | tests | #191 | klaar: `test_rechtzetten_en_voorbeeld` |
+| 133 | Handleiding bijwerken voor ronde 13 | docs | #191 | klaar: rechtzetten, voorbeeld, collage met hoeken en onderschrift en maskable favicon in "Handig om te weten" |

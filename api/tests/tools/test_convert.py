@@ -218,6 +218,13 @@ def test_favicon_pakket(tmp_path):
         assert {(16, 16), (32, 32), (48, 48)} <= set(ico.info["sizes"])
         manifest = json.loads(z.read("site.webmanifest"))
         assert manifest["name"] == "Mijn site" and manifest["theme_color"] == "#112233"
+        # Maskable (punt 125): achtergrond tot in de hoeken, het logo klein in het midden
+        mask = Image.open(io.BytesIO(z.read("maskable-512x512.png")))
+        assert mask.mode == "RGB" and mask.getpixel((5, 5)) == (0x11, 0x22, 0x33)
+        assert mask.getpixel((256, 256)) == (0, 128, 255)
+        assert mask.getpixel((256, 100)) == (0x11, 0x22, 0x33)  # buiten de veilige zone
+        purposes = [i.get("purpose") for i in manifest["icons"]]
+        assert purposes.count("maskable") == 1
 
     out2 = tmp_path / "out2"
     out2.mkdir()
@@ -763,3 +770,50 @@ def test_automatisch_verbeteren(tmp_path):
     path, _ = work.convert(src, tmp_path, {"format": "png", "auto": True})
     out = Image.open(path).convert("L")
     assert out.getpixel((10, 5)) < 10 and out.getpixel((90, 5)) > 245
+
+
+def test_rechtzetten(tmp_path):
+    """Rechtzetten draait en snijdt bij: geen lege (zwarte) hoeken, kleiner dan het origineel;
+    buiten -45 tot 45 is ongeldig (punt 126)."""
+    src = tmp_path / "in.png"
+    Image.new("RGB", (300, 200), (250, 250, 250)).save(src)
+    for angle in (10, -30, 45):
+        path, _ = work.convert(src, tmp_path, {"format": "png", "straighten": angle})
+        out = Image.open(path).convert("RGB")
+        assert out.width < 300 and out.height < 200
+        for corner in (
+            (0, 0),
+            (out.width - 1, 0),
+            (0, out.height - 1),
+            (out.width - 1, out.height - 1),
+        ):
+            assert min(out.getpixel(corner)) > 200, (angle, corner)
+    for bad in (46, -90, "nan"):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"format": "png", "straighten": bad})
+
+
+def test_collage_hoeken_en_onderschrift(tmp_path):
+    """Afgeronde hoeken laten de achtergrond zien in de hoek; een onderschrift maakt de collage
+    hoger, met donkere tekst op wit; ongeldige waarden zijn ValueError (punten 124 en 127)."""
+    paths = []
+    for n in range(2):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", (100, 100), (255, 0, 0)).save(p)
+        paths.append(p)
+    opts = {"layout": "row", "size": 100, "gap": 10, "format": "png", "radius": 30}
+    path, _ = work.collage(paths, tmp_path, opts)
+    img = Image.open(path).convert("RGB")
+    assert img.size == (230, 120)
+    assert img.getpixel((11, 11)) == (255, 255, 255)  # de hoek is rond: achtergrond
+    assert img.getpixel((60, 60)) == (255, 0, 0)
+
+    path, _ = work.collage(paths, tmp_path, {**opts, "radius": 0, "caption": "Zomer 2026"})
+    img = Image.open(path).convert("L")
+    assert img.width == 230 and img.height > 120
+    strip = [img.getpixel((x, y)) for x in range(img.width) for y in range(120, img.height)]
+    assert min(strip) < 80  # er staat tekst
+
+    for bad in ({"radius": 51}, {"radius": -1}, {"caption": "x" * 201}):
+        with pytest.raises(ValueError):
+            work.collage(paths, tmp_path, {**opts, **bad})

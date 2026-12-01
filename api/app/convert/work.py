@@ -124,6 +124,41 @@ def _crop_box(size: tuple[int, int], crop, aspect) -> tuple[int, int, int, int] 
     return None
 
 
+MAX_STRAIGHTEN = 45
+
+
+def _inner_box(w: int, h: int, degrees: float) -> tuple[float, float]:
+    """Het grootste rechte vak binnen een beeld van w x h dat over degrees gedraaid is."""
+    a = math.radians(abs(degrees))
+    sin_a, cos_a = abs(math.sin(a)), abs(math.cos(a))
+    long_side, short_side = (w, h) if w >= h else (h, w)
+    if short_side <= 2 * sin_a * cos_a * long_side or abs(sin_a - cos_a) < 1e-10:
+        half = short_side / 2
+        return (half / sin_a, half / cos_a) if w >= h else (half / cos_a, half / sin_a)
+    cos_2a = cos_a * cos_a - sin_a * sin_a
+    return (w * cos_a - h * sin_a) / cos_2a, (h * cos_a - w * sin_a) / cos_2a
+
+
+def _straighten(img, degrees):
+    """Een scheve foto rechtzetten (backlog-tools punt 126): -45 tot 45 graden, positief = met
+    de klok mee; daarna het grootste rechte vak eruit, zodat er geen lege hoeken zijn."""
+    from PIL import Image
+
+    angle = float(degrees)
+    if not -MAX_STRAIGHTEN <= angle <= MAX_STRAIGHTEN or math.isnan(angle):
+        raise ValueError("rechtzetten")
+    if not angle:
+        return img
+    if img.mode not in ("RGB", "RGBA", "L", "LA"):
+        img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
+    w, h = img.size
+    turned = img.rotate(-angle, resample=Image.Resampling.BICUBIC, expand=True)
+    bw, bh = _inner_box(w, h, angle)
+    bw, bh = max(1, int(bw)), max(1, int(bh))
+    left, top = (turned.width - bw) // 2, (turned.height - bh) // 2
+    return turned.crop((left, top, left + bw, top + bh))
+
+
 def _adjust(img, opts: dict):
     from PIL import ImageEnhance, ImageOps
 
@@ -495,6 +530,8 @@ def convert(
         img = ImageOps.mirror(img)
     elif flip == "v":
         img = ImageOps.flip(img)
+    if opts.get("straighten"):
+        img = _straighten(img, opts["straighten"])
 
     # Bewerken: zwart-wit en helderheid, contrast, scherpte in procenten (100 = zoals het is)
     img = _adjust(img, opts)
@@ -725,6 +762,12 @@ def collage(
     if fmt not in ("jpg", "png"):
         raise ValueError("formaat")
     background = _hex_color(opts.get("background"), "#ffffff")
+    radius = float(opts.get("radius") or 0)
+    if not 0 <= radius <= 50:
+        raise ValueError("radius")
+    caption = str(opts.get("caption") or "").strip()
+    if len(caption) > COLLAGE_MAX_CAPTION:
+        raise ValueError("caption")
 
     images = []
     for source in sources:
@@ -779,9 +822,17 @@ def collage(
         width = cols * size + gap * (cols + 1)
         height = rows * size + gap * (rows + 1)
 
-    sheet = Image.new("RGBA", (width, height), (*background, 255))
+    if radius:
+        parts = [_rounded(p, radius) for p in parts]
+    strip = 0
+    if caption:
+        strip = max(24, round(min(size, 1000) * 0.1)) + gap
+    sheet = Image.new("RGBA", (width, height + strip), (*background, 255))
     for p, spot in zip(parts, spots, strict=True):
         sheet.alpha_composite(p, spot)
+    if caption:
+        _caption(sheet, caption, (0, height, width, height + strip - gap), background)
+    height += strip
     if width * height > COLLAGE_MAX_PIXELS:
         k = math.sqrt(COLLAGE_MAX_PIXELS / (width * height))
         sheet = scaled(sheet, int(width * k), int(height * k))
@@ -791,6 +842,46 @@ def collage(
     else:
         sheet.save(path, "PNG", optimize=True)
     return path, fmt
+
+
+COLLAGE_MAX_CAPTION = 200
+
+
+def _rounded(img, radius: float):
+    """Afgeronde hoeken (backlog-tools punt 124): radius in % van de korte kant (50 = een
+    cirkel of pil), 4x groter getekend en verkleind voor een zachte rand."""
+    from PIL import Image, ImageChops, ImageDraw
+
+    r = min(img.size) * radius / 100
+    big = Image.new("L", (img.width * 4, img.height * 4), 0)
+    ImageDraw.Draw(big).rounded_rectangle(
+        (0, 0, big.width - 1, big.height - 1), radius=round(r * 4), fill=255
+    )
+    mask = big.resize(img.size, Image.Resampling.LANCZOS)
+    img = img.convert("RGBA")
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    return img
+
+
+def _caption(sheet, text: str, box: tuple[int, int, int, int], background) -> None:
+    """Een onderschrift in het midden van box (punt 127), in zwart of wit naar de achtergrond;
+    te lang: kleiner tot het past."""
+    from PIL import ImageDraw, ImageFont
+
+    left, top, right, bottom = box
+    light = sum(background) / 3 > 140
+    fill = (20, 20, 20, 255) if light else (245, 245, 245, 255)
+    px = max(10, round((bottom - top) * 0.6))
+    draw = ImageDraw.Draw(sheet)
+    while True:
+        font = ImageFont.load_default(px)
+        x0, y0, x1, y1 = draw.textbbox((0, 0), text, font=font)
+        if x1 - x0 <= (right - left) * 0.94 or px <= 8:
+            break
+        px = max(8, int(px * 0.85))
+    x = left + (right - left - (x1 - x0)) // 2 - x0
+    y = top + (bottom - top - (y1 - y0)) // 2 - y0
+    draw.text((x, y), text, font=font, fill=fill)
 
 
 ANIMATE_MAX_IMAGES = 100
@@ -884,6 +975,10 @@ def _hex_color(value: object, default: str) -> tuple[int, int, int]:
     return (int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16))
 
 
+# Het vierkant binnen de veilige cirkel (80 % van de breedte): 0,8 / wortel 2
+FAVICON_SAFE = 0.56
+
+
 def favicon(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) -> Path:
     """Eén afbeelding naar een favicon-pakket (zip): favicon.ico (16, 32, 48), PNG's tot 512,
     apple-touch-icon (180, zonder doorzichtigheid), site.webmanifest en de HTML-regels.
@@ -932,6 +1027,13 @@ def favicon(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
         icon = sized(180)
         touch.paste(icon, (0, 0), icon)
         put("apple-touch-icon.png", touch)
+        # Maskable (punt 125): Android knipt het icoon in een cirkel of druppel; alles binnen de
+        # veilige zone (een cirkel van 80 %) blijft staan, dus het beeld als vierkant daarbinnen
+        mask = Image.new("RGB", (512, 512), background)
+        inner = round(512 * FAVICON_SAFE)
+        logo = big.resize((inner, inner), Image.Resampling.LANCZOS)
+        mask.paste(logo, ((512 - inner) // 2, (512 - inner) // 2), logo)
+        put("maskable-512x512.png", mask)
         put("favicon.ico", sized(48), "ICO", sizes=[(16, 16), (32, 32), (48, 48)])
         manifest = {
             "name": name,
@@ -939,6 +1041,12 @@ def favicon(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
             "icons": [
                 {"src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png"},
                 {"src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png"},
+                {
+                    "src": "/maskable-512x512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "maskable",
+                },
             ],
             "theme_color": "#{:02x}{:02x}{:02x}".format(*background),
             "background_color": "#{:02x}{:02x}{:02x}".format(*background),

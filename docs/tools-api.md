@@ -32,7 +32,7 @@ hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
 | `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace, `logo` (een afbeelding, 20 MB, met `opts.logo`) | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext`, `convert_logo` |
 | `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, bits, alpha, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (met `id`) | zip of `201 NodeOut` ("<naam> favicon.zip") | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png, `order` (indexen in eerst de uploads, dan de ids)), `save` (alleen met `ids`) | JPG of PNG, of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png, `radius` (ronde hoeken, 0 tot 50 % van de korte kant), `caption` (onderschrift, hooguit 200 tekens), `order` (indexen in eerst de uploads, dan de ids)), `save` (alleen met `ids`) | JPG of PNG, of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/animate` | multipart: `files` en/of `ids` (2 tot 100, samen 200 MB), `opts` (`size` 50 tot 1000, `delay` ms per beeld 20 tot 10000, `loop` true/false, `direction` forward/reverse/bounce, `background`, `format` gif/webp, `order` zoals bij collage; alle beelden samen hooguit 40 megapixel), `save` (alleen met `ids`) | GIF of WebP (`animatie.<ext>`), of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
 | `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
@@ -120,8 +120,8 @@ Een wachtwoord (`password`) geldt bij elke bewerking voor de (eerste) PDF. De ta
 ## Opties bij omzetten (`opts` van convert/image)
 
 `format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
-`flip`, `crop {x, y, w, h}` of `aspect`, `auto` (automatisch verbeteren: contrast en kleurzweem), `gray`, `sepia`, `invert`, `blur` (0 tot 10) en `pixelate` (0 tot 20) in % van de korte kant, `brightness`, `contrast`, `sharpness`,
+`flip`, `straighten` (rechtzetten, -45 tot 45 graden, met bijsnijden), `crop {x, y, w, h}` of `aspect`, `auto` (automatisch verbeteren: contrast en kleurzweem), `gray`, `sepia`, `invert`, `blur` (0 tot 10) en `pixelate` (0 tot 20) in % van de korte kant, `brightness`, `contrast`, `sharpness`,
 `mark {text, position (ook `tile`: herhaald en schuin over de hele foto), size, opacity}`, `logo {position, size (% van de breedte, 5 tot 80), opacity}` (met het bestand `logo`), `transparent {color, tolerance}` (één kleur doorzichtig, marge 0 tot 100 %), `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
-rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien en spiegelen, bewerken,
+rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien, spiegelen en scheefstand, bewerken,
 doorzichtige kleur, rond, tekst erop, kader, metadata. Een test controleert dat elke optie hier
 staat.
