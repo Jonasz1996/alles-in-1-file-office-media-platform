@@ -45,6 +45,8 @@ Kind = Literal[
     "link_created",
     "link_removed",
     "sso_login",
+    "sso_linked",
+    "sso_unlinked",
     "passkey_added",
     "passkey_removed",
 ]

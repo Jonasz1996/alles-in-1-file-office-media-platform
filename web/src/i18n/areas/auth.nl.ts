@@ -28,6 +28,8 @@ export default {
     sso_disabled: "Dit account is geblokkeerd.",
     sso_expired: "Inloggen duurde te lang; probeer opnieuw.",
     sso_off: "Inloggen via de provider staat uit.",
+    sso_not_linked:
+      "Er is al een account met dit e-mailadres. Log in met je wachtwoord en koppel de provider bij Account.",
   },
   offlineTitle: "Geen verbinding met de server",
   offlineText: "Controleer je verbinding. Zodra je weer online bent, proberen we het opnieuw.",

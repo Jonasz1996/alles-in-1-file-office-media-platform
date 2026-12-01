@@ -178,7 +178,7 @@ async def system_info(
         log.exception("Meldingen van media konden niet worden opgehaald")
     sqlite = settings.db_url.startswith("sqlite")
     info = SystemInfo(
-        version=__version__,
+        version=f"{__version__} ({settings.commit[:7]})" if settings.commit else __version__,
         mode=settings.mode,
         started_at=started,
         uptime_s=int((now - started).total_seconds()) if started else None,
@@ -208,7 +208,13 @@ async def admin_status(
     (versie, uptime, database, wachtrij, https). notices zijn de meldingen met een code (de
     web-app vertaalt die); messages zijn dezelfde meldingen als Nederlandse tekst."""
     if settings.mode == "cluster":
-        base = await cluster_status(client, settings.nodes())
+        base = await cluster_status(
+            client,
+            settings.nodes(),
+            settings.cluster_edge_port,
+            settings.cluster_api_port,
+            settings.cluster_app_one_node,
+        )
     else:
         base = await standalone_status(session, settings)
     system, extra = await system_info(request, session, settings)

@@ -98,7 +98,9 @@ export function VectorEditor(): JSX.Element {
     };
   }, [watcher, file]);
 
-  if (missing) return <p role="alert">{t("tools.video.missing")}</p>;
+  // Niet geïnstalleerd is een stand, geen fout: een melding zonder alarm (de rooktest van /tools
+  // telt alleen echte fouten)
+  if (missing) return <p role="status">{t("tools.video.missing")}</p>;
   return (
     <div className="stack">
       <p className="muted">{file ? t("tools.video.opened", { name: file.name }) : t("tools.vector.hint")}</p>

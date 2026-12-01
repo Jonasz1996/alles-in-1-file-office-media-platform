@@ -562,6 +562,12 @@ export class Api {
   /** code: uit de authenticator-app of een herstelcode, als 2FA aan staat. Andere sessies worden uitgelogd. */
   changePassword = (current_password: string, new_password: string, code?: string) =>
     this.send<void>("POST", "/api/v1/auth/password", { current_password, new_password, code });
+  /** Inloggen via de provider (Authentik): gekoppeld, en of je al een eigen wachtwoord hebt. */
+  ssoLink = () => this.json<SsoLink>("/api/v1/auth/oidc/link");
+  /** Koppelen bevestigen; de browser gaat daarna naar url (de provider). */
+  ssoLinkStart = (password: string, code?: string) =>
+    this.send<{ url: string }>("POST", "/api/v1/auth/oidc/link", { password, code });
+  ssoUnlink = () => this.send<void>("DELETE", "/api/v1/auth/oidc/link");
   /** Alleen voor beheerders, niet voor je eigen account; logt die gebruiker overal uit. */
   setUserPassword = (userId: string, new_password: string) =>
     this.send<void>("PUT", `/api/v1/users/${userId}/password`, { new_password });
@@ -759,6 +765,15 @@ export function formatBytes(bytes: number): string {
 export function formatDate(iso: string): string {
   return fmt.dateTime(iso);
 }
+
+/** GET /api/v1/auth/oidc/link */
+export type SsoLink = {
+  enabled: boolean;
+  label: string;
+  linked: boolean;
+  /** false: het account kwam van een SSO-login en heeft nog geen eigen wachtwoord */
+  own_password: boolean;
+};
 
 export type AppPassword = {
   id: string;
