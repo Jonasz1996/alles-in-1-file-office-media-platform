@@ -613,6 +613,7 @@ function TopBar({
       {!setupRequired && (
         <nav aria-label={t("shell.nav.label")}>
           {!guest && link("/vandaag", t("shell.nav.today"), "today")}
+          {!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}
           {!guest && link("/", t("shell.nav.files"), "files")}
           {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
@@ -623,7 +624,6 @@ function TopBar({
           {!guest && link("/studio", t("shell.nav.studio"), "studio")}
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
           {!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}
-          {!guest && link("/dubbel", t("shell.nav.dupes"), "dupes")}
           {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
           {!guest && link("/apps", t("shell.nav.apps"), "apps")}
         </nav>

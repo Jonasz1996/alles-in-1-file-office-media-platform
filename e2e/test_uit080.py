@@ -630,6 +630,31 @@ TORRENTBAR = "GET /api/v#/arr/torrents/downloads"
 INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
 
 
+# 1-12 (Jonas): Agenda als tab in het hoofdmenu (na Vandaag, pas als de plugins geladen zijn,
+# zoals Inzichten) en Dubbel als knop "Dubbele bestanden" bovenaan Bestanden in plaats van in het
+# hoofdmenu. Beide uit de boom van nu; Dubbel komt niet meer in het menu (met_081)
+AGENDA = ['    - link "Agenda":', "      - /url: /agenda"]
+DUBBEL_KNOP = 'link "Dubbele bestanden":'
+
+
+def zonder_nieuw(boom: list[str], key: str) -> list[str]:
+    """Zonder de link Agenda in het menu, en op Bestanden (/) zonder de knop Dubbele bestanden
+    (op /fotos stond die link al in 0.8.0)."""
+    uit: list[str] = []
+    i = 0
+    while i < len(boom):
+        if boom[i : i + 2] == AGENDA:
+            i += 2
+            continue
+        knop = boom[i].strip() == f"- {DUBBEL_KNOP}" and boom[i + 1].strip() == "- /url: /dubbel"
+        if key.endswith(" /") and knop:
+            i += 2
+            continue
+        uit.append(boom[i])
+        i += 1
+    return uit
+
+
 def zonder_inzichten(boom: list[str]) -> list[str]:
     uit: list[str] = []
     i = 0
@@ -749,9 +774,8 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     plekken = [i for i in range(len(boom) - 1) if boom[i : i + 2] == PRULLENBAK]
     assert len(plekken) == (1 if key in MENU_082 else 0), (key, plekken)
     if key in MENU_082:
-        i = plekken[0] + 2
-        boom = boom[:i] + DUBBEL + boom[i:]
-        j = i + len(DUBBEL)
+        # Dubbel stond hier tot 1-12; nu een knop in Bestanden (zonder_nieuw hieronder)
+        j = plekken[0] + 2
         if boom[j : j + 2] == BEHEER_LINK:
             j += 2
         boom = boom[:j] + APPS_LINK + boom[j:]
@@ -803,8 +827,9 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
         for key, pagina in verwacht.items():
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
-    for pagina in nu.values():
-        pagina["boom"] = zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"])))
+    for key, pagina in nu.items():
+        boom = zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"])))
+        pagina["boom"] = zonder_nieuw(boom, key)
         pagina["api"] = [
             r
             for r in pagina["api"]

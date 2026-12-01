@@ -6,6 +6,7 @@ export default {
   navigated: "{title}",
   nav: {
     label: "Hoofdmenu",
+    agenda: "Agenda",
     today: "Vandaag",
     files: "Bestanden",
     photos: "Foto's",
