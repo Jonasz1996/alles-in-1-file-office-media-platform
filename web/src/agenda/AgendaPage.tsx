@@ -14,6 +14,7 @@ import { Field } from "../ui/Field";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { Tabs, tabPanelProps } from "../ui/Tabs";
+import { useShortcuts } from "../ui/keys";
 import { toast } from "../ui/toast";
 import {
   type AgendaEvent,
@@ -163,6 +164,21 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
   }, [q]);
   const searching = query.length >= 2;
   const move = (d: number) => setYm(({ y, m }) => ({ y: m + d < 0 ? y - 1 : m + d > 11 ? y + 1 : y, m: (m + d + 12) % 12 }));
+  // Sneltoetsen (UX 1-12): N nieuwe afspraak, T vandaag, J en K de vorige en volgende maand
+  useShortcuts(
+    [
+      {
+        combo: "n",
+        label: t("agenda.keys.new"),
+        when: () => !!info && writable(info.calendars).length > 0,
+        run: () => setEditing({ id: null, day: today }),
+      },
+      { combo: "t", label: t("agenda.keys.today"), run: () => setYm({ y: now.getFullYear(), m: now.getMonth() }) },
+      { combo: "j", label: t("agenda.keys.prev"), run: () => move(-1) },
+      { combo: "k", label: t("agenda.keys.next"), run: () => move(1) },
+    ],
+    { scope: "agenda", enabled: editing === null },
+  );
   return (
     <>
       <div className="agenda-month">

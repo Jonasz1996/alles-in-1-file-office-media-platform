@@ -1,7 +1,9 @@
-"""Vertalen op /tools (LibreTranslate-achtig). Zie app/translate/.
+"""Vertalen op /tools. Zie app/translate/: de eigen motor (plugin vertalen-lokaal) als die aan
+staat en modellen heeft, anders een LibreTranslate-server.
 
-GET  /api/v1/tools/translate/config      -> {configured, can_edit, languages, error, url, has_key}
-     url en has_key alleen voor een beheerder; languages leeg (met error) als de motor weg is.
+GET  /api/v1/tools/translate/config      -> {configured, can_edit, languages, error, url, has_key,
+     local}. url, has_key en local (stand van de eigen motor) alleen voor een beheerder;
+     languages leeg (met error) als de motor weg is.
 PUT  /api/v1/tools/translate/config      (beheerder) {url, key, keep_key} -> idem
      Leeg adres zet Vertalen uit. Een nieuw adres moet de talen kunnen geven (anders 503).
 POST /api/v1/tools/translate             {text, source ("auto"), target} -> {text, detected}
@@ -59,6 +61,8 @@ class ConfigOut(BaseModel):
     error: str | None = None
     url: str | None = None
     has_key: bool = False
+    # De eigen motor (plugin vertalen-lokaal): alleen voor een beheerder, None als die uit staat
+    local: dict | None = None
 
 
 class ConfigIn(BaseModel):
@@ -70,17 +74,22 @@ class ConfigIn(BaseModel):
 async def _config(session, settings, user) -> ConfigOut:
     conf = await engine.load(session, settings)
     admin = user.role == "admin"
+    try:
+        motor = engine.pick(settings, conf)
+    except engine.EngineError:
+        motor = None  # geen eigen motor en geen adres: niet ingesteld
     out = ConfigOut(
-        configured=bool(conf.url),
+        configured=motor is not None,
         can_edit=admin,
         languages=[],
         url=conf.url if admin else None,
         has_key=bool(conf.key) if admin else False,
+        local=engine.local_info(settings) if admin else None,
     )
-    if conf.url:
+    if motor is not None:
         await session.commit()  # niets openhouden tijdens het verzoek naar buiten
         try:
-            out.languages = await engine.Libre(conf).languages()
+            out.languages = await motor.languages()
         except engine.EngineError as e:
             out.error = e.code
     return out
@@ -129,7 +138,9 @@ async def translate(
     try:
         # Per alinea: de motor houdt de alinea's zo zeker uit elkaar
         parts, template = files.segments("txt", body.text)
-        done, detected = await engine.Libre(conf).translate(parts, body.source, body.target)
+        done, detected = await engine.pick(settings, conf).translate(
+            parts, body.source, body.target
+        )
     except engine.EngineError as e:
         engine.STATS.fail("text", e.code)
         raise _engine_fail(e) from None
@@ -178,7 +189,7 @@ async def translate_file(
     folder = await copy_target(session, user, node) if save and node else None
     await session.commit()
     try:
-        done, detected = await engine.Libre(conf).translate(parts, source, target)
+        done, detected = await engine.pick(settings, conf).translate(parts, source, target)
     except engine.EngineError as e:
         engine.STATS.fail("file", e.code)
         raise _engine_fail(e) from None

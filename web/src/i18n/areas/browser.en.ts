@@ -19,6 +19,12 @@ const en: Translation<typeof nl> = {
   path: "Path",
   empty: "This folder is empty.",
   emptyHint: "Drag files here or choose Upload.",
+  welcome: {
+    text: "New here? Take the short tour, or start with a few sample folders.",
+    tour: "Tour",
+    samples: "Create sample folders",
+    made: { one: "{n} folder created", other: "{n} folders created" },
+  },
   loading: "Loading folder…",
   gone: "This folder does not exist (any more), or you have no access to it",
   goneShared: "You no longer have access to this folder",
