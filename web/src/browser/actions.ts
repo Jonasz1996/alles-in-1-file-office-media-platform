@@ -13,7 +13,7 @@
 // staat en die map nog geen bibliotheek is. De dialoog (het soort kiezen) is van M2
 // (media/NewLibraryDialog.tsx) en laadt pas bij het kiezen. Zonder media is hij er niet.
 
-import type { FileNode } from "../api";
+import { api, type FileNode } from "../api";
 import { errorText, loadAreas, type MessageKey, t } from "../i18n";
 import { libraryOn, type MediaOn, mediaStatus } from "../media";
 import { canEdit, openEditor } from "../office/actions";
@@ -25,6 +25,7 @@ import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
 import type { MenuItem } from "../ui/menu";
+import { navigate } from "../router";
 import { toast } from "../ui/toast";
 import type { Clip } from "./clipboard";
 
@@ -90,6 +91,26 @@ export const MAX_SHARE = MAX_MULTI_SHARE;
 
 /** Wat Sport kan lezen: GPX, TCX (ook met gzip) en een zip met een export. */
 const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
+
+/** De PDF-tools (/tools): PDF's, en afbeeldingen (die worden een PDF). */
+const PDF_FILE = /\.pdf$/i;
+/** Vertalen (/tools/translate): tekst en ondertitels. */
+const TRANSLATE_FILE = /\.(txt|md|srt|vtt)$/i;
+const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
+/** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
+const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
+/** Archieven die de server kan uitpakken (api/app/routers/archive_tools.py) */
+const ARCHIVE_FILE = /\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$/i;
+
+/** Een archief-actie op de server; klaar of mislukt als melding. */
+async function archiveCall(path: string, body: unknown): Promise<void> {
+  try {
+    const made = await api.request<FileNode>("POST", `/api/v1/tools/archive/${path}`, body);
+    toast(t(path === "extract" ? "browser.actions.extracted" : "browser.actions.packed", { name: made.name }));
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
+}
 
 const HIDDEN: Availability = { visible: false, enabled: false };
 const OK: Availability = { visible: true, enabled: true };
@@ -168,6 +189,15 @@ const BUILT_IN: BrowserAction[] = [
     shortcut: "d",
     when: (sel) => (sel.length === 0 ? HIDDEN : sel.some((n) => n.kind === "album") ? HIDDEN : OK),
     run: (sel, ctx) => ctx.ui.download(sel),
+  },
+  {
+    // Archieven: de selectie als zip-bestand in Bestanden (naast Downloaden als zip)
+    id: "pack",
+    labelKey: "browser.actions.pack",
+    icon: "archive",
+    group: "open",
+    when: (sel, _folder, env) => (!env.guest && sel.length > 0 && sel.length <= 10_000 ? OK : HIDDEN),
+    run: (sel) => archiveCall("pack", { ids: sel.map((n) => n.id) }),
   },
   {
     id: "rename",
@@ -308,6 +338,16 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
+    // Omzetten (fase 10): documenten via de office-conversie, naast het origineel
+    id: "convertDocs",
+    labelKey: "browser.actions.convertDocs",
+    icon: "document",
+    group: "convert",
+    when: (sel, _folder, env) =>
+      !env.guest && sel.length > 0 && sel.length <= 200 && sel.every((n) => n.kind === "file" && DOC_FILE.test(n.name)) ? OK : HIDDEN,
+    run: (sel) => navigate(`/tools/document?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
+  },
+  {
     // Office (fase 4): de omgezette PDF downloaden (Keuze 26)
     id: "pdf",
     labelKey: "browser.office.pdf",
@@ -343,6 +383,90 @@ const BUILT_IN: BrowserAction[] = [
         toast(errorText(e), { kind: "error" });
       }
     },
+  },
+  {
+    // Tools: de PDF-tools met deze bestanden (samenvoegen bij meer dan één, afbeeldingen naar PDF)
+    id: "pdfTools",
+    labelKey: "browser.actions.pdfTools",
+    icon: "pdf",
+    group: "convert",
+    when: (sel) =>
+      sel.length > 0 &&
+      sel.length <= 100 &&
+      sel.every((n) => n.kind === "file") &&
+      (sel.every((n) => PDF_FILE.test(n.name)) || sel.every((n) => IMAGE_FILE.test(n.name) || PDF_FILE.test(n.name)))
+        ? OK
+        : HIDDEN,
+    run: (sel) => {
+      const ids = encodeURIComponent(sel.map((n) => n.id).join(","));
+      const allPdf = sel.every((n) => PDF_FILE.test(n.name));
+      const tool = allPdf ? (sel.length > 1 ? "pdf-merge" : "pdf-pages") : sel.every((n) => IMAGE_FILE.test(n.name)) ? "pdf-images" : "pdf-merge";
+      navigate(`/tools/${tool}?ids=${ids}`);
+    },
+  },
+  {
+    // Omzetten (fase 10): afbeeldingen naar een ander formaat, kleiner, zonder locatie
+    id: "convertImages",
+    labelKey: "browser.actions.convertImages",
+    icon: "image",
+    group: "convert",
+    when: (sel) =>
+      sel.length > 0 && sel.length <= 500 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN,
+    run: (sel) => navigate(`/tools/image?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
+  },
+  {
+    // Tools: de tekst van één afbeelding herkennen (de mediaworker, /tools/ocr-image)
+    id: "ocrImage",
+    labelKey: "browser.actions.ocrImage",
+    icon: "search",
+    group: "convert",
+    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/ocr-image?ids=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Tools: camera, datum en plek van één foto (/tools/image-info)
+    id: "imageInfo",
+    labelKey: "browser.actions.imageInfo",
+    icon: "info",
+    group: "convert",
+    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/image-info?ids=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Tools: 2 tot 20 afbeeldingen als collage (/tools/collage)
+    id: "collage",
+    labelKey: "browser.actions.collage",
+    icon: "image",
+    group: "convert",
+    when: (sel) => (sel.length >= 2 && sel.length <= 20 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/collage?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
+  },
+  {
+    // Tools: één afbeelding naar een favicon-pakket (/tools/favicon)
+    id: "favicon",
+    labelKey: "browser.actions.favicon",
+    icon: "image",
+    group: "convert",
+    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/favicon?ids=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Archieven (fase 10): uitpakken in een nieuwe map naast het archief
+    id: "extract",
+    labelKey: "browser.actions.extract",
+    icon: "folder",
+    group: "convert",
+    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => archiveCall("extract", { id: sel[0].id }),
+  },
+  {
+    // Tools: een tekst of ondertitel vertalen (opslaan naast het origineel kan daar)
+    id: "translate",
+    labelKey: "browser.actions.translate",
+    icon: "language",
+    group: "convert",
+    when: (sel) => (single(sel) && sel[0].kind === "file" && TRANSLATE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    run: (sel) => navigate(`/tools/translate?id=${encodeURIComponent(sel[0].id)}`),
   },
   {
     id: "trash",

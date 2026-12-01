@@ -40,7 +40,7 @@
     <label>E-mailadres<input id="email" type="email" autocomplete="username"></label>
     <label>Wachtwoord<input id="password" type="password" autocomplete="current-password"></label>
     <label id="code-box" hidden>Code uit je authenticator-app<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
-    <div class="row"><button class="primary" id="login">Inloggen</button></div>
+    <div class="row"><button class="primary" id="login">Inloggen</button><button id="sso" hidden>Inloggen met Authentik</button></div>
     <p class="error" id="login-error" hidden></p>
   </section>
 
@@ -50,13 +50,32 @@
     <p>Map op deze computer: <strong id="folder">geen</strong></p>
     <div class="row">
       <button id="pick">Map kiezen</button>
+      <button id="reveal">Map openen</button>
       <button id="unpick">Niet meer synchroniseren</button>
       <button id="now">Nu synchroniseren</button>
     </div>
+    <p class="muted">Iets overslaan: zet een bestand <code>.platformignore</code> in de map, één patroon per
+      regel (bv. <code>*.tmp</code> of <code>node_modules/</code>).</p>
+    <p>Meer mappen (elk met een eigen map op het platform):</p>
+    <ul id="extra"></ul>
+    <div class="row"><button id="add">Nog een map</button></div>
     <label>Elke zoveel minuten (en meteen na een wijziging)<input id="interval" type="number" min="1" max="1440"></label>
+    <label>Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)<input id="limit" type="number" min="0" max="1000000"></label>
     <p class="muted" id="state"></p>
     <p class="error" id="sync-error" hidden></p>
-    <div class="row"><button id="logout">Uitloggen</button></div>
+    <div id="conflicts-box" hidden>
+      <p>Conflicten (beide versies zijn bewaard; die van deze computer heeft "conflict" in de naam):</p>
+      <ul id="conflicts"></ul>
+      <div class="row"><button id="conflicts-clear">Lijst wissen</button></div>
+    </div>
+    <div class="row"><button id="logout">Uitloggen</button><button id="logs">Logboek openen</button></div>
+  </section>
+
+  <section id="about-box">
+    <h2>Over deze app</h2>
+    <p class="muted" id="version"></p>
+    <div class="row"><button id="update">Op updates controleren</button></div>
+    <p class="muted" id="update-state" hidden></p>
   </section>
 
   <div class="row"><button class="primary" id="open" hidden>Platform openen</button></div>
@@ -76,15 +95,54 @@ async function refresh() {
   $("who").textContent = s.user ? `Ingelogd als ${s.user}` : "";
   $("folder").textContent = s.folder || "geen";
   $("unpick").hidden = !s.folder;
+  $("reveal").hidden = !s.folder;
+  const list = $("extra");
+  list.replaceChildren(...(s.extra || []).map((f) => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = f;
+    const off = document.createElement("button");
+    off.textContent = "Niet meer";
+    off.onclick = async () => { await invoke("remove_folder", { folder: f }); await refresh(); };
+    li.append(name, " ", off);
+    return li;
+  }));
   if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
-  let state = s.running ? `Bezig: ${s.current || "…"}` :
+  if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
+  // Voortgang van het huidige bestand (0.2.13)
+  const busy = s.running && s.percent != null ? ` (${s.percent}% van ${size(s.bytes_total)})` : "";
+  let state = s.running ? `Bezig: ${s.current || "…"}${busy}` :
     s.last_run ? `Laatst: ${new Date(s.last_run * 1000).toLocaleString()}` : "Nog niet gesynchroniseerd";
   if (s.counts && !s.running) {
     const c = s.counts;
     state += ` (${c.up} geüpload, ${c.down} gedownload, ${c.conflicts} conflicten, ${c.removed} weggegooid)`;
   }
+  if (s.paused) state = "Gepauzeerd (vinkje in het systeemvak). " + state;
   $("state").textContent = state;
   show($("sync-error"), s.last_error);
+  // Conflicten (0.2.11): wat er sinds de start (of het wissen) dubbel veranderd was
+  const conflicts = s.conflicts || [];
+  $("conflicts-box").hidden = conflicts.length === 0;
+  $("conflicts").replaceChildren(...conflicts.map((c) => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = c.path;
+    const when = document.createElement("span");
+    when.className = "muted";
+    when.textContent = ` ${new Date(c.at * 1000).toLocaleString()} `;
+    const open = document.createElement("button");
+    open.textContent = "Map openen";
+    open.onclick = () => invoke("open_folder", { folder: c.dir }).catch(() => {});
+    li.append(name, when, open);
+    return li;
+  }));
+  // Inloggen via Authentik (0.2.4): de knop als het platform het aan heeft
+  if (s.server && !s.logged_in) {
+    invoke("sso_status").then((label) => {
+      $("sso").hidden = !label;
+      if (label) $("sso").textContent = `Inloggen met ${label}`;
+    }).catch(() => { $("sso").hidden = true; });
+  }
 }
 
 $("server-save").onclick = async () => {
@@ -103,12 +161,50 @@ $("login").onclick = async () => {
     else show($("login-error"), String(e));
   }
 };
+$("sso").onclick = async () => {
+  show($("login-error"), "Log in in de browser die nu opengaat…");
+  $("sso").disabled = true;
+  try { await invoke("sso_login"); show($("login-error"), ""); await refresh(); }
+  catch (e) { show($("login-error"), String(e)); }
+  finally { $("sso").disabled = false; }
+};
 $("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
+function size(b) {
+  if (b >= 1 << 30) return (b / (1 << 30)).toFixed(1) + " GB";
+  if (b >= 1 << 20) return (b / (1 << 20)).toFixed(1) + " MB";
+  if (b >= 1 << 10) return Math.round(b / (1 << 10)) + " kB";
+  return b + " B";
+}
+
+$("logs").onclick = () => invoke("open_logs").catch(() => {});
+$("conflicts-clear").onclick = async () => { await invoke("clear_conflicts"); await refresh(); };
+$("reveal").onclick = () => invoke("open_folder", { folder: null }).catch(() => {});
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };
+$("add").onclick = async () => {
+  try {
+    await invoke("add_folder");
+    await refresh();
+  } catch (e) {
+    await refresh();
+    // Na refresh: die toont anders alleen de fout van de laatste ronde
+    $("sync-error").textContent = String(e);
+    $("sync-error").hidden = false;
+  }
+};
 $("now").onclick = async () => { await invoke("sync_now"); setTimeout(refresh, 500); };
 $("interval").onchange = async () => { await invoke("set_interval", { minutes: Number($("interval").value) || 15 }); };
+$("limit").onchange = async () => { await invoke("set_limit", { kbps: Math.max(0, Number($("limit").value) || 0) }); };
 $("logout").onclick = async () => { await invoke("logout"); await refresh(); };
 $("open").onclick = () => invoke("open_platform");
+invoke("app_version").then((v) => { $("version").textContent = `Versie ${v}`; });
+$("update").onclick = async () => {
+  show($("update-state"), "Even kijken…");
+  try {
+    const c = await invoke("check_update");
+    if (c.newer) { show($("update-state"), `Versie ${c.latest} is er.`); await invoke("update_now"); }
+    else show($("update-state"), c.latest ? `Je hebt de nieuwste versie (${c.current}).` : "Het platform heeft (nog) geen versie van deze app.");
+  } catch (e) { show($("update-state"), "Kon niet nakijken: " + e); }
+};
 window.__TAURI__.event.listen("sync", () => refresh());
 refresh();
 setInterval(refresh, 3000);

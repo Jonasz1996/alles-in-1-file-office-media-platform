@@ -50,6 +50,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 import org.platform.app.PlatformApp
 import org.platform.app.R
@@ -57,7 +60,10 @@ import org.platform.app.api.Api
 import org.platform.app.api.LiveChannel
 import org.platform.app.api.LiveChannels
 import org.platform.app.ui.Loaded
+import org.platform.app.ui.Pip
+import org.platform.app.ui.PipVideo
 import org.platform.app.ui.errorText
+import org.platform.app.ui.imageRequest
 
 /**
  * Live tv (IPTV): de kanalen met wat er nu op is, zoeken en alleen favorieten. Een kanaal
@@ -104,7 +110,7 @@ fun LiveScreen(app: PlatformApp, open: (String) -> Unit) {
                             Box(Modifier.width(56.dp).height(36.dp)) {
                                 c.logo?.let {
                                     AsyncImage(
-                                        model = app.api.url(it),
+                                        model = imageRequest(LocalContext.current, app.api.url(it)),
                                         contentDescription = null,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize(),
@@ -115,8 +121,24 @@ fun LiveScreen(app: PlatformApp, open: (String) -> Unit) {
                         headlineContent = {
                             Text(listOfNotNull(c.number?.toString(), c.name).joinToString(" "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
-                        supportingContent = c.now?.let { now ->
-                            { Text(now.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        // Nu en straks (0.2.25): wat er na het huidige programma komt, met het uur
+                        supportingContent = if (c.now != null || c.next != null) {
+                            {
+                                Column {
+                                    c.now?.let { Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    c.next?.let { n ->
+                                        Text(
+                                            listOfNotNull(clockOf(n.start), n.title).joinToString(" · "),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            null
                         },
                         trailingContent = {
                             TextButton(onClick = {
@@ -187,9 +209,12 @@ fun LivePlayerScreen(app: PlatformApp, channelId: String, onDone: () -> Unit) {
         }
     }
 
+    PipVideo(active = error == null) { player.pause() }
+    val pip = Pip.inPip
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { this.player = player } },
+            factory = { ctx -> PlayerView(ctx).apply { this.player = player; isFocusable = true; requestFocus() } },
+            update = { it.useController = !pip },
             modifier = Modifier.fillMaxSize(),
         )
         val err = error
@@ -204,7 +229,7 @@ fun LivePlayerScreen(app: PlatformApp, channelId: String, onDone: () -> Unit) {
         } else if (player.playbackState == Player.STATE_IDLE && channel == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
-        channel?.let { c ->
+        channel?.takeIf { !pip }?.let { c ->
             Text(
                 listOfNotNull(c.name, c.now?.title).joinToString(" · "),
                 color = Color.White,
@@ -215,3 +240,7 @@ fun LivePlayerScreen(app: PlatformApp, channelId: String, onDone: () -> Unit) {
         }
     }
 }
+
+/** Het uur van een tijd van de server ("2026-11-30T20:30:00Z") in de tijdzone van het toestel: "21:30". */
+fun clockOf(iso: String, zone: ZoneId = ZoneId.systemDefault()): String? =
+    runCatching { OffsetDateTime.parse(iso).atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull()
