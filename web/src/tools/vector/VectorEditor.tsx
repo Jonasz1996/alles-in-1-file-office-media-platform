@@ -7,6 +7,7 @@ import { useLocation } from "../../router";
 import { toast } from "../../ui/toast";
 import { MAX_OPEN_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
+import { EditorHint } from "../EditorHint";
 import { type Kept, KeptWatcher } from "./kept";
 
 const EDITOR = "/editors/vector/";
@@ -102,8 +103,8 @@ export function VectorEditor(): JSX.Element {
   // telt alleen echte fouten)
   if (missing) return <p role="status">{t("tools.video.missing")}</p>;
   return (
-    <div className="stack">
-      <p className="muted">{file ? t("tools.video.opened", { name: file.name }) : t("tools.vector.hint")}</p>
+    <div className="stack tools-editor">
+      <EditorHint>{file ? t("tools.video.opened", { name: file.name }) : t("tools.vector.hint")}</EditorHint>
       {problem && <p role="alert">{problem}</p>}
       <iframe
         ref={frame}

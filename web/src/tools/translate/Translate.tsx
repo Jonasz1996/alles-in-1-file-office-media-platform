@@ -10,6 +10,7 @@ import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { Field } from "../../ui/Field";
+import { toast } from "../../ui/toast";
 import { Spinner } from "../../ui/Spinner";
 import { CopyButton, downloadBlob, FileButton, Pick, Row, TextBox } from "../parts";
 
@@ -178,10 +179,16 @@ export function Translate(): JSX.Element {
     try {
       const res = await api.rawRequest(`${API}/file`, { method: "POST", body: form });
       if (!res.ok) {
-        setError(errorText(errorFromBody(res.status, await res.json().catch(() => null))));
+        const message = errorText(errorFromBody(res.status, await res.json().catch(() => null)));
+        setError(message);
+        toast(message, { kind: "error" });
         return;
       }
-      if (save) setSaved((await res.json()) as FileNode);
+      if (save) {
+        const node = (await res.json()) as FileNode;
+        setSaved(node);
+        toast(t("tools.translate.savedAs", { name: node.name }));
+      }
       else downloadBlob(await res.blob(), fileName(res, `vertaald.${target}.txt`));
     } catch (e) {
       setError(errorText(e));
@@ -289,6 +296,11 @@ export function Translate(): JSX.Element {
         <FileButton label={t("tools.chooseFile")} accept=".txt,.md,.srt,.vtt,.docx,.odt,text/plain" onFile={(f) => void translateFile(f, false)} />
         {busy === "file" && <Spinner inline />}
       </Row>
+      {(busy === "save" || busy === "file") && (
+        <p role="status" className="muted">
+          <Spinner inline /> {t("tools.translate.working")}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {saved && (
         <p>

@@ -198,6 +198,15 @@ async def test_docx_vertalen_en_pdf_uit_de_index(client, admin, monkeypatch, set
     from tests.test_files import put, root
 
     home = (await root(client, jonas))["folder"]["id"]
+    # Een docx uit Bestanden, opgeslagen ernaast
+    brief = (await put(client, jonas, home, "brief.docx", docx)).json()
+    r = await client.post(
+        "/api/v1/tools/translate/file",
+        data={"id": brief["id"], "target": "en", "save": "true"},
+        headers=jonas,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "brief.en.docx"
     pdf = (await put(client, jonas, home, "rapport.pdf", b"%PDF-1.4 nep")).json()
     r = await client.post(
         "/api/v1/tools/translate/file", data={"id": pdf["id"], "target": "en"}, headers=jonas
@@ -216,3 +225,14 @@ async def test_docx_vertalen_en_pdf_uit_de_index(client, admin, monkeypatch, set
     )
     assert r.status_code == 201, r.text
     assert r.json()["name"] == "rapport.en.txt"
+    # De tekstlaag van de PDF zelf gaat voor (via de worker)
+    from app.routers import translate as route
+
+    async def laag(path):
+        return "Uit de tekstlaag"
+
+    monkeypatch.setattr(route, "_pdf_text", laag)
+    r = await client.post(
+        "/api/v1/tools/translate/file", data={"id": pdf["id"], "target": "en"}, headers=jonas
+    )
+    assert r.status_code == 200 and r.text == "[en]Uit de tekstlaag"

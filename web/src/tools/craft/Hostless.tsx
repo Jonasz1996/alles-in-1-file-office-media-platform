@@ -20,7 +20,7 @@ interface Folder {
 }
 
 /** Downloaden in de pagina zelf (niet in het venster van de editor, dat we in de gaten houden). */
-function download(name: string, blob: Blob) {
+export function download(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -44,7 +44,12 @@ export interface Hostless {
   dialogs: JSX.Element;
   /** De knop Openen boven de editor: dezelfde vraag (pc of Bestanden); node als het uit Bestanden kwam */
   choose: () => Promise<{ file: File; node: FileNode | null } | null>;
+  /** De knop Opslaan: de volgende download van de editor gaat meteen naar deze plek. Geeft een
+   * functie die zegt of er sindsdien iets binnenkwam */
+  expectSave: (where: SaveWhere) => () => boolean;
 }
+
+export type SaveWhere = "files" | "pc";
 
 /** De gewone bestandskiezer van de pc, vanuit de pagina zelf. */
 function fromPc(): Promise<File | null> {
@@ -60,7 +65,7 @@ function fromPc(): Promise<File | null> {
 export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: boolean): Hostless {
   const [asking, setAsking] = useState<((r: Picked) => void) | null>(null);
   const [browsing, setBrowsing] = useState(false);
-  const [saving, setSaving] = useState<{ name: string; blob: Blob } | null>(null);
+  const [saving, setSaving] = useState<{ name: string; blob: Blob; direct?: boolean } | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [folder, setFolder] = useState<Folder | null>(null);
@@ -69,6 +74,8 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
   const resolver = useRef<((r: Picked) => void) | null>(null);
   const undo = useRef<(() => void) | null>(null);
   const pickedNode = useRef<FileNode | null>(null);
+  const preset = useRef<SaveWhere | null>(null);
+  const saves = useRef(0);
 
   const attach = useCallback(() => {
     undo.current?.();
@@ -83,7 +90,13 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
             resolver.current = resolve;
             setAsking(() => resolve);
           }),
-        save: (name, blob) => setSaving({ name, blob }),
+        save: (name, blob) => {
+          saves.current++;
+          const where = preset.current;
+          preset.current = null;
+          if (where === "pc") download(name, blob);
+          else setSaving({ name, blob, direct: where === "files" });
+        },
       });
     } catch {
       // Niet op onze origin (zou niet mogen): dan werkt de editor gewoon los
@@ -91,6 +104,12 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
   }, [frame, on]);
 
   useEffect(() => () => undo.current?.(), []);
+
+  const expectSave = useCallback((where: SaveWhere) => {
+    preset.current = where;
+    const before = saves.current;
+    return () => saves.current !== before;
+  }, []);
 
   const choose = useCallback(async () => {
     pickedNode.current = null;
@@ -117,6 +136,11 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
     return () => {
       live = false;
     };
+  }, [saving, folder]);
+
+  // Opslaan via de knop met "In Bestanden": zonder tweede vraag, zodra de map bekend is
+  useEffect(() => {
+    if (saving?.direct && folder && !busy) void saveToFiles();
   }, [saving, folder]);
 
   function answer(r: Picked) {
@@ -162,6 +186,8 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
       setSaving(null);
     } catch (e) {
       toast(errorText(e), { kind: "error" });
+      // Dan alsnog de vraag, met een andere map of de pc
+      setSaving((s) => (s ? { ...s, direct: false } : s));
     } finally {
       setBusy(false);
     }
@@ -202,7 +228,7 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
           }}
         />
       )}
-      {saving && !choosing && (
+      {saving && !saving.direct && !choosing && (
         <Dialog
           title={t("tools.craft.saveTitle", { name: saving.name })}
           size="s"
@@ -248,5 +274,5 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
       )}
     </>
   );
-  return { attach, dialogs, choose };
+  return { attach, dialogs, choose, expectSave };
 }

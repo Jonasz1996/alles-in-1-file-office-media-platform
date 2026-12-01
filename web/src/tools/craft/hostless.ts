@@ -241,3 +241,12 @@ export function fits(accept: string, file: { name: string; type: string }): bool
     a.startsWith(".") ? name.endsWith(a) : a.endsWith("/*") ? type.startsWith(a.slice(0, -1)) : type === a,
   );
 }
+
+/** Ctrl+S (Cmd+S op een Mac) in het venster van de editor: zo bewaart de editor zelf, en dat
+ * komt dan bij ons binnen als download of als bericht van de bridge. */
+export function pressSave(win: Window & typeof globalThis, mac = /Mac|iPhone|iPad/.test(win.navigator.platform)): void {
+  const init: KeyboardEventInit = { key: "s", code: "KeyS", ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true };
+  const target = win.document.activeElement ?? win.document.body ?? win.document.documentElement;
+  target.dispatchEvent(new win.KeyboardEvent("keydown", init));
+  target.dispatchEvent(new win.KeyboardEvent("keyup", init));
+}
