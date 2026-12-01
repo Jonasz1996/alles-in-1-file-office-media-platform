@@ -1012,6 +1012,29 @@ def _media_parsers(commands) -> None:
     )
 
 
+def _agenda_import(settings: Settings, email: str, url: str, name: str | None) -> int:
+    from app import agenda_takeover
+
+    async def run() -> tuple[str, agenda_takeover.Result]:
+        try:
+            return await agenda_takeover.takeover_cli(settings, email, url, name)
+        finally:
+            await get_engine(settings).dispose()
+
+    try:
+        calendar, result = asyncio.run(run())
+    except agenda_takeover.TakeoverError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(
+        f'Agenda "{calendar}" van {email}: {result.added} toegevoegd, '
+        f"{result.updated} bijgewerkt, {len(result.failed)} mislukt."
+    )
+    for uid in result.failed[:20]:
+        print(f"  mislukt: {uid}", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Geen __doc__: dat is None onder python -OO
     parser = argparse.ArgumentParser(
@@ -1102,6 +1125,15 @@ def main(argv: list[str] | None = None) -> int:
     for name, (package, what) in {**SEARCH_STUBS, **ANALYSE_STUBS}.items():
         commands.add_parser(name, help=f"{what} (nog niet gebouwd, {package})")
     _media_parsers(commands)
+    takeover = commands.add_parser(
+        "agenda-import",
+        help="een andere agenda-app overnemen via haar iCal-adres (bv. de losse Agenda-app)",
+    )
+    takeover.add_argument("email", help="e-mailadres van wie de agenda krijgt")
+    takeover.add_argument("adres", help="het iCal-adres, bv. http://192.168.105.172:5269/ics")
+    takeover.add_argument(
+        "--agenda", default=None, help="naam van de agenda (standaard de naam uit de bron)"
+    )
     args = parser.parse_args(argv)
     settings = get_settings()
     if args.command in ANALYSE_COMMANDS or args.command in beeld_cli.COMMANDS:
@@ -1121,6 +1153,8 @@ def main(argv: list[str] | None = None) -> int:
         return beeld_cli.run(settings, args)
     if args.command in SEARCH_STUBS or args.command in ANALYSE_STUBS:
         return _stub(args.command)
+    if args.command == "agenda-import":
+        return _agenda_import(settings, args.email, args.adres, args.agenda)
     if args.command == "reset-account":
         return _reset_account(settings, args.code, args.minuten)
     if args.command == "reset-log":

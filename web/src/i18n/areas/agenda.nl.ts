@@ -47,6 +47,16 @@ export default {
     done: "Geïmporteerd: {added} nieuw, {updated} bijgewerkt",
     failed: { one: "{n} item paste niet in deze agenda", other: "{n} items pasten niet in deze agenda" },
   },
+  // Een andere agenda-app overnemen (plugin agenda, docs/agenda-plugin.md)
+  takeover: {
+    title: "Overnemen van een andere agenda-app",
+    intro: "Plak het iCal-adres van je oude agenda-app (bijvoorbeeld de losse Agenda-app). Alles komt één keer over als gewone afspraken die je hier kunt wijzigen, in een eigen agenda. Opnieuw doen maakt geen dubbele afspraken. Een adres in het eigen netwerk kan alleen een beheerder gebruiken.",
+    url: "iCal-adres van de oude app",
+    urlHint: "Bijvoorbeeld http://192.168.105.172:5269/ics",
+    name: "Naam van de agenda (niet verplicht)",
+    go: "Overnemen",
+    done: "Overgenomen in {name}: {added} nieuw, {updated} bijgewerkt",
+  },
   // BACKLOG punt 34: abonnementen onder Verbinden
   subscribe: {
     title: "Abonneren op een agenda",

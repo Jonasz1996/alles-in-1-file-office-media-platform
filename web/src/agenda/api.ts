@@ -425,3 +425,16 @@ export function newFeed(collectionId: string): Promise<Feed> {
 export function stopFeed(collectionId: string): Promise<void> {
   return api.request<void>("DELETE", `${API}/collections/${collectionId}/feed`);
 }
+
+// --- Een andere agenda-app overnemen via haar iCal-adres (docs/agenda-plugin.md) ---
+
+export interface TakeoverResult extends ImportResult {
+  calendar_id: string;
+  calendar_name: string;
+}
+
+/** Eén keer ophalen en alles als gewone afspraken in een eigen agenda zetten; opnieuw doen
+ * dubbelt niets. Zonder naam: de naam uit de bron, of "Agenda". */
+export function takeover(url: string, name: string): Promise<TakeoverResult> {
+  return api.request<TakeoverResult>("POST", "/api/v1/agenda/takeover", { url, name: name.trim() || null });
+}
