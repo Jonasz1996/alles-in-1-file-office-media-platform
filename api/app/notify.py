@@ -19,7 +19,7 @@ Wat er een melding geeft:
 - download: een torrent die jij startte staat in de bibliotheek of de map, of is mislukt
   (app/arr/torrents.py; meldingencentrum, UX 1-12), met een link naar waar hij staat;
 - virus: de virusscan vond iets in een bestand (params name, virus; link naar de map), voor wie
-  de scan gebruikt (de plugin antivirus roept add aan);
+  de scan gebruikt (de plugin virusscan roept add aan);
 - backup: een reservekopie is gelukt of mislukt (params state, where, reason), voor beheerders.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de

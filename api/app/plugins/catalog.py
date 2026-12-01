@@ -692,6 +692,61 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0042",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
+    # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
+    # geheugen (VIRUSSCAN=aan in /opt/platform/.env). Uit = geen taak, geen route; niets in het
+    # uploadpad.
+    Plugin(
+        id="virusscan",
+        category="functie",
+        name="Virusscan",
+        name_en="Virus scan",
+        description=(
+            "Kijkt nieuwe bestanden op de achtergrond na met ClamAV. Een besmet bestand gaat naar "
+            "de prullenbak van de eigenaar, en de eigenaar en de beheerders krijgen een melding. "
+            "Uploaden wordt er niet trager van. Vraagt een eigen ClamAV-container (VIRUSSCAN=aan "
+            "in .env) met ongeveer 1 GB geheugen voor de virusdefinities."
+        ),
+        description_en=(
+            "Scans new files in the background with ClamAV. An infected file goes to its owner's "
+            "trash, and the owner and admins get a notification. Uploads do not get slower. "
+            "Needs its own ClamAV container (VIRUSSCAN=aan in .env) with about 1 GB of memory "
+            "for the virus definitions."
+        ),
+        routers=("app.routers.virusscan:router",),
+        tasks=("app.virusscan:loop",),
+        options=(
+            Option(key="host", label="ClamAV-adres", label_en="ClamAV host", default="clamav"),
+            Option(key="port", label="Poort", label_en="Port", kind="number", default=3310),
+            Option(
+                key="max_mb",
+                label="Grootste bestand (MB)",
+                label_en="Largest file (MB)",
+                kind="number",
+                default=100,
+                help="Groter wordt niet gescand.",
+                help_en="Larger files are not scanned.",
+            ),
+            Option(
+                key="quarantine",
+                label="Besmet naar de prullenbak",
+                label_en="Move infected to trash",
+                kind="bool",
+                default=True,
+            ),
+            Option(
+                key="existing",
+                label="Ook bestaande bestanden",
+                label_en="Existing files too",
+                kind="bool",
+                default=False,
+                help="Alleen bij de eerste keer aanzetten: ook alles van vroeger nakijken.",
+                help_en="Only when first turned on: also scan everything from before.",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
+        off_by_default=True,
+    ),
     # Eigen vertaalmotor (docs/vertalen-lokaal.md): OPUS-MT op de processor in plaats van een
     # LibreTranslate-server. Standaard uit: aanzetten haalt de rekenkern (~50 MB) en per taal
     # twee modellen (~300 MB elk). Uit = Vertalen gebruikt weer LibreTranslate (als ingesteld).
