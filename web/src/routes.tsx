@@ -69,6 +69,8 @@ export const routes: readonly RouteDef[] = [
   route("/fotos", () => import("./photos/PhotosPage"), photos, "photos.title", "photos", { roles: ["admin", "user"] }),
   route("/albums", () => import("./photos/AlbumsPage"), photos, "photos.albums", "photos", { roles: ["admin", "user"] }),
   route("/album/:id", () => import("./photos/AlbumPage"), photos, "photos.album", "photos"),
+  // Ontdekken (idee J4): personen, plaatsen en dingen; gebruikt ook de teksten van photos_people
+  route("/fotos/ontdekken", () => import("./photos/ExplorePage"), ["photos", "photos_people"], "photos.explore.title", "photos", own),
   // Fase 6 (Z0, Keuze 48): elk een eigen chunk en een eigen gebied, gevuld door Z5 en Z6. Alleen
   // eigen bestanden, dus niet voor gasten (die hebben er geen)
   route("/fotos/kaart", () => import("./photos/map/MapPage"), ["photos_map"], "photos_map.title", "photos", own),
