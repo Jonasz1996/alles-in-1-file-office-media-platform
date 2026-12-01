@@ -150,6 +150,7 @@ const en: Translation<typeof nl> = {
     client: "Client",
     sw: "Service worker",
     fallback: "Fallback",
+    ttff: "First frame after",
     error: "Error code",
     mediaError: "Video error",
     picture: "Picture",

@@ -121,6 +121,15 @@ export class Controller {
   /** Wat er bij direct afspelen ontbrak (stil, of geen beeld); de reden van de terugval */
   missing: Missing = null;
   private trackChecked = false;
+  /** Tijd tot het eerste beeld (ms) van de laatste open(), ook na een terugval (backlog 21) */
+  ttffMs: number | null = null;
+  private openedAt: number | null = null;
+  private readonly onPlaying = () => {
+    if (this.openedAt === null) return;
+    this.ttffMs = Math.max(0, Math.round(performance.now() - this.openedAt));
+    this.openedAt = null;
+    this.report("started", null);
+  };
   private readonly onTime = () => {
     if (this.video.readyState >= 1 && !this.video.seeking) this.last = this.video.currentTime;
     this.checkTracks();
@@ -139,6 +148,7 @@ export class Controller {
   ) {
     video.addEventListener("timeupdate", this.onTime);
     video.addEventListener("error", this.onMediaError);
+    video.addEventListener("playing", this.onPlaying);
   }
 
   /** Het gemeten profiel (afspeeldiagnose), of null als het er nog niet is. */
@@ -244,6 +254,8 @@ export class Controller {
     const my = ++this.seq;
     this.choice = { ...choice };
     this.last = startS;
+    this.ttffMs = null;
+    this.openedAt = performance.now();
     await this.guarded(() => startS, false, "start", my);
   }
 
@@ -312,6 +324,7 @@ export class Controller {
       media_error: this.mediaError?.code ?? null,
       missing: this.missing,
       at_s: Number.isFinite(at) ? Math.round(at * 10) / 10 : null,
+      ttff_ms: event === "started" ? this.ttffMs : null,
     });
   }
 
@@ -339,6 +352,7 @@ export class Controller {
       return;
     }
     this.lastError = outcome.error;
+    this.openedAt = null;
     this.report("failed", outcome.error);
     this.ev.failed(outcome.error, {
       unreachable: "unreachable" in outcome,
@@ -393,6 +407,7 @@ export class Controller {
     this.closed = true;
     this.seq++;
     this.video.removeEventListener("timeupdate", this.onTime);
+    this.video.removeEventListener("playing", this.onPlaying);
     this.video.removeEventListener("error", this.onMediaError);
     this.engine?.destroy();
     this.engine = null;

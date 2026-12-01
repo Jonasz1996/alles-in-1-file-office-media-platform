@@ -113,6 +113,9 @@ MSE gaat altijd voor native HLS. De tests per browser staan in `engine.test.ts`.
   - bij een terugval of mislukte start meldt de speler zelf: `afspeelmelding node=… fallback
     engine=file mode=direct fout=media_decode videofout=4 ontbrak=audio op=3.2s`
     (`POST …/play-report`, alleen vaste woorden, hooguit 10 per minuut per gebruiker).
+  - zodra het eerste beeld er is: `afspeelmelding node=… started engine=mse mode=remux … eerste_beeld=1234ms`
+    (de tijd van Afspelen tot het eerste beeld; ook in de i-knop).
+- **/beheer → Media → Afspeellog** toont dezelfde regels (de laatste 100).
 
 Geen sid, token of bestandsnaam in de log.
 

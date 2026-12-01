@@ -149,6 +149,7 @@ export default {
     client: "Client",
     sw: "Service worker",
     fallback: "Terugval",
+    ttff: "Eerste beeld na",
     error: "Foutcode",
     mediaError: "Videofout",
     picture: "Beeld",

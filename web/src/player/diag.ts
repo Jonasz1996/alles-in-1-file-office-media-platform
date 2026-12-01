@@ -27,6 +27,8 @@ export interface DiagInput {
   fellBack?: boolean;
   /** Wat er bij direct afspelen ontbrak: geluid of beeld */
   missing?: "audio" | "picture" | null;
+  /** Tijd tot het eerste beeld (ms) */
+  ttffMs?: number | null;
 }
 
 /** De sleutels onder player.diag (in deze volgorde in het paneel). */
@@ -48,6 +50,7 @@ export type DiagKey =
   | "error"
   | "mediaError"
   | "picture"
+  | "ttff"
   | "ua";
 
 export type DiagRow = [DiagKey, string];
@@ -126,6 +129,7 @@ export function diagRows(input: DiagInput, env: DiagEnv): DiagRow[] {
     me ? `${me.code} ${MEDIA_ERRORS[me.code] ?? ""}${me.message ? `: ${me.message}` : ""}`.trim() : "-",
   ]);
   if (input.picture && input.picture.height > 0) rows.push(["picture", `${input.picture.width}×${input.picture.height}`]);
+  if (typeof input.ttffMs === "number") rows.push(["ttff", `${(input.ttffMs / 1000).toFixed(1)} s`]);
   rows.push(["ua", env.userAgent.slice(0, 200)]);
   return rows;
 }
