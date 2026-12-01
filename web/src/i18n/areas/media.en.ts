@@ -61,6 +61,7 @@ const en: Translation<typeof nl> = {
     col: { title: "Release", size: "Size", seeders: "Seeders / leechers", site: "Site", date: "Date" },
     download: "Download",
     started: "Started: {title}",
+    searchedAgain: "This search result had expired. It has been searched again: pick the release once more.",
     openRequests: { one: "{n} open request", other: "{n} open requests" },
     noOpen: "There are no open requests.",
     by: "by {name} on {date}",
