@@ -186,17 +186,21 @@ async def store(
 ) -> None:
     if not values:
         return
-    ins = dbdialect.of(session).insert(InsightSample)
-    stmt = ins.values(
-        [
-            {"at": at, "res": res, "node": node[:64], "metric": k, "value": v}
-            for k, v in values.items()
-        ]
+    # In één keten, zodat de wachter van Keuze 3 (test_search_no_replace) de tabel ziet
+    dialect = dbdialect.of(session)
+    excluded = dialect.insert(InsightSample).excluded
+    await session.execute(
+        dialect.insert(InsightSample)
+        .values(
+            [
+                {"at": at, "res": res, "node": node[:64], "metric": k, "value": v}
+                for k, v in values.items()
+            ]
+        )
+        .on_conflict_do_update(
+            index_elements=["at", "res", "node", "metric"], set_={"value": excluded.value}
+        )
     )
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["at", "res", "node", "metric"], set_={"value": stmt.excluded.value}
-    )
-    await session.execute(stmt)
 
 
 async def summarize(session: AsyncSession, hour: datetime) -> int:
