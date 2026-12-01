@@ -417,6 +417,7 @@ export type NavSection =
   | "media"
   | "music"
   | "sport"
+  | "tools"
   | "shared"
   | "trash"
   | "dupes"
