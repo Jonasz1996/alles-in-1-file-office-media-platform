@@ -71,6 +71,7 @@ from app.routers import (
     auth_oidc,
     batch,
     beeld,
+    branding,
     client_apps,
     comments,
     convert_tools,
@@ -686,6 +687,7 @@ app.add_exception_handler(RequestValidationError, errors.invalid_input)
 app.include_router(auth.router)
 app.include_router(auth_oidc.router)
 app.include_router(health.router)
+app.include_router(branding.router)
 app.include_router(files.router)
 app.include_router(trash.router)
 app.include_router(batch.router)

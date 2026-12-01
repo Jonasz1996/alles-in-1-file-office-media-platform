@@ -41,6 +41,20 @@ const en: Translation<typeof nl> = {
     down: "down",
   },
   // BACKLOG item 55: who does the background work
+  branding: {
+    title: "Branding",
+    intro: "Your own logo (top bar and sign-in page) and a background for the sign-in page, for everyone. PNG, JPEG or WebP.",
+    logo: "Logo",
+    background: "Background",
+    logoHint: "Preferably wide with a transparent background; at most {mb} MB.",
+    backgroundHint: "A large photo, for example 1920×1080; at most {mb} MB.",
+    default: "Default",
+    choose: "Choose {what}…",
+    remove: "Restore default",
+    saved: "Branding saved",
+    removed: "Default restored",
+    tooLarge: "Too large (at most {mb} MB)",
+  },
   background: {
     title: "Rounds on one node",
     intro: "Rounds that run on one node at a time: which node did them last. In the cluster this moves after an outage.",

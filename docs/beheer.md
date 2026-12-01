@@ -18,6 +18,14 @@ staan in [infra/single/README.md](../infra/single/README.md) (één container) e
 - **2FA uitzetten**: voor wie zijn telefoon kwijt is maar zijn wachtwoord nog weet.
 - **Groepen** (/beheer → Groepen): mensen samen, zodat je een map in één keer met "Gezin" deelt.
 
+## Huisstijl: eigen logo en achtergrond
+
+In **Overzicht → Huisstijl** kies je een eigen logo (bovenbalk en inlogscherm) en een achtergrond
+voor het inlogscherm, zoals bij Nextcloud. PNG, JPEG of WebP; het logo hooguit 1 MB, de
+achtergrond hooguit 5 MB. Geen SVG: die kan script bevatten. **Standaard terugzetten** haalt ze
+weer weg. Ze staan in de database, dus in het cluster zien alle nodes hetzelfde
+(API: `api/app/routers/branding.py`).
+
 ## Iemand kan niet meer inloggen
 
 1. De gebruiker klikt op de inlogpagina op **Wachtwoord vergeten of kan niet inloggen?** en krijgt

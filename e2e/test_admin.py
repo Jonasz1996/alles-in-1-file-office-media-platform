@@ -298,3 +298,43 @@ def test_sluitverzoek_in_een_dialoog_in_een_dialoog(context_as, ui_admin, user_f
     outer.evaluate("(d) => d.requestClose()")
     expect(outer).to_have_count(0)
     expect(edit).to_be_focused()
+
+
+def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin, tmp_path):
+    """Zoals bij Nextcloud: een eigen logo (bovenbalk en inlogscherm) en een achtergrond voor
+    het inlogscherm, gekozen in /beheer; Standaard terugzetten haalt ze weer weg."""
+    import base64
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
+    )
+    (tmp_path / "logo.png").write_bytes(png)
+    page = context_as(ui_admin).new_page()
+    page.goto("/beheer")
+    block = page.get_by_role("region", name="Huisstijl", exact=True)
+    expect(block).to_be_visible()
+    with page.expect_file_chooser() as chooser:
+        block.get_by_role("button", name="Logo kiezen…", exact=True).click()
+    chooser.value.set_files(str(tmp_path / "logo.png"))
+    expect(page.locator(".topbar .brand-logo")).to_be_visible()
+    with page.expect_file_chooser() as chooser:
+        block.get_by_role("button", name="Achtergrond kiezen…", exact=True).click()
+    chooser.value.set_files(str(tmp_path / "logo.png"))
+    expect(block.get_by_role("img", name="Achtergrond", exact=True)).to_be_visible()
+
+    login = new_context().new_page()
+    login.goto("/")
+    expect(login.locator("img.login-logo.custom")).to_be_visible()
+    expect(login.locator("main.login-custom")).to_have_attribute(
+        "style", re.compile("branding/background")
+    )
+
+    reset = block.get_by_role("button", name="Standaard terugzetten", exact=True)
+    for left in (1, 0):
+        reset.first.click()
+        expect(reset).to_have_count(left)
+    expect(page.locator(".topbar .brand-logo")).to_have_count(0)
+    assert server.call(ui_admin, "GET", "/api/v1/branding", expect=200).json() == {
+        "logo": None,
+        "background": None,
+    }

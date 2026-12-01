@@ -5,6 +5,7 @@ import type { JSX } from "react";
 import { errorText, fmt, type MessageKey, t } from "../i18n";
 import { type AdminStatus, adminApi } from "./api";
 import BackgroundBlock from "./BackgroundBlock";
+import BrandingBlock from "./BrandingBlock";
 import { ago, noticeText } from "./format";
 import { usePolling } from "./usePolling";
 
@@ -24,6 +25,7 @@ export function Overview(): JSX.Element {
       {s && <Cards status={s} />}
       {s && <Notices status={s} />}
       {s && <Nodes status={s} />}
+      {s && <BrandingBlock />}
       {s && <BackgroundBlock />}
     </section>
   );

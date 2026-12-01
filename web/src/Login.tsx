@@ -10,6 +10,7 @@
 
 import { type FormEvent, type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, type User } from "./api";
+import { brandingUrl, useBranding } from "./branding";
 import { errorText, fmt, isNetworkError, lazyWithAreas, t } from "./i18n";
 import { markReady } from "./perf";
 import { Button } from "./ui/Button";
@@ -63,6 +64,7 @@ type SsoCode = (typeof SSO_CODES)[number];
 /** message: waarom je (weer) moet inloggen, bijv. "Dit account is geblokkeerd" uit de refresh. */
 export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; message?: string | null }) {
   const [setup, setSetup] = useState<boolean | null>(() => api.lastRefresh.setupRequired);
+  const brand = useBranding();
   const [offline, setOffline] = useState(false);
   const [step, setStep] = useState<Step>("login");
   const [email, setEmail] = useState("");
@@ -222,9 +224,18 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   const title = setup ? t("auth.setupTitle") : step === "code" ? t("auth.codeTitle") : t("auth.title");
 
   return (
-    <main className="center login">
+    <main
+      className={brand.background ? "center login login-custom" : "center login"}
+      style={brand.background ? { backgroundImage: `url("${brandingUrl("background", brand.background)}")` } : undefined}
+    >
       <form className="card login-card" onSubmit={submit}>
-        <img className="login-logo" src="/icons/icon.svg" alt="" width="48" height="48" />
+        <img
+          className={brand.logo ? "login-logo custom" : "login-logo"}
+          src={brand.logo ? brandingUrl("logo", brand.logo) : "/icons/icon.svg"}
+          alt=""
+          width="48"
+          height="48"
+        />
         <PageTitle>{title}</PageTitle>
         {setup && <p className="muted">{t("auth.setupIntro")}</p>}
         {step === "login" ? (

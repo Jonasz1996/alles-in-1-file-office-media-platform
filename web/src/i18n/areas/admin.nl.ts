@@ -39,6 +39,20 @@ export default {
     down: "uit",
   },
   // BACKLOG punt 55: wie het achtergrondwerk doet
+  branding: {
+    title: "Huisstijl",
+    intro: "Een eigen logo (bovenbalk en inlogscherm) en een achtergrond voor het inlogscherm, voor iedereen. PNG, JPEG of WebP.",
+    logo: "Logo",
+    background: "Achtergrond",
+    logoHint: "Liefst breed en met een doorzichtige achtergrond; hooguit {mb} MB.",
+    backgroundHint: "Een grote foto, bijvoorbeeld 1920×1080; hooguit {mb} MB.",
+    default: "Standaard",
+    choose: "{what} kiezen…",
+    remove: "Standaard terugzetten",
+    saved: "Huisstijl bewaard",
+    removed: "Standaard teruggezet",
+    tooLarge: "Te groot (hooguit {mb} MB)",
+  },
   background: {
     title: "Rondes op één node",
     intro: "Rondes die op één node tegelijk lopen: welke node ze het laatst deed. In het cluster wisselt dat na een uitval.",

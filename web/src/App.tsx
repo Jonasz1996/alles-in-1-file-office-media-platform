@@ -24,6 +24,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ApiError, api, type User } from "./api";
+import { brandingUrl, useBranding } from "./branding";
 import { clipboard } from "./browser/clipboard";
 import { clearUndo } from "./browser/undo";
 import { CurrentUser, ShellActionsContext } from "./currentUser";
@@ -566,6 +567,7 @@ function TopBar({
   const plugins = usePlugins();
   // Fase 5: Media en Muziek alleen als media aan staat (een gast: met een gedeelde bibliotheek)
   const media = showMediaNav(useMediaStatus(!setupRequired), guest);
+  const brand = useBranding();
 
   // Op een telefoon zit het menu achter een knop (hamburger); na een klik op een link dicht
   const [navOpen, setNavOpen] = useState(false);
@@ -657,7 +659,10 @@ function TopBar({
           <Icon name={navOpen ? "close" : "menu"} size={20} />
         </button>
       )}
-      <strong className="brand">{t("shell.brand")}</strong>
+      <strong className="brand">
+        {brand.logo && <img className="brand-logo" src={brandingUrl("logo", brand.logo)} alt="" height="28" />}
+        {t("shell.brand")}
+      </strong>
       {!setupRequired && (
         <nav id="hoofdmenu" aria-label={t("shell.nav.label")}>
           {!guest && link("/vandaag", t("shell.nav.today"), "today")}

@@ -385,12 +385,23 @@ export class GaplessRun {
 
   /** Na het eerste stuk: naar de start (een plek in het eerste nummer). */
   private seekStart(): void {
-    if (this.startAt > 0) {
-      try {
-        this.audio.currentTime = this.startAt;
-      } catch {
-        // nog geen metadata: dan begint hij vooraan
+    if (this.startAt <= 0) return;
+    // De duur van de MediaSource is na het eerste stuk alleen wat er al in de buffer staat (een
+    // paar seconden). Een sprong verder klemt de browser op die duur: voortspoelen sprong terug
+    // naar het begin (Jonas, 1-12). Dus eerst de duur tot voorbij de start; de rest van het
+    // nummer komt erbij terwijl het element op de data wacht, en endOfStream zet de echte duur.
+    const source = this.source;
+    try {
+      if (source && source.readyState === "open" && !(source.duration >= this.startAt + 1)) {
+        source.duration = this.startAt + 1;
       }
+    } catch {
+      // de buffer is nog bezig: dan zoekt hij zo ver als het kan
+    }
+    try {
+      this.audio.currentTime = this.startAt;
+    } catch {
+      // nog geen metadata: dan begint hij vooraan
     }
   }
 
