@@ -24,6 +24,7 @@ const data = () => import("./dev/DataTools");
 const sec = () => import("./dev/SecurityTools");
 const num = () => import("./dev/NumberTools");
 const pdf = () => import("./pdf/PdfTool");
+const tr = () => import("./translate/Translate");
 
 export const TOOLS: readonly ToolDef[] = [
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
@@ -39,6 +40,8 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-watermark", cat: "pdf", icon: "tag", keywords: "pdf watermerk stempel concept", load: () => pdf().then((m) => m.PdfWatermark) },
   { id: "pdf-unlock", cat: "pdf", icon: "settings", keywords: "pdf wachtwoord ontgrendelen unlock beveiliging", load: () => pdf().then((m) => m.PdfUnlock) },
   { id: "pdf-text", cat: "pdf", icon: "document", keywords: "pdf tekst eruit halen extract txt", load: () => pdf().then((m) => m.PdfText) },
+  // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt
+  { id: "translate", cat: "text", icon: "language", keywords: "vertalen translate taal ondertitels srt libretranslate", load: () => tr().then((m) => m.Translate) },
   { id: "base64", cat: "data", icon: "file", keywords: "base64 encode decode data-url", load: () => text().then((m) => m.Base64) },
   { id: "url", cat: "data", icon: "link", keywords: "url uri percent encode decode query", load: () => text().then((m) => m.Url) },
   { id: "entities", cat: "data", icon: "document", keywords: "html entities escape", load: () => text().then((m) => m.Entities) },

@@ -72,6 +72,7 @@ const en: Translation<typeof nl> = {
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Import into Sport",
     pdfTools: "PDF tools…",
+    translate: "Translate…",
     open: "Open",
     download: "Download",
     downloadZip: "Download as zip",

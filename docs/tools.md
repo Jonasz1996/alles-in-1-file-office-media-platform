@@ -52,3 +52,23 @@ afbeeldingen (PNG/JPG), paginanummers, watermerk, wachtwoord eraf en de tekst er
 
 API: `POST /api/v1/tools/pdf/{op}` (multipart: `files`, `ids`, `opts` als JSON, `save`) en
 `POST /api/v1/tools/pdf/info` (aantal pagina's).
+
+## Deel 3: Vertalen (LibreTranslate-achtig)
+
+Tool **Vertalen** (groep Tekst): tekst vertalen met taalherkenning en omwisselen, en bestanden
+vertalen met behoud van de vorm: `.txt`, `.md` (codeblokken blijven), `.srt` en `.vtt` (nummers en
+tijden blijven; alleen de ondertitels zelf). In Bestanden: een tekst of ondertitel kiezen →
+**Vertalen…**; het resultaat kan naast het origineel ("film.en.srt").
+
+Het platform doet de pagina en de bestanden zelf (`api/app/translate/`). Het vertalen zelf gaat
+voorlopig via een server met de API van LibreTranslate (de container die er al is): een
+beheerder zet het adres (en eventueel de API-sleutel, versleuteld bewaard) via **Instellingen**
+op de pagina; setting `tools_translate`, geen migratie.
+
+**Eigen motor (later):** OPUS-MT-modellen (Marian, ±300 MB per taalpaar, ONNX) in de container
+analyse, met een eigen tokenizer zoals die van SigLIP. Dat vraagt nieuwe modellen in
+`models.lock` en analyse aan in het cluster, dus eerst een akkoord van Jonas. `engine.py` heeft
+er de plaats voor: een tweede klasse naast `Libre` met `languages()` en `translate()`.
+
+API: `GET/PUT /api/v1/tools/translate/config`, `POST /api/v1/tools/translate`,
+`POST /api/v1/tools/translate/file`.

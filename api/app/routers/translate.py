@@ -1,0 +1,225 @@
+"""Vertalen op /tools (LibreTranslate-achtig). Zie app/translate/.
+
+GET  /api/v1/tools/translate/config      -> {configured, can_edit, languages, error, url, has_key}
+     url en has_key alleen voor een beheerder; languages leeg (met error) als de motor weg is.
+PUT  /api/v1/tools/translate/config      (beheerder) {url, key, keep_key} -> idem
+     Leeg adres zet Vertalen uit. Een nieuw adres moet de talen kunnen geven (anders 503).
+POST /api/v1/tools/translate             {text, source ("auto"), target} -> {text, detected}
+POST /api/v1/tools/translate/file        multipart: file óf id, source, target, save
+     txt, md, srt of vtt (hooguit 2 MB); de vorm blijft (app/translate/files.py). save=true met
+     een id: naast het origineel als "<naam>.<doel>.<ext>" -> 201 {node}; anders als download.
+
+Fouten: 404 not_found; 413 too_large; 422 invalid_input, translate_format;
+502 translate_failed; 503 translate_off, translate_unreachable.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import tempfile
+import uuid
+from pathlib import Path, PurePosixPath
+from typing import Annotated
+from urllib.parse import quote
+
+import anyio
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from pydantic import BaseModel, Field
+
+from app import errors
+from app.config import Settings, get_settings
+from app.db import Session
+from app.models import Blob
+from app.routers.files import Store, get_access, one_out, place_file
+from app.routers.office_saveas import copy_target
+from app.security import AdminUser, CurrentUser
+from app.translate import engine, files
+
+router = APIRouter(prefix="/api/v1/tools/translate", tags=["tools"])
+Config = Annotated[Settings, Depends(get_settings)]
+
+MAX_TEXT = 20_000
+MAX_FILE = 2 * 1024 * 1024
+LANG = r"^(auto|[a-z]{2,3}([-_][A-Za-z]{2,4})?)$"
+
+
+def _engine_fail(e: engine.EngineError):
+    if e.code == "translate_off":
+        return errors.fail(503, "translate_off", "Vertalen is nog niet ingesteld")
+    if e.code == "translate_unreachable":
+        return errors.fail(503, "translate_unreachable", "De vertaalserver is niet bereikbaar")
+    return errors.fail(502, "translate_failed", "Vertalen lukte niet")
+
+
+class ConfigOut(BaseModel):
+    configured: bool
+    can_edit: bool
+    languages: list[dict]
+    error: str | None = None
+    url: str | None = None
+    has_key: bool = False
+
+
+class ConfigIn(BaseModel):
+    url: str = Field(default="", max_length=2000)
+    key: str = Field(default="", max_length=500)
+    keep_key: bool = True
+
+
+async def _config(session, settings, user) -> ConfigOut:
+    conf = await engine.load(session, settings)
+    admin = user.role == "admin"
+    out = ConfigOut(
+        configured=bool(conf.url),
+        can_edit=admin,
+        languages=[],
+        url=conf.url if admin else None,
+        has_key=bool(conf.key) if admin else False,
+    )
+    if conf.url:
+        await session.commit()  # niets openhouden tijdens het verzoek naar buiten
+        try:
+            out.languages = await engine.Libre(conf).languages()
+        except engine.EngineError as e:
+            out.error = e.code
+    return out
+
+
+@router.get("/config")
+async def get_config(user: CurrentUser, session: Session, settings: Config) -> ConfigOut:
+    return await _config(session, settings, user)
+
+
+@router.put("/config")
+async def put_config(
+    body: ConfigIn, user: AdminUser, session: Session, settings: Config
+) -> ConfigOut:
+    url = body.url.strip()
+    if url and not engine.valid_url(url):
+        raise errors.fail(422, "invalid_input", "Een adres begint met http:// of https://")
+    if url:
+        old = await engine.load(session, settings)
+        key = (old.key if body.keep_key else body.key.strip()) or None
+        try:
+            await engine.Libre(engine.Conf(url=url, key=key)).languages()
+        except engine.EngineError as e:
+            raise _engine_fail(e) from None
+    await engine.save(session, settings, url or None, body.key.strip() or None, body.keep_key)
+    return await _config(session, settings, user)
+
+
+class TranslateIn(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_TEXT)
+    source: str = Field(default="auto", pattern=LANG)
+    target: str = Field(pattern=LANG)
+
+
+class TranslateOut(BaseModel):
+    text: str
+    detected: str | None
+
+
+@router.post("")
+async def translate(
+    body: TranslateIn, user: CurrentUser, session: Session, settings: Config
+) -> TranslateOut:
+    conf = await engine.load(session, settings)
+    await session.commit()
+    try:
+        # Per alinea: de motor houdt de alinea's zo zeker uit elkaar
+        parts, template = files.segments("txt", body.text)
+        done, detected = await engine.Libre(conf).translate(parts, body.source, body.target)
+    except engine.EngineError as e:
+        raise _engine_fail(e) from None
+    return TranslateOut(text=files.rebuild(template, done), detected=detected)
+
+
+@router.post("/file")
+async def translate_file(
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Config,
+    target: Annotated[str, Form(pattern=LANG)],
+    source: Annotated[str, Form(pattern=LANG)] = "auto",
+    file: Annotated[UploadFile | None, File()] = None,
+    id: Annotated[uuid.UUID | None, Form()] = None,  # noqa: A002 - zo heet het veld
+    save: Annotated[bool, Form()] = False,
+):
+    if (file is None) == (id is None) or (save and id is None):
+        raise errors.fail(422, "invalid_input", "Kies één bestand")
+    node = None
+    if file is not None:
+        name = (file.filename or "tekst.txt").rsplit("/", 1)[-1]
+        data = await file.read(MAX_FILE + 1)
+    else:
+        node = (await get_access(session, user, id, "read")).node
+        if node.kind != "file" or not node.blob_id:
+            raise errors.fail(422, "not_a_file", "Alleen bestanden")
+        blob = await session.get(Blob, node.blob_id)
+        if blob is None:
+            raise errors.fail(404, "not_found", "Niet gevonden")
+        if blob.size > MAX_FILE:
+            raise errors.fail(413, "too_large", "Te groot om te vertalen (hooguit 2 MB)")
+        name = node.name
+        data = await anyio.Path(blobs.path(blob.sha256)).read_bytes()
+    if len(data) > MAX_FILE:
+        raise errors.fail(413, "too_large", "Te groot om te vertalen (hooguit 2 MB)")
+    kind = files.kind_of(name)
+    if kind is None:
+        raise errors.fail(
+            422, "translate_format", "Alleen tekst (.txt, .md) en ondertitels (.srt, .vtt)"
+        )
+    parts, template = files.segments(kind, files.decode(data))
+    conf = await engine.load(session, settings)
+    folder = await copy_target(session, user, node) if save and node else None
+    await session.commit()
+    try:
+        done, detected = await engine.Libre(conf).translate(parts, source, target)
+    except engine.EngineError as e:
+        raise _engine_fail(e) from None
+    out = files.rebuild(template, done).encode("utf-8")
+    stem = PurePosixPath(name).stem
+    result = f"{stem}.{target}.{kind}"
+
+    if folder is None:
+        ascii_name = result.encode("ascii", "replace").decode().replace('"', "'")
+        return Response(
+            out,
+            media_type="text/plain; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{ascii_name}"; '
+                f"filename*=UTF-8''{quote(result)}",
+                "Cache-Control": "no-store",
+                "X-Detected-Language": detected or "",
+            },
+        )
+    await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    fd, tmp = await anyio.to_thread.run_sync(lambda: tempfile.mkstemp(dir=blobs.tmp))
+    path = Path(tmp)
+    try:
+
+        def write() -> None:
+            with os.fdopen(fd, "wb") as f:
+                f.write(out)
+
+        await anyio.to_thread.run_sync(write)
+        placed = await place_file(
+            session,
+            blobs,
+            folder.owner,
+            folder.parent,
+            result,
+            "rename",
+            hashlib.sha256(out).hexdigest(),
+            len(out),
+            path,
+            actor=user,
+            guard=folder.guard,
+            tz=settings.timezone,
+        )
+    finally:
+        await anyio.Path(path).unlink(missing_ok=True)
+    node_out = await one_out(session, user, placed)
+    return Response(node_out.model_dump_json(), status_code=201, media_type="application/json")

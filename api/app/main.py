@@ -111,6 +111,7 @@ from app.routers import (
 )
 from app.routers import events as live_events
 from app.routers import previews as preview_routes
+from app.routers import translate as translate_routes
 from app.routers import youtube as youtube_routes
 from app.search import hooks as search_hooks
 from app.security import RateLimiter
@@ -709,6 +710,7 @@ app.include_router(admin_iptv.router)
 app.include_router(sport.router)
 app.include_router(tools.router)
 app.include_router(pdf_tools.router)
+app.include_router(translate_routes.router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,
