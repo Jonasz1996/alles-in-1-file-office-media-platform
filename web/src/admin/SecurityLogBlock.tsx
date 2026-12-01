@@ -63,6 +63,8 @@ export const KINDS = [
   "link_created",
   "link_removed",
   "sso_login",
+  "sso_linked",
+  "sso_unlinked",
 ] as const;
 type Kind = (typeof KINDS)[number];
 
