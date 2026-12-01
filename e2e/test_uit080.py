@@ -637,6 +637,13 @@ AGENDA = ['    - link "Agenda":', "      - /url: /agenda"]
 DUBBEL_KNOP = 'link "Dubbele bestanden":'
 
 
+THEMA_UITLEG = "    - paragraph: Het thema geldt op dit apparaat; de taal ook bij je account."
+START_VANDAAG = [
+    '    - checkbox "Open Vandaag als eerste pagina na het inloggen (in deze browser)"',
+    "    - text: Open Vandaag als eerste pagina na het inloggen (in deze browser)",
+]
+
+
 def zonder_nieuw(boom: list[str], key: str) -> list[str]:
     """Zonder de link Agenda in het menu, en op Bestanden (/) zonder de knop Dubbele bestanden
     (op /fotos stond die link al in 0.8.0)."""
@@ -791,6 +798,10 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if HOOFDMENU in boom:
         i = boom.index(GEDEELD, boom.index(HOOFDMENU))
         boom = boom[:i] + TOOLS + (CRAFTS if key in MENU_082 else []) + boom[i:]
+    # 1-12: "Vandaag als eerste pagina" staat bij Account → Taal en weergave (was op Vandaag)
+    if key in MENU_082 and key.endswith(" /account"):
+        i = boom.index(THEMA_UITLEG) + 1
+        boom = boom[:i] + START_VANDAAG + boom[i:]
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]

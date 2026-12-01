@@ -14,6 +14,7 @@ import { type Api, type AppPassword, api, type SsoLink, type TotpSetup, type Use
 import { useCurrentUser, useShellActions } from "./currentUser";
 import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
+import { setStartPage, startPage } from "./recent/start";
 import type { RouteProps } from "./router";
 import { Button } from "./ui/Button";
 import { confirm } from "./ui/dialogs";
@@ -105,6 +106,7 @@ export function Account({
           <LanguageSwitch />
           <ThemeSwitch />
           <p className="muted">{t("account.look.themeHelp")}</p>
+          {user.role !== "guest" && <StartToday />}
         </div>
       </section>
       {!user.totp_setup_required && user.role !== "guest" && (
@@ -761,6 +763,24 @@ export default function AccountPage(_: RouteProps): JSX.Element | null {
   const shell = useShellActions();
   if (!user) return null;
   return <Account user={user} onChange={shell.reloadUser} onCodes={shell.showRecoveryCodes} />;
+}
+
+/** Vandaag als eerste pagina (BACKLOG punt 46; tot 1-12 onderaan Vandaag), in deze browser. */
+function StartToday(): JSX.Element {
+  const [first, setFirst] = useState(() => startPage() === "/vandaag");
+  return (
+    <label className="check">
+      <input
+        type="checkbox"
+        checked={first}
+        onChange={(e) => {
+          setFirst(e.target.checked);
+          setStartPage(e.target.checked ? "/vandaag" : null);
+        }}
+      />
+      {t("account.look.startToday")}
+    </label>
+  );
 }
 
 export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }): JSX.Element {

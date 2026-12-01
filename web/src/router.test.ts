@@ -158,7 +158,7 @@ describe("de routetabel", () => {
   });
 
   it("1-12: Dubbel en Prullenbak staan niet meer in het hoofdmenu maar in Bestanden; Agenda wel, na Vandaag", () => {
-    const nav = app.slice(app.indexOf('<nav aria-label={t("shell.nav.label")}>'), app.indexOf("</nav>"));
+    const nav = app.slice(app.indexOf('<nav id="hoofdmenu" aria-label={t("shell.nav.label")}>'), app.indexOf("</nav>"));
     const regels = nav.split("\n").map((r) => r.trim());
     expect(nav).not.toContain("/dubbel");
     expect(nav).not.toContain("/prullenbak");

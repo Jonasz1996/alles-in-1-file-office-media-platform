@@ -137,6 +137,54 @@ h1:focus-visible {
   background: var(--hover);
 }
 
+/* Groepen in het menu (UX 1-12): een streepje tussen werk, media, maken en delen. Een streepje
+   vooraan of twee na elkaar (een groep die er voor jou niet is) valt weg */
+.topbar .nav-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 0.2rem 0.3rem;
+  background: var(--line);
+}
+
+.topbar .nav-sep:first-child,
+.topbar .nav-sep + .nav-sep,
+.topbar .nav-sep:last-child {
+  display: none;
+}
+
+/* De hamburger: alleen op een telefoon (hieronder) */
+.topbar .nav-toggle {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .topbar .nav-toggle {
+    display: inline-flex;
+  }
+
+  .topbar nav {
+    display: none;
+  }
+
+  .topbar.nav-open nav {
+    display: grid;
+    order: 10;
+    width: 100%;
+    gap: 0.1rem;
+  }
+
+  .topbar.nav-open nav a {
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--radius-m);
+  }
+
+  .topbar.nav-open .nav-sep {
+    width: auto;
+    height: 1px;
+    margin: 0.3rem 0;
+  }
+}
+
 /* Breder dan een telefoon: de balk blijft één regel. Het menu kreeg links bij (Studio, en wat
    pas na het laden komt: Media, Muziek, Inzichten); liep het over op een tweede regel, dan schoof
    de hele pagina omlaag (layout shift 0,8 op /fotos bij 1280 px). Wat niet past, scrolt opzij. */

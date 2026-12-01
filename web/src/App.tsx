@@ -60,6 +60,7 @@ import { AppBarSearch } from "./search/AppBarSearch";
 import { NoAccess } from "./shellPages";
 import { DialogHost } from "./ui/dialogs";
 import type { MenuItem } from "./ui/menu";
+import { Icon } from "./ui/Icon";
 import { MenuButton } from "./ui/Menu";
 import { focusPage, requestPageFocus } from "./ui/PageTitle";
 import { ShortcutHelp, openShortcutHelp } from "./ui/ShortcutHelp";
@@ -549,6 +550,11 @@ function TopBar({
   // Fase 5: Media en Muziek alleen als media aan staat (een gast: met een gedeelde bibliotheek)
   const media = showMediaNav(useMediaStatus(!setupRequired), guest);
 
+  // Op een telefoon zit het menu achter een knop (hamburger); na een klik op een link dicht
+  const [navOpen, setNavOpen] = useState(false);
+  const { path } = useLocation();
+  useEffect(() => setNavOpen(false), [path]);
+
   const link = (to: string, label: string, s: NavSection) => (
     <Link to={to} aria-current={current === s ? "page" : undefined}>
       {label}
@@ -608,20 +614,36 @@ function TopBar({
   ];
 
   return (
-    <header className="topbar">
+    <header className={navOpen ? "topbar nav-open" : "topbar"}>
+      {!setupRequired && (
+        <button
+          type="button"
+          className="icon-button nav-toggle"
+          aria-expanded={navOpen}
+          aria-controls="hoofdmenu"
+          aria-label={t("shell.nav.toggle")}
+          title={t("shell.nav.toggle")}
+          onClick={() => setNavOpen(!navOpen)}
+        >
+          <Icon name={navOpen ? "close" : "menu"} size={20} />
+        </button>
+      )}
       <strong className="brand">{t("shell.brand")}</strong>
       {!setupRequired && (
-        <nav aria-label={t("shell.nav.label")}>
+        <nav id="hoofdmenu" aria-label={t("shell.nav.label")}>
           {!guest && link("/vandaag", t("shell.nav.today"), "today")}
           {!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}
           {!guest && link("/", t("shell.nav.files"), "files")}
           {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
+          <span className="nav-sep" aria-hidden="true" />
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
           {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
           {!guest && link("/sport", t("shell.nav.sport"), "sport")}
+          <span className="nav-sep" aria-hidden="true" />
           {!guest && plugins?.has("inzichten") && link("/inzichten", t("shell.nav.insights"), "insights")}
           {link("/tools", t("shell.nav.tools"), "tools")}
           {!guest && link("/studio", t("shell.nav.studio"), "studio")}
+          <span className="nav-sep" aria-hidden="true" />
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
           {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
           {!guest && link("/apps", t("shell.nav.apps"), "apps")}

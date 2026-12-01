@@ -15,6 +15,7 @@ export default {
   look: {
     title: "Taal en weergave",
     themeHelp: "Het thema geldt op dit apparaat; de taal ook bij je account.",
+    startToday: "Open Vandaag als eerste pagina na het inloggen (in deze browser)",
   },
   totp: {
     title: "Tweestapsverificatie (2FA)",
