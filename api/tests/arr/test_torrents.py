@@ -365,3 +365,111 @@ async def test_leftovers_are_imported_again(client, admin, settings, world):
     assert world.imports == [(f"arr/{row_id}", lib)]
     await torrents.tick(settings)  # niet meteen nog eens
     assert len(world.imports) == 1
+
+
+def _torrent(download_id: uuid.UUID, name: str, hash_: str) -> dict:
+    return {
+        "hash": hash_,
+        "name": name,
+        "state": "uploading",
+        "progress": 1,
+        "tags": torrents.tag_of(download_id),
+        "category": "platform",
+        "content_path": f"/downloads/{name}",
+    }
+
+
+async def test_one_broken_download_does_not_stop_the_rest(
+    client, admin, settings, world, monkeypatch
+):
+    headers, _ = admin
+    lib = await make_library(client, headers, settings, "videos", "Video")
+    found = (await client.get(f"{BASE}/zoek", params={"q": "video"}, headers=headers)).json()
+    ids = []
+    for n in (0, 1):
+        take = {"token": found["token"], "n": n, "library_id": lib}
+        r = await client.post(f"{BASE}/downloads", headers=headers, json=take)
+        ids.append(uuid.UUID(r.json()["id"]))
+    for i, name in enumerate(("vol", "goed")):
+        folder = settings.data_dir / "import" / "torrents" / name
+        folder.mkdir(parents=True)
+        (folder / f"{name}.mkv").write_bytes(b"x")
+        world.qbit.torrents.append(_torrent(ids[i], name, str(i) * 40))
+
+    real = torrents.stage
+
+    def stage(settings_, download, library, source):
+        if source.name == "vol":
+            raise OSError(28, "No space left on device")
+        return real(settings_, download, library, source)
+
+    monkeypatch.setattr(torrents, "stage", stage)
+    await torrents.tick(settings)
+    async with maker(settings)() as session:
+        full = await session.get(TorrentDownload, ids[0])
+        good = await session.get(TorrentDownload, ids[1])
+    # De volle blijft staan (met de reden), zijn bestanden en torrent ook; de andere gaat door
+    assert full.state == "downloading"
+    assert full.reason == "klaarzetten mislukt: No space left on device"
+    assert (settings.data_dir / "import" / "torrents" / "vol" / "vol.mkv").exists()
+    assert [t["hash"] for t in world.qbit.torrents] == ["0" * 40]
+    assert good.state == "imported"
+
+    # Plaats vrij: de volgende ronde zet hem alsnog klaar
+    monkeypatch.setattr(torrents, "stage", real)
+    await torrents.tick(settings)
+    async with maker(settings)() as session:
+        full = await session.get(TorrentDownload, ids[0])
+    assert (full.state, full.reason) == ("imported", None)
+
+
+async def test_guests_and_other_family_members(client, admin, settings, world):
+    headers, _ = admin
+    guest, _ = await person(client, headers, "gast@example.nl", role="guest")
+    for method, path in (("GET", ""), ("GET", "/downloads"), ("GET", "/verzoeken")):
+        assert (await client.request(method, f"{BASE}{path}", headers=guest)).status_code == 403
+    r = await client.post(f"{BASE}/verzoeken", json={"kind": "movie", "text": "Film"},
+                          headers=guest)  # fmt: skip
+    assert r.status_code == 403
+
+    ines, _ = await person(client, headers, "ines@example.nl")
+    jarno, _ = await person(client, headers, "jarno@example.nl")
+    r = await client.post(f"{BASE}/verzoeken", json={"kind": "show", "text": "Serie van Ines"},
+                          headers=ines)  # fmt: skip
+    ask_id = r.json()["id"]
+    # Jarno ziet het verzoek van Ines niet en kan het niet intrekken of weigeren
+    assert (await client.get(f"{BASE}/verzoeken", headers=jarno)).json() == []
+    assert (await client.delete(f"{BASE}/verzoeken/{ask_id}", headers=jarno)).status_code == 404
+    r = await client.post(f"{BASE}/verzoeken/{ask_id}/decline", json={}, headers=jarno)
+    assert r.status_code == 403
+
+    # De beheerder weigert; daarna kan Ines het niet meer intrekken, wel nog zien
+    r = await client.post(f"{BASE}/verzoeken/{ask_id}/decline", json={"reason": "Niet te vinden"},
+                          headers=headers)  # fmt: skip
+    assert r.json()["state"] == "declined"
+    mine = (await client.get(f"{BASE}/verzoeken", headers=ines)).json()
+    assert [(a["state"], a["reason"]) for a in mine] == [("declined", "Niet te vinden")]
+    r = await client.delete(f"{BASE}/verzoeken/{ask_id}", headers=ines)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "arr_request_decided"
+
+
+async def test_a_failed_download_puts_the_request_back(client, admin, settings, world):
+    headers, _ = admin
+    lib = await make_library(client, headers, settings, "movies", "Films")
+    user, _ = await person(client, headers, "gezin@example.nl")
+    r = await client.post(f"{BASE}/verzoeken", json={"kind": "movie", "text": "Inception"},
+                          headers=user)  # fmt: skip
+    ask_id = r.json()["id"]
+    found = (await client.get(f"{BASE}/zoek", params={"q": "inception"}, headers=headers)).json()
+    r = await client.post(f"{BASE}/downloads", headers=headers,
+                          json={"token": found["token"], "n": 0, "library_id": lib,
+                                "request_id": ask_id})  # fmt: skip
+    download_id = uuid.UUID(r.json()["id"])
+    world.qbit.torrents.append(_torrent(download_id, "kapot", "e" * 40) | {"state": "error"})
+    await torrents.tick(settings)
+    async with maker(settings)() as session:
+        row = await session.get(TorrentDownload, download_id)
+    assert (row.state, row.reason) == ("failed", "qBittorrent meldt een fout")
+    assert world.qbit.torrents == []
+    mine = (await client.get(f"{BASE}/verzoeken", headers=user)).json()
+    assert mine[0]["state"] == "pending"  # de beheerder kan een andere release kiezen
