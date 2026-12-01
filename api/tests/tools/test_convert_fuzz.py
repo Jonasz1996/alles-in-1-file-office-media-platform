@@ -33,6 +33,10 @@ def _opts(rnd: random.Random) -> dict:
         "saturation": rnd.randint(0, 300),
         "denoise": rnd.randint(0, 3),
         "vignette": rnd.randint(0, 100),
+        "gamma": rnd.randint(20, 500),
+        "posterize": rnd.randint(0, 8),
+        "effect": rnd.choice(["", "", "emboss", "contour", "edges", "sketch"]),
+        "keep_color": rnd.choice([None, {"color": "#00ff00", "tolerance": rnd.randint(1, 90)}]),
         "round": rnd.random() < 0.2,
         "transparent": {
             "color": rnd.choice(["#ffffff", "#ff0000"]),

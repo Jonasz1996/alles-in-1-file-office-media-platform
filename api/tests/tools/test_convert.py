@@ -956,3 +956,44 @@ def test_animatie_overvloeien(tmp_path):
     assert Image.open(path).n_frames == 4
     with pytest.raises(ValueError):
         work.animate(paths, tmp_path, {"fade": 6})
+
+
+def test_gamma_posteriseren_effect_en_een_kleur(tmp_path):
+    """gamma, posterize, effect en keep_color (punten 154 tot 161)."""
+    src = tmp_path / "in.png"
+    Image.new("RGB", (40, 40), (64, 64, 64)).save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "gamma": 200})
+    assert Image.open(path).convert("RGB").getpixel((5, 5))[0] > 110  # schaduw lichter
+    path, _ = work.convert(src, tmp_path, {"format": "png", "gamma": 50})
+    assert Image.open(path).convert("RGB").getpixel((5, 5))[0] < 30
+
+    grad = Image.linear_gradient("L").convert("RGB")
+    grad.save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "posterize": 1})
+    assert len(Image.open(path).convert("RGB").getcolors(256)) == 2
+
+    half = Image.new("RGB", (40, 40), (255, 255, 255))
+    half.paste((0, 0, 0), (0, 0, 20, 40))
+    half.save(src)
+    for effect in ("emboss", "contour", "edges", "sketch"):
+        path, _ = work.convert(src, tmp_path, {"format": "png", "effect": effect})
+        assert Image.open(path).size == (40, 40)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "effect": "edges"})
+    edges = Image.open(path).convert("L")
+    assert edges.getpixel((20, 20)) > 200 and edges.getpixel((5, 20)) < 20
+    path, _ = work.convert(src, tmp_path, {"format": "png", "effect": "sketch"})
+    sketch = Image.open(path).convert("L")
+    assert sketch.getpixel((20, 20)) < 60 and sketch.getpixel((35, 20)) > 200
+
+    flag = Image.new("RGB", (40, 40), (255, 0, 0))
+    flag.paste((0, 0, 255), (20, 0, 40, 40))
+    flag.save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "keep_color": {"color": "#ff2000"}})
+    out = Image.open(path).convert("RGB")
+    assert out.getpixel((5, 5)) == (255, 0, 0)
+    r, g, b = out.getpixel((35, 5))
+    assert r == g == b
+
+    for bad in ({"gamma": 10}, {"posterize": 9}, {"effect": "kapot"}, {"keep_color": "rood"}):
+        with pytest.raises(ValueError):
+            work.convert(src, tmp_path, {"format": "png", **bad})

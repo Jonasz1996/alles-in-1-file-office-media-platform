@@ -258,3 +258,18 @@ Op branch `-ronde15` (vanaf de basis), één bundel-PR. Punt 19 hierboven staat 
 | 151 | Tests: fuzz met de nieuwe opties | tests | -ronde15 | klaar: verzadiging, ruis en vignet in de omzet-fuzz, `fade` in de animatie-fuzz; `test_opts_types` kent ze |
 | 152 | docs/tools-api.md: nieuwe opties en `icc_name` | docs | -ronde15 | klaar (de docs-test controleert dat elke omzet-optie erin staat) |
 | 153 | Security: geweigerde SSO-pogingen in het beveiligingslog | security | -ronde15 | klaar: `login_failed` met `sso: <code>` (niet bij SSO uit of zonder geldige state, zodat losse hits op de callback het log niet vullen), nooit token of code; test |
+
+### Ronde 16 (1-12 ochtend, na ronde 15)
+
+Op branch `-ronde16` (vanaf de basis), één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 154 | Foto's: posteriseren (vlakke kleuren) | feature | -ronde16 | klaar: `posterize` (1 tot 7 bits per kleur), veld Posteriseren; test |
+| 155 | Foto's: gamma (schaduwen lichter of donkerder) | feature | -ronde16 | klaar: `gamma` (20 tot 500 %, `_gamma` met een tabel), veld Gamma; test |
+| 156 | Foto's: effecten reliëf, contour, randen en potloodschets | feature | -ronde16 | klaar: `effect` (`_effect`), keuze Effect; test |
+| 157 | Tests: fuzz en verkeerde types met de nieuwe opties | tests | -ronde16 | klaar: in `test_convert_fuzz` en `test_opts_types` |
+| 158 | docs/tools-api.md: nieuwe opties | docs | -ronde16 | klaar (de docs-test bewaakt het) |
+| 159 | e2e: één kleur behouden en potloodschets | tests | -ronde16 | klaar: `test_een_kleur_behouden_en_schets` |
+| 160 | Handleiding bijwerken voor ronde 16 | docs | -ronde16 | klaar: één kleur behouden, effecten, posteriseren en gamma in "Handig om te weten" |
+| 161 | Foto's: één kleur behouden, de rest zwart-wit | feature | -ronde16 | klaar: `keep_color {color, tolerance}` (tint op de kleurcirkel, 1 tot 90 graden, grijs telt nooit mee), vinkje met kleur en marge; test |
