@@ -54,7 +54,7 @@ class Option:
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
 # en krijgt alleen die van plugins die aan staan, pas dan geïmporteerd.
 # - torrent_search: een zoekbron voor Media → Torrents (app/arr/torrents.py, `Source`)
-HookPoint = Literal["torrent_search"]
+HookPoint = Literal["torrent_search", "app_password_created"]
 
 
 # Wat een plugin mag of gebruikt (alleen ter info in /beheer; de code van een plugin is van ons
@@ -612,6 +612,28 @@ PLUGINS: tuple[Plugin, ...] = (
                 help_en="One per line: IP or subnet and email, e.g. 192.168.10.0/24 jo@example.com",
             ),
         ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
+    ),
+    Plugin(
+        id="nas-smb",
+        category="functie",
+        name="SMB (Windows-share)",
+        name_en="SMB (Windows share)",
+        description=(
+            "Je bestanden als netwerkschijf in Windows, macOS en Linux (\\\\server\\platform). "
+            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres en een app-wachtwoord "
+            "dat je maakt nadat SMB aan staat. Opent poort 445."
+        ),
+        description_en=(
+            "Your files as a network drive in Windows, macOS and Linux (\\\\server\\platform). "
+            "Own SMB2 server, signed. Log in with your email and an app password created after "
+            "SMB is on. Opens port 445."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.smb:serve",),
+        hooks=(("app_password_created", "app.nas.smb:remember"),),
+        options=(Option(key="port", label="Poort", label_en="Port", kind="number", default=445),),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
     ),

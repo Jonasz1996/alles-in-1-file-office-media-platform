@@ -28,7 +28,7 @@ plugin** (docs/plugins.md).
 | `nas-sftp` SFTP | 2222 | asyncssh (bibliotheek, pure Python) in het API-proces; hostsleutel in DATA_ROOT/nas | ±1 dag | poort 2222 publiceren |
 | `nas-ftp` FTP en FTPS | 2121 + passief 30000-30009 | eigen asyncio-server; FTPS (AUTH TLS) met het certificaat van het platform | ±1 dag | 2121 en 30000-30009 publiceren |
 | `nas-nfs` NFS | 2049 (MOUNT en NFS samen, TCP) | **eigen** NFSv3-server in user space (de nfsd van de kernel kan niet in een unprivileged LXC) | ±3-4 dagen | 2049/tcp publiceren |
-| `nas-smb` SMB (Windows-shares) | 445 | Samba in een eigen container, op een FUSE-weergave van de bestanden | ±3-5 dagen, risico | 445 publiceren, `/dev/fuse` in de LXC |
+| `nas-smb` SMB (Windows-shares) | 445 | **eigen** SMB2-server (dialect 2.1, ondertekend) in het API-proces; geen Samba, geen FUSE | ±1-2 dagen | 445/tcp publiceren |
 
 ### SFTP (eerst)
 
@@ -61,12 +61,28 @@ handiger.
 
 ### SMB
 
-Samba heeft een echte bestandsboom nodig. Die hebben we niet (de inhoud staat als blobs met de
-boom in de database), dus komt er een FUSE-weergave van de boom per gebruiker, met Samba erop in een
-eigen container (`compose.smb.yaml`). Daarvoor moet `/dev/fuse` in de LXC en in die container
-(ClusterForge: `lxc.mount.entry` en `devices:`). Samba kan app-wachtwoorden niet zelf controleren:
-per gebruiker komt er een apart **SMB-wachtwoord** (Account), dat als NT-hash wordt bewaard. Het
-meeste werk en het meeste risico; daarom als laatste.
+Eerst gedacht: Samba in een eigen container op een FUSE-weergave (met `/dev/fuse` in de LXC).
+Gebouwd is een **eigen SMB2-server** (`app/nas/smb.py`, dialect 2.1), net als bij NFS: niets extra
+in de LXC, alleen poort 445. Windows 10/11, macOS en Linux spreken 2.1. Elk bericht is
+**ondertekend** (HMAC-SHA256; Windows 11 eist dat); versleuteld (SMB 3) is het niet, dus alleen
+in het LAN.
+
+- **Inloggen**: NTLMv2 (`app/nas/ntlm.py`) met het e-mailadres en een **app-wachtwoord**. SMB
+  stuurt het wachtwoord zelf niet mee; daarom bewaart de server bij het maken van een
+  app-wachtwoord ook de NT-hash (haak `app_password_created`, setting `nas_smb`), maar alleen als
+  de plugin aan staat. Een app-wachtwoord van vóór het aanzetten werkt dus niet voor SMB: maak een
+  nieuw. Geen apart SMB-wachtwoord nodig.
+- **Share**: `\\<server>\platform` (Windows: Verkenner → Netwerkverbinding maken), macOS
+  `smb://<server>/platform`, Linux
+  `mount -t cifs //<server>/platform /mnt/platform -o username=<e-mail>,vers=2.1`.
+- Hoofdletters maken niet uit (zoals in Windows). Geen named streams, geen oplocks;
+  CHANGE_NOTIFY meldt niets (Verkenner ververst bij F5). De lijst van shares (`\\<server>`
+  zonder share) werkt niet: gebruik het volledige pad.
+- Schrijven gaat naar een tijdelijk bestand en staat in Bestanden bij het sluiten; overschrijven
+  houdt de oude inhoud als versie, verwijderen gaat naar de prullenbak.
+- In Docker luistert de server als gewone gebruiker op 445: dat mag in een container met een
+  eigen netwerk (Docker zet `ip_unprivileged_port_start=0`). Met `network_mode: host` niet; kies
+  dan een andere poort in de plugin en zet 445 erop door.
 
 ## ClusterForge en de firewall
 
@@ -75,8 +91,9 @@ meeste werk en het meeste risico; daarom als laatste.
   plugin aan staat, kost niets: er luistert dan niets.
 - De firewall (thread "Firewall stapsgewijs dichtzetten"): deze poorten alleen vanuit het LAN.
 - Single install: `infra/single/compose.yaml` publiceert 2222 (SFTP; `SFTP_PORT` in `.env` kiest de
-  poort op de host), 2121 (FTP; `FTP_PORT`), 30000-30009 (passief FTP) en 2049 (NFS; `NFS_PORT`).
-  Bij NFS moet de poort op de host gelijk zijn aan die in de mount-opties.
+  poort op de host), 2121 (FTP; `FTP_PORT`), 30000-30009 (passief FTP), 2049 (NFS; `NFS_PORT`) en 445 (SMB; `SMB_PORT`).
+  Bij NFS moet de poort op de host gelijk zijn aan die in de mount-opties; SMB moet op de host 445
+  zijn (Windows kent geen andere poort).
 - FTP achter Docker-NAT: vul bij de plugin het **Extern adres** in (het IP van de server of de VIP),
   anders geeft PASV een intern adres. EPSV (de meeste moderne clients) heeft dat niet nodig.
 

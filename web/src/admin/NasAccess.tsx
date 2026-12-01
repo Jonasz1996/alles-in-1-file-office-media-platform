@@ -23,6 +23,7 @@ export function connectUrl(protocol: string, host: string, port: number | null):
     const p = port ?? 2049;
     return `mount -t nfs -o vers=3,proto=tcp,port=${p},mountport=${p},mountproto=tcp,nolock ${host}:/ /mnt/platform`;
   }
+  if (protocol === "smb") return port && port !== 445 ? `smb://${host}:${port}/platform` : `\\\\${host}\\platform`;
   return port ? `${protocol}://${host}:${port}` : `${protocol}://${host}`;
 }
 
