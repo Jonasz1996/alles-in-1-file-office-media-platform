@@ -56,6 +56,7 @@ import {
   toggleSubtitle,
 } from "../tracks";
 import { parseTrickVtt, type TrickCue } from "../trick";
+import { browserWakeEnv, ScreenAwake } from "../wakelock";
 import { type PlayerIconName, PIcon } from "./icons";
 import { type MenuChoice, PlayerMenu } from "./PlayerMenu";
 import { Seekbar } from "./Seekbar";
@@ -372,6 +373,23 @@ export default function Player(props: PlayerProps): JSX.Element {
     if (v.muted !== vol.muted) v.muted = vol.muted;
     writeStore(VOLUME_KEY, vol);
   }, [vol]);
+
+  // Het scherm blijft aan zolang er gespeeld wordt (backlog 5)
+  const awake = useRef<ScreenAwake | null>(null);
+  useEffect(() => {
+    const a = new ScreenAwake(browserWakeEnv());
+    awake.current = a;
+    const onVisible = () => a.resume();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      a.want(false);
+      awake.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    awake.current?.want(phase === "ready" && !paused);
+  }, [phase, paused]);
 
   useEffect(() => {
     const onFull = () => setFull(document.fullscreenElement === box.current && box.current !== null);
