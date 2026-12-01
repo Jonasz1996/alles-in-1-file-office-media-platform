@@ -25,7 +25,7 @@ kwaadaardige PDF of afbeelding laat dan alleen dat proces vallen, niet de app.
 
 | Wat | Grens | Melding |
 |-----|-------|---------|
-| PDF-tools, omzetten en archieven samen | 2 tegelijk (voor de hele server) | 429 "Even te druk" |
+| PDF-tools, omzetten en archieven samen | 2 tegelijk op de server, 1 per gebruiker | 429 "Even te druk" |
 | PDF-tools | 500 MB per verzoek, 2000 pagina's | 413 / 422 |
 | Afbeeldingen omzetten | 200 MB per bestand; pixels zoals de previews | 413 / 422 convert_too_big |
 | Uitpakken | 10.000 items, 20 GB, het quotum, de helft van de vrije schijf min 2 GB | 422 / 413 |
@@ -34,7 +34,7 @@ kwaadaardige PDF of afbeelding laat dan alleen dat proces vallen, niet de app.
 | Vertalen | 20.000 tekens per tekst, 2 MB per bestand | 413 / 422 |
 
 Tijdelijke bestanden staan in `<DATA_ROOT>/blobs/.tmp` (naast de opslag) en worden na elk
-verzoek weggegooid. Blijft er na een crash iets staan, dan mag die map leeg (met de app gestopt).
+verzoek weggegooid. Wat na een crash blijft staan, ruimt de app zelf op (zie Tijdelijke bestanden).
 
 ## Vertalen instellen
 
@@ -60,7 +60,7 @@ docker exec -it <app-container> python -c "import urllib.request; print(urllib.r
 
 ## Problemen
 
-- **"Even te druk; probeer het zo opnieuw" (429):** er lopen al twee zware bewerkingen (PDF,
+- **"Even te druk; probeer het zo opnieuw" (429):** je hebt zelf al een zware bewerking lopen, of er lopen al twee (PDF,
   omzetten of archieven). Even wachten. Gebeurt het steeds, kijk dan in de logboeken van de app
   of er één blijft hangen; na 10 minuten stopt die vanzelf.
 - **"Dit duurde te lang; probeer minder pagina's" (pdf_timeout):** de PDF is te groot voor 10 minuten. Splits hem eerst,
