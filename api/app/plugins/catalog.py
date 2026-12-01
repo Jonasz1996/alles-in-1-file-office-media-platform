@@ -587,6 +587,34 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
     ),
+    Plugin(
+        id="nas-nfs",
+        category="functie",
+        name="NFS",
+        name_en="NFS",
+        description=(
+            "Je bestanden koppelen als NFS-share (NFSv3, Linux en macOS). Geen wachtwoord: je "
+            "koppelt een IP-adres of subnet aan een gebruiker. Opent één poort."
+        ),
+        description_en=(
+            "Mount your files as an NFS share (NFSv3, Linux and macOS). No password: you map an "
+            "IP address or subnet to a user. Opens one port."
+        ),
+        requires=("nas",),
+        tasks=("app.nas.nfs:serve",),
+        options=(
+            Option(key="port", label="Poort", label_en="Port", kind="number", default=2049),
+            Option(
+                key="clients",
+                label="Clients",
+                label_en="Clients",
+                help="Per regel: IP of subnet en e-mailadres, bv. 192.168.10.0/24 jo@voorbeeld.be",
+                help_en="One per line: IP or subnet and email, e.g. 192.168.10.0/24 jo@example.com",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        off_by_default=True,
+    ),
 )
 
 

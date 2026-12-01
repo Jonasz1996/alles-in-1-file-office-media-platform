@@ -34,7 +34,7 @@ def ftps(port: int) -> ftplib.FTP_TLS:
 async def test_ftps_lezen_schrijven_en_alleen_versleuteld(client, admin, settings, rt):  # noqa: F811
     headers, _ = admin
     body = (await client.get(ACCESS, headers=headers)).json()
-    assert {p["id"] for p in body["protocols"]} == {"sftp", "ftp"}
+    assert {p["id"] for p in body["protocols"]} == {"sftp", "ftp", "nfs"}
     login, password = await app_password(client, headers)
     port = free_port()
     lo = free_port()

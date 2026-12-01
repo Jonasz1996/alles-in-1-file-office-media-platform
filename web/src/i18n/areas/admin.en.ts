@@ -1418,7 +1418,7 @@ const en: Translation<typeof nl> = {
   },
   nasAccess: {
     intro:
-      "Who may reach their own files over SFTP, FTP, NFS or SMB. Log in with the email address and an app password (Account → App passwords). Deleting moves to the trash, overwriting keeps the old content as a version.",
+      "Who may reach their own files over SFTP, FTP, NFS or SMB. Log in with the email address and an app password (Account → App passwords). Deleting moves to the trash, overwriting keeps the old content as a version. NFS has no password: in the settings of the NFS plugin you map an IP address or subnet to a user.",
     on: "on",
     off: "off (turn the plugin on)",
     fingerprint: "fingerprint",
