@@ -31,6 +31,7 @@ const en: Translation<typeof nl> = {
   readOnly: "You can only view this",
   toolbar: "Actions for this folder",
   loadingMore: "{loaded} of {total} loaded…",
+  uploadInto: "Uploading to {name}",
   newFolder: {
     button: "New folder",
     title: "New folder",

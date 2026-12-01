@@ -367,6 +367,35 @@ def test_slepen_naar_een_map_en_naar_het_pad(
     assert "a.txt" in children(server, user, tree.work)
 
 
+DROP_ON_JS = """
+(el, name) => {
+  // Een bestand van je pc loslaten op dit element (een map in de lijst of in het pad)
+  const dt = new DataTransfer();
+  dt.items.add(new File(["op de map"], name, { type: "text/plain" }));
+  for (const type of ["dragenter", "dragover", "drop"]) {
+    el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }
+}
+"""
+
+
+def test_van_je_pc_op_een_map_slepen(
+    server: Server, user_factory: Callable[..., Account], context_as: Callable[..., Any]
+) -> None:
+    """Een bestand van je pc op een map in de lijst: het komt in die map, niet in de map die open
+    staat (UX 1-12)."""
+    user = user_factory()
+    tree = small_tree(server, user)
+    page = open_folder(context_as(user), tree.work)
+    row(page, "Doel").evaluate(DROP_ON_JS, "op-doel.txt")
+    deadline = time.monotonic() + 30
+    while "op-doel.txt" not in children(server, user, tree.target):
+        assert time.monotonic() < deadline, "op-doel.txt kwam niet in Doel"
+        time.sleep(0.25)
+    assert "op-doel.txt" not in children(server, user, tree.work)
+    expect(row(page, "op-doel.txt")).to_have_count(0)
+
+
 def test_delen_op_een_selectie_opent_de_deeldialoog(
     server: Server, user_factory: Callable[..., Account], context_as: Callable[..., Any]
 ) -> None:

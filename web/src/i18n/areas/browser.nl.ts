@@ -31,6 +31,7 @@ export default {
   readOnly: "Je mag hier alleen kijken",
   toolbar: "Acties voor deze map",
   loadingMore: "{loaded} van {total} geladen…",
+  uploadInto: "Uploaden naar {name}",
   newFolder: {
     button: "Nieuwe map",
     title: "Nieuwe map",

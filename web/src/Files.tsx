@@ -33,7 +33,9 @@ import {
   subscribeActions,
 } from "./browser/actions";
 import { actionShortcuts } from "./browser/actionKeys";
+import { browserApi } from "./browser/api";
 import { clipboard } from "./browser/clipboard";
+import { dragState, hasNodes } from "./browser/dragState";
 import { FileGrid } from "./browser/FileGrid";
 import { FileList } from "./browser/FileList";
 import { FilterBox } from "./browser/FilterBox";
@@ -286,10 +288,25 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
     me,
     setDropId,
     transfer: (nodes, to, mode) => void transfer(nodes, to, mode),
+    // Van je pc op een map in de lijst of in het pad: in die map (synchroon, vóór elke await)
+    upload: {
+      can: (target) => canWrite(permissionOf(target)),
+      drop: (dt, target) => {
+        setDragging(false);
+        uploadDropped(dt, target.id);
+        announce(t("browser.uploadInto", { name: target.name }));
+      },
+    },
+    lookup: (ids) => browserApi.lookup(ids),
   });
 
   function onPageDragOver(e: DragEvent<HTMLElement>) {
     drag.edge(e);
+    // Uit een ander venster van het platform, op de lege ruimte: in de map die open staat
+    if (folder && !dragState.get() && hasNodes(e.dataTransfer)) {
+      drag.target(folder).onDragOver(e);
+      return;
+    }
     if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault(); // anders opent de browser het bestand
     e.dataTransfer.dropEffect = can.upload ? "copy" : "none";
@@ -298,6 +315,10 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
 
   function onPageDrop(e: DragEvent<HTMLElement>) {
     setDragging(false);
+    if (folder && !dragState.get() && hasNodes(e.dataTransfer)) {
+      drag.target(folder).onDrop(e);
+      return;
+    }
     if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault();
     // Synchroon, vóór elke await: daarna is dataTransfer leeg
