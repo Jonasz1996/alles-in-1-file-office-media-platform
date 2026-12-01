@@ -257,4 +257,4 @@ Op branch `-ronde15` (vanaf de basis), één bundel-PR. Punt 19 hierboven staat 
 | 150 | Animatie: overvloeien tussen de beelden | feature | -ronde15 | klaar: `fade` (0 tot 5 tussenbeelden, samen even lang als één beeld; bij herhalen ook terug naar het eerste), veld Overvloeien; test |
 | 151 | Tests: fuzz met de nieuwe opties | tests | -ronde15 | klaar: verzadiging, ruis en vignet in de omzet-fuzz, `fade` in de animatie-fuzz; `test_opts_types` kent ze |
 | 152 | docs/tools-api.md: nieuwe opties en `icc_name` | docs | -ronde15 | klaar (de docs-test controleert dat elke omzet-optie erin staat) |
-| 153 | Security: geweigerde SSO-pogingen in het beveiligingslog | security | -ronde15 | klaar: `login_failed` met `sso: <code>` (niet bij SSO uit), nooit token of code; test |
+| 153 | Security: geweigerde SSO-pogingen in het beveiligingslog | security | -ronde15 | klaar: `login_failed` met `sso: <code>` (niet bij SSO uit of zonder geldige state, zodat losse hits op de callback het log niet vullen), nooit token of code; test |

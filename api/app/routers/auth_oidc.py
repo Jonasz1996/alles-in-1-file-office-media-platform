@@ -475,7 +475,7 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
     except OidcError as e:
         await session.rollback()
         log.info("inloggen via OIDC: %s", e.code)
-        if e.code != OFF:
+        if e.code not in (OFF, EXPIRED):  # zonder geldige state: geen echte poging
             await securitylog.record(
                 session, "login_failed", ip=client_ip(request), detail=f"sso: {e.code}"
             )
