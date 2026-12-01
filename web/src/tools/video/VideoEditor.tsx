@@ -1,5 +1,6 @@
 // Video monteren (Tools): de video-editor in een iframe, met de berichten van bridge.ts naar
 // Bestanden. Openen vanuit Bestanden (rechtsklik op een video of .fcproj) geeft ?ids=<id>.
+import { EditorHint } from "../EditorHint";
 import { type JSX, useEffect, useRef, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
@@ -94,11 +95,11 @@ export function VideoEditor(): JSX.Element {
   // telt alleen echte fouten)
   if (missing) return <p role="status">{t("tools.video.missing")}</p>;
   return (
-    <div className="stack">
-      <p className="muted">
+    <div className="stack tools-editor">
+      <EditorHint>
         {file ? t("tools.video.opened", { name: file.name }) : t("tools.video.hint")}
         {dirty && ` · ${t("tools.video.dirty")}`}
-      </p>
+      </EditorHint>
       {problem && <p role="alert">{problem}</p>}
       <iframe
         ref={frame}

@@ -15,6 +15,7 @@ import { CATEGORIES, findTool, type ToolDef, visibleTools } from "./registry";
 import { pushRecent, toggleFavorite, useToolPrefs } from "./prefs";
 import { score } from "./lib/fuzzy";
 import { ShortcutsSection } from "./Shortcuts";
+import { HINT_ID } from "./EditorHint";
 import "./tools.css";
 
 const name = (d: ToolDef) => t(`tools.items.${d.id}.name` as MessageKey);
@@ -179,25 +180,40 @@ export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: 
       live = false;
     };
   }, [d]);
+  const star = <Star d={d} on={favorites.includes(d.id)} />;
+  if (editor) {
+    // Eén kopregel (terug, titel, uitleg, knoppen): de editor eronder krijgt de rest van het scherm
+    return (
+      <main className="tools-page tools-editor-page">
+        <div className="tools-editor-head">
+          <Link to={back} className="tools-back">
+            <Icon name="chevron-left" size={16} />
+            {backLabel ?? t("tools.back")}
+          </Link>
+          <PageTitle
+            actions={
+              <>
+                {Comp && <IconButton icon="fullscreen" label={t("tools.fullscreen")} onClick={() => fullscreen(box.current)} />}
+                {star}
+              </>
+            }
+          >
+            {name(d)}
+          </PageTitle>
+          <p id={HINT_ID} className="tools-editor-hint muted" />
+        </div>
+        <div className="tools-tool" ref={box}>{error ? <p role="alert">{error}</p> : Comp ? <Comp /> : <Spinner />}</div>
+      </main>
+    );
+  }
   return (
-    <main className={editor ? "tools-page tools-editor-page" : "wide tools-page"}>
+    <main className="wide tools-page">
       <Link to={back} className="tools-back">
         <Icon name="chevron-left" size={16} />
         {backLabel ?? t("tools.back")}
       </Link>
-      <PageTitle
-        actions={
-          <>
-            {editor && Comp && (
-              <IconButton icon="fullscreen" label={t("tools.fullscreen")} onClick={() => fullscreen(box.current)} />
-            )}
-            <Star d={d} on={favorites.includes(d.id)} />
-          </>
-        }
-      >
-        {name(d)}
-      </PageTitle>
-      {!editor && <p className="tools-intro muted">{desc(d)}</p>}
+      <PageTitle actions={star}>{name(d)}</PageTitle>
+      <p className="tools-intro muted">{desc(d)}</p>
       <div className="tools-tool" ref={box}>{error ? <p role="alert">{error}</p> : Comp ? <Comp /> : <Spinner />}</div>
     </main>
   );

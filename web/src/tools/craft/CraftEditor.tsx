@@ -2,6 +2,7 @@
 // (/editors/<kind>/). Met de bridge (WordCraft, GridCraft, DeckCraft, PdfCraft) via ?host=parent:
 // openen uit Bestanden (?ids=<id>, rechtsklik via tools/editors.ts) en opslaan in Bestanden. Los (PhotoCraft,
 // DesignCraft, EffectCraft, LightCraft): los, openen met de bestandskiezer, opslaan = downloaden.
+import { EditorHint } from "../EditorHint";
 import { type ComponentType, type JSX, useEffect, useRef, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, type MessageKey, t } from "../../i18n";
@@ -128,15 +129,15 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
   // telt alleen echte fouten)
   if (missing) return <p role="status">{t("tools.video.missing")}</p>;
   return (
-    <div className="stack">
-      <p className="muted">
+    <div className="stack tools-editor">
+      <EditorHint>
         {!app.bridge
           ? t("tools.craft.standalone")
           : file
             ? t("tools.craft.opened", { name: file.name })
             : t("tools.craft.hint", { name })}
         {dirty && ` · ${t("tools.video.dirty")}`}
-      </p>
+      </EditorHint>
       {problem && <p role="alert">{problem}</p>}
       <iframe
         ref={frame}

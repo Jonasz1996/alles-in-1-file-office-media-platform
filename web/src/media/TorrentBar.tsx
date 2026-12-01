@@ -1,0 +1,97 @@
+// De downloadbalk rechtsonder (alleen beheerders, als media aan staat): de torrents die nu
+// downloaden of in de bibliotheek gezet worden. Is er niets bezig, dan is hij weg. Hij vraagt de
+// lijst elke 5 s zolang er iets loopt, anders elke minuut (alleen als het tabblad zichtbaar is),
+// en meteen na "torrents:changed" (TorrentsPage start of stopt iets).
+
+import { type JSX, useCallback, useEffect, useState } from "react";
+import { api } from "../api";
+import { fmt, t } from "../i18n";
+import { Link } from "../links";
+import { Icon } from "../ui/Icon";
+import { useMediaStatus } from "./index";
+import "./media.css";
+
+const BASE = "/api/v1/arr/torrents/downloads";
+const FAST_MS = 5000;
+const SLOW_MS = 60000;
+export const CHANGED = "torrents:changed";
+
+interface Active {
+  id: string;
+  release: string;
+  state: string;
+  progress: number;
+  speed: number | null;
+}
+
+export default function TorrentBar(): JSX.Element | null {
+  return useMediaStatus() ? <Bar /> : null;
+}
+
+function Bar(): JSX.Element | null {
+  const [items, setItems] = useState<Active[]>([]);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    if (document.visibilityState === "hidden") return;
+    try {
+      const all = await api.request<Active[]>("GET", BASE);
+      setItems(all.filter((d) => d.state === "downloading" || d.state === "importing"));
+    } catch {
+      // Geen verbinding of geen rechten: de balk blijft zoals hij was
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const again = () => void load();
+    window.addEventListener(CHANGED, again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener(CHANGED, again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [load]);
+
+  const busy = items.length > 0;
+  useEffect(() => {
+    const id = window.setInterval(() => void load(), busy ? FAST_MS : SLOW_MS);
+    return () => window.clearInterval(id);
+  }, [busy, load]);
+
+  if (!busy) return null;
+  const pct = Math.round((items.reduce((s, d) => s + d.progress, 0) / items.length) * 100);
+  return (
+    <aside className="torrent-bar" aria-label={t("media.torrents.bar.label")}>
+      <div className="torrent-bar-head">
+        <button type="button" className="ghost torrent-bar-sum" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span>{t("media.torrents.bar.summary", { n: items.length, pct })}</span>
+          <Icon name={open ? "chevron-down" : "chevron-up"} size={16} />
+        </button>
+      </div>
+      <progress max={100} value={pct} aria-hidden="true" />
+      {open && (
+        <>
+          <ul className="torrent-bar-list">
+            {items.map((d) => {
+              const p = Math.round(d.progress * 100);
+              return (
+                <li key={d.id}>
+                  <span className="torrent-bar-name" title={d.release}>
+                    {d.release}
+                  </span>
+                  <span className="muted">
+                    {d.state === "importing" ? t("media.torrents.state.importing") : `${p}%`}
+                    {d.state === "downloading" && d.speed ? ` · ${fmt.bytes(d.speed)}/s` : ""}
+                  </span>
+                  <progress max={100} value={p} aria-label={t("media.torrents.progress", { pct: p })} />
+                </li>
+              );
+            })}
+          </ul>
+          <Link to="/media/torrents">{t("media.torrents.bar.open")}</Link>
+        </>
+      )}
+    </aside>
+  );
+}
