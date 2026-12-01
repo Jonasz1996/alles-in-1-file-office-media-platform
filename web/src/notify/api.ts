@@ -63,6 +63,8 @@ export function noticeText(n: Notice): string {
       const key: MessageKey = str(p.state) === "resolved" ? "notify.insight.resolved" : "notify.insight.firing";
       return t(key, { name: str(p.name), node, value: str(p.value) });
     }
+    case "virus":
+      return t(p.moved ? "notify.virus.moved" : "notify.virus.found", { name: str(p.name), signature: str(p.signature) });
     case "disk":
       return t("notify.disk", { node: str(p.node), percent: str(p.percent) });
     case "task": {

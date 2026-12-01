@@ -16,6 +16,8 @@ Wat er een melding geeft:
 - reminder: een afspraak begint zo (BACKLOG punt 37, app.reminders), met een link naar /agenda;
 - insight: voor beheerders, een drempel van Inzichten is overschreden of weer normaal
   (app/insights/alerts.py), met een link naar het dashboard Systeem.
+- virus: de virusscan (plugin virusscan) vond iets in een bestand; naar de eigenaar en de
+  beheerders, met een link naar de prullenbak als het bestand daarheen ging.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -53,6 +55,7 @@ Kind = Literal[
     "reminder",
     "mention",
     "insight",
+    "virus",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)

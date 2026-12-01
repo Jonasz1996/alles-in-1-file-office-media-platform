@@ -26,6 +26,8 @@ export default {
   comment: "{by} schreef bij “{name}”: {text}",
   mention: "{by} noemde je bij “{name}”: {text}",
   // Inzichten: een drempel is overschreden of weer normaal (alleen beheerders)
+  // Virusscan (plugin virusscan): naar de eigenaar en de beheerders
+  virus: { found: "Virus gevonden in “{name}”: {signature}", moved: "Virus gevonden in “{name}”: {signature}. Het bestand staat nu in de prullenbak." },
   insight: { firing: "Inzichten: {name}{node} ({value})", resolved: "Inzichten: {name}{node} is weer normaal ({value})", on: " op {node}" },
   reminder: "Herinnering: {title}, {when} ({calendar})",
   unknown: "Melding",

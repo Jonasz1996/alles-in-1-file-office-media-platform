@@ -25,6 +25,7 @@ const en: Translation<typeof nl> = {
   comment: "{by} commented on “{name}”: {text}",
   mention: "{by} mentioned you on “{name}”: {text}",
   // Inzichten: een drempel is overschreden of weer normaal (alleen beheerders)
+  virus: { found: "Virus found in “{name}”: {signature}", moved: "Virus found in “{name}”: {signature}. The file is now in the trash." },
   insight: { firing: "Insights: {name}{node} ({value})", resolved: "Insights: {name}{node} is back to normal ({value})", on: " on {node}" },
   reminder: "Reminder: {title}, {when} ({calendar})",
   unknown: "Notification",

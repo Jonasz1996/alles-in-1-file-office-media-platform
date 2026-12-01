@@ -1119,6 +1119,22 @@ compose_files() {
   if [ -n "$nas" ] && [ -d "$nas" ] && [ -f "$dir/compose.nas.yaml" ]; then
     compose+=(-f "$dir/compose.nas.yaml")
   fi
+  # Virusscan (plugin virusscan): ClamAV alleen met VIRUSSCAN=aan in .env (compose.virusscan.yaml)
+  if virusscan_on && [ -f "$dir/compose.virusscan.yaml" ]; then
+    compose+=(-f "$dir/compose.virusscan.yaml")
+  fi
+}
+
+virusscan_on() {
+  [ "$(sed -n 's/^VIRUSSCAN=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" = aan ]
+}
+
+# Na de app: ClamAV starten (plugin virusscan). Breekt nooit af: de app draait al.
+virusscan_start() {
+  virusscan_on && [ -f "$SRC/infra/single/compose.virusscan.yaml" ] || return 0
+  if ! "${compose[@]}" up -d --no-deps clamav </dev/null; then
+    echo "Let op: ClamAV kon niet starten (de melding van Docker staat hierboven); de virusscan wacht."
+  fi
 }
 
 # Na de app (en vóór office): de worker in zijn container, en daarna de staat van media. Lukt
@@ -1481,6 +1497,8 @@ main() {
   fi
   app_after=$(platform_container)
   geo_load_running "$app_before" "$app_after"
+
+  virusscan_start
 
   if [ "$MEDIA_ON" = 1 ] || [ "$MEDIA_LOCAL" = 1 ]; then
     stap "Media starten"

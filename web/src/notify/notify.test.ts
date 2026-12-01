@@ -25,6 +25,9 @@ describe("meldingen", () => {
     expect(noticeText(n("insight", { name: "Wachtrij", node: "", value: "3", state: "resolved" }))).toBe(
       "Inzichten: Wachtrij is weer normaal (3)",
     );
+    expect(noticeText(n("virus", { name: "a.exe", signature: "Eicar-Test-Signature", moved: true }))).toBe(
+      "Virus gevonden in “a.exe”: Eicar-Test-Signature. Het bestand staat nu in de prullenbak.",
+    );
     expect(noticeText(n("disk", { node: "jbogaertmedia", percent: 85 }))).toBe("De datadisk van jbogaertmedia is voor 85% vol");
     expect(noticeText(n("task", { task: "whisper", state: "done", title: "Inception.en.whisper.srt" }))).toBe(
       "Ondertitels klaar: “Inception.en.whisper.srt”",
