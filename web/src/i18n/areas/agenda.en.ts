@@ -94,6 +94,17 @@ const en: Translation<typeof nl> = {
     late: "overdue: {date}",
     remove: "Delete task {title}",
   },
+  // Het iCal-adres van een agenda (plugin agenda, docs/agenda-plugin.md)
+  feed: {
+    heading: "iCal address (read-only)",
+    intro: "For your home page or an app that can only follow an iCal address. Works without signing in: anyone with the address can read the calendar. Make a new address if it leaks; the old one stops working.",
+    make: "Create iCal address",
+    url: "iCal address",
+    renew: "New address",
+    stop: "Turn off",
+    made: "New iCal address created",
+    stopped: "iCal address turned off",
+  },
   connect: {
     intro: "How to set up your calendar and contacts on your phone or in Thunderbird. You need an app password; your normal password does not work here.",
     appPassword: "Create an app password on Account",

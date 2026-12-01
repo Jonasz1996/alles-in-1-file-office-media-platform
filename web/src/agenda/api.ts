@@ -406,3 +406,22 @@ export function unshareCalendar(shareId: string): Promise<void> {
 export function leaveShared(collectionId: string): Promise<void> {
   return api.request<void>("DELETE", `${API}/collections/${collectionId}/share`);
 }
+
+// --- iCal-adres (feed) van een agenda: alleen lezen, zonder inloggen (docs/agenda-plugin.md) ---
+
+export interface Feed {
+  path: string | null;
+}
+
+export function getFeed(collectionId: string): Promise<Feed> {
+  return api.request<Feed>("GET", `${API}/collections/${collectionId}/feed`);
+}
+
+/** Een nieuwe sleutel; het vorige adres werkt dan niet meer. */
+export function newFeed(collectionId: string): Promise<Feed> {
+  return api.request<Feed>("POST", `${API}/collections/${collectionId}/feed`);
+}
+
+export function stopFeed(collectionId: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/collections/${collectionId}/feed`);
+}

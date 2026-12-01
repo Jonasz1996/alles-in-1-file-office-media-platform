@@ -159,6 +159,8 @@ FASE11 = (
     # Plugins (docs/plugins.md): welke aan staan, en Beheer → Plugins
     "/api/v1/plugins",
     "/api/v1/admin/plugins",
+    # Het iCal-adres van een agenda, zonder inloggen (plugin agenda, docs/agenda-plugin.md)
+    "/ics/",
 )
 
 

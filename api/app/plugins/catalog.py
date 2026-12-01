@@ -458,6 +458,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "syncing with your apps stops too; your data stays.",
         routers=(
             "app.routers.agenda:router",
+            "app.routers.agenda_feed:router",
             "app.routers.admin_agenda:router",
             "app.routers.caldav:router",
         ),

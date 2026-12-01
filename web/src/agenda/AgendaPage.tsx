@@ -25,6 +25,9 @@ import {
   events,
   exportCollection,
   fullUrl,
+  getFeed,
+  newFeed,
+  stopFeed,
   importInto,
   leaveShared,
   type Overview,
@@ -337,9 +340,82 @@ function ConnectTab({ info, onChanged }: { info: Overview | null; onChanged: () 
           <TransferRow key={c.id} c={c} count={count(c.items)} onDone={onChanged} />
         ))}
       </ul>
+      <Feeds calendars={writable(info.calendars).filter((c) => !c.owner_name && !c.source_url)} origin={origin} />
       <Subscriptions list={info.calendars.filter((c) => c.source_url && !c.owner_name)} count={count} onChanged={onChanged} />
       <Sharing collections={[...info.calendars, ...info.addressbooks]} onChanged={onChanged} />
     </>
+  );
+}
+
+/** Het iCal-adres van een eigen agenda (docs/agenda-plugin.md): voor een homepagina of een app die
+ * alleen een iCal-adres kan volgen. Zonder inloggen, met een geheime sleutel in het adres. */
+function Feeds({ calendars, origin }: { calendars: DavCollection[]; origin: string }): JSX.Element | null {
+  if (calendars.length === 0) return null;
+  return (
+    <section aria-labelledby="agenda-feed">
+      <h2 id="agenda-feed">{t("agenda.feed.heading")}</h2>
+      <p className="muted">{t("agenda.feed.intro")}</p>
+      <ul className="agenda-collections">
+        {calendars.map((c) => (
+          <FeedRow key={c.id} c={c} origin={origin} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function FeedRow({ c, origin }: { c: DavCollection; origin: string }): JSX.Element {
+  const [path, setPath] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    getFeed(c.id).then(
+      (f) => setPath(f.path),
+      () => setPath(null),
+    );
+  }, [c.id]);
+
+  async function run(action: () => Promise<string | null>, done: string) {
+    setBusy(true);
+    try {
+      setPath(await action());
+      toast(done);
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const make = () => run(async () => (await newFeed(c.id)).path, t("agenda.feed.made"));
+  const stop = () =>
+    run(async () => {
+      await stopFeed(c.id);
+      return null;
+    }, t("agenda.feed.stopped"));
+
+  return (
+    <li>
+      <span>{c.name}</span>{" "}
+      {path === undefined ? (
+        <Spinner />
+      ) : path === null ? (
+        <Button onClick={() => void make()} disabled={busy}>
+          {t("agenda.feed.make")}
+        </Button>
+      ) : (
+        <>
+          <dl className="agenda-urls">
+            <CopyRow label={t("agenda.feed.url")} value={fullUrl(origin, path)} />
+          </dl>
+          <Button variant="ghost" onClick={() => void make()} disabled={busy}>
+            {t("agenda.feed.renew")}
+          </Button>{" "}
+          <Button variant="ghost" onClick={() => void stop()} disabled={busy}>
+            {t("agenda.feed.stop")}
+          </Button>
+        </>
+      )}
+    </li>
   );
 }
 

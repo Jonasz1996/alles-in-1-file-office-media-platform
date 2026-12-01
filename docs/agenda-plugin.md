@@ -34,10 +34,27 @@ Tests: `tests/test_agenda_plugin.py`. In de tests koppelt `conftest.py` de route
 plugins (zoals de lifespan bij het starten), maar niet hun taken: tests roepen
 `subscriptions.refresh_due` en `reminders.run_once` zelf aan.
 
-## 2. ICS-feed naar buiten (volgende PR)
+## 2. Het iCal-adres (feed) van een agenda
 
-`/ics/<gebruikersnaam>.ics?sleutel=…`: alleen lezen, zonder login, per agenda; de sleutel staat
-gehasht in de database en kan opnieuw gemaakt of uitgezet worden.
+Vervangt de feed `/ics` van de losse app. In /agenda → Verbinden → "iCal-adres (alleen lezen)"
+maak je per eigen agenda een adres:
+
+```
+https://media.jbogaert.be/ics/<e-mailadres>/<agenda>.ics?key=<sleutel>
+```
+
+- Zonder inloggen, alleen lezen: afspraken en taken, met hun herhalingen (`app/routers/agenda_feed.py`).
+- De sleutel (`dav_collection.feed_key`, migratie 0041) is willekeurig (24 bytes). Een verkeerde
+  of ontbrekende sleutel, een onbekende gebruiker of agenda en een geblokkeerde gebruiker geven
+  allemaal dezelfde 404.
+- "Nieuw adres" maakt een nieuwe sleutel (het oude adres werkt meteen niet meer); "Uitzetten" haalt
+  hem weg. Niet voor abonnementen of adresboeken.
+- `ETag` op de teller van de agenda: een homepagina die elke paar minuten kijkt, krijgt `304`
+  zolang er niets veranderde.
+- `?key=` staat al in de lijst die de toegangslog maskeert (`app.main.SECRET_PARAMS`).
+- Hoort bij de plugin: uit = 404.
+
+Tests: `tests/test_agenda_feed.py`.
 
 ## 3. Overnemen van de losse app (volgende PR)
 
