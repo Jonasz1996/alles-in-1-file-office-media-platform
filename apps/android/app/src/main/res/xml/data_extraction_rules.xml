@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 en later (0.2.12): dezelfde uitzonderingen als backup_rules.xml, voor de
+     back-up in de cloud en voor het overzetten naar een nieuw toestel. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="platform.session.xml" />
+        <exclude domain="sharedpref" path="platform.sync.xml" />
+        <exclude domain="sharedpref" path="update.xml" />
+        <exclude domain="sharedpref" path="offline_pos.xml" />
+        <exclude domain="sharedpref" path="offline_sync.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="platform.session.xml" />
+        <exclude domain="sharedpref" path="platform.sync.xml" />
+        <exclude domain="sharedpref" path="update.xml" />
+        <exclude domain="sharedpref" path="offline_pos.xml" />
+        <exclude domain="sharedpref" path="offline_sync.xml" />
+    </device-transfer>
+</data-extraction-rules>

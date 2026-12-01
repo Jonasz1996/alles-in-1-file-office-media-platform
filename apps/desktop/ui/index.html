@@ -59,6 +59,13 @@
     <div class="row"><button id="logout">Uitloggen</button></div>
   </section>
 
+  <section id="about-box">
+    <h2>Over deze app</h2>
+    <p class="muted" id="version"></p>
+    <div class="row"><button id="update">Op updates controleren</button></div>
+    <p class="muted" id="update-state" hidden></p>
+  </section>
+
   <div class="row"><button class="primary" id="open" hidden>Platform openen</button></div>
   <p class="muted">Het venster sluiten houdt de app actief in het systeemvak; daar vind je ook Instellingen en Afsluiten.</p>
 </main>
@@ -109,6 +116,15 @@ $("now").onclick = async () => { await invoke("sync_now"); setTimeout(refresh, 5
 $("interval").onchange = async () => { await invoke("set_interval", { minutes: Number($("interval").value) || 15 }); };
 $("logout").onclick = async () => { await invoke("logout"); await refresh(); };
 $("open").onclick = () => invoke("open_platform");
+invoke("app_version").then((v) => { $("version").textContent = `Versie ${v}`; });
+$("update").onclick = async () => {
+  show($("update-state"), "Even kijken…");
+  try {
+    const c = await invoke("check_update");
+    if (c.newer) { show($("update-state"), `Versie ${c.latest} is er.`); await invoke("update_now"); }
+    else show($("update-state"), c.latest ? `Je hebt de nieuwste versie (${c.current}).` : "Het platform heeft (nog) geen versie van deze app.");
+  } catch (e) { show($("update-state"), "Kon niet nakijken: " + e); }
+};
 window.__TAURI__.event.listen("sync", () => refresh());
 refresh();
 setInterval(refresh, 3000);
