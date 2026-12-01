@@ -6,7 +6,7 @@
 // Op /kijken (where "watch") krijgt hij alle toetsen in een eigen scope "player"; in de viewer
 // (where "viewer") alleen Spatie, K, J, L, M, C, A, P en 0–9 in de scope van de viewer.
 
-import { Fragment, type JSX, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Fragment, type JSX, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "../../api";
 import { errorText, locale, t } from "../../i18n";
 import { streamUrl } from "../../media";
@@ -58,6 +58,7 @@ import {
 import { positionState, publishState } from "../mediasession";
 import { browserOrientationEnv, followFullscreen } from "../orientation";
 import { applySpeed, SPEEDS, speedLabel } from "../speed";
+import { type TapAction, Taps, type Zone } from "../taps";
 import { parseTrickVtt, type TrickCue } from "../trick";
 import { browserWakeEnv, ScreenAwake } from "../wakelock";
 import { type PlayerIconName, PIcon } from "./icons";
@@ -991,6 +992,48 @@ export default function Player(props: PlayerProps): JSX.Element {
     [],
   );
 
+  // Dubbeltik links/rechts = 10 s terug/vooruit op een aanraakscherm (backlog 9)
+  const [tapHint, setTapHint] = useState<{ zone: Zone; total: number; n: number } | null>(null);
+  const tapHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPointer = useRef<string>("mouse");
+  const tapAct = useRef<(a: TapAction) => void>(() => {});
+  tapAct.current = (a) => {
+    if (a.kind === "single") toggle();
+    else if (a.kind === "full") toggleFull();
+    else {
+      seek(seekBy(position(), a.by, duration));
+      setTapHint((h) => ({
+        zone: a.zone,
+        total: h && h.zone === a.zone ? h.total + Math.abs(a.by) : Math.abs(a.by),
+        n: (h?.n ?? 0) + 1,
+      }));
+      if (tapHintTimer.current) clearTimeout(tapHintTimer.current);
+      tapHintTimer.current = setTimeout(() => setTapHint(null), 800);
+    }
+  };
+  const taps = useRef<Taps | null>(null);
+  taps.current ??= new Taps((a) => tapAct.current(a));
+  useEffect(
+    () => () => {
+      taps.current?.cancel();
+      if (tapHintTimer.current) clearTimeout(tapHintTimer.current);
+    },
+    [],
+  );
+  const onPictureUp = (e: ReactPointerEvent<HTMLElement>) => {
+    lastPointer.current = e.pointerType;
+    if (e.pointerType === "mouse") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    taps.current?.tap(e.clientX - r.left, r.width, e.timeStamp);
+  };
+  // De muis: klik en dubbelklik zoals altijd; aanraken loopt via onPictureUp
+  const onPictureClick = () => {
+    if (lastPointer.current === "mouse") toggle();
+  };
+  const onPictureDouble = () => {
+    if (lastPointer.current === "mouse") toggleFull();
+  };
+
   // --- tekenen ---
   const v = video.current;
   const buffered = v && duration > 0 ? spans(v.buffered) : [];
@@ -1236,8 +1279,9 @@ export default function Player(props: PlayerProps): JSX.Element {
         playsInline
         preload="auto"
         poster={props.poster ?? undefined}
-        onClick={toggle}
-        onDoubleClick={toggleFull}
+        onClick={onPictureClick}
+        onDoubleClick={onPictureDouble}
+        onPointerUp={onPictureUp}
       >
         {sid &&
           texts
@@ -1258,10 +1302,16 @@ export default function Player(props: PlayerProps): JSX.Element {
         ref={canvas}
         className={`player-canvas${sharpOn ? " player-canvas-on" : ""}`}
         aria-hidden
-        onClick={toggle}
-        onDoubleClick={toggleFull}
+        onClick={onPictureClick}
+        onDoubleClick={onPictureDouble}
+        onPointerUp={onPictureUp}
       />
       <div ref={cueBox} className="player-cues" hidden={!sharpOn || !sub} aria-hidden />
+      {tapHint && (
+        <div key={tapHint.n} className="player-taphint" data-zone={tapHint.zone} aria-hidden>
+          {(tapHint.zone === "left" ? "−" : "+") + t("player.info.seconds", { n: tapHint.total })}
+        </div>
+      )}
 
       {where === "watch" && (
         <div className="player-top">
