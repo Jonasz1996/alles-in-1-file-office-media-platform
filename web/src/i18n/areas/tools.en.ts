@@ -8,6 +8,7 @@ const en: Translation<typeof nl> = {
   searchKey: "Search for a tool",
   noMatch: "No tool found for “{q}”",
   back: "All tools",
+  fullscreen: "Full screen",
   obfuscate: {
     keep: "Keep start",
     keepEnd: "Keep end",
@@ -115,8 +116,8 @@ const en: Translation<typeof nl> = {
     hint: "The zip holds favicon.ico (16, 32 and 48 px), PNGs up to 512 px, apple-touch-icon (180 px, with background) and site.webmanifest. Start from a square image of at least 512 px.",
   },
   crafts: {
-    title: "Crafts",
-    back: "All crafts",
+    title: "Studio",
+    back: "Studio",
     intro: "All editors in one place: text, spreadsheet, slides, PDF, photo, video, drawing, audio, CAD and more. They run in your browser; saving goes to Files.",
     introAdmin: "All editors in one place. An editor is a download (a few MB up to 200 MB, from GitHub); install it here or in Admin → Plugins. Users only see what is installed.",
     none: "No editors are installed yet. Ask your administrator.",
@@ -124,6 +125,8 @@ const en: Translation<typeof nl> = {
     enable: "Turn on",
     installAll: "Install all ({n})",
     progress: "{done} of {total}",
+    torrents: "Search torrents",
+    torrentsDesc: "Find films and series via Prowlarr and The Pirate Bay, and download them to a library (Media → Torrents).",
   },
   craft: {
     hint: "Start something new, or open a file from Files (right-click, {name}). Saving goes to Files, next to what you opened or in your home folder.",

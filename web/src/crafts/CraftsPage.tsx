@@ -1,4 +1,4 @@
-// De route /crafts/:tool? (eigen chunk): alle editors (de plugins met download uit
+// De route /studio/:tool? (eigen chunk): alle editors (de plugins met download uit
 // api/app/plugins/catalog.py) op één plek. Wat geïnstalleerd is, open je hier; een beheerder
 // installeert hier ook, één voor één of alles in één keer (dezelfde API als Beheer → Plugins).
 // Een editor openen is dezelfde pagina als in Tools (tools/ToolsPage.tsx, OneTool).
@@ -80,7 +80,7 @@ function Card({ d, s, on, onInstall }: { d: ToolDef; s?: CraftState; on: boolean
   return (
     <li className="tools-card-item">
       {on ? (
-        <Link to={`/crafts/${d.id}`} className="tools-card">
+        <Link to={`/studio/${d.id}`} className="tools-card">
           <Icon name={d.icon} size={20} />
           <span className="tools-card-text">
             <span className="tools-card-name">{name(d)}</span>
@@ -174,6 +174,19 @@ function Overview(): JSX.Element {
         {t("tools.crafts.title")}
       </PageTitle>
       <p className="tools-intro muted">{t(admin ? "tools.crafts.introAdmin" : "tools.crafts.intro")}</p>
+      {admin && plugins?.has("tpb") && (
+        <ul className="tools-grid">
+          <li className="tools-card-item">
+            <Link to="/media/torrents" className="tools-card">
+              <Icon name="download" size={20} />
+              <span className="tools-card-text">
+                <span className="tools-card-name">{t("tools.crafts.torrents")}</span>
+                <span className="tools-card-desc muted">{t("tools.crafts.torrentsDesc")}</span>
+              </span>
+            </Link>
+          </li>
+        </ul>
+      )}
       {shown.length === 0 ? (
         <p>{t("tools.crafts.none")}</p>
       ) : (
@@ -196,7 +209,7 @@ function Overview(): JSX.Element {
 export default function CraftsPage(props: RouteProps): JSX.Element {
   const d = props.params.tool ? findTool(props.params.tool) : undefined;
   if (d && CRAFTS.includes(d)) {
-    return <OneTool key={d.id} d={d} back="/crafts" backLabel={t("tools.crafts.back")} />;
+    return <OneTool key={d.id} d={d} back="/studio" backLabel={t("tools.crafts.back")} />;
   }
   return <Overview />;
 }

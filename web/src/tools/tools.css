@@ -816,9 +816,19 @@ p.tools-diff {
 .tools-video-frame {
   display: block;
   width: 100%;
-  height: calc(100vh - 220px);
+  height: calc(100vh - 200px);
   min-height: 480px;
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: #1b1c1f;
+}
+
+/* Een editor (plugin): de hele breedte van het venster, niet de smalle kolom van de tools */
+.tools-editor-page {
+  max-width: none;
+}
+.tools-video-frame:fullscreen {
+  border: 0;
+  border-radius: 0;
+  height: 100vh;
 }

@@ -7,6 +7,7 @@ export default {
   searchKey: "Een tool zoeken",
   noMatch: "Geen tool gevonden voor “{q}”",
   back: "Alle tools",
+  fullscreen: "Volledig scherm",
   obfuscate: {
     keep: "Begin houden",
     keepEnd: "Einde houden",
@@ -114,8 +115,8 @@ export default {
     hint: "De zip bevat favicon.ico (16, 32 en 48 px), PNG's tot 512 px, apple-touch-icon (180 px, met achtergrond) en site.webmanifest. Begin met een vierkante afbeelding van minstens 512 px.",
   },
   crafts: {
-    title: "Crafts",
-    back: "Alle crafts",
+    title: "Studio",
+    back: "Studio",
     intro: "Alle editors op één plek: tekst, rekenblad, presentatie, PDF, foto, video, tekenen, audio, CAD en meer. Ze draaien in je browser; opslaan gaat naar Bestanden.",
     introAdmin: "Alle editors op één plek. Een editor is een download (een paar MB tot 200 MB, van GitHub); installeren doe je hier of in Beheer → Plugins. Gebruikers zien alleen wat geïnstalleerd is.",
     none: "Er zijn nog geen editors geïnstalleerd. Vraag het aan je beheerder.",
@@ -123,6 +124,8 @@ export default {
     enable: "Aanzetten",
     installAll: "Alles installeren ({n})",
     progress: "{done} van {total}",
+    torrents: "Torrents zoeken",
+    torrentsDesc: "Films en series zoeken via Prowlarr en The Pirate Bay, en downloaden naar een bibliotheek (Media → Torrents).",
   },
   craft: {
     hint: "Begin iets nieuws, of open een bestand vanuit Bestanden (rechtsklik, {name}). Opslaan komt in Bestanden, naast wat je opende of in je hoofdmap.",
