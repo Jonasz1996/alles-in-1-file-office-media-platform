@@ -541,7 +541,7 @@ tekengebieden; exporteren naar svg, pdf, png en meer) die helemaal in de browser
 
 ## De andere editors (plugins)
 
-Naast Video monteren en Tekenen zijn er acht editors uit dezelfde familie (github.com/storytold,
+Naast Video monteren en Tekenen zijn er dertien editors uit dezelfde familie (github.com/storytold,
 MIT of Apache-2.0), elk een **plugin met download** (docs/plugins.md): eerst installeren in
 Beheer → Plugins. Alles draait in de browser; de server serveert alleen de bestanden onder
 `/editors/<soort>/` (`api/app/routers/editors.py`). De pagina is één component voor allemaal
@@ -552,7 +552,8 @@ Beheer → Plugins. Alles draait in de browser; de server serveert alleen de bes
   Presentaties (DeckCraft: pptx, ppt) en PDF-editor (PdfCraft). In Bestanden rechtsklik → **Bewerken
   in …**; opslaan geeft een nieuwe versie van dat bestand, exports komen als nieuw bestand ernaast.
 - **Los** (geen bridge upstream): Foto bewerken (PhotoCraft), Opmaak (DesignCraft), Effecten
-  (EffectCraft) en RAW ontwikkelen (LightCraft). Openen met de bestandskiezer van de browser,
+  (EffectCraft), RAW ontwikkelen (LightCraft), Audio monteren (SoundCraft), CAD-tekenen (CADCraft),
+  UI-ontwerp (FigCraft), Materialen (MaterialCraft) en Texturen schilderen (TextureCraft). Openen met de bestandskiezer van de browser,
   opslaan en exporteren downloaden het bestand.
 - Office (OnlyOffice) blijft de standaard voor docx, xlsx en pptx; de editors zijn een keuze ernaast.
 
@@ -577,6 +578,11 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `layout-edit` | Opmaak | Omzetten |
 | `effects-edit` | Effecten | Omzetten |
 | `raw-edit` | RAW ontwikkelen | Omzetten |
+| `audio-edit` | Audio monteren | Omzetten |
+| `cad-edit` | CAD-tekenen | Omzetten |
+| `ui-design` | UI-ontwerp | Omzetten |
+| `material-edit` | Materialen | Omzetten |
+| `texture-paint` | Texturen schilderen | Omzetten |
 | `animation` | Animatie (GIF) | Omzetten |
 | `collage` | Collage | Omzetten |
 | `pdf-merge` | PDF's samenvoegen | PDF |

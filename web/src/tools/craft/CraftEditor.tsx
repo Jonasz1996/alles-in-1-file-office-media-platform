@@ -32,6 +32,11 @@ export const EDITORS: readonly EditorApp[] = [
   { id: "layout-edit", kind: "layout", prefix: "designcraft", bridge: false },
   { id: "effects-edit", kind: "effects", prefix: "effectcraft", bridge: false },
   { id: "raw-edit", kind: "raw", prefix: "lightcraft", bridge: false },
+  { id: "audio-edit", kind: "audio", prefix: "soundcraft", bridge: false },
+  { id: "cad-edit", kind: "cad", prefix: "cadcraft", bridge: false },
+  { id: "ui-design", kind: "ui", prefix: "figcraft", bridge: false },
+  { id: "material-edit", kind: "material", prefix: "materialcraft", bridge: false },
+  { id: "texture-paint", kind: "texture", prefix: "texturecraft", bridge: false },
 ];
 
 function CraftEditor({ app }: { app: EditorApp }): JSX.Element {

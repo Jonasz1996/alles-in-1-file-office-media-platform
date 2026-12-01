@@ -60,6 +60,11 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "layout-edit", cat: "convert", icon: "document", keywords: "opmaak dtp indesign pagina folder brochure tijdschrift editor", own: true, plugin: "layout-edit", load: craft("layout-edit") },
   { id: "effects-edit", cat: "convert", icon: "video", keywords: "effecten motion graphics after effects animatie compositie vfx editor", own: true, plugin: "effects-edit", load: craft("effects-edit") },
   { id: "raw-edit", cat: "convert", icon: "image", keywords: "raw ontwikkelen lightroom fotobibliotheek belichting kleur editor", own: true, plugin: "raw-edit", load: craft("raw-edit") },
+  { id: "audio-edit", cat: "convert", icon: "video", keywords: "audio geluid monteren mixen opnemen podcast muziek sporen wav mp3 daw pro tools editor", own: true, plugin: "audio-edit", load: craft("audio-edit") },
+  { id: "cad-edit", cat: "convert", icon: "grid", keywords: "cad technisch tekenen plattegrond dxf dwg autocad maten lagen editor", own: true, plugin: "cad-edit", load: craft("cad-edit") },
+  { id: "ui-design", cat: "convert", icon: "image", keywords: "ui ux ontwerp design prototype mockup wireframe scherm app website figma editor", own: true, plugin: "ui-design", load: craft("ui-design") },
+  { id: "material-edit", cat: "convert", icon: "image", keywords: "materiaal pbr textuur nodes 3d substance designer normal roughness editor", own: true, plugin: "material-edit", load: craft("material-edit") },
+  { id: "texture-paint", cat: "convert", icon: "image", keywords: "textuur schilderen 3d model gltf obj substance painter penseel editor", own: true, plugin: "texture-paint", load: craft("texture-paint") },
   { id: "collage", cat: "convert", icon: "image", keywords: "collage samenvoegen naast elkaar onder elkaar raster foto afbeeldingen plakken", load: () => import("./convert/Collage").then((m) => m.Collage) },
   // PDF (Stirling-achtig): het werk doet de server (app/routers/pdf_tools.py)
   { id: "pdf-merge", cat: "pdf", icon: "pdf", keywords: "pdf samenvoegen merge combineren", load: () => pdf().then((m) => m.PdfMerge) },

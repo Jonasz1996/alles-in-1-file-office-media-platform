@@ -37,6 +37,11 @@ async def test_standaard_niet_geinstalleerd(client, admin, rt):
         "layout-edit",
         "effects-edit",
         "raw-edit",
+        "audio-edit",
+        "cad-edit",
+        "ui-design",
+        "material-edit",
+        "texture-paint",
     }
     assert not any(p["installed"] or p["builtin"] for p in editors.values())
     assert editors["vector-edit"]["size"] > 60_000_000

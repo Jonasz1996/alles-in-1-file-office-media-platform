@@ -327,6 +327,120 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.editors:raw",),
         permissions=(),
     ),
+    Plugin(
+        id="audio-edit",
+        category="editor",
+        name="Audio monteren",
+        name_en="Audio editing",
+        description=(
+            "Audio opnemen, knippen en mixen in de browser (SoundCraft). Los: opslaan downloadt."
+        ),
+        description_en=(
+            "Record, cut and mix audio in the browser (SoundCraft). Standalone: saving downloads."
+        ),
+        version="0.21.0",
+        asset=Asset(
+            version="0.21.0",
+            url=f"{_STORYTOLD}/soundcraft/releases/download/v0.21.0/soundcraft-web-0.21.0.zip",
+            sha256="ab702786b24d2fcfde729825b606500f7ff602bd5c41552599e052a82eadd4e7",
+            size=11_978_345,
+            root="soundcraft-web-0.21.0",
+        ),
+        routers=("app.routers.editors:audio",),
+        permissions=(),
+    ),
+    Plugin(
+        id="cad-edit",
+        category="editor",
+        name="CAD-tekenen",
+        name_en="CAD drawing",
+        description=(
+            "Technische 2D-tekeningen maken in de browser (CADCraft). Los: opslaan downloadt."
+        ),
+        description_en=(
+            "Technical 2D drawings in the browser (CADCraft). Standalone: saving downloads."
+        ),
+        version="0.21.0",
+        asset=Asset(
+            version="0.21.0",
+            url=f"{_STORYTOLD}/cadcraft/releases/download/v0.21.0/cadcraft-web-0.21.0.zip",
+            sha256="196dcb94489b088079790378ee331765d7abf4738da262563ceb08019b408ee3",
+            size=17_897_992,
+            root="cadcraft-web-0.21.0",
+        ),
+        routers=("app.routers.editors:cad",),
+        permissions=(),
+    ),
+    Plugin(
+        id="ui-design",
+        category="editor",
+        name="UI-ontwerp",
+        name_en="UI design",
+        description=(
+            "Schermen en prototypes ontwerpen in de browser (FigCraft). Los: opslaan downloadt."
+        ),
+        description_en=(
+            "Design screens and prototypes in the browser (FigCraft). Standalone: saving downloads."
+        ),
+        version="0.19.0",
+        asset=Asset(
+            version="0.19.0",
+            url=f"{_STORYTOLD}/figcraft/releases/download/v0.19.0/figcraft-web-0.19.0.zip",
+            sha256="db0ac66af79f44a65d6f797d9687b82f0318f1d8d0e82f0ed6902d4874658302",
+            size=12_602_506,
+            root="figcraft-web-0.19.0",
+        ),
+        routers=("app.routers.editors:ui",),
+        permissions=(),
+    ),
+    Plugin(
+        id="material-edit",
+        category="editor",
+        name="Materialen",
+        name_en="Materials",
+        description=(
+            "PBR-materialen maken met een nodegraaf in de browser (MaterialCraft). Los: exporteren "
+            "downloadt."
+        ),
+        description_en=(
+            "Build PBR materials with a node graph in the browser (MaterialCraft). Standalone: "
+            "exporting downloads."
+        ),
+        version="0.4.1",
+        asset=Asset(
+            version="0.4.1",
+            url=f"{_STORYTOLD}/materialcraft/releases/download/v0.4.1/materialcraft-web-0.4.1.zip",
+            sha256="73b8c319881fd7218737d30b5eeb033801a17427bcf3d31920da32a1fbb1ffec",
+            size=5_245_824,
+            root="materialcraft-web-0.4.1",
+        ),
+        routers=("app.routers.editors:material",),
+        permissions=(),
+    ),
+    Plugin(
+        id="texture-paint",
+        category="editor",
+        name="Texturen schilderen",
+        name_en="Texture painting",
+        description=(
+            "Texturen op 3D-modellen schilderen in de browser (TextureCraft). Los: opslaan "
+            "downloadt."
+        ),
+        description_en=(
+            "Paint textures onto 3D models in the browser (TextureCraft). Standalone: saving "
+            "downloads."
+        ),
+        version="0.6.1",
+        asset=Asset(
+            version="0.6.1",
+            url=f"{_STORYTOLD}/texturecraft/releases/download/v0.6.1/texturecraft-web-0.6.1.zip",
+            sha256="6dea6a9f77a161cba3258ab4c6db591bdb4dd32b7385d16a7db997ab671a5f3b",
+            size=9_488_618,
+            root="texturecraft-web-0.6.1",
+        ),
+        routers=("app.routers.editors:texture",),
+        permissions=(),
+    ),
 )
 
 
