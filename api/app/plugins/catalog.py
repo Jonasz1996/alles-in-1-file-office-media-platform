@@ -637,6 +637,55 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
     ),
+    # Inzichten (docs/inzichten.md): dashboards en monitoring over de gegevens van het platform,
+    # zoals Power BI maar eigen code (geen Grafana of Metabase). Ingebouwd en aan; uit = geen
+    # routes, geen meter, geen JS. De meetpunten en dashboards blijven bewaard.
+    Plugin(
+        id="inzichten",
+        category="functie",
+        name="Inzichten",
+        name_en="Insights",
+        description=(
+            "Dashboards met grafieken over je platform: systeem, opslag, kijken, downloads, "
+            "taken, beveiliging en sport. Eigen dashboards maken, filteren per periode en "
+            "gebruiker. Meet elke minuut processor, geheugen en schijf."
+        ),
+        description_en=(
+            "Dashboards with charts about your platform: system, storage, watching, downloads, "
+            "jobs, security and sport. Make your own dashboards, filter by period and user. "
+            "Measures CPU, memory and disk every minute."
+        ),
+        routers=("app.routers.insights:router",),
+        tasks=("app.insights.meter:serve",),
+        migrations=("0041",),
+        permissions=("achtergrond",),
+    ),
+    # Agenda, contacten en taken (BACKLOG punt 11 en verder): de web-pagina /agenda, CalDAV en
+    # CardDAV voor DAVx⁵ en Thunderbird, gedeelde agenda's, abonnementen en herinneringen.
+    # Vervangt de losse Agenda-app (docs/agenda-plugin.md). Ingebouwd: standaard aan, zodat
+    # bijwerken niets verandert; uit = geen routes, geen taken, de gegevens blijven.
+    Plugin(
+        id="agenda",
+        category="functie",
+        name="Agenda",
+        name_en="Calendar",
+        description="Agenda's, taken en contacten: in de web-app, en op je telefoon of in "
+        "Thunderbird via CalDAV en CardDAV. Delen met anderen, abonnementen op iCal-adressen en "
+        "herinneringen. Uit: ook de synchronisatie met je apps stopt; je gegevens blijven.",
+        description_en="Calendars, tasks and contacts: in the web app, and on your phone or in "
+        "Thunderbird via CalDAV and CardDAV. Sharing, iCal subscriptions and reminders. Off: "
+        "syncing with your apps stops too; your data stays.",
+        routers=(
+            "app.routers.agenda:router",
+            "app.routers.agenda_feed:router",
+            "app.routers.admin_agenda:router",
+            "app.routers.caldav:router",
+        ),
+        tasks=("app.subscriptions:loop", "app.reminders:loop"),
+        # Het iCal-adres (dav_collection.feed_key); de tabellen van de agenda zelf zijn ouder
+        migrations=("0042",),
+        permissions=("netwerk", "achtergrond"),
+    ),
 )
 
 

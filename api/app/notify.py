@@ -13,7 +13,9 @@ Wat er een melding geeft:
   met een link naar die map (of de map erboven);
 - mention: iemand noemde je met @Naam in een opmerking (BACKLOG punt 49), zelfde params en link
   als comment;
-- reminder: een afspraak begint zo (BACKLOG punt 37, app.reminders), met een link naar /agenda.
+- reminder: een afspraak begint zo (BACKLOG punt 37, app.reminders), met een link naar /agenda;
+- insight: voor beheerders, een drempel van Inzichten is overschreden of weer normaal
+  (app/insights/alerts.py), met een link naar het dashboard Systeem.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -41,7 +43,16 @@ from app.models import Notification, SecurityEvent
 log = logging.getLogger("platform.notify")
 
 Kind = Literal[
-    "share", "new_device", "quota", "request", "task", "disk", "comment", "reminder", "mention"
+    "share",
+    "new_device",
+    "quota",
+    "request",
+    "task",
+    "disk",
+    "comment",
+    "reminder",
+    "mention",
+    "insight",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)

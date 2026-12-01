@@ -19,6 +19,7 @@ const en: Translation<typeof nl> = {
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",
+    insights: "Insights",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
     apps: "Apps",

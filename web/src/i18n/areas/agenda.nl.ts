@@ -2,6 +2,7 @@
 export default {
   title: "Agenda en contacten",
   intro: "Je afspraken en contacten, dezelfde als op je telefoon of in Thunderbird. Afspraken en contacten kun je hier ook maken en wijzigen; herhalende afspraken wijzig je in die app.",
+  off: "De agenda staat uit. Een beheerder zet hem aan in Beheer → Plugins; je afspraken en contacten zijn bewaard.",
   tabs: {
     label: "Agenda en contacten",
     calendar: "Agenda",
@@ -45,6 +46,16 @@ export default {
     import: "Importeren ({ext})…",
     done: "Geïmporteerd: {added} nieuw, {updated} bijgewerkt",
     failed: { one: "{n} item paste niet in deze agenda", other: "{n} items pasten niet in deze agenda" },
+  },
+  // Een andere agenda-app overnemen (plugin agenda, docs/agenda-plugin.md)
+  takeover: {
+    title: "Overnemen van een andere agenda-app",
+    intro: "Plak het iCal-adres van je oude agenda-app (bijvoorbeeld de losse Agenda-app). Alles komt één keer over als gewone afspraken die je hier kunt wijzigen, in een eigen agenda. Opnieuw doen maakt geen dubbele afspraken. Een adres in het eigen netwerk kan alleen een beheerder gebruiken.",
+    url: "iCal-adres van de oude app",
+    urlHint: "Bijvoorbeeld http://192.168.105.172:5269/ics",
+    name: "Naam van de agenda (niet verplicht)",
+    go: "Overnemen",
+    done: "Overgenomen in {name}: {added} nieuw, {updated} bijgewerkt",
   },
   // BACKLOG punt 34: abonnementen onder Verbinden
   subscribe: {
@@ -92,6 +103,17 @@ export default {
     empty: "Geen taken. Taken uit Tasks.org of Thunderbird komen hier ook.",
     late: "te laat: {date}",
     remove: "Taak {title} weggooien",
+  },
+  // Het iCal-adres van een agenda (plugin agenda, docs/agenda-plugin.md)
+  feed: {
+    heading: "iCal-adres (alleen lezen)",
+    intro: "Voor je homepagina of een app die alleen een iCal-adres kan volgen. Werkt zonder inloggen: wie het adres heeft, kan de agenda lezen. Maak een nieuw adres als het uitlekt; het oude werkt dan niet meer.",
+    make: "iCal-adres maken",
+    url: "iCal-adres",
+    renew: "Nieuw adres",
+    stop: "Uitzetten",
+    made: "Nieuw iCal-adres gemaakt",
+    stopped: "iCal-adres uitgezet",
   },
   connect: {
     intro: "Zo zet je je agenda en contacten op je telefoon of in Thunderbird. Je hebt een app-wachtwoord nodig; je gewone wachtwoord werkt hier niet.",

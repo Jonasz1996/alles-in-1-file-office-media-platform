@@ -4,6 +4,7 @@ import type nl from "./agenda.nl";
 const en: Translation<typeof nl> = {
   title: "Calendar and contacts",
   intro: "Your appointments and contacts, the same as on your phone or in Thunderbird. You can also create and change appointments and contacts here; change repeating appointments in that app.",
+  off: "The calendar is turned off. An administrator can turn it on in Admin → Plugins; your events and contacts are kept.",
   tabs: {
     label: "Calendar and contacts",
     calendar: "Calendar",
@@ -47,6 +48,16 @@ const en: Translation<typeof nl> = {
     import: "Import ({ext})…",
     done: "Imported: {added} new, {updated} updated",
     failed: { one: "{n} item did not fit this calendar", other: "{n} items did not fit this calendar" },
+  },
+  // Een andere agenda-app overnemen (plugin agenda, docs/agenda-plugin.md)
+  takeover: {
+    title: "Take over from another calendar app",
+    intro: "Paste the iCal address of your old calendar app. Everything comes over once as normal events you can edit here, in a calendar of your own. Doing it again creates no duplicates. Only an administrator can use an address in the local network.",
+    url: "iCal address of the old app",
+    urlHint: "For example http://192.168.105.172:5269/ics",
+    name: "Calendar name (optional)",
+    go: "Take over",
+    done: "Taken over into {name}: {added} new, {updated} updated",
   },
   subscribe: {
     title: "Subscribe to a calendar",
@@ -92,6 +103,17 @@ const en: Translation<typeof nl> = {
     empty: "No tasks. Tasks from Tasks.org or Thunderbird show up here too.",
     late: "overdue: {date}",
     remove: "Delete task {title}",
+  },
+  // Het iCal-adres van een agenda (plugin agenda, docs/agenda-plugin.md)
+  feed: {
+    heading: "iCal address (read-only)",
+    intro: "For your home page or an app that can only follow an iCal address. Works without signing in: anyone with the address can read the calendar. Make a new address if it leaks; the old one stops working.",
+    make: "Create iCal address",
+    url: "iCal address",
+    renew: "New address",
+    stop: "Turn off",
+    made: "New iCal address created",
+    stopped: "iCal address turned off",
   },
   connect: {
     intro: "How to set up your calendar and contacts on your phone or in Thunderbird. You need an app password; your normal password does not work here.",

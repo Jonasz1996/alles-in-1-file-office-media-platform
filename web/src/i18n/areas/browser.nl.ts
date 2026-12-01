@@ -83,6 +83,7 @@ export default {
     // Tools: de PDF-tools met de gekozen bestanden
     pdfTools: "PDF-tools…",
     translate: "Vertalen…",
+    insights: "Analyseren in Inzichten",
     editIn: {
       "video-edit": "Video monteren",
       "vector-edit": "Tekenen",

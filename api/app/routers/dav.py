@@ -31,6 +31,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Node, User
@@ -468,14 +469,18 @@ async def dav_root(request: Request, user: DavUser) -> Response:
         return options()
     if request.method != "PROPFIND":
         return error_response(405, "Kan niet")
-    # Agenda- en contactenapps (CalDAV/CardDAV) zoeken hier wie er aangemeld is
-    from app.routers.caldav import current_principal_xml
+    # Agenda- en contactenapps (CalDAV/CardDAV) zoeken hier wie er aangemeld is. Alleen als de
+    # plugin "agenda" aan staat: anders wordt caldav niet geïmporteerd (docs/plugins.md)
+    principal = ""
+    if plugins.on("agenda"):
+        from app.routers.caldav import current_principal_xml
 
+        principal = current_principal_xml(user)
     return multistatus(
         [
             "<d:response><d:href>/remote.php/dav/</d:href><d:propstat><d:prop>"
             "<d:resourcetype><d:collection/></d:resourcetype>"
-            f"{current_principal_xml(user)}</d:prop>"
+            f"{principal}</d:prop>"
             "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
         ]
     )

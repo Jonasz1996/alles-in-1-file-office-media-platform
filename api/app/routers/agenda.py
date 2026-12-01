@@ -32,6 +32,8 @@ Tijden gaan als UTC in de agenda; een hele dag als datum (einde exclusief, zoals
 Importeren en exporteren (BACKLOG punt 27), om over te stappen van Google of Nextcloud:
 GET  /api/v1/agenda/collections/{id}/export  → de hele agenda als .ics, of het adresboek als .vcf
 POST /api/v1/agenda/collections/{id}/import  ImportIn {data} → ImportOut {added, updated, failed}
+POST /api/v1/agenda/takeover   TakeoverIn {url, name?, calendar_id?} → TakeoverOut: een andere
+                               agenda-app overnemen via haar iCal-adres (app/agenda_takeover.py)
 Per UID één item; een UID dat er al is, wordt overschreven (opnieuw importeren dubbelt niets).
 
 Taken (VTODO, BACKLOG punt 28), dezelfde als in Tasks.org (via DAVx⁵) en Thunderbird:
@@ -55,7 +57,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import ical, notify, recur, subscriptions
+from app import agenda_takeover, ical, notify, recur, subscriptions
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -703,7 +705,6 @@ async def delete_contact(
 # --- Importeren en exporteren (BACKLOG punt 27) -------------------------------------------------
 
 MAX_IMPORT = 10_000_000  # tekens
-MAX_IMPORT_ITEMS = 5000
 
 
 class ImportIn(BaseModel):
@@ -764,35 +765,53 @@ async def import_items(
     c = await _own_collection(session, user, collection_id)
     if c.source_url:
         raise fail(422, "agenda_read_only", caldav.SUBSCRIPTION)
-    items = ical.split_calendar(body.data) if c.kind == "calendar" else ical.split_cards(body.data)
-    if not items:
-        raise fail(422, "agenda_import_empty", "Er staat niets in dat bestand", field="data")
-    if len(items) > MAX_IMPORT_ITEMS:
-        raise fail(422, "invalid_input", "Te veel items in één keer", field="data")
-    ext = "ics" if c.kind == "calendar" else "vcf"
-    added = updated = 0
-    failed: list[str] = []
-    for uid, data in items:
-        name = await session.scalar(
-            select(DavObject.name).where(
-                DavObject.collection_id == c.id,
-                DavObject.uid == uid,
-                DavObject.deleted.is_(False),
-            )
+    try:
+        result = await agenda_takeover.import_text(session, settings, c, body.data)
+    except agenda_takeover.TakeoverError as exc:
+        raise fail(422, exc.code, str(exc), field="data") from exc
+    return ImportOut(added=result.added, updated=result.updated, failed=result.failed[:100])
+
+
+class TakeoverIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+    # Een nieuwe (of de gelijknamige) eigen agenda; leeg = de naam uit de bron of "Agenda"
+    name: str | None = Field(default=None, max_length=200)
+    # Of in deze bestaande eigen agenda
+    calendar_id: uuid.UUID | None = None
+
+
+class TakeoverOut(ImportOut):
+    calendar_id: uuid.UUID
+    calendar_name: str
+
+
+@router.post("/takeover", response_model=TakeoverOut)
+async def takeover(
+    body: TakeoverIn, user: CurrentUser, session: Session, settings: Config
+) -> TakeoverOut:
+    """Een andere agenda-app overnemen via haar iCal-adres (app/agenda_takeover.py): één keer
+    ophalen, alles als gewone afspraken en taken. Opnieuw doen dubbelt niets. Een adres in het
+    eigen netwerk (zoals de losse Agenda-app) alleen voor een beheerder."""
+    try:
+        c, result = await agenda_takeover.takeover(
+            session,
+            settings,
+            user,
+            body.url,
+            name=body.name,
+            calendar_id=body.calendar_id,
+            allow_lan=user.role == "admin",
         )
-        if name is None:
-            name = caldav.object_name(uid, ext)
-        try:
-            created, _etag = await caldav.store_object(session, settings, c, name, data)
-        except caldav.DavError:
-            await session.rollback()
-            failed.append(uid)
-            continue
-        if created:
-            added += 1
-        else:
-            updated += 1
-    return ImportOut(added=added, updated=updated, failed=failed[:100])
+    except agenda_takeover.TakeoverError as exc:
+        status = 404 if exc.code == "not_found" else 422
+        raise fail(status, exc.code, str(exc), field="url") from exc
+    return TakeoverOut(
+        added=result.added,
+        updated=result.updated,
+        failed=result.failed[:100],
+        calendar_id=c.id,
+        calendar_name=c.name,
+    )
 
 
 # --- Taken (BACKLOG punt 28) --------------------------------------------------------------------
