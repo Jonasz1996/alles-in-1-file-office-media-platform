@@ -17,6 +17,7 @@ import { score } from "./lib/fuzzy";
 import { ShortcutsSection } from "./Shortcuts";
 import { HINT_ID } from "./EditorHint";
 import "./tools.css";
+import { SaveHost } from "./cloud";
 
 const name = (d: ToolDef) => t(`tools.items.${d.id}.name` as MessageKey);
 const desc = (d: ToolDef) => t(`tools.items.${d.id}.desc` as MessageKey);
@@ -220,6 +221,7 @@ export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: 
       <PageTitle actions={star}>{name(d)}</PageTitle>
       <p className="tools-intro muted">{desc(d)}</p>
       <div className="tools-tool" ref={box}>{error ? <p role="alert">{error}</p> : Comp ? <Comp /> : <Spinner />}</div>
+      <SaveHost />
     </main>
   );
 }

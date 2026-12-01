@@ -5,6 +5,7 @@ import { type DragEvent, type JSX, type ReactNode, useEffect, useId, useRef, use
 import { t } from "../i18n";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
+import { askSave, FromFiles } from "./cloud";
 
 /** Kopiëren werkt ook op http (zonder navigator.clipboard): dan via een tijdelijk tekstveld. */
 export async function copyText(text: string): Promise<boolean> {
@@ -306,6 +307,11 @@ export function FilePicker({
       <label htmlFor={id} className="btn">
         {label}
       </label>
+      <FromFiles
+        onFile={(f) => {
+          if (!take([f])) toast(t("tools.notAccepted", { name: f.name }), { kind: "error" });
+        }}
+      />
       <span className="muted tools-file-hint">{paste ? t("tools.dropOrPaste") : t("tools.drop")}</span>
     </span>
   );
@@ -325,15 +331,10 @@ export function FileButton({
   return <FilePicker label={label} accept={accept} paste={paste} onFiles={(f) => onFile(f[0])} />;
 }
 
+/** Wat een tool aanbiedt: eerst de vraag "Opslaan in Bestanden" of "Downloaden naar mijn pc"
+ * (cloud.tsx; zonder die vraag op de pagina meteen downloaden). */
 export function downloadBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  askSave(blob, name);
 }
 
 /** Een klein voorbeeld van een afbeelding van je computer (een object-URL, weer vrijgegeven). */

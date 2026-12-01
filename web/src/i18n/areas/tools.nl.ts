@@ -300,6 +300,7 @@ export default {
   download: "Downloaden",
   drop: "of sleep het hierheen",
   dropOrPaste: "of sleep of plak (Ctrl+V) het hierheen",
+  notAccepted: "{name} past niet bij deze tool",
   chooseFile: "Bestand kiezen",
   invalid: "Ongeldige invoer",
   loading: "Laden…",

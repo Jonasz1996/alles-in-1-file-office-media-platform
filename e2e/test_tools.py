@@ -153,6 +153,7 @@ def test_handtekening_zetten(context_as, user_factory, tmp_path):
     expect(download).to_be_enabled()
     with page.expect_download() as got:
         download.click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = pdfium.PdfDocument(got.value.path())
     kinds = [[obj.type for obj in out[i].get_objects()] for i in range(len(out))]
     assert kinds[0] == [] and pdfium.raw.FPDF_PAGEOBJ_IMAGE in kinds[1]
@@ -185,6 +186,7 @@ def test_afbeelding_bijsnijden(context_as, user_factory):
     expect(page.get_by_label("Breedte (%)")).to_have_value("50")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     w, h = Image.open(got.value.path()).size
     assert abs(w - 200) <= 4 and abs(h - 100) <= 4
 
@@ -210,6 +212,7 @@ def test_exif_datum_verschuiven(context_as, user_factory):
     dates.get_by_label("Uren").fill("2")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert Image.open(got.value.path()).getexif()[0x0132] == "2025:06:02 14:00:00"
 
 
@@ -238,6 +241,7 @@ def test_logo_erop(context_as, user_factory):
     page.get_by_label("Zichtbaarheid van het logo (%)").fill("100")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     img = Image.open(got.value.path()).convert("RGB")
     assert img.getpixel((100, 100)) == (0, 0, 255) and img.getpixel((5, 5)) == (255, 255, 255)
 
@@ -261,6 +265,7 @@ def test_vervagen_en_herhaald_watermerk(context_as, user_factory):
     page.get_by_label("Vervagen (% van de korte kant, 0 = niet)").fill("5")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = Image.open(got.value.path()).convert("L")
     assert 60 < out.getpixel((100, 100)) < 200 and out.getpixel((5, 100)) < 10
 
@@ -269,6 +274,7 @@ def test_vervagen_en_herhaald_watermerk(context_as, user_factory):
     page.get_by_label("Plaats", exact=True).select_option("tile")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = Image.open(got.value.path()).convert("RGB")
     quarters = set()
     for x in range(0, 100, 2):  # de zwarte helft: wit is daar tekst
@@ -315,6 +321,7 @@ def test_te_druk_wacht_en_probeert_opnieuw(context_as, user_factory):
     )
     with page.expect_download():
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert seen == [429, 200]
     assert page.get_by_role("alert").count() == 0
 
@@ -327,6 +334,7 @@ def test_te_druk_wacht_en_probeert_opnieuw(context_as, user_factory):
     )
     with page.expect_download():
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert seen == [429, 200]
 
 
@@ -349,6 +357,7 @@ def test_doorzichtige_kleur_en_automatisch_verbeteren(context_as, user_factory):
     page.get_by_label("Een kleur doorzichtig maken").check()
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = Image.open(got.value.path()).convert("RGBA")
     assert out.getpixel((10, 25))[3] == 0 and out.getpixel((80, 25)) == (200, 30, 30, 255)
 
@@ -363,6 +372,7 @@ def test_doorzichtige_kleur_en_automatisch_verbeteren(context_as, user_factory):
     page.get_by_label("Automatisch verbeteren").check()
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = Image.open(got.value.path()).convert("L")
     assert out.getpixel((10, 5)) < 10 and out.getpixel((90, 5)) > 245
 
@@ -411,6 +421,7 @@ def test_collage_hoeken_onderschrift_en_maskable(context_as, user_factory):
     )
     with page.expect_download() as dl:
         page.get_by_role("button", name="Pakket maken").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     with zipfile.ZipFile(dl.value.path()) as z:
         assert "maskable-512x512.png" in z.namelist()
         icons = json.loads(z.read("site.webmanifest"))["icons"]
@@ -440,6 +451,7 @@ def test_rechtzetten_en_voorbeeld(context_as, user_factory):
     assert 0 < sample.evaluate("i => i.naturalWidth") < 300
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = Image.open(got.value.path()).convert("RGB")
     assert out.width < 300 and min(out.getpixel((0, 0))) > 200
 
@@ -462,6 +474,7 @@ def test_warmer_webp_collage_en_minder_kleuren(context_as, user_factory):
     page.get_by_label("Kleurtemperatuur (- kouder, + warmer)").fill("100")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     r, _, b = Image.open(got.value.path()).convert("RGB").getpixel((10, 10))
     assert r > 140 and b < 116
 
@@ -482,6 +495,7 @@ def test_warmer_webp_collage_en_minder_kleuren(context_as, user_factory):
     expect(page.get_by_role("img", name="De collage")).to_be_visible()
     with page.expect_download() as got:
         page.get_by_role("button", name="Downloaden").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert got.value.suggested_filename.endswith(".webp")
     assert Image.open(got.value.path()).format == "WEBP"
 
@@ -493,6 +507,7 @@ def test_warmer_webp_collage_en_minder_kleuren(context_as, user_factory):
     expect(page.get_by_role("img", name="De animatie")).to_be_visible()
     with page.expect_download() as got:
         page.get_by_role("button", name="Downloaden").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     gif = Image.open(got.value.path())
     gif.seek(1)
     assert len(gif.convert("RGB").getcolors(256) or []) <= 4
@@ -517,6 +532,7 @@ def test_verzadiging_overvloeien_en_kleurprofiel(context_as, user_factory):
     page.get_by_label("Vignet: hoeken donkerder (0 tot 100)").fill("50")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     r, g, b = Image.open(got.value.path()).convert("RGB").getpixel((10, 10))
     assert r == g == b
 
@@ -533,6 +549,7 @@ def test_verzadiging_overvloeien_en_kleurprofiel(context_as, user_factory):
     expect(page.get_by_role("img", name="De animatie")).to_be_visible()
     with page.expect_download() as got:
         page.get_by_role("button", name="Downloaden").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert Image.open(got.value.path()).n_frames == 6
 
     srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
@@ -565,6 +582,7 @@ def test_een_kleur_behouden_en_schets(context_as, user_factory):
     page.get_by_label("Eén kleur behouden (de rest zwart-wit)").check()
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = Image.open(got.value.path()).convert("RGB")
     assert out.getpixel((5, 5)) == (255, 0, 0)
     r, g, b = out.getpixel((35, 5))
@@ -574,6 +592,7 @@ def test_een_kleur_behouden_en_schets(context_as, user_factory):
     page.get_by_label("Effect", exact=True).select_option(label="Potloodschets")
     with page.expect_download() as got:
         page.get_by_role("button", name="Omzetten", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     r, g, b = Image.open(got.value.path()).convert("RGB").getpixel((5, 5))
     assert r == g == b
 
@@ -595,6 +614,7 @@ def test_boekje_en_aanvullen_tot_viervoud(context_as, user_factory):
     expect(page.get_by_text("Vouw de stapel dubbel")).to_be_visible()
     with page.expect_download() as got:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     doc = pdfium.PdfDocument(io.BytesIO(open(got.value.path(), "rb").read()))
     assert len(doc) == 4
     doc.close()
@@ -609,6 +629,7 @@ def test_boekje_en_aanvullen_tot_viervoud(context_as, user_factory):
     expect(page.get_by_label("Na welke pagina’s")).to_have_count(0)
     with page.expect_download() as got:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     doc = pdfium.PdfDocument(io.BytesIO(open(got.value.path(), "rb").read()))
     assert len(doc) == 8
     doc.close()
@@ -651,6 +672,7 @@ def test_favicon_pakket(context_as, user_factory):
     )
     with page.expect_download() as dl:
         page.get_by_role("button", name="Pakket maken").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     with zipfile.ZipFile(dl.value.path()) as z:
         assert "favicon.ico" in z.namelist()
     expect(page.get_by_label("Zet dit in de <head> van je site")).to_contain_text(
@@ -718,6 +740,7 @@ def test_animatie(context_as, user_factory):
     assert img.evaluate("i => i.naturalWidth") == 60
     with page.expect_download() as info:
         page.get_by_role("button", name="Downloaden").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     gif = Image.open(info.value.path())
     assert gif.format == "GIF" and gif.n_frames == 2 and gif.info["duration"] == 200
 
@@ -802,6 +825,7 @@ def test_weglakken_met_vak(context_as, user_factory):
     expect(page.get_by_text("1 vak(ken) getekend")).to_be_visible()
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     doc = pdfium.PdfDocument(dl.value.path())
     img = doc[0].render(scale=0.5).to_pil().convert("L")
     w, h = img.size
@@ -819,6 +843,7 @@ def test_streepjescode_als_png(context_as, user_factory):
     expect(page.get_by_role("img", name="Streepjescode")).to_be_visible()
     with page.expect_download() as dl:
         page.get_by_role("button", name="PNG downloaden").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert dl.value.suggested_filename == "code128.png"
     img = Image.open(dl.value.path()).convert("L")
     assert img.width > 800 and img.getpixel((5, 5)) == 255
@@ -875,6 +900,7 @@ def test_qr_als_png(context_as, user_factory):
     svg_width = qr.evaluate("i => i.naturalWidth")
     with page.expect_download() as dl:
         page.get_by_role("button", name="PNG downloaden").click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert dl.value.suggested_filename == "qr.png"
     img = Image.open(dl.value.path()).convert("L")
     assert img.width == img.height == svg_width * 2
@@ -900,6 +926,7 @@ def test_weglakken_zonder_muis(context_as, user_factory):
     expect(page.get_by_text("1 vak(ken) getekend")).to_be_visible()
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     img = pdfium.PdfDocument(dl.value.path())[0].render(scale=0.5).to_pil().convert("L")
     w, h = img.size
     assert img.getpixel((int(w * 0.7), int(h * 0.7))) < 30
@@ -921,6 +948,7 @@ def test_paginavoorbeelden(context_as, user_factory):
     expect(page.locator("textarea").first).to_have_value("3, 1")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert len(pdfium.PdfDocument(dl.value.path())) == 2
 
 
@@ -964,6 +992,7 @@ def test_splitsen_per_bladwijzer(context_as, user_factory, tmp_path):
     expect(page.get_by_label("Niveau van de bladwijzers (1 = bovenste)")).to_have_value("1")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     names = sorted(zipfile.ZipFile(dl.value.path()).namelist())
     assert len(names) == 2
     assert "01 Inleiding" in names[0] and "02 Slot" in names[1], names
@@ -1066,6 +1095,7 @@ def test_paginas_slepen(context_as, user_factory):
     expect(page.locator("textarea").first).to_have_value("3-1")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = pdfium.PdfDocument(dl.value.path())
     assert [round(out[i].get_width()) for i in range(len(out))] == [300, 200, 100]
 
@@ -1115,6 +1145,7 @@ def test_draaien_per_pagina(context_as, user_factory):
     ).to_be_visible()
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     doc = pdfium.PdfDocument(dl.value.path())
     assert [doc[i].get_rotation() for i in range(3)] == [0, 180, 0]
 
@@ -1146,6 +1177,7 @@ def test_dubbelzijdig_samenvoegen(context_as, user_factory):
     expect(page.get_by_label("Achterkanten van achter naar voor gescand")).to_be_checked()
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     out = pdfium.PdfDocument(dl.value.path())
     assert [round(out[i].get_width()) for i in range(len(out))] == [101, 201, 102, 202]
 
@@ -1164,6 +1196,7 @@ def test_lege_paginas_invoegen(context_as, user_factory):
     page.get_by_label("Hoeveel lege pagina’s").fill("2")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Downloaden", exact=True).click()
+        page.get_by_role("button", name="Downloaden naar mijn pc").click()
     assert len(pdfium.PdfDocument(dl.value.path())) == 5
 
 
@@ -1211,3 +1244,25 @@ def test_pdf_samenvoegen_uit_bestanden(context_as, user_factory, server):
     data = server.call(user, "GET", f"/api/v1/files/{made['id']}/content", expect=200).content
     doc = pdfium.PdfDocument(data)
     assert [round(doc[i].get_size()[0]) for i in range(len(doc))] == [300, 300, 500]
+
+
+def test_opslaan_in_en_openen_uit_bestanden(context_as, user_factory, server):
+    """Wat een tool maakt, kan naar Bestanden (nog eens = een nieuwe versie, geen kopie), en een
+    tool kan een bestand uit Bestanden openen."""
+    user = user_factory(name="Tools Bestanden")
+    page = context_as(user).new_page()
+    page.goto("/tools/qr")
+    page.get_by_role("textbox", name="Tekst of link").fill("https://example.org")
+    page.get_by_role("button", name="Maken", exact=True).click()
+    for _ in range(2):
+        page.get_by_role("button", name="PNG downloaden").click()
+        dialog = page.get_by_role("dialog", name="qr.png opslaan")
+        dialog.get_by_role("button", name="Opslaan in Bestanden").click()
+        expect(dialog).to_be_hidden()
+    root = server.call(user, "GET", "/api/v1/files/root", expect=200).json()["children"]
+    assert [n["name"] for n in root if n["name"].startswith("qr")] == ["qr.png"]
+
+    page.goto("/tools/image-info")
+    page.get_by_role("button", name="In Bestanden").click()
+    page.get_by_role("dialog").get_by_role("button", name="qr.png").click()
+    expect(page.locator(".tools-line").first).to_be_visible()
