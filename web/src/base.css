@@ -32,8 +32,9 @@ main {
   outline: none;
 }
 
+/* Breed: op een breed scherm niet meer een smalle kolom met veel leegte (UX 1-12) */
 main.wide {
-  max-width: 72rem;
+  max-width: 100rem;
 }
 
 main.center {
@@ -122,11 +123,18 @@ h1:focus-visible {
 .topbar nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 0.8rem;
+  gap: 0.2rem 0.2rem;
 }
 
 .topbar nav a {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  color: var(--fg);
   text-decoration: none;
+}
+
+.topbar nav a:hover {
+  background: var(--hover);
 }
 
 /* Breder dan een telefoon: de balk blijft één regel. Het menu kreeg links bij (Studio, en wat
@@ -154,10 +162,11 @@ h1:focus-visible {
   }
 }
 
+/* De actieve pagina als een "pil" (UX 1-12), niet alleen onderlijnd */
 .topbar nav a[aria-current="page"],
 .topbar nav a.active {
-  font-weight: 600;
-  text-decoration: underline;
+  background: var(--selected);
+  color: var(--selected-fg);
 }
 
 .spacer {
@@ -264,8 +273,20 @@ textarea {
   margin: 0;
 }
 
+/* Het pad boven de titel: klein en rustig, de titel eronder zegt al waar je bent (UX 1-12) */
 .crumbs {
-  font-size: var(--text-l);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.crumbs a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  color: var(--fg);
+  text-decoration: underline;
 }
 
 .uploads {

@@ -63,7 +63,7 @@ export const routes: readonly RouteDef[] = [
   route("/zoeken", () => import("./search/SearchPage"), ["browser", "sharing", "search"], "search.title", null),
   route("/gedeeld", () => import("./SharedWithMe"), ["sharing", "browser"], "sharing.sharedWithMe", "shared"),
   route("/gedeeld/door-mij", () => import("./shares/MyShares"), ["sharing", "browser"], "sharing.myShares", "shared"),
-  route("/prullenbak", () => import("./Trash"), ["trash", "browser"], "trash.title", "trash", {
+  route("/prullenbak", () => import("./Trash"), ["trash", "browser"], "trash.title", "files", {
     roles: ["admin", "user"],
   }),
   route("/fotos", () => import("./photos/PhotosPage"), photos, "photos.title", "photos", { roles: ["admin", "user"] }),

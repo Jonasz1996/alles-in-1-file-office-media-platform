@@ -157,14 +157,16 @@ describe("de routetabel", () => {
     expect(resolve("/dubbel/x").def.pattern).toBe("*");
   });
 
-  it("1-12: Dubbel staat niet meer in het hoofdmenu maar in Bestanden; Agenda wel, na Vandaag", () => {
+  it("1-12: Dubbel en Prullenbak staan niet meer in het hoofdmenu maar in Bestanden; Agenda wel, na Vandaag", () => {
     const nav = app.slice(app.indexOf('<nav aria-label={t("shell.nav.label")}>'), app.indexOf("</nav>"));
     const regels = nav.split("\n").map((r) => r.trim());
     expect(nav).not.toContain("/dubbel");
+    expect(nav).not.toContain("/prullenbak");
     const vandaag = regels.indexOf('{!guest && link("/vandaag", t("shell.nav.today"), "today")}');
     expect(vandaag).toBeGreaterThan(0);
     expect(regels[vandaag + 1]).toBe('{!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}');
     expect(files).toContain('<Link to="/dubbel" className="btn">');
+    expect(files).toContain('<Link to="/prullenbak" className="btn">');
   });
 
   it("publieke links staan buiten de login", () => {

@@ -124,6 +124,7 @@ export default {
     enable: "Aanzetten",
     installAll: "Alles installeren ({n})",
     progress: "{done} van {total}",
+    groups: { document: "Documenten", image: "Beeld en ontwerp", video: "Video en audio", "3d": "3D en CAD", misc: "Overig" },
     torrents: "Torrents zoeken",
     torrentsDesc: "Films en series zoeken via Prowlarr en The Pirate Bay, en downloaden naar een bibliotheek (Media → Torrents).",
   },

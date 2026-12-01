@@ -623,7 +623,6 @@ function TopBar({
           {link("/tools", t("shell.nav.tools"), "tools")}
           {!guest && link("/studio", t("shell.nav.studio"), "studio")}
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
-          {!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}
           {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
           {!guest && link("/apps", t("shell.nav.apps"), "apps")}
         </nav>

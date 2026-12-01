@@ -125,6 +125,7 @@ const en: Translation<typeof nl> = {
     enable: "Turn on",
     installAll: "Install all ({n})",
     progress: "{done} of {total}",
+    groups: { document: "Documents", image: "Images and design", video: "Video and audio", "3d": "3D and CAD", misc: "Other" },
     torrents: "Search torrents",
     torrentsDesc: "Find films and series via Prowlarr and The Pirate Bay, and download them to a library (Media → Torrents).",
   },
