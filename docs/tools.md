@@ -513,6 +513,7 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `document` | Documenten omzetten | Omzetten |
 | `image-info` | Foto-informatie | Omzetten |
 | `favicon` | Favicon-pakket | Omzetten |
+| `video-edit` | Video monteren | Omzetten |
 | `animation` | Animatie (GIF) | Omzetten |
 | `collage` | Collage | Omzetten |
 | `pdf-merge` | PDF's samenvoegen | PDF |
