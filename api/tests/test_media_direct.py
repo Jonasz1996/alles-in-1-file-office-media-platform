@@ -475,3 +475,23 @@ async def test_een_gepauzeerde_stream_stopt_na_intrekken(tmp_path, monkeypatch):
         secret = sid.split(".", 1)[1]
         for line in keep.lines:
             assert secret not in line, line
+
+
+# --- afspeeldiagnose (Android-Chrome, 2026-11-29) ------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_play_geeft_de_bron_en_logt_het_profiel_zonder_sid(client, own, caplog):
+    """play geeft source (voor de i-knop) en schrijft één regel 'afspelen …' met het profiel en
+    de beslissing; de sid staat er niet in."""
+    headers, _, node = own
+    with caplog.at_level(logging.INFO, logger="uvicorn.error.afspelen"):
+        out = await play(client, headers, node["id"])
+    assert out["mode"] == "direct"
+    assert out["source"]["video"] and out["source"]["container"], out["source"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "uvicorn.error.afspelen"]
+    assert len(lines) == 1, lines
+    line = lines[0]
+    assert line.startswith(f"afspelen node={node['id']} "), line
+    assert "engines=" in line and "-> direct" in line, line
+    assert out["sid"] not in line and out["sid"].split(".")[-1] not in line

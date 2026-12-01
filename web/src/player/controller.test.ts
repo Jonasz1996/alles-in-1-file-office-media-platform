@@ -219,6 +219,27 @@ describe("Controller", () => {
     expect(bodies.filter((b) => b.profile.file?.length === 0)).toHaveLength(1);
   });
 
+  it("direct maar stil (geen geluid gedecodeerd na 3 s): terugval op MSE", async () => {
+    const profile = {
+      v: 1,
+      base: "web",
+      engines: { mse: true, mms: false, native_hls: false },
+      file: ["video/mp4"],
+      codecs: {},
+    } as unknown as ClientProfile;
+    const video = fakeVideo() as ReturnType<typeof fakeVideo> & Record<string, unknown>;
+    const { c, bodies } = setup({ profile, video });
+    await c.open(0);
+    (c.out as PlayOut).source = { container: "mov", video: "avc1.64001f", audio: "ec-3" };
+    Object.assign(video, { paused: false, currentTime: 3.5, videoWidth: 1280, webkitAudioDecodedByteCount: 0 });
+    const calls = (video.addEventListener as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    const onTime = calls.find(([name]) => name === "timeupdate")?.[1] as () => void;
+    onTime();
+    await vi.waitFor(() => expect(bodies).toHaveLength(2));
+    expect(c.missing).toBe("audio");
+    expect(bodies[1].profile.file).toEqual([]);
+  });
+
   it("zonder MSE geen terugval (er is niets anders)", async () => {
     const { c, bodies, engines } = setup();
     await c.open(0);

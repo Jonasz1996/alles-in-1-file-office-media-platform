@@ -105,6 +105,36 @@ dc exec media env -i PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin ffmpeg -hid
 Nooit `dc exec media sh` of `bash`. Meestal is het ook niet nodig: `dc logs media`,
 `media-status` en `/beheer` → Media zeggen genoeg.
 
+## Een video speelt niet op één toestel (afspeeldiagnose)
+
+Speelt een film op de desktop wel en op een ander toestel niet (Chrome op Android, een tv), dan:
+
+1. Open de film op dat toestel en tik op de **i-knop** in de speler. Mislukt het afspelen, dan
+   staat in het foutvenster de knop **Info (diagnose)**. Het blok *Afspeeldiagnose* toont:
+   - **Engine**: MSE, MMS, native HLS of bestand (`<video src>`);
+   - **Modus** en **Redenen**: direct, remux of transcode, en waarom niet beter;
+   - **Container**, **Videocodec**, **Audiocodec** van de bron;
+   - **MSE kan mime** en **canPlayType mime**: wat de browser zelf over het formaat zegt;
+   - **canPlayType HLS** en **Profiel-engines**: Chrome op Android zegt `maybe` op HLS; het
+     profiel zet `native_hls` daar uit (alleen zonder MSE aan);
+   - **Terugval**: de speler startte opnieuw via MSE, omdat het bestand niet speelde of stil
+     bleef (geen geluid of geen beeld gedecodeerd na 3 s);
+   - **Foutcode** en **Videofout** (`MEDIA_ERR_*`).
+   Met **Kopiëren** gaat het blok als tekst naar het klembord (alleen via https).
+2. In de log van de app staat per play één regel met het profiel en de beslissing:
+
+   ```sh
+   docker logs <app-container> 2>&1 | grep afspelen | tail
+   ```
+
+   Bijvoorbeeld `afspelen node=… client='Chrome 142' base=web engines=mse file=video/mp4
+   bron=matroska video=avc1.64001e[mse,file] audio=ac-3[file]/6ch -> remux (audio_codec,container)`.
+   Tussen haakjes staat per codec wat de client zei: `mse` (in segmenten), `file` (als bestand),
+   `nee`, of `?` (niet gemeten). Een weigering eindigt op `-> geweigerd (<code>)`.
+3. Vergelijk met dezelfde film op de desktop. Een codec die alleen `[file]` heeft, gaat via
+   remux of transcode altijd omgezet (AAC voor het geluid); speelt het dan nog niet, stuur de
+   gekopieerde diagnose mee met de melding.
+
 ## De nooduitgang: media zonder afscherming
 
 Start de worker in zijn container niet, en moet media toch werken, dan kan ffmpeg in de app zelf

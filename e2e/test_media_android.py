@@ -12,6 +12,8 @@ Nu: het profiel zegt native_hls false naast MSE, de server rekent native HLS all
 
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -22,6 +24,7 @@ from test_media_m6 import (
     pages_away,  # noqa: F401 (autouse: na elke test elke pagina naar about:blank)
     playing_past,
     ready_state,
+    upload_path,
     watch,
 )
 
@@ -105,3 +108,47 @@ def test_android_chrome_ac3_speelt_via_mse_met_aac(media, media_browsers, ffmpeg
     expect(info.locator("[data-diag=hls]")).to_have_text("maybe")
     expect(info.locator("[data-diag=audio]")).to_have_text("ac-3 (6 kan.)")
     assert len(plays.ok) == 1, plays.calls
+
+
+@pytest.mark.media
+def test_android_chrome_ac3_in_mp4_stil_valt_terug_op_mse(
+    media, media_browsers, ffmpeg_count, tmp_path: Path
+):
+    """Een .mp4 met AC-3: canPlayType zegt ja (Android), dus direct. Chrome decodeert AC-3 niet:
+    stil beeld of een fout, zonder dat de speler het merkt. Nu: na 3 s geen geluid gedecodeerd
+    (of media_decode), dan één keer opnieuw zonder bestand: remux met AAC via MSE (PR #26)."""
+    from tests.media import fixtures
+
+    owner, folder, context, page = android_page(media, media_browsers, "Android AC-3 mp4")
+    require_codec(page, "avc1.640028", "mse")
+    require_codec(page, "mp4a.40.2", "mse")
+    if (
+        page.evaluate("() => typeof document.createElement('video').webkitAudioDecodedByteCount")
+        != "number"
+    ):
+        pytest.skip("deze browser heeft geen webkitAudioDecodedByteCount")
+    src = tmp_path / "ac3.mp4"
+    subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(fixtures.make("h264_ac3_51.mkv")),
+         "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", str(src)],
+        check=True, timeout=60,
+    )  # fmt: skip
+    plays = Plays(context)
+    node = upload_path(media, owner, folder, src)
+    watch(page, node)
+    first = plays.wait(page, 1)
+    assert first["out"]["mode"] == "direct", first["out"]
+    second = plays.wait(page, 2, seconds=45)
+    body = second["body"]
+    assert body["profile"]["file"] == [], body["profile"]["file"]
+    assert body["profile"]["engines"]["native_hls"] is False
+    assert body.get("replace") == first["out"]["sid"]
+    out = second["out"]
+    assert out["mode"] == "remux", out
+    assert "mp4a.40.2" in out["mime"], out["mime"]
+    ready_state(page, "remux")
+    playing_past(page, 1.0)
+    page.locator(f"{PLAYER} button[aria-label='Info']").dispatch_event("click")
+    info = page.locator("[data-player-info]")
+    expect(info.locator("[data-diag=engine]")).to_have_text("MSE")
+    expect(info.locator("[data-diag=fallback]")).to_contain_text("ja")
