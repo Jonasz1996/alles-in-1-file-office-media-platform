@@ -171,6 +171,24 @@ def convert(source: Path, out: Path, opts: dict, max_pixels: int = 100_000_000) 
     if box:
         img = img.crop(box)
 
+    # Exact formaat (breedte x hoogte): passend bijsnijden, opvullen (wit) of uitrekken
+    size = opts.get("size")
+    if size:
+        if not isinstance(size, dict):
+            raise ValueError("size")
+        sw, sh, fit = int(size.get("w") or 0), int(size.get("h") or 0), size.get("fit") or "crop"
+        if not (1 <= sw <= 20000 and 1 <= sh <= 20000) or fit not in ("crop", "pad", "stretch"):
+            raise ValueError("size")
+        if fit == "crop":
+            img = ImageOps.fit(img, (sw, sh), Image.Resampling.LANCZOS)
+        elif fit == "stretch":
+            img = img.resize((sw, sh), Image.Resampling.LANCZOS)
+        else:
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
+            fill = (255, 255, 255, 0) if img.mode == "RGBA" else (255, 255, 255)
+            img = ImageOps.pad(img, (sw, sh), Image.Resampling.LANCZOS, color=fill)
+
     # Formaat van het beeld
     w, h = img.size
     scale = 1.0
