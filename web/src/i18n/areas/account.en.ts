@@ -17,6 +17,7 @@ const en: Translation<typeof nl> = {
   look: {
     title: "Language and appearance",
     themeHelp: "The theme applies on this device; the language also to your account.",
+    startToday: "Open Today as the first page after signing in (in this browser)",
   },
   totp: {
     title: "Two-step verification (2FA)",

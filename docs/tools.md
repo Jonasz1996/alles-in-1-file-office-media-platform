@@ -554,8 +554,10 @@ Beheer → Plugins. Alles draait in de browser; de server serveert alleen de bes
   in …**; opslaan geeft een nieuwe versie van dat bestand, exports komen als nieuw bestand ernaast.
 - **Los** (geen bridge upstream): Foto bewerken (PhotoCraft), Opmaak (DesignCraft), Effecten
   (EffectCraft), RAW ontwikkelen (LightCraft), Audio monteren (SoundCraft), CAD-tekenen (CADCraft),
-  UI-ontwerp (FigCraft), Materialen (MaterialCraft) en Texturen schilderen (TextureCraft). Openen met de bestandskiezer van de browser,
-  opslaan en exporteren downloaden het bestand.
+  UI-ontwerp (FigCraft), Materialen (MaterialCraft) en Texturen schilderen (TextureCraft). De pagina kijkt mee in het venster van de editor
+  (`web/src/tools/craft/hostless.ts`): opent de editor de bestandskiezer, dan kies je tussen je pc en
+  Bestanden; biedt hij een download aan (opslaan, exporteren), dan kies je tussen Bestanden (een map naar
+  keuze, onder dezelfde naam in dezelfde map een nieuwe versie) en downloaden naar je pc.
 - Office (OnlyOffice) blijft de standaard voor docx, xlsx en pptx; de editors zijn een keuze ernaast.
 
 ## Alle tools

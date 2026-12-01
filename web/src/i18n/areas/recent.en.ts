@@ -36,7 +36,10 @@ const en: Translation<typeof nl> = {
     comments: "New comments",
     noComments: "No new comments.",
     toActivity: "Go to Activity",
-    first: "Open Today as the first page after signing in (in this browser)",
+    addEvent: "Add an appointment",
+    addTask: "Add a task",
+    toFiles: "Go to Files",
+    firstWhere: "Open Today as the first page? Set it in Account → Language and appearance.",
   },
   activity: {
     title: "Activity",

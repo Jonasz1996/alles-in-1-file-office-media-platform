@@ -264,12 +264,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Foto bewerken",
         name_en="Photo editing",
         description=(
-            "Lagen, maskers en retoucheren in de browser (PhotoCraft). Los: openen met de "
-            "bestandskiezer, opslaan downloadt."
+            "Lagen, maskers en retoucheren in de browser (PhotoCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Layers, masks and retouching in the browser (PhotoCraft). Standalone: open with the "
-            "file picker, saving downloads."
+            "Layers, masks and retouching in the browser (PhotoCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.23.1",
         asset=Asset(
@@ -288,12 +288,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Opmaak",
         name_en="Layout",
         description=(
-            "Folders, brochures en pagina's opmaken in de browser (DesignCraft). Los: opslaan "
-            "downloadt."
+            "Folders, brochures en pagina's opmaken in de browser (DesignCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Lay out flyers, brochures and pages in the browser (DesignCraft). Standalone: saving"
-            " downloads."
+            "Lay out flyers, brochures and pages in the browser (DesignCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.22.0",
         asset=Asset(
@@ -312,12 +312,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Effecten",
         name_en="Effects",
         description=(
-            "Motion graphics en visuele effecten in de browser (EffectCraft). Los: opslaan "
-            "downloadt."
+            "Motion graphics en visuele effecten in de browser (EffectCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Motion graphics and visual effects in the browser (EffectCraft). Standalone: saving "
-            "downloads."
+            "Motion graphics and visual effects in the browser (EffectCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.26.0",
         asset=Asset(
@@ -336,12 +336,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="RAW ontwikkelen",
         name_en="RAW development",
         description=(
-            "Foto's en RAW-bestanden ontwikkelen in de browser (LightCraft). Los: de bibliotheek "
-            "staat in je browser."
+            "Foto's en RAW-bestanden ontwikkelen in de browser (LightCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Develop photos and RAW files in the browser (LightCraft). Standalone: the library "
-            "lives in your browser."
+            "Develop photos and RAW files in the browser (LightCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.22.0",
         asset=Asset(
@@ -360,10 +360,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Audio monteren",
         name_en="Audio editing",
         description=(
-            "Audio opnemen, knippen en mixen in de browser (SoundCraft). Los: opslaan downloadt."
+            "Audio opnemen, knippen en mixen in de browser (SoundCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Record, cut and mix audio in the browser (SoundCraft). Standalone: saving downloads."
+            "Record, cut and mix audio in the browser (SoundCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.21.0",
         asset=Asset(
@@ -382,10 +384,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="CAD-tekenen",
         name_en="CAD drawing",
         description=(
-            "Technische 2D-tekeningen maken in de browser (CADCraft). Los: opslaan downloadt."
+            "Technische 2D-tekeningen maken in de browser (CADCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Technical 2D drawings in the browser (CADCraft). Standalone: saving downloads."
+            "Technical 2D drawings in the browser (CADCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.21.0",
         asset=Asset(
@@ -404,10 +408,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="UI-ontwerp",
         name_en="UI design",
         description=(
-            "Schermen en prototypes ontwerpen in de browser (FigCraft). Los: opslaan downloadt."
+            "Schermen en prototypes ontwerpen in de browser (FigCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Design screens and prototypes in the browser (FigCraft). Standalone: saving downloads."
+            "Design screens and prototypes in the browser (FigCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.19.0",
         asset=Asset(
@@ -426,12 +432,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Materialen",
         name_en="Materials",
         description=(
-            "PBR-materialen maken met een nodegraaf in de browser (MaterialCraft). Los: exporteren "
-            "downloadt."
+            "PBR-materialen maken met een nodegraaf in de browser (MaterialCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Build PBR materials with a node graph in the browser (MaterialCraft). Standalone: "
-            "exporting downloads."
+            "Build PBR materials with a node graph in the browser (MaterialCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.4.1",
         asset=Asset(
@@ -450,12 +456,12 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Texturen schilderen",
         name_en="Texture painting",
         description=(
-            "Texturen op 3D-modellen schilderen in de browser (TextureCraft). Los: opslaan "
-            "downloadt."
+            "Texturen op 3D-modellen schilderen in de browser (TextureCraft). "
+            "Openen en opslaan: je pc of Bestanden."
         ),
         description_en=(
-            "Paint textures onto 3D models in the browser (TextureCraft). Standalone: saving "
-            "downloads."
+            "Paint textures onto 3D models in the browser (TextureCraft). "
+            "Open and save: your computer or Files."
         ),
         version="0.6.1",
         asset=Asset(

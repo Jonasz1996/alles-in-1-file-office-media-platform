@@ -38,7 +38,7 @@ from app.arr import settings as arr_settings
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
-from app.models import MediaLibrary, TorrentDownload, TorrentRequest, User
+from app.models import MediaLibrary, Node, TorrentDownload, TorrentRequest, User
 from app.routers.admin_arr import _link_error
 from app.security import AdminUser, CurrentUser
 
@@ -82,7 +82,9 @@ class SearchOut(BaseModel):
 class DownloadIn(BaseModel):
     token: str = Field(min_length=8, max_length=64)
     n: int = Field(ge=0)
-    library_id: uuid.UUID
+    # Waar het komt: een bibliotheek, of een gewone map in Bestanden (een van jou)
+    library_id: uuid.UUID | None = None
+    folder_id: uuid.UUID | None = None
     request_id: uuid.UUID | None = None
 
 
@@ -92,6 +94,8 @@ class DownloadOut(BaseModel):
     indexer: str
     size: int
     library: str | None
+    # De map in Bestanden waar het komt (de map zelf, of de hoofdmap van de bibliotheek)
+    target_id: uuid.UUID | None = None
     state: str
     reason: str | None
     progress: float
@@ -218,13 +222,15 @@ async def search(
 
 async def _download_out(session, row: TorrentDownload, live=None) -> DownloadOut:
     library = await session.get(MediaLibrary, row.library_id) if row.library_id else None
+    folder = await session.get(Node, row.folder_id) if row.folder_id else None
     request = await session.get(TorrentRequest, row.request_id) if row.request_id else None
     out = DownloadOut(
         id=row.id,
         release=row.release,
         indexer=row.indexer,
         size=row.size,
-        library=library.name if library is not None else None,
+        library=library.name if library is not None else folder.name if folder else None,
+        target_id=library.root_id if library is not None else folder.id if folder else None,
         state=row.state,
         reason=row.reason,
         progress=row.progress,
@@ -250,9 +256,20 @@ async def download(body: DownloadIn, admin: AdminUser, session: Session, setting
     hit = torrents.recall(admin.id, body.token, body.n)
     if hit is None:
         raise fail(410, "arr_torrent_expired", "Dit zoekresultaat is verlopen; zoek opnieuw")
-    library = await session.get(MediaLibrary, body.library_id)
-    if library is None:
-        raise fail(422, "invalid_input", "Kies een bibliotheek", field="library_id")
+    library = folder = None
+    if body.folder_id is not None:
+        folder = await session.get(Node, body.folder_id)
+        if (
+            folder is None
+            or folder.kind != "dir"
+            or folder.deleted_at is not None
+            or folder.owner_id != admin.id
+        ):
+            raise fail(422, "invalid_input", "Kies een map van jou", field="folder_id")
+    else:
+        library = await session.get(MediaLibrary, body.library_id) if body.library_id else None
+        if library is None:
+            raise fail(422, "invalid_input", "Kies een bibliotheek of map", field="library_id")
     request = None
     if body.request_id is not None:
         request = await session.get(TorrentRequest, body.request_id)
@@ -261,7 +278,7 @@ async def download(body: DownloadIn, admin: AdminUser, session: Session, setting
     try:
         async with arr_settings.http_client() as client:
             qb = qbit.QBit(client, q.url, q.username, q.password)
-            row = await torrents.start(session, qb, q, hit, library, admin.id, request)
+            row = await torrents.start(session, qb, q, hit, library, admin.id, request, folder)
     except qbit.QBitError as exc:
         raise _link_error(exc) from None
     return await _download_out(session, row)

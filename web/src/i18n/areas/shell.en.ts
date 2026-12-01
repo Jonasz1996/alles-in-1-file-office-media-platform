@@ -8,6 +8,8 @@ const en: Translation<typeof nl> = {
   navigated: "{title}",
   nav: {
     label: "Main menu",
+    toggle: "Menu",
+    agenda: "Calendar",
     today: "Today",
     files: "Files",
     photos: "Photos",

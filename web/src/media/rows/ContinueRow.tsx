@@ -21,6 +21,7 @@ import { cardHref, cardKey, episodeCode, progressFraction, resumeAt, resumeHref 
 import { itemPath, showPath, watchPath } from "../index";
 import { applyContinue, useLiveRow } from "../progressSync";
 import type { Card, PlaybackProgressEvent } from "../types";
+import { RowHead } from "./RowHead";
 
 export type RowKind = "continue" | "next";
 
@@ -201,7 +202,7 @@ export function ProgressRow({
   if (shown.length === 0) return null;
   return (
     <section className="media-section" aria-labelledby={`media-row-${id}`} data-row={id}>
-      <h2 id={`media-row-${id}`}>{title}</h2>
+      <RowHead id={id} title={title} list={list} />
       <ul ref={list} className="media-row" onKeyDown={onKeyDown} onBlur={onBlur}>
         {shown.map((c, i) => (
           <li key={cardKey(c)}>

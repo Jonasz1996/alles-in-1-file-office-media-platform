@@ -76,6 +76,8 @@
 }
 
 .tools-card-desc {
+  /* Leesbaarder dan --muted (UX 1-12) */
+  color: color-mix(in srgb, var(--fg) 78%, var(--bg));
   font-size: var(--text-s);
   overflow-wrap: anywhere;
 }

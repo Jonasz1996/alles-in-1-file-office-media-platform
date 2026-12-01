@@ -509,6 +509,13 @@ async def start_import(source: str, library: MediaLibrary) -> None:
     await importer.start(source, library.root_id, library.owner_id, move=True)
 
 
+async def start_import_folder(source: str, folder_id: uuid.UUID, owner_id: uuid.UUID) -> None:
+    """Hetzelfde naar een gewone map in Bestanden (Torrents). Tests vervangen deze functie."""
+    from app.media import importer
+
+    await importer.start(source, folder_id, owner_id, move=True)
+
+
 async def leftovers(session: AsyncSession, settings: Settings) -> None:
     """Wat de import in de staging liet staan, opnieuw importeren (hooguit één per ronde)."""
     root = staging_dir(settings)

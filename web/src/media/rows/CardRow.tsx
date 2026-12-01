@@ -6,6 +6,7 @@ import { keyToMove } from "../../ui/keys";
 import { cardKey } from "../grid";
 import { MediaCard } from "../Library";
 import type { Card } from "../types";
+import { RowHead } from "./RowHead";
 
 /** Een rij kaarten. */
 export function CardRow({ id, title, cards }: { id: string; title: string; cards: Card[] }): JSX.Element {
@@ -33,7 +34,7 @@ export function CardRow({ id, title, cards }: { id: string; title: string; cards
   );
   return (
     <section className="media-section" aria-labelledby={`media-row-${id}`}>
-      <h2 id={`media-row-${id}`}>{title}</h2>
+      <RowHead id={id} title={title} list={list} />
       <ul ref={list} className="media-row" onKeyDown={onKeyDown}>
         {cards.map((c, i) => (
           <li key={cardKey(c)}>

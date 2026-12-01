@@ -73,7 +73,8 @@ export const LIMITS = {
   // (src/insights/) is een eigen chunk en nooit in de eerste lading
   // 102,6 KB: de downloadbalk van Torrents rechtsonder (media/TorrentBar.tsx) is een eigen chunk;
   // in de eerste lading zit alleen de lazy() met zijn plek in de schil (±0,1 KB)
-  initialJs: 102.6 * KB,
+  // 102,7 KB: het hamburgermenu op een telefoon (knop, icoon en de groepen in het menu, UX 1-12)
+  initialJs: 102.7 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
