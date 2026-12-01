@@ -21,6 +21,8 @@ export default {
     sport: "Sport",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
+    // De downloadpagina van de apps (telefoon, computer, tv), na Beheer
+    apps: "Apps",
   },
   // Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+K (Keuze 45). De suggesties en de
   // pagina /zoeken zijn van Z4
