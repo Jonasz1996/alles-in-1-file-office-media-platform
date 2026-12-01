@@ -147,6 +147,9 @@ class Settings(BaseSettings):
     # Media (fase 5, bouwontwerp §3.2). Uit tenzij PLATFORM_MEDIA_ENABLED=true: zonder die
     # vlag start er geen worker, geeft elk media-eindpunt 503 media_off, en is de app precies
     # 0.6.0 (plus F1–F4). Aan, dan nog uit te zetten op /beheer (MediaConfig.enabled).
+    # /health/details en /metrics (ClusterForge, Zabbix): alleen met dit token als Bearer; leeg
+    # = die routes bestaan niet (404)
+    health_token: str = ""
     media_enabled: bool = False
     # De socket van de worker-container; leeg = de app start zelf een lokale worker (Keuze 13)
     media_worker: str = ""
