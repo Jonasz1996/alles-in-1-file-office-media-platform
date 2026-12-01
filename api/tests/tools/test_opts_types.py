@@ -58,6 +58,7 @@ CONVERT_KEYS = [
     "auto",
     "transparent",
     "straighten",
+    "warmth",
 ]
 PDF_CASES = {
     "rotate": ["angle", "spec"],
@@ -118,7 +119,10 @@ async def test_favicon_collage_en_animatie(client, admin):
             "collage",
             ["layout", "size", "gap", "cols", "background", "format", "order", "radius", "caption"],
         ),
-        ("animate", ["size", "delay", "loop", "background", "format", "order", "direction"]),
+        (
+            "animate",
+            ["size", "delay", "loop", "background", "format", "order", "direction", "colors"],
+        ),
     ):
         for key, value in ((k, v) for k in keys for v in WEIRD):
             r = await client.post(

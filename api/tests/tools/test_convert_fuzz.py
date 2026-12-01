@@ -69,3 +69,46 @@ def test_omzetten_fuzz(tmp_path):
             raise AssertionError(f"geval {case} ({src.name}): {opts!r} gaf {e!r}") from e
         with Image.open(path) as img:
             assert img.width >= 1 and img.height >= 1
+
+
+def test_collage_en_animatie_fuzz(tmp_path):
+    """Collage en animatie met willekeurige geldige opties (punt 139)."""
+    rnd = random.Random(139)
+    sources = []
+    for n, (mode, size) in enumerate((("RGBA", (40, 30)), ("RGB", (17, 61)), ("L", (5, 5)))):
+        path = tmp_path / f"bron{n}.png"
+        Image.new(mode, size, 90).save(path)
+        sources.append(path)
+    for case in range(120):
+        files = rnd.sample(sources * 2, rnd.randint(2, 6))
+        out = tmp_path / f"uit{case}"
+        out.mkdir()
+        if case % 2:
+            fn = work.collage
+            opts = {
+                "layout": rnd.choice(["row", "column", "grid"]),
+                "size": rnd.choice([50, 120]),
+                "gap": rnd.choice([0, 5, 200]),
+                "cols": rnd.randint(0, 6),
+                "background": rnd.choice(["#000000", "#ffffff", "onzin"]),
+                "format": rnd.choice(["jpg", "png", "webp"]),
+                "radius": rnd.choice([0, 10, 50]),
+                "caption": rnd.choice(["", "Zomer", "x" * 200, "‮omgekeerd"]),
+            }
+        else:
+            fn = work.animate
+            opts = {
+                "size": rnd.choice([50, 100]),
+                "delay": rnd.choice([20, 500, 10000]),
+                "loop": rnd.random() < 0.5,
+                "format": rnd.choice(["gif", "webp"]),
+                "direction": rnd.choice(["forward", "reverse", "bounce"]),
+                "colors": rnd.choice([2, 16, 256]),
+                "background": "#123456",
+            }
+        try:
+            path, _ = fn(files, out, opts)
+        except Exception as e:  # noqa: BLE001 - de melding moet de invoer tonen
+            raise AssertionError(f"geval {case}: {fn.__name__} {opts!r} gaf {e!r}") from e
+        with Image.open(path) as img:
+            assert img.width >= 1

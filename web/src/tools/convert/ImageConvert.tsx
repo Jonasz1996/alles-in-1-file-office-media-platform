@@ -27,6 +27,8 @@ interface Opts {
   rotate: 0 | 90 | 180 | 270;
   /** Scheefstand rechtzetten in graden (-45 tot 45) */
   straighten: number;
+  /** Kleurtemperatuur, -100 (kouder) tot 100 (warmer) */
+  warmth: number;
   flip: "" | "h" | "v";
   strip: Strip;
   aspect: Aspect;
@@ -68,7 +70,7 @@ interface Opts {
   logoOpacity: number;
 }
 
-const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, straighten: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
+const START: Opts = { format: "", quality: 85, max_side: 0, rotate: 0, straighten: 0, warmth: 0, flip: "", strip: "", aspect: "", crop: FULL, gray: false, sepia: false, invert: false, blur: 0, pixelate: 0, brightness: 100, contrast: 100, sharpness: 100, fit: "", w: 1080, h: 1080, markText: "", markPos: "bottom-right", markSize: 5, markOpacity: 60, targetKb: 0, borderSize: 0, borderColor: "#ffffff", auto: false, transpOn: false, transpColor: "#ffffff", transpTol: 10, round: false, shiftDays: 0, shiftHours: 0, shiftMinutes: 0, logoPos: "bottom-right", logoSize: 20, logoOpacity: 80 };
 
 /** Eigen voorinstellingen: wat afwijkt van START, zonder het bijsnijvak (dat hoort bij één foto). */
 export function presetOpts(o: Opts): Partial<Opts> {
@@ -134,6 +136,7 @@ function payload(o: Opts, logo = false): string {
   else if (o.max_side > 0) out.max_side = o.max_side;
   if (o.straighten) out.straighten = o.straighten;
   if (o.auto) out.auto = true;
+  if (o.warmth) out.warmth = o.warmth;
   if (o.gray) out.gray = true;
   if (o.sepia) out.sepia = true;
   if (o.invert) out.invert = true;
@@ -444,6 +447,7 @@ export function ImageConvert(): JSX.Element {
           <NumberInput label={t("tools.convert.contrast")} value={o.contrast} min={0} max={300} onChange={(v) => set({ contrast: v })} />
           <NumberInput label={t("tools.convert.sharpness")} value={o.sharpness} min={0} max={300} onChange={(v) => set({ sharpness: v })} />
           <NumberInput label={t("tools.convert.blur")} value={o.blur} min={0} max={10} onChange={(v) => set({ blur: v })} />
+          <NumberInput label={t("tools.convert.warmth")} value={o.warmth} min={-100} max={100} onChange={(v) => set({ warmth: v })} />
           <NumberInput label={t("tools.convert.pixelate")} value={o.pixelate} min={0} max={20} onChange={(v) => set({ pixelate: v })} />
         </Row>
         {o.round && !["png", "webp", "avif", "gif"].includes(o.format) && <p className="muted">{t("tools.convert.roundHint")}</p>}

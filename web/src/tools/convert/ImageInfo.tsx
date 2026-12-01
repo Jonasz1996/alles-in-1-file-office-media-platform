@@ -21,6 +21,7 @@ interface Info {
   /** Bits per kanaal (oudere servers sturen het niet) */
   bits?: number;
   alpha?: boolean;
+  dpi?: number | null;
   exif: Record<string, unknown>;
   gps: Record<string, unknown>;
   place: { lat: number; lon: number } | null;
@@ -96,6 +97,7 @@ export function ImageInfo(): JSX.Element {
         <>
           <OutLine label={t("tools.imageInfo.format")} value={`${info.format} · ${info.mode}${info.frames > 1 ? ` · ${info.frames}×` : ""}`} />
           <OutLine label={t("tools.imageInfo.size")} value={`${info.width} × ${info.height}`} />
+          {info.dpi ? <OutLine label={t("tools.imageInfo.dpi")} value={t("tools.imageInfo.dpiValue", { n: info.dpi, cm: ((info.width / info.dpi) * 2.54).toFixed(1), cmh: ((info.height / info.dpi) * 2.54).toFixed(1) })} /> : null}
           {info.bits !== undefined && (
             <OutLine
               label={t("tools.imageInfo.depth")}

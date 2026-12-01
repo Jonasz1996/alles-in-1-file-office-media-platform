@@ -817,3 +817,73 @@ def test_collage_hoeken_en_onderschrift(tmp_path):
     for bad in ({"radius": 51}, {"radius": -1}, {"caption": "x" * 201}):
         with pytest.raises(ValueError):
             work.collage(paths, tmp_path, {**opts, **bad})
+
+
+def test_animatie_minder_kleuren(tmp_path):
+    """colors maakt een GIF met hooguit zoveel kleuren, en kleiner (punt 134)."""
+    import random
+
+    rnd = random.Random(134)
+    paths = []
+    for n in range(3):
+        img = Image.new("RGB", (80, 80))
+        img.putdata(
+            [(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(6400)]
+        )
+        p = tmp_path / f"{n}.png"
+        img.save(p)
+        paths.append(p)
+    full, _ = work.animate(paths, tmp_path, {"size": 80})
+    full_size = full.stat().st_size
+    few, _ = work.animate(paths, tmp_path, {"size": 80, "colors": 8})
+    assert few.stat().st_size < full_size
+    img = Image.open(few)
+    for i in range(img.n_frames):
+        img.seek(i)
+        assert len(img.convert("RGB").getcolors(256) or []) <= 8
+    for bad in (1, 257):
+        with pytest.raises(ValueError):
+            work.animate(paths, tmp_path, {"colors": bad})
+
+
+def test_kleurtemperatuur(tmp_path):
+    """warmth > 0: roder en minder blauw; < 0 andersom; buiten -100..100 ongeldig (punt 135)."""
+    src = tmp_path / "in.png"
+    Image.new("RGB", (10, 10), (128, 128, 128)).save(src)
+    path, _ = work.convert(src, tmp_path, {"format": "png", "warmth": 100})
+    r, g, b = Image.open(path).convert("RGB").getpixel((5, 5))
+    assert r > 140 and g == 128 and b < 116
+    path, _ = work.convert(src, tmp_path, {"format": "png", "warmth": -50})
+    r, g, b = Image.open(path).convert("RGB").getpixel((5, 5))
+    assert r < 128 and b > 128
+    with pytest.raises(ValueError):
+        work.convert(src, tmp_path, {"format": "png", "warmth": 101})
+
+
+def test_collage_als_webp(tmp_path):
+    """format webp geeft een WebP (punt 136)."""
+    paths = []
+    for n in range(2):
+        p = tmp_path / f"{n}.png"
+        Image.new("RGB", (50, 50), (0, 0, 255)).save(p)
+        paths.append(p)
+    path, ext = work.collage(paths, tmp_path, {"format": "webp", "size": 50})
+    assert ext == "webp" and Image.open(path).format == "WEBP"
+
+
+def test_tekst_zonder_onzichtbare_tekens():
+    """Richting omkeren, nulbreedte, zachte afbreking en stuurtekens gaan eruit (punt 138)."""
+    assert work.clean_text(" ‮abc‬ ") == "abc"
+    assert work.clean_text("a​b­c﻿") == "abc"
+    assert work.clean_text("regel 1\nregel 2\tx\x07") == "regel 1 regel 2 x"
+    assert work.clean_text("© Jonas — 2026") == "© Jonas — 2026"
+
+
+def test_foto_informatie_dpi(tmp_path):
+    """De dpi uit het bestand (punt 141); zonder: None."""
+    src = tmp_path / "a.png"
+    Image.new("RGB", (10, 10)).save(src, dpi=(300, 300))
+    assert work.info(src)["dpi"] == 300
+    plain = tmp_path / "b.png"
+    Image.new("RGB", (10, 10)).save(plain)
+    assert work.info(plain)["dpi"] is None

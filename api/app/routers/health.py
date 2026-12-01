@@ -244,6 +244,7 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
         lines.append(f'platform_tools_pdf_op_seconds_sum{{op="{_label(op)}"}} {total:.3f}')
         lines.append(f'platform_tools_pdf_op_seconds_count{{op="{_label(op)}"}} {n}')
     _translate_metrics(lines)
+    _convert_metrics(lines)
     if db.state != "down":
         users = await session.scalar(select(func.count()).select_from(User)) or 0
         nodes = await session.scalar(
@@ -284,3 +285,15 @@ def _translate_metrics(lines: list[str]) -> None:
     for (kind, code), n in sorted(STATS.failed.items()):
         labels = f'kind="{_label(kind)}",code="{_label(code)}"'
         lines.append(f"platform_tools_translate_errors_total{{{labels}}} {n}")
+
+
+def _convert_metrics(lines: list[str]) -> None:
+    """Afbeeldingen omzetten per doelformaat (backlog-tools punt 137)."""
+    from app.routers.convert_tools import FORMATS_DONE
+
+    lines.append(
+        "# HELP platform_tools_convert_total Gelukte omzettingen per doelformaat, sinds de start."
+    )
+    lines.append("# TYPE platform_tools_convert_total counter")
+    for fmt, n in sorted(FORMATS_DONE.items()):
+        lines.append(f'platform_tools_convert_total{{format="{_label(fmt)}"}} {n}')

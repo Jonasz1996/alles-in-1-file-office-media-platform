@@ -84,6 +84,13 @@ meteen in Bestanden opslaan, naast het origineel.
   een **Onderschrift**; dat komt onderaan in een strook.
 - **Favicon voor Android:** het pakket heeft nu ook een maskable icoon; Android knipt dat rond of
   als druppel zonder iets van je logo weg te snijden.
+- **Warmer of kouder:** bij Afbeeldingen omzetten **Kleurtemperatuur** (plus is warmer en geler,
+  min is kouder en blauwer).
+- **Kleinere GIF:** bij Animatie **Aantal kleuren** lager zetten (bijv. 32); WebP is meestal nog
+  kleiner. Een collage kan nu ook als **WebP**.
+- **Tekst uit een foto bewaren:** na Tekstherkenning staat er een knop **Als .txt downloaden**.
+- **Afdrukmaat:** Foto-informatie toont de resolutie (dpi) en hoe groot de foto daarmee afgedrukt
+  wordt, als die in het bestand staat.
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
 

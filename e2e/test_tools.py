@@ -444,6 +444,58 @@ def test_rechtzetten_en_voorbeeld(context_as, user_factory):
     assert out.width < 300 and min(out.getpixel((0, 0))) > 200
 
 
+def test_warmer_webp_collage_en_minder_kleuren(context_as, user_factory):
+    """Kleurtemperatuur, collage als WebP en een GIF met minder kleuren (punt 142)."""
+    import io
+    import random
+
+    from PIL import Image
+
+    user = user_factory(name="Tools Warm")
+    page = context_as(user).new_page()
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20), (128, 128, 128)).save(buf, "PNG")
+    page.goto("/tools/image")
+    page.get_by_label("Bestanden toevoegen", exact=True).set_input_files(
+        {"name": "grijs.png", "mimeType": "image/png", "buffer": buf.getvalue()}
+    )
+    page.get_by_label("Kleurtemperatuur (- kouder, + warmer)").fill("100")
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Omzetten", exact=True).click()
+    r, _, b = Image.open(got.value.path()).convert("RGB").getpixel((10, 10))
+    assert r > 140 and b < 116
+
+    files = []
+    rnd = random.Random(142)
+    for name in ("a.png", "b.png"):
+        img = Image.new("RGB", (60, 60))
+        img.putdata([(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(3600)])
+        out = io.BytesIO()
+        img.save(out, "PNG")
+        files.append({"name": name, "mimeType": "image/png", "buffer": out.getvalue()})
+    page.goto("/tools/collage")
+    page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    page.get_by_label("Formaat", exact=True).select_option("webp")
+    page.get_by_role("button", name="Collage maken").click()
+    expect(page.get_by_role("img", name="De collage")).to_be_visible()
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Downloaden").click()
+    assert got.value.suggested_filename.endswith(".webp")
+    assert Image.open(got.value.path()).format == "WEBP"
+
+    page.goto("/tools/animation")
+    page.get_by_label("Afbeeldingen toevoegen", exact=True).set_input_files(files)
+    page.get_by_label("Grootte (px)").fill("60")
+    page.get_by_label("Aantal kleuren (2 tot 256, minder = kleiner bestand)").fill("4")
+    page.get_by_role("button", name="Animatie maken").click()
+    expect(page.get_by_role("img", name="De animatie")).to_be_visible()
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Downloaden").click()
+    gif = Image.open(got.value.path())
+    gif.seek(1)
+    assert len(gif.convert("RGB").getcolors(256) or []) <= 4
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io
