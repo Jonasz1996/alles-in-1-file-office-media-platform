@@ -12,6 +12,7 @@ Nu: het profiel zegt native_hls false naast MSE, de server rekent native HLS all
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -152,3 +153,47 @@ def test_android_chrome_ac3_in_mp4_stil_valt_terug_op_mse(
     info = page.locator("[data-player-info]")
     expect(info.locator("[data-diag=engine]")).to_have_text("MSE")
     expect(info.locator("[data-diag=fallback]")).to_contain_text("ja")
+
+
+def _now(page: Any) -> float:
+    return float(page.evaluate("() => document.querySelector('.player-video').currentTime"))
+
+
+@pytest.mark.media
+def test_android_snelheid_dubbeltik_en_een_tik(media, media_browsers, ffmpeg_count):
+    """Backlog 22: op een aanraakscherm. Dubbeltik rechts = +10 s zonder pauze; één tik terwijl
+    de knoppen weg zijn toont alleen de knoppen; de snelheid via de knop 1× (VP9/Opus in webm:
+    direct, ook in de Chromium van de sandbox)."""
+    owner, folder, context, page = android_page(media, media_browsers, "Android tik")
+    up = media.upload(owner, "vp9_opus.webm", folder)
+    media.analyse(up.sha)
+    media.wait_probe(up.sha)
+    watch(page, up.id)
+    ready_state(page, "direct")
+    playing_past(page, 0.5)
+    video = page.locator(f"{PLAYER} .player-video")
+    box = video.bounding_box()
+    assert box is not None
+    y = box["y"] + box["height"] / 2
+    right = box["x"] + box["width"] * 0.85
+    before = _now(page)
+    page.touchscreen.tap(right, y)
+    page.touchscreen.tap(right, y)
+    expect(page.locator(f"{PLAYER} .player-taphint")).to_be_visible()
+    page.wait_for_function(
+        f"() => document.querySelector('.player-video').currentTime >= {before + 9}"
+    )
+    assert page.evaluate("() => document.querySelector('.player-video').paused") is False
+    # Eén tik terwijl de knoppen weg zijn: alleen de knoppen, geen pauze
+    expect(page.locator(PLAYER)).to_have_class(re.compile(r"player-idle"), timeout=10_000)
+    page.touchscreen.tap(box["x"] + box["width"] / 2, y)
+    page.wait_for_timeout(600)
+    expect(page.locator(PLAYER)).not_to_have_class(re.compile(r"player-idle"))
+    assert page.evaluate("() => document.querySelector('.player-video').paused") is False
+    # De snelheid: de knop 1× en dan 1,5×
+    page.locator(f"{PLAYER} [data-player=speed]").dispatch_event("click")
+    menu = page.locator("#player-menu-speed")
+    expect(menu).to_be_visible()
+    menu.get_by_role("menuitemradio", name=re.compile(r"^1[,.]5×$")).dispatch_event("click")
+    page.wait_for_function("() => document.querySelector('.player-video').playbackRate === 1.5")
+    expect(page.locator(f"{PLAYER} [data-player=speed]")).to_have_text(re.compile(r"^1[,.]5×$"))
