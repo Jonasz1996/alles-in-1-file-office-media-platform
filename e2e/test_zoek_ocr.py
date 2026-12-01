@@ -192,7 +192,7 @@ def tab_to(page: Page, target: Locator, limit: int = 40) -> None:
 
 def zoek(page: Page, woord: str) -> list[tuple[str, str]]:
     """Ctrl+K, het woord en Enter: naar /zoeken; geeft (id, match) van elke treffer."""
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     expect(page.locator("#zoekveld")).to_be_focused()
     page.keyboard.type(woord)
     with page.expect_response(is_zoeken) as antwoord:

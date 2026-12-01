@@ -554,7 +554,7 @@ def test_gezichten_met_alleen_het_toetsenbord(wereld: Wereld, aan: Browsers) -> 
     assert personen(server, eva) == {"Anna": 3}
 
     # --- zoeken op "anna" vindt ze (Ctrl+K, ↓ tot Anna, Enter) ---
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     zoekveld = page.locator("#zoekveld")
     expect(zoekveld).to_be_focused()
     with page.expect_response(is_suggestie) as voorstel:

@@ -15,8 +15,8 @@ function answer(over: Partial<Suggestions> = {}): Suggestions {
 
 const FULL = answer({
   names: [
-    { id: DIR, name: "Utrecht 2024", kind: "dir" },
-    { id: FILE, name: "utrecht.jpg", kind: "file" },
+    { id: DIR, name: "Utrecht 2024", kind: "dir", mime: null, size: 0, modified_at: null, folder: null },
+    { id: FILE, name: "utrecht.jpg", kind: "file", mime: null, size: 0, modified_at: null, folder: null },
   ],
   people: [{ id: PERSON, name: "Ute" }],
   places: [{ id: 2745912, name: "Utrecht", admin1: "Utrecht", country: "NL" }],

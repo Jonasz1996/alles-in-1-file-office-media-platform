@@ -34,6 +34,7 @@ export default {
     region: "Zoeken in alles",
     label: "Zoeken",
     placeholder: "Zoeken ({keys})",
+    placeholderFolder: "Zoeken in deze map ({keys})",
     key: "Naar het zoekveld",
   },
   account: {

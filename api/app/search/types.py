@@ -13,7 +13,7 @@ een regel van een slim album met mode geeft 422 (extra="forbid"). De vormen van 
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -143,6 +143,11 @@ class NameRef(BaseModel):
     id: uuid.UUID
     name: str
     kind: str
+    # Eigenschappen voor de suggesties (Ctrl+F): soort, grootte, datum en de map waar het staat
+    mime: str | None = None
+    size: int = 0
+    modified_at: datetime | None = None
+    folder: str | None = None
 
 
 class PersonRef(BaseModel):

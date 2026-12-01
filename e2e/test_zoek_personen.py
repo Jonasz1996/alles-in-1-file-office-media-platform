@@ -238,7 +238,7 @@ def test_persoon_toevoegen_met_kader_zoeken_en_filteren(server, fien, context_as
     assert [(g["id"], g["name"], g["n"]) for g in groep] == [(oma, "Oma Ria", 1)]
 
     # --- het veld bovenaan (Z4): de persoon in de suggesties zet het filter person ---
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     zoekveld = page.locator("#zoekveld")
     expect(zoekveld).to_be_focused()
     with page.expect_response(is_suggestie) as voorstel:
