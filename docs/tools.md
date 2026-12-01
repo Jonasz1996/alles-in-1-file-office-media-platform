@@ -294,3 +294,12 @@ Het zoekveld op /tools gebruikt `lib/fuzzy.ts`: elk woord moet in de naam, besch
 trefwoorden of id staan; een woord van 4 letters of meer mag één fout hebben (letter anders, te
 veel, te weinig of twee omgewisseld), tegen een woord of het begin ervan. Exacte treffers eerst.
 Ook Foto-informatie staat nu in het menu van een afbeelding in Bestanden (punt 39).
+
+## Groottegrens vóór het uploaden (backlog-tools punt 41)
+
+FastAPI (python-multipart) schrijft een upload eerst helemaal weg en roept pas daarna de route
+aan, dus de grenzen in de routes (PDF 500 MB, omzetten 200 MB, OCR 50 MB, vertalen 2 MB) hielden
+een upload van 50 GB niet tegen: de schijf liep eerst vol. `app/bodylimit.py` weigert nu meteen
+met 413 `too_large` onder `/api/v1/tools/`: op Content-Length, en zonder die kop (chunked) door
+mee te tellen. Grens per route = die van de route + 1 MB; de rest (QR, snelkoppelingen,
+archieven) 1 MB.
