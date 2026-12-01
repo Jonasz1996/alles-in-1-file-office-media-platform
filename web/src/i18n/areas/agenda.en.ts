@@ -49,6 +49,16 @@ const en: Translation<typeof nl> = {
     done: "Imported: {added} new, {updated} updated",
     failed: { one: "{n} item did not fit this calendar", other: "{n} items did not fit this calendar" },
   },
+  // Een andere agenda-app overnemen (plugin agenda, docs/agenda-plugin.md)
+  takeover: {
+    title: "Take over from another calendar app",
+    intro: "Paste the iCal address of your old calendar app. Everything comes over once as normal events you can edit here, in a calendar of your own. Doing it again creates no duplicates. Only an administrator can use an address in the local network.",
+    url: "iCal address of the old app",
+    urlHint: "For example http://192.168.105.172:5269/ics",
+    name: "Calendar name (optional)",
+    go: "Take over",
+    done: "Taken over into {name}: {added} new, {updated} updated",
+  },
   subscribe: {
     title: "Subscribe to a calendar",
     intro: "Holidays, school or the sports club: paste the iCal address (webcal:// or https://). The calendar is read only and refreshes every hour; you also see it in your calendar app.",

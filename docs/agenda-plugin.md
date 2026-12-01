@@ -58,8 +58,35 @@ https://media.jbogaert.be/ics/<gebruikersnaam>/<agenda>.ics?key=<sleutel>
 
 Tests: `tests/test_agenda_feed.py`.
 
-## 3. Overnemen van de losse app (volgende PR)
+## 3. Overnemen van de losse app
 
-/agenda → Importeren → "Overnemen van een iCal-adres", en `app.cli agenda-import`. Haalt de feed
-één keer op en zet alles als gewone, bewerkbare afspraken in een agenda van de gekozen gebruiker
-(zelfde UID = overschrijven, dus opnieuw doen dubbelt niets).
+/agenda → Verbinden → Importeren en exporteren → **"Overnemen van een andere agenda-app"**, of
+vanaf de console:
+
+```
+python -m app.cli agenda-import <e-mailadres> http://192.168.105.172:5269/ics [--agenda NAAM]
+```
+
+(`POST /api/v1/agenda/takeover`, `app/agenda_takeover.py`.)
+
+- Haalt het adres één keer op (dezelfde veilige ophaler als abonnementen: hooguit 10 MB, 20 s,
+  doorverwijzingen nagekeken). Een adres in het eigen netwerk mag alleen een beheerder, of de
+  console.
+- Alles wordt een gewone, bewerkbare afspraak of taak (geen abonnement). Per UID één item: opnieuw
+  overnemen werkt bij wat veranderde en dubbelt niets. Wat in de bron verdween, blijft staan.
+- Zonder agenda gekozen: een eigen agenda met de naam uit de bron (`X-WR-CALNAME`) of "Agenda";
+  bestaat die al, dan komt alles daarin (zo landt een tweede keer in dezelfde agenda). Of kies een
+  bestaande eigen agenda (`calendar_id`).
+- De bestaande import van een .ics-bestand gebruikt dezelfde code (`import_text`). Kan de server
+  de losse app niet bereiken (ander subnet), open dan `/ics` in de browser, bewaar het bestand en
+  importeer het bij de agenda.
+
+Tests: `tests/test_agenda_overnemen.py`.
+
+## De overstap (voor Jonas)
+
+1. Na het bijwerken: /agenda → Verbinden → Overnemen, met `http://192.168.105.172:5269/ics`.
+2. Kijken of alles er staat; eventueel de agenda delen.
+3. Bij die agenda "iCal-adres maken", kopiëren en instellen in de agenda-plugin van de homepagina.
+4. Vlak voor het weghalen nog eens Overnemen (haalt het laatste op, zonder dubbels).
+5. ClusterForge haalt de losse app weg.

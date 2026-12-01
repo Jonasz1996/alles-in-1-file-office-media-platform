@@ -38,6 +38,7 @@ import {
   setShowBirthdays,
   showBirthdays,
   subscribe,
+  takeover,
   unsubscribe,
   writable,
 } from "./api";
@@ -340,6 +341,7 @@ function ConnectTab({ info, onChanged }: { info: Overview | null; onChanged: () 
           <TransferRow key={c.id} c={c} count={count(c.items)} onDone={onChanged} />
         ))}
       </ul>
+      <Takeover onDone={onChanged} />
       <Feeds calendars={writable(info.calendars).filter((c) => !c.owner_name && !c.source_url)} origin={origin} />
       <Subscriptions list={info.calendars.filter((c) => c.source_url && !c.owner_name)} count={count} onChanged={onChanged} />
       <Sharing collections={[...info.calendars, ...info.addressbooks]} onChanged={onChanged} />
@@ -570,6 +572,55 @@ function Subscriptions({
 }
 
 /** Eén agenda of adresboek: exporteren als bestand, of een .ics/.vcf importeren (BACKLOG punt 27). */
+/** Een andere agenda-app overnemen via haar iCal-adres (bv. de losse Agenda-app): één keer, als
+ * gewone afspraken in een eigen agenda. Opnieuw doen dubbelt niets (app/agenda_takeover.py). */
+function Takeover({ onDone }: { onDone: () => void }): JSX.Element {
+  const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function go(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !url.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await takeover(url.trim(), name);
+      toast(t("agenda.takeover.done", { name: r.calendar_name, added: r.added, updated: r.updated }));
+      if (r.failed.length) toast(t("agenda.transfer.failed", { n: r.failed.length }), { kind: "error" });
+      onDone();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="agenda-takeover">
+      <h3 id="agenda-takeover">{t("agenda.takeover.title")}</h3>
+      <p className="muted">{t("agenda.takeover.intro")}</p>
+      <form className="agenda-subscribe" onSubmit={(e) => void go(e)}>
+        <Field label={t("agenda.takeover.url")} hint={t("agenda.takeover.urlHint")}>
+          {(c) => <input {...c} type="url" inputMode="url" value={url} maxLength={2000} onChange={(e) => setUrl(e.target.value)} />}
+        </Field>
+        <Field label={t("agenda.takeover.name")}>
+          {(c) => <input {...c} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" busy={busy} disabled={!url.trim()}>
+          {t("agenda.takeover.go")}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
 function TransferRow({ c, count, onDone }: { c: Overview["calendars"][number]; count: string; onDone: () => void }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const ext = c.kind === "calendar" ? ".ics" : ".vcf";
