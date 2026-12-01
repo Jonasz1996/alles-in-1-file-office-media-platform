@@ -323,3 +323,124 @@ async def test_drempels_en_meldingen(client, admin, settings, mounted):
         await s.commit()
     eva = await login(client, "eva@example.nl")
     assert (await client.get(f"{API}/alerts", headers=eva)).status_code == 403
+
+
+# --- Eigen bestanden als bron (datasets.py) ------------------------------------------------
+
+
+def _verkoop() -> bytes:
+    """Een CSV zoals Excel in het Nederlands hem bewaart: ";" en een komma als decimaal."""
+    today = datetime.now(UTC).date()
+    old = today - timedelta(days=45)
+    lines = [
+        "Datum;Klant;Bedrag;Notitie",
+        f"{today:%d-%m-%Y};Acme;1.234,50;eerste",
+        f"{today:%d-%m-%Y};Beta;10,5;",
+        f"{today:%Y-%m-%d};Acme;5;derde",
+        f"{old:%d-%m-%Y};Acme;100;oud",
+        ";;;",
+    ]
+    return "\n".join(lines).encode("cp1252")
+
+
+async def _bestand(settings, name: str, raw: bytes, mime: str = "text/csv"):
+    from app.models import User
+    from app.storage import BlobStore
+
+    async with maker(settings)() as s:
+        eva = (await s.scalars(select(User).where(User.email == "eva@example.nl"))).first()
+        node = await create_file(
+            s, eva, name=name, data=raw, mime=mime, blobs=BlobStore(settings.blob_dir)
+        )
+        await s.commit()
+        return str(node.id)
+
+
+async def test_eigen_csv_als_bron(client, admin, settings, mounted):
+    headers, _ = admin
+    await data(settings)
+    node = await _bestand(settings, "verkoop.csv", _verkoop())
+    eva = await login(client, "eva@example.nl")
+    r = await client.get(f"{API}/file-sources/{node}", headers=eva)
+    assert r.status_code == 200, r.text
+    src = r.json()
+    assert src["key"] == f"file:{node}" and src["time"] is True and src["label"] == "verkoop.csv"
+    assert [m["key"] for m in src["measures"]] == ["count", "sum_c2", "avg_c2"]
+    assert src["measures"][1]["label"] == "Som van Bedrag"
+    assert [d["key"] for d in src["dims"]] == ["c1", "c3"]
+
+    def q(**kw):
+        return {"source": f"file:{node}", "measure": "sum_c2", "hours": None, **kw}
+
+    body = (await client.post(f"{API}/query", headers=eva, json=q(group="c1"))).json()
+    assert body["rows"] == [
+        {"key": "Acme", "series": None, "value": 1339.5},
+        {"key": "Beta", "series": None, "value": 10.5},
+    ]
+    assert body["total"] == 1350
+    body = (await client.post(f"{API}/query", headers=eva, json=q(measure="count"))).json()
+    assert body["total"] == 4  # de lege rij telt niet
+    # Filter, per maand met een reeks per klant, en vergelijken met de periode ervoor
+    body = (await client.post(f"{API}/query", headers=eva, json=q(filters={"c1": ["Beta"]}))).json()
+    assert body["total"] == 10.5
+    body = (
+        await client.post(
+            f"{API}/query", headers=eva, json=q(group="time", bucket="month", split="c1")
+        )
+    ).json()
+    assert body["bucket"] == "month"
+    assert {(p["series"], p["value"]) for p in body["rows"]} >= {("Beta", 10.5)}
+    body = (
+        await client.post(f"{API}/query", headers=eva, json=q(hours=24 * 30, compare=True))
+    ).json()
+    assert body["total"] == 1250 and body["previous"] == 100
+    # Fouten: onbekende maat of indeling
+    r = await client.post(f"{API}/query", headers=eva, json=q(measure="sum_c1"))
+    assert r.json()["detail"]["code"] == "insights_measure_unknown"
+    r = await client.post(f"{API}/query", headers=eva, json=q(group="c2"))
+    assert r.json()["detail"]["code"] == "insights_dim_unknown"
+
+
+async def test_eigen_bestand_alleen_voor_wie_het_mag_zien(client, admin, settings, mounted):
+    headers, _ = admin
+    await data(settings)
+    node = await _bestand(settings, "verkoop.csv", _verkoop())
+    # De beheerder is geen eigenaar en heeft geen deling: 404, ook in een dashboard
+    r = await client.get(f"{API}/file-sources/{node}", headers=headers)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "insights_file_not_found"
+    q = {"source": f"file:{node}", "measure": "count", "hours": None}
+    assert (await client.post(f"{API}/query", headers=headers, json=q)).status_code == 404
+    tile = {"id": "a", "title": "x", "chart": "kpi", "query": q}
+    r = await client.post(f"{API}/dashboards", headers=headers, json={"name": "D", "tiles": [tile]})
+    assert r.status_code == 404
+    r = await client.post(f"{API}/dashboards/from-file", headers=headers, json={"node_id": node})
+    assert r.status_code == 404
+    # Geen tabel: een tekstbestand met één regel
+    other = await _bestand(settings, "leeg.csv", b"alleen een kop\n")
+    eva = await login(client, "eva@example.nl")
+    r = await client.get(f"{API}/file-sources/{other}", headers=eva)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "insights_file_unreadable"
+    r = await client.get(f"{API}/file-sources/niet-een-id", headers=eva)
+    assert r.status_code == 422
+
+
+async def test_dashboard_uit_bestand_en_xlsx(client, admin, settings, mounted):
+    from tests.test_office import xlsx_bytes
+
+    await data(settings)
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    node = await _bestand(settings, "prijzen.xlsx", xlsx_bytes(), mime)
+    eva = await login(client, "eva@example.nl")
+    src = (await client.get(f"{API}/file-sources/{node}", headers=eva)).json()
+    assert [m["key"] for m in src["measures"]] == ["count", "sum_c1", "avg_c1"]
+    r = await client.post(f"{API}/dashboards/from-file", headers=eva, json={"node_id": node})
+    assert r.status_code == 201, r.text
+    dashboard = r.json()
+    assert dashboard["name"] == "prijzen" and dashboard["filters"]["hours"] is None
+    queries = [t["query"] for t in dashboard["tiles"]]
+    assert {q["source"] for q in queries} == {f"file:{node}"}
+    results = (await client.post(f"{API}/queries", headers=eva, json={"queries": queries})).json()[
+        "results"
+    ]
+    assert all("code" not in r for r in results), results
+    assert results[0]["total"] == 2 and results[1]["total"] == 3.75
