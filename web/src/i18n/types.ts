@@ -31,6 +31,7 @@ import type search from "./areas/search.nl";
 import type sharing from "./areas/sharing.nl";
 import type shell from "./areas/shell.nl";
 import type sport from "./areas/sport.nl";
+import type insights from "./areas/insights.nl";
 import type tools from "./areas/tools.nl";
 import type trash from "./areas/trash.nl";
 import type upload from "./areas/upload.nl";
@@ -77,6 +78,8 @@ export type Area =
   | "live"
   // Sport: de Strava-vervanger (sport/)
   | "sport"
+  // Inzichten: dashboards en monitoring (insights/, plugin inzichten)
+  | "insights"
   // Agenda en contacten (agenda/, CalDAV en CardDAV)
   | "agenda"
   // Meldingen: het belletje bovenaan (notify/)
@@ -155,6 +158,7 @@ export interface Dictionaries {
   about: typeof about;
   live: typeof live;
   sport: typeof sport;
+  insights: typeof insights;
   agenda: typeof agenda;
   notify: typeof notify;
   passkeys: typeof passkeys;

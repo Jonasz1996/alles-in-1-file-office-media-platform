@@ -14,6 +14,15 @@ monitoring powerbi achtig". Plugin `inzichten` (ingebouwd, standaard aan), volge
 | Meter | `api/app/insights/meter.py` | taak van de plugin: elke minuut per node processor, belasting, geheugen, schijf, app-geheugen, streams; voor het platform (één node, `singleton.once`) database en wachtrij, elk uur ook accounts, bestanden en opslag. Per uur samengevat; minuten 49 u bewaard, uren 400 dagen. |
 | API | `api/app/routers/insights.py` | `/api/v1/insights/…`: sources, query, queries (alle tegels in één verzoek), dashboards (CRUD). |
 
+## Web-app
+
+| Deel | Waar | Wat |
+|---|---|---|
+| Pagina | `web/src/insights/InsightsPage.tsx` | `/inzichten/:id?`: links de dashboards (standaard, eigen, gedeeld), rechts het raster. Bovenaan periode, gebruiker (beheerder) en het kruisfilter: klik op een staaf, rij of taartstuk en elke tegel met die indeling filtert erop. Vernieuwt elke minuut zolang de pagina zichtbaar is. Alle tegels in één verzoek (`/queries`). |
+| Grafieken | `web/src/insights/charts.tsx` | eigen SVG/HTML: getal met verschil, lijn, vlak, staven (gestapeld per reeks), liggende staven, donut (max 7 + rest), tabel. Hover met waarden, legenda vanaf twee reeksen, een tabel voor schermlezers. Kleur volgt de naam van de reeks (8 vaste kleuren, licht en donker). |
+| Bewerken | `web/src/insights/TileEditor.tsx` | tegel toevoegen of wijzigen (bron, maat, indeling of tijd met reeksen, grafiek, periode); verschuiven, breder/smaller, hoger/lager, weghalen. Standaard of gedeeld dashboard: "Kopie maken". |
+| Menu | `web/src/App.tsx` | "Inzichten" in de balk, alleen als de plugin aan staat (`usePlugins`). De pagina is een eigen chunk (`budget.mjs`: `src/insights/` hoort bij de plugin-modules). |
+
 ## Rechten
 
 - Een gewone gebruiker ziet alleen zijn eigen rijen (bestanden, kijken, torrents, activiteit,
@@ -30,6 +39,5 @@ monitoring powerbi achtig". Plugin `inzichten` (ingebouwd, standaard aan), volge
 
 ## Volgende PR's
 
-2. Web: pagina /inzichten, eigen SVG-grafieken, tegel-editor, filters, klikken = filteren.
-3. Monitoring: drempels per maat met meldingen; export naar CSV.
-4. Eigen CSV/Excel uit Bestanden als bron (Jonas 1-12: ja, na de rest).
+2. Monitoring: drempels per maat met meldingen; export naar CSV.
+3. Eigen CSV/Excel uit Bestanden als bron (Jonas 1-12: ja, na de rest).

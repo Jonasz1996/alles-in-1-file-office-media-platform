@@ -19,6 +19,7 @@ export default {
     dupes: "Dubbel",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",
+    insights: "Inzichten",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
     // De downloadpagina van de apps (telefoon, computer, tv), na Beheer
