@@ -21,6 +21,8 @@ export default {
     en: "Your session was just renewed in another tab; please try again",
   },
   session_not_found: { en: "Session not found" },
+  sso_need_password: { en: "Set your own password first" },
+  sso_off: { en: "Signing in through the provider is off" },
   sso_unreachable: {
     en: "The login provider cannot be reached or the issuer is wrong",
   },

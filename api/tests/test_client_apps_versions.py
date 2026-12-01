@@ -204,3 +204,18 @@ async def test_status_van_het_ophalen_voor_de_beheerder(client, admin, settings)
     apps = (await client.get("/api/v1/apps", headers=headers)).json()
     android = next(a for a in apps if a["id"] == "android")
     assert android["fetched_at"].endswith("Z")
+
+
+@pytest.mark.anyio
+async def test_een_map_zonder_rechten_zegt_wat_je_doet(client, admin, settings, monkeypatch):
+    """Live in het cluster (1-12-2026): "Permission denied: '/data/apps'" omdat de gedeelde
+    datamap van root is. Nu een duidelijke fout met het commando, en status.json kan niet."""
+    headers, _ = admin
+    monkeypatch.setattr(settings, "clients_repo", "voorbeeld/repo")
+    monkeypatch.setattr(client_fetch.os, "access", lambda *a, **k: False)
+    with pytest.raises(client_fetch.NoAccess, match="chown"):
+        client_fetch.ready(settings.data_dir / "apps")
+    r = await client.post("/api/v1/apps/refresh", headers=headers)
+    assert r.status_code == 500
+    body = r.json()["detail"]
+    assert body["code"] == "clients_dir" and "mkdir -p <datamap>/apps" in body["message"]
