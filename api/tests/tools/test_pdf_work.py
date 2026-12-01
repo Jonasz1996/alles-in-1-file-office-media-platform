@@ -359,3 +359,17 @@ def test_weglakken(tmp_path):
     assert run("redact", [src], tmp_path, find=["nergens"]) == {"error": "pdf_redact_none"}
     bad = [{"page": 3, "x": 0, "y": 0, "w": 1, "h": 1}]
     assert run("redact", [src], tmp_path, boxes=bad) == {"error": "invalid_input"}
+
+
+def test_metadata_eraf(tmp_path):
+    src = tmp_path / "meta.pdf"
+    imgs = [Image.new("RGB", (200, 280), "white") for _ in range(3)]
+    imgs[0].save(
+        src, "PDF", save_all=True, append_images=imgs[1:], author="Jonas Geheim", title="Intern"
+    )
+    assert work.inspect([str(src)], {})["metadata"]["Author"] == "Jonas Geheim"
+    r = run("strip_meta", [src], tmp_path)
+    out = r["files"][0]["path"]
+    assert pages_of(out) == 3
+    meta = work.inspect([out], {})["metadata"]
+    assert "Jonas" not in str(meta) and "Intern" not in str(meta)

@@ -33,6 +33,7 @@ Bewerkingen (opts tussen haakjes):
   kopiëren; het beeld blijft zoals het was. De woorden komen van de mediaworker (de router);
 - extract_images: de afbeeldingen eruit (JPEG blijft JPEG);
 - flatten: formuliervelden en opmerkingen vast in de pagina (niet meer te wijzigen);
+- strip_meta: de metadata eraf (titel, auteur, programma, datums, XMP);
 - redact (find, match_case, boxes, dpi): weglakken; de pagina's met iets zwarts worden een beeld,
   zodat de tekst eronder echt weg is;
 - add_image (position, width mm, margin mm, opacity, spec): een afbeelding (logo, handtekening)
@@ -621,6 +622,18 @@ def op_ocr(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     return [(target, "OCR")]
 
 
+def op_strip_meta(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Metadata eraf: de pagina's naar een nieuw, leeg document. Zo gaan titel, auteur,
+    programma, datums en XMP niet mee (die staan in de catalogus en /Info, niet op de pagina's);
+    ook de inhoudsopgave en bijlagen vallen weg."""
+    src = _open(sources[0], opts.get("password"))
+    dest = _new()
+    dest.import_pages(src)
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
 def op_flatten(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     import pypdfium2.raw as c
 
@@ -926,6 +939,7 @@ OPS = {
     "add_image": op_add_image,
     "flatten": op_flatten,
     "redact": op_redact,
+    "strip_meta": op_strip_meta,
 }
 
 

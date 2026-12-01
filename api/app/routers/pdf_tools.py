@@ -79,6 +79,7 @@ OPS = (
     "insert",
     "flatten",
     "redact",
+    "strip_meta",
 )
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
@@ -159,6 +160,7 @@ SUFFIX = {
     "insert": "aangevuld",
     "flatten": "vast",
     "redact": "weggelakt",
+    "strip_meta": "zonder metadata",
 }
 
 MESSAGES = {

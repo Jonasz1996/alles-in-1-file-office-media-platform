@@ -329,3 +329,10 @@ niet alleen bedekt; de andere pagina's blijven ongewijzigd. Het nieuwe document 
 metadata over. De API kent ook `boxes` ([{page, x, y, w, h}] in delen van de pagina zoals je
 die ziet, ook bij gedraaide pagina's). Gescande PDF's zonder tekstlaag: eerst OCR.
 Fouten: `pdf_redact_none` (niets gevonden), `pdf_redact_many` (meer dan 500 treffers).
+
+## PDF-metadata wissen (backlog-tools punt 43)
+
+Tool **Metadata wissen** (`/tools/pdf-strip_meta`): de werker (`op_strip_meta`) zet de pagina's in
+een nieuw, leeg document. Titel, auteur, programma, datums en XMP staan in /Info en de catalogus,
+niet op de pagina's, dus die gaan niet mee; inhoudsopgave en bijlagen ook niet. Controle met
+**PDF-info** (`inspect`).

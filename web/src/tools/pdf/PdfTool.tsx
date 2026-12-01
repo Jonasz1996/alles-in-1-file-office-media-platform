@@ -38,6 +38,7 @@ export type PdfOp =
   | "sign"
   | "flatten"
   | "redact"
+  | "strip_meta"
   | "inspect";
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
@@ -65,6 +66,7 @@ export const PDF_OPS: readonly PdfOp[] = [
   "sign",
   "flatten",
   "redact",
+  "strip_meta",
   "inspect",
 ];
 
@@ -587,6 +589,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             <TextBox label={t("tools.pdf.specWhich")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.all")} />
           </Row>
         )}
+        {op === "strip_meta" && <p className="muted">{t("tools.pdf.stripMetaHint")}</p>}
         {op === "redact" && (
           <>
             <TextBox label={t("tools.pdf.redactTerms")} value={o.text} onChange={(v) => set({ text: v })} rows={4} mono={false} placeholder={t("tools.pdf.redactPlaceholder")} />
@@ -807,4 +810,5 @@ export const PdfSign = () => <PdfTool op="sign" />;
 export const PdfInsert = () => <PdfTool op="insert" />;
 export const PdfFlatten = () => <PdfTool op="flatten" />;
 export const PdfRedact = () => <PdfTool op="redact" />;
+export const PdfStripMeta = () => <PdfTool op="strip_meta" />;
 export const PdfInspect = () => <PdfTool op="inspect" />;
