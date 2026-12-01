@@ -17,6 +17,8 @@ POST   /api/v1/admin/media/tmdb/test          → 204 | 422 media_provider_auth 
 GET    /api/v1/admin/media/import/sources     → [ImportSource]
 POST   /api/v1/admin/media/import             ImportIn → 202 Accepted | 409 media_import_busy
                                               | 422 media_import_path
+GET    /api/v1/admin/media/afspeellog         → [PlayLogLine] (de laatste regels `afspelen` en
+                                              `afspeelmelding`, nieuwste eerst, backlog 19)
 GET    /api/v1/admin/media/loadtest           → LoadtestView
 POST   /api/v1/admin/media/loadtest           LoadtestIn → 202 Accepted | 409 media_bench_busy
                                               | 404 not_found | 422 invalid_input (sources)
@@ -42,7 +44,7 @@ from app.config import MediaConfig, Settings, get_settings
 from app.db import Session
 from app.media import admin as media_admin
 from app.media import errors as media_errors
-from app.media import importer, loadtest, runtime
+from app.media import importer, loadtest, playlog, runtime
 from app.media.state import media_state
 from app.media.types import (
     Accepted,
@@ -186,6 +188,12 @@ async def start_import(body: ImportIn, admin: AdminUser, request: Request):
     runtime.require(request)
     job = await importer.start(body.source, body.target_id, body.owner_id, move=body.move)
     return Accepted(job=job)
+
+
+@router.get("/afspeellog", response_model=list[playlog.PlayLogLine])
+async def play_log(admin: AdminUser, request: Request):
+    on(request)
+    return playlog.recent()
 
 
 @router.get("/loadtest", response_model=LoadtestView)
