@@ -36,7 +36,7 @@ import { actionShortcuts } from "./browser/actionKeys";
 import { clipboard } from "./browser/clipboard";
 import { FileGrid } from "./browser/FileGrid";
 import { FileList } from "./browser/FileList";
-import { FILTER_INPUT_ID, FilterBox } from "./browser/FilterBox";
+import { FilterBox } from "./browser/FilterBox";
 import { filterIds } from "./browser/filter";
 import { focusRow, rowElement } from "./browser/rowEvents";
 import { isServerSort, nextSort, SERVER_SORT, type Sort, type SortKey, sortIds } from "./browser/sort";
@@ -452,12 +452,7 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       when: () => newMenu && newButton.current !== null,
       run: () => openNewMenu("first"),
     },
-    {
-      combo: "mod+f",
-      label: t("browser.keys.filter"),
-      // Staat de focus al in het filter, dan is een tweede Ctrl/Cmd+F weer van de browser
-      run: () => focusInput(FILTER_INPUT_ID),
-    },
+    // Ctrl/Cmd+F is sinds 1-12 het zoekveld bovenaan (zoeken in deze map, search/appBar.ts)
     {
       combo: "/",
       label: t("browser.keys.search"),

@@ -197,6 +197,11 @@ export interface NameRef {
   id: string;
   name: string;
   kind: FileNode["kind"];
+  /** Eigenschappen voor de suggesties (Ctrl+F): soort, grootte, datum en de map waar het staat */
+  mime: string | null;
+  size: number;
+  modified_at: string | null;
+  folder: string | null;
 }
 
 export interface AlbumRef {
