@@ -77,11 +77,11 @@ Wat Stirling PDF en IT-Tools nog hebben en hier ontbreekt, plus wat onderweg opv
 | 45 | Favicon-pakket: één afbeelding naar alle maten (ico, 16 tot 512 px) als zip, met de HTML-regels | feature | | |
 | 46 | Afbeeldingen naast of onder elkaar plakken (eenvoudige collage) | feature | | |
 | 47 | Barcode maken (Code 128 en EAN-13) als SVG, eigen code | feature | | |
-| 48 | Bijsnijden ook met het toetsenbord (pijltjes verschuiven het vak) | toegankelijkheid | #?? | klaar, wacht op CI |
-| 49 | Kleuren uit afbeelding: grote foto's verkleind inlezen (sneller, minder geheugen) | performance | #?? | klaar, wacht op CI |
+| 48 | Bijsnijden ook met het toetsenbord (pijltjes verschuiven het vak) | toegankelijkheid | #120 | klaar, wacht op CI |
+| 49 | Kleuren uit afbeelding: grote foto's verkleind inlezen (sneller, minder geheugen) | performance | #121 | klaar, wacht op CI |
 | 50 | e2e: omzetten uit Bestanden en opslaan naast het origineel | tests | | |
-| 51 | Snelkoppelingen: ook in de browser alleen http(s), links met noopener | security | | |
-| 52 | `docs/api/tools.md`: alle tools-routes op één plek (invoer, grenzen, foutcodes) | docs | | |
+| 51 | Snelkoppelingen: ook in de browser alleen http(s), links met noopener | security | #?? | klaar: de server controleerde al bij lezen en schrijven en de links hadden al noopener; nu ook een filter in de browser (samen met 52) |
+| 52 | `docs/tools-api.md`: alle tools-routes op één plek (invoer, grenzen, foutcodes) | docs | #?? | klaar, wacht op CI |
 
 ## Wat Jonas zelf moet doen (gebundeld)
 
