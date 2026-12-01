@@ -141,12 +141,15 @@ if ! systemctl is-active --quiet cf-platform-mount || ! mountpoint -q "$DATA"; t
   fail "$DATA is niet gemount (journalctl -u cf-platform-mount); eerst dat oplossen"
 fi
 [ -f "$ACTIVE" ] || note "let op: de overstap is nog niet gedaan; er wordt alleen gebouwd"
-# De map van de client-apps (api/app/client_fetch.py): de gedeelde datamap is van root, en het
-# platform (uid 10001) mag er zelf geen map in maken. Al goed: niets.
-if [ ! -d "$DATA/apps" ] || [ "$(stat -c %u "$DATA/apps" 2>/dev/null)" != 10001 ]; then
-  mkdir -p "$DATA/apps" && chown 10001:10001 "$DATA/apps" 2>/dev/null ||
-    note "kon $DATA/apps niet klaarzetten voor de client-apps"
-fi
+# De mappen die het platform zelf vult: apps (de client-apps, api/app/client_fetch.py) en
+# plugins (de editors en andere plugins met download, docs/plugins.md). De gedeelde datamap is
+# van root, en het platform (uid 10001) mag er zelf geen map in maken. Al goed: niets.
+for map in apps plugins; do
+  if [ ! -d "$DATA/$map" ] || [ "$(stat -c %u "$DATA/$map" 2>/dev/null)" != 10001 ]; then
+    mkdir -p "$DATA/$map" && chown 10001:10001 "$DATA/$map" 2>/dev/null ||
+      note "kon $DATA/$map niet klaarzetten (eigenaar 10001)"
+  fi
+done
 
 # Draait het platform op meer dan één node? Hier zonder VIP is al fout; de
 # andere nodes vragen we via http (PLATFORM_CLUSTER_NODES, geen geheim).

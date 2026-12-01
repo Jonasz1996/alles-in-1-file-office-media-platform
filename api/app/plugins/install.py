@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath
 import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app import plugins
+from app import client_fetch, plugins
 from app.config import Settings
 from app.db import get_engine
 from app.plugins import catalog
@@ -56,6 +56,12 @@ Fetcher = Callable[[str], AsyncIterator[bytes]]
 
 
 def _tmp_dir(settings: Settings) -> Path:
+    # In het cluster is de gedeelde datamap van root: een duidelijke fout met het commando
+    # (zoals bij de client-apps) in plaats van "Permission denied: '/data/plugins'"
+    try:
+        client_fetch.ready(plugins.plugins_dir(settings))
+    except client_fetch.NoAccess as e:
+        raise InstallError(f"Installeren kan niet: {e}") from None
     path = plugins.plugins_dir(settings) / ".tmp"
     path.mkdir(parents=True, exist_ok=True)
     return path
