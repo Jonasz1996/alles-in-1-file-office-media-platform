@@ -40,9 +40,11 @@ Vervangt de feed `/ics` van de losse app. In /agenda → Verbinden → "iCal-adr
 maak je per eigen agenda een adres:
 
 ```
-https://media.jbogaert.be/ics/<e-mailadres>/<agenda>.ics?key=<sleutel>
+https://media.jbogaert.be/ics/<gebruikersnaam>/<agenda>.ics?key=<sleutel>
 ```
 
+- De gebruikersnaam is het deel van het e-mailadres vóór de @ (het hele e-mailadres werkt ook).
+  De sleutel is uniek en zoekt de agenda; naam en agenda moeten erbij passen.
 - Zonder inloggen, alleen lezen: afspraken en taken, met hun herhalingen (`app/routers/agenda_feed.py`).
 - De sleutel (`dav_collection.feed_key`, migratie 0041) is willekeurig (24 bytes). Een verkeerde
   of ontbrekende sleutel, een onbekende gebruiker of agenda en een geblokkeerde gebruiker geven

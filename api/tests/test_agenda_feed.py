@@ -33,7 +33,7 @@ async def test_feed_maken_lezen_en_intrekken(client, admin):
     await _event(client, headers, cal["id"], "Training")
 
     path = (await client.post(url, headers=headers)).json()["path"]
-    assert path.startswith("/ics/jonas@example.nl/persoonlijk.ics?key=")
+    assert path.startswith("/ics/jonas/persoonlijk.ics?key=")
     assert (await client.get(url, headers=headers)).json() == {"path": path}
 
     # Zonder inloggen
@@ -53,10 +53,11 @@ async def test_feed_maken_lezen_en_intrekken(client, admin):
     # Verkeerde sleutel, geen sleutel, andere gebruiker of agenda: 404, zonder iets te zeggen
     base = path.split("?")[0]
     for wrong in (base, f"{base}?key=fout", path.replace("persoonlijk", "anders"),
-                  path.replace("jonas@", "eva@"), path.replace(".ics", "")):  # fmt: skip
+                  path.replace("/jonas/", "/eva/"), path.replace(".ics", "")):  # fmt: skip
         assert (await client.get(wrong)).status_code == 404, wrong
-    # Hoofdletters in het e-mailadres maken niet uit
-    assert (await client.get(path.replace("jonas@", "Jonas@"))).status_code == 200
+    # Hoofdletters maken niet uit, en het hele e-mailadres werkt ook
+    assert (await client.get(path.replace("/jonas/", "/Jonas/"))).status_code == 200
+    assert (await client.get(path.replace("/jonas/", "/jonas@example.nl/"))).status_code == 200
 
     # Nieuwe sleutel: het oude adres werkt niet meer
     new = (await client.post(url, headers=headers)).json()["path"]
@@ -85,6 +86,6 @@ async def test_alleen_je_eigen_agenda(client, admin):
 
 
 def test_sleutel_niet_in_de_log():
-    line = '"GET /ics/jonas@example.nl/persoonlijk.ics?key=geheim123 HTTP/1.1" 200'
+    line = '"GET /ics/jonas/persoonlijk.ics?key=geheim123 HTTP/1.1" 200'
     assert "geheim123" not in _hide(line)
     assert logging.getLogger("uvicorn.access").filters

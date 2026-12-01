@@ -6,7 +6,7 @@ GET    /api/v1/agenda/collections/{id}/feed   → FeedOut {path}: het adres, of 
 POST   /api/v1/agenda/collections/{id}/feed   → FeedOut: een nieuwe sleutel (het oude adres werkt
                                                 dan niet meer)
 DELETE /api/v1/agenda/collections/{id}/feed   → 204: geen feed meer
-GET    /ics/{login}/{slug}.ics?key=…          → de hele agenda als .ics (afspraken en taken, met
+GET    /ics/{gebruiker}/{slug}.ics?key=…          → de hele agenda als .ics (afspraken en taken, met
                                                 hun herhalingen); ETag op de teller van de
                                                 agenda, dus 304 zolang er niets veranderde
 
@@ -23,7 +23,7 @@ import uuid
 
 from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app import ical
 from app.db import Session
@@ -40,10 +40,15 @@ class FeedOut(BaseModel):
     path: str | None
 
 
+def username(user: User) -> str:
+    """De gebruikersnaam in het adres: het deel van het e-mailadres vóór de @ ("jonas")."""
+    return user.email.split("@", 1)[0]
+
+
 def feed_path(user: User, c: DavCollection) -> str | None:
     if not c.feed_key:
         return None
-    return f"/ics/{user.email}/{c.slug}.ics?key={c.feed_key}"
+    return f"/ics/{username(user)}/{c.slug}.ics?key={c.feed_key}"
 
 
 async def _own_calendar(session, user: User, collection_id: uuid.UUID) -> DavCollection:
@@ -97,21 +102,26 @@ async def feed(
     slug = name.removesuffix(".ics")
     if not key or slug == name:
         return _missing()
+    # De sleutel is uniek (0041): die zoekt de agenda; gebruikersnaam (of het hele e-mailadres)
+    # en agenda moeten er dan bij passen. Twee gebruikers met dezelfde naam vóór de @ botsen zo
+    # nooit
     row = (
         await session.execute(
-            select(DavCollection, User.disabled_at)
+            select(DavCollection, User.email, User.disabled_at)
             .join(User, User.id == DavCollection.owner_id)
-            .where(
-                func.lower(User.email) == login.lower(),
-                DavCollection.kind == "calendar",
-                DavCollection.slug == slug,
-            )
+            .where(DavCollection.feed_key == key, DavCollection.kind == "calendar")
         )
     ).first()
     if row is None:
         return _missing()
-    c, disabled_at = row
-    if disabled_at is not None or not c.feed_key or not hmac.compare_digest(c.feed_key, key):
+    c, email, disabled_at = row
+    login = login.lower()
+    if (
+        disabled_at is not None
+        or c.slug != slug
+        or login not in (email.lower(), email.split("@", 1)[0].lower())
+        or not hmac.compare_digest(c.feed_key or "", key)
+    ):
         return _missing()
     etag = caldav.ctag(c)
     headers = {"ETag": etag, "Cache-Control": "private, max-age=300"}
