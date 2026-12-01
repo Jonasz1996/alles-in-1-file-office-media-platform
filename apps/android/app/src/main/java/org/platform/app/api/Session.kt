@@ -11,13 +11,7 @@ import java.util.UUID
  * Het refresh-token werkt één keer (de server geeft bij elke refresh een nieuw paar).
  */
 class Session(context: Context) {
-    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
-        "platform.session",
-        MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
-        context,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    private val prefs: SharedPreferences = open(context)
 
     var server: String?
         get() = prefs.getString("server", null)
@@ -58,5 +52,31 @@ class Session(context: Context) {
 
     fun clear() {
         prefs.edit().remove("access").remove("refresh").remove("user").remove("media_profile").apply()
+    }
+
+    companion object {
+        private const val FILE = "platform.session"
+
+        private fun create(context: Context): SharedPreferences = EncryptedSharedPreferences.create(
+            FILE,
+            MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+            context,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+
+        /**
+         * Het versleutelde bestand openen (0.2.12). Past de sleutel niet (een oude back-up op een
+         * nieuw toestel, of een Keystore die gewist is), dan crashte de app bij de start. Nu
+         * begint ze opnieuw: bestand weg, opnieuw kiezen en inloggen.
+         */
+        private fun open(context: Context): SharedPreferences =
+            try {
+                create(context)
+            } catch (e: Exception) {
+                android.util.Log.w("Session", "Login onleesbaar, opnieuw beginnen", e)
+                context.deleteSharedPreferences(FILE)
+                create(context)
+            }
     }
 }

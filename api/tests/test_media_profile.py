@@ -229,3 +229,33 @@ def test_familie():
 
 def test_een_profiel_is_een_pydantic_model():
     assert isinstance(P.merge(P.load(EXAMPLE)), ClientProfile)
+
+
+def test_clientnaam_en_app_zonder_stuurtekens():
+    """Backlog 23: name en app komen in de logregel; een regeleinde zou een valse regel maken."""
+    from app.media.types import ClientProfile
+
+    p = ClientProfile.model_validate(
+        {"client": {"name": "Chrome\nafspelen node=nep", "app": "x\r\n y\x1b[31m"}}
+    )
+    assert "\n" not in p.client.name and "\r" not in p.client.app
+    assert p.client.name == "Chrome afspelen node=nep"
+    assert p.client.app == "x   y [31m"
+
+
+def test_profiel_blijft_begrensd():
+    """Backlog 23: hooguit 64 codec-strings, 16 mimes, alleen bekende patronen, 8 KB."""
+    import pytest
+    from pydantic import ValidationError
+
+    from app.media.types import PROFILE_MAX_STRINGS, ClientProfile
+
+    codecs = {f"avc1.{i:06x}": {"mse": True} for i in range(200)}
+    codecs["<script>"] = {"mse": True}
+    p = ClientProfile.model_validate({"codecs": codecs, "file": ["video/mp4"] * 3 + ["text/html"]})
+    assert len(p.codecs) == PROFILE_MAX_STRINGS and "<script>" not in p.codecs
+    assert p.file == ["video/mp4"]
+    with pytest.raises(ValidationError):
+        ClientProfile.model_validate({"client": {"name": "x" * 65}})
+    with pytest.raises(ValidationError):
+        ClientProfile.model_validate({"codecs": {f"opus{i}": {} for i in range(1000)}})
