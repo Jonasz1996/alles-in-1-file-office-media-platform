@@ -55,6 +55,7 @@ import {
   textTracks,
   toggleSubtitle,
 } from "../tracks";
+import { browserOrientationEnv, followFullscreen } from "../orientation";
 import { parseTrickVtt, type TrickCue } from "../trick";
 import { browserWakeEnv, ScreenAwake } from "../wakelock";
 import { type PlayerIconName, PIcon } from "./icons";
@@ -391,8 +392,19 @@ export default function Player(props: PlayerProps): JSX.Element {
     awake.current?.want(phase === "ready" && !paused);
   }, [phase, paused]);
 
+  // Volledig scherm op een gsm draait naar liggend (backlog 6)
+  const landscape = useRef(false);
   useEffect(() => {
-    const onFull = () => setFull(document.fullscreenElement === box.current && box.current !== null);
+    const env = browserOrientationEnv();
+    const onFull = () => {
+      const on = document.fullscreenElement === box.current && box.current !== null;
+      setFull(on);
+      const v = video.current;
+      const picture = v && v.videoWidth > 0 ? { width: v.videoWidth, height: v.videoHeight } : null;
+      void followFullscreen(env, on, picture, landscape.current).then((locked) => {
+        landscape.current = locked;
+      });
+    };
     document.addEventListener("fullscreenchange", onFull);
     return () => document.removeEventListener("fullscreenchange", onFull);
   }, []);
