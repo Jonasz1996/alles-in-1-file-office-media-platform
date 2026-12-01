@@ -26,6 +26,8 @@ services:
       - "30000-30009:30000-30009"
       # NFS (plugin nas-nfs): MOUNT en NFS op dezelfde poort, TCP
       - "${NFS_PORT:-2049}:2049"
+      # SMB (plugin nas-smb): Windows-shares; Windows kan alleen poort 445
+      - "${SMB_PORT:-445}:445"
     environment:
       PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}

@@ -1438,7 +1438,7 @@ export default {
   },
   nasAccess: {
     intro:
-      "Wie via SFTP, FTP, NFS of SMB bij zijn eigen bestanden mag. Inloggen gaat met het e-mailadres en een app-wachtwoord (Account → App-wachtwoorden). Verwijderen gaat naar de prullenbak, overschrijven bewaart de oude inhoud als versie. NFS heeft geen wachtwoord: in de instellingen van de plugin NFS koppel je een IP-adres of subnet aan een gebruiker.",
+      "Wie via SFTP, FTP, NFS of SMB bij zijn eigen bestanden mag. Inloggen gaat met het e-mailadres en een app-wachtwoord (Account → App-wachtwoorden). Verwijderen gaat naar de prullenbak, overschrijven bewaart de oude inhoud als versie. NFS heeft geen wachtwoord: in de instellingen van de plugin NFS koppel je een IP-adres of subnet aan een gebruiker. SMB: maak een nieuw app-wachtwoord nadat de plugin SMB aan staat.",
     on: "aan",
     off: "uit (zet de plugin aan)",
     fingerprint: "vingerafdruk",

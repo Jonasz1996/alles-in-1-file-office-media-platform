@@ -78,6 +78,10 @@ def _protocols(state: dict, settings: Settings) -> list[ProtocolOut]:
             from app.nas import nfs
 
             item.port = nfs.port_of(state)
+        elif proto == "smb":
+            from app.nas import smb
+
+            item.port = smb.port_of(state)
         out.append(item)
     return out
 
