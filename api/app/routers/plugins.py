@@ -6,6 +6,8 @@ POST   /api/v1/admin/plugins/{id}/install      → 200 (ingebouwd) of 202 (downl
 POST   /api/v1/admin/plugins/{id}/upload       → 202: installeren uit een geüpload zip-bestand
 POST   /api/v1/admin/plugins/{id}/enable       → 200
 POST   /api/v1/admin/plugins/{id}/disable      → 200
+PUT    /api/v1/admin/plugins/{id}/options      OptionsIn → 200: de instellingen (een leeg geheim
+                                                houdt de oude waarde)
 DELETE /api/v1/admin/plugins/{id}              → 200: verwijderen; gegevens blijven bewaard
 
 Een wijziging koppelt de plugin meteen in dit proces (app/plugins/runtime.py); andere nodes volgen
@@ -38,6 +40,22 @@ class OnOut(BaseModel):
     on: list[str]
 
 
+class OptionOut(BaseModel):
+    key: str
+    label: str
+    label_en: str
+    kind: str
+    help: str
+    help_en: str
+    # Een geheim gaat nooit terug: alleen of het ingevuld is (value = null, filled)
+    value: str | int | bool | None
+    filled: bool
+
+
+class OptionsIn(BaseModel):
+    values: dict[str, str | int | bool | None]
+
+
 class PluginOut(BaseModel):
     id: str
     category: catalog.Category
@@ -66,6 +84,7 @@ class PluginOut(BaseModel):
     permissions: list[str] = []
     # Een fout bij het koppelen of in een achtergrondtaak in dit proces (de rest draait door)
     failure: str | None = None
+    options: list[OptionOut] = []
 
 
 class PluginsOut(BaseModel):
@@ -122,7 +141,46 @@ def _out(
         progress=list(done) if done and status == "installing" else None,
         permissions=list(plugin.permissions),
         failure=rt.failures.get(plugin.id) if rt is not None else None,
+        options=_options_out(plugin, state),
     )
+
+
+def _options_out(plugin: catalog.Plugin, state: dict[str, dict[str, Any]]) -> list[OptionOut]:
+    values = plugins.options_of(state, plugin.id)
+    return [
+        OptionOut(
+            key=o.key,
+            label=o.label,
+            label_en=o.label_en or o.label,
+            kind=o.kind,
+            help=o.help,
+            help_en=o.help_en or o.help,
+            value=None if o.kind == "secret" else values[o.key],
+            filled=values[o.key] not in ("", None),
+        )
+        for o in plugin.options
+    ]
+
+
+def _clean(option: catalog.Option, value: str | int | bool | None) -> str | int | bool:
+    """Een waarde naar het soort van de instelling, of 422."""
+    try:
+        if option.kind == "bool":
+            if not isinstance(value, bool):
+                raise ValueError
+            return value
+        if option.kind == "number":
+            if isinstance(value, bool):
+                raise ValueError
+            return int(value)  # type: ignore[arg-type]
+        text = "" if value is None else str(value).strip()
+        if len(text) > 2000:
+            raise ValueError
+        if option.kind == "url" and text and not text.startswith(("http://", "https://")):
+            raise ValueError
+        return text.rstrip("/") if option.kind == "url" else text
+    except (TypeError, ValueError):
+        raise fail(422, "invalid_input", "Ongeldige waarde", field=option.key) from None
 
 
 def _plugin(plugin_id: str) -> catalog.Plugin:
@@ -227,6 +285,27 @@ async def disable_plugin(
     plugin = _plugin(plugin_id)
     await plugins.store(session, plugin.id, enabled=False)
     log.info("Plugin %s uitgezet door %s", plugin.id, admin.email)
+    return await _one(request, session, plugin)
+
+
+@admin_router.put("/{plugin_id}/options", response_model=PluginOut)
+async def set_options(
+    plugin_id: str, body: OptionsIn, request: Request, admin: AdminUser, session: Session
+) -> PluginOut:
+    """De instellingen van een plugin bewaren. Een leeg geheim houdt de oude waarde."""
+    plugin = _plugin(plugin_id)
+    known = {o.key: o for o in plugin.options}
+    state = await plugins.read(session, fresh=True)
+    saved = dict(state[plugin.id].get("options") or {})
+    for key, value in body.values.items():
+        option = known.get(key)
+        if option is None:
+            raise fail(422, "invalid_input", "Onbekende instelling", field=key)
+        if option.kind == "secret" and value in ("", None):
+            continue
+        saved[key] = _clean(option, value)
+    await plugins.store(session, plugin.id, options=saved)
+    log.info("Plugin %s: instellingen bewaard door %s", plugin.id, admin.email)
     return await _one(request, session, plugin)
 
 

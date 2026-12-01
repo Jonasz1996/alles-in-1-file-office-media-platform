@@ -11,7 +11,7 @@ overgang staat alles wat er nu is standaard geïnstalleerd en aan.
 |---|---|---|
 | 1 | Kern klein; uit = nul kost | uit = module niet geïmporteerd, geen route, geen taak, geen JS geladen (zie "Wat uit betekent") |
 | 2 | Lazy loading | backend: import pas bij aanzetten (`runtime.py`); web: elke plugin een eigen chunk achter `pluginOn()` |
-| 3 | Vaste extensiepunten | manifest: `routers`, `tasks`; web: Tools-register, rechtsklik-acties, menu, beheerblokken met een `plugin`-veld. Geen monkeypatching |
+| 3 | Vaste extensiepunten | manifest: `routers`, `tasks`, `hooks` (vaste haakpunten, bv. `torrent_search`); web: Tools-register, rechtsklik-acties, menu, beheerblokken met een `plugin`-veld. Geen monkeypatching |
 | 4 | Zware dingen buiten het basisimage | editors als download naar `data_dir/plugins/`; GPU-werk blijft in de aparte workers (upscaler, ondertitelaar) |
 | 5 | Niet in het kritieke pad | geen plugin-check op bladeren/afspelen/zoeken; achtergrondwerk via de taakwachtrij met haar limieten (GPU-venster :20-:35) |
 | 6 | Manifest, aan/uit zonder herstart | `catalog.Plugin`: versie, rechten, afhankelijkheden, migraties, routers, taken |
@@ -41,7 +41,18 @@ Een plugin met download maakt het **image** lichter: Tekenen (±200 MB wasm) en 
 Elke plugin is één `catalog.Plugin` in `api/app/plugins/catalog.py`: `id`, `category` (editor,
 integratie, functie), naam en beschrijving (nl en en), `version`, `asset` (download: adres, sha256,
 grootte), `requires` (andere plugins), `routers` en `tasks` (als `"module:naam"`), `permissions`
-(ter info in /beheer) en `migrations`.
+(ter info in /beheer), `migrations`, `hooks`, `options` en `off_by_default` (ingebouwd, maar
+standaard uit: bv. een plugin die een poort opent).
+
+- `hooks`: (punt, `"module:naam"`) voor een vast haakpunt in de kern. De kern vraagt
+  `plugins.hooks(stand, punt)` en krijgt alleen de haken van plugins die aan staan, pas dan
+  geïmporteerd; een haak die niet laadt of faalt, laat de rest werken. Punten nu:
+  `torrent_search` (een extra zoekbron bij Media → Torrents, zie `app/arr/torrents.py`, `Extra`)
+  en `app_password_created` (na het maken van een app-wachtwoord, met het wachtwoord zelf; SMB
+  bewaart er de NT-hash van, zie `docs/nas-protocollen.md`).
+- `options`: instellingen (`catalog.Option`: tekst, url, getal, aan/uit of geheim) die
+  Beheer → Plugins toont onder **Instellingen**. Ze staan in de stand van de plugin; een geheim gaat
+  nooit terug naar de browser. In code: `plugins.options_of(stand, id)`.
 
 Migraties van een plugin staan in de gewone Alembic-keten (één head). Hun tabellen blijven bestaan
 als de plugin uit staat of verwijderd is: zo gaat er nooit data verloren, en aanzetten hoeft
@@ -114,6 +125,7 @@ bijwerken toont /beheer "Bijwerken naar x.y.z"; de oude versie blijft werken tot
 | `POST /api/v1/admin/plugins/{id}/install` | beheerder | installeren (met download: 202, op de achtergrond) |
 | `POST /api/v1/admin/plugins/{id}/upload` | beheerder | installeren uit een zelf geüpload zip-bestand |
 | `POST /api/v1/admin/plugins/{id}/enable` / `disable` | beheerder | aan- of uitzetten |
+| `PUT /api/v1/admin/plugins/{id}/options` | beheerder | `{"values": {…}}`: instellingen bewaren (leeg geheim = oude waarde) |
 | `DELETE /api/v1/admin/plugins/{id}` | beheerder | verwijderen (zie boven: gegevens blijven) |
 
 ## Volgorde van het werk
@@ -132,7 +144,13 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    beheerblokken via `pluginOn`, en een test dat "uit" echt 404 geeft en dat de gegevens blijven.
 5. **Perf-budget in CI** (richtlijn 7): opstarttijd van de API, tijd tot de eerste pagina en de
    grootte van de eerste lading, met alle plugins uit en alle aan; falen bij een regressie.
-6. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+6. **The Pirate Bay** (`tpb`, ingebouwd, aan): een extra zoekbron bij Torrents via de JSON-API van
+   apibay (`app/arr/tpb.py`), met het adres als instelling (een spiegel als het geblokkeerd is).
+   Werkt ook zonder Prowlarr; alleen qBittorrent is nodig om te downloaden.
+7. **Het platform als NAS** (`docs/nas-protocollen.md`): `nas` (NAS-toegang: rechten per gebruiker
+   en protocol, ingebouwd en aan) en per protocol een plugin die standaard **uit** staat
+   (`off_by_default`: hij opent een poort). Eerst `nas-sftp`; daarna FTP, NFS en SMB.
+8. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 
 ## Wat bewust niet

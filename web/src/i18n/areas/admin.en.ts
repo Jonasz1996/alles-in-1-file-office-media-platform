@@ -1397,6 +1397,10 @@ const en: Translation<typeof nl> = {
     failure: "Problem in this plugin: {text}. The rest of the platform keeps running.",
     install: "Install",
     upload: "Install from file",
+    options: "Settings",
+    panel: { nas: "Users and rights" },
+    saveOptions: "Save settings",
+    secretFilled: "Filled in (leave empty to keep the old value)",
     uploadHint: "No internet on the server? Download the zip file yourself and choose it here.",
     enable: "Turn on",
     disable: "Turn off",
@@ -1412,7 +1416,19 @@ const en: Translation<typeof nl> = {
       enabled: "{name} is on",
       disabled: "{name} is off",
       removed: "{name} is removed",
+      saved: "The settings of {name} are saved",
     },
+  },
+  nasAccess: {
+    intro:
+      "Who may reach their own files over SFTP, FTP, NFS or SMB. Log in with the email address and an app password (Account → App passwords). Deleting moves to the trash, overwriting keeps the old content as a version. NFS has no password: in the settings of the NFS plugin you map an IP address or subnet to a user. SMB: create a new app password after the SMB plugin is on.",
+    on: "on",
+    off: "off (turn the plugin on)",
+    fingerprint: "fingerprint",
+    user: "User",
+    levelFor: "Access of {user} over {protocol}",
+    level: { off: "No access", read: "Read", write: "Read and write" },
+    saved: "Access saved",
   },
 };
 

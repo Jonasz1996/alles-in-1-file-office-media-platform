@@ -15,6 +15,8 @@ werkt zijn eigen geheugen meteen bij (`store`), andere nodes volgen binnen CACHE
 from __future__ import annotations
 
 import asyncio
+import importlib
+import logging
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,6 +31,8 @@ from app.db import get_session
 from app.models import Setting
 from app.plugins import catalog
 
+log = logging.getLogger("app.plugins")
+
 KEY = "plugins"
 CACHE_S = 5.0
 
@@ -40,8 +44,7 @@ _lock = asyncio.Lock()
 
 
 def _default(plugin: catalog.Plugin) -> dict[str, Any]:
-    on = plugin.default_on
-    return {"installed": on, "enabled": on}
+    return {"installed": plugin.builtin, "enabled": plugin.default_on}
 
 
 def effective(raw: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
@@ -121,6 +124,31 @@ def require(plugin_id: str):
 
     check.__name__ = f"plugin_{plugin_id.replace('-', '_')}"
     return check
+
+
+def options_of(state: dict[str, dict[str, Any]], plugin_id: str) -> dict[str, Any]:
+    """De instellingen van een plugin: wat bewaard is, anders de standaard uit de catalogus."""
+    plugin = catalog.by_id()[plugin_id]
+    saved = (state.get(plugin_id) or {}).get("options")
+    saved = saved if isinstance(saved, dict) else {}
+    return {o.key: saved.get(o.key, o.default) for o in plugin.options}
+
+
+def hooks(state: dict[str, dict[str, Any]], point: str) -> list[tuple[str, Any]]:
+    """De haken van één punt van plugins die aan staan, als (plugin-id, object). Pas hier
+    geïmporteerd; een haak die niet laadt, wordt overgeslagen en gelogd (richtlijn 8)."""
+    out: list[tuple[str, Any]] = []
+    for plugin in catalog.PLUGINS:
+        refs = [ref for p, ref in plugin.hooks if p == point]
+        if not refs or not _is_on(state, plugin.id):
+            continue
+        for ref in refs:
+            module, _, name = ref.partition(":")
+            try:
+                out.append((plugin.id, getattr(importlib.import_module(module), name)))
+            except Exception:
+                log.exception("plugin %s: haak %s laadt niet", plugin.id, ref)
+    return out
 
 
 def plugins_dir(settings: Settings) -> Path:
