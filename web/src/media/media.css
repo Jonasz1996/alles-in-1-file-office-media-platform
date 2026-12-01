@@ -396,7 +396,9 @@ a.media-card:hover .media-card-title {
   border-bottom: 1px solid var(--line);
 }
 .torrent-table td:first-child {
+  width: 100%;
   min-width: 16rem;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .torrent-table td:not(:first-child) {
@@ -405,4 +407,58 @@ a.media-card:hover .media-card-title {
 [data-arr="torrent-downloads"] progress {
   width: 100%;
   max-width: 28rem;
+}
+
+/* De downloadbalk rechtsonder (TorrentBar.tsx): alleen als er een torrent bezig is */
+.torrent-bar {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  display: grid;
+  gap: var(--space-2);
+  width: min(24rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 6rem);
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-2);
+}
+.torrent-bar-head {
+  display: flex;
+}
+.torrent-bar-sum {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  text-align: left;
+}
+.torrent-bar progress {
+  width: 100%;
+}
+.torrent-bar-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.torrent-bar-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-2);
+}
+.torrent-bar-list progress {
+  grid-column: 1 / -1;
+}
+.torrent-bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

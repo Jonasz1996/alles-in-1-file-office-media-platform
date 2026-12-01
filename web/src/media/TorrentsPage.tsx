@@ -8,6 +8,7 @@ import { isGuest, useCurrentUser } from "../currentUser";
 import { useServerEvents } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 import { EmptyState } from "../ui/EmptyState";
 import { Field } from "../ui/Field";
 import { PageTitle } from "../ui/PageTitle";
@@ -79,6 +80,14 @@ const KIND_KEY = { all: "all", movie: "movie", show: "show", music: "music", oth
 
 const LIB_KIND: Record<SearchKind, string | null> = { all: null, movie: "movies", show: "shows", music: "music" };
 
+/** De zoekbronnen voor de intro: The Pirate Bay (en andere plugins) eerst, dan Prowlarr. */
+function sources(status: Status | null): string {
+  const sites = status?.sites ?? [];
+  const names = sites.filter((s) => s.id < 0).map((s) => s.name);
+  if (sites.some((s) => s.id > 0) || names.length === 0) names.push(t("media.torrents.prowlarrSites"));
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} ${t("media.torrents.and")} ${names[names.length - 1]}`;
+}
+
 function eta(s: number | null): string {
   if (s === null) return "";
   if (s < 60) return t("media.torrents.etaSoon");
@@ -134,6 +143,9 @@ function Torrents(): JSX.Element {
   const [site, setSite] = useState<string>("");
   const [found, setFound] = useState<{ token: string; results: Hit[] } | null>(null);
   const [target, setTarget] = useState<string>("");
+  // De release waarvoor de dialoog "Waar wil je dit downloaden?" open staat
+  const [picking, setPicking] = useState<Hit | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [forAsk, setForAsk] = useState<Ask | null>(null);
   // Verzoek doen (iedereen behalve gasten)
   const [askKind, setAskKind] = useState<AskKind>("movie");
@@ -219,6 +231,7 @@ function Torrents(): JSX.Element {
 
   function take(h: Hit) {
     if (!found || !target) return;
+    setPickError(null);
     void run(`take-${h.n}`, async () => {
       try {
         await api.request<Download>("POST", `${BASE}/downloads`, {
@@ -229,11 +242,18 @@ function Torrents(): JSX.Element {
         });
       } catch (e) {
         // Te lang gewacht of de server herstart: meteen opnieuw zoeken, dan kies je opnieuw
-        if (!(e instanceof ApiError && e.code === "arr_torrent_expired") || query.trim().length < 2) throw e;
+        if (!(e instanceof ApiError && e.code === "arr_torrent_expired") || query.trim().length < 2) {
+          // In de dialoog tonen: onderaan de pagina (onder 100 resultaten) zie je het niet
+          setPickError(errorText(e));
+          return null;
+        }
+        setPicking(null);
         await lookup(query, kind);
         return t("media.torrents.searchedAgain");
       }
+      setPicking(null);
       setForAsk(null);
+      window.dispatchEvent(new Event("torrents:changed"));
       await reload();
       return t("media.torrents.started", { title: h.title });
     });
@@ -242,6 +262,7 @@ function Torrents(): JSX.Element {
   function stop(d: Download) {
     void run(`stop-${d.id}`, async () => {
       await api.request<void>("DELETE", `${BASE}/downloads/${encodeURIComponent(d.id)}`);
+      window.dispatchEvent(new Event("torrents:changed"));
       await reload();
       return null;
     });
@@ -302,7 +323,7 @@ function Torrents(): JSX.Element {
   return (
     <main className="wide media-page" data-arr="torrents">
       <PageTitle>{t("media.torrents.title")}</PageTitle>
-      <p className="muted">{admin ? t("media.torrents.introAdmin") : t("media.torrents.intro")}</p>
+      <p className="muted">{admin ? t("media.torrents.introAdmin", { sources: sources(status) }) : t("media.torrents.intro")}</p>
       {status && !status.ready && <p role="status">{admin ? t("media.torrents.notReadyAdmin") : t("media.torrents.notReady")}</p>}
 
       {admin && status?.ready && (
@@ -354,17 +375,6 @@ function Torrents(): JSX.Element {
               <p className="muted">{t("media.torrents.nothing")}</p>
             ) : (
               <>
-                <Field label={t("media.torrents.target")} hint={t("media.torrents.targetHelp")}>
-                  {(c) => (
-                    <select {...c} name="torrent-target" value={target} onChange={(e) => setTarget(e.target.value)}>
-                      {libs.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name} ({t(`media.kinds.${l.kind}`)})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
                 <p className="muted">{t("media.torrents.found", { n: found.results.length })}</p>
                 <div className="torrent-scroll">
                   <table className="torrent-table" data-arr="torrent-results">
@@ -396,7 +406,12 @@ function Torrents(): JSX.Element {
                           <td>{h.indexer}</td>
                           <td>{h.published ? fmt.date(h.published) : ""}</td>
                           <td>
-                            <Button busy={busy === `take-${h.n}`} disabled={!target} onClick={() => take(h)}>
+                            <Button
+                              onClick={() => {
+                                setPickError(null);
+                                setPicking(h);
+                              }}
+                            >
                               {t("media.torrents.download")}
                             </Button>
                           </td>
@@ -408,6 +423,43 @@ function Torrents(): JSX.Element {
               </>
             ))}
         </section>
+      )}
+
+      {picking && (
+        <Dialog
+          title={t("media.torrents.where")}
+          onClose={() => setPicking(null)}
+          actions={
+            <>
+              <Button onClick={() => setPicking(null)}>{t("common.cancel")}</Button>
+              <Button variant="primary" busy={busy === `take-${picking.n}`} disabled={!target} onClick={() => take(picking)}>
+                {t("media.torrents.download")}
+              </Button>
+            </>
+          }
+        >
+          <div className="stack">
+            <p>
+              <strong>{picking.title}</strong> · {fmt.bytes(picking.size)}
+            </p>
+            {libs.length === 0 ? (
+              <p role="alert">{t("media.torrents.noLibrary")}</p>
+            ) : (
+              <Field label={t("media.torrents.target")} hint={t("media.torrents.targetHelp")}>
+                {(c) => (
+                  <select {...c} name="torrent-target" data-autofocus value={target} onChange={(e) => setTarget(e.target.value)}>
+                    {[...fitting, ...libs.filter((l) => !fitting.includes(l))].map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} ({t(`media.kinds.${l.kind}`)})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            )}
+            {pickError && <p role="alert">{pickError}</p>}
+          </div>
+        </Dialog>
       )}
 
       {admin && (

@@ -444,6 +444,13 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
         {page}
         <MusicBarSlot />
         <UploadSlot />
+        {user.role === "admin" && !setupRequired && (
+          <ChunkBoundary>
+            <Suspense fallback={null}>
+              <TorrentBar />
+            </Suspense>
+          </ChunkBoundary>
+        )}
         <Overlays />
       </ShellActionsContext.Provider>
     </CurrentUser.Provider>
@@ -515,6 +522,10 @@ function MusicBarSlot(): JSX.Element | null {
     </ChunkBoundary>
   );
 }
+
+/** De downloadbalk van Torrents rechtsonder (media/TorrentBar.tsx), voor een beheerder: zijn
+ * chunk kijkt zelf of media aan staat en toont niets zolang er geen torrent bezig is. */
+const TorrentBar = lazyWithAreas(() => import("./media/TorrentBar"), ["media"]);
 
 // --- de balk bovenaan ---
 

@@ -171,7 +171,8 @@ async def status(user: CurrentUser, session: Session, settings: Config):
         except prowlarr.ProwlarrError:
             sites = []
     if admin:
-        sites += [Site(id=e.source.site_id, name=e.source.name) for e in extras]
+        # De bronnen van plugins (The Pirate Bay) bovenaan, vóór de sites van Prowlarr
+        sites = [Site(id=e.source.site_id, name=e.source.name) for e in extras] + sites
     ready = q is not None and (p is not None or bool(extras))
     return Status(ready=ready, admin=admin, sites=sites)
 
