@@ -7,7 +7,7 @@ import "./insights.css";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { api, type User } from "../api";
 import { useCurrentUser } from "../currentUser";
-import { errorText, t } from "../i18n";
+import { errorText, fmt, locale, t } from "../i18n";
 import { navigate, type RouteProps } from "../router";
 import { Button, IconButton } from "../ui/Button";
 import { confirm, prompt } from "../ui/dialogs";
@@ -15,8 +15,10 @@ import { EmptyState } from "../ui/EmptyState";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
+import { AlertsDialog } from "./AlertsDialog";
 import {
   type Dashboard,
+  type Firing,
   type DashboardSummary,
   insightsApi,
   isError,
@@ -26,9 +28,10 @@ import {
   type SourceDef,
   PERIODS,
   type Tile,
+  toCsv,
 } from "./api";
 import { ChartView, keyText } from "./charts";
-import { label } from "./format";
+import { label, value } from "./format";
 import { TileEditor } from "./TileEditor";
 
 const ROW = 64;
@@ -80,6 +83,8 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
   const [draft, setDraft] = useState<Tile[]>([]);
   const [tileDialog, setTileDialog] = useState<Tile | "new" | null>(null);
   const [tick, setTick] = useState(0);
+  const [firing, setFiring] = useState<Firing[]>([]);
+  const [alertsOpen, setAlertsOpen] = useState(false);
 
   const loadList = useCallback(async () => {
     const found = await insightsApi.dashboards();
@@ -134,6 +139,15 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
       stop = true;
     };
   }, [board, queries, tick]);
+
+  // Wat nu overschreden is (alleen de beheerder), bij elke ververs-ronde
+  useEffect(() => {
+    if (!admin) return;
+    insightsApi.alerts().then(
+      (a) => setFiring(a.firing),
+      () => {},
+    );
+  }, [admin, tick, alertsOpen]);
 
   // Vernieuwen zolang de pagina zichtbaar is (de server houdt 60 s een cache)
   useEffect(() => {
@@ -263,6 +277,21 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
     });
   }
 
+  function download(tile: Tile, result: Result) {
+    const name = (tile.title || board?.name || "inzichten").replace(/[\\/:*?"<>|]+/g, "-");
+    const csv = toCsv(
+      result,
+      { key: t("insights.csvKey"), series: t("insights.editor.split"), value: t("insights.csvValue") },
+      locale() === "nl",
+    );
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name}.csv`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   if (error && !board) {
     return (
       <div className="ins-page">
@@ -322,6 +351,11 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
         </Button>
       )}
       {board.mine && !editing && <IconButton icon="trash" label={t("insights.actions.delete")} onClick={remove} />}
+      {admin && !editing && (
+        <Button icon="bell" onClick={() => setAlertsOpen(true)}>
+          {t("insights.alerts.button")}
+        </Button>
+      )}
     </>
   );
 
@@ -393,6 +427,26 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
           )}
           <IconButton icon="restore" label={t("insights.actions.refresh")} onClick={() => setTick((n) => n + 1)} />
         </div>
+        {firing.length > 0 && (
+          <div className="ins-firing" role="status">
+            <strong>{t("insights.alerts.firing")}</strong>
+            <ul>
+              {firing.map((f) => {
+                const unit = byKey.get("systeem")?.measures.find((m) => m.key === f.metric)?.unit;
+                return (
+                  <li key={`${f.rule}|${f.node}`}>
+                    {t("insights.alerts.item", {
+                      name: f.name,
+                      node: f.node && f.node !== "*" ? t("insights.alerts.on_node", { node: f.node }) : "",
+                      value: unit ? value(f.value, unit) : fmt.number(f.value, { maximumFractionDigits: 1 }),
+                      since: fmt.relative(f.since),
+                    })}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         {!board ? (
           <Spinner label={t("insights.loading")} />
         ) : !tiles.length ? (
@@ -403,7 +457,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
           <div className="ins-grid" style={{ gridAutoRows: `${ROW}px`, gap: `${GAP}px` }}>
             {tiles.map((tile, i) => {
               const r = results?.[i];
-              const height = tile.h * ROW + (tile.h - 1) * GAP - 48;
+              const height = tile.h * ROW + (tile.h - 1) * GAP - 60;
               return (
                 <section
                   key={tile.id}
@@ -413,6 +467,9 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
                 >
                   <header>
                     <h3>{tile.title || label(byKey.get(tile.query.source)?.measures.find((m) => m.key === tile.query.measure) ?? { label: "", label_en: "" })}</h3>
+                    {!editing && r && !isError(r) && (
+                      <IconButton icon="download" label={t("insights.actions.csv")} className="ins-tile-csv" onClick={() => download(tile, r)} />
+                    )}
                     {editing && (
                       <div className="ins-tile-tools">
                         <IconButton icon="chevron-left" label={t("insights.actions.moveUp")} onClick={() => move(tile.id, -1)} />
@@ -447,6 +504,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
           </div>
         )}
       </div>
+      {alertsOpen && <AlertsDialog system={byKey.get("systeem")} onClose={() => setAlertsOpen(false)} />}
       {tileDialog && (
         <TileEditor
           tile={tileDialog === "new" ? null : tileDialog}

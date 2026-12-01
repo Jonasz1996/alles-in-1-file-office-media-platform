@@ -268,3 +268,58 @@ async def test_meter_meten_samenvatten_opruimen(client, admin, settings, mounted
     body = (await client.post(f"{API}/query", headers=headers, json=q)).json()
     assert {p["series"] for p in body["rows"]} >= {"n1"}
     assert body["bucket"] == "hour"
+
+
+async def test_drempels_en_meldingen(client, admin, settings, mounted):
+    from app.insights import alerts
+    from app.models import Notification
+
+    headers, _ = admin
+    r = await client.get(f"{API}/alerts", headers=headers)
+    assert r.status_code == 200
+    assert {x["id"] for x in r.json()["rules"]} >= {"mem", "cpu", "disk"}
+    rule = {
+        "id": "mem",
+        "name": "Geheugen",
+        "metric": "mem_pct",
+        "how": "avg",
+        "op": ">",
+        "threshold": 90,
+        "minutes": 5,
+    }
+    r = await client.put(f"{API}/alerts", headers=headers, json={"rules": [rule]})
+    assert r.status_code == 200 and len(r.json()["rules"]) == 1
+    r = await client.put(
+        f"{API}/alerts", headers=headers, json={"rules": [{**rule, "metric": "nee"}]}
+    )
+    assert r.status_code == 422
+    now = datetime.now(UTC)
+
+    async def minutes(value: float, until: datetime) -> list:
+        async with maker(settings)() as s:
+            for i in range(5):
+                at = meter.minute_of(until - timedelta(minutes=i))
+                await meter.store(s, at, "n1", {"mem_pct": value})
+                await meter.store(s, at, "n2", {"mem_pct": 50.0})
+            found = await alerts.evaluate(s, until)
+            await s.commit()
+            n = (await s.scalars(select(Notification).where(Notification.kind == "insight"))).all()
+            return found, n
+
+    found, n = await minutes(97.0, now)
+    assert [(f.rule, f.node) for f in found] == [("mem", "n1")]
+    assert len(n) == 1 and n[0].params["state"] == "firing" and n[0].params["value"] == "97%"
+    # Nog steeds te hoog: geen tweede melding
+    found, n = await minutes(98.0, now + timedelta(minutes=1))
+    assert len(found) == 1 and len(n) == 1
+    body = (await client.get(f"{API}/alerts", headers=headers)).json()
+    assert body["firing"][0]["node"] == "n1"
+    # Weer normaal: een melding "resolved", niets meer overschreden
+    found, n = await minutes(40.0, now + timedelta(minutes=10))
+    assert found == [] and sorted(x.params["state"] for x in n) == ["firing", "resolved"]
+    # Gewone gebruiker: 403
+    async with maker(settings)() as s:
+        await create_user(s, "eva@example.nl", password="geheim-wachtwoord-1")
+        await s.commit()
+    eva = await login(client, "eva@example.nl")
+    assert (await client.get(f"{API}/alerts", headers=eva)).status_code == 403

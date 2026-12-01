@@ -23,6 +23,20 @@ monitoring powerbi achtig". Plugin `inzichten` (ingebouwd, standaard aan), volge
 | Bewerken | `web/src/insights/TileEditor.tsx` | tegel toevoegen of wijzigen (bron, maat, indeling of tijd met reeksen, grafiek, periode); verschuiven, breder/smaller, hoger/lager, weghalen. Standaard of gedeeld dashboard: "Kopie maken". |
 | Menu | `web/src/App.tsx` | "Inzichten" in de balk, alleen als de plugin aan staat (`usePlugins`). De pagina is een eigen chunk (`budget.mjs`: `src/insights/` hoort bij de plugin-modules). |
 
+## Monitoring (drempels)
+
+`api/app/insights/alerts.py`: regels op de metingen van Systeem (meting, gemiddeld/hoogste/laagste,
+over N minuten, boven of onder een drempel). De meter toetst ze elke minuut per node, in zijn
+singleton-deel. Nieuw overschreden: een melding (`notify` kind `insight`) bij elke beheerder; weer
+normaal: nog een. Niet elke minuut opnieuw. Regels in setting `inzichten:regels` (zonder rij de
+standaardregels: geheugen > 95 %, processor > 95 % over 30 min, wachtrij > 500, mislukte taken
+> 20; schijf > 90 % staat standaard uit, want daar is al `notify.disk`), wat overschreden is in
+`inzichten:alarm`. Geen migratie. `GET/PUT /api/v1/insights/alerts` (beheerder); in de web-app de
+knop **Drempels** en een balk "Overschreden" boven het dashboard.
+
+Elke tegel heeft een knop **Als CSV downloaden** (in de browser gemaakt, puntkomma's, in het
+Nederlands met decimale komma, zodat Excel hem meteen goed opent).
+
 ## Rechten
 
 - Een gewone gebruiker ziet alleen zijn eigen rijen (bestanden, kijken, torrents, activiteit,
@@ -39,5 +53,4 @@ monitoring powerbi achtig". Plugin `inzichten` (ingebouwd, standaard aan), volge
 
 ## Volgende PR's
 
-2. Monitoring: drempels per maat met meldingen; export naar CSV.
-3. Eigen CSV/Excel uit Bestanden als bron (Jonas 1-12: ja, na de rest).
+2. Eigen CSV/Excel uit Bestanden als bron (Jonas 1-12: ja, na de rest).
