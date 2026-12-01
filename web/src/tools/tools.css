@@ -823,9 +823,42 @@ p.tools-diff {
   background: #1b1c1f;
 }
 
-/* Een editor (plugin): de hele breedte van het venster, niet de smalle kolom van de tools */
+/* Een editor (plugin): de hele breedte en hoogte van het venster. Eén kopregel: terug en de
+   titel links, de uitleg (EditorHint.tsx) in het midden, volledig scherm en de ster rechts */
 .tools-editor-page {
   max-width: none;
+  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+}
+.tools-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+}
+.tools-editor-head .page-title {
+  display: contents;
+}
+.tools-editor-head h1 {
+  flex: 0 1 auto;
+  margin: 0;
+  font-size: var(--text-l);
+}
+.tools-editor-hint {
+  order: 1;
+  flex: 1 1 20rem;
+  margin: 0;
+  font-size: var(--text-s);
+}
+.tools-editor-head .page-title-actions {
+  order: 2;
+}
+.tools-editor-page .stack.tools-editor {
+  max-width: none;
+  gap: var(--space-1);
+}
+.tools-editor-page .tools-video-frame {
+  height: calc(100vh - 9rem);
 }
 .tools-video-frame:fullscreen {
   border: 0;

@@ -71,7 +71,9 @@ export const LIMITS = {
   // staat. Daarvoor zit de kleine ingang src/plugins/index.ts (±0,3 KB, usePlugins) nu in de
   // eerste lading in plaats van in de route Bestanden (die werd 0,3 KB kleiner); de pagina zelf
   // (src/insights/) is een eigen chunk en nooit in de eerste lading
-  initialJs: 102.5 * KB,
+  // 102,6 KB: de downloadbalk van Torrents rechtsonder (media/TorrentBar.tsx) is een eigen chunk;
+  // in de eerste lading zit alleen de lazy() met zijn plek in de schil (±0,1 KB)
+  initialJs: 102.6 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

@@ -611,6 +611,9 @@ MELDINGEN = "GET /api/v#/notifications"
 # Plugins (docs/plugins.md): de schil vraagt één keer welke plugins aan staan, en een link van een
 # plugin in het hoofdmenu (Inzichten) komt pas daarna, dus niet op een vaste plek in de wandeling
 PLUGINROUTE = "GET /api/v#/plugins"
+# De downloadbalk van Torrents (media/TorrentBar.tsx) vraagt voor een beheerder met media aan de
+# lopende downloads, los van de pagina
+TORRENTBAR = "GET /api/v#/arr/torrents/downloads"
 INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
 
 
@@ -801,6 +804,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 NASROUTE,
                 MELDINGEN,
                 PLUGINROUTE,
+                TORRENTBAR,
                 PASSKEYROUTE,
                 FAVROUTE,
             )
