@@ -61,6 +61,8 @@ NIEUW = {
     # De pagina Torrents (0024): de wandeling zoekt en downloadt niets
     "torrent_request": 0,
     "torrent_download": 0,
+    # Whisper-ondertitels (0025): de wandeling zet niets in de rij
+    "arr_whisper": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -73,6 +75,8 @@ FASE11 = (
     "/api/v1/media/collections",
     "/api/v1/media/subtitles",
     "/api/v1/upscaler",
+    # Whisper-ondertitels (0025): de ondertitelaar
+    "/api/v1/whisper",
     "/api/v1/admin/media/stats",
     "/api/v1/admin/media/profiles",
     "/api/v1/media/sub-offset/",

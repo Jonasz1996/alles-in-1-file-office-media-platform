@@ -56,6 +56,7 @@ import PlayLogBlock from "./PlayLogBlock";
 import StatsBlock from "./StatsBlock";
 import SubsBlock from "./SubsBlock";
 import UpscaleBlock from "./UpscaleBlock";
+import WhisperBlock from "./WhisperBlock";
 import { usePolling } from "./usePolling";
 
 // --- wat de tests los toetsen (admin/media.test.ts) ----------------------------------------------
@@ -260,6 +261,7 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
       </p>
       <SubsBlock />
       <UpscaleBlock />
+      <WhisperBlock />
       <KidsLockBlock />
       <StatsBlock />
       <PlayLogBlock />

@@ -32,6 +32,9 @@ export default {
   arr_upscale_exists: { en: "This video is already in the queue" },
   arr_upscale_kind: { en: "Only a film, episode or video can be upscaled" },
   arr_upscale_stopped: { en: "This job is no longer running" },
+  arr_whisper_exists: { en: "This video is already in the subtitle queue" },
+  arr_whisper_kind: { en: "Subtitles can only be made for a film, episode or video" },
+  arr_whisper_stopped: { en: "This job is no longer running" },
   // De pagina Torrents en de torrentsites op /beheer
   arr_torrents_off: { en: "Set up Prowlarr and qBittorrent first in Admin → Downloads" },
   arr_torrent_expired: { en: "This search result has expired; search again" },

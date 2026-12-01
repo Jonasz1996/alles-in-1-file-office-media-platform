@@ -837,6 +837,46 @@ class ArrUpscale(Base):
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ArrWhisper(Base):
+    """Automatische ondertitels met Whisper: een video die de ondertitelaar (eigen container op
+    de node met de RTX 3060 Ti, naast de upscaler) uitschrijft. state: queued | running | done |
+    failed | cancelled. chunks_*: stukken audio van 5 minuten (hervatten per stuk). language: wat
+    gevraagd is ("auto" of een code als "nl"); detected: wat Whisper hoorde. task: transcribe (in
+    de gesproken taal) of translate (naar het Engels). result_node_id: de .srt naast de video."""
+
+    __tablename__ = "arr_whisper"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('queued', 'running', 'done', 'failed', 'cancelled')",
+            name="ck_arr_whisper_state",
+        ),
+        CheckConstraint("task IN ('transcribe', 'translate')", name="ck_arr_whisper_task"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), index=True
+    )
+    state: Mapped[str] = mapped_column(String(10), default="queued")
+    task: Mapped[str] = mapped_column(String(10), default="transcribe")
+    language: Mapped[str] = mapped_column(String(8), default="auto")
+    detected: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    chunks_done: Mapped[int] = mapped_column(Integer, default=0)
+    chunks_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    result_node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+    )
+    # Automatisch in de rij gezet (instelling "auto"), of door een beheerder
+    auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class ArrSubtitle(Base):
     """Fase 11, stap 4: per video en taal wat OpenSubtitles opleverde. state: found (gezet als
     los bestand naast de video, sub_node_id) | none (niets gevonden; opnieuw na een tijd, die
