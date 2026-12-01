@@ -136,3 +136,19 @@ async def test_datadisk_met_ruimte_geen_melding(client, admin, monkeypatch):
     headers, _ = admin
     monkeypatch.setattr(notifications_router, "disk_usage", lambda path: (80, 100))
     assert (await client.get(URL, headers=headers)).json()["items"] == []
+
+
+@pytest.mark.anyio
+async def test_backup_melding_voor_de_beheerders(client, admin, settings):
+    """Meldingencentrum (UX 1-12): een reservekopie (db-backup, of backup-melding vanuit het
+    cluster) geeft elke beheerder een melding; mislukt met een link naar Beheer → Opslag."""
+    from app import cli
+
+    headers, _ = admin
+    await cli.tell_backup(settings, "failed", reason="pg_dump: geen ruimte")
+    await cli.tell_backup(settings, "done", "platform-0043.db")
+    items = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    backups = [(n["params"]["state"], n["link"]) for n in items if n["kind"] == "backup"]
+    assert sorted(backups, key=str) == sorted(
+        [("failed", "/beheer/opslag"), ("done", None)], key=str
+    )
