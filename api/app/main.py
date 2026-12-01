@@ -44,6 +44,7 @@ from app.office import runtime as office_runtime
 from app.office import sweep as office_sweep
 from app.office.proxy import OfficeProxy
 from app.office.state import OfficeState
+from app.plugins.runtime import Runtime as PluginRuntime
 from app.routers import (
     activity,
     admin,
@@ -131,6 +132,7 @@ from app.routers import (
     viewer,
 )
 from app.routers import events as live_events
+from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
 from app.routers import translate as translate_routes
 from app.routers import youtube as youtube_routes
@@ -561,6 +563,10 @@ async def lifespan(app: FastAPI):
         events.hub = events.Hub()
     certs = CertManager(settings)
     await certs.start()
+    # Plugins (docs/plugins.md): alleen wat aan staat, wordt geïmporteerd en gekoppeld
+    plugin_runtime = PluginRuntime(app, settings)
+    app.state.plugins = plugin_runtime
+    await plugin_runtime.start()
     app.state.certs = certs
     cleaner = asyncio.create_task(uploads.cleanup_loop(settings), name="uploads opruimen")
     # Agenda-abonnementen (BACKLOG punt 34): elk kwartier wat langer dan een uur niet ververst is
@@ -668,6 +674,7 @@ async def lifespan(app: FastAPI):
         youtube_task.cancel()
     if split_task is not None:
         split_task.cancel()
+    await plugin_runtime.stop()
     await certs.stop()
     log.info("Platform %s gestopt", __version__)
 
@@ -789,6 +796,8 @@ app.include_router(ocr_tools.router)
 app.include_router(translate_routes.router)
 app.include_router(convert_tools.router)
 app.include_router(archive_tools.router)
+app.include_router(plugin_routes.router)
+app.include_router(plugin_routes.admin_router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,

@@ -10,6 +10,7 @@ export default {
     jobs: "Taken",
     groups: "Groepen",
     security: "Beveiliging",
+    plugins: "Plugins",
   },
   keys: {
     tab: "Naar tabblad {name}",
@@ -1374,6 +1375,60 @@ export default {
       value: "p95 eigenaar {owner} ms, alles {all} ms (gemeten {time}).",
       none: "Nog niet gemeten op deze machine.",
       help: "Meten: docker compose exec -T platform python -m app.cli bench --los (een paar minuten, ±1,1 GB tijdelijk).",
+    },
+  },
+  // /beheer/plugins (admin/PluginsTab.tsx, docs/plugins.md)
+  plugins: {
+    title: "Plugins",
+    intro:
+      "Zet aan wat je gebruikt. Een plugin die uit staat, laadt niets: geen code, geen pagina's, geen achtergrondtaken. Je gegevens blijven altijd bewaard, ook als je een plugin verwijdert.",
+    empty: "Er zijn nog geen plugins in deze versie.",
+    categories: {
+      editor: "Editors",
+      integratie: "Integraties",
+      functie: "Functies",
+    },
+    state: {
+      active: "Aan",
+      off: "Uit",
+      notInstalled: "Niet geïnstalleerd",
+      installing: "Bezig met installeren…",
+      error: "Fout",
+      waiting: "Aan, maar wacht op {names}",
+    },
+    builtin: "Ingebouwd",
+    download: "Download {size}",
+    version: "Versie {version}",
+    update: "Bijwerken naar {version}",
+    progress: "{done} van {total}",
+    permissions: "Gebruikt: {list}",
+    perm: {
+      "bestanden-lezen": "je bestanden lezen",
+      "bestanden-schrijven": "bestanden opslaan",
+      netwerk: "internet",
+      gpu: "de GPU",
+      achtergrond: "achtergrondtaken",
+      beheer: "beheer-instellingen",
+    },
+    failure: "Probleem in deze plugin: {text}. De rest van het platform draait gewoon door.",
+    install: "Installeren",
+    upload: "Installeren uit bestand",
+    uploadHint: "Heeft de server geen internet? Download het zip-bestand zelf en kies het hier.",
+    enable: "Aanzetten",
+    disable: "Uitzetten",
+    remove: "Verwijderen",
+    confirmRemove: {
+      title: "{name} verwijderen?",
+      builtin: "De plugin gaat uit en verdwijnt uit de menu's. Je gegevens blijven bewaard: opnieuw installeren brengt alles terug.",
+      download:
+        "De bestanden van de plugin ({size}) gaan weg van de server. Wat je ermee maakte, blijft in Bestanden staan.",
+    },
+    done: {
+      installed: "{name} is geïnstalleerd",
+      installing: "{name} wordt gedownload en geïnstalleerd",
+      enabled: "{name} staat aan",
+      disabled: "{name} staat uit",
+      removed: "{name} is verwijderd",
     },
   },
 } as const;
