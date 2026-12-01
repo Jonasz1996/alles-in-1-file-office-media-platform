@@ -4,6 +4,8 @@ Een tab **Tools** in de balk bovenaan, voor iedereen die is ingelogd (ook een ga
 functies van IT-Tools, Stirling PDF en LibreTranslate zelf in het platform, zodat die containers
 weg kunnen. Alles is zelf gebouwd, zonder extra bibliotheken.
 
+Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
+
 ## Deel 1: hulpjes in de browser en snelkoppelingen
 
 Alles draait in de browser: wat je invult, gaat niet naar de server. Uitzondering: de QR-code
