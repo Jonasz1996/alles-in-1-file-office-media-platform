@@ -35,6 +35,7 @@ from xml.sax.saxutils import escape
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import ical
@@ -224,8 +225,22 @@ async def collections(session: AsyncSession, user: User, kind: str) -> list[DavC
         components="VEVENT,VTODO" if kind == "calendar" else "",
         seq=0,
     )
-    session.add(row)
-    await session.commit()
+    try:
+        # In een savepoint: gaat het mis, dan blijft de rest van de sessie (en de gebruiker)
+        # gewoon geldig
+        async with session.begin_nested():
+            session.add(row)
+        await session.commit()
+    except IntegrityError:
+        # Tegelijk een ander verzoek dat hem ook aanmaakte (de web-app vraagt /agenda en de
+        # afspraken van de maand tegelijk bij het eerste bezoek): dan die van hem
+        return list(
+            await session.scalars(
+                select(DavCollection)
+                .where(DavCollection.owner_id == user.id, DavCollection.kind == kind)
+                .order_by(DavCollection.created_at, DavCollection.slug)
+            )
+        )
     return [row]
 
 

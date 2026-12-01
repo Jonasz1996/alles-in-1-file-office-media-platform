@@ -210,3 +210,25 @@ async def test_contacten_maken_wijzigen_verwijderen(client, admin):
     assert (await client.post(f"{API}/contacts", json=other, headers=headers)).status_code == 404
     empty = {**body, "name": "   "}
     assert (await client.post(f"{API}/contacts", json=empty, headers=headers)).status_code == 422
+
+
+async def test_eerste_bezoek_twee_verzoeken_tegelijk(client, admin):
+    """Bij het eerste bezoek aan /agenda vraagt de web-app het overzicht en de afspraken van de
+    maand tegelijk; allebei maken ze de eerste agenda. Het tweede gaf 500 (gevonden door de
+    browsertest van BACKLOG punt 29)."""
+    import asyncio
+
+    from tests.test_files import new_user
+
+    headers, _ = admin
+    eva = await new_user(client, headers, "eva@example.nl")
+    params = {"start": "2026-12-01T00:00:00Z", "end": "2026-12-31T00:00:00Z"}
+    results = await asyncio.gather(
+        client.get(API, headers=eva),
+        client.get(f"{API}/events", params=params, headers=eva),
+        client.get(f"{API}/contacts", headers=eva),
+        client.get(f"{API}/tasks", headers=eva),
+    )
+    assert [r.status_code for r in results] == [200, 200, 200, 200], [r.text for r in results]
+    overview = (await client.get(API, headers=eva)).json()
+    assert len(overview["calendars"]) == 1 and len(overview["addressbooks"]) == 1
