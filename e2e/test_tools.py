@@ -578,6 +578,42 @@ def test_een_kleur_behouden_en_schets(context_as, user_factory):
     assert r == g == b
 
 
+def test_boekje_en_aanvullen_tot_viervoud(context_as, user_factory):
+    """PDF als boekje (5 pagina's: 4 kanten op 2 vellen) en lege pagina's tot een viervoud
+    (punt 166)."""
+    import io
+
+    import pypdfium2 as pdfium
+
+    user = user_factory(name="Tools Boekje")
+    page = context_as(user).new_page()
+    page.goto("/tools/pdf-nup")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "vijf.pdf", "mimeType": "application/pdf", "buffer": _pdf(5, 300)}
+    )
+    page.get_by_label("Als boekje (om te vouwen en te nieten)").check()
+    expect(page.get_by_text("Vouw de stapel dubbel")).to_be_visible()
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    doc = pdfium.PdfDocument(io.BytesIO(open(got.value.path(), "rb").read()))
+    assert len(doc) == 4
+    doc.close()
+
+    page.goto("/tools/pdf-add_blank")
+    page.get_by_label("Bestand kiezen", exact=True).set_input_files(
+        {"name": "vijf.pdf", "mimeType": "application/pdf", "buffer": _pdf(5, 300)}
+    )
+    page.get_by_label("Lege pagina’s", exact=True).select_option(
+        label="Achteraan aanvullen tot een viervoud (boekje)"
+    )
+    expect(page.get_by_label("Na welke pagina’s")).to_have_count(0)
+    with page.expect_download() as got:
+        page.get_by_role("button", name="Downloaden", exact=True).click()
+    doc = pdfium.PdfDocument(io.BytesIO(open(got.value.path(), "rb").read()))
+    assert len(doc) == 8
+    doc.close()
+
+
 def test_kleuren_uit_afbeelding(context_as, user_factory):
     """Het palet wordt in de browser berekend: de twee kleuren van het beeld, de grootste eerst."""
     import io

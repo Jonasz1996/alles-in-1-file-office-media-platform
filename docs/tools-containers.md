@@ -41,7 +41,7 @@ dan komt die erbij.
 | Compress, images → PDF, PDF → images | PDF kleiner maken, Afbeeldingen naar PDF, PDF naar afbeeldingen |
 | Page numbers, watermark, remove password, extract text | Paginanummers, Watermerk, Wachtwoord eraf, Tekst eruit |
 | Office ↔ PDF | Documenten omzetten (via de office-server) |
-| OCR, crop, multi-page layout, scale to page size, remove blank pages | Tekstherkenning (OCR), Bijsnijden, 2 of 4 per vel, Schalen naar A4, Lege pagina's weg (deel 8) |
+| OCR, crop, multi-page layout, scale to page size, remove blank pages | Tekstherkenning (OCR), Bijsnijden, Per vel of boekje, Schalen naar A4, Lege pagina's weg (deel 8) |
 | Extract images, add image/stamp, flatten | Afbeeldingen eruit, Logo of afbeelding erop, Formulier vastzetten (deel 8) |
 | Sign (getekende handtekening), add pages from another PDF | Handtekening zetten, Pagina's invoegen |
 | OCR op een afbeelding (image → text) | Tekst uit afbeelding (ook vanuit Bestanden) |

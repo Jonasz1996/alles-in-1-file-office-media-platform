@@ -124,7 +124,19 @@ OIDC_BEHEER = "GET /api/v#/admin/oidc"
 for _pad in PAGINAS:
     ERBIJ.setdefault(f"niemand {_pad}", []).append(OIDC)
 ERBIJ.setdefault("jonas /beheer/beveiliging", []).append(OIDC_BEHEER)
-ANTWOORD = {BEELD: {501}, INSTELLINGEN: {200}, APPS: {200}, OIDC: {200}, OIDC_BEHEER: {200}}
+# /account vraagt of het account aan Authentik hangt (koppelen gebeurt nooit vanzelf); met SSO uit
+# toont het niets
+OIDC_LINK = "GET /api/v#/auth/oidc/link"
+for _wie in ("eva", "gijs", "jonas"):
+    ERBIJ.setdefault(f"{_wie} /account", []).append(OIDC_LINK)
+ANTWOORD = {
+    BEELD: {501},
+    INSTELLINGEN: {200},
+    APPS: {200},
+    OIDC: {200},
+    OIDC_BEHEER: {200},
+    OIDC_LINK: {200},
+}
 # Wat de web van 0.8.1 (I2) met de analyse uit anders toont dan die van 0.8.0, per pagina, precies:
 # (regel van 0.8.0, regel van nu). Gezichten en zoeken op beeld zeggen dat ze op deze server niet
 # draaien, en op /beheer waar de beheerder ziet waarom, in plaats van "komt later"
@@ -214,9 +226,10 @@ OIDC_ERIN = [
         "is gemarkeerd"
     ),
     (
-        "    - paragraph: De eerste keer koppelt het e-mailadres een bestaand account; daarna "
-        "telt alleen het account in Authentik zelf. Beheerders blijven beheerder; nieuwe "
-        "accounts zijn altijd gewone gebruikers."
+        '    - paragraph: "Een bestaand account koppelt nooit vanzelf: de gebruiker logt in met '
+        "zijn wachtwoord en koppelt bij Account. Daarna telt alleen het account bij de provider "
+        "zelf. Inloggen met wachtwoord en #FA blijft altijd werken. Nieuwe accounts (alleen als er "
+        'nog geen account met dat adres is) zijn gewone gebruikers."'
     ),
     '    - button "Opslaan"',
 ]

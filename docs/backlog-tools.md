@@ -273,3 +273,18 @@ Op branch `-ronde16` (vanaf de basis), één bundel-PR.
 | 159 | e2e: één kleur behouden en potloodschets | tests | -ronde16 | klaar: `test_een_kleur_behouden_en_schets` |
 | 160 | Handleiding bijwerken voor ronde 16 | docs | -ronde16 | klaar: één kleur behouden, effecten, posteriseren en gamma in "Handig om te weten" |
 | 161 | Foto's: één kleur behouden, de rest zwart-wit | feature | -ronde16 | klaar: `keep_color {color, tolerance}` (tint op de kleurcirkel, 1 tot 90 graden, grijs telt nooit mee), vinkje met kleur en marge; test |
+
+### Ronde 17 (1-12 ochtend, PDF)
+
+Op branch `-ronde17` (vanaf de basis), één bundel-PR.
+
+| # | Punt | Soort | PR | Stand |
+|---|------|-------|----|-------|
+| 162 | PDF: boekje (2 per vel in vouwvolgorde) | feature | -ronde17 | klaar: `nup` met `booklet` (`booklet_order`: aangevuld tot een viervoud), vinkje Als boekje met uitleg; test |
+| 163 | PDF: 6 of 9 pagina's per vel | feature | -ronde17 | klaar: `NUP_GRID` (6 liggend 3x2, 9 staand 3x3); test |
+| 164 | PDF: `{date}` in paginanummers en watermerk | feature | -ronde17 | klaar: datum van vandaag (dd-mm-jjjj); hint bijgewerkt; test |
+| 165 | Web: test van het verzoek voor boekje en aanvullen | tests | -ronde17 | klaar: `src/tools/pdf/request.test.ts` |
+| 166 | e2e: boekje en aanvullen tot viervoud | tests | -ronde17 | klaar: `test_boekje_en_aanvullen_tot_viervoud` |
+| 167 | docs/tools-api.md: nup, add_blank en stamp bijgewerkt | docs | -ronde17 | klaar |
+| 168 | Handleiding bijwerken voor ronde 17 | docs | -ronde17 | klaar: boekje, 6/9 per vel, aanvullen en `{date}` in "Handig om te weten" |
+| 169 | PDF: lege pagina's achteraan tot een even aantal of een viervoud | feature | -ronde17 | klaar: `add_blank` met `to_multiple` 2/4, keuze Lege pagina's; test |

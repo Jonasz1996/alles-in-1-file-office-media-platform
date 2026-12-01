@@ -36,7 +36,7 @@ meteen in Bestanden opslaan, naast het origineel.
 | Groep | Voorbeelden |
 |-------|-------------|
 | Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, sepia, kleuren omkeren, helderheid en contrast, tekst of logo erop, locatie eruit, opnamedatum verschuiven), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, bewegende GIF van meerdere foto's, documenten (Word naar PDF en terug) |
-| PDF | samenvoegen (ook om en om, voor dubbelzijdig scannen), pagina's invoegen, splitsen (ook per bladwijzer, met de titel in de bestandsnaam), pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg of invoegen, formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken |
+| PDF | samenvoegen (ook om en om, voor dubbelzijdig scannen), pagina's invoegen, splitsen (ook per bladwijzer, met de titel in de bestandsnaam), pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 tot 9 per vel of als boekje, lege pagina's weg of invoegen (ook aanvullen tot een viervoud), formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken |
 | Tekst | tekst uit een afbeelding (OCR), numeronym, tekst verbergen, tekens bekijken (Unicode), lijsten vergelijken, vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
 | Data en formaten | JSON, JSON vergelijken, SQL opmaken, Markdown naar HTML, CSV naar JSON, JSON naar YAML, TOML, XML, Base64, URL coderen, MIME-types |
 | Beveiliging | wachtwoord maken, wachtwoordsterkte, hash, QR-code (ook voor wifi), streepjescode (Code 128, EAN-13), allebei ook als PNG, TOTP-codes, JWT lezen, UUID |
@@ -101,6 +101,12 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Effecten:** **Effect** geeft reliëf, contour, randen of een potloodschets. **Posteriseren**
   maakt vlakke kleuren zoals een affiche, en **Gamma** boven 100 maakt donkere schaduwen lichter
   zonder dat de lucht uitbijt.
+- **Een boekje drukken:** bij **Per vel of boekje** kies je 2 per vel en vink je **Als
+  boekje** aan. Druk dubbelzijdig af (omslaan langs de korte kant), vouw de stapel dubbel en niet hem.
+  Er kan nu ook 6 of 9 per vel.
+- **Even aantal pagina's:** bij **Lege pagina's invoegen** kun je achteraan aanvullen tot een even
+  aantal of een viervoud.
+- **Datum in een stempel:** bij paginanummers of een watermerk wordt `{date}` de datum van vandaag.
 - **Kleurprofiel:** Foto-informatie toont het kleurprofiel (bijv. sRGB of Display P3).
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.

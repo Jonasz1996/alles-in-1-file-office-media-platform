@@ -52,6 +52,7 @@ import json
 import math
 import resource
 import sys
+import time
 from pathlib import Path
 
 MAX_PAGES = 2000
@@ -269,6 +270,20 @@ def _interleave(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
 
 def op_add_blank(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     src = _open(sources[0], opts.get("password"))
+    multiple = opts.get("to_multiple")
+    if multiple is not None:
+        # Achteraan aanvullen tot een veelvoud van 2 of 4 (dubbelzijdig, boekje; punt 169)
+        if multiple not in (2, 4) or type(multiple) is not int:
+            raise ValueError("to_multiple")
+        extra = -len(src) % multiple
+        dest = _new()
+        dest.import_pages(src)
+        width, height = src[len(src) - 1].get_size()
+        for _ in range(extra):
+            dest.new_page(width, height)
+        target = out / "out.pdf"
+        _save(dest, target)
+        return [(target, f"+{extra}")]
     count = opts.get("count", 1)
     if type(count) is not int or not 1 <= count <= 10:
         raise ValueError("count")
@@ -532,12 +547,18 @@ def op_stamp(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]
     which = set(parse_spec(opts.get("spec"), total))
     font = c.FPDFText_LoadStandardFont(src.raw, b"Helvetica")
     alpha = round(opacity * 255)
+    # {date}: de datum van vandaag, dd-mm-jjjj (punt 164)
+    today = time.strftime("%d-%m-%Y")
     for i in range(total):
         if i not in which:
             continue
         page = src[i]
         w, h = page.get_size()
-        text = template.replace("{n}", str(i + start)).replace("{total}", str(total + start - 1))
+        text = (
+            template.replace("{n}", str(i + start))
+            .replace("{total}", str(total + start - 1))
+            .replace("{date}", today)
+        )
         obj = c.FPDFPageObj_CreateTextObj(src.raw, font, ctypes.c_float(size))
         wide = (text + "\x00").encode("utf-16-le")
         c.FPDFText_SetText(obj, ctypes.cast(ctypes.c_char_p(wide), ctypes.POINTER(c.FPDF_WCHAR)))
@@ -629,17 +650,49 @@ def _n_to_one(src, w: float, h: float, nx: int, ny: int):
     return pdfium.PdfDocument(raw)
 
 
+NUP_GRID = {2: (2, 1), 4: (2, 2), 6: (3, 2), 9: (3, 3)}
+
+
+def booklet_order(count: int) -> list[int | None]:
+    """Volgorde voor een geniet boekje (punt 162): aangevuld tot een viervoud met lege pagina's
+    (None), per vel voorkant [laatste, eerste] en achterkant [tweede, voorlaatste]. Dubbelzijdig
+    afdrukken (korte kant), dubbelvouwen en nieten geeft dan de juiste volgorde."""
+    total = -(-count // 4) * 4
+    order: list[int | None] = []
+    for i in range(total // 4):
+        for page in (total - 1 - 2 * i, 2 * i, 2 * i + 1, total - 2 - 2 * i):
+            order.append(page if page < count else None)
+    return order
+
+
 def op_nup(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """2, 4, 6 of 9 pagina's per vel (punt 163), of een boekje (`booklet`, 2 per vel, punt 162).
+    Bij 2 en 6 standaard liggend, bij 4 en 9 staand."""
     n = int(opts.get("n", 2))
-    if n not in (2, 4):
+    if n not in NUP_GRID:
         raise ValueError("n")
-    w, h = _paper(opts, default_landscape=n == 2)
-    nx, ny = (2, 1) if n == 2 and w > h else (1, 2) if n == 2 else (2, 2)
+    booklet = opts.get("booklet", False)
+    if not isinstance(booklet, bool) or (booklet and n != 2):
+        raise ValueError("booklet")
+    w, h = _paper(opts, default_landscape=n in (2, 6))
+    cols, rows = NUP_GRID[n]
+    nx, ny = (cols, rows) if w > h else (rows, cols)
     src = _open(sources[0], opts.get("password"))
+    if booklet:
+        if len(src) + 3 > MAX_PAGES:
+            raise Fail("pdf_too_many")
+        width, height = src[0].get_size()
+        ordered = _new()
+        for page in booklet_order(len(src)):
+            if page is None:
+                ordered.new_page(width, height)
+            else:
+                ordered.import_pages(src, [page])
+        src = ordered
     dest = _n_to_one(src, w, h, nx, ny)
     target = out / "out.pdf"
     _save(dest, target)
-    return [(target, f"{n} per vel")]
+    return [(target, "boekje" if booklet else f"{n} per vel")]
 
 
 def op_scale(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:

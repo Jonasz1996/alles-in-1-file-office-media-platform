@@ -74,10 +74,10 @@ PDF_CASES = {
     "to_images": ["format", "dpi", "spec"],
     "compress": ["dpi", "quality", "gray"],
     "crop": ["top", "right", "bottom", "left", "spec"],
-    "nup": ["n", "size"],
+    "nup": ["n", "size", "booklet"],
     "redact": ["find", "boxes", "dpi"],
     "pages": ["spec", "password"],
-    "add_blank": ["spec", "count"],
+    "add_blank": ["spec", "count", "to_multiple"],
     "merge": ["interleave", "reverse", "password"],
     "thumbs": ["height", "password", "start", "count"],
 }
