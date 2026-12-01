@@ -468,10 +468,14 @@ async def dav_root(request: Request, user: DavUser) -> Response:
         return options()
     if request.method != "PROPFIND":
         return error_response(405, "Kan niet")
+    # Agenda- en contactenapps (CalDAV/CardDAV) zoeken hier wie er aangemeld is
+    from app.routers.caldav import current_principal_xml
+
     return multistatus(
         [
             "<d:response><d:href>/remote.php/dav/</d:href><d:propstat><d:prop>"
-            "<d:resourcetype><d:collection/></d:resourcetype></d:prop>"
+            "<d:resourcetype><d:collection/></d:resourcetype>"
+            f"{current_principal_xml(user)}</d:prop>"
             "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
         ]
     )

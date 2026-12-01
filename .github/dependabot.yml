@@ -1,0 +1,53 @@
+# Afhankelijkheden bijhouden (BACKLOG punt 5). Dependabot is van GitHub zelf: geen extra tool.
+# Eén keer per week, per ecosysteem gegroepeerd in één PR (patch en minor samen; een major
+# apart), tegen de integratiebranch. Beveiligingsupdates komen los en meteen (die regelt
+# GitHub buiten deze planning). Dependabot leest dit bestand alleen van de standaardbranch (main).
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /api
+    target-branch: claude/stappenplan-uitwerken-lu4uv3
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Brussels }
+    open-pull-requests-limit: 3
+    groups:
+      api: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: claude/stappenplan-uitwerken-lu4uv3
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Brussels }
+    open-pull-requests-limit: 3
+    groups:
+      web: { update-types: [minor, patch] }
+
+  - package-ecosystem: gradle
+    directory: /apps/android
+    target-branch: claude/stappenplan-uitwerken-lu4uv3
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Brussels }
+    open-pull-requests-limit: 2
+    groups:
+      android: { update-types: [minor, patch] }
+
+  - package-ecosystem: cargo
+    directory: /apps/desktop/src-tauri
+    target-branch: claude/stappenplan-uitwerken-lu4uv3
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Brussels }
+    open-pull-requests-limit: 2
+    groups:
+      desktop: { update-types: [minor, patch] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: claude/stappenplan-uitwerken-lu4uv3
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Brussels }
+    open-pull-requests-limit: 2
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directories: [/, /api, /web, /infra/upscaler, /infra/ondertitelaar]
+    target-branch: claude/stappenplan-uitwerken-lu4uv3
+    schedule: { interval: monthly, time: "06:00", timezone: Europe/Brussels }
+    open-pull-requests-limit: 2
+    groups:
+      images: { patterns: ["*"] }

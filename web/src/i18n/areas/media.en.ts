@@ -29,6 +29,10 @@ const en: Translation<typeof nl> = {
     again: "Scan again",
     started: "The scan of {name} has started.",
   },
+  whisper: {
+    button: "Make subtitles",
+    queued: "Queued for automatic subtitles (Whisper). It runs inside the card's window (by default :20 to :35); follow it in Admin → Media.",
+  },
   upscale: {
     button: "AI upscaling",
     queued: "Queued for AI upscaling. It runs between :20 and :40 of every hour; follow it in Admin → Media.",

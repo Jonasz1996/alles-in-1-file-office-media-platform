@@ -53,6 +53,8 @@ export interface FileNode {
   owner?: { id: string; display_name: string };
   /** Er staat minstens één deling of link op (alleen voor de eigenaar). */
   shared?: boolean;
+  /** Hoeveel opmerkingen erbij staan (BACKLOG punt 38) */
+  comments?: number;
 }
 
 export interface Listing {
@@ -505,6 +507,8 @@ export class Api {
   /** code: uit de authenticator-app of een herstelcode, als 2FA aan staat. */
   login = async (email: string, password: string, code?: string) =>
     this.accept(await this.send<Tokens>("POST", "/api/v1/auth/login", { email, password, code }));
+  /** Inloggen met een passkey (passkeys/PasskeyLogin.tsx): dezelfde tokens als login. */
+  passkeyLogin = async (body: unknown) => this.accept(await this.send<Tokens>("POST", "/api/v1/auth/passkey/login", body));
   async logout(): Promise<void> {
     await this.send("POST", "/api/v1/auth/logout").catch(() => {});
     this.token = null;

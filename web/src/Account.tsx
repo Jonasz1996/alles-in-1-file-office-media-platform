@@ -22,6 +22,7 @@ import { LanguageSwitch, ThemeSwitch } from "./ui/switches";
 import { toast } from "./ui/toast";
 import { UsageBar } from "./ui/UsageBar";
 
+const PasskeysBlock = lazyWithAreas(() => import("./passkeys/PasskeysBlock"), ["passkeys"]);
 const PhotoSettingsBlock = lazyWithAreas(() => import("./photos/people/PhotoSettingsBlock"), ["photos_people"]);
 
 export type AccountSession = Awaited<ReturnType<Api["sessions"]>>[number] & {
@@ -95,6 +96,11 @@ export function Account({
         <h2 id="account-2fa">{t("account.totp.title")}</h2>
         {user.totp_enabled ? <TotpOn onChange={onChange} onCodes={onCodes} /> : <TotpOff onEnabled={onCodes} />}
       </section>
+      {!user.totp_setup_required && (
+        <LazySlot>
+          <PasskeysBlock />
+        </LazySlot>
+      )}
       {!user.totp_setup_required && (
         <>
           <PasswordChange totpEnabled={user.totp_enabled} onChanged={() => setPasswordChanged((n) => n + 1)} />

@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# Eén run per PR (of per branch bij een push): een nieuwe push annuleert de run van dezelfde PR die
+# nog loopt of wacht. Zo staan er geen verouderde runs in de wachtrij (30-11-2026: zes projecten
+# samen, max 20 jobs tegelijk op Free)
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 # De jobs die ffmpeg uit apt halen draaien vast op ubuntu-24.04 (ffmpeg 6.1). ubuntu-latest werd
 # in november 2026 Ubuntu 26.04 met ffmpeg 8.0, en daar geeft de probe van de worker geen
 # last_frame_ms meer en weigert mjpeg een frame voorbij het einde (open punt in docs/fase-5/README.md).
@@ -25,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: ffmpeg voor de previews van video's
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libarchive13t64
       # X1: de gemaakte scans van OCR (tests/ocr/scans.py: de rechtzetting, het scenario ocr_vorm
       # met de nep-worker) tekenen in DejaVu Sans; zonder faalt het met een duidelijke melding
       - name: DejaVu Sans voor de scans van OCR (X1)
@@ -73,7 +80,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: ffmpeg voor de previews van video's
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libarchive13t64
       # Dezelfde suite als de job api, dus ook de scans van OCR (tests/ocr/scans.py) in DejaVu Sans
       - name: DejaVu Sans voor de scans van OCR (X1)
         run: sudo apt-get install -y --no-install-recommends fonts-dejavu-core
@@ -199,12 +206,12 @@ jobs:
       - name: De tests voor alleen PostgreSQL (-m pg)
         run: >-
           uv run pytest -q -rf -o faulthandler_timeout=600
-          -m "pg and not media and not media_perf and not provider_real and not zoek_perf and not ocr and not geo"
+          -m "pg and not media and not media_perf and not provider_real and not zoek_perf and not belasting and not ocr and not geo"
           --junitxml="$RUNNER_TEMP/pg15-pg.xml"
       - name: test_pg_dialect.py en de migraties
         run: >-
           uv run pytest -q -rf -o faulthandler_timeout=600
-          -m "not pg and not media and not media_perf and not provider_real and not zoek_perf and not ocr and not geo"
+          -m "not pg and not media and not media_perf and not provider_real and not zoek_perf and not belasting and not ocr and not geo"
           --junitxml="$RUNNER_TEMP/pg15-rest.xml"
           tests/test_pg_dialect.py tests/test_migration_0*.py tests/search/test_migration_0*.py
       - uses: actions/upload-artifact@v4
@@ -688,6 +695,17 @@ jobs:
           if [ "$n" -ge 3 ]; then cores=0-2; else cores="0-$((n - 1))"; echo "::warning::maar $n cores: taskset -c $cores"; fi
           echo "cores: $n, taskset -c $cores"
           echo "CORES=$cores" >> "$GITHUB_ENV"
+      # De logs van de service komen bij het opruimen ACHTER de samenvatting, en de API geeft
+      # alleen de staart van de job (5000 regels): de verwachte annuleringen (statement_timeout,
+      # parallel workers) duwden "=== kort ===" eruit. Hier logt PostgreSQL alleen nog PANIC; een
+      # echte fout ziet de test zelf (5xx telt als fout). Scheelt ook schrijfwerk tijdens het meten.
+      - name: PostgreSQL stil (alleen PANIC in het log)
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U platform -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET log_min_messages = 'panic'" \
+            -c "ALTER SYSTEM SET log_min_error_statement = 'panic'" \
+            -c "ALTER SYSTEM SET log_checkpoints = off" \
+            -c "SELECT pg_reload_conf()"
       - name: §4.4 100.000 bestanden binnen 200 ms op PostgreSQL (de poorten zijn hard)
         run: |
           set -o pipefail
@@ -783,6 +801,9 @@ jobs:
       - name: Productie-build van de web-app (die serveert python -m app.serve)
         working-directory: web
         run: npm ci && npm run build
+      # Hier staat web/node_modules (tsc); in de job api slaat deze test zich over
+      - name: TypeScript-client uit de OpenAPI-spec door tsc --strict (fase 2)
+        run: uv run pytest -q -rs tests/test_openapi_ts.py
       # Playwright op 1.65.2 in de hele job: e2e/test_uit080.py vergelijkt de boom van
       # aria_snapshot met een opname van 1.65.2 (x3b.md, De review G6-6). Elke stap dezelfde
       # versie, anders past de Chromium van de installatie niet bij de Playwright van de tests

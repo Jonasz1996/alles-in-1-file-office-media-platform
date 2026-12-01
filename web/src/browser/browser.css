@@ -339,6 +339,26 @@
   flex: none;
 }
 
+/* Opmerkingen bij de rij (BACKLOG punt 38): het ballonnetje met het aantal */
+.comment-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0 0.3rem;
+  border: none;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.comment-mark:hover {
+  color: var(--fg);
+}
+
 /* Smal scherm: alleen het vinkje, de naam en ⋯ */
 @media (max-width: 40rem) {
   .file-row .cell-size,

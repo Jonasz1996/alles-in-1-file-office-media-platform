@@ -1,0 +1,77 @@
+// Meldingen (api/app/routers/notifications.py): het belletje bovenaan (BACKLOG punt 7).
+
+import { api } from "../api";
+import { fmt, type MessageKey, t } from "../i18n";
+
+const API = "/api/v1/notifications";
+
+export interface Notice {
+  id: string;
+  at: string;
+  kind: string;
+  params: Record<string, unknown>;
+  link: string | null;
+  read: boolean;
+}
+
+export interface Notices {
+  items: Notice[];
+  unread: number;
+}
+
+export function list(): Promise<Notices> {
+  return api.request<Notices>("GET", API);
+}
+
+export function markRead(ids: string[] | "all"): Promise<void> {
+  return api.request<void>("POST", `${API}/read`, ids === "all" ? { all: true } : { ids });
+}
+
+export function remove(id: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/${encodeURIComponent(id)}`);
+}
+
+function str(v: unknown): string {
+  return typeof v === "string" || typeof v === "number" ? String(v) : "";
+}
+
+/** De zin bij een melding, in de taal van de gebruiker. */
+export function noticeText(n: Notice): string {
+  const p = n.params;
+  switch (n.kind) {
+    case "share":
+      return t("notify.share", { by: str(p.by), name: str(p.name) });
+    case "new_device":
+      return t("notify.newDevice", { device: str(p.device) });
+    case "quota":
+      return t("notify.quota", { percent: str(p.percent) });
+    case "request": {
+      const state = str(p.state);
+      const key: MessageKey =
+        state === "available" ? "notify.request.available" : state === "declined" ? "notify.request.declined" : "notify.request.approved";
+      const text = t(key, { title: str(p.title) });
+      return state === "declined" && p.reason ? `${text} (${str(p.reason)})` : text;
+    }
+    case "reminder":
+      return t("notify.reminder", { title: str(p.title), when: p.at ? fmt.dateTime(str(p.at)) : "", calendar: str(p.calendar) });
+    case "comment":
+      return t("notify.comment", { by: str(p.by), name: str(p.name), text: str(p.text) });
+    case "mention":
+      return t("notify.mention", { by: str(p.by), name: str(p.name), text: str(p.text) });
+    case "disk":
+      return t("notify.disk", { node: str(p.node), percent: str(p.percent) });
+    case "task": {
+      const what = str(p.task) === "upscale" ? t("notify.task.upscale") : t("notify.task.whisper");
+      if (str(p.state) !== "failed") return t("notify.task.done", { what, title: str(p.title) });
+      const text = t("notify.task.failed", { what, title: str(p.title) });
+      return p.reason ? `${text} (${str(p.reason)})` : text;
+    }
+    default:
+      return t("notify.unknown");
+  }
+}
+
+/** Wat het belletje als getal toont: niets bij 0, "9+" boven 9. */
+export function badge(unread: number): string {
+  return unread <= 0 ? "" : unread > 9 ? "9+" : String(unread);
+}

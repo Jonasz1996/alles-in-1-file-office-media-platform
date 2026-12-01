@@ -215,3 +215,6 @@ img.thumb {
 .picker-name {
   overflow-wrap: anywhere;
 }
+
+/* BACKLOG punt 9: opslag bijna vol */
+.quota-note { color: var(--warn); }

@@ -18,10 +18,12 @@ WORKDIR /srv
 # start ze; zonder ffmpeg krijgen video's gewoon geen preview.
 # tesseract met Nederlands, Engels en de OSD voor de OCR van scans en foto's (fase 6, X1, Keuze 24;
 # Jonas: "Ja, erin", Vraag 15; spike S5: 69 MiB). Ook alleen de worker start hem (ops/ocr.py), en
-# alleen op een grijs beeld dat render zelf maakte, nooit op de ruwe blob (Keuze 22)
+# alleen op een grijs beeld dat render zelf maakte, nooit op de ruwe blob (Keuze 22).
+# libarchive-tools brengt libarchive mee: 7z en rar uitpakken (api/app/libarchive.py)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
        tesseract-ocr tesseract-ocr-nld tesseract-ocr-eng tesseract-ocr-osd \
+       libarchive-tools \
     && rm -rf /var/lib/apt/lists/*
 
 COPY api/pyproject.toml api/uv.lock ./

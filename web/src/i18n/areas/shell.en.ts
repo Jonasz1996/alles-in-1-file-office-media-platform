@@ -8,6 +8,7 @@ const en: Translation<typeof nl> = {
   navigated: "{title}",
   nav: {
     label: "Main menu",
+    today: "Today",
     files: "Files",
     photos: "Photos",
     shared: "Shared with me",
@@ -18,6 +19,8 @@ const en: Translation<typeof nl> = {
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",
+    // Tools (IT-Tools-achtig), ook voor een gast
+    tools: "Tools",
   },
   search: {
     region: "Search everything",
@@ -28,6 +31,7 @@ const en: Translation<typeof nl> = {
   account: {
     menu: "Account menu for {name}",
     account: "Account",
+    agenda: "Calendar and contacts",
     theme: "Theme",
     language: "Language",
     shortcuts: "Keyboard shortcuts",
