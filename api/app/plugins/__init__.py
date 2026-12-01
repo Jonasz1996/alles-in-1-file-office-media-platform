@@ -32,6 +32,8 @@ from app.plugins import catalog
 KEY = "plugins"
 CACHE_S = 5.0
 
+# "uit" of "aan": alle plugins, ongeacht de stand (Settings.plugins_force, het perf-budget)
+force = ""
 _cache: dict[str, dict[str, Any]] | None = None
 _read_at = 0.0
 _lock = asyncio.Lock()
@@ -57,6 +59,8 @@ def _is_on(state: dict[str, dict[str, Any]], plugin_id: str) -> bool:
     if row is None:
         # Niet in de catalogus: geen plugin, dus nooit uit te zetten
         return plugin_id not in catalog.by_id()
+    if force in ("uit", "aan"):
+        return force == "aan"
     if not (row.get("installed") and row.get("enabled")):
         return False
     plugin = catalog.by_id()[plugin_id]
@@ -141,5 +145,5 @@ def now_iso() -> str:
 
 def reset_cache() -> None:
     """Voor tests: het geheugen leeg."""
-    global _cache, _read_at
-    _cache, _read_at = None, 0.0
+    global _cache, _read_at, force
+    _cache, _read_at, force = None, 0.0, ""

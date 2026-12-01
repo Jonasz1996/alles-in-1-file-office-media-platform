@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     # Leeg = SQLite in data_dir; anders bijv. postgresql+asyncpg://user:pw@host/db
     database_url: str = ""
+    # Plugins (docs/plugins.md): leeg = de stand uit /beheer; "uit" of "aan" = alle plugins uit of
+    # aan, ongeacht de stand (voor het perf-budget in CI, e2e/perf/plugins_budget.py)
+    plugins_force: str = ""
     # Gebouwde web-app die de API zelf serveert (leeg of niet aanwezig = alleen API)
     web_dist: Path = Path("web")
     # De client-apps die de downloadpagina aanbiedt (fase 11, stap 9): de bron van de webOS-app

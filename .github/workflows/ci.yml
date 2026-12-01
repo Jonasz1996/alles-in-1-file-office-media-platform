@@ -915,6 +915,8 @@ jobs:
         run: uv run --with playwright python ../e2e/perf/run_all.py --out-dir "$E2E_PERF_OUT"
       - name: Zoeken in de browser (fase 6, Z4; rapport, zoek_ui.json)
         run: uv run --with playwright python ../e2e/perf/zoek_ui.py
+      - name: Plugins alles uit tegenover alles aan (docs/plugins.md, richtlijn 7; plugins_budget.json)
+        run: uv run python ../e2e/perf/plugins_budget.py --runs 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
