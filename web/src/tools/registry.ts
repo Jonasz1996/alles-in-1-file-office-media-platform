@@ -28,6 +28,7 @@ const tr = () => import("./translate/Translate");
 const conv = () => import("./convert/ImageConvert");
 const docs = () => import("./convert/DocConvert");
 const more = () => import("./dev/MoreTools");
+const more3 = () => import("./dev/MoreTools3");
 
 export const TOOLS: readonly ToolDef[] = [
   // Omzetten (fase 10): afbeeldingen; audio en video volgen
@@ -99,6 +100,10 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "ipv6", cat: "network", icon: "share", keywords: "ipv6 adres ula verkorten uitschrijven", load: () => more().then((m) => m.Ipv6) },
   { id: "mac", cat: "network", icon: "tag", keywords: "mac adres hardware willekeurig", load: () => more().then((m) => m.Mac) },
   { id: "http", cat: "network", icon: "info", keywords: "http status code 404 500", load: () => more().then((m) => m.HttpStatus) },
+  { id: "jsondiff", cat: "data", icon: "list", keywords: "json vergelijken diff verschil compare", load: () => more3().then((m) => m.JsonDiff) },
+  { id: "sql", cat: "data", icon: "list", keywords: "sql opmaken format formatter query mooi", load: () => more3().then((m) => m.SqlFormat) },
+  { id: "useragent", cat: "network", icon: "info", keywords: "user-agent useragent browser toestel parser", load: () => more3().then((m) => m.UserAgentTool) },
+  { id: "keycode", cat: "network", icon: "keyboard", keywords: "toets toetscode keycode key code event toetsenbord", load: () => more3().then((m) => m.KeyCodes) },
 ];
 
 export function findTool(id: string): ToolDef | undefined {

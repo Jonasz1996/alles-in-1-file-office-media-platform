@@ -38,10 +38,10 @@ meteen in Bestanden opslaan, naast het origineel.
 | Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, locatie eruit), documenten (Word naar PDF en terug) |
 | PDF | samenvoegen, pagina's invoegen, splitsen, pagina's kiezen of draaien, kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 of 4 per vel, lege pagina's weg, formulier vastzetten, PDF-info, twee PDF's vergelijken |
 | Tekst | tekst uit een afbeelding (OCR), vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
-| Data en formaten | JSON, CSV naar JSON, JSON naar YAML, XML, Base64, URL coderen, MIME-types |
+| Data en formaten | JSON, JSON vergelijken, SQL opmaken, CSV naar JSON, JSON naar YAML, XML, Base64, URL coderen, MIME-types |
 | Beveiliging | wachtwoord maken, hash, QR-code (ook voor wifi), TOTP-codes, JWT lezen, UUID |
 | Getallen, tijd en kleur | rekenmachine, eenheden, datums en weeknummers, cron, tijdstempel, kleur en contrast |
-| Netwerk en systeem | IPv4-subnet, IPv6, MAC-adressen, chmod, HTTP-statuscodes, docker run naar compose |
+| Netwerk en systeem | IPv4-subnet, IPv6, MAC-adressen, user-agent lezen, toetscodes, chmod, HTTP-statuscodes, docker run naar compose |
 
 **Snelkoppelingen** zijn links naar andere diensten die je beheerder heeft toegevoegd.
 

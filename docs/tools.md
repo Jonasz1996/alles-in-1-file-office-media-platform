@@ -223,3 +223,11 @@ Tool **Pagina's invoegen** (`/tools/pdf-insert`, bewerking `insert`): twee PDF's
 pagina's van de tweede (`spec`, leeg = alle) komen in de eerste na pagina `after` (0 = vooraan,
 groter dan het document = achteraan). Een wachtwoord geldt voor de eerste PDF. Resultaat:
 "<naam> (aangevuld).pdf".
+
+## Nog vier hulpjes uit IT-Tools (backlog-tools punt 17)
+
+In de browser, zonder bibliotheken (`web/src/tools/lib/more2.ts`, `dev/MoreTools3.tsx`):
+**JSON vergelijken** (paden als `$.a.b[2]`, erbij/weg/anders; volgorde van sleutels telt niet),
+**SQL opmaken** (clausules op een eigen regel, sleutelwoorden in hoofdletters; strings en
+commentaar blijven), **User-agent lezen** (browser, engine, systeem, toestel) en **Toetscodes**
+(`key`, `code`, `keyCode`, `location`, modifiers).
