@@ -154,6 +154,25 @@ export function play(nodeId: string, body: PlayIn): Promise<PlayOut> {
   return api.request<PlayOut>("POST", `${MEDIA}/${seg(nodeId)}/play`, body);
 }
 
+/** Wat de speler meldt bij een mislukte start of een terugval (afspeeldiagnose). */
+export interface PlayReport {
+  event: "failed" | "fallback" | "started";
+  engine: "file" | "mse" | "mms" | "hls" | "none";
+  mode?: PlayOut["mode"] | null;
+  error?: string | null;
+  status?: number | null;
+  media_error?: number | null;
+  missing?: "audio" | "picture" | null;
+  at_s?: number | null;
+  /** Bij started: tijd van open() tot het eerste beeld (backlog 21) */
+  ttff_ms?: number | null;
+}
+
+/** POST /media/{node_id}/play-report: één regel in de log van de server; fouten stil. */
+export function playReport(nodeId: string, body: PlayReport): Promise<void> {
+  return api.request<void>("POST", `${MEDIA}/${seg(nodeId)}/play-report`, body).catch(() => undefined);
+}
+
 /** POST /public/media/{node_id}/play, met de sleutel van de link (Keuze 34). */
 export function publicPlay(link: Pick<PublicLink, "request">, nodeId: string, body: PlayIn): Promise<PlayOut> {
   return link.request<PlayOut>(`/api/v1/public/media/${seg(nodeId)}/play`, {
