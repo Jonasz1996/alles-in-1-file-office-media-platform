@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: ffmpeg voor de previews van video's
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libarchive13t64
       # X1: de gemaakte scans van OCR (tests/ocr/scans.py: de rechtzetting, het scenario ocr_vorm
       # met de nep-worker) tekenen in DejaVu Sans; zonder faalt het met een duidelijke melding
       - name: DejaVu Sans voor de scans van OCR (X1)
@@ -73,7 +73,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: ffmpeg voor de previews van video's
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libarchive13t64
       # Dezelfde suite als de job api, dus ook de scans van OCR (tests/ocr/scans.py) in DejaVu Sans
       - name: DejaVu Sans voor de scans van OCR (X1)
         run: sudo apt-get install -y --no-install-recommends fonts-dejavu-core

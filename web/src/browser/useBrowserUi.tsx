@@ -25,6 +25,8 @@ import { clipboard, ownerOf, planTransfer } from "./clipboard";
 import { type RenameDeps, renameWithCheck } from "./renameCheck";
 import { offerUndo } from "./undo";
 
+// "Uitpakken naar…" (archive.tsx) laadt pas bij het kiezen
+const ExtractPicker = lazy(() => import("./archive").then((m) => ({ default: m.ExtractPicker })));
 // "AI-vergroten…" (upscale.tsx) laadt pas bij het kiezen
 const UpscaleDialog = lazy(() => import("./upscale").then((m) => ({ default: m.UpscaleDialog })));
 
@@ -53,6 +55,7 @@ type Open =
   | { kind: "share"; nodes: readonly FileNode[] }
   | { kind: "versions"; node: FileNode }
   | { kind: "album"; nodes: readonly FileNode[] }
+  | { kind: "extract"; node: FileNode }
   | { kind: "upscale"; node: FileNode };
 
 /** Klikt een downloadlink aan (een bestand of een zip): de browser downloadt hem. */
@@ -217,6 +220,9 @@ export function useBrowserUi(h: UiHooks): BrowserUiResult {
       addToAlbum(nodes) {
         setOpen({ kind: "album", nodes });
       },
+      extractTo(node) {
+        setOpen({ kind: "extract", node });
+      },
       upscale(node) {
         setOpen({ kind: "upscale", node });
       },
@@ -287,6 +293,24 @@ export function useBrowserUi(h: UiHooks): BrowserUiResult {
         }}
         onClose={close}
       />
+    );
+  } else if (open?.kind === "extract") {
+    dialogs = (
+      <Suspense fallback={null}>
+        <ExtractPicker
+          node={open.node}
+          startId={h.startId !== undefined ? h.startId : (h.folder?.id ?? null)}
+          onClose={close}
+          onDone={(made, folder) => {
+            if (latest.current.folder?.id === folder.id) latest.current.onUpsert?.([made]);
+          }}
+          onError={(message) => {
+            const onError = latest.current.onError;
+            if (onError) onError(message);
+            else toast(message, { kind: "error" });
+          }}
+        />
+      </Suspense>
     );
   } else if (open?.kind === "tags") {
     const id = open.node.id;

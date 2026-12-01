@@ -100,8 +100,14 @@ Bij een afbeelding in **Bestanden** kies je **Tekst herkennen…** (rechtermuisk
 
 ## Archieven
 
-Zip- en tar-bestanden pak je uit in **Bestanden**: klik met de rechtermuisknop (of de drie puntjes)
-op het archief en kies **Uitpakken**. Om in te pakken: kies bestanden of mappen en dan **Inpakken als zip**.
+Zip, 7z, rar en tar pak je uit in **Bestanden**: klik met de rechtermuisknop (of de drie puntjes)
+op het archief en kies **Uitpakken** (in een nieuwe map ernaast) of **Uitpakken naar…** (je kiest
+zelf de map). Staat er in het archief bovenaan maar één map, dan komt die map rechtstreeks in de
+gekozen map, zonder extra map eromheen.
+
+Om in te pakken: kies bestanden of mappen en dan **Inpakken als zip**, of **Inpakken als…** voor
+een eigen naam. De extensie van die naam kiest het formaat: `.zip`, `.7z`, `.tar` of `.tar.gz`.
+Een rar maken kan niet (dat formaat is niet vrij).
 
 ## Als iets niet lukt
 

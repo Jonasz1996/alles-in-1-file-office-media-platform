@@ -67,7 +67,9 @@ export const LIMITS = {
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
   // zelf laadt lazy
-  filesRoute: 48 * KB,
+  // 49 KB: "Uitpakken naar…" en "Inpakken als…" (7z, rar, tar) in het menu van Bestanden; de
+  // kiezer en de dialoog laden pas bij het kiezen (browser/archive.tsx)
+  filesRoute: 49 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

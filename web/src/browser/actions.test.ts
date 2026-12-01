@@ -20,6 +20,7 @@ import {
   registerAction,
   subscribeActions,
 } from "./actions";
+import { packFormat, packName } from "./archive";
 import { dirNode, fileNode } from "./testNodes";
 
 const anna = { id: "anna", display_name: "Anna" };
@@ -114,7 +115,7 @@ describe("het register", () => {
     const groups = browserActions().map((a) => GROUPS.indexOf(a.group));
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
     // Omzetten heeft in fase 4 alleen "Downloaden als PDF" (de haak van office)
-    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "translate"]);
+    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "convertImages", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate"]);
   });
 
   it("labels: per selectie en pas bij het tonen vertaald", () => {
@@ -323,6 +324,34 @@ describe("de haak van media (fase 5): Als bibliotheek gebruiken", () => {
     await action("library").run([folder], { ...env, ui: undefined as never });
     const { areasLoaded } = await import("../i18n");
     expect(areasLoaded(["media"])).toBe(true);
+  });
+});
+
+describe("archieven: 7z en rar, uitpakken naar en inpakken als", () => {
+  it("toont Uitpakken en Uitpakken naar… bij zip, 7z, rar en tar", () => {
+    for (const name of ["a.zip", "a.7z", "a.RAR", "a.tar.gz", "a.tar.zst", "a.tzst"]) {
+      const f = fileNode({ id: name, name });
+      expect(availability(action("extract"), [f], env).visible).toBe(true);
+      expect(availability(action("extractTo"), [f], env).visible).toBe(true);
+    }
+    const txt = fileNode({ id: "t", name: "a.txt" });
+    expect(availability(action("extractTo"), [txt], env).visible).toBe(false);
+    expect(availability(action("extractTo"), [fileNode({ id: "z", name: "a.7z" })], { ...env, guest: true }).visible).toBe(false);
+  });
+
+  it("kiest het formaat uit de naam", () => {
+    expect(packFormat("foto's.7z")).toBe("7z");
+    expect(packFormat("x.TAR.GZ")).toBe("tar.gz");
+    expect(packFormat("x.tar")).toBe("tar");
+    expect(packFormat(" x.zip ")).toBe("zip");
+    expect(packFormat("x.rar")).toBeNull();
+    expect(packFormat("x")).toBeNull();
+  });
+
+  it("stelt een naam voor", () => {
+    expect(packName([dirNode({ id: "d", name: "Reis" })])).toBe("Reis.zip");
+    expect(packName([fileNode({ id: "o", name: "oud.rar" })])).toBe("oud.zip");
+    expect(packName([fileNode({ id: "a" }), fileNode({ id: "b" })])).toBe("archief.zip");
   });
 });
 
