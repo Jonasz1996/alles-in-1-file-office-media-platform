@@ -18,6 +18,7 @@ import logging
 import time
 import uuid
 from collections import deque
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -26,6 +27,26 @@ from app.media import profile as profiles
 from app.media.types import ClientProfile, Plan, Probe, SourceInfo, Stream
 
 log = logging.getLogger("uvicorn.error.afspelen")
+
+# De laatste regels ook in het geheugen, voor /beheer → Media (backlog 19): zo ziet de beheerder
+# ze zonder `docker logs`. Per proces (in het cluster: die van dit app-proces), weg na een herstart.
+RECENT_MAX = 100
+_recent: deque[tuple[float, str]] = deque(maxlen=RECENT_MAX)
+
+
+class PlayLogLine(BaseModel):
+    at: datetime
+    line: str
+
+
+def _keep(text: str) -> None:
+    _recent.append((time.time(), text))
+
+
+def recent(limit: int = RECENT_MAX) -> list[PlayLogLine]:
+    """De laatste regels, nieuwste eerst."""
+    items = list(_recent)[-limit:][::-1]
+    return [PlayLogLine(at=datetime.fromtimestamp(ts, UTC), line=text) for ts, text in items]
 
 
 def source_info(probe: Probe, audio: Stream | None) -> SourceInfo:
@@ -93,7 +114,9 @@ def write(
 ) -> None:
     """De regel in de log; een fout hierin breekt play nooit."""
     try:
-        log.info("%s", line(node_id, profile, probe, audio, plan=plan, error=error))
+        text = line(node_id, profile, probe, audio, plan=plan, error=error)
+        log.info("%s", text)
+        _keep(text)
     except Exception:  # noqa: BLE001 - alleen diagnose
         log.debug("afspeellog mislukt", exc_info=True)
 
@@ -155,6 +178,8 @@ def report_line(node_id: object, client: str, r: PlayReport) -> str:
 
 def write_report(node_id: object, client: str, r: PlayReport) -> None:
     try:
-        log.info("%s", report_line(node_id, client, r))
+        text = report_line(node_id, client, r)
+        log.info("%s", text)
+        _keep(text)
     except Exception:  # noqa: BLE001 - alleen diagnose
         log.debug("afspeelmelding mislukt", exc_info=True)
