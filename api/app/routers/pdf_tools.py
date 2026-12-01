@@ -13,7 +13,8 @@ POST /api/v1/tools/pdf/info     idem, alleen de eerste bron -> {pages} (voor de 
 Grenzen: samen hooguit MAX_BYTES, hooguit MAX_SOURCES bronnen, TIMEOUT s rekenen, en
 hooguit SLOTS tegelijk op de server (anders 429 rate_limited). Fouten: 404 not_found; 413
 too_large; 422 invalid_input, not_a_file, pdf_unreadable, pdf_password, pdf_pages,
-pdf_too_many, pdf_image; 429 rate_limited; 504 pdf_timeout.
+pdf_too_many, pdf_image, pdf_ocr, pdf_ocr_locked, pdf_ocr_pages, pdf_no_images; 429
+rate_limited; 504 pdf_timeout.
 """
 
 from __future__ import annotations
@@ -48,6 +49,8 @@ from app.security import CurrentUser
 
 log = logging.getLogger("platform.pdftools")
 
+MAX_OCR_PAGES = 100
+
 router = APIRouter(prefix="/api/v1/tools/pdf", tags=["tools"])
 
 OPS = (
@@ -62,6 +65,14 @@ OPS = (
     "unlock",
     "stamp",
     "text",
+    "crop",
+    "nup",
+    "scale",
+    "blank",
+    "ocr",
+    "extract_images",
+    "add_image",
+    "flatten",
 )
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
@@ -83,6 +94,14 @@ SUFFIX = {
     "unlock": "zonder wachtwoord",
     "stamp": "gestempeld",
     "text": "",
+    "crop": "bijgesneden",
+    "nup": "",
+    "scale": "",
+    "blank": "",
+    "ocr": "",
+    "extract_images": "",
+    "add_image": "met afbeelding",
+    "flatten": "vast",
 }
 
 MESSAGES = {
@@ -91,24 +110,17 @@ MESSAGES = {
     "pdf_pages": "Die pagina's bestaan niet in dit document",
     "pdf_too_many": "Te veel pagina's (hooguit 2000)",
     "pdf_image": "Een van de afbeeldingen kon niet worden gelezen",
+    "pdf_ocr": "Tekstherkenning lukte niet (staat de mediaworker aan, met OCR?)",
+    "pdf_ocr_locked": "Haal eerst het wachtwoord eraf (Wachtwoord eraf), dan tekstherkenning",
+    "pdf_no_images": "Er staan geen afbeeldingen in deze pagina's",
     "invalid_input": "Ongeldige invoer",
 }
 
 
 def _fail(code: str):
-    if code == "invalid_input":
-        return errors.fail(422, "invalid_input", MESSAGES[code])
-    if code == "pdf_unreadable":
-        return errors.fail(422, "pdf_unreadable", MESSAGES[code])
-    if code == "pdf_password":
-        return errors.fail(422, "pdf_password", MESSAGES[code])
-    if code == "pdf_pages":
-        return errors.fail(422, "pdf_pages", MESSAGES[code])
-    if code == "pdf_too_many":
-        return errors.fail(422, "pdf_too_many", MESSAGES[code])
-    if code == "pdf_image":
-        return errors.fail(422, "pdf_image", MESSAGES[code])
-    return errors.fail(422, "invalid_input", MESSAGES["invalid_input"])
+    if code not in MESSAGES:
+        code = "invalid_input"
+    return errors.fail(422, code, MESSAGES[code])
 
 
 def _ids(raw: str) -> list[uuid.UUID]:
@@ -133,6 +145,61 @@ def result_name(op: str, first: str, suffix: str, ext: str) -> str:
     parts = [p for p in (SUFFIX.get(op, ""), suffix) if p]
     label = f" ({', '.join(parts)})" if parts else ""
     return f"{_stem(first)}{label}.{ext}"
+
+
+async def _ocr_options(settings: Settings, source: str, options: dict) -> dict:
+    """Welke pagina's (spec), dan de herkenning; de PDF zelf mag geen wachtwoord hebben: de
+    mediaworker opent hem zonder."""
+    from app.pdftools import work
+
+    if options.get("password"):
+        raise _fail("pdf_ocr_locked")
+    info = await run_worker({"op": "info", "sources": [source], "opts": {}})
+    if "error" in info:
+        raise _fail("pdf_ocr_locked" if info["error"] == "pdf_password" else info["error"])
+    try:
+        pages = sorted(set(work.parse_spec(options.get("spec"), int(info["pages"]))))
+    except work.Fail as e:
+        raise _fail(e.code) from None
+    except ValueError:
+        raise _fail("invalid_input") from None
+    if len(pages) > MAX_OCR_PAGES:
+        raise errors.fail(
+            422, "pdf_ocr_pages", "Hooguit 100 pagina's tegelijk; kies minder pagina's"
+        )
+    return {"layers": await ocr_layers(settings, source, pages)}
+
+
+async def ocr_layers(settings: Settings, source: str, pages: list[int]) -> dict[str, list]:
+    """Tekstherkenning per pagina door de mediaworker (Op.OCR, zoals de OCR van de zoekindex;
+    alleen de worker start de herkenning). Geeft per pagina (index vanaf 0) de woorden als
+    [tekst, x, y, w, h], deel van de pagina zoals je hem ziet (app/ocr/store.placed)."""
+    from app import jobs
+    from app.media import client
+    from app.ocr import step, store
+
+    busy = errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+    try:
+        caps = await client.caps()
+    except (client.WorkerBusy, TimeoutError):
+        raise busy from None
+    except (client.WorkerDown, OSError):
+        raise _fail("pdf_ocr") from None
+    if not caps.ocr:
+        raise _fail("pdf_ocr")
+    layers: dict[str, list] = {}
+    for i in pages:
+        try:
+            # Dezelfde aanroep als de OCR van de zoekindex (die gaat vóór: dan jobs.Defer)
+            summary, words = await step._ocr(settings, Path(source), "pdf", i + 1)
+        except (client.WorkerBusy, TimeoutError, jobs.Defer):
+            raise busy from None
+        except (client.WorkerDown, client.WorkerFailed, OSError):
+            raise _fail("pdf_ocr") from None
+        if summary.get("state") == "failed":
+            raise _fail("pdf_ocr")
+        layers[str(i)] = store.placed(words, summary) if summary.get("state") == "done" else []
+    return layers
 
 
 class WorkerCrash(Exception):
@@ -211,7 +278,14 @@ def _disposition(name: str) -> str:
     return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
 
 
-MIME = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "txt": "text/plain"}
+MIME = {
+    "pdf": "application/pdf",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jp2": "image/jp2",
+    "tiff": "image/tiff",
+    "txt": "text/plain",
+}
 
 
 @router.post("/{op}")
@@ -282,6 +356,8 @@ async def pdf_tool(
         async with SLOTS:
             out_dir = work / "out"
             out_dir.mkdir()
+            if op == "ocr":
+                options = await _ocr_options(settings, sources[0], options)
             try:
                 answer = await run_worker(
                     {
@@ -299,13 +375,17 @@ async def pdf_tool(
         if op == "info":
             return {"pages": answer["pages"]}
 
+        # Logo erop: de naam komt van de PDF, ook als de afbeelding eerst kwam
+        first = names[0]
+        if op == "add_image":
+            first = next((n for n in names if n.lower().endswith(".pdf")), first)
         made = []
         for item in answer["files"]:
             path = Path(item["path"])
             if path.parent != out_dir:  # alleen wat het werk in out zette
                 raise _fail("invalid_input")
             ext = path.suffix.lstrip(".") or "pdf"
-            made.append((path, result_name(op, names[0], item["suffix"], ext)))
+            made.append((path, result_name(op, first, item["suffix"], ext)))
 
         if save:
             nodes: list[NodeOut] = []

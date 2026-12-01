@@ -25,7 +25,15 @@ export type PdfOp =
   | "numbers"
   | "watermark"
   | "unlock"
-  | "text";
+  | "text"
+  | "crop"
+  | "nup"
+  | "scale"
+  | "blank"
+  | "ocr"
+  | "extract_images"
+  | "add_image"
+  | "flatten";
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
 export const PDF_OPS: readonly PdfOp[] = [
@@ -41,6 +49,14 @@ export const PDF_OPS: readonly PdfOp[] = [
   "watermark",
   "unlock",
   "text",
+  "ocr",
+  "crop",
+  "nup",
+  "scale",
+  "blank",
+  "extract_images",
+  "add_image",
+  "flatten",
 ];
 
 /** Meer dan één bron (in volgorde), en afbeeldingen als bron. */
@@ -73,6 +89,20 @@ function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown
       return { op, opts: { size: o.paper, margin: o.margin, landscape: o.landscape } };
     case "to_images":
       return { op, opts: { format: o.format, dpi: o.dpi, spec: o.spec } };
+    case "crop":
+      return { op, opts: { top: o.top, right: o.right, bottom: o.bottom, left: o.left, spec: o.spec } };
+    case "nup":
+      return { op, opts: { n: o.perSheet, size: o.paper === "letter" ? "letter" : "a4" } };
+    case "scale":
+      return { op, opts: { size: o.paper === "letter" ? "letter" : "a4", landscape: o.orient === "auto" ? undefined : o.orient === "landscape" } };
+    case "blank":
+      return { op, opts: { level: o.level } };
+    case "ocr":
+      return { op, opts: { spec: o.spec } };
+    case "extract_images":
+      return { op, opts: { spec: o.spec } };
+    case "add_image":
+      return { op, opts: { position: o.position, width: o.width, margin: o.margin, opacity: o.opacity / 100, spec: o.spec } };
     default:
       return { op, opts: { spec: o.spec } };
   }
@@ -95,6 +125,14 @@ interface Opts {
   opacity: number;
   start: number;
   password: string;
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+  perSheet: 2 | 4;
+  orient: "auto" | "portrait" | "landscape";
+  level: number;
+  width: number;
 }
 
 function defaults(op: PdfOp): Opts {
@@ -110,11 +148,19 @@ function defaults(op: PdfOp): Opts {
     landscape: false,
     format: "png",
     text: op === "numbers" ? "{n} / {total}" : op === "watermark" ? t("tools.pdf.watermarkDefault") : "",
-    position: op === "watermark" ? "center" : "bottom-center",
+    position: op === "watermark" ? "center" : op === "add_image" ? "bottom-right" : "bottom-center",
     size: op === "watermark" ? 60 : 11,
-    opacity: 25,
+    opacity: op === "add_image" ? 100 : 25,
     start: 1,
     password: "",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    perSheet: 2,
+    orient: "auto",
+    level: 0.5,
+    width: 40,
   };
 }
 
@@ -143,6 +189,8 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [pages, setPages] = useState<number | null>(null);
   const [saved, setSaved] = useState<FileNode[]>([]);
+  // Logo erop: de afbeelding komt altijd van je computer
+  const [image, setImage] = useState<File | null>(null);
   const multi = MULTI.has(op);
   const set = (p: Partial<Opts>) => setO({ ...o, ...p });
 
@@ -218,6 +266,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
       return;
     }
     for (const s of ordered) if (s.file) form.append("files", s.file);
+    if (op === "add_image" && image) form.append("files", image);
     form.append("ids", ordered.filter((s) => s.id).map((s) => s.id).join(","));
     form.append("opts", JSON.stringify(opts));
     form.append("save", save ? "true" : "false");
@@ -244,7 +293,13 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
 
   const accept = op === "images" ? ACCEPT_IMG : op === "merge" ? `${ACCEPT_PDF},${ACCEPT_IMG}` : ACCEPT_PDF;
   const needsText = op === "watermark" && !o.text.trim();
-  const ready = used.length > 0 && !(op === "merge" && used.length < 2) && !needsText && !(op === "split" && o.mode === "ranges" && !o.spec.trim());
+  const ready =
+    used.length > 0 &&
+    !(op === "merge" && used.length < 2) &&
+    !needsText &&
+    !(op === "split" && o.mode === "ranges" && !o.spec.trim()) &&
+    !(op === "add_image" && !image) &&
+    !(op === "crop" && !(o.top || o.right || o.bottom || o.left));
   const rangeHint = pages ? t("tools.pdf.pagesKnown", { n: pages }) : t("tools.pdf.specHint");
 
   return (
@@ -308,7 +363,109 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             placeholder={op === "pages" ? "1-3, 5, 8-" : "2, 4-6"}
           />
         )}
-        {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images") && <p className="muted">{rangeHint}</p>}
+        {(op === "pages" || op === "remove" || op === "rotate" || op === "to_images" || op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image") && (
+          <p className="muted">{rangeHint}</p>
+        )}
+        {(op === "crop" || op === "ocr" || op === "extract_images" || op === "add_image") && (
+          <TextBox label={t("tools.pdf.specWhich")} value={o.spec} onChange={(v) => set({ spec: v })} rows={1} placeholder={t("tools.pdf.all")} />
+        )}
+        {op === "crop" && (
+          <>
+            <Row>
+              {(["top", "right", "bottom", "left"] as const).map((side) => (
+                <NumberInput
+                  key={side}
+                  label={t(`tools.pdf.side.${side}` as MessageKey)}
+                  value={o[side]}
+                  min={0}
+                  max={500}
+                  onChange={(v) => set({ [side]: v } as Partial<Opts>)}
+                />
+              ))}
+            </Row>
+            <p className="muted">{t("tools.pdf.cropNote")}</p>
+          </>
+        )}
+        {(op === "nup" || op === "scale") && (
+          <Row>
+            {op === "nup" && (
+              <Pick
+                label={t("tools.pdf.perSheet")}
+                value={o.perSheet}
+                options={[
+                  [2, t("tools.pdf.perSheet2")],
+                  [4, t("tools.pdf.perSheet4")],
+                ]}
+                onChange={(v) => set({ perSheet: v })}
+              />
+            )}
+            <Pick
+              label={t("tools.pdf.paper")}
+              value={o.paper === "letter" ? "letter" : "a4"}
+              options={[
+                ["a4", "A4"],
+                ["letter", "Letter"],
+              ]}
+              onChange={(v) => set({ paper: v })}
+            />
+            {op === "scale" && (
+              <Pick
+                label={t("tools.pdf.orient")}
+                value={o.orient}
+                options={[
+                  ["auto", t("tools.pdf.orientAuto")],
+                  ["portrait", t("tools.pdf.orientPortrait")],
+                  ["landscape", t("tools.pdf.landscape")],
+                ]}
+                onChange={(v) => set({ orient: v })}
+              />
+            )}
+          </Row>
+        )}
+        {op === "scale" && <p className="muted">{t("tools.pdf.scaleNote")}</p>}
+        {op === "blank" && (
+          <>
+            <Row>
+              <Pick
+                label={t("tools.pdf.blankLevel")}
+                value={o.level}
+                options={[
+                  [0.1, t("tools.pdf.blankStrict")],
+                  [0.5, t("tools.pdf.blankNormal")],
+                  [2, t("tools.pdf.blankLoose")],
+                ]}
+                onChange={(v) => set({ level: v })}
+              />
+            </Row>
+            <p className="muted">{t("tools.pdf.blankNote")}</p>
+          </>
+        )}
+        {op === "ocr" && <p className="muted">{t("tools.pdf.ocrNote")}</p>}
+        {op === "add_image" && (
+          <>
+            <Row>
+              <FileButton label={image ? t("tools.pdf.imageOther") : t("tools.pdf.imageChoose")} accept={ACCEPT_IMG} onFile={(f) => setImage(f)} />
+              {image && (
+                <span className="muted">
+                  {image.name} · {fmt.bytes(image.size)}
+                </span>
+              )}
+            </Row>
+            <Row>
+              <Pick
+                label={t("tools.pdf.position")}
+                value={o.position}
+                options={(["bottom-right", "bottom-left", "bottom-center", "top-right", "top-left", "top-center", "center"] as const).map(
+                  (p) => [p, t(`tools.pdf.pos.${p}` as MessageKey)] as const,
+                )}
+                onChange={(v) => set({ position: v })}
+              />
+              <NumberInput label={t("tools.pdf.imageWidth")} value={o.width} min={5} max={500} onChange={(v) => set({ width: v })} />
+              <NumberInput label={t("tools.pdf.margin")} value={o.margin} min={0} max={100} onChange={(v) => set({ margin: v })} />
+              <NumberInput label={t("tools.pdf.opacity")} value={o.opacity} min={5} max={100} onChange={(v) => set({ opacity: v })} />
+            </Row>
+          </>
+        )}
         {op === "split" && (
           <>
             <Row>
@@ -430,7 +587,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             </Row>
           </>
         )}
-        {op !== "images" && (
+        {op !== "images" && op !== "ocr" && (
           <TextBox
             label={op === "unlock" ? t("tools.pdf.password") : t("tools.pdf.passwordIf")}
             value={o.password}
@@ -512,3 +669,11 @@ export const PdfNumbers = () => <PdfTool op="numbers" />;
 export const PdfWatermark = () => <PdfTool op="watermark" />;
 export const PdfUnlock = () => <PdfTool op="unlock" />;
 export const PdfText = () => <PdfTool op="text" />;
+export const PdfCrop = () => <PdfTool op="crop" />;
+export const PdfNup = () => <PdfTool op="nup" />;
+export const PdfScale = () => <PdfTool op="scale" />;
+export const PdfBlank = () => <PdfTool op="blank" />;
+export const PdfOcr = () => <PdfTool op="ocr" />;
+export const PdfExtractImages = () => <PdfTool op="extract_images" />;
+export const PdfAddImage = () => <PdfTool op="add_image" />;
+export const PdfFlatten = () => <PdfTool op="flatten" />;

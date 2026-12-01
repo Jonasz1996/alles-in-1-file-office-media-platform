@@ -41,10 +41,12 @@ dan komt die erbij.
 | Compress, images → PDF, PDF → images | PDF kleiner maken, Afbeeldingen naar PDF, PDF naar afbeeldingen |
 | Page numbers, watermark, remove password, extract text | Paginanummers, Watermerk, Wachtwoord eraf, Tekst eruit |
 | Office ↔ PDF | Documenten omzetten (via de office-server) |
-| OCR, crop, multi-page layout, scale, blank pages, metadata, extract images, add image/stamp, flatten | volgt in de volgende PR (deel 8) |
-| Add password, sign with certificate, compare, repair | nog niet: pypdfium2 kan niet versleutelen of ondertekenen |
+| OCR, crop, multi-page layout, scale to page size, remove blank pages | Tekstherkenning (OCR), Bijsnijden, 2 of 4 per vel, Schalen naar A4, Lege pagina's weg (deel 8) |
+| Extract images, add image/stamp, flatten | Afbeeldingen eruit, Logo of handtekening erop, Formulier vastzetten (deel 8) |
+| Add password, sign with certificate, change metadata, compare, repair | niet: pypdfium2 kan niet versleutelen, ondertekenen of metadata schrijven |
 
-**Kan weg:** na deel 8, tenzij Jonas een wachtwoord zetten of digitaal ondertekenen nodig heeft.
+**Kan weg:** zodra deel 8 gemerged is, tenzij Jonas een wachtwoord zetten, digitaal ondertekenen
+of metadata wijzigen nodig heeft (dat zou een extra bibliotheek vragen, zoals pikepdf).
 
 ## LibreTranslate
 

@@ -95,3 +95,162 @@ def test_bewerkingen(tmp_path):
     junk.write_bytes(b"%PDF-1.4 kapot")
     assert run("pages", [junk], tmp_path)["error"] == "pdf_unreadable"
     assert work.run({"op": "info", "sources": [str(a)], "opts": {}}) == {"pages": 5}
+
+
+def ink_box(path, index=0, scale=0.2):
+    """Waar het donkere zit op een gerenderde pagina (in pixels), of None."""
+    doc = pdfium.PdfDocument(str(path))
+    try:
+        img = doc[index].render(scale=scale).to_pil().convert("L")
+        return img.size, img.point(lambda v: 255 if v < 128 else 0).getbbox()
+    finally:
+        doc.close()
+
+
+def test_extra_bewerkingen(tmp_path):
+    """Deel 8: wat Stirling PDF nog meer kon."""
+    a = make_pdf(tmp_path / "a.pdf", 4)  # 200 x 280 pt per pagina
+    logo = tmp_path / "logo.png"
+    Image.new("RGBA", (200, 100), (0, 0, 0, 255)).save(logo)
+
+    # Bijsnijden: 10 mm boven eraf, alleen pagina 1
+    r = run("crop", [a], tmp_path, top=10, spec="1")
+    doc = pdfium.PdfDocument(r["files"][0]["path"])
+    assert round(doc.get_page_size(0)[1]) == round(280 - 10 * 72 / 25.4)
+    assert round(doc.get_page_size(1)[1]) == 280
+    doc.close()
+    assert run("crop", [a], tmp_path, left=100)["error"] == "pdf_pages"  # niets meer over
+
+    # 2 per vel: liggend A4; 4 per vel: staand A4
+    r = run("nup", [a], tmp_path, n=2)
+    doc = pdfium.PdfDocument(r["files"][0]["path"])
+    assert len(doc) == 2 and doc.get_page_size(0)[0] > doc.get_page_size(0)[1]
+    doc.close()
+    r = run("nup", [a], tmp_path, n=4)
+    assert pages_of(r["files"][0]["path"]) == 1 and r["files"][0]["suffix"] == "4 per vel"
+    assert run("nup", [a], tmp_path, n=3)["error"] == "invalid_input"
+
+    # Schalen naar A4, ook een gedraaide pagina (die wordt liggend)
+    rot = tmp_path / "rot.pdf"
+    doc = pdfium.PdfDocument(str(a))
+    doc[1].set_rotation(90)
+    doc.save(str(rot))
+    doc.close()
+    r = run("scale", [rot], tmp_path, size="a4")
+    doc = pdfium.PdfDocument(r["files"][0]["path"])
+    w0, h0 = doc.get_page_size(0)
+    w1, h1 = doc.get_page_size(1)
+    assert (round(w0), round(h0)) == (595, 842) and (round(w1), round(h1)) == (842, 595)
+    doc.close()
+    size, box = ink_box(r["files"][0]["path"])
+    assert box is not None and box[3] - box[1] > size[1] * 0.9  # de pagina vult de hoogte
+
+    # Lege pagina's weg
+    blank = tmp_path / "leeg.pdf"
+    buf = io.BytesIO()
+    page = Image.new("RGB", (200, 280), (90, 90, 90))
+    white = Image.new("RGB", (200, 280), "white")
+    page.save(buf, "PDF", save_all=True, append_images=[white, page, white], resolution=72.0)
+    blank.write_bytes(buf.getvalue())
+    r = run("blank", [blank], tmp_path)
+    assert pages_of(r["files"][0]["path"]) == 2 and r["files"][0]["suffix"] == "2 weg"
+
+    # De afbeeldingen eruit: per pagina één (Pillow schrijft ze als JPEG)
+    r = run("extract_images", [a], tmp_path, spec="2-3")
+    assert [f["suffix"] for f in r["files"]] == ["p2-1", "p3-1"]
+    assert all(f["path"].endswith(".jpg") for f in r["files"])
+    assert run("extract_images", [_text_pdf(tmp_path)], tmp_path) == {"error": "pdf_no_images"}
+
+    # Een logo erop: rechtsonder, 40 mm breed; de afbeelding mag ook eerst komen
+    page = white_pdf(tmp_path)
+    r = run("add_image", [logo, page], tmp_path, position="bottom-right", width=40, margin=10)
+    size, box = ink_box(r["files"][0]["path"], scale=1)
+    mm = 72 / 25.4
+    assert box is not None
+    assert abs(box[2] - (595 - 10 * mm)) < 2 and abs(box[0] - (595 - 50 * mm)) < 2
+    assert abs(box[3] - (842 - 10 * mm)) < 2
+    assert run("add_image", [a, a], tmp_path)["error"] == "invalid_input"
+
+
+def white_pdf(tmp_path):
+    path = tmp_path / "wit.pdf"
+    buf = io.BytesIO()
+    Image.new("RGB", (595, 842), "white").save(buf, "PDF", resolution=72.0)
+    path.write_bytes(buf.getvalue())
+    return path
+
+
+def _text_pdf(tmp_path):
+    """Een PDF zonder afbeeldingen: alleen tekst (via de stempel op een nieuwe pagina)."""
+    doc = pdfium.PdfDocument.new()
+    doc.new_page(200, 200).close()
+    path = tmp_path / "tekst.pdf"
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
+def test_ocr_tekstlaag(tmp_path):
+    """De tekstlaag van OCR (de woorden komen van de mediaworker; hier vast): onzichtbaar, op de
+    plek van het vak, ook op een gedraaide pagina."""
+    a = make_pdf(tmp_path / "scan.pdf", 2)  # 200 x 280 pt
+    doc = pdfium.PdfDocument(str(a))
+    doc[1].set_rotation(90)
+    doc.save(str(tmp_path / "scan2.pdf"))
+    doc.close()
+    words = [["Factuur", 0.1, 0.1, 0.4, 0.05], ["2026", 0.55, 0.1, 0.2, 0.05]]
+    r = run("ocr", [tmp_path / "scan2.pdf"], tmp_path, layers={"0": words, "1": words})
+    assert r["files"][0]["suffix"] == "OCR"
+    doc = pdfium.PdfDocument(r["files"][0]["path"])
+    for i in range(2):
+        page = doc[i]
+        tp = page.get_textpage()
+        assert "Factuur" in tp.get_text_bounded() and "2026" in tp.get_text_bounded()
+        # Waar staat "Factuur", zoals je de pagina ziet? Linksboven (10 % van links en boven)
+        vw, vh = page.get_size()
+        hits = tp.search("Factuur")
+        first = hits.get_next()
+        assert first is not None
+        left, bottom, right, top = tp.get_charbox(first[0])  # coördinaten van de pagina zelf
+        cx, cy = (left + right) / 2, (bottom + top) / 2
+        if page.get_rotation() == 90:  # naar hoe je hem ziet (90° met de klok mee)
+            cx, cy = cy, 200 - cx
+        assert 0.1 <= cx / vw <= 0.2, (i, cx / vw)
+        assert 0.08 <= 1 - cy / vh <= 0.17, (i, 1 - cy / vh)
+        tp.close()
+    doc.close()
+    # Het beeld blijft hetzelfde: de tekstlaag is onzichtbaar
+    assert ink_box(tmp_path / "scan2.pdf", 0) == ink_box(r["files"][0]["path"], 0)
+    assert run("ocr", [a], tmp_path, layers={"9": words})["error"] == "pdf_pages"
+    assert run("ocr", [a], tmp_path)["error"] == "invalid_input"
+
+
+def test_flatten(tmp_path):
+    """Een opmerking (vierkant) wordt deel van de pagina: geen annotatie meer, wel nog te zien."""
+    import ctypes
+
+    import pypdfium2.raw as c
+
+    doc = pdfium.PdfDocument.new()
+    page = doc.new_page(200, 200)
+    annot = c.FPDFPage_CreateAnnot(page.raw, c.FPDF_ANNOT_SQUARE)
+    rect = c.FS_RECTF(20, 180, 180, 20)
+    c.FPDFAnnot_SetRect(annot, ctypes.byref(rect))
+    c.FPDFAnnot_SetColor(annot, c.FPDFANNOT_COLORTYPE_InteriorColor, 0, 0, 0, 255)
+    c.FPDFAnnot_SetColor(annot, c.FPDFANNOT_COLORTYPE_Color, 0, 0, 0, 255)
+    # Met een eigen uiterlijk (zoals echte opmerkingen dat hebben): een zwart vlak
+    ap = "0 0 0 rg 20 20 160 160 re f\x00".encode("utf-16-le")
+    wide = ctypes.cast(ctypes.c_char_p(ap), ctypes.POINTER(c.FPDF_WCHAR))
+    assert c.FPDFAnnot_SetAP(annot, c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, wide)
+    c.FPDFPage_CloseAnnot(annot)
+    page.close()
+    src = tmp_path / "opmerking.pdf"
+    doc.save(str(src))
+    doc.close()
+
+    r = run("flatten", [src], tmp_path)
+    doc = pdfium.PdfDocument(r["files"][0]["path"])
+    assert c.FPDFPage_GetAnnotCount(doc[0].raw) == 0
+    doc.close()
+    _size, box = ink_box(r["files"][0]["path"], scale=1)
+    assert box is not None
