@@ -301,6 +301,7 @@ const en: Translation<typeof nl> = {
   download: "Download",
   drop: "or drag it here",
   dropOrPaste: "or drag or paste (Ctrl+V) it here",
+  notAccepted: "{name} doesn't fit this tool",
   chooseFile: "Choose file",
   invalid: "Invalid input",
   loading: "Loading…",
