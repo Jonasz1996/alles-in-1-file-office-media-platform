@@ -40,6 +40,10 @@ body {
 }
 
 :root.brand-bg .topbar {
+  /* De blur maakt van de balk een eigen laag; zonder z-index schilderde het paneel van de pagina
+     (later in de DOM, ook een eigen laag) over zijn uitklappers, zoals de meldingen (Jonas, 2-12) */
+  position: relative;
+  z-index: var(--z-sticky);
   background: color-mix(in srgb, var(--surface) 82%, transparent);
   backdrop-filter: blur(12px);
 }
