@@ -273,7 +273,8 @@ def _routes_terug(request):
     yield
     after = main_app.router.routes
     if len(after) != len(before) or any(a is not b for a, b in zip(after, before, strict=False)):
-        leaked = [getattr(r, "path", type(r).__name__) for r in after if not any(r is b for b in before)]
+        old = {id(b) for b in before}
+        leaked = [getattr(r, "path", type(r).__name__) for r in after if id(r) not in old]
         if leaked and os.environ.get("ROUTES_LEK"):
             with open(os.environ["ROUTES_LEK"], "a", encoding="utf-8") as f:
                 f.write(f"{request.node.nodeid}: {leaked[:3]}\n")
