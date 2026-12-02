@@ -340,6 +340,18 @@ def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin
     layer = page.evaluate("getComputedStyle(document.body, '::before').backgroundImage")
     assert "branding/background" in layer, layer
     assert page.evaluate("getComputedStyle(document.body, '::before').backgroundSize") == "cover"
+    # De meldingen klappen over het paneel van de pagina uit, niet erachter (Jonas, 2-12)
+    page.locator(".notify > button").click()
+    panel = page.locator(".notify-panel")
+    expect(panel).to_be_visible()
+    box = panel.bounding_box()
+    on_top = page.evaluate(
+        "([x, y]) => !!document.elementFromPoint(x, y)?.closest('.notify-panel')",
+        [box["x"] + box["width"] / 2, box["y"] + box["height"] - 8],
+    )
+    assert on_top, "het paneel van de pagina ligt over de meldingen"
+    page.keyboard.press("Escape")
+
     if os.environ.get("HUISSTIJL_SHOTS"):
         for theme in ("light", "dark"):
             page.emulate_media(color_scheme=theme)
