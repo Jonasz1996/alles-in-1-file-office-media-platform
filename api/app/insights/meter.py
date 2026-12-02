@@ -20,6 +20,7 @@ import logging
 import os
 import shutil
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, select
@@ -108,6 +109,19 @@ def _streams() -> float | None:
         return None
 
 
+def disk_metrics(path: Path) -> dict[str, float]:
+    """Vrije ruimte van data_dir. In het cluster is dat de FUSE-mount van SeaweedFS: daar kan
+    statfs lang duren, dus nooit in de event loop (zie Meter.disk)."""
+    try:
+        disk = shutil.disk_usage(path)
+    except OSError:
+        return {}
+    found = {"disk_free": float(disk.free)}
+    if disk.total:
+        found["disk_pct"] = round(100.0 * disk.used / disk.total, 2)
+    return found
+
+
 def local_metrics(settings: Settings, cpu: Cpu) -> dict[str, float]:
     found: dict[str, float | None] = {"cpu_pct": cpu.pct(), "rss_bytes": _rss()}
     try:
@@ -119,12 +133,6 @@ def local_metrics(settings: Settings, cpu: Cpu) -> dict[str, float]:
         used = mem["MemTotal"] - mem.get("MemAvailable", mem.get("MemFree", 0))
         found["mem_bytes"] = float(used)
         found["mem_pct"] = round(100.0 * used / mem["MemTotal"], 2)
-    try:
-        disk = shutil.disk_usage(settings.data_dir)
-        found["disk_free"] = float(disk.free)
-        found["disk_pct"] = round(100.0 * disk.used / disk.total, 2) if disk.total else None
-    except OSError:
-        pass
     found["streams"] = _streams()
     return {k: float(v) for k, v in found.items() if v is not None}
 
@@ -240,12 +248,34 @@ class Meter:
         self.cpu = Cpu()
         self.cpu.pct()  # eerste meting: de volgende geeft een verschil
         self.summarized: datetime | None = None
+        # De meting van de schijf loopt in een thread; hangt ze (FUSE), dan start er geen tweede
+        # en meet de meter de rest gewoon verder.
+        self.disk_job: asyncio.Future[dict[str, float]] | None = None
         self.maker: Any = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+
+    async def disk(self) -> dict[str, float]:
+        """De vrije ruimte, zonder de event loop te blokkeren: hoogstens 2 s wachten op een
+        nieuwe meting; anders niets voor deze minuut (de lopende meting blijft lopen)."""
+        if self.disk_job is None or self.disk_job.done():
+            self.disk_job = asyncio.ensure_future(
+                asyncio.to_thread(disk_metrics, Path(self.settings.data_dir))
+            )
+        try:
+            return await asyncio.wait_for(asyncio.shield(self.disk_job), 2.0)
+        except TimeoutError:
+            log.warning(
+                "Inzichten: de vrije ruimte van %s antwoordt niet binnen 2 s",
+                self.settings.data_dir,
+            )
+            return {}
+        except Exception:  # noqa: BLE001 - een meting minder, de rest gaat door
+            return {}
 
     async def once(self, now: datetime | None = None) -> None:
         now = now or datetime.now(UTC)
         at = minute_of(now)
         local = local_metrics(self.settings, self.cpu)
+        local.update(await self.disk())
         async with self.maker() as session:
             await store(session, at, self.settings.node_name, local)
             await session.commit()
