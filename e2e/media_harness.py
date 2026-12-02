@@ -708,7 +708,9 @@ def open_app(page: Any) -> None:
     from playwright.sync_api import expect
 
     page.goto("/")
-    expect(page.get_by_role("navigation", name="Hoofdmenu")).to_be_visible()
+    # Op een telefoon zit het menu achter de menuknop (UX 1-12): dan die knop
+    menu = page.locator('nav#hoofdmenu, button[aria-controls="hoofdmenu"]').filter(visible=True)
+    expect(menu.first).to_be_visible()
 
 
 def mark_start(page: Any) -> None:

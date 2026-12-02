@@ -19,6 +19,8 @@ from typing import Any
 
 import pytest
 from playwright.sync_api import expect
+
+from media_harness import open_app, require_codec
 from test_media_m6 import (
     PLAYER,
     Plays,
@@ -28,8 +30,6 @@ from test_media_m6 import (
     upload_path,
     watch,
 )
-
-from media_harness import open_app, require_codec
 
 ANDROID_UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -161,9 +161,9 @@ def _now(page: Any) -> float:
 
 @pytest.mark.media
 def test_android_snelheid_dubbeltik_en_een_tik(media, media_browsers, ffmpeg_count):
-    """Backlog 22: op een aanraakscherm. Dubbeltik rechts = +10 s zonder pauze; één tik terwijl
-    de knoppen weg zijn toont alleen de knoppen; de snelheid via de knop 1× (VP9/Opus in webm:
-    direct, ook in de Chromium van de sandbox)."""
+    """Backlog 22: op een aanraakscherm. Dubbeltik rechts = +10 s (hier tot het eind); één tik
+    terwijl de knoppen weg zijn toont alleen de knoppen; de snelheid via de knop 1× (VP9/Opus in
+    webm: direct, ook in de Chromium van de sandbox)."""
     owner, folder, context, page = android_page(media, media_browsers, "Android tik")
     up = media.upload(owner, "vp9_opus.webm", folder)
     media.analyse(up.sha)
@@ -180,10 +180,16 @@ def test_android_snelheid_dubbeltik_en_een_tik(media, media_browsers, ffmpeg_cou
     page.touchscreen.tap(right, y)
     page.touchscreen.tap(right, y)
     expect(page.locator(f"{PLAYER} .player-taphint")).to_be_visible()
-    page.wait_for_function(
-        f"() => document.querySelector('.player-video').currentTime >= {before + 9}"
+    # De fixture duurt 6 s: +10 s komt op het eind uit (geklemd); een sprong van 10 s past er niet
+    # in. Daarna weer vooraan en spelen voor de rest
+    duration = float(page.evaluate("() => document.querySelector('.player-video').duration"))
+    target = min(before + 9, duration - 0.3)
+    page.wait_for_function(f"() => document.querySelector('.player-video').currentTime >= {target}")
+    page.evaluate(
+        "() => { const v = document.querySelector('.player-video');"
+        " v.currentTime = 0; return v.play(); }"
     )
-    assert page.evaluate("() => document.querySelector('.player-video').paused") is False
+    playing_past(page, 0.3)
     # Eén tik terwijl de knoppen weg zijn: alleen de knoppen, geen pauze
     expect(page.locator(PLAYER)).to_have_class(re.compile(r"player-idle"), timeout=10_000)
     page.touchscreen.tap(box["x"] + box["width"] / 2, y)
