@@ -191,14 +191,15 @@ def tab_to(page: Page, target: Locator, limit: int = 40) -> None:
 
 
 def zoek(page: Page, woord: str) -> list[tuple[str, str]]:
-    """Ctrl+K, het woord en Enter: naar /zoeken; geeft (id, match) van elke treffer."""
+    """Ctrl+F, het woord en Enter: naar /zoeken; geeft (id, match) van elke treffer. Vanuit een map
+    in Bestanden zoekt hij alleen daaronder (&in=<map>, #237); hier is dat de eigen hoofdmap."""
     page.keyboard.press("Control+f")
     expect(page.locator("#zoekveld")).to_be_focused()
     page.keyboard.type(woord)
     with page.expect_response(is_zoeken) as antwoord:
         page.keyboard.press("Enter")
     data = antwoord.value.json()
-    expect(page).to_have_url(re.compile(rf"/zoeken\?q={woord}$"))
+    expect(page).to_have_url(re.compile(rf"/zoeken\?q={woord}(&in=[0-9a-f-]+)?$"))
     return [(h["node"]["id"], h["match"]) for h in data["results"]]
 
 
