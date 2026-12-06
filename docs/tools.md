@@ -518,7 +518,9 @@ die helemaal in de browser draait: de server en zijn videokaart doen niets.
   `/editors/video/` met een eigen CSP (`api/app/routers/editors.py`). Een nieuwe versie is een
   bewuste wijziging: versie en sha256 samen. Uit: geen kaart in Tools, geen rechtsklik, geen route.
 - De pagina praat met de editor via `postMessage` (`web/src/tools/video/bridge.ts`): wat je
-  opent, gaat uit Bestanden naar de editor (hooguit 512 MB); opslaan en exporteren komt in
+  opent, gaat uit Bestanden naar de editor: tot 512 MB als bericht, groter (tot 4 GB) als
+  bestand zoals van je pc (`hostless.injectFile`; de browser houdt een grote Blob op schijf, de
+  editor leest video met WebCodecs in stukken); opslaan en exporteren komt in
   Bestanden, naast wat je opende of in je hoofdmap. Het project zelf opslaan maakt een nieuwe
   versie van het `.fcproj`-bestand.
 - Nodig: een recente browser op een computer met WebGPU of WebGL2. Op de tv of telefoon is het

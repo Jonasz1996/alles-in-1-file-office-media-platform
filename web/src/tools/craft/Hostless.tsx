@@ -9,7 +9,7 @@ import { canWrite, permissionOf } from "../../sharing";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/toast";
-import { type Doc, MAX_OPEN_BYTES } from "../video/bridge";
+import { type Doc, MAX_FILE_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
 import { CraftTarget } from "./bridge";
 import { installHostless, type Picked } from "./hostless";
@@ -154,7 +154,7 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
 
   async function openFromFiles(node: FileNode) {
     setBrowsing(false);
-    if (node.size > MAX_OPEN_BYTES) {
+    if (node.size > MAX_FILE_BYTES) {
       toast(t("tools.craft.tooBig"), { kind: "error" });
       answer(null);
       return;
