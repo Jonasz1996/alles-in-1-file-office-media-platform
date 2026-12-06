@@ -124,6 +124,7 @@ export default {
     folderMenu: "Meer acties",
   },
   actions: {
+    preview: "Voorbeeld",
     virusscan: "Virusscan…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Importeren in Sport",

@@ -124,6 +124,7 @@ const en: Translation<typeof nl> = {
     folderMenu: "More actions",
   },
   actions: {
+    preview: "Preview",
     virusscan: "Virus scan…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Import into Sport",

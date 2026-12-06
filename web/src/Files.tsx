@@ -53,6 +53,7 @@ import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
 import { useOfficeStatus } from "./office";
 import { newItems } from "./office/newItems";
+import { openPdf } from "./browser/pdfOpen";
 import { markReady } from "./perf";
 import { navigate, type RouteProps, useNavSection, useRestoreScroll } from "./router";
 import { SEARCH_INPUT_ID } from "./search/appBar";
@@ -225,7 +226,8 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   const { ui, dialogs, transfer } = useBrowserUi({
     folder,
     me,
-    openFile: (n) => setViewing(n.id),
+    // Een PDF: meteen in een editor (bug 13); anders de viewer
+    openFile: (n) => openPdf(n, guest) || setViewing(n.id),
     onUpsert: (nodes) => store.upsert(nodes),
     onRemove: (ids) => store.remove(ids),
     onRefresh: (ids) => store.refresh(ids),
