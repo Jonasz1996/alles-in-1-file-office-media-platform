@@ -478,6 +478,7 @@ PLUGINS: tuple[Plugin, ...] = (
     # de proxy UnblockedPiratebayClean), zonder container. Ingebouwd: app/arr/tpb.py.
     Plugin(
         id="tpb",
+        requires=("mediabeheer",),
         category="integratie",
         name="The Pirate Bay",
         name_en="The Pirate Bay",
@@ -810,6 +811,33 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.arr_upscale:worker_router",
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "gpu", "achtergrond"),
+    ),
+    # Films en series downloaden (fase 11, mediabeheer): volgen en kalender, verzoeken van
+    # gezinsleden, de pagina Torrents (Prowlarr + qBittorrent, eigen containers met ARR=aan) en
+    # de torrentsites in Beheer → Downloaden. Was kern; ingebouwd en standaard aan. Uit = geen
+    # routes, en de ronde van mediabeheer volgt, zoekt en importeert niets meer (ondertitels,
+    # intro's en opruimen lopen door). Gevolgde titels, verzoeken en de koppeling blijven.
+    Plugin(
+        id="mediabeheer",
+        category="integratie",
+        name="Films en series downloaden",
+        name_en="Movie and series downloads",
+        description="Films en series volgen en vanzelf downloaden, verzoeken van gezinsleden, "
+        "en de pagina Torrents: zoeken over de torrentsites van Prowlarr en downloaden met "
+        "qBittorrent, met de downloadbalk. Vraagt de containers prowlarr en qbittorrent "
+        "(ARR=aan). Uit: niets wordt nog gezocht of gedownload; je lijsten blijven bewaard.",
+        description_en="Follow movies and series and download them automatically, requests "
+        "from family members, and the Torrents page: search Prowlarr's torrent sites and "
+        "download with qBittorrent, with the download bar. Needs the prowlarr and qbittorrent "
+        "containers (ARR=aan). Off: nothing is searched or downloaded; your lists are kept.",
+        routers=(
+            "app.routers.arr_wanted:router",
+            "app.routers.arr_requests:router",
+            "app.routers.arr_requests:admin_router",
+            "app.routers.torrents:router",
+            "app.routers.admin_indexers:router",
+        ),
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
     ),
     # Ondertitels met Whisper (fase 11): ondertitels maken of vertalen op de RTX 3060 Ti. Het
     # werk doet de eigen container ondertitelaar op de GPU-node (infra/ondertitelaar), die werk

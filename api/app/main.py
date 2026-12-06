@@ -50,7 +50,6 @@ from app.routers import (
     admin,
     admin_arr,
     admin_background,
-    admin_indexers,
     admin_links,
     admin_media,
     admin_nas,
@@ -62,8 +61,6 @@ from app.routers import (
     archive,
     archive_tools,
     arr_cleanup,
-    arr_requests,
-    arr_wanted,
     auth,
     auth_oidc,
     batch,
@@ -119,7 +116,6 @@ from app.routers import (
     stream_audio,
     stream_file,
     tools,
-    torrents,
     trash,
     uploads,
     viewer,
@@ -720,12 +716,7 @@ app.include_router(media_match.router)
 app.include_router(media_music.router)
 app.include_router(admin_media.router)
 app.include_router(admin_arr.router)
-app.include_router(arr_wanted.router)
-app.include_router(arr_requests.router)
-app.include_router(arr_requests.admin_router)
 app.include_router(arr_cleanup.router)
-app.include_router(torrents.router)
-app.include_router(admin_indexers.router)
 app.include_router(client_apps.router)
 app.include_router(admin_securitylog.router)
 app.include_router(admin_links.router)

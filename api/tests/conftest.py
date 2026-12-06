@@ -282,7 +282,7 @@ def _routes_terug(request):
 
 
 # Zie client: de ingebouwde plugins die vroeger kern waren
-ALTIJD_GEKOPPELD = ("agenda", "iptv", "sport", "youtube", "upscale", "whisper")
+ALTIJD_GEKOPPELD = ("agenda", "iptv", "sport", "youtube", "upscale", "whisper", "mediabeheer")
 
 
 @pytest.fixture(autouse=True)

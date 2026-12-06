@@ -725,8 +725,14 @@ async def loop(settings: Settings) -> None:
 
 async def _round(settings: Settings) -> None:
     """Eén ronde van mediabeheer; een fout in een deel houdt de rest niet op."""
+    from app import plugins
+
+    # Films en series downloaden is een plugin (app/plugins/catalog.py): uit = niet volgen,
+    # niet zoeken en niet importeren; ondertitels, intro's, collecties en opruimen lopen door
+    downloads = plugins.on("mediabeheer")
     try:
-        await tick(settings)
+        if downloads:
+            await tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
@@ -734,7 +740,8 @@ async def _round(settings: Settings) -> None:
     try:
         from app.arr import torrents  # hier: torrents gebruikt zelf engine
 
-        await torrents.tick(settings)
+        if downloads:
+            await torrents.tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001

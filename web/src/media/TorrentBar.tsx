@@ -8,6 +8,7 @@
 import { type JSX, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { fmt, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Link } from "../links";
 import { Icon } from "../ui/Icon";
 import { useMediaStatus } from "./index";
@@ -44,7 +45,9 @@ interface Active {
 }
 
 export default function TorrentBar(): JSX.Element | null {
-  return useMediaStatus() ? <Bar /> : null;
+  // Films en series downloaden is een plugin (docs/plugins.md): uit = geen balk
+  const plugins = usePlugins();
+  return useMediaStatus() && plugins?.has("mediabeheer") ? <Bar /> : null;
 }
 
 function Bar(): JSX.Element | null {
