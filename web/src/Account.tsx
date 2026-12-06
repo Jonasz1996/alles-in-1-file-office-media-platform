@@ -14,6 +14,7 @@ import { type Api, type AppPassword, api, type SsoLink, type TotpSetup, type Use
 import { useCurrentUser, useShellActions } from "./currentUser";
 import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
+import { usePlugins } from "./plugins";
 import { setStartPage, startPage } from "./recent/start";
 import type { RouteProps } from "./router";
 import { Button } from "./ui/Button";
@@ -25,6 +26,8 @@ import { toast } from "./ui/toast";
 import { UsageBar } from "./ui/UsageBar";
 
 const PasskeysBlock = lazyWithAreas(() => import("./passkeys/PasskeysBlock"), ["passkeys"]);
+// Plugin ntfy: alleen als hij aan staat, dan pas de chunk
+const NtfyBlock = lazyWithAreas(() => import("./ntfy/NtfyBlock"), ["ntfy"]);
 const PhotoSettingsBlock = lazyWithAreas(() => import("./photos/people/PhotoSettingsBlock"), ["photos_people"]);
 
 export type AccountSession = Awaited<ReturnType<Api["sessions"]>>[number] & {
@@ -55,6 +58,7 @@ export function Account({
   // Na een nieuw wachtwoord (of 2FA aan of uit) zijn de andere sessies uitgelogd: de lijst
   // opnieuw ophalen
   const [passwordChanged, setPasswordChanged] = useState(0);
+  const plugins = usePlugins();
   // Inloggen via de provider: null zolang onbekend (of de server het niet kent)
   const [sso, setSso] = useState<SsoLink | null>(null);
   const loadSso = useCallback(() => {
@@ -137,6 +141,11 @@ export function Account({
           {sso?.enabled && <SsoBlock state={sso} totpEnabled={user.totp_enabled} onChange={loadSso} />}
           <Sessions reload={`${passwordChanged}-${user.totp_enabled}`} />
           {user.role !== "guest" && <AppPasswords email={user.email} />}
+          {user.role !== "guest" && plugins?.has("ntfy") && (
+            <LazySlot>
+              <NtfyBlock />
+            </LazySlot>
+          )}
           <section aria-labelledby="account-about">
             <h2 id="account-about">{t("about.account.title")}</h2>
             <p>
