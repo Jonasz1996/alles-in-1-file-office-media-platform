@@ -98,6 +98,8 @@ NIEUW = {
 
 # De routes die fase 11 toevoegt (na 0.8.0)
 FASE11 = (
+    # Bug 1 van 6/12: klaar-controle voor de waakhond van het cluster (DB en datamap)
+    "/health/ready",
     "/api/v1/admin/arr",
     "/api/v1/arr/",
     "/api/v1/apps",
