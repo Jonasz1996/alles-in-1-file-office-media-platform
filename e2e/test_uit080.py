@@ -714,6 +714,22 @@ PASSKEYBLOK = '  - region "Passkeys":'
 PASSKEYROUTE = "GET /api/v#/auth/passkeys"
 
 
+# Plugin ntfy (6-12, docs/ntfy.md): het blok "Meldingen op je telefoon" op /account en de vraag
+# naar je onderwerp. Nieuw na 0.8.0; komt pas als de plugins geladen zijn.
+NTFYBLOK = '  - region "Meldingen op je telefoon":'
+NTFYROUTE = "GET /api/v#/ntfy"
+
+
+def zonder_ntfy(boom: list[str]) -> list[str]:
+    if NTFYBLOK not in boom:
+        return boom
+    i = boom.index(NTFYBLOK)
+    j = i + 1
+    while j < len(boom) and boom[j].startswith("    "):
+        j += 1
+    return boom[:i] + boom[j:]
+
+
 def zonder_passkeys(boom: list[str]) -> list[str]:
     uit: list[str] = []
     i = 0
@@ -865,7 +881,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for key, pagina in nu.items():
-        boom = zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"])))
+        boom = zonder_ntfy(zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"]))))
         pagina["boom"] = zonder_nieuw(boom, key)
         pagina["api"] = [
             r
@@ -881,6 +897,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 PLUGINROUTE,
                 TORRENTBAR,
                 PASSKEYROUTE,
+                NTFYROUTE,
                 FAVROUTE,
                 HUISSTIJL,
             )
