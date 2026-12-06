@@ -67,7 +67,7 @@ import { Menu, MenuButton } from "./ui/Menu";
 import type { MenuItem } from "./ui/menu";
 import { PageTitle } from "./ui/PageTitle";
 import { quotaFull } from "./ui/quota";
-import { clickSelect, keySelect, SelectionStore, useSelection } from "./ui/selection";
+import { checkSelect, clickSelect, keySelect, rowSelect, SelectionStore, useSelection } from "./ui/selection";
 import { announce, toast } from "./ui/toast";
 import { hasFiles, UploadButtons, uploadDropped } from "./upload/index";
 import { useViewerParam, Viewer } from "./viewer";
@@ -262,13 +262,13 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       const node = get(i);
       if (!node) return;
       setFocus({ index: i, id: node.id });
-      selection.set(clickSelect(selection.getSnapshot(), viewIds, node.id, mods));
+      selection.set(rowSelect(selection.getSnapshot(), viewIds, node.id, mods));
     },
-    onToggle(i: number) {
+    onToggle(i: number, shift: boolean) {
       const node = get(i);
       if (!node) return;
       setFocus({ index: i, id: node.id });
-      selection.toggle(node.id);
+      selection.set(checkSelect(selection.getSnapshot(), viewIds, node.id, shift));
     },
     onOpen(i: number) {
       const node = get(i);
