@@ -314,15 +314,27 @@ def main() -> int:
         log("PLATFORM_URL en WHISPER_TOKEN ontbreken")
         return 2
     WORK.mkdir(parents=True, exist_ok=True)
+    log(f"verbinden met {URL}")
+    last = ""
     while True:
         try:
             status, claim = call("POST", "/api/v1/whisper/claim")
             if status == 200 and claim:
+                state = "aan het werk"
                 work(claim)
+            elif status == 204:
+                state = "aangemeld bij de app; niets te doen (uit, buiten het venster of lege rij)"
             elif status == 401:
-                log("de app weigert het token")
+                state = "de app weigert het token (zie /beheer → Media)"
+            else:
+                state = f"de app antwoordt {status} op {URL}/api/v1/whisper/claim"
         except Exception as exc:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
-            log(f"fout: {exc}")
+            state = f"de app op {URL} is niet bereikbaar: {exc}"
+        # Elke verandering één keer in de log (bug 4 van 6/12: zonder log zag je niet waarom
+        # hij zich niet aanmeldde)
+        if state != last:
+            log(state)
+            last = state
         time.sleep(POLL_S)
 
 

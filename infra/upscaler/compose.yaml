@@ -9,7 +9,7 @@ services:
     build: .
     image: platform-upscaler:local
     restart: unless-stopped
-    env_file: .env
+    env_file: ${UPSCALER_ENV_FILE:-.env}
     volumes:
       # Tijdelijke beelden: per stuk van 10 s ongeveer 4 GB; het origineel en de klare stukken
       # blijven tot de film klaar is

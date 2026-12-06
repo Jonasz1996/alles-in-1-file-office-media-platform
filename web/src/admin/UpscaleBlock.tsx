@@ -20,6 +20,8 @@ interface View {
   token_set: boolean;
   window_open: boolean;
   worker_seen_at: string | null;
+  worker_note?: string | null;
+  bad_token_at?: string | null;
 }
 
 interface Job {
@@ -125,6 +127,12 @@ export default function UpscaleBlock(): JSX.Element {
             {view.worker_seen_at
               ? t("admin.media.upscale.seen", { when: fmt.dateTime(view.worker_seen_at) })
               : t("admin.media.upscale.neverSeen")}
+          {view.worker_note
+              ? " " + t("admin.media.upscale.note", { note: view.worker_note })
+              : ""}
+            {view.bad_token_at
+              ? " " + t("admin.media.upscale.badToken", { when: fmt.dateTime(view.bad_token_at) })
+              : ""}
           </p>
           <div className="toolbar">
             <Button
