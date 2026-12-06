@@ -15,7 +15,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 
-from app import errors, jobs, loginguard, notify, resetcode, securitylog, totp, userdelete
+from app import (
+    errors,
+    jobs,
+    loginguard,
+    notify,
+    plugins,
+    resetcode,
+    securitylog,
+    totp,
+    userdelete,
+)
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media import sessions as media_sessions
@@ -56,6 +66,23 @@ from app.usage import UserUsage, user_usage
 from app.useragent import device_label, device_parts, shown_device
 
 log = logging.getLogger("platform.auth")
+
+
+async def password_verified(session, user: User, password: str) -> None:
+    """Haak password_verified van plugins (bv. nas-smb: de NT-hash zodat SMB met het gewone
+    wachtwoord werkt, bug 5 van 6/12). Een fout raakt alleen die plugin, nooit de login."""
+    try:
+        hooks = plugins.hooks(await plugins.read(session), "password_verified")
+    except Exception:
+        log.exception("plugins: haak password_verified niet te lezen")
+        return
+    for plugin_id, hook in hooks:
+        try:
+            await hook(session, user, password)
+        except Exception:
+            log.exception("plugin %s: haak password_verified faalt", plugin_id)
+
+
 router = APIRouter(prefix="/api/v1", tags=["login"])
 REFRESH_COOKIE = "platform_refresh"
 ISSUER = "Platform"  # naam in de authenticator-app; wordt de projectnaam zodra die er is
@@ -619,6 +646,7 @@ async def login(
         if aware(user.password_temp_until) <= datetime.now(UTC):
             raise errors.fail(401, "temp_password_expired", TEMP_PASSWORD_EXPIRED)
         await temp_password_used(session, user)
+    await password_verified(session, user, body.password)
     # Wat hier klopte, moet nog gelden als de tokens worden uitgegeven (zie issue_tokens):
     # een beheerder die intussen een nieuw wachtwoord instelde, logt deze login ook uit.
     verified = (user.password_hash, user.totp_secret)
@@ -1372,6 +1400,8 @@ async def change_password(
         )
     if not own:
         await mark_no_own_password(session, user, own=True)
+    await session.refresh(user)
+    await password_verified(session, user, body.new_password)
     await revoke_other_logins(session, user.id, family)
     await session.commit()
     log.info("Gebruiker %s heeft het wachtwoord gewijzigd vanaf %s", user.id, client_ip(request))

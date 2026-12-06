@@ -54,7 +54,7 @@ class Option:
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
 # en krijgt alleen die van plugins die aan staan, pas dan geïmporteerd.
 # - torrent_search: een zoekbron voor Media → Torrents (app/arr/torrents.py, `Source`)
-HookPoint = Literal["torrent_search", "app_password_created"]
+HookPoint = Literal["torrent_search", "app_password_created", "password_verified"]
 
 
 # Wat een plugin mag of gebruikt (alleen ter info in /beheer; de code van een plugin is van ons
@@ -628,17 +628,21 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="SMB (Windows share)",
         description=(
             "Je bestanden als netwerkschijf in Windows, macOS en Linux (\\\\server\\platform). "
-            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres en een app-wachtwoord "
-            "dat je maakt nadat SMB aan staat. Opent poort 445."
+            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres of naam en je gewone "
+            "wachtwoord (na één keer aanmelden op de website) of een app-wachtwoord. "
+            "Opent poort 445."
         ),
         description_en=(
             "Your files as a network drive in Windows, macOS and Linux (\\\\server\\platform). "
-            "Own SMB2 server, signed. Log in with your email and an app password created after "
-            "SMB is on. Opens port 445."
+            "Own SMB2 server, signed. Log in with your email or name and your normal password "
+            "(after signing in on the website once) or an app password. Opens port 445."
         ),
         requires=("nas",),
         tasks=("app.nas.smb:serve",),
-        hooks=(("app_password_created", "app.nas.smb:remember"),),
+        hooks=(
+            ("app_password_created", "app.nas.smb:remember"),
+            ("password_verified", "app.nas.smb:remember_account"),
+        ),
         options=(Option(key="port", label="Poort", label_en="Port", kind="number", default=445),),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,

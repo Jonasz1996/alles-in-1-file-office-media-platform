@@ -67,6 +67,11 @@ in de LXC, alleen poort 445. Windows 10/11, macOS en Linux spreken 2.1. Elk beri
 **ondertekend** (HMAC-SHA256; Windows 11 eist dat); versleuteld (SMB 3) is het niet, dus alleen
 in het LAN.
 
+- **Inloggen (bug 5 van 6/12)**: als gebruikersnaam het e-mailadres, de naam (display name, bv.
+  `Jonas`) of het deel vóór de @ (alleen als dat bij precies één account past). Als wachtwoord het
+  **gewone wachtwoord**: bij elke geslaagde aanmelding op de website (en bij een wachtwoordwijziging)
+  bewaart de haak `password_verified` de NT-hash, gebonden aan de huidige wachtwoordhash; een nieuw
+  wachtwoord of een reset maakt de oude ongeldig. Een app-wachtwoord werkt ook (hieronder).
 - **Inloggen**: NTLMv2 (`app/nas/ntlm.py`) met het e-mailadres en een **app-wachtwoord**. SMB
   stuurt het wachtwoord zelf niet mee; daarom bewaart de server bij het maken van een
   app-wachtwoord ook de NT-hash (haak `app_password_created`, setting `nas_smb`), maar alleen als
