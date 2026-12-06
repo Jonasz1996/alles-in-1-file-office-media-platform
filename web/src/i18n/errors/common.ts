@@ -43,6 +43,7 @@ export default {
   no_free_name: { en: "No free name could be found" },
   root: { en: "This is not possible for your home folder" },
   not_a_file: { en: "This only works for a file" },
+  not_a_folder: { en: "This only works for a folder" },
   wrong_token: { en: "This link belongs to another file" },
   user_not_found: { en: "User not found" },
   group_not_found: { en: "Group not found" },

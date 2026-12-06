@@ -262,6 +262,25 @@ def _plugins_cache_leeg():
     plugins.reset_cache()
 
 
+@pytest.fixture(autouse=True)
+def _routes_terug(request):
+    """De routes van de app zoals vóór de test. Een test die een plugin koppelt (Runtime._mount)
+    en hem niet ontkoppelt, liet zijn routes staan voor alle tests erna: dan gaven tests van
+    "plugin uit" ineens 200 in plaats van 404, afhankelijk van de volgorde (CI op PostgreSQL)."""
+    from app.main import app as main_app
+
+    before = list(main_app.router.routes)
+    yield
+    after = main_app.router.routes
+    if len(after) != len(before) or any(a is not b for a, b in zip(after, before, strict=False)):
+        old = {id(b) for b in before}
+        leaked = [getattr(r, "path", type(r).__name__) for r in after if id(r) not in old]
+        if leaked and os.environ.get("ROUTES_LEK"):
+            with open(os.environ["ROUTES_LEK"], "a", encoding="utf-8") as f:
+                f.write(f"{request.node.nodeid}: {leaked[:3]}\n")
+        main_app.router.routes[:] = before
+
+
 # Zie client: de ingebouwde plugins die vroeger kern waren
 ALTIJD_GEKOPPELD = ("agenda",)
 
