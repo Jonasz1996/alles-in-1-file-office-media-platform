@@ -33,6 +33,10 @@
 .player-idle {
   cursor: none;
 }
+/* De speler zelf krijgt de focus als de bediening na stilte verdwijnt (bug 16): geen rand */
+.player-idle:focus-visible {
+  outline: none;
+}
 
 .player-video {
   width: 100%;
