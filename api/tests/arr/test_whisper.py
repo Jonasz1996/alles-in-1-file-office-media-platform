@@ -187,3 +187,25 @@ async def test_cluster_key_for_gpu_helpers(client, admin, settings, window_600):
     assert (
         await client.post("/api/v1/whisper/claim", headers={"Authorization": "Bearer kort"})
     ).status_code == 401
+
+
+async def test_worker_reports_without_job(client, admin, settings, window_600):
+    """Bug 4 van 6/12: de ondertitelaar meldt zich bij elke vraag, ook zonder job; een fout
+    token is zichtbaar op /beheer."""
+    from app.arr import heartbeat
+
+    heartbeat.BEATS.clear()
+    headers, _ = admin
+    auth = await _token(client, headers)
+    view = (await client.get(ADMIN, headers=headers)).json()
+    assert view["worker_seen_at"] is None
+    assert (await client.post("/api/v1/whisper/claim", headers=auth)).status_code == 204
+    view = (await client.get(ADMIN, headers=headers)).json()
+    assert view["worker_seen_at"] is not None and view["worker_note"] == "uit"
+    await client.put(ADMIN, json=ON, headers=headers)
+    assert (await client.post("/api/v1/whisper/claim", headers=auth)).status_code == 204
+    assert (await client.get(ADMIN, headers=headers)).json()["worker_note"] == "niets in de rij"
+    bad = {"Authorization": "Bearer fout"}
+    assert (await client.post("/api/v1/whisper/claim", headers=bad)).status_code == 401
+    assert (await client.get(ADMIN, headers=headers)).json()["bad_token_at"] is not None
+    heartbeat.BEATS.clear()
