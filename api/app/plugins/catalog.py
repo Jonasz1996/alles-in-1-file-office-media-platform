@@ -599,17 +599,35 @@ PLUGINS: tuple[Plugin, ...] = (
         name="NFS",
         name_en="NFS",
         description=(
-            "Je bestanden koppelen als NFS-share (NFSv3, Linux en macOS). Geen wachtwoord: je "
-            "koppelt een IP-adres of subnet aan een gebruiker. Opent één poort."
+            "Je bestanden koppelen als NFS-share (NFSv3 met portmapper en sloten: Linux, macOS en "
+            "Proxmox). Geen wachtwoord: je koppelt een IP-adres of subnet aan een gebruiker. "
+            "Opent poort 2049 en 111."
         ),
         description_en=(
-            "Mount your files as an NFS share (NFSv3, Linux and macOS). No password: you map an "
-            "IP address or subnet to a user. Opens one port."
+            "Mount your files as an NFS share (NFSv3 with portmapper and locks: Linux, macOS and "
+            "Proxmox). No password: you map an IP address or subnet to a user. Opens ports 2049 "
+            "and 111."
         ),
         requires=("nas",),
         tasks=("app.nas.nfs:serve",),
         options=(
             Option(key="port", label="Poort", label_en="Port", kind="number", default=2049),
+            Option(
+                key="portmapper",
+                label="Poort van de portmapper",
+                label_en="Portmapper port",
+                kind="number",
+                default=111,
+                help="Voor Proxmox, showmount en koppelen zonder extra opties; 0 = uit",
+                help_en="For Proxmox, showmount and mounting without extra options; 0 = off",
+            ),
+            Option(
+                key="address",
+                label="Extern adres",
+                label_en="External address",
+                help="Het IP waarop clients NFS bereiken (de VIP of het IP van de server)",
+                help_en="The IP clients use to reach NFS (the VIP or the server IP)",
+            ),
             Option(
                 key="clients",
                 label="Clients",

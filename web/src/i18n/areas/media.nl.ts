@@ -59,7 +59,7 @@ export default {
     and: "en",
     where: "Waar wil je dit downloaden?",
     noLibrary: "Er is nog geen bibliotheek. Maak er eerst een op Beheer → Media.",
-    bar: { label: "Torrents die nu downloaden", summary: { one: "{n} torrent · {pct}%", other: "{n} torrents · {pct}%" }, open: "Naar Torrents" },
+    bar: { label: "Torrents die nu downloaden", summary: { one: "{n} torrent · {pct}%", other: "{n} torrents · {pct}%" }, open: "Naar Torrents", close: "Verbergen tot er een nieuwe download start" },
     otherFolder: "Andere map in Bestanden…",
     chooseFolder: "Map kiezen",
     chooseHere: "Hier downloaden",

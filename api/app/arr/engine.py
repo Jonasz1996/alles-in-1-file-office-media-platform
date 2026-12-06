@@ -51,11 +51,23 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.arr import cleanup, facts, lidarr, prowlarr, qbit, score, subs, torznab, whisper
+from app.arr import (
+    cleanup,
+    facts,
+    lidarr,
+    prowlarr,
+    qbit,
+    score,
+    subs,
+    torznab,
+    unpack,
+    whisper,
+)
 from app.arr import settings as arr_settings
 from app.arr.release import parse_release
 from app.config import Settings
 from app.db import get_engine
+from app.media import classify
 from app.media import intro as media_intro
 from app.models import ArrGrab, ArrWanted, MediaItem, MediaLibrary, MediaShow
 
@@ -66,7 +78,7 @@ SEARCH_HOURS = 6
 STALL_HOURS = 6
 SETTLE_S = 120  # zo lang na het klaar zijn wachten (importer.MIN_AGE_S is 60)
 MAX_SEASONS = 30
-VIDEO = frozenset({".mkv", ".mp4", ".avi", ".m4v", ".mov", ".ts", ".webm", ".wmv"})
+VIDEO = frozenset("." + ext for ext in classify.VIDEO)
 SUBS = frozenset({".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx"})
 SAMPLE = re.compile(r"(?i)(^|[\W_])sample([\W_]|$)")
 ACTIVE = ("downloading", "importing")
@@ -440,6 +452,7 @@ def _place(src: Path, dest: Path) -> None:
 def stage(settings: Settings, grab: ArrGrab, wanted: ArrWanted, source: Path) -> Path | None:
     """De video's en ondertitels met een harde link in <staging>/<grab>/…; geeft de bronmap voor
     de import (relatief aan de importmap) of None zonder video."""
+    unpack.unpack(source)  # rar, 7z en zip in de download (bug 7 van 6/12)
     files = _files(source)
     videos = [f for f in files if f.suffix.lower() in VIDEO and not SAMPLE.search(f.stem)]
     if not videos:

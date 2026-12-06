@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SourceDef, Tile } from "./api";
-import { niceTicks, seriesOf } from "./charts";
+import { niceTicks, seriesOf, steadyWidth } from "./charts";
 import { effective } from "./InsightsPage";
 
 const files: SourceDef = {
@@ -52,5 +52,13 @@ describe("inzichten", () => {
       { key: "a", series: "image", value: 1 },
     ];
     expect(seriesOf(rows)).toEqual(["image", "video"]);
+  });
+});
+
+describe("grafieken schokken niet (bug 17)", () => {
+  it("een verschil van hooguit 2 px verandert de breedte niet", () => {
+    expect(steadyWidth(400, 401)).toBe(400);
+    expect(steadyWidth(400, 385)).toBe(385);
+    expect(steadyWidth(0, 1)).toBe(1);
   });
 });

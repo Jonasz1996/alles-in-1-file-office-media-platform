@@ -26,6 +26,9 @@ services:
       - "30000-30009:30000-30009"
       # NFS (plugin nas-nfs): MOUNT en NFS op dezelfde poort, TCP
       - "${NFS_PORT:-2049}:2049"
+      # De portmapper van NFS (bug 6 van 6/12: Proxmox, showmount, mount zonder extra opties)
+      - "${PORTMAP_PORT:-111}:111/tcp"
+      - "${PORTMAP_PORT:-111}:111/udp"
       # SMB (plugin nas-smb): Windows-shares; Windows kan alleen poort 445
       - "${SMB_PORT:-445}:445"
     environment:

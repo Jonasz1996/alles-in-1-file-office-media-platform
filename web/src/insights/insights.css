@@ -105,9 +105,11 @@
 }
 .ins-tile header {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
-  min-height: 1.75rem;
+  /* Vast: de knop CSV verschijnt pas met resultaten, en de grafiek eronder rekent met deze hoogte */
+  height: 2rem;
 }
 .ins-tile h3 {
   margin: 0;
@@ -128,7 +130,11 @@
 .ins-tile-body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* Bug 17: een schuifbalk die komt en gaat maakte de grafiek smaller en weer breder (de legenda
+     liep anders om, de hoogte wisselde): plaats voor de balk staat altijd vrij */
+  scrollbar-gutter: stable;
   position: relative;
 }
 

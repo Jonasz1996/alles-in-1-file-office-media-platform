@@ -208,6 +208,12 @@ async def test_docx_vertalen_en_pdf_uit_de_index(client, admin, monkeypatch, set
     assert r.status_code == 201, r.text
     assert r.json()["name"] == "brief.en.docx"
     pdf = (await put(client, jonas, home, "rapport.pdf", b"%PDF-1.4 nep")).json()
+    from app.routers import translate as route
+
+    async def geen_ocr(settings, user_id, path):
+        return ""
+
+    monkeypatch.setattr(route, "_pdf_ocr", geen_ocr)
     r = await client.post(
         "/api/v1/tools/translate/file", data={"id": pdf["id"], "target": "en"}, headers=jonas
     )
@@ -224,9 +230,8 @@ async def test_docx_vertalen_en_pdf_uit_de_index(client, admin, monkeypatch, set
         headers=jonas,
     )
     assert r.status_code == 201, r.text
-    assert r.json()["name"] == "rapport.en.txt"
+    assert r.json()["name"] == "rapport.en.docx"
     # De tekstlaag van de PDF zelf gaat voor (via de worker)
-    from app.routers import translate as route
 
     async def laag(path):
         return "Uit de tekstlaag"
@@ -235,4 +240,58 @@ async def test_docx_vertalen_en_pdf_uit_de_index(client, admin, monkeypatch, set
     r = await client.post(
         "/api/v1/tools/translate/file", data={"id": pdf["id"], "target": "en"}, headers=jonas
     )
-    assert r.status_code == 200 and r.text == "[en]Uit de tekstlaag"
+    assert r.status_code == 200, r.text
+    assert "rapport.en.docx" in r.headers["content-disposition"]
+    assert _docx_text(r.content) == ["[en]Uit de tekstlaag"]
+    # Een scan zonder tekstlaag en zonder OCR in de index: nu herkennen; ook als upload
+
+    async def niets(path):
+        return ""
+
+    async def herkend(settings, user_id, path):
+        assert path.read_bytes() == b"%PDF-1.4 scan"
+        return "Gescande regel die\ndoorloopt.\fPagina twee"
+
+    monkeypatch.setattr(route, "_pdf_text", niets)
+    monkeypatch.setattr(route, "_pdf_ocr", herkend)
+    r = await client.post(
+        "/api/v1/tools/translate/file",
+        files={"file": ("scan.pdf", b"%PDF-1.4 scan", "application/pdf")},
+        data={"target": "en"},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert "scan.en.docx" in r.headers["content-disposition"]
+    assert _docx_text(r.content) == ["[en]Gescande regel die doorloopt.", "[en]Pagina twee"]
+    assert b'w:type="page"' in _zip_read(r.content)
+
+
+def _zip_read(data: bytes) -> bytes:
+    import io
+    import zipfile
+
+    return zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml")
+
+
+def _docx_text(data: bytes) -> list[str]:
+    from app.translate import files
+
+    return files.Document("docx", data).parts()
+
+
+def test_pdf_alineas():
+    from app.translate import files
+
+    text = (
+        "Titel\n\nEen lange regel die verder-\ngaat op de volgende regel.\n"
+        "- punt een\n- punt twee\fP2"
+    )
+    assert files.pdf_pages(text) == [
+        [
+            "Titel",
+            "Een lange regel die verdergaat op de volgende regel.",
+            "- punt een",
+            "- punt twee",
+        ],
+        ["P2"],
+    ]

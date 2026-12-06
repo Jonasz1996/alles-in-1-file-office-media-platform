@@ -55,6 +55,23 @@ function fakeWindow() {
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe("de editors zonder bridge", () => {
+  it("zonder save: alleen openen via ons, downloads blijven van de editor (Tekenen)", async () => {
+    const { win, native, A, I } = fakeWindow();
+    const pick = vi.fn(async (): Promise<Picked> => [new File(["x"], "logo.svg")]);
+    installHostless(win, { pick });
+    const a = new A();
+    a.download = "logo.svg";
+    a.href = win.URL.createObjectURL(new Blob(["<svg/>"]));
+    a.click();
+    expect(native.anchor).toHaveBeenCalledTimes(1);
+    const input = new I();
+    input.click();
+    await tick();
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(input.events).toContain("change");
+    expect(native.input).not.toHaveBeenCalled();
+  });
+
   it("neemt een download over, ook als de URL meteen ingetrokken wordt", () => {
     const { win, native, A } = fakeWindow();
     const save = vi.fn();

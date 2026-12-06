@@ -16,8 +16,9 @@ export type Picked = File[] | "pc" | null;
 export interface HostlessHooks {
   /** De editor wil een bestand openen */
   pick(accept: string, multiple: boolean): Promise<Picked>;
-  /** De editor bood een bestand aan om te downloaden */
-  save(name: string, blob: Blob): void;
+  /** De editor bood een bestand aan om te downloaden; zonder: downloads blijven van de editor
+   * (Tekenen bewaart die zelf, kept.ts) en alleen openen gaat via ons */
+  save?(name: string, blob: Blob): void;
 }
 
 /** Het deel van het venster van de editor dat we gebruiken. */
@@ -115,43 +116,49 @@ export function installHostless(win: EditorWindow, hooks: HostlessHooks): () => 
     });
   }
 
-  // De blob achter een blob: URL onthouden: editors trekken die vaak meteen na de klik in
-  const URLs = win.URL;
-  const create = URLs.createObjectURL.bind(URLs);
-  const revoke = URLs.revokeObjectURL.bind(URLs);
-  patch(URLs, "createObjectURL", (obj: Blob | MediaSource) => {
-    const url = create(obj);
-    if (obj instanceof win.Blob || obj instanceof Blob) blobs.set(url, obj as Blob);
-    return url;
-  });
-  patch(URLs, "revokeObjectURL", (url: string) => {
-    revoke(url);
-    // Nog even laten staan: de klik op de link kan net daarvoor gebeurd zijn
-    win.setTimeout(() => blobs.delete(url), 60_000);
-  });
+  // Downloads overnemen (alleen met hooks.save)
+  const save = hooks.save;
+  if (save) patchDownloads(save);
 
-  /** Een download overnemen: true als het gelukt is (dan geen echte download). */
-  function take(a: HTMLAnchorElement): boolean {
-    if (!a.hasAttribute("download")) return false;
-    const href = a.href;
-    const blob = href.startsWith("blob:") ? blobs.get(href) : href.startsWith("data:") ? dataBlob(href) : null;
-    if (!blob) return false;
-    hooks.save(downloadName(a), blob);
-    return true;
+  function patchDownloads(save: (name: string, blob: Blob) => void) {
+    // De blob achter een blob: URL onthouden: editors trekken die vaak meteen na de klik in
+    const URLs = win.URL;
+    const create = URLs.createObjectURL.bind(URLs);
+    const revoke = URLs.revokeObjectURL.bind(URLs);
+    patch(URLs, "createObjectURL", (obj: Blob | MediaSource) => {
+      const url = create(obj);
+      if (obj instanceof win.Blob || obj instanceof Blob) blobs.set(url, obj as Blob);
+      return url;
+    });
+    patch(URLs, "revokeObjectURL", (url: string) => {
+      revoke(url);
+      // Nog even laten staan: de klik op de link kan net daarvoor gebeurd zijn
+      win.setTimeout(() => blobs.delete(url), 60_000);
+    });
+
+    /** Een download overnemen: true als het gelukt is (dan geen echte download). */
+    function take(a: HTMLAnchorElement): boolean {
+      if (!a.hasAttribute("download")) return false;
+      const href = a.href;
+      const blob = href.startsWith("blob:") ? blobs.get(href) : href.startsWith("data:") ? dataBlob(href) : null;
+      if (!blob) return false;
+      save(downloadName(a), blob);
+      return true;
+    }
+
+    const anchor = win.HTMLAnchorElement.prototype;
+    const anchorClick = anchor.click;
+    patch(anchor, "click", function (this: HTMLAnchorElement) {
+      if (!take(this)) anchorClick.call(this);
+    });
+    // Een link in de pagina zelf waarop geklikt wordt (of een click-event dat de editor stuurt)
+    const onClick = (e: Event) => {
+      const a = (e.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;
+      if (a && take(a)) e.preventDefault();
+    };
+    win.document.addEventListener("click", onClick, true);
+    undo.push(() => win.document.removeEventListener("click", onClick, true));
   }
-
-  const anchor = win.HTMLAnchorElement.prototype;
-  const anchorClick = anchor.click;
-  patch(anchor, "click", function (this: HTMLAnchorElement) {
-    if (!take(this)) anchorClick.call(this);
-  });
-  // Een link in de pagina zelf waarop geklikt wordt (of een click-event dat de editor stuurt)
-  const onClick = (e: Event) => {
-    const a = (e.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;
-    if (a && take(a)) e.preventDefault();
-  };
-  win.document.addEventListener("click", onClick, true);
-  undo.push(() => win.document.removeEventListener("click", onClick, true));
 
   // Openen: eerst kiezen tussen de pc en Bestanden
   const input = win.HTMLInputElement.prototype;
@@ -188,12 +195,13 @@ export function installHostless(win: EditorWindow, hooks: HostlessHooks): () => 
       const r = await hooks.pick(acceptOf(options), multiple);
       if (r === "pc") return openPicker.call(win, options);
       if (!r || !r.length) throw new win.DOMException("Geen bestand gekozen", "AbortError");
-      return r.map((f) => ({ ...fakeHandle(f.name, hooks.save), getFile: async () => f }));
+      const keep = save ?? (() => {});
+      return r.map((f) => ({ ...fakeHandle(f.name, keep), getFile: async () => f }));
     });
   }
-  if (win.showSaveFilePicker) {
+  if (win.showSaveFilePicker && save) {
     patch(win, "showSaveFilePicker", async (options?: { suggestedName?: string }) =>
-      fakeHandle(downloadName({ download: options?.suggestedName ?? "", href: "" }), hooks.save),
+      fakeHandle(downloadName({ download: options?.suggestedName ?? "", href: "" }), save),
     );
   }
 
