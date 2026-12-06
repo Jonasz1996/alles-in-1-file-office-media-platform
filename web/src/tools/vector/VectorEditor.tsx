@@ -8,7 +8,8 @@ import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toast";
 import { useHostless } from "../craft/Hostless";
-import { MAX_OPEN_BYTES } from "../video/bridge";
+import { injectFile } from "../craft/hostless";
+import { MAX_FILE_BYTES, MAX_OPEN_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
 import { EditorHint } from "../EditorHint";
 import { type Kept, KeptWatcher } from "./kept";
@@ -37,7 +38,7 @@ export function VectorEditor(): JSX.Element {
     const picked = await hostless.choose();
     if (!picked) return;
     try {
-      if (picked.file.size > MAX_OPEN_BYTES) throw new Error(t("tools.video.tooBig"));
+      if (picked.file.size > MAX_FILE_BYTES) throw new Error(t("tools.video.tooBig"));
       const node = picked.node;
       if (node) {
         setFile(node);
@@ -46,6 +47,11 @@ export function VectorEditor(): JSX.Element {
       }
       const vc = (frame.current?.contentWindow as (Window & { vectorcraft?: VectorApi }) | null)?.vectorcraft;
       if (!vc) throw new Error(t("tools.vector.failed"));
+      const win = frame.current?.contentWindow as (Window & typeof globalThis) | null | undefined;
+      if (picked.file.size > MAX_OPEN_BYTES && win) {
+        injectFile(win, picked.file);
+        return;
+      }
       await vc.openFile(picked.file.name, new Uint8Array(await picked.file.arrayBuffer()));
     } catch (e) {
       toast(errorText(e), { kind: "error" });
@@ -97,11 +103,16 @@ export function VectorEditor(): JSX.Element {
       if (!live || !vc) return;
       vc.captureDownloads(true);
       if (file) {
-        if (file.size > MAX_OPEN_BYTES) setProblem(t("tools.video.tooBig"));
+        if (file.size > MAX_FILE_BYTES) setProblem(t("tools.video.tooBig"));
         else {
           const res = await api.rawRequest(`/api/v1/files/${encodeURIComponent(file.id)}/content`);
           if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => ({})));
-          await vc.openFile(file.name, new Uint8Array(await res.arrayBuffer()));
+          const win = frame.current?.contentWindow as (Window & typeof globalThis) | null | undefined;
+          // Groot: als bestand (zoals van je pc), niet als bytes in het geheugen
+          if (file.size > MAX_OPEN_BYTES && win) {
+            const blob = await res.blob();
+            injectFile(win, new File([blob], file.name, { type: file.mime ?? blob.type }));
+          } else await vc.openFile(file.name, new Uint8Array(await res.arrayBuffer()));
         }
       }
       const tick = async () => {

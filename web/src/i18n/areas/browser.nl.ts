@@ -124,6 +124,7 @@ export default {
     folderMenu: "Meer acties",
   },
   actions: {
+    preview: "Voorbeeld",
     virusscan: "Virusscan…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Importeren in Sport",
@@ -321,6 +322,16 @@ export default {
       txt: "Tekstbestand",
       md: "Notitie",
       created: "{name} gemaakt",
+      askTitle: "Nieuw: {kind}",
+      askLabel: "Naam",
+      askConfirm: "Maken",
+      name: {
+        docx: "Nieuw document.docx",
+        xlsx: "Nieuw werkblad.xlsx",
+        pptx: "Nieuwe presentatie.pptx",
+        txt: "Nieuw tekstbestand.txt",
+        md: "Nieuwe notitie.md",
+      },
     },
     keys: {
       edit: "Bewerken in de editor",

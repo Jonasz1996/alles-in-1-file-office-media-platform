@@ -53,6 +53,7 @@ import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
 import { useOfficeStatus } from "./office";
 import { newItems } from "./office/newItems";
+import { openPdf } from "./browser/pdfOpen";
 import { markReady } from "./perf";
 import { navigate, type RouteProps, useNavSection, useRestoreScroll } from "./router";
 import { SEARCH_INPUT_ID } from "./search/appBar";
@@ -67,7 +68,7 @@ import { Menu, MenuButton } from "./ui/Menu";
 import type { MenuItem } from "./ui/menu";
 import { PageTitle } from "./ui/PageTitle";
 import { quotaFull } from "./ui/quota";
-import { clickSelect, keySelect, SelectionStore, useSelection } from "./ui/selection";
+import { checkSelect, clickSelect, keySelect, rowSelect, SelectionStore, useSelection } from "./ui/selection";
 import { announce, toast } from "./ui/toast";
 import { hasFiles, UploadButtons, uploadDropped } from "./upload/index";
 import { useViewerParam, Viewer } from "./viewer";
@@ -225,7 +226,8 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   const { ui, dialogs, transfer } = useBrowserUi({
     folder,
     me,
-    openFile: (n) => setViewing(n.id),
+    // Een PDF: meteen in een editor (bug 13); anders de viewer
+    openFile: (n) => openPdf(n, guest) || setViewing(n.id),
     onUpsert: (nodes) => store.upsert(nodes),
     onRemove: (ids) => store.remove(ids),
     onRefresh: (ids) => store.refresh(ids),
@@ -262,13 +264,13 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       const node = get(i);
       if (!node) return;
       setFocus({ index: i, id: node.id });
-      selection.set(clickSelect(selection.getSnapshot(), viewIds, node.id, mods));
+      selection.set(rowSelect(selection.getSnapshot(), viewIds, node.id, mods));
     },
-    onToggle(i: number) {
+    onToggle(i: number, shift: boolean) {
       const node = get(i);
       if (!node) return;
       setFocus({ index: i, id: node.id });
-      selection.toggle(node.id);
+      selection.set(checkSelect(selection.getSnapshot(), viewIds, node.id, shift));
     },
     onOpen(i: number) {
       const node = get(i);
