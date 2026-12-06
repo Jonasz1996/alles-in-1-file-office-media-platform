@@ -1,10 +1,13 @@
 // Tekenen (Tools): de vector-editor in een iframe (kept.ts). Openen vanuit Bestanden (rechtsklik
-// op een svg, pdf, eps, ai of .vectorcraft) geeft ?ids=<id>.
+// op een svg, pdf, eps, ai of .vectorcraft) geeft ?ids=<id>; de knop Openen en de eigen
+// Openen-knop van de editor vragen: van je pc of uit Bestanden (craft/Hostless).
 import { type JSX, useEffect, useRef, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
 import { useLocation } from "../../router";
+import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toast";
+import { useHostless } from "../craft/Hostless";
 import { MAX_OPEN_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
 import { EditorHint } from "../EditorHint";
@@ -26,6 +29,28 @@ export function VectorEditor(): JSX.Element {
   const [problem, setProblem] = useState<string | null>(null);
   const [file, setFile] = useState<FileNode | null>(null);
   const [watcher, setWatcher] = useState<KeptWatcher | null>(null);
+  // Alleen openen via ons: wat de editor bewaart, houdt hij zelf bij (captureDownloads, kept.ts)
+  const hostless = useHostless(frame, true, false);
+
+  // De knop Openen: uit Bestanden wordt het "het bestand" van de pagina (opslaan ernaast)
+  async function openFile() {
+    const picked = await hostless.choose();
+    if (!picked) return;
+    try {
+      if (picked.file.size > MAX_OPEN_BYTES) throw new Error(t("tools.video.tooBig"));
+      const node = picked.node;
+      if (node) {
+        setFile(node);
+        setWatcher(new KeptWatcher(node.parent_id ?? (await api.root()).folder.id, { id: node.id, name: node.name, etag: node.etag }));
+        return;
+      }
+      const vc = (frame.current?.contentWindow as (Window & { vectorcraft?: VectorApi }) | null)?.vectorcraft;
+      if (!vc) throw new Error(t("tools.vector.failed"));
+      await vc.openFile(picked.file.name, new Uint8Array(await picked.file.arrayBuffer()));
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -106,11 +131,17 @@ export function VectorEditor(): JSX.Element {
     <div className="stack tools-editor">
       <EditorHint>{file ? t("tools.video.opened", { name: file.name }) : t("tools.vector.hint")}</EditorHint>
       {problem && <p role="alert">{problem}</p>}
+      <div className="tools-editor-bar">
+        <Button icon="folder" onClick={() => void openFile()}>
+          {t("tools.craft.open")}
+        </Button>
+      </div>
       <iframe
         ref={frame}
         className="tools-video-frame"
         src={EDITOR}
         title={t("tools.items.vector-edit.name")}
+        onLoad={hostless.attach}
         allow="fullscreen; clipboard-read; clipboard-write"
         allowFullScreen
       />
@@ -120,6 +151,7 @@ export function VectorEditor(): JSX.Element {
           {t("tools.video.licenses")}
         </a>
       </p>
+      {hostless.dialogs}
     </div>
   );
 }
