@@ -5,8 +5,11 @@
 // viewer zoals voorheen. De viewer blijft via rechtsklik → Voorbeeld.
 
 import type { FileNode } from "../api";
-import { canEdit } from "../office/actions";
+import { canEdit, openEditor } from "../office/actions";
+import { officeStatus } from "../office/api";
 import type { OfficeStatus } from "../office/types";
+import { pluginOn } from "../plugins";
+import { navigate } from "../router";
 
 export type PdfOpen = "office" | "pdf-edit" | null;
 
@@ -19,4 +22,15 @@ export function pdfOpen(node: FileNode, status: OfficeStatus | null, pluginOn: (
   if (office.visible && office.reason === null) return "office";
   if (pluginOn("pdf-edit")) return "pdf-edit";
   return null;
+}
+
+/** Waar een klik nu heen gaat (de stand van office en de plugins van dit moment). */
+export const pdfTarget = (node: FileNode, guest: boolean): PdfOpen => pdfOpen(node, officeStatus.get(), pluginOn, guest);
+
+/** Een klik op een bestand: een PDF meteen in een editor openen. false: niet gedaan (de viewer). */
+export function openPdf(node: FileNode, guest: boolean): boolean {
+  const how = pdfTarget(node, guest);
+  if (how === "office") openEditor(node);
+  else if (how) navigate(`/tools/pdf-edit?ids=${encodeURIComponent(node.id)}`);
+  return how !== null;
 }

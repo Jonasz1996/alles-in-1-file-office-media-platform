@@ -29,7 +29,7 @@ import type { Combo } from "../ui/keys";
 import type { MenuItem } from "../ui/menu";
 import { nodeHref } from "../links";
 import { navigate } from "../router";
-import { pdfOpen } from "./pdfOpen";
+import { pdfTarget } from "./pdfOpen";
 import { toast } from "../ui/toast";
 import type { Clip } from "./clipboard";
 
@@ -192,7 +192,7 @@ const BUILT_IN: BrowserAction[] = [
     icon: "pdf",
     group: "open",
     when: (sel, _folder, env) =>
-      single(sel) && pdfOpen(sel[0], officeStatus.get(), pluginOn, env.guest) ? OK : HIDDEN,
+      single(sel) && pdfTarget(sel[0], env.guest) ? OK : HIDDEN,
     run: (sel) => navigate(nodeHref(sel[0])),
   },
   {
