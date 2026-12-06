@@ -60,6 +60,8 @@ def _declare(lib: ctypes.CDLL) -> None:
         "archive_read_support_format_tar": (i, [p]),
         "archive_read_support_filter_zstd": (i, [p]),
         "archive_read_open_filename": (i, [p, s, ctypes.c_size_t]),
+        "archive_read_open_filenames": (i, [p, ctypes.POINTER(s), ctypes.c_size_t]),
+        "archive_read_support_format_zip": (i, [p]),
         "archive_read_next_header": (i, [p, ctypes.POINTER(p)]),
         "archive_read_data": (ctypes.c_ssize_t, [p, p, ctypes.c_size_t]),
         "archive_read_data_skip": (i, [p]),
@@ -127,9 +129,13 @@ class _Data:
         return None
 
 
-def read(path: Path, on_entry: Callable[[Entry, _Data], None]) -> None:
+def read(
+    path: Path | list[Path], on_entry: Callable[[Entry, _Data], None], zip_too: bool = False
+) -> None:
     """Loopt de items van een 7z, rar of tar.zst af; on_entry krijgt elk item en een lezer voor
-    zijn inhoud (alleen geldig tijdens die aanroep). ArchiveError als het niet lukt."""
+    zijn inhoud (alleen geldig tijdens die aanroep). ArchiveError als het niet lukt. Een lijst
+    paden is één archief in delen (rar in volumes: .part1.rar, .part2.rar of .rar, .r00, ...),
+    in volgorde. zip_too: ook zip (de downloads van torrents, bug 7 van 6/12)."""
     lib = _lib()
     if lib is None:
         raise ArchiveError("libarchive ontbreekt")
@@ -145,7 +151,14 @@ def read(path: Path, on_entry: Callable[[Entry, _Data], None]) -> None:
             lib.archive_read_support_filter_zstd,
         ):
             fn(a)  # een formaat dat niet ingebouwd is, geeft WARN of FAILED: dan niet
-        if lib.archive_read_open_filename(a, str(path).encode(), 64 * 1024) != OK:
+        if zip_too:
+            lib.archive_read_support_format_zip(a)
+        if isinstance(path, list):
+            names = (ctypes.c_char_p * (len(path) + 1))(*[str(x).encode() for x in path], None)
+            opened = lib.archive_read_open_filenames(a, names, 64 * 1024)
+        else:
+            opened = lib.archive_read_open_filename(a, str(path).encode(), 64 * 1024)
+        if opened != OK:
             raise _error(lib, a, "openen mislukt")
         entry = ctypes.c_void_p()
         while True:
