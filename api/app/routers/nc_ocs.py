@@ -13,28 +13,23 @@ Eigen code naar de publieke beschrijving van die API's; niets uit Nextcloud geko
 import html
 import logging
 import secrets
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
-from app import errors, plugins
 from app.db import Session
 from app.models import AppPassword, NcLoginFlow, User
 from app.nc.auth import DavUser, new_app_password
 from app.routers.auth import locked_until, second_factor, used_bytes
-from app.security import CurrentUser, check_password, client_ip, hash_token, login_limiter
+from app.security import check_password, client_ip, hash_token, login_limiter
 from app.useragent import device_label
 
 log = logging.getLogger("app.nc")
 
 router = APIRouter(include_in_schema=False)
-# Niet in de OpenAPI: die blijft gelijk aan 0.8.0 (tests/uit080); de web-app kent deze routes zelf
-api = APIRouter(prefix="/api/v1", tags=["account"], include_in_schema=False)
 
 NC_VERSION = (30, 0, 0)
 FLOW_TTL = timedelta(minutes=20)
@@ -353,66 +348,3 @@ async def ocs_drop_app_password(request: Request, user: DavUser, session: Sessio
         )
         await session.commit()
     return ocs(request, [])
-
-
-# --- App-wachtwoorden beheren (voor de web-app en rclone) -------------------------------------
-
-
-class AppPasswordOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    created_at: datetime
-    last_used_at: datetime | None
-
-
-class NewAppPassword(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-
-
-class AppPasswordMade(AppPasswordOut):
-    # Alleen nu te zien; daarna nooit meer
-    password: str
-    login: str
-
-
-@api.get("/account/app-passwords")
-async def list_app_passwords(user: CurrentUser, session: Session) -> list[AppPasswordOut]:
-    rows = await session.scalars(
-        select(AppPassword).where(AppPassword.user_id == user.id).order_by(AppPassword.created_at)
-    )
-    return [AppPasswordOut.model_validate(r, from_attributes=True) for r in rows]
-
-
-@api.post("/account/app-passwords", status_code=201)
-async def make_app_password(
-    body: NewAppPassword, user: CurrentUser, session: Session
-) -> AppPasswordMade:
-    if user.role == "guest":
-        raise errors.fail(403, "guest", "Een gastaccount heeft geen eigen bestanden")
-    secret = new_app_password()
-    row = AppPassword(user_id=user.id, name=body.name.strip(), token_hash=hash_token(secret))
-    session.add(row)
-    await session.commit()
-    for plugin_id, hook in plugins.hooks(await plugins.read(session), "app_password_created"):
-        try:  # bv. de NT-hash voor SMB (nas-smb); een fout raakt alleen die plugin
-            await hook(session, user, row, secret)
-        except Exception:
-            log.exception("plugin %s: haak app_password_created faalt", plugin_id)
-    return AppPasswordMade(
-        id=row.id,
-        name=row.name,
-        created_at=row.created_at,
-        last_used_at=None,
-        password=secret,
-        login=user.email,
-    )
-
-
-@api.delete("/account/app-passwords/{password_id}", status_code=204)
-async def drop_app_password(password_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
-    result = await session.execute(
-        delete(AppPassword).where(AppPassword.id == password_id, AppPassword.user_id == user.id)
-    )
-    await session.commit()
-    if not result.rowcount:
-        raise errors.fail(404, "not_found", "Niet gevonden")
