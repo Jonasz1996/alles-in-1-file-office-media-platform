@@ -61,11 +61,15 @@ def mkdir(office: Office, owner: Account, name: str) -> str:
 
 
 def choose(page: Page, key: str) -> tuple[dict, str]:
-    """Druk op key in een open menu (de keuze) en wacht op het nieuwe bestand en de sessie van
-    de editor; geeft het bestand en de key van de sessie."""
+    """Druk op key in een open menu (de keuze), bevestig de voorgestelde naam met Enter (bug 11
+    van 6/12: de app vraagt de naam) en wacht op het nieuwe bestand en de sessie van de editor;
+    geeft het bestand en de key van de sessie."""
     with page.expect_response(is_any_session) as session:
         with page.expect_response(is_new) as created:
             page.keyboard.press(key)
+            name = page.get_by_role("dialog").get_by_role("textbox")
+            expect(name).to_be_focused()
+            page.keyboard.press("Enter")
     assert created.value.status == 201, created.value.text()
     node = created.value.json()
     assert session.value.status == 200, session.value.text()

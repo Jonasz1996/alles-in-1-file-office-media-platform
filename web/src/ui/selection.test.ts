@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { clickSelect, EMPTY_SELECTION, keySelect, SelectionStore, type SelectionState } from "./selection";
+import { checkSelect, clickSelect, EMPTY_SELECTION, keySelect, rowSelect, SelectionStore, type SelectionState } from "./selection";
 
 const order = ["a", "b", "c", "d", "e"];
 const plain = { shift: false, toggle: false };
@@ -118,5 +118,21 @@ describe("SelectionStore", () => {
     expect(sel(s)).toEqual(["b", "c"]);
     expect(s.anchor).toBeNull(); // a is weg
     expect(s.focus).toBe("c");
+  });
+});
+
+describe("Bestanden: Shift en een misklik (bug 12)", () => {
+  const order = ["a", "b", "c", "d", "e"];
+  it("een gewone klik met meer geselecteerd zet erbij of eraf, niet alles op één", () => {
+    const s = { selected: new Set(["a", "b", "c"]), anchor: "c", focus: "c" };
+    expect([...rowSelect(s, order, "e", { shift: false, toggle: false }).selected].sort()).toEqual(["a", "b", "c", "e"]);
+    expect([...rowSelect(s, order, "b", { shift: false, toggle: false }).selected].sort()).toEqual(["a", "c"]);
+    const one = { selected: new Set(["a"]), anchor: "a", focus: "a" };
+    expect([...rowSelect(one, order, "d", { shift: false, toggle: false }).selected]).toEqual(["d"]);
+  });
+  it("Shift op een vinkje zet de reeks vanaf het anker erbij", () => {
+    const s = { selected: new Set(["a"]), anchor: "b", focus: "b" };
+    expect([...checkSelect(s, order, "d", true).selected].sort()).toEqual(["a", "b", "c", "d"]);
+    expect([...checkSelect(s, order, "d", false).selected].sort()).toEqual(["a", "d"]);
   });
 });
