@@ -11,8 +11,13 @@
 // - filmcraft:dirty → waarschuwen voor je de pagina verlaat.
 // Niets gaat naar buiten: de editor draait helemaal in de browser.
 
-/** Groter stuurt de pagina niet naar de editor (die weigert boven 512 MiB). */
+/** Groter stuurt de pagina niet als bericht (de editor weigert open-berichten boven 512 MiB):
+ * dan gaat het als bestand, zoals een bestand van je pc (hostless.injectFile; de browser houdt
+ * een grote Blob op schijf, niet in het geheugen). */
 export const MAX_OPEN_BYTES = 512 * 1024 * 1024;
+
+/** Zo groot mag een bestand uit Bestanden in een editor hooguit (als bestand, zie hierboven). */
+export const MAX_FILE_BYTES = 4 * 1024 * 1024 * 1024;
 
 export const EDITOR_URL = "/editors/video/?host=parent";
 
