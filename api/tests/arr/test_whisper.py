@@ -27,6 +27,14 @@ def open_window(monkeypatch):
             fixed = dt.datetime(2026, 11, 30, 14, 25)
             return fixed.replace(tzinfo=tz) if tz else fixed
 
+        # De routes van de plugins whisper en upscale worden in de test gekoppeld; FastAPI bouwt
+        # hun modellen pas bij het eerste verzoek, als dt.datetime al Fixed is
+        @classmethod
+        def __get_pydantic_core_schema__(cls, source, handler):
+            from pydantic_core import core_schema
+
+            return core_schema.datetime_schema()
+
     from app.routers import arr_upscale, arr_whisper
 
     monkeypatch.setattr(arr_whisper.dt, "datetime", Fixed)

@@ -5,6 +5,7 @@ import { type JSX, useState } from "react";
 import { api } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
 
@@ -17,7 +18,9 @@ export function WhisperButton({
 }): JSX.Element | null {
   const me = useCurrentUser();
   const [busy, setBusy] = useState(false);
-  if (me?.role !== "admin" || !["movie", "episode", "video"].includes(kind))
+  // Ondertitels met Whisper is een plugin (docs/plugins.md): de knop alleen als hij aan staat
+  const plugins = usePlugins();
+  if (me?.role !== "admin" || !plugins?.has("whisper") || !["movie", "episode", "video"].includes(kind))
     return null;
   return (
     <Button

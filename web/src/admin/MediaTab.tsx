@@ -264,7 +264,7 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
       </p>
       <SubsBlock />
       {plugins?.has("upscale") && <UpscaleBlock />}
-      <WhisperBlock />
+      {plugins?.has("whisper") && <WhisperBlock />}
       <KidsLockBlock />
       <StatsBlock />
       <PlayLogBlock />
