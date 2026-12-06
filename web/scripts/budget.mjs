@@ -100,7 +100,8 @@ export const LIMITS = {
   sw: 8 * KB,
   // Fase 5 (Keuze 33)
   mediaRoute: 45 * KB,
-  player: 35 * KB,
+  // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
+  player: 36 * KB,
   music: 40 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
