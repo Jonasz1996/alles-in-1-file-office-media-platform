@@ -56,12 +56,13 @@ een beheerder), `role`.
 
 ## Home Assistant
 
-De integratie staat in `integrations/homeassistant/` (eigen PR, zie daar de README). Kort:
+De Home Assistant-integratie (`platform_sso`) staat los van dit repo (Jonas, 6-12): een eigen
+pakket met README en tests, nu in de projectbestanden (`home-assistant-sso/platform_sso-0.1.0.zip`). Kort:
 
 1. Platform: Beheer → Plugins → **Inloggen bij andere apps** aanzetten, publiek adres invullen,
    openklappen, **App toevoegen**: naam "Home Assistant", terugkeeradres
    `https://<jouw-ha>/auth/platform_sso/callback`. Kopieer client-id en geheim.
-2. Home Assistant: de integratie installeren (HACS of de map kopiëren), herstarten, toevoegen via
+2. Home Assistant: de map `custom_components/platform_sso` naar `/config/custom_components/`, herstarten, toevoegen via
    Instellingen → Apparaten en diensten, adres, client-id en geheim invullen, herstarten.
 3. Het inlogscherm van Home Assistant toont nu onder het gewone formulier de knop
    **Inloggen met platform**. De eerste keer koppel je je platform-account éénmalig aan je
