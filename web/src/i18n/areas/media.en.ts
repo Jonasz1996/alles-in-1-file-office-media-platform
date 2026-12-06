@@ -60,7 +60,7 @@ const en: Translation<typeof nl> = {
     and: "and",
     where: "Where do you want to download this?",
     noLibrary: "There is no library yet. Create one first in Admin → Media.",
-    bar: { label: "Torrents downloading now", summary: { one: "{n} torrent · {pct}%", other: "{n} torrents · {pct}%" }, open: "Go to Torrents" },
+    bar: { label: "Torrents downloading now", summary: { one: "{n} torrent · {pct}%", other: "{n} torrents · {pct}%" }, open: "Go to Torrents", close: "Hide until a new download starts" },
     otherFolder: "Another folder in Files…",
     chooseFolder: "Choose folder",
     chooseHere: "Download here",

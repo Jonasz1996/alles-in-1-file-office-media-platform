@@ -1,10 +1,10 @@
 """Wat een bestand in een bibliotheek is (Keuze 5, 8, 9): film, aflevering, extra, video of
 nummer, en wat de bestanden ernaast zijn (ondertitels, NFO, plaatjes). Pure functies, geen I/O.
 
-- Op extensie: video `mkv mp4 m4v mov webm avi ts m2ts mts mpg mpeg ogv wmv`, audio `mp3 flac
-  m4a aac opus ogg oga wav wma`, ondertitels `srt vtt ass ssa`, `nfo`, en plaatjes `jpg jpeg png
-  webp`. Losse beeldondertitels (`sup`, `sub` met `idx`) koppelen we in fase 5 niet: de speler
-  toont nooit een spoor dat niet kan (names-open.tsv).
+- Op extensie: video (zie VIDEO: mkv, mp4, avi, ts/m2ts, mpg/vob, wmv/asf, flv, 3gp, rmvb, ...),
+  audio `mp3 flac m4a aac opus ogg oga wav wma`, ondertitels `srt vtt ass ssa`, `nfo`, en
+  plaatjes `jpg jpeg png webp`. Losse beeldondertitels (`sup`, `sub` met `idx`) koppelen we
+  in fase 5 niet: de speler toont nooit een spoor dat niet kan (names-open.tsv).
 - Extra's: in een map `Extras`, `Featurettes`, `Trailers`, `Behind The Scenes`, `Deleted Scenes`,
   `Interviews`, `Scenes`, `Shorts`, `Samples` of `Other`, of met `-trailer`, `-featurette`,
   `-deleted` (en de andere achtervoegsels van Jellyfin) aan het eind van de naam. Een sample
@@ -28,7 +28,15 @@ FileKind = Literal["video", "audio", "subtitle", "nfo", "image", "image_subtitle
 ExtraKind = Literal["trailer", "featurette", "deleted", "behind", "sample", "other"]
 ArtRole = Literal["poster", "backdrop", "banner", "logo", "thumb"]
 
-VIDEO = frozenset("mkv mp4 m4v mov webm avi ts m2ts mts mpg mpeg ogv wmv".split())
+# Alles wat ffmpeg als film leest (bug 7 van 6/12: van 10 films werden er 8 herkend). Spelen gaat
+# zo nodig via omzetten; een schijfimage (iso) niet.
+VIDEO = frozenset(
+    (
+        "mkv mk3d mp4 m4v mov qt webm avi divx xvid ts m2ts mts m2t tp trp mpg mpeg mpe m1v m2v "
+        "mp2v vob ogv ogm wmv asf flv f4v 3gp 3g2 rm rmvb dv mxf nut evo h264 264 hevc h265 265 "
+        "ivf y4m"
+    ).split()
+)
 AUDIO = frozenset("mp3 flac m4a aac opus ogg oga wav wma".split())
 SUBTITLES = frozenset("srt vtt ass ssa".split())
 IMAGE_SUBTITLES = frozenset("sup sub idx".split())  # niet in fase 5 (names-open.tsv)

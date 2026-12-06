@@ -54,7 +54,7 @@ class Option:
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
 # en krijgt alleen die van plugins die aan staan, pas dan geïmporteerd.
 # - torrent_search: een zoekbron voor Media → Torrents (app/arr/torrents.py, `Source`)
-HookPoint = Literal["torrent_search", "app_password_created"]
+HookPoint = Literal["torrent_search", "app_password_created", "password_verified"]
 
 
 # Wat een plugin mag of gebruikt (alleen ter info in /beheer; de code van een plugin is van ons
@@ -599,17 +599,35 @@ PLUGINS: tuple[Plugin, ...] = (
         name="NFS",
         name_en="NFS",
         description=(
-            "Je bestanden koppelen als NFS-share (NFSv3, Linux en macOS). Geen wachtwoord: je "
-            "koppelt een IP-adres of subnet aan een gebruiker. Opent één poort."
+            "Je bestanden koppelen als NFS-share (NFSv3 met portmapper en sloten: Linux, macOS en "
+            "Proxmox). Geen wachtwoord: je koppelt een IP-adres of subnet aan een gebruiker. "
+            "Opent poort 2049 en 111."
         ),
         description_en=(
-            "Mount your files as an NFS share (NFSv3, Linux and macOS). No password: you map an "
-            "IP address or subnet to a user. Opens one port."
+            "Mount your files as an NFS share (NFSv3 with portmapper and locks: Linux, macOS and "
+            "Proxmox). No password: you map an IP address or subnet to a user. Opens ports 2049 "
+            "and 111."
         ),
         requires=("nas",),
         tasks=("app.nas.nfs:serve",),
         options=(
             Option(key="port", label="Poort", label_en="Port", kind="number", default=2049),
+            Option(
+                key="portmapper",
+                label="Poort van de portmapper",
+                label_en="Portmapper port",
+                kind="number",
+                default=111,
+                help="Voor Proxmox, showmount en koppelen zonder extra opties; 0 = uit",
+                help_en="For Proxmox, showmount and mounting without extra options; 0 = off",
+            ),
+            Option(
+                key="address",
+                label="Extern adres",
+                label_en="External address",
+                help="Het IP waarop clients NFS bereiken (de VIP of het IP van de server)",
+                help_en="The IP clients use to reach NFS (the VIP or the server IP)",
+            ),
             Option(
                 key="clients",
                 label="Clients",
@@ -628,17 +646,21 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="SMB (Windows share)",
         description=(
             "Je bestanden als netwerkschijf in Windows, macOS en Linux (\\\\server\\platform). "
-            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres en een app-wachtwoord "
-            "dat je maakt nadat SMB aan staat. Opent poort 445."
+            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres of naam en je gewone "
+            "wachtwoord (na één keer aanmelden op de website) of een app-wachtwoord. "
+            "Opent poort 445."
         ),
         description_en=(
             "Your files as a network drive in Windows, macOS and Linux (\\\\server\\platform). "
-            "Own SMB2 server, signed. Log in with your email and an app password created after "
-            "SMB is on. Opens port 445."
+            "Own SMB2 server, signed. Log in with your email or name and your normal password "
+            "(after signing in on the website once) or an app password. Opens port 445."
         ),
         requires=("nas",),
         tasks=("app.nas.smb:serve",),
-        hooks=(("app_password_created", "app.nas.smb:remember"),),
+        hooks=(
+            ("app_password_created", "app.nas.smb:remember"),
+            ("password_verified", "app.nas.smb:remember_account"),
+        ),
         options=(Option(key="port", label="Poort", label_en="Port", kind="number", default=445),),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,

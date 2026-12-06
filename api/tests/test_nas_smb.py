@@ -142,3 +142,48 @@ async def test_share_lezen_schrijven_en_rechten(client, admin, settings, rt):  #
     finally:
         await anyio.to_thread.run_sync(smbclient.reset_connection_cache)
         await smb.stop(listener, server)
+
+
+async def test_inloggen_met_naam_en_gewoon_wachtwoord(client, admin, settings, rt):  # noqa: F811
+    """Bug 5 van 6/12: "Jonas" (of het e-mailadres) met het gewone wachtwoord werkt na één keer
+    aanmelden op de website met SMB aan; een nieuw wachtwoord maakt het oude ongeldig."""
+    from tests.conftest import ADMIN
+
+    headers, _ = admin
+    await smb_on(client, headers)
+    await give(client, headers, "write")
+    # Aanmelden op de website: de haak bewaart de NT-hash
+    r = await client.post(
+        "/api/v1/auth/login", json={"email": ADMIN["email"], "password": ADMIN["password"]}
+    )
+    assert r.status_code == 200, r.text
+    port = free_port()
+    listener, server = await smb.start(settings, port, "127.0.0.1")
+
+    def attempt(user: str, pw: str) -> str:
+        smbclient.reset_connection_cache()
+        try:
+            smbclient.register_session("127.0.0.1", username=user, password=pw, port=port,
+                                       auth_protocol="ntlm", require_signing=True)  # fmt: skip
+            smbclient.listdir(r"\\127.0.0.1\platform", port=port)
+        except Exception as e:
+            return type(e).__name__
+        return "ingelogd"
+
+    try:
+        for user in ("Jonas", "jonas", ADMIN["email"], "jonas@example.nl".upper()):
+            assert await anyio.to_thread.run_sync(attempt, user, ADMIN["password"]) == "ingelogd"
+        assert await anyio.to_thread.run_sync(attempt, "Jonas", "fout") != "ingelogd"
+        assert await anyio.to_thread.run_sync(attempt, "Iemand", ADMIN["password"]) != "ingelogd"
+        # Nieuw wachtwoord: het oude werkt niet meer, het nieuwe wel (de wijziging zelf telt)
+        r = await client.post(
+            "/api/v1/auth/password",
+            headers=headers,
+            json={"current_password": ADMIN["password"], "new_password": "nog-langer-456!"},
+        )
+        assert r.status_code in (200, 204), r.text
+        assert await anyio.to_thread.run_sync(attempt, "Jonas", ADMIN["password"]) != "ingelogd"
+        assert await anyio.to_thread.run_sync(attempt, "Jonas", "nog-langer-456!") == "ingelogd"
+    finally:
+        await anyio.to_thread.run_sync(smbclient.reset_connection_cache)
+        await smb.stop(listener, server)

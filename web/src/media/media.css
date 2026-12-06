@@ -434,6 +434,11 @@ a.media-card:hover .media-card-title {
 }
 .torrent-bar-head {
   display: flex;
+  align-items: center;
+}
+.torrent-bar-close {
+  flex: none;
+  padding: var(--space-1);
 }
 .torrent-bar-sum {
   display: flex;
