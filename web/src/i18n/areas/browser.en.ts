@@ -317,6 +317,16 @@ const en: Translation<typeof nl> = {
       txt: "Text file",
       md: "Note",
       created: "{name} created",
+      askTitle: "New: {kind}",
+      askLabel: "Name",
+      askConfirm: "Create",
+      name: {
+        docx: "New document.docx",
+        xlsx: "New spreadsheet.xlsx",
+        pptx: "New presentation.pptx",
+        txt: "New text file.txt",
+        md: "New note.md",
+      },
     },
     keys: {
       edit: "Edit in the editor",

@@ -93,7 +93,9 @@ export const LIMITS = {
   // 49,9 KB: het voorbeeldpaneel (knop, toets P en zijn teksten; het paneel zelf is een eigen chunk)
   // 50,1 KB: het welkom in een lege hoofdmap (rondleiding en voorbeeldmappen, UX 1-12)
   // 50,5 KB: de virusscan (actie, teksten; de dialoog en het paneel laden apart)
-  filesRoute: 50.5 * KB,
+  // 51,5 KB: bugs 6/12: naam vragen bij Nieuw (11), Shift en misklik in de selectie (12), een PDF
+  // meteen in een editor plus de actie Voorbeeld (13)
+  filesRoute: 51.5 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
