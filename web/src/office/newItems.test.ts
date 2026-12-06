@@ -207,3 +207,17 @@ describe("Nieuw tekstbestand", () => {
     expect(openText).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("de naam van een nieuw document", () => {
+  const folder = { id: "naam-map" } as FileNode;
+  it("vraagt de naam en geeft die door; Annuleren maakt niets", async () => {
+    const d = { ...deps(async (body) => made(body.name ?? "?")), ask: vi.fn(async () => "Offerte") };
+    const node = await createDocument({ folder, added: () => {} }, "docx", d);
+    expect(d.ask).toHaveBeenCalledWith("docx");
+    expect(d.create).toHaveBeenCalledWith({ parent_id: "naam-map", kind: "docx", name: "Offerte" });
+    expect(node?.name).toBe("Offerte");
+    const cancel = { ...deps(), ask: vi.fn(async () => null) };
+    expect(await createDocument({ folder, added: () => {} }, "txt", cancel)).toBeNull();
+    expect(cancel.create).not.toHaveBeenCalled();
+  });
+});
