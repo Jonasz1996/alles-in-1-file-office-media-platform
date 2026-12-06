@@ -3,8 +3,8 @@ nummer, en wat de bestanden ernaast zijn (ondertitels, NFO, plaatjes). Pure func
 
 - Op extensie: video (zie VIDEO: mkv, mp4, avi, ts/m2ts, mpg/vob, wmv/asf, flv, 3gp, rmvb, ...),
   audio `mp3 flac m4a aac opus ogg oga wav wma`, ondertitels `srt vtt ass ssa`, `nfo`, en
-  plaatjes `jpg jpeg png webp`. Losse beeldondertitels (`sup`, `sub` met `idx`) koppelen we in fase 5 niet: de speler
-  toont nooit een spoor dat niet kan (names-open.tsv).
+  plaatjes `jpg jpeg png webp`. Losse beeldondertitels (`sup`, `sub` met `idx`) koppelen we
+  in fase 5 niet: de speler toont nooit een spoor dat niet kan (names-open.tsv).
 - Extra's: in een map `Extras`, `Featurettes`, `Trailers`, `Behind The Scenes`, `Deleted Scenes`,
   `Interviews`, `Scenes`, `Shorts`, `Samples` of `Other`, of met `-trailer`, `-featurette`,
   `-deleted` (en de andere achtervoegsels van Jellyfin) aan het eind van de naam. Een sample
