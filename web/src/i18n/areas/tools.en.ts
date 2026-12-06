@@ -741,7 +741,7 @@ const en: Translation<typeof nl> = {
     fileTitle: "Translate a file",
     working: "Translating… A large document can take a few minutes.",
     savedAs: "Translation saved: {name}",
-    fileHint: "Text (.txt, .md) and subtitles (.srt, .vtt) up to 2 MB, documents (.docx, .odt) up to 20 MB, and PDFs from Files (as text). Layout, numbers and timings stay; only the text is translated.",
+    fileHint: "Text (.txt, .md) and subtitles (.srt, .vtt) up to 2 MB, documents (.docx, .odt) up to 20 MB, and PDFs up to 50 MB (a scan is read with text recognition first; the result is a Word document). Layout, numbers and timings stay; only the text is translated.",
     saved: "Saved:",
     off: "Translation has not been set up yet. Ask an administrator.",
     offAdmin: "Translation has not been set up yet. Turn on \"Translate (own engine)\" in Admin → Plugins, or enter the address of a translation server under Settings (for example your LibreTranslate container).",

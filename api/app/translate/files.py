@@ -4,7 +4,8 @@
 - srt, vtt: alleen de tekstregels van elke ondertitel; nummers, tijden en lege regels blijven;
 - docx, odt: per alinea in de XML van het document (Document.parts/rebuild): de opmaak van de
   alinea blijft, opmaak binnen een alinea (vet, een link) gaat op in die van het eerste stuk;
-- pdf: de tekst die het zoeken al las (blob_text); het resultaat is een .txt (zie de router).
+- pdf: de tekstlaag, anders wat de OCR al las, anders tekstherkenning nu (zie de router); per
+  alinea (pdf_pages), het resultaat is een docx (docx_of).
 
 Elke functie splitst in stukken (`segments`) en zet de vertaling terug (`rebuild`), zodat de
 motor alles in een paar verzoeken krijgt.
@@ -210,3 +211,86 @@ class Document:
                 data = new.get(info.filename)
                 z.writestr(info, data if data is not None else self.zip.read(info))
         return out.getvalue()
+
+
+# --- pdf -----------------------------------------------------------------------------------
+
+# Een regel die een alinea afsluit, of een opsomming die een nieuwe begint
+_END = re.compile(r"[.!?:;\"'”’)]\s*$")
+_ITEM = re.compile(r"^\s*([-•*·▪–]|\d{1,3}[.)]|[a-z][.)])\s+")
+
+
+def pdf_pages(text: str) -> list[list[str]]:
+    """De tekst van een PDF (tekstlaag of tekstherkenning) als pagina's (gescheiden door een
+    form feed) met alinea's: regels van één alinea gaan samen (met een spatie, een afgebroken
+    woord weer heel), want een PDF breekt elke regel af. Een lege regel, een regel die met een
+    punt eindigt of een opsomming begint een nieuwe alinea."""
+    pages: list[list[str]] = []
+    for page in text.replace("\r\n", "\n").split("\f"):
+        paras: list[str] = []
+        current = ""
+        for raw in page.split("\n"):
+            line = " ".join(raw.split())
+            if not line:
+                if current:
+                    paras.append(current)
+                current = ""
+                continue
+            if current and _ITEM.match(line):
+                paras.append(current)
+                current = ""
+            if not current:
+                current = line
+            elif current.endswith("-") and line[:1].islower():
+                current = current[:-1] + line
+            else:
+                current = f"{current} {line}"
+            if _END.search(line) and len(line) < 60:
+                paras.append(current)
+                current = ""
+        if current:
+            paras.append(current)
+        if paras:
+            pages.append(paras)
+    return pages
+
+
+_DOCX_TYPES = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.'
+    'relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-'
+    'officedocument.wordprocessingml.document.main+xml"/></Types>'
+)
+_DOCX_RELS = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+    'relationships/officeDocument" Target="word/document.xml"/></Relationships>'
+)
+
+
+def docx_of(pages: list[list[str]]) -> bytes:
+    """Een eenvoudig docx (te openen en verder te bewerken in Office): per alinea een alinea,
+    tussen de pagina's een paginaeinde."""
+    import io
+    import zipfile
+
+    body: list[bytes] = []
+    for n, paras in enumerate(pages):
+        for i, text in enumerate(paras):
+            brk = b'<w:r><w:br w:type="page"/></w:r>' if n and not i else b""
+            run = b'<w:r><w:t xml:space="preserve">' + _escape(text) + b"</w:t></w:r>"
+            body.append(b"<w:p>" + brk + run + b"</w:p>")
+    document = (
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        b"<w:body>" + b"".join(body) + b"<w:sectPr/></w:body></w:document>"
+    )
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", _DOCX_TYPES)
+        z.writestr("_rels/.rels", _DOCX_RELS)
+        z.writestr("word/document.xml", document)
+    return out.getvalue()

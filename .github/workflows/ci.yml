@@ -56,8 +56,9 @@ jobs:
     name: API op PostgreSQL (cluster)
     runs-on: ubuntu-24.04
     # De hele suite: lokaal 42,6 min (4 cores), in CI geschat ±30 min (docs/fase-6/i3/w2.md).
-    # Het doel blijft < 45 min; 60 is de grens van de job zelf, met marge (geen poort voor tests)
-    timeout-minutes: 60
+    # Het doel blijft < 45 min. Met een volle wachtrij (6/12) duurde hij 46-59 min en liep hij
+    # tegen 60 aan; 90 is de grens van de job zelf, met marge (geen poort voor tests)
+    timeout-minutes: 90
     services:
       postgres:
         image: postgres:17-alpine
