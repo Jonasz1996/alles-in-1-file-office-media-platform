@@ -384,6 +384,7 @@ async def test_zonder_tijdgrens_van_de_soort_geldt_job_timeout(settings, maker, 
 def test_de_bestaande_soorten_veranderen_niet():
     # Soorten van ingebouwde plugins registreren pas als hun module geladen is (docs/plugins.md)
     import app.iptv.refresh  # noqa: F401
+    import app.youtube.service  # noqa: F401
 
     fase3_en_4 = {
         "preview",

@@ -727,7 +727,11 @@ async def _round(settings: Settings) -> None:
     except Exception:  # noqa: BLE001
         log.exception("arr: een ronde van de pagina Torrents mislukte")
     try:
-        await lidarr.tick(settings)
+        # Lidarr is een plugin (app/plugins/catalog.py): uit = geen ronde
+        from app import plugins
+
+        if plugins.on("lidarr"):
+            await lidarr.tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001

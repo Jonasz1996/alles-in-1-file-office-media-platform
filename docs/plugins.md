@@ -152,7 +152,12 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (`off_by_default`: hij opent een poort). Eerst `nas-sftp`; daarna FTP, NFS en SMB.
 8. **Inzichten** (`inzichten`, ingebouwd, aan): dashboards en monitoring, zie
    `docs/inzichten.md`. Eigen migratie (0041), een meter-taak en eigen grafieken.
-9. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+9. **Bestaande features omgezet (6-12)**, elk ingebouwd en standaard aan: `iptv` (Live tv),
+   `sport`, `youtube` en `lidarr`. Zie per feature de sectie "Als plugin" in docs/iptv.md en
+   docs/sport.md; YouTube: router + taak `app.youtube.subs:serve` (alleen met YOUTUBE_URL);
+   Lidarr: de beheerroutes in admin_arr.py met `plugins.require("lidarr")` en de ronde in
+   `arr/engine.py` alleen als aan.
+10. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 
 ## Wat bewust niet
