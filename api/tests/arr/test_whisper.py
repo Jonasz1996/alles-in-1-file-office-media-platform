@@ -165,3 +165,47 @@ async def test_auto_waits_for_opensubtitles(client, admin, settings, fake_os, mo
         assert row.node_id == node_id and row.auto and row.state == "queued"
     # Eén keer per video
     assert await whisper.tick(settings, force=True) == 0
+
+
+async def test_cluster_key_for_gpu_helpers(client, admin, settings, window_600):
+    """Bug 3 van 6/12: de sleutel van het cluster (ClusterForge) werkt voor de ondertitelaar en de
+    upscaler, naast het token van /beheer; te kort of fout: 401."""
+    headers, _ = admin
+    await client.put(ADMIN, json=ON, headers=headers)
+    key = "k" * 64
+    settings.whisper_worker_key = key
+    settings.upscale_worker_key = "u" * 64
+    ok = await client.post("/api/v1/whisper/claim", headers={"Authorization": f"Bearer {key}"})
+    assert ok.status_code in (200, 204), ok.text
+    bad = await client.post("/api/v1/whisper/claim", headers={"Authorization": "Bearer fout"})
+    assert bad.status_code == 401
+    up = await client.post(
+        "/api/v1/upscaler/claim", headers={"Authorization": f"Bearer {'u' * 64}"}
+    )
+    assert up.status_code in (200, 204), up.text
+    settings.whisper_worker_key = "kort"
+    assert (
+        await client.post("/api/v1/whisper/claim", headers={"Authorization": "Bearer kort"})
+    ).status_code == 401
+
+
+async def test_worker_reports_without_job(client, admin, settings, window_600):
+    """Bug 4 van 6/12: de ondertitelaar meldt zich bij elke vraag, ook zonder job; een fout
+    token is zichtbaar op /beheer."""
+    from app.arr import heartbeat
+
+    heartbeat.BEATS.clear()
+    headers, _ = admin
+    auth = await _token(client, headers)
+    view = (await client.get(ADMIN, headers=headers)).json()
+    assert view["worker_seen_at"] is None
+    assert (await client.post("/api/v1/whisper/claim", headers=auth)).status_code == 204
+    view = (await client.get(ADMIN, headers=headers)).json()
+    assert view["worker_seen_at"] is not None and view["worker_note"] == "uit"
+    await client.put(ADMIN, json=ON, headers=headers)
+    assert (await client.post("/api/v1/whisper/claim", headers=auth)).status_code == 204
+    assert (await client.get(ADMIN, headers=headers)).json()["worker_note"] == "niets in de rij"
+    bad = {"Authorization": "Bearer fout"}
+    assert (await client.post("/api/v1/whisper/claim", headers=bad)).status_code == 401
+    assert (await client.get(ADMIN, headers=headers)).json()["bad_token_at"] is not None
+    heartbeat.BEATS.clear()

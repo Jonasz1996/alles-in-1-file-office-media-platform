@@ -740,7 +740,7 @@ export default {
     fileTitle: "Een bestand vertalen",
     working: "Bezig met vertalen… Een groot document kan een paar minuten duren.",
     savedAs: "Vertaling opgeslagen: {name}",
-    fileHint: "Tekst (.txt, .md) en ondertitels (.srt, .vtt) tot 2 MB, documenten (.docx, .odt) tot 20 MB, en PDF's uit Bestanden (als tekst). De opmaak, nummers en tijden blijven staan; alleen de tekst wordt vertaald.",
+    fileHint: "Tekst (.txt, .md) en ondertitels (.srt, .vtt) tot 2 MB, documenten (.docx, .odt) tot 20 MB, en PDF's tot 50 MB (een scan wordt eerst gelezen met tekstherkenning; het resultaat is een Word-document). De opmaak, nummers en tijden blijven staan; alleen de tekst wordt vertaald.",
     saved: "Opgeslagen:",
     off: "Vertalen is nog niet ingesteld. Vraag het aan een beheerder.",
     offAdmin: "Vertalen is nog niet ingesteld. Zet in Beheer → Plugins \"Vertalen (eigen motor)\" aan, of vul bij Instellingen het adres van een vertaalserver in (bijvoorbeeld je LibreTranslate-container).",

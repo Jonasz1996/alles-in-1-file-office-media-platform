@@ -83,6 +83,14 @@ def token_ok(conf: UpscaleConf, token: str | None) -> bool:
     return hmac.compare_digest(_sha(token), conf.token_sha)
 
 
+def key_ok(key: str, token: str | None) -> bool:
+    """De sleutel van het cluster (ClusterForge leidt hem af van zijn eigen geheim): minstens 32
+    tekens, anders telt hij niet."""
+    if not token or len(key) < 32:
+        return False
+    return hmac.compare_digest(token.encode(), key.encode())
+
+
 def seconds_left(now: datetime, start: int, end: int) -> int:
     """Seconden tot het venster [start, end) dicht gaat (minuten van het uur), of 0 als het nu
     dicht is. Alleen de minuten tellen: België wijkt een heel uur af van UTC. Een venster over

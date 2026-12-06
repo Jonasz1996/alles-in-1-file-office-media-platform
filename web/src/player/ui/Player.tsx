@@ -110,6 +110,8 @@ const SPEED_KEY = "player.speed.v1";
 /** Grootte en achtergrond van de ondertitels, onthouden op dit toestel (backlog 20) */
 const SUBSTYLE_KEY = "player.substyle.v1";
 const IDLE_MS = 3000;
+/** Met de focus in de bediening of een open menu (de tv): zo lang zonder toets of beweging */
+const MENU_IDLE_MS = 8000;
 
 function readStore<T>(key: string, fallback: T, ok: (v: unknown) => v is T): T {
   try {
@@ -682,19 +684,27 @@ export default function Player(props: PlayerProps): JSX.Element {
     return () => ctrl.abort();
   }, [trickUrl]);
 
-  // --- de bediening verbergen na 3 s stilte (nooit met focus erin of een open menu) ---
+  // --- de bediening verbergen na 3 s stilte; met focus erin of een open menu pas na 8 s (bug 16:
+  // op de tv heeft de afstandsbediening altijd de focus, en een open menu bleef over de
+  // ondertitels staan). Dan gaat het menu dicht en de focus naar de speler zelf ---
   const wake = useCallback(() => {
     setIdle(false);
     if (idleTimer.current) clearTimeout(idleTimer.current);
+    const since = Date.now();
     const later = () => {
       idleTimer.current = setTimeout(() => {
         const v = video.current;
         const b = box.current;
         if (!v || v.paused || !b) return;
         const a = document.activeElement;
-        if (b.querySelector(".player-menu") || (a && b.contains(a) && a.matches(":focus-visible"))) {
+        const busy = b.querySelector(".player-menu") || (a && b.contains(a) && a.matches(":focus-visible"));
+        if (busy && Date.now() - since < MENU_IDLE_MS) {
           later();
           return;
+        }
+        if (busy) {
+          setMenu(null);
+          if (a && b.contains(a) && a !== b) b.focus({ preventScroll: true });
         }
         setIdle(true);
       }, IDLE_MS);
@@ -1401,6 +1411,7 @@ export default function Player(props: PlayerProps): JSX.Element {
   return (
     <div
       ref={box}
+      tabIndex={-1}
       className={`player player-${where}${showControls ? "" : " player-idle"}${full ? " player-full" : ""}`}
       data-sub-size={subStyle.size}
       data-sub-back={subStyle.back}
