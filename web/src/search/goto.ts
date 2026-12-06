@@ -37,7 +37,7 @@ const PAGES: readonly Row[] = [
   ["/fotos/personen", "search.goto.people", "personen gezichten mensen people faces", "own"],
   ["/media", "search.goto.media", "media films series tv movies shows bibliotheek", "media"],
   ["/muziek", "search.goto.music", "muziek albums artiesten afspeellijsten music artists playlists", "media"],
-  ["/live", "search.goto.live", "live tv iptv zenders kanalen gids channels guide", "media"],
+  ["/live", "search.goto.live", "live tv iptv zenders kanalen gids channels guide", "plugin:iptv"],
   ["/media/torrents", "search.goto.torrents", "torrents downloaden download thepiratebay prowlarr", "media"],
   ["/media/verzoeken", "search.goto.requests", "verzoeken film vragen requests", "media"],
   ["/recent", "search.goto.recent", "recent laatst gewijzigd recent", "own"],

@@ -4,6 +4,7 @@ import type nl from "./live.nl";
 const en: Translation<typeof nl> = {
   title: "Live TV",
   link: "Live TV",
+  off: "Live TV is off. An admin turns it on in Admin → Plugins; your channels and settings are kept.",
   empty: "There are no channels yet.",
   emptyAdmin: "Set up a channel list (m3u) and a guide under Admin → Media → Live TV.",
   emptyUser: "An administrator sets up live TV.",
