@@ -7,15 +7,25 @@ import re
 from pathlib import Path
 
 from app.main import app
+from app.plugins import catalog
+from app.plugins.runtime import load
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "api.md"
+
+
+def _pattern(path: str) -> re.Pattern:
+    return re.compile("^" + re.sub(r"\{[^}]+\}", "[^/]+", path) + "$")
 
 
 def _routes() -> list[tuple[str, re.Pattern]]:
     out = []
     for path, methods in app.openapi()["paths"].items():
-        pattern = re.compile("^" + re.sub(r"\{[^}]+\}", "[^/]+", path) + "$")
-        out += [(m.upper(), pattern) for m in methods]
+        out += [(m.upper(), _pattern(path)) for m in methods]
+    # De routes van plugins (zoals de agenda): de runtime koppelt ze pas als de plugin aan staat
+    for plugin in catalog.PLUGINS:
+        for ref in plugin.routers:
+            for route in load(ref).routes:
+                out += [(m, _pattern(route.path)) for m in getattr(route, "methods", ())]
     return out
 
 
