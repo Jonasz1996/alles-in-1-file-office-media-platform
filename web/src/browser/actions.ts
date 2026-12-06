@@ -439,7 +439,7 @@ const BUILT_IN: BrowserAction[] = [
     icon: "image",
     group: "convert",
     when: (sel, _folder, env) =>
-      !env.guest && single(sel) && sel[0].kind === "file" && UPSCALE_FILE.test(sel[0].name) && canWrite(permissionOf(sel[0])) ? OK : HIDDEN,
+      !env.guest && pluginOn("upscale") && single(sel) && sel[0].kind === "file" && UPSCALE_FILE.test(sel[0].name) && canWrite(permissionOf(sel[0])) ? OK : HIDDEN,
     run: (sel, ctx) => ctx.ui.upscale(sel[0]),
   },
   {

@@ -263,7 +263,7 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
         {t("admin.downloads.fromMedia")} <Link to="/beheer/downloaden">{t("admin.downloads.tab")}</Link>
       </p>
       <SubsBlock />
-      <UpscaleBlock />
+      {plugins?.has("upscale") && <UpscaleBlock />}
       <WhisperBlock />
       <KidsLockBlock />
       <StatsBlock />

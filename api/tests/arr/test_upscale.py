@@ -38,6 +38,14 @@ def open_window(monkeypatch):
         def now(cls, tz=None):
             return dt.datetime(2026, 11, 23, 14, 25, tzinfo=tz) if tz else at(25)
 
+        # De routes van de plugin upscale worden in de test gekoppeld en FastAPI bouwt hun
+        # modellen pas bij het eerste verzoek, als dt.datetime al Fixed is: dan als datetime
+        @classmethod
+        def __get_pydantic_core_schema__(cls, source, handler):
+            from pydantic_core import core_schema
+
+            return core_schema.datetime_schema()
+
     from app.routers import arr_upscale
 
     monkeypatch.setattr(arr_upscale.dt, "datetime", Fixed)

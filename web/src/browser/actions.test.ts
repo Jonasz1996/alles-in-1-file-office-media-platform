@@ -378,7 +378,9 @@ describe("sneltoetsen voor samenwerken (punt 57)", () => {
 });
 
 describe("AI-vergroten", () => {
+  afterEach(() => resetPlugins());
   it("toont AI-vergroten bij één foto of video die je mag bewerken", () => {
+    setPlugins(["upscale"]);
     for (const name of ["a.jpg", "a.PNG", "a.webp", "film.mkv", "clip.mp4"]) {
       expect(availability(action("upscale"), [fileNode({ id: name, name })], env).visible).toBe(true);
     }
@@ -386,6 +388,10 @@ describe("AI-vergroten", () => {
     expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" }), fileNode({ id: "b", name: "b.jpg" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "r", name: "a.jpg", owner: anna, permission: "read" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "g", name: "a.jpg" })], { ...env, guest: true }).visible).toBe(false);
+  });
+  it("verbergt AI-vergroten als de plugin uit staat", () => {
+    setPlugins([]);
+    expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" })], env).visible).toBe(false);
   });
 });
 
