@@ -66,6 +66,7 @@ export function changedOptions(options: readonly PluginOption[], values: OptionV
 /** Een eigen beheerblok in de kaart van een plugin (lazy: laadt pas bij openklappen). */
 const PANELS: Record<string, ReturnType<typeof lazy>> = {
   nas: lazy(() => import("./NasAccess")),
+  "sso-apps": lazy(() => import("./SsoApps")),
 };
 
 const CATEGORIES: readonly PluginCategory[] = ["editor", "integratie", "functie"];

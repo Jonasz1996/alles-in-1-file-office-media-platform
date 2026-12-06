@@ -84,6 +84,8 @@ export const routes: readonly RouteDef[] = [
   // Fase 6 (I2, Keuze 29 en K1-13): de bronnen en licenties. Voor iedereen die is ingelogd, ook een
   // gast, en met de analyse aan of uit; een eigen chunk zonder aanroepen (about/AboutPage.tsx)
   route("/over", () => import("./about/AboutPage"), ["about"], "about.title", null),
+  // Inloggen bij een andere app met je platform-account (plugin sso-apps, sso/SsoPage.tsx)
+  route("/sso", () => import("./sso/SsoPage"), ["account"], "account.ssoApp.title", null),
   // Fase 11, stap 9: de downloadpagina voor de client-apps (about/AppsPage.tsx)
   route("/apps", () => import("./about/AppsPage"), ["about"], "about.apps.title", "apps"),
   // De editor (fase 4, Keuze 32): een eigen pagina, zodat herladen en Terug werken. Zonder office

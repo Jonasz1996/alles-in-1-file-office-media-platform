@@ -117,4 +117,14 @@ export default {
     revokeText: "Die app of dat apparaat kan daarna niet meer synchroniseren.",
     revoked: "{name} ingetrokken",
   },
+  ssoApp: {
+    title: "Inloggen bij een andere app",
+    ask: "{client} vraagt om je aan te melden met je platform-account.",
+    as: "Je meldt je aan als {name} ({email}). Daarna ga je terug naar {host}.",
+    go: "Doorgaan naar {client}",
+    cancel: "Annuleren",
+    busy: "Bezig…",
+    notAllowed: "Je account mag niet inloggen bij {client}. Vraag het aan de beheerder, of log in met de gewone login van die app.",
+    missing: "Deze link is niet compleet. Begin opnieuw vanuit de app.",
+  },
 } as const;

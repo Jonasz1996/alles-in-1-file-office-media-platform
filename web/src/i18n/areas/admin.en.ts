@@ -1447,6 +1447,30 @@ const en: Translation<typeof nl> = {
     level: { off: "No access", read: "Read", write: "Read and write" },
     saved: "Access saved",
   },
+  ssoApps: {
+    intro:
+      "Apps that may sign in with your platform account (OpenID Connect). Every app keeps its own login as a fallback. In Home Assistant: install the \"Sign in with platform\" integration and enter the address, client ID and secret there.",
+    issuer: "Address (issuer)",
+    discovery: "Configuration",
+    none: "No apps yet.",
+    name: "Name",
+    redirects: "Redirect addresses (one per line)",
+    redirectsHelp: "Home Assistant: https://<your-ha>/auth/platform_sso/callback",
+    who: "Who may",
+    whoUsers: "All users (no guests)",
+    whoAdmins: "Admins only",
+    add: "Add app",
+    save: "Save",
+    edit: "Edit",
+    remove: "Remove",
+    removeTitle: "Remove {name}?",
+    removeText: "That app can no longer sign in through the platform. The app's own login keeps working.",
+    newSecret: "New secret",
+    clientId: "Client ID",
+    secret: "Secret (shown only now)",
+    secretNote: "Copy the secret now: the platform keeps only a fingerprint.",
+    saved: "Saved",
+  },
 };
 
 export default en;

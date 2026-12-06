@@ -154,6 +154,9 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    `docs/inzichten.md`. Eigen migratie (0041), een meter-taak en eigen grafieken.
 9. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
+10. **Inloggen bij andere apps** (`sso-apps`, ingebouwd, standaard uit): het platform als
+   OpenID Connect-provider, zodat Home Assistant een knop "Inloggen met platform" krijgt. Zie
+   `docs/sso-apps.md`; geen migratie (alles in `setting`).
 
 ## Wat bewust niet
 

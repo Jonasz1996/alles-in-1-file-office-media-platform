@@ -777,6 +777,38 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
     ),
+    # Het platform als inlogdienst (docs/sso-apps.md): OpenID Connect voor andere apps in huis,
+    # zoals Home Assistant (knop "Inloggen met platform", integrations/homeassistant). Standaard
+    # uit: pas aanzetten als je een app koppelt. Uit = geen routes; de apps houden hun eigen login.
+    Plugin(
+        id="sso-apps",
+        category="integratie",
+        name="Inloggen bij andere apps (SSO)",
+        name_en="Sign in to other apps (SSO)",
+        description=(
+            'Andere apps in huis, zoals Home Assistant, krijgen een knop "Inloggen met '
+            'platform" (OpenID Connect). Je logt in met je platform-account en 2FA; de gewone '
+            "login van die app blijft altijd werken als reserve."
+        ),
+        description_en=(
+            'Other apps at home, such as Home Assistant, get a "Sign in with platform" button '
+            "(OpenID Connect). You sign in with your platform account and 2FA; the app's own "
+            "login always keeps working as a fallback."
+        ),
+        routers=("app.routers.sso:router", "app.routers.sso:admin"),
+        options=(
+            Option(
+                key="public_url",
+                label="Publiek adres van het platform",
+                label_en="Public address of the platform",
+                kind="url",
+                help="Bv. https://media.jbogaert.be; leeg = het adres van het verzoek",
+                help_en="E.g. https://media.example.com; empty = the address of the request",
+            ),
+        ),
+        permissions=("beheer",),
+        off_by_default=True,
+    ),
 )
 
 

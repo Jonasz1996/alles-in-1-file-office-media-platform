@@ -119,6 +119,16 @@ const en: Translation<typeof nl> = {
     revokeText: "That app or device can no longer sync.",
     revoked: "{name} revoked",
   },
+  ssoApp: {
+    title: "Sign in to another app",
+    ask: "{client} asks you to sign in with your platform account.",
+    as: "You sign in as {name} ({email}). Then you go back to {host}.",
+    go: "Continue to {client}",
+    cancel: "Cancel",
+    busy: "Busy…",
+    notAllowed: "Your account may not sign in to {client}. Ask the admin, or use that app's own login.",
+    missing: "This link is incomplete. Start again from the app.",
+  },
 };
 
 export default en;
