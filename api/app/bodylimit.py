@@ -22,7 +22,7 @@ LIMITS = (  # langste voorvoegsel eerst
     ("/api/v1/tools/pdf/", 501 * MB),  # pdf_tools.MAX_BYTES
     ("/api/v1/tools/convert/", 201 * MB),  # convert_tools.MAX_BYTES
     ("/api/v1/tools/ocr", 51 * MB),  # ocr_tools.MAX_BYTES
-    ("/api/v1/tools/translate", 3 * MB),  # translate.MAX_FILE
+    ("/api/v1/tools/translate", 51 * MB),  # translate.MAX_PDF (docx 20 MB, tekst 2 MB)
 )
 DEFAULT = 1 * MB  # snelkoppelingen, QR, archieven (alleen JSON)
 
