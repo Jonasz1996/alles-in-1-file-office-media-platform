@@ -23,11 +23,25 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
     if (!el) return;
     setWidth(el.clientWidth);
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    // Bug 17: één keer per beeld, en kleine verschillen (afronding) niet: anders kon de grafiek
+    // blijven schokken tussen twee breedtes
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setWidth((old) => steadyWidth(old, el.clientWidth)));
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, []);
   return [ref, width];
+}
+
+/** De nieuwe breedte, of de oude bij een verschil van hooguit 2 px. */
+export function steadyWidth(old: number, now: number): number {
+  return Math.abs(now - old) <= 2 && old > 0 ? old : now;
 }
 
 /** Een mooie bovengrens en stappen voor de y-as. */

@@ -56,6 +56,17 @@ Koppelen zonder portmapper en zonder lockd:
 `<server>:/` is de enige gebruiker van die client; anders `<server>:/<e-mailadres>`. Schrijven komt
 eerst in een tijdelijk bestand en staat in Bestanden na COMMIT (of `sync`), of na 3 s zonder
 schrijven; overschrijven houdt de oude inhoud als versie, verwijderen gaat naar de prullenbak.
+**Proxmox en gewone `mount` (bug 6 van 6/12).** Proxmox controleert een NFS-opslag met
+`showmount -e` en koppelt zonder opties: de client probeert eerst NFSv4 (de server antwoordt
+PROG_MISMATCH 3..3) en zoekt dan via de **portmapper** (poort 111, TCP en UDP) MOUNT en NFS v3.
+De server heeft daarom een eigen portmapper (PMAP v2 GETPORT/DUMP, RPCBIND v3/v4 GETADDR/DUMP)
+en **NLM** (lockd, programma 100021) dat elk slot toestaat, zodat koppelen zonder `nolock` werkt.
+Instellingen van de plugin: **Poort van de portmapper** (111, 0 = uit) en **Extern adres** (het IP
+dat clients gebruiken, bv. de VIP; achter Docker ziet de app alleen zijn eigen adres). Een client
+met één gebruiker kan `/platform` koppelen. In Proxmox: Datacenter → Opslag → Toevoegen → NFS,
+server = de VIP, export `/platform` (of `/<e-mailadres>`), NFS-versie 3. Auth is AUTH_SYS (root
+van Proxmox); toegang gaat per IP in **Clients**.
+
 Symlinks en hard links bestaan niet. Windows: de NFS-client van Windows werkt ook, maar SMB is daar
 handiger.
 
