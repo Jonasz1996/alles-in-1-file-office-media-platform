@@ -11,7 +11,7 @@ import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/toast";
-import { MAX_OPEN_BYTES } from "../video/bridge";
+import { MAX_FILE_BYTES, MAX_OPEN_BYTES } from "../video/bridge";
 import { deps } from "../video/store";
 import { CraftTarget, parseCraft } from "./bridge";
 import { download, type SaveWhere, useHostless } from "./Hostless";
@@ -88,11 +88,16 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
     if (!picked || !win) return;
     try {
       if (app.bridge) {
-        if (picked.file.size > MAX_OPEN_BYTES) throw new Error(t("tools.craft.tooBig"));
+        if (picked.file.size > MAX_FILE_BYTES) throw new Error(t("tools.craft.tooBig"));
         const node = picked.node;
         const folder = node?.parent_id ?? (await api.root()).folder.id;
         target.current = new CraftTarget(folder, node ? { id: node.id, name: node.name, etag: node.etag } : null);
         setFile(node);
+        // Groot: als bestand (zoals van je pc), niet als bericht
+        if (picked.file.size > MAX_OPEN_BYTES) {
+          injectFile(win, picked.file);
+          return;
+        }
         const bytes = await picked.file.arrayBuffer();
         win.postMessage({ type: `${app.prefix}:open`, name: picked.file.name, bytes }, location.origin, [bytes]);
       } else {
@@ -134,12 +139,17 @@ function CraftEditor({ app }: { app: EditorApp }): JSX.Element {
     if (!app.bridge) return;
     async function send(win: Window) {
       if (!file) return;
-      if (file.size > MAX_OPEN_BYTES) {
+      if (file.size > MAX_FILE_BYTES) {
         setProblem(t("tools.craft.tooBig"));
         return;
       }
       const res = await api.rawRequest(`/api/v1/files/${encodeURIComponent(file.id)}/content`);
       if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => ({})));
+      if (file.size > MAX_OPEN_BYTES) {
+        const blob = await res.blob();
+        injectFile(win as Window & typeof globalThis, new File([blob], file.name, { type: file.mime ?? blob.type }));
+        return;
+      }
       const bytes = await res.arrayBuffer();
       win.postMessage({ type: `${app.prefix}:open`, name: file.name, bytes }, location.origin, [bytes]);
     }
