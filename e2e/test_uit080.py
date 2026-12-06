@@ -599,10 +599,13 @@ ACHTERROUTE = "GET /api/v#/admin/background"
 # server, niet van de web (api/tests/test_nassync.py en web/src/admin/nas.test.ts testen het)
 NASBLOK = '  - region "NAS-sync":'
 NASROUTE = "GET /api/v#/admin/nas"
+# Huisstijl (logo, achtergrond en accentkleur) op het overzicht van /beheer: e2e/test_admin.py
+# test_huisstijl_logo_en_achtergrond test het blok
+HUISSTIJLBLOK = '    - region "Huisstijl":'
 
 
 def zonder_log(boom: list[str]) -> list[str]:
-    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK, NASBLOK):
+    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK, NASBLOK, HUISSTIJLBLOK):
         if blok not in boom:
             continue
         i = boom.index(blok)
@@ -628,6 +631,9 @@ PLUGINROUTE = "GET /api/v#/plugins"
 # lopende downloads, los van de pagina
 TORRENTBAR = "GET /api/v#/arr/torrents/downloads"
 INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
+# Huisstijl (api/app/routers/branding.py): de schil en het inlogscherm vragen één keer het eigen
+# logo, de achtergrond en de accentkleur, los van de pagina
+HUISSTIJL = "GET /api/v#/branding"
 
 
 # 1-12 (Jonas): Agenda als tab in het hoofdmenu (na Vandaag, pas als de plugins geladen zijn,
@@ -876,6 +882,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 TORRENTBAR,
                 PASSKEYROUTE,
                 FAVROUTE,
+                HUISSTIJL,
             )
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
@@ -910,6 +917,6 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
         expect(main.get_by_role("listitem").filter(has_text=regel)).to_have_text(regel)
     oud = json.loads(OPNAME.read_text())["paginas"]
     # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7) en de lijst van plugins
-    assert [r for r in verkeer.neem() if r not in (MELDINGEN, PLUGINROUTE)] == oud[
+    assert [r for r in verkeer.neem() if r not in (MELDINGEN, PLUGINROUTE, HUISSTIJL)] == oud[
         "gijs /bestaat-niet"
     ]["api"]
