@@ -1,6 +1,7 @@
 // Sport: de Strava-vervanger in het platform (vervangt Endurain). Het gebied van sport/.
 export default {
   title: "Sport",
+  off: "Sport staat uit. Een beheerder zet het aan in Beheer → Plugins; je activiteiten zijn bewaard.",
   activity: "Activiteit",
   intro: "Je eigen activiteiten uit GPX- en TCX-bestanden, met een hoogtefilter voor als de GPS wegvalt.",
   import: {

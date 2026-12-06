@@ -449,7 +449,7 @@ const BUILT_IN: BrowserAction[] = [
     icon: "upload",
     group: "convert",
     when: (sel, _folder, env) =>
-      !env.guest && sel.length > 0 && sel.every((n) => n.kind === "file" && permissionOf(n) === "owner" && SPORT_FILE.test(n.name))
+      !env.guest && pluginOn("sport") && sel.length > 0 && sel.every((n) => n.kind === "file" && permissionOf(n) === "owner" && SPORT_FILE.test(n.name))
         ? OK
         : HIDDEN,
     run: async (sel) => {

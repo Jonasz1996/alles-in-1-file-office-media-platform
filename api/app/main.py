@@ -117,7 +117,6 @@ from app.routers import (
     recent,
     search,
     shares,
-    sport,
     stream,
     stream_audio,
     stream_file,
@@ -773,7 +772,6 @@ app.include_router(activity.router)
 app.include_router(comments.router)
 app.include_router(qr.router)
 app.include_router(passkeys.router)
-app.include_router(sport.router)
 app.include_router(tools.router)
 app.include_router(pdf_tools.router)
 app.include_router(ocr_tools.router)

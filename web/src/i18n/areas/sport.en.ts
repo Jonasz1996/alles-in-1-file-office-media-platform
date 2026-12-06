@@ -3,6 +3,7 @@ import type nl from "./sport.nl";
 
 const en: Translation<typeof nl> = {
   title: "Sport",
+  off: "Sport is off. An admin turns it on in Admin → Plugins; your activities are kept.",
   activity: "Activity",
   intro: "Your own activities from GPX and TCX files, with an elevation filter for when GPS drops out.",
   import: {

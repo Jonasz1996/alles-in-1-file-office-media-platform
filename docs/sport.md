@@ -82,3 +82,10 @@ FIT-bestanden in die export worden (nog) overgeslagen.
 - FIT-bestanden (binair formaat van Garmin) lezen.
 - Hoogtecorrectie met een hoogtemodel (DEM).
 - Segmenten, heatmap van alle routes, koppeling met Garmin/Strava-accounts.
+
+## Als plugin (6-12-2026)
+
+Sport is de ingebouwde plugin `sport` (`api/app/plugins/catalog.py`, docs/plugins.md): standaard
+geïnstalleerd en aan. In **Beheer → Plugins** uitzetten: geen routes meer (`/api/v1/sport/*`, ook
+de kaarttegels), geen menu-item, geen rechtsklik → Importeren in Sport; `/sport` zegt dat Sport
+uit staat. De activiteiten (migratie 0021) blijven en zijn er weer na aanzetten, zonder herstart.

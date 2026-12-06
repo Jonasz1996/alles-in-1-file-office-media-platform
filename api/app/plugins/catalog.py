@@ -715,6 +715,24 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0022",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Sport (docs/sport.md, vervangt Endurain): activiteiten uit GPX en TCX, met kaart en
+    # hoogtefilter. Was kern; ingebouwd en standaard aan. Uit = geen routes (ook de kaarttegels
+    # en rechtsklik → Importeren in Sport niet), geen menu-item; de activiteiten blijven.
+    Plugin(
+        id="sport",
+        category="functie",
+        name="Sport",
+        name_en="Sport",
+        description="Je eigen sportactiviteiten uit GPX- en TCX-bestanden (of een export van "
+        "Strava): afstand, tempo, hoogte en een kaart. Importeren via rechtsklik in Bestanden. "
+        "Uit: de pagina Sport verdwijnt; je activiteiten blijven bewaard.",
+        description_en="Your own sport activities from GPX and TCX files (or a Strava export): "
+        "distance, pace, elevation and a map. Import with right-click in Files. Off: the Sport "
+        "page goes away; your activities are kept.",
+        routers=("app.routers.sport:router",),
+        migrations=("0021",),
+        permissions=("bestanden-lezen", "netwerk"),
+    ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
     # geheugen (VIRUSSCAN=aan in /opt/platform/.env). Uit = geen taak, geen route; niets in het
