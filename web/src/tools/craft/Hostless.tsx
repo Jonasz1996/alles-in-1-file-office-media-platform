@@ -62,7 +62,8 @@ function fromPc(): Promise<File | null> {
   });
 }
 
-export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: boolean): Hostless {
+/** saves=false: alleen openen gaat via ons, downloads blijven van de editor (Tekenen). */
+export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: boolean, saves = true): Hostless {
   const [asking, setAsking] = useState<((r: Picked) => void) | null>(null);
   const [browsing, setBrowsing] = useState(false);
   const [saving, setSaving] = useState<{ name: string; blob: Blob; direct?: boolean } | null>(null);
@@ -75,7 +76,7 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
   const undo = useRef<(() => void) | null>(null);
   const pickedNode = useRef<FileNode | null>(null);
   const preset = useRef<SaveWhere | null>(null);
-  const saves = useRef(0);
+  const saved = useRef(0);
 
   const attach = useCallback(() => {
     undo.current?.();
@@ -90,25 +91,27 @@ export function useHostless(frame: RefObject<HTMLIFrameElement | null>, on: bool
             resolver.current = resolve;
             setAsking(() => resolve);
           }),
-        save: (name, blob) => {
-          saves.current++;
-          const where = preset.current;
-          preset.current = null;
-          if (where === "pc") download(name, blob);
-          else setSaving({ name, blob, direct: where === "files" });
-        },
+        save: saves
+          ? (name, blob) => {
+              saved.current++;
+              const where = preset.current;
+              preset.current = null;
+              if (where === "pc") download(name, blob);
+              else setSaving({ name, blob, direct: where === "files" });
+            }
+          : undefined,
       });
     } catch {
       // Niet op onze origin (zou niet mogen): dan werkt de editor gewoon los
     }
-  }, [frame, on]);
+  }, [frame, on, saves]);
 
   useEffect(() => () => undo.current?.(), []);
 
   const expectSave = useCallback((where: SaveWhere) => {
     preset.current = where;
-    const before = saves.current;
-    return () => saves.current !== before;
+    const before = saved.current;
+    return () => saved.current !== before;
   }, []);
 
   const choose = useCallback(async () => {
