@@ -13,7 +13,7 @@ import { canWrite, permissionOf } from "../sharing";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/toast";
-import { type Doc, MAX_OPEN_BYTES, type SaveDeps } from "./video/bridge";
+import { type Doc, MAX_FILE_BYTES, type SaveDeps } from "./video/bridge";
 import { deps } from "./video/store";
 
 interface Folder {
@@ -195,7 +195,7 @@ export function SaveHost(): JSX.Element | null {
 
 /** Een bestand uit Bestanden halen als File (zoals van de pc). */
 export async function fetchFile(node: FileNode): Promise<File> {
-  if (node.size > MAX_OPEN_BYTES) throw new Error(t("tools.craft.tooBig"));
+  if (node.size > MAX_FILE_BYTES) throw new Error(t("tools.craft.tooBig"));
   const res = await api.rawRequest(`/api/v1/files/${encodeURIComponent(node.id)}/content`);
   if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => ({})));
   const blob = await res.blob();

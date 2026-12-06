@@ -817,6 +817,75 @@ async def health() -> Status:
     return Status(status="ok")
 
 
+class Ready(BaseModel):
+    status: str
+    checks: dict[str, str]
+
+
+_READY_CACHE: dict[str, tuple[float, Ready]] = {}
+_READY_LOCK = asyncio.Lock()
+READY_TIMEOUT = 3.0
+
+
+async def _ready_checks(settings: Settings) -> Ready:
+    """Database en datamap, elk hoogstens READY_TIMEOUT s (storing 6/12: /health bleef 200
+    terwijl de API faalde, zodat het cluster niets deed)."""
+    from sqlalchemy import text as sql_text
+
+    from app.db import get_engine
+
+    checks: dict[str, str] = {}
+
+    async def db() -> None:
+        async with get_engine(settings).connect() as conn:
+            await conn.execute(sql_text("SELECT 1"))
+
+    try:
+        await asyncio.wait_for(db(), READY_TIMEOUT)
+        checks["database"] = "ok"
+    except TimeoutError:
+        checks["database"] = "geen antwoord"
+    except Exception as exc:  # noqa: BLE001 - de reden in het antwoord, nooit een 500
+        checks["database"] = type(exc).__name__
+
+    def data() -> None:
+        os.stat(settings.data_dir)
+        os.listdir(settings.data_dir)
+
+    try:
+        await asyncio.wait_for(
+            anyio.to_thread.run_sync(data, abandon_on_cancel=True), READY_TIMEOUT
+        )
+        checks["data"] = "ok"
+    except TimeoutError:
+        checks["data"] = "geen antwoord"
+    except OSError as exc:
+        checks["data"] = f"fout {exc.errno}"
+    ok = all(v == "ok" for v in checks.values())
+    return Ready(status="ok" if ok else "fout", checks=checks)
+
+
+@app.get("/health/ready", tags=["systeem"])
+async def health_ready(
+    settings: Annotated[Settings, Depends(get_settings)], response: Response
+) -> Ready:
+    """Readiness: kan de app echt werken (database, datamap)? 503 als niet. Het cluster
+    (keepalived) kijkt hiernaar: eerst het platform op deze node herstarten, daarna het VIP
+    afgeven. Hoogstens één controle tegelijk, en een uitkomst geldt 2 s."""
+    now = asyncio.get_running_loop().time()
+    hit = _READY_CACHE.get("r")
+    if hit is None or now - hit[0] > 2:
+        async with _READY_LOCK:
+            hit = _READY_CACHE.get("r")
+            if hit is None or asyncio.get_running_loop().time() - hit[0] > 2:
+                result = await _ready_checks(settings)
+                hit = (asyncio.get_running_loop().time(), result)
+                _READY_CACHE["r"] = hit
+    if hit[1].status != "ok":
+        response.status_code = 503
+    return hit[1]
+
+
 @app.get("/api/v1/info", tags=["systeem"])
 async def info(settings: Annotated[Settings, Depends(get_settings)], response: Response) -> Info:
     # Openbaar en zonder geheimen: de tv-app (een lokale pagina op de tv, fase 11 stap 9)

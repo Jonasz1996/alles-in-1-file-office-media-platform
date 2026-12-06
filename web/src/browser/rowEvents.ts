@@ -34,7 +34,8 @@ export interface RowCallbacks {
   focusIndex: number;
   /** Een klik op een rij (niet op de naam): selecteren */
   onSelect(i: number, mods: { shift: boolean; toggle: boolean }): void;
-  onToggle(i: number): void;
+  /** Het vinkje; shift: de reeks vanaf het anker erbij */
+  onToggle(i: number, shift: boolean): void;
   onOpen(i: number): void;
   onMenu(i: number, at: { x: number; y: number } | HTMLElement): void;
   /** Met het toetsenbord naar i (Shift: een reeks, Ctrl/Cmd: alleen de focus) */
@@ -136,8 +137,10 @@ export function useRowEvents(
         c.onOpen(i);
         return;
       }
+      // Shift selecteert anders ook de tekst van de rijen ertussen
+      if (e.shiftKey) window.getSelection()?.removeAllRanges();
       if (target.closest("[data-check]")) {
-        c.onToggle(i);
+        c.onToggle(i, e.shiftKey);
         return;
       }
       if (target.closest("a")) return; // een tag: die navigeert zelf
