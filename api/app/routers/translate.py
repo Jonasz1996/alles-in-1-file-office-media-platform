@@ -9,11 +9,14 @@ PUT  /api/v1/tools/translate/config      (beheerder) {url, key, keep_key} -> ide
 POST /api/v1/tools/translate             {text, source ("auto"), target} -> {text, detected}
 POST /api/v1/tools/translate/file        multipart: file óf id, source, target, save
      txt, md, srt of vtt (hooguit 2 MB), docx of odt (hooguit 20 MB; de alinea's in hun eigen
-     opmaak), pdf (alleen met id: de tekst die het zoeken al las; het resultaat is een .txt).
+     opmaak), pdf (hooguit 50 MB, upload of id: de tekstlaag, anders wat de OCR al las,
+     anders tekstherkenning door de mediaworker, hooguit 100 pagina's; het resultaat is een
+     .docx met de alinea's per pagina).
      De vorm blijft (app/translate/files.py). save=true met een id: naast het origineel als
      "<naam>.<doel>.<ext>" -> 201 {node}; anders als download.
 
-Fouten: 404 not_found; 413 too_large; 422 invalid_input, translate_format;
+Fouten: 404 not_found; 413 too_large; 422 invalid_input, translate_format, translate_no_text,
+pdf_ocr_pages; 429 rate_limited (tekstherkenning: de zware tools zitten vol);
 502 translate_failed; 503 translate_off, translate_unreachable.
 """
 
@@ -58,6 +61,10 @@ LANG = r"^(auto|[a-z]{2,3}([-_][A-Za-z]{2,4})?)$"
 
 # Zoveel tekens uit een PDF hooguit (de motor vertaalt in stukken)
 MAX_PDF_CHARS = 500_000
+MAX_PDF = 50 * 1024 * 1024
+# Tekstherkenning tijdens het vertalen: zoveel pagina's hooguit (zoals de PDF-tools)
+MAX_OCR_PAGES = 100
+NO_TEXT = "In deze PDF is geen tekst gevonden, ook niet met tekstherkenning"
 
 
 async def _pdf_text(path: Path) -> str:
@@ -77,6 +84,75 @@ async def _pdf_text(path: Path) -> str:
         os.close(fd)
     found = ran.found[0] if ran.found else None
     return found.text if found is not None and found.state != "failed" else ""
+
+
+async def _pdf_ocr(settings: Settings, user_id: uuid.UUID, path: Path) -> str:
+    """Een scan zonder tekstlaag die de OCR nog niet las: nu herkennen, pagina per pagina door
+    de mediaworker (zoals Tekstherkenning bij de PDF-tools). Pagina's met een form feed ertussen,
+    regels zoals de worker ze vond."""
+    from app import jobs
+    from app.media import client
+    from app.ocr import step, store
+    from app.routers import pdf_tools
+
+    busy = errors.fail(429, "rate_limited", "Even te druk; probeer het zo opnieuw")
+    no_ocr = errors.fail(
+        422,
+        "translate_no_text",
+        "Deze PDF heeft geen tekstlaag en tekstherkenning lukte niet (staat de mediaworker aan, "
+        "met OCR?)",
+    )
+    async with pdf_tools.SLOTS.hold(user_id, "ocr"):
+        info = await pdf_tools.run_worker({"op": "info", "sources": [str(path)], "opts": {}})
+        if "error" in info:
+            raise errors.fail(422, "translate_no_text", NO_TEXT)
+        count = int(info.get("pages") or 0)
+        if count > MAX_OCR_PAGES:
+            raise errors.fail(
+                422,
+                "pdf_ocr_pages",
+                "Deze scan heeft meer dan 100 pagina's: splits hem eerst (PDF-tools)",
+            )
+        try:
+            caps = await client.caps()
+        except (client.WorkerBusy, TimeoutError):
+            raise busy from None
+        except (client.WorkerDown, OSError):
+            raise no_ocr from None
+        if not caps.ocr:
+            raise no_ocr
+        pages: list[str] = []
+        for n in range(1, count + 1):
+            try:
+                summary, words = await step._ocr(settings, path, "pdf", n)
+            except (client.WorkerBusy, TimeoutError, jobs.Defer):
+                raise busy from None
+            except (client.WorkerDown, client.WorkerFailed, OSError):
+                raise no_ocr from None
+            if summary.get("code") == "ocr_missing":
+                raise no_ocr
+            pages.append(store.text_of(words) if summary.get("state") == "done" else "")
+    return "\f".join(pages)
+
+
+async def _pdf_source(
+    session, settings: Settings, user_id: uuid.UUID, path: Path, sha: str | None
+) -> str:
+    """De tekst van een PDF om te vertalen: de tekstlaag (de lezer van zoeken, in de worker:
+    pdfium nooit in het app-proces), anders wat het zoeken en de OCR al lazen, anders nu
+    tekstherkenning. De sessie is dicht (commit) voor het lange werk."""
+    await session.commit()
+    text = await _pdf_text(path)
+    if not text.strip() and sha is not None:
+        row = await session.get(BlobText, sha)
+        await session.commit()
+        if row is not None:
+            text = "\n\n".join(p for p in (row.body, row.ocr) if p.strip())
+    if not text.strip():
+        text = await _pdf_ocr(settings, user_id, path)
+    if not text.strip():
+        raise errors.fail(422, "translate_no_text", NO_TEXT)
+    return text[:MAX_PDF_CHARS]
 
 
 def _engine_fail(e: engine.EngineError):
@@ -197,48 +273,60 @@ async def translate_file(
         raise errors.fail(422, "invalid_input", "Kies één bestand")
     node = None
     text_of_pdf: str | None = None
-    if file is not None:
-        name = (file.filename or "tekst.txt").rsplit("/", 1)[-1]
-        data = await file.read(MAX_DOC + 1)
-    else:
-        node = (await get_access(session, user, id, "read")).node
-        if node.kind != "file" or not node.blob_id:
-            raise errors.fail(422, "not_a_file", "Alleen bestanden")
-        blob = await session.get(Blob, node.blob_id)
-        if blob is None:
-            raise errors.fail(404, "not_found", "Niet gevonden")
-        name = node.name
-        if files.kind_of(name) == files.PDF:
-            # De tekstlaag van de PDF zelf (de lezer van zoeken, in de worker: pdfium nooit in
-            # het app-proces); lukt dat niet, dan wat het zoeken en de OCR al lazen
-            await session.commit()
-            text_of_pdf = await _pdf_text(blobs.path(blob.sha256))
-            if not text_of_pdf.strip():
-                row = await session.get(BlobText, blob.sha256)
-                if row is not None:
-                    text_of_pdf = "\n\n".join(p for p in (row.body, row.ocr) if p.strip())
-            if not text_of_pdf.strip():
-                raise errors.fail(
-                    422,
-                    "translate_no_text",
-                    "In deze PDF is geen tekst gevonden (een scan zonder tekstlaag: eerst OCR)",
-                )
-            data = b""
+    work: Path | None = None
+    try:
+        if file is not None:
+            name = (file.filename or "tekst.txt").rsplit("/", 1)[-1]
+            if files.kind_of(name) == files.PDF:
+                # Naar een tijdelijk bestand: de worker leest het, net als een blob
+                await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+                work = Path(await anyio.to_thread.run_sync(lambda: tempfile.mkdtemp(dir=blobs.tmp)))
+                source_pdf = work / "in.pdf"
+                total = 0
+                async with await anyio.open_file(source_pdf, "wb") as out_pdf:
+                    while chunk := await file.read(1024 * 1024):
+                        total += len(chunk)
+                        if total > MAX_PDF:
+                            raise errors.fail(413, "too_large", "Te groot (hooguit 50 MB)")
+                        await out_pdf.write(chunk)
+                text_of_pdf = await _pdf_source(session, settings, user.id, source_pdf, None)
+                data = b""
+            else:
+                data = await file.read(MAX_DOC + 1)
         else:
-            if blob.size > MAX_DOC:
-                raise errors.fail(413, "too_large", "Te groot om te vertalen (hooguit 20 MB)")
-            data = await anyio.Path(blobs.path(blob.sha256)).read_bytes()
+            node = (await get_access(session, user, id, "read")).node
+            if node.kind != "file" or not node.blob_id:
+                raise errors.fail(422, "not_a_file", "Alleen bestanden")
+            blob = await session.get(Blob, node.blob_id)
+            if blob is None:
+                raise errors.fail(404, "not_found", "Niet gevonden")
+            name = node.name
+            if files.kind_of(name) == files.PDF:
+                if blob.size > MAX_PDF:
+                    raise errors.fail(413, "too_large", "Te groot (hooguit 50 MB)")
+                sha = blob.sha256
+                text_of_pdf = await _pdf_source(session, settings, user.id, blobs.path(sha), sha)
+                data = b""
+            else:
+                if blob.size > MAX_DOC:
+                    raise errors.fail(413, "too_large", "Te groot om te vertalen (hooguit 20 MB)")
+                data = await anyio.Path(blobs.path(blob.sha256)).read_bytes()
+    finally:
+        if work is not None:
+            import shutil
+
+            await anyio.to_thread.run_sync(shutil.rmtree, work, True)
     kind = files.kind_of(name)
-    if kind is None or (kind == files.PDF and text_of_pdf is None):
+    if kind is None:
         raise errors.fail(
             422,
             "translate_format",
-            "Alleen tekst (.txt, .md), ondertitels (.srt, .vtt), documenten (.docx, .odt) en "
-            "PDF's uit Bestanden",
+            "Alleen tekst (.txt, .md), ondertitels (.srt, .vtt), documenten (.docx, .odt) en PDF's",
         )
     if len(data) > (MAX_DOC if kind in files.DOCS else MAX_FILE):
         raise errors.fail(413, "too_large", "Te groot om te vertalen")
     doc = None
+    pdf_layout: list[int] = []
     if kind in files.DOCS:
         try:
             doc = files.Document(kind, data)
@@ -247,9 +335,12 @@ async def translate_file(
                 422, "translate_format", "Dit document kan niet gelezen worden"
             ) from None
         parts, template = doc.parts(), []
+    elif kind == files.PDF:
+        pages = files.pdf_pages(text_of_pdf or "")
+        pdf_layout = [len(p) for p in pages]
+        parts, template = [para for page in pages for para in page], []
     else:
-        source_text = text_of_pdf if kind == files.PDF else files.decode(data)
-        parts, template = files.segments("txt" if kind == files.PDF else kind, source_text)
+        parts, template = files.segments(kind, files.decode(data))
     conf = await engine.load(session, settings)
     folder = await copy_target(session, user, node) if save and node else None
     await session.commit()
@@ -264,10 +355,19 @@ async def translate_file(
         out = doc.rebuild(done)
         media = DOC_TYPES[kind]
         result = f"{stem}.{target}.{kind}"
+    elif kind == files.PDF:
+        # Terug in pagina's: zoveel alinea's per pagina als er in gingen
+        pages_out, at = [], 0
+        for count in pdf_layout:
+            pages_out.append(done[at : at + count])
+            at += count
+        out = files.docx_of(pages_out)
+        media = DOC_TYPES["docx"]
+        result = f"{stem}.{target}.docx"
     else:
         out = files.rebuild(template, done).encode("utf-8")
         media = "text/plain; charset=utf-8"
-        result = f"{stem}.{target}.{'txt' if kind == files.PDF else kind}"
+        result = f"{stem}.{target}.{kind}"
 
     if folder is None:
         return Response(

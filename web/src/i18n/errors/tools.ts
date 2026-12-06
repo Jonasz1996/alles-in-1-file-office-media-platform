@@ -18,7 +18,7 @@ export default {
   translate_unreachable: { en: "The translation server cannot be reached" },
   translate_failed: { en: "Translation failed" },
   translate_format: { en: "Only text (.txt, .md), subtitles (.srt, .vtt), documents (.docx, .odt) and PDFs from Files" },
-  translate_no_text: { en: "No text has been found in this PDF (yet); a scan is read first" },
+  translate_no_text: { en: "No text found in this PDF, not even with text recognition" },
   // Virusscan (api/app/routers/virusscan.py)
   virusscan_unreachable: { en: "The virus scanner (ClamAV) cannot be reached: {cause}" },
   // Omzetten (api/app/routers/convert_tools.py)

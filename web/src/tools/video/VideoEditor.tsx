@@ -1,11 +1,15 @@
 // Video monteren (Tools): de video-editor in een iframe, met de berichten van bridge.ts naar
-// Bestanden. Openen vanuit Bestanden (rechtsklik op een video of .fcproj) geeft ?ids=<id>.
+// Bestanden. Openen vanuit Bestanden (rechtsklik op een video of .fcproj) geeft ?ids=<id>; de
+// knop Openen en de eigen Openen-knop van de editor vragen: van je pc of uit Bestanden, en een
+// export (download) vraagt waarheen (craft/Hostless).
 import { EditorHint } from "../EditorHint";
 import { type JSX, useEffect, useRef, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
 import { useLocation } from "../../router";
+import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toast";
+import { useHostless } from "../craft/Hostless";
 import { type Doc, EDITOR_URL, MAX_OPEN_BYTES, PROJECT_FILE, parseMessage, SaveTarget } from "./bridge";
 import { deps } from "./store";
 
@@ -18,6 +22,27 @@ export function VideoEditor(): JSX.Element {
   const [problem, setProblem] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [file, setFile] = useState<FileNode | null>(null);
+  const hostless = useHostless(frame, true);
+
+  // De knop Openen: een project (.fcproj) uit Bestanden wordt ook waar opgeslagen wordt
+  async function openFile() {
+    const picked = await hostless.choose();
+    const win = frame.current?.contentWindow;
+    if (!picked || !win) return;
+    try {
+      if (picked.file.size > MAX_OPEN_BYTES) throw new Error(t("tools.video.tooBig"));
+      const node = picked.node;
+      if (node) {
+        const folder = node.parent_id ?? (await api.root()).folder.id;
+        const doc: Doc | null = PROJECT_FILE.test(node.name) ? { id: node.id, name: node.name, etag: node.etag } : null;
+        target.current = new SaveTarget(folder, doc);
+      }
+      const bytes = await picked.file.arrayBuffer();
+      win.postMessage({ type: "filmcraft:open", name: picked.file.name, bytes }, location.origin, [bytes]);
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    }
+  }
 
   // Is de editor er (alleen in het image)?
   useEffect(() => {
@@ -101,11 +126,17 @@ export function VideoEditor(): JSX.Element {
         {dirty && ` · ${t("tools.video.dirty")}`}
       </EditorHint>
       {problem && <p role="alert">{problem}</p>}
+      <div className="tools-editor-bar">
+        <Button icon="folder" onClick={() => void openFile()}>
+          {t("tools.craft.open")}
+        </Button>
+      </div>
       <iframe
         ref={frame}
         className="tools-video-frame"
         src={EDITOR_URL}
         title={t("tools.items.video-edit.name")}
+        onLoad={hostless.attach}
         allow="fullscreen; clipboard-read; clipboard-write"
         allowFullScreen
       />
@@ -115,6 +146,7 @@ export function VideoEditor(): JSX.Element {
           {t("tools.video.licenses")}
         </a>
       </p>
+      {hostless.dialogs}
     </div>
   );
 }

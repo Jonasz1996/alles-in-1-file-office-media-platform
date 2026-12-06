@@ -215,3 +215,104 @@ async def test_libnfs_als_echte_client(client, admin, settings, rt, tmp_path):  
     assert [(i["name"], i["size"]) for i in items if i["name"] == "groot.bin"] == [
         ("groot.bin", len(data))
     ]
+
+
+def _rpc(xid: int, prog: int, vers: int, proc: int, args: bytes = b"") -> bytes:
+    cred = Writer().u32(0).string("proxmox").u32(0).u32(0).u32(0).bytes()
+    return (
+        Writer().u32(xid).u32(0).u32(2).u32(prog).u32(vers).u32(proc)
+        .u32(1).opaque(cred).u32(0).opaque(b"").raw(args).bytes()
+    )  # fmt: skip
+
+
+def _accepted(data: bytes, xid: int) -> Reader:
+    r = Reader(data)
+    assert r.u32() == xid and r.u32() == 1 and r.u32() == 0
+    r.u32()
+    r.opaque()
+    assert r.u32() == 0  # SUCCESS
+    return r
+
+
+async def test_portmapper_nlm_en_platform_export(client, admin, settings, rt):  # noqa: F811
+    """Bug 6 van 6/12 (Proxmox): portmapper op TCP en UDP (GETPORT, GETADDR, DUMP), NLM staat
+    elk slot toe, en /platform als export voor de enige gebruiker van een client."""
+    headers, _ = admin
+    await give(client, headers, "write")
+    email = (await client.get(ACCESS, headers=headers)).json()["users"][0]["email"].lower()
+    port, pmap = free_port(), free_port()
+    clients = [nfs.Client(ipaddress.ip_network("127.0.0.1/32"), email)]
+    listener, server = await nfs.start(
+        settings, port, clients, "127.0.0.1", pmap_port=pmap, address="192.168.10.150"
+    )
+    try:
+        reader, writer = await asyncio.open_connection("127.0.0.1", pmap)
+
+        async def tcp(msg: bytes) -> bytes:
+            writer.write(struct.pack(">I", 0x80000000 | len(msg)) + msg)
+            await writer.drain()
+            size = struct.unpack(">I", await reader.readexactly(4))[0] & 0x7FFFFFFF
+            return await reader.readexactly(size)
+
+        # PMAP v2 GETPORT: MOUNT en NFS v3 over TCP op de NFS-poort, UDP niet
+        args = Writer().u32(nfs.MOUNT_PROG).u32(3).u32(6).u32(0).bytes()
+        assert _accepted(await tcp(_rpc(1, 100000, 2, 3, args)), 1).u32() == port
+        args = Writer().u32(nfs.NFS_PROG).u32(3).u32(17).u32(0).bytes()
+        assert _accepted(await tcp(_rpc(2, 100000, 2, 3, args)), 2).u32() == 0
+        args = Writer().u32(nfs.NFS_PROG).u32(4).u32(6).u32(0).bytes()
+        assert _accepted(await tcp(_rpc(3, 100000, 2, 3, args)), 3).u32() == 0  # geen NFSv4
+        # RPCBIND v4 GETADDR: universeel adres met het externe adres
+        args = Writer().u32(nfs.NFS_PROG).u32(3).string("tcp").string("").string("").bytes()
+        addr = _accepted(await tcp(_rpc(4, 100000, 4, 3, args)), 4).string()
+        assert addr == f"192.168.10.150.{port >> 8}.{port & 0xFF}"
+        # DUMP v2 noemt NLM
+        r = _accepted(await tcp(_rpc(5, 100000, 2, 4)), 5)
+        progs = set()
+        while r.boolean():
+            progs.add((r.u32(), r.u32()))
+            r.u32(), r.u32()
+        assert (nfs.NLM_PROG, 4) in progs and (nfs.MOUNT_PROG, 3) in progs
+        writer.close()
+
+        # Over UDP (zo vragen rpcinfo en showmount vaak eerst)
+        loop = asyncio.get_running_loop()
+        got: asyncio.Future[bytes] = loop.create_future()
+
+        class Udp(asyncio.DatagramProtocol):
+            def datagram_received(self, data, addr):
+                got.set_result(data)
+
+        transport, _ = await loop.create_datagram_endpoint(Udp, remote_addr=("127.0.0.1", pmap))
+        args = Writer().u32(nfs.MOUNT_PROG).u32(3).u32(6).u32(0).bytes()
+        transport.sendto(_rpc(6, 100000, 2, 3, args))
+        assert _accepted(await asyncio.wait_for(got, 5), 6).u32() == port
+        transport.close()
+
+        # NLM v4 LOCK op de NFS-poort: het koekje terug en granted
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        c = Rpc(reader, writer)
+        lock = (
+            Writer().opaque(b"koek").u32(0).u32(1)
+            .string("pve").opaque(b"fh").opaque(b"oh").u32(1).u64(0).u64(0)
+            .u32(0).u32(1).bytes()
+        )  # fmt: skip
+        msg = _rpc(7, nfs.NLM_PROG, 4, 2, lock)
+        writer.write(struct.pack(">I", 0x80000000 | len(msg)) + msg)
+        await writer.drain()
+        size = struct.unpack(">I", await reader.readexactly(4))[0] & 0x7FFFFFFF
+        r = _accepted(await reader.readexactly(size), 7)
+        assert r.opaque() == b"koek" and r.u32() == 0
+
+        # /platform als export, en koppelen met /platform
+        r = await c.call(nfs.MOUNT_PROG, 5)
+        exports = []
+        while r.boolean():
+            exports.append(r.string())
+            while r.boolean():
+                r.string()
+        assert exports == ["/" + email, "/platform"]
+        r = await c.call(nfs.MOUNT_PROG, 1, Writer().string("/platform").bytes())
+        assert r.u32() == nfs.OK
+        writer.close()
+    finally:
+        await nfs.stop(listener, server)

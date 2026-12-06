@@ -10,7 +10,7 @@ services:
     build: .
     image: platform-ondertitelaar:local
     restart: unless-stopped
-    env_file: .env
+    env_file: ${WHISPER_ENV_FILE:-.env}
     volumes:
       # De audio van de lopende job (een film van 2 uur: ±230 MB) en de stukken
       - ${WHISPER_WORK_DIR:-./work}:/work
