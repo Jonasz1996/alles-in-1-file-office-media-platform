@@ -345,11 +345,13 @@ async def token(admin: AdminUser, session: Session):
 
 
 async def worker(
-    session: Session, authorization: Annotated[str | None, Header()] = None
+    session: Session,
+    settings: Config,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> upscale.UpscaleConf:
     conf = await upscale.load(session)
     given = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
-    if not upscale.token_ok(conf, given):
+    if not (upscale.token_ok(conf, given) or upscale.key_ok(settings.upscale_worker_key, given)):
         raise fail(401, "unauthorized", "Geen geldig token van de upscaler")
     return conf
 

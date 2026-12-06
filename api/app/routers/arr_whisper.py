@@ -260,11 +260,13 @@ async def token(admin: AdminUser, session: Session):
 
 
 async def worker(
-    session: Session, authorization: Annotated[str | None, Header()] = None
+    session: Session,
+    settings: Config,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> whisper.WhisperConf:
     conf = await whisper.load(session)
     given = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
-    if not whisper.token_ok(conf, given):
+    if not (whisper.token_ok(conf, given) or upscale.key_ok(settings.whisper_worker_key, given)):
         raise fail(401, "unauthorized", "Geen geldig token van de ondertitelaar")
     return conf
 
