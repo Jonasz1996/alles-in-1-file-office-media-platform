@@ -839,6 +839,33 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
     ),
+    # Tools op de server (docs/tools.md): PDF-tools, afbeeldingen omzetten, archieven in- en
+    # uitpakken, tekst uit afbeeldingen (OCR) en vertalen. Het zware werk loopt in eigen
+    # processen met grenzen (app/toolslots.py). De tools in de browser (JSON, base64, …) en de
+    # snelkoppelingen blijven kern. Was kern; ingebouwd en standaard aan. Uit = geen routes, geen
+    # tools of rechtsklik-acties die de server nodig hebben; bestanden blijven.
+    Plugin(
+        id="tools",
+        category="functie",
+        name="Tools op de server",
+        name_en="Server tools",
+        description="PDF-tools (samenvoegen, splitsen, comprimeren, OCR, …), afbeeldingen "
+        "omzetten en collages, archieven (zip, 7z, rar, tar) in- en uitpakken, tekst uit "
+        "afbeeldingen en vertalen. In Tools en via rechtsklik in Bestanden. Uit: die tools en "
+        "acties verdwijnen; de tools in de browser blijven.",
+        description_en="PDF tools (merge, split, compress, OCR, …), image conversion and "
+        "collages, packing and unpacking archives (zip, 7z, rar, tar), text from images and "
+        "translation. In Tools and via right-click in Files. Off: those tools and actions go "
+        "away; the in-browser tools stay.",
+        routers=(
+            "app.routers.pdf_tools:router",
+            "app.routers.ocr_tools:router",
+            "app.routers.translate:router",
+            "app.routers.convert_tools:router",
+            "app.routers.archive_tools:router",
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
     # Ondertitels met Whisper (fase 11): ondertitels maken of vertalen op de RTX 3060 Ti. Het
     # werk doet de eigen container ondertitelaar op de GPU-node (infra/ondertitelaar), die werk
     # ophaalt bij de app binnen het venster. Was kern; ingebouwd en standaard aan. Uit = geen
@@ -924,6 +951,7 @@ PLUGINS: tuple[Plugin, ...] = (
     # twee modellen (~300 MB elk). Uit = Vertalen gebruikt weer LibreTranslate (als ingesteld).
     Plugin(
         id="vertalen-lokaal",
+        requires=("tools",),
         category="functie",
         name="Vertalen (eigen motor)",
         name_en="Translate (own engine)",
