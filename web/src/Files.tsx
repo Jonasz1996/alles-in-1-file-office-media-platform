@@ -52,7 +52,11 @@ import { loadFavorites } from "./favorites/store";
 import { errorText, fmt, lazyWithAreas, t } from "./i18n";
 import { Link } from "./links";
 import { useOfficeStatus } from "./office";
+import { openEditor } from "./office/actions";
+import { officeStatus } from "./office/api";
 import { newItems } from "./office/newItems";
+import { pdfOpen } from "./browser/pdfOpen";
+import { pluginOn } from "./plugins";
 import { markReady } from "./perf";
 import { navigate, type RouteProps, useNavSection, useRestoreScroll } from "./router";
 import { SEARCH_INPUT_ID } from "./search/appBar";
@@ -225,7 +229,13 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   const { ui, dialogs, transfer } = useBrowserUi({
     folder,
     me,
-    openFile: (n) => setViewing(n.id),
+    openFile: (n) => {
+      // Een PDF: meteen in een editor (bug 13); anders de viewer
+      const how = pdfOpen(n, officeStatus.get(), pluginOn, guest);
+      if (how === "office") openEditor(n);
+      else if (how === "pdf-edit") navigate(`/tools/pdf-edit?ids=${encodeURIComponent(n.id)}`);
+      else setViewing(n.id);
+    },
     onUpsert: (nodes) => store.upsert(nodes),
     onRemove: (ids) => store.remove(ids),
     onRefresh: (ids) => store.refresh(ids),

@@ -27,7 +27,9 @@ import { canWrite, isShared, MAX_MULTI_SHARE, nodeActions, permissionOf } from "
 import type { IconName } from "../ui/Icon";
 import type { Combo } from "../ui/keys";
 import type { MenuItem } from "../ui/menu";
+import { nodeHref } from "../links";
 import { navigate } from "../router";
+import { pdfOpen } from "./pdfOpen";
 import { toast } from "../ui/toast";
 import type { Clip } from "./clipboard";
 
@@ -181,6 +183,17 @@ const BUILT_IN: BrowserAction[] = [
     shortcut: "enter",
     when: (sel) => (single(sel) ? OK : HIDDEN),
     run: (sel, ctx) => ctx.ui.open(sel[0]),
+  },
+  {
+    // Een PDF opent met een klik meteen in een editor (pdfOpen.ts, bug 13): het voorbeeld (de
+    // viewer) blijft hier
+    id: "preview",
+    labelKey: "browser.actions.preview",
+    icon: "pdf",
+    group: "open",
+    when: (sel, _folder, env) =>
+      single(sel) && pdfOpen(sel[0], officeStatus.get(), pluginOn, env.guest) ? OK : HIDDEN,
+    run: (sel) => navigate(nodeHref(sel[0])),
   },
   {
     // Office (fase 4): in de editor openen (een eigen pagina, /bewerken/<id>)
