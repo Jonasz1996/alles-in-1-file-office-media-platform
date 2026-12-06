@@ -16,7 +16,12 @@ pytestmark = pytest.mark.anyio
 class FakeQBit:
     """Genoeg van de web-API v2 van qBittorrent om de client te testen."""
 
-    def __init__(self, password: str = "goed") -> None:
+    def __init__(self, password: str = "goed", modern: bool = False) -> None:
+        # modern: zoals qBittorrent 5.2 en later (login 204 zonder tekst, cookie QBT_SID_8080,
+        # editCategory 409 als er niets verandert)
+        self.modern = modern
+        self.cookie = "QBT_SID_8080" if modern else "SID"
+        self.edits = 0
         self.password = password
         self.sessions: set[str] = set()
         self.logins = 0
@@ -39,9 +44,14 @@ class FakeQBit:
             if form.get("username") == "admin" and form.get("password") == self.password:
                 sid = f"sid{self.logins}"
                 self.sessions.add(sid)
+                if self.modern:
+                    return httpx.Response(204, headers={"set-cookie": f"{self.cookie}={sid}"})
                 return httpx.Response(200, text="Ok.", headers={"set-cookie": f"SID={sid}"})
+            if self.modern:
+                return httpx.Response(401, text="Fails.")
             return httpx.Response(200, text="Fails.")
-        if request.headers.get("cookie", "").removeprefix("SID=") not in self.sessions:
+        cookie = request.headers.get("cookie", "")
+        if cookie.removeprefix(f"{self.cookie}=") not in self.sessions:
             return httpx.Response(403, text="Forbidden")
         if path == "/api/v2/app/version":
             return httpx.Response(200, text="v5.0.2")
@@ -50,7 +60,13 @@ class FakeQBit:
                 return httpx.Response(409)
             self.categories[form["category"]] = form["savePath"]
             return httpx.Response(200)
+        if path == "/api/v2/torrents/categories":
+            body = {k: {"name": k, "savePath": v} for k, v in self.categories.items()}
+            return httpx.Response(200, text=json.dumps(body))
         if path == "/api/v2/torrents/editCategory":
+            self.edits += 1
+            if self.categories.get(form["category"]) == form["savePath"]:
+                return httpx.Response(409, text="Category editing failed")
             self.categories[form["category"]] = form["savePath"]
             return httpx.Response(200)
         if path == "/api/v2/torrents/add":
@@ -174,3 +190,28 @@ def test_stages() -> None:
         "error": "fout",
         "nieuw": "wachten",
     }
+
+
+async def test_modern_qbittorrent_login_and_category_without_409() -> None:
+    """qBittorrent 5.2+: login 204 en cookie QBT_SID_8080; een bestaande categorie met
+    dezelfde map wordt niet opnieuw aangepast (dat gaf 409 en brak de test op /beheer)."""
+    fake = FakeQBit(modern=True)
+    client, qbit = await make(fake)
+    async with client:
+        assert await qbit.version() == "v5.0.2"
+        await qbit.ensure_category("platform", "/downloads/platform")
+        await qbit.ensure_category("platform", "/downloads/platform/")
+        await qbit.ensure_category("platform", "/downloads/platform")
+        assert fake.edits == 0
+        await qbit.ensure_category("platform", "/downloads/ander")
+        assert fake.categories == {"platform": "/downloads/ander"} and fake.edits == 1
+        fake.expire()
+        assert await qbit.version() == "v5.0.2"
+
+
+async def test_modern_wrong_password() -> None:
+    fake = FakeQBit(modern=True)
+    client, qbit = await make(fake, password="fout")
+    async with client:
+        with pytest.raises(QBitError, match="weigert"):
+            await qbit.version()

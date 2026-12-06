@@ -122,6 +122,20 @@ def to_torrent(raw: dict) -> Torrent:
     )
 
 
+def same_path(a: str, b: str) -> bool:
+    """Zelfde map, los van een slash op het einde of backslashes."""
+    norm = lambda p: p.replace("\\", "/").rstrip("/") or "/"  # noqa: E731
+    return norm(a) == norm(b)
+
+
+def session_cookie(resp: httpx.Response) -> tuple[str, str] | None:
+    """(naam, waarde) van de sessiecookie: SID, of QBT_SID_<poort> in nieuwere versies."""
+    for name, value in resp.cookies.items():
+        if value and (name == "SID" or name.startswith("QBT_SID")):
+            return name, value
+    return None
+
+
 class QBit:
     def __init__(self, client: httpx.AsyncClient, base: str, username: str, password: str):
         parts = urlsplit(base)
@@ -132,10 +146,11 @@ class QBit:
         self._username = username
         self._password = password
         self._sid: str | None = None
+        self._cookie = "SID"
 
     async def _send(self, method: str, path: str, **kwargs) -> httpx.Response:
         # De cookie als kop: geen cookie-pot van httpx die tussen bronnen gedeeld kan worden
-        headers = {"Cookie": f"SID={self._sid}"} if self._sid else {}
+        headers = {"Cookie": f"{self._cookie}={self._sid}"} if self._sid else {}
         try:
             resp = await self._client.request(
                 method,
@@ -154,6 +169,9 @@ class QBit:
         return resp
 
     async def login(self) -> None:
+        """Inloggen, los van de versie: 4.x en 5.0/5.1 geven 200 met "Ok.", 5.2 en later 204
+        zonder tekst; de sessiecookie heet SID of (nieuwere versies, instelbaar) QBT_SID_<poort>.
+        """
         resp = await self._send(
             "POST",
             "/api/v2/auth/login",
@@ -161,19 +179,20 @@ class QBit:
         )
         if resp.status_code == 403:
             raise QBitError("qBittorrent heeft dit adres tijdelijk geblokkeerd")
-        sid = resp.cookies.get("SID")
-        if resp.status_code != 200 or resp.text.strip() != "Ok." or not sid:
+        cookie = session_cookie(resp)
+        body = resp.text.strip()
+        if resp.status_code not in (200, 204) or body == "Fails." or cookie is None:
             raise QBitError("qBittorrent weigert de gebruikersnaam of het wachtwoord")
-        self._sid = sid
+        self._cookie, self._sid = cookie
 
     async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
         if self._sid is None:
             await self.login()
         resp = await self._send(method, path, **kwargs)
-        if resp.status_code == 403:
+        if resp.status_code in (401, 403):
             await self.login()
             resp = await self._send(method, path, **kwargs)
-        if resp.status_code == 403:
+        if resp.status_code in (401, 403):
             raise QBitError("qBittorrent weigert de toegang")
         return resp
 
@@ -183,13 +202,43 @@ class QBit:
             raise QBitError(f"qBittorrent antwoordt {resp.status_code}")
         return resp.text.strip()
 
-    async def ensure_category(self, name: str, save_path: str) -> None:
-        data = {"category": name, "savePath": save_path}
-        resp = await self._call("POST", "/api/v2/torrents/createCategory", data=data)
-        if resp.status_code == 409:  # bestaat al: de map gelijk trekken
-            resp = await self._call("POST", "/api/v2/torrents/editCategory", data=data)
+    async def categories(self) -> dict[str, str]:
+        """Naam -> downloadmap van elke categorie."""
+        resp = await self._call("GET", "/api/v2/torrents/categories")
         if resp.status_code != 200:
-            raise QBitError(f"categorie maken mislukt ({resp.status_code})")
+            raise QBitError(f"categorieën ophalen mislukt ({resp.status_code})")
+        try:
+            raw = resp.json()
+        except ValueError as exc:
+            raise QBitError("qBittorrent geeft geen geldige categorieën") from exc
+        if not isinstance(raw, dict):
+            return {}
+        out: dict[str, str] = {}
+        for name, item in raw.items():
+            path = item.get("savePath", "") if isinstance(item, dict) else ""
+            out[str(name)] = str(path or "")
+        return out
+
+    async def ensure_category(self, name: str, save_path: str) -> None:
+        """De categorie van het platform met zijn downloadmap. Staat ze er al met dezelfde map,
+        dan niets: qBittorrent antwoordt 409 op een wijziging die niets wijzigt."""
+        known = await self.categories()
+        if name in known and same_path(known[name], save_path):
+            return
+        data = {"category": name, "savePath": save_path}
+        if name not in known:
+            resp = await self._call("POST", "/api/v2/torrents/createCategory", data=data)
+            if resp.status_code != 409:  # 409: net door iemand anders gemaakt
+                if not 200 <= resp.status_code < 300:
+                    raise QBitError(f"categorie maken mislukt ({resp.status_code})")
+                return
+        resp = await self._call("POST", "/api/v2/torrents/editCategory", data=data)
+        if resp.status_code == 409:
+            # Geen wijziging (zelfde map in een andere schrijfwijze) of de map is van
+            # qBittorrent zelf: de categorie bestaat, downloaden werkt.
+            return
+        if not 200 <= resp.status_code < 300:
+            raise QBitError(f"categorie bijwerken mislukt ({resp.status_code})")
 
     async def add(
         self,
@@ -217,7 +266,7 @@ class QBit:
             resp = await self._call("POST", "/api/v2/torrents/add", data=data, files=files)
         if resp.status_code == 415 or resp.text.strip() == "Fails.":
             raise QBitError("qBittorrent weigert de torrent")
-        if resp.status_code != 200:
+        if not 200 <= resp.status_code < 300:
             raise QBitError(f"toevoegen mislukt ({resp.status_code})")
 
     async def torrents(
@@ -252,5 +301,5 @@ class QBit:
             return
         data = {"hashes": "|".join(wanted), "deleteFiles": "true" if files else "false"}
         resp = await self._call("POST", "/api/v2/torrents/delete", data=data)
-        if resp.status_code != 200:
+        if not 200 <= resp.status_code < 300:
             raise QBitError(f"verwijderen mislukt ({resp.status_code})")
