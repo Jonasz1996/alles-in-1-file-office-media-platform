@@ -30,6 +30,7 @@ const en: Translation<typeof nl> = {
     transfer: "File transfer",
     qr: "QR codes",
     sign: "Sign",
+    opnsense: "OPNsense",
     chat: "Conversations",
     camera: "Cameras",
     websites: "Websites",

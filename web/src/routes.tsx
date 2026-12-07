@@ -151,6 +151,10 @@ export const routes: readonly RouteDef[] = [
   route("/netwerk", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.title", "speedtest", own),
   route("/netwerk/snelheid", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
   route("/netwerk/sitecheck", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.site.title", "speedtest", own),
+  // OPNsense (plugin opnsense, docs/opnsense.md): alleen beheerders
+  route("/opnsense", () => import("./opnsense/OpnsensePage"), ["opnsense"], "opnsense.title", "opnsense", {
+    roles: ["admin"],
+  }),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
   // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …

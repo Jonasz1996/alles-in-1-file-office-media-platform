@@ -2,7 +2,7 @@
 
 Stand: 7-12-2026, vraag van Jonas: "readarr + mogelijkheid te downloaden en hoeveelheid kopieën in
 te stellen". Ingebouwd en standaard aan, vereist niets (zonder qBittorrent en Prowlarr werkt alles
-behalve vanzelf downloaden). Migratie 0055 (`book_author`, `book`, `book_grab`), achtergrondtaak
+behalve vanzelf downloaden). Migratie 0056 (`book_author`, `book`, `book_grab`), achtergrondtaak
 `app.boeken.engine:loop` (elke minuut, in het cluster op één node).
 
 ## Gebruik

@@ -1,7 +1,7 @@
 """book_author, book en book_grab: de boeken (plugin boeken, vervangt Readarr)
 
-Revision ID: 0055
-Revises: 0054
+Revision ID: 0056
+Revises: 0055
 Create Date: 2026-12-07 21:00:00.000000
 
 Drie nieuwe tabellen, op SQLite en PostgreSQL gelijk: per bibliotheek Boeken de schrijvers
@@ -10,14 +10,14 @@ met de bibliotheek, de schrijver en het boek (ON DELETE CASCADE); wie iets toevo
 als die gebruiker weggaat. De bestanden zelf staan gewoon in Bestanden en blijven altijd. Niets
 aan bestaande tabellen. De downgrade haalt ze weg.
 
-Keten: ... -> 0053 (sync) -> 0054 (webscraper) -> 0055 (deze).
+Keten: ... -> 0054 (webscraper) -> 0055 (opnsense) -> 0056 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0055"
-down_revision = "0054"
+revision = "0056"
+down_revision = "0055"
 branch_labels = None
 depends_on = None
 

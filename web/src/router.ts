@@ -444,6 +444,8 @@ export type NavSection =
   | "energy"
   | "speedtest"
   | "sitecheck"
+  // OPNsense (plugin opnsense)
+  | "opnsense"
   // Budget (plugin budget)
   | "budget"
   // Webscraper (plugin webscraper)

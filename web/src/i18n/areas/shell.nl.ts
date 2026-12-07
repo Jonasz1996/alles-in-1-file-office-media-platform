@@ -30,6 +30,7 @@ export default {
     transfer: "Bestandsoverdracht",
     qr: "QR-codes",
     sign: "Ondertekenen",
+    opnsense: "OPNsense",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
     camera: "Camera's",

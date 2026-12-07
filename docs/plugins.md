@@ -194,6 +194,13 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    Handtekeningen) vrij op de pagina's zetten; handtekeningen controleren. Melding met
    downloadlinks als de eID-software of Web eID ontbreekt. Nieuwe dependency pyHanko (alleen in
    het eigen werkproces `app/ondertekenen/work.py`). Geen migratie. Zie `docs/ondertekenen.md`.
+21. **OPNsense** (`opnsense`, ingebouwd, aan, 7-12, alleen beheerders): de config van de firewall
+   via de API van OPNsense (sleutel en geheim als plugin-opties), geplande versies (optie
+   `interval_hours`, standaard 24; `keep`, standaard 60; vastzetten = nooit opruimen),
+   vergelijken, inlezen (ook een versleutelde export), downloaden (ook versleuteld zoals OPNsense)
+   en terugzetten: via de API (een versie die OPNsense nog heeft) of volledig met gebruikersnaam
+   en wachtwoord (zoals Restore in de webinterface). Menu **Netwerk → OPNsense**. Migratie 0055
+   (`opnsense_backup`, de XML versleuteld). Zie `docs/opnsense.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de
@@ -218,11 +225,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (VTODO), dus Tasks.org en Thunderbird synchroniseren mee. Overnemen uit Microsoft To Do
    (aanmelden met een code) of uit JSON, CSV en iCalendar. Geen migratie, taak
    `app.taken.herinneringen:loop`. Zie `docs/taken.md`.
-20. **Boeken** (`boeken`, ingebouwd, aan, 7-12): vervangt Readarr. Bibliotheken Boeken (een map
+22. **Boeken** (`boeken`, ingebouwd, aan, 7-12): vervangt Readarr. Bibliotheken Boeken (een map
    per schrijver en per boek; kopieën in het cluster per bibliotheek), schrijvers en boeken van
    Open Library volgen, ontbrekende e-books en luisterboeken vanzelf zoeken (Prowlarr, The Pirate
    Bay) en downloaden (qBittorrent), zelf een release kiezen, Gewenst, Activiteit, Kalender,
-   bestanden downloaden en overnemen uit Readarr. Migratie 0055, taak `app.boeken.engine:loop`.
+   bestanden downloaden en overnemen uit Readarr. Migratie 0056, taak `app.boeken.engine:loop`.
    Zie `docs/boeken.md`.
 
 ## Wat bewust niet

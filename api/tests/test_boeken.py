@@ -333,7 +333,7 @@ async def add_pratchett(client, headers, lib: str, **extra) -> dict:
 
 def test_manifest_en_categorieen():
     p = catalog.by_id()["boeken"]
-    assert p.builtin and p.default_on and p.migrations == ("0055",)
+    assert p.builtin and p.default_on and p.migrations == ("0056",)
     assert p.routers == ("app.routers.boeken:router", "app.routers.boeken:covers_router")
     assert torrents.CATEGORIES["book"] == (7000,) and torrents.CATEGORIES["audiobook"] == (3030,)
     assert tpb.CATS["book"] == "601,602" and tpb.CATS["audiobook"] == "102"

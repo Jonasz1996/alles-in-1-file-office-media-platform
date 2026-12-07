@@ -1431,7 +1431,7 @@ PLUGINS: tuple[Plugin, ...] = (
     # Boeken (Jonas 7-12, vervangt Readarr, docs/boeken.md): een bibliotheek Boeken (eigen
     # kopieën in het cluster) met schrijvers en boeken van Open Library, gevolgde boeken vanzelf
     # zoeken (Prowlarr) en downloaden (qBittorrent), e-books en luisterboeken, overnemen uit
-    # Readarr. Eigen tabellen (0055); uit = geen routes, geen taak, geen pagina; de bibliotheek,
+    # Readarr. Eigen tabellen (0056); uit = geen routes, geen taak, geen pagina; de bibliotheek,
     # de bestanden en de lijsten blijven.
     Plugin(
         id="boeken",
@@ -1451,7 +1451,7 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.boeken:router", "app.routers.boeken:covers_router"),
         tasks=("app.boeken.engine:loop",),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
-        migrations=("0055",),
+        migrations=("0056",),
     ),
     # Muziek per map (Jonas 6-12, docs/muziekmappen.md): de submappen van een muziekbibliotheek
     # met een afbeelding en eigen naam/volgorde per map, profielen met afspeellijsten, en een
@@ -2210,6 +2210,84 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+    ),
+    # OPNsense (Jonas 7-12, "mogelijkheid om export te nemen van config en te importeren
+    # opnsense systeem"; docs/opnsense.md): de config van de firewall via de API van OPNsense,
+    # geplande versies (versleuteld in opnsense_backup, migratie 0055), vergelijken, inlezen
+    # (ook versleutelde exports) en terugzetten (API of de webinterface). Alleen beheerders.
+    Plugin(
+        id="opnsense",
+        category="integratie",
+        name="OPNsense",
+        name_en="OPNsense",
+        description="De config van je OPNsense-firewall exporteren en bewaren met versies "
+        "(gepland en met de hand), vergelijken wat er veranderde, een export inlezen (ook "
+        "versleuteld) en een versie terugzetten. Alleen voor beheerders.",
+        description_en="Export the config of your OPNsense firewall and keep it with versions "
+        "(scheduled and by hand), compare what changed, import an export (also encrypted) and "
+        "restore a version. Admins only.",
+        routers=("app.routers.opnsense:router",),
+        tasks=("app.opnsense.backup:loop",),
+        migrations=("0055",),
+        options=(
+            Option(
+                key="url",
+                label="Adres van OPNsense",
+                label_en="OPNsense address",
+                kind="url",
+                help="Bv. https://192.168.1.1 (zoals je de webinterface opent).",
+                help_en="E.g. https://192.168.1.1 (as you open the web interface).",
+            ),
+            Option(
+                key="api_key",
+                label="API-sleutel (key)",
+                label_en="API key",
+                help="In OPNsense: System → Access → Users → (gebruiker) → API keys. De "
+                "gebruiker heeft het recht 'Diagnostics: Configuration History' nodig (en "
+                "'Diagnostics: Reboot System' om na terugzetten te herstarten).",
+                help_en="In OPNsense: System → Access → Users → (user) → API keys. The user needs "
+                "the privilege 'Diagnostics: Configuration History' (and 'Diagnostics: Reboot "
+                "System' to reboot after a restore).",
+            ),
+            Option(
+                key="api_secret",
+                label="API-geheim (secret)",
+                label_en="API secret",
+                kind="secret",
+                help="Staat in het bestand dat OPNsense geeft bij een nieuwe API-sleutel.",
+                help_en="In the file OPNsense gives you with a new API key.",
+            ),
+            Option(
+                key="verify_tls",
+                label="Certificaat controleren",
+                label_en="Verify certificate",
+                kind="bool",
+                default=False,
+                help="Uit: ook met het zelfondertekende certificaat van OPNsense. Aan als "
+                "OPNsense een geldig certificaat heeft.",
+                help_en="Off: also with OPNsense's self-signed certificate. On when OPNsense has "
+                "a valid certificate.",
+            ),
+            Option(
+                key="interval_hours",
+                label="Back-up om de zoveel uur",
+                label_en="Backup every so many hours",
+                kind="number",
+                default=24,
+                help="0 = alleen met de hand. Een ongewijzigde config geeft geen nieuwe versie.",
+                help_en="0 = by hand only. An unchanged config gives no new version.",
+            ),
+            Option(
+                key="keep",
+                label="Aantal versies bewaren",
+                label_en="Number of versions to keep",
+                kind="number",
+                default=60,
+                help="Oudere gaan vanzelf weg; vastgezette versies blijven altijd.",
+                help_en="Older ones are removed; pinned versions always stay.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond", "beheer", "bestanden-lezen", "bestanden-schrijven"),
     ),
 )
 
