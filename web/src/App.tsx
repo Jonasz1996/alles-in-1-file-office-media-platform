@@ -692,6 +692,7 @@ function TopBar({
               [!guest, "/", "shell.nav.files", "files"],
               [!guest, "/fotos", "shell.nav.photos", "photos"],
               [guest, "/gedeeld", "shell.nav.shared", "shared"],
+              [!guest && plugins?.has("overdracht"), "/overdracht", "shell.nav.transfer", "transfer"],
             ])}
           />
           <NavGroup

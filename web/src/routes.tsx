@@ -128,6 +128,8 @@ export const routes: readonly RouteDef[] = [
   route("/dashboard", () => import("./dashboard/DashboardPage"), ["dashboard", "notify"], "dashboard.title", "dashboard"),
   // Gaming (plugin gaming, docs/gaming.md): Moonlight Web openen
   route("/gaming", () => import("./gaming/GamingPage"), ["gaming"], "gaming.title", "gaming", own),
+  // Overdracht (plugin overdracht, docs/overdracht.md): bestanden versturen en ontvangen
+  route("/overdracht/:id?", () => import("./overdracht/OverdrachtPage"), ["overdracht"], "overdracht.title", "transfer", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)
   route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx"], "vaultx.title", "vaultx", own),
   // Op afstand (plugin rustdesk, docs/rustdesk.md)
@@ -159,11 +161,13 @@ export const routes: readonly RouteDef[] = [
 /** Pagina's buiten de login (een publieke link werkt zonder account, ook als je ingelogd bent). */
 export const publicRoutes: readonly RouteDef[] = [
   route("/s/:token", () => import("./Public"), ["public", "upload"], "public.title", null),
+  // Een overdracht downloaden of bestanden sturen (plugin overdracht)
+  route("/o/:token", () => import("./overdracht/PublicTransfer"), ["overdracht"], "overdracht.public.title", null),
 ];
 
 /** Het adres valt onder de publieke pagina's: dan niets van de login (geen refresh, geen live stroom). */
 export function isPublicPath(path: string): boolean {
-  return path === "/s" || path.startsWith("/s/");
+  return path === "/s" || path.startsWith("/s/") || path.startsWith("/o/");
 }
 
 export interface Resolved {

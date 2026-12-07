@@ -24,6 +24,7 @@ export default {
     gaming: "Gaming",
     remote: "Op afstand",
     vaultx: "VaultX",
+    transfer: "Overdracht",
     camera: "Camera's",
     // Websites volgen (plugin websites), niet voor een gast
     websites: "Websites",

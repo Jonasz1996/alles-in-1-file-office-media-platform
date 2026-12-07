@@ -148,7 +148,9 @@ SECRET_PARAMS = re.compile(
 QUERY_PATHS = re.compile(
     r"((?:/api/v1/(?:search|photos|people)(?:/[^?\s\"]*)?|(?:^|(?<=[\s\"]))/zoeken/?)\?)[^\s\"]*"
 )
-LINK_PATH = re.compile(r"((?:^|[\s\"])/s/)[^/?#\s\"]+")
+LINK_PATH = re.compile(r"((?:^|[\s\"])/[so]/)[^/?#\s\"]+")
+# De directe link van een overdracht draagt het token in het pad
+TRANSFER_PATH = re.compile(r"(/api/v1/overdracht/publiek/direct/)[^/?\s\"]+")
 # Z6: een regel uit de herinneringen halen zet de dag of het id in het pad
 # (DELETE /photos/memories/hide/{kind}/{ref}); wat na hide/ komt, gaat weg
 MEMORY_HIDE_PATH = re.compile(r"(/api/v1/photos/memories/hide/)[^?\s\"]*")
@@ -162,6 +164,7 @@ STREAM_PATH = re.compile(r"(/api/v1/stream/+(?:[a-z0-9-]{1,63}\.)?)[^/?\s\"]+")
 def _hide(value: str) -> str:
     value = QUERY_PATHS.sub(r"\1***", value)
     value = MEMORY_HIDE_PATH.sub(r"\1***", value)
+    value = TRANSFER_PATH.sub(r"\1***", value)
     value = SECRET_PARAMS.sub(r"\1***", value)
     return STREAM_PATH.sub(r"\1***", LINK_PATH.sub(r"\1***", value))
 

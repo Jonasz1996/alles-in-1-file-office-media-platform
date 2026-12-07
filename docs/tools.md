@@ -732,3 +732,4 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `benchmark` | Benchmark vergelijken | Getallen, tijd en kleur |
 | `vcard-csv` | Contacten naar CSV | Omzetten |
 | `raster-svg` | Foto naar SVG | Omzetten |
+| `ebook` | E-books en documenten | Omzetten |
