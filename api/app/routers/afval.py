@@ -35,6 +35,9 @@ class Zipcode(BaseModel):
 class Street(BaseModel):
     id: str
     name: str
+    # De postcode-regel (deelgemeente) waar de straat bij hoort
+    zipcode_id: str
+    city: str = ""
 
 
 class AfvalIn(BaseModel):
@@ -63,11 +66,12 @@ async def postcodes(
 @router.get("/straten", response_model=list[Street])
 async def straten(
     user: CurrentUser,
-    postcode: Annotated[str, Query(min_length=1, max_length=200)],
+    postcode: Annotated[str, Query(min_length=4, max_length=10)],
     q: Annotated[str, Query(min_length=2, max_length=100)],
 ) -> list[Street]:
+    """Straten in alle deelgemeenten van de postcode (bv. 9506), met hun postcode-regel."""
     try:
-        return [Street(**s) for s in await afval.streets(postcode, q)]
+        return [Street(**s) for s in await afval.streets_in(postcode, q)]
     except subscriptions.SubscribeError as exc:
         raise _bad_gateway(exc) from exc
 
