@@ -11,7 +11,8 @@ import { useShortcuts } from "../ui/keys";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { usePlugins } from "../plugins";
-import { CATEGORIES, findTool, type ToolDef, visibleTools } from "./registry";
+import { CATEGORIES, findTool, isEditor, isTab, TABS, tabOf, type ToolDef, type ToolTab, visibleTools } from "./registry";
+import { Tabs } from "../ui/Tabs";
 import { pushRecent, toggleFavorite, useToolPrefs } from "./prefs";
 import { score } from "./lib/fuzzy";
 import { ShortcutsSection } from "./Shortcuts";
@@ -95,31 +96,58 @@ function useOtherLanguage(active: boolean): Record<string, string> {
   return other;
 }
 
-function Overview(): JSX.Element {
+const LAST_TAB = "tools.tab";
+
+/** Het tabblad van de vorige keer (in deze browser), anders Converteren. */
+function lastTab(): ToolTab {
+  try {
+    const v = localStorage.getItem(LAST_TAB) ?? undefined;
+    return isTab(v) ? v : "converteren";
+  } catch {
+    return "converteren";
+  }
+}
+
+function Overview({ tab }: { tab: ToolTab }): JSX.Element {
   const [q, setQ] = useState("");
+  useEffect(() => {
+    try {
+      localStorage.setItem(LAST_TAB, tab);
+    } catch {
+      /* privévenster: dan niet onthouden */
+    }
+  }, [tab]);
   const other = useOtherLanguage(q.trim() !== "");
   const { favorites, recent } = useToolPrefs();
   const search = useRef<HTMLInputElement>(null);
   const plugins = usePlugins();
-  // De editors (plugins) staan in Studio (/studio), niet nog eens hier
-  const tools = useMemo(() => visibleTools(plugins).filter((d) => !d.plugin), [plugins]);
+  // De editors (plugins) staan in Studio (/studio), niet nog eens hier. De tools van de plugin
+  // `tools` (PDF, omzetten, ...) wel: die vielen hier weg sinds de opsplitsing in plugins.
+  const all = useMemo(() => visibleTools(plugins).filter((d) => !isEditor(d)), [plugins]);
+  const tools = useMemo(() => all.filter((d) => tabOf(d) === tab), [all, tab]);
   const shown = (ids: string[]) => byIds(ids).filter((d) => tools.includes(d));
   useShortcuts([{ combo: "/", label: t("tools.searchKey"), run: () => search.current?.focus() }]);
   const hits = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return null;
     // Exacte treffers eerst, dan die met een tikfout (lib/fuzzy.ts)
-    return tools.map((d) => ({ d, s: score(fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id} ${other[d.id] ?? ""}`), words) }))
+    // Zoeken gaat over alle tabbladen
+    return all.map((d) => ({ d, s: score(fold(`${name(d)} ${desc(d)} ${d.keywords} ${d.id} ${other[d.id] ?? ""}`), words) }))
       .filter((x) => x.s > 0)
       .sort((x, y) => y.s - x.s)
       .map((x) => x.d);
-  }, [q, other, tools]);
+  }, [q, other, all]);
   return (
     <main className="wide tools-page">
       <PageTitle>{t("tools.title")}</PageTitle>
       <p className="tools-intro muted">
         {t("tools.intro")} <Link to="/studio">{t("tools.inStudio")}</Link>
       </p>
+      <Tabs
+        label={t("tools.tabsLabel")}
+        current={tab}
+        tabs={TABS.map((id) => ({ id, label: t(`tools.tabs.${id}`), href: `/tools/${id}` }))}
+      />
       <input
         ref={search}
         type="search"
@@ -149,7 +177,7 @@ function Overview(): JSX.Element {
               favs={favorites}
             />
           )}
-          <ShortcutsSection />
+          {tab === "it-tools" && <ShortcutsSection />}
           {CATEGORIES.map((c) => (
             tools.some((d) => d.cat === c) && (
               <Section key={c} id={c} title={t(`tools.cats.${c}`)} tools={tools.filter((d) => d.cat === c)} favs={favorites} />
@@ -169,12 +197,12 @@ function fullscreen(box: HTMLElement | null): void {
 
 /** Eén tool, met een link terug (ook gebruikt door /studio: crafts/CraftsPage.tsx). Een editor
  * (een tool van een plugin) krijgt de hele breedte en een knop Volledig scherm. */
-export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: string; backLabel?: string }): JSX.Element {
+export function OneTool({ d, back = `/tools/${tabOf(d)}`, backLabel }: { d: ToolDef; back?: string; backLabel?: string }): JSX.Element {
   const [Comp, setComp] = useState<ComponentType | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { favorites } = useToolPrefs();
   const box = useRef<HTMLDivElement>(null);
-  const editor = !!d.plugin;
+  const editor = isEditor(d);
   useEffect(() => {
     pushRecent(d.id);
     let live = true;
@@ -194,7 +222,7 @@ export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: 
         <div className="tools-editor-head">
           <Link to={back} className="tools-back">
             <Icon name="chevron-left" size={16} />
-            {backLabel ?? t("tools.back")}
+            {backLabel ?? t(`tools.tabs.${tabOf(d)}`)}
           </Link>
           <PageTitle
             actions={
@@ -216,7 +244,7 @@ export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: 
     <main className="wide tools-page">
       <Link to={back} className="tools-back">
         <Icon name="chevron-left" size={16} />
-        {backLabel ?? t("tools.back")}
+        {backLabel ?? t(`tools.tabs.${tabOf(d)}`)}
       </Link>
       <PageTitle actions={star}>{name(d)}</PageTitle>
       <p className="tools-intro muted">{desc(d)}</p>
@@ -227,7 +255,8 @@ export function OneTool({ d, back = "/tools", backLabel }: { d: ToolDef; back?: 
 }
 
 export default function ToolsPage(props: RouteProps): JSX.Element {
-  const d = props.params.tool ? findTool(props.params.tool) : undefined;
-  if (props.params.tool && !d) return <Overview />;
-  return d ? <OneTool key={d.id} d={d} /> : <Overview />;
+  const param = props.params.tool;
+  if (isTab(param)) return <Overview tab={param} />;
+  const d = param ? findTool(param) : undefined;
+  return d ? <OneTool key={d.id} d={d} /> : <Overview tab={lastTab()} />;
 }

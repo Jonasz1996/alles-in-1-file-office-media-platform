@@ -37,7 +37,8 @@ def test_elke_tool_opent(context_as, user_factory):
     for tool in TOOL_IDS:
         page.goto(f"/tools/{tool}")
         main = page.locator("#inhoud")
-        expect(main.get_by_role("link", name="Alle tools")).to_be_visible()
+        # Terug naar het tabblad van de tool (Converteren, IT-tools of PDF-tools)
+        expect(main.get_by_role("link", name=re.compile("^(Converteren|IT-tools|PDF-tools)$"))).to_be_visible()
         expect(main.locator(".tools-tool")).to_be_visible()
         # Het stuk van de tool is geladen: geen spinner meer en geen foutmelding
         expect(main.locator(".tools-tool > .spinner-wrap")).to_have_count(0)
@@ -96,7 +97,7 @@ def test_eigen_voorinstelling(context_as, user_factory):
 def test_favoriet_bovenaan(context_as, user_factory):
     user = user_factory(name="Tools Ster")
     page = context_as(user).new_page()
-    page.goto("/tools")
+    page.goto("/tools/it-tools")
     favorites = page.get_by_role("region", name="Favorieten")
     expect(favorites).to_have_count(0)
     page.get_by_role("button", name="Hash bij favorieten").first.click()
@@ -106,9 +107,35 @@ def test_favoriet_bovenaan(context_as, user_factory):
     # In de tool zelf weer uit
     page.goto("/tools/hash")
     page.get_by_role("button", name="Hash uit favorieten").click()
-    page.goto("/tools")
+    page.goto("/tools/it-tools")
     expect(page.get_by_role("region", name="Favorieten")).to_have_count(0)
     expect(page.get_by_role("region", name="Recent gebruikt").get_by_role("link")).to_have_count(1)
+
+
+def test_tabbladen(context_as, user_factory):
+    """Drie tabbladen bovenaan (Jonas 7-12); de PDF-tools (plugin tools) staan weer op /tools
+    (vielen weg sinds de opsplitsing in plugins), de editors niet (die staan in Studio)."""
+    user = user_factory(name="Tools Tabs")
+    page = context_as(user).new_page()
+    page.goto("/tools")
+    tabs = page.get_by_role("navigation", name="Soorten tools")
+    expect(tabs.get_by_role("link", name="Converteren")).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("link", name=re.compile("^Afbeeldingen omzetten"))).to_be_visible()
+    tabs.get_by_role("link", name="PDF-tools").click()
+    expect(page).to_have_url(re.compile("/tools/pdf-tools$"))
+    expect(page.get_by_role("link", name=re.compile("^PDF.s samenvoegen"))).to_be_visible()
+    expect(page.get_by_role("link", name=re.compile("^Hash"))).to_have_count(0)
+    tabs.get_by_role("link", name="IT-tools").click()
+    expect(page.get_by_role("link", name=re.compile("^Hash"))).to_be_visible()
+    # Zoeken gaat over alle tabbladen
+    page.get_by_role("searchbox").fill("samenvoegen")
+    expect(page.get_by_role("link", name=re.compile("^PDF.s samenvoegen"))).to_be_visible()
+    # Terug uit een tool = naar zijn tabblad; /tools onthoudt het laatste tabblad
+    page.goto("/tools/pdf-merge")
+    page.get_by_role("link", name="PDF-tools").click()
+    expect(page).to_have_url(re.compile("/tools/pdf-tools$"))
+    page.goto("/tools")
+    expect(tabs.get_by_role("link", name="PDF-tools")).to_have_attribute("aria-current", "page")
 
 
 def test_zoeken_in_beide_talen(context_as, user_factory):

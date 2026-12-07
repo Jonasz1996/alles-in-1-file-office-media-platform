@@ -9,6 +9,8 @@ const en: Translation<typeof nl> = {
   searchKey: "Search for a tool",
   noMatch: "No tool found for “{q}”",
   back: "All tools",
+  tabsLabel: "Kinds of tools",
+  tabs: { converteren: "Convert", "it-tools": "IT tools", "pdf-tools": "PDF tools" },
   fullscreen: "Full screen",
   obfuscate: {
     keep: "Keep start",
