@@ -1,0 +1,26 @@
+/* Externe opslag (plugin extern): verbindingen en de bestandenlijst van een server. */
+.extern-list { list-style: none; padding: 0; display: grid; gap: 0.5rem; max-width: 48rem; }
+.extern-card { display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--border, rgba(127, 127, 127, 0.3)); border-radius: 10px; padding: 0.5rem 0.75rem; background: var(--surface-1, transparent); }
+.extern-card-main { display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0; text-decoration: none; color: inherit; }
+.extern-card-main > span { display: flex; flex-direction: column; min-width: 0; }
+.extern-card-main .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extern-card-actions { display: flex; gap: 0.25rem; }
+.extern-form { display: grid; gap: 0.5rem; }
+.extern-row { display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem; }
+.extern-check { display: block; margin: 0.25rem 0; }
+.extern-warning { color: var(--warning, #b45309); }
+.extern-ok { color: var(--success, #15803d); }
+.extern-error { color: var(--danger, #b91c1c); }
+.extern-hostkey code { word-break: break-all; font-size: 0.8em; }
+.extern-crumbs { margin: 0.75rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem; }
+.extern-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+.extern-busy { display: inline-flex; gap: 0.4rem; align-items: center; }
+.extern-table .extern-sel { width: 2rem; }
+.extern-table tr.selected { background: var(--selection, rgba(37, 99, 235, 0.12)); }
+.extern-name { display: inline-flex; align-items: center; gap: 0.4rem; text-align: left; }
+.extern-actions { white-space: nowrap; text-align: right; }
+.extern-editor textarea { width: 100%; min-height: 60vh; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+@media (max-width: 40rem) {
+  .extern-row { grid-template-columns: 1fr; }
+  .extern-table th:nth-child(4), .extern-table td:nth-child(4) { display: none; }
+}

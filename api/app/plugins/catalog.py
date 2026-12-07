@@ -1850,6 +1850,24 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "gpu"),
         off_by_default=True,
     ),
+    # Externe opslag (Jonas 7-12; docs/externe-opslag.md): de CLIENT-kant van SMB, SFTP, FTP/FTPS
+    # en NFS (de servers zijn de plugins nas-*). Eigen SMB2/3- en NFSv3-client, asyncssh voor
+    # SFTP, ftplib voor FTP. Verbindingen in de setting "extern" (wachtwoord versleuteld): geen
+    # tabel. Tabblad in Bestanden.
+    Plugin(
+        id="extern",
+        category="functie",
+        name="Externe opslag",
+        name_en="External storage",
+        description="Verbinden met een andere server via SMB (Windows-shares, NAS), SFTP, FTP/FTPS "
+        "of NFS, de verbinding bewaren en de bestanden in Bestanden → Externe opslag doorbladeren, "
+        "openen, bewerken, uploaden en kopiëren van en naar je eigen bestanden.",
+        description_en="Connect to another server via SMB (Windows shares, NAS), SFTP, FTP/FTPS "
+        "or NFS, save the connection and browse, open, edit, upload and copy the files to and "
+        "from your own files in Files → External storage.",
+        routers=("app.routers.extern:router",),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+    ),
 )
 
 

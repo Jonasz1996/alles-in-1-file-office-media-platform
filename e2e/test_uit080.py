@@ -846,7 +846,11 @@ BESTANDEN_TABS = [
     "      - /url: /gedeeld",
     '    - link "Gedeeld door mij":',
     "      - /url: /gedeeld/door-mij",
+    # 7-12: Externe opslag (plugin extern, standaard aan) als vierde tabblad
+    '    - link "Externe opslag":',
+    "      - /url: /extern",
 ]
+EXTERN_TAB = BESTANDEN_TABS[-2:]
 MAP_ACTIES = '  - toolbar "Acties voor deze map":'
 
 
@@ -854,6 +858,9 @@ def met_tabs(key: str, boom: list[str]) -> list[str]:
     if '  - navigation "Gedeeld":' in boom:
         i = boom.index('  - navigation "Gedeeld":')
         boom = boom[:i] + BESTANDEN_TABS[:3] + boom[i + 1 :]
+        if "      - /url: /gedeeld/door-mij" in boom[i:]:
+            j = boom.index("      - /url: /gedeeld/door-mij", i) + 1
+            boom = boom[:j] + EXTERN_TAB + boom[j:]
     if key.endswith(" /") and MAP_ACTIES in boom:
         i = boom.index(MAP_ACTIES)
         boom = boom[:i] + BESTANDEN_TABS + boom[i:]
