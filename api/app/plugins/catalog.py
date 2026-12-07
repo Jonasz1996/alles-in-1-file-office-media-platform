@@ -786,6 +786,31 @@ PLUGINS: tuple[Plugin, ...] = (
         "Downloads. Off: no new albums; the link is kept.",
         permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
     ),
+    # AI-upscaling (fase 11, stap 5): foto's en video's vergroten op de RTX 3060 Ti. Het werk doet
+    # de eigen container upscaler op de GPU-node (infra/ondertitelaar), die werk ophaalt bij de app
+    # binnen het venster (:20-:35). Was kern; ingebouwd en standaard aan. Uit = geen routes (de
+    # upscaler krijgt 404 en wacht), geen knop, geen rechtsklik; de rij en klare bestanden blijven.
+    Plugin(
+        id="upscale",
+        category="functie",
+        name="AI-upscaling",
+        name_en="AI upscaling",
+        description="Foto's en video's vergroten met AI op de grafische kaart (RTX 3060 Ti), "
+        "binnen een vast venster. Rechtsklik → AI-vergroten in Bestanden en een knop bij films. "
+        "Vraagt de container upscaler op de GPU-node. Uit: geen nieuw werk; de rij en de "
+        "vergrote bestanden blijven.",
+        description_en="Enlarge photos and videos with AI on the graphics card (RTX 3060 Ti), "
+        "within a fixed window. Right-click → AI upscale in Files and a button on movies. Needs "
+        "the upscaler container on the GPU node. Off: no new work; the queue and upscaled files "
+        "are kept.",
+        routers=(
+            "app.routers.arr_upscale:router",
+            "app.routers.arr_upscale:user_router",
+            "app.routers.arr_upscale:admin_router",
+            "app.routers.arr_upscale:worker_router",
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "gpu", "achtergrond"),
+    ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
     # geheugen (VIRUSSCAN=aan in /opt/platform/.env). Uit = geen taak, geen route; niets in het

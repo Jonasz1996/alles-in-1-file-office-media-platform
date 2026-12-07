@@ -63,7 +63,6 @@ from app.routers import (
     archive_tools,
     arr_cleanup,
     arr_requests,
-    arr_upscale,
     arr_wanted,
     arr_whisper,
     auth,
@@ -729,10 +728,6 @@ app.include_router(arr_cleanup.router)
 app.include_router(torrents.router)
 app.include_router(admin_indexers.router)
 app.include_router(client_apps.router)
-app.include_router(arr_upscale.router)
-app.include_router(arr_upscale.user_router)
-app.include_router(arr_upscale.admin_router)
-app.include_router(arr_upscale.worker_router)
 app.include_router(admin_securitylog.router)
 app.include_router(admin_links.router)
 app.include_router(admin_background.router)
