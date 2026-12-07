@@ -768,7 +768,11 @@ async def _round(settings: Settings) -> None:
     except Exception:  # noqa: BLE001
         log.exception("arr: een ronde ondertitels mislukte")
     try:
-        await whisper.tick(settings)
+        # Ondertitels met Whisper is een plugin (app/plugins/catalog.py): uit = geen ronde
+        from app import plugins
+
+        if plugins.on("whisper"):
+            await whisper.tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001

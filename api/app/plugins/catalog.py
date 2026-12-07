@@ -811,6 +811,31 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "gpu", "achtergrond"),
     ),
+    # Ondertitels met Whisper (fase 11): ondertitels maken of vertalen op de RTX 3060 Ti. Het
+    # werk doet de eigen container ondertitelaar op de GPU-node (infra/ondertitelaar), die werk
+    # ophaalt bij de app binnen het venster. Was kern; ingebouwd en standaard aan. Uit = geen
+    # routes (de ondertitelaar krijgt 404 en wacht), geen automatische ronde, geen knop; de
+    # gemaakte ondertitels en de instellingen blijven.
+    Plugin(
+        id="whisper",
+        category="functie",
+        name="Ondertitels met Whisper",
+        name_en="Subtitles with Whisper",
+        description="Ondertitels maken of naar het Nederlands vertalen met Whisper op de "
+        "grafische kaart (RTX 3060 Ti), binnen een vast venster; ook automatisch voor films "
+        "zonder ondertitels. Vraagt de container ondertitelaar op de GPU-node. Uit: geen nieuw "
+        "werk; gemaakte ondertitels blijven.",
+        description_en="Create or translate subtitles with Whisper on the graphics card (RTX "
+        "3060 Ti), within a fixed window; also automatically for movies without subtitles. "
+        "Needs the subtitler container on the GPU node. Off: no new work; created subtitles "
+        "are kept.",
+        routers=(
+            "app.routers.arr_whisper:router",
+            "app.routers.arr_whisper:admin_router",
+            "app.routers.arr_whisper:worker_router",
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "gpu", "achtergrond"),
+    ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
     # geheugen (VIRUSSCAN=aan in /opt/platform/.env). Uit = geen taak, geen route; niets in het

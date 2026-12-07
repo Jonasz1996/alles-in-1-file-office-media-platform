@@ -64,7 +64,6 @@ from app.routers import (
     arr_cleanup,
     arr_requests,
     arr_wanted,
-    arr_whisper,
     auth,
     auth_oidc,
     batch,
@@ -732,9 +731,6 @@ app.include_router(admin_securitylog.router)
 app.include_router(admin_links.router)
 app.include_router(admin_background.router)
 app.include_router(admin_nas.router)
-app.include_router(arr_whisper.router)
-app.include_router(arr_whisper.admin_router)
-app.include_router(arr_whisper.worker_router)
 app.include_router(media_suboffset.router)
 app.include_router(media_profiles.router)
 app.include_router(media_profiles.admin_router)
