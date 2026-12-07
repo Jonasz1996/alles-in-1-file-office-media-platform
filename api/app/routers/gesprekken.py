@@ -55,7 +55,7 @@ from app import gesprekken as calls_mod
 from app.db import Session
 from app.models import ChatMember, ChatMessage, ChatRoom, Node, Share, User
 from app.routers import files as files_router
-from app.routers.files import clean_name
+from app.routers.files import Utc, clean_name
 from app.routers.shares import announce, shareable
 from app.security import CurrentUser, RateLimiter
 
@@ -110,12 +110,12 @@ class MessageOut(BaseModel):
     room_id: uuid.UUID
     user_id: uuid.UUID | None
     name: str
-    at: datetime
+    at: Utc
     kind: str
     body: str
     meta: dict[str, Any]
     reply_to: int | None
-    edited_at: datetime | None
+    edited_at: Utc | None
     deleted: bool
     file: FileOut | None = None
 
@@ -125,7 +125,7 @@ class CallOut(BaseModel):
     room_id: uuid.UUID
     media: str
     started_by: uuid.UUID
-    started_at: datetime
+    started_at: Utc
     participants: list[uuid.UUID]
 
 
@@ -138,7 +138,7 @@ class RoomOut(BaseModel):
     unread: int
     muted: bool
     role: str
-    last_at: datetime
+    last_at: Utc
     call: CallOut | None
 
 

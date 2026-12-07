@@ -150,6 +150,8 @@ async def test_chatten_gelezen_bewerken(client, admin, settings, rt):
     # Lezen: ontvangen gaat mee, de lijst telt niets meer
     msgs = (await client.get(f"{API}/{rid}/berichten", headers=ines)).json()
     assert [m["body"] for m in msgs] == ["Hoi Ines", "Ben je er?"]
+    # Tijden altijd met tijdzone (SQLite geeft ze zonder terug)
+    assert msgs[0]["at"].endswith(("Z", "+00:00")) and rooms[0]["last_at"].endswith(("Z", "+00:00"))
     live = Listen(jonas_id)
     try:
         r = await client.post(f"{API}/{rid}/gelezen", json={"id": msgs[-1]["id"]}, headers=ines)
