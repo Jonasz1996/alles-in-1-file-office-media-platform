@@ -123,6 +123,13 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.3.0** — Sync-client, deel 1 (Jonas 6-12): een **lokale index** (SQLite, `index.sqlite` in de
+  map van de instellingen) in plaats van een JSON-bestand per map (een oude stand wordt één keer
+  ingelezen); een **venster rechtsonder** tijdens het uploaden en downloaden (bestand, aantal, en
+  kort de uitkomst; uit te zetten met *Voortgang tonen* in het systeemvak); op Linux een
+  **vinkje in de verkenner** (embleem via GIO, uitroepteken bij een conflict); het venster
+  Instellingen toont hoeveel bestanden gesynchroniseerd zijn. Volgt: bestanden op aanvraag
+  (virtueel) met wolk en vinkje in Verkenner op Windows.
 - **0.2.14** — Een melding als synchroniseren mislukt, alleen de eerste keer na een goede ronde.
 - **0.2.13** — Voortgang per bestand in het venster: "Bezig: video.mp4 (45% van 1.2 GB)".
 - **0.2.12** — Logboek: een bestand per dag (de laatste 7) met de start, rondes waarin iets

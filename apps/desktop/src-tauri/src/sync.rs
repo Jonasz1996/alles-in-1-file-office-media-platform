@@ -17,7 +17,7 @@
 use crate::ignore::Ignore;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -51,29 +51,40 @@ pub struct Conflict {
     pub at: u64,
 }
 
-type State = BTreeMap<String, Seen>;
+use crate::index::{Index, State};
 
-fn load_state(path: &Path) -> State {
-    std::fs::read(path)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+/// Wat de ronde nu doet (0.3.0): het venster rechtsonder toont alleen echte overdrachten.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Step<'a> {
+    /// Een bestand vergelijken (niets te doen of nog niet bekend)
+    Check(&'a str),
+    Up(&'a str),
+    Down(&'a str),
 }
 
-fn save_state(path: &Path, s: &State) -> Result<()> {
-    std::fs::create_dir_all(config::dir())?;
-    std::fs::write(path, serde_json::to_vec(s)?)?;
-    Ok(())
+/// De sleutel van een map in de index: "main" voor de hoofdmap, anders de hash van het pad.
+pub fn index_key(folder: &Path, extra: bool) -> String {
+    if extra {
+        config::path_key(folder)
+    } else {
+        "main".into()
+    }
 }
 
 /// De stand van de hoofdmap vergeten (een andere map gekozen).
 pub fn forget_state() {
     let _ = std::fs::remove_file(config::state_path());
+    if let Ok(ix) = Index::open(&config::dir()) {
+        let _ = ix.forget("main");
+    }
 }
 
 /// De stand van een extra map vergeten (weggehaald).
 pub fn forget_extra(folder: &Path) {
     let _ = std::fs::remove_file(config::extra_state_path(folder));
+    if let Ok(ix) = Index::open(&config::dir()) {
+        let _ = ix.forget(&config::path_key(folder));
+    }
 }
 
 fn skip(name: &str) -> bool {
@@ -169,7 +180,7 @@ fn conflict_name(name: &str) -> String {
 
 /// Eén ronde over alle mappen (de hoofdmap en de extra mappen, 0.2.8). `progress`: het pad dat
 /// nu aan de beurt is.
-pub async fn run(api: &Api, progress: &(dyn Fn(&str) + Sync)) -> Result<Option<Counts>> {
+pub async fn run(api: &Api, progress: &(dyn Fn(Step) + Sync)) -> Result<Option<Counts>> {
     let cfg = config::load();
     if cfg.refresh_token.is_none() {
         return Ok(None);
@@ -206,7 +217,7 @@ async fn one(
     state: &Path,
     extra: bool,
     counts: &mut Counts,
-    progress: &(dyn Fn(&str) + Sync),
+    progress: &(dyn Fn(Step) + Sync),
 ) -> Result<()> {
     std::fs::create_dir_all(folder)?;
     let remote = match remote {
@@ -231,14 +242,19 @@ async fn one(
             id
         }
     };
-    let old = load_state(state);
+    let key = index_key(folder, extra);
+    // De index niet over een await vasthouden (een SQLite-verbinding is niet Sync)
+    let old = Index::open(&config::dir())?.load(&key, state)?;
     let mut next = State::new();
     let ignore = Ignore::load(folder);
     walk(
         api, folder, &remote, "", &old, &mut next, &ignore, counts, progress,
     )
     .await?;
-    save_state(state, &next)?;
+    let mut ix = Index::open(&config::dir())?;
+    ix.save(&key, &next, state)?;
+    // Het vinkje in de verkenner (Linux: emblemen van GIO), bij hooguit 500 per ronde
+    crate::emblems::apply(&mut ix, &key, folder, &counts.conflict_paths);
     Ok(())
 }
 
@@ -252,7 +268,7 @@ fn walk<'a>(
     next: &'a mut State,
     ignore: &'a Ignore,
     counts: &'a mut Counts,
-    progress: &'a (dyn Fn(&str) + Sync),
+    progress: &'a (dyn Fn(Step) + Sync),
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
     Box::pin(async move {
         let mut locals: HashMap<String, PathBuf> = HashMap::new();
@@ -314,7 +330,7 @@ fn walk<'a>(
                 .await?;
                 continue;
             }
-            progress(&path);
+            progress(Step::Check(&path));
             let seen = old.get(&path);
             match (l, r) {
                 (Some(lp), None) => {
@@ -322,6 +338,7 @@ fn walk<'a>(
                         std::fs::remove_file(lp)?;
                         counts.removed += 1;
                     } else {
+                        progress(Step::Up(&path));
                         let up = api
                             .upload(
                                 remote,
@@ -340,6 +357,7 @@ fn walk<'a>(
                         api.trash(&rn.id).await?;
                         counts.removed += 1;
                     } else {
+                        progress(Step::Down(&path));
                         let target = dir.join(&name);
                         api.download(&rn.id, &target).await?;
                         next.insert(path, local_seen(&target, &rn.etag)?);
@@ -365,6 +383,7 @@ fn walk<'a>(
                         next.insert(path, local_seen(lp, &rn.etag)?);
                         counts.conflicts += 1;
                     } else if here {
+                        progress(Step::Up(&path));
                         let mtime = local_seen(lp, "")?.mtime;
                         let up = api
                             .upload(remote, &name, lp, "replace", Some(mtime))
@@ -372,6 +391,7 @@ fn walk<'a>(
                         next.insert(path, local_seen(lp, &up.etag)?);
                         counts.up += 1;
                     } else if there {
+                        progress(Step::Down(&path));
                         api.download(&rn.id, lp).await?;
                         next.insert(path, local_seen(lp, &rn.etag)?);
                         counts.down += 1;

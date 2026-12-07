@@ -30,6 +30,9 @@ pub struct Config {
     /// Meer mappen (0.2.8): elk met hun eigen map op het platform en hun eigen stand
     #[serde(default)]
     pub extra: Vec<Extra>,
+    /// Het venster rechtsonder tijdens een ronde (0.3.0); standaard aan
+    #[serde(default)]
+    pub hide_progress: bool,
 }
 
 /// Een extra map van deze computer en zijn map op het platform (id; leeg: nog te maken).

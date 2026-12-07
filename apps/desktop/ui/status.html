@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Platform</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: #1f2937;
+        color: #f9fafb;
+        overflow: hidden;
+        user-select: none;
+      }
+      main {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 14px 16px;
+        height: 100%;
+        box-sizing: border-box;
+      }
+      .ico {
+        font-size: 26px;
+        width: 30px;
+        text-align: center;
+      }
+      .txt {
+        min-width: 0;
+        flex: 1;
+      }
+      .title {
+        font-weight: 600;
+      }
+      .path {
+        opacity: 0.8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bar {
+        height: 3px;
+        margin-top: 6px;
+        background: rgba(255, 255, 255, 0.15);
+        overflow: hidden;
+        border-radius: 2px;
+      }
+      .bar span {
+        display: block;
+        height: 100%;
+        width: 30%;
+        background: #60a5fa;
+        animation: loop 1.2s linear infinite;
+      }
+      .done .bar {
+        display: none;
+      }
+      @keyframes loop {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(340%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="m">
+      <div class="ico" id="ico">⟳</div>
+      <div class="txt">
+        <div class="title" id="title">Synchroniseren…</div>
+        <div class="path" id="path"></div>
+        <div class="bar"><span></span></div>
+      </div>
+    </main>
+    <script>
+      // Het venster rechtsonder (src-tauri/src/popup.rs): de app stuurt "voortgang"
+      const $ = (id) => document.getElementById(id);
+      const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
+      if (listen) {
+        listen("voortgang", (e) => {
+          const p = e.payload;
+          if (p.kind === "done") {
+            $("m").className = "done";
+            $("ico").textContent = "✓";
+            $("title").textContent = "Klaar";
+            $("path").textContent = p.text;
+            return;
+          }
+          $("m").className = "";
+          $("ico").textContent = p.kind === "up" ? "↑" : "↓";
+          $("title").textContent =
+            (p.kind === "up" ? "Uploaden" : "Downloaden") + " (" + p.moved + (p.moved === 1 ? " bestand)" : " bestanden)");
+          $("path").textContent = p.path;
+        });
+      }
+    </script>
+  </body>
+</html>
