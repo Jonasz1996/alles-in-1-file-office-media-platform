@@ -32,3 +32,16 @@ app-wachtwoord). Opslaan test eerst de login; lukt die niet, dan wordt niets bew
 
 HTML-weergave in een afgeschermd frame, bijlagen meesturen of in Bestanden bewaren, zoeken,
 meldingen bij nieuwe mail (via het belletje en ntfy).
+
+## Met het relaycluster van ClusterForge (Postfix)
+
+/beheer → Plugins → Mail → Instellingen: **Mailrelay** = het VIP van het relaycluster, poort 25.
+
+- In Mail → account toevoegen of wijzigen verschijnt de knop **Versturen via de relay**: die zet
+  de SMTP-server op de relay, zonder versleuteling en zonder login (de relay vertrouwt je
+  netwerk; het platform moet in "Netwerken die mogen relayen" staan). Lezen blijft via IMAP van
+  je mailbox. De relay zet zijn eigen afzender op elke mail.
+- **Meldingen ook per mail** (standaard uit): elke melding van het belletje gaat dan ook als
+  mail naar de gebruiker, via de relay (haakpunt `notification_added`, op de achtergrond).
+- Per account kies je nu ook de versleuteling bij versturen (automatisch, TLS, STARTTLS, geen)
+  en of er ingelogd wordt.

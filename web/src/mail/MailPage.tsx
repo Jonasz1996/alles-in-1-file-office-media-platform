@@ -27,7 +27,10 @@ export interface MailAccount {
   smtp_host: string;
   smtp_port: number;
   username: string;
+  smtp_security?: Security;
+  smtp_login?: boolean;
 }
+type Security = "auto" | "tls" | "starttls" | "none";
 interface Folder {
   name: string;
   use: string;
@@ -144,11 +147,23 @@ function AccountForm({ account, onDone }: { account: MailAccount | null; onDone:
     smtp_port: account?.smtp_port ?? 465,
     username: account?.username ?? "",
     password: "",
+    smtp_security: account?.smtp_security ?? ("auto" as Security),
+    smtp_login: account?.smtp_login ?? true,
   });
+  // De relay van de beheerder (bv. het Postfix-relaycluster): met één knop als SMTP-server
+  const [relay, setRelay] = useState<{ host: string; port: number } | null>(null);
+  useEffect(() => {
+    api.request<{ relay: { host: string; port: number } | null }>("GET", `${API}/relay`).then(
+      (r) => setRelay(r.relay),
+      () => {},
+    );
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
     setV({ ...v, [k]: k.endsWith("_port") ? Number(e.target.value) : e.target.value });
+  const useRelay = () =>
+    relay && setV({ ...v, smtp_host: relay.host, smtp_port: relay.port, smtp_security: "none", smtp_login: false });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -195,6 +210,24 @@ function AccountForm({ account, onDone }: { account: MailAccount | null; onDone:
       {text("imap_port", t("mail.imapPort"), "number")}
       {text("smtp_host", t("mail.smtpHost"))}
       {text("smtp_port", t("mail.smtpPort"), "number", t("mail.portsHelp"))}
+      <Field label={t("mail.security")}>
+        {(p) => (
+          <select {...p} value={v.smtp_security} onChange={(e) => setV({ ...v, smtp_security: e.target.value as Security })}>
+            <option value="auto">{t("mail.securityAuto")}</option>
+            <option value="tls">{t("mail.securityTls")}</option>
+            <option value="starttls">{t("mail.securityStarttls")}</option>
+            <option value="none">{t("mail.securityNone")}</option>
+          </select>
+        )}
+      </Field>
+      <label>
+        <input type="checkbox" checked={v.smtp_login} onChange={(e) => setV({ ...v, smtp_login: e.target.checked })} /> {t("mail.smtpLogin")}
+      </label>
+      {relay && (
+        <p>
+          <Button onClick={useRelay}>{t("mail.useRelay", { host: relay.host })}</Button>
+        </p>
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}

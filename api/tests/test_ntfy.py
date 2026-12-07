@@ -61,7 +61,7 @@ async def _me(settings) -> User:
 
 async def test_aanzetten_poll_en_nieuw_onderwerp(client, admin, settings, rt):
     headers, _ = admin
-    assert (await client.get(API, headers=headers)).json() == {"topic": None}
+    assert (await client.get(API, headers=headers)).json() == {"topic": None, "server": None}
     topic = (await client.post(API, json={}, headers=headers)).json()["topic"]
     assert topic.startswith("p") and len(topic) == 33
     assert (await client.post(API, json={}, headers=headers)).json()["topic"] == topic
@@ -104,7 +104,7 @@ async def test_uit_is_weg(client, admin, rt):
     assert (await client.get(API, headers=headers)).status_code == 404
     assert (await client.get(f"/ntfy/{topic}/json?poll=1")).status_code != 200
     await client.post(f"{ADMIN_PLUGINS}/ntfy/enable", headers=headers)
-    assert (await client.get(API, headers=headers)).json() == {"topic": topic}
+    assert (await client.get(API, headers=headers)).json() == {"topic": topic, "server": None}
 
 
 async def test_stroom_open_en_nieuwe_melding(client, admin, settings, monkeypatch):
@@ -127,3 +127,41 @@ async def test_stroom_open_en_nieuwe_melding(client, admin, settings, monkeypatc
     await gen.aclose()
     data = json.loads(line.removeprefix("data: "))
     assert data["message"] == "Reservekopie mislukt" and data["priority"] == 4
+
+
+async def test_ook_naar_eigen_ntfy_server(client, admin, settings, rt, monkeypatch):
+    """Met een eigen ntfy-server (bv. die van het relaycluster) gaat elke melding er ook naartoe,
+    op het onderwerp van wie het aanzette, met het token om te sturen."""
+    import httpx
+
+    from app import plugins
+
+    headers, _ = admin
+    sent: list[tuple[str, dict, dict]] = []
+
+    async def post(self, url, json=None, headers=None, **kw):
+        sent.append((url, json, headers))
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    values = {
+        "server": "http://192.168.10.200",
+        "token": "tk_geheim",
+        "public_url": "https://ntfy.voorbeeld.be",
+        "platform_url": "https://media.voorbeeld.be",
+    }
+    r = await client.put(f"{ADMIN_PLUGINS}/ntfy/options", json={"values": values}, headers=headers)
+    assert r.status_code == 200, r.text
+    topic = (await client.post(API, json={}, headers=headers)).json()
+    assert topic["server"] == "https://ntfy.voorbeeld.be"
+
+    me = await _me(settings)
+    # Pas nu: de testclient is zelf een httpx.AsyncClient
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    async with maker(settings)() as session:
+        await plugins.read(session, fresh=True)
+        await notify.add(session, [me.id], "share", {"by": "Eva", "name": "X"}, "/f/1")
+    await asyncio.gather(*notify._after)
+    [(url, body, hdrs)] = sent
+    assert url == "http://192.168.10.200" and hdrs == {"Authorization": "Bearer tk_geheim"}
+    assert body["topic"] == topic["topic"] and body["message"] == "Eva deelde “X” met je"
+    assert body["click"] == "https://media.voorbeeld.be/f/1"

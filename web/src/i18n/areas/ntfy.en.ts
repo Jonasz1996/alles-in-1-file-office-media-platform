@@ -11,6 +11,7 @@ const en: Translation<typeof nl> = {
   server: "Server",
   topic: "Topic (secret)",
   steps: "In the ntfy app: Settings → Connection protocol: JSON stream. Then + → Use another server, and fill in the server and topic below.",
+  stepsOwn: "In the ntfy app: + → Use another server, fill in the server and topic below and log in with your user of that ntfy server.",
   secret: "Anyone who knows this topic can read your notifications. Don't share it; if in doubt, make a new address.",
   copy: "Copy",
   copied: "Copied",

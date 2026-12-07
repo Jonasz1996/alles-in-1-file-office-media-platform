@@ -37,3 +37,18 @@ toont, ook als de web-app dicht is.
 
 Maak in Nginx Proxy Manager een proxy host (bv. `ntfy.<domein>`) met een custom location `/`
 naar `http://<VIP>:<poort>/ntfy/` en vul die host in als server.
+
+## Met het relaycluster van ClusterForge (postfix-relay 1.1.0 met ntfy)
+
+/beheer → Plugins → Meldingen op je telefoon → Instellingen:
+
+- **Eigen ntfy-server**: `http://<VIP van het relaycluster>`.
+- **Token om te sturen**: een token van die ntfy-server dat mag sturen.
+- **Adres voor de app**: bv. `https://ntfy.<domein>` (proxy host in NPM), anders de server.
+- **Adres van het platform**: voor de link in de melding.
+
+Dan gaat elke melding ook naar die server, op het onderwerp van elke gebruiker die het in
+Account aanzette (haakpunt `notification_added` in `app/notify.py`, op de achtergrond, één keer
+per melding: de node die de melding maakt, stuurt ze). Account toont dan dat adres; in de app log
+je in met een gebruiker van die ntfy-server (die vraagt een login om te lezen). Het ingebouwde
+adres `/ntfy` blijft ook werken.

@@ -64,6 +64,16 @@ class Account:
     smtp_port: int
     username: str
     password: str  # ontsleuteld, alleen in het geheugen
+    # auto: 465 = TLS, 25 = zonder, anders STARTTLS; none: zonder versleuteling (alleen voor een
+    # relay in je eigen netwerk, zoals de Postfix-relay van ClusterForge op poort 25)
+    smtp_security: str = "auto"
+    # Uit: versturen zonder login (een relay die je netwerk vertrouwt)
+    smtp_login: bool = True
+
+    def smtp_mode(self) -> str:
+        if self.smtp_security in ("tls", "starttls", "none"):
+            return self.smtp_security
+        return {465: "tls", 25: "none"}.get(self.smtp_port, "starttls")
 
     def public(self) -> dict[str, Any]:
         return {
@@ -75,6 +85,8 @@ class Account:
             "smtp_host": self.smtp_host,
             "smtp_port": self.smtp_port,
             "username": self.username,
+            "smtp_security": self.smtp_security,
+            "smtp_login": self.smtp_login,
         }
 
 
@@ -95,6 +107,8 @@ def _from_row(settings: Settings, raw: dict[str, Any]) -> Account:
         smtp_port=int(raw.get("smtp_port") or 465),
         username=str(raw.get("username") or ""),
         password=unseal(settings, "mail:" + str(raw["id"]), raw.get("secret")) or "",
+        smtp_security=str(raw.get("smtp_security") or "auto"),
+        smtp_login=bool(raw.get("smtp_login", True)),
     )
 
 
@@ -449,25 +463,27 @@ def build(
     return msg
 
 
-def send(a: Account, msg: EmailMessage) -> None:
-    rcpt = _addresses(str(msg.get("To", ""))) + _addresses(str(msg.get("Cc", "")))
-    if not rcpt:
-        raise MailError("no_recipient")
+def _smtp(host: str, port: int, mode: str) -> smtplib.SMTP:
     try:
-        if a.smtp_port == 465:
-            server: smtplib.SMTP = smtplib.SMTP_SSL(
-                a.smtp_host, a.smtp_port, timeout=TIMEOUT, context=ssl.create_default_context()
+        if mode == "tls":
+            return smtplib.SMTP_SSL(
+                host, port, timeout=TIMEOUT, context=ssl.create_default_context()
             )
-        else:
-            server = smtplib.SMTP(a.smtp_host, a.smtp_port, timeout=TIMEOUT)
+        server = smtplib.SMTP(host, port, timeout=TIMEOUT)
+        if mode == "starttls":
             server.starttls(context=ssl.create_default_context())
+        return server
     except (OSError, smtplib.SMTPException) as e:
         raise MailError("unreachable") from e
+
+
+def _deliver(server: smtplib.SMTP, msg: EmailMessage, rcpt: list[str], login=None) -> None:
     try:
-        try:
-            server.login(a.username, a.password)
-        except smtplib.SMTPAuthenticationError as e:
-            raise MailError("auth") from e
+        if login is not None:
+            try:
+                server.login(*login)
+            except smtplib.SMTPAuthenticationError as e:
+                raise MailError("auth") from e
         try:
             server.send_message(msg, to_addrs=rcpt)
         except smtplib.SMTPException as e:
@@ -477,6 +493,14 @@ def send(a: Account, msg: EmailMessage) -> None:
             server.quit()
         except Exception:  # noqa: BLE001
             pass
+
+
+def send(a: Account, msg: EmailMessage) -> None:
+    rcpt = _addresses(str(msg.get("To", ""))) + _addresses(str(msg.get("Cc", "")))
+    if not rcpt:
+        raise MailError("no_recipient")
+    server = _smtp(a.smtp_host, a.smtp_port, a.smtp_mode())
+    _deliver(server, msg, rcpt, (a.username, a.password) if a.smtp_login else None)
     # Een kopie in Verzonden (de meeste servers doen dat niet zelf); mislukt = geen fout
     try:
         sent = next((f["name"] for f in folders(a) if f["use"] == "sent"), None)
@@ -488,3 +512,61 @@ def send(a: Account, msg: EmailMessage) -> None:
                 _close(conn)
     except MailError:
         pass
+
+
+# --- meldingen per mail via de relay (haak notification_added) --------------------------------
+
+
+def relay_of(state: dict[str, dict[str, Any]]) -> tuple[str, int] | None:
+    """De relay uit de instellingen van de plugin (bv. de Postfix-relay van ClusterForge)."""
+    from app import plugins
+
+    opts = plugins.options_of(state, "mail")
+    host = str(opts.get("relay_host") or "").strip()
+    return (host, int(opts.get("relay_port") or 25)) if host else None
+
+
+def notify_by_mail(state, bind, users, kind: str, params: dict[str, Any], link: str | None):
+    """Haak notification_added: elke melding ook als mail naar de ontvanger, via de relay. Alleen
+    als de beheerder dat aanzette en er een relay is; anders niets (None)."""
+    from app import plugins
+
+    opts = plugins.options_of(state, "mail")
+    relay = relay_of(state)
+    if not opts.get("notify_mail") or relay is None:
+        return None
+    sender = str(opts.get("sender") or "").strip()
+    base = str(opts.get("platform_url") or "").strip().rstrip("/")
+    return _notify(bind, relay, sender, base, list(users), kind, params, link)
+
+
+async def _notify(bind, relay, sender, base, users, kind, params, link) -> None:
+    import asyncio
+
+    from sqlalchemy import select
+
+    from app.models import User
+    from app.notify_text import _TEXT, lang_of, text
+
+    async with AsyncSession(bind) as session:
+        rows = (
+            await session.execute(
+                select(User.email, User.locale).where(
+                    User.id.in_(users), User.disabled_at.is_(None)
+                )
+            )
+        ).all()
+    for address, locale in rows:
+        if not address or "@" not in address:
+            continue
+        lang = lang_of(locale)
+        _, body = text(kind, params, lang)
+        msg = EmailMessage()
+        msg["From"] = sender or f"platform@{relay[0]}"
+        msg["To"] = address
+        msg["Subject"] = f"{_TEXT[lang]['title']}: {' '.join(body.splitlines())[:150]}"
+        msg["Date"] = email.utils.format_datetime(datetime.now(UTC))
+        msg["Message-ID"] = make_msgid()
+        msg.set_content(body + (f"\n\n{base}{link}\n" if link and base else "\n"))
+        server = await asyncio.to_thread(_smtp, relay[0], relay[1], "none")
+        await asyncio.to_thread(_deliver, server, msg, [address])

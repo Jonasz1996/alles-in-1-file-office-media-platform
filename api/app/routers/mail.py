@@ -1,6 +1,7 @@
 """Mail (plugin `mail`, app/mail.py, docs/mail.md). Alles voor de ingelogde gebruiker, niet
 voor een gast.
 
+    GET    /api/v1/mail/relay                            → {relay: {host, port} | null}
     GET    /api/v1/mail/accounts                         → [account] (zonder wachtwoord)
     POST   /api/v1/mail/accounts                         → account (eerst testen: IMAP-login)
     PUT    /api/v1/mail/accounts/{id}                    → account (leeg wachtwoord = het oude)
@@ -19,12 +20,12 @@ mailserver in een antwoord of log.
 from __future__ import annotations
 
 import asyncio
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
-from app import mail
+from app import mail, plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment as disposition
@@ -67,6 +68,8 @@ class AccountIn(BaseModel):
     smtp_port: int = Field(465, ge=1, le=65535)
     username: str = Field(min_length=1, max_length=254)
     password: str = Field("", max_length=1000)
+    smtp_security: Literal["auto", "tls", "starttls", "none"] = "auto"
+    smtp_login: bool = True
 
 
 class SendIn(BaseModel):
@@ -91,6 +94,14 @@ async def _account(session, settings, user, account_id: str) -> mail.Account:
         return await mail.account(session, settings, user.id, account_id)
     except mail.MailError as e:
         raise _fail(e) from None
+
+
+@router.get("/relay")
+async def relay(user: Me, session: Session) -> dict[str, Any]:
+    """De relay die de beheerder instelde (bv. het relaycluster van ClusterForge), zodat de web-app
+    die als SMTP-server kan invullen; null als er geen is."""
+    found = mail.relay_of(await plugins.read(session))
+    return {"relay": {"host": found[0], "port": found[1]} if found else None}
 
 
 @router.get("/accounts")

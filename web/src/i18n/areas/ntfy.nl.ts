@@ -9,6 +9,7 @@ export default {
   server: "Server",
   topic: "Onderwerp (geheim)",
   steps: "In de ntfy-app: Instellingen → Verbindingsprotocol: JSON-stream. Daarna + → Ander server gebruiken, vul de server en het onderwerp hieronder in.",
+  stepsOwn: "In de ntfy-app: + → Ander server gebruiken, vul de server en het onderwerp hieronder in en log in met je gebruiker van die ntfy-server.",
   secret: "Wie dit onderwerp kent, leest je meldingen. Deel het niet; bij twijfel maak je een nieuw adres.",
   copy: "Kopiëren",
   copied: "Gekopieerd",

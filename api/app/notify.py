@@ -32,6 +32,7 @@ belletje meteen bijwerkt. Per gebruiker blijven de nieuwste `PER_USER`, en niets
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
@@ -100,6 +101,43 @@ async def add(
         log.exception("melding %s niet bewaard", kind)
         return
     events.publish(users, "notification", {"kind": kind})
+    _plugins_after(session, users, kind, params or {}, link)
+
+
+# Wat plugins na een melding doen (haakpunt notification_added: pushmelding naar een ntfy-server,
+# een mail via de relay). Op de achtergrond, zodat het verzoek niet wacht; een fout raakt alleen
+# die plugin. De taken hier vasthouden, anders kan Python ze halverwege opruimen.
+_after: set[asyncio.Task] = set()
+
+
+def _plugins_after(
+    session: AsyncSession,
+    users: list[uuid.UUID],
+    kind: str,
+    params: dict[str, Any],
+    link: str | None,
+) -> None:
+    from app import plugins
+
+    state = plugins.current()
+    for plugin_id, hook in plugins.hooks(state, "notification_added"):
+        try:
+            work = hook(state, session.bind, users, kind, params, link)
+        except Exception:  # noqa: BLE001 - een plugin breekt een melding nooit
+            log.exception("plugin %s: haak notification_added faalt", plugin_id)
+            continue
+        if work is None:
+            continue
+
+        async def run(work=work, plugin_id=plugin_id) -> None:
+            try:
+                await work
+            except Exception:  # noqa: BLE001
+                log.exception("plugin %s: na melding %s mislukt", plugin_id, kind)
+
+        task = asyncio.get_running_loop().create_task(run())
+        _after.add(task)
+        task.add_done_callback(_after.discard)
 
 
 async def _trim(session: AsyncSession, user_id: uuid.UUID) -> None:
