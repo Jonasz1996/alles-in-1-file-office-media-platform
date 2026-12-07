@@ -35,6 +35,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.done": "Reservekopie gelukt ({where})",
         "backup.failed": "Reservekopie mislukt",
         "camera": "Beweging op camera {camera}",
+        "transfer.download": "Overdracht “{title}”: {name} gedownload",
+        "transfer.upload": "Overdracht “{title}”: {name} ontvangen",
         "unknown": "Melding",
     },
     "en": {
@@ -63,6 +65,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.done": "Backup succeeded ({where})",
         "backup.failed": "Backup failed",
         "camera": "Motion on camera {camera}",
+        "transfer.download": "Transfer “{title}”: {name} downloaded",
+        "transfer.upload": "Transfer “{title}”: {name} received",
         "unknown": "Notification",
     },
 }
@@ -84,6 +88,7 @@ TAGS = {
     "virus": "rotating_light",
     "backup": "package",
     "camera": "video_camera",
+    "transfer": "outbox_tray",
 }
 
 
@@ -117,6 +122,9 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
     if kind in ("download", "backup"):
         key = f"{kind}.{'failed' if state == 'failed' else 'done'}"
         return key, words[key].format_map(p) + (reason if state == "failed" else "")
+    if kind == "transfer":
+        key = f"transfer.{'upload' if p['event'] == 'upload' else 'download'}"
+        return key, words[key].format_map(p)
     if kind == "reminder":
         when = p["at"]
         try:

@@ -79,6 +79,11 @@ export function noticeText(n: Notice): string {
     }
     case "camera":
       return t("notify.camera", { camera: str(p.camera) });
+    case "transfer":
+      return t(str(p.event) === "upload" ? "notify.transfer.upload" : "notify.transfer.download", {
+        title: str(p.title),
+        name: str(p.name),
+      });
     case "task": {
       const what = str(p.task) === "upscale" ? t("notify.task.upscale") : t("notify.task.whisper");
       if (str(p.state) !== "failed") return t("notify.task.done", { what, title: str(p.title) });

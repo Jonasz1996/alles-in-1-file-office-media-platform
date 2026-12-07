@@ -34,6 +34,11 @@ export default {
   backup: { done: "Reservekopie gelukt ({where})", failed: "Reservekopie mislukt" },
   // Plugin camera: beweging op een camera met "melding" aan
   camera: "Beweging op camera {camera}",
+  // Plugin overdracht: iemand downloadde of stuurde iets (met "melding" aan)
+  transfer: {
+    download: "Overdracht “{title}”: {name} gedownload",
+    upload: "Overdracht “{title}”: {name} ontvangen",
+  },
   filter: { label: "Soort meldingen", all: "Alles", system: "Systeem", people: "Mensen" },
   unknown: "Melding",
 };
