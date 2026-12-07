@@ -42,6 +42,7 @@ import type sync from "./areas/sync.nl";
 import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type budget from "./areas/budget.nl";
+import type webscraper from "./areas/webscraper.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -153,6 +154,8 @@ export type Area =
   | "netwerk"
   // Budget (plugin budget): de pagina /budget
   | "budget"
+  // Webscraper (plugin webscraper): de pagina /webscraper
+  | "webscraper"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -259,6 +262,7 @@ export interface Dictionaries {
   thuis: typeof thuis;
   netwerk: typeof netwerk;
   budget: typeof budget;
+  webscraper: typeof webscraper;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;

@@ -25,6 +25,8 @@ Wat er een melding geeft:
   wie de camera mag zien, met een link naar de tijdlijn.
 - website: een gevolgde website is veranderd (plugin websites; params title, url), voor wie hem
   volgt, met een link naar de verschillen.
+- scrape: de webscraper vond nieuwe (of gewijzigde) items (plugin webscraper; params name, new,
+  changed), voor wie de opdracht maakte, met een link naar de resultaten. Niet bij de eerste run.
 - chat: een nieuw bericht in Gesprekken (plugin gesprekken; params room, from, group, text),
   alleen voor wie nergens live verbonden is, met een link naar het gesprek.
 - call: iemand belt je in Gesprekken, of je miste een oproep (params room, from, group, media,
@@ -74,6 +76,7 @@ Kind = Literal[
     "backup",
     "camera",
     "website",
+    "scrape",
     "transfer",
     "thuis",
     "chat",

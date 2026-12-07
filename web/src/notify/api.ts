@@ -81,6 +81,10 @@ export function noticeText(n: Notice): string {
       return t("notify.camera", { camera: str(p.camera) });
     case "website":
       return t("notify.website", { title: str(p.title) });
+    case "scrape": {
+      const vars = { name: str(p.name), new: Number(p.new) || 0, changed: Number(p.changed) || 0 };
+      return t(vars.changed ? "notify.scrape.changed" : "notify.scrape.new", vars);
+    }
     case "transfer":
       return t(str(p.event) === "upload" ? "notify.transfer.upload" : "notify.transfer.download", {
         title: str(p.title),
@@ -118,7 +122,7 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "website", "insight", "disk", "quota", "new_device"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "website", "scrape", "insight", "disk", "quota", "new_device"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

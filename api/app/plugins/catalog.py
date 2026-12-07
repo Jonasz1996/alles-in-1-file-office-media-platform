@@ -1480,6 +1480,42 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Webscraper (Jonas 7-12, vervangt Harvester; docs/webscraper.md): opdrachten die items uit
+    # pagina's halen (CSS-selector, XPath of JSON-pad per veld), ook de volgende pagina's en de
+    # detailpagina's, om de zoveel tijd; ziet wat nieuw is, veranderde of verdween. Export (CSV,
+    # JSON), feed (RSS, JSON Feed), webhook. Bovenop de selectors van Websites volgen, maar los
+    # van die plugin aan of uit. Eigen tabellen (0054); uit = geen routes, geen taak, geen tab.
+    Plugin(
+        id="webscraper",
+        category="functie",
+        name="Webscraper",
+        name_en="Web scraper",
+        description="Gegevens van websites verzamelen: per opdracht de items op een pagina "
+        "(producten, advertenties, tabelrijen, een JSON-API) met hun velden, ook over meerdere "
+        "pagina's en detailpagina's, om de zoveel tijd. Toont wat nieuw is of veranderde, met "
+        "een melding, export naar CSV of JSON, een RSS-feed en een webhook.",
+        description_en="Collect data from websites: per job the items on a page (products, "
+        "listings, table rows, a JSON API) with their fields, also across several pages and "
+        "detail pages, every so often. Shows what is new or changed, with a notification, "
+        "export to CSV or JSON, an RSS feed and a webhook.",
+        routers=("app.routers.webscraper:router",),
+        tasks=("app.scraper:loop",),
+        migrations=("0054",),
+        options=(
+            Option(
+                key="alleen_internet",
+                label="Alleen adressen op internet",
+                label_en="Internet addresses only",
+                kind="bool",
+                default=False,
+                help="Aan: de server haalt geen pagina's uit het eigen netwerk (192.168.…, "
+                "localhost) op en stuurt er geen webhook naartoe.",
+                help_en="On: the server does not fetch pages from the local network "
+                "(192.168.…, localhost) and sends no webhook there.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+    ),
     # Camera's (Jonas 7-12, vervangt motionEye; docs/camera.md): RTSP- en ONVIF-camera's opnemen
     # met bewegingsdetectie en een tijdlijn. De opnemer draait LOS (infra/camera, ook op arm64 zoals
     # de Raspberry Pi met de SSD) en houdt de video op zijn eigen schijf, niet in SeaweedFS. De app

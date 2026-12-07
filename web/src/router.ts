@@ -445,6 +445,8 @@ export type NavSection =
   | "sitecheck"
   // Budget (plugin budget)
   | "budget"
+  // Webscraper (plugin webscraper)
+  | "webscraper"
   | "camera"
   | "websites"
   | "shared"
