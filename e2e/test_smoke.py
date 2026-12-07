@@ -51,9 +51,8 @@ def test_rondje_door_de_app(new_context, user_factory, server):
     # Inloggen met het formulier (2FA staat uit: geen code)
     login_via_form(page, user)
     nav = page.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link", name="Bestanden", exact=True)).to_have_attribute(
-        "aria-current", "page"
-    )
+    # Per categorie (7-12): de link zit in de groep Bestanden (dicht)
+    expect(nav.locator('a[href="/"]')).to_have_attribute("aria-current", "page")
     expect(page).to_have_title(re.compile("Bestanden"))
     expect(page.get_by_text("Deze map is leeg.", exact=True)).to_be_visible()
 

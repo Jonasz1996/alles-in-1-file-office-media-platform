@@ -693,7 +693,7 @@ def test_04_fotos_tijdlijn_album_delen_en_publieke_link(verhaal: Verhaal, tmp_pa
     guest = v.page(gijs, "/")
     expect(guest).to_have_url(re.compile("/gedeeld$"))
     nav = guest.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link")).to_have_text(["Tools", "Gedeeld met mij"])
+    expect(nav.get_by_role("link")).to_have_text(["Gedeeld met mij", "Tools"])
     expect(guest.get_by_text("Als gast heb je geen eigen bestanden", exact=False)).to_be_visible()
     rows = guest.get_by_role("row").filter(has_not=guest.get_by_role("columnheader"))
     expect(rows).to_have_count(1)

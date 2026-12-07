@@ -1,0 +1,73 @@
+/* Muziek per map en profielen (plugin muziekmappen) */
+.mm-folder {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.mm-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  align-items: center;
+}
+
+.mm-path span {
+  display: inline-flex;
+  gap: 0.2rem;
+  align-items: center;
+}
+
+.mm-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mm-cover {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-m);
+  object-fit: cover;
+}
+
+.mm-none {
+  display: inline-grid;
+  place-items: center;
+  background: var(--hover);
+  color: var(--muted, inherit);
+}
+
+.mm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mm-card {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  text-align: left;
+}
+
+.mm-card img,
+.mm-card .mm-none {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-m);
+  object-fit: cover;
+}
+
+.mm-card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

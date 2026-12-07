@@ -48,6 +48,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import expect
 
+from conftest import menu_link
 from media_harness import open_app, wait_playing
 from test_media_m3 import upload_bytes
 
@@ -660,11 +661,10 @@ def test_albums_artiesten_en_de_muziekbalk_met_het_toetsenbord(
 
     # De muziek speelt door bij navigeren: hetzelfde element, de tijd loopt verder
     before = page.evaluate("(s) => document.querySelector(s).currentTime", AUDIO)
-    nav = page.get_by_role("navigation", name="Hoofdmenu")
-    nav.get_by_role("link", name="Media", exact=True).focus()
+    menu_link(page, "Media").focus()
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(r"/media$"))
-    nav.get_by_role("link", name="Muziek", exact=True).focus()
+    menu_link(page, "Muziek").focus()
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(r"/muziek$"))
     expect(page.locator(BAR)).to_be_visible()

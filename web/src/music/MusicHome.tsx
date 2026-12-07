@@ -5,9 +5,9 @@
 // Albums komen per pagina (60, "Meer laden"); een media.library-gebeurtenis van de bibliotheek
 // (de scan, een nieuwe groepering) laadt ze opnieuw.
 
-import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useReloadOn } from "../events";
-import { errorText, t } from "../i18n";
+import { errorText, lazyWithAreas, loadAreas, t } from "../i18n";
 import { Link } from "../links";
 import { artistPath, MEDIA_HOME, playlistPath, useMediaStatus } from "../media";
 import { listAlbums, listArtists } from "../media/api";
@@ -26,10 +26,36 @@ import { AlbumGrid, LinkList, playlistActions, playlistMeta, useMusicOwner, useP
 import { artistName, newPlaylist } from "./tracks";
 import YouTubePanel from "./YouTubePanel";
 
-const TABS = ["albums", "artiesten", "lijsten", "youtube"] as const;
+// Mappen en Profielen: plugin muziekmappen (docs/muziekmappen.md), eigen chunk
+const FoldersPanel = lazyWithAreas(() => import("../muziekmappen/FoldersPanel"), ["muziekmappen"]);
+const ProfilesPanel = lazyWithAreas(() => import("../muziekmappen/ProfilesPanel"), ["muziekmappen"]);
+
+const TABS = ["albums", "artiesten", "mappen", "profielen", "lijsten", "youtube"] as const;
+/** De tabs van een plugin, en welke */
+const PLUGIN_TABS: Partial<Record<Tab, string>> = { mappen: "muziekmappen", profielen: "muziekmappen", youtube: "youtube" };
 type Tab = (typeof TABS)[number];
 const SORTS = ["title", "year", "added"] as const;
 type Sort = (typeof SORTS)[number];
+
+/** De tabs per bibliotheek (met de keuze van de bibliotheek erboven) */
+const LIB_TABS: ReadonlySet<Tab> = new Set(["albums", "artiesten", "mappen"]);
+
+/** Laadt de teksten van de plugin muziekmappen (voor de namen van de tabs) als hij aan staat. */
+function useMuziekmappenArea(on: boolean): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    loadAreas(["muziekmappen"]).then(
+      () => live && setReady(true),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [on]);
+  return on && ready;
+}
 
 export function parseTab(v: string | null): Tab {
   return (TABS as readonly string[]).includes(v ?? "") ? (v as Tab) : "albums";
@@ -41,11 +67,18 @@ export function parseSort(v: string | null): Sort {
 
 const TAB_LABEL: Record<
   Tab,
-  "music.tabs.albums" | "music.tabs.artists" | "music.tabs.playlists" | "music.tabs.youtube"
+  | "music.tabs.albums"
+  | "music.tabs.artists"
+  | "music.tabs.playlists"
+  | "music.tabs.youtube"
+  | "muziekmappen.tabs.folders"
+  | "muziekmappen.tabs.profiles"
 > = {
   albums: "music.tabs.albums",
   artiesten: "music.tabs.artists",
+  mappen: "muziekmappen.tabs.folders",
   lijsten: "music.tabs.playlists",
+  profielen: "muziekmappen.tabs.profiles",
   youtube: "music.tabs.youtube",
 };
 
@@ -244,10 +277,17 @@ function Music(): JSX.Element {
   const [bibParam, setBib] = useQueryParam("bib");
   // YouTube is een plugin (docs/plugins.md): de tab alleen als hij aan staat
   const plugins = usePlugins();
-  // Nog onbekend (null): tonen, zodat ?tab=youtube niet even naar Albums springt
-  const youtube = plugins === null || plugins.has("youtube");
+  // Nog onbekend (null): tonen, zodat ?tab=youtube niet even naar Albums springt. De teksten van
+  // Mappen/Profielen (area muziekmappen) laden pas met hun chunk: tot dan geen tab
+  const shown = (id: Tab): boolean => {
+    const plugin = PLUGIN_TABS[id];
+    if (!plugin) return true;
+    if (plugin === "youtube") return plugins === null || plugins.has(plugin);
+    return plugins?.has(plugin) === true && areaReady;
+  };
+  const areaReady = useMuziekmappenArea(plugins?.has("muziekmappen") === true);
   const parsed = parseTab(tabParam);
-  const tab = parsed === "youtube" && !youtube ? "albums" : parsed;
+  const tab = shown(parsed) || (plugins === null && parsed !== "youtube") ? parsed : "albums";
   const lib = libs.find((l) => l.id === bibParam) ?? libs[0] ?? null;
 
   return (
@@ -258,10 +298,10 @@ function Music(): JSX.Element {
         idPrefix="music"
         current={tab}
         onSelect={(id) => setTab(id === "albums" ? null : id, { replace: true })}
-        tabs={TABS.filter((id) => id !== "youtube" || youtube).map((id) => ({ id, label: t(TAB_LABEL[id]) }))}
+        tabs={TABS.filter(shown).map((id) => ({ id, label: t(TAB_LABEL[id]) }))}
       />
       <section {...tabPanelProps("music", tab)} className="music-panel">
-        {tab !== "lijsten" && tab !== "youtube" && libs.length > 1 && lib && (
+        {LIB_TABS.has(tab) && libs.length > 1 && lib && (
           <div className="music-toolbar">
             <label>
               <span>{t("music.library")}</span>
@@ -275,7 +315,7 @@ function Music(): JSX.Element {
             </label>
           </div>
         )}
-        {tab !== "lijsten" && tab !== "youtube" && !lib && (
+        {LIB_TABS.has(tab) && !lib && (
           <EmptyState icon="audio" title={t("music.noLibrary.title")}>
             <p>{t("music.noLibrary.text")}</p>
             <Link to={MEDIA_HOME} className="btn">
@@ -285,7 +325,17 @@ function Music(): JSX.Element {
         )}
         {tab === "albums" && lib && <Albums key={lib.id} lib={lib} />}
         {tab === "artiesten" && lib && <Artists key={lib.id} lib={lib} />}
+        {tab === "mappen" && lib && (
+          <Suspense fallback={<Skeleton lines={4} />}>
+            <FoldersPanel key={lib.id} lib={lib} />
+          </Suspense>
+        )}
         {tab === "lijsten" && <Playlists />}
+        {tab === "profielen" && (
+          <Suspense fallback={<Skeleton lines={3} />}>
+            <ProfilesPanel />
+          </Suspense>
+        )}
         {tab === "youtube" && <YouTubePanel libs={libs} />}
       </section>
     </main>

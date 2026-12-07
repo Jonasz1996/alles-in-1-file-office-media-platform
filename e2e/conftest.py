@@ -1086,3 +1086,29 @@ def zoek_browsers(
     problems = _browsers_teardown(request, b, artifacts_dir(tmp_path_factory))
     if problems:
         pytest.fail("Problemen in de browser:\n" + "\n".join(problems), pytrace=False)
+
+
+def menu_link(page: Any, name: str) -> Any:
+    """Een link uit het hoofdmenu. Sinds 7-12 staat het menu per categorie (ui/NavGroup.tsx):
+    zit de link in een groep, dan klapt dit die groep eerst open (een groep met één
+    onderdeel is gewoon een link). Eerst wacht dit tot het menu stilstaat: wat plugins
+    toevoegen (Dashboard, Agenda) maakt van een losse link soms pas later een groep."""
+    exact = re.compile(rf"^{re.escape(name)}$")
+    nav = page.locator("#hoofdmenu")
+    nav.locator("a").filter(has_text=exact).first.wait_for(state="attached")
+    last, same = "", 0
+    for _ in range(60):
+        now = nav.inner_html()
+        same = same + 1 if now == last else 0
+        if same >= 3:
+            break
+        last = now
+        page.wait_for_timeout(100)
+    group = nav.locator(".nav-group").filter(has=page.locator("a").filter(has_text=exact))
+    if group.count():
+        button = group.first.locator("button.nav-group-button")
+        if button.get_attribute("aria-expanded") != "true":
+            button.click()
+    return page.get_by_role("navigation", name="Hoofdmenu").get_by_role(
+        "link", name=name, exact=True
+    )

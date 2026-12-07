@@ -1343,6 +1343,24 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.games:router",),
         permissions=("bestanden-lezen",),
     ),
+    # Muziek per map (Jonas 6-12, docs/muziekmappen.md): de submappen van een muziekbibliotheek
+    # met een afbeelding en eigen naam/volgorde per map, profielen met afspeellijsten, en een
+    # map of lijst in één keer downloaden (de bestaande zip). Geen migratie (settings
+    # music_folders en music_public). Uit = geen routes, geen tabbladen.
+    Plugin(
+        id="muziekmappen",
+        category="functie",
+        name="Muziek per map",
+        name_en="Music by folder",
+        description="Muziek per submap: elke map met een afbeelding (cover.jpg of zelf gekozen), "
+        "eigen naam en volgorde. Profielen: zet afspeellijsten op je profiel en bekijk die van "
+        "anderen. Een map of afspeellijst in één keer downloaden als zip.",
+        description_en="Music by subfolder: each folder with an image (cover.jpg or chosen), its "
+        "own name and order. Profiles: put playlists on your profile and browse those of others. "
+        "Download a folder or playlist at once as a zip.",
+        routers=("app.routers.muziekmappen:router",),
+        permissions=("bestanden-lezen",),
+    ),
     # Camera's (Jonas 7-12, vervangt motionEye; docs/camera.md): RTSP- en ONVIF-camera's opnemen
     # met bewegingsdetectie en een tijdlijn. De opnemer draait LOS (infra/camera, ook op arm64 zoals
     # de Raspberry Pi met de SSD) en houdt de video op zijn eigen schijf, niet in SeaweedFS. De app

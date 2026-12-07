@@ -39,7 +39,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import expect
 
-from conftest import cdp_profile, percentile, report_only, write_result
+from conftest import cdp_profile, menu_link, percentile, report_only, write_result
 
 pytestmark = [pytest.mark.perf, pytest.mark.p3]
 
@@ -116,7 +116,7 @@ def measure(context_as, user, tree: Path, where: str, rate: int) -> dict[str, An
         page.get_by_role("button", name="Map uploaden", exact=True).click()
     chooser.value.set_files(tree)
     if where == "lade":
-        page.get_by_role("link", name="Gedeeld met mij", exact=True).click()
+        menu_link(page, "Gedeeld met mij").click()
     lade = page.get_by_role("region", name="Uploads", exact=True)
     summary = lade.locator(".upload-tray-summary")
     out: dict[str, Any] = {"where": where, "cpu": rate, "applied": applied, "files": FILES}

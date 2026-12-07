@@ -27,6 +27,7 @@ import type filminfo from "./areas/filminfo.nl";
 import type dashboard from "./areas/dashboard.nl";
 import type gaming from "./areas/gaming.nl";
 import type rustdesk from "./areas/rustdesk.nl";
+import type muziekmappen from "./areas/muziekmappen.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -116,6 +117,7 @@ export type Area =
   | "dashboard"
   | "gaming"
   | "rustdesk"
+  | "muziekmappen"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -207,6 +209,7 @@ export interface Dictionaries {
   dashboard: typeof dashboard;
   gaming: typeof gaming;
   rustdesk: typeof rustdesk;
+  muziekmappen: typeof muziekmappen;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;
