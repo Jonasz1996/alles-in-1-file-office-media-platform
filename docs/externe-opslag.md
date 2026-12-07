@@ -27,7 +27,7 @@ Dit is de **client-kant**. De servers (het platform zelf als NAS) zijn de plugin
 
 | Soort | Hoe | Opmerking |
 |---|---|---|
-| SMB | **eigen** SMB2/3-client (`app/extern/smb.py`): dialect 2.0.2, 2.1, 3.0, 3.0.2; NTLMv2 in SPNEGO; ondertekenen (HMAC-SHA256 / AES-CMAC); versleutelen (AES-128-CCM) als share of sessie het eist | geen Kerberos; een server die alléén 3.1.1 toelaat werkt niet (Windows en Samba laten standaard 2.1 en 3.0.2 toe) |
+| SMB | **eigen** SMB2/3-client (`app/extern/smb.py`): dialect 2.0.2, 2.1, 3.0, 3.0.2; NTLMv2 in SPNEGO; ondertekenen (HMAC-SHA256 / AES-CMAC); versleutelen (AES-128-CCM) als share of sessie het eist; **share leeg = de hele server** (Jonas 7-12): `/` toont de schijf-shares via srvsvc NetrShareEnum op IPC$, `/<share>/…` werkt in die share | geen Kerberos; een server die alléén 3.1.1 toelaat werkt niet (Windows en Samba laten standaard 2.1 en 3.0.2 toe) |
 | SFTP | asyncssh (dezelfde bibliotheek als de server `nas-sftp`) | sleutel van de server wordt de eerste keer onthouden; daarna weigert de verbinding een andere (zoals `ssh`) |
 | FTP/FTPS | ftplib (standaardbibliotheek) in een thread; MLSD, anders LIST (unix en DOS) | FTPS: vingerafdruk van het certificaat onthouden vóór het wachtwoord gaat; gewoon FTP stuurt het wachtwoord onversleuteld |
 | NFS | **eigen** NFSv3-client over TCP (`app/extern/nfs.py`), AUTH_SYS | MOUNT-poort via de portmapper (111), anders dezelfde poort als NFS. Een unprivileged LXC kan niet koppelen: de app praat zelf NFS |

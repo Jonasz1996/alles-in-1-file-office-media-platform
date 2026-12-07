@@ -281,7 +281,7 @@ function ConnectionForm({
             label={kind === "smb" ? t("extern.fShare") : t("extern.fExport")}
             hint={kind === "smb" ? t("extern.fShareHint") : t("extern.fExportHint")}
           >
-            {(p) => <input {...p} required={kind === "smb"} value={share} onChange={(e) => setShare(e.target.value)} />}
+            {(p) => <input {...p} placeholder={kind === "smb" ? t("extern.fSharePlaceholder") : undefined} value={share} onChange={(e) => setShare(e.target.value)} />}
           </Field>
         )}
         <Field label={t("extern.fPath")} hint={t("extern.fPathHint")}>
