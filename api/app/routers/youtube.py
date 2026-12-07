@@ -10,6 +10,12 @@ GET  /api/v1/youtube/abonnementen → [{channel, title, auto, folder, sponsor}]
 POST /api/v1/youtube/abonnementen {channel: link, @naam of UC…} → het abonnement (201)
 PUT  /api/v1/youtube/abonnementen/{channel} {auto: off|mp3|mp4, folder, sponsor}
 DELETE /api/v1/youtube/abonnementen/{channel}
+GET  /api/v1/youtube/artiesten?q=…  → kanalen [{id, title, handle}] (Jonas 7-12)
+GET  /api/v1/youtube/artiesten/{kanaal}/lijsten → [{id, title, kind: album|playlist, count}]
+POST /api/v1/youtube/artiesten/download {artist, lists: [{id, title}], folder, kind, sponsor}
+                                    → {"folder": "<map van de artiest>", "lists": n} (202): een
+                                    map <artiest> in folder, daarin per lijst een submap, en per
+                                    lijst een taak youtube.lijst (die zet elke video klaar)
 GET  /api/v1/youtube/feed         → de nieuwste video's van je kanalen [{id, title, channel,
                                     channel_id, published}] (nieuwste eerst, hooguit 100)
 
@@ -57,6 +63,22 @@ class Mp3In(BaseModel):
     video: str = Field(pattern=VIDEO_ID)
     folder: uuid.UUID
     title: str = Field(default="", max_length=300)
+    kind: Literal["mp3", "mp4"] = "mp3"
+    sponsor: bool = False
+
+
+LIST_ID = r"^[A-Za-z0-9_-]{10,64}$"
+
+
+class ListRef(BaseModel):
+    id: str = Field(pattern=LIST_ID)
+    title: str = Field(default="", max_length=200)
+
+
+class ArtistDownload(BaseModel):
+    artist: str = Field(min_length=1, max_length=200)
+    lists: list[ListRef] = Field(min_length=1, max_length=300)
+    folder: uuid.UUID
     kind: Literal["mp3", "mp4"] = "mp3"
     sponsor: bool = False
 
@@ -159,6 +181,74 @@ async def conversions(user: CurrentUser, session: Session) -> list[Conversion]:
         if len(out) >= 30:
             break
     return out
+
+
+@router.get("/artiesten")
+async def artists(
+    user: CurrentUser, settings: Config, q: str = Query(min_length=1, max_length=200)
+) -> list[dict]:
+    _no_guest(user)
+    _on(settings)
+    try:
+        return await service.artists(settings, q.strip())
+    except service.YoutubeError as exc:
+        raise fail(502, "youtube_failed", str(exc)) from None
+
+
+@router.get("/artiesten/{channel}/lijsten")
+async def artist_lists(
+    channel: Annotated[str, PathParam(pattern=CHANNEL_ID)], user: CurrentUser, settings: Config
+) -> list[dict]:
+    _no_guest(user)
+    _on(settings)
+    try:
+        return await service.playlists(settings, channel)
+    except service.YoutubeError as exc:
+        raise fail(502, "youtube_failed", str(exc)) from None
+
+
+def _folder_name(text: str, fallback: str) -> str:
+    """Een geldige mapnaam uit een titel van YouTube (geen / of \\, niet leeg, niet te lang)."""
+    name = re.sub(r"[\\/\x00-\x1f]+", " ", text).strip(" .")[:150].strip()
+    return name or fallback
+
+
+async def _subfolder(session, user: User, parent: uuid.UUID, name: str) -> uuid.UUID:
+    """De map name in parent: de bestaande, anders een nieuwe."""
+    from app.routers import files
+
+    existing = await files.sibling(session, parent, name)
+    if existing is not None and existing.kind == "dir" and existing.deleted_at is None:
+        return existing.id
+    if existing is not None:
+        name = f"{name} (YouTube)"
+        again = await files.sibling(session, parent, name)
+        if again is not None and again.kind == "dir":
+            return again.id
+    made = await files.new_folder(parent, files.NewFolder(name=name), user, session)
+    return made.id
+
+
+@router.post("/artiesten/download", status_code=202)
+async def artist_download(
+    body: ArtistDownload, user: CurrentUser, session: Session, settings: Config
+) -> dict:
+    """Albums en afspeellijsten van een artiest in één keer: <folder>/<artiest>/<lijst>/."""
+    _no_guest(user)
+    _on(settings)
+    await target_folder(session, user, body.folder)  # 403/404/422 zoals bij uploaden
+    top = await _subfolder(session, user, body.folder, _folder_name(body.artist, "YouTube"))
+    seen: set[str] = set()
+    for ref in body.lists:
+        if ref.id in seen:
+            continue
+        seen.add(ref.id)
+        sub = await _subfolder(session, user, top, _folder_name(ref.title, ref.id))
+        await service.enqueue_list(
+            session, user, ref.id, sub, ref.title, kind=body.kind, sponsor=body.sponsor
+        )
+    await session.commit()
+    return {"folder": str(top), "lists": len(seen)}
 
 
 def _channel_ref(text: str) -> str:

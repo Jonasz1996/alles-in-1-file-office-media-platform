@@ -9,6 +9,11 @@ controle, alleen voor een test), `YOUTUBE_OUT` (standaard `/out`, in de app
     GET  /health                        → {"ok": true, "yt_dlp": "<versie>"}
     GET  /zoek?q=…&n=20                 → [{id, title, channel, channel_id, duration, live}]
     GET  /kanaal?c=<UC…|@naam>&n=15     → {id, title, videos: [{id, title, published}]}
+    GET  /artiesten?q=…&n=12            → [{id: UC…, title, handle}] (kanalen, zoals de filter
+                                          "Kanaal" op youtube.com)
+    GET  /lijsten?c=<UC…>               → [{id, title, kind: playlist|album}] (de tabs
+                                          Afspeellijsten en Releases van het kanaal)
+    GET  /lijst?p=<lijst-id>&n=500      → {id, title, videos: [{id, title}]}
     POST /mp3 {"id": "<video>", "job": "<uuid>", "kind": "mp3"|"mp4", "sponsor": false}
                                         → {"name": "<bestand>.mp3|.mp4", "title", "artist", "size"}
 
@@ -36,6 +41,7 @@ import shutil
 import uuid
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote_plus
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
@@ -50,6 +56,10 @@ PARALLEL = 2
 SEARCH_MAX = 30
 CHANNEL_ID = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 HANDLE = re.compile(r"^@[A-Za-z0-9._-]{3,100}$")
+LIST_ID = re.compile(r"^[A-Za-z0-9_-]{10,64}$")
+ARTISTS_MAX = 30
+LISTS_MAX = 300
+LIST_VIDEOS_MAX = 1000
 FEED = "https://www.youtube.com/feeds/videos.xml?channel_id="
 FEED_MAX_BYTES = 2 * 1024 * 1024
 SPONSOR = ["sponsor", "selfpromo", "interaction"]
@@ -162,6 +172,85 @@ def channel(ref: str, n: int) -> dict[str, Any]:
         if len(videos) >= n:
             break
     return {"id": cid, "title": title[:200], "videos": videos}
+
+
+def _flat(url: str, n: int) -> dict[str, Any]:
+    from yt_dlp import YoutubeDL
+
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "extract_flat": "in_playlist",
+        "playlistend": n,
+    }
+    with YoutubeDL(opts) as ydl:
+        return ydl.extract_info(url, download=False) or {}
+
+
+def artists(query: str, n: int) -> list[dict[str, Any]]:
+    """Kanalen die bij de zoekterm passen (de filter Kanaal van youtube.com: sp=EgIQAg==)."""
+    url = (
+        "https://www.youtube.com/results?search_query=" + quote_plus(query) + "&sp=EgIQAg%253D%253D"
+    )
+    out: list[dict[str, Any]] = []
+    for e in _flat(url, n).get("entries") or []:
+        if not isinstance(e, dict):
+            continue
+        cid = _channel_id(e.get("channel_id")) or _channel_id(e.get("id"))
+        if not cid or any(o["id"] == cid for o in out):
+            continue
+        handle = str(e.get("uploader_id") or "")
+        out.append(
+            {
+                "id": cid,
+                "title": str(e.get("title") or e.get("channel") or "")[:200],
+                "handle": handle[:101] if HANDLE.match(handle) else None,
+            }
+        )
+    return out[:n]
+
+
+def playlists(cid: str) -> list[dict[str, Any]]:
+    """De afspeellijsten (tab Afspeellijsten) en albums (tab Releases) van een kanaal. Een tab
+    die het kanaal niet heeft, slaat hij over."""
+    out: list[dict[str, Any]] = []
+    for tab, kind in (("releases", "album"), ("playlists", "playlist")):
+        try:
+            info = _flat(f"https://www.youtube.com/channel/{cid}/{tab}", LISTS_MAX)
+        except Exception:  # noqa: BLE001 - geen tab = geen lijsten van die soort
+            continue
+        for e in info.get("entries") or []:
+            if not isinstance(e, dict):
+                continue
+            pid = str(e.get("id") or "")
+            if not LIST_ID.match(pid) or VIDEO_ID.match(pid) or any(o["id"] == pid for o in out):
+                continue
+            count = e.get("playlist_count")
+            out.append(
+                {
+                    "id": pid,
+                    "title": str(e.get("title") or pid)[:200],
+                    "kind": kind,
+                    "count": int(count) if isinstance(count, int) else None,
+                }
+            )
+    return out[:LISTS_MAX]
+
+
+def playlist(pid: str, n: int) -> dict[str, Any]:
+    """De video's van een afspeellijst (zonder ze te downloaden)."""
+    info = _flat(f"https://www.youtube.com/playlist?list={pid}", n)
+    videos = []
+    for e in info.get("entries") or []:
+        if not isinstance(e, dict) or not VIDEO_ID.match(str(e.get("id", ""))):
+            continue
+        if _live(e):
+            continue
+        videos.append({"id": e["id"], "title": str(e.get("title") or "")[:300]})
+        if len(videos) >= n:
+            break
+    return {"id": pid, "title": str(info.get("title") or pid)[:200], "videos": videos}
 
 
 def _refuse(info: dict[str, Any], *, incomplete: bool) -> str | None:
@@ -283,6 +372,50 @@ async def kanaal(
         return _error(404, str(exc)[:200])
     except Exception as exc:  # noqa: BLE001
         return _error(502, f"kanaal ophalen mislukt: {str(exc)[:200]}")
+
+
+@app.get("/artiesten")
+async def artiesten(
+    q: str = Query(min_length=1, max_length=200),
+    n: int = Query(default=12, ge=1, le=ARTISTS_MAX),
+    x_key: str | None = Header(default=None),
+):
+    if (refused := _refused(x_key)) is not None:
+        return refused
+    try:
+        return await asyncio.to_thread(artists, q, n)
+    except Exception as exc:  # noqa: BLE001
+        return _error(502, f"zoeken mislukt: {str(exc)[:200]}")
+
+
+@app.get("/lijsten")
+async def lijsten(
+    c: str = Query(min_length=24, max_length=24), x_key: str | None = Header(default=None)
+):
+    if (refused := _refused(x_key)) is not None:
+        return refused
+    if not CHANNEL_ID.match(c):
+        return _error(422, "geen kanaal")
+    try:
+        return await asyncio.to_thread(playlists, c)
+    except Exception as exc:  # noqa: BLE001
+        return _error(502, f"lijsten ophalen mislukt: {str(exc)[:200]}")
+
+
+@app.get("/lijst")
+async def lijst(
+    p: str = Query(min_length=10, max_length=64),
+    n: int = Query(default=500, ge=1, le=LIST_VIDEOS_MAX),
+    x_key: str | None = Header(default=None),
+):
+    if (refused := _refused(x_key)) is not None:
+        return refused
+    if not LIST_ID.match(p):
+        return _error(422, "geen lijst")
+    try:
+        return await asyncio.to_thread(playlist, p, n)
+    except Exception as exc:  # noqa: BLE001
+        return _error(502, f"lijst ophalen mislukt: {str(exc)[:200]}")
 
 
 @app.post("/mp3")
