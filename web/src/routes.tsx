@@ -46,6 +46,7 @@ function route(
 }
 
 const files = () => import("./Files");
+const websitesPage = () => import("./websites/WebsitesPage");
 const photos: readonly Area[] = ["photos", "browser", "sharing"];
 const browse: readonly Area[] = ["browser", "upload", "sharing"];
 const media: readonly Area[] = ["media"];
@@ -135,6 +136,11 @@ export const routes: readonly RouteDef[] = [
   route("/games", () => import("./games/GamesPage"), ["games"], "games.title", "games"),
   // Camera's (plugin camera, docs/camera.md): live beeld en tijdlijn; niet voor gasten
   route("/camera", () => import("./camera/CameraPage"), ["camera"], "camera.title", "camera", own),
+  // Websites volgen (plugin websites, docs/websites.md): /websites/settings en /websites/edit/:id
+  // zijn de adressen die de Chrome-extensie van changedetection.io gebruikt
+  route("/websites", websitesPage, ["websites"], "websites.title", "websites", own),
+  route("/websites/settings", websitesPage, ["websites"], "websites.extension", "websites", own),
+  route("/websites/edit/:id", websitesPage, ["websites"], "websites.title", "websites", own),
   route("/pushmeldingen", () => import("./ntfyclient/NtfyClientPage"), ["ntfyc", "berichten"], "ntfyc.title", "messages", own),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)

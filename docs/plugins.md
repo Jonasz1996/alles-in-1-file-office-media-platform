@@ -161,7 +161,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 10. **Camera's** (`camera`, ingebouwd, standaard **uit**, 7-12): motionEye-vervanger. De opnemer
    draait los (`infra/camera`, arm64), met de opnames op zijn eigen schijf; de plugin geeft door
    en meldt bewegingen. Zie `docs/camera.md`.
-11. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+11. **Websites volgen** (`websites`, ingebouwd, aan, 7-12): vervangt changedetection.io, werkt
+   met de Chrome-extensie van changedetection.io. Migratie 0046, taak `app.websites:loop`. Zie
+   `docs/websites.md`.
+12. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 
 ## Wat bewust niet
