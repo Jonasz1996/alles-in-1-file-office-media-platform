@@ -1502,6 +1502,29 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("netwerk", "achtergrond"),
         off_by_default=True,
     ),
+    # Overdracht (Jonas 7-12, vervangt Gokapi; docs/overdracht.md): WeTransfer-achtig bestanden
+    # versturen met een downloadlink (maximum aantal downloads, vervaldatum, wachtwoord, log van
+    # elke download) en ontvangstlinks. Geen grens op de bestandsgrootte (hervatbaar uploaden).
+    # De bestanden staan in Bestanden onder Overdrachten/. Uit: geen routes, geen taak, geen tab;
+    # de links geven 404 en de bestanden blijven staan.
+    Plugin(
+        id="overdracht",
+        category="functie",
+        name="Overdracht",
+        name_en="Transfer",
+        description="Bestanden versturen zoals met WeTransfer of Gokapi: uploaden zonder grens op "
+        "de grootte en een downloadlink delen, met een maximum aantal downloads, een vervaldatum "
+        "en een wachtwoord, en een log van elke download. Ook ontvangstlinks waarmee iemand "
+        "zonder account bestanden bij je zet.",
+        description_en="Send files like with WeTransfer or Gokapi: upload without a size limit "
+        "and share a download link, with a maximum number of downloads, an expiry date and a "
+        "password, and a log of every download. Also request links that let someone without an "
+        "account send files to you.",
+        routers=("app.routers.overdracht:router",),
+        tasks=("app.overdracht:loop",),
+        migrations=("0048",),
+        permissions=("bestanden-schrijven", "achtergrond"),
+    ),
 )
 
 

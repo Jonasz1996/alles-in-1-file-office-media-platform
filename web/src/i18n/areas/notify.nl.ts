@@ -36,6 +36,11 @@ export default {
   camera: "Beweging op camera {camera}",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
+  // Plugin overdracht: iemand downloadde of stuurde iets (met "melding" aan)
+  transfer: {
+    download: "Overdracht “{title}”: {name} gedownload",
+    upload: "Overdracht “{title}”: {name} ontvangen",
+  },
   filter: { label: "Soort meldingen", all: "Alles", system: "Systeem", people: "Mensen" },
   unknown: "Melding",
 };

@@ -2187,3 +2187,62 @@ class WebSnapshot(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     sha256: Mapped[str] = mapped_column(String(64))
     text: Mapped[str] = mapped_column(Text, default="")
+
+
+class Transfer(Base):
+    """Een overdracht (plugin overdracht, migratie 0048, docs/overdracht.md): de Gokapi- of
+    WeTransfer-vervanger. kind "send": bestanden in een map (folder_id) met een downloadlink;
+    kind "receive": een ontvangstlink waarmee iemand zonder account bestanden in die map zet.
+    De bestanden zijn gewone bestanden in Bestanden (Overdrachten/...): ontdubbeling, quotum,
+    virusscan en previews komen zo vanzelf mee. Een ontvangstlink uploadt via een uploadlink
+    (share_id) die alleen deze plugin kent; het token van die link gaat nooit naar buiten."""
+
+    __tablename__ = "transfer"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    title: Mapped[str] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(Text, default="")
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+    )
+    share_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("share.id", ondelete="SET NULL"), nullable=True
+    )
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # send: na zoveel downloads dicht (None = onbeperkt); downloads telt mee
+    max_downloads: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    downloads: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # receive: hooguit zoveel bestanden en bytes in totaal (None = onbeperkt)
+    max_files: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Na afloop (verlopen of op) de map naar de prullenbak
+    delete_files: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Een melding naar de eigenaar bij elke download of upload
+    notify: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Wanneer hij dicht ging (verlopen of op); None = open
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TransferLog(Base):
+    """Wat er met een overdracht gebeurde (plugin overdracht): openen, downloaden (telt of niet),
+    uploaden, fout wachtwoord. Met tijd, IP en user-agent; weg met de overdracht."""
+
+    __tablename__ = "transfer_log"
+    __table_args__ = (Index("ix_transfer_log_transfer_at", "transfer_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    transfer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transfer.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    event: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    ip: Mapped[str] = mapped_column(String(45), default="")
+    user_agent: Mapped[str] = mapped_column(String(500), default="")

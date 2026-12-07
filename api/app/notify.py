@@ -68,6 +68,7 @@ Kind = Literal[
     "backup",
     "camera",
     "website",
+    "transfer",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)

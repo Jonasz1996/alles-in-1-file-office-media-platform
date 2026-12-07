@@ -164,7 +164,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 11. **Websites volgen** (`websites`, ingebouwd, aan, 7-12): vervangt changedetection.io, werkt
    met de Chrome-extensie van changedetection.io. Migratie 0046, taak `app.websites:loop`. Zie
    `docs/websites.md`.
-12. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+12. **Overdracht** (`overdracht`, ingebouwd, aan, 7-12): de Gokapi-vervanger. Bestanden versturen
+   met een downloadlink (maximum aantal downloads, vervaldatum, wachtwoord, log) en
+   ontvangstlinks; geen grens op de grootte. Migratie 0048. Zie `docs/overdracht.md`.
+13. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 
 ## Wat bewust niet

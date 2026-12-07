@@ -33,6 +33,10 @@ const en: Translation<typeof nl> = {
   backup: { done: "Backup succeeded ({where})", failed: "Backup failed" },
   camera: "Motion on camera {camera}",
   website: "Website changed: {title}",
+  transfer: {
+    download: "Transfer “{title}”: {name} downloaded",
+    upload: "Transfer “{title}”: {name} received",
+  },
   filter: { label: "Kind of notifications", all: "All", system: "System", people: "People" },
   unknown: "Notification",
 };
