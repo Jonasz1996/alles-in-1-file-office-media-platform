@@ -548,6 +548,7 @@ export default {
     "doc-edit": { name: "Tekstverwerker", desc: "Word-documenten schrijven en opmaken in je browser" },
     "sheet-edit": { name: "Rekenblad", desc: "Excel-bestanden en tabellen met formules in je browser" },
     "slides-edit": { name: "Presentaties", desc: "PowerPoint-presentaties maken en geven in je browser" },
+    "diagram-edit": { name: "Diagrammen", desc: "Stroomschema's, organigrammen en netwerkplannen tekenen, zoals Visio" },
     "pdf-edit": { name: "PDF-editor", desc: "PDF's lezen, ordenen, aantekenen en bewerken in je browser" },
     "photo-edit": { name: "Foto bewerken", desc: "Lagen, maskers en retoucheren, zoals Photoshop, in je browser" },
     "layout-edit": { name: "Opmaak", desc: "Folders, brochures en pagina's opmaken in je browser" },

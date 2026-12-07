@@ -4,6 +4,7 @@
 
 import type { ComponentType } from "react";
 import type { IconName } from "../ui/Icon";
+import { loadAreas } from "../i18n";
 
 export type ToolCategory = "convert" | "pdf" | "text" | "data" | "security" | "numbers" | "network";
 export const CATEGORIES: readonly ToolCategory[] = ["convert", "pdf", "text", "data", "security", "numbers", "network"];
@@ -80,6 +81,8 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "doc-edit", cat: "convert", icon: "document", keywords: "tekstverwerker word docx odt rtf brief document schrijven bewerken editor", own: true, plugin: "doc-edit", load: craft("doc-edit") },
   { id: "sheet-edit", cat: "convert", icon: "grid", keywords: "rekenblad spreadsheet excel xlsx ods csv tabel formules bewerken editor", own: true, plugin: "sheet-edit", load: craft("sheet-edit") },
   { id: "slides-edit", cat: "convert", icon: "document", keywords: "presentatie dia's slides powerpoint pptx bewerken editor", own: true, plugin: "slides-edit", load: craft("slides-edit") },
+  // Diagrammen tekenen (plugin diagrammen, docs/diagrammen.md): zelf gebouwd, geen download
+  { id: "diagram-edit", cat: "convert", icon: "grid", keywords: "diagram stroomschema flowchart organigram netwerk visio draw.io drawio schema uml tekenen", own: true, plugin: "diagrammen", load: () => Promise.all([import("../diagram/DiagramEditor"), loadAreas(["diagram"])]).then(([m]) => m.DiagramEditor) },
   { id: "pdf-edit", cat: "pdf", icon: "pdf", keywords: "pdf bewerken lezen annoteren ordenen ondertekenen formulier editor", own: true, plugin: "pdf-edit", load: craft("pdf-edit") },
   // ... en los in de browser (openen met de bestandskiezer, opslaan = downloaden)
   { id: "photo-edit", cat: "convert", icon: "image", keywords: "foto bewerken photoshop lagen maskers psd retoucheren editor", own: true, plugin: "photo-edit", load: craft("photo-edit") },

@@ -35,6 +35,7 @@ import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
 import type qr from "./areas/qr.nl";
 import type boodschappen from "./areas/boodschappen.nl";
+import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
 import type thuis from "./areas/thuis.nl";
@@ -140,6 +141,7 @@ export type Area =
   | "overdracht"
   | "qr"
   | "boodschappen"
+  | "diagram"
   | "gesprekken"
   // Externe opslag (plugin extern)
   | "extern"
@@ -247,6 +249,7 @@ export interface Dictionaries {
   overdracht: typeof overdracht;
   qr: typeof qr;
   boodschappen: typeof boodschappen;
+  diagram: typeof diagram;
   gesprekken: typeof gesprekken;
   extern: typeof extern;
   thuis: typeof thuis;
