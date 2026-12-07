@@ -2116,3 +2116,28 @@ class VirusResult(Base):
     status: Mapped[str] = mapped_column(String(12))
     signature: Mapped[str | None] = mapped_column(String(200), nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class NtfyMessage(Base):
+    """Een bericht van een ntfy-server dat een gebruiker volgt (plugin ntfy-client, migratie 0045):
+    de web-app als ntfy-app. sub_id: het abonnement (setting "ntfy_client"); server_id: de id
+    die de ntfy-server gaf (uniek per abonnement, zo komt hetzelfde bericht nooit twee keer)."""
+
+    __tablename__ = "ntfy_message"
+    __table_args__ = (
+        UniqueConstraint("user_id", "sub_id", "server_id", name="uq_ntfy_message_server_id"),
+        Index("ix_ntfy_message_user_at", "user_id", "at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    sub_id: Mapped[str] = mapped_column(String(32))
+    server_id: Mapped[str] = mapped_column(String(64))
+    topic: Mapped[str] = mapped_column(String(128))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    title: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    message: Mapped[str] = mapped_column(Text, default="")
+    priority: Mapped[int] = mapped_column(Integer, default=3)
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    click: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

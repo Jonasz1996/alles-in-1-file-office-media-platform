@@ -43,6 +43,7 @@ export default {
     account: "Account",
     agenda: "Agenda en contacten",
     mail: "Mail",
+    ntfyClient: "Pushmeldingen",
     theme: "Thema",
     language: "Taal",
     shortcuts: "Sneltoetsen",

@@ -1,0 +1,15 @@
+/* ntfy-client: topics links, meldingen rechts; op een gsm onder elkaar. */
+.ntfyc-box { display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem; align-items: start; }
+.ntfyc-side ul, .ntfyc-messages { list-style: none; margin: 0.5rem 0; padding: 0; }
+.ntfyc-side li > button:not(.link) { display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; padding: 0.4rem 0.5rem; border-radius: 6px; color: inherit; cursor: pointer; }
+.ntfyc-side li > button.current { background: var(--surface-2, rgba(127, 127, 127, 0.15)); }
+.ntfyc-side .badge { background: var(--accent, #2563eb); color: #fff; border-radius: 999px; padding: 0 0.5rem; font-size: 0.8em; }
+.ntfyc-messages li { padding: 0.6rem 0.8rem; border-radius: 8px; margin-bottom: 0.5rem; background: var(--surface-1, rgba(127, 127, 127, 0.08)); border-left: 3px solid transparent; }
+.ntfyc-messages li.unread { border-left-color: var(--accent, #2563eb); }
+.ntfyc-messages li.prio-4, .ntfyc-messages li.prio-5 { border-left-color: #dc2626; }
+.ntfyc-messages li:not(.unread) strong { font-weight: 500; }
+.ntfyc-head { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; }
+.ntfyc-text { white-space: pre-wrap; word-break: break-word; margin: 0.3rem 0; }
+.ntfyc-form { max-width: 30rem; }
+.ntfyc-send { margin: 0.5rem 0 1rem; }
+@media (max-width: 800px) { .ntfyc-box { grid-template-columns: 1fr; } }

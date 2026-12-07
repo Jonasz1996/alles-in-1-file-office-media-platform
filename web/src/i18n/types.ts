@@ -17,6 +17,7 @@ import type onboarding from "./areas/onboarding.nl";
 import type mail from "./areas/mail.nl";
 import type notify from "./areas/notify.nl";
 import type ntfy from "./areas/ntfy.nl";
+import type ntfyc from "./areas/ntfyc.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -91,6 +92,8 @@ export type Area =
   | "notify"
   // Meldingen op je telefoon (ntfy/, plugin ntfy)
   | "ntfy"
+  // ntfy-client: de web-app als ntfy-app (ntfyclient/, plugin ntfy-client)
+  | "ntfyc"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -172,6 +175,7 @@ export interface Dictionaries {
   mail: typeof mail;
   notify: typeof notify;
   ntfy: typeof ntfy;
+  ntfyc: typeof ntfyc;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;
