@@ -274,7 +274,7 @@ async def _dir(session: AsyncSession, owner: User, parent: Node, name: str, fres
 
 def _safe_title(title: str) -> str:
     title = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", " ", title).strip(" .")
-    return title[:120] or "Overdracht"
+    return title[:120] or "Bestandsoverdracht"
 
 
 async def _new_folder(session: AsyncSession, user: User, kind: str, title: str) -> Node:

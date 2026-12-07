@@ -3,6 +3,10 @@
 Een nieuwe tab **Netwerk** in het bovenmenu (7-12). Beide plugins staan standaard aan; niet voor
 gasten.
 
+Sinds 7-12 (Jonas: "beide tabs mogen verwerkt worden naar 1") is **Netwerk** één pagina
+(`/netwerk`, `netwerk/NetwerkPage.tsx`) met de snelheidstest en de site-check onder elkaar, elk
+alleen als zijn plugin aan staat. De oude adressen tonen dezelfde pagina.
+
 ## Snelheidstest (`/netwerk/snelheid`)
 
 Zoals OpenSpeedTest, maar ingebouwd: de browser meet hoe snel hij met deze server praat.
