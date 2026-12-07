@@ -207,6 +207,8 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
     if _policy_for[0] is not plugins._cache:
         _policy_for[:] = [plugins._cache, plugins.on("gesprekken")]
     return list(_CALLS_HEADERS if _policy_for[1] else SECURITY_HEADERS)
+
+
 HSTS = (b"strict-transport-security", b"max-age=31536000")
 ACME_PATH = "/.well-known/acme-challenge/"
 # Vangrail voor een body die stilvalt (headers binnen, daarna niets meer): zonder proxy

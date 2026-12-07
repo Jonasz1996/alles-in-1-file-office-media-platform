@@ -40,6 +40,11 @@ CONF = """[global]
 [data]
   path = {share}
   read only = no
+[media]
+  path = {share}
+  read only = no
+[geheim$]
+  path = {share}
 """
 
 
@@ -96,5 +101,32 @@ async def test_samba(samba, tmp_path):
         assert e.value.code == "not_empty"
         await b.remove_tree("/d")
         assert await b.list("/") == []
+    finally:
+        await b.close()
+
+
+async def test_samba_hele_server(samba, tmp_path):
+    """Share leeg (Jonas 7-12): "/" toont de shares, daaronder gewoon werken."""
+    port, _ = samba
+    wrong = SmbBackend("127.0.0.1", port, "NAS", "exttest", "geheim")
+    with pytest.raises(ExternError) as e:
+        await wrong.connect()
+    assert e.value.code == "no_share"
+    b = SmbBackend("127.0.0.1", port, "", "exttest", "geheim")
+    await b.connect()
+    try:
+        assert [x.name for x in await b.list("/")] == ["data", "media"]
+        assert (await b.stat("/")).is_dir and (await b.stat("/media")).is_dir
+        src = tmp_path / "f.txt"
+        src.write_bytes(b"hallo")
+        await b.mkdir("/media/d")
+        await b.write("/media/d/f.txt", src)
+        assert [x.name for x in await b.list("/data/d")] == ["f.txt"]  # zelfde map op schijf
+        assert b"".join([c async for c in b.read("/data/d/f.txt")]) == b"hallo"
+        for bad in (b.mkdir("/x"), b.remove("/media", True)):
+            with pytest.raises(ExternError) as e:
+                await bad
+            assert e.value.code == "denied"
+        await b.remove_tree("/media/d")
     finally:
         await b.close()

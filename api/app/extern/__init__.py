@@ -205,8 +205,7 @@ def backend(c: Connection) -> Backend:
     if c.kind == "smb":
         from app.extern.smb import SmbBackend
 
-        if not c.share:
-            raise ExternError("invalid", "share")
+        # Share leeg = de hele server: "/" toont de shares (Jonas 7-12)
         return SmbBackend(c.host, c.port, c.share, c.username, c.password, c.domain)
     if c.kind == "nfs":
         from app.extern.nfs import NfsBackend

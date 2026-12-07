@@ -158,7 +158,9 @@ async def notify_new(
         sent[cam["id"]] = now
         to = await recipients(session, cam)
         params = {"camera": cam["name"], "at": ev["start"]}
-        await notify.add(session, to, "camera", params, f"/camera?c={cam['id']}&t={int(ev['start'])}")
+        await notify.add(
+            session, to, "camera", params, f"/camera?c={cam['id']}&t={int(ev['start'])}"
+        )
     return {"after": after, "sent": sent}
 
 
