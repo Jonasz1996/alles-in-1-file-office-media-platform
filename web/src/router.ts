@@ -428,6 +428,7 @@ export type NavSection =
   | "remote"
   | "vaultx"
   | "camera"
+  | "websites"
   | "shared"
   | "trash"
   | "dupes"

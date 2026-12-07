@@ -34,6 +34,8 @@ export default {
   backup: { done: "Reservekopie gelukt ({where})", failed: "Reservekopie mislukt" },
   // Plugin camera: beweging op een camera met "melding" aan
   camera: "Beweging op camera {camera}",
+  // Plugin websites: een gevolgde website is veranderd
+  website: "Website veranderd: {title}",
   filter: { label: "Soort meldingen", all: "Alles", system: "Systeem", people: "Mensen" },
   unknown: "Melding",
 };

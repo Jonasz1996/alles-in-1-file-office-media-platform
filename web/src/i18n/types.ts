@@ -21,6 +21,7 @@ import type ntfyc from "./areas/ntfyc.nl";
 import type berichten from "./areas/berichten.nl";
 import type games from "./areas/games.nl";
 import type camera from "./areas/camera.nl";
+import type websites from "./areas/websites.nl";
 import type nasshare from "./areas/nasshare.nl";
 import type uitleg from "./areas/uitleg.nl";
 import type filminfo from "./areas/filminfo.nl";
@@ -111,6 +112,8 @@ export type Area =
   | "games"
   // Camera's (plugin camera): de pagina /camera
   | "camera"
+  // Websites volgen (plugin websites): de pagina /websites
+  | "websites"
   // Delen via NAS (plugin nas-shares)
   | "nasshare"
   | "uitleg"
@@ -205,6 +208,7 @@ export interface Dictionaries {
   berichten: typeof berichten;
   games: typeof games;
   camera: typeof camera;
+  websites: typeof websites;
   nasshare: typeof nasshare;
   uitleg: typeof uitleg;
   filminfo: typeof filminfo;
