@@ -441,6 +441,8 @@ export type NavSection =
   | "energy"
   | "speedtest"
   | "sitecheck"
+  // Budget (plugin budget)
+  | "budget"
   | "camera"
   | "websites"
   | "shared"
