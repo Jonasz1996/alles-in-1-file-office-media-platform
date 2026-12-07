@@ -15,6 +15,19 @@ migratie, geen taak; uit = geen routes, geen tabbladen, geen JS (eigen chunk).
 - **Instellen** (wie de bibliotheek mag bewerken): eigen naam, afbeelding (uit de map) en
   volgorde (bestandsnaam, tracknummer, nieuwste eerst). Geldt voor iedereen die de bibliotheek
   ziet. Setting `music_folders` = `{map_id: {title, image_id, sort}}`.
+- Afbeelding kiezen (Jonas 7-12): **Uit Bestanden** (een kopie in de map, zonder de inhoud nog
+  eens te bewaren) of **Van je pc** (upload naar de map). Het bestand heet `cover.<ext>` (bezet:
+  `cover (1).<ext>`) en wordt meteen gekozen.
+
+## Albums per map (Jonas 7-12)
+
+"Albums moet gebaseerd zijn op mappen": met de plugin aan is in Muziek → Albums elke map met
+nummers één album (`app/media/music.py`, sleutel `f|<map>`), wat de tags ook zeggen. Een map
+`CD1`/`Disc 2` telt als de map erboven. Naam: die van Instellen, anders de mapnaam (zonder
+jaartal: `Gold (1992)` → `Gold`, jaar 1992). Hoes: de gekozen afbeelding, anders cover.jpg enz.
+Artiest: de albumartiest-tag als die er is, anders de meest voorkomende artiest. Nummers los in
+de wortel van de bibliotheek: albums volgens de tags. Plugin uit: albums volgens de tags.
+Bewaren in Instellen zet een nieuwe groepering klaar.
 
 ## Profielen (Muziek → Profielen)
 

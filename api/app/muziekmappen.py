@@ -10,6 +10,8 @@ afspeellijsten in één keer downloaden".
 - Profielen: een afspeellijst kan "op je profiel" staan; anderen zien je profiel met die
   lijsten, maar alleen de nummers die ze zelf mogen lezen (dezelfde regel als playlists.py).
   Setting "music_public" = {user_id: [playlist_id, ...]}.
+- Albums: met de plugin aan is elke map met nummers één album (app/media/music.py, albums
+  per map), met de naam en afbeelding van hier.
 - Downloaden in één keer doet de web-app met de bestaande zip (POST /api/v1/archive/link).
 
 Geen migratie; uit = geen routes en geen queries.
@@ -26,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import errors
 from app.media import library as media_library
-from app.media import playlists
+from app.media import music, playlists
 from app.media.types import Playlist, PlaylistDetail, PlaylistItem, Track
 from app.models import MediaPlaylist, Node, Setting, User
 
@@ -271,6 +273,9 @@ async def save_settings(
     else:
         stored[str(folder_id)] = clean.model_dump(mode="json")
     await _store(session, FOLDERS, stored)
+    # Albums per map: naam en hoes van het album volgen deze instellingen
+    await music.schedule(session, seen.library.id, delay=1.0)
+    await session.commit()
     return clean
 
 
