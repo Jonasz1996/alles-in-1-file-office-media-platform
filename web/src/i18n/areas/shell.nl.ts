@@ -25,6 +25,7 @@ export default {
     remote: "Op afstand",
     vaultx: "VaultX",
     transfer: "Overdracht",
+    qr: "QR-codes",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
     camera: "Camera's",
@@ -53,6 +54,7 @@ export default {
       chores: "Huisonderhoud",
       costs: "Vaste kosten",
       recipes: "Recepten",
+      shopping: "Boodschappen",
       documents: "Documentenkluis",
       energy: "Verbruik",
       speedtest: "Snelheidstest",

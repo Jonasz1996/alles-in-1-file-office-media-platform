@@ -2600,8 +2600,75 @@ class BudgetSchedule(Base):
     source: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
 
+class ShopList(Base):
+    """Een boodschappenlijst (plugin boodschappen, migratie 0052, docs/boodschappen.md). Van één
+    eigenaar; leden (ShopMember) zien en wijzigen hem mee, zoals een gedeelde lijst in Bring! of
+    OurGroceries."""
+
+    __tablename__ = "shop_list"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ShopMember(Base):
+    """Wie een boodschappenlijst mee mag gebruiken (naast de eigenaar)."""
+
+    __tablename__ = "shop_member"
+
+    list_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("shop_list.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
+class ShopItem(Base):
+    """Eén ding op een boodschappenlijst. category is een afdeling van de winkel
+    (app/boodschappen.py, CATEGORIES); checked = in de kar."""
+
+    __tablename__ = "shop_item"
+    __table_args__ = (Index("ix_shop_item_list", "list_id", "checked"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    list_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shop_list.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    amount: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    category: Mapped[str] = mapped_column(String(24), default="overig", server_default="overig")
+    checked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    added_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    # Uit welk recept (plugin thuis-recepten), of leeg
+    recipe: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ShopKnown(Base):
+    """Wat een lijst al eens had: voor suggesties (vaak gekocht) en om de afdeling te onthouden
+    die iemand zelf koos. key = de naam in kleine letters zonder accenten."""
+
+    __tablename__ = "shop_known"
+
+    list_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("shop_list.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(24), default="overig", server_default="overig")
+    times: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class SyncDevice(Base):
-    """Een apparaat waarmee iemand synchroniseert (plugin sync, migratie 0052,
+    """Een apparaat waarmee iemand synchroniseert (plugin sync, migratie 0053,
     docs/synchroniseren.md): een Syncthing-apparaat (telefoon, pc, NAS) met zijn apparaat-ID.
     Het platform is zelf één apparaat (app/sync/ident.py); elke gebruiker kent zijn eigen
     apparaten. addresses: "dynamic" (het apparaat belt zelf aan, of lokale ontdekking) en/of

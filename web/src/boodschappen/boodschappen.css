@@ -1,0 +1,126 @@
+.shop-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+.shop-count {
+  margin-left: 0.4rem;
+  background: var(--accent, #2563eb);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 0.45rem;
+  font-size: 0.8rem;
+}
+.shop-list {
+  max-width: 44rem;
+}
+.shop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.shop-head h2 {
+  margin: 0;
+}
+.shop-head .spacer {
+  flex: 1;
+}
+.shop-add {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0 0.5rem;
+}
+.shop-add input {
+  flex: 1;
+  font-size: 1.05rem;
+  padding: 0.55rem 0.7rem;
+}
+.shop-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+.shop-chip {
+  border: 1px solid var(--border, #8885);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  cursor: pointer;
+}
+.shop-chip:hover {
+  background: var(--panel, rgba(127, 127, 127, 0.12));
+}
+.shop-group h3,
+.shop-group summary {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, #888);
+  margin: 1.1rem 0 0.3rem;
+}
+.shop-group summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+.shop-group ul,
+.shop-members,
+.shop-found {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border, #8882);
+  min-height: 2.75rem;
+}
+.shop-item label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1;
+  cursor: pointer;
+  padding: 0.35rem 0;
+}
+.shop-item input[type="checkbox"] {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.shop-amount {
+  font-weight: 600;
+  min-width: 3rem;
+}
+.shop-editing form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.4rem 0;
+  width: 100%;
+}
+.shop-editing input.shop-amount {
+  width: 6rem;
+  font-weight: normal;
+}
+.shop-note {
+  font-size: 0.9rem;
+}
+.shop-checked .shop-name {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.shop-members li,
+.shop-found li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}

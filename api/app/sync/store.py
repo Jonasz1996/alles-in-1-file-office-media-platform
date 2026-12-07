@@ -1,4 +1,4 @@
-"""De index van Synchroniseren in de database (tabellen sync_*, migratie 0052).
+"""De index van Synchroniseren in de database (tabellen sync_*, migratie 0053).
 
 Per gedeelde map en per apparaat één regel per pad (SyncFile); device "" (LOCAL) is het platform
 zelf. De motor (app/sync/engine.py) is de enige die schrijft; de web-app leest alleen.

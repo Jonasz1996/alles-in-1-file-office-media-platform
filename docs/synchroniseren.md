@@ -97,7 +97,7 @@ apparaat het vaste adres in. Het platform hoeft het adres van het apparaat niet 
 | API | `api/app/routers/sync.py` (zie de kop) |
 | Tabblad | `web/src/sync/SyncPage.tsx` |
 
-- Tabellen (migratie 0052): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. De stand
+- Tabellen (migratie 0053): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. De stand
   van de motor staat elke 3 s in de setting `sync:status`; genegeerde apparaten en mappen in
   `sync:ignored`.
 - Plugin uit = de motor stopt, geen routes, geen JS. De tabellen en het certificaat

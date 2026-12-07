@@ -757,6 +757,7 @@ function TopBar({
               [!guest && plugins?.has("thuis-kosten"), "/thuis/kosten", "shell.nav.thuis.costs", "costs"],
               [!guest && plugins?.has("budget"), "/budget", "shell.nav.budget", "budget"],
               [!guest && plugins?.has("thuis-recepten"), "/thuis/recepten", "shell.nav.thuis.recipes", "recipes"],
+              [!guest && plugins?.has("boodschappen"), "/boodschappen", "shell.nav.thuis.shopping", "boodschappen"],
               [!guest && plugins?.has("thuis-documenten"), "/thuis/documenten", "shell.nav.thuis.documents", "documents"],
               [!guest && plugins?.has("thuis-verbruik"), "/thuis/verbruik", "shell.nav.thuis.energy", "energy"],
             ])}
@@ -778,6 +779,7 @@ function TopBar({
               [!guest && plugins?.has("inzichten"), "/inzichten", "shell.nav.insights", "insights"],
               [!guest && plugins?.has("websites"), "/websites", "shell.nav.websites", "websites"],
               [true, "/tools", "shell.nav.tools", "tools"],
+              [!guest && plugins?.has("qr-codes"), "/qr", "shell.nav.qr", "qr"],
               [!guest, "/studio", "shell.nav.studio", "studio"],
               [!guest && plugins?.has("apps"), "/apps", "shell.nav.apps", "apps"],
             ])}
