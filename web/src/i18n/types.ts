@@ -46,6 +46,7 @@ import type netwerk from "./areas/netwerk.nl";
 import type budget from "./areas/budget.nl";
 import type webscraper from "./areas/webscraper.nl";
 import type taken from "./areas/taken.nl";
+import type boeken from "./areas/boeken.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -165,6 +166,8 @@ export type Area =
   | "webscraper"
   // Taken (plugin taken, vervangt Microsoft To Do): de pagina /taken
   | "taken"
+  // Boeken (plugin boeken, vervangt Readarr): de pagina /boeken
+  | "boeken"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -275,6 +278,7 @@ export interface Dictionaries {
   budget: typeof budget;
   webscraper: typeof webscraper;
   taken: typeof taken;
+  boeken: typeof boeken;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;

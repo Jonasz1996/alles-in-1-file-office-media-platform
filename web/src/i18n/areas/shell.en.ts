@@ -23,6 +23,7 @@ const en: Translation<typeof nl> = {
     media: "Media",
     music: "Music",
     games: "Games",
+    books: "Books",
     gaming: "Gaming",
     remote: "Remote",
     vaultx: "VaultX",

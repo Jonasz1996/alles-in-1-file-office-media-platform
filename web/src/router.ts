@@ -452,6 +452,8 @@ export type NavSection =
   | "webscraper"
   // Taken (plugin taken)
   | "taken"
+  // Boeken (plugin boeken)
+  | "books"
   | "camera"
   | "websites"
   | "shared"

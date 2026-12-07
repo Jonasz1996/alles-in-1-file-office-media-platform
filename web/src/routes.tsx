@@ -172,6 +172,9 @@ export const routes: readonly RouteDef[] = [
   route("/op-afstand", () => import("./rustdesk/RemotePage"), ["rustdesk"], "rustdesk.title", "remote", own),
   // Games (plugin games, docs/games.md): de bibliotheken Games
   route("/games", () => import("./games/GamesPage"), ["games"], "games.title", "games"),
+  // Boeken (plugin boeken, docs/boeken.md): vervangt Readarr; /boeken/gewenst, /boeken/schrijver/<id>,
+  // /boeken/boek/<id>. Ook voor een gast met een gedeelde bibliotheek (alleen lezen en downloaden)
+  route("/boeken/:view?/:id?", () => import("./boeken/BoekenPage"), ["boeken"], "boeken.title", "books"),
   // Camera's (plugin camera, docs/camera.md): live beeld en tijdlijn; niet voor gasten
   route("/camera", () => import("./camera/CameraPage"), ["camera"], "camera.title", "camera", own),
   // Websites volgen (plugin websites, docs/websites.md): /websites/settings en /websites/edit/:id

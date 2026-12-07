@@ -1428,6 +1428,31 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.games:router",),
         permissions=("bestanden-lezen",),
     ),
+    # Boeken (Jonas 7-12, vervangt Readarr, docs/boeken.md): een bibliotheek Boeken (eigen
+    # kopieën in het cluster) met schrijvers en boeken van Open Library, gevolgde boeken vanzelf
+    # zoeken (Prowlarr) en downloaden (qBittorrent), e-books en luisterboeken, overnemen uit
+    # Readarr. Eigen tabellen (0056); uit = geen routes, geen taak, geen pagina; de bibliotheek,
+    # de bestanden en de lijsten blijven.
+    Plugin(
+        id="boeken",
+        category="functie",
+        name="Boeken",
+        name_en="Books",
+        description="Boeken zoals Readarr: maak van een map een bibliotheek Boeken (kies hoeveel "
+        "kopieën het cluster bewaart), volg schrijvers en boeken (gegevens en hoezen van Open "
+        "Library), en laat ontbrekende e-books en luisterboeken vanzelf zoeken via Prowlarr en "
+        "downloaden met qBittorrent. Zelf een release kiezen, activiteit, kalender, boeken "
+        "downloaden, en overnemen uit Readarr.",
+        description_en="Books like Readarr: turn a folder into a Books library (choose how many "
+        "copies the cluster keeps), follow authors and books (data and covers from Open "
+        "Library), and have missing e-books and audiobooks searched with Prowlarr and "
+        "downloaded with qBittorrent. Pick a release yourself, activity, calendar, download "
+        "books, and take over from Readarr.",
+        routers=("app.routers.boeken:router", "app.routers.boeken:covers_router"),
+        tasks=("app.boeken.engine:loop",),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
+        migrations=("0056",),
+    ),
     # Muziek per map (Jonas 6-12, docs/muziekmappen.md): de submappen van een muziekbibliotheek
     # met een afbeelding en eigen naam/volgorde per map, profielen met afspeellijsten, en een
     # map of lijst in één keer downloaden (de bestaande zip). Geen migratie (settings

@@ -119,6 +119,11 @@ def games_off() -> HTTPException:
     return fail(409, "media_games_off", "Zet eerst de plugin Games aan")
 
 
+def books_off() -> HTTPException:
+    """Een bibliotheek Boeken maken kan alleen met plugin boeken aan (7-12)."""
+    return fail(409, "media_books_off", "Zet eerst de plugin Boeken aan")
+
+
 def library_nested(library_id: str) -> HTTPException:
     return fail(
         409,

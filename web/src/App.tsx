@@ -745,6 +745,7 @@ function TopBar({
               [media, MEDIA_HOME, "shell.nav.media", "media"],
               [media, MUSIC_HOME, "shell.nav.music", "music"],
               [media && plugins?.has("games"), "/games", "shell.nav.games", "games"],
+              [media && plugins?.has("boeken"), "/boeken", "shell.nav.books", "books"],
               [!guest && plugins?.has("camera"), "/camera", "shell.nav.camera", "camera"],
             ])}
           />
