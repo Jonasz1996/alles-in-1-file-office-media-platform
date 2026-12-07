@@ -37,7 +37,7 @@ import {
   type Extra,
   type SuggestGroup,
 } from "./combo";
-import { matchPlaces, places, type Who } from "./goto";
+import { loadPluginPlaces, matchPlaces, type PluginPlace, places, type Who } from "./goto";
 import type { NameRef } from "./types";
 import { seg } from "./wire";
 import "./suggest.css";
@@ -182,6 +182,19 @@ export default function Suggest({ field, folder = null, onState, onChosen }: Sug
     };
   }, []);
   const who = useRef<Who>({ guest: true, admin: false, media: false, plugins: null, tools: false });
+  // Een beheerder vindt ook elke plugin (naam en beschrijving), één keer per sessie geladen
+  const admin = user?.role === "admin";
+  const [pluginPlaces, setPluginPlaces] = useState<readonly PluginPlace[]>([]);
+  useEffect(() => {
+    if (!admin) return;
+    let live = true;
+    void loadPluginPlaces().then((rows) => live && setPluginPlaces(rows));
+    return () => {
+      live = false;
+    };
+  }, [admin]);
+  const extra = useRef(pluginPlaces);
+  extra.current = pluginPlaces;
   const scoped = useRef(folder !== null);
   scoped.current = folder !== null;
   who.current = { guest: isGuest(user), admin: user?.role === "admin", media, plugins, tools: toolsReady };
@@ -231,7 +244,7 @@ export default function Suggest({ field, folder = null, onState, onChosen }: Sug
       }
       timer = window.setTimeout(() => {
         const w = who.current;
-        const goto = matchPlaces(places(w), q);
+        const goto = matchPlaces(places(w, extra.current), q);
         const agenda = !w.guest && w.plugins?.has("agenda") ? agendaHits(q) : Promise.resolve([]);
         Promise.all([
           suggest(q).then(

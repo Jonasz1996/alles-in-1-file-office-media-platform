@@ -3,6 +3,7 @@
 // tools komen uit het gebied tools (Suggest laadt dat op de achtergrond); tot dan alleen de
 // pagina's en instellingen.
 
+import { api } from "../api";
 import { type MessageKey, t } from "../i18n";
 import { visibleTools } from "../tools/registry";
 
@@ -52,6 +53,34 @@ const PAGES: readonly Row[] = [
   ["/tools", "search.goto.tools", "tools hulpmiddelen utilities", undefined],
   ["/studio", "search.goto.studio", "studio editors bewerken word excel foto video", "own"],
   ["/apps", "search.goto.apps", "apps android windows tv telefoon download", "plugin:apps"],
+  // Alles uit het hoofdmenu (Jonas 7-12: "zoeken zoals bij Nextcloud", ook de plugins)
+  ["/dashboard", "shell.nav.dashboard", "dashboard widgets overzicht start", "plugin:dashboard"],
+  ["/mail", "search.goto.mail", "mail e-mail inbox imap smtp berichten email", "plugin:mail"],
+  ["/pushmeldingen", "search.goto.push", "pushmeldingen ntfy meldingen notificaties push notifications", "plugin:ntfy-client"],
+  ["/gesprekken", "shell.nav.chat", "gesprekken chat bellen videobellen berichten talk call", "plugin:gesprekken"],
+  ["/extern", "search.goto.extern", "externe opslag nas smb sftp ftp nfs share server external storage", "plugin:extern"],
+  ["/overdracht", "shell.nav.transfer", "bestandsoverdracht overdracht wetransfer gokapi versturen delen transfer", "plugin:overdracht"],
+  ["/netwerk", "search.goto.network", "netwerk snelheidstest speedtest site-check sitecheck ping network", "plugin:netwerk-snelheid"],
+  ["/netwerk", "search.goto.network", "netwerk site-check sitecheck website controleren network", "plugin:netwerk-sitecheck"],
+  ["/camera", "shell.nav.camera", "camera camera's beveiliging opnames motioneye cameras", "plugin:camera"],
+  ["/games", "shell.nav.games", "games spellen bibliotheek", "plugin:games"],
+  ["/gaming", "shell.nav.gaming", "gaming moonlight streamen spelen", "plugin:gaming"],
+  ["/op-afstand", "shell.nav.remote", "op afstand rustdesk extern bureaublad remote desktop", "plugin:rustdesk"],
+  ["/vaultx", "shell.nav.vaultx", "vaultx kluis wachtwoorden notities snapshots vault", "plugin:vaultx"],
+  ["/websites", "shell.nav.websites", "websites volgen wijzigingen changedetection monitor", "plugin:websites"],
+  ["/webscraper", "shell.nav.webscraper", "webscraper scrapen harvester scraper", "plugin:webscraper"],
+  ["/qr", "shell.nav.qr", "qr codes qr-codes maken scannen", "plugin:qr-codes"],
+  ["/thuis", "shell.nav.thuis.home", "thuis huishouden home overzicht", "plugin:thuis"],
+  ["/thuis/voertuigen", "shell.nav.thuis.vehicles", "voertuigen auto onderhoud tanken vehicles car", "plugin:thuis-voertuigen"],
+  ["/thuis/planten", "shell.nav.thuis.plants", "planten water geven plants", "plugin:thuis-planten"],
+  ["/thuis/inventaris", "shell.nav.thuis.inventory", "inventaris spullen garantie inventory", "plugin:thuis-inventaris"],
+  ["/thuis/onderhoud", "shell.nav.thuis.chores", "huisonderhoud klusjes taken chores", "plugin:thuis-onderhoud"],
+  ["/thuis/kosten", "shell.nav.thuis.costs", "vaste kosten abonnementen rekeningen costs", "plugin:thuis-kosten"],
+  ["/budget", "shell.nav.budget", "budget geld uitgaven inkomsten money", "plugin:budget"],
+  ["/thuis/recepten", "shell.nav.thuis.recipes", "recepten koken eten recipes", "plugin:thuis-recepten"],
+  ["/boodschappen", "shell.nav.thuis.shopping", "boodschappen lijst winkel shopping", "plugin:boodschappen"],
+  ["/thuis/documenten", "shell.nav.thuis.documents", "documentenkluis documenten papieren documents", "plugin:thuis-documenten"],
+  ["/thuis/verbruik", "shell.nav.thuis.energy", "verbruik energie stroom gas water energy", "plugin:thuis-verbruik"],
   // Instellingen
   ["/account", "search.goto.account", "account instellingen profiel settings", undefined],
   ["/account#account-look", "search.goto.look", "taal weergave thema donker licht startpagina language theme dark", undefined],
@@ -67,6 +96,9 @@ const PAGES: readonly Row[] = [
   ["/beheer/taken", "search.goto.jobs", "taken achtergrond jobs", "admin"],
   ["/beheer/beveiliging", "search.goto.security", "beveiliging logboek security log", "admin"],
   ["/beheer/plugins", "search.goto.plugins", "plugins uitbreidingen aanzetten extensions", "admin"],
+  ["/beheer/media", "search.goto.adminMedia", "media bibliotheken scannen beheer libraries", "admin"],
+  ["/beheer/office", "search.goto.adminOffice", "office onlyoffice documenten bewerken", "admin"],
+  ["/beheer/zoeken", "search.goto.adminSearch", "zoeken index ocr gezichten beheer search", "admin"],
 ];
 
 function allowed(need: Need | undefined, who: Who): boolean {
@@ -82,8 +114,15 @@ export function fold(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-/** Alle plekken voor deze gebruiker. */
-export function places(who: Who): Place[] {
+/** Een plugin zoals Beheer → Plugins hem kent (alleen voor een beheerder geladen). */
+export interface PluginPlace {
+  id: string;
+  name: string;
+  description: string;
+}
+
+/** Alle plekken voor deze gebruiker; extra: de plugins (beheerder), elk naar zijn kaart. */
+export function places(who: Who, plugins: readonly PluginPlace[] = []): Place[] {
   const out: Place[] = PAGES.filter(([, , , need]) => allowed(need, who)).map(([href, label, words]) => ({
     href,
     label: t(label),
@@ -97,6 +136,25 @@ export function places(who: Who): Place[] {
         href: d.plugin ? `/studio/${d.id}` : `/tools/${d.id}`,
         label: t(`tools.items.${d.id}.name` as MessageKey),
         words: d.keywords,
+      });
+    }
+  }
+  // Eén regel per adres en naam (Netwerk hoort bij twee plugins)
+  const seen = new Set<string>();
+  const unique = out.filter((p) => {
+    const key = `${p.href}|${p.label}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  out.length = 0;
+  out.push(...unique);
+  if (who.admin) {
+    for (const p of plugins) {
+      out.push({
+        href: `/beheer/plugins#plugin-${p.id}`,
+        label: t("search.goto.plugin", { name: p.name }),
+        words: `plugin ${p.id.replace(/-/g, " ")} ${p.description}`,
       });
     }
   }
@@ -121,4 +179,28 @@ export function matchPlaces(list: readonly Place[], q: string, max = 5): Place[]
   });
   scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
   return scored.slice(0, max).map(([, , p]) => p);
+}
+
+let pluginCache: Promise<PluginPlace[]> | null = null;
+let pluginsKnown: PluginPlace[] = [];
+
+/** De plugins voor een beheerder (Beheer → Plugins), één keer per sessie; een fout geeft niets.
+ * Pas bij de eerste toets in het zoekveld bovenaan (Suggest), niet bij het openen van een pagina. */
+export function loadPluginPlaces(): Promise<PluginPlace[]> {
+  pluginCache ??= api.request<{ plugins: PluginPlace[] }>("GET", "/api/v1/admin/plugins").then(
+    (r) => {
+      pluginsKnown = (r.plugins ?? []).map((p) => ({ id: p.id, name: p.name, description: p.description }));
+      return pluginsKnown;
+    },
+    () => {
+      pluginCache = null;
+      return [];
+    },
+  );
+  return pluginCache;
+}
+
+/** Wat loadPluginPlaces al ophaalde (leeg als nog niet). */
+export function knownPluginPlaces(): readonly PluginPlace[] {
+  return pluginsKnown;
 }
