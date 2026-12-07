@@ -688,7 +688,7 @@ export function DiagramEditor(): JSX.Element {
           {t("diagram.open")}
         </Button>
         <Button onClick={() => pcInput.current?.click()}>{t("diagram.openPc")}</Button>
-        <input ref={pcInput} type="file" accept=".diagram,.drawio,.xml,application/json" hidden onChange={(e) => void openFromPc(e.target.files?.[0])} />
+        <input ref={pcInput} type="file" accept=".diagram,.drawio,.xml,application/json" hidden aria-label={t("diagram.openPc")} onChange={(e) => void openFromPc(e.target.files?.[0])} />
         <Button variant="primary" onClick={() => void save()}>
           {dirty ? t("diagram.saveDirty") : t("diagram.save")}
         </Button>
@@ -916,6 +916,7 @@ function TextOverlay({
     <textarea
       ref={ref}
       className="dg-text"
+      aria-label={t(link ? "diagram.linkText" : "diagram.text")}
       style={{
         left: view.x + box.x * view.zoom,
         top: view.y + box.y * view.zoom,
@@ -933,7 +934,6 @@ function TextOverlay({
           onDone();
         }
       }}
-      aria-label={t("diagram.text")}
     />
   );
 }
