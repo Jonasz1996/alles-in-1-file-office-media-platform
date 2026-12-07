@@ -26,6 +26,7 @@ const en: Translation<typeof nl> = {
     remote: "Remote",
     vaultx: "VaultX",
     transfer: "Transfer",
+    chat: "Conversations",
     camera: "Cameras",
     websites: "Websites",
     dupes: "Duplicates",
@@ -38,6 +39,7 @@ const en: Translation<typeof nl> = {
     messages: "Mail & notifications",
     apps: "Apps",
     // Thuis en Netwerk testen (plugins thuis-* en netwerk-*), niet voor een gast
+    budget: "Budget",
     thuis: {
       home: "Overview",
       vehicles: "Vehicles",

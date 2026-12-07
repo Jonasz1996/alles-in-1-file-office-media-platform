@@ -24,8 +24,8 @@ android {
         applicationId = "org.platform.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 60
-        versionName = "0.2.58"
+        versionCode = 61
+        versionName = "0.3.0"
     }
 
     val store = secret("storeFile", "PLATFORM_KEYSTORE")
@@ -84,6 +84,8 @@ dependencies {
     implementation("androidx.security:security-crypto:1.0.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Gesprekken (0.3.0): de token-brug alleen voor de origin van het platform (addWebMessageListener)
+    implementation("androidx.webkit:webkit:1.12.1")
 
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")

@@ -75,6 +75,8 @@ function Items({ section, current }: { section: Section; current: string | null 
   const [items, setItems] = useState<Item[] | null>(null);
   const [archive, setArchive] = useState(false);
   const [query, setQuery] = useState("");
+  const [cat, setCat] = useState("");
+  const [tag, setTag] = useState("");
   const [adding, setAdding] = useState(false);
   const base = `/thuis/${section.id}`;
 
@@ -88,8 +90,25 @@ function Items({ section, current }: { section: Section; current: string | null 
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (items ?? []).filter((i) => !q || `${i.title} ${Object.values(i.data).join(" ")}`.toLowerCase().includes(q));
-  }, [items, query]);
+    return (items ?? []).filter(
+      (i) =>
+        (!q || `${i.title} ${Object.values(i.data).join(" ")}`.toLowerCase().includes(q)) &&
+        (!cat || (cat === "-" ? !i.data.categorie : i.data.categorie === cat)) &&
+        (!tag || ((i.data.labels as string[] | undefined) ?? []).includes(tag)),
+    );
+  }, [items, query, cat, tag]);
+  // Recepten (zoals Nextcloud Cookbook): filteren op categorie en label
+  const facets = useMemo(() => {
+    if (section.kind !== "recipe") return null;
+    const cats = new Set<string>();
+    const tags = new Set<string>();
+    for (const i of items ?? []) {
+      if (i.data.categorie) cats.add(String(i.data.categorie));
+      for (const x of (i.data.labels as string[] | undefined) ?? []) tags.add(x);
+    }
+    const sort = (a: string, b: string) => a.localeCompare(b);
+    return { cats: [...cats].sort(sort), tags: [...tags].sort(sort) };
+  }, [items, section.kind]);
 
   const addLabel = t(`thuis.add.${section.kind}` as MessageKey);
   return (
@@ -130,6 +149,29 @@ function Items({ section, current }: { section: Section; current: string | null 
         <div className="thuis-box">
           <nav className="thuis-side" aria-label={t(`thuis.sections.${section.id}`)}>
             <input type="search" placeholder={t("thuis.search")} aria-label={t("thuis.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+            {facets && (facets.cats.length > 0 || facets.tags.length > 0) && (
+              <div className="thuis-facets">
+                <select aria-label={t("thuis.recipe.category")} value={cat} onChange={(e) => setCat(e.target.value)}>
+                  <option value="">{t("thuis.recipe.allCategories")}</option>
+                  {facets.cats.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  <option value="-">{t("thuis.recipe.noCategory")}</option>
+                </select>
+                {facets.tags.length > 0 && (
+                  <select aria-label={t("thuis.recipe.label")} value={tag} onChange={(e) => setTag(e.target.value)}>
+                    <option value="">{t("thuis.recipe.allLabels")}</option>
+                    {facets.tags.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
             <label className="thuis-check">
               <input type="checkbox" checked={archive} onChange={(e) => setArchive(e.target.checked)} /> {t("thuis.showArchive")}
             </label>

@@ -41,6 +41,12 @@ _TEXT: dict[str, dict[str, str]] = {
         "thuis.today": "Vandaag: {title}",
         "thuis.soon": "{title} op {due}",
         "thuis.late": "Te laat: {title} (sinds {due})",
+        "chat": "{from}: {text}",
+        "chat.group": "{from} in {group}: {text}",
+        "call.audio": "{from} belt je",
+        "call.video": "{from} belt je met video",
+        "call.group": "{from} belt in {group}",
+        "call.missed": "Gemiste oproep van {from}",
         "unknown": "Melding",
     },
     "en": {
@@ -75,12 +81,31 @@ _TEXT: dict[str, dict[str, str]] = {
         "thuis.today": "Today: {title}",
         "thuis.soon": "{title} on {due}",
         "thuis.late": "Overdue: {title} (since {due})",
+        "chat": "{from}: {text}",
+        "chat.group": "{from} in {group}: {text}",
+        "call.audio": "{from} is calling you",
+        "call.video": "{from} is video calling you",
+        "call.group": "{from} is calling in {group}",
+        "call.missed": "Missed call from {from}",
         "unknown": "Notification",
     },
 }
 
 # Hoe dringend (ntfy: 1 tot 5) en welk icoontje (ntfy-tags worden emoji)
-PRIORITY = {"new_device": 4, "virus": 4, "disk": 4, "backup.failed": 4, "reminder": 4}
+PRIORITY = {
+    "new_device": 4,
+    "virus": 4,
+    "disk": 4,
+    "backup.failed": 4,
+    "reminder": 4,
+    # Gesprekken: een bericht gewoon hoog, iemand die belt het hoogst (de telefoon gaat over)
+    "chat": 4,
+    "chat.group": 4,
+    "call.audio": 5,
+    "call.video": 5,
+    "call.group": 5,
+    "call.missed": 4,
+}
 TAGS = {
     "share": "link",
     "new_device": "warning",
@@ -99,6 +124,8 @@ TAGS = {
     "website": "globe_with_meridians",
     "transfer": "outbox_tray",
     "thuis": "house",
+    "chat": "speech_balloon",
+    "call": "telephone_receiver",
 }
 
 
@@ -134,6 +161,17 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         return key, words[key].format_map(p) + (reason if state == "failed" else "")
     if kind == "transfer":
         key = f"transfer.{'upload' if p['event'] == 'upload' else 'download'}"
+        return key, words[key].format_map(p)
+    if kind == "chat":
+        key = "chat.group" if p["group"] else "chat"
+        return key, words[key].format_map(p)
+    if kind == "call":
+        if p["missed"] == "True":
+            key = "call.missed"
+        elif p["group"]:
+            key = "call.group"
+        else:
+            key = "call.video" if p["media"] == "video" else "call.audio"
         return key, words[key].format_map(p)
     if kind == "thuis":
         key = f"thuis.{p['stage'] if p['stage'] in ('soon', 'late') else 'today'}"

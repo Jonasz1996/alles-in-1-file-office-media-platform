@@ -25,6 +25,10 @@ Wat er een melding geeft:
   wie de camera mag zien, met een link naar de tijdlijn.
 - website: een gevolgde website is veranderd (plugin websites; params title, url), voor wie hem
   volgt, met een link naar de verschillen.
+- chat: een nieuw bericht in Gesprekken (plugin gesprekken; params room, from, group, text),
+  alleen voor wie nergens live verbonden is, met een link naar het gesprek.
+- call: iemand belt je in Gesprekken, of je miste een oproep (params room, from, group, media,
+  missed), met een link naar het gesprek.
 - thuis: een herinnering van Thuis (plugins thuis-*, app/thuis/herinneringen.py; params title,
   due, stage soon/today/late, plugin), met een link naar het ding.
 
@@ -72,6 +76,8 @@ Kind = Literal[
     "website",
     "transfer",
     "thuis",
+    "chat",
+    "call",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)

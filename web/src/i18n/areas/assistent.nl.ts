@@ -1,4 +1,5 @@
-// AI-assistent (plugin assistent): de knop linksonder en het chatpaneel (assistent/).
+// AI-assistent (plugin assistent): de knop rechtsboven (naast de meldingen) en het chatpaneel
+// (assistent/).
 export default {
   open: "AI-assistent",
   close: "Sluiten",
@@ -20,6 +21,22 @@ export default {
   model: "Model: {model}",
   noModel: "Geen model",
   offline: "De AI-server is nu niet bereikbaar.",
+  load: {
+    none: "Er is geen model geladen op de AI-server.",
+    button: "Model laden ({model})",
+    about: "Duurt ongeveer {seconds} s.",
+    choose: "Model",
+    go: "Laden",
+    paused: "De GPU is tot {until} voor iets anders gereserveerd; laden kan daarna.",
+    missing: "Het model {model} staat niet op de AI-server. Kies een ander in Beheer → Plugins → AI-assistent.",
+    noTarget: "Er is nog geen model gekozen. Een beheerder kiest het in Beheer → Plugins → AI-assistent.",
+    busy: "Model laden: {model}",
+    left: "Nog ongeveer {seconds} s (geschat)",
+    late: "Duurt langer dan geschat…",
+    help: "De AI-server meldt zelf geen voortgang: de balk is een schatting, op basis van de vorige keer of de grootte van het model.",
+    done: "Model geladen: {model}",
+    progress: "Voortgang van het laden (geschat)",
+  },
   status: {
     queue: "In de rij (plaats {position})…",
     pause: "De GPU is tot {until} voor iets anders gereserveerd; je vraag wacht…",

@@ -94,8 +94,11 @@ export const LIMITS = {
   // 107,8 KB: Thuis en Netwerk testen (plugins thuis-* en netwerk-*, 7-12): twee menugroepen met
   // elf items, twaalf routes en de tekst van een herinnering; de pagina's zelf laden lazy
   // 107,9 KB: de route Externe opslag (plugin extern, 7-12); de pagina laadt lazy
-  // 108,0 KB: de route Synchroniseren (plugin sync, 7-12); de pagina laadt lazy
-  initialJs: 108.0 * KB,
+  // 108,3 KB: Gesprekken (plugin gesprekken, 7-12): menu-item, route, de lazy() van het belscherm,
+  // de tekst van een melding en de token-brug van de Android-app in api.ts (±0,2 KB); pagina,
+  // belscherm en WebRTC zijn eigen chunks
+  // 108,5 KB: Budget (plugin budget, 7-12): route en menu-item; de pagina laadt lazy
+  initialJs: 108.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

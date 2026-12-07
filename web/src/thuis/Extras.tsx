@@ -6,6 +6,7 @@ import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { api } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, t } from "../i18n";
+import { FolderPicker } from "../FolderPicker";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
@@ -206,14 +207,39 @@ function Tile({ label, value }: { label: string; value: string }): JSX.Element {
 
 // --- overnemen ------------------------------------------------------------------------------
 
+/** De recepten als zip (met het token: een gewone link heeft dat niet). */
+async function exportZip(base: string): Promise<void> {
+  try {
+    const res = await api.rawRequest(`${base}/export`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "recepten.zip";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
+}
+
 export function ImportButton({ section, onDone, currentId }: { section: Section; onDone: () => void; currentId: string | null }): JSX.Element | null {
   const [open, setOpen] = useState(false);
   if (!["vehicle", "plant", "thing", "recipe"].includes(section.kind)) return null;
   return (
     <>
       <Button icon="download" onClick={() => setOpen(true)}>
-        {section.kind === "recipe" ? t("thuis.recipe.fromUrl") : t("thuis.import")}
+        {section.kind === "recipe" ? t("thuis.recipe.importButton") : t("thuis.import")}
       </Button>
+      {section.kind === "recipe" && (
+        <>
+          {" "}
+          <Button variant="ghost" onClick={() => void exportZip(section.api)}>
+            {t("thuis.recipe.export")}
+          </Button>
+        </>
+      )}
       {open && (
         <ImportDialog
           section={section}
@@ -250,6 +276,8 @@ function ImportDialog({ section, currentId, onClose }: { section: Section; curre
   const [order, setOrder] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [folder, setFolder] = useState<{ id: string; name: string } | null>(null);
+  const [picking, setPicking] = useState(false);
 
   async function run(work: () => Promise<Record<string, unknown>>) {
     setBusy(true);
@@ -271,6 +299,14 @@ function ImportDialog({ section, currentId, onClose }: { section: Section; curre
     else if (section.kind === "plant") void run(() => api_("/import/plantit", { url, api_key: key, photos }));
     else if (section.kind === "recipe") void run(() => api_("/import/url", { url }));
   }
+  function submitNextcloud(e: FormEvent) {
+    e.preventDefault();
+    void run(() => api_("/import/nextcloud", { url, username, password, photos }));
+  }
+  function submitFolder(e: FormEvent) {
+    e.preventDefault();
+    if (folder) void run(() => api_("/import/cookbook", { folder_id: folder.id, photos }));
+  }
   function submitCsv(e: FormEvent) {
     e.preventDefault();
     if (!file) return;
@@ -283,16 +319,56 @@ function ImportDialog({ section, currentId, onClose }: { section: Section; curre
   }
 
   const title =
-    section.kind === "vehicle" ? t("thuis.vehicle.importTitle") : section.kind === "plant" ? t("thuis.plant.importTitle") : section.kind === "thing" ? t("thuis.thing.importTitle") : t("thuis.recipe.fromUrl");
+    section.kind === "vehicle" ? t("thuis.vehicle.importTitle") : section.kind === "plant" ? t("thuis.plant.importTitle") : section.kind === "thing" ? t("thuis.thing.importTitle") : t("thuis.recipe.importButton");
   return (
     <Dialog title={title} onClose={() => onClose(false)}>
       {section.kind === "recipe" && (
-        <form className="thuis-form" onSubmit={submitApi}>
-          <Field label={t("thuis.recipe.url")}>{(p) => <input {...p} type="url" required value={url} onChange={(e) => setUrl(e.target.value)} data-autofocus />}</Field>
-          <Button type="submit" variant="primary" busy={busy}>
-            {t("thuis.import")}
-          </Button>
-        </form>
+        <>
+          <form className="thuis-form" onSubmit={submitApi}>
+            <h3>{t("thuis.recipe.fromUrl")}</h3>
+            <Field label={t("thuis.recipe.url")}>{(p) => <input {...p} type="url" required value={url} onChange={(e) => setUrl(e.target.value)} data-autofocus />}</Field>
+            <Button type="submit" variant="primary" busy={busy}>
+              {t("thuis.import")}
+            </Button>
+          </form>
+          <form className="thuis-form" onSubmit={submitFolder}>
+            <h3>{t("thuis.recipe.cookbookFolder")}</h3>
+            <p className="muted">{t("thuis.recipe.cookbookFolderHelp")}</p>
+            <div>
+              <Button onClick={() => setPicking(true)}>{folder ? folder.name : t("thuis.recipe.pickFolder")}</Button>
+            </div>
+            <label className="thuis-check">
+              <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} /> {t("thuis.recipe.withPhotos")}
+            </label>
+            <Button type="submit" busy={busy} disabled={!folder}>
+              {t("thuis.import")}
+            </Button>
+          </form>
+          {picking && (
+            <FolderPicker
+              title={t("thuis.recipe.pickFolder")}
+              action={t("thuis.recipe.pickHere")}
+              startId={null}
+              onPick={(id, node) => {
+                setFolder({ id, name: node.name });
+                setPicking(false);
+              }}
+              onClose={() => setPicking(false)}
+            />
+          )}
+          <form className="thuis-form" onSubmit={submitNextcloud}>
+            <h3>{t("thuis.recipe.cookbookApi")}</h3>
+            {!admin && <p className="muted">{t("thuis.vehicle.adminOnly")}</p>}
+            <Field label={t("thuis.recipe.nextcloudUrl")}>{(p) => <input {...p} type="url" required value={url} onChange={(e) => setUrl(e.target.value)} disabled={!admin} />}</Field>
+            <Field label={t("thuis.vehicle.username")}>{(p) => <input {...p} required value={username} autoComplete="off" onChange={(e) => setUsername(e.target.value)} disabled={!admin} />}</Field>
+            <Field label={t("thuis.recipe.appPassword")}>
+              {(p) => <input {...p} type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={!admin} />}
+            </Field>
+            <Button type="submit" busy={busy} disabled={!admin}>
+              {t("thuis.import")}
+            </Button>
+          </form>
+        </>
       )}
       {(section.kind === "vehicle" || section.kind === "plant") && (
         <form className="thuis-form" onSubmit={submitApi}>

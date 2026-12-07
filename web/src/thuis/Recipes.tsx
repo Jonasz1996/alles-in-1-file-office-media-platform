@@ -12,7 +12,7 @@ import { Field } from "../ui/Field";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
-import { dateText, type Item } from "./api";
+import { dateText, type Item, thumbs } from "./api";
 
 const REC = "/api/v1/thuis/recepten";
 const SHOP = "/api/v1/thuis/boodschappen";
@@ -51,9 +51,21 @@ export function RecipeExtra({ item, onChanged }: { item: Item; onChanged: () => 
   const steps = String(item.data.stappen ?? "")
     .split("\n")
     .filter((s) => s.trim());
+  const photo = usePhoto(typeof item.data.foto === "string" ? item.data.foto : null);
+  const minutes = Number(item.data.bereiding_min) || Number(item.data.totaal_min) || 0;
   return (
     <div className="thuis-recipe">
-      {typeof item.data.foto_url === "string" && <img className="thuis-recipe-photo" src={item.data.foto_url} alt="" referrerPolicy="no-referrer" loading="lazy" />}
+      {photo ? (
+        <img className="thuis-recipe-photo" src={photo} alt="" loading="lazy" />
+      ) : (
+        typeof item.data.foto_url === "string" && <img className="thuis-recipe-photo" src={item.data.foto_url} alt="" referrerPolicy="no-referrer" loading="lazy" />
+      )}
+      <div className="thuis-actions thuis-noprint">
+        <Button variant="ghost" icon="document" onClick={() => window.print()}>
+          {t("thuis.recipe.print")}
+        </Button>
+        {minutes > 0 && <Timer minutes={minutes} />}
+      </div>
       {lines.length > 0 && (
         <section>
           <h3>
@@ -101,6 +113,61 @@ export function RecipeExtra({ item, onChanged }: { item: Item; onChanged: () => 
         </section>
       )}
     </div>
+  );
+}
+
+/** De foto van het recept (een bestand in zijn map), als kleine afbeelding. */
+function usePhoto(fileId: string | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setUrl(null);
+    if (!fileId) return;
+    let live = true;
+    thumbs([fileId]).then(
+      (r) => live && setUrl(r[fileId] ?? null),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [fileId]);
+  return url;
+}
+
+/** Een kookwekker voor de bereidingstijd (zoals de timer van Nextcloud Cookbook). */
+function Timer({ minutes }: { minutes: number }): JSX.Element {
+  const [end, setEnd] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (end === null) return;
+    const id = window.setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      if (at >= end) {
+        window.clearInterval(id);
+        setEnd(null);
+        toast(t("thuis.recipe.timerDone"));
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [end]);
+  if (end === null) {
+    return (
+      <Button variant="ghost" onClick={() => {
+        setNow(Date.now());
+        setEnd(Date.now() + minutes * 60_000);
+      }}>
+        ⏲ {t("thuis.recipe.timer", { n: minutes })}
+      </Button>
+    );
+  }
+  const left = Math.max(0, Math.round((end - now) / 1000));
+  const mm = Math.floor(left / 60);
+  const ss = String(left % 60).padStart(2, "0");
+  return (
+    <Button variant="ghost" onClick={() => setEnd(null)} aria-label={t("thuis.recipe.timerStop")}>
+      ⏲ {mm}:{ss} · {t("thuis.recipe.timerStop")}
+    </Button>
   );
 }
 

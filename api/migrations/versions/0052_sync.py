@@ -1,7 +1,7 @@
 """sync_device, sync_folder, sync_file en sync_remote: Synchroniseren (plugin sync)
 
-Revision ID: 0050
-Revises: 0049
+Revision ID: 0052
+Revises: 0051
 Create Date: 2026-12-07 16:00:00.000000
 
 Vier nieuwe tabellen, op SQLite en PostgreSQL gelijk (docs/synchroniseren.md). sync_device: de
@@ -12,14 +12,14 @@ Weg met de gebruiker of de map (ON DELETE CASCADE); de map in Bestanden zelf bli
 staan (node_id wordt NULL als die definitief weg is). Niets aan bestaande tabellen. De
 downgrade haalt ze weg.
 
-Keten: ... -> 0048 (transfer) -> 0049 (thuis) -> 0050 (deze).
+Keten: ... -> 0049 (thuis) -> 0050 (gesprekken) -> 0051 (budget) -> 0052 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0050"
-down_revision = "0049"
+revision = "0052"
+down_revision = "0051"
 branch_labels = None
 depends_on = None
 

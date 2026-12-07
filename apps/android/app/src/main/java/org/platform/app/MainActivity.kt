@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
@@ -171,7 +172,7 @@ fun PlatformTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-private val TABS = listOf("media", "music", "files", "sync")
+private val TABS = listOf("media", "music", "files", "chat", "sync")
 
 @Composable
 private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () -> Unit) {
@@ -188,6 +189,11 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             "music" -> go(nav, start)
             else -> nav.navigate(start) { launchSingleTop = true }
         }
+    }
+    // Een oproep komt binnen terwijl je elders in de app bent: naar Gesprekken
+    androidx.compose.runtime.DisposableEffect(nav) {
+        org.platform.app.ui.ChatWeb.onRing = { go(nav, "chat") }
+        onDispose { org.platform.app.ui.ChatWeb.onRing = null }
     }
     // Voortgang van offline kijken die nog niet op het platform staat
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -208,6 +214,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
                                         "media" -> Icons.Filled.Movie
                                         "music" -> Icons.Filled.MusicNote
                                         "files" -> Icons.Filled.Folder
+                                        "chat" -> Icons.Filled.Chat
                                         else -> Icons.Filled.Sync
                                     },
                                     contentDescription = null,
@@ -220,6 +227,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
                                             "media" -> R.string.media
                                             "music" -> R.string.music
                                             "files" -> R.string.files
+                                            "chat" -> R.string.chat
                                             else -> R.string.sync
                                         },
                                     ),
@@ -290,6 +298,8 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
                 PhotoScreen(app, e.arguments?.getString("folder").orEmpty(), e.arguments?.getString("node").orEmpty())
             }
             composable("sync") { SyncScreen(app) }
+            // Gesprekken (0.3.0): chatten en bellen, de web-pagina in een WebView (ui/Chat.kt)
+            composable("chat") { org.platform.app.ui.ChatScreen(app) { go(nav, "media") } }
         }
     }
 }

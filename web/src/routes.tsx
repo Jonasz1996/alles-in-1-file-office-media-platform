@@ -150,6 +150,10 @@ export const routes: readonly RouteDef[] = [
   // Netwerk testen (plugins netwerk-snelheid en netwerk-sitecheck, docs/netwerk.md)
   route("/netwerk/snelheid", () => import("./netwerk/SnelheidPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
   route("/netwerk/sitecheck", () => import("./netwerk/SitecheckPage"), ["netwerk"], "netwerk.site.title", "sitecheck", own),
+  // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
+  route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
+  // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …
+  route("/budget/:tab?/:id?", () => import("./budget/BudgetPage"), ["budget"], "budget.title", "budget", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)
   route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx"], "vaultx.title", "vaultx", own),
   // Op afstand (plugin rustdesk, docs/rustdesk.md)

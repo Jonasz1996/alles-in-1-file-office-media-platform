@@ -216,8 +216,13 @@ async def test_syncthing_twee_richtingen(platform, client, settings, tmp_path):
         copy = next(k for k in t if k.startswith("a.sync-conflict-"))
         assert t[copy][1] == b"versie van syncthing"
 
-        conflicts = (await client.get(f"{API}/conflicts", headers=h)).json()
-        assert [c["name"] for c in conflicts] == [copy]
+        # De kopie staat in Bestanden net voordat ze in de index staat (twee transacties): de
+        # lijst met conflicten volgt een tel later
+        async def conflicts_listed() -> bool:
+            conflicts = (await client.get(f"{API}/conflicts", headers=h)).json()
+            return [c["name"] for c in conflicts] == [copy]
+
+        await until(conflicts_listed, 30, what="conflict in de lijst")
 
         async def overview_done() -> dict | None:
             ov = (await client.get(API, headers=h)).json()

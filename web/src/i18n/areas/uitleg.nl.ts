@@ -181,12 +181,19 @@ const nl = {
       where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
       trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
     },
+    budget: {
+      title: "Budget",
+      what: "Een envelopbudget zoals Actual Budget: elke euro die binnenkomt, geef je een taak (een envelop of categorie), en je ziet per maand wat er nog in elke envelop zit.",
+      how: "Te budgetteren = wat over was van vorige maand + de inkomsten van deze maand - wat je in de enveloppen steekt.\nEen positief saldo blijft in de envelop staan; een tekort gaat van Te budgetteren af, of met \"tekort meenemen\" naar dezelfde envelop volgende maand.\nRekeningen buiten het budget (sparen, beleggen, lening) tellen alleen mee voor je vermogen.\nEen bankbestand komt nooit dubbel binnen; regels en wat de begunstigde vorige keer kreeg, geven meteen een categorie.\nVaste transacties met \"vanzelf\" boekt de server op de dag zelf (taak elke 15 minuten).",
+      where: "Budget in het hoofdmenu (groep Thuis); Beheer → Plugins → Budget.",
+      trouble: "Te budgetteren is rood: je budgetteerde meer dan er binnenkwam; haal geld uit een envelop of wacht op de volgende inkomsten.\nTransacties zonder categorie tellen niet mee in de enveloppen: geef ze een categorie (Rekeningen → Zonder categorie).\nEen bankbestand zonder kolomnamen: kies de kolommen zelf bij het overnemen.",
+    },
     assistent: {
       title: "AI-assistent",
-      what: "Een chatbot die meekijkt met de pagina waarop je bent en meehelpt. Hij draait op je eigen Ollama-server (CT 151) met het model dat daar al geladen is; niets gaat naar internet.",
-      how: "Bij elke vraag stuurt de web-app de tekst van de pagina, je selectie en het open bestand mee (nooit een schermafbeelding).\nDe server zet je vraag in een wachtrij (de GPU is in tijdsloten verdeeld en ook ClusterForge gebruikt dezelfde Ollama) en stuurt het antwoord woord per woord door.\nWil het model iets doen (zoeken, een map maken, verplaatsen), dan voert je browser dat uit met jouw rechten; elke wijziging vraagt eerst Toestaan.\nHet platform laadt nooit zelf een ander model en maakt de keep_alive van het model nooit korter.",
-      where: "Beheer → Plugins → AI-assistent: adres van Ollama, model, wachttijden en pauzevensters.",
-      trouble: "\"Geen model geladen\": er staat nu niets in het geheugen van Ollama; de assistent laadt het niet zelf (of zet \"Model laden als er geen geladen is\" aan).\n\"Ander model geladen\": Ollama heeft een ander model in het geheugen; de assistent wacht liever dan het te verdringen.\nTraag of time-out: de GPU is bezig met het AI-verslag, upscaling of een vraag van ClusterForge; probeer het straks opnieuw.",
+      what: "Een chatbot die meekijkt met de pagina waarop je bent en meehelpt; de knop staat rechtsboven, naast de meldingen. Hij draait op je eigen Ollama-server (CT 151) met het model dat daar al geladen is; niets gaat naar internet.",
+      how: "Bij elke vraag stuurt de web-app de tekst van de pagina, je selectie en het open bestand mee (nooit een schermafbeelding).\nDe server zet je vraag in een wachtrij (de GPU is in tijdsloten verdeeld en ook ClusterForge gebruikt dezelfde Ollama) en stuurt het antwoord woord per woord door.\nWil het model iets doen (zoeken, een map maken, verplaatsen), dan voert je browser dat uit met jouw rechten; elke wijziging vraagt eerst Toestaan.\nStaat er niets geladen, dan laadt de knop \"Model laden\" hetzelfde model (het ingestelde, of het model dat de assistent de vorige keer gebruikte), met een geschatte voortgang: de AI-server meldt zelf geen voortgang.\nHet platform laadt nooit een model naast of in plaats van een ander en maakt de keep_alive van het model nooit korter.",
+      where: "Beheer → Plugins → AI-assistent: adres van Ollama, model, vanzelf laden, keep_alive na laden, wachttijden en pauzevensters.",
+      trouble: "\"Geen model geladen\": er staat nu niets in het geheugen van Ollama; laad het met de knop \"Model laden\" in het paneel (of zet \"Model vanzelf laden bij een vraag\" aan). Tijdens een pauzevenster kan laden niet.\n\"Ander model geladen\": Ollama heeft een ander model in het geheugen; de assistent wacht liever dan het te verdringen.\nTraag of time-out: de GPU is bezig met het AI-verslag, upscaling of een vraag van ClusterForge; probeer het straks opnieuw.",
     },
     cluster: {
       title: "Beheer en cluster",

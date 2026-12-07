@@ -25,6 +25,8 @@ export default {
     remote: "Op afstand",
     vaultx: "VaultX",
     transfer: "Overdracht",
+    // Gesprekken (plugin gesprekken): chatten en bellen
+    chat: "Gesprekken",
     camera: "Camera's",
     // Websites volgen (plugin websites), niet voor een gast
     websites: "Websites",
@@ -40,6 +42,8 @@ export default {
     messages: "Mail & meldingen",
     // De downloadpagina van de apps (telefoon, computer, tv), na Beheer
     apps: "Apps",
+    // Budget (plugin budget), niet voor een gast; in de groep Thuis
+    budget: "Budget",
     // Thuis en Netwerk testen (plugins thuis-* en netwerk-*), niet voor een gast
     thuis: {
       home: "Overzicht",

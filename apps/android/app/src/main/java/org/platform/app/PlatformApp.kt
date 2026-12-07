@@ -45,6 +45,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
                 }
             }, androidx.core.content.ContextCompat.getMainExecutor(this@PlatformApp))
             coil.Coil.imageLoader(this@PlatformApp).memoryCache?.clear()
+            // Gesprekken: de pagina hield het token van dit account
+            org.platform.app.ui.ChatWeb.reset()
         }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { coil.Coil.imageLoader(this@PlatformApp).diskCache?.clear() }

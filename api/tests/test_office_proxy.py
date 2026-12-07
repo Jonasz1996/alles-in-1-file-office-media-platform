@@ -340,7 +340,10 @@ async def test_koppen_terug_als_vaste_verwachting(world, ds):
         # Van Edge, voor elk antwoord van de app
         "x-content-type-options": "nosniff",
         "referrer-policy": "same-origin",
-        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        # Gesprekken (standaard aan): camera en microfoon voor de eigen pagina's
+        "permissions-policy": (
+            "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+        ),
     }
     # De editorpagina: de CSP van Keuze 9 en geen CORP; HTML zonder sandbox
     ds.reply = lambda request: respond(
