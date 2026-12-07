@@ -68,6 +68,7 @@ ERRORS = (
     "pdf_ocr",
     "pdf_no_images",
     "pdf_no_bookmarks",
+    "pdf_no_attachments",
     "pdf_redact_none",
     "pdf_redact_many",
 )
@@ -1093,14 +1094,17 @@ def inspect(sources: list[str], opts: dict) -> dict:
     encrypted = c.FPDF_GetSecurityHandlerRevision(src.raw) != -1
     formtype = src.get_formtype()
     toc = []
-    for item in src.get_toc(max_depth=3):
-        if len(toc) >= 200:
+    # level telt vanaf 0 (pdfium); page vanaf 1, None zonder geldige bestemming
+    for item in src.get_toc(max_depth=6):
+        if len(toc) >= 1000:
             break
+        dest = item.get_dest()
+        index = dest.get_index() if dest is not None else None
         toc.append(
             {
-                "title": str(item.get_title())[:200],
+                "title": str(item.get_title() or "")[:500],
                 "level": item.level,
-                "page": (item.page_index + 1) if item.page_index is not None else None,
+                "page": index + 1 if index is not None else None,
             }
         )
     return {
@@ -1155,14 +1159,21 @@ def _pike(name: str):
     def run(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
         from app.pdftools import pike
 
-        return pike.OPS[name](sources, out, opts)
+        # Als eigen proces is dit bestand __main__: de Fail van pike (uit app.pdftools.work) is
+        # dan een andere klasse; omzetten naar deze, anders wordt elke fout pdf_unreadable
+        try:
+            return pike.OPS[name](sources, out, opts)
+        except Exception as e:
+            if type(e).__name__ == "Fail" and not isinstance(e, Fail):
+                raise Fail(e.code) from None
+            raise
 
     return run
 
 
 for _name in (
     "protect", "metadata", "repair", "sanitize", "remove_annots", "overlay", "single_page",
-    "split_size",
+    "split_size", "attach", "attachments", "bookmarks",
 ):  # fmt: skip
     OPS[_name] = _pike(_name)
 

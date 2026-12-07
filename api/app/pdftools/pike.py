@@ -13,7 +13,11 @@ metadata schrijven en geen objecten weghalen; pikepdf wel.
 - overlay (mode over | under, repeat cycle | first | once): de pagina's van de tweede PDF over
   (of onder) die van de eerste, bijv. briefpapier;
 - single_page: alle pagina's onder elkaar op één lange pagina;
-- split_size (max_mb): in delen van hooguit zoveel MB.
+- split_size (max_mb): in delen van hooguit zoveel MB;
+- attach (names): de andere bronnen als bijlage in de eerste PDF (names: de bestandsnamen, de
+  route vult ze in);
+- attachments: de bijlagen eruit halen (elk een eigen bestand);
+- bookmarks (toc: [{title, level, page}]): de bladwijzers vervangen (een lege lijst: alle weg).
 """
 
 from __future__ import annotations
@@ -370,7 +374,104 @@ def op_split_size(sources: list[str], out: Path, opts: dict) -> list[tuple[Path,
     return files
 
 
+MAX_ATTACH = 50
+MAX_TOC = 1000
+MAX_LEVEL = 6
+
+
+def _file_name(name: object, fallback: str) -> str:
+    """Een veilige bestandsnaam (zonder map, zonder stuurtekens), hooguit 200 tekens."""
+    if not isinstance(name, str):
+        return fallback
+    name = name.replace("\\", "/").rsplit("/", 1)[-1]
+    name = "".join(ch for ch in name if ch.isprintable()).strip().strip(".")
+    return name[:200] or fallback
+
+
+def op_attach(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    import pikepdf
+
+    names = opts.get("names") or []
+    if len(sources) < 2 or len(sources) > MAX_ATTACH + 1 or not isinstance(names, list):
+        raise ValueError("bijlagen")
+    pdf = _open(sources[0], opts.get("password"))
+    used: set[str] = set(pdf.attachments.keys())
+    for i, path in enumerate(sources[1:], 1):
+        name = _file_name(names[i] if i < len(names) else None, f"bijlage-{i}")
+        base, dot, ext = name.rpartition(".")
+        k = 2
+        while name in used:  # dezelfde naam twee keer: (2), (3), ...
+            name = f"{base} ({k}).{ext}" if dot else f"{ext} ({k})"
+            k += 1
+        used.add(name)
+        data = Path(path).read_bytes()
+        pdf.attachments[name] = pikepdf.AttachedFileSpec(pdf, data, filename=name)
+    target = out / "out.pdf"
+    _save(pdf, target)
+    return [(target, "")]
+
+
+def op_attachments(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    pdf = _open(sources[0], opts.get("password"))
+    files = []
+    for k, (key, spec) in enumerate(pdf.attachments.items(), 1):
+        if k > MAX_ATTACH * 4:
+            break
+        name = _file_name(getattr(spec, "filename", None) or key, f"bijlage-{k}")
+        stem, dot, ext = name.rpartition(".")
+        if not dot or not ext.isalnum() or len(ext) > 10:
+            stem, ext = name, "bin"
+        target = out / f"bijlage-{k}.{ext.lower()}"
+        target.write_bytes(spec.get_file().read_bytes())
+        files.append((target, stem))
+    pdf.close()
+    if not files:
+        raise _fail("pdf_no_attachments")
+    return files
+
+
+def op_bookmarks(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    import pikepdf
+
+    toc = opts.get("toc")
+    if not isinstance(toc, list) or len(toc) > MAX_TOC:
+        raise ValueError("toc")
+    pdf = _open(sources[0], opts.get("password"))
+    count = len(pdf.pages)
+    items: list[tuple[int, str, int]] = []
+    previous = 0
+    for entry in toc:
+        if not isinstance(entry, dict):
+            raise ValueError("toc")
+        title, level, page = entry.get("title"), entry.get("level", 1), entry.get("page", 1)
+        if not isinstance(title, str) or not title.strip() or len(title) > 500:
+            raise ValueError("title")
+        if isinstance(level, bool) or not isinstance(level, int) or not 1 <= level <= MAX_LEVEL:
+            raise ValueError("level")
+        if level > previous + 1:  # een niveau overslaan kan niet
+            raise ValueError("level")
+        if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page <= count:
+            pdf.close()
+            raise _fail("pdf_pages")
+        items.append((level, title.strip(), page - 1))
+        previous = level
+    with pdf.open_outline() as outline:
+        outline.root.clear()
+        stack: list[list] = [outline.root]
+        for level, title, index in items:
+            item = pikepdf.OutlineItem(title, index)
+            del stack[level:]
+            stack[level - 1].append(item)
+            stack.append(item.children)
+    target = out / "out.pdf"
+    _save(pdf, target)
+    return [(target, "")]
+
+
 OPS = {
+    "attach": op_attach,
+    "attachments": op_attachments,
+    "bookmarks": op_bookmarks,
     "protect": op_protect,
     "metadata": op_metadata,
     "repair": op_repair,

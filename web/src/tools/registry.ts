@@ -125,6 +125,9 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-remove_annots", cat: "pdf", icon: "pdf", keywords: "pdf opmerkingen annotaties verwijderen markeringen notities remove annotations", plugin: "tools", load: () => pdf().then((m) => m.PdfRemoveAnnots) },
   { id: "pdf-overlay", cat: "pdf", icon: "pdf", keywords: "pdf overlay briefpapier achtergrond sjabloon over elkaar leggen underlay", plugin: "tools", load: () => pdf().then((m) => m.PdfOverlay) },
   { id: "pdf-single_page", cat: "pdf", icon: "pdf", keywords: "pdf een lange pagina onder elkaar single large page samenvoegen pagina's", plugin: "tools", load: () => pdf().then((m) => m.PdfSinglePage) },
+  { id: "pdf-bookmarks", cat: "pdf", icon: "pdf", keywords: "pdf bladwijzers inhoudsopgave toc outline bookmarks bewerken hoofdstukken", plugin: "tools", load: () => pdf().then((m) => m.PdfBookmarks) },
+  { id: "pdf-attach", cat: "pdf", icon: "pdf", keywords: "pdf bijlage toevoegen insluiten attachment embed bestand", plugin: "tools", load: () => pdf().then((m) => m.PdfAttach) },
+  { id: "pdf-attachments", cat: "pdf", icon: "pdf", keywords: "pdf bijlagen eruit halen uitpakken attachments extract", plugin: "tools", load: () => pdf().then((m) => m.PdfAttachments) },
   { id: "pdf-inspect", cat: "pdf", icon: "info", keywords: "pdf info eigenschappen metadata lettertypen versie beveiliging", plugin: "tools", load: () => pdf().then((m) => m.PdfInspect) },
   { id: "pdf-compare", cat: "pdf", icon: "pdf", keywords: "pdf vergelijken compare verschil diff twee versies", plugin: "tools", load: () => import("./pdf/PdfCompare").then((m) => m.PdfCompare) },
   // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt
