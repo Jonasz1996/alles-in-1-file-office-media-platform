@@ -187,6 +187,26 @@ SECURITY_HEADERS = [
     (b"referrer-policy", b"same-origin"),
     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
 ]
+# Gesprekken (plugin gesprekken): bellen heeft de camera, de microfoon en (scherm delen) het
+# scherm nodig, alleen voor de eigen pagina's ('self'); geüploade HTML draait gesandboxt en is
+# dus geen 'self'. Plugin uit: alles dicht zoals altijd.
+CALLS_POLICY = (
+    b"permissions-policy",
+    b"camera=(self), microphone=(self), display-capture=(self), geolocation=()",
+)
+
+
+_CALLS_HEADERS = [*SECURITY_HEADERS[:3], CALLS_POLICY]
+_policy_for: list = [object(), False]  # [de stand waarvoor berekend, gesprekken aan]
+
+
+def _security_headers() -> list[tuple[bytes, bytes]]:
+    """Eén vergelijking per verzoek: de stand van de plugins verandert hoogstens elke 5 s."""
+    from app import plugins
+
+    if _policy_for[0] is not plugins._cache:
+        _policy_for[:] = [plugins._cache, plugins.on("gesprekken")]
+    return list(_CALLS_HEADERS if _policy_for[1] else SECURITY_HEADERS)
 HSTS = (b"strict-transport-security", b"max-age=31536000")
 ACME_PATH = "/.well-known/acme-challenge/"
 # Vangrail voor een body die stilvalt (headers binnen, daarna niets meer): zonder proxy
@@ -289,7 +309,7 @@ class Edge:
                 url += "?" + query.decode("latin-1")
             return await RedirectResponse(url, status_code=308)(scope, receive, send)
 
-        extra = list(SECURITY_HEADERS)
+        extra = _security_headers()
         if secure and certs is not None and certs.active:
             extra.append(HSTS)
 

@@ -155,12 +155,18 @@ async def test_exacte_csp_en_beveiligingsheaders(client, dist):
         r = await client.get(path)
         assert r.headers["content-security-policy"] == EXACT_CSP, path
         assert "unsafe-inline" not in r.headers["content-security-policy"]
-        assert r.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+        assert (
+            r.headers["permissions-policy"]
+            == "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+        )
         assert r.headers["x-content-type-options"] == "nosniff"
     # De API krijgt de CSP van de web-app niet, wel de andere headers
     r = await client.get("/health")
     assert "content-security-policy" not in r.headers
-    assert r.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+    assert (
+        r.headers["permissions-policy"]
+        == "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+    )
 
 
 def test_accept_encoding_lezen():

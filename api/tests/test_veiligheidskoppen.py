@@ -32,7 +32,10 @@ def basis(r, what: str) -> None:
     assert h.get("x-content-type-options") == "nosniff", what
     assert h.get("x-frame-options") == "DENY", what
     assert h.get("referrer-policy") == "same-origin", what
-    assert h.get("permissions-policy") == "camera=(), microphone=(), geolocation=()", what
+    assert (
+        h.get("permissions-policy")
+        == "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+    ), what
     # Over http geen HSTS: die hoort alleen bij https met een actief certificaat
     assert "strict-transport-security" not in h, what
 

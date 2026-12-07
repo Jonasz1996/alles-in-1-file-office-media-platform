@@ -33,6 +33,7 @@ import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
+import type gesprekken from "./areas/gesprekken.nl";
 import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type passkeys from "./areas/passkeys.nl";
@@ -133,6 +134,7 @@ export type Area =
   | "muziekmappen"
   | "vaultx"
   | "overdracht"
+  | "gesprekken"
   // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
   | "thuis"
   | "netwerk"
@@ -233,6 +235,7 @@ export interface Dictionaries {
   muziekmappen: typeof muziekmappen;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
+  gesprekken: typeof gesprekken;
   thuis: typeof thuis;
   netwerk: typeof netwerk;
   onboarding: typeof onboarding;

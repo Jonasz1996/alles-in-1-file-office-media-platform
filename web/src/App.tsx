@@ -460,6 +460,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
           </ChunkBoundary>
         )}
         <AssistentSlot setupRequired={setupRequired} />
+        <CallSlot setupRequired={setupRequired} guest={user.role === "guest"} />
         <Overlays />
       </ShellActionsContext.Provider>
     </CurrentUser.Provider>
@@ -560,6 +561,22 @@ function AssistentSlot({ setupRequired }: { setupRequired: boolean }): JSX.Eleme
     <ChunkBoundary>
       <Suspense fallback={null}>
         <Assistent />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
+/** Het belscherm van Gesprekken (plugin gesprekken): een oproep komt op elke pagina binnen en
+ * loopt door als je verder klikt. Zijn chunk laadt alleen als de plugin aan staat. */
+const CallHost = lazyWithAreas(() => import("./gesprekken/CallHost"), ["gesprekken"]);
+
+function CallSlot({ setupRequired, guest }: { setupRequired: boolean; guest: boolean }): JSX.Element | null {
+  const plugins = usePlugins();
+  if (setupRequired || guest || !plugins?.has("gesprekken")) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <CallHost />
       </Suspense>
     </ChunkBoundary>
   );
@@ -715,6 +732,10 @@ function TopBar({
           <NavGroup
             label={t("shell.nav.messages")}
             items={pick([[!guest && !!messagesHome, messagesHome ?? "/mail", "shell.nav.messages", "messages"]])}
+          />
+          <NavGroup
+            label={t("shell.nav.chat")}
+            items={pick([[!guest && plugins?.has("gesprekken"), "/gesprekken", "shell.nav.chat", "chat"]])}
           />
           <NavGroup
             label={t("shell.nav.groups.media")}

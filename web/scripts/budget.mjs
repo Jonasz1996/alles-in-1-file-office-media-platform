@@ -93,7 +93,9 @@ export const LIMITS = {
   // (±0,15 KB); knop, paneel en woordenboek zijn een eigen chunk die alleen laadt als hij aan staat
   // 107,8 KB: Thuis en Netwerk testen (plugins thuis-* en netwerk-*, 7-12): twee menugroepen met
   // elf items, twaalf routes en de tekst van een herinnering; de pagina's zelf laden lazy
-  initialJs: 107.8 * KB,
+  // 108,1 KB: Gesprekken (plugin gesprekken, 7-12): menu-item, route, de lazy() van het belscherm
+  // en de tekst van een melding; pagina, belscherm en WebRTC zijn eigen chunks
+  initialJs: 108.1 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
