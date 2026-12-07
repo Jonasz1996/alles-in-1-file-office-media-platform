@@ -21,6 +21,29 @@ export interface ToolDef {
   plugin?: string;
 }
 
+/** De tabbladen bovenaan /tools (Jonas 7-12): Converteren (ConvertX-achtig), IT-tools (IT-Tools-
+ * achtig) en PDF-tools (Stirling-achtig). Elk tabblad heeft een eigen adres: /tools/<tab>. */
+export type ToolTab = "converteren" | "it-tools" | "pdf-tools";
+export const TABS: readonly ToolTab[] = ["converteren", "it-tools", "pdf-tools"];
+
+export function isTab(x: string | undefined): x is ToolTab {
+  return !!x && (TABS as readonly string[]).includes(x);
+}
+
+/** In welk tabblad een tool staat: omzetten en tekst uit afbeeldingen bij Converteren, PDF bij
+ * PDF-tools, de rest (tekst, data, beveiliging, getallen, netwerk) bij IT-tools. */
+export function tabOf(d: ToolDef): ToolTab {
+  if (d.cat === "pdf") return "pdf-tools";
+  if (d.cat === "convert" || d.id === "ocr-image") return "converteren";
+  return "it-tools";
+}
+
+/** Een editor (Studio): een tool van een eigen plugin. De tools van de plugin `tools` (de tools
+ * op de server: PDF, omzetten, ...) zijn gewone tools en staan op /tools. */
+export function isEditor(d: ToolDef): boolean {
+  return !!d.plugin && d.plugin !== "tools";
+}
+
 /** De tools die je ziet: zonder plugin, of met een plugin die aan staat. */
 export function visibleTools(on: ReadonlySet<string> | null): readonly ToolDef[] {
   return TOOLS.filter((d) => !d.plugin || (on?.has(d.plugin) ?? false));

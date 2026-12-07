@@ -13,7 +13,7 @@ import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
 import { toast } from "../ui/toast";
-import { findTool, TOOLS, type ToolDef } from "../tools/registry";
+import { findTool, isEditor, TOOLS, type ToolDef } from "../tools/registry";
 import { OneTool } from "../tools/ToolsPage";
 import "../tools/tools.css";
 
@@ -31,7 +31,7 @@ export interface CraftState {
 
 /** De editors: elke tool die bij een plugin hoort. */
 // De editors: tools met een eigen plugin (niet die van de plugin tools, de tools op de server)
-export const CRAFTS: readonly ToolDef[] = TOOLS.filter((d) => !!d.plugin && d.plugin !== "tools");
+export const CRAFTS: readonly ToolDef[] = TOOLS.filter(isEditor);
 
 const name = (d: ToolDef) => t(`tools.items.${d.id}.name` as MessageKey);
 const desc = (d: ToolDef) => t(`tools.items.${d.id}.desc` as MessageKey);
