@@ -155,6 +155,8 @@ export const routes: readonly RouteDef[] = [
   route("/opnsense", () => import("./opnsense/OpnsensePage"), ["opnsense"], "opnsense.title", "opnsense", {
     roles: ["admin"],
   }),
+  // Toestel zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md): ?toestel=<id>
+  route("/toestel-zoeken", () => import("./toestel/ToestelPage"), ["toestel"], "toestel.title", "toestel", own),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
   // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …

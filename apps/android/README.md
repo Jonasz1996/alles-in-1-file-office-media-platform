@@ -3,7 +3,7 @@
 Fase 11, stap 10 (gebouwd vanaf 23-11-2026). Kotlin, Jetpack Compose, Media3/ExoPlayer en
 WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals de Nextcloud-app).
 
-## Wat ze kan (0.3.0)
+## Wat ze kan (0.4.0)
 
 Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw is, staat in
 [`apps/CHANGELOG.md`](../CHANGELOG.md); hoe je het test in
@@ -27,6 +27,21 @@ Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw
   met het token van de app via een brug die alleen de eigen origin ziet (`ui/Chat.kt`). Chatten,
   bestanden delen (uit Bestanden of van de telefoon), bellen met en zonder video. Een oproep loopt
   door als je naar een ander tabblad gaat. Pushmeldingen: via de ntfy-app (plugin ntfy).
+
+### Toestel zoeken (0.4.0)
+
+- Op het tabblad *Synchroniseren*: *Toestel zoeken aan* (plugin toestel-zoeken van het platform).
+  Het toestel meldt om de 15, 30 of 60 minuten zijn plek, batterij en netwerk (WorkManager, de
+  LocationManager van Android zelf: geen Google-diensten nodig). Vraagt toegang tot de locatie,
+  liefst *Altijd toestaan*.
+- Op de pagina Toestel zoeken van het platform: *Laten rinkelen* (alarmgeluid op vol volume, ook op
+  stil, met trillen en een melding met *Stoppen*; na 5 minuten vanzelf stil), *Nu zoeken* (meteen
+  een nieuwe plek) en een bericht op het scherm.
+- *Direct bereikbaar* (standaard aan): een stille melding houdt een verbinding open (SSE), zodat een
+  opdracht binnen enkele seconden binnenkomt. Zonder: bij de volgende melding.
+- Het toestel heeft een eigen sleutel (`tz_…`): het blijft te vinden als de login van de app
+  verloopt. Uitloggen of *uit* in de app zet het uit op het platform; verwijderd op de pagina zet het
+  in de app uit. Code: `find/`.
 
 ### Films en series
 

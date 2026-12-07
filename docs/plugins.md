@@ -201,6 +201,13 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    en terugzetten: via de API (een versie die OPNsense nog heeft) of volledig met gebruikersnaam
    en wachtwoord (zoals Restore in de webinterface). Menu **Netwerk → OPNsense**. Migratie 0055
    (`opnsense_backup`, de XML versleuteld). Zie `docs/opnsense.md`.
+22. **Toestel zoeken** (`toestel-zoeken`, ingebouwd, aan, 7-12): find my device met de Android-app
+   (0.4.0, tabblad Synchroniseren). De telefoon meldt om de 15, 30 of 60 minuten haar plek; de
+   pagina /toestel-zoeken (menu Meer) toont ze op een kaart (tegels via de server, optie
+   `tiles_url`) met de route, laat de telefoon rinkelen (ook op stil, met een bericht), stopt en
+   vraagt meteen een nieuwe plek. *Direct bereikbaar*: een open verbinding (SSE) voor opdrachten
+   binnen enkele seconden. Eigen sleutel per toestel. Migratie 0056, taak
+   `app.toestel.service:loop`. Zie `docs/toestel-zoeken.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de

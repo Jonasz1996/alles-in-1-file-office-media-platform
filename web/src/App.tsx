@@ -788,6 +788,7 @@ function TopBar({
               [!guest && plugins?.has("webscraper"), "/webscraper", "shell.nav.webscraper", "webscraper"],
               [true, "/tools", "shell.nav.tools", "tools"],
               [!guest && plugins?.has("qr-codes"), "/qr", "shell.nav.qr", "qr"],
+              [!guest && plugins?.has("toestel-zoeken"), "/toestel-zoeken", "shell.nav.findDevice", "toestel"],
               [!guest, "/studio", "shell.nav.studio", "studio"],
               [!guest && plugins?.has("apps"), "/apps", "shell.nav.apps", "apps"],
             ])}

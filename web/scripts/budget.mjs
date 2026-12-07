@@ -106,7 +106,9 @@ export const LIMITS = {
   // 109,5 KB: Taken (plugin taken, 7-12): route en menu-item; de pagina laadt lazy
   // 109,7 KB: OPNsense (plugin opnsense, 7-12): route en menu-item (alleen beheerders); de pagina
   // laadt lazy
-  initialJs: 109.7 * KB,
+  // 109,8 KB: Toestel zoeken (plugin toestel-zoeken, 7-12): route en menu-item; de pagina laadt
+  // lazy
+  initialJs: 109.8 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

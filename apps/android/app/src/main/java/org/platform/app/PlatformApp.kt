@@ -23,15 +23,20 @@ class PlatformApp : Application(), ImageLoaderFactory {
         api = Api(session)
         // Synchroniseren op de achtergrond (als er iets aan staat)
         org.platform.app.sync.SyncWorker.schedule(this)
+        // Toestel zoeken (0.4.0): de meldingen en direct bereikbaar (als het aan staat)
+        org.platform.app.find.Find.resume(this)
     }
 
     /**
      * Uitloggen (0.2.19): afmelden op de server en alles van dit account opruimen. De muziek stopt
      * (die speelde anders door met de oude sessie, ook op het vergrendelscherm), de slaaptimer gaat
-     * uit, en de posters gaan uit de cache (die zijn van wat dit account mocht zien).
+     * uit, en de posters gaan uit de cache (die zijn van wat dit account mocht zien). Toestel zoeken
+     * gaat uit (0.4.0).
      */
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     suspend fun signOut() {
+        // Toestel zoeken uit: de sleutel hoort bij dit account (0.4.0)
+        org.platform.app.find.Find.disable(this)
         api.logout()
         profileAsked = false
         org.platform.app.media.RecentSearches.clear(this)

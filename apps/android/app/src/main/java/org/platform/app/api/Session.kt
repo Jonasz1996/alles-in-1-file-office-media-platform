@@ -40,6 +40,23 @@ class Session(context: Context) {
             prefs.edit().putString("device", it).apply()
         }
 
+    /**
+     * Toestel zoeken (0.4.0): de eigen sleutel van dit toestel (tz_...) en zijn id op het platform.
+     * Blijft bij een verlopen login (clear() laat ze staan), zodat het toestel te vinden blijft;
+     * uitloggen zet Toestel zoeken wel uit (PlatformApp.signOut).
+     */
+    var findToken: String?
+        get() = prefs.getString("find_token", null)
+        set(value) = put("find_token", value)
+
+    var findDevice: String?
+        get() = prefs.getString("find_device", null)
+        set(value) = put("find_device", value)
+
+    private fun put(key: String, value: String?) {
+        if (value == null) prefs.edit().remove(key).apply() else prefs.edit().putString(key, value).apply()
+    }
+
     val loggedIn: Boolean get() = server != null && refreshToken != null
 
     fun store(tokens: Tokens) {

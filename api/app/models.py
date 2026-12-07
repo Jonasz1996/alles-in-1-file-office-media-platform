@@ -2907,3 +2907,83 @@ class OpnsenseBackup(Base):
     note: Mapped[str] = mapped_column(String(300), default="")
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+
+
+class FindDevice(Base):
+    """Een toestel van een gebruiker voor Toestel zoeken (plugin toestel-zoeken,
+    docs/toestel-zoeken.md). De Android-app meldt zich aan met de login van de gebruiker en
+    krijgt een eigen sleutel (`token_hash` = sha256 ervan; null = uitgezet op het toestel);
+    daarmee meldt het toestel zijn plek en haalt het opdrachten op, ook als de login van de
+    app verlopen is. `install_id` is de vaste id van de installatie (één rij per gebruiker)."""
+
+    __tablename__ = "find_device"
+    __table_args__ = (
+        UniqueConstraint("user_id", "install_id", name="uq_find_device_install"),
+        UniqueConstraint("token_hash", name="uq_find_device_token"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    install_id: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(80))
+    model: Mapped[str] = mapped_column(String(120), default="")
+    os: Mapped[str] = mapped_column(String(40), default="")
+    app_version: Mapped[str] = mapped_column(String(20), default="")
+    token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    battery: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    charging: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    network: Mapped[str] = mapped_column(String(20), default="")
+    interval_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    direct: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Waarom het toestel niets meer meldt, zoals het toestel het zegt (bv. geen toestemming
+    # voor de locatie); leeg = niets aan de hand
+    problem: Mapped[str] = mapped_column(String(40), default="")
+
+
+class FindLocation(Base):
+    """Een plek die een toestel meldde. `at` is het moment van de meting op het toestel,
+    `received_at` wanneer het platform ze kreeg. `reason`: schedule (de vaste ronde), locate
+    (de opdracht "Nu zoeken") of app (met de hand in de app)."""
+
+    __tablename__ = "find_location"
+    __table_args__ = (Index("ix_find_location_device_at", "device_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("find_device.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    accuracy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    altitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    speed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bearing: Mapped[float | None] = mapped_column(Float, nullable=True)
+    provider: Mapped[str] = mapped_column(String(20), default="")
+    battery: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reason: Mapped[str] = mapped_column(String(10), default="schedule")
+
+
+class FindCommand(Base):
+    """Een opdracht aan een toestel: ring (laten rinkelen, met een bericht erbij), stop of
+    locate (nu de plek melden). status: pending → delivered (het toestel kreeg ze) → busy (het
+    toestel rinkelt) → done of failed; expired als het toestel ze niet op tijd ophaalde."""
+
+    __tablename__ = "find_command"
+    __table_args__ = (Index("ix_find_command_device_status", "device_id", "status"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("find_device.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(12))
+    message: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(12), default="pending")
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    detail: Mapped[str] = mapped_column(String(300), default="")

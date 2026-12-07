@@ -446,6 +446,8 @@ export type NavSection =
   | "sitecheck"
   // OPNsense (plugin opnsense)
   | "opnsense"
+  // Toestel zoeken (plugin toestel-zoeken)
+  | "toestel"
   // Budget (plugin budget)
   | "budget"
   // Webscraper (plugin webscraper)

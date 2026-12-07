@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.platform.app.PlatformApp
 import org.platform.app.R
+import org.platform.app.find.FindSection
 import org.platform.app.ui.AppLock
 import java.text.DateFormat
 import java.util.Date
@@ -113,6 +114,9 @@ fun SyncScreen(app: PlatformApp) {
         } else {
             Text(stringResource(R.string.lock_unavailable), style = MaterialTheme.typography.bodySmall)
         }
+
+        // Toestel zoeken (0.4.0): de plek melden, laten rinkelen
+        FindSection(app)
     }
 }
 
