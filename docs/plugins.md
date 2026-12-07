@@ -166,7 +166,7 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    `docs/websites.md`.
 12. **Overdracht** (`overdracht`, ingebouwd, aan, 7-12): de Gokapi-vervanger. Bestanden versturen
    met een downloadlink (maximum aantal downloads, vervaldatum, wachtwoord, log) en
-   ontvangstlinks; geen grens op de grootte. Migratie 0047. Zie `docs/overdracht.md`.
+   ontvangstlinks; geen grens op de grootte. Migratie 0048. Zie `docs/overdracht.md`.
 13. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 

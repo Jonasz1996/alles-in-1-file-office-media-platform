@@ -38,7 +38,7 @@ def bearer(key: str) -> dict:
 
 def test_manifest():
     p = catalog.by_id()["overdracht"]
-    assert p.builtin and p.default_on and p.migrations == ("0047",)
+    assert p.builtin and p.default_on and p.migrations == ("0048",)
     assert p.tasks == ("app.overdracht:loop",)
 
 

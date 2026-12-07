@@ -1,7 +1,7 @@
 """transfer en transfer_log: overdrachten (plugin overdracht, de Gokapi-vervanger)
 
-Revision ID: 0047
-Revises: 0046
+Revision ID: 0048
+Revises: 0047
 Create Date: 2026-12-07 12:00:00.000000
 
 Twee nieuwe tabellen, op SQLite en PostgreSQL gelijk: de overdrachten (downloadlinks met een
@@ -9,14 +9,14 @@ maximum aantal downloads, vervaldatum en wachtwoord, en ontvangstlinks) en hun l
 downloaden, uploaden, met IP en user-agent). Weg met de gebruiker (ON DELETE CASCADE); de map en
 de uploadlink erachter mogen weg (SET NULL). De downgrade haalt beide tabellen weg.
 
-Keten: ... -> 0045 (ntfy-message) -> 0046 (web-watch) -> 0047 (deze).
+Keten: ... -> 0046 (web-watch) -> 0047 (agenda-verversen) -> 0048 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0047"
-down_revision = "0046"
+revision = "0048"
+down_revision = "0047"
 branch_labels = None
 depends_on = None
 

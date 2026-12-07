@@ -252,6 +252,8 @@ class DavCollection(Base):
     source_etag: Mapped[str | None] = mapped_column(String(300), nullable=True)
     source_modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
     source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Hoe vaak een abonnement ververst, in minuten (0047); leeg = elk uur (subscriptions.EVERY)
+    refresh_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Het geheime iCal-adres /ics/<login>/<slug>.ics?key=… (plugin agenda, 0042); leeg = geen
     feed_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -2188,7 +2190,7 @@ class WebSnapshot(Base):
 
 
 class Transfer(Base):
-    """Een overdracht (plugin overdracht, migratie 0047, docs/overdracht.md): de Gokapi- of
+    """Een overdracht (plugin overdracht, migratie 0048, docs/overdracht.md): de Gokapi- of
     WeTransfer-vervanger. kind "send": bestanden in een map (folder_id) met een downloadlink;
     kind "receive": een ontvangstlink waarmee iemand zonder account bestanden in die map zet.
     De bestanden zijn gewone bestanden in Bestanden (Overdrachten/...): ontdubbeling, quotum,

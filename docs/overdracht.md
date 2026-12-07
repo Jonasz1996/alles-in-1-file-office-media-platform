@@ -2,7 +2,7 @@
 
 Vraag van Jonas (7-12): "volgende dat moet worden omgezet is gokapi / een soort WeTransfer: geen
 limiet op filesize, kiezen hoeveel download + log ervan". Zelf gebouwd als plugin (functie,
-ingebouwd, standaard **aan**). Migratie 0047 (tabellen `transfer` en `transfer_log`), taak
+ingebouwd, standaard **aan**). Migratie 0048 (tabellen `transfer` en `transfer_log`), taak
 `app.overdracht:loop`, router `app/routers/overdracht.py`, web `web/src/overdracht/`.
 
 ## Wat het doet
