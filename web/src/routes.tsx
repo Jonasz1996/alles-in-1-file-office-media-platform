@@ -134,6 +134,8 @@ export const routes: readonly RouteDef[] = [
   route("/overdracht/:id?", () => import("./overdracht/OverdrachtPage"), ["overdracht"], "overdracht.title", "transfer", own),
   // Externe opslag (plugin extern, docs/externe-opslag.md): een tabblad van Bestanden
   route("/extern/:id?", () => import("./extern/ExternPage"), ["extern", "browser", "sharing"], "extern.title", "files", own),
+  // Synchroniseren (plugin sync, docs/synchroniseren.md): het platform als Syncthing-apparaat
+  route("/sync", () => import("./sync/SyncPage"), ["sync", "browser", "sharing"], "sync.title", "files", own),
   // Thuis (plugins thuis en thuis-*, docs/thuis.md): het overzicht, de onderdelen (één chunk voor
   // alle onderdelen, thuis/ItemsPage.tsx) en verbruik uit Home Assistant
   route("/thuis", () => import("./thuis/ThuisPage"), ["thuis"], "thuis.title", "home", own),

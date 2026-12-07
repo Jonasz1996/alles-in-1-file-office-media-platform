@@ -37,6 +37,7 @@ import type qr from "./areas/qr.nl";
 import type boodschappen from "./areas/boodschappen.nl";
 import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
+import type sync from "./areas/sync.nl";
 import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type budget from "./areas/budget.nl";
@@ -143,6 +144,8 @@ export type Area =
   | "gesprekken"
   // Externe opslag (plugin extern)
   | "extern"
+  // Synchroniseren (plugin sync): het platform als Syncthing-apparaat
+  | "sync"
   // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
   | "thuis"
   | "netwerk"
@@ -249,6 +252,7 @@ export interface Dictionaries {
   boodschappen: typeof boodschappen;
   gesprekken: typeof gesprekken;
   extern: typeof extern;
+  sync: typeof sync;
   thuis: typeof thuis;
   netwerk: typeof netwerk;
   budget: typeof budget;

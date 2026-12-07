@@ -31,6 +31,8 @@ services:
       - "${PORTMAP_PORT:-111}:111/udp"
       # SMB (plugin nas-smb): Windows-shares; Windows kan alleen poort 445
       - "${SMB_PORT:-445}:445"
+      # Synchroniseren (plugin sync, docs/synchroniseren.md): het Syncthing-protocol, TCP
+      - "${SYNC_PORT:-22000}:22000"
     environment:
       PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}

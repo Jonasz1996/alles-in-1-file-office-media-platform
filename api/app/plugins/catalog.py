@@ -2005,6 +2005,62 @@ PLUGINS: tuple[Plugin, ...] = (
         hooks=(("shopping_add", "app.routers.boodschappen:hook_add"),),
         migrations=("0052",),
     ),
+    # Synchroniseren (Jonas 7-12, vervangt Syncthing; docs/synchroniseren.md): het platform als
+    # Syncthing-apparaat (BEP), zodat bestaande Syncthing-apps op telefoon, pc en NAS gewoon
+    # koppelen. Tabblad in Bestanden. Opent een poort: standaard uit, zoals SFTP.
+    Plugin(
+        id="sync",
+        category="functie",
+        name="Synchroniseren",
+        name_en="Sync",
+        description="Mappen synchroniseren met je telefoon, pc en NAS, compatibel met Syncthing: "
+        "koppel een apparaat met zijn apparaat-ID, deel mappen (verzenden en ontvangen, alleen "
+        "verzenden of alleen ontvangen), met negeerpatronen, conflicten, versies en prullenbak. "
+        "Tabblad in Bestanden. Opent poort 22000 (TCP) en voor lokale ontdekking 21027 (UDP).",
+        description_en="Sync folders with your phone, PC and NAS, compatible with Syncthing: "
+        "pair a device by its device ID, share folders (send and receive, send only or receive "
+        "only), with ignore patterns, conflicts, versions and trash. Tab in Files. Opens port "
+        "22000 (TCP) and 21027 (UDP) for local discovery.",
+        routers=("app.routers.sync:router",),
+        tasks=("app.sync.engine:serve",),
+        migrations=("0053",),
+        options=(
+            Option(
+                key="port",
+                label="Poort",
+                label_en="Port",
+                kind="number",
+                default=22000,
+                help="In de container; publiceer dezelfde poort (TCP) in compose of ClusterForge",
+                help_en="Inside the container; publish the same port (TCP) in compose or "
+                "ClusterForge",
+            ),
+            Option(
+                key="device_name",
+                label="Naam van het platform op je apparaten",
+                label_en="Name of the platform on your devices",
+                default="Platform",
+            ),
+            Option(
+                key="addresses",
+                label="Adres voor je apparaten",
+                label_en="Address for your devices",
+                help="Bv. tcp://192.168.10.146:22000 (meer adressen met een komma); de web-app "
+                "toont het bij het apparaat-ID",
+                help_en="E.g. tcp://192.168.10.146:22000 (more with a comma); shown next to the "
+                "device ID",
+            ),
+            Option(
+                key="local_discovery",
+                label="Lokale ontdekking (UDP 21027)",
+                label_en="Local discovery (UDP 21027)",
+                kind="bool",
+                default=True,
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
+        off_by_default=True,
+    ),
 )
 
 
