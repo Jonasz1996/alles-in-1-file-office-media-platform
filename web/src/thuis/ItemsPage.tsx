@@ -37,6 +37,7 @@ import {
 } from "./api";
 import { ImportButton, ItemExtra, ListExtra, ListLine } from "./Extras";
 import { ReminderList } from "./Reminders";
+import { usePlugins } from "../plugins";
 import { GroceryList, MealPlan } from "./Recipes";
 import "./thuis.css";
 
@@ -45,6 +46,7 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
   const parts = path.split("/").filter(Boolean);
   const id = parts[1] as Section["id"];
   const section = SECTIONS[id] ?? SECTIONS.voertuigen;
+  const shop = usePlugins()?.has("boodschappen") ?? false;
   const tab = id === "recepten" && (parts[2] === "boodschappen" || parts[2] === "menu") ? parts[2] : "recepten";
 
   return (
@@ -56,7 +58,8 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
           tabs={(["recepten", "boodschappen", "menu"] as const).map((x) => ({
             id: x,
             label: t(`thuis.recipe.tabs.${x}`),
-            href: x === "recepten" ? "/thuis/recepten" : `/thuis/recepten/${x}`,
+            // Met de plugin boodschappen: zijn eigen pagina (gedeelde lijsten per afdeling)
+            href: x === "recepten" ? "/thuis/recepten" : x === "boodschappen" && shop ? "/boodschappen" : `/thuis/recepten/${x}`,
           }))}
         />
       )}

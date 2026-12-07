@@ -49,6 +49,7 @@ const en: Translation<typeof nl> = {
       chores: "Home maintenance",
       costs: "Fixed costs",
       recipes: "Recipes",
+      shopping: "Shopping list",
       documents: "Document vault",
       energy: "Energy use",
       speedtest: "Speed test",

@@ -54,6 +54,7 @@ export default {
       chores: "Huisonderhoud",
       costs: "Vaste kosten",
       recipes: "Recepten",
+      shopping: "Boodschappen",
       documents: "Documentenkluis",
       energy: "Verbruik",
       speedtest: "Snelheidstest",

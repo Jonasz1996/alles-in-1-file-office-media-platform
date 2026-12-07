@@ -63,6 +63,9 @@ HookPoint = Literal[
     "password_verified",
     "notification_added",
     "agenda_source",
+    # Boodschappen op een lijst zetten (Thuis → Recepten → naar de boodschappenlijst): de plugin
+    # boodschappen neemt het over van de eenvoudige lijst van Thuis
+    "shopping_add",
 ]
 
 
@@ -1981,6 +1984,26 @@ PLUGINS: tuple[Plugin, ...] = (
         "message, phone number, location or appointment, with your own colours, round dots and "
         "a logo in the middle. Save as SVG or high-resolution PNG, or in Files.",
         routers=("app.routers.qr_codes:router",),
+    ),
+    # Boodschappen (Jonas 7-12, "andere zaken om over te zetten"; docs/boodschappen.md): gedeelde
+    # boodschappenlijsten per afdeling van de winkel, zoals Bring! of OurGroceries. Neemt de
+    # eenvoudige lijst van Thuis → Recepten over (haak shopping_add; de oude boodschappen
+    # verhuizen de eerste keer). Uit: geen routes, geen tab; Recepten gebruikt zijn eigen lijst.
+    Plugin(
+        id="boodschappen",
+        category="functie",
+        name="Boodschappen",
+        name_en="Shopping list",
+        description="Boodschappenlijsten die je deelt met je huisgenoten: wat de een erop zet, "
+        "ziet de ander meteen. Gesorteerd per afdeling van de winkel, met hoeveelheden, "
+        "suggesties van wat je vaak koopt en afvinken in de winkel. Recepten zetten hun "
+        "ingrediënten erop.",
+        description_en="Shopping lists you share with your housemates: what one adds, the "
+        "other sees right away. Sorted by shop aisle, with amounts, suggestions of what you "
+        "often buy and ticking off in the shop. Recipes add their ingredients.",
+        routers=("app.routers.boodschappen:router",),
+        hooks=(("shopping_add", "app.routers.boodschappen:hook_add"),),
+        migrations=("0052",),
     ),
 )
 

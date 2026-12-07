@@ -28,6 +28,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 
+from app import plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -184,6 +185,10 @@ async def to_shopping(
     picked = (
         [lines[n] for n in body.regels if 0 <= n < len(lines)] if body.regels is not None else lines
     )
+    # Staat de plugin boodschappen aan, dan gaat het naar zijn lijst (haak shopping_add)
+    for _plugin, hook in plugins.hooks(await plugins.read(session), "shopping_add"):
+        split = [R.split_amount(R.scale(line, f)) for line in picked]
+        return {"added": await hook(session, user.id, [(a, nm) for a, nm in split if nm], i.title)}
     n = 0
     for line in picked:
         amount, name = R.split_amount(R.scale(line, f))
