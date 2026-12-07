@@ -1850,6 +1850,64 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "gpu"),
         off_by_default=True,
     ),
+    # Gesprekken (Jonas 7-12; docs/gesprekken.md): chatten en bellen zoals Nextcloud Talk,
+    # WhatsApp of Messenger tussen de gebruikers van het platform. 1-op-1 en groepen, bestanden
+    # uit Bestanden delen (een gewone deling met de anderen), gelezen-status, spraak- en
+    # video-oproepen (WebRTC tussen de browsers; signalen via de live stroom, geen WebSocket).
+    # Buiten het eigen netwerk bellen kan via een TURN-server: infra/turn (eigen, geen coturn).
+    # Uit: geen routes, geen taak, geen tab; de berichten blijven bewaard.
+    Plugin(
+        id="gesprekken",
+        category="functie",
+        name="Gesprekken",
+        name_en="Conversations",
+        description="Chatten en bellen met de andere gebruikers, zoals met WhatsApp, Messenger "
+        "of Nextcloud Talk: 1-op-1 en groepen, bestanden uit Bestanden delen, zien wie je "
+        "bericht las, en spraak- en video-oproepen in de browser en de Android-app. Een nieuw "
+        "bericht of een oproep geeft een melding (ook via ntfy op je telefoon).",
+        description_en="Chat and call with the other users, like WhatsApp, Messenger or "
+        "Nextcloud Talk: one-to-one and groups, share files from Files, see who read your "
+        "message, and voice and video calls in the browser and the Android app. A new message "
+        "or a call gives a notification (also via ntfy on your phone).",
+        routers=("app.routers.gesprekken:router",),
+        tasks=("app.gesprekken:loop",),
+        migrations=("0050",),
+        permissions=("bestanden-lezen", "netwerk", "achtergrond"),
+        options=(
+            Option(
+                key="turn",
+                label="TURN-server(s)",
+                label_en="TURN server(s)",
+                help="Voor bellen buiten je eigen netwerk (4G, ergens anders): de adressen van je "
+                "TURN-server, gescheiden door komma's, bv. "
+                "turn:media.example.be:3478?transport=udp,"
+                "turn:media.example.be:3478?transport=tcp. "
+                "Leeg: bellen werkt alleen als de toestellen elkaar rechtstreeks bereiken (thuis).",
+                help_en="For calls outside your own network (4G, elsewhere): your TURN server "
+                "addresses, comma separated. Empty: calls only work when the devices reach each "
+                "other directly (at home).",
+            ),
+            Option(
+                key="turn_secret",
+                label="Geheim van de TURN-server",
+                label_en="TURN server secret",
+                kind="secret",
+                help="Hetzelfde geheim als TURN_SECRET van infra/turn: het platform maakt er per "
+                "oproep tijdelijke inloggegevens mee.",
+                help_en="The same secret as TURN_SECRET of infra/turn: the platform makes "
+                "temporary credentials with it for every call.",
+            ),
+            Option(
+                key="stun",
+                label="STUN-server(s)",
+                label_en="STUN server(s)",
+                help="Optioneel, gescheiden door komma's, bv. stun:media.example.be:3478 (de "
+                "TURN-server van infra/turn is ook een STUN-server). Leeg: geen.",
+                help_en="Optional, comma separated, e.g. stun:media.example.be:3478 (the TURN "
+                "server of infra/turn is also a STUN server). Empty: none.",
+            ),
+        ),
+    ),
 )
 
 
