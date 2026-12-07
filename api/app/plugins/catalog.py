@@ -1174,6 +1174,23 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0045",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Games (Jonas 6-12, feature "Nieuwe bibliotheek Games"): een bibliotheek Games (eigen
+    # kopieën in het cluster) met een pagina Games, en Games als soort bij Torrents. Geen
+    # migratie, geen taak. Uit = geen routes, geen pagina; de map en zijn bestanden blijven.
+    Plugin(
+        id="games",
+        category="functie",
+        name="Games",
+        name_en="Games",
+        description="Een bibliotheek voor spellen: maak van een map een bibliotheek Games, kies "
+        "hoeveel kopieën het cluster bewaart, en download games via Torrents naar die "
+        "bibliotheek. Pagina Games met per spel de grootte en het hoesje.",
+        description_en="A library for games: turn a folder into a Games library, choose how many "
+        "copies the cluster keeps, and download games with Torrents into it. Games page with "
+        "size and cover per game.",
+        routers=("app.routers.games:router",),
+        permissions=("bestanden-lezen",),
+    ),
 )
 
 

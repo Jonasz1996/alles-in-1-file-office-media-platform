@@ -676,6 +676,7 @@ function TopBar({
           <span className="nav-sep" aria-hidden="true" />
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
           {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
+          {media && plugins?.has("games") && link("/games", t("shell.nav.games"), "games")}
           {!guest && plugins?.has("sport") && link("/sport", t("shell.nav.sport"), "sport")}
           <span className="nav-sep" aria-hidden="true" />
           {!guest && plugins?.has("inzichten") && link("/inzichten", t("shell.nav.insights"), "insights")}

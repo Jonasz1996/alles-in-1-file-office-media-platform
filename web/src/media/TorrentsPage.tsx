@@ -25,7 +25,7 @@ import "./media.css";
 const BASE = "/api/v1/arr/torrents";
 const POLL_MS = 5000;
 
-type SearchKind = "all" | "movie" | "show" | "music";
+type SearchKind = "all" | "movie" | "show" | "music" | "game";
 type AskKind = "movie" | "show" | "music" | "other";
 
 interface Status {
@@ -80,12 +80,18 @@ interface Ask {
 
 type Stage = "wachten" | "metadata" | "downloaden" | "vastgelopen" | "klaar" | "gestopt" | "fout";
 const STAGES: readonly string[] = ["wachten", "metadata", "downloaden", "vastgelopen", "klaar", "gestopt", "fout"];
-const KIND_KEY = { all: "all", movie: "movie", show: "show", music: "music", other: "misc" } as const;
+const KIND_KEY = { all: "all", movie: "movie", show: "show", music: "music", game: "game", other: "misc" } as const;
 
 /** De waarde in het keuzeveld voor "een andere map in Bestanden". */
 const FOLDER = "map";
 
-const LIB_KIND: Record<SearchKind, string | null> = { all: null, movie: "movies", show: "shows", music: "music" };
+const LIB_KIND: Record<SearchKind, string | null> = {
+  all: null,
+  movie: "movies",
+  show: "shows",
+  music: "music",
+  game: "games",
+};
 
 /** De zoekbronnen voor de intro: The Pirate Bay (en andere plugins) eerst, dan Prowlarr. */
 function sources(status: Status | null): string {
@@ -143,6 +149,7 @@ function DownloadRow({ d, admin, busy, onStop }: { d: Download; admin: boolean; 
 
 function Torrents(): JSX.Element {
   const me = useCurrentUser();
+  const plugins = usePlugins();
   const [status, setStatus] = useState<Status | null>(null);
   const [libs, setLibs] = useState<Library[]>([]);
   const [downloads, setDownloads] = useState<Download[]>([]);
@@ -350,7 +357,7 @@ function Torrents(): JSX.Element {
           )}
           <form className="stack" onSubmit={search}>
             <div className="toolbar" role="radiogroup" aria-label={t("media.torrents.kind")}>
-              {(["all", "movie", "show", "music"] as const).map((k) => (
+              {(["all", "movie", "show", "music", ...(plugins?.has("games") ? (["game"] as const) : [])] as const).map((k) => (
                 <label key={k}>
                   <input type="radio" name="torrent-kind" checked={kind === k} onChange={() => setKind(k)} />{" "}
                   {t(`media.torrents.kinds.${KIND_KEY[k]}`)}

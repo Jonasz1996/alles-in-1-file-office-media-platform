@@ -449,9 +449,11 @@ class LoadtestFile(BaseModel):
 # en velden. M0 zet de routes met deze vormen neer (503 media_off tot het pakket hem vult);
 # fake_stream.py geeft precies deze vormen. Tijden in ms mediatijd, datums ISO 8601 in UTC.
 
-LibraryKind = Literal["movies", "shows", "music", "videos"]
+# games (7-12, plugin games): spellen; geen scan, geen items (app/games.py)
+LibraryKind = Literal["movies", "shows", "music", "videos", "games"]
 Copies = Literal[1, 2, 3]  # kopieën in het cluster per bibliotheek (0019)
 LIBRARY_KINDS: tuple[str, ...] = LibraryKind.__args__  # type: ignore[attr-defined]
+NO_SCAN: tuple[str, ...] = ("games",)  # soorten zonder scan (geen media-items)
 ScanState = Literal["idle", "queued", "running", "failed"]
 ItemKind = Literal["movie", "episode", "track", "video", "extra"]
 CardKind = Literal["movie", "episode", "track", "video", "extra", "show"]

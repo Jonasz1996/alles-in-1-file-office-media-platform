@@ -64,7 +64,7 @@ from app.config import Settings
 from app.db import get_engine
 from app.media import analysis, classify, client, hooks, names, subtitles
 from app.media import items as media_items
-from app.media.types import EVENT_ITEM, EVENT_LIBRARY, ItemEvent, LibraryEvent
+from app.media.types import EVENT_ITEM, EVENT_LIBRARY, NO_SCAN, ItemEvent, LibraryEvent
 from app.media.wire import Code, Op
 from app.media.worker.args import NfoArgs
 from app.models import Job, MediaItem, MediaLibrary, MediaProbe, MediaShow, Node
@@ -243,6 +243,9 @@ async def _queue(
     In de transactie van de aanroeper. Ook de rest van een lopend stuk gaat zo (after en
     parts): een scan die intussen klaarstaat, neemt die rest mee in plaats van hem weg te
     laten vallen."""
+    kind = await session.scalar(select(MediaLibrary.kind).where(MediaLibrary.id == library_id))
+    if kind in NO_SCAN:
+        return  # Games (plugin games): geen media om te scannen
     nodes, dirs, parts = list(nodes), list(dirs), list(parts)
     key = _key(library_id)
     for _ in range(3):

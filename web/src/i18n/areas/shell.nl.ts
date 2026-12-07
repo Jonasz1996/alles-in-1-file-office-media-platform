@@ -18,6 +18,7 @@ export default {
     // Fase 5 (M0): alleen als media aan staat
     media: "Media",
     music: "Muziek",
+    games: "Games",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",
     // Sport (de Strava-vervanger), niet voor een gast

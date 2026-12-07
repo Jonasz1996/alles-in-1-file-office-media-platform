@@ -57,7 +57,7 @@ export function scanBusy(s: ScanState): boolean {
 
 /** Het icoon van een soort bibliotheek. */
 export function kindIcon(kind: LibraryKind): IconName {
-  return kind === "music" ? "audio" : "video";
+  return kind === "music" ? "audio" : kind === "games" ? "grid" : "video";
 }
 
 /** De naam die de dialoog voorstelt: die van de map, ingekort. */

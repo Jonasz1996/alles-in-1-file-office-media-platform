@@ -19,6 +19,7 @@ const en: Translation<typeof nl> = {
     admin: "Admin",
     media: "Media",
     music: "Music",
+    games: "Games",
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",

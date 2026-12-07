@@ -801,6 +801,7 @@ export default {
         shows: "series",
         music: "muziek",
         videos: "video's",
+        games: "games",
       },
     },
     cache: {

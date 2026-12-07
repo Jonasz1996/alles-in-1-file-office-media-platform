@@ -26,7 +26,7 @@ import { ProfilePicker } from "./ProfilePicker";
 import { CardRow } from "./rows/CardRow";
 import { ContinueRow } from "./rows/ContinueRow";
 import { NextUpRow } from "./rows/NextUpRow";
-import { libraryPath } from "./index";
+import { libraryHref } from "./index";
 import { affectsHome, kindIcon } from "./library";
 import type { Library, MediaHome } from "./types";
 import "./media.css";
@@ -38,7 +38,7 @@ function LibraryList({ libraries }: { libraries: Library[] }): JSX.Element {
       <ul className="media-libraries">
         {libraries.map((l) => (
           <li key={l.id}>
-            <Link to={libraryPath(l.id)} className="media-library-card">
+            <Link to={libraryHref(l)} className="media-library-card">
               <span className="media-library-icon" aria-hidden="true">
                 <Icon name={kindIcon(l.kind)} size={32} />
               </span>

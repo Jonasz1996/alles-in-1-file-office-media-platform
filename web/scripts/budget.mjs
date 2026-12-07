@@ -80,7 +80,8 @@ export const LIMITS = {
   // 104,0 KB: eigen logo en achtergrond (huisstijl in /beheer; bovenbalk en inlogscherm, 1-12)
   // 104,5 KB: de achtergrond op elke pagina en de accentkleur (huisstijl, 1-12)
   // 104,7 KB: de tab "Mail & meldingen" in het hoofdmenu (mail en ntfy-client, 7-12)
-  initialJs: 104.7 * KB,
+  // 104,9 KB: de tab Games in het hoofdmenu (plugin games, 7-12)
+  initialJs: 104.9 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

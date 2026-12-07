@@ -72,6 +72,7 @@ const AREAS: Area[] = [
   "ntfy",
   "ntfyc",
   "berichten",
+  "games",
   // Passkeys
   "passkeys",
   "recent",
