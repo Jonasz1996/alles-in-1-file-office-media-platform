@@ -1,0 +1,155 @@
+"""Opslag per bestand (plugin `blobinfo`; uit = deze router bestaat niet). Zie app/blobinfo.py.
+
+GET /api/v1/blobinfo/{node_id}   (wie het mag lezen)
+    Bestand: de blob van nu en die van elke eerdere versie.
+    Map: de blobs van alle bestanden eronder (elke inhoud één keer, de grootste eerst, hooguit
+    FOLDER_MAX), met hoeveel bestanden er in die map naar wijzen.
+    {kind, split, default_copies, blobs: [{sha256, size, role, created_at, files, refs,
+     place, copies, nas, target}], totals: {files, logical, unique, stored}, more}
+
+Fouten: 404 not_found.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+import anyio
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select
+
+from app import blobinfo, blobsplit
+from app.config import Settings, get_settings
+from app.db import Session
+from app.models import Blob, Node, Version
+from app.routers.files import get_access, subtree_rows
+from app.security import CurrentUser
+from app.storage import BlobStore
+
+router = APIRouter(prefix="/api/v1/blobinfo", tags=["blobinfo"])
+Config = Annotated[Settings, Depends(get_settings)]
+
+
+class BlobOut(BaseModel):
+    sha256: str
+    size: int
+    role: str  # current (de inhoud van nu), version (een eerdere versie), file (in een map)
+    created_at: datetime | None = None
+    files: int = 1  # hoeveel bestanden in deze map (of dit bestand) ernaar wijzen
+    refs: int | None = None  # verwijzingen in het hele platform (alleen voor beheerders)
+    place: str  # blobs, blobs-r2, ... of "" (niet gevonden op de schijf)
+    copies: int | None  # None: onbekend (PLATFORM_BLOB_SPLIT uit)
+    nas: bool = False
+    target: int | None = None  # waar blobsplit hem naartoe brengt (alleen met split)
+
+
+class Totals(BaseModel):
+    files: int  # bestanden (of versies) samen
+    logical: int  # som van hun groottes
+    unique: int  # elke inhoud één keer
+    stored: int | None  # unique x kopieën (None als het aantal onbekend is)
+
+
+class InfoOut(BaseModel):
+    kind: str
+    split: bool
+    default_copies: int | None
+    blobs: list[BlobOut]
+    totals: Totals
+    more: bool = False
+
+
+@router.get("/{node_id}")
+async def blob_info(
+    node_id: uuid.UUID, user: CurrentUser, session: Session, settings: Config
+) -> InfoOut:
+    node = (await get_access(session, user, node_id, "read")).node
+    admin = user.role == "admin"
+    # (sha, rol, aangemaakt, aantal bestanden, logische grootte)
+    picked: list[tuple[str, str, datetime | None, int]] = []
+    logical, count, more = 0, 0, False
+    if node.kind == "file":
+        if node.blob_id:
+            picked.append((node.blob_id, "current", node.modified_at, 1))
+            logical += node.size or 0
+            count += 1
+        rows = await session.execute(
+            select(Version.blob_id, Version.created_at, Version.size)
+            .where(Version.node_id == node.id)
+            .order_by(Version.created_at.desc())
+        )
+        for sha, created, size in rows:
+            picked.append((sha, "version", created, 1))
+            logical += size or 0
+            count += 1
+    else:
+        rows = await subtree_rows(session, node.id, Node.kind, Node.blob_id, Node.size, live=True)
+        per: dict[str, int] = {}
+        for kind, sha, size in rows:
+            if kind != "file" or not sha:
+                continue
+            per[sha] = per.get(sha, 0) + 1
+            logical += size or 0
+            count += 1
+        picked = [(sha, "file", None, n) for sha, n in per.items()]
+    shas = list(dict.fromkeys(p[0] for p in picked))
+    meta: dict[str, tuple[int, int, datetime | None]] = {}
+    for part in range(0, len(shas), 500):
+        chunk = shas[part : part + 500]
+        for sha, size, refs, created in await session.execute(
+            select(Blob.sha256, Blob.size, Blob.ref_count, Blob.created_at).where(
+                Blob.sha256.in_(chunk)
+            )
+        ):
+            meta[sha] = (size, refs, created)
+    unique = sum(meta[s][0] for s in shas if s in meta)
+    if node.kind != "file":
+        picked.sort(key=lambda p: meta.get(p[0], (0, 0, None))[0], reverse=True)
+        if len(picked) > blobinfo.FOLDER_MAX:
+            picked, more = picked[: blobinfo.FOLDER_MAX], True
+    targets: dict[str, int] = {}
+    if settings.blob_split and node.kind == "file":
+        for sha in dict.fromkeys(p[0] for p in picked):
+            targets[sha] = await blobsplit.target_of(session, sha, settings.blob_default_copies)
+    await session.close()  # klaar met de database vóór de blikken op de schijf
+
+    store = BlobStore(settings.blob_dir)
+    places: dict[str, dict[str, Any]] = {}
+
+    def look() -> None:
+        for sha, *_ in picked:
+            if sha not in places:
+                places[sha] = blobinfo.describe(settings, store, sha)
+
+    await anyio.to_thread.run_sync(look)
+    out: list[BlobOut] = []
+    for sha, role, created, files in picked:
+        size, refs, blob_created = meta.get(sha, (0, 0, None))
+        out.append(
+            BlobOut(
+                sha256=sha,
+                size=size,
+                role=role,
+                created_at=created or blob_created,
+                files=files,
+                refs=refs if admin else None,
+                target=targets.get(sha),
+                **places[sha],
+            )
+        )
+    # Opgeslagen: elke inhoud één keer, maal haar kopieën (alleen als die overal bekend zijn)
+    seen: dict[str, BlobOut] = {b.sha256: b for b in out}
+    stored: int | None = None
+    if not more and all(b.copies is not None for b in seen.values()):
+        stored = sum(b.size * (b.copies or 0) for b in seen.values())
+    return InfoOut(
+        kind=node.kind,
+        split=settings.blob_split,
+        default_copies=settings.blob_default_copies if settings.blob_split else None,
+        blobs=out,
+        totals=Totals(files=count, logical=logical, unique=unique, stored=stored),
+        more=more,
+    )

@@ -76,6 +76,7 @@ const AREAS: Area[] = [
   "camera",
   "websites",
   "nasshare",
+  "blobinfo",
   "uitleg",
   "filminfo",
   "dashboard",

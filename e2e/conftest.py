@@ -1112,3 +1112,14 @@ def menu_link(page: Any, name: str) -> Any:
     return page.get_by_role("navigation", name="Hoofdmenu").get_by_role(
         "link", name=name, exact=True
     )
+
+
+def shared_link(page: Any) -> Any:
+    """De link naar Gedeeld met mij. Sinds 7-12 een tabblad van Bestanden (bovenaan Mijn
+    bestanden, Gedeeld met mij en Gedeeld door mij), geen onderdeel van het hoofdmenu meer;
+    alleen een gast heeft het nog in het menu. Staan de tabbladen er niet, dan eerst via het
+    menu naar Bestanden."""
+    tabs = page.get_by_role("navigation", name="Bestanden", exact=True)
+    if not tabs.count():
+        menu_link(page, "Bestanden").click()
+    return tabs.get_by_role("link", name="Gedeeld met mij", exact=True)

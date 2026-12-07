@@ -361,6 +361,24 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
+    // Opslag (plugin blobinfo, Jonas 7-12): de blobs van een bestand of map, met grootte en
+    // aantal kopieën. Eigen chunk met eigen woordenboek
+    id: "blobInfo",
+    labelKey: "browser.actions.blobInfo",
+    icon: "info",
+    group: "info",
+    when: (sel, _folder, env) =>
+      !env.guest && pluginOn("blobinfo") && single(sel) && (sel[0].kind === "file" || sel[0].kind === "dir") ? OK : HIDDEN,
+    run: async (sel) => {
+      try {
+        const m = await import("../blobinfo/BlobInfoDialog");
+        await m.openBlobInfo(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
     // Delen via NAS (plugin nas-shares): een eigen map als SMB/NFS-share met het verbindingspad.
     // Alleen de eigenaar; eigen chunk met eigen woordenboek
     id: "nasShare",

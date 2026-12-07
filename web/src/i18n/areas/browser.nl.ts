@@ -126,6 +126,7 @@ export default {
   actions: {
     preview: "Voorbeeld",
     virusscan: "Virusscan…",
+    blobInfo: "Opslag (blobs)…",
     nasShare: "Delen via NAS…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Importeren in Sport",

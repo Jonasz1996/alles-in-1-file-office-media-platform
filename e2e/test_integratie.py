@@ -689,11 +689,11 @@ def test_04_fotos_tijdlijn_album_delen_en_publieke_link(verhaal: Verhaal, tmp_pa
     for name in ("Delen…", "Hernoemen", "Album verwijderen", "Kopiëren naar…"):
         expect(other.get_by_role("button", name=name, exact=True)).to_have_count(0)
 
-    # Gijs (gast): alleen Tools en Gedeeld met mij, met alleen het album; verder niets
+    # Gijs (gast): alleen Dashboard (plugin), Gedeeld met mij en Tools, met alleen het album
     guest = v.page(gijs, "/")
     expect(guest).to_have_url(re.compile("/gedeeld$"))
     nav = guest.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link")).to_have_text(["Gedeeld met mij", "Tools"])
+    expect(nav.get_by_role("link")).to_have_text(["Dashboard", "Gedeeld met mij", "Tools"])
     expect(guest.get_by_text("Als gast heb je geen eigen bestanden", exact=False)).to_be_visible()
     rows = guest.get_by_role("row").filter(has_not=guest.get_by_role("columnheader"))
     expect(rows).to_have_count(1)
@@ -948,7 +948,7 @@ def test_06_selectie_met_een_groep_delen_en_gedeeld_door_mij(verhaal: Verhaal) -
 
     # Gedeeld door mij: het album (Bram, Gijs en een link) en de drie (de groep)
     page.goto("/gedeeld/door-mij")
-    tabs = page.get_by_role("navigation", name="Gedeeld")
+    tabs = page.get_by_role("navigation", name="Bestanden", exact=True)
     expect(tabs.get_by_role("link", name="Gedeeld door mij", exact=True)).to_have_attribute(
         "aria-current", "page"
     )

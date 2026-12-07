@@ -30,7 +30,7 @@ describe("de regels van het budget (fase 6)", () => {
   it("de grenzen: precies deze, met faces, beeld en likeRow van Z0b en about van I2", () => {
     expect(LIMITS).toEqual({
       initialJs: 106.7 * KB,
-      filesRoute: 51.5 * KB,
+      filesRoute: 52.1 * KB,
       lazyChunk: 50 * KB,
       heavyChunk: 60 * KB,
       initialCss: 12 * KB,

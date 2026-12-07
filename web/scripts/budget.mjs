@@ -105,7 +105,8 @@ export const LIMITS = {
   // 50,5 KB: de virusscan (actie, teksten; de dialoog en het paneel laden apart)
   // 51,5 KB: bugs 6/12: naam vragen bij Nieuw (11), Shift en misklik in de selectie (12), een PDF
   // meteen in een editor plus de actie Voorbeeld (13)
-  filesRoute: 51.5 * KB,
+  // 52,1 KB: de tabbladen Mijn bestanden / Gedeeld met mij / Gedeeld door mij (7-12)
+  filesRoute: 52.1 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
