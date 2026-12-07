@@ -53,12 +53,14 @@ MAX_RESULTS = 300
 MAX_TOKENS = 200
 SEARCH_TIMEOUT = httpx.Timeout(90.0, connect=5.0)
 ACTIVE = ("downloading", "importing")
-# Torznab: 1000 Console, 4000 PC (Games, 7-12)
+# Torznab: 1000 Console, 4000 PC (Games, 7-12); 7000 Boeken en 3030 Luisterboeken (Boeken, 7-12)
 CATEGORIES = {
     "movie": (2000,),
     "show": (5000,),
     "music": (3000,),
     "game": (1000, 4000),
+    "book": (7000,),
+    "audiobook": (3030,),
     "all": (),
 }
 TAG = "hand-"
@@ -243,7 +245,9 @@ async def search(
             errors[name] = result
         else:
             raw.extend(result)
-    if not raw and errors:
+    # Alleen een fout als elke bron faalde: Prowlarr zonder resultaten en een plugin die even
+    # weg is (TPB geblokkeerd) is gewoon "niets gevonden" (Boeken, 7-12)
+    if errors and len(errors) == len(jobs):
         err = errors.get("prowlarr") or next(iter(errors.values()))
         if isinstance(err, prowlarr.ProwlarrError):
             raise err
