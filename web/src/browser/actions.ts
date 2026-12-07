@@ -540,6 +540,16 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
+    // Ondertekenen (plugin ondertekenen): deze PDF met de eID of een getekende handtekening
+    id: "sign",
+    labelKey: "browser.actions.sign",
+    icon: "rename",
+    group: "convert",
+    when: (sel, _folder, env) =>
+      !env.guest && pluginOn("ondertekenen") && single(sel) && sel[0].kind === "file" && PDF_FILE.test(sel[0].name) ? OK : HIDDEN,
+    run: (sel) => navigate(`/ondertekenen?bestand=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
     // Omzetten (fase 10): afbeeldingen naar een ander formaat, kleiner, zonder locatie
     id: "convertImages",
     labelKey: "browser.actions.convertImages",

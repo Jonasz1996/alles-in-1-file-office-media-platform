@@ -7,6 +7,7 @@ import { type JSX, useEffect, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, fmt, type MessageKey, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
+import { pluginOn } from "../../plugins";
 import { navigate, useLocation } from "../../router";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -838,6 +839,11 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
         {op === "sign" && (
           <>
             <p className="muted">{t("tools.pdf.signHint")}</p>
+            {pluginOn("ondertekenen") && (
+              <p className="muted">
+                {t("tools.pdf.signEid")} <Link to="/ondertekenen">{t("tools.pdf.signEidLink")}</Link>
+              </p>
+            )}
             <SignaturePad onChange={setImage} />
             <Row>
               <FileButton label={t("tools.pdf.signUpload")} accept={ACCEPT_IMG} onFile={(f) => setImage(f)} />

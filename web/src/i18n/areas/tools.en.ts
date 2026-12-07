@@ -883,6 +883,8 @@ const en: Translation<typeof nl> = {
     blankNote: "Handy after double-sided scanning: the blank backs are removed.",
     ocrNote: "The pages look the same; an invisible text layer is added so you can search and copy. Dutch and English; at most 100 pages at a time, expect a few seconds per page. The media worker does the recognition (it must be on).",
     signHint: "Draw below with your mouse, a pen or your finger. By default it goes bottom right on the last page.",
+    signEid: "Sign legally with your eID, or keep your signature sharp and place it freely on the page:",
+    signEidLink: "Sign",
     signPad: "Drawing area for your signature",
     signClear: "Clear",
     signUpload: "Or choose an image",

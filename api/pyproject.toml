@@ -29,6 +29,9 @@ dependencies = [
     # TLS voor de plugin sync (docs/synchroniseren.md): Syncthing-apparaten tonen een eigen,
     # zelfondertekend certificaat dat de standaard ssl-module niet zonder controle aanneemt
     "pyopenssl>=25",
+    # PAdES-handtekeningen voor de plugin ondertekenen (docs/ondertekenen.md): pas geïmporteerd
+    # in app/ondertekenen/work.py, een eigen proces; pure Python op cryptography en asn1crypto
+    "pyhanko>=0.38.2",
 ]
 
 [project.optional-dependencies]

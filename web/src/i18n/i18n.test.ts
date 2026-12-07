@@ -87,6 +87,7 @@ const AREAS: Area[] = [
   "vaultx",
   "overdracht",
   "qr",
+  "ondertekenen",
   "boodschappen",
   "diagram",
   "gesprekken",
