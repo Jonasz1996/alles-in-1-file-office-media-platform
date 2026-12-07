@@ -4,7 +4,9 @@
 // in lib/more.ts.
 
 import { type JSX, useEffect, useMemo, useState } from "react";
-import { fmt, t } from "../../i18n";
+import { api } from "../../api";
+import { errorText, fmt, t } from "../../i18n";
+import { pluginOn } from "../../plugins";
 import { Button } from "../../ui/Button";
 import { bytesToBase64 } from "../lib/conv";
 import {
@@ -375,6 +377,35 @@ export function Ipv6(): JSX.Element {
 
 const STYLES: readonly MacStyle[] = ["colon", "dash", "dot", "plain"];
 
+interface Vendor {
+  prefix: string;
+  vendor: string | null;
+  address: string | null;
+  local?: boolean;
+}
+
+/** De fabrikant via de server (plugin tools: de lijsten van de IEEE); "" zolang er niets is. */
+function useVendor(bytes: Uint8Array | null): string {
+  const [text, setText] = useState("");
+  const key = bytes ? formatMac(bytes) : "";
+  useEffect(() => {
+    setText("");
+    if (!key || !pluginOn("tools")) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api
+        .request<Vendor>("GET", `/api/v1/tools/mac/vendor?mac=${encodeURIComponent(key)}`)
+        .then((v) => live && setText(v.local ? t("tools.mac.vendorLocal") : v.vendor ? `${v.vendor}${v.address ? ` (${v.address})` : ""}` : t("tools.mac.vendorUnknown")))
+        .catch((e) => live && setText(errorText(e)));
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [key]);
+  return text;
+}
+
 export function Mac(): JSX.Element {
   const [input, setInput] = useState(() => formatMac(randomMac()));
   const [upper, setUpper] = useState(false);
@@ -385,6 +416,7 @@ export function Mac(): JSX.Element {
       return null;
     }
   }, [input]);
+  const vendor = useVendor(b);
   return (
     <>
       <Row>
@@ -401,6 +433,7 @@ export function Mac(): JSX.Element {
           ))}
           <OutLine label={t("tools.mac.kind")} value={`${b[0] & 1 ? t("tools.mac.multicast") : t("tools.mac.unicast")}, ${b[0] & 2 ? t("tools.mac.local") : t("tools.mac.global")}`} />
           <OutLine label="Base64" value={bytesToBase64(b)} />
+          {vendor && <OutLine label={t("tools.mac.vendor")} value={vendor} />}
         </div>
       )}
     </>

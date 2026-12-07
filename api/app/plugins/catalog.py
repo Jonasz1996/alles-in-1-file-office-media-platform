@@ -900,6 +900,7 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.convert_tools:router",
             "app.routers.archive_tools:router",
             "app.routers.media_convert:router",
+            "app.routers.mac_vendor:router",
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven"),
     ),
