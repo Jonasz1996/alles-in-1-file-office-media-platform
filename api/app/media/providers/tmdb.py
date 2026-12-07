@@ -33,7 +33,14 @@ from app.media.providers.base import (
 
 NAME = "tmdb"
 FALLBACK_LANG = "en-US"
-SIZES = {"poster": "w500", "backdrop": "w1280", "still": "w300", "logo": "w500", "cover": "w500"}
+SIZES = {
+    "poster": "w500",
+    "backdrop": "w1280",
+    "still": "w300",
+    "logo": "w500",
+    "cover": "w500",
+    "profile": "w185",
+}
 IMAGE_PATH = re.compile(r"^/[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$")
 ID = re.compile(r"^(movie|tv):([1-9][0-9]{0,9})$")
 IMDB = re.compile(r"^tt[0-9]{7,10}$")
@@ -259,6 +266,107 @@ def facts_of(data: dict[str, Any], kind: str) -> Facts:
     )
 
 
+# --- extra info (plugin filminfo): makers, acteurs, trailer ------------------------------------
+
+CAST_MAX = 20
+CREW_JOBS = {"Director": "director", "Screenplay": "writer", "Writer": "writer", "Novel": "writer"}
+VIDEO_KEY = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
+
+
+def _names(rows: Any, limit: int = 5) -> list[str]:
+    out: list[str] = []
+    for row in _list(rows)[:200]:
+        name = _text(_dict(row).get("name"), 120)
+        if name and name not in out:
+            out.append(name)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _trailer(data: dict[str, Any]) -> str | None:
+    """De YouTube-sleutel van de beste trailer: officieel, dan Trailer, dan Teaser."""
+    best: tuple[int, str] | None = None
+    for video in _list(_dict(data.get("videos")).get("results"))[:100]:
+        video = _dict(video)
+        key = str(video.get("key") or "")
+        if video.get("site") != "YouTube" or not VIDEO_KEY.match(key):
+            continue
+        kind = video.get("type")
+        if kind not in ("Trailer", "Teaser"):
+            continue
+        rank = (0 if kind == "Trailer" else 2) + (0 if video.get("official") is True else 1)
+        if best is None or rank < best[0]:
+            best = (rank, key)
+    return best[1] if best else None
+
+
+def extras_of(data: dict[str, Any], kind: str) -> dict[str, Any]:
+    """Wat de plugin filminfo toont, verdedigend gelezen. Acteurs: naam, rol en het pad van de
+    foto (nooit een volledig adres)."""
+    credits_key = "credits" if kind == "movie" else "aggregate_credits"
+    credits = _dict(data.get(credits_key))
+    cast: list[dict[str, Any]] = []
+    for row in _list(credits.get("cast"))[:200]:
+        row = _dict(row)
+        name = _text(row.get("name"), 120)
+        if not name:
+            continue
+        role = _text(row.get("character"), 120)
+        if role is None and kind != "movie":
+            roles = _list(row.get("roles"))
+            role = _text(_dict(roles[0]).get("character"), 120) if roles else None
+        cast.append({"name": name, "role": role, "photo": _image(row.get("profile_path"))})
+        if len(cast) >= CAST_MAX:
+            break
+    crew: dict[str, list[str]] = {"director": [], "writer": []}
+    for row in _list(credits.get("crew"))[:500]:
+        row = _dict(row)
+        jobs = [_dict(j).get("job") for j in _list(row.get("jobs"))] or [row.get("job")]
+        name = _text(row.get("name"), 120)
+        for job in jobs:
+            role = CREW_JOBS.get(str(job))
+            if name and role and name not in crew[role] and len(crew[role]) < 5:
+                crew[role].append(name)
+    out: dict[str, Any] = {
+        "tagline": _text(data.get("tagline"), 300),
+        "status": _text(data.get("status"), 40),
+        "genres": _names(data.get("genres"), 8),
+        "rating": _float(data.get("vote_average")),
+        "votes": _int(data.get("vote_count")),
+        "language": _text(data.get("original_language"), 8),
+        "countries": [
+            c
+            for c in (
+                _text(_dict(r).get("iso_3166_1"), 4)
+                for r in _list(data.get("production_countries"))
+            )
+            if c
+        ][:5],
+        "studios": _names(data.get("production_companies"), 4),
+        "directors": crew["director"],
+        "writers": crew["writer"],
+        "creators": _names(data.get("created_by"), 4) if kind == "tv" else [],
+        "networks": _names(data.get("networks"), 4) if kind == "tv" else [],
+        "cast": cast,
+        "trailer": _trailer(data),
+        "imdb": None,
+    }
+    imdb = _text(data.get("imdb_id") or _dict(data.get("external_ids")).get("imdb_id"), 16)
+    out["imdb"] = imdb if imdb and IMDB.match(imdb) else None
+    if kind == "movie":
+        out["released"] = _date(data.get("release_date"))
+        out["runtime"] = _int(data.get("runtime"), 0, 2000)
+        out["budget"] = _int(data.get("budget"))
+        out["revenue"] = _int(data.get("revenue"))
+    else:
+        out["released"] = _date(data.get("first_air_date"))
+        out["ended"] = _date(data.get("last_air_date"))
+        out["seasons"] = _int(data.get("number_of_seasons"), 0, 1000)
+        out["episodes"] = _int(data.get("number_of_episodes"), 0, 100_000)
+    return out
+
+
 def episodes_of(data: dict[str, Any], show_id: str, n: int) -> list[EpisodeDetails]:
     out = []
     seen: set[int] = set()
@@ -371,6 +479,23 @@ class Tmdb:
         extra = "release_dates" if kind == "movie" else "content_ratings"
         params = {"language": self._lang(lang), "append_to_response": extra}
         return facts_of(await self._get(f"/{kind}/{number}", params), kind)
+
+    async def extras(self, kind: str, number: int, lang: str = "nl-NL") -> dict[str, Any]:
+        """Makers, acteurs, trailer en meer van een film (movie) of serie (tv), voor de plugin
+        filminfo. Trailer: eerst in de taal, anders Engels."""
+        credits = "credits" if kind == "movie" else "aggregate_credits"
+        lang = self._lang(lang)
+        params = {
+            "language": lang,
+            "append_to_response": f"{credits},videos,external_ids",
+            "include_video_language": f"{lang.split('-')[0]},en,null",
+        }
+        data = await self._get(f"/{kind}/{int(number)}", params)
+        out = extras_of(data, kind)
+        if not out["tagline"] and lang != FALLBACK_LANG:
+            fallback = await self._get(f"/{kind}/{int(number)}", {"language": FALLBACK_LANG})
+            out["tagline"] = _text(fallback.get("tagline"), 300)
+        return out
 
     async def season(self, show_id: str, n: int, lang: str) -> list[EpisodeDetails]:
         tmdb_kind, number = parse_id(show_id)
