@@ -59,6 +59,7 @@ TIMEOUT: dict[Op, float | None] = {
     Op.FINGERPRINT: 300,
     Op.LIVE: None,  # live tv: tot de app de verbinding sluit  # fase 11: 10 minuten audio decoderen
     Op.CONVERT: 6 * 3600,  # Tools → Converteren: een lange film op de achtergrond
+    Op.IMAGE: 300,  # één beeld naar of van JPEG XL
     Op.OCR: 600,  # fase 6, X1: kind 1 hooguit 300 s, dan twee keer de herkenning van 60 s en OSD
 }
 KEYFRAMES_FALLBACK_TIMEOUT = 3600.0
@@ -193,7 +194,7 @@ def _check_fds(op: Op, parsed: A._Args, fds: list[int]) -> None:
         elif i < layout.inputs:
             if not stat.S_ISREG(mode):
                 raise OpError(Code.BAD_FDS, f"invoer {i} is geen gewoon bestand")
-        elif op in (Op.SYNTH, Op.CONVERT):
+        elif op in (Op.SYNTH, Op.CONVERT, Op.IMAGE):
             if not stat.S_ISREG(mode):
                 raise OpError(Code.BAD_FDS, f"de uitvoer van {op.value} is geen gewoon bestand")
         elif not stat.S_ISFIFO(mode):

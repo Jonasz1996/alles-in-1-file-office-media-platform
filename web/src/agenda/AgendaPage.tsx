@@ -603,7 +603,7 @@ function SubscriptionRow({
 }
 
 /** Abonnementen (BACKLOG punt 34): een iCal-adres als agenda die alleen leest, met naam, kleur en
- * verversinterval (0046). */
+ * verversinterval (0047). */
 function Subscriptions({
   list,
   count,

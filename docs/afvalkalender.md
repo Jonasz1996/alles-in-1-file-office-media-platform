@@ -8,7 +8,7 @@ per feed een naam, kleur en verversinterval.
 
 Bestond al (BACKLOG punt 34, `app/subscriptions.py`). Nieuw:
 
-- `dav_collection.refresh_minutes` (migratie 0046): hoe vaak het abonnement ververst, 15 minuten
+- `dav_collection.refresh_minutes` (migratie 0047): hoe vaak het abonnement ververst, 15 minuten
   tot een week; leeg = elk uur zoals vroeger. De achtergrondtaak kijkt elke 5 minuten.
 - `POST /api/v1/agenda/subscriptions` neemt `color` (`#rrggbb`) en `refresh_minutes`.
 - `PATCH /api/v1/agenda/collections/{id}`: naam, kleur en (alleen bij een abonnement)

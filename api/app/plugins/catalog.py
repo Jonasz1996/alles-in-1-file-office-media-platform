@@ -753,7 +753,7 @@ PLUGINS: tuple[Plugin, ...] = (
         tasks=("app.subscriptions:loop", "app.reminders:loop"),
         # Het iCal-adres (dav_collection.feed_key) en het verversinterval per abonnement
         # (dav_collection.refresh_minutes); de tabellen van de agenda zelf zijn ouder
-        migrations=("0042", "0046"),
+        migrations=("0042", "0047"),
         permissions=("netwerk", "achtergrond"),
     ),
     # Afvalkalender (Jonas 7-12, docs/afvalkalender.md): de ophaaldagen van recycleapp.be als
@@ -1425,6 +1425,39 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-schrijven", "netwerk"),
         off_by_default=True,
+    ),
+    # Websites volgen (Jonas 7-12, vervangt changedetection.io; docs/websites.md): websites om de
+    # zoveel tijd ophalen, een snapshot bij elke wijziging, de verschillen tonen, meldingen. De
+    # Chrome-extensie van changedetection.io werkt mee (zelfde API onder /websites/api/v1).
+    # Eigen tabellen (0046); uit = geen routes, geen taak, geen tab; de gegevens blijven.
+    Plugin(
+        id="websites",
+        category="functie",
+        name="Websites volgen",
+        name_en="Website changes",
+        description="Websites om de zoveel tijd laten ophalen, elke versie bewaren en zien wat er "
+        "veranderde, met een melding bij een wijziging. Ook een deel van een pagina (CSS-selector "
+        "of XPath). Werkt met de Chrome-extensie van changedetection.io.",
+        description_en="Fetch websites every so often, keep every version and see what changed, "
+        "with a notification on a change. Also part of a page (CSS selector or XPath). Works with "
+        "the changedetection.io Chrome extension.",
+        routers=("app.routers.websites:router", "app.routers.websites:compat_router"),
+        tasks=("app.websites:loop",),
+        migrations=("0046",),
+        options=(
+            Option(
+                key="alleen_internet",
+                label="Alleen adressen op internet",
+                label_en="Internet addresses only",
+                kind="bool",
+                default=False,
+                help="Aan: de server haalt geen pagina's uit het eigen netwerk (192.168.…, "
+                "localhost) op.",
+                help_en="On: the server does not fetch pages from the local network "
+                "(192.168.…, localhost).",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
     ),
     # Camera's (Jonas 7-12, vervangt motionEye; docs/camera.md): RTSP- en ONVIF-camera's opnemen
     # met bewegingsdetectie en een tijdlijn. De opnemer draait LOS (infra/camera, ook op arm64 zoals

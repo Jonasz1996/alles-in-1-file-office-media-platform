@@ -83,7 +83,7 @@ class CollectionOut(BaseModel):
     source_url: str | None = None
     refreshed_at: datetime | None = None
     refresh_error: str | None = None
-    # Hoe vaak het abonnement ververst, in minuten (0046)
+    # Hoe vaak het abonnement ververst, in minuten (0047)
     refresh_minutes: int | None = None
     # Agenda's delen (BACKLOG punt 14): owner, write of read (een abonnement: read), en van
     # wie de agenda is als hij gedeeld is

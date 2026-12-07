@@ -77,10 +77,63 @@ MIME = {
     "tiff": "image/tiff",
     "ico": "image/x-icon",
     "pdf": "application/pdf",
+    "heic": "image/heic",
+    "jp2": "image/jp2",
+    "tga": "image/x-tga",
+    "qoi": "image/qoi",
+    "ppm": "image/x-portable-pixmap",
+    "icns": "image/icns",
+    "jxl": "image/jxl",
 }
 
 
 LOGO_MAX_BYTES = 20 * 1024 * 1024
+
+
+# JPEG XL: de handtekening van een losse codestream en van de container
+JXL_MAGIC = (b"\xff\x0a", b"\x00\x00\x00\x0cJXL \r\n\x87\n")
+
+
+def is_jxl(head: bytes) -> bool:
+    return any(head.startswith(m) for m in JXL_MAGIC)
+
+
+def jxl_distance(quality: object) -> float:
+    """De kwaliteit (1..100) als distance van libjxl: 100 = verliesloos, 90 = 1.0 (visueel
+    verliesloos), lager = kleiner."""
+    q = quality if isinstance(quality, int) and not isinstance(quality, bool) else 90
+    q = max(1, min(100, q or 90))
+    return 0.0 if q == 100 else round(min(15.0, 0.1 + (100 - q) * 0.09), 2)
+
+
+async def _jxl(src: Path, dest: Path, to: str, distance: float = 1.0) -> None:
+    """Eén beeld van PNG naar JPEG XL of terug, in de mediaworker (Pillow kent JPEG XL niet)."""
+    import os
+
+    from app.media import client
+    from app.media.wire import Op
+    from app.media.worker.args import ImageArgs
+
+    args = ImageArgs(demuxer="png_pipe" if to == "jxl" else "jpegxl_pipe", to=to, distance=distance)
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_CLOEXEC, 0o600)
+    try:
+        try:
+            call, _ = await client.call(Op.IMAGE, args, source=src, fds=[fd])
+        finally:
+            os.close(fd)
+        async with call:
+            async for _event in call.events():
+                pass
+    except client.WorkerFailed:
+        raise _fail("convert_failed" if to == "jxl" else "convert_unreadable") from None
+    except (client.WorkerBusy, TimeoutError):
+        raise errors.fail(
+            429, "rate_limited", "De mediaworker is te druk; probeer het zo opnieuw"
+        ) from None
+    except (client.WorkerDown, OSError):
+        raise errors.fail(
+            503, "convert_no_worker", "De mediaworker draait niet; JPEG XL kan nu niet"
+        ) from None
 
 
 def _fail(code: str):
@@ -164,10 +217,24 @@ async def convert_image(
         folder = await copy_target(session, user, node) if mode == "copy" and node else None
         await session.commit()
 
+        to_jxl = options.get("format") == "jxl"
+        if to_jxl:  # eerst alles met Pillow naar PNG, daarna JPEG XL in de mediaworker
+            options = {**options, "format": "png"}
+            options.pop("target_kb", None)
+        async with await anyio.open_file(source, "rb") as fh:
+            head = await fh.read(16)
+        from_jxl = is_jxl(head)
         SLOTS.check(user.id, "convert")
         async with SLOTS.hold(user.id, "convert"):
             out_dir = work / "out"
             out_dir.mkdir()
+            if from_jxl:
+                decoded = work / "in.png"
+                await _jxl(Path(source), decoded, "png")
+                source = decoded
+                if not options.get("format"):
+                    to_jxl = True  # "hetzelfde als de bron"
+                    options = {**options, "format": "png"}
             try:
                 answer = await run_worker(
                     {
@@ -188,6 +255,11 @@ async def convert_image(
         ext = str(answer["ext"])
         if path.parent != out_dir or ext not in MIME:
             raise _fail("invalid_input")
+        if to_jxl:
+            jxl = out_dir / "out.jxl"
+            async with SLOTS.hold(user.id, "convert"):
+                await _jxl(path, jxl, "jxl", jxl_distance(options.get("quality")))
+            path, ext = jxl, "jxl"
         FORMATS_DONE[ext] = FORMATS_DONE.get(ext, 0) + 1  # /metrics (punt 137)
         stem = PurePosixPath(name).stem or "afbeelding"
         result = f"{stem}.{ext}"

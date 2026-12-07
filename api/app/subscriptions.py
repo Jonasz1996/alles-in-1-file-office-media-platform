@@ -18,7 +18,7 @@ geen adres binnen het eigen netwerk (loopback, link-local, privé) tenzij een be
 abonnement neemt: anders kon elke gebruiker via de server diensten in het LAN aftasten. Elke
 doorverwijzing wordt opnieuw nagekeken.
 
-Verversinterval per abonnement (0046): dav_collection.refresh_minutes, tussen `MIN_MINUTES` en
+Verversinterval per abonnement (0047): dav_collection.refresh_minutes, tussen `MIN_MINUTES` en
 `MAX_MINUTES`; leeg = `EVERY`. Bronnen van plugins (haak `agenda_source`, bv. de afvalkalender
 van recycleapp.be): een adres met een eigen schema (afval:…) haalt niet dit bestand op maar de
 plugin, die de iCal-tekst geeft. Staat die plugin uit, dan blijft de oude inhoud staan en zegt

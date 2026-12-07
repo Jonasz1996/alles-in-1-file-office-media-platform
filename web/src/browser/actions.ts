@@ -107,6 +107,8 @@ const TRANSLATE_FILE = /\.(txt|md|srt|vtt|docx|odt|pdf)$/i;
 /** Inzichten (plugin): een tabel als bron. */
 const DATASET_FILE = /\.(csv|tsv|xlsx)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
+// Afbeeldingen omzetten kan ook deze (JPEG XL via de mediaworker, de rest met Pillow)
+const CONVERT_IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif|jxl|jp2|tga|qoi|ppm|icns)$/i;
 // Audio en video die Tools → Converteren kan omzetten (/tools/media)
 const MEDIA_CONVERT_FILE = /\.(mp4|m4v|mov|mkv|webm|avi|wmv|asf|flv|mpe?g|ts|m2ts|3gp|ogv|mp3|m4a|aac|ogg|oga|opus|flac|wav|wma)$/i;
 /** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
@@ -526,7 +528,7 @@ const BUILT_IN: BrowserAction[] = [
     icon: "image",
     group: "convert",
     when: (sel) => !pluginOn("tools") ? HIDDEN :
-      sel.length > 0 && sel.length <= 500 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN,
+      sel.length > 0 && sel.length <= 500 && sel.every((n) => n.kind === "file" && CONVERT_IMAGE_FILE.test(n.name)) ? OK : HIDDEN,
     run: (sel) => navigate(`/tools/image?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
   },
   {

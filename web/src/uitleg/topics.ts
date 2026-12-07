@@ -25,6 +25,7 @@ export const TOPIC_IDS = [
   "tools",
   "sport",
   "camera",
+  "websites",
   "cluster",
 ] as const;
 
@@ -60,6 +61,7 @@ export const TOPICS: readonly Topic[] = [
   { id: "tools", paths: [/^\/tools/, /^\/studio/], plugins: ["tools"] },
   { id: "sport", paths: [/^\/sport/], plugins: ["sport"] },
   { id: "camera", paths: [/^\/camera/], plugins: ["camera"] },
+  { id: "websites", paths: [/^\/websites/], plugins: ["websites", "ntfy", "mail"] },
   { id: "cluster", paths: [/^\/beheer/], plugins: [] },
   { id: "nas", paths: [], plugins: ["nas", "nas-shares", "nas-smb", "nas-nfs", "nas-sftp", "nas-ftp", "nextcloud"] },
   { id: "bestanden", paths: [/^\/$/, /^\/map\//, /^\/prullenbak/, /^\/recent/, /^\/favorieten/, /^\/dubbel/], plugins: ["virusscan"] },
