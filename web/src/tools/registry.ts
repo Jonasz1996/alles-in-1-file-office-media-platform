@@ -65,6 +65,7 @@ const craft = (id: string) => () => import("./craft/CraftEditor").then((m) => m.
 export const TOOLS: readonly ToolDef[] = [
   // Omzetten (fase 10): afbeeldingen; audio en video volgen
   { id: "image", cat: "convert", icon: "image", keywords: "afbeelding foto omzetten heic jpg png webp avif verkleinen exif gps metadata draaien bijsnijden crop", plugin: "tools", load: () => conv().then((m) => m.ImageConvert) },
+  { id: "media", cat: "convert", icon: "video", keywords: "audio video omzetten converteren mp4 mkv webm mov avi gif mp3 m4a aac ogg opus flac wav resolutie knippen inkorten geluid eruit dempen convertx ffmpeg", plugin: "tools", load: () => import("./convert/MediaConvert").then((m) => m.MediaConvert) },
   { id: "document", cat: "convert", icon: "document", keywords: "document word docx odt rtf txt pdf excel xlsx ods csv powerpoint pptx odp omzetten", load: () => docs().then((m) => m.DocConvert) },
   { id: "image-info", cat: "convert", icon: "info", keywords: "foto informatie exif gps locatie camera metadata afbeelding", plugin: "tools", load: () => import("./convert/ImageInfo").then((m) => m.ImageInfo) },
   { id: "favicon", cat: "convert", icon: "image", keywords: "favicon icoon ico apple-touch-icon manifest website pwa", plugin: "tools", load: () => import("./convert/Favicon").then((m) => m.Favicon) },

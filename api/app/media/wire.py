@@ -91,6 +91,8 @@ class Op(StrEnum):
     FINGERPRINT = "fingerprint"
     # IPTV (live tv): MPEG-TS van een pipe (de app haalt de bron) naar fMP4 (ops/live.py)
     LIVE = "live"
+    # Tools → Converteren: audio en video omzetten naar een bestand van de app (ops/convert.py)
+    CONVERT = "convert"
 
 
 class WorkClass(StrEnum):

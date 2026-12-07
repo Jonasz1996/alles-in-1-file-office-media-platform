@@ -21,6 +21,7 @@ PREFIX = "/api/v1/tools/"
 LIMITS = (  # langste voorvoegsel eerst
     ("/api/v1/tools/pdf/", 501 * MB),  # pdf_tools.MAX_BYTES
     ("/api/v1/tools/convert/", 201 * MB),  # convert_tools.MAX_BYTES
+    ("/api/v1/tools/media/", 4097 * MB),  # media_convert.MAX_UPLOAD
     ("/api/v1/tools/ocr", 51 * MB),  # ocr_tools.MAX_BYTES
     ("/api/v1/tools/translate", 51 * MB),  # translate.MAX_PDF (docx 20 MB, tekst 2 MB)
 )

@@ -141,6 +141,7 @@ const en: Translation<typeof nl> = {
       "pdf-edit": "PDF editor",
     },
     convertImages: "Convert…",
+    convertMedia: "Convert audio or video…",
     ocrImage: "Recognise text…",
     imageInfo: "Photo information…",
     collage: "Collage…",

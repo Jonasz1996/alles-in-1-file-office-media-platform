@@ -58,6 +58,7 @@ TIMEOUT: dict[Op, float | None] = {
     Op.TEXT: 900,  # fase 6, Z2: RLIMIT_CPU 60 s, maar met nice 19 kan de wandklok lang duren
     Op.FINGERPRINT: 300,
     Op.LIVE: None,  # live tv: tot de app de verbinding sluit  # fase 11: 10 minuten audio decoderen
+    Op.CONVERT: 6 * 3600,  # Tools → Converteren: een lange film op de achtergrond
     Op.OCR: 600,  # fase 6, X1: kind 1 hooguit 300 s, dan twee keer de herkenning van 60 s en OSD
 }
 KEYFRAMES_FALLBACK_TIMEOUT = 3600.0
@@ -192,9 +193,9 @@ def _check_fds(op: Op, parsed: A._Args, fds: list[int]) -> None:
         elif i < layout.inputs:
             if not stat.S_ISREG(mode):
                 raise OpError(Code.BAD_FDS, f"invoer {i} is geen gewoon bestand")
-        elif op == Op.SYNTH:
+        elif op in (Op.SYNTH, Op.CONVERT):
             if not stat.S_ISREG(mode):
-                raise OpError(Code.BAD_FDS, "de uitvoer van synth is geen gewoon bestand")
+                raise OpError(Code.BAD_FDS, f"de uitvoer van {op.value} is geen gewoon bestand")
         elif not stat.S_ISFIFO(mode):
             raise OpError(Code.BAD_FDS, f"uitvoer {i - layout.inputs} is geen pipe")
 
