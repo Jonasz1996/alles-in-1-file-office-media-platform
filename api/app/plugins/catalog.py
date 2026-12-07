@@ -1214,10 +1214,10 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="RustDesk (remote)",
         description="Computers op afstand bedienen met RustDesk over je eigen server "
         "(infra/rustdesk). Tab Op afstand met de ID-server, relay en sleutel om toestellen in "
-        "te stellen, of de server antwoordt, en een knop naar de webclient.",
+        "te stellen, of de server antwoordt, en RustDesk in de browser (infra/rustdesk-web).",
         description_en="Control computers remotely with RustDesk over your own server "
         "(infra/rustdesk). Remote tab with the ID server, relay and key to set up devices, "
-        "whether the server answers, and a button to the web client.",
+        "whether the server answers, and RustDesk in the browser (infra/rustdesk-web).",
         routers=("app.routers.rustdesk:router",),
         options=(
             Option(
@@ -1238,11 +1238,13 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
             Option(
                 key="web_url",
-                label="Adres van de webclient (optioneel)",
-                label_en="Web client address (optional)",
+                label="Adres van RustDesk in de browser (optioneel)",
+                label_en="RustDesk in the browser address (optional)",
                 kind="url",
-                help="Een RustDesk-webclient die met je server praat; leeg = geen knop.",
-                help_en="A RustDesk web client that talks to your server; empty = no button.",
+                help="De container uit infra/rustdesk-web, bv. https://192.168.10.147:3001; "
+                "leeg = geen knop.",
+                help_en="The container from infra/rustdesk-web, e.g. "
+                "https://192.168.10.147:3001; empty = no button.",
             ),
         ),
         permissions=("netwerk",),
