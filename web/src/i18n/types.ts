@@ -35,6 +35,7 @@ import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
 import type qr from "./areas/qr.nl";
 import type ondertekenen from "./areas/ondertekenen.nl";
+import type opnsense from "./areas/opnsense.nl";
 import type boodschappen from "./areas/boodschappen.nl";
 import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
@@ -145,6 +146,8 @@ export type Area =
   | "qr"
   // Ondertekenen (plugin ondertekenen)
   | "ondertekenen"
+  // OPNsense (plugin opnsense)
+  | "opnsense"
   | "boodschappen"
   | "diagram"
   | "gesprekken"
@@ -258,6 +261,7 @@ export interface Dictionaries {
   overdracht: typeof overdracht;
   qr: typeof qr;
   ondertekenen: typeof ondertekenen;
+  opnsense: typeof opnsense;
   boodschappen: typeof boodschappen;
   diagram: typeof diagram;
   gesprekken: typeof gesprekken;

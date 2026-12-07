@@ -2874,3 +2874,36 @@ class ScrapeRun(Base):
     changed: Mapped[int] = mapped_column(Integer, default=0)
     gone: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class OpnsenseBackup(Base):
+    """Eén versie van de config van OPNsense (plugin opnsense, docs/opnsense.md): gepland
+    (source "auto"), met de hand ("manual") of ingelezen uit een bestand ("import"). `content`
+    is de config.xml, gecomprimeerd en versleuteld (AES-GCM, sleutel uit het app-geheim; zie
+    app/opnsense/config.py): er staan wachtwoord-hashes en sleutels van OPNsense in. `sha256` is
+    van de leesbare XML (dezelfde config twee keer = één versie). `revision_time` zoals in de
+    config (<revision><time>): daarmee vindt het terugzetten via de API dezelfde versie in de
+    geschiedenis van OPNsense terug. Vastgezet (`pinned`) = nooit vanzelf opgeruimd."""
+
+    __tablename__ = "opnsense_backup"
+    __table_args__ = (
+        Index("ix_opnsense_backup_created", "created_at"),
+        UniqueConstraint("sha256", name="uq_opnsense_backup_sha256"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    source: Mapped[str] = mapped_column(String(10), default="auto")
+    hostname: Mapped[str] = mapped_column(String(255), default="")
+    revision_time: Mapped[str] = mapped_column(String(40), default="")
+    revision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revision_user: Mapped[str] = mapped_column(String(200), default="")
+    revision_desc: Mapped[str] = mapped_column(String(500), default="")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str] = mapped_column(String(64))
+    note: Mapped[str] = mapped_column(String(300), default="")
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
