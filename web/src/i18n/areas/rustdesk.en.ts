@@ -15,7 +15,7 @@ const en: Translation<typeof nl> = {
   rows: { idServer: "ID server", relay: "Relay server", key: "Key" },
   copy: "Copy",
   copied: "Copied.",
-  web: "Open web client",
+  web: "RustDesk in the browser",
   download: "Download RustDesk",
   howTitle: "Set up a device",
   how1: "Install RustDesk on the computer you want to control and on the one you control it from.",

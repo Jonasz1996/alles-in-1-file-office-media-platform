@@ -124,7 +124,7 @@ const en: Translation<typeof nl> = {
       title: "Remote (RustDesk)",
       what: "RustDesk controls computers remotely. Your own server (hbbs and hbbr, infra/rustdesk) connects the devices and relays the picture when they cannot reach each other directly.",
       how: "Every device registers with hbbs (TCP/UDP 21116) with an ID.\nOn a connection the two devices try to reach each other directly.\nIf that fails, everything goes through hbbr (TCP 21117).\nThe key makes devices trust only your server.",
-      where: "Admin → Plugins → RustDesk (ID server, key, web client); RustDesk itself: Settings → Network.",
+      where: "Admin → Plugins → RustDesk (ID server, key, RustDesk in the browser: infra/rustdesk-web); RustDesk itself: Settings → Network.",
       trouble: "'Does not answer': hbbs is not running or TCP 21116 is closed.\nDevice stays offline: ID server or key wrong in the RustDesk settings.\nDoes not work from outside: forward TCP 21115-21117 and UDP 21116.",
     },
     nas: {

@@ -14,12 +14,24 @@ Gaming (keuze Jonas 7-12): het zware werk in losse containers, het platform toon
   Tab **Op afstand** (`/op-afstand`, niet voor gasten): status, ID-server/relay/sleutel met
   kopieerknoppen, knop **Webclient openen** (eigen venster) en een link naar de downloads.
 
-## Webclient
+## RustDesk in de browser (Jonas 7-12)
 
-De officiële webclient van RustDesk met een eigen server zit in de betaalde Pro-versie; de OSS-server
-heeft er geen. Daarom is het adres een optie: vul een webclient in die je zelf draait (via een
-reverse proxy die `X-Real-IP` zet, poorten 21118/21119), of laat het leeg en gebruik de RustDesk-app.
-Zonder webclient blijven 21118/21119 dicht (advies van RustDesk).
+De officiële webclient van RustDesk met een eigen server zit in de betaalde Pro-versie, en een
+WASM-build kan geen gewone TCP/UDP. Daarom: de gratis RustDesk-desktopclient in een container
+met een virtueel scherm (`infra/rustdesk-web`, image `lscr.io/linuxserver/rustdesk`, vaste tag),
+getoond in de browser. Bij elke start zet `init/50-rustdesk-server.sh` de client op je eigen
+ID-server, relay en sleutel (RustDesk2.toml), dus niets instellen in de client zelf.
+
+- Poorten: TCP 3000 (http) en 3001 (https, zelfondertekend), alleen LAN.
+- Login op de pagina: `WEB_USER`/`WEB_PASSWORD` (basic auth van de container). Het platform
+  geeft geen token door; de knop opent het adres in een eigen venster (vaste CSP, geen iframe).
+- In Beheer → Plugins → RustDesk: *Adres van RustDesk in de browser* = `https://<machine>:3001`.
+  De tab Op afstand toont dan de knop **RustDesk in de browser**.
+- Iets trager dan de app (beeld gaat twee keer over het netwerk), wel volledig gratis.
+- ClusterForge (rol in het pakket "Remote & Gaming"): image en tag uit `.env.example`, env
+  `WEB_PASSWORD` (geheim), `RUSTDESK_ID_SERVER`, `RUSTDESK_RELAY`, `RUSTDESK_KEY`, volume
+  `/config` bewaren, `shm_size` 1 GB, script `init/` als root-bestand op
+  `/custom-cont-init.d`.
 
 ## Buiten huis
 

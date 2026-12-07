@@ -13,7 +13,7 @@ const nl = {
   rows: { idServer: "ID-server", relay: "Relayserver", key: "Sleutel" },
   copy: "Kopiëren",
   copied: "Gekopieerd.",
-  web: "Webclient openen",
+  web: "RustDesk in de browser",
   download: "RustDesk downloaden",
   howTitle: "Een toestel instellen",
   how1: "Installeer RustDesk op de computer die je wilt bedienen en op die waarmee je bedient.",
