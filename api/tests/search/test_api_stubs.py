@@ -351,7 +351,8 @@ def fase6_routes() -> dict[tuple[str, str], object]:
     return found
 
 
-def test_elk_eindpunt_van_paragraaf_3_4_bestaat_met_zijn_vorm():
+async def test_elk_eindpunt_van_paragraaf_3_4_bestaat_met_zijn_vorm(client):
+    # client: de ingebouwde plugins gekoppeld (gezichten en zoeken op beeld zijn er een)
     routes = fase6_routes()
     assert set(routes) == {(m, path) for m, path, *_ in ENDPOINTS}
     for method, path, _body, _who, body_model, response_model, status, _pkg in ENDPOINTS:
@@ -363,7 +364,8 @@ def test_elk_eindpunt_van_paragraaf_3_4_bestaat_met_zijn_vorm():
         assert route.status_code == status, (method, path, route.status_code)
 
 
-def test_de_modellen_staan_in_de_openapi():
+async def test_de_modellen_staan_in_de_openapi(client):
+    # client: de ingebouwde plugins gekoppeld (gezichten en zoeken op beeld zijn er een)
     schema = app.openapi()
     for method, path, *_ in ENDPOINTS:
         assert method.lower() in schema["paths"][path], (method, path)

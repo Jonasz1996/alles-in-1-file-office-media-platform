@@ -318,6 +318,8 @@ async def wandel(data_dir: Path) -> dict[str, Any]:
         "mediabeheer",
         "tools",
         "nextcloud",
+        "apps",
+        "gezichten",
     )
 
     ingebouwd = runtime.Runtime(app, settings)

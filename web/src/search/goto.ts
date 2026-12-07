@@ -51,7 +51,7 @@ const PAGES: readonly Row[] = [
   ["/inzichten", "search.goto.insights", "inzichten dashboard grafieken monitoring insights", "plugin:inzichten"],
   ["/tools", "search.goto.tools", "tools hulpmiddelen utilities", undefined],
   ["/studio", "search.goto.studio", "studio editors bewerken word excel foto video", "own"],
-  ["/apps", "search.goto.apps", "apps android windows tv telefoon download", "own"],
+  ["/apps", "search.goto.apps", "apps android windows tv telefoon download", "plugin:apps"],
   // Instellingen
   ["/account", "search.goto.account", "account instellingen profiel settings", undefined],
   ["/account#account-look", "search.goto.look", "taal weergave thema donker licht startpagina language theme dark", undefined],

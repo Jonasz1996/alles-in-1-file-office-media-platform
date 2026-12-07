@@ -680,7 +680,7 @@ function TopBar({
           <span className="nav-sep" aria-hidden="true" />
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
           {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
-          {!guest && link("/apps", t("shell.nav.apps"), "apps")}
+          {!guest && plugins?.has("apps") && link("/apps", t("shell.nav.apps"), "apps")}
         </nav>
       )}
       <span className="spacer" />

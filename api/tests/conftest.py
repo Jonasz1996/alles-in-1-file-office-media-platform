@@ -292,6 +292,8 @@ ALTIJD_GEKOPPELD = (
     "mediabeheer",
     "tools",
     "nextcloud",
+    "apps",
+    "gezichten",
 )
 
 

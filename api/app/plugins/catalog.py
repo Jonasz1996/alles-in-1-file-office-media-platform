@@ -884,6 +884,45 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.nc_ocs:router", "app.routers.dav:router"),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
     ),
+    # Client-apps (fase 11, stap 9-11): de pagina /apps met Android, webOS, Windows, Linux en
+    # macOS, en het ophalen van nieuwe versies van GitHub (release "clients"). Was kern;
+    # ingebouwd en standaard aan. Uit = geen pagina, geen downloads, de apps zien geen update.
+    Plugin(
+        id="apps",
+        category="functie",
+        name="Client-apps",
+        name_en="Client apps",
+        description="De pagina Apps: de apps voor Android, tv (webOS), Windows, Linux en macOS "
+        "downloaden, en nieuwe versies vanzelf van GitHub ophalen. Uit: de pagina verdwijnt en "
+        "de apps krijgen geen updates meer; ze blijven wel werken.",
+        description_en="The Apps page: download the apps for Android, TV (webOS), Windows, "
+        "Linux and macOS, and fetch new versions from GitHub automatically. Off: the page goes "
+        "away and the apps get no updates; they keep working.",
+        routers=("app.routers.client_apps:router",),
+        tasks=("app.routers.client_apps:fetch_loop",),
+        permissions=("netwerk", "achtergrond"),
+    ),
+    # Gezichten en zoeken op beeld (fase 6, X2 en X3): gezichten automatisch herkennen en
+    # groeperen, en foto's zoeken op wat erop staat. Het rekenwerk doet de container analyse
+    # (PLATFORM_ANALYSE_ENABLED); zonder die staat het al stil. Was kern; ingebouwd en standaard
+    # aan. Uit = geen routes, geen voorstellen of gezichten in de foto-info, geen zoeken op
+    # beeld; personen die je zelf maakt en tagt blijven (kern), net als de gegevens.
+    Plugin(
+        id="gezichten",
+        category="functie",
+        name="Gezichten en zoeken op beeld",
+        name_en="Faces and image search",
+        description='Gezichten op je foto\'s automatisch herkennen en groeperen ("Is dit …?"), '
+        'en foto\'s zoeken op wat erop staat ("strand", "hond"). Vraagt de container analyse '
+        "met AI-modellen (veel processor en geheugen). Uit: geen voorstellen en geen zoeken op "
+        "beeld; je eigen personen en tags blijven.",
+        description_en='Recognise and group faces on your photos automatically ("Is this …?"), '
+        'and search photos by what is on them ("beach", "dog"). Needs the analyse container '
+        "with AI models (lots of CPU and memory). Off: no suggestions and no image search; your "
+        "own people and tags stay.",
+        routers=("app.routers.people_faces:router", "app.routers.beeld:router"),
+        permissions=("bestanden-lezen", "achtergrond"),
+    ),
     # Ondertitels met Whisper (fase 11): ondertitels maken of vertalen op de RTX 3060 Ti. Het
     # werk doet de eigen container ondertitelaar op de GPU-node (infra/ondertitelaar), die werk
     # ophaalt bij de app binnen het venster. Was kern; ingebouwd en standaard aan. Uit = geen
