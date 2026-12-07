@@ -38,6 +38,9 @@ _TEXT: dict[str, dict[str, str]] = {
         "website": "Website veranderd: {title}",
         "transfer.download": "Overdracht “{title}”: {name} gedownload",
         "transfer.upload": "Overdracht “{title}”: {name} ontvangen",
+        "thuis.today": "Vandaag: {title}",
+        "thuis.soon": "{title} op {due}",
+        "thuis.late": "Te laat: {title} (sinds {due})",
         "unknown": "Melding",
     },
     "en": {
@@ -69,6 +72,9 @@ _TEXT: dict[str, dict[str, str]] = {
         "website": "Website changed: {title}",
         "transfer.download": "Transfer “{title}”: {name} downloaded",
         "transfer.upload": "Transfer “{title}”: {name} received",
+        "thuis.today": "Today: {title}",
+        "thuis.soon": "{title} on {due}",
+        "thuis.late": "Overdue: {title} (since {due})",
         "unknown": "Notification",
     },
 }
@@ -92,6 +98,7 @@ TAGS = {
     "camera": "video_camera",
     "website": "globe_with_meridians",
     "transfer": "outbox_tray",
+    "thuis": "house",
 }
 
 
@@ -128,6 +135,14 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
     if kind == "transfer":
         key = f"transfer.{'upload' if p['event'] == 'upload' else 'download'}"
         return key, words[key].format_map(p)
+    if kind == "thuis":
+        key = f"thuis.{p['stage'] if p['stage'] in ('soon', 'late') else 'today'}"
+        due = p["due"]
+        try:
+            due = datetime.fromisoformat(due).strftime("%d/%m/%Y") if due else ""
+        except ValueError:
+            pass
+        return key, words[key].format_map(_Safe({**p, "due": due}))
     if kind == "reminder":
         when = p["at"]
         try:

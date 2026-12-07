@@ -91,7 +91,10 @@ export const LIMITS = {
   // publieke /o/<token>) en de tekst van een melding; de pagina's zelf laden lazy
   // 106,9 KB: de AI-assistent (plugin assistent, 7-12): alleen de lazy() en zijn plek in de schil
   // (±0,15 KB); knop, paneel en woordenboek zijn een eigen chunk die alleen laadt als hij aan staat
-  initialJs: 106.9 * KB,
+  // 107,8 KB: Thuis en Netwerk testen (plugins thuis-* en netwerk-*, 7-12): twee menugroepen met
+  // elf items, twaalf routes en de tekst van een herinnering; de pagina's zelf laden lazy
+  // 107,9 KB: de route Externe opslag (plugin extern, 7-12); de pagina laadt lazy
+  initialJs: 107.9 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

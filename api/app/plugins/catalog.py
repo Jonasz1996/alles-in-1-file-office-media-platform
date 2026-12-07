@@ -1542,6 +1542,208 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0048",),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
+    # Thuis (Jonas 7-12, docs/thuis.md): een eigen hoofdcategorie in het menu. De basis (thuis)
+    # heeft het overzicht, de herinneringen (melding via belletje/ntfy/mail en de agenda "Thuis")
+    # en de tabellen (0049, ook voor de onderdelen); elk onderdeel is een eigen plugin die thuis
+    # vraagt. Uit: geen routes, geen taak, geen tab; de gegevens blijven.
+    Plugin(
+        id="thuis",
+        category="functie",
+        name="Thuis",
+        name_en="Home",
+        description="De basis van Thuis: een overzicht van alles in huis en de herinneringen "
+        "(keuring, water geven, garantie, betalingen, …) als melding (belletje, ntfy, mail) en "
+        'in de agenda "Thuis". Nodig voor de onderdelen van Thuis.',
+        description_en="The base of Home: an overview of everything in the house and the "
+        "reminders (inspection, watering, warranty, payments, …) as notification (bell, ntfy, "
+        'mail) and in the "Home" calendar. Needed by the parts of Home.',
+        routers=("app.routers.thuis:router",),
+        tasks=("app.thuis.herinneringen:loop",),
+        migrations=("0049",),
+        options=(
+            Option(
+                key="agenda",
+                label="Herinneringen in de agenda",
+                label_en="Reminders in the calendar",
+                kind="bool",
+                default=True,
+                help='Een agenda "Thuis" met elke herinnering op haar vervaldag (plugin Agenda).',
+                help_en='A "Home" calendar with every reminder on its due date (Agenda plugin).',
+            ),
+        ),
+        permissions=("bestanden-schrijven", "achtergrond"),
+    ),
+    Plugin(
+        id="thuis-voertuigen",
+        category="functie",
+        name="Voertuigen",
+        name_en="Vehicles",
+        description="Auto's en moto's: tanken met verbruik, onderhoud, herstellingen, kosten en "
+        "kilometerstanden, met herinneringen voor keuring, verzekering en onderhoud. Vervangt "
+        "LubeLogger (overnemen via zijn API of CSV).",
+        description_en="Cars and motorbikes: fuel-ups with consumption, maintenance, repairs, "
+        "costs and odometer readings, with reminders for inspection, insurance and service. "
+        "Replaces LubeLogger (import via its API or CSV).",
+        requires=("thuis",),
+        routers=("app.routers.thuis_voertuigen:router",),
+    ),
+    Plugin(
+        id="thuis-planten",
+        category="functie",
+        name="Planten",
+        name_en="Plants",
+        description="Je planten met een dagboek (water, bemesten, verpotten, snoeien), foto's en "
+        "herinneringen om water te geven en te bemesten. Vervangt Plant-it (overnemen via zijn "
+        "API, met foto's).",
+        description_en="Your plants with a diary (watering, fertilizing, repotting, pruning), "
+        "photos and reminders to water and fertilize. Replaces Plant-it (import via its API, with "
+        "photos).",
+        requires=("thuis",),
+        routers=("app.routers.thuis_planten:router",),
+    ),
+    Plugin(
+        id="thuis-inventaris",
+        category="functie",
+        name="Inventaris",
+        name_en="Inventory",
+        description="Alles wat je in huis hebt, zoals Homebox: locatie, aankoop, serienummer, "
+        "waarde, foto's en bonnetjes, met een herinnering voor de garantie afloopt.",
+        description_en="Everything you own, like Homebox: location, purchase, serial number, "
+        "value, photos and receipts, with a reminder before the warranty ends.",
+        requires=("thuis",),
+        routers=("app.routers.thuis_overig:inventaris",),
+    ),
+    Plugin(
+        id="thuis-onderhoud",
+        category="functie",
+        name="Huisonderhoud",
+        name_en="Home maintenance",
+        description="Terugkerende klussen in huis (filters, dakgoot, ketel, rookmelders) met een "
+        "herinnering om de zoveel tijd.",
+        description_en="Recurring chores around the house (filters, gutters, boiler, smoke "
+        "alarms) with a reminder every so often.",
+        requires=("thuis",),
+        routers=("app.routers.thuis_overig:onderhoud",),
+    ),
+    Plugin(
+        id="thuis-kosten",
+        category="functie",
+        name="Vaste kosten",
+        name_en="Fixed costs",
+        description="Abonnementen en vaste kosten met het totaal per maand en per jaar, "
+        "betaaldata en een herinnering voor een contract afloopt.",
+        description_en="Subscriptions and fixed costs with the total per month and year, payment "
+        "dates and a reminder before a contract ends.",
+        requires=("thuis",),
+        routers=("app.routers.thuis_overig:kosten",),
+    ),
+    Plugin(
+        id="thuis-recepten",
+        category="functie",
+        name="Recepten",
+        name_en="Recipes",
+        description="Recepten (ook overnemen van een receptensite), porties schalen, een weekmenu "
+        "en een boodschappenlijst, zoals Mealie.",
+        description_en="Recipes (also imported from a recipe site), scaling servings, a weekly "
+        "menu and a shopping list, like Mealie.",
+        requires=("thuis",),
+        routers=(
+            "app.routers.thuis_recepten:recepten",
+            "app.routers.thuis_recepten:boodschappen",
+            "app.routers.thuis_recepten:menu",
+        ),
+    ),
+    Plugin(
+        id="thuis-documenten",
+        category="functie",
+        name="Documentenkluis",
+        name_en="Document vault",
+        description="Belangrijke papieren (identiteitskaart, paspoort, polissen, "
+        "garantiebewijzen) met de bestanden in Bestanden en een herinnering voor ze vervallen.",
+        description_en="Important papers (ID card, passport, policies, warranties) with the files "
+        "in Files and a reminder before they expire.",
+        requires=("thuis",),
+        routers=("app.routers.thuis_overig:documenten",),
+    ),
+    Plugin(
+        id="thuis-verbruik",
+        category="functie",
+        name="Verbruik",
+        name_en="Energy use",
+        description="Stroom (P1-meter), gas en water uit Home Assistant: verbruik per uur, dag, "
+        "week, maand en jaar, met kosten.",
+        description_en="Electricity (P1 meter), gas and water from Home Assistant: usage per "
+        "hour, day, week, month and year, with costs.",
+        requires=("thuis",),
+        routers=(
+            "app.routers.thuis_verbruik:router",
+            "app.routers.thuis_verbruik:meters",
+        ),
+        tasks=("app.thuis.verbruik:loop",),
+        options=(
+            Option(
+                key="ha_url",
+                label="Adres van Home Assistant",
+                label_en="Home Assistant address",
+                kind="url",
+                help="Bv. http://192.168.10.20:8123",
+                help_en="E.g. http://192.168.10.20:8123",
+            ),
+            Option(
+                key="ha_token",
+                label="Long-lived token",
+                label_en="Long-lived token",
+                kind="secret",
+                help="In Home Assistant: je profiel → Beveiliging → Long-lived access tokens.",
+                help_en="In Home Assistant: your profile → Security → Long-lived access tokens.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+    ),
+    # Netwerk testen (Jonas 7-12, docs/netwerk.md): een eigen hoofdcategorie in het menu.
+    Plugin(
+        id="netwerk-snelheid",
+        category="functie",
+        name="Snelheidstest",
+        name_en="Speed test",
+        description="Meet de snelheid tussen je apparaat en de server (download, upload, ping en "
+        "jitter), zoals OpenSpeedTest, en bewaart de uitslagen.",
+        description_en="Measures the speed between your device and the server (download, "
+        "upload, ping and jitter), like OpenSpeedTest, and keeps the results.",
+        routers=("app.routers.netwerk_snelheid:router",),
+        migrations=("0049",),
+    ),
+    Plugin(
+        id="netwerk-sitecheck",
+        category="functie",
+        name="Site-check",
+        name_en="Site check",
+        description="Alles over een website van buitenaf, zoals Web-Check: DNS, certificaat, "
+        "beveiligingsheaders, doorverwijzingen, cookies, open poorten, techniek en domein.",
+        description_en="Everything about a website from the outside, like Web-Check: DNS, "
+        "certificate, security headers, redirects, cookies, open ports, technology and domain.",
+        routers=("app.routers.netwerk_sitecheck:router",),
+        migrations=("0049",),
+        options=(
+            Option(
+                key="doh_url",
+                label="DNS-over-HTTPS",
+                label_en="DNS over HTTPS",
+                kind="url",
+                default="https://cloudflare-dns.com/dns-query",
+                help="De resolver voor de DNS-records (JSON-API).",
+                help_en="The resolver for the DNS records (JSON API).",
+            ),
+            Option(
+                key="ports",
+                label="Poorten controleren",
+                label_en="Check ports",
+                kind="bool",
+                default=True,
+            ),
+        ),
+        permissions=("netwerk",),
+    ),
     # AI-assistent (Jonas 7-12; docs/assistent.md): een chatbot die meekijkt met wat je op het
     # scherm hebt (pagina, selectie, tekst: geen screenshots) en meehelpt via de eigen API, met een
     # bevestiging bij elke wijziging. Draait op de bestaande Ollama op CT 151 met het model dat daar

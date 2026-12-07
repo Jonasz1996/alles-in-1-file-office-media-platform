@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0048"
+HEAD = "0049"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -123,6 +123,7 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0049",
         "0048",
         "0047",
         "0046",
@@ -159,14 +160,15 @@ def test_welke_revisies_een_downgrade_weghaalt():
         "0013",
     ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0047", 1), ("0046", 2), ("0045", 3), ("0044", 4), ("0043", 5), ("0042", 6),
-                      ("0041", 7), ("0040", 8), ("0039", 9), ("0038", 10), ("0037", 11),
-                      ("0036", 12), ("0035", 13), ("0034", 14), ("0033", 15), ("0032", 16),
-                      ("0031", 17), ("0030", 18), ("0029", 19), ("0028", 20), ("0027", 21),
-                      ("0026", 22), ("0025", 23), ("0024", 24), ("0023", 25), ("0022", 26),
-                      ("0021", 27), ("0020", 28), ("0019", 29), ("0018", 30), ("0016", 31),
-                      ("0014", 32), ("0013", 33), ("0012", 34), ("0011", 35), ("0010", 36),
-                      ("0009", 37), ("0007", 39)]:  # fmt: skip
+    for target, n in [("0048", 1), ("0047", 2), ("0046", 3), ("0045", 4), ("0044", 5),
+                      ("0043", 6), ("0042", 7), ("0041", 8), ("0040", 9), ("0039", 10),
+                      ("0038", 11), ("0037", 12),
+                      ("0036", 13), ("0035", 14), ("0034", 15), ("0033", 16), ("0032", 17),
+                      ("0031", 18), ("0030", 19), ("0029", 20), ("0028", 21), ("0027", 22),
+                      ("0026", 23), ("0025", 24), ("0024", 25), ("0023", 26), ("0022", 27),
+                      ("0021", 28), ("0020", 29), ("0019", 30), ("0018", 31), ("0016", 32),
+                      ("0014", 33), ("0013", 34), ("0012", 35), ("0011", 36), ("0010", 37),
+                      ("0009", 38), ("0007", 40)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014

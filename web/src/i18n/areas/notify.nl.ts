@@ -41,6 +41,8 @@ export default {
     download: "Overdracht “{title}”: {name} gedownload",
     upload: "Overdracht “{title}”: {name} ontvangen",
   },
+  // Plugins thuis-*: een herinnering (onderhoud, water geven, garantie, betaling, …)
+  thuis: { today: "Vandaag: {title}", soon: "{title} op {due}", late: "Te laat: {title} (sinds {due})" },
   filter: { label: "Soort meldingen", all: "Alles", system: "Systeem", people: "Mensen" },
   unknown: "Melding",
 };

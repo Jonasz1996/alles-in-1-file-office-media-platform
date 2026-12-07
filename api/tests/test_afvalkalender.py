@@ -13,7 +13,8 @@ from tests.factories import code_of
 
 pytestmark = pytest.mark.anyio
 
-ZIP = "9000-44021"
+ZIP = "9506-41018"
+ZIP_ANDER = "9506-41019"
 STREET = "https://data.vlaanderen.be/id/straatnaam-12345"
 
 
@@ -43,8 +44,17 @@ def ophalingen(*rows: tuple[str, str], replaced: str | None = None) -> dict:
 def api(monkeypatch):
     """Een nagemaakte recycleapp.be: antwoorden per pad, elke vraag telt."""
     state: dict = {
-        "zipcodes": {"items": [{"id": ZIP, "code": "9000", "names": [{"nl": "Gent"}]}]},
-        "streets": {"items": [{"id": STREET, "names": {"nl": "Veldstraat"}}]},
+        # 9506 heeft meer regels (deelgemeenten); de straat zit in de tweede
+        "zipcodes": {
+            "items": [
+                {"id": ZIP_ANDER, "code": "9506", "names": [{"nl": "Grimminge"}]},
+                {"id": ZIP, "code": "9506", "names": [{"nl": "Schendelbeke"}, {"nl": "Idegem"}]},
+            ]
+        },
+        "streets": {
+            ZIP_ANDER: {"items": []},
+            ZIP: {"items": [{"id": STREET, "name": "Burgemeester Van Liefferingestraat"}]},
+        },
         "collections": ophalingen(
             ("2026-12-09T00:00:00.000Z", "Restafval"),
             ("2026-12-15T23:00:00.000Z", "PMD"),
@@ -56,6 +66,8 @@ def api(monkeypatch):
     async def get(path, params, method="GET"):
         state["vragen"].append((method, path, params))
         answer = state[path]
+        if path == "streets" and isinstance(answer, dict) and "items" not in answer:
+            answer = answer[params["zipcodes"]]
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -108,12 +120,24 @@ def test_adres_heen_en_terug():
 
 async def test_zoeken_toevoegen_en_verversen(client, admin, settings, api, rt):
     headers, _ = admin
-    r = await client.get("/api/v1/afval/postcodes", params={"q": "9000"}, headers=headers)
-    assert r.status_code == 200 and r.json() == [{"id": ZIP, "code": "9000", "name": "Gent"}]
+    r = await client.get("/api/v1/afval/postcodes", params={"q": "9506"}, headers=headers)
+    assert r.status_code == 200 and r.json() == [
+        {"id": ZIP_ANDER, "code": "9506", "name": "Grimminge"},
+        {"id": ZIP, "code": "9506", "name": "Schendelbeke, Idegem"},
+    ]
+    # Straten in alle deelgemeenten, met de regel waar ze bij horen
     r = await client.get(
-        "/api/v1/afval/straten", params={"postcode": ZIP, "q": "veld"}, headers=headers
+        "/api/v1/afval/straten", params={"postcode": "9506", "q": "burgemeester"}, headers=headers
     )
-    assert r.json() == [{"id": STREET, "name": "Veldstraat"}]
+    assert r.json() == [
+        {
+            "id": STREET,
+            "name": "Burgemeester Van Liefferingestraat",
+            "zipcode_id": ZIP,
+            "city": "Schendelbeke, Idegem",
+        }
+    ]
+    assert [v[2].get("zipcodes") for v in api["vragen"] if v[1] == "streets"] == [ZIP_ANDER, ZIP]
     assert api["vragen"][-1][0] == "POST"
 
     r = await client.post(
@@ -170,7 +194,7 @@ async def test_onbekend_adres_bewaart_niets(client, admin, api, rt):
     assert [c["name"] for c in cals] == ["Persoonlijk"]
 
     api["zipcodes"] = subscriptions.SubscribeError("recycleapp.be reageert niet")
-    r = await client.get("/api/v1/afval/postcodes", params={"q": "9000"}, headers=headers)
+    r = await client.get("/api/v1/afval/postcodes", params={"q": "9506"}, headers=headers)
     assert r.status_code == 502 and code_of(r) == "afval_bron"
 
 

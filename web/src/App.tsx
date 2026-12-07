@@ -726,6 +726,27 @@ function TopBar({
             ])}
           />
           <NavGroup
+            label={t("shell.nav.groups.thuis")}
+            items={pick([
+              [!guest && plugins?.has("thuis"), "/thuis", "shell.nav.thuis.home", "home"],
+              [!guest && plugins?.has("thuis-voertuigen"), "/thuis/voertuigen", "shell.nav.thuis.vehicles", "vehicles"],
+              [!guest && plugins?.has("thuis-planten"), "/thuis/planten", "shell.nav.thuis.plants", "plants"],
+              [!guest && plugins?.has("thuis-inventaris"), "/thuis/inventaris", "shell.nav.thuis.inventory", "inventory"],
+              [!guest && plugins?.has("thuis-onderhoud"), "/thuis/onderhoud", "shell.nav.thuis.chores", "chores"],
+              [!guest && plugins?.has("thuis-kosten"), "/thuis/kosten", "shell.nav.thuis.costs", "costs"],
+              [!guest && plugins?.has("thuis-recepten"), "/thuis/recepten", "shell.nav.thuis.recipes", "recipes"],
+              [!guest && plugins?.has("thuis-documenten"), "/thuis/documenten", "shell.nav.thuis.documents", "documents"],
+              [!guest && plugins?.has("thuis-verbruik"), "/thuis/verbruik", "shell.nav.thuis.energy", "energy"],
+            ])}
+          />
+          <NavGroup
+            label={t("shell.nav.groups.netwerk")}
+            items={pick([
+              [!guest && plugins?.has("netwerk-snelheid"), "/netwerk/snelheid", "shell.nav.thuis.speedtest", "speedtest"],
+              [!guest && plugins?.has("netwerk-sitecheck"), "/netwerk/sitecheck", "shell.nav.thuis.sitecheck", "sitecheck"],
+            ])}
+          />
+          <NavGroup
             label={t("shell.nav.groups.more")}
             items={pick([
               [!guest && plugins?.has("gaming"), "/gaming", "shell.nav.gaming", "gaming"],

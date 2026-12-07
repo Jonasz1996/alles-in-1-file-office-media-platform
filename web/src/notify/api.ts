@@ -86,6 +86,12 @@ export function noticeText(n: Notice): string {
         title: str(p.title),
         name: str(p.name),
       });
+    case "thuis": {
+      const stage = str(p.stage);
+      const due = str(p.due) ? new Date(`${str(p.due)}T12:00:00`).toLocaleDateString() : "";
+      const key = stage === "soon" ? "notify.thuis.soon" : stage === "late" ? "notify.thuis.late" : "notify.thuis.today";
+      return t(key, { title: str(p.title), due });
+    }
     case "task": {
       const what = str(p.task) === "upscale" ? t("notify.task.upscale") : t("notify.task.whisper");
       if (str(p.state) !== "failed") return t("notify.task.done", { what, title: str(p.title) });
