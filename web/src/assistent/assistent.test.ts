@@ -3,6 +3,7 @@ import { loadAreas, resetI18nForTests } from "../i18n";
 import nl from "../i18n/areas/assistent.nl";
 import { fromLocation, tidyText } from "./context";
 import { blocks } from "./Markdown";
+import { clockOf, loadPercent, secondsLeft } from "./progress";
 import { forServer, forStorage } from "./store";
 import { LineSplitter, parseEvent, visibleText } from "./stream";
 import { buildRequest, clip, compact, KNOWN_TOOLS, safePath, ToolError } from "./tools";
@@ -182,5 +183,48 @@ describe("gesprek", () => {
     expect(kept[0].images).toEqual([{ file_id: ID, label: "b" }]);
     expect(kept[2].content.length).toBeLessThan(4100);
     expect(kept[4].state).toBe("denied");
+  });
+});
+
+describe("model laden: geschatte voortgang", () => {
+  it("loopt gelijkmatig tot 90 % op de geschatte tijd", () => {
+    expect(loadPercent(0, 20)).toBe(0);
+    expect(loadPercent(10, 20)).toBe(45);
+    expect(loadPercent(20, 20)).toBe(90);
+  });
+
+  it("daarna steeds trager, maar nooit vol voor het model er is", () => {
+    const a = loadPercent(25, 20);
+    const b = loadPercent(40, 20);
+    const c = loadPercent(600, 20);
+    expect(a).toBeGreaterThan(90);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBe(99);
+  });
+
+  it("geen schatting: geen voortgang (geen deling door nul)", () => {
+    expect(loadPercent(5, 0)).toBe(0);
+    expect(loadPercent(-1, 10)).toBe(0);
+  });
+
+  it("de seconden die nog over zijn", () => {
+    expect(secondsLeft(3.2, 10)).toBe(7);
+    expect(secondsLeft(10, 10)).toBeNull();
+    expect(secondsLeft(12, 10)).toBeNull();
+  });
+
+  it("de klok rekent terug vanaf de seconden die de server meldt", () => {
+    const clock = clockOf({ model: "qwen2.5vl:7b", elapsed: 4, expected: 27 }, 100_000);
+    expect(clock).toEqual({ model: "qwen2.5vl:7b", since: 96_000, expected: 27 });
+  });
+
+  it("de stroom van het laden", () => {
+    expect(parseEvent('{"type":"loading","model":"q","elapsed":1.5,"expected":20}')).toEqual({
+      type: "loading",
+      model: "q",
+      elapsed: 1.5,
+      expected: 20,
+    });
+    expect(parseEvent('{"type":"loaded","model":"q","seconds":8.1}')?.type).toBe("loaded");
   });
 });

@@ -1,6 +1,9 @@
-// De AI-assistent (plugin assistent, docs/assistent.md): een knop linksonder en een chatpaneel
-// dat meekijkt met de pagina en meehelpt. Een eigen chunk die alleen laadt als de plugin aan
-// staat (App.tsx), dus uit = nul kost.
+// De AI-assistent (plugin assistent, docs/assistent.md): een knop rechtsboven in de balk, naast de
+// meldingen (Jonas, 7-12), en een chatpaneel eronder dat meekijkt met de pagina en meehelpt. Een
+// eigen chunk die alleen laadt als de plugin aan staat (App.tsx), dus uit = nul kost.
+//
+// Staat er geen model geladen, dan laadt de knop "Model laden" in het paneel hetzelfde model
+// (POST /api/v1/assistent/load), met een geschatte voortgang (progress.ts).
 //
 // Eén beurt: de vraag + de context van de pagina naar POST /api/v1/assistent/chat; het antwoord
 // komt als stroom (wachtrij, nadenken, tekst). Vraagt het model een tool, dan voert het paneel
@@ -9,12 +12,13 @@
 
 import {
   type ClipboardEvent,
+  type CSSProperties,
   type DragEvent,
   type JSX,
   type KeyboardEvent,
-  type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -28,10 +32,11 @@ import { Icon } from "../ui/Icon";
 import { announce } from "../ui/toast";
 import { collectContext, screenImage, shrinkImage, visibleVideo } from "./context";
 import { Markdown } from "./Markdown";
+import { clockOf, type LoadClock, loadPercent, secondsLeft } from "./progress";
 import { forServer, load, pagePref, save, setPagePref } from "./store";
 import { readEvents, visibleText } from "./stream";
 import { describe, nameOf, type Preview, run, toolLabel } from "./tools";
-import type { ChatImage, Msg, Status, ToolCall, ToolSpec } from "./types";
+import type { ChatImage, LoadOffer, Msg, Status, ToolCall, ToolSpec } from "./types";
 import "./assistent.css";
 
 const BASE = "/api/v1/assistent";
@@ -40,6 +45,7 @@ const STATUS_MS = 30_000;
 const MAX_ATTACH = 4;
 
 type Phase =
+  | { kind: "loading"; clock: LoadClock }
   | { kind: "queue"; position: number }
   | { kind: "pause"; until: string }
   | { kind: "waiting"; since: number }
@@ -61,8 +67,9 @@ function newId(): string {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** De bovenste modale dialoog die open staat (de viewer van een foto of document), of null. Een
- * modale dialoog maakt de rest van de pagina inert: dan staan knop en paneel in die dialoog
- * (een portal), zodat de assistent ook meekijkt en bruikbaar blijft als er een foto open staat. */
+ * modale dialoog maakt de rest van de pagina inert (ook de balk bovenaan): dan staan een eigen
+ * knop en het paneel in die dialoog (een portal), zodat de assistent ook meekijkt en bruikbaar
+ * blijft als er een foto open staat. */
 function useModalHost(): Element | null {
   const [host, setHost] = useState<Element | null>(null);
   useEffect(() => {
@@ -86,10 +93,6 @@ function useModalHost(): Element | null {
     };
   }, []);
   return host;
-}
-
-function InHost({ host, children }: { host: Element | null; children: ReactNode }): JSX.Element {
-  return host ? createPortal(children, host) : <>{children}</>;
 }
 
 export default function AssistentSlot(): JSX.Element | null {
@@ -124,6 +127,13 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
   const fileRef = useRef<HTMLInputElement>(null);
   const { path } = useLocation();
   const host = useModalHost();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [top, setTop] = useState(64);
+  // Het laden van het model: de eigen laadbeurt (de knop) of die van iemand anders (de status)
+  const [loadClock, setLoadClock] = useState<LoadClock | null>(null);
+  const [ownLoad, setOwnLoad] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadAbort = useRef<AbortController | null>(null);
 
   const setMsgs = useCallback(
     (next: Msg[]) => {
@@ -145,6 +155,7 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
       statusRef.current = s;
       setStatus(s);
       setStatusError(null);
+      if (!loadAbort.current) setLoadClock(s.loading ? clockOf(s.loading) : null);
     } catch (e) {
       setStatusError(errorText(e));
     }
@@ -157,6 +168,27 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
     }, STATUS_MS);
     return () => clearInterval(timer);
   }, [open, loadStatus]);
+
+  // Laadt iemand anders het model (een andere gebruiker, of een vraag): elke seconde kijken
+  const following = open && !!loadClock && !ownLoad;
+  useEffect(() => {
+    if (!following) return;
+    const timer = setInterval(() => void loadStatus(), 1000);
+    return () => clearInterval(timer);
+  }, [following, loadStatus]);
+
+  // Het paneel net onder de balk bovenaan, rechts (in een open dialoog: linksonder, zie css)
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const bar = buttonRef.current?.closest(".topbar") ?? buttonRef.current;
+      const r = bar?.getBoundingClientRect();
+      if (r) setTop(Math.max(8, Math.round(r.bottom + 8)));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
 
   // De seconden bij "wacht op de AI-server" en "denkt na"
   useEffect(() => {
@@ -176,8 +208,54 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  // Afbreken als het paneel helemaal weggaat (uitloggen, plugin uit)
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // Afbreken als het paneel helemaal weggaat (uitloggen, plugin uit). Het laden van het model
+  // loopt op de server gewoon door.
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      loadAbort.current?.abort();
+    },
+    [],
+  );
+
+  // --- het model laden (POST /load: voortgang als stroom) ---
+  const startLoad = useCallback(
+    async (model: string | null) => {
+      if (loadAbort.current) return;
+      const ctrl = new AbortController();
+      loadAbort.current = ctrl;
+      setOwnLoad(true);
+      setLoadError(null);
+      const offer = statusRef.current?.load;
+      const name = model ?? offer?.model ?? "";
+      setLoadClock({ model: name, since: Date.now(), expected: offer?.expected ?? 20 });
+      announce(t("assistent.load.busy", { model: name }));
+      try {
+        const res = await api.rawRequest(`${BASE}/load`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+          body: JSON.stringify(model ? { model } : {}),
+          signal: ctrl.signal,
+        });
+        for await (const ev of readEvents(res)) {
+          if (ev.type === "loading") setLoadClock(clockOf(ev));
+          else if (ev.type === "loaded") announce(t("assistent.load.done", { model: ev.model }));
+          else if (ev.type === "error") {
+            const { code, message, type: _type, ...params } = ev;
+            setLoadError(errorText({ code: `assistent_${code}`, message, params }));
+          }
+        }
+      } catch (e) {
+        if (!ctrl.signal.aborted) setLoadError(errorText(e));
+      } finally {
+        loadAbort.current = null;
+        setOwnLoad(false);
+        setLoadClock(null);
+        if (!ctrl.signal.aborted) void loadStatus();
+      }
+    },
+    [loadStatus],
+  );
 
   // --- bevestigen ---
   const askConfirm = useCallback(
@@ -226,7 +304,18 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
         let calls: ToolCall[] = [];
         let failed = false;
         let text = "";
+        let sawLoading = false;
         for await (const ev of readEvents(res)) {
+          if (ev.type === "loading") {
+            // Het model laadt eerst (de knop, of vanzelf): dezelfde balk als bij de knop
+            sawLoading = true;
+            setPhase({ kind: "loading", clock: clockOf(ev) });
+            continue;
+          }
+          if (sawLoading && ev.type !== "error") {
+            sawLoading = false;
+            void loadStatus(); // het model staat er nu: naam en mogelijkheden opnieuw lezen
+          }
           if (ev.type === "queue") setPhase({ kind: "queue", position: ev.position });
           else if (ev.type === "pause") setPhase({ kind: "pause", until: ev.until });
           else if (ev.type === "start") setPhase({ kind: "waiting", since: Date.now() });
@@ -307,6 +396,7 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
         if (r && !msgsRef.current.find((m) => m.id === r.id)?.content)
           setMsgs(msgsRef.current.filter((m) => m.id !== r.id));
         setError(errorText(e));
+        void loadStatus(); // bv. geen model geladen: dan toont het paneel de knop Model laden
       }
     } finally {
       confirmRef.current?.resolve(false);
@@ -314,7 +404,7 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
       setBusy(false);
       setPhase(null);
     }
-  }, [askConfirm, patch, setMsgs]);
+  }, [askConfirm, loadStatus, patch, setMsgs]);
 
   const send = useCallback(
     (text: string) => {
@@ -396,7 +486,7 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
   const canScreen = vision && (!!collectContextSafe(path).bestand_id || !!visibleVideoSafe());
   const seconds = (since: number) => Math.max(0, Math.round((Date.now() - since) / 1000));
   const phaseText =
-    phase === null
+    phase === null || phase.kind === "loading"
       ? null
       : phase.kind === "queue"
         ? t("assistent.status.queue", { position: phase.position })
@@ -407,212 +497,371 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
             : phase.kind === "thinking"
               ? t("assistent.status.thinking", { seconds: seconds(phase.since) })
               : t("assistent.status.tool", { tool: toolLabel(phase.name) });
-  const offline = status && (!status.reachable || status.error);
+  // Niets geladen: dat zegt het vak "Model laden"; andere problemen een regel bovenaan
+  const offer = status?.error?.code === "not_loaded" ? status.load : null;
+  const statusProblem =
+    statusError ??
+    (status && !offer
+      ? status.error
+        ? errorText({
+            code: `assistent_${status.error.code}`,
+            message: status.error.message,
+            params: status.error,
+          })
+        : !status.reachable
+          ? t("assistent.offline")
+          : null
+      : null);
+  // Het model laadt nu: de balk staat bovenaan (de knop, iemand anders) of in het gesprek (een vraag)
+  const chatLoad = phase?.kind === "loading" && !loadClock ? phase.clock : null;
+  const loading = !!loadClock || !!chatLoad;
 
-  if (!open) {
-    return (
-      <InHost host={host}>
-        <div className="assistent">
+  const close = () => {
+    setOpen(false);
+    if (!host) buttonRef.current?.focus();
+  };
+
+  const buttonContent = (
+    <>
+      <Icon name="comment" size={host ? 24 : 20} />
+      {(busy || loading) && <span className="assistent-dot" aria-hidden="true" />}
+    </>
+  );
+  const ask = confirming ? " assistent-ask" : "";
+
+  const panel = (
+    <div className="assistent">
+      <section
+        id="assistent-paneel"
+        className={host ? "assistent-panel assistent-in-dialog" : "assistent-panel"}
+        style={{ "--assistent-top": `${top}px` } as CSSProperties}
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="assistent-titel"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !confirming) {
+            // Niet ook de viewer eronder sluiten (een modale dialoog sluit op Escape)
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+          }
+        }}
+        onDragOver={(e) => {
+          if (vision && [...e.dataTransfer.types].includes("Files")) e.preventDefault();
+        }}
+        onDrop={vision ? onDrop : undefined}
+      >
+        <header className="assistent-head">
+          <h2 id="assistent-titel">{t("assistent.title")}</h2>
+          <span className="assistent-model" title={status?.model ?? undefined}>
+            {status?.model ? t("assistent.model", { model: status.model }) : status ? t("assistent.noModel") : ""}
+          </span>
+          <button type="button" className="assistent-link" onClick={reset} disabled={!msgs.length && !busy}>
+            {t("assistent.newChat")}
+          </button>
           <button
             type="button"
-            className={confirming ? "assistent-fab assistent-fab-ask" : "assistent-fab"}
-            aria-label={t("assistent.open")}
-            title={t("assistent.open")}
-            onClick={() => setOpen(true)}
+            className="icon-button"
+            aria-label={t("assistent.close")}
+            title={t("assistent.close")}
+            onClick={close}
           >
-            <Icon name="comment" size={24} />
-            {busy && <span className="assistent-fab-dot" aria-hidden="true" />}
+            <Icon name="close" size={20} />
           </button>
-        </div>
-      </InHost>
-    );
-  }
+        </header>
 
-  return (
-    <InHost host={host}>
-      <div className="assistent">
-        <section
-          className="assistent-panel"
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby="assistent-titel"
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && !confirming) {
-              // Niet ook de viewer eronder sluiten (een modale dialoog sluit op Escape)
-              e.preventDefault();
-              e.stopPropagation();
-              setOpen(false);
-            }
+        {statusProblem && (
+          <p className="assistent-warn" role="status">
+            <Icon name="warning" size={16} /> {statusProblem}
+          </p>
+        )}
+
+        {loadClock ? (
+          <div className="assistent-load">
+            <LoadProgress clock={loadClock} />
+          </div>
+        ) : offer ? (
+          <LoadOfferBox offer={offer} error={loadError} onLoad={(m) => void startLoad(m)} />
+        ) : (
+          loadError && (
+            <p className="assistent-warn" role="alert">
+              <Icon name="warning" size={16} /> {loadError}
+            </p>
+          )
+        )}
+
+        <div
+          className="assistent-list"
+          ref={listRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           }}
-          onDragOver={(e) => {
-            if (vision && [...e.dataTransfer.types].includes("Files")) e.preventDefault();
-          }}
-          onDrop={vision ? onDrop : undefined}
         >
-          <header className="assistent-head">
-            <h2 id="assistent-titel">{t("assistent.title")}</h2>
-            <span className="assistent-model" title={status?.model ?? undefined}>
-              {status?.model ? t("assistent.model", { model: status.model }) : status ? t("assistent.noModel") : ""}
-            </span>
-            <button type="button" className="assistent-link" onClick={reset} disabled={!msgs.length && !busy}>
-              {t("assistent.newChat")}
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("assistent.close")}
-              title={t("assistent.close")}
-              onClick={() => setOpen(false)}
-            >
-              <Icon name="close" size={20} />
-            </button>
-          </header>
-
-          {(offline || statusError) && (
-            <p className="assistent-warn" role="status">
-              <Icon name="warning" size={16} /> {statusError ?? status?.error?.message ?? t("assistent.offline")}
+          {!msgs.length && (
+            <div className="assistent-empty">
+              <p>{t("assistent.empty")}</p>
+              <ul>
+                {(["files", "find", "tidy", "look"] as const).map((k) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      className="assistent-example"
+                      onClick={() => send(t(`assistent.examples.${k}`))}
+                      disabled={busy}
+                    >
+                      {t(`assistent.examples.${k}`)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="assistent-note">{t("assistent.kept")}</p>
+            </div>
+          )}
+          {msgs.map((m) => (
+            <MessageView key={m.id} m={m} confirming={confirming?.msgId === m.id ? confirming : null} />
+          ))}
+          {chatLoad && (
+            <div className="assistent-load assistent-load-chat">
+              <LoadProgress clock={chatLoad} />
+            </div>
+          )}
+          {phaseText && (
+            <p className="assistent-phase" role="status">
+              <span className="assistent-dots" aria-hidden="true" /> {phaseText}
             </p>
           )}
-
-          <div
-            className="assistent-list"
-            ref={listRef}
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-            }}
-          >
-            {!msgs.length && (
-              <div className="assistent-empty">
-                <p>{t("assistent.empty")}</p>
-                <ul>
-                  {(["files", "find", "tidy", "look"] as const).map((k) => (
-                    <li key={k}>
-                      <button
-                        type="button"
-                        className="assistent-example"
-                        onClick={() => send(t(`assistent.examples.${k}`))}
-                        disabled={busy}
-                      >
-                        {t(`assistent.examples.${k}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="assistent-note">{t("assistent.kept")}</p>
-              </div>
-            )}
-            {msgs.map((m) => (
-              <MessageView key={m.id} m={m} confirming={confirming?.msgId === m.id ? confirming : null} />
-            ))}
-            {phaseText && (
-              <p className="assistent-phase" role="status">
-                <span className="assistent-dots" aria-hidden="true" /> {phaseText}
-              </p>
-            )}
-            {error && (
-              <div className="assistent-error" role="alert">
-                <p>{error}</p>
-                {!busy && msgs.some((m) => m.role === "user") && (
-                  <button type="button" className="assistent-link" onClick={() => void converse()}>
-                    {t("assistent.retry")}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {attached.length > 0 && (
-            <ul className="assistent-attached">
-              {attached.map((img, i) => (
-                <li key={i}>
-                  {img.data ? <img src={img.data} alt="" /> : <Icon name="image" size={16} />}
-                  <span>{img.label}</span>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t("assistent.removeImage")}
-                    title={t("assistent.removeImage")}
-                    onClick={() => setAttached((a) => a.filter((_, j) => j !== i))}
-                  >
-                    <Icon name="close" size={16} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <form
-            className="assistent-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send(input);
-            }}
-          >
-            <textarea
-              ref={inputRef}
-              value={input}
-              rows={2}
-              placeholder={t("assistent.placeholder")}
-              aria-label={t("assistent.placeholder")}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={onKey}
-              onPaste={vision ? onPaste : undefined}
-            />
-            <div className="assistent-tools">
-              <label className="assistent-check" title={t("assistent.pageHelp")}>
-                <input type="checkbox" checked={page} onChange={(e) => togglePage(e.target.checked)} />{" "}
-                {t("assistent.page")}
-              </label>
-              <span className="spacer" />
-              {canScreen && (
-                <button
-                  type="button"
-                  className="assistent-link"
-                  onClick={() => void grabScreen()}
-                  title={t("assistent.screenHelp")}
-                >
-                  {t("assistent.screen")}
-                </button>
-              )}
-              {vision && (
-                <>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    hidden
-                    onChange={(e) => {
-                      void addFiles(e.target.files ?? []);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t("assistent.attach")}
-                    title={t("assistent.attach")}
-                    onClick={() => fileRef.current?.click()}
-                  >
-                    <Icon name="image" size={20} />
-                  </button>
-                </>
-              )}
-              {busy ? (
-                <button type="button" className="secondary" onClick={stop}>
-                  {t("assistent.stop")}
-                </button>
-              ) : (
-                <button type="submit" className="primary" disabled={!input.trim() && !attached.length}>
-                  {t("assistent.send")}
+          {error && (
+            <div className="assistent-error" role="alert">
+              <p>{error}</p>
+              {!busy && msgs.some((m) => m.role === "user") && (
+                <button type="button" className="assistent-link" onClick={() => void converse()}>
+                  {t("assistent.retry")}
                 </button>
               )}
             </div>
-          </form>
-        </section>
-      </div>
-    </InHost>
+          )}
+        </div>
+
+        {attached.length > 0 && (
+          <ul className="assistent-attached">
+            {attached.map((img, i) => (
+              <li key={i}>
+                {img.data ? <img src={img.data} alt="" /> : <Icon name="image" size={16} />}
+                <span>{img.label}</span>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={t("assistent.removeImage")}
+                  title={t("assistent.removeImage")}
+                  onClick={() => setAttached((a) => a.filter((_, j) => j !== i))}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form
+          className="assistent-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
+          }}
+        >
+          <textarea
+            ref={inputRef}
+            value={input}
+            rows={2}
+            placeholder={t("assistent.placeholder")}
+            aria-label={t("assistent.placeholder")}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onKey}
+            onPaste={vision ? onPaste : undefined}
+          />
+          <div className="assistent-tools">
+            <label className="assistent-check" title={t("assistent.pageHelp")}>
+              <input type="checkbox" checked={page} onChange={(e) => togglePage(e.target.checked)} />{" "}
+              {t("assistent.page")}
+            </label>
+            <span className="spacer" />
+            {canScreen && (
+              <button
+                type="button"
+                className="assistent-link"
+                onClick={() => void grabScreen()}
+                title={t("assistent.screenHelp")}
+              >
+                {t("assistent.screen")}
+              </button>
+            )}
+            {vision && (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    void addFiles(e.target.files ?? []);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={t("assistent.attach")}
+                  title={t("assistent.attach")}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Icon name="image" size={20} />
+                </button>
+              </>
+            )}
+            {busy ? (
+              <button type="button" className="secondary" onClick={stop}>
+                {t("assistent.stop")}
+              </button>
+            ) : (
+              <button type="submit" className="primary" disabled={!input.trim() && !attached.length}>
+                {t("assistent.send")}
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+
+  return (
+    <>
+      {/* De knop in de balk bovenaan, links van het belletje */}
+      <span className="assistent-slot">
+        <button
+          ref={buttonRef}
+          type="button"
+          className={`icon-button assistent-button${ask}`}
+          aria-label={t("assistent.open")}
+          title={t("assistent.open")}
+          aria-expanded={open}
+          aria-controls={open ? "assistent-paneel" : undefined}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          {buttonContent}
+        </button>
+      </span>
+      {/* Staat er een viewer open (een modale dialoog), dan is de balk onbruikbaar: een eigen
+          knop in die dialoog */}
+      {host &&
+        !open &&
+        createPortal(
+          <div className="assistent">
+            <button
+              type="button"
+              className={`assistent-fab${ask}`}
+              aria-label={t("assistent.open")}
+              title={t("assistent.open")}
+              onClick={() => setOpen(true)}
+            >
+              {buttonContent}
+            </button>
+          </div>,
+          host,
+        )}
+      {open && createPortal(panel, host ?? document.body)}
+    </>
+  );
+}
+
+/** De balk tijdens het laden: een schatting (progress.ts), elke halve seconde bijgewerkt. */
+function LoadProgress({ clock }: { clock: LoadClock }): JSX.Element {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 500);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = (Date.now() - clock.since) / 1000;
+  const left = secondsLeft(elapsed, clock.expected);
+  return (
+    <>
+      <p className="assistent-load-title">
+        <span className="assistent-dots" aria-hidden="true" /> {t("assistent.load.busy", { model: clock.model })}
+      </p>
+      <progress
+        className="assistent-progress"
+        max={100}
+        value={loadPercent(elapsed, clock.expected)}
+        aria-label={t("assistent.load.progress")}
+        title={t("assistent.load.help")}
+      />
+      <p className="assistent-note" title={t("assistent.load.help")}>
+        {left !== null ? t("assistent.load.left", { seconds: left }) : t("assistent.load.late")}
+      </p>
+    </>
+  );
+}
+
+/** Niets geladen: de knop "Model laden" (hetzelfde model), of de keuze voor een beheerder. */
+function LoadOfferBox({
+  offer,
+  error,
+  onLoad,
+}: {
+  offer: LoadOffer;
+  error: string | null;
+  onLoad: (model: string | null) => void;
+}): JSX.Element {
+  const [pick, setPick] = useState(offer.choices[0] ?? "");
+  const paused = !!offer.until;
+  return (
+    <div className="assistent-load">
+      <p className="assistent-load-title">
+        <Icon name="info" size={16} /> {t("assistent.load.none")}
+      </p>
+      {offer.model && offer.missing && <p className="assistent-note">{t("assistent.load.missing", { model: offer.model })}</p>}
+      {offer.model && !offer.missing && (
+        <div className="assistent-load-row">
+          <button type="button" className="primary" disabled={paused} onClick={() => onLoad(null)}>
+            {t("assistent.load.button", { model: offer.model })}
+          </button>
+          {offer.expected !== null && (
+            <span className="assistent-note">{t("assistent.load.about", { seconds: Math.round(offer.expected) })}</span>
+          )}
+        </div>
+      )}
+      {!offer.model && offer.choices.length > 0 && (
+        <form
+          className="assistent-load-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pick) onLoad(pick);
+          }}
+        >
+          <label>
+            {t("assistent.load.choose")}{" "}
+            <select value={pick} onChange={(e) => setPick(e.target.value)}>
+              {offer.choices.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="primary" disabled={paused || !pick}>
+            {t("assistent.load.go")}
+          </button>
+        </form>
+      )}
+      {!offer.model && !offer.choices.length && <p className="assistent-note">{t("assistent.load.noTarget")}</p>}
+      {offer.until && <p className="assistent-note">{t("assistent.load.paused", { until: offer.until })}</p>}
+      {error && (
+        <p className="assistent-load-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

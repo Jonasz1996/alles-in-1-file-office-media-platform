@@ -1758,14 +1758,16 @@ PLUGINS: tuple[Plugin, ...] = (
         category="functie",
         name="AI-assistent",
         name_en="AI assistant",
-        description="Een chatbot rechtsonder die meekijkt met de pagina waarop je bent en "
-        "meehelpt: bestanden zoeken en ordenen, teksten lezen, foto's en documenten bekijken, "
-        "afspraken maken. Elke wijziging vraagt eerst je bevestiging. Draait op je eigen "
-        "Ollama-server met het model dat daar al geladen is.",
-        description_en="A chatbot at the bottom right that looks at the page you are on and "
-        "helps: find and organise files, read texts, look at photos and documents, make "
-        "appointments. Every change asks for your confirmation first. Runs on your own Ollama "
-        "server with the model already loaded there.",
+        description="Een chatbot rechtsboven, naast de meldingen, die meekijkt met de pagina "
+        "waarop je bent en meehelpt: bestanden zoeken en ordenen, teksten lezen, foto's en "
+        "documenten bekijken, afspraken maken. Elke wijziging vraagt eerst je bevestiging. "
+        "Draait op je eigen Ollama-server met het model dat daar al geladen is; is er niets "
+        "geladen, dan laad je het met één knop.",
+        description_en="A chatbot at the top right, next to the notifications, that looks at "
+        "the page you are on and helps: find and organise files, read texts, look at photos and "
+        "documents, make appointments. Every change asks for your confirmation first. Runs on "
+        "your own Ollama server with the model already loaded there; if nothing is loaded, you "
+        "load it with one button.",
         routers=("app.routers.assistent:router",),
         options=(
             Option(
@@ -1788,14 +1790,25 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
             Option(
                 key="laden_toestaan",
-                label="Model laden als er geen geladen is",
-                label_en="Load the model if none is loaded",
+                label="Model vanzelf laden bij een vraag",
+                label_en="Load the model automatically on a question",
                 kind="bool",
                 default=False,
-                help="Uit: de assistent laadt nooit zelf een model in (alleen met een ingevuld "
-                "model en als er niets geladen is).",
-                help_en="Off: the assistant never loads a model itself (only with a model filled "
-                "in and when nothing is loaded).",
+                help="Staat er niets geladen, dan laadt de assistent het model zelf bij een "
+                'vraag. Uit: alleen met de knop "Model laden" in het paneel. Nooit naast of '
+                "in plaats van een ander model.",
+                help_en="If nothing is loaded, the assistant loads the model itself on a "
+                'question. Off: only with the "Load model" button in the panel. Never next '
+                "to or instead of another model.",
+            ),
+            Option(
+                key="laden_keep_alive",
+                label="Geladen houden na laden (keep_alive)",
+                label_en="Keep loaded after loading (keep_alive)",
+                help="Alleen als de assistent het model zelf laadt: bv. 30m, 24h of -1 (altijd). "
+                "Leeg: de standaard van de Ollama-server zelf.",
+                help_en="Only when the assistant loads the model itself: e.g. 30m, 24h or -1 "
+                "(always). Empty: the Ollama server's own default.",
             ),
             Option(
                 key="tegelijk",
