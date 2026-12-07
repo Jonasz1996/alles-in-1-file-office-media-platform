@@ -181,6 +181,13 @@ const nl = {
       where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
       trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
     },
+    assistent: {
+      title: "AI-assistent",
+      what: "Een chatbot die meekijkt met de pagina waarop je bent en meehelpt. Hij draait op je eigen Ollama-server (CT 151) met het model dat daar al geladen is; niets gaat naar internet.",
+      how: "Bij elke vraag stuurt de web-app de tekst van de pagina, je selectie en het open bestand mee (nooit een schermafbeelding).\nDe server zet je vraag in een wachtrij (de GPU is in tijdsloten verdeeld en ook ClusterForge gebruikt dezelfde Ollama) en stuurt het antwoord woord per woord door.\nWil het model iets doen (zoeken, een map maken, verplaatsen), dan voert je browser dat uit met jouw rechten; elke wijziging vraagt eerst Toestaan.\nHet platform laadt nooit zelf een ander model en maakt de keep_alive van het model nooit korter.",
+      where: "Beheer → Plugins → AI-assistent: adres van Ollama, model, wachttijden en pauzevensters.",
+      trouble: "\"Geen model geladen\": er staat nu niets in het geheugen van Ollama; de assistent laadt het niet zelf (of zet \"Model laden als er geen geladen is\" aan).\n\"Ander model geladen\": Ollama heeft een ander model in het geheugen; de assistent wacht liever dan het te verdringen.\nTraag of time-out: de GPU is bezig met het AI-verslag, upscaling of een vraag van ClusterForge; probeer het straks opnieuw.",
+    },
     cluster: {
       title: "Beheer en cluster",
       what: "In het cluster draait het platform op elke node; keepalived houdt één virtueel adres (VIP) en Patroni houdt PostgreSQL met een leider en replica's. SeaweedFS repliceert de bestanden.",
