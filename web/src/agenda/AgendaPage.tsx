@@ -3,7 +3,7 @@
 // herhalingen, taken en contacten wijzig je in de app (DAVx⁵, iOS, Thunderbird). Onder Verbinden:
 // importeren en exporteren als .ics of .vcf (BACKLOG punt 27). De default export is de pagina van de route, in een eigen chunk.
 
-import { type FormEvent, type JSX, useEffect, useState } from "react";
+import { type FormEvent, type JSX, lazy, Suspense, useEffect, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
 import { Link } from "../links";
 import { usePlugins } from "../plugins";
@@ -23,6 +23,7 @@ import {
   dayKey,
   contacts,
   type DavCollection,
+  editCollection,
   events,
   exportCollection,
   fullUrl,
@@ -33,6 +34,7 @@ import {
   leaveShared,
   type Overview,
   overview,
+  REFRESH_CHOICES,
   refreshSubscription,
   type SearchHit,
   searchAgenda,
@@ -41,6 +43,7 @@ import {
   subscribe,
   takeover,
   unsubscribe,
+  isWaste,
   writable,
 } from "./api";
 import "./agenda.css";
@@ -48,6 +51,9 @@ import { ContactDialog } from "./ContactDialog";
 import { ShareCalendar } from "./ShareCalendar";
 import { EventDialog } from "./EventDialog";
 import { TasksTab } from "./TasksTab";
+
+// Plugin afvalkalender: eigen chunk, alleen geladen als de plugin aan staat
+const WasteCalendar = lazy(() => import("./WasteCalendar"));
 
 type Tab = "calendar" | "tasks" | "contacts" | "connect";
 const PREFIX = "agenda";
@@ -361,6 +367,7 @@ function ConnectTab({ info, onChanged }: { info: Overview | null; onChanged: () 
       <Takeover onDone={onChanged} />
       <Feeds calendars={writable(info.calendars).filter((c) => !c.owner_name && !c.source_url)} origin={origin} />
       <Subscriptions list={info.calendars.filter((c) => c.source_url && !c.owner_name)} count={count} onChanged={onChanged} />
+      <Waste onChanged={onChanged} />
       <Sharing collections={[...info.calendars, ...info.addressbooks]} onChanged={onChanged} />
     </>
   );
@@ -497,7 +504,106 @@ function Sharing({
   );
 }
 
-/** Abonnementen (BACKLOG punt 34): een iCal-adres als agenda die alleen leest. */
+/** De afvalkalender (plugin afvalkalender), alleen als die aan staat. */
+function Waste({ onChanged }: { onChanged: () => void }): JSX.Element | null {
+  const plugins = usePlugins();
+  if (!plugins?.has("afvalkalender")) return null;
+  return (
+    <Suspense fallback={<Spinner />}>
+      <WasteCalendar onAdded={onChanged} />
+    </Suspense>
+  );
+}
+
+type Minutes = (typeof REFRESH_CHOICES)[number];
+const DEFAULT_COLOR = "#3b6fd4";
+
+function everyText(m: number | null | undefined): string {
+  const pick = (REFRESH_CHOICES as readonly number[]).includes(m ?? 60) ? ((m ?? 60) as Minutes) : 60;
+  return t(`agenda.subscribe.minutes.${pick}`);
+}
+
+/** Kiezen hoe vaak een abonnement ververst. */
+function EverySelect({ value, onChange }: { value: number; onChange: (m: number) => void }): JSX.Element {
+  return (
+    <Field label={t("agenda.subscribe.every")}>
+      {(c) => (
+        <select {...c} value={value} onChange={(e) => onChange(Number(e.target.value))}>
+          {REFRESH_CHOICES.map((m) => (
+            <option key={m} value={m}>
+              {t(`agenda.subscribe.minutes.${m}`)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** Eén abonnement: naam, kleur en interval wijzigen, verversen, opzeggen. */
+function SubscriptionRow({
+  c,
+  count,
+  busy,
+  run,
+}: {
+  c: DavCollection;
+  count: (n: number) => string;
+  busy: boolean;
+  run: (work: () => Promise<unknown>, done: string) => Promise<void>;
+}): JSX.Element {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(c.name);
+  const [color, setColor] = useState(c.color ?? DEFAULT_COLOR);
+  const [every, setEvery] = useState(c.refresh_minutes ?? 60);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    await run(() => editCollection(c.id, { name: name.trim() || c.name, color, refresh_minutes: every }), t("agenda.subscribe.saved", { name: name.trim() || c.name }));
+    setEditing(false);
+  }
+
+  return (
+    <li>
+      <span>
+        <span className="agenda-dot" style={c.color ? { background: c.color } : undefined} aria-hidden="true" /> {c.name}{" "}
+        <span className="muted">
+          ({count(c.items)}
+          {isWaste(c) ? `, ${t("agenda.subscribe.waste")}` : ""}) {t("agenda.subscribe.everyShort", { every: everyText(c.refresh_minutes) })}
+        </span>
+        {c.refresh_error && <span className="field-error"> {t("agenda.subscribe.error", { error: c.refresh_error })}</span>}
+        {!c.refresh_error && c.refreshed_at && <span className="muted"> {t("agenda.subscribe.refreshed", { when: fmt.dateTime(c.refreshed_at) })}</span>}
+      </span>{" "}
+      <Button onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+        {t("agenda.subscribe.edit")}
+      </Button>{" "}
+      <Button busy={busy} onClick={() => void run(() => refreshSubscription(c.id), t("agenda.subscribe.refreshedNow"))}>
+        {t("agenda.subscribe.refresh")}
+      </Button>{" "}
+      <Button busy={busy} onClick={() => void run(() => unsubscribe(c.id), t("agenda.subscribe.removed", { name: c.name }))}>
+        {t("agenda.subscribe.remove")}
+      </Button>
+      {editing && (
+        <form className="agenda-subscribe" onSubmit={(e) => void save(e)}>
+          <Field label={t("agenda.subscribe.name")}>
+            {(p) => <input {...p} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+          </Field>
+          <Field label={t("agenda.subscribe.color")}>
+            {(p) => <input {...p} type="color" value={color} onChange={(e) => setColor(e.target.value)} />}
+          </Field>
+          <EverySelect value={every} onChange={setEvery} />
+          <Button type="submit" variant="primary" busy={busy}>
+            {t("agenda.subscribe.save")}
+          </Button>{" "}
+          <Button onClick={() => setEditing(false)}>{t("agenda.subscribe.cancel")}</Button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+/** Abonnementen (BACKLOG punt 34): een iCal-adres als agenda die alleen leest, met naam, kleur en
+ * verversinterval (0047). */
 function Subscriptions({
   list,
   count,
@@ -509,6 +615,8 @@ function Subscriptions({
 }): JSX.Element {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  const [color, setColor] = useState(DEFAULT_COLOR);
+  const [every, setEvery] = useState(60);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -518,7 +626,7 @@ function Subscriptions({
     setBusy("new");
     setError(null);
     try {
-      const c = await subscribe(url.trim(), name);
+      const c = await subscribe(url.trim(), name, color, every);
       toast(t("agenda.subscribe.added", { name: c.name, n: c.items }));
       setUrl("");
       setName("");
@@ -550,21 +658,7 @@ function Subscriptions({
       {list.length > 0 && (
         <ul className="agenda-collections">
           {list.map((c) => (
-            <li key={c.id}>
-              <span>
-                {c.name} <span className="muted">({count(c.items)})</span>
-                {c.refresh_error && <span className="field-error"> {t("agenda.subscribe.error", { error: c.refresh_error })}</span>}
-                {!c.refresh_error && c.refreshed_at && (
-                  <span className="muted"> {t("agenda.subscribe.refreshed", { when: fmt.dateTime(c.refreshed_at) })}</span>
-                )}
-              </span>{" "}
-              <Button busy={busy === c.id} onClick={() => void run(c.id, () => refreshSubscription(c.id), t("agenda.subscribe.refreshedNow"))}>
-                {t("agenda.subscribe.refresh")}
-              </Button>{" "}
-              <Button busy={busy === c.id} onClick={() => void run(c.id, () => unsubscribe(c.id), t("agenda.subscribe.removed", { name: c.name }))}>
-                {t("agenda.subscribe.remove")}
-              </Button>
-            </li>
+            <SubscriptionRow key={c.id} c={c} count={count} busy={busy === c.id} run={(work, done) => run(c.id, work, done)} />
           ))}
         </ul>
       )}
@@ -575,6 +669,10 @@ function Subscriptions({
         <Field label={t("agenda.subscribe.name")}>
           {(c) => <input {...c} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
         </Field>
+        <Field label={t("agenda.subscribe.color")}>
+          {(c) => <input {...c} type="color" value={color} onChange={(e) => setColor(e.target.value)} />}
+        </Field>
+        <EverySelect value={every} onChange={setEvery} />
         {error && (
           <p className="field-error" role="alert">
             {error}
