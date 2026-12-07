@@ -2,6 +2,7 @@
 // (M7) en de dialogen voor metadata (M8). Het gebied is van M2.
 export default {
   title: "Media",
+  downloadsOff: "Films en series downloaden staat uit. Een beheerder zet het aan in Beheer → Plugins; je lijsten zijn bewaard.",
   library: "Bibliotheek",
   item: "Film of aflevering",
   show: "Serie",

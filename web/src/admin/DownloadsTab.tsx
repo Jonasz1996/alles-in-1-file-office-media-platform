@@ -18,6 +18,8 @@ import WantedBlock from "./WantedBlock";
 export default function DownloadsTab(): JSX.Element {
   // Lidarr is een plugin (docs/plugins.md): het blok alleen als hij aan staat
   const plugins = usePlugins();
+  // Films en series downloaden (plugin mediabeheer): volgen, torrentsites en verzoeken
+  const downloads = plugins?.has("mediabeheer") ?? false;
   const [libraries, setLibraries] = useState<Library[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -40,11 +42,11 @@ export default function DownloadsTab(): JSX.Element {
       {libraries === null && error === null && <p className="muted">{t("admin.media.loading")}</p>}
       {libraries !== null && (
         <>
-          <WantedBlock libraries={libraries} />
+          {downloads && <WantedBlock libraries={libraries} />}
           <ArrBlock />
-          <IndexersBlock />
+          {downloads && <IndexersBlock />}
           {plugins?.has("lidarr") && <LidarrBlock libraries={libraries} />}
-          <RequestsSettings libraries={libraries} />
+          {downloads && <RequestsSettings libraries={libraries} />}
         </>
       )}
     </section>

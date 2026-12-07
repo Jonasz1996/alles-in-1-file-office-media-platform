@@ -122,12 +122,16 @@ function Home(): JSX.Element {
               {t("media.live")}
             </Link>
           )}
-          <Link to="/media/verzoeken" className="btn" data-requests="">
-            {t("media.requests.title")}
-          </Link>
-          <Link to="/media/torrents" className="btn" data-torrents="">
-            {t("media.torrents.title")}
-          </Link>
+          {plugins?.has("mediabeheer") && (
+            <>
+              <Link to="/media/verzoeken" className="btn" data-requests="">
+                {t("media.requests.title")}
+              </Link>
+              <Link to="/media/torrents" className="btn" data-torrents="">
+                {t("media.torrents.title")}
+              </Link>
+            </>
+          )}
           <Button onClick={() => void openPicker()} busy={opening} data-new-library="">
             {t("media.newLibrary.new")}
           </Button>

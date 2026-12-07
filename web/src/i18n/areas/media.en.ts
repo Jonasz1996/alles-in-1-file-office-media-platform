@@ -3,6 +3,7 @@ import type nl from "./media.nl";
 
 const en: Translation<typeof nl> = {
   title: "Media",
+  downloadsOff: "Movie and series downloads are off. An admin turns them on in Admin → Plugins; your lists are kept.",
   library: "Library",
   item: "Movie or episode",
   show: "Show",

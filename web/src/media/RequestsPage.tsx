@@ -7,6 +7,7 @@ import { api } from "../api";
 import { isGuest, useCurrentUser } from "../currentUser";
 import { useServerEvents } from "../events";
 import { errorText, fmt, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Field } from "../ui/Field";
@@ -251,5 +252,15 @@ function Requests(): JSX.Element {
 }
 
 export default function RequestsPage({ params }: RouteProps): JSX.Element {
+  // Films en series downloaden is een plugin (standaard aan): uit = een uitleg
+  const plugins = usePlugins();
+  if (plugins !== null && !plugins.has("mediabeheer")) {
+    return (
+      <main className="wide">
+        <PageTitle>{t("media.requests.title")}</PageTitle>
+        <EmptyState icon="warning" title={t("media.downloadsOff")} />
+      </main>
+    );
+  }
   return <MediaGate params={params}>{() => <Requests />}</MediaGate>;
 }

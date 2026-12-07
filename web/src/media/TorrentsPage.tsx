@@ -7,6 +7,7 @@ import { api, ApiError } from "../api";
 import { isGuest, useCurrentUser } from "../currentUser";
 import { useServerEvents } from "../events";
 import { errorText, fmt, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { FolderPicker } from "../FolderPicker";
@@ -602,5 +603,15 @@ function Torrents(): JSX.Element {
 }
 
 export default function TorrentsPage({ params }: RouteProps): JSX.Element {
+  // Films en series downloaden is een plugin (standaard aan): uit = een uitleg
+  const plugins = usePlugins();
+  if (plugins !== null && !plugins.has("mediabeheer")) {
+    return (
+      <main className="wide">
+        <PageTitle>{t("media.torrents.title")}</PageTitle>
+        <EmptyState icon="warning" title={t("media.downloadsOff")} />
+      </main>
+    );
+  }
   return <MediaGate params={params}>{() => <Torrents />}</MediaGate>;
 }

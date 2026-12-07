@@ -189,7 +189,7 @@ function Overview(): JSX.Element {
       ) : (
         GROUPS.map(([g]) => {
           const list = shown.filter((d) => (GROUP_OF.get(d.id) ?? "misc") === g);
-          const torrents = g === "video" && admin && plugins?.has("tpb");
+          const torrents = g === "video" && admin && plugins?.has("tpb") && plugins.has("mediabeheer");
           if (list.length === 0 && !torrents) return null;
           return (
             <section key={g} className="tools-section" aria-labelledby={`studio-${g}`}>
