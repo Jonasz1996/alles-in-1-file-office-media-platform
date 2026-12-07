@@ -10,6 +10,7 @@ export default {
   favorite: { added: "\"{name}\" staat bij je favorieten", removed: "\"{name}\" is uit je favorieten" },
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",
+  externTab: "Externe opslag",
   // BACKLOG punt 9: de waarschuwing bovenaan Bestanden vanaf 90 % van de limiet
   quota: {
     nearlyFull: "Je opslag is bijna vol: {used} van {total}. Ruim op (ook de prullenbak) of vraag de beheerder om meer ruimte.",

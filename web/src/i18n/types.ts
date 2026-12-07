@@ -33,6 +33,7 @@ import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
+import type extern from "./areas/extern.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -131,6 +132,8 @@ export type Area =
   | "muziekmappen"
   | "vaultx"
   | "overdracht"
+  // Externe opslag (plugin extern)
+  | "extern"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -228,6 +231,7 @@ export interface Dictionaries {
   muziekmappen: typeof muziekmappen;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
+  extern: typeof extern;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;
