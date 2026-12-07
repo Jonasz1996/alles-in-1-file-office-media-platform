@@ -49,7 +49,15 @@ standaard uit: bv. een plugin die een poort opent).
   geïmporteerd; een haak die niet laadt of faalt, laat de rest werken. Punten nu:
   `torrent_search` (een extra zoekbron bij Media → Torrents, zie `app/arr/torrents.py`, `Extra`)
   en `app_password_created` (na het maken van een app-wachtwoord, met het wachtwoord zelf; SMB
-  bewaart er de NT-hash van, zie `docs/nas-protocollen.md`).
+  bewaart er de NT-hash van, zie `docs/nas-protocollen.md`), en `own_host` (zie hieronder).
+- `own_host_option`: de naam van de optie met het **eigen adres** van de plugin (bv.
+  `https://browser.jbogaert.be`). Staat de plugin aan en is dat adres ingevuld, dan gaat elk
+  verzoek voor die hostnaam naar de haak `own_host` van de plugin (middleware `OwnHosts` in
+  `app/main.py`; WebSockets via de tunnel, `app/office/tunnel.py`), en nooit naar de API of de
+  pagina's van het platform. De haak is een ASGI-app met `upgrade`, `admit`, `still`,
+  `forget_login`, `forget_user` en `idle_seconds` voor de tunnel. Bedoeld voor inhoud die niet
+  onder de origin van het platform mag staan; zie `docs/browser.md`. Het eigen adres kan nooit
+  het adres van het platform zijn (Beheer → Plugins weigert dat: `own_host_is_platform`).
 - `options`: instellingen (`catalog.Option`: tekst, url, getal, aan/uit of geheim) die
   Beheer → Plugins toont onder **Instellingen**. Ze staan in de stand van de plugin; een geheim gaat
   nooit terug naar de browser. In code: `plugins.options_of(stand, id)`.
@@ -208,6 +216,12 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    vraagt meteen een nieuwe plek. *Direct bereikbaar*: een open verbinding (SSE) voor opdrachten
    binnen enkele seconden. Eigen sleutel per toestel. Migratie 0057, taak
    `app.toestel.service:loop`. Zie `docs/toestel-zoeken.md`.
+23. **Browser** (`chromium`, ingebouwd, standaard **uit**, 7-12, alleen beheerders): één
+   Chromium die blijft draaien in een container (`infra/browser`, linuxserver/chromium met
+   Selkies), van overal verder in dezelfde sessie, volledig scherm zoals de Proxmox-console. Op
+   een **eigen adres** (optie `address`, haak `own_host`): het platform zet alles daar achter zijn
+   login (ticket, dan een cookie voor dat adres) en logt op de container in met basic auth.
+   Pagina **Meer → Browser**. Geen migratie. Zie `docs/browser.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de

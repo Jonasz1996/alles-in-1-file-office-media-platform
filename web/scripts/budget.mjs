@@ -110,7 +110,9 @@ export const LIMITS = {
   // 109,8); de pagina laadt lazy
   // 110 KB: Toestel zoeken (plugin toestel-zoeken, 7-12): route en menu-item (gemeten 109,93); de
   // pagina laadt lazy
-  initialJs: 110 * KB,
+  // 110,2 KB: Browser (plugin chromium, 7-12): route en menu-item, alleen beheerders (gemeten
+  // 110,08); de pagina laadt lazy
+  initialJs: 110.2 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

@@ -132,6 +132,13 @@ const nl = {
       where: "Beheer → Plugins → RustDesk (ID-server, sleutel, RustDesk in de browser: infra/rustdesk-web); RustDesk zelf: Instellingen → Netwerk.",
       trouble: "'Antwoordt niet': hbbs draait niet of TCP 21116 is dicht.\nToestel blijft offline: ID-server of sleutel klopt niet in de RustDesk-instellingen.\nVan buitenaf lukt het niet: 21115-21117 TCP en 21116 UDP doorsturen.",
     },
+    browser: {
+      title: "Browser (Chromium)",
+      what: "Eén Chromium draait in een container (infra/browser) en blijft draaien als je het venster sluit. Het beeld gaat als video naar je browser, je toetsen en muis gaan terug (Selkies).",
+      how: "De browser staat op een eigen adres (bv. browser.jbogaert.be), dat in Nginx Proxy Manager naar het platform wijst. Het platform stuurt alles op dat adres door naar de container, ook de WebSockets.\nBrowser openen vraagt een ticket (1 minuut, één keer); het eigen adres maakt er een cookie van (12 uur). Alleen beheerders, met de 2FA en het uitloggen van het platform.\nEen eigen adres en niet een pad onder het platform: Chromium draait in de container zonder zijn sandbox. Op een andere origin kan een lek in een website nooit bij je login van het platform.",
+      where: "Beheer → Plugins → Browser (Chromium): eigen adres, adres van de container, gebruiker en wachtwoord (die uit infra/browser/.env).",
+      trouble: "'Antwoordt niet': de container staat uit of het adres van de container klopt niet.\n'Weigert het wachtwoord': BROWSER_PASSWORD in .env en het wachtwoord in Beheer verschillen.\nZwart scherm of 'verbinding verbroken': Websockets Support staat uit in NPM, of PLATFORM_TRUSTED_PROXIES bevat NPM niet (de WebSocket krijgt dan 403).\n'Open de browser via het platform': het cookie is verlopen (na 12 uur) of je logde uit; open hem opnieuw via deze pagina.",
+    },
     nas: {
       title: "NAS-toegang",
       what: "Het platform is zelf een NAS: SFTP, FTP, NFS en SMB zijn eigen servers in de app, met de rechten van je account.",

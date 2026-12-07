@@ -134,6 +134,13 @@ const en: Translation<typeof nl> = {
       where: "Admin → Plugins → RustDesk (ID server, key, RustDesk in the browser: infra/rustdesk-web); RustDesk itself: Settings → Network.",
       trouble: "'Does not answer': hbbs is not running or TCP 21116 is closed.\nDevice stays offline: ID server or key wrong in the RustDesk settings.\nDoes not work from outside: forward TCP 21115-21117 and UDP 21116.",
     },
+    browser: {
+      title: "Browser (Chromium)",
+      what: "One Chromium runs in a container (infra/browser) and keeps running when you close the window. The picture goes to your browser as video, your keys and mouse go back (Selkies).",
+      how: "The browser has an address of its own (e.g. browser.example.com) that Nginx Proxy Manager points at the platform. The platform passes everything on that address to the container, WebSockets too.\nOpen browser asks for a ticket (1 minute, once); the browser's address turns it into a cookie (12 hours). Administrators only, with the platform's 2FA and sign-out.\nAn address of its own and not a path under the platform: Chromium runs in the container without its sandbox. On another origin a leak in a website can never reach your platform login.",
+      where: "Admin → Plugins → Browser (Chromium): own address, container address, user and password (the ones from infra/browser/.env).",
+      trouble: "'Does not answer': the container is down or its address is wrong.\n'Refuses the password': BROWSER_PASSWORD in .env and the password in Admin differ.\nBlack screen or 'connection lost': Websockets Support is off in NPM, or PLATFORM_TRUSTED_PROXIES lacks NPM (the WebSocket then gets 403).\n'Open the browser through the platform': the cookie expired (after 12 hours) or you signed out; open it again through this page.",
+    },
     nas: {
       title: "NAS access",
       what: "The platform is a NAS itself: SFTP, FTP, NFS and SMB are servers inside the app, with your account's rights.",

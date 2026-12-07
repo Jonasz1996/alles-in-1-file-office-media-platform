@@ -37,6 +37,7 @@ import type qr from "./areas/qr.nl";
 import type ondertekenen from "./areas/ondertekenen.nl";
 import type opnsense from "./areas/opnsense.nl";
 import type toestel from "./areas/toestel.nl";
+import type chromium from "./areas/chromium.nl";
 import type boodschappen from "./areas/boodschappen.nl";
 import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
@@ -153,6 +154,8 @@ export type Area =
   | "opnsense"
   // Toestel zoeken (plugin toestel-zoeken)
   | "toestel"
+  // Browser (plugin chromium)
+  | "chromium"
   | "boodschappen"
   | "diagram"
   | "gesprekken"
@@ -272,6 +275,7 @@ export interface Dictionaries {
   ondertekenen: typeof ondertekenen;
   opnsense: typeof opnsense;
   toestel: typeof toestel;
+  chromium: typeof chromium;
   boodschappen: typeof boodschappen;
   diagram: typeof diagram;
   gesprekken: typeof gesprekken;

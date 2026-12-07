@@ -14,8 +14,9 @@ request stuurt.
 Met office (fase 4) komt er een derde luisteraar bij: de interne app (main.internal_app) op
 PLATFORM_OFFICE_INTERNAL_PORT, alleen voor de document server (Keuze 8). Die poort wordt
 niet gepubliceerd; hij start alleen als office ingesteld is en stopt als laatste. De
-publieke luisteraars krijgen ws=Tunnel: de enige WebSocket is de tunnel naar office
-(Keuze 6), al het andere krijgt 404.
+publieke luisteraars krijgen ws=Tunnel: de enige WebSockets zijn de tunnel naar office
+(Keuze 6) en die van een plugin op zijn eigen hostnaam (haakpunt own_host: de browser,
+docs/browser.md); al het andere krijgt 404.
 
 Netjes stoppen (fase 5, F3): eerst media (geen nieuwe verzoeken onder /api/v1/stream/, wie
 wacht krijgt 503 met Retry-After: 2, de sessies dicht), dan office, dan https en http tegelijk
@@ -242,7 +243,7 @@ def _config(settings: Settings, port: int, **extra) -> uvicorn.Config:
         forwarded_allow_ips=_proxies(settings),
         server_header=False,
         http=GuardedHttp,
-        ws=Tunnel,  # alleen de tunnel naar office (Keuze 6); elke andere upgrade: 404
+        ws=Tunnel,  # alleen office (Keuze 6) en een plugin met een eigen hostnaam; anders 404
         limit_concurrency=None,  # zie HEADER_TIMEOUT
         timeout_keep_alive=KEEP_ALIVE,
         timeout_graceful_shutdown=GRACEFUL,  # F3: ook voor https (dezelfde config)

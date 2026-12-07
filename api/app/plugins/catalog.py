@@ -66,6 +66,10 @@ HookPoint = Literal[
     # Boodschappen op een lijst zetten (Thuis → Recepten → naar de boodschappenlijst): de plugin
     # boodschappen neemt het over van de eenvoudige lijst van Thuis
     "shopping_add",
+    # Een eigen hostnaam (Plugin.own_host_option): elk verzoek voor die naam gaat naar de haak,
+    # nooit naar de API of de web-app (main.OwnHosts), ook de WebSockets (app/office/tunnel.py).
+    # De haak is een ASGI-app met upgrade/admit/still/forget_login/forget_user/idle_seconds
+    "own_host",
 ]
 
 
@@ -108,6 +112,9 @@ class Plugin:
     # Alembic-revisies van deze plugin. Ze staan in de gewone keten (één head): de tabellen
     # blijven er als de plugin uit staat, zodat er nooit data verloren gaat.
     migrations: tuple[str, ...] = field(default_factory=tuple)
+    # De sleutel van de optie (een url) met het eigen adres van de plugin (haakpunt own_host): de
+    # hostnaam daarvan is van de plugin zolang hij aan staat. Leeg: geen eigen hostnaam.
+    own_host_option: str = ""
 
     @property
     def builtin(self) -> bool:
@@ -2340,6 +2347,70 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
         permissions=("netwerk", "achtergrond"),
+    ),
+    # Browser (Jonas 7-12, "ingebouwde chromiumbrowser zodat ik van overal op zelfde
+    # browsersessie kan verderdoen, volledig fullscreen zoals proxmox console"): Chromium in een
+    # container (infra/browser, linuxserver/chromium met Selkies), op een eigen hostnaam achter de
+    # login van het platform (docs/browser.md). Standaard uit; alleen beheerders.
+    Plugin(
+        id="chromium",
+        category="integratie",
+        name="Browser (Chromium)",
+        name_en="Browser (Chromium)",
+        description="Eén Chromium die blijft draaien in een container (infra/browser): van "
+        "overal verder in dezelfde browsersessie, met je tabbladen en logins, volledig scherm "
+        "zoals een console. Op een eigen adres (bv. browser.jouwdomein.be) achter de login van "
+        "het platform. Alleen voor beheerders.",
+        description_en="One Chromium that keeps running in a container (infra/browser): carry "
+        "on in the same browser session from anywhere, with your tabs and logins, full screen "
+        "like a console. On its own address (e.g. browser.yourdomain.com) behind the platform's "
+        "login. Administrators only.",
+        routers=("app.routers.chromium:router",),
+        hooks=(("own_host", "app.chromium.host:HOST"),),
+        own_host_option="address",
+        options=(
+            Option(
+                key="address",
+                label="Eigen adres van de browser",
+                label_en="The browser's own address",
+                kind="url",
+                help="Een eigen (sub)domein dat in Nginx Proxy Manager naar het platform wijst, "
+                "met WebSockets aan, bv. https://browser.jbogaert.be. Niet het adres van het "
+                "platform zelf: alles op dit adres gaat naar de browser.",
+                help_en="A (sub)domain of its own that Nginx Proxy Manager points at the "
+                "platform, with WebSockets on, e.g. https://browser.example.com. Not the "
+                "platform's own address: everything on it goes to the browser.",
+            ),
+            Option(
+                key="url",
+                label="Adres van de container",
+                label_en="Container address",
+                kind="url",
+                help="De container uit infra/browser in het LAN, bv. http://192.168.10.147:3000.",
+                help_en="The container from infra/browser on the LAN, e.g. "
+                "http://192.168.10.147:3000.",
+            ),
+            Option(
+                key="user",
+                label="Gebruiker van de container",
+                label_en="Container user",
+                default="platform",
+                help="CUSTOM_USER in infra/browser/.env (BROWSER_USER).",
+                help_en="CUSTOM_USER in infra/browser/.env (BROWSER_USER).",
+            ),
+            Option(
+                key="password",
+                label="Wachtwoord van de container",
+                label_en="Container password",
+                kind="secret",
+                help="PASSWORD in infra/browser/.env (BROWSER_PASSWORD). Het platform logt "
+                "ermee in; je typt het zelf nooit.",
+                help_en="PASSWORD in infra/browser/.env (BROWSER_PASSWORD). The platform logs "
+                "in with it; you never type it yourself.",
+            ),
+        ),
+        permissions=("netwerk",),
+        off_by_default=True,
     ),
 )
 

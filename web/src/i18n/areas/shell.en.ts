@@ -32,6 +32,7 @@ const en: Translation<typeof nl> = {
     sign: "Sign",
     opnsense: "OPNsense",
     findDevice: "Find my device",
+    browser: "Browser",
     chat: "Conversations",
     camera: "Cameras",
     websites: "Websites",

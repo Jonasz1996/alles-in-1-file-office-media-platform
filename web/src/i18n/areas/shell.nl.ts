@@ -32,6 +32,7 @@ export default {
     sign: "Ondertekenen",
     opnsense: "OPNsense",
     findDevice: "Toestel zoeken",
+    browser: "Browser",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
     camera: "Camera's",

@@ -157,6 +157,10 @@ export const routes: readonly RouteDef[] = [
   }),
   // Toestel zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md): ?toestel=<id>
   route("/toestel-zoeken", () => import("./toestel/ToestelPage"), ["toestel"], "toestel.title", "toestel", own),
+  // Browser (plugin chromium, docs/browser.md): alleen beheerders
+  route("/browser", () => import("./chromium/BrowserPage"), ["chromium"], "chromium.title", "browser", {
+    roles: ["admin"],
+  }),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
   // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …
