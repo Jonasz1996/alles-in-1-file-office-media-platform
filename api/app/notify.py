@@ -21,6 +21,8 @@ Wat er een melding geeft:
 - virus: de virusscan vond iets in een bestand (params name, virus; link naar de map), voor wie
   de scan gebruikt (de plugin virusscan roept add aan);
 - backup: een reservekopie is gelukt of mislukt (params state, where, reason), voor beheerders.
+- camera: beweging op een camera met "melding" aan (plugin camera; params camera, at), voor
+  wie de camera mag zien, met een link naar de tijdlijn.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -62,6 +64,7 @@ Kind = Literal[
     "download",
     "virus",
     "backup",
+    "camera",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)

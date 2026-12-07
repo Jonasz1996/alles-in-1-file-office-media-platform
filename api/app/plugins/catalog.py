@@ -1221,6 +1221,48 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.games:router",),
         permissions=("bestanden-lezen",),
     ),
+    # Camera's (Jonas 7-12, vervangt motionEye; docs/camera.md): RTSP- en ONVIF-camera's opnemen
+    # met bewegingsdetectie en een tijdlijn. De opnemer draait LOS (infra/camera, ook op arm64 zoals
+    # de Raspberry Pi met de SSD) en houdt de video op zijn eigen schijf, niet in SeaweedFS. De app
+    # bewaart niets: ze geeft door met het token. Uit = geen routes, geen taak, geen tab.
+    Plugin(
+        id="camera",
+        category="functie",
+        name="Camera's",
+        name_en="Cameras",
+        description="Bewakingscamera's (RTSP en ONVIF) opnemen met bewegingsdetectie: live beeld, "
+        "een tijdlijn per dag en meldingen bij beweging. De opnames staan op de schijf van de "
+        "losse camera-opnemer (niet in de replicatie), met een bewaartijd per camera.",
+        description_en="Record security cameras (RTSP and ONVIF) with motion detection: live view, "
+        "a timeline per day and notifications on motion. Recordings live on the disk of the "
+        "separate camera recorder (not replicated), with a retention time per camera.",
+        routers=(
+            "app.routers.camera:router",
+            "app.routers.camera:media_router",
+            "app.routers.camera:admin_router",
+        ),
+        tasks=("app.camera:watch",),
+        options=(
+            Option(
+                key="recorder_url",
+                label="Adres van de opnemer",
+                label_en="Recorder address",
+                kind="url",
+                help="Bv. http://192.168.10.50:8640 (de camera-opnemer, infra/camera).",
+                help_en="E.g. http://192.168.10.50:8640 (the camera recorder, infra/camera).",
+            ),
+            Option(
+                key="token",
+                label="Token van de opnemer",
+                label_en="Recorder token",
+                kind="secret",
+                help="Hetzelfde als CAMERA_TOKEN van de opnemer.",
+                help_en="The same as the recorder's CAMERA_TOKEN.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+        off_by_default=True,
+    ),
 )
 
 

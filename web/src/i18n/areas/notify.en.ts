@@ -31,6 +31,7 @@ const en: Translation<typeof nl> = {
   download: { done: "Download finished: {release} is in {where}", failed: "Download failed: {release}" },
   virus: "Virus scan: “{name}” contains {virus}",
   backup: { done: "Backup succeeded ({where})", failed: "Backup failed" },
+  camera: "Motion on camera {camera}",
   filter: { label: "Kind of notifications", all: "All", system: "System", people: "People" },
   unknown: "Notification",
 };

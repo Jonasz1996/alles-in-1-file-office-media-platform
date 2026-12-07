@@ -125,6 +125,8 @@ export const routes: readonly RouteDef[] = [
   // ntfy-client (plugin ntfy-client): de web-app als ntfy-app, servers en topics van de gebruiker
   // Games (plugin games, docs/games.md): de bibliotheken Games
   route("/games", () => import("./games/GamesPage"), ["games"], "games.title", "games"),
+  // Camera's (plugin camera, docs/camera.md): live beeld en tijdlijn; niet voor gasten
+  route("/camera", () => import("./camera/CameraPage"), ["camera"], "camera.title", "camera", own),
   route("/pushmeldingen", () => import("./ntfyclient/NtfyClientPage"), ["ntfyc", "berichten"], "ntfyc.title", "messages", own),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)

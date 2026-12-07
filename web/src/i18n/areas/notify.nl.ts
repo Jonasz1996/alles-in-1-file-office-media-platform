@@ -32,6 +32,8 @@ export default {
   download: { done: "Download klaar: {release} staat in {where}", failed: "Download mislukt: {release}" },
   virus: "Virusscan: in “{name}” zit {virus}",
   backup: { done: "Reservekopie gelukt ({where})", failed: "Reservekopie mislukt" },
+  // Plugin camera: beweging op een camera met "melding" aan
+  camera: "Beweging op camera {camera}",
   filter: { label: "Soort meldingen", all: "Alles", system: "Systeem", people: "Mensen" },
   unknown: "Melding",
 };

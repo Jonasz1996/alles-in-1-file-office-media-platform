@@ -158,7 +158,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    docs/sport.md; YouTube: router + taak `app.youtube.subs:serve` (alleen met YOUTUBE_URL);
    Lidarr: de beheerroutes in admin_arr.py met `plugins.require("lidarr")` en de ronde in
    `arr/engine.py` alleen als aan.
-10. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+10. **Camera's** (`camera`, ingebouwd, standaard **uit**, 7-12): motionEye-vervanger. De opnemer
+   draait los (`infra/camera`, arm64), met de opnames op zijn eigen schijf; de plugin geeft door
+   en meldt bewegingen. Zie `docs/camera.md`.
+11. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 
 ## Wat bewust niet
