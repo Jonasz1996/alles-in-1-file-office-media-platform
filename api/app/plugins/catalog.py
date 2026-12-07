@@ -1156,6 +1156,24 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk",),
     ),
+    # ntfy-client (Jonas 7/12): de web-app als ntfy-app. Servers toevoegen (meerdere), topics
+    # volgen, berichten lezen, als gelezen markeren, wissen en sturen (docs/ntfy-client.md). Los
+    # van de plugin ntfy (die stuurt meldingen van het platform naar ntfy). Eigen tabel (0045);
+    # uit = geen routes, geen taak, geen JS; de berichten blijven.
+    Plugin(
+        id="ntfy-client",
+        category="functie",
+        name="ntfy-client",
+        name_en="ntfy client",
+        description="Je ntfy-meldingen in de web-app, zoals in de ntfy-app op je gsm: servers "
+        "toevoegen, topics volgen, berichten lezen, als gelezen markeren, wissen en zelf sturen.",
+        description_en="Your ntfy notifications in the web app, like the ntfy app on your phone: "
+        "add servers, follow topics, read, mark as read, delete and send messages.",
+        routers=("app.routers.ntfy_client:router",),
+        tasks=("app.ntfy_client:loop",),
+        migrations=("0045",),
+        permissions=("netwerk", "achtergrond"),
+    ),
 )
 
 

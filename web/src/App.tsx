@@ -611,6 +611,10 @@ function TopBar({
     ...(setupRequired || guest || !plugins?.has("mail")
       ? []
       : [{ id: "mail", label: t("shell.account.mail"), icon: "list" as const, onSelect: () => navigate("/mail") }]),
+    // ntfy-client (plugin ntfy-client): niet voor een gast
+    ...(setupRequired || guest || !plugins?.has("ntfy-client")
+      ? []
+      : [{ id: "ntfy-client", label: t("shell.account.ntfyClient"), icon: "list" as const, onSelect: () => navigate("/pushmeldingen") }]),
     {
       id: "theme",
       label: t("shell.account.theme"),

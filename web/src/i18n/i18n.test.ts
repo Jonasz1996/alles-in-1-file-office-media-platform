@@ -70,6 +70,7 @@ const AREAS: Area[] = [
   "mail",
   "notify",
   "ntfy",
+  "ntfyc",
   // Passkeys
   "passkeys",
   "recent",

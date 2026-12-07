@@ -40,6 +40,7 @@ const en: Translation<typeof nl> = {
     account: "Account",
     agenda: "Calendar and contacts",
     mail: "Mail",
+    ntfyClient: "Push notifications",
     theme: "Theme",
     language: "Language",
     shortcuts: "Keyboard shortcuts",
