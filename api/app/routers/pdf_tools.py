@@ -94,6 +94,9 @@ OPS = (
     "overlay",
     "single_page",
     "split_size",
+    "attach",
+    "attachments",
+    "bookmarks",
 )
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
@@ -147,6 +150,9 @@ SUFFIX = {
     "overlay": "met overlay",
     "single_page": "één pagina",
     "split_size": "",
+    "attach": "met bijlagen",
+    "attachments": "",
+    "bookmarks": "bladwijzers",
 }
 
 MESSAGES = {
@@ -159,6 +165,7 @@ MESSAGES = {
     "pdf_ocr_locked": "Haal eerst het wachtwoord eraf (Wachtwoord eraf), dan tekstherkenning",
     "pdf_no_images": "Er staan geen afbeeldingen in deze pagina's",
     "pdf_no_bookmarks": "Deze PDF heeft geen bladwijzers (op dat niveau)",
+    "pdf_no_attachments": "Deze PDF heeft geen bijlagen",
     "pdf_redact_none": "Die woorden staan niet (als tekst) in deze PDF",
     "pdf_redact_many": "Te veel treffers om weg te lakken (hooguit 500)",
     "invalid_input": "Ongeldige invoer",
@@ -410,6 +417,8 @@ async def pdf_tool(
         async with SLOTS.hold(user.id, "pdf", op):
             out_dir = work / "out"
             out_dir.mkdir()
+            if op == "attach":
+                options = {**options, "names": names}
             if op == "ocr":
                 options = await _ocr_options(settings, sources[0], options)
             try:

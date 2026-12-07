@@ -640,6 +640,9 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `pdf-remove_annots` | Opmerkingen verwijderen | PDF |
 | `pdf-overlay` | PDF's over elkaar | PDF |
 | `pdf-single_page` | Eén lange pagina | PDF |
+| `pdf-bookmarks` | Bladwijzers bewerken | PDF |
+| `pdf-attach` | Bijlagen toevoegen | PDF |
+| `pdf-attachments` | Bijlagen eruit halen | PDF |
 | `pdf-inspect` | PDF-info | PDF |
 | `pdf-compare` | PDF’s vergelijken | PDF |
 | `translate` | Vertalen | Tekst |

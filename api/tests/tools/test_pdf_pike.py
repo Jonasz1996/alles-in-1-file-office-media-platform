@@ -108,3 +108,49 @@ def test_overlay_een_pagina_en_splitsen(tmp_path):
     answer = run("split_size", [big], tmp_path / "g", {"max_mb": 0.1})
     assert len(answer["files"]) >= 2
     assert sum(pages_of(f["path"]) for f in answer["files"]) == 6
+
+
+def test_bijlagen_erin_en_eruit(tmp_path):
+    src = make_pdf(tmp_path / "a.pdf", 1)
+    (tmp_path / "in-1").write_text("datum;bedrag\n1;2\n")
+    (tmp_path / "in-2").write_bytes(b"\x00\x01")
+    answer = run(
+        "attach",
+        [src, tmp_path / "in-1", tmp_path / "in-2"],
+        tmp_path / "o",
+        {"names": ["a.pdf", "factuur.csv", "../factuur.csv"]},
+    )
+    path = one(answer)
+    with pikepdf.open(path) as pdf:
+        assert sorted(pdf.attachments) == ["factuur (2).csv", "factuur.csv"]
+    files = run("attachments", [path], tmp_path / "x")["files"]
+    assert sorted(f["suffix"] for f in files) == ["factuur", "factuur (2)"]
+    data = {f["suffix"]: open(f["path"], "rb").read() for f in files}
+    assert data["factuur"].startswith(b"datum;") and data["factuur (2)"] == b"\x00\x01"
+    assert run("attachments", [src], tmp_path / "y") == {"error": "pdf_no_attachments"}
+    assert run("attach", [src], tmp_path / "z", {"names": ["a.pdf"]}) == {"error": "invalid_input"}
+
+
+def test_bladwijzers(tmp_path):
+    src = make_pdf(tmp_path / "a.pdf", 4)
+    toc = [
+        {"title": "Inleiding", "level": 1, "page": 1},
+        {"title": "Deel A", "level": 1, "page": 2},
+        {"title": "A.1", "level": 2, "page": 3},
+        {"title": "Slot", "level": 1, "page": 4},
+    ]
+    path = one(run("bookmarks", [src], tmp_path / "o", {"toc": toc}))
+    found = run("inspect", [path], tmp_path / "i")["toc"]
+    assert [(x["title"], x["level"], x["page"]) for x in found] == [
+        ("Inleiding", 0, 1),
+        ("Deel A", 0, 2),
+        ("A.1", 1, 3),
+        ("Slot", 0, 4),
+    ]
+    # Alles weg
+    empty = one(run("bookmarks", [path], tmp_path / "e", {"toc": []}))
+    assert run("inspect", [empty], tmp_path / "j")["toc"] == []
+    bad = {"toc": [{"title": "X", "level": 1, "page": 9}]}
+    assert run("bookmarks", [src], tmp_path / "b", bad) == {"error": "pdf_pages"}
+    skip = {"toc": [{"title": "X", "level": 2, "page": 1}]}
+    assert run("bookmarks", [src], tmp_path / "c", skip) == {"error": "invalid_input"}

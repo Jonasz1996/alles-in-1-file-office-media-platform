@@ -50,6 +50,9 @@ export type PdfOp =
   | "remove_annots"
   | "overlay"
   | "single_page"
+  | "attach"
+  | "attachments"
+  | "bookmarks"
   | "inspect";
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
@@ -86,6 +89,9 @@ export const PDF_OPS: readonly PdfOp[] = [
   "remove_annots",
   "overlay",
   "single_page",
+  "bookmarks",
+  "attach",
+  "attachments",
   "inspect",
 ];
 
@@ -95,7 +101,7 @@ type MetaField = (typeof META_FIELDS)[number];
 const META_KEY: Record<MetaField, string> = { title: "Title", author: "Author", subject: "Subject", keywords: "Keywords", creator: "Creator", producer: "Producer" };
 
 /** Meer dan één bron (in volgorde), en afbeeldingen als bron. */
-const MULTI: ReadonlySet<PdfOp> = new Set(["merge", "images", "insert", "overlay"]);
+const MULTI: ReadonlySet<PdfOp> = new Set(["merge", "images", "insert", "overlay", "attach"]);
 const ACCEPT_PDF = ".pdf,application/pdf";
 const ACCEPT_IMG = "image/*,.heic,.heif";
 
@@ -132,6 +138,38 @@ export const terms = (text: string): string[] =>
     .filter(Boolean)
     .slice(0, 20);
 
+/** Een bladwijzer zoals de server hem krijgt (level vanaf 1, page vanaf 1). */
+export interface TocItem {
+  title: string;
+  level: number;
+  page: number;
+}
+
+/** Bladwijzers als tekst: per regel "Titel | pagina", twee spaties inspringen per niveau. */
+export function tocToText(toc: readonly { title: string; level: number; page: number | null }[]): string {
+  return toc
+    .filter((x) => x.page !== null)
+    .map((x) => `${"  ".repeat(Math.max(0, x.level))}${x.title.replace(/\|/g, "/")} | ${x.page}`)
+    .join("\n");
+}
+
+/** Terug naar een lijst; null als een regel niet klopt (geen paginanummer, of een niveau overgeslagen). */
+export function parseToc(text: string): TocItem[] | null {
+  const out: TocItem[] = [];
+  let previous = 0;
+  for (const raw of text.split("\n")) {
+    if (!raw.trim()) continue;
+    const m = /^([ \t]*)(.+?)\s*\|\s*(\d+)\s*$/.exec(raw);
+    if (!m || !m[2].trim()) return null;
+    const indent = m[1].replace(/\t/g, "  ").length;
+    const level = Math.floor(indent / 2) + 1;
+    if (level > previous + 1 || level > 6) return null;
+    out.push({ title: m[2].trim(), level, page: Number(m[3]) });
+    previous = level;
+  }
+  return out;
+}
+
 /** Wat de server als bewerking krijgt, met de opties. numbers en watermark zijn allebei stamp. */
 export function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, unknown> } {
   switch (op) {
@@ -152,8 +190,12 @@ export function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, 
       return { op, opts: { forms: o.forms } };
     case "overlay":
       return { op, opts: { mode: o.overlayMode, repeat: o.repeat } };
+    case "bookmarks":
+      return { op, opts: { toc: parseToc(o.tocText) ?? [] } };
     case "repair":
     case "single_page":
+    case "attach":
+    case "attachments":
       return { op, opts: {} };
     case "merge":
       return o.interleave ? { op, opts: { interleave: true, reverse: o.reverseBacks } } : { op, opts: { spec: o.spec } };
@@ -211,6 +253,8 @@ interface Opts {
   /** Opmerkingen weg: ook de formuliervelden */
   forms: boolean;
   overlayMode: "over" | "under";
+  /** Bladwijzers bewerken: de lijst als tekst (tocToText) */
+  tocText: string;
   repeat: "cycle" | "first" | "once";
   n: number;
   /** Splitsen per bladwijzer: het niveau (1 = bovenste) */
@@ -272,6 +316,7 @@ export function defaults(op: PdfOp): Opts {
     xmp: false,
     forms: false,
     overlayMode: "over",
+    tocText: "",
     repeat: "cycle",
     n: 2,
     bmLevel: 1,
@@ -409,6 +454,25 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     };
   }, [op, used[0]?.key, o.password]);
 
+  // Bladwijzers bewerken: de huidige bladwijzers invullen (via inspect)
+  useEffect(() => {
+    const first = used[0];
+    if (op !== "bookmarks" || !first) return;
+    let live = true;
+    const form = new FormData();
+    if (first.file) form.append("files", first.file);
+    if (first.id) form.append("ids", first.id);
+    form.append("opts", JSON.stringify({ password: o.password || undefined }));
+    (async () => {
+      const r = await whenFree(() => api.rawRequest("/api/v1/tools/pdf/inspect", { method: "POST", body: form }), { alive: () => live }).catch(() => null);
+      const b = r?.ok ? ((await r.json()) as Partial<Report>) : null;
+      if (live && b) setO((prev) => ({ ...prev, tocText: tocToText(b.toc ?? []) }));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [op, used[0]?.key, o.password]);
+
   // Een handtekening komt standaard op de laatste pagina
   useEffect(() => {
     if (op === "sign" && pages && !o.spec) setO((prev) => ({ ...prev, spec: String(pages) }));
@@ -475,13 +539,15 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     }
   }
 
-  const accept = op === "images" ? ACCEPT_IMG : op === "merge" ? `${ACCEPT_PDF},${ACCEPT_IMG}` : ACCEPT_PDF;
+  const accept = op === "images" ? ACCEPT_IMG : op === "merge" ? `${ACCEPT_PDF},${ACCEPT_IMG}` : op === "attach" ? "" : ACCEPT_PDF;
   const needsText = op === "watermark" && !o.text.trim();
   const ready =
     used.length > 0 &&
     !(op === "merge" && used.length < 2) &&
     !(op === "insert" && used.length !== 2) &&
     !(op === "overlay" && used.length !== 2) &&
+    !(op === "attach" && used.length < 2) &&
+    !(op === "bookmarks" && parseToc(o.tocText) === null) &&
     !(op === "protect" && !o.userPw && !o.ownerPw) &&
     !(op === "sanitize" && !(o.js || o.files || o.links || o.xmp)) &&
     !needsText &&
@@ -508,7 +574,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
       </nav>
 
       <section className="tools-pdf-sources" aria-labelledby="pdf-sources">
-        <h3 id="pdf-sources">{op === "insert" ? t("tools.pdf.insertSources") : op === "overlay" ? t("tools.pdf.overlaySources") : multi ? t("tools.pdf.sourcesMany") : t("tools.pdf.sourceOne")}</h3>
+        <h3 id="pdf-sources">{op === "insert" ? t("tools.pdf.insertSources") : op === "overlay" ? t("tools.pdf.overlaySources") : op === "attach" ? t("tools.pdf.attachSources") : multi ? t("tools.pdf.sourcesMany") : t("tools.pdf.sourceOne")}</h3>
         {sources.length ? (
           <ol className="tools-pdf-list">
             {(multi ? sources : sources.slice(0, 1)).map((s, i) => (
@@ -864,6 +930,14 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           </>
         )}
         {op === "single_page" && <p className="muted">{t("tools.pdf.singleHint")}</p>}
+        {op === "attach" && <p className="muted">{t("tools.pdf.attachHint")}</p>}
+        {op === "attachments" && <p className="muted">{t("tools.pdf.attachmentsHint")}</p>}
+        {op === "bookmarks" && (
+          <>
+            <TextBox label={t("tools.pdf.tocLabel")} value={o.tocText} onChange={(v) => set({ tocText: v })} rows={12} placeholder={t("tools.pdf.tocPlaceholder")} />
+            {parseToc(o.tocText) === null ? <p className="error">{t("tools.pdf.tocInvalid")}</p> : <p className="muted">{t("tools.pdf.tocHint")}</p>}
+          </>
+        )}
         {op === "redact" && (
           <>
             <TextBox label={t("tools.pdf.redactTerms")} value={o.text} onChange={(v) => set({ text: v })} rows={4} mono={false} placeholder={t("tools.pdf.redactPlaceholder")} />
@@ -1095,4 +1169,7 @@ export const PdfRepair = () => <PdfTool op="repair" />;
 export const PdfSanitize = () => <PdfTool op="sanitize" />;
 export const PdfRemoveAnnots = () => <PdfTool op="remove_annots" />;
 export const PdfOverlay = () => <PdfTool op="overlay" />;
+export const PdfBookmarks = () => <PdfTool op="bookmarks" />;
+export const PdfAttach = () => <PdfTool op="attach" />;
+export const PdfAttachments = () => <PdfTool op="attachments" />;
 export const PdfSinglePage = () => <PdfTool op="single_page" />;

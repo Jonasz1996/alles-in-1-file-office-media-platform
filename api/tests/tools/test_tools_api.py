@@ -230,3 +230,47 @@ def test_grenzen_uit_de_instellingen(monkeypatch):
     assert (slots.total, slots.per_user) == (2, 2)
     toolslots.configure_slots(Settings(tools_slots_total=0, tools_slots_per_user=0))
     assert (slots.total, slots.per_user) == (1, 1)
+
+
+async def test_pdf_bijlagen_krijgen_hun_naam(client, admin):
+    import io
+    import pathlib
+    import tempfile
+    import zipfile
+
+    import pikepdf
+
+    from tests.tools.test_pdf_work import make_pdf
+
+    jonas, _ = admin
+    data = make_pdf(pathlib.Path(tempfile.mkdtemp()) / "a.pdf", 1).read_bytes()
+    r = await client.post(
+        "/api/v1/tools/pdf/attach",
+        files=[
+            ("files", ("offerte.pdf", data, "application/pdf")),
+            ("files", ("prijzen.xlsx", b"PK\x03\x04", "application/octet-stream")),
+            ("files", ("foto.jpg", b"\xff\xd8\xff", "image/jpeg")),
+        ],
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert (
+        "met bijlagen" in r.headers["content-disposition"]
+        or "met%20bijlagen" in (r.headers["content-disposition"])
+    )
+    with pikepdf.open(io.BytesIO(r.content)) as pdf:
+        assert sorted(pdf.attachments) == ["foto.jpg", "prijzen.xlsx"]
+    r = await client.post(
+        "/api/v1/tools/pdf/attachments",
+        files=[("files", ("offerte.pdf", r.content, "application/pdf"))],
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    names = sorted(zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+    assert names == ["offerte (foto).jpg", "offerte (prijzen).xlsx"]
+    r = await client.post(
+        "/api/v1/tools/pdf/attachments",
+        files=[("files", ("offerte.pdf", data, "application/pdf"))],
+        headers=jonas,
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "pdf_no_attachments"
