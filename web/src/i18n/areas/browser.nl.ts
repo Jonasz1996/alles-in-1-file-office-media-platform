@@ -143,6 +143,7 @@ export default {
       "sheet-edit": "Rekenblad",
       "slides-edit": "Presentaties",
       "pdf-edit": "PDF-editor",
+      "diagram-edit": "Diagrammen",
     },
     convertImages: "Omzetten…",
     convertMedia: "Audio of video omzetten…",

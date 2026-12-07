@@ -2097,6 +2097,23 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
         off_by_default=True,
     ),
+    # Diagrammen (Jonas 7-12, "visio alternatief om diagrammen te tekenen"; docs/diagrammen.md):
+    # stroomschema's, organigrammen en netwerkschema's tekenen in de browser. Zelf gebouwd
+    # (web/src/diagram), geen download en niets op de server: daarom geen categorie "editor"
+    # (dat zijn de downloads), wel een kaart in Studio. Opent ook draw.io-bestanden.
+    Plugin(
+        id="diagrammen",
+        category="functie",
+        name="Diagrammen",
+        name_en="Diagrams",
+        description="Stroomschema's, organigrammen en netwerkschema's tekenen zoals in Visio: "
+        "vormen slepen, verbinden met pijlen die netjes rond de hoeken lopen, meerdere pagina's. "
+        "Opent ook draw.io-bestanden; bewaart in Bestanden en als PNG of SVG. In Studio.",
+        description_en="Draw flowcharts, org charts and network diagrams like in Visio: drag "
+        "shapes, connect them with arrows that neatly go around corners, several pages. Also "
+        "opens draw.io files; saves in Files and as PNG or SVG. In Studio.",
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
 )
 
 
