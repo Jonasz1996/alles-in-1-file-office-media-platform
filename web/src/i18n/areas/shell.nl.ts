@@ -22,6 +22,7 @@ export default {
     music: "Muziek",
     games: "Games",
     gaming: "Gaming",
+    remote: "Op afstand",
     camera: "Camera's",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",

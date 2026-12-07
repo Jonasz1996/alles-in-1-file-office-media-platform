@@ -1,0 +1,26 @@
+# RustDesk-server (plugin rustdesk, docs/rustdesk.md): eigen ID- en relayserver voor RustDesk,
+# los van het platform. Project van derden: https://github.com/rustdesk/rustdesk-server
+# (AGPL-3.0, OSS-versie), vaste versie hieronder.
+#
+#   docker compose up -d
+#   cat data/id_ed25519.pub      # de sleutel: in Beheer → Plugins → RustDesk invullen
+#
+# Poorten (host-netwerk): TCP 21115-21117 en UDP 21116. 21118/21119 (WebSocket voor een
+# webclient) alleen via een reverse proxy die X-Real-IP zelf zet; anders dicht laten.
+services:
+  hbbs:
+    image: rustdesk/rustdesk-server:${RUSTDESK_VERSION:-1.1.16}
+    command: hbbs
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${RUSTDESK_DATA:-./data}:/root
+    depends_on:
+      - hbbr
+  hbbr:
+    image: rustdesk/rustdesk-server:${RUSTDESK_VERSION:-1.1.16}
+    command: hbbr
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${RUSTDESK_DATA:-./data}:/root

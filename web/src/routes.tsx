@@ -127,6 +127,8 @@ export const routes: readonly RouteDef[] = [
   route("/dashboard", () => import("./dashboard/DashboardPage"), ["dashboard", "notify"], "dashboard.title", "dashboard"),
   // Gaming (plugin gaming, docs/gaming.md): Moonlight Web openen
   route("/gaming", () => import("./gaming/GamingPage"), ["gaming"], "gaming.title", "gaming", own),
+  // Op afstand (plugin rustdesk, docs/rustdesk.md)
+  route("/op-afstand", () => import("./rustdesk/RemotePage"), ["rustdesk"], "rustdesk.title", "remote", own),
   // Games (plugin games, docs/games.md): de bibliotheken Games
   route("/games", () => import("./games/GamesPage"), ["games"], "games.title", "games"),
   // Camera's (plugin camera, docs/camera.md): live beeld en tijdlijn; niet voor gasten

@@ -23,6 +23,7 @@ const en: Translation<typeof nl> = {
     music: "Music",
     games: "Games",
     gaming: "Gaming",
+    remote: "Remote",
     camera: "Cameras",
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast
