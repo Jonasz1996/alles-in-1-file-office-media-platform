@@ -6,6 +6,18 @@ weg kunnen. Alles is zelf gebouwd, zonder extra bibliotheken.
 
 Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
 
+**Tabbladen (7-12):** `/tools/converteren` (ConvertX-achtig), `/tools/it-tools` (IT-Tools-achtig) en
+`/tools/pdf-tools` (Stirling-achtig); `/tools` opent het laatste tabblad. Welke tool waar staat:
+`tabOf()` in `web/src/tools/registry.ts`. De editors (Studio) zijn tools van een eigen plugin
+(`isEditor()`); de tools van plugin `tools` staan gewoon op `/tools`.
+
+**Audio en video omzetten (7-12, ConvertX-achtig):** `/tools/media`, route
+`app/routers/media_convert.py` (opdrachten op de achtergrond, in het geheugen; hooguit 2 tegelijk),
+werk in de mediaworker als `Op.CONVERT` (`worker/ops/convert.py`, uitvoer = een bestand van de
+app op fd 4, zoals synth). Doelen mp4/mov/mkv/webm/gif en mp3/m4a/aac/ogg/opus/flac/wav; resolutie,
+kwaliteit (CRF), knippen, snelheid, mono, luidheid. Rechtsklik in Bestanden: "Audio of video
+omzetten…" (resultaat naast het origineel).
+
 ## Inhoud
 
 - [Deel 1: hulpjes in de browser en snelkoppelingen](#deel-1-hulpjes-in-de-browser-en-snelkoppelingen)
@@ -570,6 +582,7 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | Id | Naam | Groep |
 |----|------|-------|
 | `image` | Afbeeldingen omzetten | Omzetten |
+| `media` | Audio en video omzetten | Omzetten |
 | `document` | Documenten omzetten | Omzetten |
 | `image-info` | Foto-informatie | Omzetten |
 | `favicon` | Favicon-pakket | Omzetten |

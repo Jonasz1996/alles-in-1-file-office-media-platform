@@ -884,12 +884,13 @@ PLUGINS: tuple[Plugin, ...] = (
         category="functie",
         name="Tools op de server",
         name_en="Server tools",
-        description="PDF-tools (samenvoegen, splitsen, comprimeren, OCR, …), afbeeldingen "
-        "omzetten en collages, archieven (zip, 7z, rar, tar) in- en uitpakken, tekst uit "
-        "afbeeldingen en vertalen. In Tools en via rechtsklik in Bestanden. Uit: die tools en "
+        description="PDF-tools (samenvoegen, splitsen, comprimeren, OCR, …), afbeeldingen, "
+        "audio en video omzetten, collages, archieven (zip, 7z, rar, tar) in- en uitpakken, "
+        "tekst uit afbeeldingen en vertalen. In Tools en via rechtsklik in Bestanden. Uit: die tools en "
         "acties verdwijnen; de tools in de browser blijven.",
-        description_en="PDF tools (merge, split, compress, OCR, …), image conversion and "
-        "collages, packing and unpacking archives (zip, 7z, rar, tar), text from images and "
+        description_en="PDF tools (merge, split, compress, OCR, …), image, audio and video "
+        "conversion, collages, packing and unpacking archives (zip, 7z, rar, tar), text from "
+        "images and "
         "translation. In Tools and via right-click in Files. Off: those tools and actions go "
         "away; the in-browser tools stay.",
         routers=(
@@ -898,6 +899,7 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.translate:router",
             "app.routers.convert_tools:router",
             "app.routers.archive_tools:router",
+            "app.routers.media_convert:router",
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven"),
     ),

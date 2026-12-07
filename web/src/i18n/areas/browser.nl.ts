@@ -142,6 +142,7 @@ export default {
       "pdf-edit": "PDF-editor",
     },
     convertImages: "Omzetten…",
+    convertMedia: "Audio of video omzetten…",
     ocrImage: "Tekst herkennen…",
     imageInfo: "Foto-informatie…",
     collage: "Collage…",

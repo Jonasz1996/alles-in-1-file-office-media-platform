@@ -107,6 +107,8 @@ const TRANSLATE_FILE = /\.(txt|md|srt|vtt|docx|odt|pdf)$/i;
 /** Inzichten (plugin): een tabel als bron. */
 const DATASET_FILE = /\.(csv|tsv|xlsx)$/i;
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif|bmp|tiff?|heic|heif)$/i;
+// Audio en video die Tools → Converteren kan omzetten (/tools/media)
+const MEDIA_CONVERT_FILE = /\.(mp4|m4v|mov|mkv|webm|avi|wmv|asf|flv|mpe?g|ts|m2ts|3gp|ogv|mp3|m4a|aac|ogg|oga|opus|flac|wav|wma)$/i;
 /** Wat de office-conversie kan omzetten (api/app/routers/office_saveas.py GROUPS) */
 const DOC_FILE = /\.(docx|doc|odt|rtf|docm|txt|xlsx|xls|ods|xlsm|csv|pptx|ppt|odp|pptm)$/i;
 /** Archieven die de server kan uitpakken (api/app/routers/archive_tools.py) */
@@ -526,6 +528,16 @@ const BUILT_IN: BrowserAction[] = [
     when: (sel) => !pluginOn("tools") ? HIDDEN :
       sel.length > 0 && sel.length <= 500 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN,
     run: (sel) => navigate(`/tools/image?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
+  },
+  {
+    // Tools → Converteren: audio en video omzetten (de mediaworker, /tools/media)
+    id: "convertMedia",
+    labelKey: "browser.actions.convertMedia",
+    icon: "video",
+    group: "convert",
+    when: (sel, _folder, env) => !pluginOn("tools") || env.guest ? HIDDEN :
+      sel.length > 0 && sel.length <= 50 && sel.every((n) => n.kind === "file" && MEDIA_CONVERT_FILE.test(n.name)) ? OK : HIDDEN,
+    run: (sel) => navigate(`/tools/media?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
   },
   {
     // Tools: de tekst van één afbeelding herkennen (de mediaworker, /tools/ocr-image)

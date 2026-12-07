@@ -262,6 +262,50 @@ class RemuxAudioArgs(_Args):
     background: bool = False
 
 
+# Tools → Converteren (ops/convert.py): de doelen. Video: mp4, mov, mkv, webm, gif; audio: de rest
+ConvertTarget = Literal[
+    "mp4", "mov", "mkv", "webm", "gif", "mp3", "m4a", "aac", "ogg", "opus", "flac", "wav"
+]
+VIDEO_TARGETS = frozenset({"mp4", "mov", "mkv", "webm", "gif"})
+# Hooguit 50 GB uitvoer (RLIMIT_FSIZE van het kind)
+CONVERT_MAX_BYTES = 50 * 1024**3
+
+
+class ConvertArgs(_Args):
+    """Een bestand omzetten (Tools → Converteren). Alleen vaste woorden en getallen: de uitvoer
+    is een gewoon bestand dat de app opende (de tweede fd), zoals bij synth.
+
+    height 0 = de hoogte van de bron (alleen kleiner, nooit groter); quality hoog/normaal/klein
+    is de CRF (beeld) of de bitrate (geluid, audio_k). start_s/end_s knippen (end_s 0 = tot het
+    einde). video false = alleen het geluid eruit; audio false = zonder geluid."""
+
+    demuxer: Demuxer
+    target: ConvertTarget
+    video: bool = True
+    audio: bool = True
+    height: Literal[0, 144, 240, 360, 480, 720, 1080, 1440, 2160] = 0
+    quality: Literal["hoog", "normaal", "klein"] = "normaal"
+    audio_k: int = Field(default=192, ge=32, le=320)
+    fps: int = Field(default=0, ge=0, le=60)  # 0 = zoals de bron (gif: 12)
+    start_s: Seconds = 0
+    end_s: Seconds = 0
+    speed: Literal[0.5, 1.0, 1.5, 2.0] = 1.0
+    mono: bool = False
+    normalize: bool = False  # luidheid gelijktrekken (loudnorm, EBU R128)
+
+    @model_validator(mode="after")
+    def _samen(self) -> ConvertArgs:
+        if self.end_s and self.end_s <= self.start_s:
+            raise ValueError("end_s moet na start_s")
+        if self.target not in VIDEO_TARGETS and self.video:
+            raise ValueError("een geluidsformaat heeft geen beeld")
+        if self.target == "gif" and not self.video:
+            raise ValueError("gif is beeld")
+        if not self.video and not self.audio:
+            raise ValueError("niets over")
+        return self
+
+
 class SynthArgs(_Args):
     """Een bron voor de belastingtest (§4.6), alleen met PLATFORM_MEDIA_LOADTEST."""
 
@@ -320,6 +364,7 @@ ARGS: dict[Op, type[_Args]] = {
     Op.OCR: OcrArgs,
     Op.FINGERPRINT: FingerprintArgs,
     Op.LIVE: LiveArgs,
+    Op.CONVERT: ConvertArgs,
 }
 
 
@@ -350,7 +395,7 @@ def work_class(op: Op, args: _Args) -> WorkClass:
     if op == Op.LIVE:
         assert isinstance(args, LiveArgs)
         return WorkClass.TRANSCODE if args.video == "h264" else WorkClass.REMUX
-    if op in (Op.SUBS, Op.SPRITES, Op.BENCH, Op.SYNTH, Op.TEXT, Op.OCR, Op.FINGERPRINT):
+    if op in (Op.SUBS, Op.SPRITES, Op.BENCH, Op.SYNTH, Op.TEXT, Op.OCR, Op.FINGERPRINT, Op.CONVERT):
         return WorkClass.BACKGROUND
     if op == Op.KEYFRAMES and isinstance(args, KeyframesArgs) and args.fallback:
         return WorkClass.BACKGROUND
@@ -405,8 +450,8 @@ def fd_layout(op: Op, args: _Args) -> Layout:
     if op == Op.SUBS:
         assert isinstance(args, SubsArgs)
         return Layout(1, 1 if args.loose else 3 * len(args.tracks))
-    if op in (Op.FRAME, Op.SPRITES, Op.REMUX_AUDIO, Op.FINGERPRINT):
-        return Layout(1, 1)
+    if op in (Op.FRAME, Op.SPRITES, Op.REMUX_AUDIO, Op.FINGERPRINT, Op.CONVERT):
+        return Layout(1, 1)  # convert: de uitvoer is een gewoon bestand van de app
     if op == Op.LIVE:
         return Layout(1, 1)  # de leeskant van de pipe met de bron, dan pipe:1
     if op == Op.TEXT:
@@ -418,7 +463,7 @@ def fd_layout(op: Op, args: _Args) -> Layout:
 def memory_mb(op: Op, job_memory_mb: int) -> int:
     """RLIMIT_DATA per kind: job_memory_mb voor live, sprites, bench en synth; 512 MB voor het
     korte werk en de ondertitels (Keuze 12)."""
-    if op in (Op.STREAM, Op.LIVE, Op.REMUX_AUDIO, Op.SPRITES, Op.BENCH, Op.SYNTH):
+    if op in (Op.STREAM, Op.LIVE, Op.REMUX_AUDIO, Op.SPRITES, Op.BENCH, Op.SYNTH, Op.CONVERT):
         return job_memory_mb
     return SHORT_MEMORY_MB
 
