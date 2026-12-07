@@ -12,7 +12,7 @@ Alle onderdelen hebben de basisplugin `thuis` nodig.
 | `thuis-inventaris` | `/thuis/inventaris` | Homebox | Dingen met locatie, serienummer, bonnetje en garantie |
 | `thuis-onderhoud` | `/thuis/onderhoud` | – | Terugkerende klussen (om de N dagen/weken/maanden/jaar) |
 | `thuis-kosten` | `/thuis/kosten` | – | Abonnementen en vaste kosten, per maand/jaar, contracteinde met opzegtermijn |
-| `thuis-recepten` | `/thuis/recepten` | Mealie | Recepten (ook van een website via JSON-LD), schalen, boodschappenlijst, weekmenu |
+| `thuis-recepten` | `/thuis/recepten` | Mealie, Nextcloud Cookbook | Recepten (ook van een website via JSON-LD of microdata), categorieën en labels, gereedschap, voedingswaarde, schalen, kookwekker, afdrukken, boodschappenlijst, weekmenu, export als Cookbook-zip |
 | `thuis-documenten` | `/thuis/documenten` | – | Documentenkluis: identiteitskaart, rijbewijs, polissen… met vervaldatum |
 | `thuis-verbruik` | `/thuis/verbruik` | – | P1-meter en andere sensoren uit Home Assistant, per uur/dag/week/maand/jaar |
 
@@ -46,7 +46,18 @@ Foto's en bestanden van een ding staan gewoon in **Bestanden → Thuis → <onde
   dagboek (water/bemesten/…) en foto's. De waterfrequentie wordt geschat uit de laatste beurten.
   Of een CSV.
 - **Homebox**: een CSV-export (kolommen `HB.*`) of eigen kolommen.
-- **Recepten**: een adres van een receptensite (schema.org/Recipe).
+- **Recepten**: een adres van een receptensite (schema.org/Recipe in JSON-LD, anders
+  microdata).
+- **Nextcloud Cookbook** (`app/thuis/cookbook.py`): Cookbook bewaart elk recept als map
+  `Recipes/<naam>/` met `recipe.json` (schema.org) en `full.jpg`. Wie zijn Nextcloud-bestanden al
+  naar Bestanden haalde, kiest die map (of één receptmap): elk recipe.json wordt een recept,
+  full.jpg de foto (gekopieerd naar Thuis/Recepten/<naam>/foto.jpg). Draait Cookbook nog, dan kan
+  het ook via zijn API (`/index.php/apps/cookbook/api/v1/recipes`, gebruiker + app-wachtwoord;
+  alleen beheerder). Beide onthouden het Cookbook-id (`source` = `cookbook:<id>`): opnieuw
+  overnemen zet niets dubbel, ook niet tussen beide manieren.
+- **Terug exporteren**: `GET /api/v1/thuis/recepten/export` geeft een zip in de vorm van Cookbook
+  (`<naam>/recipe.json` + `full.jpg`), die Cookbook, Mealie en Tandoor kunnen inlezen; één recept:
+  `GET /api/v1/thuis/recepten/{id}/recipe.json`.
 
 ## Verbruik (Home Assistant)
 

@@ -34,6 +34,7 @@ import type muziekmappen from "./areas/muziekmappen.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
 import type gesprekken from "./areas/gesprekken.nl";
+import type extern from "./areas/extern.nl";
 import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type passkeys from "./areas/passkeys.nl";
@@ -135,6 +136,8 @@ export type Area =
   | "vaultx"
   | "overdracht"
   | "gesprekken"
+  // Externe opslag (plugin extern)
+  | "extern"
   // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
   | "thuis"
   | "netwerk"
@@ -236,6 +239,7 @@ export interface Dictionaries {
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
   gesprekken: typeof gesprekken;
+  extern: typeof extern;
   thuis: typeof thuis;
   netwerk: typeof netwerk;
   onboarding: typeof onboarding;

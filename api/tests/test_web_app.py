@@ -182,17 +182,18 @@ def test_accept_encoding_lezen():
 
 def test_nginx_conf_heeft_dezelfde_headers():
     """De losse web-image (web/nginx.conf) zet dezelfde CSP en beveiligingsheaders als de API,
-    in elke location (add_header in een location vervangt die van daarboven)."""
+    in elke location (add_header in een location vervangt die van daarboven). Met de plugins zoals
+    standaard (Gesprekken aan: camera en microfoon voor de eigen pagina's)."""
     import re
     from pathlib import Path
 
-    from app.main import SECURITY_HEADERS
+    from app.main import _security_headers
 
     conf = (Path(__file__).resolve().parents[2] / "web" / "nginx.conf").read_text()
     locations = len(re.findall(r"^\s*location ", conf, re.M))
     assert locations >= 4
     assert conf.count(f'add_header Content-Security-Policy "{EXACT_CSP}" always;') == locations
-    for name, value in SECURITY_HEADERS:
+    for name, value in _security_headers():
         header = "-".join(p.capitalize() for p in name.decode().split("-"))
         line = f'add_header {header} "{value.decode()}" always;'
         assert conf.count(line) == locations, line
