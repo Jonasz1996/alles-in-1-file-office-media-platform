@@ -773,6 +773,7 @@ function TopBar({
                 "shell.nav.groups.netwerk",
                 "speedtest",
               ],
+              [user.role === "admin" && plugins?.has("opnsense"), "/opnsense", "shell.nav.opnsense", "opnsense"],
             ])}
           />
           <NavGroup

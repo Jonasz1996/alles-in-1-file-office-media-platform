@@ -88,6 +88,7 @@ const AREAS: Area[] = [
   "overdracht",
   "qr",
   "ondertekenen",
+  "opnsense",
   "boodschappen",
   "diagram",
   "gesprekken",
