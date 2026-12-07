@@ -28,6 +28,7 @@ import type dashboard from "./areas/dashboard.nl";
 import type gaming from "./areas/gaming.nl";
 import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
+import type vaultx from "./areas/vaultx.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -118,6 +119,7 @@ export type Area =
   | "gaming"
   | "rustdesk"
   | "muziekmappen"
+  | "vaultx"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -210,6 +212,7 @@ export interface Dictionaries {
   gaming: typeof gaming;
   rustdesk: typeof rustdesk;
   muziekmappen: typeof muziekmappen;
+  vaultx: typeof vaultx;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;

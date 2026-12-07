@@ -24,6 +24,7 @@ const en: Translation<typeof nl> = {
     games: "Games",
     gaming: "Gaming",
     remote: "Remote",
+    vaultx: "VaultX",
     camera: "Cameras",
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast

@@ -1361,6 +1361,44 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.muziekmappen:router",),
         permissions=("bestanden-lezen",),
     ),
+    # VaultX-ontvangst (Jonas 6-12, docs/vaultx.md): VaultX zet versleutelde alleen-lezen
+    # snapshots van kluizen en notities op media (protocol van VaultX, /api/vaultx-sync/v1).
+    # Media bewaart de bytes en toont de viewer van VaultX in een sandbox. Geen migratie
+    # (bestanden in data_dir/vaultx). Standaard uit: zonder token kan niemand sturen.
+    Plugin(
+        id="vaultx",
+        category="integratie",
+        name="VaultX-snapshots",
+        name_en="VaultX snapshots",
+        description="Ontvangt de versleutelde alleen-lezen snapshots van VaultX (kluizen en "
+        "notities). Ligt VaultX plat, dan open je ze hier in de viewer van VaultX, met je "
+        "wachtzin en master password (alles in je browser).",
+        description_en="Receives VaultX's encrypted read-only snapshots (vaults and notes). If "
+        "VaultX is down, open them here in VaultX's viewer with your passphrase and master "
+        "password (all in your browser).",
+        routers=("app.routers.vaultx:router",),
+        options=(
+            Option(
+                key="token",
+                label="Token voor VaultX",
+                label_en="Token for VaultX",
+                kind="secret",
+                help="Een lang willekeurig token (bv. openssl rand -hex 32); hetzelfde in "
+                "VaultX → Integraties → Sync met media.",
+                help_en="A long random token (e.g. openssl rand -hex 32); the same in "
+                "VaultX → Integrations → Sync with media.",
+            ),
+            Option(
+                key="max_mb",
+                label="Grootste snapshot (MB)",
+                label_en="Largest snapshot (MB)",
+                kind="number",
+                default=1024,
+            ),
+        ),
+        permissions=("bestanden-schrijven", "netwerk"),
+        off_by_default=True,
+    ),
     # Camera's (Jonas 7-12, vervangt motionEye; docs/camera.md): RTSP- en ONVIF-camera's opnemen
     # met bewegingsdetectie en een tijdlijn. De opnemer draait LOS (infra/camera, ook op arm64 zoals
     # de Raspberry Pi met de SSD) en houdt de video op zijn eigen schijf, niet in SeaweedFS. De app

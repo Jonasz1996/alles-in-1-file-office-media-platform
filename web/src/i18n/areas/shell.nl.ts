@@ -23,6 +23,7 @@ export default {
     games: "Games",
     gaming: "Gaming",
     remote: "Op afstand",
+    vaultx: "VaultX",
     camera: "Camera's",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",
