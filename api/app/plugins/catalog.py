@@ -1542,6 +1542,112 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0048",),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
+    # AI-assistent (Jonas 7-12; docs/assistent.md): een chatbot die meekijkt met wat je op het
+    # scherm hebt (pagina, selectie, tekst: geen screenshots) en meehelpt via de eigen API, met een
+    # bevestiging bij elke wijziging. Draait op de bestaande Ollama op CT 151 met het model dat daar
+    # al geladen is: het platform laadt zelf geen model en maakt keep_alive nooit korter.
+    # Wachtrij en time-outs: de GPU is in tijdsloten verdeeld. Standaard uit. Geen tabellen.
+    Plugin(
+        id="assistent",
+        category="functie",
+        name="AI-assistent",
+        name_en="AI assistant",
+        description="Een chatbot rechtsonder die meekijkt met de pagina waarop je bent en "
+        "meehelpt: bestanden zoeken en ordenen, teksten lezen, foto's en documenten bekijken, "
+        "afspraken maken. Elke wijziging vraagt eerst je bevestiging. Draait op je eigen "
+        "Ollama-server met het model dat daar al geladen is.",
+        description_en="A chatbot at the bottom right that looks at the page you are on and "
+        "helps: find and organise files, read texts, look at photos and documents, make "
+        "appointments. Every change asks for your confirmation first. Runs on your own Ollama "
+        "server with the model already loaded there.",
+        routers=("app.routers.assistent:router",),
+        options=(
+            Option(
+                key="url",
+                label="Adres van Ollama",
+                label_en="Ollama address",
+                kind="url",
+                default="http://192.168.10.151:11434",
+                help="De Ollama-server (CT 151). Het platform past er niets aan.",
+                help_en="The Ollama server (CT 151). The platform changes nothing there.",
+            ),
+            Option(
+                key="model",
+                label="Model",
+                label_en="Model",
+                help="Leeg: het model dat Ollama nu geladen heeft. Ingevuld: alleen dat model; "
+                "staat er een ander geladen, dan wacht de assistent (hij laadt nooit een ander).",
+                help_en="Empty: the model Ollama has loaded now. Filled in: only that model; if "
+                "another is loaded the assistant waits (it never loads another one).",
+            ),
+            Option(
+                key="laden_toestaan",
+                label="Model laden als er geen geladen is",
+                label_en="Load the model if none is loaded",
+                kind="bool",
+                default=False,
+                help="Uit: de assistent laadt nooit zelf een model in (alleen met een ingevuld "
+                "model en als er niets geladen is).",
+                help_en="Off: the assistant never loads a model itself (only with a model filled "
+                "in and when nothing is loaded).",
+            ),
+            Option(
+                key="tegelijk",
+                label="Vragen tegelijk",
+                label_en="Requests at once",
+                kind="number",
+                default=1,
+                help="Hoeveel vragen tegelijk naar de GPU gaan; de rest wacht in de rij.",
+                help_en="How many requests go to the GPU at once; the rest wait in line.",
+            ),
+            Option(
+                key="wachten_s",
+                label="Hoogstens wachten in de rij (s)",
+                label_en="Max wait in line (s)",
+                kind="number",
+                default=180,
+            ),
+            Option(
+                key="eerste_woord_s",
+                label="Hoogstens wachten op een antwoord (s)",
+                label_en="Max wait for an answer (s)",
+                kind="number",
+                default=180,
+                help="Zolang de GPU met iets anders bezig is, kan het eerste woord even duren.",
+                help_en="While the GPU is busy with something else, the first word can take "
+                "a while.",
+            ),
+            Option(
+                key="totaal_s",
+                label="Hoogstens per antwoord (s)",
+                label_en="Max per answer (s)",
+                kind="number",
+                default=600,
+            ),
+            Option(
+                key="nadenken",
+                label="Eerst nadenken (trager)",
+                label_en="Think first (slower)",
+                kind="bool",
+                default=False,
+                help="Voor een model dat kan nadenken (zoals Qwen3): eerst redeneren, dan "
+                "antwoorden. Uit: sneller, beter om live mee te helpen.",
+                help_en="For a model that can think (like Qwen3): reason first, then answer. "
+                "Off: faster, better for live help.",
+            ),
+            Option(
+                key="pauzevensters",
+                label="Pauzevensters (minuten van elk uur)",
+                label_en="Pause windows (minutes of each hour)",
+                help="Bv. 20-35 om de upscaling voor te laten gaan: vragen wachten dan tot het "
+                "venster voorbij is. Leeg: altijd.",
+                help_en="E.g. 20-35 to let upscaling go first: requests wait until the window is "
+                "over. Empty: always.",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "gpu"),
+        off_by_default=True,
+    ),
 )
 
 
