@@ -113,6 +113,13 @@ const en: Translation<typeof nl> = {
       where: "Admin → Media (copies); Media → Torrents.",
       trouble: "Game missing: it is not directly in the library's folder.",
     },
+    gaming: {
+      title: "Gaming (Moonlight)",
+      what: "Streaming from your Sunshine PC to the browser happens in Moonlight Web, a separate container (infra/gaming). The platform only knows its address and checks that it answers.",
+      how: "Play opens Moonlight Web in its own window.\nMoonlight Web speaks the Moonlight protocol with Sunshine and sends video and audio to the browser over WebRTC.\nControllers and keyboard go back the same way.",
+      where: "Admin → Plugins → Gaming (Moonlight): address; Moonlight Web itself: users and PCs.",
+      trouble: "'Does not answer': the container is down or the address is wrong.\nBlack screen: UDP 40000-40100 unreachable or LAN_ADDRESS wrong in .env.\nPC will not pair: open Sunshine's PIN page and enter the code again.",
+    },
     nas: {
       title: "NAS access",
       what: "The platform is a NAS itself: SFTP, FTP, NFS and SMB are servers inside the app, with your account's rights.",

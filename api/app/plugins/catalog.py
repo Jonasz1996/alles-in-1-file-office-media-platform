@@ -1204,6 +1204,34 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0045",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Gaming (Jonas 6-12 en 7-12, docs/gaming.md): streamen naar Sunshine in de browser via een
+    # losse container Moonlight Web (infra/gaming). Het platform toont de tab, het adres en of
+    # het antwoordt; het protocol zit in de container. Uit: geen tab, geen route.
+    Plugin(
+        id="gaming",
+        category="integratie",
+        name="Gaming (Moonlight)",
+        name_en="Gaming (Moonlight)",
+        description="Spellen streamen van je Sunshine-pc's naar de browser, met Moonlight Web "
+        "(een losse container, infra/gaming). Tab Gaming met de status en een knop om te "
+        "spelen. Moonlight Web moet UDP-poorten openzetten (WebRTC).",
+        description_en="Stream games from your Sunshine PCs to the browser, with Moonlight Web "
+        "(a separate container, infra/gaming). Gaming tab with the status and a button to "
+        "play. Moonlight Web needs open UDP ports (WebRTC).",
+        routers=("app.routers.gaming:router",),
+        options=(
+            Option(
+                key="url",
+                label="Adres van Moonlight Web",
+                label_en="Moonlight Web address",
+                kind="url",
+                help="Bv. http://192.168.10.147:8080 (de container uit infra/gaming).",
+                help_en="E.g. http://192.168.10.147:8080 (the container from infra/gaming).",
+            ),
+        ),
+        permissions=("netwerk",),
+        off_by_default=True,
+    ),
     # Dashboard met widgets (Jonas 6-12, docs/dashboard.md): een eigen startpagina per gebruiker
     # met widgets (klok, verder kijken, recente bestanden, agenda, meldingen, opslag, links,
     # notitie, systeemstatus, ...). Indeling in setting "dashboards", geen migratie.

@@ -84,7 +84,8 @@ export const LIMITS = {
   // 105,0 KB: de tab Camera's in het hoofdmenu (plugin camera, 7-12)
   // 105,2 KB: de knop "Hoe werkt dit?" in elke paginakop (plugin uitleg, 7-12)
   // 105,4 KB: de tab Dashboard in het hoofdmenu (plugin dashboard, 7-12)
-  initialJs: 105.4 * KB,
+  // 105,6 KB: de tab Gaming in het hoofdmenu (plugin gaming, 7-12)
+  initialJs: 105.6 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
