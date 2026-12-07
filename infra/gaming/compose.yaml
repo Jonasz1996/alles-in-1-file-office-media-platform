@@ -1,0 +1,23 @@
+# Moonlight Web (plugin gaming, docs/gaming.md): spellen van je Sunshine-pc's streamen naar de
+# browser. Een losse container, NIET in het basisimage van het platform. Project van derden:
+# https://github.com/MrCreativ3001/moonlight-web-stream (GPL-3.0), vaste versie hieronder.
+#
+#   cp .env.example .env   # LAN_ADDRESS invullen (het IP van deze machine in het LAN)
+#   docker compose up -d
+#
+# Daarna in het platform: Beheer → Plugins → Gaming (Moonlight): aanzetten en als adres
+# http://<LAN_ADDRESS>:8080 invullen.
+services:
+  moonlight-web:
+    image: mrcreativ3001/moonlight-web-stream:${MOONLIGHT_WEB_VERSION:-v3.0.2}
+    restart: unless-stopped
+    ports:
+      - "${MOONLIGHT_WEB_PORT:-8080}:8080"
+      # WebRTC (video, audio, invoer): moet gelijk zijn aan WEBRTC_PORT_RANGE
+      - "40000-40100:40000-40100/udp"
+    environment:
+      WEBRTC_PORT_RANGE: "40000:40100"
+      WEBRTC_NAT_1TO1_HOST: ${LAN_ADDRESS:?zet LAN_ADDRESS in .env}
+    volumes:
+      # config.json en data.json (gebruikers, pc's, koppelingen): blijven bij een update
+      - ${MOONLIGHT_WEB_DATA:-./data}:/moonlight-web/server

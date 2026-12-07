@@ -111,6 +111,13 @@ const nl = {
       where: "Beheer → Media (kopieën); Media → Torrents.",
       trouble: "Spel ontbreekt: het staat niet direct in de map van de bibliotheek.",
     },
+    gaming: {
+      title: "Gaming (Moonlight)",
+      what: "Streamen van je Sunshine-pc naar de browser gebeurt in Moonlight Web, een losse container (infra/gaming). Het platform kent alleen het adres en kijkt of het antwoordt.",
+      how: "Spelen opent Moonlight Web in een eigen venster.\nMoonlight Web praat het Moonlight-protocol met Sunshine en stuurt beeld en geluid via WebRTC naar de browser.\nControllers en toetsenbord gaan dezelfde weg terug.",
+      where: "Beheer → Plugins → Gaming (Moonlight): adres; Moonlight Web zelf: gebruikers en pc's.",
+      trouble: "'Antwoordt niet': de container staat uit of het adres klopt niet.\nZwart beeld: UDP 40000-40100 niet bereikbaar of LAN_ADDRESS fout in .env.\nPc niet te koppelen: Sunshine-PIN-pagina openen en de code opnieuw ingeven.",
+    },
     nas: {
       title: "NAS-toegang",
       what: "Het platform is zelf een NAS: SFTP, FTP, NFS en SMB zijn eigen servers in de app, met de rechten van je account.",

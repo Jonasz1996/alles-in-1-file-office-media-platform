@@ -21,6 +21,7 @@ export default {
     media: "Media",
     music: "Muziek",
     games: "Games",
+    gaming: "Gaming",
     camera: "Camera's",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",

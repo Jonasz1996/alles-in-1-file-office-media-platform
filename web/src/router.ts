@@ -424,6 +424,7 @@ export type NavSection =
   | "messages"
   | "games"
   | "dashboard"
+  | "gaming"
   | "camera"
   | "shared"
   | "trash"
