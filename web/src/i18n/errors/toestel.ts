@@ -7,4 +7,4 @@ export default {
   toestel_bad_name: { en: "Give the device a name" },
   toestel_tiles_off: { en: "No map source has been set" },
   toestel_tiles_failed: { en: "The map source returned no tile" },
-};
+} satisfies Record<string, { en: string }>;
