@@ -40,8 +40,22 @@ export default {
     messages: "Mail & meldingen",
     // De downloadpagina van de apps (telefoon, computer, tv), na Beheer
     apps: "Apps",
+    // Thuis en Netwerk testen (plugins thuis-* en netwerk-*), niet voor een gast
+    thuis: {
+      home: "Overzicht",
+      vehicles: "Voertuigen",
+      plants: "Planten",
+      inventory: "Inventaris",
+      chores: "Huisonderhoud",
+      costs: "Vaste kosten",
+      recipes: "Recepten",
+      documents: "Documentenkluis",
+      energy: "Verbruik",
+      speedtest: "Snelheidstest",
+      sitecheck: "Site-check",
+    },
     // Bovenmenu per categorie: de knoppen die een groep openen
-    groups: { start: "Start", files: "Bestanden", media: "Media", more: "Meer" },
+    groups: { start: "Start", files: "Bestanden", media: "Media", more: "Meer", thuis: "Thuis", netwerk: "Netwerk" },
   },
   // Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+K (Keuze 45). De suggesties en de
   // pagina /zoeken zijn van Z4

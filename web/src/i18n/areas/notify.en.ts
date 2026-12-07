@@ -37,6 +37,7 @@ const en: Translation<typeof nl> = {
     download: "Transfer “{title}”: {name} downloaded",
     upload: "Transfer “{title}”: {name} received",
   },
+  thuis: { today: "Today: {title}", soon: "{title} on {due}", late: "Overdue: {title} (since {due})" },
   filter: { label: "Kind of notifications", all: "All", system: "System", people: "People" },
   unknown: "Notification",
 };

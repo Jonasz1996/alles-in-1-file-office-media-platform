@@ -37,8 +37,22 @@ const en: Translation<typeof nl> = {
     studio: "Studio",
     messages: "Mail & notifications",
     apps: "Apps",
+    // Thuis en Netwerk testen (plugins thuis-* en netwerk-*), niet voor een gast
+    thuis: {
+      home: "Overview",
+      vehicles: "Vehicles",
+      plants: "Plants",
+      inventory: "Inventory",
+      chores: "Home maintenance",
+      costs: "Fixed costs",
+      recipes: "Recipes",
+      documents: "Document vault",
+      energy: "Energy use",
+      speedtest: "Speed test",
+      sitecheck: "Site check",
+    },
     // Bovenmenu per categorie: de knoppen die een groep openen
-    groups: { start: "Start", files: "Files", media: "Media", more: "More" },
+    groups: { start: "Start", files: "Files", media: "Media", more: "More", thuis: "Home", netwerk: "Network" },
   },
   search: {
     region: "Search everything",

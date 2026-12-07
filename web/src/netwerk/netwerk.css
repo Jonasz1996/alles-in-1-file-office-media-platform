@@ -1,0 +1,44 @@
+/* Netwerk testen (plugins netwerk-*): snelheidstest en site-check. */
+.net-page { display: flex; flex-direction: column; gap: 1rem; }
+.net-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.net-row input[type="text"], .net-row input:not([type]) { flex: 1 1 18rem; min-width: 0; }
+.net-check { display: inline-flex; gap: 0.3rem; align-items: center; }
+.net-speed { display: flex; flex-direction: column; gap: 0.75rem; }
+.net-gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
+.net-gauge { display: flex; flex-direction: column; align-items: center; padding: 1rem; border-radius: 10px; background: var(--surface-2, rgba(127,127,127,0.12)); transition: box-shadow 0.2s; }
+.net-gauge.active { box-shadow: 0 0 0 2px var(--accent, #1e6fd9); }
+.net-gauge-label { font-size: 0.85em; opacity: 0.75; }
+.net-gauge-value { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.net-gauge-unit { font-size: 0.8em; opacity: 0.7; }
+.net-phase { min-height: 1.4em; margin: 0; }
+.net-table-wrap { overflow-x: auto; }
+.net-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.net-table th, .net-table td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border, rgba(127,127,127,0.25)); }
+.net-site { display: grid; grid-template-columns: 1fr minmax(14rem, 18rem); gap: 1rem; align-items: start; }
+@media (max-width: 800px) { .net-site { grid-template-columns: 1fr; } }
+.net-site-history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.net-site-history li { display: flex; align-items: center; border-radius: 6px; }
+.net-site-history li.current, .net-site-history li:hover { background: var(--surface-2, rgba(127,127,127,0.12)); }
+.net-link { flex: 1; display: flex; flex-direction: column; text-align: left; background: none; border: 0; color: inherit; padding: 0.4rem 0.6rem; cursor: pointer; min-width: 0; }
+.net-link strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net-link .muted { font-size: 0.85em; }
+.net-report { display: flex; flex-direction: column; gap: 0.5rem; }
+.net-report-head { display: flex; gap: 1rem; align-items: flex-start; }
+.net-report-head h2 { margin: 0; overflow-wrap: anywhere; }
+.net-score { flex: none; width: 4rem; height: 4rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; color: #fff; background: #777; }
+.net-score.good { background: #2e7d32; }
+.net-score.mid { background: #b26a00; }
+.net-score.bad { background: #c62828; }
+.net-notes { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+.net-section { border: 1px solid var(--border, rgba(127,127,127,0.25)); border-radius: 8px; padding: 0.5rem 0.75rem; }
+.net-section summary { cursor: pointer; font-weight: 600; }
+.net-ok { color: #2e7d32; }
+.net-bad { color: var(--danger, #c62828); }
+.net-kv { border-collapse: collapse; width: 100%; margin-top: 0.4rem; font-size: 0.92em; }
+.net-kv th { text-align: left; vertical-align: top; font-weight: 500; opacity: 0.75; padding: 0.15rem 0.75rem 0.15rem 0; white-space: nowrap; width: 1%; }
+.net-kv td { padding: 0.15rem 0; overflow-wrap: anywhere; }
+.net-kv.depth-1, .net-kv.depth-2 { margin-top: 0; }
+.net-list { margin: 0; padding-left: 1rem; }
+.net-ports { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+.net-port { padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--surface-2, rgba(127,127,127,0.12)); font-size: 0.85em; }
+.net-port.open { background: #b26a00; color: #fff; }

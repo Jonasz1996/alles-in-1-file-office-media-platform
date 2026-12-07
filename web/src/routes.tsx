@@ -55,6 +55,8 @@ const music: readonly Area[] = ["music"];
 const people: readonly Area[] = ["photos_people"];
 /** Alleen wie eigen bestanden heeft (geen gast). */
 const own: Pick<RouteDef, "roles"> = { roles: ["admin", "user"] };
+// Alle onderdelen van Thuis delen één pagina (en dus één chunk)
+const thuisItems = () => import("./thuis/ItemsPage");
 
 /** Alle pagina's voor wie ingelogd is, in volgorde: de eerste die past, wint. */
 export const routes: readonly RouteDef[] = [
@@ -130,6 +132,20 @@ export const routes: readonly RouteDef[] = [
   route("/gaming", () => import("./gaming/GamingPage"), ["gaming"], "gaming.title", "gaming", own),
   // Overdracht (plugin overdracht, docs/overdracht.md): bestanden versturen en ontvangen
   route("/overdracht/:id?", () => import("./overdracht/OverdrachtPage"), ["overdracht"], "overdracht.title", "transfer", own),
+  // Thuis (plugins thuis en thuis-*, docs/thuis.md): het overzicht, de onderdelen (één chunk voor
+  // alle onderdelen, thuis/ItemsPage.tsx) en verbruik uit Home Assistant
+  route("/thuis", () => import("./thuis/ThuisPage"), ["thuis"], "thuis.title", "home", own),
+  route("/thuis/voertuigen/:id?", thuisItems, ["thuis"], "thuis.sections.voertuigen", "vehicles", own),
+  route("/thuis/planten/:id?", thuisItems, ["thuis"], "thuis.sections.planten", "plants", own),
+  route("/thuis/inventaris/:id?", thuisItems, ["thuis"], "thuis.sections.inventaris", "inventory", own),
+  route("/thuis/onderhoud/:id?", thuisItems, ["thuis"], "thuis.sections.onderhoud", "chores", own),
+  route("/thuis/kosten/:id?", thuisItems, ["thuis"], "thuis.sections.kosten", "costs", own),
+  route("/thuis/recepten/:id?", thuisItems, ["thuis"], "thuis.sections.recepten", "recipes", own),
+  route("/thuis/documenten/:id?", thuisItems, ["thuis"], "thuis.sections.documenten", "documents", own),
+  route("/thuis/verbruik", () => import("./thuis/VerbruikPage"), ["thuis"], "thuis.sections.verbruik", "energy", own),
+  // Netwerk testen (plugins netwerk-snelheid en netwerk-sitecheck, docs/netwerk.md)
+  route("/netwerk/snelheid", () => import("./netwerk/SnelheidPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
+  route("/netwerk/sitecheck", () => import("./netwerk/SitecheckPage"), ["netwerk"], "netwerk.site.title", "sitecheck", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)
   route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx"], "vaultx.title", "vaultx", own),
   // Op afstand (plugin rustdesk, docs/rustdesk.md)
