@@ -317,6 +317,7 @@ async def wandel(data_dir: Path) -> dict[str, Any]:
         "whisper",
         "mediabeheer",
         "tools",
+        "nextcloud",
     )
 
     ingebouwd = runtime.Runtime(app, settings)

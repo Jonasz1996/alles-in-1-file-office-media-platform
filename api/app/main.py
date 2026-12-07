@@ -68,6 +68,7 @@ from app.routers import (
     admin_securitylog,
     albums,
     albums_rule,
+    app_passwords,
     archive,
     arr_cleanup,
     auth,
@@ -77,7 +78,6 @@ from app.routers import (
     branding,
     client_apps,
     comments,
-    dav,
     duplicates,
     favorites,
     files,
@@ -97,7 +97,6 @@ from app.routers import (
     media_subs,
     memories,
     myshares,
-    nc_ocs,
     notifications,
     ocr,
     office,
@@ -736,9 +735,7 @@ app.include_router(media_subs.router)
 app.include_router(stream_audio.router)
 app.include_router(stream_file.router)
 # Nextcloud-clients en WebDAV (app/nc/)
-app.include_router(nc_ocs.router)
-app.include_router(nc_ocs.api)
-app.include_router(dav.router)
+app.include_router(app_passwords.router)
 app.include_router(notifications.router)
 app.include_router(recent.router)
 app.include_router(favorites.router)

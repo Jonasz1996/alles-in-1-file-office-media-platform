@@ -866,6 +866,24 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven"),
     ),
+    # Nextcloud- en WebDAV-koppeling (docs/nextcloud.md): de Nextcloud-apps (inlogflow v2,
+    # status.php, OCS) en WebDAV onder /remote.php/dav/files en /remote.php/webdav (rclone,
+    # Windows, TrueNAS). Was kern; ingebouwd en standaard aan. Uit = geen routes; de
+    # app-wachtwoorden (kern: ook voor de agenda en SMB) en CalDAV blijven werken.
+    Plugin(
+        id="nextcloud",
+        category="integratie",
+        name="Nextcloud-apps en WebDAV",
+        name_en="Nextcloud apps and WebDAV",
+        description="Inloggen met de Nextcloud-apps (telefoon, desktop-sync) en je bestanden "
+        "via WebDAV (rclone, Windows-netwerkschijf, TrueNAS). Werkt met app-wachtwoorden. Uit: "
+        "die apps kunnen niet meer verbinden; agenda-apps (CalDAV) blijven werken.",
+        description_en="Log in with the Nextcloud apps (phone, desktop sync) and reach your "
+        "files over WebDAV (rclone, Windows network drive, TrueNAS). Uses app passwords. Off: "
+        "those apps can no longer connect; calendar apps (CalDAV) keep working.",
+        routers=("app.routers.nc_ocs:router", "app.routers.dav:router"),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+    ),
     # Ondertitels met Whisper (fase 11): ondertitels maken of vertalen op de RTX 3060 Ti. Het
     # werk doet de eigen container ondertitelaar op de GPU-node (infra/ondertitelaar), die werk
     # ophaalt bij de app binnen het venster. Was kern; ingebouwd en standaard aan. Uit = geen

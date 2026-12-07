@@ -291,6 +291,7 @@ ALTIJD_GEKOPPELD = (
     "whisper",
     "mediabeheer",
     "tools",
+    "nextcloud",
 )
 
 
