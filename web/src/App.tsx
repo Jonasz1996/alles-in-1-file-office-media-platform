@@ -668,6 +668,7 @@ function TopBar({
       </strong>
       {!setupRequired && (
         <nav id="hoofdmenu" aria-label={t("shell.nav.label")}>
+          {plugins?.has("dashboard") && link("/dashboard", t("shell.nav.dashboard"), "dashboard")}
           {!guest && link("/vandaag", t("shell.nav.today"), "today")}
           {!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}
           {!guest && link("/", t("shell.nav.files"), "files")}

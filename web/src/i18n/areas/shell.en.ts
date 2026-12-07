@@ -13,6 +13,7 @@ const en: Translation<typeof nl> = {
     toggle: "Menu",
     agenda: "Calendar",
     today: "Today",
+    dashboard: "Dashboard",
     files: "Files",
     photos: "Photos",
     shared: "Shared with me",

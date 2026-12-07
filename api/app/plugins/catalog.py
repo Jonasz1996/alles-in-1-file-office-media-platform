@@ -1204,6 +1204,22 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0045",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Dashboard met widgets (Jonas 6-12, docs/dashboard.md): een eigen startpagina per gebruiker
+    # met widgets (klok, verder kijken, recente bestanden, agenda, meldingen, opslag, links,
+    # notitie, systeemstatus, ...). Indeling in setting "dashboards", geen migratie.
+    Plugin(
+        id="dashboard",
+        category="functie",
+        name="Dashboard",
+        name_en="Dashboard",
+        description="Een eigen dashboard met widgets: klok, verder kijken, nieuw in media, "
+        "recente bestanden, agenda en taken, meldingen, opslag, snelkoppelingen, een notitie en "
+        "(voor beheerders) de systeemstatus. Elke gebruiker kiest en schikt zijn eigen widgets.",
+        description_en="Your own dashboard with widgets: clock, continue watching, new in media, "
+        "recent files, calendar and tasks, notifications, storage, shortcuts, a note and (for "
+        "admins) the system status. Every user picks and arranges their own widgets.",
+        routers=("app.routers.dashboard:router",),
+    ),
     # Film- en serie-info (Jonas 6-12, docs/filminfo.md): makers, acteurs met foto, trailer en
     # meer uit TMDB bij een gekoppelde film of serie. Opgehaald bij het openen van de pagina
     # (cache 6 uur), geen migratie. Uit = geen routes, geen blok op de pagina, geen verkeer.

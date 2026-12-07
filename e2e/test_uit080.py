@@ -691,14 +691,21 @@ def zonder_nieuw(boom: list[str], key: str) -> list[str]:
 BERICHTEN = ['    - link "Mail & meldingen":', "      - /url: /mail"]
 # 7-12: de tab Games (plugin games), na Muziek als media aan staat
 GAMES = ['    - link "Games":', "      - /url: /games"]
+# 7-12: de tab Dashboard (plugin dashboard), vooraan in het menu
+DASHBOARD = ['    - link "Dashboard":', "      - /url: /dashboard"]
+UITLEG = '- button "Hoe werkt dit?"'
 
 
 def zonder_inzichten(boom: list[str]) -> list[str]:
     uit: list[str] = []
     i = 0
     while i < len(boom):
-        if boom[i : i + 2] in (INZICHTEN, BERICHTEN, GAMES):
+        if boom[i : i + 2] in (INZICHTEN, BERICHTEN, GAMES, DASHBOARD):
             i += 2
+            continue
+        # 7-12: de knop "Hoe werkt dit?" in elke paginakop (plugin uitleg)
+        if boom[i].strip() == UITLEG:
+            i += 1
             continue
         uit.append(boom[i])
         i += 1

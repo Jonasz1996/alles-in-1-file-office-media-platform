@@ -11,6 +11,7 @@ export default {
     toggle: "Menu",
     agenda: "Agenda",
     today: "Vandaag",
+    dashboard: "Dashboard",
     files: "Bestanden",
     photos: "Foto's",
     shared: "Gedeeld met mij",
