@@ -182,6 +182,9 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 17. **QR-codes** (`qr-codes`, ingebouwd, aan, 7-12): een QR-code-generator op /qr (link, wifi,
    contact, e-mail, sms, telefoon, locatie, afspraak; kleuren, stijl, logo; SVG/PNG tot 4096 px of
    in Bestanden). Geen migratie. Zie `docs/qr.md`.
+18. **Boodschappen** (`boodschappen`, ingebouwd, aan, 7-12): gedeelde boodschappenlijsten per
+   afdeling van de winkel (live bij elk lid), met hoeveelheden en suggesties. Neemt via de haak
+   `shopping_add` de lijst van Thuis → Recepten over. Migratie 0052. Zie `docs/boodschappen.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de

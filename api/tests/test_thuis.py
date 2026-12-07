@@ -427,6 +427,10 @@ async def test_plantit_overnemen(client, admin, settings, rt, monkeypatch):
 
 async def test_recepten_en_boodschappen(client, admin, settings, rt, monkeypatch):
     headers, _ = admin
+    # De eenvoudige lijst van Thuis zelf; met de plugin boodschappen aan gaat een recept naar
+    # diens lijst (tests/test_boodschappen.py)
+    r = await client.post("/api/v1/admin/plugins/boodschappen/disable", headers=headers)
+    assert r.status_code == 200, r.text
     page = """<html><head><script type="application/ld+json">{"@context":"https://schema.org",
     "@graph":[{"@type":"WebPage"},{"@type":"Recipe","name":"Pannenkoeken",
     "recipeYield":"4 personen", "prepTime":"PT10M","cookTime":"PT1H5M",
