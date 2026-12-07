@@ -155,6 +155,13 @@ const en: Translation<typeof nl> = {
       where: "Calendar; Account → App passwords.",
       trouble: "Phone does not sync: use the full address and an app password.",
     },
+    taken: {
+      title: "Tasks",
+      what: "Task lists like Microsoft To Do: My Day, Important, Planned, Assigned to me, your own lists and groups, steps, reminders, due dates, recurrence, categories, notes and files. You share lists with others; in a shared list you assign a task to someone.",
+      how: "A list is a calendar that only holds tasks; every task is a VTODO, a step a VTODO with RELATED-TO pointing at the task. That way Tasks.org (with DAVx⁵) and Thunderbird sync the same tasks over CalDAV.\nMy Day, groups and sorting are per user (a setting); the rest lives in the task itself (star = PRIORITY, custom order = X-APPLE-SORT-ORDER).\nA reminder is a VALARM; the server sends them every minute as a notification (and via ntfy or mail when those are on), on one node in the cluster.\nCompleting a recurring task creates, like in To Do, a new task for the next time.\nImporting from Microsoft To Do works with a code (Microsoft Graph, read only) or with a file (JSON, CSV, iCalendar); importing again duplicates nothing. Files go to Files, folder Taken.",
+      where: "Tasks in the main menu (group Start); Admin → Plugins → Tasks (your own client id for Microsoft, if you want one).",
+      trouble: "Tasks.org does not see a new list: let DAVx⁵ refresh the calendars and enable the list.\nImporting from Microsoft fails: the server must reach login.microsoftonline.com and graph.microsoft.com; a work account may need an admin to allow the app.\nNo reminder: check that the task has a reminder (not just a due date) and that notifications are on.",
+    },
     tools: {
       title: "Tools and Studio",
       what: "Tools are small helpers on the server (PDF, convert, translate); the Studio editors are download plugins that run in the browser.",

@@ -101,7 +101,8 @@ export const LIMITS = {
   // 108,7 KB: QR-codes (plugin qr-codes, 7-12): menu-item en route; de pagina is een eigen chunk
   // 108,9 KB: Boodschappen (plugin boodschappen, 7-12): menu-item en route
   // 109,1 KB: Webscraper (plugin webscraper, 7-12): route en menu-item; de pagina laadt lazy
-  initialJs: 109.1 * KB,
+  // 109,3 KB: Taken (plugin taken, 7-12): route en menu-item; de pagina laadt lazy
+  initialJs: 109.3 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

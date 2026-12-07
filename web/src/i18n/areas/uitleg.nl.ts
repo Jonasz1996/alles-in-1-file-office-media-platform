@@ -153,6 +153,13 @@ const nl = {
       where: "Agenda; Account → App-wachtwoorden.",
       trouble: "Telefoon synchroniseert niet: gebruik het volledige adres en een app-wachtwoord.",
     },
+    taken: {
+      title: "Taken",
+      what: "Takenlijsten zoals Microsoft To Do: Mijn dag, Belangrijk, Gepland, Aan mij toegewezen, eigen lijsten en groepen, stappen, herinneringen, vervaldatums, herhalingen, categorieën, notities en bijlagen. Lijsten deel je met anderen; in een gedeelde lijst wijs je een taak aan iemand toe.",
+      how: "Een lijst is een agenda waarin alleen taken passen; elke taak is een VTODO, een stap een VTODO met RELATED-TO naar de taak. Zo synchroniseren Tasks.org (met DAVx⁵) en Thunderbird dezelfde taken via CalDAV.\nMijn dag, groepen en de sortering zijn per gebruiker (een instelling), de rest staat in de taak zelf (ster = PRIORITY, eigen volgorde = X-APPLE-SORT-ORDER).\nEen herinnering is een VALARM; de server stuurt ze elke minuut als melding (en via ntfy of mail als die aan staan), op één node in het cluster.\nAfvinken van een herhalende taak maakt, zoals in To Do, een nieuwe taak voor de volgende keer.\nOvernemen uit Microsoft To Do gaat met een code (Microsoft Graph, alleen lezen) of met een bestand (JSON, CSV, iCalendar); opnieuw overnemen dubbelt niets. Bijlagen komen in Bestanden, map Taken.",
+      where: "Taken in het hoofdmenu (groep Start); Beheer → Plugins → Taken (eigen client-id voor Microsoft, als je dat wilt).",
+      trouble: "Tasks.org ziet een nieuwe lijst niet: laat DAVx⁵ de agenda's opnieuw ophalen en zet de lijst aan.\nOvernemen uit Microsoft lukt niet: de server moet login.microsoftonline.com en graph.microsoft.com kunnen bereiken; een werkaccount kan een beheerder nodig hebben die de app toestaat.\nGeen herinnering: kijk of de taak een herinnering heeft (niet alleen een vervaldatum) en of meldingen aan staan.",
+    },
     tools: {
       title: "Tools en Studio",
       what: "Tools zijn kleine hulpmiddelen op de server (PDF, omzetten, vertalen); de editors in Studio zijn download-plugins die in de browser draaien.",

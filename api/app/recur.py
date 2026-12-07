@@ -407,6 +407,30 @@ def _period_start(rule: Rule, first: date, k: int) -> date:
         return date.max
 
 
+def next_date(value: str, first: date, after: date) -> date | None:
+    """De eerste dag na `after` volgens de RRULE `value`, gerekend vanaf `first` (plugin taken:
+    de vervaldag van een herhalende taak). COUNT telt hier niet (dat houdt de taak zelf bij),
+    UNTIL wel. None: de regel is op, of niet te lezen."""
+    rule = parse_rule(value)
+    if rule is None:
+        return None
+    rule.count = None
+    until = rule.until.date() if rule.until is not None else None
+    begin = _skip(rule, first, after)
+    try:
+        for k in range(begin, begin + MAX_PERIODS):
+            start = _period_start(rule, first, k)
+            if start == date.max or (until is not None and start > until):
+                return None
+            for d in _period(rule, first, k):
+                if d < first or d <= after:
+                    continue
+                return None if until is not None and d > until else d
+    except (OverflowError, ValueError):  # rond het jaar 9999
+        return None
+    return None
+
+
 def aware(at: datetime) -> datetime:
     """SQLite geeft een tijd zonder zone terug; hier is alles UTC."""
     return _utc(at)

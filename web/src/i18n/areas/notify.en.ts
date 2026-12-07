@@ -33,6 +33,7 @@ const en: Translation<typeof nl> = {
   backup: { done: "Backup succeeded ({where})", failed: "Backup failed" },
   camera: "Motion on camera {camera}",
   website: "Website changed: {title}",
+  todo: "{by} assigned you a task: “{title}” ({list})",
   scrape: {
     new: "Web scraper “{name}”: {new} new",
     changed: "Web scraper “{name}”: {new} new, {changed} changed",
