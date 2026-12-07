@@ -26,6 +26,7 @@ const en: Translation<typeof nl> = {
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
     studio: "Studio",
+    messages: "Mail & notifications",
     apps: "Apps",
   },
   search: {
@@ -39,8 +40,6 @@ const en: Translation<typeof nl> = {
     menu: "Account menu for {name}",
     account: "Account",
     agenda: "Calendar and contacts",
-    mail: "Mail",
-    ntfyClient: "Push notifications",
     theme: "Theme",
     language: "Language",
     shortcuts: "Keyboard shortcuts",

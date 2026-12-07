@@ -585,6 +585,9 @@ function TopBar({
         })),
   );
 
+  // Mail & meldingen (Jonas 7-12): mailclient en ntfy-client in één tab, met tabbladen
+  // (messages/MessagesTabs.tsx); naar Mail, of naar Pushmeldingen als mail uit staat
+  const messagesHome = plugins?.has("mail") ? "/mail" : plugins?.has("ntfy-client") ? "/pushmeldingen" : null;
   const link = (to: string, label: string, s: NavSection) => (
     <Link to={to} aria-current={current === s ? "page" : undefined}>
       {label}
@@ -607,14 +610,6 @@ function TopBar({
       : [{ id: "account", label: t("shell.account.account"), icon: "user" as const, onSelect: () => navigate("/account") }]),
     // Agenda en contacten (CalDAV/CardDAV): alleen lezen, en hoe je een app verbindt
     ...(setupRequired ? [] : [{ id: "agenda", label: t("shell.account.agenda"), icon: "list" as const, onSelect: () => navigate("/agenda") }]),
-    // Mail (plugin mail): niet voor een gast
-    ...(setupRequired || guest || !plugins?.has("mail")
-      ? []
-      : [{ id: "mail", label: t("shell.account.mail"), icon: "list" as const, onSelect: () => navigate("/mail") }]),
-    // ntfy-client (plugin ntfy-client): niet voor een gast
-    ...(setupRequired || guest || !plugins?.has("ntfy-client")
-      ? []
-      : [{ id: "ntfy-client", label: t("shell.account.ntfyClient"), icon: "list" as const, onSelect: () => navigate("/pushmeldingen") }]),
     {
       id: "theme",
       label: t("shell.account.theme"),
@@ -677,6 +672,7 @@ function TopBar({
           {!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}
           {!guest && link("/", t("shell.nav.files"), "files")}
           {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
+          {!guest && messagesHome && link(messagesHome, t("shell.nav.messages"), "messages")}
           <span className="nav-sep" aria-hidden="true" />
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
           {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
