@@ -2665,3 +2665,115 @@ class ShopKnown(Base):
     category: Mapped[str] = mapped_column(String(24), default="overig", server_default="overig")
     times: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SyncDevice(Base):
+    """Een apparaat waarmee iemand synchroniseert (plugin sync, migratie 0053,
+    docs/synchroniseren.md): een Syncthing-apparaat (telefoon, pc, NAS) met zijn apparaat-ID.
+    Het platform is zelf één apparaat (app/sync/ident.py); elke gebruiker kent zijn eigen
+    apparaten. addresses: "dynamic" (het apparaat belt zelf aan, of lokale ontdekking) en/of
+    tcp://host:poort. auto_accept: mappen die dit apparaat aanbiedt meteen aannemen."""
+
+    __tablename__ = "sync_device"
+    __table_args__ = (UniqueConstraint("user_id", "device_id", name="uq_sync_device_user"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    device_id: Mapped[str] = mapped_column(String(63), index=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    addresses: Mapped[list] = mapped_column(JSON, default=list)
+    paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    auto_accept: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_address: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class SyncFolder(Base):
+    """Een gedeelde map (plugin sync): een map in Bestanden (node_id) die met apparaten
+    synchroniseert onder een map-ID dat op elk apparaat gelijk is (folder_id, uniek op het hele
+    platform: het platform is één apparaat). type: sendreceive, sendonly of receiveonly.
+    devices: de apparaat-ID's waarmee hij gedeeld is. index_id: het nummer van onze index
+    (nieuw = de andere kant vraagt alles opnieuw). requested: een vraag van de web-app aan de
+    motor ("scan", "override", "revert"), die hem daarna leegmaakt."""
+
+    __tablename__ = "sync_folder"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    folder_id: Mapped[str] = mapped_column(String(64), unique=True)
+    label: Mapped[str] = mapped_column(String(200), default="")
+    node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+    )
+    type: Mapped[str] = mapped_column(String(12), default="sendreceive")
+    devices: Mapped[list] = mapped_column(JSON, default=list)
+    paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    rescan_s: Mapped[int] = mapped_column(Integer, default=60, server_default="60")
+    ignore_delete: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    ignore: Mapped[str] = mapped_column(Text, default="", server_default="")
+    max_conflicts: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
+    order: Mapped[str] = mapped_column(String(16), default="random", server_default="random")
+    index_id: Mapped[int] = mapped_column(BigInteger, default=0)
+    requested: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SyncFile(Base):
+    """Eén regel uit de index van een gedeelde map (plugin sync): wat een apparaat van een pad
+    weet, zoals FileInfo van Syncthing. device "" = het platform zelf. key = de eerste 32
+    hextekens van sha256(name) (een lang pad past niet in een index). blocks = de SHA-256 van
+    elk blok achter elkaar (32 bytes per blok; elk blok is block_size groot, behalve het
+    laatste). version = de versievector (protobuf). Alleen voor het platform: node_id en blob
+    (de inhoud, om een wijziging zonder lezen te zien) en local_changed (een wijziging in een
+    map die alleen ontvangt: niet verstuurd)."""
+
+    __tablename__ = "sync_file"
+    __table_args__ = (
+        Index("ix_sync_file_seq", "folder_id", "device", "sequence"),
+        Index("ix_sync_file_blocks_hash", "blocks_hash"),
+        Index("ix_sync_file_blob", "blob"),
+    )
+
+    folder_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sync_folder.id", ondelete="CASCADE"), primary_key=True
+    )
+    device: Mapped[str] = mapped_column(String(63), primary_key=True)
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    type: Mapped[int] = mapped_column(Integer, default=0)
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    permissions: Mapped[int] = mapped_column(Integer, default=0)
+    modified_s: Mapped[int] = mapped_column(BigInteger, default=0)
+    modified_ns: Mapped[int] = mapped_column(Integer, default=0)
+    modified_by: Mapped[int] = mapped_column(BigInteger, default=0)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    invalid: Mapped[bool] = mapped_column(Boolean, default=False)
+    no_permissions: Mapped[bool] = mapped_column(Boolean, default=False)
+    version: Mapped[bytes] = mapped_column(LargeBinary, default=b"")
+    sequence: Mapped[int] = mapped_column(BigInteger, default=0)
+    block_size: Mapped[int] = mapped_column(Integer, default=0)
+    blocks: Mapped[bytes] = mapped_column(LargeBinary, default=b"")
+    blocks_hash: Mapped[bytes] = mapped_column(LargeBinary, default=b"")
+    symlink_target: Mapped[bytes] = mapped_column(LargeBinary, default=b"")
+    node_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    blob: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    local_changed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class SyncRemote(Base):
+    """Het indexnummer dat een ander apparaat voor een gedeelde map gebruikt (plugin sync):
+    zo weten we na een nieuwe verbinding of we zijn index kunnen aanvullen of opnieuw moeten
+    beginnen (ClusterConfig van Syncthing)."""
+
+    __tablename__ = "sync_remote"
+
+    folder_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sync_folder.id", ondelete="CASCADE"), primary_key=True
+    )
+    device: Mapped[str] = mapped_column(String(63), primary_key=True)
+    index_id: Mapped[int] = mapped_column(BigInteger, default=0)

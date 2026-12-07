@@ -12,6 +12,7 @@ const en: Translation<typeof nl> = {
   selected: { one: "{n} selected", other: "{n} selected" },
   myFiles: "My files",
   externTab: "External storage",
+  syncTab: "Sync",
   quota: {
     nearlyFull: "Your storage is nearly full: {used} of {total}. Clean up (the trash too) or ask the admin for more space.",
     account: "View your storage",

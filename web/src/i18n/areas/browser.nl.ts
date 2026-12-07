@@ -11,6 +11,7 @@ export default {
   selected: { one: "{n} geselecteerd", other: "{n} geselecteerd" },
   myFiles: "Mijn bestanden",
   externTab: "Externe opslag",
+  syncTab: "Synchroniseren",
   // BACKLOG punt 9: de waarschuwing bovenaan Bestanden vanaf 90 % van de limiet
   quota: {
     nearlyFull: "Je opslag is bijna vol: {used} van {total}. Ruim op (ook de prullenbak) of vraag de beheerder om meer ruimte.",
