@@ -1,0 +1,358 @@
+"""Camera's (plugin camera; app/camera.py, routers/camera.py, infra/camera/opnemer.py,
+docs/camera.md). De opnemer draait hier in hetzelfde proces (zonder ffmpeg): zijn HTTP-API, de
+opslag op schijf en het opruimen; de app praat er echt mee over HTTP."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import threading
+import time
+from datetime import UTC, datetime
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from app import camera
+from app.main import app
+from app.models import Notification
+from app.plugins import catalog, runtime
+from tests.factories import maker
+from tests.test_shares import person
+
+SCRIPT = Path(__file__).resolve().parents[2] / "infra" / "camera" / "opnemer.py"
+spec = importlib.util.spec_from_file_location("opnemer", SCRIPT)
+assert spec is not None and spec.loader is not None
+op = importlib.util.module_from_spec(spec)
+sys.modules["opnemer"] = op
+spec.loader.exec_module(op)
+
+pytestmark = pytest.mark.anyio
+API = "/api/v1/camera"
+ADMIN_API = "/api/v1/admin/camera"
+PLUGINS = "/api/v1/admin/plugins"
+TOKEN = "een-token-van-minstens-16"
+
+
+# --- de opnemer: pure stukjes ------------------------------------------------------------------
+
+
+def test_manifest():
+    p = catalog.by_id()["camera"]
+    assert p.builtin and not p.default_on and p.off_by_default
+    assert p.tasks == ("app.camera:watch",) and not p.migrations
+    assert {o.key for o in p.options} == {"recorder_url", "token"}
+
+
+def test_camera_instellingen():
+    cam = op.clean_camera({"id": "Voordeur", "url": "rtsp://10.0.0.5/stream1"})
+    assert cam["id"] == "voordeur" and cam["mode"] == "beweging" and cam["retention_days"] == 7
+    assert cam["motion"]["enabled"] and cam["motion"]["percent"] == 1.0
+    assert op.clean_camera({"id": "a", "onvif": {"host": "10.0.0.6"}})["onvif"]["port"] == 80
+    for bad in (
+        {"id": "a b", "url": "rtsp://x/"},
+        {"id": "a"},
+        {"id": "a", "url": "file:/etc/passwd"},
+        {"id": "a", "url": "ftp://x/"},
+        {"id": "a", "url": "rtsp://x/", "mode": "soms"},
+        {"id": "a", "onvif": {"host": "x;rm"}},
+    ):
+        with pytest.raises(ValueError):
+            op.clean_camera(bad)
+    # Een leeg wachtwoord houdt het oude
+    old = op.clean_config({"cameras": [{"id": "a", "url": "rtsp://x/", "password": "geheim"}]})
+    new = op.clean_config({"cameras": [{"id": "a", "url": "rtsp://y/"}]}, old)
+    assert new["cameras"][0]["password"] == "geheim"
+    with pytest.raises(ValueError):
+        op.clean_config({"cameras": [{"id": "a", "url": "rtsp://x/"}] * 2})
+    pub = op.public_config(
+        op.clean_config({"cameras": [{"id": "a", "url": "rtsp://u:pw@x:554/s", "password": "p"}]})
+    )
+    assert pub["cameras"][0]["url"] == "rtsp://u:***@x:554/s"
+    assert pub["cameras"][0]["has_password"] and "password" not in pub["cameras"][0]
+
+
+def test_login_in_adres_en_verbergen():
+    assert op.with_login("rtsp://10.0.0.5:554/s", "admin", "p@ss:1") == (
+        "rtsp://admin:p%40ss%3A1@10.0.0.5:554/s"
+    )
+    assert op.with_login("rtsp://a:b@x/s", "admin", "p") == "rtsp://a:b@x/s"
+    assert op.with_login("rtsp://x/s", "", "") == "rtsp://x/s"
+    cam = {"password": "zeer-geheim"}
+    line = "rtsp://admin:zeer-geheim@10.0.0.5/s: 401 Unauthorized"
+    assert "zeer-geheim" not in op.hide_secrets(line, cam)
+    assert op.hide_secrets("rtsp://a:b@h/x", {}) == "rtsp://a:***@h/x"
+
+
+def test_ffmpeg_opdrachten():
+    rec = op.record_cmd("rtsp://x/s", "voordeur", 60)
+    assert ["-c:v", "copy"] == rec[rec.index("-c:v") : rec.index("-c:v") + 2]
+    assert "-rtsp_transport" in rec and rec[-1].endswith("voordeur/%Y-%m-%d/%H%M%S.mp4")
+    assert "movflags=+frag_keyframe+empty_moov+default_base_moof" in rec
+    det = op.detect_cmd("http://x/mjpeg", Path("/d/live/a.jpg"), 2)
+    assert "-rw_timeout" in det and "pipe:1" in det and det[-1] == "/d/live/a.jpg"
+    assert "fps=2" in det[det.index("-filter_complex") + 1]
+
+
+def test_beweging():
+    size = op.DETECT_W * op.DETECT_H
+    still = bytes([100]) * size
+    box = bytearray(still)
+    for i in range(size // 20):  # 5 % van het beeld
+        box[i] = 230
+    moved = bytes(box)
+    assert op.changed_fraction(still, moved, 25) == pytest.approx(0.05, abs=0.001)
+    assert op.changed_fraction(still, still, 25) == 0
+    m = op.Motion(percent=1.0, pixel=25, min_frames=2, post_s=5)
+    t = 1000.0
+    seq = [still, moved, still, moved, still]
+    out = [m.feed(f, t + i)[0] for i, f in enumerate(seq)]
+    assert out == [None, None, "start", "update", "update"]
+    # Licht aan (bijna alles anders): geen beweging
+    m2 = op.Motion(1.0, 25, 1, 5)
+    m2.feed(still, 0)
+    assert m2.feed(bytes([255]) * size, 1)[0] is None
+    # Einde post_s na de laatste beweging
+    assert m.feed(still, t + 9)[0] is None
+    assert m.feed(still, t + 9.5)[0] == "end"
+
+
+def test_bereik_en_onvif():
+    assert op._range("bytes=0-99", 1000) == (0, 99)
+    assert op._range("bytes=900-", 1000) == (900, 999)
+    assert op._range("bytes=-100", 1000) == (900, 999)
+    assert op._range("bytes=2000-", 1000) is None
+    assert op._range("onzin", 1000) is None
+    xml = (
+        b'<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope" '
+        b'xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery"><e:Body><d:ProbeMatches>'
+        b"<d:ProbeMatch><d:XAddrs>http://10.0.0.7:8000/onvif/device_service</d:XAddrs>"
+        b"<d:Scopes>onvif://www.onvif.org/name/Tuin%20Cam onvif://www.onvif.org/hardware/C200"
+        b"</d:Scopes></d:ProbeMatch></d:ProbeMatches></e:Body></e:Envelope>"
+    )
+    m = op.parse_probe_match(xml)
+    assert m == {
+        "host": "10.0.0.7", "port": 8000,
+        "xaddrs": ["http://10.0.0.7:8000/onvif/device_service"],
+        "name": "Tuin Cam", "hardware": "C200",
+    }  # fmt: skip
+    assert op.parse_probe_match(b"<x/>") is None
+    header = op.ws_security("admin", "pw", datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC), b"n" * 16)
+    assert "2026-01-02T03:04:05.000Z" in header and "PasswordDigest" in header
+
+
+# --- de opnemer: opslag en opruimen ------------------------------------------------------------
+
+
+def _segment(data: Path, cam: str, start: float, seconds: float = 60, size: int = 1000) -> Path:
+    when = datetime.fromtimestamp(start, UTC)
+    p = data / "rec" / cam / when.strftime("%Y-%m-%d") / when.strftime("%H%M%S.mp4")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(b"m" * size)
+    import os
+
+    os.utime(p, (start + seconds, start + seconds))
+    return p
+
+
+@pytest.fixture
+def data(tmp_path, monkeypatch):
+    monkeypatch.setattr(op, "DATA", tmp_path / "cam")
+    (tmp_path / "cam").mkdir()
+    return tmp_path / "cam"
+
+
+def test_opruimen_beweging_en_bewaartijd(data):
+    events = op.Events(data / "events.db")
+    now = time.time()
+    base = now - 3600 - now % 60
+    a = _segment(data, "tuin", base)  # zonder beweging
+    b = _segment(data, "tuin", base + 60)  # met beweging
+    c = _segment(data, "tuin", base + 120)  # beweging 5 s ervoor: binnen de marge
+    d = _segment(data, "tuin", now - 30)  # loopt nog
+    old = _segment(data, "tuin", now - 10 * 86400)
+    eid = events.start("tuin", base + 70, 0.1)
+    events.update(eid, base + 90, 0.2, done=True)
+    e2 = events.start("tuin", base + 110, 0.1)
+    events.update(e2, base + 115, 0.1, done=True)
+    ancient = events.start("tuin", now - 10 * 86400, 0.1)
+    events.update(ancient, now - 10 * 86400 + 5, 0.1, done=True)
+    (data / "events" / "tuin").mkdir(parents=True)
+    (data / "events" / "tuin" / f"{ancient}.jpg").write_bytes(b"j")
+
+    cam = op.clean_camera({"id": "tuin", "url": "rtsp://x/", "retention_days": 3})
+    op.prune_camera(cam, events, now, full=True)
+    assert not a.exists() and b.exists() and c.exists() and d.exists()
+    assert not old.exists() and not old.parent.exists()
+    assert (
+        events.get(ancient) is None and not (data / "events" / "tuin" / f"{ancient}.jpg").exists()
+    )
+    segs = op.segments("tuin", base, now + 1)
+    assert [s["name"] for s in segs][:2] == [
+        b.relative_to(data / "rec" / "tuin").as_posix(),
+        c.relative_to(data / "rec" / "tuin").as_posix(),
+    ]
+    assert segs[0]["end"] == pytest.approx(base + 120)
+    # Continu: alleen de bewaartijd
+    _segment(data, "oprit", base)
+    cont = op.clean_camera({"id": "oprit", "url": "rtsp://x/", "mode": "continu"})
+    op.prune_camera(cont, events, now, full=True)
+    assert len(op.segments("oprit", base - 1, now)) == 1
+
+
+def test_schijf_vol_oudste_eerst(data, monkeypatch):
+    now = time.time()
+    first = _segment(data, "a", now - 5 * 86400)
+    second = _segment(data, "b", now - 4 * 86400)
+    free = iter([0, 0, 10**12])
+
+    class Usage:
+        def __init__(self, f):
+            self.free = f
+
+    monkeypatch.setattr(op.shutil, "disk_usage", lambda p: Usage(next(free)))
+    op.free_space(op.Events(data / "events.db"), ["a", "b"], need=100)
+    assert not first.exists() and not second.exists()
+
+
+# --- de app met een echte opnemer (in dit proces, zonder ffmpeg) -------------------------------
+
+
+@pytest.fixture
+def recorder(data, monkeypatch):
+    monkeypatch.setattr(op, "TOKEN", TOKEN)
+    monkeypatch.setattr(op.Supervisor, "apply", lambda self: None)
+    rec = op.App()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), op.make_handler(rec))
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    camera.forget()
+    yield rec, f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    camera.forget()
+
+
+@pytest.fixture
+async def rt(settings, client):
+    r = runtime.Runtime(app, settings)
+    app.state.plugins = r
+    await r.start()
+    yield r
+    await r.stop()
+    del app.state.plugins
+
+
+async def _aan(client, headers, url):
+    assert (await client.get(f"{API}/cameras", headers=headers)).status_code == 404  # uit
+    r = await client.post(f"{PLUGINS}/camera/enable", headers=headers)
+    assert r.status_code == 200, r.text
+    values = {"recorder_url": url, "token": TOKEN}
+    r = await client.put(f"{PLUGINS}/camera/options", json={"values": values}, headers=headers)
+    assert r.status_code == 200, r.text
+
+
+async def test_camera_beheer_tijdlijn_en_beelden(client, admin, settings, rt, recorder):
+    rec, url = recorder
+    headers, _ = admin
+    await _aan(client, headers, url)
+    cams = {
+        "cameras": [
+            {"id": "voordeur", "name": "Voordeur", "url": "rtsp://u:pw@10.0.0.5/s", "notify": True},
+            {"id": "tuin", "url": "rtsp://10.0.0.6/s", "visible_to_all": True},
+        ]
+    }
+    r = await client.put(f"{ADMIN_API}/config", json=cams, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["cameras"][0]["url"] == "rtsp://u:***@10.0.0.5/s"
+    bad = await client.put(f"{ADMIN_API}/config", json={"cameras": [{"id": "x"}]}, headers=headers)
+    assert bad.status_code == 400 and bad.json()["detail"]["code"] == "camera_invalid"
+
+    r = await client.get(f"{API}/cameras", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [c["id"] for c in body["cameras"]] == ["voordeur", "tuin"]
+    key = body["key"]
+
+    # Een gewone gebruiker ziet alleen "voor iedereen", een gast niets
+    bas, _ = await person(client, headers, "bas@example.nl")
+    gijs, _ = await person(client, headers, "gijs@example.nl", role="guest")
+    assert [
+        c["id"] for c in (await client.get(f"{API}/cameras", headers=bas)).json()["cameras"]
+    ] == ["tuin"]
+    assert (await client.get(f"{API}/cameras", headers=gijs)).json()["cameras"] == []
+    now = time.time()
+    r = await client.get(
+        f"{API}/cameras/voordeur/timeline", params={"from": now - 3600, "to": now}, headers=bas
+    )
+    assert r.status_code == 404
+
+    seg = _segment(op.DATA, "voordeur", now - 600 - now % 60, size=5000)
+    eid = rec.events.start("voordeur", now - 590, 0.05)
+    rec.events.update(eid, now - 580, 0.08, done=True)
+    (op.DATA / "events" / "voordeur").mkdir(parents=True, exist_ok=True)
+    (op.DATA / "events" / "voordeur" / f"{eid}.jpg").write_bytes(b"\xff\xd8jpg")
+    r = await client.get(
+        f"{API}/cameras/voordeur/timeline", params={"from": now - 3600, "to": now}, headers=headers
+    )
+    assert r.status_code == 200, r.text
+    tl = r.json()
+    assert len(tl["segments"]) == 1 and tl["events"][0]["id"] == eid
+    name = tl["segments"][0]["name"]
+
+    r = await client.get(
+        f"{API}/media/{key}/voordeur/segments/{name}", headers={"Range": "bytes=0-99"}
+    )
+    assert r.status_code == 206 and len(r.content) == 100
+    assert r.headers["content-range"] == "bytes 0-99/5000"
+    r = await client.get(f"{API}/media/{key}/voordeur/events/{eid}.jpg")
+    assert r.status_code == 200 and r.content == b"\xff\xd8jpg"
+    assert (await client.get(f"{API}/media/{key}/voordeur/live.jpg")).status_code == 404
+    assert (await client.get(f"{API}/media/vals/voordeur/live.jpg")).status_code == 403
+    bas_key = (await client.get(f"{API}/cameras", headers=bas)).json()["key"]
+    r = await client.get(f"{API}/media/{bas_key}/voordeur/segments/{name}")
+    assert r.status_code == 404
+    assert seg.exists()
+
+    # Stand en beheer: alleen de beheerder
+    assert (await client.get(f"{ADMIN_API}/status", headers=bas)).status_code == 403
+    st = (await client.get(f"{ADMIN_API}/status", headers=headers)).json()
+    assert set(st["cameras"]) == {"voordeur", "tuin"} and st["disk"]["total"] > 0
+
+    # Fout token: een duidelijke fout
+    values = {"recorder_url": url, "token": "fout-token-fout-token"}
+    await client.put(f"{PLUGINS}/camera/options", json={"values": values}, headers=headers)
+    camera.forget()
+    r = await client.get(f"{ADMIN_API}/config", headers=headers)
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "camera_token"
+
+
+async def test_melding_bij_beweging(client, admin, settings, rt, recorder):
+    rec, url = recorder
+    headers, _ = admin
+    await _aan(client, headers, url)
+    cams = {"cameras": [{"id": "voordeur", "name": "Voordeur", "url": "rtsp://x/", "notify": True},
+                        {"id": "stil", "url": "rtsp://y/"}]}  # fmt: skip
+    assert (await client.put(f"{ADMIN_API}/config", json=cams, headers=headers)).status_code == 200
+    rec.events.start("voordeur", time.time() - 100, 0.1)  # van vóór de plugin: geen melding
+
+    async def count() -> int:
+        async with maker(settings)() as s:
+            rows = (
+                await s.scalars(select(Notification).where(Notification.kind == "camera"))
+            ).all()
+            return len(rows)
+
+    await camera.poll_once(settings)
+    assert await count() == 0
+    rec.events.start("stil", time.time(), 0.1)
+    rec.events.start("voordeur", time.time(), 0.1)
+    rec.events.start("voordeur", time.time(), 0.1)  # binnen COOLDOWN_S: één melding
+    await camera.poll_once(settings)
+    async with maker(settings)() as s:
+        n = (await s.scalars(select(Notification).where(Notification.kind == "camera"))).all()
+    assert len(n) == 1 and n[0].params["camera"] == "Voordeur"
+    assert n[0].link.startswith("/camera?c=voordeur&t=")
+    await camera.poll_once(settings)
+    assert await count() == 1

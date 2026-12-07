@@ -34,6 +34,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "virus": "Virusscan: in “{name}” zit {virus}",
         "backup.done": "Reservekopie gelukt ({where})",
         "backup.failed": "Reservekopie mislukt",
+        "camera": "Beweging op camera {camera}",
         "unknown": "Melding",
     },
     "en": {
@@ -61,6 +62,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "virus": "Virus scan: “{name}” contains {virus}",
         "backup.done": "Backup succeeded ({where})",
         "backup.failed": "Backup failed",
+        "camera": "Motion on camera {camera}",
         "unknown": "Notification",
     },
 }
@@ -81,6 +83,7 @@ TAGS = {
     "download": "arrow_down",
     "virus": "rotating_light",
     "backup": "package",
+    "camera": "video_camera",
 }
 
 

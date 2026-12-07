@@ -423,6 +423,7 @@ export type NavSection =
   | "studio"
   | "messages"
   | "games"
+  | "camera"
   | "shared"
   | "trash"
   | "dupes"

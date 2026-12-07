@@ -1,0 +1,180 @@
+/* /camera (plugin camera): live raster, één camera met tijdlijn, en het beheer */
+.camera-grid {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+.camera-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.camera-live {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-2, rgba(127, 127, 127, 0.15));
+}
+.camera-live img,
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.camera-live.big,
+.camera-video {
+  max-height: 70vh;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  width: 100%;
+}
+.camera-name {
+  font-weight: 600;
+}
+.camera-badges {
+  display: inline-flex;
+  gap: 0.3rem;
+  vertical-align: middle;
+}
+.camera-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.2));
+}
+.camera-badge.rec {
+  color: #fff;
+  background: #b3261e;
+}
+.camera-badge.motion {
+  color: #000;
+  background: #f2b705;
+}
+.camera-live .camera-badge.warn {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+.camera-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.camera-timeline {
+  margin: 0.5rem 0 0.25rem;
+}
+.camera-bar {
+  position: relative;
+  height: 2.25rem;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.15));
+  cursor: pointer;
+  overflow: hidden;
+}
+.camera-seg,
+.camera-ev,
+.camera-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.camera-seg {
+  background: rgba(127, 127, 127, 0.45);
+}
+.camera-ev {
+  top: 25%;
+  bottom: 25%;
+  background: #d93025;
+  border-radius: 2px;
+}
+.camera-head {
+  width: 2px;
+  background: var(--accent, #1a73e8);
+}
+.camera-hours {
+  position: relative;
+  height: 1.1rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+.camera-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.camera-hours span:first-child {
+  transform: none;
+}
+.camera-hours span:last-child {
+  transform: translateX(-100%);
+}
+.camera-events {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem;
+}
+.camera-events button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.camera-events img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.15));
+}
+.camera-form {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+}
+.camera-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.camera-row .field {
+  flex: 1 1 12rem;
+}
+.camera-profiles,
+.camera-found ul,
+.camera-status ul {
+  margin: 0.25rem 0;
+  padding-left: 1.2rem;
+}
+.camera-error {
+  display: block;
+  font-size: 0.8rem;
+  color: #b3261e;
+  overflow-wrap: anywhere;
+}

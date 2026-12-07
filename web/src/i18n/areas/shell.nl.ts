@@ -19,6 +19,7 @@ export default {
     media: "Media",
     music: "Muziek",
     games: "Games",
+    camera: "Camera's",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",
     // Sport (de Strava-vervanger), niet voor een gast
