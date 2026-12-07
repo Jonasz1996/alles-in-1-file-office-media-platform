@@ -22,6 +22,9 @@ interface Zipcode {
 interface Street {
   id: string;
   name: string;
+  /** De postcode-regel (deelgemeente) van de straat: 9506 heeft er meer dan één. */
+  zipcode_id: string;
+  city: string;
 }
 
 /** Zoekt na een korte pauze in het typen; [] onder 2 tekens. */
@@ -51,39 +54,41 @@ function useSearch<T>(q: string, load: (q: string) => Promise<T[]>, deps: unknow
 
 export default function WasteCalendar({ onAdded }: { onAdded: () => void }): JSX.Element {
   const [zipQ, setZipQ] = useState("");
-  const [zipId, setZipId] = useState("");
   const [streetQ, setStreetQ] = useState("");
-  const [streetId, setStreetId] = useState("");
+  const [pick, setPick] = useState("");
   const [number, setNumber] = useState("");
   const [name, setName] = useState(t("agenda.waste.nameDefault"));
   const [color, setColor] = useState("#2e7d32");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const zips = useSearch<Zipcode>(zipQ, (q) => api.request<Zipcode[]>("GET", `${API}/postcodes?${new URLSearchParams({ q })}`), []);
+  const code = /^\d{4}$/.test(zipQ.trim()) ? zipQ.trim() : "";
+  // Alleen ter info: welke (deel)gemeenten bij de postcode horen
+  const zips = useSearch<Zipcode>(code, (q) => api.request<Zipcode[]>("GET", `${API}/postcodes?${new URLSearchParams({ q })}`), []);
+  // Straten in alle deelgemeenten van de postcode; de keuze geeft ook de juiste regel
   const streets = useSearch<Street>(
-    zipId ? streetQ : "",
-    (q) => api.request<Street[]>("GET", `${API}/straten?${new URLSearchParams({ postcode: zipId, q })}`),
-    [zipId],
+    code ? streetQ : "",
+    (q) => api.request<Street[]>("GET", `${API}/straten?${new URLSearchParams({ postcode: code, q })}`),
+    [code],
   );
+  const key = (s: Street) => `${s.zipcode_id}|${s.id}`;
+  const chosen = streets.list.find((s) => key(s) === pick) ?? null;
 
   // Het eerste resultaat staat meteen gekozen
   useEffect(() => {
-    if (!zips.list.some((z) => z.id === zipId)) setZipId(zips.list[0]?.id ?? "");
-  }, [zips.list, zipId]);
-  useEffect(() => {
-    if (!streets.list.some((s) => s.id === streetId)) setStreetId(streets.list[0]?.id ?? "");
-  }, [streets.list, streetId]);
+    if (!streets.list.some((s) => key(s) === pick)) setPick(streets.list[0] ? key(streets.list[0]) : "");
+  }, [streets.list, pick]);
+  const cities = [...new Set(zips.list.flatMap((z) => z.name.split(", ")).filter(Boolean))].join(", ");
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (busy || !zipId || !streetId || !number.trim()) return;
+    if (busy || !chosen || !number.trim()) return;
     setBusy(true);
     setError(null);
     try {
       const c = await api.request<DavCollection>("POST", API, {
-        zipcode_id: zipId,
-        street_id: streetId,
+        zipcode_id: chosen.zipcode_id,
+        street_id: chosen.id,
         house_number: number.trim(),
         name: name.trim() || null,
         color,
@@ -106,26 +111,17 @@ export default function WasteCalendar({ onAdded }: { onAdded: () => void }): JSX
       <h2 id="agenda-waste">{t("agenda.waste.title")}</h2>
       <p className="muted">{t("agenda.waste.intro")}</p>
       <form className="agenda-subscribe" onSubmit={(e) => void add(e)}>
-        <Field label={t("agenda.waste.zipcode")} hint={hint(zips, zipQ, t("agenda.waste.zipcodeHint"))}>
-          {(c) => <input {...c} inputMode="numeric" value={zipQ} maxLength={60} autoComplete="postal-code" onChange={(e) => setZipQ(e.target.value)} />}
+        <Field label={t("agenda.waste.zipcode")} hint={hint(zips, code, cities || t("agenda.waste.zipcodeHint"))}>
+          {(c) => <input {...c} inputMode="numeric" value={zipQ} maxLength={4} autoComplete="postal-code" onChange={(e) => setZipQ(e.target.value)} />}
         </Field>
-        {zips.list.length > 0 && (
-          <select aria-label={t("agenda.waste.zipcode")} value={zipId} onChange={(e) => setZipId(e.target.value)}>
-            {zips.list.map((z) => (
-              <option key={z.id} value={z.id}>
-                {[z.code, z.name].filter(Boolean).join(" ")}
-              </option>
-            ))}
-          </select>
-        )}
-        <Field label={t("agenda.waste.street")} hint={hint(streets, zipId ? streetQ : "", t("agenda.waste.streetHint"))}>
-          {(c) => <input {...c} value={streetQ} maxLength={100} disabled={!zipId} autoComplete="address-line1" onChange={(e) => setStreetQ(e.target.value)} />}
+        <Field label={t("agenda.waste.street")} hint={hint(streets, code ? streetQ : "", t("agenda.waste.streetHint"))}>
+          {(c) => <input {...c} value={streetQ} maxLength={100} disabled={!code} autoComplete="address-line1" onChange={(e) => setStreetQ(e.target.value)} />}
         </Field>
         {streets.list.length > 0 && (
-          <select aria-label={t("agenda.waste.street")} value={streetId} onChange={(e) => setStreetId(e.target.value)}>
+          <select aria-label={t("agenda.waste.street")} value={pick} onChange={(e) => setPick(e.target.value)}>
             {streets.list.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
+              <option key={key(s)} value={key(s)}>
+                {s.city ? `${s.name} (${s.city})` : s.name}
               </option>
             ))}
           </select>
@@ -144,7 +140,7 @@ export default function WasteCalendar({ onAdded }: { onAdded: () => void }): JSX
             {error}
           </p>
         )}
-        <Button type="submit" variant="primary" busy={busy} disabled={!zipId || !streetId || !number.trim()}>
+        <Button type="submit" variant="primary" busy={busy} disabled={!chosen || !number.trim()}>
           {t("agenda.waste.add")}
         </Button>
       </form>
