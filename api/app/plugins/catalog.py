@@ -886,8 +886,8 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Server tools",
         description="PDF-tools (samenvoegen, splitsen, comprimeren, OCR, …), afbeeldingen, "
         "audio en video omzetten, collages, archieven (zip, 7z, rar, tar) in- en uitpakken, "
-        "tekst uit afbeeldingen en vertalen. In Tools en via rechtsklik in Bestanden. Uit: die tools en "
-        "acties verdwijnen; de tools in de browser blijven.",
+        "tekst uit afbeeldingen en vertalen. In Tools en via rechtsklik in Bestanden. Uit: die "
+        "tools en acties verdwijnen; de tools in de browser blijven.",
         description_en="PDF tools (merge, split, compress, OCR, …), image, audio and video "
         "conversion, collages, packing and unpacking archives (zip, 7z, rar, tar), text from "
         "images and "
