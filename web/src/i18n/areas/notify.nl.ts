@@ -43,6 +43,14 @@ export default {
   },
   // Plugins thuis-*: een herinnering (onderhoud, water geven, garantie, betaling, …)
   thuis: { today: "Vandaag: {title}", soon: "{title} op {due}", late: "Te laat: {title} (sinds {due})" },
+  // Plugin gesprekken: een nieuw bericht of een oproep
+  chat: { one: "{from}: {text}", group: "{from} in {group}: {text}" },
+  call: {
+    audio: "{from} belt je",
+    video: "{from} belt je met video",
+    group: "{from} belt in {group}",
+    missed: "Gemiste oproep van {from}",
+  },
   filter: { label: "Soort meldingen", all: "Alles", system: "Systeem", people: "Mensen" },
   unknown: "Melding",
 };

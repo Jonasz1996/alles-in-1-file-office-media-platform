@@ -25,6 +25,8 @@ export default {
     remote: "Op afstand",
     vaultx: "VaultX",
     transfer: "Overdracht",
+    // Gesprekken (plugin gesprekken): chatten en bellen
+    chat: "Gesprekken",
     camera: "Camera's",
     // Websites volgen (plugin websites), niet voor een gast
     websites: "Websites",

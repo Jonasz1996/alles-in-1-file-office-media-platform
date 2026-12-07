@@ -3,7 +3,7 @@
 Fase 11, stap 10 (gebouwd vanaf 23-11-2026). Kotlin, Jetpack Compose, Media3/ExoPlayer en
 WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals de Nextcloud-app).
 
-## Wat ze kan (0.2.33)
+## Wat ze kan (0.3.0)
 
 Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw is, staat in
 [`apps/CHANGELOG.md`](../CHANGELOG.md); hoe je het test in
@@ -20,6 +20,13 @@ Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw
   kijkwijzer, pincode) vanuit een profiel zonder kinderslot.
 - De login gaat niet mee in de back-up van Android; een onleesbare login geeft geen crash maar
   het inlogscherm (0.2.12). Uitloggen stopt de muziek en wist de posters (0.2.19).
+
+### Gesprekken (0.3.0)
+
+- Tabblad *Gesprekken*: de pagina /gesprekken van het platform (plugin gesprekken) in een WebView,
+  met het token van de app via een brug die alleen de eigen origin ziet (`ui/Chat.kt`). Chatten,
+  bestanden delen (uit Bestanden of van de telefoon), bellen met en zonder video. Een oproep loopt
+  door als je naar een ander tabblad gaat. Pushmeldingen: via de ntfy-app (plugin ntfy).
 
 ### Films en series
 

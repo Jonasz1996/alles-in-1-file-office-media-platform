@@ -122,6 +122,7 @@
     <string name="media_search_none">Niets gevonden voor „%1$s“</string>
     <string name="files">Bestanden</string>
     <string name="sync">Synchroniseren</string>
+    <string name="chat">Gesprekken</string>
     <string name="row_continue">Verder kijken</string>
     <string name="row_next">Volgende aflevering</string>
     <string name="row_recent">Net toegevoegd</string>

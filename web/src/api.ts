@@ -333,6 +333,29 @@ export interface PublicListing {
 
 // --- einde S ---
 
+/** De brug van de Android-app (apps/android ui/Chat.kt, addWebMessageListener): alleen op de
+ * pagina's van het eigen platform, in het hoofdframe. */
+export interface AppBridge {
+  postMessage(message: string): void;
+  onmessage: ((event: { data: string }) => void) | null;
+}
+
+export function appBridge(): AppBridge | null {
+  return (globalThis as { PlatformApp?: AppBridge }).PlatformApp ?? null;
+}
+
+/** Vraagt de app om een geldig access-token ("" = niet ingelogd); na 10 s null. */
+function appToken(bridge: AppBridge): Promise<string | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 10_000);
+    bridge.onmessage = (event) => {
+      clearTimeout(timer);
+      resolve(event.data || null);
+    };
+    bridge.postMessage("token");
+  });
+}
+
 /** Hoe de laatste /auth/refresh afliep (voor het inlogscherm en de schil). */
 export interface LastRefresh {
   /** Uit de 401 (code not_logged_in, params.setup_required): moet het eerste account nog
@@ -468,6 +491,9 @@ export class Api {
 
   private async renew(): Promise<User | null> {
     const wasLoggedIn = this.token !== null;
+    // In de Android-app (Gesprekken, apps/android ui/Chat.kt): het token komt van de app
+    const bridge = appBridge();
+    if (bridge) return this.renewFromApp(bridge, wasLoggedIn);
     const post = () =>
       fetchOrNetworkError(this.fetchFn, "/api/v1/auth/refresh", { method: "POST", credentials: "same-origin" });
     let res = await post();
@@ -498,6 +524,22 @@ export class Api {
     }
     this.lastRefresh = { setupRequired: false, error: null };
     return this.accept((await res.json()) as Tokens);
+  }
+
+  private async renewFromApp(bridge: AppBridge, wasLoggedIn: boolean): Promise<User | null> {
+    const token = await appToken(bridge);
+    const res = token
+      ? await fetchOrNetworkError(this.fetchFn, "/api/v1/auth/me", { headers: { Authorization: `Bearer ${token}` } })
+      : null;
+    if (!token || !res?.ok) {
+      this.token = null;
+      this.lastRefresh = { setupRequired: false, error: null };
+      if (wasLoggedIn) this.onLoggedOut();
+      return null;
+    }
+    this.token = token;
+    this.lastRefresh = { setupRequired: false, error: null };
+    return (await res.json()) as User;
   }
 
   setupRequired = async () =>

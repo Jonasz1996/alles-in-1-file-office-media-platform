@@ -114,6 +114,15 @@ class Api(private val session: Session) {
         }
     }
 
+    /**
+     * Een geldig access-token (ververst als het verlopen was), voor de pagina Gesprekken in de
+     * WebView (ui/Chat.kt). null als er niet (meer) ingelogd is.
+     */
+    suspend fun freshToken(): String? =
+        runCatching { call("GET", "/api/v1/auth/me").close() }.fold({ session.accessToken }, { e ->
+            if (e is ApiException && e.status == 401) null else session.accessToken
+        })
+
     /** Een verzoek met het token; geeft het Response (de aanroeper sluit het). */
     suspend fun call(method: String, path: String, body: RequestBody? = null, headers: Map<String, String> = emptyMap()): Response =
         withContext(Dispatchers.IO) {

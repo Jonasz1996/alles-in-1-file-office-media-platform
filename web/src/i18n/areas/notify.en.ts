@@ -38,6 +38,13 @@ const en: Translation<typeof nl> = {
     upload: "Transfer “{title}”: {name} received",
   },
   thuis: { today: "Today: {title}", soon: "{title} on {due}", late: "Overdue: {title} (since {due})" },
+  chat: { one: "{from}: {text}", group: "{from} in {group}: {text}" },
+  call: {
+    audio: "{from} is calling you",
+    video: "{from} is video calling you",
+    group: "{from} is calling in {group}",
+    missed: "Missed call from {from}",
+  },
   filter: { label: "Kind of notifications", all: "All", system: "System", people: "People" },
   unknown: "Notification",
 };

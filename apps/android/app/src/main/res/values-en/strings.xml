@@ -121,6 +121,7 @@
     <string name="media_search_none">Nothing found for “%1$s”</string>
     <string name="files">Files</string>
     <string name="sync">Sync</string>
+    <string name="chat">Chats</string>
     <string name="row_continue">Continue watching</string>
     <string name="row_next">Next up</string>
     <string name="row_recent">Recently added</string>

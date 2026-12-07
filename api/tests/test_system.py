@@ -52,4 +52,7 @@ async def test_beveiligingsheaders(client, settings):
         "manifest-src 'self'; worker-src 'self'"
     )
     assert "unsafe-inline" not in csp
-    assert r.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+    assert (
+        r.headers["permissions-policy"]
+        == "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+    )
