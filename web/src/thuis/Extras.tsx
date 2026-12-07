@@ -207,6 +207,23 @@ function Tile({ label, value }: { label: string; value: string }): JSX.Element {
 
 // --- overnemen ------------------------------------------------------------------------------
 
+/** De recepten als zip (met het token: een gewone link heeft dat niet). */
+async function exportZip(base: string): Promise<void> {
+  try {
+    const res = await api.rawRequest(`${base}/export`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "recepten.zip";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
+}
+
 export function ImportButton({ section, onDone, currentId }: { section: Section; onDone: () => void; currentId: string | null }): JSX.Element | null {
   const [open, setOpen] = useState(false);
   if (!["vehicle", "plant", "thing", "recipe"].includes(section.kind)) return null;
@@ -218,9 +235,9 @@ export function ImportButton({ section, onDone, currentId }: { section: Section;
       {section.kind === "recipe" && (
         <>
           {" "}
-          <a className="btn ghost" href={`${section.api}/export`} download="recepten.zip">
+          <Button variant="ghost" onClick={() => void exportZip(section.api)}>
             {t("thuis.recipe.export")}
-          </a>
+          </Button>
         </>
       )}
       {open && (

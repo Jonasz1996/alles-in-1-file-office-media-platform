@@ -89,6 +89,7 @@ const AREAS: Area[] = [
   "extern",
   "thuis",
   "netwerk",
+  "budget",
   // Passkeys
   "passkeys",
   "recent",

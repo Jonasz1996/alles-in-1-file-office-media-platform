@@ -2336,3 +2336,202 @@ class NetResult(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     target: Mapped[str] = mapped_column(String(500), default="")
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+# --- Budget (plugin budget, migratie 0050, docs/budget.md) ----------------------------------
+# Een budget zoals Actual Budget: een boek met rekeningen, categorieën in groepen, transacties en
+# per maand per categorie het gebudgetteerde bedrag (enveloppen). Bedragen in centen (uitgaven
+# negatief), datums als DATE. Weg met het boek (ON DELETE CASCADE), het boek weg met zijn
+# eigenaar.
+
+
+class BudgetBook(Base):
+    """Een budget (zoals een budgetbestand van Actual). members: de ids van andere gebruikers
+    die mee mogen werken (bewerken); settings: o.a. "hold" (bedrag per maand opzij voor de
+    volgende maand) en de bron van een import."""
+
+    __tablename__ = "budget_book"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    currency: Mapped[str] = mapped_column(String(3), default="EUR", server_default="EUR")
+    members: Mapped[list] = mapped_column(JSON, default=list)
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class BudgetAccount(Base):
+    """Een rekening: on_budget telt mee voor de enveloppen (zichtrekening, cash, kredietkaart),
+    anders alleen voor het vermogen (spaarrekening, beleggingen, lening)."""
+
+    __tablename__ = "budget_account"
+    __table_args__ = (Index("ix_budget_account_book", "book_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(16), default="checking", server_default="checking")
+    on_budget: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    closed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    sort: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class BudgetGroup(Base):
+    """Een groep categorieën; is_income: de groep met inkomsten (wat erin valt, is te
+    budgetteren)."""
+
+    __tablename__ = "budget_group"
+    __table_args__ = (Index("ix_budget_group_book", "book_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    is_income: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    sort: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class BudgetCategory(Base):
+    """Een envelop. rollover: een tekort schuift mee naar de volgende maand (anders gaat het af
+    van "Te budgetteren"). goal: een doel ({"type": "monthly", "amount"} of {"type": "target",
+    "amount", "by": "JJJJ-MM"})."""
+
+    __tablename__ = "budget_category"
+    __table_args__ = (Index("ix_budget_category_book", "book_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_group.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    rollover: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    goal: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    sort: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class BudgetPayee(Base):
+    """Een begunstigde; category_id: de categorie die hij de laatste keer kreeg (zo vult een
+    nieuwe transactie ze zelf in, zoals "learn categories" van Actual)."""
+
+    __tablename__ = "budget_payee"
+    __table_args__ = (Index("ix_budget_payee_book_name", "book_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(300))
+    category_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True
+    )
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class BudgetTx(Base):
+    """Een transactie. Een gesplitste transactie is een ouder (is_parent, het totaal) met
+    kinderen (parent_id) die elk een categorie hebben; de ouder zelf telt dan niet voor een
+    categorie. Een overschrijving tussen twee eigen rekeningen is een paar (transfer_id wijst naar
+    de andere helft). imported_id: de sleutel van een bankimport (FITID of een hash), zodat
+    opnieuw importeren niets dubbel zet."""
+
+    __tablename__ = "budget_tx"
+    __table_args__ = (
+        Index("ix_budget_tx_book_date", "book_id", "date"),
+        Index("ix_budget_tx_account_date", "account_id", "date"),
+        Index("ix_budget_tx_category", "category_id"),
+        Index("ix_budget_tx_parent", "parent_id"),
+        Index("ix_budget_tx_imported", "account_id", "imported_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("budget_account.id", ondelete="CASCADE")
+    )
+    date: Mapped[date] = mapped_column(Date)
+    amount: Mapped[int] = mapped_column(BigInteger, default=0)
+    payee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("budget_payee.id", ondelete="SET NULL"), nullable=True
+    )
+    category_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True
+    )
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    cleared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    reconciled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    is_parent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("budget_tx.id", ondelete="CASCADE"), nullable=True
+    )
+    transfer_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    schedule_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    imported_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class BudgetMonth(Base):
+    """Wat er in een maand (JJJJMM) in een envelop gestoken is (in centen)."""
+
+    __tablename__ = "budget_month"
+    __table_args__ = (
+        UniqueConstraint("category_id", "month", name="uq_budget_month_category"),
+        Index("ix_budget_month_book", "book_id", "month"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    category_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("budget_category.id", ondelete="CASCADE")
+    )
+    month: Mapped[int] = mapped_column(Integer)
+    amount: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class BudgetRule(Base):
+    """Een regel bij een nieuwe of geïmporteerde transactie: conditions [{field, op, value}]
+    (field payee, notes of amount; op is, contains, starts, gt, lt), actions [{field, value}]
+    (category, payee, notes)."""
+
+    __tablename__ = "budget_rule"
+    __table_args__ = (Index("ix_budget_rule_book", "book_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    conditions: Mapped[list] = mapped_column(JSON, default=list)
+    actions: Mapped[list] = mapped_column(JSON, default=list)
+    sort: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class BudgetSchedule(Base):
+    """Een vaste transactie (huur, abonnement, loon): elke `every` `unit` (week, month, year)
+    vanaf next_date. auto: de taak boekt ze zelf op de dag; anders staat ze klaar om te
+    bevestigen."""
+
+    __tablename__ = "budget_schedule"
+    __table_args__ = (Index("ix_budget_schedule_next", "active", "next_date"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("budget_account.id", ondelete="CASCADE")
+    )
+    payee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("budget_payee.id", ondelete="SET NULL"), nullable=True
+    )
+    category_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True
+    )
+    amount: Mapped[int] = mapped_column(BigInteger, default=0)
+    next_date: Mapped[date] = mapped_column(Date)
+    every: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    unit: Mapped[str] = mapped_column(String(8), default="month", server_default="month")
+    auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)

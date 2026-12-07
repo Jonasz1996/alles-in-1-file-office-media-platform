@@ -183,6 +183,13 @@ const en: Translation<typeof nl> = {
       where: "Websites → Chrome extension (key); Admin → Plugins → Website changes.",
       trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server (no browser runs).",
     },
+    budget: {
+      title: "Budget",
+      what: "An envelope budget like Actual Budget: every euro that comes in gets a job (an envelope or category), and each month shows what is left in every envelope.",
+      how: "To budget = what was left from last month + this month's income - what you put in the envelopes.\nA positive balance stays in the envelope; overspending comes out of To budget, or with \"roll over\" out of the same envelope next month.\nOff-budget accounts (savings, investments, loans) only count for your net worth.\nA bank file never comes in twice; rules and the payee's last category fill in the category right away.\nSchedules marked \"automatic\" are posted by the server on the day (a task every 15 minutes).",
+      where: "Budget in the main menu (Home group); Admin → Plugins → Budget.",
+      trouble: "To budget is red: you budgeted more than came in; take money out of an envelope or wait for the next income.\nUncategorized transactions do not count in the envelopes: give them a category (Accounts → Uncategorized).\nA bank file without column names: pick the columns yourself when importing.",
+    },
     assistent: {
       title: "AI assistant",
       what: "A chatbot that looks along with the page you are on and helps. It runs on your own Ollama server (CT 151) with the model already loaded there; nothing goes to the internet.",
