@@ -25,6 +25,7 @@ const en: Translation<typeof nl> = {
   count: { one: "{n} item", other: "{n} items" },
   live: "Live TV",
   shared: "Shared with you",
+  nasShare: "Share over NAS",
   scan: {
     queued: "Scan queued",
     running: "Scanning",

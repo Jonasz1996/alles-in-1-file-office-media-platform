@@ -9,6 +9,7 @@ const en: Translation<typeof nl> = {
   files: { one: "{n} file", other: "{n} files" },
   copies: { one: "{n} copy in the cluster", other: "{n} copies in the cluster" },
   shared: "shared with you",
+  nasShare: "Share over NAS",
   openFolder: "Open folder",
   emptyShelf: "No games yet: put one folder per game in this library.",
   noMatch: "No game with that name.",

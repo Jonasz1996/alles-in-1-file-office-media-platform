@@ -49,6 +49,7 @@ from app.config import Settings
 from app.db import get_engine
 from app.models import AppPassword, Setting, User
 from app.nas import access, ntlm
+from app.nas.shares import only_shares as shares_only
 from app.nas.vfs import Entry, IdVfs, VfsError
 from app.nc.auth import dav_limiter
 from app.security import password_print
@@ -538,7 +539,7 @@ class Connection:
             await self.close_session(sess)
             return OK, struct.pack("<HH", 4, 0), sess
         if c == TREE_CONNECT:
-            return OK, self.tree_connect(m, sess), sess
+            return OK, await self.tree_connect(m, sess), sess
         if m.tree_id not in sess.trees:
             raise SmbError(NETWORK_NAME_DELETED)
         if c == TREE_DISCONNECT:
@@ -635,13 +636,15 @@ class Connection:
         sess.level = await self.server.level_of(sess.user_id)
         sess.checked = time.monotonic()
 
-    async def vfs(self, sess: SmbSession) -> IdVfs:
+    async def vfs(self, sess: SmbSession, tree_id: int | None = None) -> IdVfs:
         await self.refresh(sess)
         if sess.level == "off" or sess.user_id is None:
             raise SmbError(ACCESS_DENIED)
-        return IdVfs(self.settings, sess.user_id, sess.level == "write")
+        tree = sess.trees.get(tree_id) if tree_id is not None else None
+        root = uuid.UUID(tree[6:]) if tree and tree.startswith("share:") else None
+        return IdVfs(self.settings, sess.user_id, sess.level == "write", root)
 
-    def tree_connect(self, m: Message, sess: SmbSession) -> bytes:
+    async def tree_connect(self, m: Message, sess: SmbSession) -> bytes:
         _, _, offset, length = struct.unpack_from("<HHHH", m.body, 0)
         path = m.data[offset : offset + length].decode("utf-16-le", "replace")
         share = path.rstrip("\\").rsplit("\\", 1)[-1]
@@ -650,9 +653,17 @@ class Connection:
             sess.trees[tree_id] = "ipc"
             kind, access_mask = 2, READ_ACCESS
         else:
-            if not share:
+            if not share or sess.user_id is None:
                 raise SmbError(BAD_NETWORK_NAME)
-            sess.trees[tree_id] = "disk"
+            # Een share (plugin nas-shares): die map als "\\"; anders de hele eigen boom, behalve
+            # met de optie "Alleen shares"
+            root = await self.server.share_root(sess.user_id, share)
+            if root is not None:
+                sess.trees[tree_id] = f"share:{root}"
+            elif shares_only():
+                raise SmbError(BAD_NETWORK_NAME)
+            else:
+                sess.trees[tree_id] = "disk"
             kind, access_mask = 1, FULL_ACCESS if sess.level == "write" else READ_ACCESS
         m.tree_id = tree_id
         return struct.pack("<HBBIII", 16, kind, 0, 0x30, 0, access_mask)
@@ -716,7 +727,7 @@ class Connection:
             raise SmbError(OBJECT_NAME_NOT_FOUND)
         raw = m.data[name_off : name_off + name_len].decode("utf-16-le", "replace")
         parts = self._parts(raw)
-        vfs = await self.vfs(sess)
+        vfs = await self.vfs(sess, m.tree_id)
         target, parent, name = await self._resolve(vfs, parts)
         wants_write = bool(desired & _WRITES) or bool(options & DELETE_ON_CLOSE)
         action = 1  # OPENED
@@ -1087,7 +1098,7 @@ class Connection:
             raise SmbError(NOT_SUPPORTED)
         if cls in (4, 19, 14, 16):  # tijden, allocatie, positie, modus: negeren
             return done
-        vfs = await self.vfs(sess)
+        vfs = await self.vfs(sess, h.tree_id)
         if not vfs.writable:
             raise SmbError(ACCESS_DENIED)
         if cls in (13, 64):  # FileDispositionInformation(Ex)
@@ -1168,6 +1179,26 @@ class Server:
             if level == "off":
                 return None
             return user.id, level, key
+
+    async def share_root(self, user_id: uuid.UUID, name: str) -> uuid.UUID | None:
+        """De map van de share met deze naam (plugin nas-shares), als deze gebruiker erbij mag;
+        anders None."""
+        from app.nas import shares
+        from app.routers import files
+
+        if not shares.active():
+            return None
+        async with self._maker() as session:
+            found = shares.by_name(await shares.load(session), name)
+            user = await session.get(User, user_id)
+            if found is None or user is None:
+                return None
+            node_id = uuid.UUID(found["node_id"])
+            try:
+                await files.get_tree_access(session, user, node_id, "read")
+            except HTTPException:
+                return None
+            return node_id
 
     async def level_of(self, user_id: uuid.UUID) -> str:
         async with self._maker() as session:

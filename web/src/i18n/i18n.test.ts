@@ -73,6 +73,7 @@ const AREAS: Area[] = [
   "ntfyc",
   "berichten",
   "games",
+  "nasshare",
   // Passkeys
   "passkeys",
   "recent",

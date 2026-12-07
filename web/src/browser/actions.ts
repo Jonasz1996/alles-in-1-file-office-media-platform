@@ -357,6 +357,26 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
+    // Delen via NAS (plugin nas-shares): een eigen map als SMB/NFS-share met het verbindingspad.
+    // Alleen de eigenaar; eigen chunk met eigen woordenboek
+    id: "nasShare",
+    labelKey: "browser.actions.nasShare",
+    icon: "share",
+    group: "share",
+    when: (sel, _folder, env) =>
+      !env.guest && pluginOn("nas-shares") && single(sel) && sel[0].kind === "dir" && permissionOf(sel[0]) === "owner"
+        ? OK
+        : HIDDEN,
+    run: async (sel) => {
+      try {
+        const m = await import("../nasshare/NasShareDialog");
+        await m.openNasShare(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
     id: "versions",
     labelKey: "browser.actions.versions",
     icon: "history",

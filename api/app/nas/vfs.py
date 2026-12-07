@@ -271,7 +271,18 @@ EMPTY_SHA = hashlib.sha256(b"").hexdigest()
 
 class IdVfs(Vfs):
     """Dezelfde bestanden, maar op id in plaats van pad (NFS werkt met file handles). Elke
-    bewerking controleert of de gebruiker er nog bij mag, en of het niet in de prullenbak ligt."""
+    bewerking controleert of de gebruiker er nog bij mag, en of het niet in de prullenbak ligt.
+    root_id: een share (plugin nas-shares): die map is "/" in plaats van de eigen hoofdmap."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        user_id: uuid.UUID,
+        writable: bool,
+        root_id: uuid.UUID | None = None,
+    ) -> None:
+        super().__init__(settings, user_id, writable)
+        self.root_id = root_id
 
     @staticmethod
     async def _live(session: AsyncSession, user: User, node_id: uuid.UUID, need: str) -> Node:
@@ -287,7 +298,8 @@ class IdVfs(Vfs):
     async def root(self) -> Entry:
         async with self._session() as (session, user):
             assert user.root_id is not None
-            return _entry(await self._live(session, user, user.root_id, "read"), "/")
+            root = self.root_id or user.root_id
+            return _entry(await self._live(session, user, root, "read"), "/")
 
     async def entry(self, node_id: uuid.UUID) -> Entry:
         async with self._session() as (session, user):
@@ -302,7 +314,7 @@ class IdVfs(Vfs):
                 return _entry(folder)
             if name == "..":
                 parent = folder.parent_id or folder.id
-                if folder.id == user.root_id:
+                if folder.id in (user.root_id, self.root_id):
                     parent = folder.id
                 return _entry(await self._live(session, user, parent, "read"))
             node = await files.sibling(session, folder.id, name)

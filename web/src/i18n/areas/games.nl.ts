@@ -7,6 +7,7 @@ export default {
   files: { one: "{n} bestand", other: "{n} bestanden" },
   copies: { one: "{n} kopie in het cluster", other: "{n} kopieën in het cluster" },
   shared: "gedeeld met jou",
+  nasShare: "Delen via NAS",
   openFolder: "Map openen",
   emptyShelf: "Nog geen spellen: zet een map per spel in deze bibliotheek.",
   noMatch: "Geen spel met die naam.",

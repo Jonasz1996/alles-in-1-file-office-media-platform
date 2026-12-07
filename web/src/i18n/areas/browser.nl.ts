@@ -126,6 +126,7 @@ export default {
   actions: {
     preview: "Voorbeeld",
     virusscan: "Virusscan…",
+    nasShare: "Delen via NAS…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Importeren in Sport",
     // Tools: de PDF-tools met de gekozen bestanden

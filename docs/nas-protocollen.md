@@ -100,6 +100,24 @@ in het LAN.
   eigen netwerk (Docker zet `ip_unprivileged_port_start=0`). Met `network_mode: host` niet; kies
   dan een andere poort in de plugin en zet 445 erop door.
 
+## Shares (plugin nas-shares)
+
+Plugin **Delen via NAS** (`nas-shares`, vereist `nas`) maakt van één eigen map een losse share met
+een eigen naam, zodat je niet de hele boom hoeft te koppelen.
+
+- Aanmaken: rechtsklik op een eigen map in Bestanden → *Delen via NAS…*, of de knop *Delen via
+  NAS* bij een eigen bibliotheek in Media of Games. De naam wordt voorgesteld uit de mapnaam
+  (`Mijn films` → `Mijn-films`), uniek gemaakt en mag gewijzigd worden.
+- Opslag: setting `nas_shares` (geen migratie). API `/api/v1/nas/shares` (lijst, `/for/{map}`,
+  aanmaken, verwijderen); de beheerder ziet alle shares.
+- SMB: `\\<host>\<naam>` geeft een tree met die map als wortel; `..` kan er niet uit.
+- NFS: `mount <host>:/<naam>`; `showmount -e` toont de shares. Rechten blijven die van de
+  gebruiker (NFS-login + toegang tot de map).
+- SFTP/FTP kennen geen shares: de dialoog toont het pad van de map in de gewone boom.
+- Optie *Alleen shares*: SMB en NFS bieden dan alleen nog de shares aan, niet meer de hele boom.
+- Host in de paden: de optie *Extern adres* van NFS, anders de hostnaam van de webpagina.
+- WebDAV-sync van een map zit al in de plugin *Nextcloud-apps en WebDAV*.
+
 ## ClusterForge en de firewall
 
 - De platform-stack moet de poorten van de plugins die je gebruikt publiceren; de VIP van

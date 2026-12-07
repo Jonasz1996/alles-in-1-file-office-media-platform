@@ -526,6 +526,36 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.nas_access:router",),
         permissions=("beheer",),
     ),
+    # NAS-shares (Jonas 6-12): één map als eigen SMB-/NFS-share, met het verbindingspad, vanuit
+    # Bestanden of per bibliotheek. Geen migratie (setting nas_shares).
+    Plugin(
+        id="nas-shares",
+        category="functie",
+        name="NAS-shares",
+        name_en="NAS shares",
+        description=(
+            "Een map als eigen share: \\\\server\\naam (SMB) en server:/naam (NFS), met het "
+            "verbindingspad erbij. Rechtsklik op een map in Bestanden of de knop bij een "
+            'bibliotheek. Met "Alleen shares" bieden SMB en NFS de hele boom niet meer aan.'
+        ),
+        description_en=(
+            "A folder as its own share: \\\\server\\name (SMB) and server:/name (NFS), with the "
+            "connection path. Right-click a folder in Files or the button on a library. With "
+            '"Only shares", SMB and NFS no longer offer the whole tree.'
+        ),
+        requires=("nas",),
+        routers=("app.routers.nas_shares:router",),
+        options=(
+            Option(
+                key="only_shares",
+                label="Alleen shares (niet de hele boom via SMB en NFS)",
+                label_en="Only shares (not the whole tree over SMB and NFS)",
+                kind="bool",
+                default=False,
+            ),
+        ),
+        permissions=("bestanden-lezen",),
+    ),
     Plugin(
         id="nas-sftp",
         category="functie",

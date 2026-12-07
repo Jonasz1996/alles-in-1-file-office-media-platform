@@ -8,7 +8,10 @@ import { api } from "../api";
 import { isGuest, useCurrentUser } from "../currentUser";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
+import { pluginOn } from "../plugins";
 import type { RouteProps } from "../router";
+import { toast } from "../ui/toast";
+import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
@@ -73,6 +76,16 @@ function GameCard({ shelf, game }: { shelf: Shelf; game: Game }): JSX.Element {
   );
 }
 
+/** Delen via NAS (plugin nas-shares): eigen chunk, pas geladen bij een klik. */
+async function nasShare(id: string, name: string): Promise<void> {
+  try {
+    const m = await import("../nasshare/NasShareDialog");
+    await m.openNasShare({ id, name });
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
+}
+
 function ShelfView({ shelf, query }: { shelf: Shelf; query: string }): JSX.Element {
   const shown = matching(shelf.games, query);
   const head = `games-${shelf.id}`;
@@ -84,6 +97,14 @@ function ShelfView({ shelf, query }: { shelf: Shelf; query: string }): JSX.Eleme
         {shelf.copies ? ` · ${t("games.copies", { n: shelf.copies })}` : ""}
         {!shelf.mine ? ` · ${t("games.shared")}` : ""} ·{" "}
         <Link to={`/map/${encodeURIComponent(shelf.root_id)}`}>{t("games.openFolder")}</Link>
+        {shelf.mine && pluginOn("nas-shares") && (
+          <>
+            {" · "}
+            <Button variant="link" onClick={() => void nasShare(shelf.root_id, shelf.name)}>
+              {t("games.nasShare")}
+            </Button>
+          </>
+        )}
       </p>
       {shown.length === 0 ? (
         <p className="muted">{shelf.games.length === 0 ? t("games.emptyShelf") : t("games.noMatch")}</p>

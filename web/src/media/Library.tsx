@@ -10,6 +10,7 @@ import { type JSX, memo, useCallback, useEffect, useRef, useState } from "react"
 import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
+import { pluginOn } from "../plugins";
 import { navigate, type RouteProps, useQueryParam, useRestoreScroll } from "../router";
 import NotFound from "../shellPages";
 import { Button } from "../ui/Button";
@@ -120,6 +121,16 @@ interface ListState {
   /** De eerste pagina is er (of gaf een fout) */
   loaded: boolean;
   error: string | null;
+}
+
+/** Delen via NAS (plugin nas-shares): eigen chunk, pas geladen bij een klik. */
+async function nasShare(id: string, name: string): Promise<void> {
+  try {
+    const m = await import("../nasshare/NasShareDialog");
+    await m.openNasShare({ id, name });
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
 }
 
 function emptyList(key: string): ListState {
@@ -335,6 +346,11 @@ function LibraryView({ lib }: { lib: Library }): JSX.Element {
                 data-rescan=""
               >
                 {t("media.scan.again")}
+              </Button>
+            )}
+            {lib.mine && pluginOn("nas-shares") && (
+              <Button icon="share" onClick={() => void nasShare(lib.root_id, lib.name)}>
+                {t("media.nasShare")}
               </Button>
             )}
           </>
