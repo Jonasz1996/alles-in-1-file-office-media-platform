@@ -11,6 +11,7 @@ const en: Translation<typeof nl> = {
   favorite: { added: "\"{name}\" added to your favorites", removed: "\"{name}\" removed from your favorites" },
   selected: { one: "{n} selected", other: "{n} selected" },
   myFiles: "My files",
+  externTab: "External storage",
   quota: {
     nearlyFull: "Your storage is nearly full: {used} of {total}. Clean up (the trash too) or ask the admin for more space.",
     account: "View your storage",
