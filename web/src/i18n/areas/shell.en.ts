@@ -27,6 +27,7 @@ const en: Translation<typeof nl> = {
     vaultx: "VaultX",
     transfer: "File transfer",
     qr: "QR codes",
+    sign: "Sign",
     chat: "Conversations",
     camera: "Cameras",
     websites: "Websites",

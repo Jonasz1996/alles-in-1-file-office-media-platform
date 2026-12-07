@@ -101,7 +101,9 @@ export const LIMITS = {
   // 108,7 KB: QR-codes (plugin qr-codes, 7-12): menu-item en route; de pagina is een eigen chunk
   // 108,9 KB: Boodschappen (plugin boodschappen, 7-12): menu-item en route
   // 109,1 KB: Webscraper (plugin webscraper, 7-12): route en menu-item; de pagina laadt lazy
-  initialJs: 109.1 * KB,
+  // 109,3 KB: Ondertekenen (plugin ondertekenen, 7-12): route en menu-item; de pagina, het
+  // tekenvlak en de Web eID-koppeling zijn een eigen chunk
+  initialJs: 109.3 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -122,6 +124,8 @@ export const LIMITS = {
   // imports (andere hashes na de AI-assistent, 7-12) schommelen een paar bytes
   // 52,3 KB: geen nieuwe code in Bestanden; de route stond op 52,19 KB en de hashes van andere
   // chunks in de imports (zoeken "Ga naar" als eigen chunk, 7-12) schommelen een paar bytes
+  // 52,3 KB: ook de actie "Ondertekenen…" op een PDF (plugin ondertekenen, 7-12) past erin: alleen
+  // de regel in het menu; de pagina laadt pas bij het kiezen
   filesRoute: 52.3 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,

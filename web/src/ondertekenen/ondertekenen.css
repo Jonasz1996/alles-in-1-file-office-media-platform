@@ -1,0 +1,526 @@
+/* Ondertekenen (plugin ondertekenen). De pagina's van de PDF komen uit de viewer (PageViewer);
+   hun basisregels staan hieronder ook, zodat deze pagina viewer.css niet nodig heeft. */
+
+.sign-page .tabs {
+  margin-bottom: var(--space-3);
+}
+
+.sign-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-4) 0;
+}
+
+.sign-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sign-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  gap: var(--space-3);
+  height: calc(100vh - 15rem);
+  min-height: 30rem;
+}
+
+.sign-doc {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m, 8px);
+  overflow: hidden;
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+}
+
+/* --- de pagina's (zoals viewer.css) --- */
+.sign-doc .pages {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.sign-doc .pages-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.sign-doc .pages-body {
+  display: flex;
+  min-height: 0;
+}
+.sign-doc .pages-toc {
+  width: 14rem;
+  flex: none;
+  overflow: auto;
+  padding: var(--space-2);
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+.sign-doc .pages-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sign-doc .pages-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  position: relative;
+}
+.sign-doc .pages-track {
+  position: relative;
+}
+.sign-doc .page {
+  position: absolute;
+  background: #fff;
+  box-shadow: var(--shadow-1, 0 1px 3px rgba(0, 0, 0, 0.25));
+}
+.sign-doc .page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sign-doc .page-box {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.sign-doc .page-box input {
+  width: 5em;
+}
+.sign-doc .zoom-percent {
+  min-width: 4.5ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sign-doc .page-failed {
+  margin: 0;
+  padding: var(--space-4);
+  text-align: center;
+}
+
+/* --- plaatsen --- */
+.sign-layer {
+  position: absolute;
+  inset: 0;
+}
+.sign-layer.placing {
+  cursor: crosshair;
+}
+.sign-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed var(--accent, #1d5fd1);
+  background: rgba(29, 95, 209, 0.06);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.sign-box:focus-visible {
+  outline: var(--focus-w, 3px) solid var(--focus, #1d5fd1);
+  outline-offset: 2px;
+}
+.sign-box > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.sign-box-remove {
+  position: absolute;
+  top: -0.9rem;
+  right: -0.9rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg, #fff);
+  box-shadow: var(--shadow-1, 0 1px 3px rgba(0, 0, 0, 0.3));
+}
+.sign-box-size {
+  position: absolute;
+  right: -0.45rem;
+  bottom: -0.45rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  background: var(--accent, #1d5fd1);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.sign-field-preview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2px 4px;
+  color: #111;
+  line-height: 1.2;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.sign-field-image {
+  flex: 1;
+  min-height: 0;
+}
+.sign-field-image img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: left top;
+}
+.sign-field-text {
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- rechts --- */
+.sign-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: auto;
+  padding-right: var(--space-1);
+}
+.sign-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.sign-file strong {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sign-modes,
+.sign-options,
+.sign-choose,
+.sign-seg {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sign-modes legend,
+.sign-choose legend,
+.sign-seg legend {
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+.sign-modes {
+  display: grid;
+  gap: var(--space-2);
+}
+.sign-mode {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m, 8px);
+  cursor: pointer;
+}
+.sign-mode.on {
+  border-color: var(--accent, #1d5fd1);
+  background: rgba(29, 95, 209, 0.07);
+}
+.sign-mode span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sign-mode small {
+  color: var(--muted);
+}
+.sign-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.sign-panel p {
+  margin: 0;
+}
+.sign-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.sign-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sign-ok {
+  padding: var(--space-2);
+  border-left: 4px solid var(--ok, #2f855a);
+  background: rgba(47, 133, 90, 0.08);
+}
+.sign-warn {
+  padding: var(--space-2);
+  border-left: 4px solid var(--warning, #b7791f);
+  background: rgba(183, 121, 31, 0.1);
+}
+.sign-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--warning, #b7791f);
+  border-radius: var(--radius-m, 8px);
+  background: rgba(183, 121, 31, 0.1);
+}
+.sign-notice p,
+.sign-notice ol {
+  margin: 0;
+}
+.sign-notice ol {
+  padding-left: 1.3rem;
+}
+.sign-notice li + li {
+  margin-top: var(--space-1);
+}
+.sign-step {
+  font-weight: 600;
+}
+.sign-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--ok, #2f855a);
+  border-radius: var(--radius-m, 8px);
+}
+.sign-result p {
+  margin: 0;
+}
+.sign-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.sign-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s, 6px);
+  cursor: pointer;
+  font-size: var(--text-s);
+}
+.sign-thumb.on {
+  border-color: var(--accent, #1d5fd1);
+  box-shadow: 0 0 0 1px var(--accent, #1d5fd1);
+}
+.sign-thumb input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.sign-thumb:focus-within {
+  outline: var(--focus-w, 3px) solid var(--focus, #1d5fd1);
+}
+.sign-thumb img,
+.sign-thumb-empty {
+  display: block;
+  width: 100%;
+  height: 3.2rem;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 4px;
+}
+
+/* --- het tekenvlak --- */
+.sign-signatures {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 52rem;
+}
+.sign-pad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.sign-pad h2 {
+  margin: 0;
+}
+.sign-pad-tools,
+.sign-pad-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: flex-end;
+}
+.sign-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+}
+.sign-seg legend {
+  width: 100%;
+}
+.sign-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.sign-chip.on {
+  border-color: var(--accent, #1d5fd1);
+  background: rgba(29, 95, 209, 0.08);
+}
+.sign-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.sign-chip:focus-within {
+  outline: var(--focus-w, 3px) solid var(--focus, #1d5fd1);
+}
+.sign-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+}
+.sign-pad-area {
+  position: relative;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-m, 8px);
+  background: #fff;
+  overflow: hidden;
+}
+/* De lijn om op te tekenen (komt niet mee in de PNG) */
+.sign-pad-area::after {
+  content: "×";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 72%;
+  border-top: 1px solid #c8ccd4;
+  color: #9aa1ad;
+  font-size: 1.1rem;
+  line-height: 0;
+  padding-top: 0.2rem;
+  pointer-events: none;
+}
+.sign-pad-area canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1000 / 350;
+  touch-action: none;
+  cursor: crosshair;
+}
+.sign-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+.sign-list li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m, 8px);
+}
+.sign-list-image {
+  height: 5rem;
+  background: #fff;
+  border-radius: 4px;
+}
+.sign-list-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sign-list-name {
+  font-weight: 600;
+}
+
+/* --- controleren --- */
+.sign-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 52rem;
+}
+.sign-check p {
+  margin: 0;
+}
+.sign-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.sign-check-item {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-left-width: 5px;
+  border-radius: var(--radius-m, 8px);
+}
+.sign-check-item.state-ok {
+  border-left-color: var(--ok, #2f855a);
+}
+.sign-check-item.state-invalid,
+.sign-check-item.state-broken {
+  border-left-color: var(--bad, #c53030);
+}
+.sign-check-item dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px var(--space-3);
+  margin: var(--space-2) 0;
+}
+.sign-check-item dt {
+  color: var(--muted);
+}
+.sign-check-item dd {
+  margin: 0;
+}
+.sign-facts {
+  margin: 0 0 var(--space-2);
+  padding-left: 1.2rem;
+}
+.sign-bad {
+  color: var(--bad, #c53030);
+  font-weight: 600;
+}
+
+@media (max-width: 60rem) {
+  .sign-work {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .sign-doc {
+    height: 70vh;
+  }
+}

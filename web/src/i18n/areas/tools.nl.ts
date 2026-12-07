@@ -882,6 +882,8 @@ export default {
     blankNote: "Handig na het scannen met beide kanten: de lege achterkanten gaan eruit.",
     ocrNote: "De pagina’s blijven er hetzelfde uitzien; er komt een onzichtbare tekstlaag over, zodat je kunt zoeken en kopiëren. Nederlands en Engels; hooguit 100 pagina’s tegelijk, reken op enkele seconden per pagina. De herkenning doet de mediaworker (die moet aan staan).",
     signHint: "Teken hieronder met de muis, een pen of je vinger. Standaard komt hij rechtsonder op de laatste pagina.",
+    signEid: "Wettelijk geldig ondertekenen met je eID, of je handtekening scherp bewaren en vrij op de pagina zetten:",
+    signEidLink: "Ondertekenen",
     signPad: "Tekenvak voor je handtekening",
     signClear: "Opnieuw",
     signUpload: "Of kies een afbeelding",

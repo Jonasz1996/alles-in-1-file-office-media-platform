@@ -134,6 +134,7 @@ export default {
     sport: "Importeren in Sport",
     // Tools: de PDF-tools met de gekozen bestanden
     pdfTools: "PDF-tools…",
+    sign: "Ondertekenen…",
     translate: "Vertalen…",
     insights: "Analyseren in Inzichten",
     editIn: {

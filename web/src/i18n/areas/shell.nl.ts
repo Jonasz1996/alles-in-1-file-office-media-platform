@@ -26,6 +26,7 @@ export default {
     vaultx: "VaultX",
     transfer: "Bestandsoverdracht",
     qr: "QR-codes",
+    sign: "Ondertekenen",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
     camera: "Camera's",
