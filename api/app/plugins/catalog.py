@@ -1204,6 +1204,50 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0045",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # RustDesk (Jonas 6-12, docs/rustdesk.md): eigen ID/relayserver (infra/rustdesk, losse
+    # containers) en een tab "Op afstand" met de instellingen voor toestellen en de webclient.
+    # Uit: geen tab, geen route.
+    Plugin(
+        id="rustdesk",
+        category="integratie",
+        name="RustDesk (op afstand)",
+        name_en="RustDesk (remote)",
+        description="Computers op afstand bedienen met RustDesk over je eigen server "
+        "(infra/rustdesk). Tab Op afstand met de ID-server, relay en sleutel om toestellen in "
+        "te stellen, of de server antwoordt, en een knop naar de webclient.",
+        description_en="Control computers remotely with RustDesk over your own server "
+        "(infra/rustdesk). Remote tab with the ID server, relay and key to set up devices, "
+        "whether the server answers, and a button to the web client.",
+        routers=("app.routers.rustdesk:router",),
+        options=(
+            Option(
+                key="id_server",
+                label="ID-server (IP of naam)",
+                label_en="ID server (IP or name)",
+                kind="text",
+                help="De machine met hbbs/hbbr, bv. 192.168.10.147 of rustdesk.jbogaert.be.",
+                help_en="The machine running hbbs/hbbr, e.g. 192.168.10.147.",
+            ),
+            Option(
+                key="key",
+                label="Sleutel (id_ed25519.pub)",
+                label_en="Key (id_ed25519.pub)",
+                kind="text",
+                help="De inhoud van data/id_ed25519.pub van de RustDesk-server.",
+                help_en="The contents of the RustDesk server's data/id_ed25519.pub.",
+            ),
+            Option(
+                key="web_url",
+                label="Adres van de webclient (optioneel)",
+                label_en="Web client address (optional)",
+                kind="url",
+                help="Een RustDesk-webclient die met je server praat; leeg = geen knop.",
+                help_en="A RustDesk web client that talks to your server; empty = no button.",
+            ),
+        ),
+        permissions=("netwerk",),
+        off_by_default=True,
+    ),
     # Gaming (Jonas 6-12 en 7-12, docs/gaming.md): streamen naar Sunshine in de browser via een
     # losse container Moonlight Web (infra/gaming). Het platform toont de tab, het adres en of
     # het antwoordt; het protocol zit in de container. Uit: geen tab, geen route.

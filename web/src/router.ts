@@ -425,6 +425,7 @@ export type NavSection =
   | "games"
   | "dashboard"
   | "gaming"
+  | "remote"
   | "camera"
   | "shared"
   | "trash"

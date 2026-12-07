@@ -118,6 +118,13 @@ const nl = {
       where: "Beheer → Plugins → Gaming (Moonlight): adres; Moonlight Web zelf: gebruikers en pc's.",
       trouble: "'Antwoordt niet': de container staat uit of het adres klopt niet.\nZwart beeld: UDP 40000-40100 niet bereikbaar of LAN_ADDRESS fout in .env.\nPc niet te koppelen: Sunshine-PIN-pagina openen en de code opnieuw ingeven.",
     },
+    rustdesk: {
+      title: "Op afstand (RustDesk)",
+      what: "RustDesk bedient computers op afstand. Je eigen server (hbbs en hbbr, infra/rustdesk) koppelt de toestellen en stuurt het beeld door als ze elkaar niet rechtstreeks bereiken.",
+      how: "Elk toestel meldt zich bij hbbs (TCP/UDP 21116) met een ID.\nBij een verbinding proberen de twee toestellen elkaar rechtstreeks te bereiken.\nLukt dat niet, dan gaat alles via hbbr (TCP 21117).\nDe sleutel zorgt dat toestellen alleen jouw server vertrouwen.",
+      where: "Beheer → Plugins → RustDesk (ID-server, sleutel, webclient); RustDesk zelf: Instellingen → Netwerk.",
+      trouble: "'Antwoordt niet': hbbs draait niet of TCP 21116 is dicht.\nToestel blijft offline: ID-server of sleutel klopt niet in de RustDesk-instellingen.\nVan buitenaf lukt het niet: 21115-21117 TCP en 21116 UDP doorsturen.",
+    },
     nas: {
       title: "NAS-toegang",
       what: "Het platform is zelf een NAS: SFTP, FTP, NFS en SMB zijn eigen servers in de app, met de rechten van je account.",
