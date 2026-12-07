@@ -25,6 +25,7 @@ export default {
     remote: "Op afstand",
     vaultx: "VaultX",
     transfer: "Overdracht",
+    qr: "QR-codes",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
     camera: "Camera's",
