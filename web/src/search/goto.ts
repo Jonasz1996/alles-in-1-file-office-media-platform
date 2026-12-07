@@ -47,7 +47,7 @@ const PAGES: readonly Row[] = [
   ["/prullenbak", "search.goto.trash", "prullenbak verwijderd herstellen trash deleted restore", "own"],
   ["/dubbel", "search.goto.dupes", "dubbele bestanden duplicaten duplicates", "own"],
   ["/activiteit", "search.goto.activity", "activiteit wie wat gedaan activity", undefined],
-  ["/sport", "search.goto.sport", "sport fitness lopen fietsen activiteiten strava", "own"],
+  ["/sport", "search.goto.sport", "sport fitness lopen fietsen activiteiten strava", "plugin:sport"],
   ["/inzichten", "search.goto.insights", "inzichten dashboard grafieken monitoring insights", "plugin:inzichten"],
   ["/tools", "search.goto.tools", "tools hulpmiddelen utilities", undefined],
   ["/studio", "search.goto.studio", "studio editors bewerken word excel foto video", "own"],

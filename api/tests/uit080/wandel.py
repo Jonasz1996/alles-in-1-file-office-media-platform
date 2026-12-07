@@ -308,7 +308,7 @@ async def wandel(data_dir: Path) -> dict[str, Any]:
     from app.plugins import catalog, runtime
 
     # Zelfde lijst als ALTIJD_GEKOPPELD in tests/conftest.py
-    ALTIJD_GEKOPPELD = ("agenda", "iptv")
+    ALTIJD_GEKOPPELD = ("agenda", "iptv", "sport")
 
     ingebouwd = runtime.Runtime(app, settings)
     for p in catalog.PLUGINS:
