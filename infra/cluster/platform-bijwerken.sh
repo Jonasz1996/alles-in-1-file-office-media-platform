@@ -52,7 +52,10 @@ lopend_id() {
 }
 platform_hier() {
   systemctl is-active --quiet cf-platform && return 0
-  [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-platform --filter status=running)" ]
+  # Alleen de service platform: de gepauzeerde qBittorrent van een stand-by (qbit_standby in
+  # platform-ctl.sh van de CF-template) draait ook in het project cf-platform
+  [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-platform \
+    --filter label=com.docker.compose.service=platform --filter status=running)" ]
 }
 # De versie van de app op adres $1 (leeg als daar geen platform van dit cluster antwoordt).
 app_versie() {
