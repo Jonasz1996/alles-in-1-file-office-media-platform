@@ -26,6 +26,9 @@ dependencies = [
     # SFTP voor de plugin nas-sftp (docs/nas-protocollen.md); pure Python op cryptography
     "asyncssh>=2.24",
     "pikepdf>=9.0",
+    # TLS voor de plugin sync (docs/synchroniseren.md): Syncthing-apparaten tonen een eigen,
+    # zelfondertekend certificaat dat de standaard ssl-module niet zonder controle aanneemt
+    "pyopenssl>=25",
 ]
 
 [project.optional-dependencies]

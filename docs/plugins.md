@@ -201,7 +201,7 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    uit pagina's halen (CSS-selector, XPath of JSON-pad per veld, regex), ook de volgende pagina's
    en detailpagina's, om de zoveel tijd; ziet wat nieuw is, veranderde of verdween. Voorstellen
    voor items en velden, export (CSV, JSON), feed (RSS, JSON Feed), webhook, melding. Bovenop de
-   selectors van Websites volgen. Migratie 0053, taak `app.scraper:loop`. Zie `docs/webscraper.md`.
+   selectors van Websites volgen. Migratie 0054, taak `app.scraper:loop`. Zie `docs/webscraper.md`.
 
 ## Wat bewust niet
 

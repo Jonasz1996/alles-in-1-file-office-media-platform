@@ -63,7 +63,7 @@ feed, webhook). Heeft Harvester een export van zijn opdrachten, dan kan er een o
   HTML, JSON en XML, doorverwijzingen gevolgd).
 - Verdwenen = niet gezien in de laatste run die helemaal lukte. Een run die niets vindt
   (status "niets gevonden") of maar deels lukt, maakt niets verdwenen.
-- Tabellen `scrape_job`, `scrape_item`, `scrape_run` (**migratie 0053**). Weg met de gebruiker of
+- Tabellen `scrape_job`, `scrape_item`, `scrape_run` (**migratie 0054**). Weg met de gebruiker of
   de opdracht (CASCADE). Uit of verwijderd: de tabellen en gegevens blijven.
 - Plugin-optie `alleen_internet`: geen adressen in het eigen netwerk (ook niet na een
   doorverwijzing, en ook niet voor de webhook).
