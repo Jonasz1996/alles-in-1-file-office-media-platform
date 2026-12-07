@@ -22,6 +22,7 @@ import type berichten from "./areas/berichten.nl";
 import type games from "./areas/games.nl";
 import type camera from "./areas/camera.nl";
 import type websites from "./areas/websites.nl";
+import type assistent from "./areas/assistent.nl";
 import type nasshare from "./areas/nasshare.nl";
 import type blobinfo from "./areas/blobinfo.nl";
 import type uitleg from "./areas/uitleg.nl";
@@ -118,6 +119,8 @@ export type Area =
   | "camera"
   // Websites volgen (plugin websites): de pagina /websites
   | "websites"
+  // AI-assistent (plugin assistent): de knop en het chatpaneel
+  | "assistent"
   // Delen via NAS (plugin nas-shares)
   | "nasshare"
   // Opslag per bestand (plugin blobinfo)
@@ -219,6 +222,7 @@ export interface Dictionaries {
   games: typeof games;
   camera: typeof camera;
   websites: typeof websites;
+  assistent: typeof assistent;
   nasshare: typeof nasshare;
   blobinfo: typeof blobinfo;
   uitleg: typeof uitleg;

@@ -89,9 +89,11 @@ export const LIMITS = {
   // 106,4 KB: de tab Websites in het hoofdmenu (plugin websites, 7-12)
   // 106,7 KB: Overdracht (plugin overdracht, 7-12): menu-item, twee routes (/overdracht en de
   // publieke /o/<token>) en de tekst van een melding; de pagina's zelf laden lazy
-  // 107,6 KB: Thuis en Netwerk testen (plugins thuis-* en netwerk-*, 7-12): twee menugroepen met
+  // 106,9 KB: de AI-assistent (plugin assistent, 7-12): alleen de lazy() en zijn plek in de schil
+  // (±0,15 KB); knop, paneel en woordenboek zijn een eigen chunk die alleen laadt als hij aan staat
+  // 107,8 KB: Thuis en Netwerk testen (plugins thuis-* en netwerk-*, 7-12): twee menugroepen met
   // elf items, twaalf routes en de tekst van een herinnering; de pagina's zelf laden lazy
-  initialJs: 107.6 * KB,
+  initialJs: 107.8 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -108,7 +110,9 @@ export const LIMITS = {
   // 51,5 KB: bugs 6/12: naam vragen bij Nieuw (11), Shift en misklik in de selectie (12), een PDF
   // meteen in een editor plus de actie Voorbeeld (13)
   // 52,1 KB: de tabbladen Mijn bestanden / Gedeeld met mij / Gedeeld door mij (7-12)
-  filesRoute: 52.1 * KB,
+  // 52,2 KB: geen nieuwe code; de route stond op 52,09 KB en de namen van andere chunks in de
+  // imports (andere hashes na de AI-assistent, 7-12) schommelen een paar bytes
+  filesRoute: 52.2 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

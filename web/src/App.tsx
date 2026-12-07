@@ -459,6 +459,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
             </Suspense>
           </ChunkBoundary>
         )}
+        <AssistentSlot setupRequired={setupRequired} />
         <Overlays />
       </ShellActionsContext.Provider>
     </CurrentUser.Provider>
@@ -547,6 +548,22 @@ function MusicBarSlot(): JSX.Element | null {
 /** De downloadbalk van Torrents rechtsonder (media/TorrentBar.tsx), voor een beheerder: zijn
  * chunk kijkt zelf of media aan staat en toont niets zolang er geen torrent bezig is. */
 const TorrentBar = lazyWithAreas(() => import("./media/TorrentBar"), ["media"]);
+
+/** De AI-assistent linksonder (plugin assistent, docs/assistent.md): zijn chunk en woordenboek
+ * laden alleen als de plugin aan staat. */
+const Assistent = lazyWithAreas(() => import("./assistent/Assistent"), ["assistent"]);
+
+function AssistentSlot({ setupRequired }: { setupRequired: boolean }): JSX.Element | null {
+  const plugins = usePlugins();
+  if (setupRequired || !plugins?.has("assistent")) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <Assistent />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
 
 // --- de balk bovenaan ---
 

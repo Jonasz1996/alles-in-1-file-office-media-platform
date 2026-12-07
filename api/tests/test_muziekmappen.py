@@ -132,3 +132,64 @@ async def test_uit(people, client, rt):  # noqa: F811
         await plugins.store(session, "muziekmappen", enabled=False)
     await rt.refresh()
     assert (await client.get(f"{API}/profiles", headers=p["jonas"])).status_code == 404
+
+
+def test_albums_per_map_puur():
+    """Albums per map (Jonas 7-12): elke map één album, wat de tags ook zeggen; een map CD2
+    telt als de map erboven; de naam uit Instellen gaat voor; los in de bibliotheek: de tags."""
+    import uuid
+
+    from app.media import music
+
+    a, cd, b = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    def t(dirs, name, **tags):
+        return music.TrackIn(node_id=uuid.uuid4(), name=name, dirs=dirs, tags=tags)
+
+    tracks = [
+        t([(a, "eminem")], "Eminem - Venom.mp3", album="Kamikaze", artist="Eminem"),
+        t([(a, "eminem")], "Eminem - Stan.mp3", album="The Marshall Mathers LP", artist="Eminem"),
+        t([(a, "eminem"), (cd, "CD2")], "x.mp3", artist="Eminem"),
+        t([(b, "rap trap")], "y.mp3"),
+        t([], "los.mp3", album="Los", album_artist="Iemand"),
+    ]
+    tag_mode = music.group(tracks)
+    assert len(tag_mode) == 5
+    out = {x.title: x for x in music.group(tracks, {b: "Rap & Trap"})}
+    assert set(out) == {"eminem", "Rap & Trap", "Los"}
+    assert len(out["eminem"].tracks) == 3 and out["eminem"].album_artist == "Eminem"
+    assert out["eminem"].key == f"f|{a}" and out["Los"].key.startswith("a|")
+
+
+async def test_albums_volgen_de_mappen(people, client, rt):  # noqa: F811
+    import uuid
+
+    from app.media import music
+
+    p = people
+    lib_id, lib, rock = await _bib(client, p)
+    await scan(p["settings"])
+    url = f"{API}/libraries/{lib_id}/folders/{rock}/settings"
+    r = await client.put(url, json={"title": "Rock!"}, headers=p["jonas"])
+    assert r.status_code == 200, r.text
+    await music.regroup(p["settings"], uuid.UUID(lib_id))
+    r = await client.get(f"/api/v1/media/libraries/{lib_id}/albums", headers=p["jonas"])
+    assert r.status_code == 200, r.text
+    items = r.json()["items"]
+    assert [a["title"] for a in items] == ["Rock!"]
+    assert items[0]["track_count"] == 2
+
+    # Een gekozen afbeelding (uit de map) wordt de hoes van het album
+    from sqlalchemy import select
+
+    from app.models import MediaAlbum
+
+    view = (await client.get(f"{API}/libraries/{lib_id}/folders/{rock}", headers=p["jonas"])).json()
+    auto = view["images"][0]["id"]
+    pic = await upload(client, p["jonas"], rock, "eigen.png", JPG)
+    r = await client.put(url, json={"title": "Rock!", "image_id": pic}, headers=p["jonas"])
+    assert r.status_code == 200, r.text
+    await music.regroup(p["settings"], uuid.UUID(lib_id))
+    async with maker(p["settings"])() as session:
+        album = (await session.scalars(select(MediaAlbum))).one()
+        assert album.art["cover"]["node"] == pic != auto
