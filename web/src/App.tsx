@@ -718,6 +718,7 @@ function TopBar({
               [plugins?.has("dashboard"), "/dashboard", "shell.nav.dashboard", "dashboard"],
               [!guest, "/vandaag", "shell.nav.today", "today"],
               [!guest && plugins?.has("agenda"), "/agenda", "shell.nav.agenda", "agenda"],
+              [!guest && plugins?.has("taken"), "/taken", "shell.nav.tasks", "taken"],
             ])}
           />
           <NavGroup

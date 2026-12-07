@@ -10,6 +10,8 @@ export default {
     label: "Hoofdmenu",
     toggle: "Menu",
     agenda: "Agenda",
+    // Taken (plugin taken, vervangt Microsoft To Do), niet voor een gast
+    tasks: "Taken",
     today: "Vandaag",
     dashboard: "Dashboard",
     files: "Bestanden",
@@ -104,6 +106,7 @@ export default {
     empty: "Hier zijn geen sneltoetsen.",
     scopes: {
       agenda: "Agenda",
+      taken: "Taken",
       global: "Overal",
       dialog: "In een venster",
       menu: "In een menu",

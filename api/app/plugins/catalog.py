@@ -778,6 +778,43 @@ PLUGINS: tuple[Plugin, ...] = (
         hooks=(("agenda_source", "app.afval:source"),),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Taken (Jonas 7-12, vervangt Microsoft To Do; docs/taken.md): lijsten, Mijn dag,
+    # belangrijk, gepland, stappen, herhalen, herinneringen, bijlagen en gedeelde lijsten. Bouwt
+    # op de agenda: een lijst is een agenda met alleen taken, een taak een VTODO, dus Tasks.org
+    # en Thunderbird blijven synchroniseren. Geen eigen tabellen; Mijn dag en de voorkeuren in
+    # setting taken:<gebruiker>. Uit = geen routes, geen herinneringen; de taken blijven.
+    Plugin(
+        id="taken",
+        category="functie",
+        name="Taken",
+        name_en="Tasks",
+        description="Takenlijsten zoals Microsoft To Do: Mijn dag, belangrijk, gepland, stappen, "
+        "herhalen, herinneringen (bel, ntfy, mail), bijlagen en gedeelde lijsten. Dezelfde "
+        "taken als in de agenda en in Tasks.org of Thunderbird (CalDAV). Overnemen uit "
+        "Microsoft To Do (aanmelden met een code), JSON, CSV of iCalendar.",
+        description_en="Task lists like Microsoft To Do: My Day, important, planned, steps, "
+        "repeat, reminders (bell, ntfy, mail), attachments and shared lists. The same tasks as "
+        "in the calendar and in Tasks.org or Thunderbird (CalDAV). Import from Microsoft To Do "
+        "(sign in with a code), JSON, CSV or iCalendar.",
+        requires=("agenda",),
+        routers=("app.routers.taken:router",),
+        tasks=("app.taken.herinneringen:loop",),
+        options=(
+            Option(
+                key="ms_client_id",
+                label="Microsoft-app voor overnemen (client-id)",
+                label_en="Microsoft app for import (client ID)",
+                default="",
+                help="Leeg: de publieke app Microsoft Graph Command Line Tools. Of een eigen "
+                "app-registratie in Azure (persoonlijke accounts, openbare clientstromen aan, "
+                "machtiging Tasks.Read).",
+                help_en="Empty: the public Microsoft Graph Command Line Tools app. Or your own "
+                "app registration in Azure (personal accounts, public client flows on, "
+                "permission Tasks.Read).",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+    ),
     # Live tv (IPTV, docs/iptv.md): kanalen uit een m3u, een gids (XMLTV) en kijken via de
     # media-worker (op `live`). Was kern; ingebouwd en standaard aan. Uit = geen routes (web,
     # beheer, Android en webOS), het verversen van lijst en gids stopt; kanalen, gids, favorieten

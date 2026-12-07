@@ -1,0 +1,27 @@
+// Foutcodes van Taken (plugin taken; app/routers/taken.py en app/taken/overnemen.py). De
+// Nederlandse tekst komt van de server, dit is de Engelse.
+export default {
+  taken_assignee: { en: "This person cannot see this list" },
+  taken_changed: { en: "The task was changed in the meantime; reload and try again" },
+  taken_file_not_found: { en: "This file is not part of the task (anymore)" },
+  taken_file_too_large: { en: "At most 100 MB per file" },
+  taken_invalid: { en: "This is not possible in this list" },
+  taken_list_default: { en: "The list Tasks cannot be removed" },
+  taken_list_is_calendar: { en: "This is also a calendar; remove it in your calendar app" },
+  taken_list_not_found: { en: "This list does not exist (anymore)" },
+  taken_no_files: { en: "You have no files of your own" },
+  taken_not_found: { en: "This task does not exist (anymore)" },
+  taken_not_owner: { en: "Only the owner can change or remove the list" },
+  taken_read_only: { en: "You can only read this list" },
+  taken_repeat: { en: "This recurrence is not understood" },
+  taken_step_not_found: { en: "This step does not exist (anymore)" },
+  taken_title: { en: "Give it a title" },
+  taken_too_many: { en: "At most {max}" },
+  taken_view: { en: "This view does not exist" },
+  taken_import_format: { en: "This file is not understood (JSON, CSV or iCalendar)" },
+  taken_import_empty: { en: "There are no tasks in this file" },
+  taken_import_columns: { en: "No column with the title found (Title or Titel)" },
+  taken_ms_unreachable: { en: "Microsoft cannot be reached from the server" },
+  taken_ms_failed: { en: "Microsoft refused or did not answer; try again" },
+  taken_ms_denied: { en: "Microsoft gives no access to your tasks" },
+} satisfies Record<string, { en: string }>;

@@ -89,6 +89,9 @@ class CollectionOut(BaseModel):
     # wie de agenda is als hij gedeeld is
     permission: str = "owner"
     owner_name: str | None = None
+    # Wat erin past (VEVENT, VTODO): een takenlijst van de plugin taken heeft alleen VTODO en
+    # hoort niet bij de keuze voor een nieuwe afspraak
+    components: str = "VEVENT,VTODO"
 
 
 class Overview(BaseModel):
@@ -149,6 +152,7 @@ async def _collections(session, user, kind: str) -> list[CollectionOut]:
             refresh_minutes=_minutes(c),
             permission=caldav.access_of(c),
             owner_name=caldav.owner_name_of(c),
+            components=c.components,
         )
         for c in rows
     ]

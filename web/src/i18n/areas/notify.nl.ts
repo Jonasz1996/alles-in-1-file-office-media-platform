@@ -36,6 +36,8 @@ export default {
   camera: "Beweging op camera {camera}",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
+  // Plugin taken: iemand wees je een taak toe in een gedeelde lijst
+  todo: "{by} wees je een taak toe: “{title}” ({list})",
   // Plugin webscraper: nieuwe (of gewijzigde) items
   scrape: {
     new: "Webscraper “{name}”: {new} nieuw",

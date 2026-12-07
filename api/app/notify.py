@@ -27,6 +27,8 @@ Wat er een melding geeft:
   volgt, met een link naar de verschillen.
 - scrape: de webscraper vond nieuwe (of gewijzigde) items (plugin webscraper; params name, new,
   changed), voor wie de opdracht maakte, met een link naar de resultaten. Niet bij de eerste run.
+- todo: iemand wees je een taak toe in een gedeelde lijst (plugin taken; params by, title,
+  list), met een link naar de taak. Een herinnering bij een taak is een gewone "reminder".
 - chat: een nieuw bericht in Gesprekken (plugin gesprekken; params room, from, group, text),
   alleen voor wie nergens live verbonden is, met een link naar het gesprek.
 - call: iemand belt je in Gesprekken, of je miste een oproep (params room, from, group, media,
@@ -77,6 +79,7 @@ Kind = Literal[
     "camera",
     "website",
     "scrape",
+    "todo",
     "transfer",
     "thuis",
     "chat",
