@@ -181,6 +181,13 @@ const nl = {
       where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
       trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
     },
+    budget: {
+      title: "Budget",
+      what: "Een envelopbudget zoals Actual Budget: elke euro die binnenkomt, geef je een taak (een envelop of categorie), en je ziet per maand wat er nog in elke envelop zit.",
+      how: "Te budgetteren = wat over was van vorige maand + de inkomsten van deze maand - wat je in de enveloppen steekt.\nEen positief saldo blijft in de envelop staan; een tekort gaat van Te budgetteren af, of met \"tekort meenemen\" naar dezelfde envelop volgende maand.\nRekeningen buiten het budget (sparen, beleggen, lening) tellen alleen mee voor je vermogen.\nEen bankbestand komt nooit dubbel binnen; regels en wat de begunstigde vorige keer kreeg, geven meteen een categorie.\nVaste transacties met \"vanzelf\" boekt de server op de dag zelf (taak elke 15 minuten).",
+      where: "Budget in het hoofdmenu (groep Thuis); Beheer → Plugins → Budget.",
+      trouble: "Te budgetteren is rood: je budgetteerde meer dan er binnenkwam; haal geld uit een envelop of wacht op de volgende inkomsten.\nTransacties zonder categorie tellen niet mee in de enveloppen: geef ze een categorie (Rekeningen → Zonder categorie).\nEen bankbestand zonder kolomnamen: kies de kolommen zelf bij het overnemen.",
+    },
     assistent: {
       title: "AI-assistent",
       what: "Een chatbot die meekijkt met de pagina waarop je bent en meehelpt; de knop staat rechtsboven, naast de meldingen. Hij draait op je eigen Ollama-server (CT 151) met het model dat daar al geladen is; niets gaat naar internet.",

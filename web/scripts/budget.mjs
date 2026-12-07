@@ -97,8 +97,9 @@ export const LIMITS = {
   // 108,3 KB: Gesprekken (plugin gesprekken, 7-12): menu-item, route, de lazy() van het belscherm,
   // de tekst van een melding en de token-brug van de Android-app in api.ts (±0,2 KB); pagina,
   // belscherm en WebRTC zijn eigen chunks
-  // 108,5 KB: QR-codes (plugin qr-codes, 7-12): menu-item en route; de pagina is een eigen chunk
-  initialJs: 108.5 * KB,
+  // 108,5 KB: Budget (plugin budget, 7-12): route en menu-item; de pagina laadt lazy
+  // 108,7 KB: QR-codes (plugin qr-codes, 7-12): menu-item en route; de pagina is een eigen chunk
+  initialJs: 108.7 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

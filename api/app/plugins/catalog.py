@@ -1704,6 +1704,27 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Budget (Jonas 7-12, docs/budget.md): vervangt Actual Budget. Een envelopbudget met
+    # rekeningen, transacties, bankimport, regels, vaste transacties en rapporten; overnemen uit
+    # de export van Actual. Migratie 0050; taak = vaste transacties boeken.
+    Plugin(
+        id="budget",
+        category="functie",
+        name="Budget",
+        name_en="Budget",
+        description="Een envelopbudget zoals Actual Budget: rekeningen, transacties (ook "
+        "gesplitst en overschrijvingen), enveloppen per maand met doelen, bankafschriften "
+        "inlezen (CSV, OFX, QIF, CAMT.053), regels, vaste transacties en rapporten. Neemt een "
+        "budget uit Actual over (de zip van Exporteren).",
+        description_en="An envelope budget like Actual Budget: accounts, transactions (also "
+        "split and transfers), envelopes per month with goals, bank statement import (CSV, "
+        "OFX, QIF, CAMT.053), rules, scheduled transactions and reports. Imports a budget from "
+        "Actual (the Export zip).",
+        routers=("app.routers.budget:router",),
+        tasks=("app.budget.schedules:loop",),
+        migrations=("0051",),
+        permissions=("achtergrond",),
+    ),
     # Netwerk testen (Jonas 7-12, docs/netwerk.md): een eigen hoofdcategorie in het menu.
     Plugin(
         id="netwerk-snelheid",

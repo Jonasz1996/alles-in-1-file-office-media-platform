@@ -40,6 +40,7 @@ const en: Translation<typeof nl> = {
     messages: "Mail & notifications",
     apps: "Apps",
     // Thuis en Netwerk testen (plugins thuis-* en netwerk-*), niet voor een gast
+    budget: "Budget",
     thuis: {
       home: "Overview",
       vehicles: "Vehicles",

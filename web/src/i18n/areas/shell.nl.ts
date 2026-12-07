@@ -43,6 +43,8 @@ export default {
     messages: "Mail & meldingen",
     // De downloadpagina van de apps (telefoon, computer, tv), na Beheer
     apps: "Apps",
+    // Budget (plugin budget), niet voor een gast; in de groep Thuis
+    budget: "Budget",
     // Thuis en Netwerk testen (plugins thuis-* en netwerk-*), niet voor een gast
     thuis: {
       home: "Overzicht",

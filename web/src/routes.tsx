@@ -150,6 +150,8 @@ export const routes: readonly RouteDef[] = [
   route("/netwerk/sitecheck", () => import("./netwerk/SitecheckPage"), ["netwerk"], "netwerk.site.title", "sitecheck", own),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
+  // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …
+  route("/budget/:tab?/:id?", () => import("./budget/BudgetPage"), ["budget"], "budget.title", "budget", own),
   // QR-codes (plugin qr-codes, docs/qr.md)
   route("/qr", () => import("./qr/QrPage"), ["qr", "tools", "browser"], "qr.title", "qr", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)

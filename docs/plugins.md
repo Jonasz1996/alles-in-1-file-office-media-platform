@@ -189,6 +189,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    nooit korter); staat er niets geladen, dan laadt de knop "Model laden" hetzelfde model met een
    geschatte voortgang. Wachtrij, time-outs en pauzevensters voor de gedeelde GPU. Geen migratie.
    Zie `docs/assistent.md`.
+17. **Budget** (`budget`, ingebouwd, aan, 7-12): vervangt Actual Budget. Envelopbudget per maand,
+   rekeningen met transacties (splitsen, overschrijvingen, afstemmen), bankbestanden (CSV, OFX,
+   QIF, CAMT.053), regels, vaste transacties (ook uit Thuis → Vaste kosten), rapporten en
+   overnemen uit de zip van Actual. Migratie 0051, taak `app.budget.schedules:loop`. Zie
+   `docs/budget.md`.
 
 ## Wat bewust niet
 
