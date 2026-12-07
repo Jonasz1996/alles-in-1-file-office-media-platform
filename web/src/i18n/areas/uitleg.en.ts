@@ -176,6 +176,13 @@ const en: Translation<typeof nl> = {
       where: "Admin → Plugins → Cameras (recorder address and token).",
       trouble: "No picture: the recorder is unreachable or the camera URL is wrong.",
     },
+    websites: {
+      title: "Website changes",
+      what: "The server fetches the websites you follow every so often and keeps a version when the text changed (like changedetection.io).",
+      how: "Only the text of the page remains (or the part your filter picks).\nWhen it differs from the previous version, a new version is added and you get a notification (also via ntfy or mail when those plugins are on).\nThe changedetection.io Chrome extension talks directly to the platform with your API key.",
+      where: "Websites → Chrome extension (key); Admin → Plugins → Website changes.",
+      trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server (no browser runs).",
+    },
     cluster: {
       title: "Admin and cluster",
       what: "In the cluster the platform runs on every node; keepalived keeps one virtual address (VIP) and Patroni keeps PostgreSQL with a leader and replicas. SeaweedFS replicates the files.",

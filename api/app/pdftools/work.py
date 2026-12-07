@@ -69,6 +69,7 @@ ERRORS = (
     "pdf_no_images",
     "pdf_no_bookmarks",
     "pdf_no_attachments",
+    "pdf_no_text",
     "pdf_redact_none",
     "pdf_redact_many",
 )
@@ -490,6 +491,78 @@ def op_compress(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
     if target.stat().st_size >= Path(sources[0]).stat().st_size:
         # Niet kleiner geworden (al een kleine tekst-PDF): het origineel teruggeven
         target.write_bytes(Path(sources[0]).read_bytes())
+    return [(target, "")]
+
+
+def op_recolor(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Kleuren aanpassen (Stirling "kleuren vervangen"): mode invert (negatief, bv. donker
+    lezen), gray (grijs), bw (zwart-wit met drempel), sepia of contrast (hoog contrast). De
+    pagina's worden beelden (dpi), zoals bij Stirling; tekst selecteren kan daarna niet meer."""
+    from PIL import ImageOps
+
+    mode = opts.get("mode", "invert")
+    if mode not in ("invert", "gray", "bw", "sepia", "contrast"):
+        raise ValueError("mode")
+    dpi = max(50, min(MAX_DPI, int(opts.get("dpi", 150))))
+    threshold = max(1, min(254, int(opts.get("threshold", 160))))
+    src = _open(sources[0], opts.get("password"))
+    dest = _new()
+    for i in range(len(src)):
+        page = src[i]
+        bitmap, scale = _render(page, dpi / 72)
+        img = bitmap.to_pil().convert("RGB")
+        page.close()
+        if mode == "invert":
+            img = ImageOps.invert(img)
+        elif mode == "gray":
+            img = img.convert("L")
+        elif mode == "bw":
+            img = img.convert("L").point(lambda v: 255 if v >= threshold else 0)
+        elif mode == "sepia":
+            img = ImageOps.colorize(img.convert("L"), "#2b1d0e", "#f5e6c8")
+        else:
+            img = ImageOps.autocontrast(img.convert("L"), cutoff=2)
+        _pil_page(dest, img, scale * 72, 85)
+    target = out / "out.pdf"
+    _save(dest, target)
+    return [(target, "")]
+
+
+def op_scan(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Laat de PDF eruitzien als een scan (Stirling "fake scan"): grijs of kleur, licht scheef,
+    wat korrel en vervaging, een grijzige achtergrond. Willekeur met een vaste seed per pagina."""
+    import random
+
+    from PIL import Image, ImageFilter
+
+    color = opts.get("color") is True
+    dpi = max(72, min(MAX_DPI, int(opts.get("dpi", 150))))
+    strength = opts.get("strength", "normaal")
+    if strength not in ("licht", "normaal", "sterk"):
+        raise ValueError("strength")
+    k = {"licht": 0.5, "normaal": 1.0, "sterk": 2.0}[strength]
+    src = _open(sources[0], opts.get("password"))
+    dest = _new()
+    for i in range(len(src)):
+        rnd = random.Random(i + 1)
+        page = src[i]
+        bitmap, scale = _render(page, dpi / 72)
+        img = bitmap.to_pil().convert("RGB" if color else "L")
+        page.close()
+        angle = rnd.uniform(-0.8, 0.8) * k
+        fill = (245, 243, 238) if color else 242
+        img = img.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False, fillcolor=fill)
+        img = img.filter(ImageFilter.GaussianBlur(0.4 * k))
+        noise = Image.effect_noise(img.size, 12 * k).convert(img.mode)
+        img = Image.blend(img, noise, 0.06 * k)
+        # Een iets grijzige, ongelijke achtergrond: de bovenkant iets lichter dan de onderkant
+        shade = Image.linear_gradient("L").resize(img.size).point(lambda v: 255 - int(v / (12 / k)))
+        if img.mode == "RGB":
+            shade = shade.convert("RGB")
+        img = Image.composite(img, Image.new(img.mode, img.size, 0), shade.convert("L"))
+        _pil_page(dest, img, scale * 72, 70)
+    target = out / "out.pdf"
+    _save(dest, target)
     return [(target, "")]
 
 
@@ -1150,6 +1223,8 @@ OPS = {
     "flatten": op_flatten,
     "redact": op_redact,
     "strip_meta": op_strip_meta,
+    "recolor": op_recolor,
+    "scan": op_scan,
 }
 
 
@@ -1173,9 +1248,24 @@ def _pike(name: str):
 
 for _name in (
     "protect", "metadata", "repair", "sanitize", "remove_annots", "overlay", "single_page",
-    "split_size", "attach", "attachments", "bookmarks",
+    "split_size", "attach", "attachments", "bookmarks", "remove_images", "javascript",
 ):  # fmt: skip
     OPS[_name] = _pike(_name)
+
+
+def _export(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """PDF naar Word, Excel, CSV, HTML of Markdown (export.py), pas geïmporteerd als nodig."""
+    from app.pdftools import export
+
+    try:
+        return export.op_export(sources, out, opts)
+    except Exception as e:
+        if type(e).__name__ == "Fail" and not isinstance(e, Fail):
+            raise Fail(e.code) from None
+        raise
+
+
+OPS["export"] = _export
 
 
 THUMB_PAGES = 300

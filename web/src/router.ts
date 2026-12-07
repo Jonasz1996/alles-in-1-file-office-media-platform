@@ -429,6 +429,7 @@ export type NavSection =
   | "vaultx"
   | "transfer"
   | "camera"
+  | "websites"
   | "shared"
   | "trash"
   | "dupes"

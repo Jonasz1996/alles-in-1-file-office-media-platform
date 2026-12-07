@@ -26,6 +26,8 @@ export default {
     vaultx: "VaultX",
     transfer: "Overdracht",
     camera: "Camera's",
+    // Websites volgen (plugin websites), niet voor een gast
+    websites: "Websites",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",
     // Sport (de Strava-vervanger), niet voor een gast

@@ -32,6 +32,7 @@ const en: Translation<typeof nl> = {
   virus: "Virus scan: “{name}” contains {virus}",
   backup: { done: "Backup succeeded ({where})", failed: "Backup failed" },
   camera: "Motion on camera {camera}",
+  website: "Website changed: {title}",
   transfer: {
     download: "Transfer “{title}”: {name} downloaded",
     upload: "Transfer “{title}”: {name} received",

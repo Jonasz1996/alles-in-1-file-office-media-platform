@@ -714,6 +714,7 @@ function TopBar({
               [!guest && plugins?.has("vaultx"), "/vaultx", "shell.nav.vaultx", "vaultx"],
               [!guest && plugins?.has("sport"), "/sport", "shell.nav.sport", "sport"],
               [!guest && plugins?.has("inzichten"), "/inzichten", "shell.nav.insights", "insights"],
+              [!guest && plugins?.has("websites"), "/websites", "shell.nav.websites", "websites"],
               [true, "/tools", "shell.nav.tools", "tools"],
               [!guest, "/studio", "shell.nav.studio", "studio"],
               [!guest && plugins?.has("apps"), "/apps", "shell.nav.apps", "apps"],

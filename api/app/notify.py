@@ -23,6 +23,8 @@ Wat er een melding geeft:
 - backup: een reservekopie is gelukt of mislukt (params state, where, reason), voor beheerders.
 - camera: beweging op een camera met "melding" aan (plugin camera; params camera, at), voor
   wie de camera mag zien, met een link naar de tijdlijn.
+- website: een gevolgde website is veranderd (plugin websites; params title, url), voor wie hem
+  volgt, met een link naar de verschillen.
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -65,6 +67,7 @@ Kind = Literal[
     "virus",
     "backup",
     "camera",
+    "website",
     "transfer",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]

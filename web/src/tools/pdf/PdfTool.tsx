@@ -53,6 +53,11 @@ export type PdfOp =
   | "attach"
   | "attachments"
   | "bookmarks"
+  | "export"
+  | "recolor"
+  | "scan"
+  | "remove_images"
+  | "javascript"
   | "inspect";
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
@@ -89,6 +94,11 @@ export const PDF_OPS: readonly PdfOp[] = [
   "remove_annots",
   "overlay",
   "single_page",
+  "export",
+  "recolor",
+  "scan",
+  "remove_images",
+  "javascript",
   "bookmarks",
   "attach",
   "attachments",
@@ -192,6 +202,15 @@ export function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, 
       return { op, opts: { mode: o.overlayMode, repeat: o.repeat } };
     case "bookmarks":
       return { op, opts: { toc: parseToc(o.tocText) ?? [] } };
+    case "export":
+      return { op, opts: { format: o.exportFormat } };
+    case "recolor":
+      return { op, opts: { mode: o.recolor, dpi: o.dpi, threshold: o.threshold } };
+    case "scan":
+      return { op, opts: { color: o.scanColor, strength: o.scanStrength, dpi: o.dpi } };
+    case "remove_images":
+    case "javascript":
+      return { op, opts: {} };
     case "repair":
     case "single_page":
     case "attach":
@@ -255,6 +274,14 @@ interface Opts {
   overlayMode: "over" | "under";
   /** Bladwijzers bewerken: de lijst als tekst (tocToText) */
   tocText: string;
+  /** PDF naar ...: het formaat */
+  exportFormat: "docx" | "xlsx" | "csv" | "html" | "md";
+  /** Kleuren aanpassen */
+  recolor: "invert" | "gray" | "bw" | "sepia" | "contrast";
+  threshold: number;
+  /** Scan-effect */
+  scanColor: boolean;
+  scanStrength: "licht" | "normaal" | "sterk";
   repeat: "cycle" | "first" | "once";
   n: number;
   /** Splitsen per bladwijzer: het niveau (1 = bovenste) */
@@ -317,6 +344,11 @@ export function defaults(op: PdfOp): Opts {
     forms: false,
     overlayMode: "over",
     tocText: "",
+    exportFormat: "docx",
+    recolor: "invert",
+    threshold: 160,
+    scanColor: false,
+    scanStrength: "normaal",
     repeat: "cycle",
     n: 2,
     bmLevel: 1,
@@ -931,6 +963,65 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
         )}
         {op === "single_page" && <p className="muted">{t("tools.pdf.singleHint")}</p>}
         {op === "attach" && <p className="muted">{t("tools.pdf.attachHint")}</p>}
+        {op === "recolor" && (
+          <>
+            <Row>
+              <Pick
+                label={t("tools.pdf.recolorMode")}
+                value={o.recolor}
+                options={[
+                  ["invert", t("tools.pdf.recolor.invert")],
+                  ["gray", t("tools.pdf.recolor.gray")],
+                  ["bw", t("tools.pdf.recolor.bw")],
+                  ["sepia", t("tools.pdf.recolor.sepia")],
+                  ["contrast", t("tools.pdf.recolor.contrast")],
+                ]}
+                onChange={(v) => set({ recolor: v })}
+              />
+              {o.recolor === "bw" && <NumberInput label={t("tools.pdf.threshold")} value={o.threshold} min={1} max={254} onChange={(v) => set({ threshold: v })} />}
+              <NumberInput label={t("tools.pdf.dpi")} value={o.dpi} min={50} max={300} onChange={(v) => set({ dpi: v })} />
+            </Row>
+            <p className="muted">{t("tools.pdf.rasterHint")}</p>
+          </>
+        )}
+        {op === "scan" && (
+          <>
+            <Row>
+              <Pick
+                label={t("tools.pdf.scanStrength")}
+                value={o.scanStrength}
+                options={[
+                  ["licht", t("tools.pdf.scan.licht")],
+                  ["normaal", t("tools.pdf.scan.normaal")],
+                  ["sterk", t("tools.pdf.scan.sterk")],
+                ]}
+                onChange={(v) => set({ scanStrength: v })}
+              />
+              <Check label={t("tools.pdf.scanColor")} checked={o.scanColor} onChange={(v) => set({ scanColor: v })} />
+              <NumberInput label={t("tools.pdf.dpi")} value={o.dpi} min={72} max={300} onChange={(v) => set({ dpi: v })} />
+            </Row>
+            <p className="muted">{t("tools.pdf.rasterHint")}</p>
+          </>
+        )}
+        {op === "remove_images" && <p className="muted">{t("tools.pdf.removeImagesHint")}</p>}
+        {op === "javascript" && <p className="muted">{t("tools.pdf.javascriptHint")}</p>}
+        {op === "export" && (
+          <>
+            <Pick
+              label={t("tools.pdf.format")}
+              value={o.exportFormat}
+              options={[
+                ["docx", "Word (.docx)"],
+                ["xlsx", "Excel (.xlsx)"],
+                ["csv", "CSV"],
+                ["html", "HTML"],
+                ["md", "Markdown"],
+              ]}
+              onChange={(v) => set({ exportFormat: v })}
+            />
+            <p className="muted">{t("tools.pdf.exportHint")}</p>
+          </>
+        )}
         {op === "attachments" && <p className="muted">{t("tools.pdf.attachmentsHint")}</p>}
         {op === "bookmarks" && (
           <>
@@ -1170,6 +1261,11 @@ export const PdfSanitize = () => <PdfTool op="sanitize" />;
 export const PdfRemoveAnnots = () => <PdfTool op="remove_annots" />;
 export const PdfOverlay = () => <PdfTool op="overlay" />;
 export const PdfBookmarks = () => <PdfTool op="bookmarks" />;
+export const PdfExport = () => <PdfTool op="export" />;
+export const PdfRecolor = () => <PdfTool op="recolor" />;
+export const PdfScan = () => <PdfTool op="scan" />;
+export const PdfRemoveImages = () => <PdfTool op="remove_images" />;
+export const PdfJavascript = () => <PdfTool op="javascript" />;
 export const PdfAttach = () => <PdfTool op="attach" />;
 export const PdfAttachments = () => <PdfTool op="attachments" />;
 export const PdfSinglePage = () => <PdfTool op="single_page" />;
