@@ -875,3 +875,48 @@ p.tools-diff {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* IT-tools: stopwatch, emoji, HTML-editor */
+.tools-stopwatch {
+  margin: 0;
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono, monospace);
+}
+
+.tools-emoji {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: var(--space-1);
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.tools-emoji button {
+  font-size: 1.6rem;
+  line-height: 1;
+  padding: 0.35rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tools-emoji button:hover,
+.tools-emoji button:focus-visible {
+  border-color: var(--border, currentColor);
+}
+
+.tools-wysiwyg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tools-wysiwyg {
+  min-height: 12rem;
+  padding: var(--space-2);
+  border: 1px solid var(--border, currentColor);
+  border-radius: 6px;
+  overflow: auto;
+}

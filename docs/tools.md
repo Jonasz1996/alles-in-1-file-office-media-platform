@@ -697,3 +697,29 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `percent` | Percentage | Getallen, tijd en kleur |
 | `iban` | IBAN controleren | Getallen, tijd en kleur |
 | `lists` | Lijsten vergelijken | Tekst |
+| `bcrypt` | Bcrypt | Beveiliging |
+| `encrypt` | Tekst versleutelen | Beveiliging |
+| `rsa` | RSA-sleutelpaar | Beveiliging |
+| `bip39` | BIP39-geheugenzin | Beveiliging |
+| `data-convert` | Dataformaten omzetten | Data en formaten |
+| `base64-file` | Base64 en bestanden | Data en formaten |
+| `list-convert` | Lijst omzetten | Tekst |
+| `url-parse` | URL ontleden | Netwerk en systeem |
+| `device` | Apparaatinfo | Netwerk en systeem |
+| `meta-tags` | Metatags maken | Netwerk en systeem |
+| `svg-placeholder` | SVG-placeholder | Getallen, tijd en kleur |
+| `camera` | Camera-opname | Omzetten |
+| `git` | Git-spiekbrief | Netwerk en systeem |
+| `regex-cheat` | Regex-spiekbrief | Tekst |
+| `random-port` | Willekeurige poort | Netwerk en systeem |
+| `email-normalize` | E-mail gelijkmaken | Tekst |
+| `ipv4-convert` | IPv4 omzetten | Netwerk en systeem |
+| `ipv4-range` | IPv4-bereik naar CIDR | Netwerk en systeem |
+| `eta` | Resterende tijd (ETA) | Getallen, tijd en kleur |
+| `stopwatch` | Stopwatch | Getallen, tijd en kleur |
+| `emoji` | Emoji zoeken | Tekst |
+| `ascii-art` | ASCII-art | Tekst |
+| `phone` | Telefoonnummer | Getallen, tijd en kleur |
+| `html-editor` | HTML-editor | Tekst |
+| `benchmark` | Benchmark vergelijken | Getallen, tijd en kleur |
+| `vcard-csv` | Contacten naar CSV | Omzetten |
