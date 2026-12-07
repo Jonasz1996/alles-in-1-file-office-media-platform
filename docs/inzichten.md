@@ -55,10 +55,24 @@ Gerekend in Python, niet in de database; het gelezen bestand blijft in een klein
 - Wie het bestand niet mag zien (geen eigenaar, geen deling), krijgt 404, ook in een gedeeld
   dashboard.
 
+## Uitbreiding 7-12 (Jonas: opslag, per gebruiker, shares)
+
+- Bestanden: ook gemiddelde grootte, gebruikers met bestanden, en indeling per grootteklasse.
+- Nieuwe bronnen: **Prullenbak** (aantal, grootte), **Oude versies** (aantal, grootte),
+  **Delen** (gedeeld, openbare links, personen, gedeelde items; per soort, recht, gebruiker,
+  wachtwoord, vervaldatum), **Gebruikers** (beheerder: accounts, opslag in gebruik, bestanden,
+  quotum, gedeeld, mediabibliotheken per account; per rol, stand, quotum) en
+  **Mediabibliotheken** (items per bibliotheek en soort).
+- Dashboard Opslag: prullenbak, oude versies, gedeeld, openbare links, bestanden per grootte.
+  Nieuw standaarddashboard **Gebruikers** (beheerder): opslag, bestanden, quotum, delen,
+  prullenbak per gebruiker en media per bibliotheek.
+- Alles zonder migratie: gewone tellingen op bestaande tabellen, alleen als een dashboard open is.
+
 ## Rechten
 
-- Een gewone gebruiker ziet alleen zijn eigen rijen (bestanden, kijken, torrents, activiteit,
-  sport). Systeem, Taken, Downloads en Beveiliging zijn alleen voor de beheerder.
+- Een gewone gebruiker ziet alleen zijn eigen rijen (bestanden, prullenbak, oude versies, delen,
+  mediabibliotheken, kijken, torrents, activiteit, sport). Systeem, Taken, Downloads, Beveiliging
+  en Gebruikers zijn alleen voor de beheerder.
 - Een dashboard is van wie het maakt. Alleen de beheerder kan er een delen (dan ziet iedereen het,
   alleen lezen). Een tegel die een gebruiker niet mag zien, kan hij ook niet bewaren.
 

@@ -21,12 +21,15 @@ from app.models import (
     InsightSample,
     Job,
     MediaItem,
+    MediaLibrary,
     Node,
     PlaybackState,
     SecurityEvent,
+    Share,
     SportActivity,
     TorrentDownload,
     User,
+    Version,
 )
 
 Unit = Literal["count", "bytes", "pct", "hours", "km", "m", "s", "bpm", "load"]
@@ -191,6 +194,19 @@ SYSTEEM = Source(
 
 # --- Bestanden -----------------------------------------------------------------------------
 
+_MB = 1_000_000
+
+
+def _size_class(col: Any) -> ColumnElement:
+    """Een bestand in een klasse naar grootte (sleutels; de web-app vertaalt ze)."""
+    return case(
+        (col < _MB, "lt1mb"),
+        (col < 100 * _MB, "lt100mb"),
+        (col < 1000 * _MB, "lt1gb"),
+        else_="gte1gb",
+    )
+
+
 BESTANDEN = Source(
     key="bestanden",
     label="Bestanden",
@@ -202,10 +218,26 @@ BESTANDEN = Source(
         Measure(
             "size", "Grootte", "Size", "bytes", lambda _ctx: func.coalesce(func.sum(Node.size), 0)
         ),
+        # 7-12 (Jonas: Inzichten uitbreiden): gemiddelde grootte en hoeveel gebruikers
+        Measure(
+            "avg_size",
+            "Gemiddelde grootte",
+            "Average size",
+            "bytes",
+            lambda _ctx: func.coalesce(func.avg(Node.size), 0),
+        ),
+        Measure(
+            "owners",
+            "Gebruikers met bestanden",
+            "Users with files",
+            "count",
+            lambda _ctx: func.count(func.distinct(Node.owner_id)),
+        ),
     ),
     dims=(
         Dim("type", "Soort", "Type", lambda _ctx: Node.ftype),
         Dim("user", "Gebruiker", "User", _user_name(Node.owner_id)),
+        Dim("size_class", "Grootteklasse", "Size class", lambda _ctx: _size_class(Node.size)),
     ),
     owner=lambda _ctx: Node.owner_id,
     where=(lambda _ctx: Node.kind == "file", lambda _ctx: Node.deleted_at.is_(None)),
@@ -445,6 +477,239 @@ SPORT = Source(
     owner=lambda _ctx: SportActivity.owner_id,
 )
 
+# --- Prullenbak en versies (7-12, Jonas: Inzichten uitbreiden) -----------------------------
+
+PRULLENBAK = Source(
+    key="prullenbak",
+    label="Prullenbak",
+    label_en="Trash",
+    table=Node,
+    time=lambda _ctx: Node.deleted_at,
+    measures=(
+        Measure("count", "Aantal", "Count", "count", _count),
+        Measure(
+            "size", "Grootte", "Size", "bytes", lambda _ctx: func.coalesce(func.sum(Node.size), 0)
+        ),
+    ),
+    dims=(
+        Dim("type", "Soort", "Type", lambda _ctx: Node.ftype),
+        Dim("user", "Gebruiker", "User", _user_name(Node.owner_id)),
+    ),
+    owner=lambda _ctx: Node.owner_id,
+    where=(lambda _ctx: Node.kind == "file", lambda _ctx: Node.deleted_at.is_not(None)),
+    all_time=True,
+)
+
+
+def _version_owner(_ctx: Ctx) -> Any:
+    return (
+        select(Node.owner_id)
+        .where(Node.id == Version.node_id)
+        .correlate_except(Node)
+        .scalar_subquery()
+    )
+
+
+VERSIES = Source(
+    key="versies",
+    label="Oude versies",
+    label_en="Old versions",
+    table=Version,
+    time=lambda _ctx: Version.replaced_at,
+    measures=(
+        Measure("count", "Aantal", "Count", "count", _count),
+        Measure(
+            "size",
+            "Grootte",
+            "Size",
+            "bytes",
+            lambda _ctx: func.coalesce(func.sum(Version.size), 0),
+        ),
+    ),
+    dims=(Dim("user", "Gebruiker", "User", lambda ctx: _user_name(_version_owner(ctx))(ctx)),),
+    owner=_version_owner,
+    all_time=True,
+)
+
+# --- Delen ---------------------------------------------------------------------------------
+
+_SHARE_KIND = case(
+    (Share.token.is_not(None), "link"),
+    (Share.group_id.is_not(None), "group"),
+    else_="person",
+)
+
+DELEN = Source(
+    key="delen",
+    label="Delen",
+    label_en="Sharing",
+    table=Share,
+    time=lambda _ctx: Share.created_at,
+    measures=(
+        Measure("count", "Gedeeld", "Shares", "count", _count),
+        Measure(
+            "links",
+            "Openbare links",
+            "Public links",
+            "count",
+            lambda _ctx: func.coalesce(func.sum(case((Share.token.is_not(None), 1), else_=0)), 0),
+        ),
+        Measure(
+            "people",
+            "Personen",
+            "People",
+            "count",
+            lambda _ctx: func.count(func.distinct(Share.grantee_id)),
+        ),
+        Measure(
+            "items",
+            "Gedeelde items",
+            "Shared items",
+            "count",
+            lambda _ctx: func.count(func.distinct(Share.node_id)),
+        ),
+    ),
+    dims=(
+        Dim("kind", "Soort", "Kind", lambda _ctx: _SHARE_KIND),
+        Dim("permission", "Recht", "Permission", lambda _ctx: Share.permission),
+        Dim("user", "Gebruiker", "User", _user_name(Share.owner_id)),
+        Dim(
+            "protected",
+            "Wachtwoord",
+            "Password",
+            lambda _ctx: case((Share.password_hash.is_not(None), "protected"), else_="open"),
+        ),
+        Dim(
+            "expiry",
+            "Vervalt",
+            "Expires",
+            lambda _ctx: case(
+                (Share.expires_at.is_(None), "never"),
+                (Share.expires_at < func.now(), "expired"),
+                else_="expires",
+            ),
+        ),
+    ),
+    owner=lambda _ctx: Share.owner_id,
+    all_time=True,
+)
+
+# --- Gebruikers (beheerder): opslag, quota en delen per account ----------------------------
+
+
+def _per_user(stmt: Any) -> Expr:
+    """Een getal per account (gecorreleerde subquery op User.id), opgeteld over de accounts."""
+    return lambda _ctx: func.coalesce(func.sum(func.coalesce(stmt.scalar_subquery(), 0)), 0)
+
+
+_LIVE_FILE = and_(Node.owner_id == User.id, Node.kind == "file", Node.deleted_at.is_(None))
+
+GEBRUIKERS = Source(
+    key="gebruikers",
+    label="Gebruikers",
+    label_en="Users",
+    table=User,
+    time=lambda _ctx: User.created_at,
+    measures=(
+        Measure("count", "Accounts", "Accounts", "count", _count),
+        Measure(
+            "used",
+            "Opslag in gebruik",
+            "Storage used",
+            "bytes",
+            _per_user(select(func.sum(Node.size)).where(_LIVE_FILE).correlate_except(Node)),
+        ),
+        Measure(
+            "files",
+            "Bestanden",
+            "Files",
+            "count",
+            _per_user(
+                select(func.count()).select_from(Node).where(_LIVE_FILE).correlate_except(Node)
+            ),
+        ),
+        Measure(
+            "quota",
+            "Quotum",
+            "Quota",
+            "bytes",
+            lambda _ctx: func.coalesce(func.sum(User.quota_bytes), 0),
+        ),
+        Measure(
+            "shares",
+            "Gedeeld",
+            "Shares",
+            "count",
+            _per_user(
+                select(func.count())
+                .select_from(Share)
+                .where(Share.owner_id == User.id)
+                .correlate_except(Share)
+            ),
+        ),
+        Measure(
+            "libraries",
+            "Mediabibliotheken",
+            "Media libraries",
+            "count",
+            _per_user(
+                select(func.count())
+                .select_from(MediaLibrary)
+                .where(MediaLibrary.owner_id == User.id)
+                .correlate_except(MediaLibrary)
+            ),
+        ),
+    ),
+    dims=(
+        Dim("user", "Gebruiker", "User", lambda _ctx: User.display_name),
+        Dim("role", "Rol", "Role", lambda _ctx: User.role),
+        Dim(
+            "status",
+            "Stand",
+            "Status",
+            lambda _ctx: case((User.disabled_at.is_not(None), "disabled"), else_="active"),
+        ),
+        Dim(
+            "quota_set",
+            "Quotum ingesteld",
+            "Quota set",
+            lambda _ctx: case((User.quota_bytes > 0, "limited"), else_="unlimited"),
+        ),
+    ),
+    owner=lambda _ctx: User.id,
+    admin=True,
+    all_time=True,
+)
+
+# --- Mediabibliotheken ---------------------------------------------------------------------
+
+
+def _library(col: Any) -> Expr:
+    return lambda _ctx: (
+        select(col)
+        .where(MediaLibrary.id == MediaItem.library_id)
+        .correlate_except(MediaLibrary)
+        .scalar_subquery()
+    )
+
+
+BIBLIOTHEKEN = Source(
+    key="bibliotheken",
+    label="Mediabibliotheken",
+    label_en="Media libraries",
+    table=MediaItem,
+    time=lambda _ctx: MediaItem.added_at,
+    measures=(Measure("count", "Items", "Items", "count", _count),),
+    dims=(
+        Dim("library", "Bibliotheek", "Library", _library(MediaLibrary.name)),
+        Dim("kind", "Soort", "Kind", lambda _ctx: MediaItem.kind),
+        Dim("lib_kind", "Soort bibliotheek", "Library kind", _library(MediaLibrary.kind)),
+    ),
+    owner=_library(MediaLibrary.owner_id),
+    where=(lambda _ctx: MediaItem.present.is_(True),),
+    all_time=True,
+)
+
 SOURCES: dict[str, Source] = {
     s.key: s
     for s in (
@@ -457,6 +722,11 @@ SOURCES: dict[str, Source] = {
         BEVEILIGING,
         ACTIVITEIT,
         SPORT,
+        PRULLENBAK,
+        VERSIES,
+        DELEN,
+        GEBRUIKERS,
+        BIBLIOTHEKEN,
     )
 }
 
