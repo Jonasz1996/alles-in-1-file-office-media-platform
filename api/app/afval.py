@@ -80,27 +80,62 @@ def _items(data: dict[str, Any]) -> list[dict[str, Any]]:
     return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
 
 
+def _all_nl(value: Any) -> list[str]:
+    """Alle Nederlandse namen: een postcode met deelgemeenten (9506: Grimminge, Idegem, …,
+    Schendelbeke) geeft er meer dan één."""
+    if isinstance(value, list):
+        return [n for v in value for n in _all_nl(v)]
+    name = _nl(value)
+    return [name] if name else []
+
+
 async def zipcodes(q: str) -> list[dict[str, str]]:
-    """Postcodes die op q lijken: [{id, code, name}]."""
+    """Postcodes die op q lijken: [{id, code, name}], name = alle (deel)gemeenten. Eén postcode
+    kan meer dan één regel hebben (bv. per deelgemeente)."""
     out = []
     for item in _items(await _get("zipcodes", {"q": q.strip()})):
         if not item.get("id") or item.get("available") is False:
             continue
         code = str(item.get("code") or "")
-        city = _nl(item.get("names")) or _nl(item.get("name")) or _nl(item.get("city"))
-        out.append({"id": str(item["id"]), "code": code, "name": city})
+        names = _all_nl(item.get("names")) or _all_nl(item.get("name")) or _all_nl(item.get("city"))
+        out.append({"id": str(item["id"]), "code": code, "name": ", ".join(dict.fromkeys(names))})
     return out[:50]
 
 
 async def streets(zip_id: str, q: str) -> list[dict[str, str]]:
-    """Straten in die postcode die op q lijken: [{id, name}]."""
+    """Straten in één postcode-regel die op q lijken: [{id, name}]."""
     data = await _get("streets", {"q": q.strip(), "zipcodes": zip_id}, method="POST")
     out = []
     for item in _items(data):
         if not item.get("id"):
             continue
-        name = _nl(item.get("names")) or _nl(item.get("name"))
+        name = _nl(item.get("name")) or _nl(item.get("names"))
         out.append({"id": str(item["id"]), "name": name})
+    return out[:50]
+
+
+async def streets_in(postcode: str, q: str) -> list[dict[str, str]]:
+    """Straten die op q lijken in ALLE regels van een postcode (alle deelgemeenten), elk met de
+    postcode-regel waar ze bij horen: [{id, name, zipcode_id, city}]. Zo hoeft niemand eerst
+    de juiste deelgemeente te kiezen."""
+    code = postcode.strip()
+    zips = [z for z in await zipcodes(code) if not z["code"] or z["code"] == code]
+    out: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    last: SubscribeError | None = None
+    for z in zips[:15]:
+        try:
+            found = await streets(z["id"], q)
+        except SubscribeError as exc:
+            last = exc
+            continue
+        for s in found:
+            if (z["id"], s["id"]) in seen:
+                continue
+            seen.add((z["id"], s["id"]))
+            out.append({**s, "zipcode_id": z["id"], "city": z["name"]})
+    if not out and last is not None:
+        raise last
     return out[:50]
 
 
