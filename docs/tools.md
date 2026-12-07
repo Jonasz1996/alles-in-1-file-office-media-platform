@@ -596,6 +596,7 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `doc-edit` | Tekstverwerker | Omzetten |
 | `sheet-edit` | Rekenblad | Omzetten |
 | `slides-edit` | Presentaties | Omzetten |
+| `diagram-edit` | Diagrammen | Omzetten |
 | `pdf-edit` | PDF-editor | PDF |
 | `photo-edit` | Foto bewerken | Omzetten |
 | `layout-edit` | Opmaak | Omzetten |

@@ -549,6 +549,7 @@ const en: Translation<typeof nl> = {
     "doc-edit": { name: "Word processor", desc: "Write and format Word documents in your browser" },
     "sheet-edit": { name: "Spreadsheet", desc: "Excel files and tables with formulas in your browser" },
     "slides-edit": { name: "Presentations", desc: "Make and give PowerPoint presentations in your browser" },
+    "diagram-edit": { name: "Diagrams", desc: "Draw flowcharts, org charts and network plans, like Visio" },
     "pdf-edit": { name: "PDF editor", desc: "Read, organize, annotate and edit PDFs in your browser" },
     "photo-edit": { name: "Photo editing", desc: "Layers, masks and retouching, like Photoshop, in your browser" },
     "layout-edit": { name: "Layout", desc: "Lay out flyers, brochures and pages in your browser" },

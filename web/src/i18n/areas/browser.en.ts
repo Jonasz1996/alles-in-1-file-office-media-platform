@@ -142,6 +142,7 @@ const en: Translation<typeof nl> = {
       "sheet-edit": "Spreadsheet",
       "slides-edit": "Presentations",
       "pdf-edit": "PDF editor",
+      "diagram-edit": "Diagrams",
     },
     convertImages: "Convert…",
     convertMedia: "Convert audio or video…",

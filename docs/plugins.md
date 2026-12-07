@@ -185,6 +185,9 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 18. **Boodschappen** (`boodschappen`, ingebouwd, aan, 7-12): gedeelde boodschappenlijsten per
    afdeling van de winkel (live bij elk lid), met hoeveelheden en suggesties. Neemt via de haak
    `shopping_add` de lijst van Thuis → Recepten over. Migratie 0052. Zie `docs/boodschappen.md`.
+19. **Diagrammen** (`diagrammen`, ingebouwd, aan, 7-12): een Visio-alternatief in Studio
+   (stroomschema's, organigrammen, netwerkschema's; haakse verbindingen, pagina's, draw.io inlezen,
+   SVG/PNG). Alleen in de browser, geen server-code en geen migratie. Zie `docs/diagrammen.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de
