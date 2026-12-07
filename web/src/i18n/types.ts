@@ -20,6 +20,7 @@ import type ntfy from "./areas/ntfy.nl";
 import type ntfyc from "./areas/ntfyc.nl";
 import type berichten from "./areas/berichten.nl";
 import type games from "./areas/games.nl";
+import type nasshare from "./areas/nasshare.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -100,6 +101,8 @@ export type Area =
   | "berichten"
   // Games (plugin games): de pagina /games
   | "games"
+  // Delen via NAS (plugin nas-shares)
+  | "nasshare"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -184,6 +187,7 @@ export interface Dictionaries {
   ntfyc: typeof ntfyc;
   berichten: typeof berichten;
   games: typeof games;
+  nasshare: typeof nasshare;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;

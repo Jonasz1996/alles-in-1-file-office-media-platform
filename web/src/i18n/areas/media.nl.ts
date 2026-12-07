@@ -24,6 +24,7 @@ export default {
   count: { one: "{n} item", other: "{n} items" },
   live: "Live tv",
   shared: "Gedeeld met jou",
+  nasShare: "Delen via NAS",
   scan: {
     queued: "Scan staat klaar",
     running: "Bezig met scannen",

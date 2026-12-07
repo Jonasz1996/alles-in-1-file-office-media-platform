@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import anyio.to_thread
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -41,8 +42,9 @@ from app import plugins
 from app.config import Settings
 from app.db import get_engine
 from app.models import User
-from app.nas import access
+from app.nas import access, shares
 from app.nas.vfs import Entry, IdVfs, VfsError
+from app.routers import files
 
 log = logging.getLogger("app.nas.nfs")
 
@@ -458,8 +460,46 @@ class Server:
     async def m_null(self, r: Reader, w: Writer, peer: str) -> None:
         return
 
+    async def _share(self, path: str, peer: str) -> tuple[uuid.UUID, User] | None:
+        """Een share (plugin nas-shares) met deze naam: de map en de gebruiker van deze client
+        die erbij mag (NFS-recht en de map zien), of None."""
+        if not shares.active() or "/" in path or "@" in path:
+            return None
+        logins = sorted({c.login for c in self.clients if _allowed(self.clients, peer, c.login)})
+        async with self._maker() as session:
+            found = shares.by_name(await shares.load(session), path)
+            if found is None:
+                return None
+            node_id = uuid.UUID(found["node_id"])
+            value = await access.load(session)
+            for login in logins:
+                user = await session.scalar(
+                    select(User).where(func.lower(User.email) == login.lower())
+                )
+                if user is None or user.disabled_at is not None:
+                    continue
+                if access.level(value, user.id, "nfs") == "off":
+                    continue
+                try:
+                    await files.get_tree_access(session, user, node_id, "read")
+                except HTTPException:
+                    continue
+                return node_id, user
+        return None
+
     async def m_mnt(self, r: Reader, w: Writer, peer: str) -> None:
         path = r.string(1024).strip("/")
+        share = await self._share(path, peer) if path else None
+        if share is not None:
+            node_id, owner = share
+            log.info("nfs: %s koppelt share /%s als %s", peer, path, owner.email)
+            w.u32(OK).opaque(node_id.bytes + owner.id.bytes)
+            w.u32(1).u32(1)
+            return
+        if shares.only_shares():  # plugin nas-shares, "Alleen shares": niet de hele boom
+            log.info("nfs: koppelen van /%s geweigerd voor %s (alleen shares)", path, peer)
+            w.u32(ACCES)
+            return
         if path.lower() == "platform":  # /platform = / (bug 6 van 6/12)
             path = ""
         if not path:  # "/" = de enige gebruiker van deze client
@@ -493,6 +533,15 @@ class Server:
 
     async def m_export(self, r: Reader, w: Writer, peer: str) -> None:
         logins = {c.login for c in self.clients if _allowed(self.clients, peer, c.login)}
+        if shares.active() and logins:
+            async with self._maker() as session:
+                names = [str(s["name"]) for s in await shares.load(session)]
+            for name in sorted(names):
+                if await self._share(name, peer) is not None:
+                    w.u32(1).string("/" + name).u32(0)
+        if shares.only_shares():
+            w.u32(0)
+            return
         for login in sorted(logins):
             w.u32(1).string("/" + login).u32(0)
         if len(logins) == 1:  # een eenvoudig pad voor Proxmox en co: /platform
