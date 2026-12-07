@@ -218,6 +218,12 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (VTODO), dus Tasks.org en Thunderbird synchroniseren mee. Overnemen uit Microsoft To Do
    (aanmelden met een code) of uit JSON, CSV en iCalendar. Geen migratie, taak
    `app.taken.herinneringen:loop`. Zie `docs/taken.md`.
+20. **Boeken** (`boeken`, ingebouwd, aan, 7-12): vervangt Readarr. Bibliotheken Boeken (een map
+   per schrijver en per boek; kopieën in het cluster per bibliotheek), schrijvers en boeken van
+   Open Library volgen, ontbrekende e-books en luisterboeken vanzelf zoeken (Prowlarr, The Pirate
+   Bay) en downloaden (qBittorrent), zelf een release kiezen, Gewenst, Activiteit, Kalender,
+   bestanden downloaden en overnemen uit Readarr. Migratie 0055, taak `app.boeken.engine:loop`.
+   Zie `docs/boeken.md`.
 
 ## Wat bewust niet
 

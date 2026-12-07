@@ -35,7 +35,7 @@ import {
   RELOAD_MAX,
   wantsMore,
 } from "./grid";
-import { GAMES_HOME, MEDIA_HOME, MUSIC_HOME, mediaStatus, useMediaStatus } from "./index";
+import { libraryHref, MEDIA_HOME, MUSIC_HOME, mediaStatus, useMediaStatus } from "./index";
 import {
   affectsLibrary,
   kindIcon,
@@ -443,11 +443,12 @@ function LibraryPage({ params }: RouteProps): JSX.Element {
       live = false;
     };
   }, [id, missing]);
-  // Games (plugin games): geen items; de spellen staan op /games
+  // Games (plugin games) en Boeken (plugin boeken): geen items; die staan op /games en /boeken
+  const elsewhere = lib?.kind === "games" || lib?.kind === "books";
   useEffect(() => {
-    if (lib?.kind === "games") navigate(GAMES_HOME, { replace: true });
-  }, [lib?.kind]);
-  if (lib?.kind === "games") return <main className="center">{t("common.loading")}</main>;
+    if (lib && elsewhere) navigate(libraryHref(lib), { replace: true });
+  }, [lib, elsewhere]);
+  if (elsewhere) return <main className="center">{t("common.loading")}</main>;
   if (lib) return <LibraryView key={lib.id} lib={lib} />;
   if (asked !== id) return <main className="center">{t("common.loading")}</main>;
   return <NotFound params={params} />;

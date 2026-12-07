@@ -113,6 +113,13 @@ const en: Translation<typeof nl> = {
       where: "Admin → Media (copies); Media → Torrents.",
       trouble: "Game missing: it is not directly in the library's folder.",
     },
+    boeken: {
+      title: "Books (replaces Readarr)",
+      what: "A Books library is a folder with a folder per author and in it a folder per book, like Readarr. Authors and books come from Open Library; copies across the cluster are chosen per library.",
+      how: "Every 10 minutes the server reads the folder: new files become books, known books get their files.\nA monitored book that is missing is searched once per 12 hours on Prowlarr (and The Pirate Bay); the best release by language, format and seeders goes to qBittorrent.\nAfter the download the server puts the files in Author/Title (audiobooks with their CD folders) and removes the torrent (no seeding).\nE-book and audiobook are separate formats: a book can want one, the other or both.",
+      where: "Books → Settings (languages, formats, copies); Admin → Media (qBittorrent, Prowlarr); Import from Readarr in the Books menu.",
+      trouble: "Nothing found: check in Pick a release yourself why a release does not fit (language, format, seeders).\nBook stays Missing after the download: check Activity; a failed import is listed there with the reason.\nFiles not recognised: put them in Author/Title and choose Scan.",
+    },
     gaming: {
       title: "Gaming (Moonlight)",
       what: "Streaming from your Sunshine PC to the browser happens in Moonlight Web, a separate container (infra/gaming). The platform only knows its address and checks that it answers.",

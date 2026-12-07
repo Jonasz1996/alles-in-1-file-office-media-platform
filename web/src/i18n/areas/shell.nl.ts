@@ -23,6 +23,7 @@ export default {
     media: "Media",
     music: "Muziek",
     games: "Games",
+    books: "Boeken",
     gaming: "Gaming",
     remote: "Op afstand",
     vaultx: "VaultX",

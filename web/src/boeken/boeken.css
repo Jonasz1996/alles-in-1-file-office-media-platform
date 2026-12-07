@@ -1,0 +1,459 @@
+/* /boeken (plugin boeken): schrijvers als raster, boeken als tabel, de pagina van een schrijver
+   en van een boek, en de dialogen. Alleen tokens uit tokens.css. */
+
+.boeken-h2 {
+  font-size: var(--text-l);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.toolbar > .boeken-h2 {
+  margin: 0;
+}
+
+.boeken-library {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin: var(--space-3) 0;
+}
+
+.boeken-note {
+  margin: var(--space-2) 0;
+}
+
+.boeken-toolbar {
+  margin: var(--space-3) 0;
+}
+
+.boeken-search input {
+  width: min(100%, 22rem);
+}
+
+.boeken label.check {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* hoes of foto */
+.boeken-cover {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.boeken-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.boeken-cover.size-s {
+  width: 2rem;
+  height: 3rem;
+}
+
+.boeken-cover.size-m {
+  width: 4rem;
+  height: 6rem;
+}
+
+.boeken-cover.size-l {
+  width: 10rem;
+  height: 15rem;
+  border-radius: var(--radius-m);
+}
+
+.boeken-cover.kind-author.size-s,
+.boeken-cover.kind-author.size-m {
+  border-radius: 50%;
+}
+
+.boeken-cover.kind-author.size-s {
+  width: 2rem;
+  height: 2rem;
+}
+
+.boeken-cover.kind-author.size-m {
+  width: 5rem;
+  height: 5rem;
+}
+
+.boeken-cover.kind-author.size-l {
+  height: 12rem;
+}
+
+/* stand van een boek */
+.boeken-status {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.boeken-status.is-have {
+  color: var(--ok);
+}
+
+.boeken-status.is-partial {
+  color: var(--warn);
+}
+
+.boeken-status.is-busy {
+  color: var(--accent);
+}
+
+.boeken-status.is-missing {
+  color: var(--bad);
+}
+
+.boeken-status.is-unmonitored {
+  color: var(--muted);
+}
+
+/* schrijvers */
+.boeken-authors {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-4);
+}
+
+.boeken-author-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  height: 100%;
+}
+
+.boeken-author-card:hover,
+.boeken-author-card:focus-visible {
+  background: var(--hover);
+}
+
+.boeken-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.boeken-author-card:hover .boeken-name,
+.boeken-author-card:focus-visible .boeken-name {
+  text-decoration: underline;
+}
+
+/* boeken */
+.boeken-table td {
+  vertical-align: middle;
+}
+
+.boeken-table .boeken-col-cover,
+.boeken-table .boeken-col-check {
+  width: 1%;
+  padding-right: 0;
+}
+
+.boeken-title {
+  font-weight: 600;
+}
+
+.boeken-table tr.is-off td {
+  color: var(--muted);
+}
+
+@media (max-width: 40rem) {
+  .boeken-col-want {
+    display: none;
+  }
+}
+
+/* kalender */
+.boeken-calendar {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.boeken-calendar li {
+  display: grid;
+  grid-template-columns: 7rem auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.boeken-calendar li.is-out .boeken-date {
+  color: var(--muted);
+}
+
+.boeken-calendar-title {
+  overflow-wrap: anywhere;
+}
+
+/* activiteit */
+.boeken-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.boeken-queue li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.boeken-queue progress,
+.boeken-facts progress {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.boeken-queue .toolbar {
+  margin: var(--space-1) 0 0;
+}
+
+.boeken-release {
+  overflow-wrap: anywhere;
+}
+
+.boeken-grab.is-imported {
+  color: var(--ok);
+}
+
+.boeken-grab.is-failed {
+  color: var(--bad);
+}
+
+/* schrijver en boek */
+.boeken-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: flex-start;
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.boeken-facts {
+  flex: 1 1 20rem;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.boeken-facts p {
+  margin: 0;
+}
+
+.boeken-sub {
+  font-size: var(--text-l);
+}
+
+.boeken-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.boeken-dl dt {
+  color: var(--muted);
+}
+
+.boeken-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.boeken-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+.boeken-bio p,
+.boeken-description {
+  white-space: pre-line;
+  max-width: 48rem;
+}
+
+.boeken-bio summary {
+  cursor: pointer;
+}
+
+.boeken-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.boeken-files li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.boeken-file-name {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* dialogen */
+.boeken-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.boeken-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
+.boeken-kinds,
+.boeken-ordered,
+.boeken-profile,
+.boeken-copies {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin: 0;
+}
+
+.boeken-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.boeken-add-query {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.boeken-add-query input {
+  flex: 1;
+  min-width: 0;
+}
+
+.boeken-hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.boeken-hit {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.boeken-hit.is-chosen {
+  border-bottom: 0;
+}
+
+.boeken-hit-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.boeken-hit-facts {
+  font-size: var(--text-s);
+}
+
+.boeken-hit-action {
+  flex: none;
+}
+
+.boeken-ordered ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.boeken-ordered li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.25rem;
+}
+
+.boeken-ordered li:not(.is-on) {
+  color: var(--muted);
+}
+
+.boeken-ordered > p {
+  margin: 0 0 var(--space-2);
+}
+
+.boeken-order {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.boeken-profile {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.boeken-copies ul {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.boeken-copies li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.boeken-result {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.boeken-result p {
+  margin: 0 0 var(--space-1);
+}

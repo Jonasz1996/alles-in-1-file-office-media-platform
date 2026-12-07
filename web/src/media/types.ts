@@ -174,7 +174,7 @@ export interface MediaEventData {
 
 /** Het soort bibliotheek (Keuze 4). videos: eigen video's, zonder online metadata. games
  * (plugin games, 7-12): spellen, geen scan; die staan op /games, niet in Media. */
-export type LibraryKind = "movies" | "shows" | "music" | "videos" | "games";
+export type LibraryKind = "movies" | "shows" | "music" | "videos" | "games" | "books";
 
 export const LIBRARY_KINDS: readonly LibraryKind[] = ["movies", "shows", "music", "videos"];
 

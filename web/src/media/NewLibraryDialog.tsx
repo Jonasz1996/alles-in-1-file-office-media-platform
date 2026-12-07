@@ -58,7 +58,11 @@ function NewLibrary({ folder, onClose }: { folder: FileNode; onClose(): void }):
         <p className="muted">{t("media.newLibrary.folder", { name: folder.name })}</p>
         <fieldset className="media-kinds">
           <legend>{t("media.newLibrary.kind")}</legend>
-          {[...LIBRARY_KINDS, ...(pluginOn("games") ? (["games"] as const) : [])].map((k) => (
+          {[
+            ...LIBRARY_KINDS,
+            ...(pluginOn("games") ? (["games"] as const) : []),
+            ...(pluginOn("boeken") ? (["books"] as const) : []),
+          ].map((k) => (
             <label key={k} className="media-kind">
               <input
                 type="radio"
