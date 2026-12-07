@@ -201,7 +201,9 @@ def test_ctrl_k_en_het_zoekveld_bovenaan(zoek_wereld: ZoekApp, zoek_browsers: Br
 
     # Escape: eerst de lijst dicht (de tekst blijft), dan leeg, dan de focus terug naar waar
     # hij stond
-    menu = page.get_by_role("link", name="Bestanden", exact=True)
+    menu = page.get_by_role("navigation", name="Hoofdmenu").get_by_role(
+        "button", name="Bestanden", exact=True
+    )
     menu.focus()
     page.keyboard.press("Control+f")
     expect(veld).to_be_focused()

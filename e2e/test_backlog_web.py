@@ -10,7 +10,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from conftest import Account, Server
+from conftest import Account, Server, menu_link
 
 pytestmark = pytest.mark.p6
 
@@ -433,7 +433,7 @@ def test_vandaag(browsers, server: Server, user_factory) -> None:
     context = browsers.context_as(vera)
     page = context.new_page()
     page.goto("/")
-    page.get_by_role("navigation", name="Hoofdmenu").get_by_role("link", name="Vandaag").click()
+    menu_link(page, "Vandaag").click()
     expect(page).to_have_url(re.compile(r"/vandaag$"))
     taken = page.get_by_role("region", name="Taken", exact=True)
     expect(taken.get_by_text("Vuilnis buiten")).to_be_visible()

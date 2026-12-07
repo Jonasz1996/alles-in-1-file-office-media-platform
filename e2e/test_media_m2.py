@@ -176,7 +176,9 @@ def test_bibliotheek_maken_en_kijken_met_het_toetsenbord(media, media_browsers, 
     page = media_browsers.context_as(owner).new_page()
     page.goto("/")
     # De haak is er pas als media aan staat (de status): het menu-item Media staat er dan
-    expect(page.get_by_role("link", name="Media", exact=True)).to_be_visible()
+    expect(
+        page.locator("#hoofdmenu").get_by_role("button", name="Media", exact=True)
+    ).to_be_visible()
     page.locator(ROWS).first.wait_for()
     page.locator(f'{ROWS}[tabindex="0"]').focus()
     page.keyboard.press("Shift+F10")

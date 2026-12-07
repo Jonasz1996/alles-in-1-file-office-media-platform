@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page, expect
 
-from conftest import create_user
+from conftest import create_user, menu_link
 from office_harness import Office, docx_text, fake_info, fixture, type_in_editor
 from test_office_o2 import (
     callback,
@@ -179,7 +179,7 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
         "Notitie",
     ]
     try:
-        nav.get_by_role("link", name="Bestanden", exact=True).click()
+        menu_link(tab, "Bestanden").click()
         new.click()  # office aan: het menu Nieuw met alles
         expect(items).to_have_text(with_office)
         tab.keyboard.press("Escape")
@@ -190,7 +190,7 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
         switch.uncheck()
         save.click()
         expect(toast(tab, "Instellingen opgeslagen.")).to_be_visible()
-        nav.get_by_role("link", name="Bestanden", exact=True).click()
+        menu_link(tab, "Bestanden").click()
         # Het menu Nieuw blijft (Tekstbestand kan altijd), maar zonder de soorten van de editor
         expect(folder).to_have_count(0)
         new.click()
@@ -205,7 +205,7 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
         # Wachten op de PUT zelf: de toast van de eerste keer opslaan kan nog staan (5 s)
         save_with_enter(tab, limit)
         expect(toast(tab, "Instellingen opgeslagen.").last).to_be_visible()
-        nav.get_by_role("link", name="Bestanden", exact=True).click()
+        menu_link(tab, "Bestanden").click()
         new.click()
         expect(items).to_have_text(with_office)
         tab.keyboard.press("Escape")
