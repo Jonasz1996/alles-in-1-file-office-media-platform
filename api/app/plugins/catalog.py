@@ -751,6 +751,41 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0021",),
         permissions=("bestanden-lezen", "netwerk"),
     ),
+    # YouTube (fixlijst 26-11, punt 7): zoeken, kijken en als mp3/mp4 bewaren in Muziek →
+    # YouTube, met abonnementen. Het zware werk doet de eigen container youtube (yt-dlp, ffmpeg;
+    # YOUTUBE_URL in .env). Was kern; ingebouwd en standaard aan. Uit = geen routes, geen taak,
+    # geen tab; je bewaarde bestanden en abonnementen blijven.
+    Plugin(
+        id="youtube",
+        category="integratie",
+        name="YouTube",
+        name_en="YouTube",
+        description="Video's zoeken en kijken in Muziek → YouTube, en bewaren als mp3 of mp4 in "
+        "Bestanden. Abonnementen op kanalen met automatisch bewaren. Vraagt de container "
+        "youtube (yt-dlp). Uit: de tab verdwijnt; bewaarde bestanden en abonnementen blijven.",
+        description_en="Search and watch videos in Music → YouTube, and save them as mp3 or mp4 "
+        "in Files. Channel subscriptions with automatic saving. Needs the youtube container "
+        "(yt-dlp). Off: the tab goes away; saved files and subscriptions are kept.",
+        routers=("app.routers.youtube:router",),
+        tasks=("app.youtube.subs:serve",),
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
+    ),
+    # Lidarr (fixlijst 26-11, punt 8): albums downloaden via de eigen container lidarr
+    # (ARR=aan), klaar in de muziekbibliotheek. Was kern; ingebouwd en standaard aan. Uit = geen
+    # ronde in de mediabeheer-taak en geen beheerroutes; de koppeling blijft bewaard.
+    Plugin(
+        id="lidarr",
+        category="integratie",
+        name="Lidarr (muziek downloaden)",
+        name_en="Lidarr (music downloads)",
+        description="Albums downloaden met Lidarr (de container lidarr) via Prowlarr en "
+        "qBittorrent; een klaar album komt in je muziekbibliotheek. Instellen in Beheer → "
+        "Downloaden. Uit: geen nieuwe albums; de koppeling blijft bewaard.",
+        description_en="Download albums with Lidarr (the lidarr container) via Prowlarr and "
+        "qBittorrent; a finished album lands in your music library. Set up in Admin → "
+        "Downloads. Off: no new albums; the link is kept.",
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
+    ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
     # geheugen (VIRUSSCAN=aan in /opt/platform/.env). Uit = geen taak, geen route; niets in het

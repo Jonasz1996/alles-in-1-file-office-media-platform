@@ -136,6 +136,15 @@ async def tick(settings: Settings) -> int:
     return made
 
 
+async def serve(settings: Settings) -> None:
+    """De taak van de plugin youtube: de abonnementen bijhouden, alleen met de helper (container
+    youtube, YOUTUBE_URL) ingesteld."""
+    from app.youtube import service
+
+    if service.enabled(settings):
+        await loop(settings)
+
+
 async def loop(settings: Settings) -> None:
     await asyncio.sleep(120)  # niet meteen bij het starten
     while True:

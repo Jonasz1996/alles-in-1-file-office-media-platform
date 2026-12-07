@@ -130,7 +130,6 @@ from app.routers import events as live_events
 from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
 from app.routers import translate as translate_routes
-from app.routers import youtube as youtube_routes
 from app.search import hooks as search_hooks
 from app.security import RateLimiter
 
@@ -608,16 +607,7 @@ async def lifespan(app: FastAPI):
         if settings.media_enabled
         else None
     )
-    # YouTube-abonnementen (app/youtube/subs.py): elk uur de nieuwe video's van kanalen met
-    # automatisch bewaren; alleen met de YouTube-module aan
-    from app.youtube import service as youtube_service
-    from app.youtube import subs as youtube_subs
-
-    youtube_task = (
-        asyncio.create_task(youtube_subs.loop(settings), name="youtube-abonnementen")
-        if youtube_service.enabled(settings)
-        else None
-    )
+    # YouTube-abonnementen: een taak van de plugin "youtube" (app/plugins/catalog.py)
     # De client-apps van GitHub naar data/apps (fase 11, stap 9-11); alleen in productie
     clients_task = (
         asyncio.create_task(client_fetch.loop(settings), name="client-apps")
@@ -657,8 +647,6 @@ async def lifespan(app: FastAPI):
         clients_task.cancel()
     if nas_task is not None:
         nas_task.cancel()
-    if youtube_task is not None:
-        youtube_task.cancel()
     if split_task is not None:
         split_task.cancel()
     await plugin_runtime.stop()
@@ -758,7 +746,6 @@ app.include_router(media_profiles.admin_router)
 app.include_router(media_stats.router)
 app.include_router(stream.router)
 app.include_router(media_subs.router)
-app.include_router(youtube_routes.router)
 app.include_router(stream_audio.router)
 app.include_router(stream_file.router)
 # Nextcloud-clients en WebDAV (app/nc/)
