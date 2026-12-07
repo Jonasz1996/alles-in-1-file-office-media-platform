@@ -1642,10 +1642,14 @@ PLUGINS: tuple[Plugin, ...] = (
         category="functie",
         name="Recepten",
         name_en="Recipes",
-        description="Recepten (ook overnemen van een receptensite), porties schalen, een weekmenu "
-        "en een boodschappenlijst, zoals Mealie.",
-        description_en="Recipes (also imported from a recipe site), scaling servings, a weekly "
-        "menu and a shopping list, like Mealie.",
+        description="Recepten (ook overnemen van een receptensite), categorieën en labels, "
+        "porties schalen, kookwekker, een weekmenu en een boodschappenlijst, zoals Mealie. "
+        "Vervangt Nextcloud Cookbook (overnemen uit de map Recipes of via zijn API, exporteren "
+        "als Cookbook-zip).",
+        description_en="Recipes (also imported from a recipe site), categories and labels, "
+        "scaling servings, kitchen timer, a weekly menu and a shopping list, like Mealie. "
+        "Replaces Nextcloud Cookbook (import from the Recipes folder or via its API, export as a "
+        "Cookbook zip).",
         requires=("thuis",),
         routers=(
             "app.routers.thuis_recepten:recepten",

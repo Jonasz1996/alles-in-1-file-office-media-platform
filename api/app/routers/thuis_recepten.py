@@ -1,7 +1,15 @@
-"""Thuis → Recepten en boodschappen (plugin thuis-recepten, docs/thuis.md), zoals Mealie.
+"""Thuis → Recepten en boodschappen (plugin thuis-recepten, docs/thuis.md), zoals Mealie en
+Nextcloud Cookbook.
 
 /api/v1/thuis/recepten        recepten (crud.py), plus:
     POST .../import/url               {url} → recept (schema.org-Recipe van de pagina)
+    POST .../import/cookbook          {folder_id, photos?} → {recipes, photos, skipped}
+                                      (de map Recipes van Nextcloud Cookbook in Bestanden)
+    POST .../import/nextcloud         {url, username, password, photos?} → idem, via de API
+                                      van Cookbook (alleen beheerders: de server haalt op)
+    GET  .../export                   → zip in de vorm van Cookbook (<naam>/recipe.json)
+    GET  .../{id}/recipe.json         → één recept als schema.org-Recipe
+    GET  .../overzicht                → {categories: [{name, n}], labels: [{name, n}]}
     POST .../{id}/boodschappen        {porties?, regels?} → {added}
     GET  .../{id}/geschaald?porties=  → {ingredienten}
 /api/v1/thuis/boodschappen    de boodschappenlijst (crud.py), plus:
@@ -13,16 +21,18 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from collections import Counter
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 
+from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
 from app.models import HomeItem, HomeLog
-from app.thuis import crud, store, web
+from app.thuis import cookbook, crud, store, web
 from app.thuis import recepten as R
 from app.thuis.crud import Me
 
@@ -67,6 +77,74 @@ async def from_url(body: UrlIn, user: Me, session: Session) -> dict[str, Any]:
     return out
 
 
+Cfg = Annotated[Settings, Depends(get_settings)]
+
+
+class CookbookIn(BaseModel):
+    folder_id: uuid.UUID
+    photos: bool = True
+
+
+class NextcloudIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+    username: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=1, max_length=500)
+    photos: bool = True
+
+
+@recepten.post("/import/cookbook")
+async def from_cookbook(
+    body: CookbookIn, user: Me, session: Session, settings: Cfg
+) -> dict[str, int]:
+    try:
+        return await cookbook.from_folder(session, settings, user, body.folder_id, body.photos)
+    except cookbook.CookbookError as e:
+        raise fail(422, "thuis_import", str(e)) from None
+
+
+@recepten.post("/import/nextcloud")
+async def from_nextcloud(
+    body: NextcloudIn, user: Me, session: Session, settings: Cfg
+) -> dict[str, int]:
+    if user.role != "admin":
+        raise fail(
+            403,
+            "admin_only",
+            "Alleen een beheerder kan rechtstreeks uit Nextcloud overnemen; kopieer de map "
+            "Recipes naar Bestanden en neem hem daaruit over",
+        )
+    try:
+        return await cookbook.from_nextcloud(
+            session, settings, user, body.url, body.username, body.password, body.photos
+        )
+    except cookbook.CookbookError as e:
+        raise fail(422, "thuis_import", str(e)) from None
+    except Exception as e:  # noqa: BLE001 - netwerkfout, onverwacht antwoord
+        raise fail(502, "thuis_import", f"Overnemen mislukt: {type(e).__name__}") from None
+
+
+@recepten.get("/export")
+async def export(user: Me, session: Session, settings: Cfg) -> Response:
+    data = await cookbook.export_zip(session, settings, user)
+    return Response(
+        data,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="recepten.zip"'},
+    )
+
+
+@recepten.get("/overzicht")
+async def overview(user: Me, session: Session) -> dict[str, Any]:
+    rows = await store.items(session, user.id, ("recipe",), archived=False)
+    cats = Counter(str((i.data or {}).get("categorie") or "") for i in rows)
+    labels = Counter(x for i in rows for x in (i.data or {}).get("labels") or [])
+    return {
+        "categories": [{"name": k, "n": n} for k, n in sorted(cats.items()) if k],
+        "uncategorized": cats.get("", 0),
+        "labels": [{"name": k, "n": n} for k, n in labels.most_common(60)],
+    }
+
+
 async def _recipe(session, user, item_id: uuid.UUID) -> HomeItem:
     try:
         return await store.own(session, user.id, item_id, ("recipe",))
@@ -77,6 +155,14 @@ async def _recipe(session, user, item_id: uuid.UUID) -> HomeItem:
 def _factor(i: HomeItem, porties: int | None) -> float:
     base = (i.data or {}).get("porties")
     return porties / base if porties and base else 1.0
+
+
+@recepten.get("/{item_id}/recipe.json")
+async def as_schema(item_id: uuid.UUID, user: Me, session: Session) -> dict[str, Any]:
+    i = await _recipe(session, user, item_id)
+    doc = R.to_schema(i.title, i.data or {})
+    doc["id"] = str(i.id)
+    return doc
 
 
 @recepten.get("/{item_id}/geschaald")
