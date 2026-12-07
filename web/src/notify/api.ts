@@ -81,6 +81,8 @@ export function noticeText(n: Notice): string {
       return t("notify.camera", { camera: str(p.camera) });
     case "website":
       return t("notify.website", { title: str(p.title) });
+    case "todo":
+      return t("notify.todo", { by: str(p.by), title: str(p.title), list: str(p.list) });
     case "scrape": {
       const vars = { name: str(p.name), new: Number(p.new) || 0, changed: Number(p.changed) || 0 };
       return t(vars.changed ? "notify.scrape.changed" : "notify.scrape.new", vars);

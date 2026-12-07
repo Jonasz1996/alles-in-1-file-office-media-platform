@@ -12,6 +12,7 @@ const en: Translation<typeof nl> = {
     label: "Main menu",
     toggle: "Menu",
     agenda: "Calendar",
+    tasks: "Tasks",
     today: "Today",
     dashboard: "Dashboard",
     files: "Files",
@@ -95,6 +96,7 @@ const en: Translation<typeof nl> = {
     empty: "There are no shortcuts here.",
     scopes: {
       agenda: "Calendar",
+      taken: "Tasks",
       global: "Everywhere",
       dialog: "In a dialog",
       menu: "In a menu",

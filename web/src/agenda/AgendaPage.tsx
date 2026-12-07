@@ -26,6 +26,7 @@ import {
   editCollection,
   events,
   exportCollection,
+  forEvents,
   fullUrl,
   getFeed,
   newFeed,
@@ -176,7 +177,7 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
       {
         combo: "n",
         label: t("agenda.keys.new"),
-        when: () => !!info && writable(info.calendars).length > 0,
+        when: () => !!info && forEvents(info.calendars).length > 0,
         run: () => setEditing({ id: null, day: today }),
       },
       { combo: "t", label: t("agenda.keys.today"), run: () => setYm({ y: now.getFullYear(), m: now.getMonth() }) },
@@ -205,7 +206,7 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
           />
           {t("agenda.birthdays.show")}
         </label>
-        {info && writable(info.calendars).length > 0 && (
+        {info && forEvents(info.calendars).length > 0 && (
           <Button variant="primary" onClick={() => setEditing({ id: null, day: today })}>
             {t("agenda.edit.new")}
           </Button>
@@ -236,7 +237,7 @@ function CalendarTab({ info }: { info: Overview | null }): JSX.Element {
         <EventDialog
           eventId={editing.id}
           day={editing.day}
-          calendars={writable(info.calendars)}
+          calendars={forEvents(info.calendars)}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

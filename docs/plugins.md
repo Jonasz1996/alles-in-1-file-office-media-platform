@@ -211,6 +211,13 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    en detailpagina's, om de zoveel tijd; ziet wat nieuw is, veranderde of verdween. Voorstellen
    voor items en velden, export (CSV, JSON), feed (RSS, JSON Feed), webhook, melding. Bovenop de
    selectors van Websites volgen. Migratie 0054, taak `app.scraper:loop`. Zie `docs/webscraper.md`.
+19. **Taken** (`taken`, ingebouwd, aan, vereist `agenda`, 7-12): vervangt Microsoft To Do. Mijn
+   dag (met suggesties), Belangrijk, Gepland, Aan mij toegewezen, eigen en gedeelde lijsten in
+   groepen, stappen, herinneringen (bel, ntfy, mail), vervaldatums, herhalen, categorieën,
+   toewijzen, bijlagen (in Bestanden/Taken) en notities. Lijsten zijn agenda's met alleen taken
+   (VTODO), dus Tasks.org en Thunderbird synchroniseren mee. Overnemen uit Microsoft To Do
+   (aanmelden met een code) of uit JSON, CSV en iCalendar. Geen migratie, taak
+   `app.taken.herinneringen:loop`. Zie `docs/taken.md`.
 
 ## Wat bewust niet
 

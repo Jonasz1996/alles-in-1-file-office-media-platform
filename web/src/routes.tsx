@@ -177,6 +177,8 @@ export const routes: readonly RouteDef[] = [
   route("/websites/edit/:id", websitesPage, ["websites"], "websites.title", "websites", own),
   // Webscraper (plugin webscraper, docs/webscraper.md): /webscraper/nieuw, /webscraper/:id/:tab
   route("/webscraper/:id?/:tab?", () => import("./scraper/ScraperPage"), ["webscraper"], "webscraper.title", "webscraper", own),
+  // Taken (plugin taken, docs/taken.md): /taken/mijn-dag, /taken/<lijst>/<taak>; delen met de agenda
+  route("/taken/:view?/:task?", () => import("./taken/TakenPage"), ["taken", "agenda"], "taken.title", "taken", own),
   route("/pushmeldingen", () => import("./ntfyclient/NtfyClientPage"), ["ntfyc", "berichten"], "ntfyc.title", "messages", own),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)

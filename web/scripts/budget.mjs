@@ -103,7 +103,8 @@ export const LIMITS = {
   // 109,1 KB: Webscraper (plugin webscraper, 7-12): route en menu-item; de pagina laadt lazy
   // 109,3 KB: Ondertekenen (plugin ondertekenen, 7-12): route en menu-item; de pagina, het
   // tekenvlak en de Web eID-koppeling zijn een eigen chunk
-  initialJs: 109.3 * KB,
+  // 109,5 KB: Taken (plugin taken, 7-12): route en menu-item; de pagina laadt lazy
+  initialJs: 109.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

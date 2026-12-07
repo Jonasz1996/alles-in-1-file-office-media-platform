@@ -20,11 +20,18 @@ export interface DavCollection {
   // Agenda's delen (BACKLOG punt 14): owner, write of read, en van wie hij is
   permission?: "owner" | "write" | "read";
   owner_name?: string | null;
+  /** Wat erin past ("VEVENT,VTODO"); een takenlijst van de plugin taken heeft alleen VTODO. */
+  components?: string;
 }
 
 /** De agenda's waarin je zelf iets kunt zetten (geen abonnementen). */
 export function writable(list: readonly DavCollection[]): DavCollection[] {
   return list.filter((c) => !c.source_url && c.permission !== "read");
+}
+
+/** Waarin een afspraak past: geen takenlijst (alleen VTODO). */
+export function forEvents(list: readonly DavCollection[]): DavCollection[] {
+  return writable(list).filter((c) => !c.components || c.components.split(",").includes("VEVENT"));
 }
 
 export interface Overview {
