@@ -174,7 +174,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 14. **Netwerk testen** (`netwerk-snelheid`, `netwerk-sitecheck`; ingebouwd, aan, 7-12): een
    snelheidstest naar de server (zoals OpenSpeedTest) en een site-check vanuit de server (zoals
    Web-Check). Tabel `net_result` uit migratie 0049. Zie `docs/netwerk.md`.
-15. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+15. **Gesprekken** (`gesprekken`, ingebouwd, aan, 7-12): chatten en bellen (WebRTC) zoals
+   WhatsApp of Nextcloud Talk, met de Android-app; eigen TURN-server in `infra/turn`. Migratie
+   0050, taak `app.gesprekken:loop`. Zie `docs/gesprekken.md`.
+16. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot linksonder die
    meekijkt met de pagina (tekst, selectie, open bestand; geen schermafbeeldingen) en meehelpt via
