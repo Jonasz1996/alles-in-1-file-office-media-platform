@@ -34,6 +34,8 @@ const en: Translation<typeof nl> = {
     studio: "Studio",
     messages: "Mail & notifications",
     apps: "Apps",
+    // Bovenmenu per categorie: de knoppen die een groep openen
+    groups: { start: "Start", files: "Files", media: "Media", more: "More" },
   },
   search: {
     region: "Search everything",

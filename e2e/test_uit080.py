@@ -712,6 +712,24 @@ def zonder_inzichten(boom: list[str]) -> list[str]:
     return uit
 
 
+# 7-12 (Jonas 6-12): het hoofdmenu per categorie (web/src/ui/NavGroup.tsx): knoppen met een
+# uitklaplijst in plaats van losse links. Wat erin staat, testen de unit-tests (router.test.ts);
+# hier valt de inhoud van het hoofdmenu weg, zowel in de opname als nu
+def zonder_menu(boom: list[str]) -> list[str]:
+    uit: list[str] = []
+    i = 0
+    while i < len(boom):
+        uit.append(boom[i])
+        if boom[i].strip() == HOOFDMENU.strip():
+            diep = len(boom[i]) - len(boom[i].lstrip())
+            i += 1
+            while i < len(boom) and len(boom[i]) - len(boom[i].lstrip()) > diep:
+                i += 1
+            continue
+        i += 1
+    return uit
+
+
 def met_belletje(boom: list[str]) -> list[str]:
     for i in range(len(boom) - 1, -1, -1):
         if boom[i] == ZOEKVELD and i + 1 < len(boom) and boom[i + 1].startswith('  - button "'):
@@ -892,11 +910,11 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     if not OPNEMEN:
         assert set(ANDERS) | set(ERIN) <= set(oud)
         for key, pagina in verwacht.items():
-            pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
+            pagina["boom"] = zonder_menu(met_081(key, [eenheid(r) for r in pagina["boom"]]))
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for key, pagina in nu.items():
         boom = zonder_ntfy(zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"]))))
-        pagina["boom"] = zonder_nieuw(boom, key)
+        pagina["boom"] = zonder_menu(zonder_nieuw(boom, key))
         pagina["api"] = [
             r
             for r in pagina["api"]

@@ -162,9 +162,10 @@ describe("de routetabel", () => {
     const regels = nav.split("\n").map((r) => r.trim());
     expect(nav).not.toContain("/dubbel");
     expect(nav).not.toContain("/prullenbak");
-    const vandaag = regels.indexOf('{!guest && link("/vandaag", t("shell.nav.today"), "today")}');
+    // 6-12: per categorie (ui/NavGroup.tsx); Agenda in de groep Start, meteen na Vandaag
+    const vandaag = regels.indexOf('[!guest, "/vandaag", "shell.nav.today", "today"],');
     expect(vandaag).toBeGreaterThan(0);
-    expect(regels[vandaag + 1]).toBe('{!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}');
+    expect(regels[vandaag + 1]).toBe('[!guest && plugins?.has("agenda"), "/agenda", "shell.nav.agenda", "agenda"],');
     expect(files).toContain('<Link to="/dubbel" className="btn">');
     expect(files).toContain('<Link to="/prullenbak" className="btn">');
   });
