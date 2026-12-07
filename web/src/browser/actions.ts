@@ -220,7 +220,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.pack",
     icon: "archive",
     group: "open",
-    when: (sel, _folder, env) => (!env.guest && sel.length > 0 && sel.length <= 10_000 ? OK : HIDDEN),
+    when: (sel, _folder, env) => !pluginOn("tools") ? HIDDEN : (!env.guest && sel.length > 0 && sel.length <= 10_000 ? OK : HIDDEN),
     run: (sel) => archiveCall("pack", { ids: sel.map((n) => n.id) }),
   },
   {
@@ -483,7 +483,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.pdfTools",
     icon: "pdf",
     group: "convert",
-    when: (sel) =>
+    when: (sel) => !pluginOn("tools") ? HIDDEN :
       sel.length > 0 &&
       sel.length <= 100 &&
       sel.every((n) => n.kind === "file") &&
@@ -503,7 +503,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.convertImages",
     icon: "image",
     group: "convert",
-    when: (sel) =>
+    when: (sel) => !pluginOn("tools") ? HIDDEN :
       sel.length > 0 && sel.length <= 500 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN,
     run: (sel) => navigate(`/tools/image?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
   },
@@ -513,7 +513,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.ocrImage",
     icon: "search",
     group: "convert",
-    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel) => !pluginOn("tools") ? HIDDEN : (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/ocr-image?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
@@ -522,7 +522,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.imageInfo",
     icon: "info",
     group: "convert",
-    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel) => !pluginOn("tools") ? HIDDEN : (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/image-info?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
@@ -531,7 +531,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.collage",
     icon: "image",
     group: "convert",
-    when: (sel) => (sel.length >= 2 && sel.length <= 20 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN),
+    when: (sel) => !pluginOn("tools") ? HIDDEN : (sel.length >= 2 && sel.length <= 20 && sel.every((n) => n.kind === "file" && IMAGE_FILE.test(n.name)) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/collage?ids=${encodeURIComponent(sel.map((n) => n.id).join(","))}`),
   },
   {
@@ -540,7 +540,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.favicon",
     icon: "image",
     group: "convert",
-    when: (sel) => (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel) => !pluginOn("tools") ? HIDDEN : (single(sel) && sel[0].kind === "file" && IMAGE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/favicon?ids=${encodeURIComponent(sel[0].id)}`),
   },
   {
@@ -549,7 +549,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.extract",
     icon: "folder",
     group: "convert",
-    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel, _folder, env) => !pluginOn("tools") ? HIDDEN : (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => archiveCall("extract", { id: sel[0].id }),
   },
   {
@@ -558,7 +558,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.extractTo",
     icon: "folder",
     group: "convert",
-    when: (sel, _folder, env) => (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel, _folder, env) => !pluginOn("tools") ? HIDDEN : (!env.guest && single(sel) && sel[0].kind === "file" && ARCHIVE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel, ctx) => ctx.ui.extractTo(sel[0]),
   },
   {
@@ -567,7 +567,7 @@ const BUILT_IN: BrowserAction[] = [
     labelKey: "browser.actions.translate",
     icon: "language",
     group: "convert",
-    when: (sel) => (single(sel) && sel[0].kind === "file" && TRANSLATE_FILE.test(sel[0].name) ? OK : HIDDEN),
+    when: (sel) => !pluginOn("tools") ? HIDDEN : (single(sel) && sel[0].kind === "file" && TRANSLATE_FILE.test(sel[0].name) ? OK : HIDDEN),
     run: (sel) => navigate(`/tools/translate?id=${encodeURIComponent(sel[0].id)}`),
   },
   {

@@ -24,7 +24,17 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel
 
-from app import __version__, client_fetch, errors, events, jobs, photometa, previews, tmpclean
+from app import (
+    __version__,
+    client_fetch,
+    errors,
+    events,
+    jobs,
+    photometa,
+    previews,
+    tmpclean,
+    toolslots,
+)
 from app.analyse import monitor as analyse_monitor
 from app.analyse import pgcheck as analyse_pgcheck
 from app.arr import engine as arr_engine
@@ -59,7 +69,6 @@ from app.routers import (
     albums,
     albums_rule,
     archive,
-    archive_tools,
     arr_cleanup,
     auth,
     auth_oidc,
@@ -68,7 +77,6 @@ from app.routers import (
     branding,
     client_apps,
     comments,
-    convert_tools,
     dav,
     duplicates,
     favorites,
@@ -92,7 +100,6 @@ from app.routers import (
     nc_ocs,
     notifications,
     ocr,
-    ocr_tools,
     office,
     office_internal,
     office_new,
@@ -100,7 +107,6 @@ from app.routers import (
     office_saveas,
     pages_words,
     passkeys,
-    pdf_tools,
     people,
     people_faces,
     photo_prefs,
@@ -123,7 +129,6 @@ from app.routers import (
 from app.routers import events as live_events
 from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
-from app.routers import translate as translate_routes
 from app.search import hooks as search_hooks
 from app.security import RateLimiter
 
@@ -540,7 +545,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.started_at = datetime.now(UTC)
     RateLimiter.enabled = settings.rate_limits
-    pdf_tools.configure_slots(settings)
+    toolslots.configure_slots(settings)
     if not settings.rate_limits:
         log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -742,11 +747,6 @@ app.include_router(comments.router)
 app.include_router(qr.router)
 app.include_router(passkeys.router)
 app.include_router(tools.router)
-app.include_router(pdf_tools.router)
-app.include_router(ocr_tools.router)
-app.include_router(translate_routes.router)
-app.include_router(convert_tools.router)
-app.include_router(archive_tools.router)
 app.include_router(plugin_routes.router)
 app.include_router(plugin_routes.admin_router)
 

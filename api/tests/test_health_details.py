@@ -63,11 +63,11 @@ async def test_metrics_van_de_zware_tools(client, settings, monkeypatch):
 
     from fastapi import HTTPException
 
-    from app.routers import pdf_tools
+    from app import toolslots
 
     settings.health_token = "test-gezondheid"
-    slots = pdf_tools.ToolSlots(total=3, per_user=1)
-    monkeypatch.setattr(pdf_tools, "SLOTS", slots)
+    slots = toolslots.ToolSlots(total=3, per_user=1)
+    monkeypatch.setattr(toolslots, "SLOTS", slots)
     eva = uuid.uuid4()
     async with slots.hold(eva, "pdf", "merge"):
         with pytest.raises(HTTPException):
@@ -92,11 +92,11 @@ async def test_metrics_van_de_zware_tools(client, settings, monkeypatch):
 
 async def test_metrics_duur_van_de_tools(client, settings, monkeypatch):
     """platform_tools_seconds: een histogram per soort, cumulatief, met som en aantal."""
-    from app.routers import pdf_tools
+    from app import toolslots
 
     settings.health_token = "test-gezondheid"
-    slots = pdf_tools.ToolSlots()
-    monkeypatch.setattr(pdf_tools, "SLOTS", slots)
+    slots = toolslots.ToolSlots()
+    monkeypatch.setattr(toolslots, "SLOTS", slots)
     slots.observe("pdf", 0.2)
     slots.observe("pdf", 7.0)
     slots.observe("pdf", 9999.0)
@@ -114,10 +114,13 @@ async def test_metrics_duur_van_de_tools(client, settings, monkeypatch):
 async def test_metrics_mislukte_tools(client, settings, monkeypatch, admin):
     """platform_tools_errors_total: een kapotte PDF telt bij soort pdf met zijn foutcode; een
     fout buiten hold() bij other."""
-    from app.routers import pdf_tools
+    from app import toolslots
 
     settings.health_token = "test-gezondheid"
-    slots = pdf_tools.ToolSlots()
+    from app.routers import pdf_tools
+
+    slots = toolslots.ToolSlots()
+    monkeypatch.setattr(toolslots, "SLOTS", slots)
     monkeypatch.setattr(pdf_tools, "SLOTS", slots)
     jonas, _ = admin
     r = await client.post(

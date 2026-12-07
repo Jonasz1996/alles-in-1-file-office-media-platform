@@ -21,6 +21,7 @@ import asyncio
 import hmac
 import os
 import shutil
+import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -185,7 +186,7 @@ async def metrics(request: Request, session: Session, settings: Config) -> Plain
         int(wk.state == "ok"),
     )
     # Zware tools (pdf_tools.SLOTS): wat er nu loopt, en sinds de start van dit proces
-    from app.routers.pdf_tools import SLOTS
+    from app.toolslots import SLOTS
 
     metric("tools_running", "gauge", "Zware tools die nu lopen.", sum(SLOTS.users.values()))
     metric("tools_slots_total", "gauge", "Grens: zware tools tegelijk op de server.", SLOTS.total)
@@ -289,7 +290,9 @@ def _translate_metrics(lines: list[str]) -> None:
 
 def _convert_metrics(lines: list[str]) -> None:
     """Afbeeldingen omzetten per doelformaat (backlog-tools punt 137)."""
-    from app.routers.convert_tools import FORMATS_DONE
+    # Alleen als de plugin tools geladen is (docs/plugins.md: uit = niet geïmporteerd)
+    convert = sys.modules.get("app.routers.convert_tools")
+    FORMATS_DONE = convert.FORMATS_DONE if convert is not None else {}
 
     lines.append(
         "# HELP platform_tools_convert_total Gelukte omzettingen per doelformaat, sinds de start."

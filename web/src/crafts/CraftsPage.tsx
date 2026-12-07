@@ -30,7 +30,8 @@ export interface CraftState {
 }
 
 /** De editors: elke tool die bij een plugin hoort. */
-export const CRAFTS: readonly ToolDef[] = TOOLS.filter((d) => !!d.plugin);
+// De editors: tools met een eigen plugin (niet die van de plugin tools, de tools op de server)
+export const CRAFTS: readonly ToolDef[] = TOOLS.filter((d) => !!d.plugin && d.plugin !== "tools");
 
 const name = (d: ToolDef) => t(`tools.items.${d.id}.name` as MessageKey);
 const desc = (d: ToolDef) => t(`tools.items.${d.id}.desc` as MessageKey);

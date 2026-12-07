@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAreas, resetI18nForTests } from "../i18n";
 import { type Library, mediaStatus } from "../media";
 import { officeStatus } from "../office/api";
@@ -233,12 +233,14 @@ describe("de haken van office (fase 4)", () => {
 
   it("de PDF-haak (O3): één bestand dat de editor omzet, in de groep omzetten vlak voor de prullenbak", () => {
     officeStatus.set(on);
+    setPlugins(["tools"]);
     expect(availability(action("pdf"), [doc], env)).toEqual({ visible: true, enabled: true });
     expect(availability(action("pdf"), [fileNode({ id: "x", name: "notities.txt" })], env).visible).toBe(false);
     expect(availability(action("pdf"), [doc, fileNode({ id: "b", name: "b.docx" })], env).visible).toBe(false);
     const ids = actionMenuItems([doc], env, () => {}).map((i) => i.id);
     // Daarna nog Vertalen (een docx), dan de prullenbak
     expect(ids.slice(ids.indexOf("pdf"), ids.indexOf("trash"))).toEqual(["pdf", "translate"]);
+    resetPlugins();
   });
 
   it("een andere status: wie het register toont, hoort het", () => {
@@ -330,6 +332,13 @@ describe("de haak van media (fase 5): Als bibliotheek gebruiken", () => {
 });
 
 describe("archieven: 7z en rar, uitpakken naar en inpakken als", () => {
+  // Uitpakken en inpakken horen bij de plugin tools (de server doet het werk)
+  beforeEach(() => setPlugins(["tools"]));
+  afterEach(() => resetPlugins());
+  it("verbergt archiefacties als de plugin tools uit staat", () => {
+    setPlugins([]);
+    expect(availability(action("extract"), [fileNode({ id: "z", name: "a.zip" })], env).visible).toBe(false);
+  });
   it("toont Uitpakken en Uitpakken naar… bij zip, 7z, rar en tar", () => {
     for (const name of ["a.zip", "a.7z", "a.RAR", "a.tar.gz", "a.tar.zst", "a.tzst"]) {
       const f = fileNode({ id: name, name });
