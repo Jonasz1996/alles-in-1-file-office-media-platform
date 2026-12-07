@@ -10,8 +10,9 @@ from sqlalchemy import select
 
 from app import mail
 from app.main import app
-from app.models import Setting
+from app.models import Setting, User
 from app.plugins import catalog, runtime
+from tests.conftest import ADMIN
 from tests.factories import maker
 
 pytestmark = pytest.mark.anyio
@@ -159,3 +160,41 @@ async def test_uit_is_weg(client, admin, rt, server):
     r = await client.post("/api/v1/admin/plugins/mail/disable", headers=headers)
     assert r.status_code == 200 and r.json()["active"] is False
     assert (await client.get(f"{API}/accounts", headers=headers)).status_code == 404
+
+
+def test_smtp_beveiliging():
+    a = mail.Account("1", "", "j@v.nl", "i", 993, "relay", 25, "u", "p")
+    assert a.smtp_mode() == "none"
+    assert mail.Account("1", "", "j@v.nl", "i", 993, "s", 587, "u", "p").smtp_mode() == "starttls"
+    assert mail.Account("1", "", "j@v.nl", "i", 993, "s", 465, "u", "p").smtp_mode() == "tls"
+    a.smtp_security = "starttls"
+    assert a.smtp_mode() == "starttls"
+
+
+async def test_meldingen_per_mail_via_de_relay(client, admin, settings, rt, monkeypatch):
+    import asyncio
+
+    from app import notify, plugins
+
+    headers, _ = admin
+    seen: list = []
+    monkeypatch.setattr(mail, "_smtp", lambda host, port, mode: (host, port, mode))
+    monkeypatch.setattr(
+        mail, "_deliver", lambda server, msg, rcpt, login=None: seen.append((server, msg, rcpt))
+    )
+    assert (await client.get(f"{API}/relay", headers=headers)).json() == {"relay": None}
+    values = {"relay_host": "192.168.10.210", "notify_mail": True, "sender": "s@voorbeeld.nl"}
+    r = await client.put(
+        "/api/v1/admin/plugins/mail/options", json={"values": values}, headers=headers
+    )
+    assert r.status_code == 200, r.text
+    r = await client.get(f"{API}/relay", headers=headers)
+    assert r.json() == {"relay": {"host": "192.168.10.210", "port": 25}}
+    async with maker(settings)() as session:
+        await plugins.read(session, fresh=True)
+        me = await session.scalar(select(User).where(User.email == ADMIN["email"]))
+        await notify.add(session, [me.id], "backup", {"state": "failed"})
+    await asyncio.gather(*notify._after)
+    [(server, msg, rcpt)] = seen
+    assert server == ("192.168.10.210", 25, "none") and rcpt == [ADMIN["email"]]
+    assert msg["Subject"] == "Platform: Reservekopie mislukt" and msg["From"] == "s@voorbeeld.nl"

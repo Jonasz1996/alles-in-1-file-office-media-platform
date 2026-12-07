@@ -1,0 +1,126 @@
+"""De tekst van een melding (app/notify.py) aan de kant van de server, zoals de web-app ze maakt
+(web/src/notify/api.ts), in het Nederlands of Engels. Voor wat een melding buiten de web-app
+brengt: de plugins ntfy (pushmelding) en mail (meldingen per mail via de relay).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+_TEXT: dict[str, dict[str, str]] = {
+    "nl": {
+        "title": "Platform",
+        "share": "{by} deelde “{name}” met je",
+        "new_device": "Nieuwe aanmelding op je account vanaf {device}. Was jij dat niet? "
+        "Wijzig je wachtwoord.",
+        "quota": "Je opslag is voor {percent}% vol",
+        "request.approved": "Je verzoek “{title}” is goedgekeurd",
+        "request.declined": "Je verzoek “{title}” is afgewezen",
+        "request.available": "“{title}” staat klaar om te kijken",
+        "disk": "De datadisk van {node} is voor {percent}% vol",
+        "task.whisper": "Ondertitels",
+        "task.upscale": "Upscaling",
+        "task.done": "{what} klaar: “{title}”",
+        "task.failed": "{what} mislukt: “{title}”",
+        "comment": "{by} schreef bij “{name}”: {text}",
+        "mention": "{by} noemde je bij “{name}”: {text}",
+        "insight.firing": "Inzichten: {name}{node} ({value})",
+        "insight.resolved": "Inzichten: {name}{node} is weer normaal ({value})",
+        "insight.on": " op {node}",
+        "reminder": "Herinnering: {title}, {when} ({calendar})",
+        "download.done": "Download klaar: {release} staat in {where}",
+        "download.failed": "Download mislukt: {release}",
+        "virus": "Virusscan: in “{name}” zit {virus}",
+        "backup.done": "Reservekopie gelukt ({where})",
+        "backup.failed": "Reservekopie mislukt",
+        "unknown": "Melding",
+    },
+    "en": {
+        "title": "Platform",
+        "share": "{by} shared “{name}” with you",
+        "new_device": "New sign-in to your account from {device}. Wasn't you? Change your "
+        "password.",
+        "quota": "Your storage is {percent}% full",
+        "request.approved": "Your request “{title}” was approved",
+        "request.declined": "Your request “{title}” was declined",
+        "request.available": "“{title}” is ready to watch",
+        "disk": "The data disk of {node} is {percent}% full",
+        "task.whisper": "Subtitles",
+        "task.upscale": "Upscaling",
+        "task.done": "{what} done: “{title}”",
+        "task.failed": "{what} failed: “{title}”",
+        "comment": "{by} commented on “{name}”: {text}",
+        "mention": "{by} mentioned you on “{name}”: {text}",
+        "insight.firing": "Insights: {name}{node} ({value})",
+        "insight.resolved": "Insights: {name}{node} is back to normal ({value})",
+        "insight.on": " on {node}",
+        "reminder": "Reminder: {title}, {when} ({calendar})",
+        "download.done": "Download finished: {release} is in {where}",
+        "download.failed": "Download failed: {release}",
+        "virus": "Virus scan: “{name}” contains {virus}",
+        "backup.done": "Backup succeeded ({where})",
+        "backup.failed": "Backup failed",
+        "unknown": "Notification",
+    },
+}
+
+# Hoe dringend (ntfy: 1 tot 5) en welk icoontje (ntfy-tags worden emoji)
+PRIORITY = {"new_device": 4, "virus": 4, "disk": 4, "backup.failed": 4, "reminder": 4}
+TAGS = {
+    "share": "link",
+    "new_device": "warning",
+    "quota": "floppy_disk",
+    "request": "movie_camera",
+    "disk": "warning",
+    "task": "gear",
+    "comment": "speech_balloon",
+    "mention": "speech_balloon",
+    "insight": "chart_with_upwards_trend",
+    "reminder": "calendar",
+    "download": "arrow_down",
+    "virus": "rotating_light",
+    "backup": "package",
+}
+
+
+class _Safe(dict):
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
+def lang_of(locale: str | None) -> str:
+    return "en" if (locale or "").lower().startswith("en") else "nl"
+
+
+def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[str, str]:
+    """(sleutel, zin) van een melding in deze taal; dezelfde zinnen als de web-app."""
+    words = _TEXT[lang if lang in _TEXT else "nl"]
+    p = _Safe({k: "" if v is None else str(v) for k, v in (params or {}).items()})
+    state = p["state"]
+    reason = f" ({p['reason']})" if p["reason"] else ""
+    if kind == "request":
+        key = f"request.{state if state in ('available', 'declined') else 'approved'}"
+        return key, words[key].format_map(p) + (reason if state == "declined" else "")
+    if kind == "insight":
+        node = words["insight.on"].format(node=p["node"]) if p["node"] else ""
+        key = "insight.resolved" if state == "resolved" else "insight.firing"
+        return key, words[key].format_map(_Safe({**p, "node": node}))
+    if kind == "task":
+        what = words["task.upscale" if p["task"] == "upscale" else "task.whisper"]
+        key = "task.failed" if state == "failed" else "task.done"
+        out = words[key].format_map(_Safe({**p, "what": what}))
+        return key, out + (reason if state == "failed" else "")
+    if kind in ("download", "backup"):
+        key = f"{kind}.{'failed' if state == 'failed' else 'done'}"
+        return key, words[key].format_map(p) + (reason if state == "failed" else "")
+    if kind == "reminder":
+        when = p["at"]
+        try:
+            when = datetime.fromisoformat(when).strftime("%d/%m %H:%M") if when else ""
+        except ValueError:
+            pass
+        return kind, words[kind].format_map(_Safe({**p, "when": when}))
+    if kind in words:
+        return kind, words[kind].format_map(p)
+    return "unknown", words["unknown"]

@@ -14,12 +14,12 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Notification, Setting
+from app.notify_text import _TEXT, PRIORITY, TAGS, lang_of, text  # noqa: F401 (lang_of: routers/ntfy)
 
 KEY = "ntfy_topics"
 PREFIX = "p"  # een onderwerp is "p" + 32 tekens: geen botsing met een ntfy-pad als "v1"
@@ -69,124 +69,6 @@ async def forget(session: AsyncSession, user_id: uuid.UUID) -> None:
         await session.commit()
 
 
-_TEXT: dict[str, dict[str, str]] = {
-    "nl": {
-        "title": "Platform",
-        "share": "{by} deelde “{name}” met je",
-        "new_device": "Nieuwe aanmelding op je account vanaf {device}. Was jij dat niet? "
-        "Wijzig je wachtwoord.",
-        "quota": "Je opslag is voor {percent}% vol",
-        "request.approved": "Je verzoek “{title}” is goedgekeurd",
-        "request.declined": "Je verzoek “{title}” is afgewezen",
-        "request.available": "“{title}” staat klaar om te kijken",
-        "disk": "De datadisk van {node} is voor {percent}% vol",
-        "task.whisper": "Ondertitels",
-        "task.upscale": "Upscaling",
-        "task.done": "{what} klaar: “{title}”",
-        "task.failed": "{what} mislukt: “{title}”",
-        "comment": "{by} schreef bij “{name}”: {text}",
-        "mention": "{by} noemde je bij “{name}”: {text}",
-        "insight.firing": "Inzichten: {name}{node} ({value})",
-        "insight.resolved": "Inzichten: {name}{node} is weer normaal ({value})",
-        "insight.on": " op {node}",
-        "reminder": "Herinnering: {title}, {when} ({calendar})",
-        "download.done": "Download klaar: {release} staat in {where}",
-        "download.failed": "Download mislukt: {release}",
-        "virus": "Virusscan: in “{name}” zit {virus}",
-        "backup.done": "Reservekopie gelukt ({where})",
-        "backup.failed": "Reservekopie mislukt",
-        "unknown": "Melding",
-    },
-    "en": {
-        "title": "Platform",
-        "share": "{by} shared “{name}” with you",
-        "new_device": "New sign-in to your account from {device}. Wasn't you? Change your "
-        "password.",
-        "quota": "Your storage is {percent}% full",
-        "request.approved": "Your request “{title}” was approved",
-        "request.declined": "Your request “{title}” was declined",
-        "request.available": "“{title}” is ready to watch",
-        "disk": "The data disk of {node} is {percent}% full",
-        "task.whisper": "Subtitles",
-        "task.upscale": "Upscaling",
-        "task.done": "{what} done: “{title}”",
-        "task.failed": "{what} failed: “{title}”",
-        "comment": "{by} commented on “{name}”: {text}",
-        "mention": "{by} mentioned you on “{name}”: {text}",
-        "insight.firing": "Insights: {name}{node} ({value})",
-        "insight.resolved": "Insights: {name}{node} is back to normal ({value})",
-        "insight.on": " on {node}",
-        "reminder": "Reminder: {title}, {when} ({calendar})",
-        "download.done": "Download finished: {release} is in {where}",
-        "download.failed": "Download failed: {release}",
-        "virus": "Virus scan: “{name}” contains {virus}",
-        "backup.done": "Backup succeeded ({where})",
-        "backup.failed": "Backup failed",
-        "unknown": "Notification",
-    },
-}
-
-# Hoe dringend (ntfy: 1 tot 5) en welk icoontje (ntfy-tags worden emoji)
-_PRIORITY = {"new_device": 4, "virus": 4, "disk": 4, "backup.failed": 4, "reminder": 4}
-_TAGS = {
-    "share": "link",
-    "new_device": "warning",
-    "quota": "floppy_disk",
-    "request": "movie_camera",
-    "disk": "warning",
-    "task": "gear",
-    "comment": "speech_balloon",
-    "mention": "speech_balloon",
-    "insight": "chart_with_upwards_trend",
-    "reminder": "calendar",
-    "download": "arrow_down",
-    "virus": "rotating_light",
-    "backup": "package",
-}
-
-
-class _Safe(dict):
-    def __missing__(self, key: str) -> str:
-        return ""
-
-
-def lang_of(locale: str | None) -> str:
-    return "en" if (locale or "").lower().startswith("en") else "nl"
-
-
-def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[str, str]:
-    """(sleutel, zin) van een melding in deze taal; dezelfde zinnen als de web-app."""
-    words = _TEXT[lang if lang in _TEXT else "nl"]
-    p = _Safe({k: "" if v is None else str(v) for k, v in (params or {}).items()})
-    state = p["state"]
-    reason = f" ({p['reason']})" if p["reason"] else ""
-    if kind == "request":
-        key = f"request.{state if state in ('available', 'declined') else 'approved'}"
-        return key, words[key].format_map(p) + (reason if state == "declined" else "")
-    if kind == "insight":
-        node = words["insight.on"].format(node=p["node"]) if p["node"] else ""
-        key = "insight.resolved" if state == "resolved" else "insight.firing"
-        return key, words[key].format_map(_Safe({**p, "node": node}))
-    if kind == "task":
-        what = words["task.upscale" if p["task"] == "upscale" else "task.whisper"]
-        key = "task.failed" if state == "failed" else "task.done"
-        out = words[key].format_map(_Safe({**p, "what": what}))
-        return key, out + (reason if state == "failed" else "")
-    if kind in ("download", "backup"):
-        key = f"{kind}.{'failed' if state == 'failed' else 'done'}"
-        return key, words[key].format_map(p) + (reason if state == "failed" else "")
-    if kind == "reminder":
-        when = p["at"]
-        try:
-            when = datetime.fromisoformat(when).strftime("%d/%m %H:%M") if when else ""
-        except ValueError:
-            pass
-        return kind, words[kind].format_map(_Safe({**p, "when": when}))
-    if kind in words:
-        return kind, words[kind].format_map(p)
-    return "unknown", words["unknown"]
-
-
 def message(n: Notification, topic: str, lang: str, base: str = "") -> dict[str, Any]:
     """Een melding als ntfy-bericht (event "message")."""
     key, body = text(n.kind, n.params, lang)
@@ -197,10 +79,69 @@ def message(n: Notification, topic: str, lang: str, base: str = "") -> dict[str,
         "topic": topic,
         "title": _TEXT[lang]["title"],
         "message": body,
-        "priority": _PRIORITY.get(key, _PRIORITY.get(n.kind, 3)),
+        "priority": PRIORITY.get(key, PRIORITY.get(n.kind, 3)),
     }
-    if tag := _TAGS.get(n.kind):
+    if tag := TAGS.get(n.kind):
         out["tags"] = [tag]
     if n.link and base:
         out["click"] = base.rstrip("/") + n.link
     return out
+
+
+# --- doorsturen naar een eigen ntfy-server (bv. die op het relaycluster van ClusterForge) -----
+
+
+def server_of(state: dict[str, dict[str, Any]]) -> tuple[str, str]:
+    """(server om naar te sturen, adres voor de app van de gebruiker); leeg = niet ingesteld."""
+    from app import plugins
+
+    opts = plugins.options_of(state, "ntfy")
+    server = str(opts.get("server") or "").strip().rstrip("/")
+    public = str(opts.get("public_url") or "").strip().rstrip("/") or server
+    return server, public
+
+
+def forward(state, bind, users, kind: str, params: dict[str, Any], link: str | None):
+    """Haak notification_added: de melding ook naar de ingestelde ntfy-server sturen, op het
+    onderwerp van elke gebruiker die het aanzette. Zonder server: niets (None)."""
+    from app import plugins
+
+    server, _ = server_of(state)
+    if not server:
+        return None
+    opts = plugins.options_of(state, "ntfy")
+    token = str(opts.get("token") or "")
+    base = str(opts.get("platform_url") or "").strip().rstrip("/")
+    return _forward(bind, server, token, base, list(users), kind, params, link)
+
+
+async def _forward(bind, server, token, base, users, kind, params, link) -> None:
+    import httpx
+    from sqlalchemy import select
+
+    from app.models import User
+
+    async with AsyncSession(bind) as session:
+        _, topics = await _all(session)
+        rows = (await session.execute(select(User.id, User.locale).where(User.id.in_(users)))).all()
+    by_user = {u: t for t, u in topics.items()}
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    async with httpx.AsyncClient(timeout=10) as client:
+        for user_id, locale in rows:
+            topic = by_user.get(str(user_id))
+            if not topic:
+                continue
+            lang = lang_of(locale)
+            key, body = text(kind, params, lang)
+            payload: dict[str, Any] = {
+                "topic": topic,
+                "title": _TEXT[lang]["title"],
+                "message": body,
+                "priority": PRIORITY.get(key, PRIORITY.get(kind, 3)),
+            }
+            if tag := TAGS.get(kind):
+                payload["tags"] = [tag]
+            if link and base:
+                payload["click"] = base + link
+            r = await client.post(server, json=payload, headers=headers)
+            r.raise_for_status()

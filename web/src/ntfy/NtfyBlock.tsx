@@ -19,11 +19,16 @@ export function serverUrl(origin: string = window.location.origin): string {
 export default function NtfyBlock(): JSX.Element {
   // undefined: nog niet geladen; null: uit
   const [topic, setTopic] = useState<string | null | undefined>(undefined);
+  // Een eigen ntfy-server (bv. die van het relaycluster): dan dat adres, anders <origin>/ntfy
+  const [server, setServer] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    api.request<{ topic: string | null }>("GET", URL).then(
-      (r) => setTopic(r.topic),
+    api.request<{ topic: string | null; server?: string | null }>("GET", URL).then(
+      (r) => {
+        setTopic(r.topic);
+        setServer(r.server ?? null);
+      },
       (e) => toast(errorText(e), { kind: "error" }),
     );
   }, []);
@@ -44,7 +49,9 @@ export default function NtfyBlock(): JSX.Element {
     run(async () => {
       if (renew && !(await confirm({ title: t("ntfy.renew"), message: t("ntfy.renewConfirm"), confirm: t("ntfy.renew") })))
         return;
-      setTopic((await api.request<{ topic: string }>("POST", URL, { renew })).topic);
+      const r = await api.request<{ topic: string; server?: string | null }>("POST", URL, { renew });
+      setTopic(r.topic);
+      setServer(r.server ?? null);
     });
   const turnOff = () =>
     run(async () => {
@@ -68,11 +75,11 @@ export default function NtfyBlock(): JSX.Element {
       )}
       {topic && (
         <div className="stack">
-          <p>{t("ntfy.steps")}</p>
+          <p>{server ? t("ntfy.stepsOwn") : t("ntfy.steps")}</p>
           <Field label={t("ntfy.server")}>
-            {(p) => <input {...p} readOnly value={serverUrl()} onFocus={(e) => e.currentTarget.select()} />}
+            {(p) => <input {...p} readOnly value={server ?? serverUrl()} onFocus={(e) => e.currentTarget.select()} />}
           </Field>
-          <Button onClick={() => void copy(serverUrl())}>{t("ntfy.copy")}</Button>
+          <Button onClick={() => void copy(server ?? serverUrl())}>{t("ntfy.copy")}</Button>
           <Field label={t("ntfy.topic")} hint={t("ntfy.secret")}>
             {(p) => <input {...p} readOnly value={topic} onFocus={(e) => e.currentTarget.select()} />}
           </Field>
