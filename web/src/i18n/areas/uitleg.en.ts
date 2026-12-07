@@ -190,6 +190,13 @@ const en: Translation<typeof nl> = {
       where: "Budget in the main menu (Home group); Admin → Plugins → Budget.",
       trouble: "To budget is red: you budgeted more than came in; take money out of an envelope or wait for the next income.\nUncategorized transactions do not count in the envelopes: give them a category (Accounts → Uncategorized).\nA bank file without column names: pick the columns yourself when importing.",
     },
+    webscraper: {
+      title: "Web scraper",
+      what: "Collects data from websites (like Harvester): per job the items on a page, such as products, listings, table rows or the list of a JSON API, with the fields you pick.",
+      how: "A run fetches every address, follows the next pages (a link or {page} in the address) and takes the fields of each item with a CSS selector, XPath or JSON path, optionally with a regex.\nThe key fields decide which item is the same: that is how the server sees what is new, what changed (with the old value) and what disappeared from the page.\nFor new and changed items the server can also open the detail page and take more fields there.\nAfter a run: a notification (not the first time), a webhook and the feed (RSS or JSON Feed). No browser runs: pages that only show their content with JavaScript stay empty; use the site's JSON API instead.",
+      where: "Web scraper in the main menu (group More); Admin → Plugins → Web scraper (internet addresses only).",
+      trouble: "\"The item selector found nothing\": the page differs from what you expected or loads its content with JavaScript; open Preview and pick a suggestion.\nError 403 or 429: the site refuses robots or too many requests; set a longer wait or headers (Cookie) under More settings.\nEverything new after changing the setup: the key changed; pick a stable field (the link) as the key.",
+    },
     assistent: {
       title: "AI assistant",
       what: "A chatbot that looks along with the page you are on and helps; its button is at the top right, next to the notifications. It runs on your own Ollama server (CT 151) with the model already loaded there; nothing goes to the internet.",

@@ -36,6 +36,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.failed": "Reservekopie mislukt",
         "camera": "Beweging op camera {camera}",
         "website": "Website veranderd: {title}",
+        "scrape": "Webscraper “{name}”: {new} nieuw",
+        "scrape.changed": "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
         "transfer.download": "Overdracht “{title}”: {name} gedownload",
         "transfer.upload": "Overdracht “{title}”: {name} ontvangen",
         "thuis.today": "Vandaag: {title}",
@@ -76,6 +78,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.failed": "Backup failed",
         "camera": "Motion on camera {camera}",
         "website": "Website changed: {title}",
+        "scrape": "Web scraper “{name}”: {new} new",
+        "scrape.changed": "Web scraper “{name}”: {new} new, {changed} changed",
         "transfer.download": "Transfer “{title}”: {name} downloaded",
         "transfer.upload": "Transfer “{title}”: {name} received",
         "thuis.today": "Today: {title}",
@@ -122,6 +126,7 @@ TAGS = {
     "backup": "package",
     "camera": "video_camera",
     "website": "globe_with_meridians",
+    "scrape": "spider_web",
     "transfer": "outbox_tray",
     "thuis": "house",
     "chat": "speech_balloon",
@@ -159,6 +164,9 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
     if kind in ("download", "backup"):
         key = f"{kind}.{'failed' if state == 'failed' else 'done'}"
         return key, words[key].format_map(p) + (reason if state == "failed" else "")
+    if kind == "scrape":
+        key = "scrape.changed" if p["changed"] not in ("", "0") else "scrape"
+        return key, words[key].format_map(p)
     if kind == "transfer":
         key = f"transfer.{'upload' if p['event'] == 'upload' else 'download'}"
         return key, words[key].format_map(p)

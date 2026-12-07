@@ -197,6 +197,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    QIF, CAMT.053), regels, vaste transacties (ook uit Thuis → Vaste kosten), rapporten en
    overnemen uit de zip van Actual. Migratie 0051, taak `app.budget.schedules:loop`. Zie
    `docs/budget.md`.
+18. **Webscraper** (`webscraper`, ingebouwd, aan, 7-12): vervangt Harvester. Opdrachten die items
+   uit pagina's halen (CSS-selector, XPath of JSON-pad per veld, regex), ook de volgende pagina's
+   en detailpagina's, om de zoveel tijd; ziet wat nieuw is, veranderde of verdween. Voorstellen
+   voor items en velden, export (CSV, JSON), feed (RSS, JSON Feed), webhook, melding. Bovenop de
+   selectors van Websites volgen. Migratie 0054, taak `app.scraper:loop`. Zie `docs/webscraper.md`.
 
 ## Wat bewust niet
 

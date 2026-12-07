@@ -26,6 +26,7 @@ import re
 import secrets
 import socket
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -208,23 +209,41 @@ def _charset(content_type: str, head: bytes) -> str:
     return m.group(1)
 
 
-async def fetch(url: str, internet_only: bool = False) -> tuple[str, str]:
-    """(inhoud als tekst, content-type). WatchError: unreachable, status_<n>, too_big,
+@dataclass
+class Fetched:
+    text: str
+    ctype: str
+    url: str  # het adres na de doorverwijzingen
+
+
+async def fetch_page(
+    url: str,
+    internet_only: bool = False,
+    *,
+    method: str = "GET",
+    content: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> Fetched:
+    """Eén pagina ophalen (ook voor de webscraper, app/scraper.py: met een eigen methode, inhoud
+    en kopteksten zoals Cookie of Authorization). WatchError: unreachable, status_<n>, too_big,
     private, kind."""
 
     async def guard(request: httpx.Request) -> None:
         if internet_only and await asyncio.to_thread(_private, request.url.host):
             raise WatchError("private")
 
+    sent = {"User-Agent": USER_AGENT, "Accept-Language": "nl,en;q=0.8"}
+    if content is not None and content.lstrip()[:1] in ("{", "["):
+        sent["Content-Type"] = "application/json"
     try:
         async with httpx.AsyncClient(
             timeout=TIMEOUT,
             follow_redirects=True,
             max_redirects=10,
-            headers={"User-Agent": USER_AGENT, "Accept-Language": "nl,en;q=0.8"},
+            headers={**sent, **(headers or {})},
             event_hooks={"request": [guard]},
         ) as client:
-            async with client.stream("GET", url) as r:
+            async with client.stream(method, url, content=content) as r:
                 if r.status_code >= 400:
                     raise WatchError(f"status_{r.status_code}")
                 ctype = r.headers.get("content-type", "")
@@ -238,14 +257,21 @@ async def fetch(url: str, internet_only: bool = False) -> tuple[str, str]:
                     if size > MAX_BYTES:
                         raise WatchError("too_big")
                     chunks.append(chunk)
+                final = str(r.url)
     except httpx.HTTPError as e:
         raise WatchError("unreachable") from e
     raw = b"".join(chunks)
     charset = _charset(ctype, raw)
     try:
-        return raw.decode(charset, errors="replace"), ctype
+        return Fetched(raw.decode(charset, errors="replace"), ctype, final)
     except LookupError:
-        return raw.decode("utf-8", errors="replace"), ctype
+        return Fetched(raw.decode("utf-8", errors="replace"), ctype, final)
+
+
+async def fetch(url: str, internet_only: bool = False) -> tuple[str, str]:
+    """(inhoud als tekst, content-type). WatchError: zie fetch_page."""
+    page = await fetch_page(url, internet_only)
+    return page.text, page.ctype
 
 
 async def latest(session: AsyncSession, watch_id: uuid.UUID) -> WebSnapshot | None:

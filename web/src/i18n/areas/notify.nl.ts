@@ -36,6 +36,11 @@ export default {
   camera: "Beweging op camera {camera}",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
+  // Plugin webscraper: nieuwe (of gewijzigde) items
+  scrape: {
+    new: "Webscraper “{name}”: {new} nieuw",
+    changed: "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
+  },
   // Plugin overdracht: iemand downloadde of stuurde iets (met "melding" aan)
   transfer: {
     download: "Overdracht “{title}”: {name} gedownload",

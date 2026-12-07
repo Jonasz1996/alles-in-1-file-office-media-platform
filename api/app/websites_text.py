@@ -277,6 +277,11 @@ def _descendants(el: El):
             yield from _descendants(child)
 
 
+def descendants(el: El) -> list[El]:
+    """Alle elementen onder el, in de volgorde van de pagina (ook voor de webscraper)."""
+    return list(_descendants(el))
+
+
 def _elements(el: El) -> list[El]:
     return [c for c in el.children if isinstance(c, El)]
 

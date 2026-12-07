@@ -778,6 +778,7 @@ function TopBar({
               [!guest && plugins?.has("sport"), "/sport", "shell.nav.sport", "sport"],
               [!guest && plugins?.has("inzichten"), "/inzichten", "shell.nav.insights", "insights"],
               [!guest && plugins?.has("websites"), "/websites", "shell.nav.websites", "websites"],
+              [!guest && plugins?.has("webscraper"), "/webscraper", "shell.nav.webscraper", "webscraper"],
               [true, "/tools", "shell.nav.tools", "tools"],
               [!guest && plugins?.has("qr-codes"), "/qr", "shell.nav.qr", "qr"],
               [!guest, "/studio", "shell.nav.studio", "studio"],
