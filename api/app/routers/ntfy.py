@@ -38,7 +38,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app import events, ntfy
+from app import events, ntfy, plugins
 from app.config import Settings, get_settings
 from app.db import Session, get_engine
 from app.errors import fail
@@ -57,6 +57,8 @@ _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
 class TopicOut(BaseModel):
     topic: str | None
+    # Een eigen ntfy-server (plugin-instelling): dan dat adres in de app, anders <origin>/ntfy
+    server: str | None = None
 
 
 class TopicIn(BaseModel):
@@ -66,14 +68,18 @@ class TopicIn(BaseModel):
 @router.get("", response_model=TopicOut)
 async def mine(user: CurrentUser, session: Session) -> TopicOut:
     _, topics = await ntfy._all(session)
-    return TopicOut(topic=next((t for t, u in topics.items() if u == str(user.id)), None))
+    _, public = ntfy.server_of(await plugins.read(session))
+    topic = next((t for t, u in topics.items() if u == str(user.id)), None)
+    return TopicOut(topic=topic, server=public or None)
 
 
 @router.post("", response_model=TopicOut)
 async def turn_on(body: TopicIn, user: CurrentUser, session: Session) -> TopicOut:
     if user.role == "guest":
         raise fail(403, "guest", "Niet voor gasten")
-    return TopicOut(topic=await ntfy.topic_of(session, user.id, renew=body.renew))
+    _, public = ntfy.server_of(await plugins.read(session))
+    topic = await ntfy.topic_of(session, user.id, renew=body.renew)
+    return TopicOut(topic=topic, server=public or None)
 
 
 @router.delete("", status_code=204)

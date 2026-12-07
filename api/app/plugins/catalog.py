@@ -54,7 +54,12 @@ class Option:
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
 # en krijgt alleen die van plugins die aan staan, pas dan geïmporteerd.
 # - torrent_search: een zoekbron voor Media → Torrents (app/arr/torrents.py, `Source`)
-HookPoint = Literal["torrent_search", "app_password_created", "password_verified"]
+# - notification_added: na een nieuwe melding (app/notify.py); de haak krijgt (stand, engine,
+#   gebruikers, soort, params, link) en geeft een coroutine terug om op de achtergrond te
+#   draaien, of None als hij niets te doen heeft (zo kost hij zonder instellingen niets)
+HookPoint = Literal[
+    "torrent_search", "app_password_created", "password_verified", "notification_added"
+]
 
 
 # Wat een plugin mag of gebruikt (alleen ter info in /beheer; de code van een plugin is van ons
@@ -1049,6 +1054,44 @@ PLUGINS: tuple[Plugin, ...] = (
         "or computer, with the free ntfy app (Android, iOS) or a browser. Each user turns it on "
         "in Account and gets a secret address. No ntfy server needed.",
         routers=("app.routers.ntfy:router", "app.routers.ntfy:stream_router"),
+        # Ook naar een eigen ntfy-server, bv. die van het relaycluster (ClusterForge postfix-relay
+        # 1.1.0): leeg = alleen het ingebouwde adres /ntfy
+        hooks=(("notification_added", "app.ntfy:forward"),),
+        options=(
+            Option(
+                key="server",
+                label="Eigen ntfy-server",
+                label_en="Own ntfy server",
+                kind="url",
+                help="Bv. http://<VIP van het relaycluster>. Leeg: alleen het ingebouwde adres.",
+                help_en="E.g. http://<relay cluster VIP>. Empty: only the built-in address.",
+            ),
+            Option(
+                key="token",
+                label="Token om te sturen",
+                label_en="Publish token",
+                kind="secret",
+                help="Een token van die server dat mag sturen (ntfy token add).",
+                help_en="A token of that server that may publish (ntfy token add).",
+            ),
+            Option(
+                key="public_url",
+                label="Adres voor de app",
+                label_en="Address for the app",
+                kind="url",
+                help="Wat gebruikers in de ntfy-app invullen, bv. https://ntfy.jouwdomein.be. "
+                "Leeg: hetzelfde als de server.",
+                help_en="What users enter in the ntfy app. Empty: same as the server.",
+            ),
+            Option(
+                key="platform_url",
+                label="Adres van het platform",
+                label_en="Platform address",
+                kind="url",
+                help="Voor de link in een melding, bv. https://media.jouwdomein.be.",
+                help_en="For the link in a notification.",
+            ),
+        ),
         permissions=("netwerk",),
     ),
     # Mail (feature 6/12, "Meldingscentrum + mailclient"; docs/mail.md): een eigen mailclient voor
@@ -1066,6 +1109,51 @@ PLUGINS: tuple[Plugin, ...] = (
         "SMTP: Gmail, Outlook, your provider). Read as text, download attachments, reply and "
         "send. Mail stays on your mail server.",
         routers=("app.routers.mail:router",),
+        # Meldingen per mail via een relay (bv. de Postfix-relay van ClusterForge, poort 25 van
+        # het VIP, zonder login): alleen als notify_mail aan staat
+        hooks=(("notification_added", "app.mail:notify_by_mail"),),
+        options=(
+            Option(
+                key="relay_host",
+                label="Mailrelay",
+                label_en="Mail relay",
+                help="Bv. het VIP van het Postfix-relaycluster. Gebruikers kunnen hem ook kiezen "
+                "als SMTP-server.",
+                help_en="E.g. the VIP of the Postfix relay cluster. Users can pick it as their "
+                "SMTP server too.",
+            ),
+            Option(
+                key="relay_port",
+                label="Poort van de relay",
+                label_en="Relay port",
+                kind="number",
+                default=25,
+            ),
+            Option(
+                key="sender",
+                label="Afzender van meldingen",
+                label_en="Sender of notifications",
+                help="Bv. servers@jouwdomein.be (de relay zet er meestal zijn eigen afzender op).",
+                help_en="E.g. servers@yourdomain (the relay usually sets its own sender).",
+            ),
+            Option(
+                key="notify_mail",
+                label="Meldingen ook per mail",
+                label_en="Notifications by mail too",
+                kind="bool",
+                default=False,
+                help="Elke melding van het belletje ook als mail naar de gebruiker, via de relay.",
+                help_en="Every notification of the bell also by mail to the user, via the relay.",
+            ),
+            Option(
+                key="platform_url",
+                label="Adres van het platform",
+                label_en="Platform address",
+                kind="url",
+                help="Voor de link in een mail, bv. https://media.jouwdomein.be.",
+                help_en="For the link in a mail.",
+            ),
+        ),
         permissions=("netwerk",),
     ),
 )
