@@ -479,6 +479,13 @@ impl Api {
         Ok(())
     }
 
+    /// De inhoud van een bestand als stroom (virtuele bestanden op Windows, 0.4.0).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub async fn content(&self, id: &str) -> Result<Response> {
+        self.call(Method::GET, &format!("/api/v1/files/{id}/content"), || None)
+            .await
+    }
+
     /// Naar de prullenbak van het platform (terug te zetten).
     pub async fn trash(&self, id: &str) -> Result<()> {
         self.call(Method::DELETE, &format!("/api/v1/files/{id}"), || None)

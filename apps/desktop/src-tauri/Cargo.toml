@@ -1,6 +1,6 @@
 [package]
 name = "platform-desktop"
-version = "0.3.0"
+version = "0.4.0"
 description = "Platform voor Windows en Linux: bestanden synchroniseren en media kijken"
 edition = "2021"
 publish = false
@@ -27,6 +27,11 @@ dirs = "5"
 urlencoding = "2"
 # De lokale index (0.3.0): SQLite, meegebouwd (geen systeembibliotheek nodig)
 rusqlite = { version = "0.32", features = ["bundled"] }
+
+# Virtuele bestanden op Windows (0.4.0): de Cloud Files API van Windows (zoals OneDrive)
+[target.'cfg(windows)'.dependencies]
+cloud-filter = "0.0.6"
+nt-time = "0.8"
 
 [profile.release]
 strip = true
