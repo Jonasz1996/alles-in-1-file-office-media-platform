@@ -3,7 +3,7 @@
 // vrij; een gezinslid doet een verzoek in eigen woorden, en een beheerder zoekt het dan op. De API
 // staat in api/app/routers/torrents.py; de gebeurtenis torrents.request zegt het aan wie het vroeg.
 import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError } from "../api";
+import { api, ApiError, errorFromBody } from "../api";
 import { isGuest, useCurrentUser } from "../currentUser";
 import { useServerEvents } from "../events";
 import { errorText, fmt, t } from "../i18n";
@@ -159,6 +159,13 @@ function Torrents(): JSX.Element {
   const [kind, setKind] = useState<SearchKind>("all");
   const [site, setSite] = useState<string>("");
   const [found, setFound] = useState<{ token: string; results: Hit[] } | null>(null);
+  // Zoeken, of zelf een torrent geven (magnet-/torrent-adres of .torrent-bestand)
+  const [mode, setMode] = useState<"search" | "manual">("search");
+  const [manualUrl, setManualUrl] = useState("");
+  const [manualFile, setManualFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
+  // Het token van de release in de dialoog (van de zoekopdracht of van "Zelf toevoegen")
+  const [pickToken, setPickToken] = useState<string | null>(null);
   const [target, setTarget] = useState<string>("");
   // De release waarvoor de dialoog "Waar wil je dit downloaden?" open staat
   const [picking, setPicking] = useState<Hit | null>(null);
@@ -249,20 +256,38 @@ function Torrents(): JSX.Element {
     });
   }
 
+  function addManual(e: FormEvent) {
+    e.preventDefault();
+    if (!manualFile && manualUrl.trim().length === 0) return;
+    void run("manual", async () => {
+      const form = new FormData();
+      if (manualFile) form.append("file", manualFile);
+      else form.append("url", manualUrl.trim());
+      const res = await api.rawRequest(`${BASE}/handmatig`, { method: "POST", body: form });
+      const body = (await res.json()) as { token: string; results: Hit[] };
+      if (!res.ok) throw errorFromBody(res.status, body);
+      setPickError(null);
+      setPickToken(body.token);
+      setPicking(body.results[0]);
+      return null;
+    });
+  }
+
   function take(h: Hit) {
-    if (!found || !target || (target === FOLDER && !folder)) return;
+    if (!pickToken || !target || (target === FOLDER && !folder)) return;
+    const fromSearch = found?.token === pickToken;
     setPickError(null);
     void run(`take-${h.n}`, async () => {
       try {
         await api.request<Download>("POST", `${BASE}/downloads`, {
-          token: found.token,
+          token: pickToken,
           n: h.n,
           ...(target === FOLDER ? { folder_id: folder?.id } : { library_id: target }),
           request_id: forAsk?.id ?? null,
         });
       } catch (e) {
         // Te lang gewacht of de server herstart: meteen opnieuw zoeken, dan kies je opnieuw
-        if (!(e instanceof ApiError && e.code === "arr_torrent_expired") || query.trim().length < 2) {
+        if (!(e instanceof ApiError && e.code === "arr_torrent_expired") || !fromSearch || query.trim().length < 2) {
           // In de dialoog tonen: onderaan de pagina (onder 100 resultaten) zie je het niet
           setPickError(errorText(e));
           return null;
@@ -273,6 +298,11 @@ function Torrents(): JSX.Element {
       }
       setPicking(null);
       setForAsk(null);
+      if (!fromSearch) {
+        setManualUrl("");
+        setManualFile(null);
+        setFileKey((k) => k + 1);
+      }
       window.dispatchEvent(new Event("torrents:changed"));
       await reload();
       return t("media.torrents.started", { title: h.title });
@@ -307,6 +337,7 @@ function Torrents(): JSX.Element {
   function handle(a: Ask) {
     const k: SearchKind = a.kind === "other" ? "all" : a.kind;
     setForAsk(a);
+    setMode("search");
     setQuery(a.text);
     setKind(k);
     search(undefined, a.text, k);
@@ -355,7 +386,14 @@ function Torrents(): JSX.Element {
               <Button onClick={() => setForAsk(null)}>{t("media.torrents.notForRequest")}</Button>
             </p>
           )}
-          <form className="stack" onSubmit={search}>
+          <div className="toolbar" role="radiogroup" aria-label={t("media.torrents.how")}>
+            {(["search", "manual"] as const).map((m) => (
+              <label key={m}>
+                <input type="radio" name="torrent-mode" checked={mode === m} onChange={() => setMode(m)} /> {t(`media.torrents.mode.${m}`)}
+              </label>
+            ))}
+          </div>
+          <form className="stack" onSubmit={mode === "search" ? search : addManual}>
             <div className="toolbar" role="radiogroup" aria-label={t("media.torrents.kind")}>
               {(["all", "movie", "show", "music", ...(plugins?.has("games") ? (["game"] as const) : [])] as const).map((k) => (
                 <label key={k}>
@@ -364,33 +402,71 @@ function Torrents(): JSX.Element {
                 </label>
               ))}
             </div>
-            <Field label={t("media.torrents.query")}>
-              {(c) => (
-                <input {...c} type="search" name="torrent-q" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
-              )}
-            </Field>
-            {status.sites.length > 1 && (
-              <Field label={t("media.torrents.site")}>
+            {mode === "manual" ? (
+              <>
+                <Field label={t("media.torrents.manualUrl")} hint={t("media.torrents.manualUrlHint")}>
+                  {(c) => (
+                    <input
+                      {...c}
+                      type="text"
+                      name="torrent-url"
+                      value={manualUrl}
+                      maxLength={4000}
+                      disabled={manualFile !== null}
+                      onChange={(e) => setManualUrl(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={t("media.torrents.manualFile")} hint={t("media.torrents.manualFileHint")}>
+                  {(c) => (
+                    <input
+                      {...c}
+                      key={fileKey}
+                      type="file"
+                      name="torrent-file"
+                      accept=".torrent,application/x-bittorrent"
+                      onChange={(e) => setManualFile(e.target.files?.[0] ?? null)}
+                    />
+                  )}
+                </Field>
+                <div className="toolbar">
+                  <Button type="submit" variant="primary" busy={busy === "manual"} disabled={!manualFile && manualUrl.trim().length === 0}>
+                    {t("media.torrents.manualButton")}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+              <Field label={t("media.torrents.query")}>
                 {(c) => (
-                  <select {...c} name="torrent-site" value={site} onChange={(e) => setSite(e.target.value)}>
-                    <option value="">{t("media.torrents.allSites", { n: status.sites.length })}</option>
-                    {status.sites.map((s) => (
-                      <option key={s.id} value={String(s.id)}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                  <input {...c} type="search" name="torrent-q" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
                 )}
               </Field>
+              {status.sites.length > 1 && (
+                <Field label={t("media.torrents.site")}>
+                  {(c) => (
+                    <select {...c} name="torrent-site" value={site} onChange={(e) => setSite(e.target.value)}>
+                      <option value="">{t("media.torrents.allSites", { n: status.sites.length })}</option>
+                      {status.sites.map((s) => (
+                        <option key={s.id} value={String(s.id)}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              )}
+              <div className="toolbar">
+                <Button type="submit" variant="primary" busy={busy === "search"} disabled={query.trim().length < 2}>
+                  {t("media.torrents.searchButton")}
+                </Button>
+              </div>
+              </>
             )}
-            <div className="toolbar">
-              <Button type="submit" variant="primary" busy={busy === "search"} disabled={query.trim().length < 2}>
-                {t("media.torrents.searchButton")}
-              </Button>
-            </div>
           </form>
 
-          {found !== null &&
+          {mode === "search" &&
+            found !== null &&
             (found.results.length === 0 ? (
               <p className="muted">{t("media.torrents.nothing")}</p>
             ) : (
@@ -429,6 +505,7 @@ function Torrents(): JSX.Element {
                             <Button
                               onClick={() => {
                                 setPickError(null);
+                                setPickToken(found.token);
                                 setPicking(h);
                               }}
                             >
@@ -460,7 +537,8 @@ function Torrents(): JSX.Element {
         >
           <div className="stack">
             <p>
-              <strong>{picking.title}</strong> · {fmt.bytes(picking.size)}
+              <strong>{picking.title}</strong>
+              {picking.size > 0 ? ` · ${fmt.bytes(picking.size)}` : ""}
             </p>
             <Field label={t("media.torrents.target")} hint={target === FOLDER ? t("media.torrents.folderHelp") : t("media.torrents.targetHelp")}>
               {(c) => (

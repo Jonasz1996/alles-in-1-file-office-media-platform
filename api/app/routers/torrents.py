@@ -5,6 +5,8 @@ eigen woorden; beheerders zoeken vrij.
 GET    /api/v1/arr/torrents                        → Status
 GET    /api/v1/arr/torrents/zoek?q=&kind=&site=    → SearchOut (beheerder) | 409 arr_torrents_off
                                                    | 503 arr_link_unreachable | 422 arr_link_auth
+POST   /api/v1/arr/torrents/handmatig              multipart url= of file= → SearchOut met één
+                                                   resultaat (beheerder) | 422 invalid_input
 POST   /api/v1/arr/torrents/downloads              DownloadIn → 201 DownloadOut (beheerder)
                                                    | 410 arr_torrent_expired | 422 invalid_input
 GET    /api/v1/arr/torrents/downloads              → [DownloadOut] (beheerder: alles; anders die
@@ -28,12 +30,12 @@ import datetime as dt
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
 from app import events, plugins
-from app.arr import prowlarr, qbit, torrents
+from app.arr import prowlarr, qbit, torrentfile, torrents
 from app.arr import settings as arr_settings
 from app.config import Settings, get_settings
 from app.db import Session
@@ -216,6 +218,62 @@ async def search(
                 magnet=h.magnet,
             )
             for h in hits
+        ],
+    )
+
+
+@router.post("/handmatig", response_model=SearchOut)
+async def manual(
+    admin: AdminUser,
+    url: Annotated[str | None, Form(max_length=4000)] = None,
+    file: Annotated[UploadFile | None, File()] = None,
+):
+    """Zelf een torrent geven in plaats van zoeken: een magnet- of torrent-adres, of een
+    .torrent-bestand. Geeft een token met één resultaat (n=0); daarna gaat het net als een
+    zoekresultaat via POST /downloads (zelfde keuze voor bibliotheek of map)."""
+    if (file is None) == (not (url or "").strip()):
+        raise fail(422, "invalid_input", "Geef een adres of een .torrent-bestand", field="url")
+    if file is not None:
+        data = await file.read(torrentfile.MAX_FILE + 1)
+        try:
+            name, size = torrentfile.read(data)
+        except torrentfile.NotATorrent:
+            raise fail(422, "invalid_input", "Dit is geen geldig .torrent-bestand",
+                       field="file") from None  # fmt: skip
+        fallback = (file.filename or "torrent").rsplit("/", 1)[-1].removesuffix(".torrent")
+        hit = torrents.Hit(
+            n=0, title=(name or fallback)[:500], indexer="Zelf toegevoegd", size=size,
+            seeders=0, leechers=0, published=None, categories=(), quality=None,
+            magnet=False, torrent_file=data,
+        )  # fmt: skip
+    else:
+        clean = torrentfile.check_url(url or "")
+        if clean is None:
+            raise fail(422, "invalid_input", "Geef een magnet-link of een http(s)-adres",
+                       field="url")  # fmt: skip
+        is_magnet = clean.lower().startswith("magnet:")
+        hit = torrents.Hit(
+            n=0, title=torrentfile.url_name(clean)[:500], indexer="Zelf toegevoegd", size=0,
+            seeders=0, leechers=0, published=None, categories=(), quality=None,
+            magnet=is_magnet, link=None if is_magnet else clean,
+            magnet_url=clean if is_magnet else None,
+        )  # fmt: skip
+    token = torrents.remember(admin.id, [hit])
+    return SearchOut(
+        token=token,
+        results=[
+            HitOut(
+                n=0,
+                title=hit.title,
+                indexer=hit.indexer,
+                size=hit.size,
+                seeders=0,
+                leechers=0,
+                published=None,
+                categories=[],
+                quality=None,
+                magnet=hit.magnet,
+            )  # fmt: skip
         ],
     )
 
