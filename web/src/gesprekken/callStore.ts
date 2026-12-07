@@ -9,6 +9,7 @@
 // Eén oproep tegelijk; de toestand staat in deze module (buiten React), zodat het belscherm
 // blijft staan als je naar een andere pagina gaat.
 
+import { appBridge } from "../api";
 import { liveEvents, type ServerEvent } from "../events";
 import { chat, type CallInfo, type Joined } from "./api";
 
@@ -374,6 +375,8 @@ function onEvent(event: ServerEvent): void {
         },
       });
       startRing("in");
+      // In de Android-app: naar het tabblad Gesprekken springen
+      appBridge()?.postMessage("ring");
       return;
     }
     case "call.joined":

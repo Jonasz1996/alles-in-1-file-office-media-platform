@@ -5,6 +5,12 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.3.0** — Nieuw tabblad *Gesprekken* (plugin gesprekken van het platform): chatten en bellen
+  met de andere gebruikers, 1-op-1 en in groepen, met video, bestanden delen en gelezen-vinkjes.
+  Het is de pagina van de website in de app (zelfde bellen met WebRTC), zonder opnieuw in te
+  loggen. Vraagt bij het eerste gesprek toegang tot microfoon en camera. Komt er een oproep binnen
+  terwijl je elders in de app bent, dan springt de app naar Gesprekken; met de app dicht komt de
+  melding via ntfy.
 - **0.2.58** — Bestanden: voor een Word-, Excel- of PowerPoint-bestand *Bewerken in de browser*
   (de editor van het platform), als office aanstaat.
 - **0.2.57** — Bestanden: lang drukken → *Versies*: eerdere inhoud van een bestand, met wanneer en door
