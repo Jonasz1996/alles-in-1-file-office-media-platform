@@ -25,6 +25,15 @@ van het systeem (WebView2 op Windows, WebKitGTK op Linux). Dezelfde functies als
 De instellingen (adres, het refresh-token, de map) staan in `%APPDATA%\org.platform.desktop`
 (Windows) of `~/.config/org.platform.desktop` (Linux), alleen leesbaar voor de gebruiker.
 
+## Virtuele bestanden (Windows, 0.4.0)
+
+Een aparte keuze naast de gewone sync (Instellingen → *Virtuele bestanden*): de map
+`%USERPROFILE%\Platform` is een sync root van de Cloud Files API (`src-tauri/src/virtueel.rs`,
+crate `cloud-filter`). Windows vraagt de inhoud van een map (`fetch_placeholders`) en van een
+bestand (`fetch_data`) pas als iemand ze opent; de app haalt ze van het platform. Alleen lezen:
+de filter keurt verwijderen en hernoemen niet goed. Uitzetten haalt de registratie bij Windows
+weg; de map zelf blijft (daarna mag je hem weggooien).
+
 ## Bouwen
 
 GitHub bouwt bij elke push naar `apps/desktop` (workflow **Desktop-app**):

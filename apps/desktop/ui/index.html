@@ -61,6 +61,11 @@
     <div class="row"><button id="add">Nog een map</button></div>
     <label>Elke zoveel minuten (en meteen na een wijziging)<input id="interval" type="number" min="1" max="1440"></label>
     <label>Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)<input id="limit" type="number" min="0" max="1000000"></label>
+    <div id="virtual-box" hidden>
+      <label><input id="virtual" type="checkbox"> Virtuele bestanden (Windows): een map <strong>Platform</strong> met alles van het platform, pas gedownload als je een bestand opent (wolkje → vinkje)</label>
+      <p class="muted">Alleen lezen: verwijderen, hernoemen en nieuwe bestanden gaan niet naar het platform; daarvoor is de gewone sync hierboven. <span id="virtual-folder"></span></p>
+      <p class="error" id="virtual-error" hidden></p>
+    </div>
     <p class="muted" id="state"></p>
     <p class="error" id="sync-error" hidden></p>
     <div id="conflicts-box" hidden>
@@ -109,6 +114,10 @@ async function refresh() {
   }));
   if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
   if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
+  // Virtuele bestanden (0.4.0): alleen op Windows
+  $("virtual-box").hidden = !s.virtual_supported;
+  $("virtual").checked = !!s.virtual_folder;
+  $("virtual-folder").textContent = s.virtual_folder ? `Map: ${s.virtual_folder}` : "";
   // Voortgang van het huidige bestand (0.2.13)
   const busy = s.running && s.percent != null ? ` (${s.percent}% van ${size(s.bytes_total)})` : "";
   let state = s.running ? `Bezig: ${s.current || "…"}${busy}` :
@@ -194,6 +203,14 @@ $("add").onclick = async () => {
 };
 $("now").onclick = async () => { await invoke("sync_now"); setTimeout(refresh, 500); };
 $("interval").onchange = async () => { await invoke("set_interval", { minutes: Number($("interval").value) || 15 }); };
+$("virtual").onchange = async () => {
+  show($("virtual-error"), "");
+  $("virtual").disabled = true;
+  try { await invoke("set_virtual", { on: $("virtual").checked }); }
+  catch (e) { show($("virtual-error"), String(e)); }
+  $("virtual").disabled = false;
+  await refresh();
+};
 $("limit").onchange = async () => { await invoke("set_limit", { kbps: Math.max(0, Number($("limit").value) || 0) }); };
 $("logout").onclick = async () => { await invoke("logout"); await refresh(); };
 $("open").onclick = () => invoke("open_platform");

@@ -23,6 +23,7 @@ mod popup;
 mod sso;
 mod sync;
 mod update;
+mod virtueel;
 
 use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
@@ -71,6 +72,9 @@ struct Status {
     /// De lokale index (0.3.0): bestanden en bytes over alle mappen
     indexed_files: u64,
     indexed_bytes: u64,
+    /// Virtuele bestanden (0.4.0): de map als die aan staat, en of dit systeem het kan
+    virtual_folder: Option<String>,
+    virtual_supported: bool,
 }
 
 /// Bestanden en bytes in de index, over de hoofdmap en de extra mappen (0.3.0).
@@ -119,6 +123,8 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
         bytes_total: api::transfer().1,
         indexed_files: indexed.0,
         indexed_bytes: indexed.1,
+        virtual_folder: cfg.virtual_folder.map(|p| p.display().to_string()),
+        virtual_supported: cfg!(windows),
     })
 }
 
@@ -276,6 +282,44 @@ async fn set_interval(minutes: u64) -> Result<(), String> {
 #[tauri::command]
 async fn set_limit(kbps: u64) -> Result<(), String> {
     config::update(|cfg| cfg.limit_kbps = kbps.min(1_000_000))
+        .map(|_| ())
+        .map_err(err)
+}
+
+/// Virtuele bestanden aan of uit (0.4.0, alleen Windows): een eigen map (standaard
+/// %USERPROFILE%\\Platform) die alles van het platform toont en pas downloadt bij openen.
+#[tauri::command]
+async fn set_virtual(app: State<'_, Shared>, on: bool) -> Result<(), String> {
+    let shared = app.inner().clone();
+    if !on {
+        tauri::async_runtime::spawn_blocking(virtueel::stop)
+            .await
+            .map_err(err)?;
+        return config::update(|c| c.virtual_folder = None)
+            .map(|_| ())
+            .map_err(err);
+    }
+    let cfg = config::load();
+    if cfg.refresh_token.is_none() {
+        return Err("Eerst inloggen".into());
+    }
+    let folder = virtueel::default_folder();
+    let mut synced: Vec<&std::path::Path> = cfg.extra.iter().map(|e| e.folder.as_path()).collect();
+    if let Some(f) = &cfg.folder {
+        synced.push(f.as_path());
+    }
+    if !virtueel::folder_ok(&folder, &synced) {
+        return Err(format!(
+            "{} synchroniseert al gewoon; kies daar eerst een andere map",
+            folder.display()
+        ));
+    }
+    let start_folder = folder.clone();
+    tauri::async_runtime::spawn_blocking(move || virtueel::start(shared, start_folder))
+        .await
+        .map_err(err)?
+        .map_err(|e| format!("{e:#}"))?;
+    config::update(|c| c.virtual_folder = Some(folder))
         .map(|_| ())
         .map_err(err)
 }
@@ -466,6 +510,8 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
             .tray_by_id("tray")
             .map(|t| t.set_tooltip(Some(tray_text(Tray::Running))));
         let result = sync::run(&app.api, &progress).await;
+        // Virtuele bestanden (0.4.0): nieuwe bestanden van het platform erbij
+        virtueel::refresh(&app).await;
         let text = match &result {
             Ok(Some(c)) => tray_text(Tray::Done(c)),
             Ok(None) => tray_text(Tray::Idle),
@@ -696,10 +742,21 @@ fn main() {
             app_version,
             open_folder,
             clear_conflicts,
-            open_logs
+            open_logs,
+            set_virtual
         ])
         .setup(move |app| {
             log::line(&format!("start, versie {}", update::CURRENT));
+            // Virtuele bestanden (0.4.0): weer verbinden als ze aan stonden (eigen draad: de
+            // eerste vraag aan het platform mag de start niet ophouden)
+            if let Some(vf) = config::load().virtual_folder {
+                let app_v = shared.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) = virtueel::start(app_v, vf) {
+                        log::line(&format!("virtueel: {e:#}"));
+                    }
+                });
+            }
             let open = MenuItem::with_id(app, "open", "Platform openen", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "Instellingen", true, None::<&str>)?;
             let now = MenuItem::with_id(app, "sync", "Nu synchroniseren", true, None::<&str>)?;

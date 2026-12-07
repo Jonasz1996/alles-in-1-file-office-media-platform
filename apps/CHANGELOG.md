@@ -123,6 +123,13 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.4.0** — Sync-client, deel 2 (Jonas 6-12/7-12): **virtuele bestanden op Windows**, een aparte
+  keuze in Instellingen. De map `%USERPROFILE%\Platform` toont alles van het platform met een
+  wolkje in Verkenner; openen downloadt het bestand (vinkje), *Altijd op dit apparaat houden* en
+  *Ruimte vrijmaken* werken zoals bij OneDrive (Cloud Files API, crate `cloud-filter`). Een map
+  vraagt zijn inhoud pas op als je hem opent; na elke sync-ronde komen nieuwe bestanden erbij.
+  Alleen lezen in deze versie: verwijderen en hernoemen weigert Windows, en wat je er zelf in
+  zet, gaat niet naar het platform (daarvoor blijft de gewone sync). Linux en macOS: niet.
 - **0.3.0** — Sync-client, deel 1 (Jonas 6-12): een **lokale index** (SQLite, `index.sqlite` in de
   map van de instellingen) in plaats van een JSON-bestand per map (een oude stand wordt één keer
   ingelezen); een **venster rechtsonder** tijdens het uploaden en downloaden (bestand, aantal, en

@@ -33,6 +33,10 @@ pub struct Config {
     /// Het venster rechtsonder tijdens een ronde (0.3.0); standaard aan
     #[serde(default)]
     pub hide_progress: bool,
+    /// Virtuele bestanden (0.4.0, alleen Windows): deze map toont alles van het platform, maar
+    /// een bestand komt pas binnen als je het opent (wolkje → vinkje). Leeg: uit
+    #[serde(default)]
+    pub virtual_folder: Option<PathBuf>,
 }
 
 /// Een extra map van deze computer en zijn map op het platform (id; leeg: nog te maken).
