@@ -361,3 +361,9 @@ td.admin-usage.bad {
   width: 160px;
   height: 40px;
 }
+
+/* Gevonden via het zoekveld (Ga naar → Plugin …) */
+.plugin-card.plugin-found {
+  outline: 2px solid var(--accent, #1e6fd9);
+  outline-offset: 2px;
+}

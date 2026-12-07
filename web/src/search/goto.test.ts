@@ -28,4 +28,15 @@ describe("Ga naar (Ctrl+K)", () => {
     expect(guest).toContain("/gedeeld");
     expect(guest).not.toContain("/agenda");
   });
+
+  it("ook de pagina's van plugins en (voor een beheerder) elke plugin zelf", () => {
+    const on = { ...USER, plugins: new Set(["netwerk-snelheid", "netwerk-sitecheck", "extern", "overdracht"]) };
+    expect(matchPlaces(places(on), "netwerk").map((p) => p.href)).toEqual(["/netwerk"]); // één regel
+    expect(matchPlaces(places(on), "smb")[0].href).toBe("/extern");
+    expect(matchPlaces(places(on), "wetransfer")[0].href).toBe("/overdracht");
+    const plug = [{ id: "camera", name: "Camera's", description: "Vervangt motionEye" }];
+    expect(places(on, plug).some((p) => p.href.startsWith("/beheer/plugins#"))).toBe(false);
+    const admin = places({ ...on, admin: true }, plug);
+    expect(matchPlaces(admin, "motioneye")[0].href).toBe("/beheer/plugins#plugin-camera");
+  });
 });
