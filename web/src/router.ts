@@ -426,6 +426,7 @@ export type NavSection =
   | "dashboard"
   | "gaming"
   | "remote"
+  | "vaultx"
   | "camera"
   | "shared"
   | "trash"
