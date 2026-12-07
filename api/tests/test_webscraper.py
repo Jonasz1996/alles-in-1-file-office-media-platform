@@ -39,7 +39,7 @@ DETAIL = """<html><body><div id="tekst">Beschrijving van {name}</div>
 
 def test_manifest():
     p = catalog.by_id()["webscraper"]
-    assert p.builtin and p.default_on and p.migrations == ("0052",)
+    assert p.builtin and p.default_on and p.migrations == ("0053",)
     assert p.tasks == ("app.scraper:loop",)
     assert p.routers == ("app.routers.webscraper:router",)
     assert [o.key for o in p.options] == ["alleen_internet"]

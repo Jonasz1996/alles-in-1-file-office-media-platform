@@ -63,6 +63,9 @@ HookPoint = Literal[
     "password_verified",
     "notification_added",
     "agenda_source",
+    # Boodschappen op een lijst zetten (Thuis → Recepten → naar de boodschappenlijst): de plugin
+    # boodschappen neemt het over van de eenvoudige lijst van Thuis
+    "shopping_add",
 ]
 
 
@@ -1481,7 +1484,7 @@ PLUGINS: tuple[Plugin, ...] = (
     # pagina's halen (CSS-selector, XPath of JSON-pad per veld), ook de volgende pagina's en de
     # detailpagina's, om de zoveel tijd; ziet wat nieuw is, veranderde of verdween. Export (CSV,
     # JSON), feed (RSS, JSON Feed), webhook. Bovenop de selectors van Websites volgen, maar los
-    # van die plugin aan of uit. Eigen tabellen (0052); uit = geen routes, geen taak, geen tab.
+    # van die plugin aan of uit. Eigen tabellen (0053); uit = geen routes, geen taak, geen tab.
     Plugin(
         id="webscraper",
         category="functie",
@@ -1497,7 +1500,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "export to CSV or JSON, an RSS feed and a webhook.",
         routers=("app.routers.webscraper:router",),
         tasks=("app.scraper:loop",),
-        migrations=("0052",),
+        migrations=("0053",),
         options=(
             Option(
                 key="alleen_internet",
@@ -1999,6 +2002,44 @@ PLUGINS: tuple[Plugin, ...] = (
         "from your own files in Files → External storage.",
         routers=("app.routers.extern:router",),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+    ),
+    # QR-codes (Jonas 7-12, "andere zaken om over te zetten"; docs/qr.md): een volwaardige
+    # QR-code-generator op /qr: tekst/link, wifi, contact (vCard), e-mail, sms, telefoon, locatie
+    # en afspraak; kleuren, ronde punten en hoeken, een logo in het midden, SVG of PNG tot 4096 px
+    # en opslaan in Bestanden. De server geeft alleen de modules (segno); de browser tekent.
+    # De snelle QR-tool bij Tools → IT-tools blijft (die is van de plugin tools).
+    Plugin(
+        id="qr-codes",
+        category="functie",
+        name="QR-codes",
+        name_en="QR codes",
+        description="QR-codes maken voor een link, tekst, wifi, contactkaart, e-mail, sms, "
+        "telefoonnummer, locatie of afspraak, met eigen kleuren, ronde punten en een logo in het "
+        "midden. Bewaren als SVG of PNG in hoge resolutie, of in Bestanden.",
+        description_en="Make QR codes for a link, text, wifi, contact card, e-mail, text "
+        "message, phone number, location or appointment, with your own colours, round dots and "
+        "a logo in the middle. Save as SVG or high-resolution PNG, or in Files.",
+        routers=("app.routers.qr_codes:router",),
+    ),
+    # Boodschappen (Jonas 7-12, "andere zaken om over te zetten"; docs/boodschappen.md): gedeelde
+    # boodschappenlijsten per afdeling van de winkel, zoals Bring! of OurGroceries. Neemt de
+    # eenvoudige lijst van Thuis → Recepten over (haak shopping_add; de oude boodschappen
+    # verhuizen de eerste keer). Uit: geen routes, geen tab; Recepten gebruikt zijn eigen lijst.
+    Plugin(
+        id="boodschappen",
+        category="functie",
+        name="Boodschappen",
+        name_en="Shopping list",
+        description="Boodschappenlijsten die je deelt met je huisgenoten: wat de een erop zet, "
+        "ziet de ander meteen. Gesorteerd per afdeling van de winkel, met hoeveelheden, "
+        "suggesties van wat je vaak koopt en afvinken in de winkel. Recepten zetten hun "
+        "ingrediënten erop.",
+        description_en="Shopping lists you share with your housemates: what one adds, the "
+        "other sees right away. Sorted by shop aisle, with amounts, suggestions of what you "
+        "often buy and ticking off in the shop. Recipes add their ingredients.",
+        routers=("app.routers.boodschappen:router",),
+        hooks=(("shopping_add", "app.routers.boodschappen:hook_add"),),
+        migrations=("0052",),
     ),
 )
 

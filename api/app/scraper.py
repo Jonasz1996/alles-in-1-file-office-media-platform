@@ -10,7 +10,7 @@ wat er nieuw is, wat veranderde en wat verdween. Daarna:
 - de feed (RSS en JSON Feed, met een geheime sleutel) en de export (CSV, JSON) tonen het
   resultaat.
 
-- Tabellen scrape_job, scrape_item, scrape_run (migratie 0052).
+- Tabellen scrape_job, scrape_item, scrape_run (migratie 0053).
 - De taak `loop` kijkt elke ROUND_S seconden welke opdrachten aan de beurt zijn. Een run neemt
   eerst het slot running_at (een UPDATE met de oude waarde in de WHERE): zo draait een opdracht
   nooit twee keer tegelijk, ook niet in het cluster of met de knop "Nu ophalen".

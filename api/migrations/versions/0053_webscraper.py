@@ -1,7 +1,7 @@
 """scrape_job, scrape_item en scrape_run: de webscraper (plugin webscraper)
 
-Revision ID: 0052
-Revises: 0051
+Revision ID: 0053
+Revises: 0052
 Create Date: 2026-12-07 18:00:00.000000
 
 Drie nieuwe tabellen, op SQLite en PostgreSQL gelijk: per gebruiker de opdrachten
@@ -9,14 +9,14 @@ Drie nieuwe tabellen, op SQLite en PostgreSQL gelijk: per gebruiker de opdrachte
 de runs (scrape_run). Weg met de gebruiker en met de opdracht (ON DELETE CASCADE). Niets aan
 bestaande tabellen. De downgrade haalt ze weg.
 
-Keten: ... -> 0049 (thuis) -> 0050 (gesprekken) -> 0051 (budget) -> 0052 (deze).
+Keten: ... -> 0050 (gesprekken) -> 0051 (budget) -> 0052 (boodschappen) -> 0053 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0052"
-down_revision = "0051"
+revision = "0053"
+down_revision = "0052"
 branch_labels = None
 depends_on = None
 

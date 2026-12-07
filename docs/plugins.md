@@ -179,6 +179,12 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    0050, taak `app.gesprekken:loop`. Zie `docs/gesprekken.md`.
 16. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
+17. **QR-codes** (`qr-codes`, ingebouwd, aan, 7-12): een QR-code-generator op /qr (link, wifi,
+   contact, e-mail, sms, telefoon, locatie, afspraak; kleuren, stijl, logo; SVG/PNG tot 4096 px of
+   in Bestanden). Geen migratie. Zie `docs/qr.md`.
+18. **Boodschappen** (`boodschappen`, ingebouwd, aan, 7-12): gedeelde boodschappenlijsten per
+   afdeling van de winkel (live bij elk lid), met hoeveelheden en suggesties. Neemt via de haak
+   `shopping_add` de lijst van Thuis → Recepten over. Migratie 0052. Zie `docs/boodschappen.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de
@@ -195,7 +201,7 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    uit pagina's halen (CSS-selector, XPath of JSON-pad per veld, regex), ook de volgende pagina's
    en detailpagina's, om de zoveel tijd; ziet wat nieuw is, veranderde of verdween. Voorstellen
    voor items en velden, export (CSV, JSON), feed (RSS, JSON Feed), webhook, melding. Bovenop de
-   selectors van Websites volgen. Migratie 0052, taak `app.scraper:loop`. Zie `docs/webscraper.md`.
+   selectors van Websites volgen. Migratie 0053, taak `app.scraper:loop`. Zie `docs/webscraper.md`.
 
 ## Wat bewust niet
 
