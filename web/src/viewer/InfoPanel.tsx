@@ -16,6 +16,7 @@ import { fmt, lazyWithAreas, t } from "../i18n";
 import { IconButton } from "../ui/Button";
 import { LazySlot } from "../ui/LazySlot";
 import type { Exif, ViewerDetail } from "./api";
+import { pluginOn } from "../plugins";
 import { type InfoRowProps, showFacesRow, showLikeRow, showOcrRow, showPhotoRows } from "./infoRows";
 import { formatDuration, type ViewKind } from "./media";
 import type { ViewerItem } from "./types";
@@ -132,7 +133,7 @@ export default function InfoPanel({
           </LazySlot>
         </>
       )}
-      {showFacesRow(kind, item, signedIn) && (
+      {pluginOn("gezichten") && showFacesRow(kind, item, signedIn) && (
         <LazySlot key={`gezichten-${item.id}`}>
           <FacesRow item={item} detail={detail} kind={kind} />
         </LazySlot>

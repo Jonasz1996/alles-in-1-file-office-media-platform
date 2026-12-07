@@ -26,7 +26,6 @@ from pydantic import BaseModel
 
 from app import (
     __version__,
-    client_fetch,
     errors,
     events,
     jobs,
@@ -74,9 +73,7 @@ from app.routers import (
     auth,
     auth_oidc,
     batch,
-    beeld,
     branding,
-    client_apps,
     comments,
     duplicates,
     favorites,
@@ -107,7 +104,6 @@ from app.routers import (
     pages_words,
     passkeys,
     people,
-    people_faces,
     photo_prefs,
     photos,
     photos_map,
@@ -606,12 +602,7 @@ async def lifespan(app: FastAPI):
         else None
     )
     # YouTube-abonnementen: een taak van de plugin "youtube" (app/plugins/catalog.py)
-    # De client-apps van GitHub naar data/apps (fase 11, stap 9-11); alleen in productie
-    clients_task = (
-        asyncio.create_task(client_fetch.loop(settings), name="client-apps")
-        if settings.environment == "production"
-        else None
-    )
+    # De client-apps van GitHub naar data/apps: een taak van de plugin "apps"
     # Replicatie per bibliotheek (blobs-r1/ tot blobs-r3/ in het cluster); alleen met
     # PLATFORM_BLOB_SPLIT
     split_task = None
@@ -641,8 +632,6 @@ async def lifespan(app: FastAPI):
     tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()
-    if clients_task is not None:
-        clients_task.cancel()
     if nas_task is not None:
         nas_task.cancel()
     if split_task is not None:
@@ -703,13 +692,11 @@ app.include_router(photos_map.router)
 app.include_router(duplicates.router)
 # Gezichten (X2) vóór people: /people/faces/... komt zo nooit bij /people/{person_id}. De
 # stubs van X2 en X3 zijn van Z0b (501 not_built)
-app.include_router(people_faces.router)
 app.include_router(people.router)
 app.include_router(memories.router)
 app.include_router(photo_prefs.router)
 app.include_router(albums_rule.router)
 app.include_router(admin_search.router)
-app.include_router(beeld.router)
 # Media (fase 5, §2.0): stubs van M0 die 503 media_off geven tot hun pakket ze vult. Alles onder
 # /api/v1/stream/ gaat eerst langs sessions.guard (regel 6, de dependency van elke router)
 app.include_router(media_library.router)
@@ -721,7 +708,6 @@ app.include_router(media_music.router)
 app.include_router(admin_media.router)
 app.include_router(admin_arr.router)
 app.include_router(arr_cleanup.router)
-app.include_router(client_apps.router)
 app.include_router(admin_securitylog.router)
 app.include_router(admin_links.router)
 app.include_router(admin_background.router)

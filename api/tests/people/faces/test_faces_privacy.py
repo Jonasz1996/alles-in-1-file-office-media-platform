@@ -138,8 +138,9 @@ async def test_een_deling_geeft_bram_niets(client, settings, wereld):
         assert r.json()["detail"]["code"] == "guest", path
 
 
-def test_geen_publieke_route_voor_gezichten():
-    """Onder /api/v1/public (de links /s/...) en /s/ zelf staat niets van gezichten."""
+async def test_geen_publieke_route_voor_gezichten(client):
+    """Onder /api/v1/public (de links /s/...) en /s/ zelf staat niets van gezichten. `client`
+    koppelt de ingebouwde plugins (gezichten is er een), zoals de server bij het starten."""
     paths = list(fastapi_app.openapi()["paths"])
     public = [p for p in paths if p.startswith(("/api/v1/public", "/s/"))]
     assert public, "geen publieke routes gevonden"

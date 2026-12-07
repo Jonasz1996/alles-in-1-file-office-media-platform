@@ -7,6 +7,7 @@ import { type JSX, useEffect, useState } from "react";
 import { api, formatBytes, formatDate } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import type { RouteProps } from "../router";
 import { Button } from "../ui/Button";
 import { PageTitle } from "../ui/PageTitle";
@@ -60,7 +61,21 @@ function Steps({ platform }: { platform: ClientApp["platform"] }): JSX.Element |
   );
 }
 
-export default function AppsPage(_: RouteProps): JSX.Element {
+export default function AppsPage(props: RouteProps): JSX.Element {
+  // De client-apps zijn een plugin (standaard aan): uit = een uitleg
+  const plugins = usePlugins();
+  if (plugins !== null && !plugins.has("apps")) {
+    return (
+      <main className="wide">
+        <PageTitle>{t("about.apps.title")}</PageTitle>
+        <p className="muted">{t("about.apps.off")}</p>
+      </main>
+    );
+  }
+  return <Apps {...props} />;
+}
+
+function Apps(_: RouteProps): JSX.Element {
   const [apps, setApps] = useState<ClientApp[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
