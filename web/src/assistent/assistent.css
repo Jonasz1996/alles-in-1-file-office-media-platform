@@ -1,6 +1,37 @@
-/* AI-assistent (plugin assistent): knop linksonder, paneel erboven. Linksonder omdat rechtsonder
-   al de meldingen, de uploadlade en de downloadbalk staan. */
+/* AI-assistent (plugin assistent): een knop rechtsboven in de balk, links van het belletje
+   (Jonas, 7-12), en het paneel rechts net onder de balk (--assistent-top zet Assistent.tsx).
+   Staat er een viewer open (een modale dialoog), dan staan een ronde knop en het paneel
+   linksonder in die dialoog: de balk is dan onbruikbaar. */
 
+.assistent-slot {
+  position: relative;
+  display: inline-flex;
+}
+
+.assistent-button {
+  position: relative;
+}
+
+/* Een vraag om bevestiging terwijl het paneel dicht is */
+.assistent-ask {
+  outline: 3px solid var(--warn);
+  outline-offset: 2px;
+}
+
+/* Bezig: een antwoord of het laden van het model */
+.assistent-dot {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: assistent-pulse 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* De ronde knop in een open viewer */
 .assistent-fab {
   position: fixed;
   left: var(--space-4);
@@ -22,38 +53,20 @@
   filter: brightness(1.08);
 }
 
-/* Een vraag om bevestiging terwijl het paneel dicht is */
-.assistent-fab-ask {
-  outline: 3px solid var(--warn);
-  outline-offset: 2px;
-}
-
-.assistent-fab-dot {
-  position: absolute;
+.assistent-fab .assistent-dot {
   top: 0.35rem;
   right: 0.35rem;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: var(--ok);
-  animation: assistent-pulse 1.2s ease-in-out infinite;
-}
-
-/* Boven de muziekbalk als die er is */
-body:has(.music-bar) .assistent-fab,
-body:has(.music-bar) .assistent-panel {
-  bottom: calc(var(--space-4) + 4.5rem);
 }
 
 .assistent-panel {
   position: fixed;
-  left: var(--space-4);
-  bottom: var(--space-4);
+  top: var(--assistent-top, 4rem);
+  right: var(--space-4);
   z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   width: min(29rem, calc(100vw - 2 * var(--space-4)));
-  height: min(40rem, calc(100vh - 6rem));
+  height: min(40rem, calc(100vh - var(--assistent-top, 4rem) - var(--space-4)));
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--surface);
@@ -62,8 +75,22 @@ body:has(.music-bar) .assistent-panel {
   overflow: hidden;
 }
 
+/* Niet achter de muziekbalk onderaan (een viewer ligt er zelf boven) */
+body:has(.music-bar) .assistent-panel:not(.assistent-in-dialog) {
+  height: min(40rem, calc(100vh - var(--assistent-top, 4rem) - var(--space-4) - 4.5rem));
+}
+
+.assistent-panel.assistent-in-dialog {
+  top: auto;
+  right: auto;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  height: min(40rem, calc(100vh - 6rem));
+}
+
 @media (max-width: 40rem) {
   .assistent-panel,
+  .assistent-panel.assistent-in-dialog,
   body:has(.music-bar) .assistent-panel {
     inset: 0;
     width: auto;
@@ -309,6 +336,60 @@ body:has(.music-bar) .assistent-panel {
   margin: 0;
 }
 
+/* Het model laden: de knop, de keuze (beheerder) en de geschatte voortgang */
+.assistent-load {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: var(--text-s);
+}
+
+.assistent-load p {
+  margin: 0;
+}
+
+.assistent-load-title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 600;
+}
+
+.assistent-load-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.assistent-load-row label {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.assistent-load-row select {
+  max-width: 14rem;
+}
+
+.assistent-load-error {
+  color: var(--bad);
+}
+
+/* In het gesprek (een vraag laadde het model): als een bericht, niet als een balk bovenaan */
+.assistent-load-chat {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.assistent-progress {
+  width: 100%;
+  height: 0.6rem;
+  accent-color: var(--accent);
+}
+
 .assistent-attached {
   display: flex;
   flex-wrap: wrap;
@@ -390,7 +471,7 @@ body:has(.music-bar) .assistent-panel {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .assistent-fab-dot,
+  .assistent-dot,
   .assistent-dots {
     animation: none;
   }

@@ -1,17 +1,24 @@
 # AI-assistent (plugin `assistent`)
 
-Stand: 7-12-2026. Vraag van Jonas: "lokale AI-integratie: een chatbot + integratie in media waar
+Stand: 7-12-2026 (knop rechtsboven en "Model laden": PR na #323). Vraag van Jonas: "lokale AI-integratie: een chatbot + integratie in media waar
 de AI het scherm kan zien en live meehelpen, zoals jij nu doet in mijn browser"; "alle AI draait op
 CT 151, daarop heb ik al Qwen en Ollama, zelfde model voor alles, moet ik niet altijd opnieuw
 inladen".
 
 Een **plugin** (docs/plugins.md), **standaard uit**: Beheer → Plugins → AI-assistent → Aanzetten.
-Geen tabellen, geen achtergrondtaak, geen extra container. Uit = geen route, geen JavaScript.
+Geen tabellen, geen achtergrondtaak, geen extra container. Uit = geen route, geen JavaScript. Eén
+instelling `assistent` (in de tabel `setting`) onthoudt welk model de assistent laatst geladen zag
+en hoe lang laden duurde (voor de knop "Model laden").
 
 ## Wat de gebruiker ziet
 
-- Een ronde knop **linksonder** (rechtsonder staan al de meldingen, de uploadlade en de
-  downloadbalk). Een klik opent het chatpaneel; op een telefoon schermvullend.
+- Een knop **rechtsboven in de balk, links van het belletje** (Jonas, 7-12: "naar rechts boven
+  naast meldingen"). Een klik opent het chatpaneel rechts, net onder de balk; op een telefoon
+  schermvullend. Staat er een viewer open (een modale dialoog: de balk is dan onbruikbaar), dan
+  staat er een ronde knop linksonder in die viewer, en opent het paneel daar.
+- **Model laden**: staat er niets geladen op de AI-server, dan toont het paneel "Er is geen model
+  geladen" met de knop **Model laden (naam)** en een geschatte duur; tijdens het laden een
+  **voortgangsbalk** (een schatting, zie "Model laden" hieronder).
 - De assistent **kijkt mee** met de pagina: bij elke vraag stuurt de web-app het adres, de titel,
   de open map en het open bestand, de namen van wat geselecteerd is, geselecteerde tekst en de
   tekst van de pagina (ingekort) mee. **Nooit een schermafbeelding.** Uit te zetten met het vinkje
@@ -35,7 +42,8 @@ Instellingen (Beheer → Plugins → AI-assistent):
 |---|---|---|
 | Adres van Ollama | `http://192.168.10.151:11434` | de server; het platform past er **niets** aan |
 | Model | leeg | leeg = het model dat Ollama nu geladen heeft (`GET /api/ps`) |
-| Model laden als er geen geladen is | uit | zie hieronder |
+| Model vanzelf laden bij een vraag | uit | aan: een vraag laadt het model zelf als er niets geladen is (met de balk); uit: alleen met de knop |
+| Geladen houden na laden (keep_alive) | leeg | alleen als de assistent zelf laadt: bv. `30m`, `24h`, `-1`; leeg = de standaard van de server (`OLLAMA_KEEP_ALIVE`) |
 | Vragen tegelijk | 1 | hoeveel vragen tegelijk naar de GPU gaan |
 | Hoogstens wachten in de rij | 180 s | daarna "te druk" |
 | Hoogstens wachten op een antwoord | 180 s | tijd tot het eerste woord (en tussen twee stukken) |
@@ -47,8 +55,8 @@ Afspraken met de server, zodat het model nooit opnieuw ingeladen hoeft te worden
 
 - **Nooit een ander model laden.** Het model is wat `GET /api/ps` nu toont. Staat er een ander
   model geladen dan het ingestelde, dan weigert de assistent ("ander model geladen") in plaats van
-  het te verdringen. Staat er niets geladen, dan laadt hij alleen als "Model laden als er geen
-  geladen is" aan staat én er een model is ingevuld.
+  het te verdringen. Staat er niets geladen, dan laadt alleen de knop "Model laden" (of een vraag,
+  als "Model vanzelf laden" aan staat) **hetzelfde** model: zie "Model laden".
 - **keep_alive nooit korter.** Elke aanvraag aan Ollama zet de vervaltijd van het model opnieuw (op
   haar keep_alive of de standaard van de server). De assistent geeft de tijd mee die het model nog
   had volgens `expires_at` (minstens 5 minuten), of `-1` als het voor altijd geladen is.
@@ -58,6 +66,36 @@ Afspraken met de server, zodat het model nooit opnieuw ingeladen hoeft te worden
 - Wat het model kan, komt uit `POST /api/show` (`capabilities`: `vision`, `tools`, `thinking`);
   dat laadt niets. Kan het model niet zien, dan verdwijnen de beeldknoppen; kan het geen tools,
   dan antwoordt het alleen met tekst.
+
+### Model laden
+
+Jonas (7-12): "een knop om het model te laden als dat niet het geval is en een balk met vooruitgang
+als dat kan" (`api/app/assistent_laden.py`, `web/src/assistent/progress.ts`).
+
+- **Alleen als Ollama niets geladen heeft** (`/api/ps` leeg, vlak voor het laden nog eens
+  gevraagd). Staat er iets anders geladen (ook een embedding-model), dan laadt de knop niets
+  ("ander model geladen"): nooit een model naast of in plaats van een ander.
+- **Welk model**: het ingestelde; anders het model dat de assistent het laatst geladen zag (de
+  status onthoudt dat in de instelling `assistent`); anders het enige taalmodel op de server
+  (`GET /api/tags`, embedding-modellen tellen niet). Levert dat niets op (meerdere modellen en nog
+  nooit iets gezien), dan kiest **een beheerder** in het paneel uit de taalmodellen op de server;
+  een gewone gebruiker ziet dan "er is nog geen model gekozen". Daarna onthoudt de assistent die
+  keuze. Een opgegeven model telt alleen voor een beheerder en alleen als er geen model is
+  ingesteld.
+- **Niet in een pauzevenster**: dan is de GPU voor iets anders gereserveerd; de knop staat uit met
+  "tot 14:35".
+- **Laden** = `POST /api/generate` met alleen het model (Ollama laadt het en antwoordt met
+  `done_reason: "load"`); `keep_alive` alleen als de beheerder "Geladen houden na laden" invulde,
+  anders de standaard van de server. Geen `options`.
+- **Voortgang**: Ollama meldt geen voortgang bij het laden. De balk is een **schatting**: de echte
+  laadtijd van de vorige keer (onthouden), anders 3 s + de grootte van het model aan 250 MB/s. Tot
+  de geschatte tijd loopt hij gelijkmatig naar 90 %, daarna steeds trager naar 99 %; vol pas als
+  het model er echt is. Eronder "Nog ongeveer 8 s (geschat)" of "Duurt langer dan geschat…".
+- **Eén laadbeurt tegelijk** in het proces: wie intussen ook op de knop drukt of een vraag stelt,
+  volgt dezelfde beurt (een vraag toont de balk in het gesprek en gaat daarna verder). Het laden
+  loopt op de server door als het paneel dicht gaat; open je het weer, dan volgt het de status.
+- Mislukt het (model weg, te lang, AI-server weg), dan staat de fout in het vak en onthoudt de
+  assistent niets.
 
 ### Gedeelde GPU: wachtrij en time-outs
 
@@ -113,8 +151,9 @@ Veiligheid:
 
 | Route | Wat |
 |---|---|
-| `GET /api/v1/assistent/status` | model, geladen, vision, tools, contextvenster, rij, de tools voor de web-app, of een fout |
-| `POST /api/v1/assistent/chat` | `{messages, context}` → NDJSON-stroom: `queue`, `pause`, `wait`, `start`, `thinking`, `delta`, `tool_calls`, `done`, `error` |
+| `GET /api/v1/assistent/status` | model, geladen, vision, tools, contextvenster, rij, de tools voor de web-app, of een fout; `loading` (een laadbeurt die loopt: model, seconden bezig, geschat) en `load` (niets geladen: model van de knop, geschatte duur, `missing`, keuzelijst voor een beheerder, pauzevenster) |
+| `POST /api/v1/assistent/chat` | `{messages, context}` → NDJSON-stroom: `loading`, `queue`, `pause`, `wait`, `start`, `thinking`, `delta`, `tool_calls`, `done`, `error` |
+| `POST /api/v1/assistent/load` | `{model?}` → NDJSON-stroom: `loading` (elke seconde), dan `loaded` of `error`. Vooraf een gewone fout: `assistent_other_model` (409), `assistent_no_target` (409), `assistent_not_found` (404), `assistent_pause` (503) |
 
 Niet voor een gast. Fouten vóór de rij (geen model, een afbeelding die niet te lezen is, een model
 zonder vision) zijn een gewone fout (`assistent_*`, 422/503); daarna komen ze in de stroom.
@@ -128,17 +167,22 @@ zelf) of `{"data": …}` (een JPEG uit de browser). Hoogstens de laatste 4 gaan 
 - `api/app/assistent.py`: Ollama (ps, show, chat), modelkeuze, keep_alive, rij, pauzevensters,
   contextvenster, hartslag
 - `api/app/assistent_tools.py`: de tools
-- `api/app/routers/assistent.py`: de twee routes
+- `api/app/assistent_laden.py`: het model laden (welk model, schatting, één laadbeurt, onthouden)
+- `api/app/routers/assistent.py`: de drie routes
 - `web/src/assistent/`: knop en paneel (`Assistent.tsx`), context van de pagina (`context.ts`),
   tools uitvoeren (`tools.ts`), de stroom (`stream.ts`), bewaren (`store.ts`), opmaak
-  (`Markdown.tsx`)
+  (`Markdown.tsx`), de geschatte voortgang van het laden (`progress.ts`); de knop staat in de balk
+  bovenaan via `AssistentSlot` in `web/src/App.tsx`
 - Tests: `api/tests/test_assistent.py` (met een nep-Ollama), `web/src/assistent/assistent.test.ts`
 
 ## Als het niet werkt
 
 - **"De AI-server antwoordt niet"**: Ollama moet op het netwerk luisteren (`OLLAMA_HOST=0.0.0.0`);
   kan ClusterForge er al vanaf een andere machine bij, dan is dat zo. Controleer het adres.
-- **"Geen model geladen" / "ander model geladen"**: zie boven; de assistent laadt bewust niets.
+- **"Geen model geladen"**: druk op "Model laden" in het paneel (of zet "Model vanzelf laden bij
+  een vraag" aan). Staat de knop uit, dan loopt er een pauzevenster.
+- **"Ander model geladen"**: de assistent laadt bewust niets naast of in plaats van een ander
+  model; wacht tot het weg is, of stel dat model in.
 - **Geen beeldknoppen**: het geladen model kan niet zien (bv. `qwen2.5` in plaats van een
   vision-model zoals `qwen2.5vl` of `qwen3-vl`). Het platform laadt dan geen ander model in.
 - **Traag**: de GPU is bezig (AI-verslag, upscaling, pentest, ClusterForge). Pauzevensters of een

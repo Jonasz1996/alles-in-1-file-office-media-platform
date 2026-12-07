@@ -25,10 +25,34 @@ export interface Status {
   vision: boolean;
   tools_ok: boolean;
   context?: number;
-  error: { code: string; message: string } | null;
+  error: { code: string; message: string; [k: string]: unknown } | null;
   queue: { active: number; waiting: number };
   pauses: string[];
   tools: ToolSpec[];
+  /** Een laadbeurt die nu loopt (app/assistent_laden.py) */
+  loading: Loading | null;
+  /** Er is niets geladen: wat de knop "Model laden" zou laden */
+  load: LoadOffer | null;
+}
+
+/** Een laadbeurt: hoe lang bezig en hoe lang ongeveer in totaal (s; een schatting). */
+export interface Loading {
+  model: string;
+  elapsed: number;
+  expected: number;
+}
+
+export interface LoadOffer {
+  /** Het model dat de knop laadt; null: een beheerder kiest uit choices */
+  model: string | null;
+  /** Geschatte laadtijd (s) */
+  expected: number | null;
+  /** Het ingestelde model staat niet op de AI-server */
+  missing: boolean;
+  /** Alleen voor een beheerder, als model null is: de taalmodellen op de server */
+  choices: string[];
+  /** Pauzevenster: de GPU is tot dan voor iets anders gereserveerd ("HH:MM") */
+  until: string | null;
 }
 
 export interface ChatImage {
@@ -60,8 +84,11 @@ export interface Msg {
   error?: string;
 }
 
-/** Eén regel uit de stroom van POST /api/v1/assistent/chat (app/assistent.chat). */
+/** Eén regel uit de stroom van POST /api/v1/assistent/chat (app/assistent.chat) of
+ * /api/v1/assistent/load (app/assistent_laden.follow). */
 export type StreamEvent =
+  | ({ type: "loading" } & Loading)
+  | { type: "loaded"; model: string; seconds: number }
   | { type: "queue"; position: number }
   | { type: "pause"; until: string }
   | { type: "start"; model: string }

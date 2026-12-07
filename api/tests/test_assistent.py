@@ -1,5 +1,6 @@
 """AI-assistent (plugin assistent; app/assistent.py, routers/assistent.py, docs/assistent.md).
-Een nep-Ollama in hetzelfde proces: /api/ps, /api/show en een stromende /api/chat."""
+Een nep-Ollama in hetzelfde proces: /api/ps, /api/tags, /api/show, /api/generate (laden) en een
+stromende /api/chat."""
 
 from __future__ import annotations
 
@@ -14,9 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from app import assistent as ai
+from app import assistent_laden as laden
 from app.assistent_tools import TOOLS, active, for_model, for_web
 from app.main import app
 from app.plugins import catalog, runtime
+from tests.test_shares import person
 
 pytestmark = pytest.mark.anyio
 API = "/api/v1/assistent"
@@ -41,6 +44,13 @@ class Fake:
         self.bodies: list[dict] = []
         self.delay = 0.0
         self.busy = False
+        # Wat er op de server staat (/api/tags) en het laden (/api/generate)
+        self.tags = [
+            {"name": "qwen2.5vl:7b", "size": 6_000_000_000},
+            {"name": "nomic-embed-text:latest", "size": 274_000_000},
+        ]
+        self.loads: list[dict] = []
+        self.load_delay = 0.0
 
 
 @pytest.fixture
@@ -62,12 +72,21 @@ def ollama():
         def do_GET(self):
             if self.path == "/api/ps":
                 return self._json({"models": fake.models})
+            if self.path == "/api/tags":
+                return self._json({"models": fake.tags})
             self._json({"error": "nee"}, 404)
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if self.path == "/api/show":
                 return self._json({"capabilities": fake.caps})
+            if self.path == "/api/generate":
+                fake.loads.append(body)
+                if not any(t["name"] == body["model"] for t in fake.tags):
+                    return self._json({"error": f"model '{body['model']}' not found"}, 404)
+                time.sleep(fake.load_delay)
+                fake.models = [{"name": body["model"], "model": body["model"], "expires_at": ""}]
+                return self._json({"model": body["model"], "done": True, "done_reason": "load"})
             if self.path == "/api/chat" and fake.busy:
                 return self._json({"error": "server busy, please try again"}, 503)
             if self.path == "/api/chat":
@@ -86,9 +105,13 @@ def ollama():
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     ai.forget()
+    laden.forget_tags()
+    laden.LOADER.current = None
     yield fake, f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
     ai.forget()
+    laden.forget_tags()
+    laden.LOADER.current = None
 
 
 @pytest.fixture
@@ -468,3 +491,236 @@ async def test_hartslag_stopt_de_bron():
     assert json.loads(await gen.__anext__()) == {"type": "wait"}
     await gen.aclose()
     await asyncio.wait_for(stopped.wait(), 1)
+
+
+# --- model laden (app/assistent_laden.py) -------------------------------------------------------
+
+
+def test_welk_model_de_knop_laadt():
+    base = ai.config({})
+    tags = [{"name": "qwen2.5vl:7b", "size": 6_000_000_000}, {"name": "nomic-embed-text:latest"}]
+    assert laden.target(base, "", tags) == "qwen2.5vl:7b"  # het enige taalmodel
+    assert laden.target(base, "qwen2.5vl:7b", tags) == "qwen2.5vl:7b"
+    two = [*tags, {"name": "llama3:8b"}]
+    assert laden.target(base, "", two) is None  # twijfel: een beheerder kiest
+    assert laden.target(base, "llama3:8b", two) == "llama3:8b"  # het laatst geziene
+    assert laden.target(base, "weg:1b", two) is None  # onthouden, maar niet meer op de server
+    assert laden.target(base, "x:1b", []) == "x:1b"  # lijst onbekend: het onthouden model
+    want = ai.Config(**{**base.__dict__, "model": "qwen3:8b"})
+    assert laden.target(want, "llama3:8b", two) == "qwen3:8b"  # het ingestelde wint altijd
+
+
+def test_laadtijd_schatten_en_keep_alive():
+    assert laden.estimate(6_000_000_000, None) == pytest.approx(27.0)  # 3 s + 6 GB aan 250 MB/s
+    assert laden.estimate(6_000_000_000, 8.4) == 8.4  # de vorige keer
+    assert laden.estimate(0, None) == laden.LOAD_DEFAULT_S
+    assert laden.previous({"laadtijd": {"qwen3:latest": 5.0}}, "qwen3") == 5.0
+    assert laden.previous({"laadtijd": {"qwen3:latest": "x"}}, "qwen3") is None
+    assert ai.keep_alive_option("") is None and ai.keep_alive_option("lang") is None
+    assert ai.keep_alive_option("-1") == -1 and ai.keep_alive_option(" 30m ") == "30m"
+    state = {"assistent": {"options": {"laden_keep_alive": "24h"}}}
+    assert ai.config(state).load_keep_alive == "24h"
+    assert ai.config({}).load_keep_alive is None
+
+
+def test_embedding_model_telt_niet():
+    base = ai.config({})
+    both = [{"name": "nomic-embed-text:latest"}, {"name": "qwen3:8b"}]
+    assert ai.choose(base, both).model == "qwen3:8b"
+    with pytest.raises(ai.AssistError) as e:
+        ai.choose(base, [{"name": "nomic-embed-text:latest"}])
+    assert e.value.code == "other_model"
+
+
+async def test_model_laden_met_voortgang(client, admin, settings, rt, ollama, monkeypatch):
+    fake, url = ollama
+    headers, _ = admin
+    fake.models = []
+    fake.load_delay = 0.3
+    monkeypatch.setattr(laden, "PROGRESS_S", 0.05)
+    await _aan(client, headers, url)
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["error"]["code"] == "not_loaded" and st["loading"] is None
+    # Het enige taalmodel op de server (het embedding-model telt niet), ~27 s voor 6 GB
+    assert st["load"] == {
+        "model": "qwen2.5vl:7b",
+        "expected": 27.0,
+        "missing": False,
+        "choices": [],
+        "until": None,
+    }
+    r = await client.post(
+        f"{API}/chat", json={"messages": [{"role": "user", "content": "x"}]}, headers=headers
+    )
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "assistent_not_loaded"
+
+    r = await client.post(f"{API}/load", json={}, headers=headers)
+    assert r.status_code == 200, r.text
+    ev = _lines(r.text)
+    assert ev[0]["type"] == "loading" and ev[0]["model"] == "qwen2.5vl:7b"
+    assert ev[0]["expected"] == 27.0 and len(ev) >= 3
+    assert ev[-1]["type"] == "loaded" and ev[-1]["seconds"] >= 0.3
+    # Alleen het model: geen keep_alive (de standaard van de server), geen options
+    assert fake.loads == [{"model": "qwen2.5vl:7b"}]
+    await laden.LOADER.current.task  # het onthouden loopt na de laatste regel
+    async with laden.maker(settings)() as s:
+        mem = await laden.memory(s)
+    assert mem["laatst_geladen"] == "qwen2.5vl:7b"
+    assert 0.3 <= mem["laadtijd"]["qwen2.5vl:7b"] < 5
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["loaded"] and st["model"] == "qwen2.5vl:7b" and st["load"] is None
+    # Staat al geladen: niets naar Ollama
+    r = await client.post(f"{API}/load", json={}, headers=headers)
+    assert _lines(r.text) == [{"type": "loaded", "model": "qwen2.5vl:7b", "seconds": 0}]
+    assert len(fake.loads) == 1
+    # De volgende keer schat de balk de echte laadtijd
+    fake.models = []
+    ai.forget()
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["load"]["expected"] == mem["laadtijd"]["qwen2.5vl:7b"]
+
+
+async def test_twee_keer_laden_is_een_laadbeurt(client, admin, settings, rt, ollama, monkeypatch):
+    fake, url = ollama
+    headers, _ = admin
+    fake.models = []
+    fake.load_delay = 0.3
+    monkeypatch.setattr(laden, "PROGRESS_S", 0.05)
+    await _aan(client, headers, url)
+    a, b = await asyncio.gather(
+        client.post(f"{API}/load", json={}, headers=headers),
+        client.post(f"{API}/load", json={}, headers=headers),
+    )
+    assert _lines(a.text)[-1]["type"] == "loaded" and _lines(b.text)[-1]["type"] == "loaded"
+    assert len(fake.loads) == 1
+
+
+async def test_laden_nooit_naast_een_ander_model(client, admin, settings, rt, ollama):
+    fake, url = ollama
+    headers, _ = admin
+    fake.tags.append({"name": "qwen3:8b", "size": 5_000_000_000})
+    await _aan(client, headers, url, model="qwen3:8b")
+    r = await client.post(f"{API}/load", json={}, headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "assistent_other_model"
+    assert fake.loads == []
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["error"]["code"] == "other_model" and st["load"] is None
+    # Het ingestelde model staat niet op de server: dat zegt het paneel meteen
+    fake.models = []
+    ai.forget()
+    r = await client.put(
+        f"{PLUGINS}/assistent/options",
+        json={"values": {"url": url, "model": "bestaat:niet"}},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["load"]["model"] == "bestaat:niet" and st["load"]["missing"]
+    r = await client.post(f"{API}/load", json={}, headers=headers)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "assistent_not_found"
+    assert fake.loads == []
+
+
+async def test_laden_pauze_keuze_en_keep_alive(client, admin, settings, rt, ollama):
+    fake, url = ollama
+    headers, _ = admin
+    fake.models = []
+    fake.tags.append({"name": "llama3:8b", "size": 4_700_000_000})
+    await _aan(client, headers, url, pauzevensters="0-60")
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    # Twee taalmodellen en niets onthouden: de beheerder kiest
+    assert st["load"]["model"] is None and st["load"]["choices"] == ["qwen2.5vl:7b", "llama3:8b"]
+    assert st["load"]["until"]  # pauzevenster: de GPU is gereserveerd
+    r = await client.post(f"{API}/load", json={"model": "llama3:8b"}, headers=headers)
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "assistent_pause"
+
+    values = {"url": url, "pauzevensters": "", "laden_keep_alive": "-1"}
+    r = await client.put(f"{PLUGINS}/assistent/options", json={"values": values}, headers=headers)
+    assert r.status_code == 200, r.text
+    # Een gewone gebruiker kiest niet: geen keuzelijst, en een opgegeven model telt niet
+    user, _ = await person(client, headers, "eva@example.nl")
+    st = (await client.get(f"{API}/status", headers=user)).json()
+    assert st["load"]["model"] is None and st["load"]["choices"] == []
+    r = await client.post(f"{API}/load", json={"model": "llama3:8b"}, headers=user)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "assistent_no_target"
+    # Een embedding-model of iets dat er niet staat: nee
+    for name in ("nomic-embed-text:latest", "bestaat:niet"):
+        r = await client.post(f"{API}/load", json={"model": name}, headers=headers)
+        assert r.status_code == 404 and r.json()["detail"]["code"] == "assistent_not_found"
+    assert fake.loads == []
+    # De beheerder kiest; keep_alive zoals ingesteld
+    r = await client.post(f"{API}/load", json={"model": "llama3:8b"}, headers=headers)
+    assert _lines(r.text)[-1] == {"type": "loaded", "model": "llama3:8b", "seconds": 0.0}
+    assert fake.loads == [{"model": "llama3:8b", "keep_alive": -1}]
+    # Daarna laadt de knop dat model ook voor een gewone gebruiker
+    await laden.LOADER.current.task
+    fake.models = []
+    ai.forget()
+    st = (await client.get(f"{API}/status", headers=user)).json()
+    assert st["load"]["model"] == "llama3:8b"
+
+
+async def test_laden_mislukt(client, admin, settings, rt, ollama):
+    fake, url = ollama
+    headers, _ = admin
+    fake.models = []
+    await _aan(client, headers, url)
+    # In de (onthouden) lijst van de server, maar Ollama kent het niet (meer): de stroom meldt het
+    laden._tags[url] = (time.monotonic(), [*fake.tags, {"name": "weg:1b"}])
+    r = await client.post(f"{API}/load", json={"model": "weg:1b"}, headers=headers)
+    assert r.status_code == 200
+    last = _lines(r.text)[-1]
+    assert last["type"] == "error" and last["code"] == "not_found" and last["model"] == "weg:1b"
+    assert fake.loads == [{"model": "weg:1b"}]
+    await laden.LOADER.current.task
+    async with laden.maker(settings)() as s:
+        assert "laatst_geladen" not in await laden.memory(s)  # niet onthouden
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["loading"] is None and st["error"]["code"] == "not_loaded"
+
+
+async def test_vraag_wacht_op_het_laden(client, admin, settings, rt, ollama, monkeypatch):
+    fake, url = ollama
+    headers, _ = admin
+    fake.models = []
+    fake.load_delay = 0.3
+    monkeypatch.setattr(laden, "PROGRESS_S", 0.05)
+    await _aan(client, headers, url, laden_toestaan=True)
+    body = {"messages": [{"role": "user", "content": "Hoi"}]}
+    r = await client.post(f"{API}/chat", json=body, headers=headers)
+    assert r.status_code == 200, r.text
+    types = [e["type"] for e in _lines(r.text)]
+    assert types[0] == "loading" and types[-4:] == ["start", "delta", "delta", "done"]
+    assert fake.loads == [{"model": "qwen2.5vl:7b"}]
+    assert fake.bodies[-1]["model"] == "qwen2.5vl:7b" and "options" not in fake.bodies[-1]
+
+    # Laadt het al (de knop), dan volgt een vraag dezelfde laadbeurt, ook zonder laden_toestaan
+    await laden.LOADER.current.task
+    fake.models = []
+    ai.forget()
+    values = {"url": url, "laden_toestaan": False}
+    r = await client.put(f"{PLUGINS}/assistent/options", json={"values": values}, headers=headers)
+    assert r.status_code == 200, r.text
+
+    fake.load_delay = 0.8
+    started = asyncio.Event()
+    real = laden.LOADER.start
+
+    def start(*a, **k):
+        job = real(*a, **k)
+        started.set()
+        return job
+
+    monkeypatch.setattr(laden.LOADER, "start", start)
+
+    async def ask():
+        await started.wait()  # pas als het laden begonnen is
+        return await client.post(f"{API}/chat", json=body, headers=headers)
+
+    loading, answer = await asyncio.gather(
+        client.post(f"{API}/load", json={}, headers=headers), ask()
+    )
+    assert _lines(loading.text)[-1]["type"] == "loaded"
+    types = [e["type"] for e in _lines(answer.text)]
+    assert types[0] == "loading" and types[-1] == "done"
+    assert len(fake.loads) == 2

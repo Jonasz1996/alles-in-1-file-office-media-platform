@@ -179,11 +179,13 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    0050, taak `app.gesprekken:loop`. Zie `docs/gesprekken.md`.
 16. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
-14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot linksonder die
-   meekijkt met de pagina (tekst, selectie, open bestand; geen schermafbeeldingen) en meehelpt via
-   de eigen API, met Toestaan bij elke wijziging. Draait op de bestaande Ollama op CT 151 met het
-   model dat daar al geladen is (laadt nooit zelf een ander, keep_alive nooit korter); wachtrij,
-   time-outs en pauzevensters voor de gedeelde GPU. Geen migratie. Zie `docs/assistent.md`.
+14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
+   rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
+   schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de
+   bestaande Ollama op CT 151 met het model dat daar al geladen is (nooit een ander, keep_alive
+   nooit korter); staat er niets geladen, dan laadt de knop "Model laden" hetzelfde model met een
+   geschatte voortgang. Wachtrij, time-outs en pauzevensters voor de gedeelde GPU. Geen migratie.
+   Zie `docs/assistent.md`.
 
 ## Wat bewust niet
 
