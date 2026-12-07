@@ -22,6 +22,7 @@ import type berichten from "./areas/berichten.nl";
 import type games from "./areas/games.nl";
 import type camera from "./areas/camera.nl";
 import type nasshare from "./areas/nasshare.nl";
+import type uitleg from "./areas/uitleg.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -106,6 +107,7 @@ export type Area =
   | "camera"
   // Delen via NAS (plugin nas-shares)
   | "nasshare"
+  | "uitleg"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -192,6 +194,7 @@ export interface Dictionaries {
   games: typeof games;
   camera: typeof camera;
   nasshare: typeof nasshare;
+  uitleg: typeof uitleg;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;

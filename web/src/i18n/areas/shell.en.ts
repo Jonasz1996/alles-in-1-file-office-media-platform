@@ -5,6 +5,7 @@ const en: Translation<typeof nl> = {
   brand: "Platform",
   skip: "Skip to content",
   pageTitle: "{title} · Platform",
+  explain: "How does this work?",
   navigated: "{title}",
   nav: {
     go: "Go to {name}",
