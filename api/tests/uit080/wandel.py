@@ -303,13 +303,16 @@ async def wandel(data_dir: Path) -> dict[str, Any]:
     app.state.certs = CertManager(settings)
     app.state.security = SecurityPolicy(SecurityConfig(require_2fa=False))
     login_limiter.reset()
-    # De agenda (was kern, nu een ingebouwde plugin die standaard aan staat): zijn routes zoals
-    # de lifespan ze koppelt (docs/plugins.md); zijn achtergrondtaken niet
+    # De ingebouwde plugins die vroeger kern waren (agenda, live tv, …: standaard aan): hun
+    # routes zoals de lifespan ze koppelt (docs/plugins.md); hun achtergrondtaken niet
     from app.plugins import catalog, runtime
+
+    # Zelfde lijst als ALTIJD_GEKOPPELD in tests/conftest.py
+    ALTIJD_GEKOPPELD = ("agenda", "iptv")
 
     ingebouwd = runtime.Runtime(app, settings)
     for p in catalog.PLUGINS:
-        if p.id == "agenda":
+        if p.id in ALTIJD_GEKOPPELD:
             ingebouwd._mount(p)
     antwoorden: dict[str, Any] = {}
     try:

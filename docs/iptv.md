@@ -71,3 +71,17 @@ overname naar een andere node verbinden de spelers opnieuw. Het platform moet na
   Codes geeft gewone TS en werkt wel.
 - Ondertitels (teletekst, DVB) gaan niet mee.
 - iPhone: alleen in Safari vanaf iOS 17.1 (ManagedMediaSource).
+
+## Als plugin (6-12-2026)
+
+Live tv is de ingebouwde plugin `iptv` (`api/app/plugins/catalog.py`, docs/plugins.md): standaard
+geïnstalleerd en aan, dus na het bijwerken verandert er niets. In **Beheer → Plugins** uitzetten:
+
+- geen routes meer (`/api/v1/iptv/*`, `/api/v1/admin/iptv/*`): de web-app, Android en webOS
+  krijgen 404; de modules worden niet geïmporteerd (na een herstart ook niet meer in het geheugen);
+- het verversen van lijst en gids (`iptv.refresh`) wordt niet meer klaargezet;
+- de web-app toont geen knop Live tv bij Media, geen blok in Beheer → Media en `/live` zegt dat
+  live tv uit staat.
+
+De kanalen, de gids, de favorieten en de instellingen (met de m3u) blijven in de database
+(migratie 0022). Weer aanzetten brengt alles terug, zonder herstart.

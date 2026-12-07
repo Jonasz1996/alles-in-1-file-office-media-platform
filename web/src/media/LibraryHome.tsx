@@ -12,6 +12,7 @@ import { isGuest, useCurrentUser } from "../currentUser";
 import { useReloadOn } from "../events";
 import { errorText, loadAreas, t } from "../i18n";
 import { Link } from "../links";
+import { usePlugins } from "../plugins";
 import { type RouteProps, useRestoreScroll } from "../router";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -64,6 +65,8 @@ function Home(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const gen = useRef(0);
   const guest = isGuest(useCurrentUser());
+  // Live tv is een plugin (docs/plugins.md): de knop alleen als hij aan staat
+  const plugins = usePlugins();
   const [picker, setPicker] = useState<Picker | null>(null);
   const [opening, setOpening] = useState(false);
 
@@ -114,9 +117,11 @@ function Home(): JSX.Element {
       />
       {!guest && (
         <>
-          <Link to="/live" className="btn" data-live-link="">
-            {t("media.live")}
-          </Link>
+          {plugins?.has("iptv") && (
+            <Link to="/live" className="btn" data-live-link="">
+              {t("media.live")}
+            </Link>
+          )}
           <Link to="/media/verzoeken" className="btn" data-requests="">
             {t("media.requests.title")}
           </Link>

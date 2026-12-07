@@ -51,7 +51,6 @@ from app.routers import (
     admin_arr,
     admin_background,
     admin_indexers,
-    admin_iptv,
     admin_links,
     admin_media,
     admin_nas,
@@ -83,7 +82,6 @@ from app.routers import (
     geo,
     groups,
     health,
-    iptv,
     jobs_admin,
     media_library,
     media_match,
@@ -775,8 +773,6 @@ app.include_router(activity.router)
 app.include_router(comments.router)
 app.include_router(qr.router)
 app.include_router(passkeys.router)
-app.include_router(iptv.router)
-app.include_router(admin_iptv.router)
 app.include_router(sport.router)
 app.include_router(tools.router)
 app.include_router(pdf_tools.router)

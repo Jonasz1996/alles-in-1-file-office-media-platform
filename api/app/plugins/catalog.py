@@ -714,6 +714,25 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0042",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Live tv (IPTV, docs/iptv.md): kanalen uit een m3u, een gids (XMLTV) en kijken via de
+    # media-worker (op `live`). Was kern; ingebouwd en standaard aan. Uit = geen routes (web,
+    # beheer, Android en webOS), het verversen van lijst en gids stopt; kanalen, gids, favorieten
+    # en de instellingen (met de m3u) blijven bewaard.
+    Plugin(
+        id="iptv",
+        category="functie",
+        name="Live tv",
+        name_en="Live TV",
+        description="Live tv kijken in de browser en in de apps: kanalen uit je m3u-lijst, een "
+        "programmagids (XMLTV) en favorieten. Ververst lijst en gids elke 6 uur. Uit: de "
+        "pagina Live tv verdwijnt; je kanalen en instellingen blijven bewaard.",
+        description_en="Watch live TV in the browser and the apps: channels from your m3u "
+        "playlist, a programme guide (XMLTV) and favourites. Refreshes playlist and guide every "
+        "6 hours. Off: the Live TV page goes away; your channels and settings are kept.",
+        routers=("app.routers.iptv:router", "app.routers.admin_iptv:router"),
+        migrations=("0022",),
+        permissions=("netwerk", "achtergrond"),
+    ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
     # geheugen (VIRUSSCAN=aan in /opt/platform/.env). Uit = geen taak, geen route; niets in het
