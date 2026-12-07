@@ -15,8 +15,11 @@
 mod api;
 mod autostart;
 mod config;
+mod emblems;
 mod ignore;
+mod index;
 mod log;
+mod popup;
 mod sso;
 mod sync;
 mod update;
@@ -65,6 +68,24 @@ struct Status {
     /// Het huidige bestand (0.2.13): procent (null als onbekend) en de grootte
     percent: Option<u8>,
     bytes_total: u64,
+    /// De lokale index (0.3.0): bestanden en bytes over alle mappen
+    indexed_files: u64,
+    indexed_bytes: u64,
+}
+
+/// Bestanden en bytes in de index, over de hoofdmap en de extra mappen (0.3.0).
+fn index_totals(cfg: &config::Config) -> (u64, u64) {
+    let Ok(ix) = index::Index::open(&config::dir()) else {
+        return (0, 0);
+    };
+    let mut keys: Vec<String> = Vec::new();
+    if let Some(f) = &cfg.folder {
+        keys.push(sync::index_key(f, false));
+    }
+    keys.extend(cfg.extra.iter().map(|e| sync::index_key(&e.folder, true)));
+    keys.iter()
+        .filter_map(|k| ix.totals(k).ok())
+        .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -74,6 +95,7 @@ fn err(e: impl std::fmt::Display) -> String {
 #[tauri::command]
 async fn status(app: State<'_, Shared>) -> Result<Status, String> {
     let cfg = config::load();
+    let indexed = index_totals(&cfg);
     Ok(Status {
         logged_in: cfg.refresh_token.is_some(),
         paused: cfg.paused,
@@ -95,6 +117,8 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
         conflicts: app.conflicts.lock().await.clone(),
         percent: api::percent(api::transfer().0, api::transfer().1),
         bytes_total: api::transfer().1,
+        indexed_files: indexed.0,
+        indexed_bytes: indexed.1,
     })
 }
 
@@ -412,9 +436,30 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
         *app.running.lock().await = true;
         let _ = handle.emit("sync", "start");
         let progress_app = app.clone();
-        let progress = move |p: &str| {
+        // Het venster rechtsonder (0.3.0): alleen bij echte overdrachten, en niet op een telefoon
+        let popup_on = !config::load().hide_progress && !mobile();
+        let popup_handle = handle.clone();
+        let moved = std::sync::atomic::AtomicU32::new(0);
+        let progress = move |step: sync::Step| {
+            let (kind, p) = match step {
+                sync::Step::Check(p) => ("", p),
+                sync::Step::Up(p) => ("up", p),
+                sync::Step::Down(p) => ("down", p),
+            };
             if let Ok(mut now) = progress_app.now.try_lock() {
                 *now = p.to_owned();
+            }
+            if popup_on && !kind.is_empty() {
+                let n = moved.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                popup::show(
+                    &popup_handle,
+                    &popup::Progress {
+                        kind,
+                        path: p.to_owned(),
+                        moved: n,
+                        text: String::new(),
+                    },
+                );
             }
         };
         let _ = handle
@@ -426,7 +471,18 @@ async fn sync_loop(handle: AppHandle, app: Shared) {
             Ok(None) => tray_text(Tray::Idle),
             Err(e) => tray_text(Tray::Failed(&e.to_string())),
         };
-        let _ = handle.tray_by_id("tray").map(|t| t.set_tooltip(Some(text)));
+        let _ = handle
+            .tray_by_id("tray")
+            .map(|t| t.set_tooltip(Some(text.clone())));
+        popup::finish(
+            &handle,
+            popup::Progress {
+                kind: "done",
+                path: String::new(),
+                moved: 0,
+                text,
+            },
+        );
         match result {
             Ok(Some(c)) => {
                 // Logboek (0.2.12): alleen rondes waarin iets veranderde
@@ -670,10 +726,22 @@ fn main() {
                 None::<&str>,
             )?;
             let pause_item = pause.clone();
+            // Het venster rechtsonder (0.3.0) aan of uit
+            let progress = CheckMenuItem::with_id(
+                app,
+                "progress",
+                "Voortgang tonen",
+                true,
+                !config::load().hide_progress,
+                None::<&str>,
+            )?;
+            let progress_item = progress.clone();
             let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
             let menu = Menu::with_items(
                 app,
-                &[&open, &folder, &settings, &now, &pause, &upd, &login, &quit],
+                &[
+                    &open, &folder, &settings, &now, &pause, &progress, &upd, &login, &quit,
+                ],
             )?;
             let login_item = login.clone();
             let tray_app = shared.clone();
@@ -726,6 +794,11 @@ fn main() {
                             // Weer aan: meteen een ronde
                             tray_app.wake.notify_one();
                         }
+                    }
+                    "progress" => {
+                        let hide = !config::load().hide_progress;
+                        let _ = config::update(|c| c.hide_progress = hide);
+                        let _ = progress_item.set_checked(!hide);
                     }
                     "quit" => handle.exit(0),
                     _ => {}

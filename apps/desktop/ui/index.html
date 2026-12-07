@@ -117,6 +117,7 @@ async function refresh() {
     const c = s.counts;
     state += ` (${c.up} geüpload, ${c.down} gedownload, ${c.conflicts} conflicten, ${c.removed} weggegooid)`;
   }
+  if (s.indexed_files) state += ` · ${s.indexed_files} bestanden (${size(s.indexed_bytes)}) gesynchroniseerd`;
   if (s.paused) state = "Gepauzeerd (vinkje in het systeemvak). " + state;
   $("state").textContent = state;
   show($("sync-error"), s.last_error);
