@@ -3,14 +3,16 @@
 // (leeg = de wortel). Per map een eigen naam, afbeelding en volgorde (Instellen, wie de
 // bibliotheek mag bewerken); de hele map in één keer downloaden als zip.
 
-import { type FormEvent, type JSX, useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { type FormEvent, type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { api, type FileNode } from "../api";
+import { FolderPicker } from "../FolderPicker";
 import { errorText, t } from "../i18n";
 import type { Library } from "../media/types";
 import { enqueueWithToast, TrackList, type TrackRow, usePlayingNode } from "../music/parts";
 import { player } from "../music/player";
 import { toQueue } from "../music/tracks";
 import { useQueryParam } from "../router";
+import { uploadFile } from "../upload";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { EmptyState } from "../ui/EmptyState";
@@ -22,6 +24,13 @@ import { downloadZip, folder as loadFolder, type FolderSettings, type FolderSort
 import "./muziekmappen.css";
 
 const SORTS: readonly FolderSort[] = ["name", "track", "added"];
+const IMAGE = /\.(jpe?g|png|webp)$/i;
+
+/** De naam in de map: cover.<ext>, zodat het ook zonder keuze de hoes is (bezet: "cover (1)"). */
+function coverName(name: string): string {
+  const ext = IMAGE.exec(name)?.[1]?.toLowerCase() ?? "jpg";
+  return `cover.${ext === "jpeg" ? "jpg" : ext}`;
+}
 
 /** De previews (thumb-adressen) van deze afbeeldingen; wat geen preview heeft, ontbreekt. */
 function useThumbs(ids: readonly string[]): Record<string, string> {
@@ -57,6 +66,57 @@ function SettingsDialog({
 }): JSX.Element {
   const [title, setTitle] = useState(view.settings.title ?? "");
   const [image, setImage] = useState(view.settings.image_id ?? "");
+  // Afbeeldingen die we net in de map zetten (uit Bestanden of van de pc)
+  const [added, setAdded] = useState<{ id: string; name: string }[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const pcInput = useRef<HTMLInputElement>(null);
+  const thumbs = useThumbs(image ? [image] : []);
+
+  async function put(make: () => Promise<{ id: string; name: string }>) {
+    setAdding(true);
+    setError(null);
+    try {
+      const node = await make();
+      setAdded((old) => [...old, node]);
+      setImage(node.id);
+      announce(t("muziekmappen.settings.added", { name: node.name }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  /** Uit Bestanden: een kopie in deze map (de inhoud wordt niet nog eens bewaard). */
+  function fromFiles(node: FileNode) {
+    setPicking(false);
+    if (!IMAGE.test(node.name)) {
+      setError(t("muziekmappen.settings.notImage"));
+      return;
+    }
+    void put(async () => {
+      const copy = await api.copy(node.id, view.folder.id, coverName(node.name));
+      return { id: copy.id, name: copy.name };
+    });
+  }
+
+  /** Van de pc: uploaden naar deze map. */
+  function fromPc(file: File | undefined) {
+    if (pcInput.current) pcInput.current.value = "";
+    if (!file) return;
+    if (!IMAGE.test(file.name)) {
+      setError(t("muziekmappen.settings.notImage"));
+      return;
+    }
+    void put(async () => {
+      const named = new File([file], coverName(file.name), { type: file.type });
+      const id = await uploadFile(api, view.folder.id, named, () => {}, { meta: { conflict: "rename" } });
+      if (!id) throw new Error(t("muziekmappen.settings.notImage"));
+      const node = await api.request<FileNode>("GET", `/api/v1/files/${encodeURIComponent(id)}`);
+      return { id: node.id, name: node.name };
+    });
+  }
   const [sort, setSort] = useState<FolderSort>(view.settings.sort);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,11 +154,11 @@ function SettingsDialog({
             />
           )}
         </Field>
-        <Field label={t("muziekmappen.settings.image")}>
+        <Field label={t("muziekmappen.settings.image")} hint={t("muziekmappen.settings.imageHint")}>
           {(c) => (
             <select {...c} value={image} onChange={(e) => setImage(e.target.value)}>
               <option value="">{t("muziekmappen.settings.auto")}</option>
-              {view.images.map((i) => (
+              {[...view.images, ...added].map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.name}
                 </option>
@@ -106,6 +166,22 @@ function SettingsDialog({
             </select>
           )}
         </Field>
+        <div className="mm-image-pick">
+          {image && thumbs[image] && <img className="mm-cover mm-cover-s" src={thumbs[image]} alt="" />}
+          <Button icon="folder" busy={adding} onClick={() => setPicking(true)} data-mm-from-files="">
+            {t("muziekmappen.settings.fromFiles")}
+          </Button>
+          <Button icon="upload" busy={adding} onClick={() => pcInput.current?.click()} data-mm-from-pc="">
+            {t("muziekmappen.settings.fromPc")}
+          </Button>
+          <input
+            ref={pcInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(e) => fromPc(e.target.files?.[0])}
+          />
+        </div>
         <Field label={t("muziekmappen.settings.sort")}>
           {(c) => (
             <select {...c} value={sort} onChange={(e) => setSort(e.target.value as FolderSort)}>
@@ -129,6 +205,16 @@ function SettingsDialog({
           </Button>
         </div>
       </form>
+      {picking && (
+        <FolderPicker
+          title={t("muziekmappen.settings.pick")}
+          action={t("muziekmappen.settings.pick")}
+          startId={null}
+          onPick={() => {}}
+          onPickFile={fromFiles}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </Dialog>
   );
 }

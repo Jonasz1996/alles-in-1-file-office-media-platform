@@ -17,6 +17,10 @@ nooit tegelijk met de scanner):
   Geteld op de hoofdartiest: "A feat. B", "A & C" en "A, D" zijn A (review golf 4, C4); het
   album heet dan naar A zonder gast;
 - zonder albumtag en zonder eigen map (los in de bibliotheek): geen album.
+- **per map** (plugin muziekmappen aan, Jonas 7-12 "albums moet gebaseerd zijn op mappen"): elke
+  map met nummers is één album (`f|<map>`; een map `CD1` telt als de map erboven), wat de tags
+  ook zeggen. De naam is die van Muziek → Mappen → Instellen, anders de naam van de map; de hoes
+  de daar gekozen afbeelding, anders cover.jpg enz. Los in de bibliotheek: de tags, zoals hierboven.
 De ids blijven staan zolang de sleutel blijft (upsert op key); een album zonder nummers gaat weg.
 regroup schrijft van de items alleen album_id: titel, artiest, disc en nummer zijn van de scanner
 (de naam). De tags gelden bij het lezen (track_of).
@@ -62,7 +66,7 @@ from sqlalchemy import func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
-from app import events, jobs
+from app import events, jobs, plugins
 from app.config import Settings
 from app.db import get_engine
 from app.media import analysis, client, decide, hooks, names, scanner
@@ -82,7 +86,7 @@ from app.media.types import (
 )
 from app.media.wire import Op
 from app.media.worker.args import AudioInfoArgs, demuxer_of
-from app.models import MediaAlbum, MediaItem, MediaLibrary, MediaProbe, Node, User
+from app.models import MediaAlbum, MediaItem, MediaLibrary, MediaProbe, Node, Setting, User
 
 log = logging.getLogger("platform.media")
 
@@ -99,6 +103,9 @@ VARIOUS_NAMES = frozenset(
      "verschillende artiesten"}
 )  # fmt: skip
 COMPILATION_MIN_ARTISTS = 3
+# Albums per map: aan met de plugin muziekmappen, de namen en afbeeldingen uit zijn setting
+FOLDER_PLUGIN = "muziekmappen"
+FOLDER_SETTING = "music_folders"
 COVER_NAMES = ("cover", "folder", "front", "album")
 COVER_EXTS = (".jpg", ".jpeg", ".png", ".webp")
 # Een map van een schijf, zoals names.py hem herkent
@@ -302,14 +309,19 @@ class _Seen:
     title: str
 
 
-def _seen(t: TrackIn) -> _Seen | None:
+def _seen(t: TrackIn, titles: dict[uuid.UUID, str] | None = None) -> _Seen | None:
+    """titles: per map (albums per map); None = albums volgens de tags."""
     dirs = t.dirs
     own = dirs[-1][0] if dirs else None
     folder = own
+    folder_name = dirs[-1][1] if dirs else ""
     if len(dirs) >= 2 and DISC_DIR.match(dirs[-1][1].strip()):
-        folder = dirs[-2][0]
+        folder, folder_name = dirs[-2]
     parsed = names.parse([*(name for _, name in dirs), t.name], "music")
-    album = tag(t.tags, ALBUM) or (parsed.album if folder is not None else None)
+    if titles is not None and folder is not None:
+        album = (titles.get(folder) or "").strip() or parsed.album or folder_name.strip()
+    else:
+        album = tag(t.tags, ALBUM) or (parsed.album if folder is not None else None)
     if not album:
         return None
     disc = number(tag(t.tags, DISC), 99) or t.disc or parsed.disc
@@ -333,13 +345,17 @@ def _seen(t: TrackIn) -> _Seen | None:
     )
 
 
-def group(tracks: Iterable[TrackIn]) -> list[AlbumOut]:
-    """De albums van deze nummers (Keuze 37). Een nummer zonder album komt in geen ervan."""
-    seen = [s for s in map(_seen, tracks) if s is not None]
+def group(tracks: Iterable[TrackIn], titles: dict[uuid.UUID, str] | None = None) -> list[AlbumOut]:
+    """De albums van deze nummers (Keuze 37). Een nummer zonder album komt in geen ervan.
+    titles niet None: elke map is een album (plugin muziekmappen), met deze namen per map."""
+    seen = [s for s in (_seen(t, titles) for t in tracks) if s is not None]
     groups: dict[str, list[_Seen]] = defaultdict(list)
     tagged: dict[tuple[uuid.UUID | None, str], str] = {}  # (map, titel) → album met artiest
     rest: list[_Seen] = []
     for s in seen:
+        if titles is not None and s.folder is not None:
+            groups[album_key("f", str(s.folder))].append(s)
+            continue
         aa = s.album_artist
         if (aa and norm(aa) in VARIOUS_NAMES) or (s.compilation and not aa):
             key = album_key("v", s.album_norm)
@@ -377,7 +393,10 @@ def _album(key: str, members: list[_Seen]) -> AlbumOut:
     artist_sort = None
     if key.startswith("v|"):
         album_artist, compilation = VARIOUS, True
-    elif key.startswith("a|"):
+    elif key.startswith("a|") or (
+        key.startswith("f|") and _common(s.album_artist for s in members)
+    ):
+        # Per map: de albumartiest uit de tags als de nummers er een hebben
         album_artist = _common(s.album_artist for s in members) or ""
         artist_sort = _common(tag(s.t.tags, ALBUM_ARTIST_SORT) for s in members)
     else:
@@ -464,7 +483,7 @@ async def refresh(session: AsyncSession, library: MediaLibrary) -> None:
     touched; zijn scanned_at vangt een regroup die liep voor de scan klaar was. Commit de sessie
     van de vraag."""
     hooks.register_touched(_touched)  # na hooks.reset (tests) weer aan
-    stamp = (_generation, library.scanned_at)
+    stamp = (_generation, library.scanned_at, plugins.on(FOLDER_PLUGIN))
     if _requested.get(library.id) == stamp:
         return
     _requested[library.id] = stamp
@@ -546,6 +565,56 @@ async def _covers(session: AsyncSession, folders: list[uuid.UUID]) -> dict[uuid.
             if parent_id not in best or place < best[parent_id]:
                 best[parent_id] = place
     return {folder: place[2] for folder, place in best.items()}
+
+
+@dataclass
+class _FolderMode:
+    """Albums per map (plugin muziekmappen): de namen en gekozen afbeeldingen per map."""
+
+    titles: dict[uuid.UUID, str] = field(default_factory=dict)
+    images: dict[uuid.UUID, uuid.UUID] = field(default_factory=dict)
+
+
+async def _folder_mode(session: AsyncSession) -> _FolderMode | None:
+    """None als de plugin muziekmappen uit staat (dan de tags); anders zijn instellingen per map
+    (setting music_folders: {map: {title, image_id, sort}})."""
+    if not plugins.is_on(await plugins.read(session), FOLDER_PLUGIN):
+        return None
+    row = await session.get(Setting, FOLDER_SETTING, populate_existing=True)
+    mode = _FolderMode()
+    value = row.value if row is not None and isinstance(row.value, dict) else {}
+    for key, conf in value.items():
+        if not isinstance(conf, dict):
+            continue
+        try:
+            folder = uuid.UUID(str(key))
+            if conf.get("title"):
+                mode.titles[folder] = str(conf["title"])[:255]
+            if conf.get("image_id"):
+                mode.images[folder] = uuid.UUID(str(conf["image_id"]))
+        except ValueError:
+            continue
+    return mode
+
+
+async def _chosen(
+    session: AsyncSession, images: dict[uuid.UUID, uuid.UUID]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """De gekozen afbeeldingen per map die nog bestaan (niet in de prullenbak)."""
+    if not images:
+        return {}
+    alive: set[uuid.UUID] = set()
+    for chunk in _chunks(list(set(images.values()))):
+        alive.update(
+            (
+                await session.scalars(
+                    select(Node.id).where(
+                        Node.id.in_(chunk), Node.kind == "file", Node.deleted_at.is_(None)
+                    )
+                )
+            ).all()
+        )
+    return {f: img for f, img in images.items() if img in alive}
 
 
 async def _store(
@@ -634,12 +703,15 @@ async def regroup(settings: Settings, library_id: uuid.UUID) -> bool:
         if library is None or library.kind != "music":
             return False
         rows = await _tracks(session, library)
-    albums = group(rows)
+        by_folder = await _folder_mode(session)
+    albums = group(rows, by_folder.titles if by_folder else None)
     async with maker() as session:
         library = await session.get(MediaLibrary, library_id)
         if library is None:
             return False
         covers = await _covers(session, [f for a in albums for f in a.folders])
+        if by_folder:
+            covers.update(await _chosen(session, by_folder.images))
         changed = await _store(session, library, albums, covers, rows)
         await session.commit()
         users = await media_library.watchers(session, library) if changed else set()
