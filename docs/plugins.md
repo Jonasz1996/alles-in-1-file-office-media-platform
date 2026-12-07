@@ -179,6 +179,9 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    0050, taak `app.gesprekken:loop`. Zie `docs/gesprekken.md`.
 16. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
+17. **QR-codes** (`qr-codes`, ingebouwd, aan, 7-12): een QR-code-generator op /qr (link, wifi,
+   contact, e-mail, sms, telefoon, locatie, afspraak; kleuren, stijl, logo; SVG/PNG tot 4096 px of
+   in Bestanden). Geen migratie. Zie `docs/qr.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de

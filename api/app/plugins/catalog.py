@@ -1964,6 +1964,24 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.extern:router",),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
     ),
+    # QR-codes (Jonas 7-12, "andere zaken om over te zetten"; docs/qr.md): een volwaardige
+    # QR-code-generator op /qr: tekst/link, wifi, contact (vCard), e-mail, sms, telefoon, locatie
+    # en afspraak; kleuren, ronde punten en hoeken, een logo in het midden, SVG of PNG tot 4096 px
+    # en opslaan in Bestanden. De server geeft alleen de modules (segno); de browser tekent.
+    # De snelle QR-tool bij Tools → IT-tools blijft (die is van de plugin tools).
+    Plugin(
+        id="qr-codes",
+        category="functie",
+        name="QR-codes",
+        name_en="QR codes",
+        description="QR-codes maken voor een link, tekst, wifi, contactkaart, e-mail, sms, "
+        "telefoonnummer, locatie of afspraak, met eigen kleuren, ronde punten en een logo in het "
+        "midden. Bewaren als SVG of PNG in hoge resolutie, of in Bestanden.",
+        description_en="Make QR codes for a link, text, wifi, contact card, e-mail, text "
+        "message, phone number, location or appointment, with your own colours, round dots and "
+        "a logo in the middle. Save as SVG or high-resolution PNG, or in Files.",
+        routers=("app.routers.qr_codes:router",),
+    ),
 )
 
 
