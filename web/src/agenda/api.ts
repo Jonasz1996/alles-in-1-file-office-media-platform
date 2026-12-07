@@ -15,6 +15,8 @@ export interface DavCollection {
   source_url?: string | null;
   refreshed_at?: string | null;
   refresh_error?: string | null;
+  /** Hoe vaak een abonnement ververst, in minuten (null bij een eigen agenda). */
+  refresh_minutes?: number | null;
   // Agenda's delen (BACKLOG punt 14): owner, write of read, en van wie hij is
   permission?: "owner" | "write" | "read";
   owner_name?: string | null;
@@ -364,8 +366,29 @@ export function overdue(task: Pick<Task, "due" | "done">, now: Date = new Date()
 
 // --- Abonnementen (BACKLOG punt 34) ---
 
-export function subscribe(url: string, name: string): Promise<DavCollection> {
-  return api.request<DavCollection>("POST", `${API}/subscriptions`, { url, name: name.trim() || null });
+/** De keuzes voor het verversinterval, in minuten. */
+export const REFRESH_CHOICES = [15, 30, 60, 180, 360, 720, 1440, 10080] as const;
+
+export function subscribe(url: string, name: string, color?: string | null, refreshMinutes?: number | null): Promise<DavCollection> {
+  return api.request<DavCollection>("POST", `${API}/subscriptions`, {
+    url,
+    name: name.trim() || null,
+    color: color || null,
+    refresh_minutes: refreshMinutes ?? null,
+  });
+}
+
+/** Naam, kleur en (bij een abonnement) verversinterval wijzigen. */
+export function editCollection(
+  id: string,
+  change: { name?: string; color?: string; refresh_minutes?: number },
+): Promise<DavCollection> {
+  return api.request<DavCollection>("PATCH", `${API}/collections/${id}`, change);
+}
+
+/** Een abonnement van de afvalkalender (plugin afvalkalender)? */
+export function isWaste(c: DavCollection): boolean {
+  return !!c.source_url?.startsWith("afval:");
 }
 
 export function refreshSubscription(id: string): Promise<DavCollection> {

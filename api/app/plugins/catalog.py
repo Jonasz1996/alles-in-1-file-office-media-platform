@@ -58,7 +58,11 @@ class Option:
 #   gebruikers, soort, params, link) en geeft een coroutine terug om op de achtergrond te
 #   draaien, of None als hij niets te doen heeft (zo kost hij zonder instellingen niets)
 HookPoint = Literal[
-    "torrent_search", "app_password_created", "password_verified", "notification_added"
+    "torrent_search",
+    "app_password_created",
+    "password_verified",
+    "notification_added",
+    "agenda_source",
 ]
 
 
@@ -734,8 +738,9 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Agenda",
         name_en="Calendar",
         description="Agenda's, taken en contacten: in de web-app, en op je telefoon of in "
-        "Thunderbird via CalDAV en CardDAV. Delen met anderen, abonnementen op iCal-adressen en "
-        "herinneringen. Uit: ook de synchronisatie met je apps stopt; je gegevens blijven.",
+        "Thunderbird via CalDAV en CardDAV. Delen met anderen, abonnementen op iCal-adressen "
+        "(met naam, kleur en verversinterval) en herinneringen. Uit: ook de synchronisatie met "
+        "je apps stopt; je gegevens blijven.",
         description_en="Calendars, tasks and contacts: in the web app, and on your phone or in "
         "Thunderbird via CalDAV and CardDAV. Sharing, iCal subscriptions and reminders. Off: "
         "syncing with your apps stops too; your data stays.",
@@ -746,8 +751,28 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.caldav:router",
         ),
         tasks=("app.subscriptions:loop", "app.reminders:loop"),
-        # Het iCal-adres (dav_collection.feed_key); de tabellen van de agenda zelf zijn ouder
-        migrations=("0042",),
+        # Het iCal-adres (dav_collection.feed_key) en het verversinterval per abonnement
+        # (dav_collection.refresh_minutes); de tabellen van de agenda zelf zijn ouder
+        migrations=("0042", "0047"),
+        permissions=("netwerk", "achtergrond"),
+    ),
+    # Afvalkalender (Jonas 7-12, docs/afvalkalender.md): de ophaaldagen van recycleapp.be als
+    # agenda-abonnement (app/afval.py, haak agenda_source), zoals de losse Agenda-app. Bouwt op
+    # de agenda. Uit = geen routes, geen ophalen; de agenda blijft met de laatste ophaaldagen.
+    Plugin(
+        id="afvalkalender",
+        category="functie",
+        name="Afvalkalender",
+        name_en="Waste collection calendar",
+        description="De ophaaldagen van je afval (recycleapp.be) in de agenda: kies postcode, "
+        "straat en huisnummer bij Agenda → Verbinden. Elke dag bijgewerkt, 180 dagen vooruit, "
+        "met een herinnering de avond ervoor om 18:00.",
+        description_en="Your waste collection days (recycleapp.be) in the calendar: pick postcode, "
+        "street and house number under Calendar → Connect. Updated daily, 180 days ahead, with a "
+        "reminder at 18:00 the evening before.",
+        requires=("agenda",),
+        routers=("app.routers.afval:router",),
+        hooks=(("agenda_source", "app.afval:source"),),
         permissions=("netwerk", "achtergrond"),
     ),
     # Live tv (IPTV, docs/iptv.md): kanalen uit een m3u, een gids (XMLTV) en kijken via de
@@ -1417,6 +1442,39 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-schrijven", "netwerk"),
         off_by_default=True,
+    ),
+    # Websites volgen (Jonas 7-12, vervangt changedetection.io; docs/websites.md): websites om de
+    # zoveel tijd ophalen, een snapshot bij elke wijziging, de verschillen tonen, meldingen. De
+    # Chrome-extensie van changedetection.io werkt mee (zelfde API onder /websites/api/v1).
+    # Eigen tabellen (0046); uit = geen routes, geen taak, geen tab; de gegevens blijven.
+    Plugin(
+        id="websites",
+        category="functie",
+        name="Websites volgen",
+        name_en="Website changes",
+        description="Websites om de zoveel tijd laten ophalen, elke versie bewaren en zien wat er "
+        "veranderde, met een melding bij een wijziging. Ook een deel van een pagina (CSS-selector "
+        "of XPath). Werkt met de Chrome-extensie van changedetection.io.",
+        description_en="Fetch websites every so often, keep every version and see what changed, "
+        "with a notification on a change. Also part of a page (CSS selector or XPath). Works with "
+        "the changedetection.io Chrome extension.",
+        routers=("app.routers.websites:router", "app.routers.websites:compat_router"),
+        tasks=("app.websites:loop",),
+        migrations=("0046",),
+        options=(
+            Option(
+                key="alleen_internet",
+                label="Alleen adressen op internet",
+                label_en="Internet addresses only",
+                kind="bool",
+                default=False,
+                help="Aan: de server haalt geen pagina's uit het eigen netwerk (192.168.…, "
+                "localhost) op.",
+                help_en="On: the server does not fetch pages from the local network "
+                "(192.168.…, localhost).",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
     ),
     # Camera's (Jonas 7-12, vervangt motionEye; docs/camera.md): RTSP- en ONVIF-camera's opnemen
     # met bewegingsdetectie en een tijdlijn. De opnemer draait LOS (infra/camera, ook op arm64 zoals

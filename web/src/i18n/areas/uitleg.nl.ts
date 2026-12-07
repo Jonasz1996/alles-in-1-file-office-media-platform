@@ -174,6 +174,13 @@ const nl = {
       where: "Beheer → Plugins → Camera's (adres en token van de opnemer).",
       trouble: "Geen beeld: de opnemer is niet bereikbaar of de camera-URL klopt niet.",
     },
+    websites: {
+      title: "Websites volgen",
+      what: "De server haalt de websites die je volgt om de zoveel tijd op en bewaart een versie als de tekst veranderde (zoals changedetection.io).",
+      how: "Van de pagina blijft alleen de tekst over (of het deel van je filter).\nIs die anders dan de vorige versie, dan komt er een nieuwe versie bij en krijg je een melding (ook via ntfy of mail als die plugins aan staan).\nDe Chrome-extensie van changedetection.io praat rechtstreeks met het platform via je API-sleutel.",
+      where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
+      trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
+    },
     cluster: {
       title: "Beheer en cluster",
       what: "In het cluster draait het platform op elke node; keepalived houdt één virtueel adres (VIP) en Patroni houdt PostgreSQL met een leider en replica's. SeaweedFS repliceert de bestanden.",

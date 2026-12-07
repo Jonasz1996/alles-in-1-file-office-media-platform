@@ -286,3 +286,64 @@ async def test_zuinig_verversen(client, admin, settings, bron):
     r = await client.post(f"/api/v1/agenda/collections/{sub['id']}/refresh", headers=headers)
     assert r.json()["items"] == 2
     assert (await state())[1] > seq
+
+
+async def test_naam_kleur_en_verversinterval(client, admin, settings, bron):
+    """Per abonnement een naam, kleur en verversinterval (0046), ook achteraf te wijzigen."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.models import DavCollection
+    from tests.factories import maker
+
+    headers, _ = admin
+    r = await client.post(
+        "/api/v1/agenda/subscriptions",
+        json={"url": URL, "name": "Feest", "color": "#ff8800", "refresh_minutes": 360},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    sub = r.json()
+    assert (sub["name"], sub["color"], sub["refresh_minutes"]) == ("Feest", "#ff8800", 360)
+    # Te vaak of geen kleur: 422
+    for bad in ({"refresh_minutes": 5}, {"color": "rood"}, {"refresh_minutes": 99999}):
+        r = await client.patch(f"/api/v1/agenda/collections/{sub['id']}", json=bad, headers=headers)
+        assert r.status_code == 422, bad
+
+    # Twee uur geleden ververst: met 6 uur nog niet aan de beurt, met 1 uur wel
+    async def zet(uur: int) -> None:
+        async with maker(settings)() as s:
+            await s.execute(
+                update(DavCollection).values(refreshed_at=datetime.now(UTC) - timedelta(hours=uur))
+            )
+            await s.commit()
+
+    await zet(2)
+    assert await subscriptions.refresh_due(settings) == 0
+    r = await client.patch(
+        f"/api/v1/agenda/collections/{sub['id']}",
+        json={"name": "Feestdagen", "color": "#0055aa", "refresh_minutes": 60},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["name"], r.json()["color"], r.json()["refresh_minutes"]) == (
+        "Feestdagen",
+        "#0055aa",
+        60,
+    )
+    await zet(2)
+    assert await subscriptions.refresh_due(settings) == 1
+
+    cals = (await client.get("/api/v1/agenda", headers=headers)).json()["calendars"]
+    eigen = next(c for c in cals if not c["source_url"])
+    assert eigen["refresh_minutes"] is None
+    # Een eigen agenda: naam en kleur wel, interval niet
+    r = await client.patch(
+        f"/api/v1/agenda/collections/{eigen['id']}", json={"refresh_minutes": 60}, headers=headers
+    )
+    assert r.status_code == 422 and code_of(r) == "agenda_not_subscription"
+    r = await client.patch(
+        f"/api/v1/agenda/collections/{eigen['id']}", json={"color": "#123456"}, headers=headers
+    )
+    assert r.status_code == 200 and r.json()["color"] == "#123456"

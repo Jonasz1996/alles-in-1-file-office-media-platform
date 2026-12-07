@@ -35,6 +35,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.done": "Reservekopie gelukt ({where})",
         "backup.failed": "Reservekopie mislukt",
         "camera": "Beweging op camera {camera}",
+        "website": "Website veranderd: {title}",
         "unknown": "Melding",
     },
     "en": {
@@ -63,6 +64,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.done": "Backup succeeded ({where})",
         "backup.failed": "Backup failed",
         "camera": "Motion on camera {camera}",
+        "website": "Website changed: {title}",
         "unknown": "Notification",
     },
 }
@@ -84,6 +86,7 @@ TAGS = {
     "virus": "rotating_light",
     "backup": "package",
     "camera": "video_camera",
+    "website": "globe_with_meridians",
 }
 
 

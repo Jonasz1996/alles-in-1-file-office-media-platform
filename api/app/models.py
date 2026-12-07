@@ -252,6 +252,8 @@ class DavCollection(Base):
     source_etag: Mapped[str | None] = mapped_column(String(300), nullable=True)
     source_modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
     source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Hoe vaak een abonnement ververst, in minuten (0047); leeg = elk uur (subscriptions.EVERY)
+    refresh_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Het geheime iCal-adres /ics/<login>/<slug>.ics?key=… (plugin agenda, 0042); leeg = geen
     feed_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -2141,3 +2143,47 @@ class NtfyMessage(Base):
     tags: Mapped[list] = mapped_column(JSON, default=list)
     click: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WebWatch(Base):
+    """Een website die een gebruiker volgt (plugin websites, migratie 0046; vervangt
+    changedetection.io). De server haalt hem elke `interval_min` minuten op en bewaart een
+    snapshot (WebSnapshot) als de tekst veranderd is. filter: een CSS-selector of XPath (alleen dat
+    deel van de pagina), ignore: regels met deze tekst tellen niet mee (één per regel)."""
+
+    __tablename__ = "web_watch"
+    __table_args__ = (
+        Index("ix_web_watch_user", "user_id"),
+        Index("ix_web_watch_next", "next_check_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    url: Mapped[str] = mapped_column(String(2000))
+    title: Mapped[str] = mapped_column(String(300), default="")
+    tag: Mapped[str] = mapped_column(String(100), default="")
+    interval_min: Mapped[int] = mapped_column(Integer, default=60)
+    filter: Mapped[str] = mapped_column(String(1000), default="")
+    ignore: Mapped[str] = mapped_column(Text, default="")
+    notify: Mapped[bool] = mapped_column(Boolean, default=True)
+    paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    next_check_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WebSnapshot(Base):
+    """De tekst van een gevolgde website op een moment (plugin websites, migratie 0046). Alleen
+    bewaard als hij anders is dan de vorige (sha256 van de tekst)."""
+
+    __tablename__ = "web_snapshot"
+    __table_args__ = (Index("ix_web_snapshot_watch_at", "watch_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    watch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("web_watch.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    sha256: Mapped[str] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(Text, default="")

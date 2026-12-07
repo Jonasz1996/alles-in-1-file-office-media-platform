@@ -93,6 +93,8 @@ class Op(StrEnum):
     LIVE = "live"
     # Tools → Converteren: audio en video omzetten naar een bestand van de app (ops/convert.py)
     CONVERT = "convert"
+    # Tools → Converteren: JPEG XL lezen en schrijven (Pillow kan het niet; ops/image.py)
+    IMAGE = "image"
 
 
 class WorkClass(StrEnum):

@@ -306,6 +306,26 @@ class ConvertArgs(_Args):
         return self
 
 
+# JPEG XL (ops/image.py): alleen deze twee demuxers, met een eigen witte lijst
+IMAGE_DEMUXERS = ("png_pipe", "jpegxl_pipe")
+IMAGE_MAX_BYTES = 1024**3
+
+
+class ImageArgs(_Args):
+    """Eén beeld van PNG naar JPEG XL of terug. distance is die van libjxl: 0 = verliesloos,
+    1 = visueel verliesloos, hoger = kleiner (hooguit 15)."""
+
+    demuxer: Literal["png_pipe", "jpegxl_pipe"]
+    to: Literal["png", "jxl"]
+    distance: float = Field(default=1.0, ge=0, le=15)
+
+    @model_validator(mode="after")
+    def _richting(self) -> ImageArgs:
+        if (self.demuxer == "png_pipe") != (self.to == "jxl"):
+            raise ValueError("png naar jxl of jxl naar png")
+        return self
+
+
 class SynthArgs(_Args):
     """Een bron voor de belastingtest (§4.6), alleen met PLATFORM_MEDIA_LOADTEST."""
 
@@ -365,6 +385,7 @@ ARGS: dict[Op, type[_Args]] = {
     Op.FINGERPRINT: FingerprintArgs,
     Op.LIVE: LiveArgs,
     Op.CONVERT: ConvertArgs,
+    Op.IMAGE: ImageArgs,
 }
 
 
@@ -396,6 +417,8 @@ def work_class(op: Op, args: _Args) -> WorkClass:
         assert isinstance(args, LiveArgs)
         return WorkClass.TRANSCODE if args.video == "h264" else WorkClass.REMUX
     if op in (Op.SUBS, Op.SPRITES, Op.BENCH, Op.SYNTH, Op.TEXT, Op.OCR, Op.FINGERPRINT, Op.CONVERT):
+        return WorkClass.BACKGROUND
+    if op == Op.IMAGE:
         return WorkClass.BACKGROUND
     if op == Op.KEYFRAMES and isinstance(args, KeyframesArgs) and args.fallback:
         return WorkClass.BACKGROUND
@@ -450,7 +473,7 @@ def fd_layout(op: Op, args: _Args) -> Layout:
     if op == Op.SUBS:
         assert isinstance(args, SubsArgs)
         return Layout(1, 1 if args.loose else 3 * len(args.tracks))
-    if op in (Op.FRAME, Op.SPRITES, Op.REMUX_AUDIO, Op.FINGERPRINT, Op.CONVERT):
+    if op in (Op.FRAME, Op.SPRITES, Op.REMUX_AUDIO, Op.FINGERPRINT, Op.CONVERT, Op.IMAGE):
         return Layout(1, 1)  # convert: de uitvoer is een gewoon bestand van de app
     if op == Op.LIVE:
         return Layout(1, 1)  # de leeskant van de pipe met de bron, dan pipe:1
@@ -463,7 +486,16 @@ def fd_layout(op: Op, args: _Args) -> Layout:
 def memory_mb(op: Op, job_memory_mb: int) -> int:
     """RLIMIT_DATA per kind: job_memory_mb voor live, sprites, bench en synth; 512 MB voor het
     korte werk en de ondertitels (Keuze 12)."""
-    if op in (Op.STREAM, Op.LIVE, Op.REMUX_AUDIO, Op.SPRITES, Op.BENCH, Op.SYNTH, Op.CONVERT):
+    if op in (
+        Op.STREAM,
+        Op.LIVE,
+        Op.REMUX_AUDIO,
+        Op.SPRITES,
+        Op.BENCH,
+        Op.SYNTH,
+        Op.CONVERT,
+        Op.IMAGE,
+    ):
         return job_memory_mb
     return SHORT_MEMORY_MB
 

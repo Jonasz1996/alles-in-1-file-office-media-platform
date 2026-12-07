@@ -468,7 +468,125 @@ def op_bookmarks(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, 
     return [(target, "")]
 
 
+def op_remove_images(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Alle afbeeldingen eruit (Stirling "afbeeldingen verwijderen"): de Do-opdrachten naar een
+    beeld-XObject en ingebedde beelden (BI/ID/EI) gaan uit de inhoud van elke pagina (en van
+    formulieren erin); de tekst en de vormen blijven."""
+    import pikepdf
+
+    pdf = _open(sources[0], opts.get("password"))
+    removed = 0
+
+    def images_of(resources) -> set[str]:
+        names: set[str] = set()
+        xobjects = resources.get("/XObject") if resources is not None else None
+        if xobjects is None:
+            return names
+        for key, obj in xobjects.items():
+            if obj.get("/Subtype") == "/Image":
+                names.add(str(key))
+        return names
+
+    def clean(holder, resources, depth=0) -> None:
+        nonlocal removed
+        if depth > 5:
+            return
+        names = images_of(resources)
+        ops = pikepdf.parse_content_stream(holder)
+        kept = []
+        for operands, operator in ops:
+            op = str(operator)
+            if op == "INLINE IMAGE":
+                removed += 1
+                continue
+            if op == "Do" and operands and str(operands[0]) in names:
+                removed += 1
+                continue
+            kept.append((operands, operator))
+        data = pikepdf.unparse_content_stream(kept)
+        if isinstance(holder, pikepdf.Page):
+            holder.obj.Contents = pdf.make_stream(data)
+        else:
+            holder.write(data)
+        xobjects = resources.get("/XObject") if resources is not None else None
+        if xobjects is not None:
+            for key in list(xobjects.keys()):
+                obj = xobjects[key]
+                if obj.get("/Subtype") == "/Form":
+                    clean(obj, obj.get("/Resources"), depth + 1)
+                elif str(key) in names:
+                    del xobjects[key]
+
+    for page in pdf.pages:
+        clean(page, page.obj.get("/Resources"))
+    if not removed:
+        pdf.close()
+        raise _fail("pdf_no_images")
+    target = out / "out.pdf"
+    _save(pdf, target)
+    return [(target, "")]
+
+
+def _js_text(obj) -> str:
+    import pikepdf
+
+    js = obj.get("/JS")
+    if isinstance(js, pikepdf.Stream):
+        return js.read_bytes().decode("latin-1", "replace")
+    return str(js) if js is not None else ""
+
+
+def op_javascript(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Alle JavaScript in de PDF als tekst (Stirling "JavaScript tonen"): van het document
+    (Names/JavaScript), het openen (OpenAction), de pagina's (AA) en de knoppen/links."""
+    import pikepdf
+
+    pdf = _open(sources[0], opts.get("password"))
+    found: list[tuple[str, str]] = []
+
+    def action(where: str, act) -> None:
+        for _ in range(20):  # een keten van Next-acties
+            if not isinstance(act, pikepdf.Dictionary):
+                return
+            if act.get("/S") == "/JavaScript":
+                found.append((where, _js_text(act)))
+            act = act.get("/Next")
+
+    names = pdf.Root.get("/Names")
+    tree = names.get("/JavaScript") if names is not None else None
+    if tree is not None:
+        for name, act in pikepdf.NameTree(tree).items():
+            action(f"Document: {name}", act)
+    action("Bij openen", pdf.Root.get("/OpenAction"))
+    aa = pdf.Root.get("/AA")
+    if isinstance(aa, pikepdf.Dictionary):
+        for key, act in aa.items():
+            action(f"Document {key}", act)
+    for n, page in enumerate(pdf.pages, 1):
+        page_aa = page.obj.get("/AA")
+        if isinstance(page_aa, pikepdf.Dictionary):
+            for key, act in page_aa.items():
+                action(f"Pagina {n} {key}", act)
+        for annot in _annots(page):
+            label = str(annot.get("/T", annot.get("/Subtype", "")))
+            action(f"Pagina {n}, {label}", annot.get("/A"))
+            annot_aa = annot.get("/AA")
+            if isinstance(annot_aa, pikepdf.Dictionary):
+                for key, act in annot_aa.items():
+                    action(f"Pagina {n}, {label} {key}", act)
+    pdf.close()
+    target = out / "out.txt"
+    if found:
+        text = "\n\n".join(f"// {where}\n{code}" for where, code in found)
+    else:
+        text = "Geen JavaScript gevonden in deze PDF.\n"
+    target.write_text(text, encoding="utf-8")
+    return [(target, "")]
+
+
 OPS = {
+    "remove_images": op_remove_images,
+    "javascript": op_javascript,
     "attach": op_attach,
     "attachments": op_attachments,
     "bookmarks": op_bookmarks,
