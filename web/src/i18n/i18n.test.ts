@@ -86,6 +86,8 @@ const AREAS: Area[] = [
   "muziekmappen",
   "vaultx",
   "overdracht",
+  "thuis",
+  "netwerk",
   // Passkeys
   "passkeys",
   "recent",

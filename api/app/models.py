@@ -2246,3 +2246,93 @@ class TransferLog(Base):
     counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     ip: Mapped[str] = mapped_column(String(45), default="")
     user_agent: Mapped[str] = mapped_column(String(500), default="")
+
+
+class HomeItem(Base):
+    """Iets van Thuis (plugins thuis-*, migratie 0049): een voertuig, plant, ding uit de
+    inventaris, onderhoudstaak, vaste kost, recept, boodschap, document of meter. kind zegt welk;
+    de velden staan in data (elke plugin kent zijn eigen velden, app/thuis/kinds.py). folder_id:
+    de map in Bestanden met foto's en documenten. source: waar het vandaan kwam bij een import
+    (bv. "lubelogger:3"), zodat opnieuw importeren niets dubbel zet."""
+
+    __tablename__ = "home_item"
+    __table_args__ = (Index("ix_home_item_user_kind", "user_id", "kind"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(24))
+    title: Mapped[str] = mapped_column(String(300))
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+    )
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class HomeLog(Base):
+    """Wat er met iets van Thuis gebeurde (migratie 0049): tanken, onderhoud, water geven, een
+    meterstand, … kind is de soort, value het getal dat telt (liters, kost, meterstand), data de
+    rest."""
+
+    __tablename__ = "home_log"
+    __table_args__ = (Index("ix_home_log_item_at", "item_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("home_item.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(24))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class HomeReminder(Base):
+    """Een herinnering van Thuis (migratie 0049): op `due` (min lead_days) een melding (belletje,
+    ntfy, mail) en een afspraak in de agenda "Thuis". every + unit (day, week, month, year):
+    daarna opnieuw; leeg = één keer. key: een vaste herinnering van een ding (bv. "keuring" van
+    een voertuig, "water" van een plant), die de plugin zelf bijhoudt. notified_for: de datum
+    waarvoor de melding al ging (één keer, ook in een cluster)."""
+
+    __tablename__ = "home_reminder"
+    __table_args__ = (
+        Index("ix_home_reminder_user", "user_id"),
+        Index("ix_home_reminder_due", "due"),
+        Index("ix_home_reminder_item", "item_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("home_item.id", ondelete="CASCADE"), nullable=True
+    )
+    plugin: Mapped[str] = mapped_column(String(40))
+    key: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    title: Mapped[str] = mapped_column(String(300))
+    due: Mapped[date] = mapped_column(Date)
+    every: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    unit: Mapped[str] = mapped_column(String(8), default="day", server_default="day")
+    lead_days: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    notified_for: Mapped[date | None] = mapped_column(Date, nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class NetResult(Base):
+    """Een uitslag van Netwerk testen (migratie 0049): kind "speed" (snelheidstest naar de
+    server) of "site" (site-check), target het adres of de naam, data de meting."""
+
+    __tablename__ = "net_result"
+    __table_args__ = (Index("ix_net_result_user_kind_at", "user_id", "kind", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    target: Mapped[str] = mapped_column(String(500), default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)

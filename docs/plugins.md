@@ -167,7 +167,14 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 12. **Overdracht** (`overdracht`, ingebouwd, aan, 7-12): de Gokapi-vervanger. Bestanden versturen
    met een downloadlink (maximum aantal downloads, vervaldatum, wachtwoord, log) en
    ontvangstlinks; geen grens op de grootte. Migratie 0048. Zie `docs/overdracht.md`.
-13. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
+13. **Thuis** (`thuis` + `thuis-voertuigen`, `thuis-planten`, `thuis-inventaris`,
+   `thuis-onderhoud`, `thuis-kosten`, `thuis-recepten`, `thuis-documenten`, `thuis-verbruik`;
+   ingebouwd, aan, 7-12): vervangt LubeLogger, Plant-it, Homebox en Mealie, met herinneringen via
+   meldingen/ntfy en de agenda "Thuis". Migratie 0049. Zie `docs/thuis.md`.
+14. **Netwerk testen** (`netwerk-snelheid`, `netwerk-sitecheck`; ingebouwd, aan, 7-12): een
+   snelheidstest naar de server (zoals OpenSpeedTest) en een site-check vanuit de server (zoals
+   Web-Check). Tabel `net_result` uit migratie 0049. Zie `docs/netwerk.md`.
+15. **Compatibiliteit met apps van anderen** (bv. Nextcloud): alleen onderzoek, zie
    `docs/plugins-nextcloud.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot linksonder die
    meekijkt met de pagina (tekst, selectie, open bestand; geen schermafbeeldingen) en meehelpt via

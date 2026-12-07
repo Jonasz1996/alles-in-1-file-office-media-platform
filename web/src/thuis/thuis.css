@@ -1,0 +1,69 @@
+/* Thuis (plugins thuis-*): het overzicht, de onderdelen en verbruik. */
+.thuis-page { display: flex; flex-direction: column; gap: 1rem; }
+.thuis-box { display: grid; grid-template-columns: minmax(14rem, 20rem) 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 800px) { .thuis-box { grid-template-columns: 1fr; } }
+.thuis-side { display: flex; flex-direction: column; gap: 0.5rem; }
+.thuis-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow: auto; }
+.thuis-side a { display: flex; flex-direction: column; padding: 0.4rem 0.6rem; border-radius: 6px; text-decoration: none; color: inherit; }
+.thuis-side a:hover, .thuis-side a.current { background: var(--surface-2, rgba(127,127,127,0.12)); }
+.thuis-name { font-weight: 600; }
+.thuis-sub { font-size: 0.85em; }
+.thuis-late { color: var(--danger, #c62828); }
+.thuis-soon { color: var(--warning, #b26a00); }
+.thuis-main, .thuis-detail, .thuis-meter { background: var(--surface, transparent); border-radius: 8px; }
+.thuis-detail { display: flex; flex-direction: column; gap: 0.75rem; }
+.thuis-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.thuis-head h2 { margin: 0; }
+.thuis-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem 1rem; margin: 0; }
+.thuis-fields dt { font-size: 0.8em; opacity: 0.7; }
+.thuis-fields dd { margin: 0; white-space: pre-wrap; }
+.thuis-fields .wide, .thuis-grid .wide { grid-column: 1 / -1; }
+.thuis-form { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border, rgba(127,127,127,0.3)); border-radius: 8px; }
+.thuis-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.25rem 1rem; }
+.thuis-row { display: flex; gap: 0.5rem; align-items: end; flex-wrap: wrap; }
+.thuis-actions { display: flex; gap: 0.25rem; flex-wrap: wrap; align-items: center; }
+.thuis-check { display: inline-flex; gap: 0.25rem; align-items: center; margin-right: 0.75rem; }
+.thuis-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.thuis-list li { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; padding: 0.35rem 0.5rem; border-radius: 6px; background: var(--surface-2, rgba(127,127,127,0.08)); }
+.thuis-list li.late { border-left: 3px solid var(--danger, #c62828); }
+.thuis-list li.soon { border-left: 3px solid var(--warning, #b26a00); }
+.thuis-grow { flex: 1 1 14rem; }
+.thuis-table-wrap { overflow-x: auto; }
+.thuis-table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+.thuis-table th, .thuis-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border, rgba(127,127,127,0.2)); vertical-align: top; }
+.thuis-files { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.5rem; }
+.thuis-files li { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+.thuis-files li.current img { outline: 3px solid var(--accent, #1e88e5); }
+.thuis-files img { width: 8rem; height: 8rem; object-fit: cover; border-radius: 6px; }
+.thuis-file { display: flex; width: 8rem; height: 4rem; align-items: center; justify-content: center; text-align: center; font-size: 0.8em; overflow: hidden; border: 1px dashed var(--border, rgba(127,127,127,0.4)); border-radius: 6px; }
+.thuis-banner { padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,0.1)); margin: 0; }
+.thuis-bars { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.thuis-bars li { display: grid; grid-template-columns: 8rem 1fr 6rem; gap: 0.5rem; align-items: center; }
+.thuis-bars li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thuis-bar { display: inline-block; height: 0.8rem; border-radius: 3px; background: var(--accent, #1e88e5); }
+.thuis-bar.alt { background: var(--warning, #f9a825); }
+.thuis-bar-pair { display: flex; gap: 1px; }
+.thuis-tiles { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.thuis-tile { display: flex; flex-direction: column; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,0.1)); min-width: 10rem; }
+.thuis-state { margin: 0; padding: 0.4rem 0.6rem; border-radius: 6px; }
+.thuis-state.ok { background: rgba(46, 125, 50, 0.12); }
+.thuis-state.soon { background: rgba(249, 168, 37, 0.18); }
+.thuis-state.expired { background: rgba(198, 40, 40, 0.14); }
+.thuis-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; }
+.thuis-card { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.9rem; border-radius: 10px; text-decoration: none; color: inherit; background: var(--surface-2, rgba(127,127,127,0.1)); }
+.thuis-card:hover { outline: 2px solid var(--accent, #1e88e5); }
+.thuis-card-icon { font-size: 1.8rem; }
+.thuis-recipe { display: flex; flex-direction: column; gap: 0.75rem; }
+.thuis-recipe-photo { max-width: 100%; max-height: 20rem; object-fit: cover; border-radius: 8px; }
+.thuis-ingredients { list-style: none; padding: 0; columns: 2 16rem; }
+.thuis-steps li { margin-bottom: 0.4rem; }
+.thuis-inline { font-weight: normal; font-size: 0.85em; margin-left: 1rem; }
+.thuis-inline input { width: 4.5rem; }
+.thuis-shopping { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.thuis-shopping li.done label { text-decoration: line-through; opacity: 0.6; }
+.thuis-menu select { max-width: 12rem; }
+.thuis-small { font-size: 0.8em; margin-left: 0.25rem; }
+.thuis-meter { padding: 0.75rem; border: 1px solid var(--border, rgba(127,127,127,0.25)); display: flex; flex-direction: column; gap: 0.5rem; }
+.thuis-chart { display: flex; align-items: flex-end; gap: 2px; height: 10rem; padding-top: 0.5rem; border-bottom: 1px solid var(--border, rgba(127,127,127,0.3)); }
+.thuis-col { flex: 1 1 0; min-width: 2px; background: var(--accent, #1e88e5); border-radius: 2px 2px 0 0; }
+.thuis-filters .field { min-width: 10rem; }
