@@ -1,7 +1,10 @@
 """AI-assistent (plugin `assistent`, app/assistent.py, docs/assistent.md).
 
-    GET  /api/v1/assistent/status  → {model, loaded, vision, tools_ok, queue, tools, ...}
+    GET  /api/v1/assistent/status  → {model, loaded, vision, tools_ok, queue, tools, loading,
+                                      load, ...}
     POST /api/v1/assistent/chat    ChatIn → NDJSON-stroom (app/assistent.chat)
+    POST /api/v1/assistent/load    {model?} → NDJSON-stroom: loading ..., loaded | error
+                                   (het model laden als er niets geladen is, app/assistent_laden)
 
 Niet voor een gast. De tools voert de web-app zelf uit (met bevestiging bij schrijven).
 """
@@ -17,6 +20,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import assistent as ai
+from app import assistent_laden as laden
 from app import plugins, previews
 from app.assistent_tools import active, for_model, for_web
 from app.config import Settings, get_settings
@@ -47,16 +51,25 @@ def _err(e: ai.AssistError, status: int = 503):
     return fail(status, f"assistent_{e.code}", e.message, **e.params)
 
 
+# Fouten die niet "probeer het straks opnieuw" zijn
+LOAD_STATUS = {"other_model": 409, "no_target": 409, "not_found": 404}
+NDJSON_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+
+
 def _on(state: dict[str, dict[str, Any]]) -> set[str]:
     return {pid for pid in state if plugins.is_on(state, pid)}
 
 
 @router.get("/status")
-async def status(me: Me, session: Session) -> dict[str, Any]:
+async def status(me: Me, session: Session, settings: Cfg) -> dict[str, Any]:
+    """Hoe het ervoor staat. `loading`: een laadbeurt die nu loopt ({model, elapsed, expected});
+    `load`: als er niets geladen is, wat de knop "Model laden" zou laden (app/assistent_laden)."""
     state = await plugins.read(session)
+    mem = await laden.memory(session)
     await session.close()
     cfg = ai.config(state)
     tools = active(_on(state))
+    busy = laden.LOADER.busy()
     out: dict[str, Any] = {
         "configured": bool(cfg.url),
         "reachable": False,
@@ -68,25 +81,78 @@ async def status(me: Me, session: Session) -> dict[str, Any]:
         "queue": {"active": ai.QUEUE.active, "waiting": len(ai.QUEUE.line)},
         "pauses": [f"{a}-{b}" for a, b in cfg.pauses],
         "tools": for_web(tools),
+        "loading": busy.info() if busy is not None else None,
+        "load": None,
     }
     try:
         if not cfg.url:
             raise ai.AssistError("url", URL_WRONG)
         models = await ai.loaded(cfg.url)
         out["reachable"] = True
-        choice = ai.choose(cfg, models)
+        if busy is not None and not models:
+            # Laadt nog (Ollama toont het meestal al in /api/ps, maar niet altijd)
+            choice = ai.Choice(busy.model, None, False)
+        else:
+            choice = ai.choose(cfg, models)
     except ai.AssistError as e:
-        out["error"] = {"code": e.code, "message": e.message}
+        out["error"] = {"code": e.code, "message": e.message, **e.params}
+        if e.code == "not_loaded" and busy is None:
+            out["load"] = await laden.offer(
+                cfg, mem, admin=me.role == "admin", tz=settings.timezone
+            )
         return out
     caps = await ai.capabilities(cfg.url, choice.model)
     out.update(
         model=choice.model,
-        loaded=choice.loaded,
+        loaded=choice.loaded and busy is None,
         vision="vision" in caps,
         tools_ok="tools" in caps,
         context=choice.context,
     )
+    # Zonder ingesteld model: onthouden welk model de assistent gebruikt (voor de knop)
+    if (
+        busy is None
+        and not cfg.model
+        and choice.loaded
+        and not ai.same_model(str(mem.get("laatst_geladen") or ""), choice.model)
+    ):
+        await laden.remember_model(settings, choice.model)
     return out
+
+
+class LoadIn(BaseModel):
+    # Alleen voor een beheerder, en alleen als er geen model is ingesteld (de keuze in het paneel)
+    model: str | None = Field(None, max_length=200)
+
+
+async def _one(line: bytes):
+    yield line
+
+
+@router.post("/load")
+async def load(body: LoadIn, me: Me, session: Session, settings: Cfg) -> StreamingResponse:
+    """Het model laden als er niets geladen is (app/assistent_laden.begin), met de voortgang als
+    stroom. Loopt er al een laadbeurt, dan volg je die. Een fout vooraf (ander model geladen,
+    pauzevenster, geen model) is een gewone fout; daarna komt alles als regels."""
+    state = await plugins.read(session)
+    mem = await laden.memory(session)
+    await session.close()
+    cfg = ai.config(state)
+    if not cfg.url:
+        raise fail(422, "assistent_url", URL_WRONG)
+    wanted = (body.model or "").strip() or None if me.role == "admin" else None
+    try:
+        job = await laden.begin(
+            cfg, mem, tz=settings.timezone, wanted=wanted, on_done=laden.saver(settings)
+        )
+    except ai.AssistError as e:
+        raise _err(e, LOAD_STATUS.get(e.code, 503)) from None
+    if job is None:
+        name = cfg.model or wanted or str(mem.get("laatst_geladen") or "")
+        stream = _one(ai._event("loaded", model=name, seconds=0))
+    else:
+        stream = laden.follow(job, final=True)
+    return StreamingResponse(stream, media_type="application/x-ndjson", headers=NDJSON_HEADERS)
 
 
 class ImageIn(BaseModel):
@@ -148,7 +214,21 @@ async def chat(body: ChatIn, me: Me, session: Session, settings: Cfg) -> Streami
     sent = body.messages[-MAX_MESSAGES:]
     msgs = [m.model_dump(mode="json") for m in sent]
     try:
-        choice = ai.choose(cfg, await ai.loaded(cfg.url))
+        # Laadt het model nog (de knop, of vanzelf hieronder): eerst dat volgen, in de stroom
+        job = laden.LOADER.busy()
+        if job is None and cfg.may_load:
+            models = await ai.loaded(cfg.url)
+            if not models:
+                job = await laden.begin(
+                    cfg,
+                    await laden.memory(session),
+                    tz=settings.timezone,
+                    on_done=laden.saver(settings),
+                )
+        if job is not None:
+            choice = ai.Choice(job.model, None, False)  # contextvenster nog onbekend
+        else:
+            choice = ai.choose(cfg, await ai.loaded(cfg.url))
         caps = await ai.capabilities(cfg.url, choice.model)
         # De afbeeldingen: elk een vaste sleutel; alleen de laatste MAX_IMAGES gaan mee (zwaar
         # voor het model), de oudere vallen weg uit de berichten
@@ -184,8 +264,9 @@ async def chat(body: ChatIn, me: Me, session: Session, settings: Cfg) -> Streami
     messages = ai.fit(ai.to_ollama(system, msgs, images), limit)
     think = cfg.think if "thinking" in caps else None
     await session.close()  # niet met een databaseverbinding op de GPU wachten
+    before = laden.follow(job, final=False) if job is not None else None
     return StreamingResponse(
-        ai.chat(cfg, messages, tools, settings.timezone, think=think),
+        ai.chat(cfg, messages, tools, settings.timezone, think=think, before=before),
         media_type="application/x-ndjson",
-        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        headers=NDJSON_HEADERS,
     )

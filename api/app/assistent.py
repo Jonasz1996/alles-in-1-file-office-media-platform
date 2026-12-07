@@ -3,7 +3,9 @@ en meehelpt, op de lokale Ollama van Jonas (CT 151). Het platform laadt zelf gee
 
 - het model is wat Ollama nu geladen heeft (GET /api/ps), of het model uit de instellingen als dat
   geladen is. Staat er een ANDER model geladen, dan weigeren we: nooit een model verdringen.
-  Staat er niets geladen, dan alleen laden als de beheerder dat aanzette (`laden_toestaan`).
+  Staat er niets geladen, dan laadt de gebruiker het met de knop "Model laden" (hetzelfde model,
+  app/assistent_laden.py), of vanzelf bij een vraag als de beheerder dat aanzette
+  (`laden_toestaan`). Nooit naast of in plaats van een ander model.
 - keep_alive wordt nooit korter: elke aanvraag aan Ollama zet de vervaltijd van het model op haar
   keep_alive (of de standaard van de server). We geven de resterende tijd mee (minstens 5 min), of
   -1 als het model voor altijd geladen is.
@@ -80,6 +82,9 @@ class Config:
     pauses: tuple[tuple[int, int], ...]
     may_load: bool
     think: bool = False
+    # keep_alive als de assistent het model zelf laadt (`laden_keep_alive`); None = die van de
+    # server (OLLAMA_KEEP_ALIVE), we geven dan niets mee
+    load_keep_alive: str | int | None = None
 
 
 def _num(v: Any, default: float, lo: float, hi: float) -> float:
@@ -104,6 +109,18 @@ def parse_pauses(text: str) -> tuple[tuple[int, int], ...]:
     return tuple(out)
 
 
+KEEP_ALIVE = re.compile(r"^(-1|\d+(\.\d+)?(ms|s|m|h)?)$")
+
+
+def keep_alive_option(text: str) -> str | int | None:
+    """De keep_alive voor het laden uit de instellingen: "30m", "24h", "-1" (altijd), ...
+    Leeg of ongeldig = die van de server (None)."""
+    s = (text or "").strip()
+    if not s or not KEEP_ALIVE.fullmatch(s):
+        return None
+    return -1 if s == "-1" else s
+
+
 def clean_url(url: str) -> str:
     url = (url or "").strip().rstrip("/") or DEFAULT_URL
     parts = urlsplit(url)
@@ -124,6 +141,7 @@ def config(state: dict[str, dict[str, Any]]) -> Config:
         pauses=parse_pauses(str(o.get("pauzevensters") or "")),
         may_load=bool(o.get("laden_toestaan")),
         think=bool(o.get("nadenken")),
+        load_keep_alive=keep_alive_option(str(o.get("laden_keep_alive") or "")),
     )
 
 
@@ -185,6 +203,11 @@ def _name(m: dict[str, Any]) -> str:
     return str(m.get("name") or m.get("model") or "")
 
 
+def is_chat_model(name: str) -> bool:
+    """Geen embedding-model (nomic-embed-text, mxbai-embed-large, ...): daarmee chat je niet."""
+    return "embed" not in name.lower()
+
+
 def same_model(a: str, b: str) -> bool:
     def norm(x: str) -> str:
         x = x.strip().lower()
@@ -227,7 +250,7 @@ def keep_alive_for(model: dict[str, Any] | None, now: datetime | None = None) ->
 @dataclass
 class Choice:
     model: str
-    keep_alive: int | str
+    keep_alive: int | str | None  # None: niets meegeven (de standaard van de server)
     loaded: bool
     # Het contextvenster waarmee het model geladen is (GET /api/ps, context_length); 0 = onbekend
     context: int = 0
@@ -255,19 +278,29 @@ def choose(cfg: Config, models: list[dict[str, Any]]) -> Choice:
                 model=_name(models[0]),
             )
         if cfg.may_load:
-            return Choice(cfg.model, f"{MIN_KEEP_S}s", False)
+            return Choice(cfg.model, cfg.load_keep_alive, False)
         raise AssistError(
             "not_loaded",
-            "Het model is nu niet geladen op de AI-server. De assistent laadt het niet zelf in; "
-            "probeer het straks opnieuw.",
+            "Het model is nu niet geladen op de AI-server. Laad het met de knop "
+            '"Model laden" en probeer het dan opnieuw.',
         )
     if not models:
         raise AssistError(
             "not_loaded",
-            "Er is nu geen model geladen op de AI-server. De assistent laadt er zelf geen in; "
-            "probeer het straks opnieuw.",
+            "Er is nu geen model geladen op de AI-server. Laad het met de knop "
+            '"Model laden" en probeer het dan opnieuw.',
         )
-    return Choice(_name(models[0]), keep_alive_for(models[0]), True, _ctx(models[0]))
+    chat = [m for m in models if is_chat_model(_name(m))]
+    if not chat:
+        # Alleen een embedding-model geladen (van iets anders): daar chat je niet mee, en
+        # ernaast laden doen we niet
+        raise AssistError(
+            "other_model",
+            f"Op de AI-server staat nu een ander model geladen ({_name(models[0])}). "
+            "De assistent laadt geen ander model in; probeer het straks opnieuw.",
+            model=_name(models[0]),
+        )
+    return Choice(_name(chat[0]), keep_alive_for(chat[0]), True, _ctx(chat[0]))
 
 
 # --- wachtrij en pauzevensters ------------------------------------------------------------------
@@ -546,13 +579,20 @@ async def chat(
     tz: str,
     queue: Queue = QUEUE,
     think: bool | None = None,
+    before: AsyncIterator[bytes] | None = None,
 ) -> AsyncIterator[bytes]:
-    """Het antwoord als NDJSON-regels: queue {position}, pause {until}, wait (hartslag), start
-    {model}, thinking, delta {text}, tool_calls {calls}, done {}, error {code, message}."""
+    """Het antwoord als NDJSON-regels: loading {model, elapsed, expected}, queue {position},
+    pause {until}, wait (hartslag), start {model}, thinking, delta {text}, tool_calls {calls},
+    done {}, error {code, message}. `before`: eerst die regels (het model dat nog laadt,
+    app/assistent_laden.follow); een AssistError daaruit wordt een error-regel."""
     ticket = object()
     entered = False
-    deadline = time.monotonic() + cfg.wait_s
     try:
+        # 0. het model dat nog laadt (telt niet mee voor de wachttijd in de rij)
+        if before is not None:
+            async for line in before:
+                yield line
+        deadline = time.monotonic() + cfg.wait_s
         # 1. pauzevenster (lokale tijd)
         zone = _zone(tz)
         until = pause_until(cfg.pauses, datetime.now(zone))
@@ -599,12 +639,9 @@ async def chat(
         # 3. het model (pas nu: intussen kan het veranderd zijn)
         choice = choose(cfg, await loaded(cfg.url, fresh=True))
         yield _event("start", model=choice.model)
-        body: dict[str, Any] = {
-            "model": choice.model,
-            "messages": messages,
-            "stream": True,
-            "keep_alive": choice.keep_alive,
-        }
+        body: dict[str, Any] = {"model": choice.model, "messages": messages, "stream": True}
+        if choice.keep_alive is not None:
+            body["keep_alive"] = choice.keep_alive
         if tools:
             body["tools"] = tools
         if think is not None:
