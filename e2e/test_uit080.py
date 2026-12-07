@@ -634,6 +634,9 @@ INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
 # Huisstijl (api/app/routers/branding.py): de schil en het inlogscherm vragen één keer het eigen
 # logo, de achtergrond en de accentkleur, los van de pagina
 HUISSTIJL = "GET /api/v#/branding"
+# 7-12: het belscherm van Gesprekken (plugin gesprekken, web/src/gesprekken/CallHost.tsx) vraagt
+# één keer of er al een oproep overgaat, los van de pagina (api/tests/test_gesprekken.py)
+GESPREKKEN = "GET /api/v#/gesprekken/oproepen"
 
 
 # 1-12 (Jonas): Agenda als tab in het hoofdmenu (na Vandaag, pas als de plugins geladen zijn,
@@ -965,6 +968,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 NTFYROUTE,
                 FAVROUTE,
                 HUISSTIJL,
+                GESPREKKEN,
             )
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
