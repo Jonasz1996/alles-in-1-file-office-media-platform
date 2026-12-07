@@ -3,6 +3,7 @@ export default {
   brand: "Platform",
   skip: "Naar inhoud",
   pageTitle: "{title} · Platform",
+  explain: "Hoe werkt dit?",
   navigated: "{title}",
   nav: {
     go: "Naar {name}",

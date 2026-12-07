@@ -1,0 +1,15 @@
+.uitleg-body h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+.uitleg-body ol,
+.uitleg-body ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.uitleg-body li + li {
+  margin-top: 0.25rem;
+}
+.uitleg-plugins [data-on] {
+  color: var(--ok, inherit);
+}

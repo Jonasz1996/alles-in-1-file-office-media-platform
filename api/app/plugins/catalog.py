@@ -1204,6 +1204,21 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0045",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Technische uitleg (docs/uitleg.md): een knop "Hoe werkt dit?" in de paginakop met wat er
+    # achter de pagina gebeurt en waar je kijkt bij problemen. Alleen web (eigen chunk); geen
+    # routes, taken of migraties. Uit = geen knop.
+    Plugin(
+        id="uitleg",
+        category="functie",
+        name="Technische uitleg",
+        name_en="Technical explanations",
+        description='Een knop "Hoe werkt dit?" bij elke pagina: welke onderdelen meedoen (bv. '
+        "Prowlarr en qBittorrent bij Verzoeken), hoe het verloopt, waar je het instelt en wat je "
+        "doet als het niet werkt. Handig bij het zoeken naar fouten.",
+        description_en='A "How does this work?" button on every page: which parts take part (e.g. '
+        "Prowlarr and qBittorrent for Requests), how it flows, where to set it up and what to do "
+        "when it does not work. Handy for troubleshooting.",
+    ),
     # Games (Jonas 6-12, feature "Nieuwe bibliotheek Games"): een bibliotheek Games (eigen
     # kopieën in het cluster) met een pagina Games, en Games als soort bij Torrents. Geen
     # migratie, geen taak. Uit = geen routes, geen pagina; de map en zijn bestanden blijven.
