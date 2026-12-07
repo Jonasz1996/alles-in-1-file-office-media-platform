@@ -137,3 +137,45 @@ async def test_route(client, admin, worker, tmp_path):
         headers=jonas,
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "invalid_input"
+
+
+def test_jpeg_xl_argv_en_richting():
+    from app.media.worker.ops import image as I
+    from app.routers.convert_tools import is_jxl, jxl_distance
+
+    argv = I.argv(A.ImageArgs(demuxer="png_pipe", to="jxl", distance=1.0))
+    assert argv[argv.index("-format_whitelist") + 1] == "png_pipe,jpegxl_pipe"
+    assert argv[argv.index("-c:v") + 1] == "libjxl" and argv[argv.index("-distance") + 1] == "1"
+    with pytest.raises(ValueError):
+        A.parse(A.Op.IMAGE, {"demuxer": "png_pipe", "to": "png"})
+    with pytest.raises(ValueError):
+        A.parse(A.Op.IMAGE, {"demuxer": "matroska", "to": "png"})
+    assert jxl_distance(100) == 0 and jxl_distance(90) == 1.0 and jxl_distance(None) == 1.0
+    assert is_jxl(b"\xff\x0a...") and not is_jxl(b"\x89PNG")
+
+
+@pytest.mark.anyio
+async def test_jpeg_xl_heen_en_terug(client, admin, worker):
+    import io
+
+    from PIL import Image
+
+    jonas, _ = admin
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 48), (20, 120, 200)).save(buf, "PNG")
+    r = await client.post(
+        "/api/v1/tools/convert/image",
+        files={"file": ("foto.png", buf.getvalue(), "image/png")},
+        data={"opts": json.dumps({"format": "jxl", "quality": 90, "max_side": 32})},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/jxl" and r.content[:2] == b"\xff\x0a"
+    r = await client.post(
+        "/api/v1/tools/convert/image",
+        files={"file": ("foto.jxl", r.content, "image/jxl")},
+        data={"opts": json.dumps({"format": "png"})},
+        headers=jonas,
+    )
+    assert r.status_code == 200, r.text
+    assert Image.open(io.BytesIO(r.content)).size == (32, 24)

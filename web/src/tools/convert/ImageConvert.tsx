@@ -14,7 +14,7 @@ import { Check, downloadBlob, FileButton, FilePicker, LocalThumb, NumberInput, P
 import { type Crop, CropBox, FULL } from "./CropBox";
 import { loadPresets, type Preset, presetName, storePresets, withoutPreset, withPreset } from "./presets";
 
-type Format = "" | "jpg" | "png" | "webp" | "avif" | "gif" | "bmp" | "tiff" | "ico" | "pdf";
+type Format = "" | "jpg" | "png" | "webp" | "avif" | "jxl" | "heic" | "gif" | "bmp" | "tiff" | "ico" | "icns" | "jp2" | "tga" | "qoi" | "ppm" | "pdf";
 type Strip = "" | "gps" | "all";
 type Mode = "copy" | "replace";
 type Aspect = "" | "free" | "1:1" | "4:3" | "3:4" | "3:2" | "2:3" | "16:9" | "9:16";
@@ -141,7 +141,7 @@ export function samplePayload(json: string): string {
   const side = typeof out.max_side === "number" && out.max_side > 0 ? out.max_side : SAMPLE_SIDE;
   out.max_side = Math.min(side, SAMPLE_SIDE);
   delete out.target_kb;
-  if (["pdf", "ico", "tiff", "bmp", "avif"].includes(String(out.format))) out.format = "png";
+  if (!["", "jpg", "png", "webp", "gif"].includes(String(out.format))) out.format = "png";
   return JSON.stringify(out);
 }
 
@@ -173,7 +173,7 @@ function payload(o: Opts, logo = false): string {
   for (const key of ["brightness", "contrast", "sharpness", "saturation"] as const) if (o[key] !== 100) out[key] = o[key];
   if (o.aspect === "free" && (o.crop.w < 1 || o.crop.h < 1)) out.crop = o.crop;
   else if (o.aspect && o.aspect !== "free") out.aspect = o.aspect;
-  if (["jpg", "webp", "avif"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
+  if (["jpg", "webp", "avif", "jxl", "heic", "jp2"].includes(o.format) || (o.format === "" && o.quality !== 85)) out.quality = o.quality;
   if (o.targetKb > 0 && ["jpg", "webp", "avif", ""].includes(o.format)) out.target_kb = o.targetKb;
   return JSON.stringify(out);
 }
@@ -378,10 +378,17 @@ export function ImageConvert(): JSX.Element {
               ["png", "PNG"],
               ["webp", "WebP"],
               ["avif", "AVIF"],
+              ["jxl", "JPEG XL"],
+              ["heic", "HEIC"],
               ["gif", "GIF"],
               ["bmp", "BMP"],
               ["tiff", "TIFF"],
               ["ico", "ICO"],
+              ["icns", "ICNS (macOS)"],
+              ["jp2", "JPEG 2000"],
+              ["tga", "TGA"],
+              ["qoi", "QOI"],
+              ["ppm", "PPM"],
               ["pdf", "PDF"],
             ]}
             onChange={(v) => set({ format: v })}
@@ -391,6 +398,9 @@ export function ImageConvert(): JSX.Element {
               <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
               <NumberInput label={t("tools.convert.targetKb")} value={o.targetKb} min={0} max={100000} onChange={(v) => set({ targetKb: v })} />
             </>
+          )}
+          {(o.format === "jxl" || o.format === "heic" || o.format === "jp2") && (
+            <NumberInput label={t("tools.convert.quality")} value={o.quality} min={10} max={100} onChange={(v) => set({ quality: v })} />
           )}
           <Pick
             label={t("tools.convert.size")}
@@ -607,5 +617,5 @@ export function ImageConvert(): JSX.Element {
 }
 
 function LocalFiles({ onFiles }: { onFiles(f: File[]): void }): JSX.Element {
-  return <FilePicker label={t("tools.pdf.addFiles")} accept="image/*,.heic,.heif" multiple paste onFiles={onFiles} />;
+  return <FilePicker label={t("tools.pdf.addFiles")} accept="image/*,.heic,.heif,.jxl,.jp2,.tga,.qoi,.ppm,.icns" multiple paste onFiles={onFiles} />;
 }

@@ -97,6 +97,11 @@ OPS = (
     "attach",
     "attachments",
     "bookmarks",
+    "export",
+    "recolor",
+    "scan",
+    "remove_images",
+    "javascript",
 )
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
@@ -153,6 +158,11 @@ SUFFIX = {
     "attach": "met bijlagen",
     "attachments": "",
     "bookmarks": "bladwijzers",
+    "export": "",
+    "recolor": "kleuren",
+    "scan": "scan",
+    "remove_images": "zonder afbeeldingen",
+    "javascript": "JavaScript",
 }
 
 MESSAGES = {
@@ -166,6 +176,7 @@ MESSAGES = {
     "pdf_no_images": "Er staan geen afbeeldingen in deze pagina's",
     "pdf_no_bookmarks": "Deze PDF heeft geen bladwijzers (op dat niveau)",
     "pdf_no_attachments": "Deze PDF heeft geen bijlagen",
+    "pdf_no_text": "Deze PDF heeft geen tekst (een scan?): doe eerst Tekstherkenning (OCR)",
     "pdf_redact_none": "Die woorden staan niet (als tekst) in deze PDF",
     "pdf_redact_many": "Te veel treffers om weg te lakken (hooguit 500)",
     "invalid_input": "Ongeldige invoer",
@@ -342,6 +353,11 @@ MIME = {
     "jp2": "image/jp2",
     "tiff": "image/tiff",
     "txt": "text/plain",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "csv": "text/csv",
+    "html": "text/html",
+    "md": "text/markdown",
 }
 
 

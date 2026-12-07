@@ -640,6 +640,11 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `pdf-remove_annots` | Opmerkingen verwijderen | PDF |
 | `pdf-overlay` | PDF's over elkaar | PDF |
 | `pdf-single_page` | Eén lange pagina | PDF |
+| `pdf-export` | PDF naar Word of Excel | PDF |
+| `pdf-recolor` | Kleuren aanpassen | PDF |
+| `pdf-scan` | Scan-effect | PDF |
+| `pdf-remove_images` | Afbeeldingen verwijderen | PDF |
+| `pdf-javascript` | JavaScript tonen | PDF |
 | `pdf-bookmarks` | Bladwijzers bewerken | PDF |
 | `pdf-attach` | Bijlagen toevoegen | PDF |
 | `pdf-attachments` | Bijlagen eruit halen | PDF |
@@ -726,3 +731,4 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `html-editor` | HTML-editor | Tekst |
 | `benchmark` | Benchmark vergelijken | Getallen, tijd en kleur |
 | `vcard-csv` | Contacten naar CSV | Omzetten |
+| `raster-svg` | Foto naar SVG | Omzetten |

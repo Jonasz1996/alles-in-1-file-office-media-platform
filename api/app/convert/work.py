@@ -7,7 +7,8 @@ Verzoek: {"source", "out" (map), "opts", "max_pixels", "memory_mb"}.
 Antwoord: {"path", "ext"} of {"error": code}.
 
 opts (alles optioneel):
-- format: jpg | png | webp | avif | gif | bmp | tiff | ico | pdf | "" (hetzelfde als de bron);
+- format: jpg | png | webp | avif | gif | bmp | tiff | ico | pdf | heic | jp2 | tga | qoi | ppm |
+  icns | "" (hetzelfde als de bron); jxl doet de route (PNG hier, dan de mediaworker);
 - quality: 1..100 (jpg, webp, avif); max_side: px (verkleinen, nooit vergroten); percent: 1..100;
 - target_kb: hooguit zoveel KB (jpg, webp, avif): de kwaliteit zoekt zichzelf, zo nodig kleiner;
 - rotate: 0 | 90 | 180 | 270 (rechtsom); flip: "" | "h" | "v";
@@ -44,6 +45,12 @@ FORMATS = {
     "tiff": ("TIFF", "tiff"),
     "ico": ("ICO", "ico"),
     "pdf": ("PDF", "pdf"),
+    "heic": ("HEIF", "heic"),  # pillow-heif schrijft HEIC
+    "jp2": ("JPEG2000", "jp2"),
+    "tga": ("TGA", "tga"),
+    "qoi": ("QOI", "qoi"),
+    "ppm": ("PPM", "ppm"),
+    "icns": ("ICNS", "icns"),
 }
 # Van het formaat dat Pillow las naar onze naam (voor "hetzelfde als de bron")
 READ_AS = {
@@ -56,7 +63,12 @@ READ_AS = {
     "BMP": "bmp",
     "TIFF": "tiff",
     "ICO": "ico",
-    "HEIF": "jpg",  # HEIC terugschrijven kan niet: dan JPG
+    "HEIF": "heic",
+    "JPEG2000": "jp2",
+    "TGA": "tga",
+    "QOI": "qoi",
+    "PPM": "ppm",
+    "ICNS": "icns",
 }
 GPS_TAG = 0x8825
 EXIF_IFD = 0x8769
@@ -707,7 +719,7 @@ def convert(
         _shift_dates(exif, opts["shift_date"])
 
     # Kleurmodus per doel
-    if pil_format in ("JPEG", "BMP", "PDF") and img.mode not in ("RGB", "L", "CMYK"):
+    if pil_format in ("JPEG", "BMP", "PDF", "PPM") and img.mode not in ("RGB", "L", "CMYK"):
         if "A" in img.getbands() or img.mode == "P":
             rgba = img.convert("RGBA")
             bg = Image.new("RGB", img.size, "white")
@@ -723,9 +735,20 @@ def convert(
         )
     if pil_format == "ICO":
         img.thumbnail((256, 256))
+    if pil_format == "ICNS":
+        img.thumbnail((1024, 1024))
+    if pil_format in ("HEIF", "JPEG2000", "TGA", "QOI", "ICNS") and img.mode not in (
+        "RGB",
+        "RGBA",
+    ):
+        img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
 
     params: dict = {}
     quality = int(opts.get("quality") or 0)
+    if pil_format == "HEIF":
+        params["quality"] = max(1, min(100, quality or 80))
+    if pil_format == "JPEG2000":
+        params.update(quality_mode="rates", quality_layers=[max(1.0, (101 - (quality or 80)) / 2)])
     if pil_format in ("JPEG", "WEBP", "AVIF"):
         params["quality"] = max(1, min(100, quality or (85 if pil_format == "JPEG" else 80)))
     if pil_format == "JPEG":
