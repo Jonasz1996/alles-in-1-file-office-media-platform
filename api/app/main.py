@@ -30,6 +30,7 @@ from app import (
     events,
     jobs,
     photometa,
+    plugins,
     previews,
     tmpclean,
     toolslots,
@@ -325,6 +326,26 @@ class Edge:
             await send(message)
 
         await self.app(scope, _bounded(receive), send_with_headers)
+
+
+class OwnHosts:
+    """Een plugin met een eigen hostnaam (haakpunt own_host, docs/plugins.md; de browser,
+    docs/browser.md): elk verzoek voor die naam gaat naar de plugin, nooit naar de API of de
+    web-app. Zo is die naam een andere origin: wat daar draait, kan niet bij de login van het
+    platform. Edge staat erbuiten (de beveiligingsheaders gelden ook daar). Zonder zo'n plugin aan
+    kost het één opzoeking in een leeg woordenboek."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            hosts = plugins.own_hosts()
+            if hosts:
+                hook = hosts.get(_host(scope))
+                if hook is not None:
+                    return await hook(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 STREAM_PREFIX = "/api/v1/stream/"
@@ -679,6 +700,7 @@ app.add_middleware(OfficeProxy)
 app.add_middleware(JsonCompression)
 app.add_middleware(StreamHeaders)
 app.add_middleware(ToolsBodyLimit)  # vóór multipart: te grote uploads meteen weg
+app.add_middleware(OwnHosts)  # een plugin met een eigen hostnaam: daar geen API of web-app
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
 app.include_router(auth.router)

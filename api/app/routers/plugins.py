@@ -304,9 +304,33 @@ async def set_options(
         if option.kind == "secret" and value in ("", None):
             continue
         saved[key] = _clean(option, value)
+    _own_host_free(plugin, saved, request)
     await plugins.store(session, plugin.id, options=saved)
     log.info("Plugin %s: instellingen bewaard door %s", plugin.id, admin.email)
     return await _one(request, session, plugin)
+
+
+def _own_host_free(plugin: catalog.Plugin, saved: dict[str, Any], request: Request) -> None:
+    """Het eigen adres van een plugin (haakpunt own_host) mag niet dat van het platform zijn:
+    alles op die naam gaat naar de plugin (main.OwnHosts), dus ook /beheer om het terug te zetten.
+    Vergeleken met de naam waarop de beheerder nu werkt en met het domein van het certificaat."""
+    if not plugin.own_host_option:
+        return
+    mine = plugins.host_of(saved.get(plugin.own_host_option))
+    if not mine:
+        return
+    certs = getattr(request.app.state, "certs", None)
+    platform = {
+        plugins.host_of(f"http://{request.headers.get('host', '')}"),
+        str(getattr(getattr(certs, "config", None), "domain", "") or "").lower(),
+    }
+    if mine in platform:
+        raise fail(
+            422,
+            "own_host_is_platform",
+            "Dit is het adres van het platform zelf; kies een eigen (sub)domein",
+            field=plugin.own_host_option,
+        )
 
 
 @admin_router.delete("/{plugin_id}", response_model=PluginOut)

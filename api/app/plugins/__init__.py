@@ -6,6 +6,8 @@
   plugin hoort (bv. een rechtsklik-actie in files.py); uit = 404 plugin_off.
 - `on(id)`: de laatst gelezen stand in dit proces, voor workers en periodieke taken (sync).
 - `asset_dir(settings, id)`: de map met de bestanden van een plugin met download, of None.
+- `own_hosts()`: de hostnamen van plugins met een eigen adres (haakpunt own_host), voor
+  main.OwnHosts en de tunnel van app/office/tunnel.py.
 
 De stand staat in setting "plugins" (een JSON per plugin-id). Een plugin zonder rij krijgt de
 standaard uit de catalogus. Elk proces houdt de stand CACHE_S seconden vast; wie iets wijzigt,
@@ -21,6 +23,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -156,6 +159,49 @@ def hooks(state: dict[str, dict[str, Any]], point: str) -> list[tuple[str, Any]]
     return out
 
 
+def host_of(address: Any) -> str:
+    """De hostnaam van een adres (http of https), in kleine letters; "" als het geen adres is."""
+    if not isinstance(address, str) or not address.strip():
+        return ""
+    try:
+        parts = urlsplit(address.strip())
+        parts.port  # noqa: B018 - een ongeldige poort geeft ValueError
+    except ValueError:
+        return ""
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username:
+        return ""
+    return parts.hostname.lower()
+
+
+# [de stand waarvoor berekend, force, {hostnaam: haak}]
+_hosts_for: list[Any] = [object(), "", {}]
+
+
+def own_hosts() -> dict[str, Any]:
+    """{hostnaam: haak} van de plugins die aan staan en een eigen hostnaam hebben ingevuld
+    (Plugin.own_host_option, haakpunt own_host). Eén berekening per gelezen stand: main.OwnHosts
+    vraagt het bij elk verzoek, en de stand verandert hoogstens elke CACHE_S. De haak wordt pas
+    geïmporteerd als er een hostnaam is."""
+    if _hosts_for[0] is _cache and _hosts_for[1] == force:
+        return _hosts_for[2]
+    state = effective(_cache)
+    found: dict[str, Any] = {}
+    for plugin in catalog.PLUGINS:
+        if not plugin.own_host_option or not _is_on(state, plugin.id):
+            continue
+        name = host_of(options_of(state, plugin.id).get(plugin.own_host_option))
+        ref = next((r for point, r in plugin.hooks if point == "own_host"), None)
+        if not name or ref is None:
+            continue
+        module, _, attr = ref.partition(":")
+        try:
+            found[name] = getattr(importlib.import_module(module), attr)
+        except Exception:
+            log.exception("plugin %s: haak %s laadt niet", plugin.id, ref)
+    _hosts_for[:] = [_cache, force, found]
+    return found
+
+
 def plugins_dir(settings: Settings) -> Path:
     return settings.data_dir / "plugins"
 
@@ -180,3 +226,4 @@ def reset_cache() -> None:
     """Voor tests: het geheugen leeg."""
     global _cache, _read_at, force
     _cache, _read_at, force = None, 0.0, ""
+    _hosts_for[:] = [object(), "", {}]
