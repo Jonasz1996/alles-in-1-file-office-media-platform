@@ -59,6 +59,8 @@ const conv = () => import("./convert/ImageConvert");
 const docs = () => import("./convert/DocConvert");
 const more = () => import("./dev/MoreTools");
 const more3 = () => import("./dev/MoreTools3");
+const more4 = () => import("./dev/MoreTools4");
+const more5 = () => import("./dev/MoreTools5");
 // De editors-plugins met de bridge of los (tools/craft, tools/editors.ts)
 const craft = (id: string) => () => import("./craft/CraftEditor").then((m) => m.editorPage(id));
 
@@ -182,6 +184,32 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "percent", cat: "numbers", icon: "list", keywords: "percentage procent korting verandering", load: () => more3().then((m) => m.Percentage) },
   { id: "iban", cat: "numbers", icon: "check", keywords: "iban rekeningnummer bank controleren", load: () => more3().then((m) => m.Iban) },
   { id: "lists", cat: "text", icon: "list", keywords: "lijst lijsten vergelijken verschil doorsnede unie", load: () => more3().then((m) => m.ListCompareTool) },
+  { id: "bcrypt", cat: "security", icon: "check", keywords: "bcrypt hash wachtwoord controleren verify blowfish $2b", load: () => more4().then((x) => x.Bcrypt) },
+  { id: "encrypt", cat: "security", icon: "settings", keywords: "versleutelen ontsleutelen encrypt decrypt aes tekst geheim wachtwoord", load: () => more4().then((x) => x.Encrypt) },
+  { id: "rsa", cat: "security", icon: "settings", keywords: "rsa sleutelpaar key pair publieke private pem genereren", load: () => more4().then((x) => x.Rsa) },
+  { id: "bip39", cat: "security", icon: "list", keywords: "bip39 mnemonic geheugenzin seed wallet woorden passphrase", load: () => more4().then((x) => x.Bip39) },
+  { id: "data-convert", cat: "data", icon: "document", keywords: "json yaml yml toml xml csv omzetten converteren dasel data bestand", load: () => more4().then((x) => x.DataConvert) },
+  { id: "base64-file", cat: "data", icon: "file", keywords: "base64 bestand file data-url afbeelding omzetten", load: () => more4().then((x) => x.Base64File) },
+  { id: "list-convert", cat: "text", icon: "list", keywords: "lijst omzetten list converter sorteren dubbels komma regels prefix", load: () => more5().then((x) => x.ListConvert) },
+  { id: "url-parse", cat: "network", icon: "link", keywords: "url ontleden parser query parameters safelink outlook", load: () => more5().then((x) => x.UrlParse) },
+  { id: "device", cat: "network", icon: "info", keywords: "apparaat device informatie scherm resolutie browser taal tijdzone", load: () => more5().then((x) => x.DeviceInfo) },
+  { id: "meta-tags", cat: "network", icon: "document", keywords: "meta tags og open graph twitter seo html website", load: () => more5().then((x) => x.MetaTags) },
+  { id: "svg-placeholder", cat: "numbers", icon: "image", keywords: "svg placeholder afbeelding opvul dummy grootte png", load: () => more5().then((x) => x.SvgPlaceholder) },
+  { id: "camera", cat: "convert", icon: "image", keywords: "camera webcam foto video opnemen recorder", load: () => more5().then((x) => x.Camera) },
+  { id: "git", cat: "network", icon: "list", keywords: "git spiekbrief cheatsheet commando's commit branch", load: () => more5().then((x) => x.GitCheat) },
+  { id: "regex-cheat", cat: "text", icon: "search", keywords: "regex spiekbrief cheatsheet reguliere expressie", load: () => more5().then((x) => x.RegexCheat) },
+  { id: "random-port", cat: "network", icon: "share", keywords: "poort willekeurig random port vrij", load: () => more5().then((x) => x.RandomPort) },
+  { id: "email-normalize", cat: "text", icon: "user", keywords: "e-mail normaliseren gmail punten plus label dubbel", load: () => more5().then((x) => x.EmailNormalize) },
+  { id: "ipv4-convert", cat: "network", icon: "share", keywords: "ipv4 adres omzetten decimaal hex binair ipv6", load: () => more5().then((x) => x.Ipv4Convert) },
+  { id: "ipv4-range", cat: "network", icon: "share", keywords: "ipv4 bereik range cidr subnetten uitbreiden", load: () => more5().then((x) => x.Ipv4Range) },
+  { id: "eta", cat: "numbers", icon: "history", keywords: "eta resterende tijd klaar voortgang hoe lang nog", load: () => more5().then((x) => x.Eta) },
+  { id: "stopwatch", cat: "numbers", icon: "history", keywords: "stopwatch chronometer tijd meten rondetijden", load: () => more5().then((x) => x.Stopwatch) },
+  { id: "emoji", cat: "text", icon: "star", keywords: "emoji zoeken kopieren smiley picker", load: () => more5().then((x) => x.EmojiPicker) },
+  { id: "ascii-art", cat: "text", icon: "document", keywords: "ascii art tekst grote letters banner figlet", load: () => more5().then((x) => x.AsciiArt) },
+  { id: "phone", cat: "numbers", icon: "info", keywords: "telefoonnummer telefoon gsm e164 internationaal parser", load: () => more5().then((x) => x.PhoneParse) },
+  { id: "html-editor", cat: "text", icon: "rename", keywords: "html editor wysiwyg opmaak vet cursief", load: () => more5().then((x) => x.HtmlEditor) },
+  { id: "benchmark", cat: "numbers", icon: "list", keywords: "benchmark metingen vergelijken gemiddelde mediaan", load: () => more5().then((x) => x.Benchmark) },
+  { id: "vcard-csv", cat: "convert", icon: "user", keywords: "vcard vcf contacten csv excel omzetten adresboek", load: () => more4().then((x) => x.VcardCsv) },
 ];
 
 export function findTool(id: string): ToolDef | undefined {
