@@ -493,3 +493,4 @@ a.media-card:hover .media-card-title {
 .media-row::-webkit-scrollbar {
   display: none;
 }
+.media-season-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }

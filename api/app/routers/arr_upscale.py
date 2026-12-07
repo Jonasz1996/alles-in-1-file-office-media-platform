@@ -18,6 +18,9 @@ Beheerders (/api/v1/arr/upscale):
 GET    /api/v1/arr/upscale                  → [UpscaleOut] (de nieuwste eerst)
 POST   /api/v1/arr/upscale                  UpscaleIn → 201 UpscaleOut (zoals /api/v1/upscale,
                                             zonder de grens per gebruiker)
+POST   /api/v1/arr/upscale/batch            BatchIn → {queued, skipped}: een heel seizoen (of
+                                            een lijst video's) in één keer; wat al in de rij
+                                            staat of geen video is, wordt overgeslagen
 DELETE /api/v1/arr/upscale/{id}             → 204 (in de rij of bezig: geannuleerd)
 GET    /api/v1/admin/arr/upscale            → UpscaleSettings (+ window_open, worker_seen_at)
 PUT    /api/v1/admin/arr/upscale            UpscaleSettings → UpscaleSettings
@@ -246,6 +249,31 @@ async def _add(session, user: User, body: UpscaleIn, as_admin: bool) -> ArrUpsca
 @router.post("", status_code=201, response_model=UpscaleOut)
 async def add(body: UpscaleIn, admin: AdminUser, session: Session):
     return await _out(session, await _add(session, admin, body, as_admin=True))
+
+
+class BatchIn(BaseModel):
+    """Feature 6/12: een volledig seizoen in één keer. node_ids: de afleveringen (de web-app stuurt
+    die van één seizoen), in de volgorde waarin ze aan de beurt moeten komen."""
+
+    node_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    preset: Preset | None = None
+
+
+class BatchOut(BaseModel):
+    queued: int
+    skipped: int
+
+
+@router.post("/batch", response_model=BatchOut)
+async def add_batch(body: BatchIn, admin: AdminUser, session: Session) -> BatchOut:
+    queued = skipped = 0
+    for node_id in dict.fromkeys(body.node_ids):
+        try:
+            await _add(session, admin, UpscaleIn(node_id=node_id, preset=body.preset), True)
+            queued += 1
+        except errors.HTTPException:  # _add faalt vóór het iets toevoegt: niets terug te draaien
+            skipped += 1
+    return BatchOut(queued=queued, skipped=skipped)
 
 
 # --- iedereen -----------------------------------------------------------------------------------

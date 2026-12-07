@@ -36,6 +36,8 @@ export default {
   upscale: {
     button: "AI-upscaling",
     queued: "In de rij voor AI-upscaling. Het gebeurt tussen :20 en :40 van elk uur; volg het op Beheer → Media.",
+    season: "Seizoen upscalen",
+    seasonQueued: "{n} afleveringen in de rij voor AI-upscaling ({skipped} overgeslagen: al in de rij of geen video).",
   },
   // De pagina Torrents (media/TorrentsPage.tsx)
   torrents: {
