@@ -148,8 +148,9 @@ export const routes: readonly RouteDef[] = [
   route("/thuis/documenten/:id?", thuisItems, ["thuis"], "thuis.sections.documenten", "documents", own),
   route("/thuis/verbruik", () => import("./thuis/VerbruikPage"), ["thuis"], "thuis.sections.verbruik", "energy", own),
   // Netwerk testen (plugins netwerk-snelheid en netwerk-sitecheck, docs/netwerk.md)
-  route("/netwerk/snelheid", () => import("./netwerk/SnelheidPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
-  route("/netwerk/sitecheck", () => import("./netwerk/SitecheckPage"), ["netwerk"], "netwerk.site.title", "sitecheck", own),
+  route("/netwerk", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.title", "speedtest", own),
+  route("/netwerk/snelheid", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
+  route("/netwerk/sitecheck", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.site.title", "speedtest", own),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
   // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …

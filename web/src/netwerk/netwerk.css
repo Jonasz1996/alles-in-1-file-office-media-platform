@@ -42,3 +42,4 @@
 .net-ports { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
 .net-port { padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--surface-2, rgba(127,127,127,0.12)); font-size: 0.85em; }
 .net-port.open { background: #b26a00; color: #fff; }
+.net-all { gap: 2rem; }

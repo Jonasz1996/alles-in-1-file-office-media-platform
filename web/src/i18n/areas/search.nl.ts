@@ -71,6 +71,14 @@ export default {
   },
   // Ga naar (Ctrl+F, search/goto.ts)
   goto: {
+    mail: "Mail",
+    push: "Pushmeldingen",
+    extern: "Externe opslag",
+    network: "Netwerk",
+    adminMedia: "Media (beheer)",
+    adminOffice: "Office (beheer)",
+    adminSearch: "Zoeken (beheer)",
+    plugin: "Plugin {name}",
     files: "Bestanden",
     today: "Vandaag",
     agenda: "Agenda",

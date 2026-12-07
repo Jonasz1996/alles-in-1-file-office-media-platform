@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type nl from "./overdracht.nl";
 
 const en: Translation<typeof nl> = {
-  title: "Transfer",
+  title: "File transfer",
   intro:
     "Send files with a download link, or create a request link that lets someone without an account send files to you. No size limit: an upload continues where it was if the connection drops.",
   newSend: "Send files",
@@ -90,7 +90,7 @@ const en: Translation<typeof nl> = {
   counted: "counts",
   lastEvent: "Last: {when}",
   public: {
-    title: "Transfer",
+    title: "File transfer",
     from: "From {name}",
     expires: "Expires {when}",
     left: "{n} downloads left",

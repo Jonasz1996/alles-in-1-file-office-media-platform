@@ -7,7 +7,7 @@ import { api } from "../api";
 import { errorText, type MessageKey, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
-import { PageTitle } from "../ui/PageTitle";
+import { Wrap } from "./Wrap";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import "./netwerk.css";
@@ -154,7 +154,8 @@ function ReportView({ report }: { report: Report }): JSX.Element {
   );
 }
 
-export default function SitecheckPage(): JSX.Element {
+/** embedded: als deel van de pagina Netwerk (NetwerkPage), met een kop i.p.v. een paginatitel. */
+export default function SitecheckPage({ embedded = false }: { embedded?: boolean }): JSX.Element {
   const [url, setUrl] = useState("");
   const [ports, setPorts] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -201,8 +202,7 @@ export default function SitecheckPage(): JSX.Element {
   }
 
   return (
-    <main className="net-page">
-      <PageTitle>{t("netwerk.site.title")}</PageTitle>
+    <Wrap embedded={embedded} title={t("netwerk.site.title")}>
       <p className="muted">{t("netwerk.site.intro")}</p>
       <form className="net-row" onSubmit={(e) => void submit(e)}>
         <input type="text" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t("netwerk.site.url")} aria-label={t("netwerk.site.url")} disabled={busy} />
@@ -243,6 +243,6 @@ export default function SitecheckPage(): JSX.Element {
           </ul>
         </aside>
       </div>
-    </main>
+    </Wrap>
   );
 }

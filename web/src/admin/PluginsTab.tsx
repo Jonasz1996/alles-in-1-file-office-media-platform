@@ -1,10 +1,11 @@
 // /beheer/plugins (docs/plugins.md): installeren, aan- en uitzetten en verwijderen. De API staat
 // in api/app/routers/plugins.py. Een eigen chunk; de teksten staan in het gebied admin.
-import { type ChangeEvent, type JSX, lazy, Suspense, useRef, useState } from "react";
+import { type ChangeEvent, type JSX, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { errorText, fmt, locale, t } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { setPlugins } from "../plugins";
+import { useLocation } from "../router";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { toast } from "../ui/toast";
@@ -169,6 +170,20 @@ export default function PluginsTab(): JSX.Element {
     }
   }
 
+  // Vanuit het zoekveld (Ga naar → Plugin …): naar de kaart van die plugin
+  const where = useLocation();
+  const shown = list.length > 0;
+  useEffect(() => {
+    if (!shown) return;
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("plugin-")) return;
+    const card = document.getElementById(id);
+    card?.scrollIntoView({ block: "center" });
+    card?.classList.add("plugin-found");
+    const off = window.setTimeout(() => card?.classList.remove("plugin-found"), 2500);
+    return () => window.clearTimeout(off);
+  }, [shown, where]);
+
   return (
     <section aria-labelledby="admin-plugins-title" className="plugins">
       <h2 id="admin-plugins-title">{t("admin.plugins.title")}</h2>
@@ -235,7 +250,7 @@ function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, on
   if (p.installed && p.version) meta.push(t("admin.plugins.version", { version: p.version }));
   const perms = p.permissions.map((perm) => t(`admin.plugins.perm.${perm}` as MessageKey));
   return (
-    <li className="admin-card plugin-card" data-plugin={p.id}>
+    <li className="admin-card plugin-card" data-plugin={p.id} id={`plugin-${p.id}`}>
       <h3>
         {pluginName(p)} <span className={`plugin-state ${p.active ? "on" : "off"}`}>{stateText(p, all)}</span>
       </h3>

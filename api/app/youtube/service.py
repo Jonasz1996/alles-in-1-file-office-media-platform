@@ -32,6 +32,11 @@ from app.storage import BlobStore
 log = logging.getLogger("platform.youtube")
 
 TYPE = "youtube.mp3"
+LIST_TYPE = (
+    "youtube.lijst"  # een hele afspeellijst: haalt de video's op en zet per video TYPE klaar
+)
+LIST_TIMEOUT = httpx.Timeout(120.0, connect=5.0)
+LIST_MAX = 500
 EVENT = "youtube.mp3"
 SEARCH_TIMEOUT = httpx.Timeout(30.0, connect=5.0)
 FETCH_TIMEOUT = httpx.Timeout(3600.0, connect=5.0)
@@ -109,6 +114,69 @@ async def channel(settings: Settings, ref: str, n: int = 15) -> dict[str, Any]:
     if not isinstance(raw, dict) or not isinstance(raw.get("videos"), list):
         raise YoutubeError("de YouTube-helper geeft geen geldig antwoord")
     return raw
+
+
+async def artists(settings: Settings, query: str) -> list[dict[str, Any]]:
+    """Kanalen (artiesten) die bij de zoekterm passen: [{id, title, handle}]."""
+    raw = await _call(settings, "GET", "/artiesten", SEARCH_TIMEOUT, params={"q": query})
+    return raw if isinstance(raw, list) else []
+
+
+async def playlists(settings: Settings, channel_id: str) -> list[dict[str, Any]]:
+    """De albums en afspeellijsten van een kanaal: [{id, title, kind, count}]."""
+    raw = await _call(settings, "GET", "/lijsten", LIST_TIMEOUT, params={"c": channel_id})
+    return raw if isinstance(raw, list) else []
+
+
+async def playlist(settings: Settings, list_id: str) -> dict[str, Any]:
+    raw = await _call(settings, "GET", "/lijst", LIST_TIMEOUT, params={"p": list_id, "n": LIST_MAX})
+    if not isinstance(raw, dict) or not isinstance(raw.get("videos"), list):
+        raise YoutubeError("de YouTube-helper geeft geen geldig antwoord")
+    return raw
+
+
+async def enqueue_list(
+    session: AsyncSession,
+    user: User,
+    list_id: str,
+    folder: uuid.UUID,
+    title: str,
+    kind: str = "mp3",
+    sponsor: bool = False,
+) -> None:
+    """Een hele afspeellijst naar folder (zonder commit): de taak LIST_TYPE haalt de video's."""
+    payload = {
+        "user": str(user.id),
+        "list": list_id,
+        "folder": str(folder),
+        "title": title[:200],
+        "kind": kind,
+        "sponsor": sponsor,
+    }
+    await jobs.enqueue(session, LIST_TYPE, payload, key=f"{LIST_TYPE}:{user.id}:{list_id}:{folder}")
+
+
+async def run_list(settings: Settings, payload: dict[str, Any]) -> None:
+    """De video's van een afspeellijst ophalen en elk als taak youtube.mp3 klaarzetten."""
+    try:
+        found = await playlist(settings, str(payload["list"]))
+    except YoutubeError as exc:
+        raise jobs.JobError(str(exc)) from exc
+    maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+    async with maker() as session:
+        user = await session.get(User, uuid.UUID(payload["user"]))
+        if user is None or user.disabled_at is not None:
+            return
+        folder = uuid.UUID(payload["folder"])
+        kind = "mp4" if payload.get("kind") == "mp4" else "mp3"
+        for video in found["videos"][:LIST_MAX]:
+            vid = str(video.get("id", "")) if isinstance(video, dict) else ""
+            if len(vid) != 11:
+                continue
+            await enqueue(session, user, vid, folder, str(video.get("title") or ""), kind=kind,
+                          sponsor=bool(payload.get("sponsor")), commit=False)  # fmt: skip
+        await session.commit()
+    log.info("youtube: lijst %s, %d video's klaargezet", payload["list"], len(found["videos"]))
 
 
 async def enqueue(
@@ -227,3 +295,4 @@ async def dead(settings: Settings, payload: dict[str, Any], error: str) -> None:
 
 
 jobs.register(TYPE, run, dead, max_attempts=1, lane="default", timeout=3700.0)
+jobs.register(LIST_TYPE, run_list, max_attempts=2, lane="default", timeout=300.0)

@@ -17,8 +17,8 @@ def test_versturen_downloaden_log(browsers, server: Server, user_factory) -> Non
     eva = user_factory(name="Eva Overdracht")
     page = browsers.context_as(eva).new_page()
     page.goto("/")
-    menu_link(page, "Overdracht").click()
-    expect(page.get_by_role("heading", name="Overdracht", exact=True)).to_be_visible()
+    menu_link(page, "Bestandsoverdracht").click()
+    expect(page.get_by_role("heading", name="Bestandsoverdracht", exact=True)).to_be_visible()
     page.get_by_role("button", name="Bestanden versturen", exact=True).click()
     page.locator("input[type=file]").first.set_input_files(
         [{"name": "hallo.txt", "mimeType": "text/plain", "buffer": b"hallo oma"}]

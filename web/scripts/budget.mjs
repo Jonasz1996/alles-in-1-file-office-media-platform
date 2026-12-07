@@ -122,8 +122,10 @@ export const LIMITS = {
   // 52,1 KB: de tabbladen Mijn bestanden / Gedeeld met mij / Gedeeld door mij (7-12)
   // 52,2 KB: geen nieuwe code; de route stond op 52,09 KB en de namen van andere chunks in de
   // imports (andere hashes na de AI-assistent, 7-12) schommelen een paar bytes
-  // 52,3 KB: de actie "Ondertekenen…" op een PDF (plugin ondertekenen, 7-12): alleen de regel in
-  // het menu; de pagina laadt pas bij het kiezen
+  // 52,3 KB: geen nieuwe code in Bestanden; de route stond op 52,19 KB en de hashes van andere
+  // chunks in de imports (zoeken "Ga naar" als eigen chunk, 7-12) schommelen een paar bytes
+  // 52,3 KB: ook de actie "Ondertekenen…" op een PDF (plugin ondertekenen, 7-12) past erin: alleen
+  // de regel in het menu; de pagina laadt pas bij het kiezen
   filesRoute: 52.3 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
