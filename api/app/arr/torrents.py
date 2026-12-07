@@ -53,7 +53,14 @@ MAX_RESULTS = 300
 MAX_TOKENS = 200
 SEARCH_TIMEOUT = httpx.Timeout(90.0, connect=5.0)
 ACTIVE = ("downloading", "importing")
-CATEGORIES = {"movie": (2000,), "show": (5000,), "music": (3000,), "all": ()}
+# Torznab: 1000 Console, 4000 PC (Games, 7-12)
+CATEGORIES = {
+    "movie": (2000,),
+    "show": (5000,),
+    "music": (3000,),
+    "game": (1000, 4000),
+    "all": (),
+}
 TAG = "hand-"
 
 

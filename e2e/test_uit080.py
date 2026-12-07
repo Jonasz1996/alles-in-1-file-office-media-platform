@@ -689,13 +689,15 @@ def zonder_nieuw(boom: list[str], key: str) -> list[str]:
 # 7-12 (Jonas): de tab "Mail & meldingen" (plugins mail en ntfy-client), na Foto's; komt zoals
 # Inzichten pas als de plugins geladen zijn
 BERICHTEN = ['    - link "Mail & meldingen":', "      - /url: /mail"]
+# 7-12: de tab Games (plugin games), na Muziek als media aan staat
+GAMES = ['    - link "Games":', "      - /url: /games"]
 
 
 def zonder_inzichten(boom: list[str]) -> list[str]:
     uit: list[str] = []
     i = 0
     while i < len(boom):
-        if boom[i : i + 2] in (INZICHTEN, BERICHTEN):
+        if boom[i : i + 2] in (INZICHTEN, BERICHTEN, GAMES):
             i += 2
             continue
         uit.append(boom[i])

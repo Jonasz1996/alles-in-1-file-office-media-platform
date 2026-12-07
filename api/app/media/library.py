@@ -28,9 +28,9 @@ from sqlalchemy import Integer, func, literal, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import access, blobsplit, errors
+from app import access, blobsplit, errors, plugins
 from app.media import errors as media_errors
-from app.media.types import Library, LibraryIn, LibraryPatch
+from app.media.types import NO_SCAN, Library, LibraryIn, LibraryPatch
 from app.models import MediaItem, MediaLibrary, Node, User
 
 MAX_LIBRARIES = 20
@@ -192,6 +192,8 @@ async def create(session: AsyncSession, user: User, body: LibraryIn) -> Seen:
             raise media_errors.not_owner()
         if body.copies is not None:
             admin_only(user)
+        if body.kind in NO_SCAN and not plugins.is_on(await plugins.read(session), "games"):
+            raise media_errors.games_off()
         if node.kind != "dir" or await trashed_roots(session, [node.id]):
             raise media_errors.library_not_folder()
         mine = await session.scalar(
@@ -210,7 +212,7 @@ async def create(session: AsyncSession, user: User, body: LibraryIn) -> Seen:
             name=(body.name or node.name or FALLBACK_NAME)[:255],
             online=bool(body.online),
             copies=body.copies,
-            scan_state="queued",
+            scan_state="idle" if body.kind in NO_SCAN else "queued",
         )
         session.add(library)
         try:

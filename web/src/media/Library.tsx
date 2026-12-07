@@ -10,7 +10,7 @@ import { type JSX, memo, useCallback, useEffect, useRef, useState } from "react"
 import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
-import { type RouteProps, useQueryParam, useRestoreScroll } from "../router";
+import { navigate, type RouteProps, useQueryParam, useRestoreScroll } from "../router";
 import NotFound from "../shellPages";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -34,7 +34,7 @@ import {
   RELOAD_MAX,
   wantsMore,
 } from "./grid";
-import { MEDIA_HOME, MUSIC_HOME, mediaStatus, useMediaStatus } from "./index";
+import { GAMES_HOME, MEDIA_HOME, MUSIC_HOME, mediaStatus, useMediaStatus } from "./index";
 import {
   affectsLibrary,
   kindIcon,
@@ -427,6 +427,11 @@ function LibraryPage({ params }: RouteProps): JSX.Element {
       live = false;
     };
   }, [id, missing]);
+  // Games (plugin games): geen items; de spellen staan op /games
+  useEffect(() => {
+    if (lib?.kind === "games") navigate(GAMES_HOME, { replace: true });
+  }, [lib?.kind]);
+  if (lib?.kind === "games") return <main className="center">{t("common.loading")}</main>;
   if (lib) return <LibraryView key={lib.id} lib={lib} />;
   if (asked !== id) return <main className="center">{t("common.loading")}</main>;
   return <NotFound params={params} />;

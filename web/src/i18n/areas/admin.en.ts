@@ -790,6 +790,7 @@ const en: Translation<typeof nl> = {
         shows: "shows",
         music: "music",
         videos: "videos",
+        games: "games",
       },
     },
     cache: {

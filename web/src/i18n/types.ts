@@ -19,6 +19,7 @@ import type notify from "./areas/notify.nl";
 import type ntfy from "./areas/ntfy.nl";
 import type ntfyc from "./areas/ntfyc.nl";
 import type berichten from "./areas/berichten.nl";
+import type games from "./areas/games.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -97,6 +98,8 @@ export type Area =
   | "ntfyc"
   // De tabbladen van "Mail & meldingen" (messages/)
   | "berichten"
+  // Games (plugin games): de pagina /games
+  | "games"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -180,6 +183,7 @@ export interface Dictionaries {
   ntfy: typeof ntfy;
   ntfyc: typeof ntfyc;
   berichten: typeof berichten;
+  games: typeof games;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;

@@ -114,6 +114,11 @@ def not_owner() -> HTTPException:
     )
 
 
+def games_off() -> HTTPException:
+    """Een bibliotheek Games maken kan alleen met plugin games aan (7-12)."""
+    return fail(409, "media_games_off", "Zet eerst de plugin Games aan")
+
+
 def library_nested(library_id: str) -> HTTPException:
     return fail(
         409,
