@@ -718,6 +718,10 @@ for n in $NODES; do touch "$W/nodes/$n/qbit_standby"; done
 rc=0; draai_cluster platform-bijwerken.sh || rc=$?
 check "bijwerken: gepauzeerde qBittorrent op de stand-by's weigert niet" \
   bash -c '[ "$1" = 0 ] && ! grep -qF "zonder het VIP" "$2"' _ "$rc" "$LOG"
+# De runner van ClusterForge draait commando's met set -e (sinds 37039f8); de scripts vangen
+# hun fouten zelf op en zetten errexit uit, anders breekt lopend=$(lopend_id) stil af
+check "bijwerken en terug zetten errexit uit (set +e)" \
+  bash -c 'grep -qx "set +e" "$1" && grep -qx "set +e" "$2"' _ "$here/../platform-bijwerken.sh" "$here/../platform-terug.sh"
 
 nieuw_cluster
 zet_versie v082

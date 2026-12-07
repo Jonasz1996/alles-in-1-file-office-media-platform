@@ -22,6 +22,10 @@
 #      tot de app antwoordt
 # Het kiest nooit zelf een andere versie dan die in ClusterForge, en drukt
 # nooit wachtwoorden of sleutels af.
+# Zonder errexit: elke stap vangt zijn eigen fout op (fail), en hulpfuncties zoals lopend_id en
+# has_ip geven gewoon 1 terug als iets er niet is. De runner van ClusterForge draait commando's
+# sinds 37039f8 met set -e; daarmee brak lopend=$(lopend_id) het script stil af.
+set +e
 set -u
 LIB=/usr/local/lib/clusterforge
 CTL=$LIB/platform-ctl.sh
