@@ -7,6 +7,8 @@
 import {
   type FormEvent,
   type JSX,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useState,
@@ -19,6 +21,9 @@ import type { Library } from "../media/types";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { toast } from "../ui/toast";
+
+// Artiesten in één keer downloaden (Jonas 7-12): een eigen chunk
+const YouTubeArtists = lazy(() => import("./YouTubeArtists").then((m) => ({ default: m.YouTubeArtists })));
 
 const BASE = "/api/v1/youtube";
 
@@ -79,7 +84,7 @@ export default function YouTubePanel({
   const [mine, setMine] = useState<Conversion[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"search" | "subs">("search");
+  const [view, setView] = useState<"search" | "subs" | "artists">("search");
   const [sponsor, setSponsor] = useState(false);
   const [subs, setSubs] = useState<Sub[]>([]);
   const [feed, setFeed] = useState<Result[] | null>(null);
@@ -297,6 +302,9 @@ export default function YouTubePanel({
         <Button aria-pressed={view === "subs"} onClick={() => setView("subs")}>
           {t("music.youtube.viewSubs")}
         </Button>
+        <Button aria-pressed={view === "artists"} onClick={() => setView("artists")} data-youtube-artists="">
+          {t("music.youtube.viewArtists")}
+        </Button>
       </div>
       {view === "search" && (
         <form className="music-toolbar" onSubmit={search} role="search">
@@ -483,6 +491,12 @@ export default function YouTubePanel({
             </>
           )}
         </section>
+      )}
+
+      {view === "artists" && enabled && (
+        <Suspense fallback={null}>
+          <YouTubeArtists target={target} sponsor={sponsor} />
+        </Suspense>
       )}
 
       {mine.length > 0 && (

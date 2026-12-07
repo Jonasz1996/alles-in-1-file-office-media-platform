@@ -148,14 +148,18 @@ export const routes: readonly RouteDef[] = [
   route("/thuis/documenten/:id?", thuisItems, ["thuis"], "thuis.sections.documenten", "documents", own),
   route("/thuis/verbruik", () => import("./thuis/VerbruikPage"), ["thuis"], "thuis.sections.verbruik", "energy", own),
   // Netwerk testen (plugins netwerk-snelheid en netwerk-sitecheck, docs/netwerk.md)
-  route("/netwerk/snelheid", () => import("./netwerk/SnelheidPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
-  route("/netwerk/sitecheck", () => import("./netwerk/SitecheckPage"), ["netwerk"], "netwerk.site.title", "sitecheck", own),
+  route("/netwerk", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.title", "speedtest", own),
+  route("/netwerk/snelheid", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
+  route("/netwerk/sitecheck", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.site.title", "speedtest", own),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
   // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …
   route("/budget/:tab?/:id?", () => import("./budget/BudgetPage"), ["budget"], "budget.title", "budget", own),
   // Boodschappen (plugin boodschappen, docs/boodschappen.md)
   route("/boodschappen/:id?", () => import("./boodschappen/BoodschappenPage"), ["boodschappen"], "boodschappen.title", "boodschappen", own),
+  // Ondertekenen (plugin ondertekenen, docs/ondertekenen.md): /ondertekenen, /ondertekenen/handtekeningen,
+  // /ondertekenen/controleren; de pagina's van de PDF tonen we met de viewer (gebied viewer)
+  route("/ondertekenen/:tab?", () => import("./ondertekenen/OndertekenenPage"), ["ondertekenen", "viewer"], "ondertekenen.title", "sign", own),
   // QR-codes (plugin qr-codes, docs/qr.md)
   route("/qr", () => import("./qr/QrPage"), ["qr", "tools", "browser"], "qr.title", "qr", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)

@@ -8,6 +8,9 @@ heeft.
 - Ondertekend: HMAC-SHA256 (2.x) of AES-CMAC (3.x), altijd als de server het vraagt.
 - Versleuteld (AES-128-CCM) als de share of de sessie dat eist (alleen 3.x).
 - Eén verzoek tegelijk per verbinding; lezen en schrijven in stukken van max. 1 MB (credits).
+- Share leeg = de hele server (Jonas 7-12, zoals smb://server in Dolphin): "/" toont de shares
+  (srvsvc NetrShareEnum via DCE/RPC op IPC$), "/<share>/..." is die share. Per share een eigen
+  tree; op het niveau van de shares zelf kun je niets maken, wissen of hernoemen.
 """
 
 from __future__ import annotations
@@ -37,6 +40,8 @@ from app.nas import ntlm
 
 NEGOTIATE, SESSION_SETUP, LOGOFF, TREE_CONNECT, TREE_DISCONNECT = 0, 1, 2, 3, 4
 CREATE, CLOSE, READ, WRITE, QUERY_DIRECTORY, QUERY_INFO, SET_INFO = 5, 6, 8, 9, 0xE, 0x10, 0x11
+IOCTL = 0xB
+FSCTL_PIPE_TRANSCEIVE = 0x0011C017
 DIALECTS = (0x0202, 0x0210, 0x0300, 0x0302)
 
 OK = 0
@@ -85,6 +90,11 @@ SHARE_ENCRYPT = 0x8
 SIGNING_REQUIRED = 0x2
 MAX_IO = 1024 * 1024
 CREDIT_UNIT = 65536
+# DCE/RPC: srvsvc (v3.0) met NDR (v2), MS-SRVS NetrShareEnum = opnum 15
+SRVSVC = uuid.UUID("4b324fc8-1670-01d3-1278-5a47bf6ee188").bytes_le + struct.pack("<HH", 3, 0)
+NDR = uuid.UUID("8a885d04-1ceb-11c9-9fe8-08002b104860").bytes_le + struct.pack("<I", 2)
+RPC_FRAG = 4280
+MAX_SHARES = 1000
 
 
 def _utf16(s: str) -> bytes:
@@ -113,6 +123,81 @@ def _kdf(key: bytes, label: bytes, context: bytes) -> bytes:
         context=context,
         fixed=None,
     ).derive(key)
+
+
+# -- DCE/RPC voor de lijst met shares (MS-RPCE, MS-SRVS) --------------------------------------
+
+
+def _rpc(ptype: int, call_id: int, body: bytes) -> bytes:
+    """Een PDU: versie 5.0, eerste en laatste fragment, little-endian."""
+    head = struct.pack("<BBBB4sHHI", 5, 0, ptype, 0x3, b"\x10\0\0\0", 16 + len(body), 0, call_id)
+    return head + body
+
+
+def rpc_bind() -> bytes:
+    ctx = struct.pack("<HBB", 0, 1, 0) + SRVSVC + NDR
+    return _rpc(11, 1, struct.pack("<HHIB3s", RPC_FRAG, RPC_FRAG, 0, 1, b"") + ctx)
+
+
+def _ndr_string(text: str) -> bytes:
+    data = _utf16(text + "\0")
+    n = len(text) + 1
+    out = struct.pack("<III", n, 0, n) + data
+    return out + b"\0" * (-len(out) % 4)
+
+
+def rpc_share_enum(host: str) -> bytes:
+    """NetrShareEnum(ServerName, level 1, alles, ResumeHandle 0)."""
+    stub = (
+        struct.pack("<I", 0x00020000) + _ndr_string(f"\\\\{host}")
+        + struct.pack("<IIIII", 1, 1, 0x00020004, 0, 0)  # level, switch, container: 0, NULL
+        + struct.pack("<III", 0xFFFFFFFF, 0x00020008, 0)
+    )  # fmt: skip
+    return _rpc(0, 2, struct.pack("<IHH", len(stub), 0, 15) + stub)
+
+
+def parse_shares(pdu: bytes) -> list[str]:
+    """De namen van de gewone schijf-shares uit het antwoord (zonder IPC$, ADMIN$, C$ …)."""
+    try:
+        ptype = pdu[2]
+        if ptype != 2:  # response (3 = fault)
+            raise ExternError("denied" if ptype == 3 else "server", "rpc")
+        stub = pdu[24:]
+        pos = 0
+
+        def u32() -> int:
+            nonlocal pos
+            value = struct.unpack_from("<I", stub, pos)[0]
+            pos += 4
+            return value
+
+        def string() -> str:
+            nonlocal pos
+            _max, _off, actual = struct.unpack_from("<III", stub, pos)
+            pos += 12
+            text = stub[pos : pos + actual * 2].decode("utf-16-le", "replace").rstrip("\0")
+            pos += actual * 2
+            pos += -pos % 4
+            return text
+
+        u32(), u32()  # level, switch
+        if not u32():
+            return []
+        count = u32()
+        if not u32():
+            return []
+        count = min(u32(), count, MAX_SHARES)
+        rows = [(u32(), u32(), u32()) for _ in range(count)]
+        out: list[str] = []
+        for name_ptr, kind, remark_ptr in rows:
+            name = string() if name_ptr else ""
+            if remark_ptr:
+                string()
+            if name and kind & 0xFFFF == 0 and not kind & 0x80000000 and not name.endswith("$"):
+                out.append(name)
+        return sorted(out, key=str.casefold)
+    except (struct.error, IndexError):
+        raise ExternError("server", "rpc") from None
 
 
 # -- NTLM aan de kant van de client ---------------------------------------------------------------
@@ -217,6 +302,9 @@ class SmbBackend(Backend):
     ) -> None:
         self.host, self.port = host, port or 445
         self.share = share.strip("\\/")
+        # Share leeg: de hele server, een tree per share (naam → tree-id)
+        self.root = not self.share
+        self._trees: dict[str, int] = {}
         self.username, self.password = username, password
         self.domain = domain
         if "\\" in self.username and not domain:
@@ -331,7 +419,10 @@ class SmbBackend(Backend):
         try:
             await self._negotiate()
             await self._session_setup()
-            await self._tree_connect()
+            if self.root:
+                await self.shares()  # meteen een test: inloggen en lijst lukken
+            else:
+                await self._tree_connect()
         except ExternError:
             await self.close()
             raise
@@ -391,24 +482,88 @@ class SmbBackend(Backend):
             raise ExternError("unsupported", "versleuteling")
         self.encrypt = True
 
-    async def _tree_connect(self) -> None:
-        path = _utf16(f"\\\\{self.host}\\{self.share}")
-        r = await self._call(TREE_CONNECT, struct.pack("<HHHH", 9, 0, 72, len(path)) + path)
+    async def _tree_connect(self, share: str | None = None, kind: int = 1) -> int:
+        """Verbinden met een share (kind 1 = schijf, 2 = pipe voor IPC$); zet tree_id."""
+        name = self.share if share is None else share
+        path = _utf16(f"\\\\{self.host}\\{name}")
+        self.tree_id = 0
+        try:
+            r = await self._call(TREE_CONNECT, struct.pack("<HHHH", 9, 0, 72, len(path)) + path)
+        except ExternError as e:
+            if e.code == "not_found" and not self.root and kind == 1:
+                raise ExternError("no_share", "share") from None
+            raise
         self.tree_id = r.tree_id
         share_type, _, share_flags = struct.unpack_from("<BBI", r.body, 2)
-        if share_type != 1:  # alleen schijven, geen printers of IPC$
+        if share_type != kind:  # alleen schijven, geen printers of IPC$
             raise ExternError("not_found", "geen schijf")
         if share_flags & SHARE_ENCRYPT and not self.encrypt:
             self._need_encryption()
+        self._trees[name] = r.tree_id
+        return r.tree_id
+
+    async def _transceive(self, fid: bytes, data: bytes) -> bytes:
+        """Eén DCE/RPC-uitwisseling op een pipe (FSCTL_PIPE_TRANSCEIVE), met de rest via READ."""
+        body = struct.pack("<HHI", 57, 0, FSCTL_PIPE_TRANSCEIVE) + fid + struct.pack(
+            "<IIIIIIII", 120, len(data), 0, 0, 0, RPC_FRAG, 1, 0
+        ) + data  # fmt: skip
+        r = await self._call(IOCTL, body, payload=RPC_FRAG, allow=(BUFFER_OVERFLOW,))
+        off, count = struct.unpack_from("<II", r.body, 32)
+        out = r.data[off : off + count]
+        size = struct.unpack_from("<H", out, 8)[0] if len(out) >= 10 else 0
+        while r.status == BUFFER_OVERFLOW and len(out) < size:
+            want = min(self.max_read, size - len(out))
+            rd = struct.pack("<HBBIQ", 49, 0x50, 0, want, 0) + fid + struct.pack(
+                "<IIIHHB", 0, 0, 0, 0, 0, 0
+            )  # fmt: skip
+            r = await self._call(READ, rd, payload=want, allow=(BUFFER_OVERFLOW,))
+            data_off, _, length = struct.unpack_from("<BBI", r.body, 2)
+            if not length:
+                break
+            out += r.data[data_off : data_off + length]
+        return out
+
+    async def shares(self) -> list[str]:
+        """De schijf-shares van de server (srvsvc NetrShareEnum op IPC$)."""
+        tree = self._trees.get("IPC$") or await self._tree_connect("IPC$", kind=2)
+        self.tree_id = tree
+        fid, _ = await self._create("srvsvc", WRITE_ACCESS, FILE_OPEN, 0)
+        try:
+            ack = await self._transceive(fid, rpc_bind())
+            if len(ack) < 3 or ack[2] != 12:  # bind_ack
+                raise ExternError("unsupported", "srvsvc")
+            return parse_shares(await self._transceive(fid, rpc_share_enum(self.host)))
+        finally:
+            await self._close(fid)
+
+    async def _at(self, path: str, *, inside: bool = False) -> str | None:
+        """Het pad binnen de juiste share (zet tree_id). Bij de hele server: None voor "/";
+        inside = het pad moet in een share liggen, niet de share zelf (maken, wissen …)."""
+        if not self.root:
+            return path
+        share, _, rest = path.strip("/").partition("/")
+        if not share:
+            if inside:
+                raise ExternError("denied", "server")
+            return None
+        if inside and not rest:
+            raise ExternError("denied", "share")
+        tree = self._trees.get(share) or await self._tree_connect(share)
+        self.tree_id = tree
+        return "/" + rest
 
     async def close(self) -> None:
         writer, self._writer = self._writer, None
         if writer is None:
             return
         try:
-            if self.tree_id:
+            for tree in dict.fromkeys([*self._trees.values(), self.tree_id]):
+                if not tree:
+                    continue
                 self._writer = writer
+                self.tree_id = tree
                 await asyncio.wait_for(self._call(TREE_DISCONNECT, struct.pack("<HH", 4, 0)), 3)
+            self._trees.clear()
             if self.session_id:
                 self._writer = writer
                 await asyncio.wait_for(self._call(LOGOFF, struct.pack("<HH", 4, 0)), 3)
@@ -453,6 +608,10 @@ class SmbBackend(Backend):
 
     async def list(self, path: str) -> list[RemoteEntry]:
         async with self._lock:
+            inner = await self._at(path)
+            if inner is None:
+                return [RemoteEntry(name, True, 0, None) for name in await self.shares()]
+            path = inner
             fid, entry = await self._create(path, LIST_ACCESS, FILE_OPEN, DIRECTORY_FILE)
             try:
                 if not entry.is_dir:
@@ -496,12 +655,19 @@ class SmbBackend(Backend):
 
     async def stat(self, path: str) -> RemoteEntry:
         async with self._lock:
-            fid, entry = await self._create(path, 0x00100080, FILE_OPEN, 0)
+            inner = await self._at(path)
+            if inner is None:
+                return RemoteEntry("/", True, 0, None)
+            fid, entry = await self._create(inner, 0x00100080, FILE_OPEN, 0)
             await self._close(fid)
+            if inner == "/":
+                return RemoteEntry(posixpath.basename(path.rstrip("/")) or "/", True, 0,
+                                   entry.mtime)  # fmt: skip
             return entry
 
     async def read(self, path: str, offset: int = 0) -> AsyncIterator[bytes]:
         async with self._lock:
+            path = await self._at(path, inside=True) or "/"
             fid, entry = await self._create(path, READ_ACCESS, FILE_OPEN, NON_DIRECTORY_FILE)
             try:
                 pos = offset
@@ -524,6 +690,7 @@ class SmbBackend(Backend):
 
     async def write(self, path: str, src: Path) -> None:
         async with self._lock:
+            path = await self._at(path, inside=True) or "/"
             fid, _ = await self._create(path, WRITE_ACCESS, FILE_OVERWRITE_IF, NON_DIRECTORY_FILE,
                                         0x80)  # fmt: skip
             try:
@@ -538,6 +705,7 @@ class SmbBackend(Backend):
 
     async def mkdir(self, path: str) -> None:
         async with self._lock:
+            path = await self._at(path, inside=True) or "/"
             fid, _ = await self._create(path, LIST_ACCESS, FILE_CREATE, DIRECTORY_FILE)
             await self._close(fid)
 
@@ -547,6 +715,7 @@ class SmbBackend(Backend):
 
     async def remove(self, path: str, is_dir: bool) -> None:
         async with self._lock:
+            path = await self._at(path, inside=True) or "/"
             options = DIRECTORY_FILE if is_dir else NON_DIRECTORY_FILE
             fid, _ = await self._create(path, DELETE | 0x80, FILE_OPEN, options)
             try:
@@ -556,6 +725,10 @@ class SmbBackend(Backend):
 
     async def rename(self, old: str, new: str) -> None:
         async with self._lock:
+            if self.root and old.strip("/").split("/")[0] != new.strip("/").split("/")[0]:
+                raise ExternError("unsupported", "andere share")
+            new = await self._at(new, inside=True) or "/"
+            old = await self._at(old, inside=True) or "/"
             fid, _ = await self._create(old, DELETE | 0x80, FILE_OPEN, 0)
             try:
                 target = _utf16(self._name(new))

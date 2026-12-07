@@ -72,10 +72,9 @@ def test_snelheidstest(browsers, server: Server, user_factory) -> None:
     an = user_factory(name="An Netwerk")
     page = browsers.context_as(an).new_page()
     page.goto("/")
-    menu_link(page, "Snelheidstest").click()
+    menu_link(page, "Netwerk").click()  # Jonas 7-12: één pagina Netwerk
     expect(page.get_by_role("heading", name="Snelheidstest", exact=True)).to_be_visible()
     page.get_by_role("button", name="Start de test", exact=True).click()
     expect(page.locator(".toast-message", has_text="Meting bewaard")).to_be_visible(timeout=60_000)
     expect(page.get_by_role("table")).to_be_visible()
-    page.goto("/netwerk/sitecheck")
     expect(page.get_by_role("heading", name="Site-check", exact=True)).to_be_visible()

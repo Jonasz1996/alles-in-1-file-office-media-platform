@@ -133,6 +133,7 @@ const en: Translation<typeof nl> = {
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Import into Sport",
     pdfTools: "PDF tools…",
+    sign: "Sign…",
     translate: "Translate…",
     insights: "Analyse in Insights",
     editIn: {
@@ -142,6 +143,7 @@ const en: Translation<typeof nl> = {
       "sheet-edit": "Spreadsheet",
       "slides-edit": "Presentations",
       "pdf-edit": "PDF editor",
+      "diagram-edit": "Diagrams",
     },
     convertImages: "Convert…",
     convertMedia: "Convert audio or video…",

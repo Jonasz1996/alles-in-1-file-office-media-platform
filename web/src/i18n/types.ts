@@ -34,7 +34,9 @@ import type muziekmappen from "./areas/muziekmappen.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
 import type qr from "./areas/qr.nl";
+import type ondertekenen from "./areas/ondertekenen.nl";
 import type boodschappen from "./areas/boodschappen.nl";
+import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
 import type sync from "./areas/sync.nl";
@@ -142,7 +144,10 @@ export type Area =
   | "vaultx"
   | "overdracht"
   | "qr"
+  // Ondertekenen (plugin ondertekenen)
+  | "ondertekenen"
   | "boodschappen"
+  | "diagram"
   | "gesprekken"
   // Externe opslag (plugin extern)
   | "extern"
@@ -255,7 +260,9 @@ export interface Dictionaries {
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
   qr: typeof qr;
+  ondertekenen: typeof ondertekenen;
   boodschappen: typeof boodschappen;
+  diagram: typeof diagram;
   gesprekken: typeof gesprekken;
   extern: typeof extern;
   sync: typeof sync;

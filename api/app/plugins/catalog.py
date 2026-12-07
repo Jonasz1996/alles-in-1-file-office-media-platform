@@ -1603,8 +1603,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="overdracht",
         category="functie",
-        name="Overdracht",
-        name_en="Transfer",
+        name="Bestandsoverdracht",
+        name_en="File transfer",
         description="Bestanden versturen zoals met WeTransfer of Gokapi: uploaden zonder grens op "
         "de grootte en een downloadlink delen, met een maximum aantal downloads, een vervaldatum "
         "en een wachtwoord, en een log van elke download. Ook ontvangstlinks waarmee iemand "
@@ -2133,6 +2133,58 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
         off_by_default=True,
+    ),
+    # Diagrammen (Jonas 7-12, "visio alternatief om diagrammen te tekenen"; docs/diagrammen.md):
+    # stroomschema's, organigrammen en netwerkschema's tekenen in de browser. Zelf gebouwd
+    # (web/src/diagram), geen download en niets op de server: daarom geen categorie "editor"
+    # (dat zijn de downloads), wel een kaart in Studio. Opent ook draw.io-bestanden.
+    Plugin(
+        id="diagrammen",
+        category="functie",
+        name="Diagrammen",
+        name_en="Diagrams",
+        description="Stroomschema's, organigrammen en netwerkschema's tekenen zoals in Visio: "
+        "vormen slepen, verbinden met pijlen die netjes rond de hoeken lopen, meerdere pagina's. "
+        "Opent ook draw.io-bestanden; bewaart in Bestanden en als PNG of SVG. In Studio.",
+        description_en="Draw flowcharts, org charts and network diagrams like in Visio: drag "
+        "shapes, connect them with arrows that neatly go around corners, several pages. Also "
+        "opens draw.io files; saves in Files and as PNG or SVG. In Studio.",
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    # Ondertekenen (Jonas 7-12, "libresign digitaal wettelijk ondertekenen met smartcard en eid
+    # middleware ..."; docs/ondertekenen.md): vervangt LibreSign. PAdES met de eID via Web eID
+    # (het protocol zelf in web/src/ondertekenen/webeid.ts) en pyHanko op de server, in een eigen
+    # proces (app/ondertekenen/work.py). Getekende handtekeningen zijn PNG's in Bestanden.
+    Plugin(
+        id="ondertekenen",
+        category="functie",
+        name="Ondertekenen",
+        name_en="Signing",
+        description="PDF's ondertekenen met je eID: een gekwalificeerde elektronische "
+        "handtekening (PAdES), wettelijk gelijk aan een handgeschreven. Of je handtekening "
+        "tekenen, bewaren als PNG in hoge resolutie en vrij op de pagina zetten. Kijkt ook de "
+        "handtekeningen in een PDF na. Vervangt LibreSign.",
+        description_en="Sign PDFs with your eID card: a qualified electronic signature "
+        "(PAdES), legally equal to a handwritten one. Or draw your signature, keep it as a "
+        "high-resolution PNG and place it anywhere on the page. Also checks the signatures in a "
+        "PDF. Replaces LibreSign.",
+        routers=("app.routers.ondertekenen:router",),
+        options=(
+            Option(
+                key="tsa_url",
+                label="Tijdstempeldienst (RFC 3161)",
+                label_en="Timestamp service (RFC 3161)",
+                kind="url",
+                default="http://timestamp.digicert.com",
+                help="Zet een betrouwbare tijd bij elke eID-handtekening (PAdES-B-T), zodat ze "
+                "ook na het verlopen van de kaart na te kijken blijft. Alleen een hash gaat naar "
+                "de dienst. Leeg = zonder tijdstempel.",
+                help_en="Adds a trusted time to every eID signature (PAdES-B-T), so it can "
+                "still be checked after the card expires. Only a hash is sent. Empty = no "
+                "timestamp.",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
     ),
 )
 

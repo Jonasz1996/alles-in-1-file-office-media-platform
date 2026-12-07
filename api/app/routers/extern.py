@@ -58,6 +58,10 @@ HOST_KEY_TEXT = (
 )
 _STATUS = {
     "not_found": (404, "Niet gevonden"),
+    "no_share": (
+        404,
+        "Deze share bestaat niet op de server. Laat Share leeg om alle shares te zien",
+    ),
     "exists": (409, "Bestaat al"),
     "not_dir": (409, "Dit is geen map"),
     "is_dir": (409, "Dit is een map"),

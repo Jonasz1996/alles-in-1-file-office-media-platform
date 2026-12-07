@@ -8,6 +8,7 @@ const EDIT: readonly [string, RegExp][] = [
   ["sheet-edit", /\.(xlsx|xlsm|xls|ods|csv)$/i],
   ["slides-edit", /\.(pptx|potx|ppsx|ppt)$/i],
   ["pdf-edit", /\.pdf$/i],
+  ["diagram-edit", /\.(diagram|drawio)$/i],
 ];
 
 /** De eerste editor die dit bestand opent en waarvan de plugin aan staat (zijn id). */

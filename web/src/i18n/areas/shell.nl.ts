@@ -26,8 +26,9 @@ export default {
     gaming: "Gaming",
     remote: "Op afstand",
     vaultx: "VaultX",
-    transfer: "Overdracht",
+    transfer: "Bestandsoverdracht",
     qr: "QR-codes",
+    sign: "Ondertekenen",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
     camera: "Camera's",

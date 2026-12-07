@@ -10,7 +10,8 @@ describe("crafts", () => {
     const ids = CRAFTS.map((d) => d.plugin);
     expect(ids).toContain("doc-edit");
     expect(ids).toContain("video-edit");
-    expect(ids.length).toBe(15);
+    expect(ids).toContain("diagrammen"); // zelf gebouwd, geen download (docs/diagrammen.md)
+    expect(ids.length).toBe(16);
   });
   it("alles installeren slaat over wat er al is of bezig is", () => {
     const out = toInstall([

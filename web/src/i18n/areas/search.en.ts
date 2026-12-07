@@ -66,6 +66,14 @@ const en: Translation<typeof nl> = {
   },
   // Ga naar (Ctrl+F, search/goto.ts)
   goto: {
+    mail: "Mail",
+    push: "Push notifications",
+    extern: "External storage",
+    network: "Network",
+    adminMedia: "Media (admin)",
+    adminOffice: "Office (admin)",
+    adminSearch: "Search (admin)",
+    plugin: "Plugin {name}",
     files: "Files",
     today: "Today",
     agenda: "Calendar",

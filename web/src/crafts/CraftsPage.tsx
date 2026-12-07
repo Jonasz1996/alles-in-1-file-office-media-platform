@@ -78,7 +78,7 @@ function useAdminStates(): {
 
 /** De editors per soort (UX 1-12); een nieuwe editor zonder soort komt bij "Overig" (misc). */
 const GROUPS: [string, string[]][] = [
-  ["document", ["doc-edit", "sheet-edit", "slides-edit", "pdf-edit", "layout-edit"]],
+  ["document", ["doc-edit", "sheet-edit", "slides-edit", "pdf-edit", "layout-edit", "diagram-edit"]],
   ["image", ["photo-edit", "raw-edit", "vector-edit", "ui-design"]],
   ["video", ["video-edit", "effects-edit", "audio-edit"]],
   ["3d", ["cad-edit", "material-edit", "texture-paint"]],
