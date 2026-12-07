@@ -1,21 +1,21 @@
 """find_device, find_location, find_command: Toestel zoeken (plugin toestel-zoeken)
 
-Revision ID: 0056
-Revises: 0055
+Revision ID: 0057
+Revises: 0056
 Create Date: 2026-12-07 21:00:00.000000
 
 Drie nieuwe tabellen, op SQLite en PostgreSQL gelijk: de toestellen van een gebruiker (met de
 sha256 van hun eigen sleutel), de plekken die ze meldden en de opdrachten aan een toestel
 (laten rinkelen, stoppen, nu zoeken). Niets aan bestaande tabellen. De downgrade haalt ze weg.
 
-Keten: ... -> 0054 (webscraper) -> 0055 (opnsense) -> 0056 (deze).
+Keten: ... -> 0055 (opnsense) -> 0056 (boeken) -> 0057 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0056"
-down_revision = "0055"
+revision = "0057"
+down_revision = "0056"
 branch_labels = None
 depends_on = None
 

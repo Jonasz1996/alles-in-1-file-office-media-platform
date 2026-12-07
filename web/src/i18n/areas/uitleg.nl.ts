@@ -111,6 +111,13 @@ const nl = {
       where: "Beheer → Media (kopieën); Media → Torrents.",
       trouble: "Spel ontbreekt: het staat niet direct in de map van de bibliotheek.",
     },
+    boeken: {
+      title: "Boeken (vervangt Readarr)",
+      what: "Een bibliotheek Boeken is een map met een map per schrijver en daarin een map per boek, zoals Readarr. Schrijvers en boeken komen van Open Library; de kopieën over het cluster kies je per bibliotheek.",
+      how: "Elke 10 minuten leest de server de map: nieuwe bestanden worden boeken, bekende boeken krijgen hun bestanden.\nEen gevolgd boek dat ontbreekt, zoekt de ronde eens per 12 uur bij Prowlarr (en The Pirate Bay); de beste release volgens taal, formaat en seeders gaat naar qBittorrent.\nNa het downloaden zet de server de bestanden in Schrijver/Titel (luisterboeken met hun CD-mappen) en haalt het de torrent weg (niet seeden).\nE-book en luisterboek zijn aparte formaten: een boek kan het ene, het andere of allebei willen.",
+      where: "Boeken → Instellingen (talen, formaten, kopieën); Beheer → Media (qBittorrent, Prowlarr); Overnemen uit Readarr in het menu van Boeken.",
+      trouble: "Niets gevonden: kijk bij Zelf een release kiezen waarom een release niet past (taal, formaat, seeders).\nBoek blijft Ontbreekt na het downloaden: kijk bij Activiteit; een mislukte import staat daar met de reden.\nBestanden niet herkend: zet ze in Schrijver/Titel en kies Scannen.",
+    },
     gaming: {
       title: "Gaming (Moonlight)",
       what: "Streamen van je Sunshine-pc naar de browser gebeurt in Moonlight Web, een losse container (infra/gaming). Het platform kent alleen het adres en kijkt of het antwoordt.",

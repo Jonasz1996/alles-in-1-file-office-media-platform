@@ -802,6 +802,7 @@ export default {
         music: "muziek",
         videos: "video's",
         games: "games",
+        books: "boeken",
       },
     },
     cache: {

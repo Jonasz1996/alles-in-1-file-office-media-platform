@@ -84,7 +84,7 @@ async def test_migratie_gelijk_aan_het_model(settings):
 
 def test_in_de_catalogus():
     p = catalog.by_id()["toestel-zoeken"]
-    assert p.builtin and p.default_on and p.migrations == ("0056",)
+    assert p.builtin and p.default_on and p.migrations == ("0057",)
     assert p.routers == ("app.routers.toestel_zoeken:router",)
     assert p.tasks == ("app.toestel.service:loop",)
     assert {o.key for o in p.options} == {"tiles_url", "tiles_attribution", "keep_days"}

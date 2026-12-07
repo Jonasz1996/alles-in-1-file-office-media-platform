@@ -33,6 +33,9 @@ CATS = {
     "music": "101,104",
     # Games (7-12): pc, mac, playstation, xbox, wii, handheld, ios, android, overig
     "game": "401,402,403,404,405,406,407,408,499",
+    # Boeken (7-12): e-books en strips; luisterboeken
+    "book": "601,602",
+    "audiobook": "102",
     "all": "",
 }
 NAMES = {

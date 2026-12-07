@@ -2909,6 +2909,125 @@ class OpnsenseBackup(Base):
     content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
+# --- Boeken (plugin boeken, migratie 0056, docs/boeken.md) -------------------------------------
+
+
+class BookAuthor(Base):
+    """Een schrijver in een bibliotheek Boeken (een author in Readarr). path: de map van de
+    schrijver in de bibliotheek (een naam, geen pad; None zolang er niets op schijf staat).
+    monitored: zijn boeken volgen; monitor_new: wat er met een nieuw boek bij het vernieuwen
+    gebeurt (all = volgen, none = niet). want: welk formaat de app zoekt (ebook, audiobook of
+    both). ol_key: de sleutel bij Open Library (OL…A); ids: andere sleutels (readarr, …).
+    photo: de sha van de foto in de eigen opslag (app/boeken/covers.py)."""
+
+    __tablename__ = "book_author"
+    __table_args__ = (
+        Index("ix_book_author_library", "library_id"),
+        UniqueConstraint("library_id", "ol_key", name="uq_book_author_ol"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    library_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("media_library.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String(300))
+    sort_name: Mapped[str] = mapped_column(String(300), default="")
+    ol_key: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    photo_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    photo: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    monitored: Mapped[bool] = mapped_column(Boolean, default=True)
+    monitor_new: Mapped[str] = mapped_column(String(8), default="all")
+    want: Mapped[str] = mapped_column(String(10), default="ebook")
+    source: Mapped[str] = mapped_column(String(12), default="openlibrary")
+    ids: Mapped[dict] = mapped_column(JSON, default=dict)
+    added_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Book(Base):
+    """Een boek van een schrijver (een book in Readarr). path: waar het op schijf staat, relatief
+    aan de map van de bibliotheek ("Schrijver/Titel (1989)" of een los bestand); None zolang er
+    niets staat. Wat er staat (e-book, luisterboek, bestanden) leest app/boeken/library.py uit de
+    boom; hier alleen wat de boom niet weet. alt_titles: andere titels (bv. de Nederlandse) om op
+    te zoeken en te herkennen. cover_id: de hoes bij Open Library, cover_url: een hoes van elders
+    (bv. Readarr), cover: de sha in de eigen opslag."""
+
+    __tablename__ = "book"
+    __table_args__ = (
+        Index("ix_book_library", "library_id"),
+        Index("ix_book_author", "author_id"),
+        UniqueConstraint("library_id", "ol_key", name="uq_book_ol"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    library_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("media_library.id", ondelete="CASCADE")
+    )
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book_author.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(500))
+    alt_titles: Mapped[list] = mapped_column(JSON, default=list)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    release_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ol_key: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    isbn: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    series: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    series_pos: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    language: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cover_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cover_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    cover: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    monitored: Mapped[bool] = mapped_column(Boolean, default=True)
+    want: Mapped[str] = mapped_column(String(10), default="ebook")
+    path: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    source: Mapped[str] = mapped_column(String(12), default="openlibrary")
+    ids: Mapped[dict] = mapped_column(JSON, default=dict)
+    added_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    searched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Wanneer de app de gegevens bij Open Library aanvulde (of het probeerde)
+    enriched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class BookGrab(Base):
+    """Een release die de app (of een beheerder) voor een boek koos, in één formaat: zoals
+    ArrGrab. state: downloading | importing | imported | failed. Een mislukte release staat op
+    de zwarte lijst van dat boek (guid) tot iemand hem uit de geschiedenis haalt."""
+
+    __tablename__ = "book_grab"
+    __table_args__ = (
+        Index("ix_book_grab_book", "book_id"),
+        Index("ix_book_grab_state", "state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book.id", ondelete="CASCADE"))
+    format: Mapped[str] = mapped_column(String(10))
+    release: Mapped[str] = mapped_column(String(500))
+    indexer: Mapped[str] = mapped_column(String(200), default="")
+    guid: Mapped[str] = mapped_column(String(1000), default="")
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    quality: Mapped[str] = mapped_column(String(20), default="")
+    state: Mapped[str] = mapped_column(String(12), default="downloading")
+    progress: Mapped[float] = mapped_column(Float, default=0.0)
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    staged: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    started_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class FindDevice(Base):
     """Een toestel van een gebruiker voor Toestel zoeken (plugin toestel-zoeken,
     docs/toestel-zoeken.md). De Android-app meldt zich aan met de login van de gebruiker en

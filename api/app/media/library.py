@@ -192,8 +192,11 @@ async def create(session: AsyncSession, user: User, body: LibraryIn) -> Seen:
             raise media_errors.not_owner()
         if body.copies is not None:
             admin_only(user)
-        if body.kind in NO_SCAN and not plugins.is_on(await plugins.read(session), "games"):
-            raise media_errors.games_off()
+        if body.kind in NO_SCAN:
+            # Games en Boeken zijn plugins: zo'n bibliotheek alleen als de plugin aan staat
+            plugin = "boeken" if body.kind == "books" else "games"
+            if not plugins.is_on(await plugins.read(session), plugin):
+                raise media_errors.books_off() if plugin == "boeken" else media_errors.games_off()
         if node.kind != "dir" or await trashed_roots(session, [node.id]):
             raise media_errors.library_not_folder()
         mine = await session.scalar(

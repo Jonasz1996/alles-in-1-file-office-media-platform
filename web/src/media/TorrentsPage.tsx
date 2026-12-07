@@ -25,7 +25,7 @@ import "./media.css";
 const BASE = "/api/v1/arr/torrents";
 const POLL_MS = 5000;
 
-type SearchKind = "all" | "movie" | "show" | "music" | "game";
+type SearchKind = "all" | "movie" | "show" | "music" | "game" | "book" | "audiobook";
 type AskKind = "movie" | "show" | "music" | "other";
 
 interface Status {
@@ -80,7 +80,16 @@ interface Ask {
 
 type Stage = "wachten" | "metadata" | "downloaden" | "vastgelopen" | "klaar" | "gestopt" | "fout";
 const STAGES: readonly string[] = ["wachten", "metadata", "downloaden", "vastgelopen", "klaar", "gestopt", "fout"];
-const KIND_KEY = { all: "all", movie: "movie", show: "show", music: "music", game: "game", other: "misc" } as const;
+const KIND_KEY = {
+  all: "all",
+  movie: "movie",
+  show: "show",
+  music: "music",
+  game: "game",
+  book: "book",
+  audiobook: "audiobook",
+  other: "misc",
+} as const;
 
 /** De waarde in het keuzeveld voor "een andere map in Bestanden". */
 const FOLDER = "map";
@@ -91,6 +100,8 @@ const LIB_KIND: Record<SearchKind, string | null> = {
   show: "shows",
   music: "music",
   game: "games",
+  book: "books",
+  audiobook: "books",
 };
 
 /** De zoekbronnen voor de intro: The Pirate Bay (en andere plugins) eerst, dan Prowlarr. */
@@ -395,7 +406,16 @@ function Torrents(): JSX.Element {
           </div>
           <form className="stack" onSubmit={mode === "search" ? search : addManual}>
             <div className="toolbar" role="radiogroup" aria-label={t("media.torrents.kind")}>
-              {(["all", "movie", "show", "music", ...(plugins?.has("games") ? (["game"] as const) : [])] as const).map((k) => (
+              {(
+                [
+                  "all",
+                  "movie",
+                  "show",
+                  "music",
+                  ...(plugins?.has("games") ? (["game"] as const) : []),
+                  ...(plugins?.has("boeken") ? (["book", "audiobook"] as const) : []),
+                ] as const
+              ).map((k) => (
                 <label key={k}>
                   <input type="radio" name="torrent-kind" checked={kind === k} onChange={() => setKind(k)} />{" "}
                   {t(`media.torrents.kinds.${KIND_KEY[k]}`)}

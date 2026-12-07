@@ -206,7 +206,7 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    pagina /toestel-zoeken (menu Meer) toont ze op een kaart (tegels via de server, optie
    `tiles_url`) met de route, laat de telefoon rinkelen (ook op stil, met een bericht), stopt en
    vraagt meteen een nieuwe plek. *Direct bereikbaar*: een open verbinding (SSE) voor opdrachten
-   binnen enkele seconden. Eigen sleutel per toestel. Migratie 0056, taak
+   binnen enkele seconden. Eigen sleutel per toestel. Migratie 0057, taak
    `app.toestel.service:loop`. Zie `docs/toestel-zoeken.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
@@ -232,6 +232,12 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (VTODO), dus Tasks.org en Thunderbird synchroniseren mee. Overnemen uit Microsoft To Do
    (aanmelden met een code) of uit JSON, CSV en iCalendar. Geen migratie, taak
    `app.taken.herinneringen:loop`. Zie `docs/taken.md`.
+22. **Boeken** (`boeken`, ingebouwd, aan, 7-12): vervangt Readarr. Bibliotheken Boeken (een map
+   per schrijver en per boek; kopieën in het cluster per bibliotheek), schrijvers en boeken van
+   Open Library volgen, ontbrekende e-books en luisterboeken vanzelf zoeken (Prowlarr, The Pirate
+   Bay) en downloaden (qBittorrent), zelf een release kiezen, Gewenst, Activiteit, Kalender,
+   bestanden downloaden en overnemen uit Readarr. Migratie 0056, taak `app.boeken.engine:loop`.
+   Zie `docs/boeken.md`.
 
 ## Wat bewust niet
 

@@ -47,7 +47,7 @@ from app.security import AdminUser, CurrentUser
 router = APIRouter(prefix="/api/v1/arr/torrents", tags=["mediabeheer"])
 Config = Annotated[Settings, Depends(get_settings)]
 AskKind = Literal["movie", "show", "music", "other"]
-SearchKind = Literal["all", "movie", "show", "music", "game"]
+SearchKind = Literal["all", "movie", "show", "music", "game", "book", "audiobook"]
 MAX_OPEN = 20
 LIST_DAYS = 30
 

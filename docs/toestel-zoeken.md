@@ -52,7 +52,7 @@ Niet voor iPhone (een PWA kan niet op de achtergrond melden) en niet voor de des
 | `tiles_attribution` | © OpenStreetMap-bijdragers | de vermelding onder de kaart |
 | `keep_days` | 30 | zoveel dagen plekken bewaren (0 = alleen de laatste); de laatste blijft altijd |
 
-De plugin staat standaard aan. Migratie 0056: `find_device`, `find_location`, `find_command`.
+De plugin staat standaard aan. Migratie 0057: `find_device`, `find_location`, `find_command`.
 Achtergrondtaak `app.toestel.service:loop` (elk uur): oude plekken weg en opdrachten laten
 verlopen (rinkelen en stoppen na 1 uur, nu zoeken na 24 uur).
 
