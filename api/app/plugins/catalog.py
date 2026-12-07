@@ -1051,6 +1051,23 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.ntfy:router", "app.routers.ntfy:stream_router"),
         permissions=("netwerk",),
     ),
+    # Mail (feature 6/12, "Meldingscentrum + mailclient"; docs/mail.md): een eigen mailclient voor
+    # je bestaande mailbox via IMAP en SMTP (standaardbibliotheek, geen container). Uit = geen
+    # routes, geen JS; de accounts (setting mail_accounts) blijven.
+    Plugin(
+        id="mail",
+        category="functie",
+        name="Mail",
+        name_en="Mail",
+        description="Een eenvoudige mailclient in de web-app voor je eigen mailbox (IMAP en "
+        "SMTP: Gmail, Outlook, je provider). Lezen als tekst, bijlagen downloaden, beantwoorden "
+        "en versturen. De mails blijven op je mailserver.",
+        description_en="A simple mail client in the web app for your own mailbox (IMAP and "
+        "SMTP: Gmail, Outlook, your provider). Read as text, download attachments, reply and "
+        "send. Mail stays on your mail server.",
+        routers=("app.routers.mail:router",),
+        permissions=("netwerk",),
+    ),
 )
 
 
