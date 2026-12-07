@@ -2598,3 +2598,100 @@ class BudgetSchedule(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
     source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+# --- Webscraper (plugin webscraper, migratie 0052, docs/webscraper.md) --------------------------
+
+
+class ScrapeJob(Base):
+    """Een opdracht van de webscraper: welke adressen, welke items (een selector of JSON-pad) en
+    welke velden per item (`fields`: [{name, selector, attr, regex, all, key}]). Om de
+    `interval_min` minuten (None = alleen met de hand). headers: versleuteld (Cookie,
+    Authorization). running_at: het slot terwijl een run loopt (één tegelijk, ook in het
+    cluster). feed_key: de sleutel van de RSS/JSON-feed (None = geen feed)."""
+
+    __tablename__ = "scrape_job"
+    __table_args__ = (
+        Index("ix_scrape_job_user", "user_id"),
+        Index("ix_scrape_job_next", "next_run_at"),
+        UniqueConstraint("feed_key", name="uq_scrape_job_feed_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    urls: Mapped[list] = mapped_column(JSON, default=list)
+    source: Mapped[str] = mapped_column(String(10), default="html")
+    method: Mapped[str] = mapped_column(String(10), default="GET")
+    body: Mapped[str] = mapped_column(Text, default="")
+    headers: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    item: Mapped[str] = mapped_column(String(1000), default="")
+    fields: Mapped[list] = mapped_column(JSON, default=list)
+    next: Mapped[str] = mapped_column(String(1000), default="")
+    max_pages: Mapped[int] = mapped_column(Integer, default=1)
+    detail_field: Mapped[str] = mapped_column(String(60), default="")
+    detail_fields: Mapped[list] = mapped_column(JSON, default=list)
+    delay_ms: Mapped[int] = mapped_column(Integer, default=1000)
+    interval_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notify: Mapped[str] = mapped_column(String(10), default="new")
+    webhook: Mapped[str] = mapped_column(String(2000), default="")
+    keep: Mapped[int] = mapped_column(Integer, default=1000)
+    paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    feed_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    running_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    last_new: Mapped[int] = mapped_column(Integer, default=0)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ScrapeItem(Base):
+    """Eén gevonden item: `data` = de velden van de lijstpagina, `detail` = die van de
+    detailpagina (als de opdracht die volgt), `prev` = de vorige data bij een wijziging. key: de
+    sha256 van de sleutelvelden (of van alle velden)."""
+
+    __tablename__ = "scrape_item"
+    __table_args__ = (
+        UniqueConstraint("job_id", "key", name="uq_scrape_item_key"),
+        Index("ix_scrape_item_job_first", "job_id", "first_seen"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scrape_job.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(64))
+    # De plaats op de pagina('s) bij de laatste run die het zag: zo blijft de volgorde van de site
+    pos: Mapped[int] = mapped_column(Integer, default=0)
+    url: Mapped[str] = mapped_column(String(2000), default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    prev: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    detail_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ScrapeRun(Base):
+    """Eén run van een opdracht: status running, ok, partial (een deel van de pagina's lukte
+    niet) of failed, met de tellers. Per opdracht de laatste 50."""
+
+    __tablename__ = "scrape_run"
+    __table_args__ = (Index("ix_scrape_run_job_started", "job_id", "started_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scrape_job.id", ondelete="CASCADE"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="running")
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+    pages: Mapped[int] = mapped_column(Integer, default=0)
+    found: Mapped[int] = mapped_column(Integer, default=0)
+    new: Mapped[int] = mapped_column(Integer, default=0)
+    changed: Mapped[int] = mapped_column(Integer, default=0)
+    gone: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)

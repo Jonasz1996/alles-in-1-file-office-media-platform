@@ -30,6 +30,8 @@ export default {
     camera: "Camera's",
     // Websites volgen (plugin websites), niet voor een gast
     websites: "Websites",
+    // Webscraper (plugin webscraper), niet voor een gast
+    webscraper: "Webscraper",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",
     // Sport (de Strava-vervanger), niet voor een gast

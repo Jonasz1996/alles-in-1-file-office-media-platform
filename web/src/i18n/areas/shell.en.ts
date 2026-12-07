@@ -29,6 +29,7 @@ const en: Translation<typeof nl> = {
     chat: "Conversations",
     camera: "Cameras",
     websites: "Websites",
+    webscraper: "Web scraper",
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",

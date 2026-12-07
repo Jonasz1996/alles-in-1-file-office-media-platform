@@ -98,7 +98,8 @@ export const LIMITS = {
   // de tekst van een melding en de token-brug van de Android-app in api.ts (±0,2 KB); pagina,
   // belscherm en WebRTC zijn eigen chunks
   // 108,5 KB: Budget (plugin budget, 7-12): route en menu-item; de pagina laadt lazy
-  initialJs: 108.5 * KB,
+  // 108,7 KB: Webscraper (plugin webscraper, 7-12): route en menu-item; de pagina laadt lazy
+  initialJs: 108.7 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

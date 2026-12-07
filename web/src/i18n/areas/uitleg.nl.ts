@@ -188,6 +188,13 @@ const nl = {
       where: "Budget in het hoofdmenu (groep Thuis); Beheer → Plugins → Budget.",
       trouble: "Te budgetteren is rood: je budgetteerde meer dan er binnenkwam; haal geld uit een envelop of wacht op de volgende inkomsten.\nTransacties zonder categorie tellen niet mee in de enveloppen: geef ze een categorie (Rekeningen → Zonder categorie).\nEen bankbestand zonder kolomnamen: kies de kolommen zelf bij het overnemen.",
     },
+    webscraper: {
+      title: "Webscraper",
+      what: "Verzamelt gegevens van websites (zoals Harvester): per opdracht de items op een pagina, zoals producten, advertenties, tabelrijen of de lijst van een JSON-API, met de velden die jij kiest.",
+      how: "Een run haalt elk adres op, volgt de volgende pagina's (een link of {page} in het adres) en haalt per item de velden eruit met een CSS-selector, XPath of JSON-pad, eventueel met een regex.\nDe sleutelvelden bepalen welk item hetzelfde is: zo ziet de server wat nieuw is, wat veranderde (met de oude waarde) en wat van de pagina verdween.\nVoor nieuwe en gewijzigde items kan de server ook de detailpagina openen en daar nog velden halen.\nNa een run: een melding (niet de eerste keer), een webhook en de feed (RSS of JSON Feed). Er draait geen browser: pagina's die hun inhoud pas met JavaScript tonen, blijven leeg; gebruik dan de JSON-API van de site.",
+      where: "Webscraper in het hoofdmenu (groep Meer); Beheer → Plugins → Webscraper (alleen adressen op internet).",
+      trouble: "\"De items-selector vond niets\": de pagina is anders dan gedacht of laadt haar inhoud met JavaScript; open Voorbeeld en kies een voorstel.\nFout 403 of 429: de site weigert robots of te veel vragen; zet een langere wachttijd of kopteksten (Cookie) bij Meer instellingen.\nAlles nieuw na een wijziging van de opzet: de sleutel veranderde; kies een vast veld (de link) als sleutel.",
+    },
     assistent: {
       title: "AI-assistent",
       what: "Een chatbot die meekijkt met de pagina waarop je bent en meehelpt; de knop staat rechtsboven, naast de meldingen. Hij draait op je eigen Ollama-server (CT 151) met het model dat daar al geladen is; niets gaat naar internet.",
