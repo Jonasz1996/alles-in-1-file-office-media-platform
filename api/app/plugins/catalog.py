@@ -1204,6 +1204,23 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0045",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Film- en serie-info (Jonas 6-12, docs/filminfo.md): makers, acteurs met foto, trailer en
+    # meer uit TMDB bij een gekoppelde film of serie. Opgehaald bij het openen van de pagina
+    # (cache 6 uur), geen migratie. Uit = geen routes, geen blok op de pagina, geen verkeer.
+    Plugin(
+        id="filminfo",
+        category="functie",
+        name="Film- en serie-info",
+        name_en="Movie and show info",
+        description="Meer info bij films en series uit TMDB: regie, scenario, acteurs met foto en "
+        "rol, trailer, tagline, studio, land en kijkcijfers. Gebruikt de TMDB-sleutel van Media "
+        "(gratis); de browser praat nooit rechtstreeks met TMDB.",
+        description_en="More info on movies and shows from TMDB: director, writers, cast with "
+        "photo and role, trailer, tagline, studio, country and rating. Uses the TMDB key from "
+        "Media (free); the browser never talks to TMDB directly.",
+        routers=("app.routers.filminfo:router",),
+        permissions=("bestanden-lezen", "netwerk"),
+    ),
     # Technische uitleg (docs/uitleg.md): een knop "Hoe werkt dit?" in de paginakop met wat er
     # achter de pagina gebeurt en waar je kijkt bij problemen. Alleen web (eigen chunk); geen
     # routes, taken of migraties. Uit = geen knop.
