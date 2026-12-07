@@ -1,7 +1,7 @@
 """budget_*: het budget (plugin budget, vervangt Actual Budget)
 
-Revision ID: 0050
-Revises: 0049
+Revision ID: 0051
+Revises: 0050
 Create Date: 2026-12-07 14:00:00.000000
 
 Negen nieuwe tabellen, op SQLite en PostgreSQL gelijk: budget_book (een budget, van één
@@ -12,14 +12,14 @@ gebudgetteerde bedrag), budget_rule (regels) en budget_schedule (vaste transacti
 in centen (BIGINT). Alles weg met het boek (ON DELETE CASCADE), het boek weg met zijn eigenaar.
 Niets aan bestaande tabellen. De downgrade haalt ze weg.
 
-Keten: ... -> 0048 (transfer) -> 0049 (thuis) -> 0050 (deze).
+Keten: ... -> 0048 (transfer) -> 0049 (thuis) -> 0050 (gesprekken) -> 0051 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0050"
-down_revision = "0049"
+revision = "0051"
+down_revision = "0050"
 branch_labels = None
 depends_on = None
 

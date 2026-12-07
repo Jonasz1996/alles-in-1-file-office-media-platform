@@ -35,7 +35,7 @@ async def rt(settings, client):
 
 def test_manifest():
     p = catalog.by_id()["budget"]
-    assert p.default_on and p.migrations == ("0050",)
+    assert p.default_on and p.migrations == ("0051",)
     assert p.routers == ("app.routers.budget:router",)
     assert p.tasks == ("app.budget.schedules:loop",)
 

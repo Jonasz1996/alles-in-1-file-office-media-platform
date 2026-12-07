@@ -459,7 +459,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
             </Suspense>
           </ChunkBoundary>
         )}
-        <AssistentSlot setupRequired={setupRequired} />
+        <CallSlot setupRequired={setupRequired} guest={user.role === "guest"} />
         <Overlays />
       </ShellActionsContext.Provider>
     </CurrentUser.Provider>
@@ -549,17 +549,34 @@ function MusicBarSlot(): JSX.Element | null {
  * chunk kijkt zelf of media aan staat en toont niets zolang er geen torrent bezig is. */
 const TorrentBar = lazyWithAreas(() => import("./media/TorrentBar"), ["media"]);
 
-/** De AI-assistent linksonder (plugin assistent, docs/assistent.md): zijn chunk en woordenboek
- * laden alleen als de plugin aan staat. */
+/** De AI-assistent: een knop in de balk bovenaan, links van het belletje (plugin assistent,
+ * docs/assistent.md; Jonas, 7-12). Zijn chunk en woordenboek laden alleen als de plugin aan
+ * staat. */
 const Assistent = lazyWithAreas(() => import("./assistent/Assistent"), ["assistent"]);
 
-function AssistentSlot({ setupRequired }: { setupRequired: boolean }): JSX.Element | null {
+function AssistentSlot(): JSX.Element | null {
   const plugins = usePlugins();
-  if (setupRequired || !plugins?.has("assistent")) return null;
+  if (!plugins?.has("assistent")) return null;
   return (
     <ChunkBoundary>
       <Suspense fallback={null}>
         <Assistent />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
+/** Het belscherm van Gesprekken (plugin gesprekken): een oproep komt op elke pagina binnen en
+ * loopt door als je verder klikt. Zijn chunk laadt alleen als de plugin aan staat. */
+const CallHost = lazyWithAreas(() => import("./gesprekken/CallHost"), ["gesprekken"]);
+
+function CallSlot({ setupRequired, guest }: { setupRequired: boolean; guest: boolean }): JSX.Element | null {
+  const plugins = usePlugins();
+  if (setupRequired || guest || !plugins?.has("gesprekken")) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <CallHost />
       </Suspense>
     </ChunkBoundary>
   );
@@ -717,6 +734,10 @@ function TopBar({
             items={pick([[!guest && !!messagesHome, messagesHome ?? "/mail", "shell.nav.messages", "messages"]])}
           />
           <NavGroup
+            label={t("shell.nav.chat")}
+            items={pick([[!guest && plugins?.has("gesprekken"), "/gesprekken", "shell.nav.chat", "chat"]])}
+          />
+          <NavGroup
             label={t("shell.nav.groups.media")}
             items={pick([
               [media, MEDIA_HOME, "shell.nav.media", "media"],
@@ -766,6 +787,7 @@ function TopBar({
       )}
       <span className="spacer" />
       {!setupRequired && <AppBarSearch />}
+      {!setupRequired && <AssistentSlot />}
       {!setupRequired && (
         <ChunkBoundary>
           <Suspense fallback={null}>

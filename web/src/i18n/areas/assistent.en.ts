@@ -1,4 +1,4 @@
-// AI assistant (plugin assistent): the button at the bottom left and the chat panel.
+// AI assistant (plugin assistent): the button at the top right (next to the notifications) and the chat panel.
 import type { Translation } from "../types";
 import type nl from "./assistent.nl";
 
@@ -23,6 +23,22 @@ const en: Translation<typeof nl> = {
   model: "Model: {model}",
   noModel: "No model",
   offline: "The AI server cannot be reached right now.",
+  load: {
+    none: "No model is loaded on the AI server.",
+    button: "Load model ({model})",
+    about: "Takes about {seconds} s.",
+    choose: "Model",
+    go: "Load",
+    paused: "The GPU is reserved for something else until {until}; loading is possible after that.",
+    missing: "The model {model} is not on the AI server. Choose another one in Admin → Plugins → AI assistant.",
+    noTarget: "No model has been chosen yet. An admin chooses it in Admin → Plugins → AI assistant.",
+    busy: "Loading model: {model}",
+    left: "About {seconds} s left (estimate)",
+    late: "Taking longer than estimated…",
+    help: "The AI server reports no progress itself: the bar is an estimate, based on the previous time or the size of the model.",
+    done: "Model loaded: {model}",
+    progress: "Loading progress (estimate)",
+  },
   status: {
     queue: "In line (position {position})…",
     pause: "The GPU is reserved for something else until {until}; your question waits…",

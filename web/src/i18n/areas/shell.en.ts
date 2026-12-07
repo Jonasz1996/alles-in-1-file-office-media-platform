@@ -26,6 +26,7 @@ const en: Translation<typeof nl> = {
     remote: "Remote",
     vaultx: "VaultX",
     transfer: "Transfer",
+    chat: "Conversations",
     camera: "Cameras",
     websites: "Websites",
     dupes: "Duplicates",

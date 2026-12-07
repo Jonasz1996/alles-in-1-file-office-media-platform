@@ -2338,7 +2338,70 @@ class NetResult(Base):
     data: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
-# --- Budget (plugin budget, migratie 0050, docs/budget.md) ----------------------------------
+class ChatRoom(Base):
+    """Een gesprek van Gesprekken (plugin gesprekken, migratie 0050): kind "direct" (1-op-1,
+    direct_key = de twee gebruikers-ids gesorteerd) of "group" (met een titel)."""
+
+    __tablename__ = "chat_room"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(8))
+    title: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    direct_key: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Het laatste bericht (voor de volgorde van de lijst)
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ChatMember(Base):
+    """Wie in een gesprek zit. read_id: tot welk bericht hij las; delivered_id: tot welk
+    bericht een toestel van hem het al binnenkreeg (de vinkjes)."""
+
+    __tablename__ = "chat_member"
+    __table_args__ = (Index("ix_chat_member_user", "user_id"),)
+
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("chat_room.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(8), default="member", server_default="member")
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    read_id: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    delivered_id: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    muted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class ChatMessage(Base):
+    """Een bericht: kind "text", "file" (node_id: een gedeeld bestand of map; meta: naam, mime,
+    grootte op het moment van delen), "call" (meta: media, duur, gemist) of "system" (meta:
+    event, wie). Verwijderd = deleted_at gezet en de inhoud leeg."""
+
+    __tablename__ = "chat_message"
+    __table_args__ = (Index("ix_chat_message_room_id", "room_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BIGINT_PG, primary_key=True, autoincrement=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_room.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    kind: Mapped[str] = mapped_column(String(8))
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+    )
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    reply_to: Mapped[int | None] = mapped_column(BIGINT_PG, nullable=True)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# --- Budget (plugin budget, migratie 0051, docs/budget.md) ----------------------------------
 # Een budget zoals Actual Budget: een boek met rekeningen, categorieën in groepen, transacties en
 # per maand per categorie het gebudgetteerde bedrag (enveloppen). Bedragen in centen (uitgaven
 # negatief), datums als DATE. Weg met het boek (ON DELETE CASCADE), het boek weg met zijn

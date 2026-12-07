@@ -428,6 +428,7 @@ export type NavSection =
   | "remote"
   | "vaultx"
   | "transfer"
+  | "chat"
   // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
   | "home"
   | "vehicles"

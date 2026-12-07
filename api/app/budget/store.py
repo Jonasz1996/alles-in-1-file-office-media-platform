@@ -1,4 +1,4 @@
-"""Opslag van het budget (migratie 0050, docs/budget.md): boeken, rekeningen, categorieën,
+"""Opslag van het budget (migratie 0051, docs/budget.md): boeken, rekeningen, categorieën,
 begunstigden, transacties (gesplitst en overschrijvingen), regels.
 
 Toegang: een boek is van zijn eigenaar en van de leden (members); wie er niet bij mag, krijgt 404

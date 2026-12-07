@@ -64,7 +64,7 @@ transacties met een ingewikkeld patroon (de teller staat in het antwoord: `rules
 ## Hoe
 
 - Bedragen in **centen** (gehele getallen), uitgaven negatief, zoals Actual.
-- Tabellen (**migratie 0050**): `budget_book`, `budget_account`, `budget_group`,
+- Tabellen (**migratie 0051**): `budget_book`, `budget_account`, `budget_group`,
   `budget_category`, `budget_payee`, `budget_tx` (met `parent_id` voor splitsingen,
   `transfer_id` voor de andere helft, `imported_id` tegen dubbel overnemen), `budget_month`
   (gebudgetteerd per categorie per maand), `budget_rule`, `budget_schedule`. Alles weg met het

@@ -192,10 +192,10 @@ const en: Translation<typeof nl> = {
     },
     assistent: {
       title: "AI assistant",
-      what: "A chatbot that looks along with the page you are on and helps. It runs on your own Ollama server (CT 151) with the model already loaded there; nothing goes to the internet.",
-      how: "With every question the web app sends the text of the page, your selection and the open file (never a screenshot).\nThe server puts your question in a line (the GPU is shared in time slots and ClusterForge uses the same Ollama) and passes the answer on word by word.\nIf the model wants to do something (search, make a folder, move), your browser does it with your rights; every change asks for Allow first.\nThe platform never loads a different model itself and never shortens the model's keep_alive.",
-      where: "Admin → Plugins → AI assistant: Ollama address, model, waiting times and pause windows.",
-      trouble: "\"No model loaded\": nothing is in Ollama's memory right now; the assistant does not load it itself (or turn on \"Load the model if none is loaded\").\n\"Another model loaded\": Ollama has a different model in memory; the assistant waits rather than push it out.\nSlow or time-out: the GPU is busy with the AI report, upscaling or a ClusterForge question; try again later.",
+      what: "A chatbot that looks along with the page you are on and helps; its button is at the top right, next to the notifications. It runs on your own Ollama server (CT 151) with the model already loaded there; nothing goes to the internet.",
+      how: "With every question the web app sends the text of the page, your selection and the open file (never a screenshot).\nThe server puts your question in a line (the GPU is shared in time slots and ClusterForge uses the same Ollama) and passes the answer on word by word.\nIf the model wants to do something (search, make a folder, move), your browser does it with your rights; every change asks for Allow first.\nIf nothing is loaded, the \"Load model\" button loads the same model (the one set, or the one the assistant used last time), with an estimated progress: the AI server reports no progress itself.\nThe platform never loads a model next to or instead of another one and never shortens the model's keep_alive.",
+      where: "Admin → Plugins → AI assistant: Ollama address, model, automatic loading, keep_alive after loading, waiting times and pause windows.",
+      trouble: "\"No model loaded\": nothing is in Ollama's memory right now; load it with the \"Load model\" button in the panel (or turn on \"Load the model automatically on a question\"). Loading is not possible during a pause window.\n\"Another model loaded\": Ollama has a different model in memory; the assistant waits rather than push it out.\nSlow or time-out: the GPU is busy with the AI report, upscaling or a ClusterForge question; try again later.",
     },
     cluster: {
       title: "Admin and cluster",

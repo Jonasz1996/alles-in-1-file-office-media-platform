@@ -86,6 +86,18 @@ export function noticeText(n: Notice): string {
         title: str(p.title),
         name: str(p.name),
       });
+    case "chat":
+      return t(str(p.group) ? "notify.chat.group" : "notify.chat.one", {
+        from: str(p.from),
+        group: str(p.group),
+        text: str(p.text),
+      });
+    case "call": {
+      const vars = { from: str(p.from), group: str(p.group) };
+      if (p.missed) return t("notify.call.missed", vars);
+      if (str(p.group)) return t("notify.call.group", vars);
+      return t(str(p.media) === "video" ? "notify.call.video" : "notify.call.audio", vars);
+    }
     case "thuis": {
       const stage = str(p.stage);
       const due = str(p.due) ? new Date(`${str(p.due)}T12:00:00`).toLocaleDateString() : "";
