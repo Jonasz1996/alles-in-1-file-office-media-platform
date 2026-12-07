@@ -12,6 +12,15 @@ import org.platform.app.api.CardProgress
 import org.platform.app.api.ShowSeason
 import org.platform.app.api.ClientProfile
 import org.platform.app.api.PlayIn
+import org.platform.app.find.DeviceState
+import org.platform.app.find.FindApi
+import org.platform.app.find.FindCommand
+import org.platform.app.find.FindPrefs
+import org.platform.app.find.FindReport
+import org.platform.app.find.Fix
+import org.platform.app.find.Locator
+import org.platform.app.find.SseEvent
+import org.platform.app.find.SseReader
 import org.platform.app.media.Offline
 import org.platform.app.live.clockOf
 import org.platform.app.media.audioLabel
@@ -28,6 +37,13 @@ import org.platform.app.music.nextRepeat
 import org.platform.app.music.queueIndex
 import org.platform.app.music.sleepMinutesLeft
 import org.platform.app.ui.challengeOf
+import org.platform.app.ui.sortFiles
+import org.platform.app.media.addRecent
+import org.platform.app.ui.fileSearchPath
+import org.platform.app.ui.uploadNote
+import org.platform.app.ui.UploadResult
+import org.platform.app.ui.safeFileName
+import org.platform.app.ui.canEditOnWeb
 import org.platform.app.ui.imageKey
 import org.platform.app.ui.playbackError
 import org.platform.app.ui.randomToken
@@ -392,7 +408,7 @@ class PureTest {
             f("x.txt", size = 10, at = "2026-03-01T00:00:00Z"), f("y.txt", size = 99, at = "2026-02-01T00:00:00Z"),
             f("z.txt", size = 10, at = null),
         )
-        val sort = org.platform.app.ui::sortFiles
+        val sort = ::sortFiles
         assertEquals(list, sort(list, "name"))
         assertEquals(listOf("a", "B", "x.txt", "y.txt", "z.txt"), sort(list, "date").map { it.name })
         assertEquals(listOf("B", "a", "y.txt", "x.txt", "z.txt"), sort(list, "size").map { it.name })
@@ -400,7 +416,7 @@ class PureTest {
 
     @Test
     fun recentGezocht() {
-        val add = org.platform.app.media::addRecent
+        val add = ::addRecent
         assertEquals(listOf("nemo"), add(emptyList(), " nemo ", 5))
         assertEquals(listOf("Nemo", "up"), add(listOf("up", "nemo"), "Nemo", 5))
         assertEquals(listOf("up"), add(listOf("up"), "  ", 5))
@@ -438,7 +454,7 @@ class PureTest {
 
     @Test
     fun bestandenZoeken() {
-        val path = org.platform.app.ui::fileSearchPath
+        val path = ::fileSearchPath
         assertEquals("/api/v1/search?limit=30&q=plan+a", path(" plan a ", null, null))
         assertEquals("/api/v1/search?limit=30&q=x&in=m1", path("x", "m1", null))
         val page = org.platform.app.api.FileSearchPage(more = true, offset = 0)
@@ -450,8 +466,8 @@ class PureTest {
 
     @Test
     fun meldingNaEenUpload() {
-        val note = org.platform.app.ui::uploadNote
-        val res = org.platform.app.ui::UploadResult
+        val note = ::uploadNote
+        val res = ::UploadResult
         assertNull(note(res(0, 2, null), null))  // alles gestopt: niets melden
         assertEquals(org.platform.app.ui.UploadNote.Done(3, null), note(res(3, 0, null), null))
         assertEquals(org.platform.app.ui.UploadNote.Done(1, "Gedeeld vanaf Android"), note(res(1, 1, null), "Gedeeld vanaf Android"))
@@ -469,7 +485,7 @@ class PureTest {
 
     @Test
     fun veiligeNaam() {
-        val safe = org.platform.app.ui::safeFileName
+        val safe = ::safeFileName
         assertEquals("offerte.docx", safe("offerte.docx"))
         assertEquals("a_b_c.txt", safe("a/b\\c.txt"))
         assertEquals("bestand", safe("  "))
@@ -491,12 +507,74 @@ class PureTest {
     fun bewerkenInDeBrowser() {
         val on = org.platform.app.api.OfficeStatus(enabled = true, editing = true, edit_formats = listOf("docx", "xlsx", "pptx"), max_bytes = 1000)
         fun f(name: String, size: Long = 10, perm: String = "owner") = org.platform.app.api.FileNode(id = "x", name = name, kind = "file", size = size, permission = perm)
-        val can = org.platform.app.ui::canEditOnWeb
+        val can = ::canEditOnWeb
         assertTrue(can(f("Plan.DOCX"), on))
         assertFalse(can(f("plan.odt"), on))
         assertFalse(can(f("plan.docx", size = 2000), on))
         assertFalse(can(f("plan.docx", perm = "read"), on))
         assertFalse(can(f("plan.docx"), on.copy(enabled = false)))
         assertFalse(can(f("plan.docx"), null))
+    }
+
+    @Test
+    fun toestelZoekenSse() {
+        val r = SseReader()
+        assertNull(r.line("retry: 10000"))
+        assertNull(r.line(""))
+        assertNull(r.line(": ping"))
+        assertNull(r.line(""))
+        assertNull(r.line("event: opdracht"))
+        assertNull(r.line("data: {\"id\":\"1\"}"))
+        assertEquals(SseEvent("opdracht", "{\"id\":\"1\"}"), r.line(""))
+        assertNull(r.line("data: a"))
+        assertNull(r.line("data:b"))
+        assertEquals(SseEvent("message", "a\nb"), r.line(""))
+        assertNull(r.line("event: uit"))
+        assertNull(r.line("data: {}"))
+        assertEquals(SseEvent("uit", "{}"), r.line(""))
+    }
+
+    @Test
+    fun toestelZoekenOpdrachtEnMelding() {
+        val c = FindApi.json.decodeFromString(
+            FindCommand.serializer(),
+            """{"id":"7","kind":"ring","message":"Bel me","created_at":"2026-12-07T14:00:00Z","extra":1}""",
+        )
+        assertEquals(FindCommand("7", "ring", "Bel me", "2026-12-07T14:00:00Z"), c)
+        // Zonder plek: geen lat/lon in de JSON (de server wil ze samen of niet)
+        val text = FindApi.json.encodeToString(FindReport.serializer(), FindReport(battery = 50, reason = "locate", problem = "no_fix"))
+        assertFalse(text.contains("\"lat\""))
+        assertFalse(text.contains("\"lon\""))
+        assertTrue(text.contains("\"reason\":\"locate\""))
+        assertTrue(text.contains("\"battery\":50"))
+        assertTrue(text.contains("\"problem\":\"no_fix\""))
+    }
+
+    @Test
+    fun toestelZoekenHulp() {
+        assertEquals(15, FindPrefs.interval(1))
+        assertEquals(15, FindPrefs.interval(15))
+        assertEquals(30, FindPrefs.interval(16))
+        assertEquals(60, FindPrefs.interval(45))
+        assertEquals(60, FindPrefs.interval(600))
+
+        fun fix(acc: Float?, t: Long) = Fix(51.0, 4.0, acc, null, null, null, "gps", t)
+        assertNull(Locator.best(emptyList()))
+        // De nauwkeurigste van de verse plekken
+        assertEquals(fix(10f, 100_000), Locator.best(listOf(fix(50f, 200_000), fix(10f, 100_000))))
+        // Een oude nauwkeurige plek telt niet (meer dan 2 minuten ouder dan de nieuwste)
+        assertEquals(fix(80f, 500_000), Locator.best(listOf(fix(5f, 100_000), fix(80f, 500_000))))
+        // Zonder nauwkeurigheid achteraan
+        assertEquals(fix(30f, 0), Locator.best(listOf(fix(null, 0), fix(30f, 0))))
+
+        assertEquals("Google Pixel 8", DeviceState.modelName("Google", "Pixel 8"))
+        assertEquals("Samsung SM-S911B", DeviceState.modelName("samsung", "SM-S911B"))
+        assertEquals("OnePlus 12", DeviceState.modelName("OnePlus", "OnePlus 12"))
+        assertEquals("X", DeviceState.modelName("", "X"))
+        assertEquals("Fairphone", DeviceState.modelName("Fairphone", ""))
+
+        assertTrue(FindApi.gone(401, """{"detail": {"code": "toestel_token", "message": "Onbekend toestel"}}"""))
+        assertFalse(FindApi.gone(401, """{"detail": {"code": "token_expired"}}"""))
+        assertFalse(FindApi.gone(404, """{"detail": {"code": "toestel_token"}}"""))
     }
 }

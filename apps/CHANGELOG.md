@@ -5,6 +5,12 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.4.0** — *Toestel zoeken* (plugin toestel-zoeken van het platform), op het tabblad
+  *Synchroniseren*: de telefoon meldt om de 15, 30 of 60 minuten haar plek, en op de pagina Toestel
+  zoeken laat je ze rinkelen (ook op stil, tot je op *Stoppen* tikt of 5 minuten), vraag je meteen
+  een nieuwe plek of toon je een bericht. Met *Direct bereikbaar* komt een opdracht binnen enkele
+  seconden binnen. Werkt zonder Google-diensten. Ook: de unit-tests compileren weer; die fout hield
+  de automatische build van een nieuwe APK tegen.
 - **0.3.0** — Nieuw tabblad *Gesprekken* (plugin gesprekken van het platform): chatten en bellen
   met de andere gebruikers, 1-op-1 en in groepen, met video, bestanden delen en gelezen-vinkjes.
   Het is de pagina van de website in de app (zelfde bellen met WebRTC), zonder opnieuw in te

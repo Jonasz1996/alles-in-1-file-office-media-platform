@@ -31,6 +31,7 @@ export default {
     qr: "QR-codes",
     sign: "Ondertekenen",
     opnsense: "OPNsense",
+    findDevice: "Toestel zoeken",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
     camera: "Camera's",

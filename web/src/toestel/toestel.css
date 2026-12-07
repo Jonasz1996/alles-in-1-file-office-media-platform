@@ -1,0 +1,278 @@
+/* Toestel zoeken (plugin toestel-zoeken): toestellen links, het gekozen toestel met kaart rechts. */
+.tz-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.tz-intro {
+  margin: 0;
+  max-width: 60rem;
+}
+
+.tz-error,
+.tz-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  border-left: 4px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+}
+
+.tz-warning {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+.tz-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .tz-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tz-devices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tz-device {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  text-align: start;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tz-device[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.tz-device-name {
+  font-weight: 600;
+}
+
+.tz-device-meta {
+  font-size: var(--text-s);
+  opacity: 0.8;
+}
+
+.tz-reach {
+  font-size: var(--text-s);
+}
+
+.tz-reach::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-inline-end: 0.35rem;
+  border-radius: 50%;
+  background: var(--line);
+  vertical-align: 0.05rem;
+}
+
+.tz-reach-direct::before {
+  background: var(--ok);
+}
+
+.tz-reach-recent::before {
+  background: var(--accent);
+}
+
+.tz-reach-stale::before {
+  background: var(--warn);
+}
+
+.tz-reach-off::before {
+  background: var(--bad);
+}
+
+.tz-detail {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tz-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tz-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.tz-where,
+.tz-status,
+.tz-hint {
+  margin: 0;
+}
+
+.tz-status:empty {
+  display: none;
+}
+
+.tz-hint {
+  font-size: var(--text-s);
+  opacity: 0.8;
+}
+
+.tz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.tz-trail-pick {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tz-map {
+  position: relative;
+  height: min(62vh, 34rem);
+  min-height: 18rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  background: var(--surface-2);
+  touch-action: none;
+  cursor: grab;
+}
+
+.tz-map svg {
+  display: block;
+}
+
+.tz-grid-line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.tz-trail {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.tz-trail-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.tz-accuracy {
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.tz-here {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.tz-pulse {
+  fill: var(--accent);
+  opacity: 0.35;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tz-pulse 2s ease-out infinite;
+}
+
+@keyframes tz-pulse {
+  from {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tz-pulse {
+    animation: none;
+  }
+}
+
+.tz-map-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.tz-map-tools {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--surface);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-1);
+}
+
+.tz-map-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px var(--space-2);
+  font-size: var(--text-s);
+  background: var(--surface);
+  opacity: 0.85;
+}
+
+.tz-facts-title {
+  margin: var(--space-2) 0 0;
+  font-size: 1rem;
+}
+
+.tz-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem var(--space-4);
+  margin: 0;
+}
+
+.tz-facts dt {
+  opacity: 0.75;
+}
+
+.tz-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

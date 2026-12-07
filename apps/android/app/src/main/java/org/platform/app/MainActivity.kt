@@ -85,6 +85,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Toestel zoeken: de dienst voor direct bereikbaar mag pas starten als de app open is (Android 12+)
+        org.platform.app.find.Find.resume(this)
         val on = org.platform.app.ui.AppLock.enabled(this)
         org.platform.app.ui.AppLock.secure(this, on)
         if (on && org.platform.app.ui.AppLock.needsUnlock(unlockedAt, backgroundAt, android.os.SystemClock.elapsedRealtime())) {

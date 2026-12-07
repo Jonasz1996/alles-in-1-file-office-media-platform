@@ -108,7 +108,9 @@ export const LIMITS = {
   // laadt lazy
   // 109,9 KB: Boeken (plugin boeken, 7-12): route, menu-item en de soort Boeken in Media (gemeten
   // 109,8); de pagina laadt lazy
-  initialJs: 109.9 * KB,
+  // 110 KB: Toestel zoeken (plugin toestel-zoeken, 7-12): route en menu-item (gemeten 109,93); de
+  // pagina laadt lazy
+  initialJs: 110 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

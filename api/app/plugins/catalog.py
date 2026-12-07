@@ -2289,6 +2289,58 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "achtergrond", "beheer", "bestanden-lezen", "bestanden-schrijven"),
     ),
+    # Toestel zoeken (Jonas 7-12, "find my device + integratie android app"): de Android-app
+    # (0.4.0) meldt de plek; laten rinkelen en nu zoeken (docs/toestel-zoeken.md)
+    Plugin(
+        id="toestel-zoeken",
+        category="functie",
+        name="Toestel zoeken",
+        name_en="Find my device",
+        description="Zie waar je telefoon is op een kaart, laat hem rinkelen (ook op stil) met "
+        "een bericht erbij, of vraag nu zijn plek. De Android-app meldt de plek; alleen jij ziet "
+        "je eigen toestellen.",
+        description_en="See where your phone is on a map, make it ring (also when silent) with "
+        "a message, or ask for its location now. The Android app reports the location; only you "
+        "see your own devices.",
+        routers=("app.routers.toestel_zoeken:router",),
+        tasks=("app.toestel.service:loop",),
+        migrations=("0057",),
+        options=(
+            Option(
+                key="tiles_url",
+                label="Kaarttegels",
+                label_en="Map tiles",
+                kind="url",
+                default="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                help="Een adres met {z}, {x} en {y}. De server haalt de tegels op en bewaart ze "
+                "30 dagen (de browser praat alleen met het platform). Leeg: geen kaart, alleen "
+                "een raster met de plek.",
+                help_en="An address with {z}, {x} and {y}. The server fetches the tiles and keeps "
+                "them 30 days (the browser only talks to the platform). Empty: no map, only a "
+                "grid with the location.",
+            ),
+            Option(
+                key="tiles_attribution",
+                label="Bronvermelding van de kaart",
+                label_en="Map attribution",
+                default="© OpenStreetMap-bijdragers",
+                help="Staat onderaan op de kaart.",
+                help_en="Shown at the bottom of the map.",
+            ),
+            Option(
+                key="keep_days",
+                label="Plekken bewaren (dagen)",
+                label_en="Keep locations (days)",
+                kind="number",
+                default=30,
+                help="Oudere plekken gaan vanzelf weg; de laatste plek van elk toestel blijft. "
+                "0 = alles bewaren.",
+                help_en="Older locations are removed; the last location of each device stays. "
+                "0 = keep everything.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+    ),
 )
 
 
