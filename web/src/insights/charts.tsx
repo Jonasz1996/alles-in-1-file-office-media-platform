@@ -69,6 +69,10 @@ export function color(index: number): string {
 const VALUES = new Set([
   "image", "video", "audio", "document", "pdf", "spreadsheet", "presentation", "folder", "run", "ride", "walk",
   "hike", "swim", "ski", "row", "queued", "running", "done", "failed", "downloading", "movie", "episode", "track",
+  // 7-12: delen, gebruikers, grootteklassen en bibliotheken
+  "link", "person", "group", "read", "write", "upload", "protected", "open", "never", "expired", "expires", "admin",
+  "user", "guest", "active", "disabled", "limited", "unlimited", "lt1mb", "lt100mb", "lt1gb", "gte1gb", "movies",
+  "shows", "music", "videos",
 ]);
 
 /** Een waarde van een indeling als tekst: bekende codes (soort, sport, stand) vertaald. */
