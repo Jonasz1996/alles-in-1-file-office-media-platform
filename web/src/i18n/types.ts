@@ -15,6 +15,7 @@ import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
 import type onboarding from "./areas/onboarding.nl";
 import type notify from "./areas/notify.nl";
+import type ntfy from "./areas/ntfy.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -85,6 +86,8 @@ export type Area =
   | "agenda"
   // Meldingen: het belletje bovenaan (notify/)
   | "notify"
+  // Meldingen op je telefoon (ntfy/, plugin ntfy)
+  | "ntfy"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -164,6 +167,7 @@ export interface Dictionaries {
   insights: typeof insights;
   agenda: typeof agenda;
   notify: typeof notify;
+  ntfy: typeof ntfy;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;

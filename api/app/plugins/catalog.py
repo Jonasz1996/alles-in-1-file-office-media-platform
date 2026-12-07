@@ -1034,6 +1034,23 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
     ),
+    # Meldingen op je telefoon (feature 6/12, "Meldingscentrum (ntfy)"; docs/ntfy.md): eigen code
+    # die praat zoals een ntfy-server, zodat de ntfy-app de meldingen van het belletje toont. Geen
+    # container. Uit = geen routes, geen import; de onderwerpen (setting ntfy_topics) blijven.
+    Plugin(
+        id="ntfy",
+        category="functie",
+        name="Meldingen op je telefoon",
+        name_en="Notifications on your phone",
+        description="De meldingen van het belletje ook als pushmelding op je telefoon of "
+        "computer, met de gratis ntfy-app (Android, iOS) of een browser. Elke gebruiker zet het "
+        "zelf aan in Account en krijgt een geheim adres. Geen eigen ntfy-server nodig.",
+        description_en="The notifications of the bell also as push notifications on your phone "
+        "or computer, with the free ntfy app (Android, iOS) or a browser. Each user turns it on "
+        "in Account and gets a secret address. No ntfy server needed.",
+        routers=("app.routers.ntfy:router", "app.routers.ntfy:stream_router"),
+        permissions=("netwerk",),
+    ),
 )
 
 
