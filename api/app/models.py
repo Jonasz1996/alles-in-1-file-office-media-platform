@@ -252,6 +252,8 @@ class DavCollection(Base):
     source_etag: Mapped[str | None] = mapped_column(String(300), nullable=True)
     source_modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
     source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Hoe vaak een abonnement ververst, in minuten (0046); leeg = elk uur (subscriptions.EVERY)
+    refresh_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Het geheime iCal-adres /ics/<login>/<slug>.ics?key=… (plugin agenda, 0042); leeg = geen
     feed_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

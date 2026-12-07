@@ -17,6 +17,12 @@ Veiligheid: alleen http(s) (webcal:// wordt https://), hooguit `MAX_BYTES` en `T
 geen adres binnen het eigen netwerk (loopback, link-local, privé) tenzij een beheerder het
 abonnement neemt: anders kon elke gebruiker via de server diensten in het LAN aftasten. Elke
 doorverwijzing wordt opnieuw nagekeken.
+
+Verversinterval per abonnement (0046): dav_collection.refresh_minutes, tussen `MIN_MINUTES` en
+`MAX_MINUTES`; leeg = `EVERY`. Bronnen van plugins (haak `agenda_source`, bv. de afvalkalender
+van recycleapp.be): een adres met een eigen schema (afval:…) haalt niet dit bestand op maar de
+plugin, die de iCal-tekst geeft. Staat die plugin uit, dan blijft de oude inhoud staan en zegt
+refresh_error waarom.
 """
 
 from __future__ import annotations
@@ -43,7 +49,9 @@ from app.models import DavCollection, DavObject
 log = logging.getLogger("platform.agenda")
 
 EVERY = timedelta(hours=1)
-CHECK_EVERY_S = 900.0
+MIN_MINUTES = 15
+MAX_MINUTES = 7 * 24 * 60
+CHECK_EVERY_S = 300.0
 TIMEOUT_S = 20.0
 MAX_BYTES = 10_000_000
 MAX_ITEMS = 5000
@@ -90,6 +98,34 @@ class Page:
     sha: str
 
 
+def plugin_scheme(url: str) -> str | None:
+    """Het schema van een bron van een plugin (afval:…), of None voor een gewoon adres."""
+    scheme, sep, _ = url.partition(":")
+    scheme = scheme.lower()
+    if not sep or scheme in ("http", "https", "webcal"):
+        return None
+    return scheme
+
+
+async def _plugin_page(url: str) -> Page:
+    """De iCal-tekst van een bron van een plugin (haak agenda_source): elke haak krijgt het
+    adres en geeft tekst als het de zijne is, anders None."""
+    from app import plugins
+
+    for plugin_id, source in plugins.hooks(plugins.current(), "agenda_source"):
+        try:
+            text = await source(url)
+        except SubscribeError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - een fout in de plugin houdt de rest niet op
+            log.exception("plugin %s: bron %s", plugin_id, url)
+            raise SubscribeError("De bron gaf een fout") from exc
+        if text is not None:
+            raw = text.encode()
+            return Page(text=text, etag=None, modified=None, sha=hashlib.sha256(raw).hexdigest())
+    raise SubscribeError("De plugin voor deze bron staat uit")
+
+
 async def fetch_page(
     url: str,
     *,
@@ -100,6 +136,8 @@ async def fetch_page(
     """Het antwoord achter het adres (hooguit MAX_BYTES), na elke doorverwijzing opnieuw
     nagekeken; None als de bron met 304 zegt dat er niets veranderde (met etag of modified van
     de vorige keer). SubscribeError als het niet lukt."""
+    if plugin_scheme(url):
+        return await _plugin_page(url)
     url = clean_url(url)
     headers = {"Accept": "text/calendar, */*;q=0.5"}
     if etag:
@@ -211,16 +249,29 @@ async def _count(session: AsyncSession, c: DavCollection) -> int:
     return n or 0
 
 
+def interval(c: DavCollection) -> timedelta:
+    """Hoe vaak c ververst (refresh_minutes, binnen de grenzen; leeg = EVERY)."""
+    if not c.refresh_minutes:
+        return EVERY
+    return timedelta(minutes=min(max(c.refresh_minutes, MIN_MINUTES), MAX_MINUTES))
+
+
+def _aware(at: datetime) -> datetime:
+    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
+
+
 async def due(session: AsyncSession, now: datetime | None = None) -> list[DavCollection]:
     now = now or datetime.now(UTC)
-    return list(
-        await session.scalars(
-            select(DavCollection).where(
-                DavCollection.source_url.is_not(None),
-                (DavCollection.refreshed_at.is_(None)) | (DavCollection.refreshed_at < now - EVERY),
-            )
+    rows = await session.scalars(
+        select(DavCollection).where(
+            DavCollection.source_url.is_not(None),
+            (DavCollection.refreshed_at.is_(None))
+            | (DavCollection.refreshed_at < now - timedelta(minutes=MIN_MINUTES)),
         )
     )
+    return [
+        c for c in rows if c.refreshed_at is None or _aware(c.refreshed_at) <= now - interval(c)
+    ]
 
 
 async def refresh_due(settings: Settings) -> int:

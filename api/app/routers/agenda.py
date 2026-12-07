@@ -83,6 +83,8 @@ class CollectionOut(BaseModel):
     source_url: str | None = None
     refreshed_at: datetime | None = None
     refresh_error: str | None = None
+    # Hoe vaak het abonnement ververst, in minuten (0046)
+    refresh_minutes: int | None = None
     # Agenda's delen (BACKLOG punt 14): owner, write of read (een abonnement: read), en van
     # wie de agenda is als hij gedeeld is
     permission: str = "owner"
@@ -144,6 +146,7 @@ async def _collections(session, user, kind: str) -> list[CollectionOut]:
             source_url=c.source_url,
             refreshed_at=c.refreshed_at,
             refresh_error=c.refresh_error,
+            refresh_minutes=_minutes(c),
             permission=caldav.access_of(c),
             owner_name=caldav.owner_name_of(c),
         )
@@ -956,10 +959,29 @@ async def delete_task(
 # --- Abonnementen (BACKLOG punt 34) -------------------------------------------------------------
 
 
+COLOR = r"^#[0-9a-fA-F]{6}$"
+Minutes = Annotated[int, Field(ge=subscriptions.MIN_MINUTES, le=subscriptions.MAX_MINUTES)]
+
+
 class SubscribeIn(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
     name: str | None = Field(default=None, max_length=200)
-    color: str | None = Field(default=None, max_length=16)
+    color: str | None = Field(default=None, pattern=COLOR)
+    refresh_minutes: Minutes | None = None
+
+
+class CollectionEdit(BaseModel):
+    """Naam, kleur en (bij een abonnement) verversinterval van een eigen agenda."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    color: str | None = Field(default=None, pattern=COLOR)
+    refresh_minutes: Minutes | None = None
+
+
+def _minutes(c: DavCollection) -> int | None:
+    if not c.source_url:
+        return None
+    return int(subscriptions.interval(c).total_seconds() // 60)
 
 
 def _out(c: DavCollection, items: int) -> CollectionOut:
@@ -972,6 +994,7 @@ def _out(c: DavCollection, items: int) -> CollectionOut:
         source_url=c.source_url,
         refreshed_at=c.refreshed_at,
         refresh_error=c.refresh_error,
+        refresh_minutes=_minutes(c),
     )
 
 
@@ -1017,6 +1040,7 @@ async def subscribe(
         components="VEVENT,VTODO",
         seq=0,
         source_url=url,
+        refresh_minutes=body.refresh_minutes,
     )
     session.add(c)
     await session.commit()
@@ -1040,6 +1064,31 @@ async def refresh(
         await subscriptions.refresh(session, settings, c, allow_lan=user.role == "admin")
     except subscriptions.SubscribeError as exc:
         raise _subscribe_fail(exc) from exc
+    return _out(c, await caldav.count_objects(session, c))
+
+
+@router.patch("/collections/{collection_id}", response_model=CollectionOut)
+async def edit_collection(
+    collection_id: uuid.UUID, body: CollectionEdit, user: CurrentUser, session: Session
+) -> CollectionOut:
+    """Naam en kleur van een eigen agenda of abonnement wijzigen, en bij een abonnement hoe
+    vaak het ververst. Kleur leeg laten = niets wijzigen; een lege tekst "" kan niet."""
+    c = await _own_collection(session, user, collection_id)
+    if body.refresh_minutes is not None and not c.source_url:
+        raise fail(
+            422,
+            "agenda_not_subscription",
+            "Alleen een abonnement ververst",
+            field="refresh_minutes",
+        )
+    if body.name is not None:
+        c.name = body.name.strip()[:200] or c.name
+    if body.color is not None:
+        c.color = body.color
+    if body.refresh_minutes is not None:
+        c.refresh_minutes = body.refresh_minutes
+    c.updated_at = datetime.now(UTC)
+    await session.commit()
     return _out(c, await caldav.count_objects(session, c))
 
 
