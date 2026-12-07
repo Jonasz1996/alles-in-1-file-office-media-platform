@@ -168,6 +168,9 @@ describe("de routetabel", () => {
     expect(regels[vandaag + 1]).toBe('[!guest && plugins?.has("agenda"), "/agenda", "shell.nav.agenda", "agenda"],');
     expect(files).toContain('<Link to="/dubbel" className="btn">');
     expect(files).toContain('<Link to="/prullenbak" className="btn">');
+    // 7-12: Gedeeld met mij is een tabblad van Bestanden; alleen gasten hebben het in het menu
+    expect(regels).toContain('[guest, "/gedeeld", "shell.nav.shared", "shared"],');
+    expect(files).toContain('<SharedTabs current="mine" />');
   });
 
   it("publieke links staan buiten de login", () => {

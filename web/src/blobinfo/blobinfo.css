@@ -1,0 +1,19 @@
+/* Opslag per bestand: elke blob een eigen kleur (uit zijn hash), zodat dezelfde inhoud opvalt */
+.blob-chip {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border-left: 0.6rem solid hsl(var(--blob-hue) 70% 50%);
+  background: hsl(var(--blob-hue) 70% 50% / 0.14);
+}
+.blob-chip code {
+  background: none;
+  font-size: 0.85em;
+}
+.blobinfo-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.blobinfo-totals {
+  font-weight: 600;
+}

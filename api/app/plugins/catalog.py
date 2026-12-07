@@ -1313,6 +1313,23 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.filminfo:router",),
         permissions=("bestanden-lezen", "netwerk"),
     ),
+    # Opslag per bestand (Jonas 7-12): de blobs van een bestand of map, met grootte, plek en
+    # aantal kopieën (app/blobinfo.py). Rechtsklik "Opslag" in Bestanden; eigen chunk. Geen
+    # migratie, geen taak. Uit = geen route, geen menu-item.
+    Plugin(
+        id="blobinfo",
+        category="functie",
+        name="Opslag per bestand",
+        name_en="Storage per file",
+        description='Rechtsklik "Opslag" in Bestanden: welke blobs (de inhoud op de schijf) een '
+        "bestand of map gebruikt, ook die van eerdere versies, hoe groot ze zijn, waar ze staan "
+        "en met hoeveel kopieën. Dezelfde inhoud staat maar één keer op de schijf.",
+        description_en='Right-click "Storage" in Files: which blobs (the content on disk) a file '
+        "or folder uses, including earlier versions, how large they are, where they are stored "
+        "and with how many copies. Identical content is stored only once.",
+        routers=("app.routers.blobinfo:router",),
+        permissions=("bestanden-lezen",),
+    ),
     # Technische uitleg (docs/uitleg.md): een knop "Hoe werkt dit?" in de paginakop met wat er
     # achter de pagina gebeurt en waar je kijkt bij problemen. Alleen web (eigen chunk); geen
     # routes, taken of migraties. Uit = geen knop.

@@ -836,6 +836,30 @@ def met_vandaag(boom: list[str]) -> list[str]:
     return boom
 
 
+# 7-12: Gedeeld met mij is een tabblad van Bestanden (web/src/shares/SharedTabs.tsx): de
+# tabbladen heten nu "Bestanden", met Mijn bestanden ervoor, en staan ook bovenaan Mijn bestanden
+BESTANDEN_TABS = [
+    '  - navigation "Bestanden":',
+    '    - link "Mijn bestanden":',
+    "      - /url: /",
+    '    - link "Gedeeld met mij":',
+    "      - /url: /gedeeld",
+    '    - link "Gedeeld door mij":',
+    "      - /url: /gedeeld/door-mij",
+]
+MAP_ACTIES = '  - toolbar "Acties voor deze map":'
+
+
+def met_tabs(key: str, boom: list[str]) -> list[str]:
+    if '  - navigation "Gedeeld":' in boom:
+        i = boom.index('  - navigation "Gedeeld":')
+        boom = boom[:i] + BESTANDEN_TABS[:3] + boom[i + 1 :]
+    if key.endswith(" /") and MAP_ACTIES in boom:
+        i = boom.index(MAP_ACTIES)
+        boom = boom[:i] + BESTANDEN_TABS + boom[i:]
+    return boom
+
+
 def met_081(key: str, boom: list[str]) -> list[str]:
     """De boom van 0.8.0 met precies wat 0.8.1 anders toont (ANDERS) en erbij toont (ERIN), en
     wat 0.8.2 erbij toont (MENU_082: Dubbel, en later Sport), en Tools in elk hoofdmenu."""
@@ -874,7 +898,9 @@ def met_081(key: str, boom: list[str]) -> list[str]:
     if key in APPS_ERIN:
         i = boom.index(OVER[0])
         boom = boom[:i] + APPS_ERIN[key] + boom[i:]
-    return met_plugins(met_vandaag(met_recent(key, met_belletje(met_ontdekken(boom)))))
+    return met_tabs(
+        key, met_plugins(met_vandaag(met_recent(key, met_belletje(met_ontdekken(boom)))))
+    )
 
 
 def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:

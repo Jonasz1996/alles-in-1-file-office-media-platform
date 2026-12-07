@@ -126,6 +126,7 @@ const en: Translation<typeof nl> = {
   actions: {
     preview: "Preview",
     virusscan: "Virus scan…",
+    blobInfo: "Storage (blobs)…",
     nasShare: "Share over NAS…",
     // Sport: GPX, TCX of een zip met een export als activiteit importeren
     sport: "Import into Sport",

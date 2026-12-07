@@ -66,6 +66,7 @@ import { Icon } from "./ui/Icon";
 import { useScope, useShortcuts, type Shortcut } from "./ui/keys";
 import { Menu, MenuButton } from "./ui/Menu";
 import type { MenuItem } from "./ui/menu";
+import { SharedTabs } from "./shares/SharedTabs";
 import { PageTitle } from "./ui/PageTitle";
 import { quotaFull } from "./ui/quota";
 import { checkSelect, clickSelect, keySelect, rowSelect, SelectionStore, useSelection } from "./ui/selection";
@@ -727,6 +728,7 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       >
         {title}
       </PageTitle>
+      {folderId === null && !guest && <SharedTabs current="mine" />}
       {/* BACKLOG punt 9: vanaf 90 % van je limiet een waarschuwing, zodat een upload niet pas
           bij 100 % mislukt (alleen als de beheerder een limiet zette) */}
       {user && quotaFull(user.used_bytes, user.quota_bytes) && (

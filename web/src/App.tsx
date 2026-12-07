@@ -563,8 +563,10 @@ function TopBar({
 }): JSX.Element {
   const override = useNavSectionOverride();
   const theme = useTheme();
-  const current = override ?? section;
   const guest = user.role === "guest";
+  // Gedeeld met mij is een tabblad van Bestanden (Jonas 7-12); alleen gasten hebben het als tab
+  const raw = override ?? section;
+  const current = raw === "shared" && !guest ? "files" : raw;
   // Inzichten is een plugin: het menu-item alleen als hij aan staat (docs/plugins.md)
   const plugins = usePlugins();
   // Fase 5: Media en Muziek alleen als media aan staat (een gast: met een gedeelde bibliotheek)
@@ -689,7 +691,7 @@ function TopBar({
             items={pick([
               [!guest, "/", "shell.nav.files", "files"],
               [!guest, "/fotos", "shell.nav.photos", "photos"],
-              [true, "/gedeeld", "shell.nav.shared", "shared"],
+              [guest, "/gedeeld", "shell.nav.shared", "shared"],
             ])}
           />
           <NavGroup

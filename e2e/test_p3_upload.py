@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import expect
 
-from conftest import cdp_profile, menu_link
+from conftest import cdp_profile, shared_link
 
 pytestmark = pytest.mark.p3
 
@@ -386,7 +386,7 @@ def test_de_lade_blijft_op_gedeeld(context_as, user_factory, server, tmp_path: P
     chooser.value.set_files(big)
     lade = tray(page)
     expect(lade.get_by_role("button", name="Pauzeren: onderweg.bin")).to_be_visible()
-    menu_link(page, "Gedeeld met mij").click()
+    shared_link(page).click()
     expect(page).to_have_url(re.compile(r"/gedeeld$"))
     expect(lade.get_by_role("button", name="Pauzeren: onderweg.bin")).to_be_visible()
     expect(lade.locator("[aria-live=polite]")).to_contain_text(
