@@ -1,7 +1,7 @@
 // Overdracht (plugin overdracht, docs/overdracht.md): bestanden versturen en ontvangen, de
 // Gokapi- en WeTransfer-vervanger
 export default {
-  title: "Overdracht",
+  title: "Bestandsoverdracht",
   intro:
     "Bestanden versturen met een downloadlink, of een ontvangstlink maken waarmee iemand zonder account bestanden bij je zet. Geen grens op de grootte: uploaden gaat verder waar het was als de verbinding wegvalt.",
   newSend: "Bestanden versturen",
@@ -92,7 +92,7 @@ export default {
   lastEvent: "Laatst: {when}",
   // Publieke pagina
   public: {
-    title: "Overdracht",
+    title: "Bestandsoverdracht",
     from: "Van {name}",
     expires: "Verloopt {when}",
     left: "Nog {n} keer te downloaden",

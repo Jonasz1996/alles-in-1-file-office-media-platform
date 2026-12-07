@@ -1566,8 +1566,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="overdracht",
         category="functie",
-        name="Overdracht",
-        name_en="Transfer",
+        name="Bestandsoverdracht",
+        name_en="File transfer",
         description="Bestanden versturen zoals met WeTransfer of Gokapi: uploaden zonder grens op "
         "de grootte en een downloadlink delen, met een maximum aantal downloads, een vervaldatum "
         "en een wachtwoord, en een log van elke download. Ook ontvangstlinks waarmee iemand "

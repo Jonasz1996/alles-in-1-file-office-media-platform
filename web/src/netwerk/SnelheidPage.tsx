@@ -7,7 +7,7 @@ import { api } from "../api";
 import { errorText, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
-import { PageTitle } from "../ui/PageTitle";
+import { Wrap } from "./Wrap";
 import { toast } from "../ui/toast";
 import "./netwerk.css";
 
@@ -134,7 +134,8 @@ function Gauge({ label, value, unit, active }: { label: string; value: number | 
   );
 }
 
-export default function SnelheidPage(): JSX.Element {
+/** embedded: als deel van de pagina Netwerk (NetwerkPage), met een kop i.p.v. een paginatitel. */
+export default function SnelheidPage({ embedded = false }: { embedded?: boolean }): JSX.Element {
   const [phase, setPhase] = useState<Phase>("idle");
   const [live, setLive] = useState<Live>(EMPTY);
   const [label, setLabel] = useState("");
@@ -196,8 +197,7 @@ export default function SnelheidPage(): JSX.Element {
   const busy = phase === "ping" || phase === "download" || phase === "upload";
   const best = history?.length ? Math.max(...history.map((r) => r.download)) : null;
   return (
-    <main className="net-page">
-      <PageTitle>{t("netwerk.speed.title")}</PageTitle>
+    <Wrap embedded={embedded} title={t("netwerk.speed.title")}>
       <p className="muted">{t("netwerk.speed.intro")}</p>
       <section className="net-speed">
         <div className="net-gauges">
@@ -259,6 +259,6 @@ export default function SnelheidPage(): JSX.Element {
           </div>
         )}
       </section>
-    </main>
+    </Wrap>
   );
 }

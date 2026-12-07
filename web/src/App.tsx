@@ -765,8 +765,12 @@ function TopBar({
           <NavGroup
             label={t("shell.nav.groups.netwerk")}
             items={pick([
-              [!guest && plugins?.has("netwerk-snelheid"), "/netwerk/snelheid", "shell.nav.thuis.speedtest", "speedtest"],
-              [!guest && plugins?.has("netwerk-sitecheck"), "/netwerk/sitecheck", "shell.nav.thuis.sitecheck", "sitecheck"],
+              [
+                !guest && (plugins?.has("netwerk-snelheid") || plugins?.has("netwerk-sitecheck")),
+                "/netwerk",
+                "shell.nav.groups.netwerk",
+                "speedtest",
+              ],
             ])}
           />
           <NavGroup
