@@ -120,6 +120,8 @@ export const routes: readonly RouteDef[] = [
   route("/activiteit", () => import("./recent/ActivityPage"), ["recent"], "recent.activity.title", "files"),
   // Agenda en contacten (CalDAV/CardDAV): lezen en verbinden
   route("/agenda", () => import("./agenda/AgendaPage"), ["agenda"], "agenda.title", "agenda"),
+  // Mail (plugin mail, docs/mail.md): een eigen mailclient voor je IMAP/SMTP-mailbox
+  route("/mail", () => import("./mail/MailPage"), ["mail"], "mail.title", null, own),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)
   route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),

@@ -14,6 +14,7 @@ import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
 import type music from "./areas/music.nl";
 import type onboarding from "./areas/onboarding.nl";
+import type mail from "./areas/mail.nl";
 import type notify from "./areas/notify.nl";
 import type ntfy from "./areas/ntfy.nl";
 import type passkeys from "./areas/passkeys.nl";
@@ -85,6 +86,8 @@ export type Area =
   // Agenda en contacten (agenda/, CalDAV en CardDAV)
   | "agenda"
   // Meldingen: het belletje bovenaan (notify/)
+  // Mail (mail/, plugin mail)
+  | "mail"
   | "notify"
   // Meldingen op je telefoon (ntfy/, plugin ntfy)
   | "ntfy"
@@ -166,6 +169,7 @@ export interface Dictionaries {
   sport: typeof sport;
   insights: typeof insights;
   agenda: typeof agenda;
+  mail: typeof mail;
   notify: typeof notify;
   ntfy: typeof ntfy;
   onboarding: typeof onboarding;

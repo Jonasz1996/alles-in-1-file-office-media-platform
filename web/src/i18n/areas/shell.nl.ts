@@ -42,6 +42,7 @@ export default {
     menu: "Accountmenu van {name}",
     account: "Account",
     agenda: "Agenda en contacten",
+    mail: "Mail",
     theme: "Thema",
     language: "Taal",
     shortcuts: "Sneltoetsen",

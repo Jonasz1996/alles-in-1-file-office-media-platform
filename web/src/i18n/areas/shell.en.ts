@@ -39,6 +39,7 @@ const en: Translation<typeof nl> = {
     menu: "Account menu for {name}",
     account: "Account",
     agenda: "Calendar and contacts",
+    mail: "Mail",
     theme: "Theme",
     language: "Language",
     shortcuts: "Keyboard shortcuts",

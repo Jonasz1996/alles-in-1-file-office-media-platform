@@ -607,6 +607,10 @@ function TopBar({
       : [{ id: "account", label: t("shell.account.account"), icon: "user" as const, onSelect: () => navigate("/account") }]),
     // Agenda en contacten (CalDAV/CardDAV): alleen lezen, en hoe je een app verbindt
     ...(setupRequired ? [] : [{ id: "agenda", label: t("shell.account.agenda"), icon: "list" as const, onSelect: () => navigate("/agenda") }]),
+    // Mail (plugin mail): niet voor een gast
+    ...(setupRequired || guest || !plugins?.has("mail")
+      ? []
+      : [{ id: "mail", label: t("shell.account.mail"), icon: "list" as const, onSelect: () => navigate("/mail") }]),
     {
       id: "theme",
       label: t("shell.account.theme"),
