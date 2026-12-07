@@ -92,10 +92,14 @@ NIEUW = {
     # Inzichten (0041): de wandeling maakt geen dashboard en de meter draait niet
     "insight_sample": 0,
     "insight_dashboard": 0,
+    # Virusscan per bestand (0044): de wandeling scant niets
+    "virus_result": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
 FASE11 = (
+    # Bug 1 van 6/12: klaar-controle voor de waakhond van het cluster (DB en datamap)
+    "/health/ready",
     "/api/v1/admin/arr",
     "/api/v1/arr/",
     "/api/v1/apps",
@@ -166,6 +170,9 @@ FASE11 = (
     "/api/v1/insights",
     # Het iCal-adres van een agenda, zonder inloggen (plugin agenda, docs/agenda-plugin.md)
     "/ics/",
+    # Huisstijl (app/routers/branding.py): logo, achtergrond en accentkleur
+    "/api/v1/branding",
+    "/api/v1/admin/branding",
 )
 
 
@@ -284,8 +291,10 @@ def test_elke_route_en_de_stand_zoals_in_080(tmp_path):
                                             "preview.recheck queued"]  # fmt: skip
     # arr_settings: de wandeling roept ook de routes van fase 11 aan (bv. als beheerder een
     # koppeling vergeten), en die schrijven de instellingen van mediabeheer; zo ook PUT
-    # /admin/oidc (inloggen via Authentik) met een lege body: de rij auth_oidc
-    assert [k for k in stand["setting"] if k not in ("arr_settings", "auth_oidc")] == oud["setting"]
+    # /admin/oidc (inloggen via Authentik) met een lege body: de rij auth_oidc; en PUT
+    # /admin/branding (huisstijl, standaardkleur): de rij branding
+    extra = ("arr_settings", "auth_oidc", "branding")
+    assert [k for k in stand["setting"] if k not in extra] == oud["setting"]
     assert oud["setting"] == ["https", "security"]
     # apps/status.json: de wandeling roept POST /api/v1/apps/refresh aan (client-apps); die
     # bewaart de uitkomst van het ophalen bij GitHub (hier mislukt) voor /apps
@@ -293,5 +302,6 @@ def test_elke_route_en_de_stand_zoals_in_080(tmp_path):
     rijen = {t: n for t, n in stand["rijen"].items() if t in oud["rijen"]}
     rijen["setting"] -= "arr_settings" in stand["setting"]
     rijen["setting"] -= "auth_oidc" in stand["setting"]
+    rijen["setting"] -= "branding" in stand["setting"]
     assert rijen == oud["rijen"]
     assert {t: n for t, n in stand["rijen"].items() if t not in oud["rijen"]} == NIEUW

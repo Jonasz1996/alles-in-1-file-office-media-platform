@@ -28,6 +28,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
+from app import plugins
 from app.arr import lidarr, opensubs, prowlarr, qbit
 from app.arr import settings as arr_settings
 from app.config import Settings, get_settings
@@ -221,7 +222,7 @@ async def forget_opensubs(admin: AdminUser, session: Session):
     return Response(status_code=204)
 
 
-@router.put("/lidarr", response_model=LidarrTest)
+@router.put("/lidarr", response_model=LidarrTest, dependencies=[Depends(plugins.require("lidarr"))])
 async def save_lidarr(body: LidarrIn, admin: AdminUser, session: Session, settings: Config):
     if body.library is not None:
         lib = await session.get(MediaLibrary, body.library)
@@ -236,7 +237,9 @@ async def save_lidarr(body: LidarrIn, admin: AdminUser, session: Session, settin
     return LidarrTest(version=version)
 
 
-@router.post("/lidarr/test", response_model=LidarrTest)
+@router.post(
+    "/lidarr/test", response_model=LidarrTest, dependencies=[Depends(plugins.require("lidarr"))]
+)
 async def test_lidarr(admin: AdminUser, session: Session, settings: Config):
     conf = await arr_settings.load_lidarr(session, settings)
     if conf is None:
@@ -247,7 +250,7 @@ async def test_lidarr(admin: AdminUser, session: Session, settings: Config):
         raise _link_error(exc) from None
 
 
-@router.delete("/lidarr", status_code=204)
+@router.delete("/lidarr", status_code=204, dependencies=[Depends(plugins.require("lidarr"))])
 async def forget_lidarr(admin: AdminUser, session: Session):
     await arr_settings.forget(session, "lidarr")
     return Response(status_code=204)

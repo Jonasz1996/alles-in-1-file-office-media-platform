@@ -79,7 +79,8 @@ export const LIMITS = {
   // 103,5 KB: de rondleiding (accountmenu en de schakel; de kaarten zijn een eigen chunk, UX 1-12)
   // 104,0 KB: eigen logo en achtergrond (huisstijl in /beheer; bovenbalk en inlogscherm, 1-12)
   // 104,5 KB: de achtergrond op elke pagina en de accentkleur (huisstijl, 1-12)
-  initialJs: 104.5 * KB,
+  // 104,7 KB: de tab "Mail & meldingen" in het hoofdmenu (mail en ntfy-client, 7-12)
+  initialJs: 104.7 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -93,14 +94,17 @@ export const LIMITS = {
   // 49,9 KB: het voorbeeldpaneel (knop, toets P en zijn teksten; het paneel zelf is een eigen chunk)
   // 50,1 KB: het welkom in een lege hoofdmap (rondleiding en voorbeeldmappen, UX 1-12)
   // 50,5 KB: de virusscan (actie, teksten; de dialoog en het paneel laden apart)
-  filesRoute: 50.5 * KB,
+  // 51,5 KB: bugs 6/12: naam vragen bij Nieuw (11), Shift en misklik in de selectie (12), een PDF
+  // meteen in een editor plus de actie Voorbeeld (13)
+  filesRoute: 51.5 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
   sw: 8 * KB,
   // Fase 5 (Keuze 33)
   mediaRoute: 45 * KB,
-  player: 35 * KB,
+  // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
+  player: 36 * KB,
   music: 40 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media

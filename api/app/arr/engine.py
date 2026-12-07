@@ -51,11 +51,23 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.arr import cleanup, facts, lidarr, prowlarr, qbit, score, subs, torznab, whisper
+from app.arr import (
+    cleanup,
+    facts,
+    lidarr,
+    prowlarr,
+    qbit,
+    score,
+    subs,
+    torznab,
+    unpack,
+    whisper,
+)
 from app.arr import settings as arr_settings
 from app.arr.release import parse_release
 from app.config import Settings
 from app.db import get_engine
+from app.media import classify
 from app.media import intro as media_intro
 from app.models import ArrGrab, ArrWanted, MediaItem, MediaLibrary, MediaShow
 
@@ -66,7 +78,7 @@ SEARCH_HOURS = 6
 STALL_HOURS = 6
 SETTLE_S = 120  # zo lang na het klaar zijn wachten (importer.MIN_AGE_S is 60)
 MAX_SEASONS = 30
-VIDEO = frozenset({".mkv", ".mp4", ".avi", ".m4v", ".mov", ".ts", ".webm", ".wmv"})
+VIDEO = frozenset("." + ext for ext in classify.VIDEO)
 SUBS = frozenset({".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx"})
 SAMPLE = re.compile(r"(?i)(^|[\W_])sample([\W_]|$)")
 ACTIVE = ("downloading", "importing")
@@ -440,6 +452,7 @@ def _place(src: Path, dest: Path) -> None:
 def stage(settings: Settings, grab: ArrGrab, wanted: ArrWanted, source: Path) -> Path | None:
     """De video's en ondertitels met een harde link in <staging>/<grab>/…; geeft de bronmap voor
     de import (relatief aan de importmap) of None zonder video."""
+    unpack.unpack(source)  # rar, 7z en zip in de download (bug 7 van 6/12)
     files = _files(source)
     videos = [f for f in files if f.suffix.lower() in VIDEO and not SAMPLE.search(f.stem)]
     if not videos:
@@ -712,8 +725,14 @@ async def loop(settings: Settings) -> None:
 
 async def _round(settings: Settings) -> None:
     """Eén ronde van mediabeheer; een fout in een deel houdt de rest niet op."""
+    from app import plugins
+
+    # Films en series downloaden is een plugin (app/plugins/catalog.py): uit = niet volgen,
+    # niet zoeken en niet importeren; ondertitels, intro's, collecties en opruimen lopen door
+    downloads = plugins.on("mediabeheer")
     try:
-        await tick(settings)
+        if downloads:
+            await tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
@@ -721,13 +740,18 @@ async def _round(settings: Settings) -> None:
     try:
         from app.arr import torrents  # hier: torrents gebruikt zelf engine
 
-        await torrents.tick(settings)
+        if downloads:
+            await torrents.tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001
         log.exception("arr: een ronde van de pagina Torrents mislukte")
     try:
-        await lidarr.tick(settings)
+        # Lidarr is een plugin (app/plugins/catalog.py): uit = geen ronde
+        from app import plugins
+
+        if plugins.on("lidarr"):
+            await lidarr.tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001
@@ -751,7 +775,11 @@ async def _round(settings: Settings) -> None:
     except Exception:  # noqa: BLE001
         log.exception("arr: een ronde ondertitels mislukte")
     try:
-        await whisper.tick(settings)
+        # Ondertitels met Whisper is een plugin (app/plugins/catalog.py): uit = geen ronde
+        from app import plugins
+
+        if plugins.on("whisper"):
+            await whisper.tick(settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001

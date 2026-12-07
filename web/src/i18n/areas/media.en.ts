@@ -3,6 +3,7 @@ import type nl from "./media.nl";
 
 const en: Translation<typeof nl> = {
   title: "Media",
+  downloadsOff: "Movie and series downloads are off. An admin turns them on in Admin → Plugins; your lists are kept.",
   library: "Library",
   item: "Movie or episode",
   show: "Show",
@@ -36,6 +37,8 @@ const en: Translation<typeof nl> = {
   upscale: {
     button: "AI upscaling",
     queued: "Queued for AI upscaling. It runs between :20 and :40 of every hour; follow it in Admin → Media.",
+    season: "Upscale season",
+    seasonQueued: "{n} episodes queued for AI upscaling ({skipped} skipped: already queued or not a video).",
   },
   // The Torrents page (media/TorrentsPage.tsx)
   torrents: {
@@ -60,7 +63,7 @@ const en: Translation<typeof nl> = {
     and: "and",
     where: "Where do you want to download this?",
     noLibrary: "There is no library yet. Create one first in Admin → Media.",
-    bar: { label: "Torrents downloading now", summary: { one: "{n} torrent · {pct}%", other: "{n} torrents · {pct}%" }, open: "Go to Torrents" },
+    bar: { label: "Torrents downloading now", summary: { one: "{n} torrent · {pct}%", other: "{n} torrents · {pct}%" }, open: "Go to Torrents", close: "Hide until a new download starts" },
     otherFolder: "Another folder in Files…",
     chooseFolder: "Choose folder",
     chooseHere: "Download here",

@@ -30,6 +30,7 @@ const en: Translation<typeof nl> = {
   // /apps (phase 11, step 9): the download page for the client apps
   apps: {
     title: "Apps",
+    off: "The apps are off. An admin turns them on in Admin → Plugins.",
     link: "Apps for your TV and phone",
     intro: "Apps to use the platform on your TV and other devices. You sign in with the same account.",
     download: "Download",

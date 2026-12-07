@@ -33,6 +33,7 @@ export default {
   // /apps (fase 11, stap 9): de downloadpagina voor de client-apps
   apps: {
     title: "Apps",
+    off: "De apps staan uit. Een beheerder zet ze aan in Beheer → Plugins.",
     link: "Apps voor je tv en telefoon",
     intro: "Apps om het platform te gebruiken op je tv en andere toestellen. Je logt erin in met hetzelfde account.",
     download: "Downloaden",

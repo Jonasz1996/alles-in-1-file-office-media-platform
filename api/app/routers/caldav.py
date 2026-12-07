@@ -902,6 +902,25 @@ async def well_known() -> Response:
     return RedirectResponse("/remote.php/dav/", status_code=301)
 
 
+@router.api_route("/remote.php/dav", methods=["OPTIONS", "PROPFIND"])
+@router.api_route("/remote.php/dav/", methods=["OPTIONS", "PROPFIND"])
+async def dav_root(request: Request, session: Session) -> Response:
+    """De WebDAV-wortel voor agenda- en contactenapps: wie er aangemeld is. Staat ook in
+    routers/dav.py (plugin nextcloud); zo werkt CalDAV ook als die uit staat. Staan beide aan,
+    dan geven ze hetzelfde antwoord."""
+    if request.method == "OPTIONS":
+        return Response(status_code=200, headers=HEADERS)
+    user = await app_password_user(request, session)
+    return multistatus(
+        [
+            "<d:response><d:href>/remote.php/dav/</d:href><d:propstat><d:prop>"
+            "<d:resourcetype><d:collection/></d:resourcetype>"
+            f"{current_principal_xml(user)}</d:prop>"
+            "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+        ]
+    )
+
+
 def current_principal_xml(user: User) -> str:
     """Voor PROPFIND op /remote.php/dav/ (routers/dav.py): waar de gebruiker zelf staat."""
     href = escape(principal(user.email))

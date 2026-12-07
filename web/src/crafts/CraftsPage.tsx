@@ -30,7 +30,8 @@ export interface CraftState {
 }
 
 /** De editors: elke tool die bij een plugin hoort. */
-export const CRAFTS: readonly ToolDef[] = TOOLS.filter((d) => !!d.plugin);
+// De editors: tools met een eigen plugin (niet die van de plugin tools, de tools op de server)
+export const CRAFTS: readonly ToolDef[] = TOOLS.filter((d) => !!d.plugin && d.plugin !== "tools");
 
 const name = (d: ToolDef) => t(`tools.items.${d.id}.name` as MessageKey);
 const desc = (d: ToolDef) => t(`tools.items.${d.id}.desc` as MessageKey);
@@ -189,7 +190,7 @@ function Overview(): JSX.Element {
       ) : (
         GROUPS.map(([g]) => {
           const list = shown.filter((d) => (GROUP_OF.get(d.id) ?? "misc") === g);
-          const torrents = g === "video" && admin && plugins?.has("tpb");
+          const torrents = g === "video" && admin && plugins?.has("tpb") && plugins.has("mediabeheer");
           if (list.length === 0 && !torrents) return null;
           return (
             <section key={g} className="tools-section" aria-labelledby={`studio-${g}`}>

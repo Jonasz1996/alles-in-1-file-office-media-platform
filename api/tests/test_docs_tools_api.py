@@ -5,12 +5,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app.main import app
+
+pytestmark = pytest.mark.anyio
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "tools-api.md"
 
 
-def test_elke_tools_route_staat_in_het_overzicht():
+async def test_elke_tools_route_staat_in_het_overzicht(client):
+    # client: de ingebouwde plugins gekoppeld (de routes van de plugin tools)
     text = DOC.read_text(encoding="utf-8")
     paths = sorted(p for p in app.openapi()["paths"] if p.startswith("/api/v1/tools"))
     assert paths, "geen tools-routes gevonden"
@@ -18,8 +23,9 @@ def test_elke_tools_route_staat_in_het_overzicht():
     assert not missing, f"niet in docs/tools-api.md: {missing}"
 
 
-def test_de_curl_voorbeelden_kloppen():
-    """Elke route in een curl-voorbeeld bestaat (met POST), en de opts zijn geldige JSON."""
+async def test_de_curl_voorbeelden_kloppen(client):
+    """Elke route in een curl-voorbeeld bestaat (met POST), en de opts zijn geldige JSON.
+    `client` koppelt de ingebouwde plugins (tools is er een), zoals de server bij het starten."""
     import json
     import re
 

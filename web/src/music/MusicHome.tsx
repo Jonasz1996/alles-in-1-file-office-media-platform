@@ -15,6 +15,7 @@ import { MediaGate } from "../media/Gate";
 import { affectsLibrary } from "../media/library";
 import type { AlbumCard, Artist, Library } from "../media/types";
 import type { RouteProps } from "../router";
+import { usePlugins } from "../plugins";
 import { useQueryParam } from "../router";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -241,7 +242,12 @@ function Music(): JSX.Element {
   const libs = (status?.libraries ?? []).filter((l) => l.kind === "music");
   const [tabParam, setTab] = useQueryParam("tab");
   const [bibParam, setBib] = useQueryParam("bib");
-  const tab = parseTab(tabParam);
+  // YouTube is een plugin (docs/plugins.md): de tab alleen als hij aan staat
+  const plugins = usePlugins();
+  // Nog onbekend (null): tonen, zodat ?tab=youtube niet even naar Albums springt
+  const youtube = plugins === null || plugins.has("youtube");
+  const parsed = parseTab(tabParam);
+  const tab = parsed === "youtube" && !youtube ? "albums" : parsed;
   const lib = libs.find((l) => l.id === bibParam) ?? libs[0] ?? null;
 
   return (
@@ -252,7 +258,7 @@ function Music(): JSX.Element {
         idPrefix="music"
         current={tab}
         onSelect={(id) => setTab(id === "albums" ? null : id, { replace: true })}
-        tabs={TABS.map((id) => ({ id, label: t(TAB_LABEL[id]) }))}
+        tabs={TABS.filter((id) => id !== "youtube" || youtube).map((id) => ({ id, label: t(TAB_LABEL[id]) }))}
       />
       <section {...tabPanelProps("music", tab)} className="music-panel">
         {tab !== "lijsten" && tab !== "youtube" && libs.length > 1 && lib && (

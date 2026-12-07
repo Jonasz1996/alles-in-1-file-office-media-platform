@@ -380,11 +380,11 @@ def test_de_worker_zonder_ffmpeg(media, media_browsers, ffmpeg_count, tmp_path):
         assert refused and refused[-1]["status"] == 503, refused
         assert refused[-1]["out"]["detail"]["code"] == "media_ffmpeg_missing", refused
         expect(overlay.get_by_role("button", name="Downloaden", exact=True)).to_be_visible()
-        # Achttien keer Tab, de stops precies geteld: naar inhoud, de twaalf items van het menu
+        # Negentien keer Tab, de stops precies geteld: naar inhoud, de dertien items van het menu
         # (0.8.2: Dubbel na Prullenbak; Sport na Muziek; Tools na Sport; 1-12: Vandaag, Agenda,
-        # Inzichten, Studio en Apps), het zoekveld bovenaan (fase 6, Z0; toetsenbord-z0.md), de
-        # meldingen (#241), het account, Terug en dan Downloaden
-        tab_to(page, "[data-player=download]", presses=18)
+        # Inzichten, Studio en Apps; 7-12: Mail & meldingen), het zoekveld bovenaan (fase 6, Z0;
+        # toetsenbord-z0.md), de meldingen (#241), het account, Terug en dan Downloaden
+        tab_to(page, "[data-player=download]", presses=19)
         with page.expect_download() as got:
             page.keyboard.press("Enter")
         data = got.value.path().read_bytes()

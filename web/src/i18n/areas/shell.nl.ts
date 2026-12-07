@@ -26,6 +26,8 @@ export default {
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
     studio: "Studio",
+    // Mail en pushmeldingen (plugins mail en ntfy-client), niet voor een gast
+    messages: "Mail & meldingen",
     // De downloadpagina van de apps (telefoon, computer, tv), na Beheer
     apps: "Apps",
   },

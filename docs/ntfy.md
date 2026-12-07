@@ -1,0 +1,54 @@
+# Meldingen op je telefoon (plugin `ntfy`)
+
+Stand: 6-12-2026, feature "Meldingscentrum (ntfy)" van Jonas' planning. Eigen code, geen
+ntfy-server of container: het platform praat zelf zoals een ntfy-server, zodat de gratis ntfy-app
+(Android via F-Droid/Play, iOS) de meldingen van het belletje (`app/notify.py`) als pushmelding
+toont, ook als de web-app dicht is.
+
+## Gebruik
+
+1. /beheer → Plugins: "Meldingen op je telefoon" staat standaard aan.
+2. Account → **Meldingen op je telefoon** → Aanzetten. Je krijgt een server
+   (`https://<jouw domein>/ntfy`) en een geheim onderwerp (`p` + 32 tekens).
+3. In de ntfy-app: Instellingen → Verbindingsprotocol → **JSON-stream** (WebSocket kan niet: op
+   het platform is de enige WebSocket de office-tunnel). Dan + → "Ander server gebruiken", server
+   en onderwerp invullen.
+
+## Hoe
+
+| Route | Wat |
+|---|---|
+| `GET/POST/DELETE /api/v1/ntfy` | ingelogd: je onderwerp zien, aanmaken (`{"renew": true}` = nieuw), weghalen |
+| `GET /ntfy/<onderwerp>/json` | ntfy JSON-stroom (één bericht per regel), `open` en elke 45 s `keepalive` |
+| `GET /ntfy/<onderwerp>/sse` en `/raw` | hetzelfde als Server-Sent Events, of alleen de tekst |
+| `?poll=1&since=all\|latest\|<unix>\|<id>\|10m` | oude meldingen (hoogstens 50), bij poll daarna sluiten |
+
+- Onderwerpen staan in setting `ntfy_topics` (`{onderwerp: user_id}`), geen migratie. Het
+  onderwerp is de sleutel (128 bit willekeurig); een nieuw maakt het oude ongeldig.
+- Een nieuwe melding komt meteen als ze op dezelfde node ontstaat (`app.events`), anders binnen
+  5 s: de stroom kijkt met een eigen korte sessie in `notification`. Zo werkt het in het cluster
+  zonder pub/sub en zonder databaseverbinding die openblijft.
+- De tekst is dezelfde als in de web-app (`web/src/notify/api.ts`), in de taal van de gebruiker
+  (nl of en). Een klik op de melding opent de link van de melding in de web-app.
+- Uit = geen routes (404), niets geïmporteerd, geen JS (het blok in Account is een eigen chunk).
+  De onderwerpen blijven bewaard.
+
+## Als de app geen pad in het serveradres aanvaardt
+
+Maak in Nginx Proxy Manager een proxy host (bv. `ntfy.<domein>`) met een custom location `/`
+naar `http://<VIP>:<poort>/ntfy/` en vul die host in als server.
+
+## Met het relaycluster van ClusterForge (postfix-relay 1.1.0 met ntfy)
+
+/beheer → Plugins → Meldingen op je telefoon → Instellingen:
+
+- **Eigen ntfy-server**: `http://<VIP van het relaycluster>`.
+- **Token om te sturen**: een token van die ntfy-server dat mag sturen.
+- **Adres voor de app**: bv. `https://ntfy.<domein>` (proxy host in NPM), anders de server.
+- **Adres van het platform**: voor de link in de melding.
+
+Dan gaat elke melding ook naar die server, op het onderwerp van elke gebruiker die het in
+Account aanzette (haakpunt `notification_added` in `app/notify.py`, op de achtergrond, één keer
+per melding: de node die de melding maakt, stuurt ze). Account toont dan dat adres; in de app log
+je in met een gebruiker van die ntfy-server (die vraagt een login om te lezen). Het ingebouwde
+adres `/ntfy` blijft ook werken.

@@ -38,6 +38,14 @@ def open_window(monkeypatch):
         def now(cls, tz=None):
             return dt.datetime(2026, 11, 23, 14, 25, tzinfo=tz) if tz else at(25)
 
+        # De routes van de plugin upscale worden in de test gekoppeld en FastAPI bouwt hun
+        # modellen pas bij het eerste verzoek, als dt.datetime al Fixed is: dan als datetime
+        @classmethod
+        def __get_pydantic_core_schema__(cls, source, handler):
+            from pydantic_core import core_schema
+
+            return core_schema.datetime_schema()
+
     from app.routers import arr_upscale
 
     monkeypatch.setattr(arr_upscale.dt, "datetime", Fixed)
@@ -137,3 +145,23 @@ async def test_mislukt_geeft_een_melding(client, admin, settings, fake_os, open_
         "title": "Inception (2010).mkv",
         "reason": "CUDA out of memory",
     }
+
+
+async def test_seizoen_in_een_keer(client, admin, settings, fake_os):  # noqa: F811
+    """Feature 6/12: een volledig seizoen in één keer; wat al in de rij staat of niet bestaat,
+    wordt overgeslagen."""
+    headers, _ = admin
+    node_id = await movie(client, headers, settings)
+    assert (
+        await client.post(BASE, json={"node_id": str(node_id)}, headers=headers)
+    ).status_code == 201
+    body = {"node_ids": [str(node_id), str(uuid.uuid4())]}
+    r = await client.post(f"{BASE}/batch", json=body, headers=headers)
+    assert r.status_code == 200 and r.json() == {"queued": 0, "skipped": 2}
+    async with maker(settings)() as session:
+        await session.execute(
+            ArrUpscale.__table__.update().values(state="done")  # type: ignore[attr-defined]
+        )
+        await session.commit()
+    r = await client.post(f"{BASE}/batch", json={"node_ids": [str(node_id)] * 2}, headers=headers)
+    assert r.json() == {"queued": 1, "skipped": 0}

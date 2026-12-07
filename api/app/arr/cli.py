@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import secrets
 from pathlib import Path
 
@@ -80,22 +81,39 @@ async def koppel(
         conf_file = qbit_dir / "qBittorrent" / "qBittorrent.conf"
         old = await arr_settings.load_qbit(session, settings)
         text = conf_file.read_text() if conf_file.exists() else ""
-        if old is not None and "WebUI\\Password_PBKDF2" in text:
-            lines.append("qBittorrent: al gekoppeld, niets veranderd")
+        if old is not None and linkconf.qbit_matches(text, old.username, old.password):
+            if old.url.rstrip("/") != qbit_url.rstrip("/") or old.save_path != downloads:
+                # Een adres van één node (bv. http://192.168.10.146:8080) werkt niet na een
+                # failover: altijd de qBittorrent van deze node zelf.
+                await arr_settings.store_qbit(
+                    session,
+                    settings,
+                    dataclasses.replace(old, url=qbit_url.rstrip("/"), save_path=downloads),
+                )
+                lines.append("qBittorrent: adres naar de qBittorrent van deze node gezet")
+            else:
+                lines.append("qBittorrent: al gekoppeld, niets veranderd")
         else:
+            # Geen login in qBittorrent.conf, of een andere dan in de app (de gebruiker en het
+            # wachtwoord op /beheer winnen): qBittorrent.conf gelijk trekken vóór zijn start.
+            username = old.username if old is not None and old.username else USERNAME
             password = old.password if old is not None else secrets.token_urlsafe(24)
             _write(
                 conf_file,
-                linkconf.qbit_conf(text, username=USERNAME, password=password, save_path=downloads),
+                linkconf.qbit_conf(text, username=username, password=password, save_path=downloads),
             )
             await arr_settings.store_qbit(
                 session,
                 settings,
                 arr_settings.QBitConf(
-                    url=qbit_url, username=USERNAME, password=password, save_path=downloads
+                    url=qbit_url,
+                    username=username,
+                    password=password,
+                    category=old.category if old is not None else arr_settings.DEFAULT_CATEGORY,
+                    save_path=downloads,
                 ),
             )
-            lines.append(f"qBittorrent: gekoppeld als gebruiker {USERNAME}")
+            lines.append(f"qBittorrent: gekoppeld als gebruiker {username}")
 
         xml_file = prowlarr_dir / "config.xml"
         xml = xml_file.read_text() if xml_file.exists() else ""

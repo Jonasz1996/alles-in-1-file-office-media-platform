@@ -963,6 +963,8 @@ const en: Translation<typeof nl> = {
       closed: "The window is closed now.",
       seen: "The upscaler last reported {when}.",
       neverSeen: "The upscaler has not reported yet.",
+      note: "Last answer to the upscaler: {note}.",
+      badToken: "At {when} an upscaler asked with a wrong token: put the new token in its .env, or let ClusterForge start it (cluster key).",
       makeToken: "Create a token for the upscaler",
       newToken: "New token (the old one stops working)",
       tokenOnce: "Put this token in the upscaler; you only see it once:",
@@ -996,6 +998,8 @@ const en: Translation<typeof nl> = {
       closed: "The window is closed now.",
       seen: "The subtitler last reported {when}.",
       neverSeen: "The subtitler has not reported yet.",
+      note: "Last answer to the subtitler: {note}.",
+      badToken: "At {when} a subtitler asked with a wrong token: put the new token in its .env, or let ClusterForge start it (cluster key).",
       makeToken: "Create a token for the subtitler",
       newToken: "New token (the old one stops working)",
       tokenOnce: "Put this token in the subtitler; you only see it once:",
@@ -1438,7 +1442,7 @@ const en: Translation<typeof nl> = {
   },
   nasAccess: {
     intro:
-      "Who may reach their own files over SFTP, FTP, NFS or SMB. Log in with the email address and an app password (Account → App passwords). Deleting moves to the trash, overwriting keeps the old content as a version. NFS has no password: in the settings of the NFS plugin you map an IP address or subnet to a user. SMB: create a new app password after the SMB plugin is on.",
+      "Who may reach their own files over SFTP, FTP, NFS or SMB. Log in with the email address and an app password (Account → App passwords). Deleting moves to the trash, overwriting keeps the old content as a version. NFS has no password: in the settings of the NFS plugin you map an IP address or subnet to a user. SMB: log in with your name (e.g. Jonas) or email and your normal password, after signing in on the website once with SMB on; an app password made after turning it on works too.",
     on: "on",
     off: "off (turn the plugin on)",
     fingerprint: "fingerprint",

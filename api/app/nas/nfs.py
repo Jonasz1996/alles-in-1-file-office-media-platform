@@ -53,6 +53,12 @@ FLUSH_IDLE_S = 3.0
 MAX_RECORD = 2 * 1024 * 1024
 RTMAX = 1024 * 1024
 MOUNT_PROG, NFS_PROG = 100005, 100003
+# Bug 6 van 6/12 (Proxmox): de portmapper (rpcbind, poort 111, TCP en UDP) zodat showmount, de
+# opslag-wizard van Proxmox en een gewone `mount -t nfs server:/export` (die eerst NFSv4 probeert
+# en dan via de portmapper NFSv3 vindt) zonder extra opties werken; en NLM (lockd) dat elk slot
+# toestaat, zodat koppelen zonder `nolock` werkt (vzdump, qemu en Proxmox zetten sloten).
+PMAP_PROG, NLM_PROG = 100000, 100021
+DEFAULT_PMAP_PORT = 111
 FSID = 0x504C4154  # "PLAT"
 VERF = b"platform"  # schrijfverifier: verandert niet zolang het proces draait
 BOOT = struct.pack(">Q", int(time.time()))
@@ -128,6 +134,9 @@ class Reader:
     def boolean(self) -> bool:
         return self.u32() != 0
 
+    def rest(self) -> bytes:
+        return self.data[self.pos :]
+
 
 class Writer:
     def __init__(self) -> None:
@@ -168,6 +177,26 @@ class Writer:
 class Client:
     net: ipaddress.IPv4Network | ipaddress.IPv6Network
     login: str
+
+
+def pmap_port_of(state: dict) -> int:
+    """De poort van de portmapper (standaard 111; 0 = uit)."""
+    raw = plugins.options_of(state, PLUGIN).get("portmapper")
+    try:
+        port = int(DEFAULT_PMAP_PORT if raw in (None, "") else raw)
+    except (TypeError, ValueError):
+        return DEFAULT_PMAP_PORT
+    return port if 0 <= port <= 65535 else DEFAULT_PMAP_PORT
+
+
+def address_of(state: dict) -> str:
+    """Het IPv4-adres dat de portmapper meldt (de VIP of het IP van de server); leeg = het adres
+    waarop de vraag binnenkwam."""
+    raw = str(plugins.options_of(state, PLUGIN).get("address") or "").strip()
+    try:
+        return str(ipaddress.IPv4Address(raw)) if raw else ""
+    except ValueError:
+        return ""
 
 
 def clients_of(state: dict) -> list[Client]:
@@ -243,6 +272,13 @@ class Server:
         self._maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
         # user-id → (e-mail, recht, tot wanneer geldig)
         self._users: dict[uuid.UUID, tuple[str, access.Level, float]] = {}
+        # Wat de portmapper meldt: de poort van NFS en van zichzelf op de host, en het adres
+        # waarop clients het platform bereiken (achter Docker ziet de app alleen zijn eigen IP)
+        self.port = DEFAULT_PORT
+        self.pmap_port = DEFAULT_PMAP_PORT
+        self.address = ""
+        self._pmap_tcp: asyncio.Server | None = None
+        self._pmap_udp: asyncio.DatagramTransport | None = None
 
     async def _user(self, user_id: uuid.UUID) -> tuple[str, access.Level]:
         hit = self._users.get(user_id)
@@ -263,6 +299,7 @@ class Server:
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = str((writer.get_extra_info("peername") or ("?",))[0])
+        local = str((writer.get_extra_info("sockname") or ("",))[0])
         try:
             while True:
                 record = b""
@@ -274,7 +311,7 @@ class Server:
                     record += await reader.readexactly(size)
                     if header & 0x80000000:
                         break
-                reply = await self.call(record, peer)
+                reply = await self.call(record, peer, local)
                 if reply is not None:
                     writer.write(struct.pack(">I", 0x80000000 | len(reply)) + reply)
                     await writer.drain()
@@ -284,7 +321,9 @@ class Server:
             with contextlib.suppress(Exception):
                 writer.close()
 
-    async def call(self, record: bytes, peer: str) -> bytes | None:
+    async def call(
+        self, record: bytes, peer: str, local: str = "", udp: bool = False
+    ) -> bytes | None:
         r = Reader(record)
         try:
             xid, mtype = r.u32(), r.u32()
@@ -301,6 +340,28 @@ class Server:
         if rpcvers != 2:
             return head.u32(1).u32(0).u32(2).u32(2).bytes()  # MSG_DENIED, RPC_MISMATCH
         head.u32(0).u32(0).opaque(b"")  # MSG_ACCEPTED, verf AUTH_NONE
+        if prog == PMAP_PROG:
+            if vers not in (2, 3, 4):
+                return head.u32(2).u32(2).u32(4).bytes()  # PROG_MISMATCH 2..4
+            try:
+                body = self.portmap(vers, proc, r, local)
+            except Garbage:
+                return head.u32(4).bytes()
+            if body is None:
+                return head.u32(3).bytes()  # PROC_UNAVAIL
+            return head.u32(0).raw(body).bytes()
+        if udp:  # over UDP alleen de portmapper
+            return head.u32(1).bytes()
+        if prog == NLM_PROG:
+            if vers not in (1, 3, 4):
+                return head.u32(2).u32(1).u32(4).bytes()  # PROG_MISMATCH 1..4
+            try:
+                body = self.nlm(proc, r)
+            except Garbage:
+                return head.u32(4).bytes()
+            if body is None:
+                return head.u32(3).bytes()
+            return head.u32(0).raw(body).bytes()
         if prog not in (MOUNT_PROG, NFS_PROG):
             return head.u32(1).bytes()  # PROG_UNAVAIL
         if vers != 3:
@@ -325,6 +386,66 @@ class Server:
                 body.u32(0)
         return head.u32(0).raw(body.bytes()).bytes()  # SUCCESS
 
+    # -- portmapper en NLM (bug 6 van 6/12) -----------------------------------------------------
+
+    def portmap(self, vers: int, proc: int, r: Reader, local: str) -> bytes | None:
+        """PMAP v2 (GETPORT, DUMP) en RPCBIND v3/v4 (GETADDR, DUMP): MOUNT, NFS v3 en NLM op de
+        TCP-poort van NFS; UDP en NFSv4 bestaan niet (poort 0, lege adres)."""
+        port = self.port
+        local = self.address or local
+        served = {(MOUNT_PROG, 3), (NFS_PROG, 3), (NLM_PROG, 1), (NLM_PROG, 3), (NLM_PROG, 4)}
+        served |= {(PMAP_PROG, 2), (PMAP_PROG, 3), (PMAP_PROG, 4)}
+        if proc == 0:  # NULL
+            return b""
+        if proc in (1, 2):  # SET, UNSET: niemand registreert hier
+            return Writer().u32(0).bytes()
+        if vers == 2 and proc == 3:  # GETPORT(prog, vers, prot, port)
+            prog, pvers, prot = r.u32(), r.u32(), r.u32()
+            r.u32()
+            if prog == PMAP_PROG:
+                return Writer().u32(self.pmap_port).bytes()
+            return Writer().u32(port if (prog, pvers) in served and prot == 6 else 0).bytes()
+        if vers == 2 and proc == 4:  # DUMP
+            w = Writer()
+            for prog, pvers in sorted(served):
+                p = self.pmap_port if prog == PMAP_PROG else port
+                w.u32(1).u32(prog).u32(pvers).u32(6).u32(p)
+            return w.u32(0).bytes()
+        if vers in (3, 4) and proc == 3:  # GETADDR(rpcb)
+            prog, pvers = r.u32(), r.u32()
+            netid = r.string(64)
+            r.string(256)
+            r.string(256)
+            ok = netid == "tcp" and ((prog, pvers) in served) and local and ":" not in local
+            if not ok:
+                return Writer().string("").bytes()
+            p = self.pmap_port if prog == PMAP_PROG else port
+            return Writer().string(f"{local}.{p >> 8}.{p & 0xFF}").bytes()
+        if vers in (3, 4) and proc == 4:  # DUMP: rpcblist
+            w = Writer()
+            if local and ":" not in local:
+                for prog, pvers in sorted(served):
+                    p = self.pmap_port if prog == PMAP_PROG else port
+                    w.u32(1).u32(prog).u32(pvers).string("tcp")
+                    w.string(f"{local}.{p >> 8}.{p & 0xFF}").string("platform")
+            return w.u32(0).bytes()
+        return None
+
+    def nlm(self, proc: int, r: Reader) -> bytes | None:
+        """NLM: elk slot is toegestaan (het platform zet zelf neer bij COMMIT; één schrijver per
+        bestand is de gewone praktijk). Het antwoord is het koekje terug + granted (0)."""
+        if proc == 0:
+            return b""
+        if proc in (1, 2, 3, 4, 5):  # TEST, LOCK, CANCEL, UNLOCK, GRANTED
+            cookie = r.opaque(1024)
+            return Writer().opaque(cookie).u32(0).bytes()
+        if proc in (20, 21):  # SHARE, UNSHARE
+            cookie = r.opaque(1024)
+            return Writer().opaque(cookie).u32(0).u32(0).bytes()
+        if proc in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 23):  # _MSG/_RES en FREE_ALL: geen antwoord
+            return b""
+        return None
+
     MOUNT = {0: "m_null", 1: "m_mnt", 2: "m_dump", 3: "m_umnt", 4: "m_umntall", 5: "m_export"}
     NFS = {0: "n_null", 1: "n_getattr", 2: "n_setattr", 3: "n_lookup", 4: "n_access",
            5: "n_notsupp", 6: "n_read", 7: "n_write", 8: "n_create", 9: "n_mkdir",
@@ -339,6 +460,8 @@ class Server:
 
     async def m_mnt(self, r: Reader, w: Writer, peer: str) -> None:
         path = r.string(1024).strip("/")
+        if path.lower() == "platform":  # /platform = / (bug 6 van 6/12)
+            path = ""
         if not path:  # "/" = de enige gebruiker van deze client
             mine = {c.login for c in self.clients if _allowed(self.clients, peer, c.login)}
             path = mine.pop() if len(mine) == 1 else ""
@@ -372,6 +495,8 @@ class Server:
         logins = {c.login for c in self.clients if _allowed(self.clients, peer, c.login)}
         for login in sorted(logins):
             w.u32(1).string("/" + login).u32(0)
+        if len(logins) == 1:  # een eenvoudig pad voor Proxmox en co: /platform
+            w.u32(1).string("/platform").u32(0)
         w.u32(0)
 
     # -- handles ------------------------------------------------------------------------------
@@ -735,16 +860,64 @@ def _pread(path: Path, count: int, offset: int) -> bytes:
         return f.read(count)
 
 
-async def start(settings: Settings, port: int, clients: list[Client], host: str = ""):
+class _PortmapUdp(asyncio.DatagramProtocol):
+    """De portmapper over UDP (rpcinfo en showmount vragen vaak eerst zo)."""
+
+    def __init__(self, server: Server) -> None:
+        self.server = server
+        self.transport: asyncio.DatagramTransport | None = None
+        self.tasks: set[asyncio.Task] = set()
+
+    def connection_made(self, transport) -> None:  # type: ignore[override]
+        self.transport = transport
+
+    def datagram_received(self, data: bytes, addr) -> None:  # type: ignore[override]
+        task = asyncio.create_task(self._answer(data, addr))
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    async def _answer(self, data: bytes, addr) -> None:
+        reply = await self.server.call(data, str(addr[0]), "", udp=True)
+        if reply is not None and self.transport is not None:
+            self.transport.sendto(reply, addr)
+
+
+async def start(
+    settings: Settings,
+    port: int,
+    clients: list[Client],
+    host: str = "",
+    pmap_port: int = 0,
+    address: str = "",
+):
+    """NFS (met MOUNT en NLM) op port; met pmap_port ook de portmapper op TCP en UDP. Lukt die
+    poort niet (al bezet), dan draait NFS zonder portmapper verder (met de mount-opties)."""
     server = Server(settings)
     server.clients = clients
+    server.port = port
+    server.pmap_port = pmap_port or DEFAULT_PMAP_PORT
+    server.address = address
     listener = await asyncio.start_server(server.handle, host or None, port)
     server._flusher = asyncio.create_task(server.flusher(), name="nfs-neerzetten")
+    if pmap_port:
+        try:
+            server._pmap_tcp = await asyncio.start_server(server.handle, host or None, pmap_port)
+            loop = asyncio.get_running_loop()
+            server._pmap_udp, _ = await loop.create_datagram_endpoint(
+                lambda: _PortmapUdp(server), local_addr=(host or "0.0.0.0", pmap_port)
+            )
+        except OSError as exc:
+            log.warning("nfs: portmapper op poort %s lukt niet (%s); NFS werkt alleen met "
+                        "port= en mountport= in de mount-opties", pmap_port, exc)  # fmt: skip
     return listener, server
 
 
 async def stop(listener: asyncio.Server, server: Server) -> None:
     listener.close()
+    if server._pmap_tcp is not None:
+        server._pmap_tcp.close()
+    if server._pmap_udp is not None:
+        server._pmap_udp.close()
     if server._flusher is not None:
         server._flusher.cancel()
     await server.close()
@@ -756,17 +929,21 @@ async def serve(settings: Settings) -> None:
     listener: asyncio.Server | None = None
     server: Server | None = None
     port = 0
+    current: tuple[int, str] = (0, "")
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     try:
         while True:
             async with maker() as session:
                 state = await plugins.read(session)
             wanted, clients = port_of(state), clients_of(state)
-            if wanted != port:
+            extra = (pmap_port_of(state), address_of(state))
+            if (wanted, extra) != (port, current):
                 if listener is not None and server is not None:
                     await stop(listener, server)
-                listener, server = await start(settings, wanted, clients)
-                port = wanted
+                listener, server = await start(
+                    settings, wanted, clients, pmap_port=extra[0], address=extra[1]
+                )
+                port, current = wanted, extra
                 log.info("nfs: luistert op poort %s", port)
             elif server is not None:
                 server.clients = clients

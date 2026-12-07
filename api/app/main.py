@@ -24,7 +24,16 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel
 
-from app import __version__, client_fetch, errors, events, jobs, photometa, previews, tmpclean
+from app import (
+    __version__,
+    errors,
+    events,
+    jobs,
+    photometa,
+    previews,
+    tmpclean,
+    toolslots,
+)
 from app.analyse import monitor as analyse_monitor
 from app.analyse import pgcheck as analyse_pgcheck
 from app.arr import engine as arr_engine
@@ -50,8 +59,6 @@ from app.routers import (
     admin,
     admin_arr,
     admin_background,
-    admin_indexers,
-    admin_iptv,
     admin_links,
     admin_media,
     admin_nas,
@@ -60,22 +67,14 @@ from app.routers import (
     admin_securitylog,
     albums,
     albums_rule,
+    app_passwords,
     archive,
-    archive_tools,
     arr_cleanup,
-    arr_requests,
-    arr_upscale,
-    arr_wanted,
-    arr_whisper,
     auth,
     auth_oidc,
     batch,
-    beeld,
     branding,
-    client_apps,
     comments,
-    convert_tools,
-    dav,
     duplicates,
     favorites,
     files,
@@ -83,7 +82,6 @@ from app.routers import (
     geo,
     groups,
     health,
-    iptv,
     jobs_admin,
     media_library,
     media_match,
@@ -96,10 +94,8 @@ from app.routers import (
     media_subs,
     memories,
     myshares,
-    nc_ocs,
     notifications,
     ocr,
-    ocr_tools,
     office,
     office_internal,
     office_new,
@@ -107,9 +103,7 @@ from app.routers import (
     office_saveas,
     pages_words,
     passkeys,
-    pdf_tools,
     people,
-    people_faces,
     photo_prefs,
     photos,
     photos_map,
@@ -119,12 +113,10 @@ from app.routers import (
     recent,
     search,
     shares,
-    sport,
     stream,
     stream_audio,
     stream_file,
     tools,
-    torrents,
     trash,
     uploads,
     viewer,
@@ -132,8 +124,6 @@ from app.routers import (
 from app.routers import events as live_events
 from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
-from app.routers import translate as translate_routes
-from app.routers import youtube as youtube_routes
 from app.search import hooks as search_hooks
 from app.security import RateLimiter
 
@@ -550,7 +540,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.started_at = datetime.now(UTC)
     RateLimiter.enabled = settings.rate_limits
-    pdf_tools.configure_slots(settings)
+    toolslots.configure_slots(settings)
     if not settings.rate_limits:
         log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -611,22 +601,8 @@ async def lifespan(app: FastAPI):
         if settings.media_enabled
         else None
     )
-    # YouTube-abonnementen (app/youtube/subs.py): elk uur de nieuwe video's van kanalen met
-    # automatisch bewaren; alleen met de YouTube-module aan
-    from app.youtube import service as youtube_service
-    from app.youtube import subs as youtube_subs
-
-    youtube_task = (
-        asyncio.create_task(youtube_subs.loop(settings), name="youtube-abonnementen")
-        if youtube_service.enabled(settings)
-        else None
-    )
-    # De client-apps van GitHub naar data/apps (fase 11, stap 9-11); alleen in productie
-    clients_task = (
-        asyncio.create_task(client_fetch.loop(settings), name="client-apps")
-        if settings.environment == "production"
-        else None
-    )
+    # YouTube-abonnementen: een taak van de plugin "youtube" (app/plugins/catalog.py)
+    # De client-apps van GitHub naar data/apps: een taak van de plugin "apps"
     # Replicatie per bibliotheek (blobs-r1/ tot blobs-r3/ in het cluster); alleen met
     # PLATFORM_BLOB_SPLIT
     split_task = None
@@ -656,12 +632,8 @@ async def lifespan(app: FastAPI):
     tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()
-    if clients_task is not None:
-        clients_task.cancel()
     if nas_task is not None:
         nas_task.cancel()
-    if youtube_task is not None:
-        youtube_task.cancel()
     if split_task is not None:
         split_task.cancel()
     await plugin_runtime.stop()
@@ -720,13 +692,11 @@ app.include_router(photos_map.router)
 app.include_router(duplicates.router)
 # Gezichten (X2) vóór people: /people/faces/... komt zo nooit bij /people/{person_id}. De
 # stubs van X2 en X3 zijn van Z0b (501 not_built)
-app.include_router(people_faces.router)
 app.include_router(people.router)
 app.include_router(memories.router)
 app.include_router(photo_prefs.router)
 app.include_router(albums_rule.router)
 app.include_router(admin_search.router)
-app.include_router(beeld.router)
 # Media (fase 5, §2.0): stubs van M0 die 503 media_off geven tot hun pakket ze vult. Alles onder
 # /api/v1/stream/ gaat eerst langs sessions.guard (regel 6, de dependency van elke router)
 app.include_router(media_library.router)
@@ -737,37 +707,21 @@ app.include_router(media_match.router)
 app.include_router(media_music.router)
 app.include_router(admin_media.router)
 app.include_router(admin_arr.router)
-app.include_router(arr_wanted.router)
-app.include_router(arr_requests.router)
-app.include_router(arr_requests.admin_router)
 app.include_router(arr_cleanup.router)
-app.include_router(torrents.router)
-app.include_router(admin_indexers.router)
-app.include_router(client_apps.router)
-app.include_router(arr_upscale.router)
-app.include_router(arr_upscale.user_router)
-app.include_router(arr_upscale.admin_router)
-app.include_router(arr_upscale.worker_router)
 app.include_router(admin_securitylog.router)
 app.include_router(admin_links.router)
 app.include_router(admin_background.router)
 app.include_router(admin_nas.router)
-app.include_router(arr_whisper.router)
-app.include_router(arr_whisper.admin_router)
-app.include_router(arr_whisper.worker_router)
 app.include_router(media_suboffset.router)
 app.include_router(media_profiles.router)
 app.include_router(media_profiles.admin_router)
 app.include_router(media_stats.router)
 app.include_router(stream.router)
 app.include_router(media_subs.router)
-app.include_router(youtube_routes.router)
 app.include_router(stream_audio.router)
 app.include_router(stream_file.router)
 # Nextcloud-clients en WebDAV (app/nc/)
-app.include_router(nc_ocs.router)
-app.include_router(nc_ocs.api)
-app.include_router(dav.router)
+app.include_router(app_passwords.router)
 app.include_router(notifications.router)
 app.include_router(recent.router)
 app.include_router(favorites.router)
@@ -775,15 +729,7 @@ app.include_router(activity.router)
 app.include_router(comments.router)
 app.include_router(qr.router)
 app.include_router(passkeys.router)
-app.include_router(iptv.router)
-app.include_router(admin_iptv.router)
-app.include_router(sport.router)
 app.include_router(tools.router)
-app.include_router(pdf_tools.router)
-app.include_router(ocr_tools.router)
-app.include_router(translate_routes.router)
-app.include_router(convert_tools.router)
-app.include_router(archive_tools.router)
 app.include_router(plugin_routes.router)
 app.include_router(plugin_routes.admin_router)
 
@@ -821,6 +767,75 @@ class Info(BaseModel):
 async def health() -> Status:
     """Liveness: het proces draait."""
     return Status(status="ok")
+
+
+class Ready(BaseModel):
+    status: str
+    checks: dict[str, str]
+
+
+_READY_CACHE: dict[str, tuple[float, Ready]] = {}
+_READY_LOCK = asyncio.Lock()
+READY_TIMEOUT = 3.0
+
+
+async def _ready_checks(settings: Settings) -> Ready:
+    """Database en datamap, elk hoogstens READY_TIMEOUT s (storing 6/12: /health bleef 200
+    terwijl de API faalde, zodat het cluster niets deed)."""
+    from sqlalchemy import text as sql_text
+
+    from app.db import get_engine
+
+    checks: dict[str, str] = {}
+
+    async def db() -> None:
+        async with get_engine(settings).connect() as conn:
+            await conn.execute(sql_text("SELECT 1"))
+
+    try:
+        await asyncio.wait_for(db(), READY_TIMEOUT)
+        checks["database"] = "ok"
+    except TimeoutError:
+        checks["database"] = "geen antwoord"
+    except Exception as exc:  # noqa: BLE001 - de reden in het antwoord, nooit een 500
+        checks["database"] = type(exc).__name__
+
+    def data() -> None:
+        os.stat(settings.data_dir)
+        os.listdir(settings.data_dir)
+
+    try:
+        await asyncio.wait_for(
+            anyio.to_thread.run_sync(data, abandon_on_cancel=True), READY_TIMEOUT
+        )
+        checks["data"] = "ok"
+    except TimeoutError:
+        checks["data"] = "geen antwoord"
+    except OSError as exc:
+        checks["data"] = f"fout {exc.errno}"
+    ok = all(v == "ok" for v in checks.values())
+    return Ready(status="ok" if ok else "fout", checks=checks)
+
+
+@app.get("/health/ready", tags=["systeem"])
+async def health_ready(
+    settings: Annotated[Settings, Depends(get_settings)], response: Response
+) -> Ready:
+    """Readiness: kan de app echt werken (database, datamap)? 503 als niet. Het cluster
+    (keepalived) kijkt hiernaar: eerst het platform op deze node herstarten, daarna het VIP
+    afgeven. Hoogstens één controle tegelijk, en een uitkomst geldt 2 s."""
+    now = asyncio.get_running_loop().time()
+    hit = _READY_CACHE.get("r")
+    if hit is None or now - hit[0] > 2:
+        async with _READY_LOCK:
+            hit = _READY_CACHE.get("r")
+            if hit is None or asyncio.get_running_loop().time() - hit[0] > 2:
+                result = await _ready_checks(settings)
+                hit = (asyncio.get_running_loop().time(), result)
+                _READY_CACHE["r"] = hit
+    if hit[1].status != "ok":
+        response.status_code = 503
+    return hit[1]
 
 
 @app.get("/api/v1/info", tags=["systeem"])

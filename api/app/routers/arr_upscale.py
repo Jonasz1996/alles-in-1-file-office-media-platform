@@ -18,6 +18,9 @@ Beheerders (/api/v1/arr/upscale):
 GET    /api/v1/arr/upscale                  → [UpscaleOut] (de nieuwste eerst)
 POST   /api/v1/arr/upscale                  UpscaleIn → 201 UpscaleOut (zoals /api/v1/upscale,
                                             zonder de grens per gebruiker)
+POST   /api/v1/arr/upscale/batch            BatchIn → {queued, skipped}: een heel seizoen (of
+                                            een lijst video's) in één keer; wat al in de rij
+                                            staat of geen video is, wordt overgeslagen
 DELETE /api/v1/arr/upscale/{id}             → 204 (in de rij of bezig: geannuleerd)
 GET    /api/v1/admin/arr/upscale            → UpscaleSettings (+ window_open, worker_seen_at)
 PUT    /api/v1/admin/arr/upscale            UpscaleSettings → UpscaleSettings
@@ -53,7 +56,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import errors, notify
-from app.arr import upscale, whisper
+from app.arr import heartbeat, upscale, whisper
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -122,6 +125,9 @@ class UpscaleView(UpscaleSettings):
     token_set: bool
     window_open: bool
     worker_seen_at: dt.datetime | None
+    # Bug 4 van 6/12: waarom de helper niets kreeg, en of er een met een fout token kwam
+    worker_note: str | None = None
+    bad_token_at: dt.datetime | None = None
 
 
 class Claim(BaseModel):
@@ -245,6 +251,31 @@ async def add(body: UpscaleIn, admin: AdminUser, session: Session):
     return await _out(session, await _add(session, admin, body, as_admin=True))
 
 
+class BatchIn(BaseModel):
+    """Feature 6/12: een volledig seizoen in één keer. node_ids: de afleveringen (de web-app stuurt
+    die van één seizoen), in de volgorde waarin ze aan de beurt moeten komen."""
+
+    node_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    preset: Preset | None = None
+
+
+class BatchOut(BaseModel):
+    queued: int
+    skipped: int
+
+
+@router.post("/batch", response_model=BatchOut)
+async def add_batch(body: BatchIn, admin: AdminUser, session: Session) -> BatchOut:
+    queued = skipped = 0
+    for node_id in dict.fromkeys(body.node_ids):
+        try:
+            await _add(session, admin, UpscaleIn(node_id=node_id, preset=body.preset), True)
+            queued += 1
+        except errors.HTTPException:  # _add faalt vóór het iets toevoegt: niets terug te draaien
+            skipped += 1
+    return BatchOut(queued=queued, skipped=skipped)
+
+
 # --- iedereen -----------------------------------------------------------------------------------
 
 
@@ -315,7 +346,9 @@ async def _view(session) -> UpscaleView:
         vram_mb=conf.vram_mb,
         token_set=conf.token_sha is not None,
         window_open=upscale.seconds_left(dt.datetime.now(), conf.start, conf.end) > 0,
-        worker_seen_at=seen,
+        worker_seen_at=heartbeat.latest(seen, heartbeat.get("upscaler").seen_at),
+        worker_note=heartbeat.get("upscaler").note,
+        bad_token_at=heartbeat.get("upscaler").bad_token_at,
     )
 
 
@@ -345,11 +378,14 @@ async def token(admin: AdminUser, session: Session):
 
 
 async def worker(
-    session: Session, authorization: Annotated[str | None, Header()] = None
+    session: Session,
+    settings: Config,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> upscale.UpscaleConf:
     conf = await upscale.load(session)
     given = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
-    if not upscale.token_ok(conf, given):
+    if not (upscale.token_ok(conf, given) or upscale.key_ok(settings.upscale_worker_key, given)):
+        heartbeat.bad_token("upscaler")
         raise fail(401, "unauthorized", "Geen geldig token van de upscaler")
     return conf
 
@@ -370,9 +406,11 @@ async def _job(session, job_id: uuid.UUID) -> ArrUpscale:
 async def claim(conf: Worker, session: Session):
     left = upscale.seconds_left(dt.datetime.now(), conf.start, conf.end)
     if not conf.enabled or left <= 0:
+        heartbeat.seen("upscaler", "uit" if not conf.enabled else "buiten het venster")
         return Response(status_code=204)
     # De kaart is van de ondertitelaar (Whisper) zolang die bezig is
     if await whisper.gpu_busy(session, ArrWhisper):
+        heartbeat.seen("upscaler", "de kaart is bezig")
         return Response(status_code=204)
     now = _now()
     rows = list(
@@ -385,6 +423,7 @@ async def claim(conf: Worker, session: Session):
     # Er is maar één upscaler: een job die loopt, is van hem (hervatten)
     row = next((r for r in rows if r.state == "running"), None) or (rows[0] if rows else None)
     if row is None:
+        heartbeat.seen("upscaler", "niets in de rij")
         return Response(status_code=204)
     node = await session.get(Node, row.node_id)
     if node is None or not node.blob_id or node.deleted_at is not None:
@@ -394,6 +433,7 @@ async def claim(conf: Worker, session: Session):
     row.state = "running"
     row.seen_at = row.updated_at = now
     await session.commit()
+    heartbeat.seen("upscaler", None)
     return Claim(
         id=row.id,
         name=node.name,

@@ -39,7 +39,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import events, notify
-from app.arr import engine, prowlarr, qbit, score
+from app.arr import engine, prowlarr, qbit, score, unpack
 from app.arr import settings as arr_settings
 from app.arr.release import parse_release
 from app.config import Settings
@@ -305,8 +305,13 @@ def _now() -> datetime:
 
 
 def stage_tree(settings: Settings, download: TorrentDownload, source: Path) -> Path | None:
-    """Muziek en video's: alle bestanden met hun mappen (onder de naam van de torrent)."""
+    """Muziek en video's: alle bestanden met hun mappen (onder de naam van de torrent). Archieven
+    worden eerst uitgepakt; zijn ze uitgepakt, dan komen de archiefdelen zelf niet mee."""
+    unpack.unpack(source)
     files = engine._files(source)
+    if (source / unpack.OUT).is_dir():
+        packed = {f for vols in unpack.archives(files) for f in vols}
+        files = [f for f in files if f not in packed]
     if not files:
         return None
     top = engine.staging_dir(settings) / str(download.id)

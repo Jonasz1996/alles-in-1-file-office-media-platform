@@ -35,6 +35,10 @@ MET_DATABASE=nee
 # Een andere back-up dan die van vóór de update (pg_dump -Fc), alleen als je
 # weet wat je doet; leeg is $EIGEN/voor-update.dump.
 DUMP=
+# Zonder errexit: elke stap vangt zijn eigen fout op (fail), en hulpfuncties zoals lopend_id en
+# has_ip geven gewoon 1 terug als iets er niet is. De runner van ClusterForge draait commando's
+# sinds 37039f8 met set -e; daarmee brak lopend=$(lopend_id) het script stil af.
+set +e
 set -u
 LIB=/usr/local/lib/clusterforge
 CTL=$LIB/platform-ctl.sh
@@ -66,7 +70,9 @@ fail() {
 kort() { printf '%.12s' "${1:-onbekend}"; }
 env_get() { sed -n "s/^$1=//p" "$ENV" 2>/dev/null | tail -n 1; }
 ctl_get() { sed -n "s/^$1='\\(.*\\)'\$/\\1/p" "$CTL" | head -n 1; }
-has_ip() { ip -o addr show | grep -q " $1/"; }
+# grep zonder -q: onder pipefail (zo draait ClusterForge het) krijgt ip anders SIGPIPE als grep
+# vroeg stopt, en lijkt zelfs de VIP-node het VIP niet te hebben
+has_ip() { ip -o addr show | grep " $1/" >/dev/null; }
 img_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null; }
 lopend_id() {
   c=$(docker ps -q --filter label=com.docker.compose.project=cf-platform \
@@ -75,7 +81,10 @@ lopend_id() {
 }
 platform_hier() {
   systemctl is-active --quiet cf-platform && return 0
-  [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-platform --filter status=running)" ]
+  # Alleen de service platform: de gepauzeerde qBittorrent van een stand-by (qbit_standby in
+  # platform-ctl.sh van de CF-template) draait ook in het project cf-platform
+  [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-platform \
+    --filter label=com.docker.compose.service=platform --filter status=running)" ]
 }
 app_versie() {
   curl -fsS --max-time 4 "http://$1:${POORT}/api/v1/info" 2>/dev/null |
@@ -138,7 +147,7 @@ wacht_op() {
 meldingen() { for n in $1; do note "$n meldde: $(cat "$GEDEELD/node-$n" 2>/dev/null || echo niets)"; done; }
 gewacht() {
   f=$GEDEELD/$1
-  [ "$(head -n 1 "$f" 2>/dev/null)" = "$2" ] && sed 1d "$f" | grep -qxF "$NAAM" || return 1
+  [ "$(head -n 1 "$f" 2>/dev/null)" = "$2" ] && sed 1d "$f" | grep -xF "$NAAM" >/dev/null || return 1
   { echo "$2"; sed 1d "$f" | grep -vxF "$NAAM" || true; } >"$f.nieuw" && mv -f "$f.nieuw" "$f" || return 1
   [ "$(wc -l <"$f")" -le 1 ] || return 1
   rm -f "$f"
@@ -200,7 +209,7 @@ say "$(hostname): $([ "$VIPHIER" = ja ] && echo "heeft het VIP van het platform 
 # op deze (hieronder, NOG NIET), dan geldt dat ook voor een fout hier.
 if [ "$VIPHIER" = ja ]; then
   HINT="De nodes zonder VIP hebben mogelijk al het vorige image; het platform hier draait nog de nieuwe versie. Draai Platform bijwerken om ze weer gelijk te zetten."
-elif sed 1d "$GEDEELD/wacht-terug" 2>/dev/null | grep -qxF "$NAAM"; then
+elif sed 1d "$GEDEELD/wacht-terug" 2>/dev/null | grep -xF "$NAAM" >/dev/null; then
   HINT="De node met het VIP van het platform wacht op deze node en heeft nog niets gedaan; andere nodes hebben mogelijk al het vorige image. Draai Platform bijwerken om ze weer gelijk te zetten."
 fi
 if ! systemctl is-active --quiet cf-platform-mount || ! mountpoint -q "$DATA"; then

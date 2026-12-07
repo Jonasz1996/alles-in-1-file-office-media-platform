@@ -585,6 +585,9 @@ function TopBar({
         })),
   );
 
+  // Mail & meldingen (Jonas 7-12): mailclient en ntfy-client in één tab, met tabbladen
+  // (messages/MessagesTabs.tsx); naar Mail, of naar Pushmeldingen als mail uit staat
+  const messagesHome = plugins?.has("mail") ? "/mail" : plugins?.has("ntfy-client") ? "/pushmeldingen" : null;
   const link = (to: string, label: string, s: NavSection) => (
     <Link to={to} aria-current={current === s ? "page" : undefined}>
       {label}
@@ -669,10 +672,11 @@ function TopBar({
           {!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}
           {!guest && link("/", t("shell.nav.files"), "files")}
           {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
+          {!guest && messagesHome && link(messagesHome, t("shell.nav.messages"), "messages")}
           <span className="nav-sep" aria-hidden="true" />
           {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
           {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
-          {!guest && link("/sport", t("shell.nav.sport"), "sport")}
+          {!guest && plugins?.has("sport") && link("/sport", t("shell.nav.sport"), "sport")}
           <span className="nav-sep" aria-hidden="true" />
           {!guest && plugins?.has("inzichten") && link("/inzichten", t("shell.nav.insights"), "insights")}
           {link("/tools", t("shell.nav.tools"), "tools")}
@@ -680,7 +684,7 @@ function TopBar({
           <span className="nav-sep" aria-hidden="true" />
           {link("/gedeeld", t("shell.nav.shared"), "shared")}
           {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
-          {!guest && link("/apps", t("shell.nav.apps"), "apps")}
+          {!guest && plugins?.has("apps") && link("/apps", t("shell.nav.apps"), "apps")}
         </nav>
       )}
       <span className="spacer" />

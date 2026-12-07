@@ -482,3 +482,67 @@ async def test_meter_blokkeert_niet_op_een_hangende_schijf(settings, monkeypatch
     los.set()
     assert await m.disk() == {"disk_free": 1.0}
     t.cancel()
+
+
+async def test_opslag_delen_en_gebruikers(client, admin, settings, mounted):
+    """7-12 (Jonas): prullenbak, oude versies, delen, gebruikers en grootteklassen."""
+    from app.models import Share, User, Version
+
+    headers, _ = admin
+    eva = await data(settings)
+    async with maker(settings)() as s:
+        jonas = (await s.scalars(select(User).where(User.role == "admin"))).first()
+        eva = await s.get(User, eva.id)
+        eva.quota_bytes = 1000
+        a = await create_file(s, eva, name="weg.txt", data=b"x" * 30, deleted=True)
+        b = await create_file(s, eva, name="v.txt", data=b"vvvvvv")
+        s.add(Version(node_id=b.id, blob_id=a.blob_id, size=30, created_at=datetime.now(UTC)))
+        s.add(Share(node_id=b.id, owner_id=eva.id, grantee_id=jonas.id, permission="read"))
+        s.add(Share(node_id=b.id, owner_id=eva.id, token="t" * 32, permission="read"))
+        s.add(Share(node_id=b.id, owner_id=jonas.id, token="u" * 32, password_hash="x"))
+        await s.commit()
+
+    async def ask(h, **q):
+        r = await client.post(f"{API}/query", headers=h, json={"hours": None, **q})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        return body["total"], {p["key"]: p["value"] for p in body["rows"]}
+
+    assert await ask(headers, source="prullenbak", measure="size", group="user") == (
+        30,
+        {"Eva": 30},
+    )
+    assert (await ask(headers, source="versies", measure="size", group="user"))[1] == {"Eva": 30}
+    assert (await ask(headers, source="delen", measure="count", group="kind"))[1] == {
+        "person": 1,
+        "link": 2,
+    }
+    assert (await ask(headers, source="delen", measure="links", group="protected"))[1] == {
+        "protected": 1,
+        "open": 1,
+    }
+    # Per gebruiker: opslag (zonder prullenbak), bestanden, quotum en delen
+    assert (await ask(headers, source="gebruikers", measure="used", group="user"))[1] == {
+        "Eva": 18,
+        "Jonas": 100,
+    }
+    assert (await ask(headers, source="gebruikers", measure="files", group="user"))[1] == {
+        "Eva": 3,
+        "Jonas": 1,
+    }
+    assert (await ask(headers, source="gebruikers", measure="shares", group="user"))[1] == {
+        "Eva": 2,
+        "Jonas": 1,
+    }
+    assert (await ask(headers, source="gebruikers", measure="quota"))[0] == 1000
+    assert (await ask(headers, source="bestanden", measure="count", group="size_class"))[1] == {
+        "lt1mb": 4
+    }
+    # Eva ziet alleen haar eigen delen en prullenbak, de bron Gebruikers niet
+    ev = await login(client, "eva@example.nl")
+    assert (await ask(ev, source="delen", measure="count"))[0] == 2
+    assert (await ask(ev, source="prullenbak", measure="count"))[0] == 1
+    r = await client.post(
+        f"{API}/query", headers=ev, json={"source": "gebruikers", "measure": "count", "hours": None}
+    )
+    assert r.status_code == 403

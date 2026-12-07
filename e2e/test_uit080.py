@@ -599,10 +599,13 @@ ACHTERROUTE = "GET /api/v#/admin/background"
 # server, niet van de web (api/tests/test_nassync.py en web/src/admin/nas.test.ts testen het)
 NASBLOK = '  - region "NAS-sync":'
 NASROUTE = "GET /api/v#/admin/nas"
+# Huisstijl (logo, achtergrond en accentkleur) op het overzicht van /beheer: e2e/test_admin.py
+# test_huisstijl_logo_en_achtergrond test het blok
+HUISSTIJLBLOK = '    - region "Huisstijl":'
 
 
 def zonder_log(boom: list[str]) -> list[str]:
-    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK, NASBLOK):
+    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK, NASBLOK, HUISSTIJLBLOK):
         if blok not in boom:
             continue
         i = boom.index(blok)
@@ -628,6 +631,9 @@ PLUGINROUTE = "GET /api/v#/plugins"
 # lopende downloads, los van de pagina
 TORRENTBAR = "GET /api/v#/arr/torrents/downloads"
 INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
+# Huisstijl (api/app/routers/branding.py): de schil en het inlogscherm vragen één keer het eigen
+# logo, de achtergrond en de accentkleur, los van de pagina
+HUISSTIJL = "GET /api/v#/branding"
 
 
 # 1-12 (Jonas): Agenda als tab in het hoofdmenu (na Vandaag, pas als de plugins geladen zijn,
@@ -680,11 +686,16 @@ def zonder_nieuw(boom: list[str], key: str) -> list[str]:
     return uit
 
 
+# 7-12 (Jonas): de tab "Mail & meldingen" (plugins mail en ntfy-client), na Foto's; komt zoals
+# Inzichten pas als de plugins geladen zijn
+BERICHTEN = ['    - link "Mail & meldingen":', "      - /url: /mail"]
+
+
 def zonder_inzichten(boom: list[str]) -> list[str]:
     uit: list[str] = []
     i = 0
     while i < len(boom):
-        if boom[i : i + 2] == INZICHTEN:
+        if boom[i : i + 2] in (INZICHTEN, BERICHTEN):
             i += 2
             continue
         uit.append(boom[i])
@@ -706,6 +717,22 @@ PASSKEY_OF = "  - text: of"
 PASSKEY_KNOP = '  - button "Inloggen met een passkey"'
 PASSKEYBLOK = '  - region "Passkeys":'
 PASSKEYROUTE = "GET /api/v#/auth/passkeys"
+
+
+# Plugin ntfy (6-12, docs/ntfy.md): het blok "Meldingen op je telefoon" op /account en de vraag
+# naar je onderwerp. Nieuw na 0.8.0; komt pas als de plugins geladen zijn.
+NTFYBLOK = '  - region "Meldingen op je telefoon":'
+NTFYROUTE = "GET /api/v#/ntfy"
+
+
+def zonder_ntfy(boom: list[str]) -> list[str]:
+    if NTFYBLOK not in boom:
+        return boom
+    i = boom.index(NTFYBLOK)
+    j = i + 1
+    while j < len(boom) and boom[j].startswith("    "):
+        j += 1
+    return boom[:i] + boom[j:]
 
 
 def zonder_passkeys(boom: list[str]) -> list[str]:
@@ -859,7 +886,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
             pagina["boom"] = met_081(key, [eenheid(r) for r in pagina["boom"]])
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for key, pagina in nu.items():
-        boom = zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"])))
+        boom = zonder_ntfy(zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"]))))
         pagina["boom"] = zonder_nieuw(boom, key)
         pagina["api"] = [
             r
@@ -875,7 +902,9 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 PLUGINROUTE,
                 TORRENTBAR,
                 PASSKEYROUTE,
+                NTFYROUTE,
                 FAVROUTE,
+                HUISSTIJL,
             )
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
@@ -910,6 +939,6 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
         expect(main.get_by_role("listitem").filter(has_text=regel)).to_have_text(regel)
     oud = json.loads(OPNAME.read_text())["paginas"]
     # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7) en de lijst van plugins
-    assert [r for r in verkeer.neem() if r not in (MELDINGEN, PLUGINROUTE)] == oud[
+    assert [r for r in verkeer.neem() if r not in (MELDINGEN, PLUGINROUTE, HUISSTIJL)] == oud[
         "gijs /bestaat-niet"
     ]["api"]

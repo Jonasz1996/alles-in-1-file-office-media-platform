@@ -17,6 +17,7 @@ import { EmptyState } from "../../ui/EmptyState";
 import { Field } from "../../ui/Field";
 import { Icon } from "../../ui/Icon";
 import { LazySlot } from "../../ui/LazySlot";
+import { usePlugins } from "../../plugins";
 import { PageTitle } from "../../ui/PageTitle";
 import { Skeleton } from "../../ui/Spinner";
 import { people } from "./api";
@@ -62,6 +63,7 @@ function PersonCard({ p, thumb }: { p: Person; thumb: string | null | undefined 
 }
 
 export default function PeoplePage(_: RouteProps): JSX.Element {
+  const plugins = usePlugins();
   const [list, setList] = useState<Person[] | null>(null);
   const [hidden, setHidden] = useState<Person[] | null>(null);
   const [showHidden, setShowHidden] = useState(false);
@@ -96,9 +98,12 @@ export default function PeoplePage(_: RouteProps): JSX.Element {
   return (
     <main className="wide people-page">
       <PageTitle>{t("photos_people.title")}</PageTitle>
-      <LazySlot>
-        <PeopleFaces />
-      </LazySlot>
+      {/* Gezichten automatisch is een plugin (docs/plugins.md): alleen als hij aan staat */}
+      {plugins?.has("gezichten") && (
+        <LazySlot>
+          <PeopleFaces />
+        </LazySlot>
+      )}
       {error && <p role="alert">{error}</p>}
       {!list && !error && <Skeleton />}
       {list && !any && <EmptyState icon="user" title={t("photos_people.page.empty")} />}

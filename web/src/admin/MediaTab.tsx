@@ -45,6 +45,7 @@ import { TmdbAttribution } from "../media/match/Attribution";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { Field } from "../ui/Field";
+import { usePlugins } from "../plugins";
 import { toast } from "../ui/toast";
 import { type AdminUser, adminApi, type Notice } from "./api";
 import { noticeText } from "./format";
@@ -233,6 +234,8 @@ export default function MediaTab(): JSX.Element {
 }
 
 function Body({ data, imported, reload }: { data: Data; imported: ImportView | null; reload: Reload }): JSX.Element {
+  // Live tv is een plugin (docs/plugins.md): het blok alleen als hij aan staat
+  const plugins = usePlugins();
   const a = data.admin;
   return (
     <>
@@ -260,13 +263,13 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
         {t("admin.downloads.fromMedia")} <Link to="/beheer/downloaden">{t("admin.downloads.tab")}</Link>
       </p>
       <SubsBlock />
-      <UpscaleBlock />
-      <WhisperBlock />
+      {plugins?.has("upscale") && <UpscaleBlock />}
+      {plugins?.has("whisper") && <WhisperBlock />}
       <KidsLockBlock />
       <StatsBlock />
       <PlayLogBlock />
       <CleanupBlock />
-      <IptvBlock />
+      {plugins?.has("iptv") && <IptvBlock />}
       <Import imported={imported} reload={reload} />
       <Settings config={a.config} reload={reload} />
       <Loadtest view={data.loadtest} reload={reload} />

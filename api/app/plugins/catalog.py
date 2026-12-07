@@ -54,7 +54,12 @@ class Option:
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
 # en krijgt alleen die van plugins die aan staan, pas dan geïmporteerd.
 # - torrent_search: een zoekbron voor Media → Torrents (app/arr/torrents.py, `Source`)
-HookPoint = Literal["torrent_search", "app_password_created"]
+# - notification_added: na een nieuwe melding (app/notify.py); de haak krijgt (stand, engine,
+#   gebruikers, soort, params, link) en geeft een coroutine terug om op de achtergrond te
+#   draaien, of None als hij niets te doen heeft (zo kost hij zonder instellingen niets)
+HookPoint = Literal[
+    "torrent_search", "app_password_created", "password_verified", "notification_added"
+]
 
 
 # Wat een plugin mag of gebruikt (alleen ter info in /beheer; de code van een plugin is van ons
@@ -478,6 +483,7 @@ PLUGINS: tuple[Plugin, ...] = (
     # de proxy UnblockedPiratebayClean), zonder container. Ingebouwd: app/arr/tpb.py.
     Plugin(
         id="tpb",
+        requires=("mediabeheer",),
         category="integratie",
         name="The Pirate Bay",
         name_en="The Pirate Bay",
@@ -599,17 +605,35 @@ PLUGINS: tuple[Plugin, ...] = (
         name="NFS",
         name_en="NFS",
         description=(
-            "Je bestanden koppelen als NFS-share (NFSv3, Linux en macOS). Geen wachtwoord: je "
-            "koppelt een IP-adres of subnet aan een gebruiker. Opent één poort."
+            "Je bestanden koppelen als NFS-share (NFSv3 met portmapper en sloten: Linux, macOS en "
+            "Proxmox). Geen wachtwoord: je koppelt een IP-adres of subnet aan een gebruiker. "
+            "Opent poort 2049 en 111."
         ),
         description_en=(
-            "Mount your files as an NFS share (NFSv3, Linux and macOS). No password: you map an "
-            "IP address or subnet to a user. Opens one port."
+            "Mount your files as an NFS share (NFSv3 with portmapper and locks: Linux, macOS and "
+            "Proxmox). No password: you map an IP address or subnet to a user. Opens ports 2049 "
+            "and 111."
         ),
         requires=("nas",),
         tasks=("app.nas.nfs:serve",),
         options=(
             Option(key="port", label="Poort", label_en="Port", kind="number", default=2049),
+            Option(
+                key="portmapper",
+                label="Poort van de portmapper",
+                label_en="Portmapper port",
+                kind="number",
+                default=111,
+                help="Voor Proxmox, showmount en koppelen zonder extra opties; 0 = uit",
+                help_en="For Proxmox, showmount and mounting without extra options; 0 = off",
+            ),
+            Option(
+                key="address",
+                label="Extern adres",
+                label_en="External address",
+                help="Het IP waarop clients NFS bereiken (de VIP of het IP van de server)",
+                help_en="The IP clients use to reach NFS (the VIP or the server IP)",
+            ),
             Option(
                 key="clients",
                 label="Clients",
@@ -628,17 +652,21 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="SMB (Windows share)",
         description=(
             "Je bestanden als netwerkschijf in Windows, macOS en Linux (\\\\server\\platform). "
-            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres en een app-wachtwoord "
-            "dat je maakt nadat SMB aan staat. Opent poort 445."
+            "Eigen SMB2-server, ondertekend. Inloggen met je e-mailadres of naam en je gewone "
+            "wachtwoord (na één keer aanmelden op de website) of een app-wachtwoord. "
+            "Opent poort 445."
         ),
         description_en=(
             "Your files as a network drive in Windows, macOS and Linux (\\\\server\\platform). "
-            "Own SMB2 server, signed. Log in with your email and an app password created after "
-            "SMB is on. Opens port 445."
+            "Own SMB2 server, signed. Log in with your email or name and your normal password "
+            "(after signing in on the website once) or an app password. Opens port 445."
         ),
         requires=("nas",),
         tasks=("app.nas.smb:serve",),
-        hooks=(("app_password_created", "app.nas.smb:remember"),),
+        hooks=(
+            ("app_password_created", "app.nas.smb:remember"),
+            ("password_verified", "app.nas.smb:remember_account"),
+        ),
         options=(Option(key="port", label="Poort", label_en="Port", kind="number", default=445),),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
@@ -691,6 +719,239 @@ PLUGINS: tuple[Plugin, ...] = (
         # Het iCal-adres (dav_collection.feed_key); de tabellen van de agenda zelf zijn ouder
         migrations=("0042",),
         permissions=("netwerk", "achtergrond"),
+    ),
+    # Live tv (IPTV, docs/iptv.md): kanalen uit een m3u, een gids (XMLTV) en kijken via de
+    # media-worker (op `live`). Was kern; ingebouwd en standaard aan. Uit = geen routes (web,
+    # beheer, Android en webOS), het verversen van lijst en gids stopt; kanalen, gids, favorieten
+    # en de instellingen (met de m3u) blijven bewaard.
+    Plugin(
+        id="iptv",
+        category="functie",
+        name="Live tv",
+        name_en="Live TV",
+        description="Live tv kijken in de browser en in de apps: kanalen uit je m3u-lijst, een "
+        "programmagids (XMLTV) en favorieten. Ververst lijst en gids elke 6 uur. Uit: de "
+        "pagina Live tv verdwijnt; je kanalen en instellingen blijven bewaard.",
+        description_en="Watch live TV in the browser and the apps: channels from your m3u "
+        "playlist, a programme guide (XMLTV) and favourites. Refreshes playlist and guide every "
+        "6 hours. Off: the Live TV page goes away; your channels and settings are kept.",
+        routers=("app.routers.iptv:router", "app.routers.admin_iptv:router"),
+        migrations=("0022",),
+        permissions=("netwerk", "achtergrond"),
+    ),
+    # Sport (docs/sport.md, vervangt Endurain): activiteiten uit GPX en TCX, met kaart en
+    # hoogtefilter. Was kern; ingebouwd en standaard aan. Uit = geen routes (ook de kaarttegels
+    # en rechtsklik → Importeren in Sport niet), geen menu-item; de activiteiten blijven.
+    Plugin(
+        id="sport",
+        category="functie",
+        name="Sport",
+        name_en="Sport",
+        description="Je eigen sportactiviteiten uit GPX- en TCX-bestanden (of een export van "
+        "Strava): afstand, tempo, hoogte en een kaart. Importeren via rechtsklik in Bestanden. "
+        "Uit: de pagina Sport verdwijnt; je activiteiten blijven bewaard.",
+        description_en="Your own sport activities from GPX and TCX files (or a Strava export): "
+        "distance, pace, elevation and a map. Import with right-click in Files. Off: the Sport "
+        "page goes away; your activities are kept.",
+        routers=("app.routers.sport:router",),
+        migrations=("0021",),
+        permissions=("bestanden-lezen", "netwerk"),
+    ),
+    # YouTube (fixlijst 26-11, punt 7): zoeken, kijken en als mp3/mp4 bewaren in Muziek →
+    # YouTube, met abonnementen. Het zware werk doet de eigen container youtube (yt-dlp, ffmpeg;
+    # YOUTUBE_URL in .env). Was kern; ingebouwd en standaard aan. Uit = geen routes, geen taak,
+    # geen tab; je bewaarde bestanden en abonnementen blijven.
+    Plugin(
+        id="youtube",
+        category="integratie",
+        name="YouTube",
+        name_en="YouTube",
+        description="Video's zoeken en kijken in Muziek → YouTube, en bewaren als mp3 of mp4 in "
+        "Bestanden. Abonnementen op kanalen met automatisch bewaren. Vraagt de container "
+        "youtube (yt-dlp). Uit: de tab verdwijnt; bewaarde bestanden en abonnementen blijven.",
+        description_en="Search and watch videos in Music → YouTube, and save them as mp3 or mp4 "
+        "in Files. Channel subscriptions with automatic saving. Needs the youtube container "
+        "(yt-dlp). Off: the tab goes away; saved files and subscriptions are kept.",
+        routers=("app.routers.youtube:router",),
+        tasks=("app.youtube.subs:serve",),
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
+    ),
+    # Lidarr (fixlijst 26-11, punt 8): albums downloaden via de eigen container lidarr
+    # (ARR=aan), klaar in de muziekbibliotheek. Was kern; ingebouwd en standaard aan. Uit = geen
+    # ronde in de mediabeheer-taak en geen beheerroutes; de koppeling blijft bewaard.
+    Plugin(
+        id="lidarr",
+        category="integratie",
+        name="Lidarr (muziek downloaden)",
+        name_en="Lidarr (music downloads)",
+        description="Albums downloaden met Lidarr (de container lidarr) via Prowlarr en "
+        "qBittorrent; een klaar album komt in je muziekbibliotheek. Instellen in Beheer → "
+        "Downloaden. Uit: geen nieuwe albums; de koppeling blijft bewaard.",
+        description_en="Download albums with Lidarr (the lidarr container) via Prowlarr and "
+        "qBittorrent; a finished album lands in your music library. Set up in Admin → "
+        "Downloads. Off: no new albums; the link is kept.",
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
+    ),
+    # AI-upscaling (fase 11, stap 5): foto's en video's vergroten op de RTX 3060 Ti. Het werk doet
+    # de eigen container upscaler op de GPU-node (infra/ondertitelaar), die werk ophaalt bij de app
+    # binnen het venster (:20-:35). Was kern; ingebouwd en standaard aan. Uit = geen routes (de
+    # upscaler krijgt 404 en wacht), geen knop, geen rechtsklik; de rij en klare bestanden blijven.
+    Plugin(
+        id="upscale",
+        category="functie",
+        name="AI-upscaling",
+        name_en="AI upscaling",
+        description="Foto's en video's vergroten met AI op de grafische kaart (RTX 3060 Ti), "
+        "binnen een vast venster. Rechtsklik → AI-vergroten in Bestanden en een knop bij films. "
+        "Vraagt de container upscaler op de GPU-node. Uit: geen nieuw werk; de rij en de "
+        "vergrote bestanden blijven.",
+        description_en="Enlarge photos and videos with AI on the graphics card (RTX 3060 Ti), "
+        "within a fixed window. Right-click → AI upscale in Files and a button on movies. Needs "
+        "the upscaler container on the GPU node. Off: no new work; the queue and upscaled files "
+        "are kept.",
+        routers=(
+            "app.routers.arr_upscale:router",
+            "app.routers.arr_upscale:user_router",
+            "app.routers.arr_upscale:admin_router",
+            "app.routers.arr_upscale:worker_router",
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "gpu", "achtergrond"),
+    ),
+    # Films en series downloaden (fase 11, mediabeheer): volgen en kalender, verzoeken van
+    # gezinsleden, de pagina Torrents (Prowlarr + qBittorrent, eigen containers met ARR=aan) en
+    # de torrentsites in Beheer → Downloaden. Was kern; ingebouwd en standaard aan. Uit = geen
+    # routes, en de ronde van mediabeheer volgt, zoekt en importeert niets meer (ondertitels,
+    # intro's en opruimen lopen door). Gevolgde titels, verzoeken en de koppeling blijven.
+    Plugin(
+        id="mediabeheer",
+        category="integratie",
+        name="Films en series downloaden",
+        name_en="Movie and series downloads",
+        description="Films en series volgen en vanzelf downloaden, verzoeken van gezinsleden, "
+        "en de pagina Torrents: zoeken over de torrentsites van Prowlarr en downloaden met "
+        "qBittorrent, met de downloadbalk. Vraagt de containers prowlarr en qbittorrent "
+        "(ARR=aan). Uit: niets wordt nog gezocht of gedownload; je lijsten blijven bewaard.",
+        description_en="Follow movies and series and download them automatically, requests "
+        "from family members, and the Torrents page: search Prowlarr's torrent sites and "
+        "download with qBittorrent, with the download bar. Needs the prowlarr and qbittorrent "
+        "containers (ARR=aan). Off: nothing is searched or downloaded; your lists are kept.",
+        routers=(
+            "app.routers.arr_wanted:router",
+            "app.routers.arr_requests:router",
+            "app.routers.arr_requests:admin_router",
+            "app.routers.torrents:router",
+            "app.routers.admin_indexers:router",
+        ),
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
+    ),
+    # Tools op de server (docs/tools.md): PDF-tools, afbeeldingen omzetten, archieven in- en
+    # uitpakken, tekst uit afbeeldingen (OCR) en vertalen. Het zware werk loopt in eigen
+    # processen met grenzen (app/toolslots.py). De tools in de browser (JSON, base64, …) en de
+    # snelkoppelingen blijven kern. Was kern; ingebouwd en standaard aan. Uit = geen routes, geen
+    # tools of rechtsklik-acties die de server nodig hebben; bestanden blijven.
+    Plugin(
+        id="tools",
+        category="functie",
+        name="Tools op de server",
+        name_en="Server tools",
+        description="PDF-tools (samenvoegen, splitsen, comprimeren, OCR, …), afbeeldingen "
+        "omzetten en collages, archieven (zip, 7z, rar, tar) in- en uitpakken, tekst uit "
+        "afbeeldingen en vertalen. In Tools en via rechtsklik in Bestanden. Uit: die tools en "
+        "acties verdwijnen; de tools in de browser blijven.",
+        description_en="PDF tools (merge, split, compress, OCR, …), image conversion and "
+        "collages, packing and unpacking archives (zip, 7z, rar, tar), text from images and "
+        "translation. In Tools and via right-click in Files. Off: those tools and actions go "
+        "away; the in-browser tools stay.",
+        routers=(
+            "app.routers.pdf_tools:router",
+            "app.routers.ocr_tools:router",
+            "app.routers.translate:router",
+            "app.routers.convert_tools:router",
+            "app.routers.archive_tools:router",
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    # Nextcloud- en WebDAV-koppeling (docs/nextcloud.md): de Nextcloud-apps (inlogflow v2,
+    # status.php, OCS) en WebDAV onder /remote.php/dav/files en /remote.php/webdav (rclone,
+    # Windows, TrueNAS). Was kern; ingebouwd en standaard aan. Uit = geen routes; de
+    # app-wachtwoorden (kern: ook voor de agenda en SMB) en CalDAV blijven werken.
+    Plugin(
+        id="nextcloud",
+        category="integratie",
+        name="Nextcloud-apps en WebDAV",
+        name_en="Nextcloud apps and WebDAV",
+        description="Inloggen met de Nextcloud-apps (telefoon, desktop-sync) en je bestanden "
+        "via WebDAV (rclone, Windows-netwerkschijf, TrueNAS). Werkt met app-wachtwoorden. Uit: "
+        "die apps kunnen niet meer verbinden; agenda-apps (CalDAV) blijven werken.",
+        description_en="Log in with the Nextcloud apps (phone, desktop sync) and reach your "
+        "files over WebDAV (rclone, Windows network drive, TrueNAS). Uses app passwords. Off: "
+        "those apps can no longer connect; calendar apps (CalDAV) keep working.",
+        routers=("app.routers.nc_ocs:router", "app.routers.dav:router"),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+    ),
+    # Client-apps (fase 11, stap 9-11): de pagina /apps met Android, webOS, Windows, Linux en
+    # macOS, en het ophalen van nieuwe versies van GitHub (release "clients"). Was kern;
+    # ingebouwd en standaard aan. Uit = geen pagina, geen downloads, de apps zien geen update.
+    Plugin(
+        id="apps",
+        category="functie",
+        name="Client-apps",
+        name_en="Client apps",
+        description="De pagina Apps: de apps voor Android, tv (webOS), Windows, Linux en macOS "
+        "downloaden, en nieuwe versies vanzelf van GitHub ophalen. Uit: de pagina verdwijnt en "
+        "de apps krijgen geen updates meer; ze blijven wel werken.",
+        description_en="The Apps page: download the apps for Android, TV (webOS), Windows, "
+        "Linux and macOS, and fetch new versions from GitHub automatically. Off: the page goes "
+        "away and the apps get no updates; they keep working.",
+        routers=("app.routers.client_apps:router",),
+        tasks=("app.routers.client_apps:fetch_loop",),
+        permissions=("netwerk", "achtergrond"),
+    ),
+    # Gezichten en zoeken op beeld (fase 6, X2 en X3): gezichten automatisch herkennen en
+    # groeperen, en foto's zoeken op wat erop staat. Het rekenwerk doet de container analyse
+    # (PLATFORM_ANALYSE_ENABLED); zonder die staat het al stil. Was kern; ingebouwd en standaard
+    # aan. Uit = geen routes, geen voorstellen of gezichten in de foto-info, geen zoeken op
+    # beeld; personen die je zelf maakt en tagt blijven (kern), net als de gegevens.
+    Plugin(
+        id="gezichten",
+        category="functie",
+        name="Gezichten en zoeken op beeld",
+        name_en="Faces and image search",
+        description='Gezichten op je foto\'s automatisch herkennen en groeperen ("Is dit …?"), '
+        'en foto\'s zoeken op wat erop staat ("strand", "hond"). Vraagt de container analyse '
+        "met AI-modellen (veel processor en geheugen). Uit: geen voorstellen en geen zoeken op "
+        "beeld; je eigen personen en tags blijven.",
+        description_en='Recognise and group faces on your photos automatically ("Is this …?"), '
+        'and search photos by what is on them ("beach", "dog"). Needs the analyse container '
+        "with AI models (lots of CPU and memory). Off: no suggestions and no image search; your "
+        "own people and tags stay.",
+        routers=("app.routers.people_faces:router", "app.routers.beeld:router"),
+        permissions=("bestanden-lezen", "achtergrond"),
+    ),
+    # Ondertitels met Whisper (fase 11): ondertitels maken of vertalen op de RTX 3060 Ti. Het
+    # werk doet de eigen container ondertitelaar op de GPU-node (infra/ondertitelaar), die werk
+    # ophaalt bij de app binnen het venster. Was kern; ingebouwd en standaard aan. Uit = geen
+    # routes (de ondertitelaar krijgt 404 en wacht), geen automatische ronde, geen knop; de
+    # gemaakte ondertitels en de instellingen blijven.
+    Plugin(
+        id="whisper",
+        category="functie",
+        name="Ondertitels met Whisper",
+        name_en="Subtitles with Whisper",
+        description="Ondertitels maken of naar het Nederlands vertalen met Whisper op de "
+        "grafische kaart (RTX 3060 Ti), binnen een vast venster; ook automatisch voor films "
+        "zonder ondertitels. Vraagt de container ondertitelaar op de GPU-node. Uit: geen nieuw "
+        "werk; gemaakte ondertitels blijven.",
+        description_en="Create or translate subtitles with Whisper on the graphics card (RTX "
+        "3060 Ti), within a fixed window; also automatically for movies without subtitles. "
+        "Needs the subtitler container on the GPU node. Off: no new work; created subtitles "
+        "are kept.",
+        routers=(
+            "app.routers.arr_whisper:router",
+            "app.routers.arr_whisper:admin_router",
+            "app.routers.arr_whisper:worker_router",
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "gpu", "achtergrond"),
     ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
@@ -752,6 +1013,7 @@ PLUGINS: tuple[Plugin, ...] = (
     # twee modellen (~300 MB elk). Uit = Vertalen gebruikt weer LibreTranslate (als ingesteld).
     Plugin(
         id="vertalen-lokaal",
+        requires=("tools",),
         category="functie",
         name="Vertalen (eigen motor)",
         name_en="Translate (own engine)",
@@ -776,6 +1038,141 @@ PLUGINS: tuple[Plugin, ...] = (
                 "Fetched within the hour.",
             ),
         ),
+    ),
+    # Meldingen op je telefoon (feature 6/12, "Meldingscentrum (ntfy)"; docs/ntfy.md): eigen code
+    # die praat zoals een ntfy-server, zodat de ntfy-app de meldingen van het belletje toont. Geen
+    # container. Uit = geen routes, geen import; de onderwerpen (setting ntfy_topics) blijven.
+    Plugin(
+        id="ntfy",
+        category="functie",
+        name="Meldingen op je telefoon",
+        name_en="Notifications on your phone",
+        description="De meldingen van het belletje ook als pushmelding op je telefoon of "
+        "computer, met de gratis ntfy-app (Android, iOS) of een browser. Elke gebruiker zet het "
+        "zelf aan in Account en krijgt een geheim adres. Geen eigen ntfy-server nodig.",
+        description_en="The notifications of the bell also as push notifications on your phone "
+        "or computer, with the free ntfy app (Android, iOS) or a browser. Each user turns it on "
+        "in Account and gets a secret address. No ntfy server needed.",
+        routers=("app.routers.ntfy:router", "app.routers.ntfy:stream_router"),
+        # Ook naar een eigen ntfy-server, bv. die van het relaycluster (ClusterForge postfix-relay
+        # 1.1.0): leeg = alleen het ingebouwde adres /ntfy
+        hooks=(("notification_added", "app.ntfy:forward"),),
+        options=(
+            Option(
+                key="server",
+                label="Eigen ntfy-server",
+                label_en="Own ntfy server",
+                kind="url",
+                help="Bv. http://<VIP van het relaycluster>. Leeg: alleen het ingebouwde adres.",
+                help_en="E.g. http://<relay cluster VIP>. Empty: only the built-in address.",
+            ),
+            Option(
+                key="token",
+                label="Token om te sturen",
+                label_en="Publish token",
+                kind="secret",
+                help="Een token van die server dat mag sturen (ntfy token add).",
+                help_en="A token of that server that may publish (ntfy token add).",
+            ),
+            Option(
+                key="public_url",
+                label="Adres voor de app",
+                label_en="Address for the app",
+                kind="url",
+                help="Wat gebruikers in de ntfy-app invullen, bv. https://ntfy.jouwdomein.be. "
+                "Leeg: hetzelfde als de server.",
+                help_en="What users enter in the ntfy app. Empty: same as the server.",
+            ),
+            Option(
+                key="platform_url",
+                label="Adres van het platform",
+                label_en="Platform address",
+                kind="url",
+                help="Voor de link in een melding, bv. https://media.jouwdomein.be.",
+                help_en="For the link in a notification.",
+            ),
+        ),
+        permissions=("netwerk",),
+    ),
+    # Mail (feature 6/12, "Meldingscentrum + mailclient"; docs/mail.md): een eigen mailclient voor
+    # je bestaande mailbox via IMAP en SMTP (standaardbibliotheek, geen container). Uit = geen
+    # routes, geen JS; de accounts (setting mail_accounts) blijven.
+    Plugin(
+        id="mail",
+        category="functie",
+        name="Mail",
+        name_en="Mail",
+        description="Een eenvoudige mailclient in de web-app voor je eigen mailbox (IMAP en "
+        "SMTP: Gmail, Outlook, je provider). Lezen als tekst, bijlagen downloaden, beantwoorden "
+        "en versturen. De mails blijven op je mailserver.",
+        description_en="A simple mail client in the web app for your own mailbox (IMAP and "
+        "SMTP: Gmail, Outlook, your provider). Read as text, download attachments, reply and "
+        "send. Mail stays on your mail server.",
+        routers=("app.routers.mail:router",),
+        # Meldingen per mail via een relay (bv. de Postfix-relay van ClusterForge, poort 25 van
+        # het VIP, zonder login): alleen als notify_mail aan staat
+        hooks=(("notification_added", "app.mail:notify_by_mail"),),
+        options=(
+            Option(
+                key="relay_host",
+                label="Mailrelay",
+                label_en="Mail relay",
+                help="Bv. het VIP van het Postfix-relaycluster. Gebruikers kunnen hem ook kiezen "
+                "als SMTP-server.",
+                help_en="E.g. the VIP of the Postfix relay cluster. Users can pick it as their "
+                "SMTP server too.",
+            ),
+            Option(
+                key="relay_port",
+                label="Poort van de relay",
+                label_en="Relay port",
+                kind="number",
+                default=25,
+            ),
+            Option(
+                key="sender",
+                label="Afzender van meldingen",
+                label_en="Sender of notifications",
+                help="Bv. servers@jouwdomein.be (de relay zet er meestal zijn eigen afzender op).",
+                help_en="E.g. servers@yourdomain (the relay usually sets its own sender).",
+            ),
+            Option(
+                key="notify_mail",
+                label="Meldingen ook per mail",
+                label_en="Notifications by mail too",
+                kind="bool",
+                default=False,
+                help="Elke melding van het belletje ook als mail naar de gebruiker, via de relay.",
+                help_en="Every notification of the bell also by mail to the user, via the relay.",
+            ),
+            Option(
+                key="platform_url",
+                label="Adres van het platform",
+                label_en="Platform address",
+                kind="url",
+                help="Voor de link in een mail, bv. https://media.jouwdomein.be.",
+                help_en="For the link in a mail.",
+            ),
+        ),
+        permissions=("netwerk",),
+    ),
+    # ntfy-client (Jonas 7/12): de web-app als ntfy-app. Servers toevoegen (meerdere), topics
+    # volgen, berichten lezen, als gelezen markeren, wissen en sturen (docs/ntfy-client.md). Los
+    # van de plugin ntfy (die stuurt meldingen van het platform naar ntfy). Eigen tabel (0045);
+    # uit = geen routes, geen taak, geen JS; de berichten blijven.
+    Plugin(
+        id="ntfy-client",
+        category="functie",
+        name="ntfy-client",
+        name_en="ntfy client",
+        description="Je ntfy-meldingen in de web-app, zoals in de ntfy-app op je gsm: servers "
+        "toevoegen, topics volgen, berichten lezen, als gelezen markeren, wissen en zelf sturen.",
+        description_en="Your ntfy notifications in the web app, like the ntfy app on your phone: "
+        "add servers, follow topics, read, mark as read, delete and send messages.",
+        routers=("app.routers.ntfy_client:router",),
+        tasks=("app.ntfy_client:loop",),
+        migrations=("0045",),
+        permissions=("netwerk", "achtergrond"),
     ),
 )
 

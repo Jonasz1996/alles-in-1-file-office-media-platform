@@ -232,6 +232,11 @@ class Settings(BaseSettings):
     # het geheim van de app of aan de sleutel van de mediaworker is down: key_reused
     analyse_worker: Path = Path("/run/analyse/worker.sock")
     analyse_worker_key: str = Field(default="", repr=False)
+    # De GPU-helpers in het cluster (bug 3 van 6/12): ClusterForge start de upscaler en de
+    # ondertitelaar zelf op de node met de kaart, met een sleutel die het van zijn eigen geheim
+    # afleidt. De app aanvaardt die naast het token van /beheer (dat blijft werken).
+    upscale_worker_key: str = Field(default="", repr=False)
+    whisper_worker_key: str = Field(default="", repr=False)
     # Gezichten (X2, §3.11): de map met de sleutels per eigenaar (/keys, Keuze 68; leeg is 409
     # faces_unavailable), foto's per job, het kleinste gezicht (korte kant in de preview, px),
     # het maximum per foto, en open gezichten per groepsronde (daarboven de nieuwste; K2-06)

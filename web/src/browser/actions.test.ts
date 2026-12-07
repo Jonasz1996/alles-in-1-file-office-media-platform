@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAreas, resetI18nForTests } from "../i18n";
 import { type Library, mediaStatus } from "../media";
 import { officeStatus } from "../office/api";
@@ -233,12 +233,14 @@ describe("de haken van office (fase 4)", () => {
 
   it("de PDF-haak (O3): één bestand dat de editor omzet, in de groep omzetten vlak voor de prullenbak", () => {
     officeStatus.set(on);
+    setPlugins(["tools"]);
     expect(availability(action("pdf"), [doc], env)).toEqual({ visible: true, enabled: true });
     expect(availability(action("pdf"), [fileNode({ id: "x", name: "notities.txt" })], env).visible).toBe(false);
     expect(availability(action("pdf"), [doc, fileNode({ id: "b", name: "b.docx" })], env).visible).toBe(false);
     const ids = actionMenuItems([doc], env, () => {}).map((i) => i.id);
     // Daarna nog Vertalen (een docx), dan de prullenbak
     expect(ids.slice(ids.indexOf("pdf"), ids.indexOf("trash"))).toEqual(["pdf", "translate"]);
+    resetPlugins();
   });
 
   it("een andere status: wie het register toont, hoort het", () => {
@@ -330,6 +332,13 @@ describe("de haak van media (fase 5): Als bibliotheek gebruiken", () => {
 });
 
 describe("archieven: 7z en rar, uitpakken naar en inpakken als", () => {
+  // Uitpakken en inpakken horen bij de plugin tools (de server doet het werk)
+  beforeEach(() => setPlugins(["tools"]));
+  afterEach(() => resetPlugins());
+  it("verbergt archiefacties als de plugin tools uit staat", () => {
+    setPlugins([]);
+    expect(availability(action("extract"), [fileNode({ id: "z", name: "a.zip" })], env).visible).toBe(false);
+  });
   it("toont Uitpakken en Uitpakken naar… bij zip, 7z, rar en tar", () => {
     for (const name of ["a.zip", "a.7z", "a.RAR", "a.tar.gz", "a.tar.zst", "a.tzst"]) {
       const f = fileNode({ id: name, name });
@@ -378,7 +387,9 @@ describe("sneltoetsen voor samenwerken (punt 57)", () => {
 });
 
 describe("AI-vergroten", () => {
+  afterEach(() => resetPlugins());
   it("toont AI-vergroten bij één foto of video die je mag bewerken", () => {
+    setPlugins(["upscale"]);
     for (const name of ["a.jpg", "a.PNG", "a.webp", "film.mkv", "clip.mp4"]) {
       expect(availability(action("upscale"), [fileNode({ id: name, name })], env).visible).toBe(true);
     }
@@ -386,6 +397,10 @@ describe("AI-vergroten", () => {
     expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" }), fileNode({ id: "b", name: "b.jpg" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "r", name: "a.jpg", owner: anna, permission: "read" })], env).visible).toBe(false);
     expect(availability(action("upscale"), [fileNode({ id: "g", name: "a.jpg" })], { ...env, guest: true }).visible).toBe(false);
+  });
+  it("verbergt AI-vergroten als de plugin uit staat", () => {
+    setPlugins([]);
+    expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" })], env).visible).toBe(false);
   });
 });
 

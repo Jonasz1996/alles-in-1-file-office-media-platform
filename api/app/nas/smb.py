@@ -5,7 +5,11 @@ extra in de LXC, alleen poort 445. Windows 10/11, macOS en Linux (`mount -t cifs
 Ondertekenen is verplicht (HMAC-SHA256), zoals Windows 11 vraagt; versleutelen (SMB 3) niet: de
 poort is alleen voor het LAN.
 
-Inloggen: NTLMv2 met het e-mailadres en een **app-wachtwoord**. SMB stuurt het wachtwoord niet
+Inloggen (bug 5 van 6/12): NTLMv2 met het e-mailadres, de naam (zoals "Jonas") of het deel vóór
+de @, en het **gewone wachtwoord** of een **app-wachtwoord**. Het gewone wachtwoord werkt nadat je
+één keer op de website aanmeldt met SMB aan (haak `password_verified`: de NT-hash, gebonden aan je
+huidige wachtwoord; na een nieuw wachtwoord eerst weer aanmelden).
+Vroeger: NTLMv2 met het e-mailadres en een **app-wachtwoord**. SMB stuurt het wachtwoord niet
 mee, dus de server bewaart bij het maken van een app-wachtwoord ook de NT-hash (haak
 `app_password_created`, alleen als deze plugin aan staat; setting `nas_smb`). Een app-wachtwoord
 van vóór het aanzetten werkt dus niet voor SMB: maak een nieuw. Het recht (lezen, of lezen en
@@ -47,6 +51,7 @@ from app.models import AppPassword, Setting, User
 from app.nas import access, ntlm
 from app.nas.vfs import Entry, IdVfs, VfsError
 from app.nc.auth import dav_limiter
+from app.security import password_print
 
 log = logging.getLogger("app.nas.smb")
 
@@ -174,23 +179,76 @@ async def remember(session: AsyncSession, user: User, row: AppPassword, secret: 
     await session.commit()
 
 
+async def remember_account(session: AsyncSession, user: User, password: str) -> None:
+    """Haak password_verified: de NT-hash van het gewone wachtwoord, gebonden aan de huidige
+    wachtwoordhash (een nieuw wachtwoord of een reset maakt hem ongeldig). Alleen schrijven als
+    er iets verandert."""
+    nt = ntlm.nt_hash(password).hex()
+    pw = password_print(user.password_hash)
+    stored = await session.get(Setting, KEY, populate_existing=True)
+    value = dict(stored.value) if stored is not None and isinstance(stored.value, dict) else {}
+    accounts = dict(value.get("accounts") or {})
+    if accounts.get(str(user.id)) == {"nt": nt, "pw": pw}:
+        return
+    accounts[str(user.id)] = {"nt": nt, "pw": pw}
+    value["accounts"] = accounts
+    if stored is None:
+        session.add(Setting(key=KEY, value=value))
+    else:
+        stored.value = value
+    await session.commit()
+
+
 async def _hashes_of(session: AsyncSession, user: User) -> list[bytes]:
     stored = await session.get(Setting, KEY)
-    hashes = (stored.value or {}).get("hashes", {}) if stored is not None else {}
+    value = (stored.value or {}) if stored is not None else {}
+    hashes = value.get("hashes", {})
     rows = await session.scalars(select(AppPassword.id).where(AppPassword.user_id == user.id))
-    return [bytes.fromhex(hashes[str(i)]) for i in rows if str(i) in hashes]
+    out = [bytes.fromhex(hashes[str(i)]) for i in rows if str(i) in hashes]
+    account = (value.get("accounts") or {}).get(str(user.id))
+    if (
+        isinstance(account, dict)
+        and account.get("nt")
+        and account.get("pw") == password_print(user.password_hash)
+    ):
+        out.append(bytes.fromhex(account["nt"]))
+    return out
 
 
 async def _find_user(session: AsyncSession, name: str, domain: str) -> User | None:
+    """Het e-mailadres, de naam (display name, zoals "Jonas") of het deel vóór de @; een naam of
+    deel dat bij meer dan één account past, telt niet."""
     name = name.strip()
     if "\\" in name:
         name = name.split("\\", 1)[1]
+    if not name:
+        return None
     candidates = [name] + ([f"{name}@{domain}"] if domain and "@" not in name else [])
     for login in candidates:
         user = await session.scalar(select(User).where(func.lower(User.email) == login.lower()))
         if user is not None:
             return user
-    return None
+    if "@" in name:
+        return None
+    by_name = list(
+        await session.scalars(
+            select(User).where(func.lower(User.display_name) == name.lower()).limit(2)
+        )
+    )
+    if len(by_name) == 1:
+        return by_name[0]
+    by_local = list(
+        await session.scalars(
+            select(User)
+            .where(func.lower(User.email).like(f"{_like(name.lower())}@%", escape="\\"))
+            .limit(2)
+        )
+    )
+    return by_local[0] if len(by_local) == 1 else None
+
+
+def _like(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 # -- toestand -----------------------------------------------------------------------------------

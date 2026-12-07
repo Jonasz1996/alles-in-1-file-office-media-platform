@@ -26,6 +26,7 @@ const en: Translation<typeof nl> = {
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
     studio: "Studio",
+    messages: "Mail & notifications",
     apps: "Apps",
   },
   search: {

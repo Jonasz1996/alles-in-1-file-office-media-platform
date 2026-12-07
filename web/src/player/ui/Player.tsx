@@ -6,7 +6,7 @@
 // Op /kijken (where "watch") krijgt hij alle toetsen in een eigen scope "player"; in de viewer
 // (where "viewer") alleen Spatie, K, J, L, M, C, A, P en 0–9 in de scope van de viewer.
 
-import { Fragment, type JSX, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Fragment, type JSX, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "../../api";
 import { errorText, locale, t } from "../../i18n";
 import { streamUrl } from "../../media";
@@ -29,6 +29,7 @@ import {
   type Where,
 } from "../keys";
 import { spans } from "../mse";
+import * as pipKeeper from "../pipKeeper";
 import { introSkip } from "../intro";
 import { COUNTDOWN_S, cardTime, clock } from "../next";
 import { loadProgress, Reporter, type ProgressSink } from "../playback";
@@ -110,6 +111,8 @@ const SPEED_KEY = "player.speed.v1";
 /** Grootte en achtergrond van de ondertitels, onthouden op dit toestel (backlog 20) */
 const SUBSTYLE_KEY = "player.substyle.v1";
 const IDLE_MS = 3000;
+/** Met de focus in de bediening of een open menu (de tv): zo lang zonder toets of beweging */
+const MENU_IDLE_MS = 8000;
 
 function readStore<T>(key: string, fallback: T, ok: (v: unknown) => v is T): T {
   try {
@@ -187,6 +190,18 @@ export default function Player(props: PlayerProps): JSX.Element {
   const ctl = useRef<Controller | null>(null);
   const latest = useRef(props);
   latest.current = props;
+
+  // Beeld-in-beeld over pagina's heen (bug 14): een nieuwe speler sluit een bewaarde; gaat deze
+  // weg terwijl hij in beeld-in-beeld speelt, dan neemt de keeper de video over, vóór React het
+  // element uit de pagina haalt (een layout-cleanup loopt vóór dat weghalen)
+  const keptVideo = useRef<HTMLVideoElement | null>(null);
+  useLayoutEffect(() => {
+    pipKeeper.release();
+    return () => {
+      const v = video.current;
+      if (pipKeeper.keep(v)) keptVideo.current = v;
+    };
+  }, []);
   const [, tick] = useReducer((n: number) => n + 1, 0);
 
   const [out, setOut] = useState<PlayOut | null>(null);
@@ -314,7 +329,9 @@ export default function Player(props: PlayerProps): JSX.Element {
     return () => {
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", show);
-      c.close();
+      const v = keptVideo.current;
+      // In beeld-in-beeld bewaard: de stream blijft open tot dat dicht gaat (pipKeeper)
+      if (!v || !pipKeeper.adopt(v, () => c.close())) c.close();
       ctl.current = null;
     };
   }, [nodeId, where, announce]);
@@ -682,19 +699,27 @@ export default function Player(props: PlayerProps): JSX.Element {
     return () => ctrl.abort();
   }, [trickUrl]);
 
-  // --- de bediening verbergen na 3 s stilte (nooit met focus erin of een open menu) ---
+  // --- de bediening verbergen na 3 s stilte; met focus erin of een open menu pas na 8 s (bug 16:
+  // op de tv heeft de afstandsbediening altijd de focus, en een open menu bleef over de
+  // ondertitels staan). Dan gaat het menu dicht en de focus naar de speler zelf ---
   const wake = useCallback(() => {
     setIdle(false);
     if (idleTimer.current) clearTimeout(idleTimer.current);
+    const since = Date.now();
     const later = () => {
       idleTimer.current = setTimeout(() => {
         const v = video.current;
         const b = box.current;
         if (!v || v.paused || !b) return;
         const a = document.activeElement;
-        if (b.querySelector(".player-menu") || (a && b.contains(a) && a.matches(":focus-visible"))) {
+        const busy = b.querySelector(".player-menu") || (a && b.contains(a) && a.matches(":focus-visible"));
+        if (busy && Date.now() - since < MENU_IDLE_MS) {
           later();
           return;
+        }
+        if (busy) {
+          setMenu(null);
+          if (a && b.contains(a) && a !== b) b.focus({ preventScroll: true });
         }
         setIdle(true);
       }, IDLE_MS);
@@ -1401,6 +1426,7 @@ export default function Player(props: PlayerProps): JSX.Element {
   return (
     <div
       ref={box}
+      tabIndex={-1}
       className={`player player-${where}${showControls ? "" : " player-idle"}${full ? " player-full" : ""}`}
       data-sub-size={subStyle.size}
       data-sub-back={subStyle.back}

@@ -106,6 +106,11 @@ def on(plugin_id: str) -> bool:
     return _is_on(effective(_cache), plugin_id)
 
 
+def current() -> dict[str, dict[str, Any]]:
+    """De laatst gelezen stand in dit proces (sync, zonder database); zie on()."""
+    return effective(_cache)
+
+
 def is_on(state: dict[str, dict[str, Any]], plugin_id: str) -> bool:
     return _is_on(state, plugin_id)
 

@@ -12,7 +12,7 @@ ARG WHISPER_CPP_VERSION=v1.7.6
 # 86 = Ampere (RTX 30xx): alleen voor deze kaart bouwen gaat veel sneller
 ARG CUDA_ARCH=86
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl cmake build-essential \
+ && apt-get install -y --no-install-recommends ca-certificates curl cmake build-essential git \
  && curl -fsSL -o /tmp/w.tar.gz \
       "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_CPP_VERSION}.tar.gz" \
  && mkdir /src && tar -xzf /tmp/w.tar.gz -C /src --strip-components=1 \

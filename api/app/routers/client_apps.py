@@ -292,3 +292,12 @@ async def built_file(name: str, user: CurrentUser, settings: Settings = Depends(
     if name not in allowed or not path.is_file():
         raise fail(404, "not_found", "Niet gevonden")
     return FileResponse(path, filename=name, media_type="application/octet-stream")
+
+
+async def fetch_loop(settings: Settings) -> None:
+    """De taak van de plugin apps: de client-apps van GitHub naar data/apps halen (fase 11, stap
+    9-11), alleen in productie."""
+    from app import client_fetch
+
+    if settings.environment == "production":
+        await client_fetch.loop(settings)

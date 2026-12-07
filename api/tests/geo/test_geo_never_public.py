@@ -267,10 +267,11 @@ def _velden(schema: Any, onderdelen: dict, gezien: set[str]) -> set[str]:
     return uit
 
 
-async def test_het_contract_van_de_publieke_routes():
+async def test_het_contract_van_de_publieke_routes(client):
     """In de OpenAPI: geen publieke route met een plek in zijn naam of in zijn antwoord; en
     coördinaten staan alleen in de antwoorden van deze routes (alleen voor de eigenaar): de plek
-    van een foto, de fotokaart, en de route van een eigen sportactiviteit (Sport)."""
+    van een foto, de fotokaart, en de route van een eigen sportactiviteit (Sport). `client`
+    koppelt de ingebouwde plugins (Sport is er een), zoals de server bij het starten."""
     spec = app.openapi()
     onderdelen = spec["components"]["schemas"]
     met_coordinaten = set()
