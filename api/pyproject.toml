@@ -25,6 +25,7 @@ dependencies = [
     "yt-dlp>=2025.10.22",
     # SFTP voor de plugin nas-sftp (docs/nas-protocollen.md); pure Python op cryptography
     "asyncssh>=2.24",
+    "pikepdf>=9.0",
 ]
 
 [project.optional-dependencies]

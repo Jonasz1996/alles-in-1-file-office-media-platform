@@ -18,6 +18,11 @@ app op fd 4, zoals synth). Doelen mp4/mov/mkv/webm/gif en mp3/m4a/aac/ogg/opus/f
 kwaliteit (CRF), knippen, snelheid, mono, luidheid. Rechtsklik in Bestanden: "Audio of video
 omzetten…" (resultaat naast het origineel).
 
+**PDF met pikepdf (7-12, Stirling-achtig):** `app/pdftools/pike.py` (in het werkproces van
+work.py): wachtwoord erop + rechten, metadata wijzigen, herstellen, opschonen (JavaScript,
+bijlagen, links, XMP), opmerkingen weg, overlay/underlay, één lange pagina, splitsen op grootte
+(split mode "size" in de web-app = op `split_size`).
+
 ## Inhoud
 
 - [Deel 1: hulpjes in de browser en snelkoppelingen](#deel-1-hulpjes-in-de-browser-en-snelkoppelingen)
@@ -628,6 +633,13 @@ Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een
 | `pdf-flatten` | Formulier vastzetten | PDF |
 | `pdf-redact` | Weglakken | PDF |
 | `pdf-strip_meta` | Metadata wissen | PDF |
+| `pdf-protect` | Wachtwoord erop | PDF |
+| `pdf-metadata` | Metadata wijzigen | PDF |
+| `pdf-repair` | PDF herstellen | PDF |
+| `pdf-sanitize` | PDF opschonen | PDF |
+| `pdf-remove_annots` | Opmerkingen verwijderen | PDF |
+| `pdf-overlay` | PDF's over elkaar | PDF |
+| `pdf-single_page` | Eén lange pagina | PDF |
 | `pdf-inspect` | PDF-info | PDF |
 | `pdf-compare` | PDF’s vergelijken | PDF |
 | `translate` | Vertalen | Tekst |

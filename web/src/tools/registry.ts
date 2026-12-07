@@ -116,6 +116,13 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-flatten", cat: "pdf", icon: "pdf", keywords: "pdf plat maken flatten formulier vastzetten opmerkingen", plugin: "tools", load: () => pdf().then((m) => m.PdfFlatten) },
   { id: "pdf-redact", cat: "pdf", icon: "pdf", keywords: "pdf weglakken redact zwart anonimiseren privacy iban rijksregisternummer", plugin: "tools", load: () => pdf().then((m) => m.PdfRedact) },
   { id: "pdf-strip_meta", cat: "pdf", icon: "pdf", keywords: "pdf metadata wissen auteur titel privacy eigenschappen", plugin: "tools", load: () => pdf().then((m) => m.PdfStripMeta) },
+  { id: "pdf-protect", cat: "pdf", icon: "settings", keywords: "pdf wachtwoord erop beveiligen versleutelen encrypt protect rechten afdrukken kopieren permissions", plugin: "tools", load: () => pdf().then((m) => m.PdfProtect) },
+  { id: "pdf-metadata", cat: "pdf", icon: "rename", keywords: "pdf metadata wijzigen titel auteur onderwerp trefwoorden eigenschappen change metadata", plugin: "tools", load: () => pdf().then((m) => m.PdfMetadata) },
+  { id: "pdf-repair", cat: "pdf", icon: "check", keywords: "pdf herstellen repareren kapot beschadigd repair", plugin: "tools", load: () => pdf().then((m) => m.PdfRepair) },
+  { id: "pdf-sanitize", cat: "pdf", icon: "warning", keywords: "pdf opschonen javascript bijlagen links verwijderen sanitize veilig", plugin: "tools", load: () => pdf().then((m) => m.PdfSanitize) },
+  { id: "pdf-remove_annots", cat: "pdf", icon: "pdf", keywords: "pdf opmerkingen annotaties verwijderen markeringen notities remove annotations", plugin: "tools", load: () => pdf().then((m) => m.PdfRemoveAnnots) },
+  { id: "pdf-overlay", cat: "pdf", icon: "pdf", keywords: "pdf overlay briefpapier achtergrond sjabloon over elkaar leggen underlay", plugin: "tools", load: () => pdf().then((m) => m.PdfOverlay) },
+  { id: "pdf-single_page", cat: "pdf", icon: "pdf", keywords: "pdf een lange pagina onder elkaar single large page samenvoegen pagina's", plugin: "tools", load: () => pdf().then((m) => m.PdfSinglePage) },
   { id: "pdf-inspect", cat: "pdf", icon: "info", keywords: "pdf info eigenschappen metadata lettertypen versie beveiliging", plugin: "tools", load: () => pdf().then((m) => m.PdfInspect) },
   { id: "pdf-compare", cat: "pdf", icon: "pdf", keywords: "pdf vergelijken compare verschil diff twee versies", plugin: "tools", load: () => import("./pdf/PdfCompare").then((m) => m.PdfCompare) },
   // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt

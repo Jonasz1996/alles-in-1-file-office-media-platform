@@ -86,6 +86,14 @@ OPS = (
     "flatten",
     "redact",
     "strip_meta",
+    "protect",
+    "metadata",
+    "repair",
+    "sanitize",
+    "remove_annots",
+    "overlay",
+    "single_page",
+    "split_size",
 )
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
@@ -131,6 +139,14 @@ SUFFIX = {
     "flatten": "vast",
     "redact": "weggelakt",
     "strip_meta": "zonder metadata",
+    "protect": "beveiligd",
+    "metadata": "",
+    "repair": "hersteld",
+    "sanitize": "opgeschoond",
+    "remove_annots": "zonder opmerkingen",
+    "overlay": "met overlay",
+    "single_page": "één pagina",
+    "split_size": "",
 }
 
 MESSAGES = {

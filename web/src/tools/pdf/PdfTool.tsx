@@ -43,6 +43,13 @@ export type PdfOp =
   | "flatten"
   | "redact"
   | "strip_meta"
+  | "protect"
+  | "metadata"
+  | "repair"
+  | "sanitize"
+  | "remove_annots"
+  | "overlay"
+  | "single_page"
   | "inspect";
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
@@ -72,11 +79,23 @@ export const PDF_OPS: readonly PdfOp[] = [
   "flatten",
   "redact",
   "strip_meta",
+  "protect",
+  "metadata",
+  "repair",
+  "sanitize",
+  "remove_annots",
+  "overlay",
+  "single_page",
   "inspect",
 ];
 
+/** Metadata wijzigen: de velden (docinfo) in de volgorde van het scherm. */
+export const META_FIELDS = ["title", "author", "subject", "keywords", "creator", "producer"] as const;
+type MetaField = (typeof META_FIELDS)[number];
+const META_KEY: Record<MetaField, string> = { title: "Title", author: "Author", subject: "Subject", keywords: "Keywords", creator: "Creator", producer: "Producer" };
+
 /** Meer dan één bron (in volgorde), en afbeeldingen als bron. */
-const MULTI: ReadonlySet<PdfOp> = new Set(["merge", "images", "insert"]);
+const MULTI: ReadonlySet<PdfOp> = new Set(["merge", "images", "insert", "overlay"]);
 const ACCEPT_PDF = ".pdf,application/pdf";
 const ACCEPT_IMG = "image/*,.heic,.heif";
 
@@ -121,7 +140,21 @@ export function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, 
     case "watermark":
       return { op: "stamp", opts: { kind: "text", text: o.text, position: o.position, size: o.size, opacity: o.opacity / 100 } };
     case "split":
+      if (o.mode === "size") return { op: "split_size", opts: { max_mb: o.maxMb } };
       return { op, opts: { mode: o.mode, spec: o.spec, n: o.n, level: o.bmLevel } };
+    case "protect":
+      return { op, opts: { user_password: o.userPw, owner_password: o.ownerPw, ...o.perms } };
+    case "metadata":
+      return { op, opts: { ...o.meta } };
+    case "sanitize":
+      return { op, opts: { js: o.js, files: o.files, links: o.links, xmp: o.xmp } };
+    case "remove_annots":
+      return { op, opts: { forms: o.forms } };
+    case "overlay":
+      return { op, opts: { mode: o.overlayMode, repeat: o.repeat } };
+    case "repair":
+    case "single_page":
+      return { op, opts: {} };
     case "merge":
       return o.interleave ? { op, opts: { interleave: true, reverse: o.reverseBacks } } : { op, opts: { spec: o.spec } };
     case "rotate":
@@ -161,7 +194,24 @@ export function request(op: PdfOp, o: Opts): { op: string; opts: Record<string, 
 
 interface Opts {
   spec: string;
-  mode: "each" | "ranges" | "every" | "bookmarks";
+  mode: "each" | "ranges" | "every" | "bookmarks" | "size";
+  /** Splitsen op grootte: hooguit zoveel MB per deel */
+  maxMb: number;
+  /** Wachtwoord erop: om te openen, en van de eigenaar (rechten) */
+  userPw: string;
+  ownerPw: string;
+  perms: { print: boolean; copy: boolean; modify: boolean; annotate: boolean; forms: boolean };
+  /** Metadata wijzigen: de velden ("" = weghalen) */
+  meta: Record<MetaField, string>;
+  /** Opschonen */
+  js: boolean;
+  files: boolean;
+  links: boolean;
+  xmp: boolean;
+  /** Opmerkingen weg: ook de formuliervelden */
+  forms: boolean;
+  overlayMode: "over" | "under";
+  repeat: "cycle" | "first" | "once";
   n: number;
   /** Splitsen per bladwijzer: het niveau (1 = bovenste) */
   bmLevel: number;
@@ -211,6 +261,18 @@ export function defaults(op: PdfOp): Opts {
   return {
     spec: "",
     mode: "each",
+    maxMb: 10,
+    userPw: "",
+    ownerPw: "",
+    perms: { print: true, copy: true, modify: true, annotate: true, forms: true },
+    meta: { title: "", author: "", subject: "", keywords: "", creator: "", producer: "" },
+    js: true,
+    files: true,
+    links: false,
+    xmp: false,
+    forms: false,
+    overlayMode: "over",
+    repeat: "cycle",
     n: 2,
     bmLevel: 1,
     angle: 90,
@@ -326,6 +388,27 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     };
   }, [used[0]?.key, multi, o.password]);
 
+  // Metadata wijzigen: de huidige waarden invullen (via inspect)
+  useEffect(() => {
+    const first = used[0];
+    if (op !== "metadata" || !first) return;
+    let live = true;
+    const form = new FormData();
+    if (first.file) form.append("files", first.file);
+    if (first.id) form.append("ids", first.id);
+    form.append("opts", JSON.stringify({ password: o.password || undefined }));
+    (async () => {
+      const r = await whenFree(() => api.rawRequest("/api/v1/tools/pdf/inspect", { method: "POST", body: form }), { alive: () => live }).catch(() => null);
+      const b = r?.ok ? ((await r.json()) as { metadata?: Record<string, string> }) : null;
+      if (!live || !b) return;
+      const meta = Object.fromEntries(META_FIELDS.map((k) => [k, b.metadata?.[META_KEY[k]] ?? ""])) as Record<MetaField, string>;
+      setO((prev) => ({ ...prev, meta }));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [op, used[0]?.key, o.password]);
+
   // Een handtekening komt standaard op de laatste pagina
   useEffect(() => {
     if (op === "sign" && pages && !o.spec) setO((prev) => ({ ...prev, spec: String(pages) }));
@@ -398,6 +481,9 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     used.length > 0 &&
     !(op === "merge" && used.length < 2) &&
     !(op === "insert" && used.length !== 2) &&
+    !(op === "overlay" && used.length !== 2) &&
+    !(op === "protect" && !o.userPw && !o.ownerPw) &&
+    !(op === "sanitize" && !(o.js || o.files || o.links || o.xmp)) &&
     !needsText &&
     !(op === "split" && o.mode === "ranges" && !o.spec.trim()) &&
     !((op === "add_image" || op === "sign") && !image) &&
@@ -422,7 +508,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
       </nav>
 
       <section className="tools-pdf-sources" aria-labelledby="pdf-sources">
-        <h3 id="pdf-sources">{op === "insert" ? t("tools.pdf.insertSources") : multi ? t("tools.pdf.sourcesMany") : t("tools.pdf.sourceOne")}</h3>
+        <h3 id="pdf-sources">{op === "insert" ? t("tools.pdf.insertSources") : op === "overlay" ? t("tools.pdf.overlaySources") : multi ? t("tools.pdf.sourcesMany") : t("tools.pdf.sourceOne")}</h3>
         {sources.length ? (
           <ol className="tools-pdf-list">
             {(multi ? sources : sources.slice(0, 1)).map((s, i) => (
@@ -684,9 +770,11 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
                   ["every", t("tools.pdf.splitEvery")],
                   ["ranges", t("tools.pdf.splitRanges")],
                   ["bookmarks", t("tools.pdf.splitBookmarks")],
+                  ["size", t("tools.pdf.splitSize")],
                 ]}
                 onChange={(v) => set({ mode: v })}
               />
+              {o.mode === "size" && <NumberInput label={t("tools.pdf.splitMb")} value={o.maxMb} min={1} max={500} onChange={(v) => set({ maxMb: v })} />}
               {o.mode === "every" && <NumberInput label={t("tools.pdf.splitN")} value={o.n} min={1} max={1000} onChange={(v) => set({ n: v })} />}
               {o.mode === "bookmarks" && <NumberInput label={t("tools.pdf.splitLevel")} value={o.bmLevel} min={1} max={3} onChange={(v) => set({ bmLevel: v })} />}
             </Row>
@@ -719,6 +807,63 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
           </Row>
         )}
         {op === "strip_meta" && <p className="muted">{t("tools.pdf.stripMetaHint")}</p>}
+        {op === "protect" && (
+          <>
+            <TextBox label={t("tools.pdf.userPw")} value={o.userPw} onChange={(v) => set({ userPw: v })} rows={1} />
+            <TextBox label={t("tools.pdf.ownerPw")} value={o.ownerPw} onChange={(v) => set({ ownerPw: v })} rows={1} />
+            <Row>
+              {(["print", "copy", "modify", "annotate", "forms"] as const).map((k) => (
+                <Check key={k} label={t(`tools.pdf.perm.${k}` as MessageKey)} checked={o.perms[k]} onChange={(v) => set({ perms: { ...o.perms, [k]: v } })} />
+              ))}
+            </Row>
+            <p className="muted">{t("tools.pdf.protectHint")}</p>
+          </>
+        )}
+        {op === "metadata" && (
+          <>
+            {META_FIELDS.map((k) => (
+              <TextBox key={k} label={t(`tools.pdf.meta.${k}` as MessageKey)} value={o.meta[k]} onChange={(v) => set({ meta: { ...o.meta, [k]: v } })} rows={1} mono={false} />
+            ))}
+            <p className="muted">{t("tools.pdf.metaHint")}</p>
+          </>
+        )}
+        {op === "repair" && <p className="muted">{t("tools.pdf.repairHint")}</p>}
+        {op === "sanitize" && (
+          <Row>
+            <Check label={t("tools.pdf.clean.js")} checked={o.js} onChange={(v) => set({ js: v })} />
+            <Check label={t("tools.pdf.clean.files")} checked={o.files} onChange={(v) => set({ files: v })} />
+            <Check label={t("tools.pdf.clean.links")} checked={o.links} onChange={(v) => set({ links: v })} />
+            <Check label={t("tools.pdf.clean.xmp")} checked={o.xmp} onChange={(v) => set({ xmp: v })} />
+          </Row>
+        )}
+        {op === "remove_annots" && <Check label={t("tools.pdf.annotsForms")} checked={o.forms} onChange={(v) => set({ forms: v })} />}
+        {op === "overlay" && (
+          <>
+            <Row>
+              <Pick
+                label={t("tools.pdf.overlayMode")}
+                value={o.overlayMode}
+                options={[
+                  ["over", t("tools.pdf.overlayOver")],
+                  ["under", t("tools.pdf.overlayUnder")],
+                ]}
+                onChange={(v) => set({ overlayMode: v })}
+              />
+              <Pick
+                label={t("tools.pdf.overlayRepeat")}
+                value={o.repeat}
+                options={[
+                  ["cycle", t("tools.pdf.repeatCycle")],
+                  ["first", t("tools.pdf.repeatFirst")],
+                  ["once", t("tools.pdf.repeatOnce")],
+                ]}
+                onChange={(v) => set({ repeat: v })}
+              />
+            </Row>
+            <p className="muted">{t("tools.pdf.overlayHint")}</p>
+          </>
+        )}
+        {op === "single_page" && <p className="muted">{t("tools.pdf.singleHint")}</p>}
         {op === "redact" && (
           <>
             <TextBox label={t("tools.pdf.redactTerms")} value={o.text} onChange={(v) => set({ text: v })} rows={4} mono={false} placeholder={t("tools.pdf.redactPlaceholder")} />
@@ -944,3 +1089,10 @@ export const PdfFlatten = () => <PdfTool op="flatten" />;
 export const PdfRedact = () => <PdfTool op="redact" />;
 export const PdfStripMeta = () => <PdfTool op="strip_meta" />;
 export const PdfInspect = () => <PdfTool op="inspect" />;
+export const PdfProtect = () => <PdfTool op="protect" />;
+export const PdfMetadata = () => <PdfTool op="metadata" />;
+export const PdfRepair = () => <PdfTool op="repair" />;
+export const PdfSanitize = () => <PdfTool op="sanitize" />;
+export const PdfRemoveAnnots = () => <PdfTool op="remove_annots" />;
+export const PdfOverlay = () => <PdfTool op="overlay" />;
+export const PdfSinglePage = () => <PdfTool op="single_page" />;

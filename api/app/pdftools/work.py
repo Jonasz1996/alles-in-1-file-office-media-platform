@@ -42,6 +42,8 @@ Bewerkingen (opts tussen haakjes):
 - add_image (position, width mm, margin mm, opacity, spec): een afbeelding (logo, handtekening)
   op de pagina's; de tweede bron is de afbeelding (welke PDF is, ziet het werk zelf);
 - info: aantal pagina's en of er een wachtwoord op zit (voor de web-app);
+- protect, metadata, repair, sanitize, remove_annots, overlay, single_page, split_size: met
+  pikepdf, zie pike.py;
 - inspect: alles over de PDF als JSON (metadata, versie, pagina's en maten, lettertypen,
   beveiliging, formulier, handtekeningen, bijlagen, inhoudsopgave), zonder bestand.
 """
@@ -1145,6 +1147,24 @@ OPS = {
     "redact": op_redact,
     "strip_meta": op_strip_meta,
 }
+
+
+def _pike(name: str):
+    """Een bewerking uit pike.py (pikepdf), pas geïmporteerd als hij nodig is."""
+
+    def run(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+        from app.pdftools import pike
+
+        return pike.OPS[name](sources, out, opts)
+
+    return run
+
+
+for _name in (
+    "protect", "metadata", "repair", "sanitize", "remove_annots", "overlay", "single_page",
+    "split_size",
+):  # fmt: skip
+    OPS[_name] = _pike(_name)
 
 
 THUMB_PAGES = 300
