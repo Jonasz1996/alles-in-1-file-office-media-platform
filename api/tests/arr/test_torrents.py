@@ -536,3 +536,67 @@ async def test_naar_een_gewone_map(client, admin, settings, world, monkeypatch):
         "where": "Downloads",
     }
     assert note["link"] == f"/map/{target}"
+
+
+def _bencode(value) -> bytes:
+    if isinstance(value, int):
+        return b"i%de" % value
+    if isinstance(value, str):
+        value = value.encode()
+    if isinstance(value, bytes):
+        return b"%d:%s" % (len(value), value)
+    if isinstance(value, list):
+        return b"l" + b"".join(_bencode(v) for v in value) + b"e"
+    return b"d" + b"".join(_bencode(k) + _bencode(v) for k, v in sorted(value.items())) + b"e"
+
+
+async def test_zelf_toevoegen_magnet_adres_en_bestand(client, admin, settings, world):
+    """Torrents → Zelf toevoegen: een magnet, een torrent-adres of een .torrent-bestand geeft
+    een token met één resultaat, en dat gaat via dezelfde downloaddialoog naar qBittorrent."""
+    from app.arr import torrentfile
+
+    headers, _ = admin
+    library = await make_library(client, headers, settings, "movies", "Films")
+
+    def pick(token: str) -> dict:
+        return {"token": token, "n": 0, "library_id": library}
+
+    magnet = "magnet:?xt=urn:btih:" + "b" * 40 + "&dn=Mijn.Film.2020"
+    r = await client.post(f"{BASE}/handmatig", data={"url": magnet}, headers=headers)
+    assert r.status_code == 200, r.text
+    [hit] = r.json()["results"]
+    assert hit["title"] == "Mijn.Film.2020" and hit["magnet"] is True
+    r = await client.post(f"{BASE}/downloads", headers=headers, json=pick(r.json()["token"]))
+    assert r.status_code == 201, r.text
+    assert world.qbit.added[-1]["urls"] == magnet
+
+    r = await client.post(f"{BASE}/handmatig", data={"url": "https://site.example/x/Game.torrent"},
+                          headers=headers)  # fmt: skip
+    assert r.json()["results"][0]["title"] == "Game"
+
+    meta = {"announce": "http://t", "info": {"name": "Spel", "piece length": 16,
+            "pieces": b"x" * 20, "files": [{"length": 5, "path": ["a"]},
+                                           {"length": 7, "path": ["b"]}]}}  # fmt: skip
+    data = _bencode(meta)
+    assert torrentfile.read(data) == ("Spel", 12)
+    upload = {"file": ("spel.torrent", data, "application/x-bittorrent")}
+    r = await client.post(f"{BASE}/handmatig", headers=headers, files=upload)
+    assert r.status_code == 200, r.text
+    assert r.json()["results"][0]["title"] == "Spel" and r.json()["results"][0]["size"] == 12
+    r = await client.post(f"{BASE}/downloads", headers=headers, json=pick(r.json()["token"]))
+    assert r.status_code == 201, r.text
+    assert world.qbit.added[-1]["file"] is True and data in world.qbit.added[-1]["body"]
+
+    # Fout: niets, allebei, rommel als bestand, een ander soort adres; geen gezinslid
+    for kwargs in (
+        {"data": {}},
+        {"data": {"url": "javascript:alert(1)"}},
+        {"data": {"url": "magnet:?dn=zonder-hash"}},
+        {"files": {"file": ("x.torrent", b"geen torrent", "application/x-bittorrent")}},
+        {"data": {"url": magnet}, "files": {"file": ("x.torrent", data, "a/b")}},
+    ):
+        r = await client.post(f"{BASE}/handmatig", headers=headers, **kwargs)
+        assert r.status_code == 422, (kwargs, r.text)
+    user, _ = await person(client, headers, "gezin@example.com")
+    r = await client.post(f"{BASE}/handmatig", data={"url": magnet}, headers=user)
+    assert r.status_code == 403

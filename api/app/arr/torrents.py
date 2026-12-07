@@ -79,6 +79,8 @@ class Hit:
     # Nooit naar de browser: het adres via Prowlarr (met sleutel) of de magnet
     link: str | None = None
     magnet_url: str | None = None
+    # Zelf toegevoegd (Torrents → Zelf toevoegen): de inhoud van een .torrent-bestand
+    torrent_file: bytes | None = None
 
 
 # token -> (verloopt op, id van wie zocht, resultaten)
@@ -276,9 +278,12 @@ async def start(
         state="downloading",
         progress=0.0,
     )
-    target = hit.magnet_url if hit.magnet else hit.link or hit.magnet_url
     await q.ensure_category(conf.category, conf.save_path)
-    await q.add(target, tag=tag_of(row.id), category=conf.category)
+    if hit.torrent_file is not None:
+        await q.add(torrent_file=hit.torrent_file, tag=tag_of(row.id), category=conf.category)
+    else:
+        target = hit.magnet_url if hit.magnet else hit.link or hit.magnet_url
+        await q.add(target, tag=tag_of(row.id), category=conf.category)
     session.add(row)
     if request is not None:
         request.state = "downloading"
