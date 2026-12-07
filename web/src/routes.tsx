@@ -121,9 +121,9 @@ export const routes: readonly RouteDef[] = [
   // Agenda en contacten (CalDAV/CardDAV): lezen en verbinden
   route("/agenda", () => import("./agenda/AgendaPage"), ["agenda"], "agenda.title", "agenda"),
   // Mail (plugin mail, docs/mail.md): een eigen mailclient voor je IMAP/SMTP-mailbox
-  route("/mail", () => import("./mail/MailPage"), ["mail"], "mail.title", null, own),
+  route("/mail", () => import("./mail/MailPage"), ["mail", "berichten"], "mail.title", "messages", own),
   // ntfy-client (plugin ntfy-client): de web-app als ntfy-app, servers en topics van de gebruiker
-  route("/pushmeldingen", () => import("./ntfyclient/NtfyClientPage"), ["ntfyc"], "ntfyc.title", null, own),
+  route("/pushmeldingen", () => import("./ntfyclient/NtfyClientPage"), ["ntfyc", "berichten"], "ntfyc.title", "messages", own),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)
   route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),

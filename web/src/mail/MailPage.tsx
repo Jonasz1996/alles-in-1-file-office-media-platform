@@ -15,6 +15,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import "./mail.css";
+import { MessagesTabs } from "../messages/MessagesTabs";
 
 const API = "/api/v1/mail";
 
@@ -93,6 +94,7 @@ export default function MailPage(_: RouteProps): JSX.Element {
   const account = accounts?.find((a) => a.id === current) ?? null;
   return (
     <main className="mail-page">
+      <MessagesTabs current="mail" />
       <PageTitle
         actions={
           accounts && accounts.length > 0 ? (

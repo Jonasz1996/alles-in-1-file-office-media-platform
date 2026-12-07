@@ -17,6 +17,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import "./ntfyclient.css";
+import { MessagesTabs } from "../messages/MessagesTabs";
 
 const API = "/api/v1/ntfy-client";
 
@@ -122,6 +123,7 @@ export default function NtfyClientPage(_: RouteProps): JSX.Element {
 
   return (
     <main className="ntfyc-page">
+      <MessagesTabs current="push" />
       <PageTitle
         actions={
           state && state.subs.length > 0 ? <Button onClick={() => void refresh()}>{t("ntfyc.refresh")}</Button> : undefined

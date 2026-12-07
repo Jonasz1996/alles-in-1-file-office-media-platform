@@ -421,6 +421,7 @@ export type NavSection =
   | "insights"
   | "tools"
   | "studio"
+  | "messages"
   | "shared"
   | "trash"
   | "dupes"
