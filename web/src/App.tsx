@@ -36,6 +36,7 @@ import {
   type Locale,
   lazyWithAreas,
   loadAreas,
+  type MessageKey,
   locale,
   setLocale,
   t,
@@ -63,6 +64,7 @@ import { DialogHost } from "./ui/dialogs";
 import { useShortcuts } from "./ui/keys";
 import type { MenuItem } from "./ui/menu";
 import { Icon } from "./ui/Icon";
+import { NavGroup, type NavItem } from "./ui/NavGroup";
 import { MenuButton } from "./ui/Menu";
 import { focusPage, requestPageFocus } from "./ui/PageTitle";
 import { ShortcutHelp, openShortcutHelp } from "./ui/ShortcutHelp";
@@ -593,6 +595,11 @@ function TopBar({
       {label}
     </Link>
   );
+  // De onderdelen van één categorie: [zichtbaar, adres, tekst, sectie]
+  const pick = (list: [boolean | undefined, string, MessageKey, NavSection][]): NavItem[] =>
+    list
+      .filter(([on]) => on)
+      .map(([, to, label, s]) => ({ key: to, node: link(to, t(label), s), current: current === s }));
 
   const themes: { value: Theme; label: string }[] = [
     { value: "light", label: t("shell.theme.light") },
@@ -668,28 +675,49 @@ function TopBar({
       </strong>
       {!setupRequired && (
         <nav id="hoofdmenu" aria-label={t("shell.nav.label")}>
-          {plugins?.has("dashboard") && link("/dashboard", t("shell.nav.dashboard"), "dashboard")}
-          {!guest && link("/vandaag", t("shell.nav.today"), "today")}
-          {!guest && plugins?.has("agenda") && link("/agenda", t("shell.nav.agenda"), "agenda")}
-          {!guest && link("/", t("shell.nav.files"), "files")}
-          {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
-          {!guest && messagesHome && link(messagesHome, t("shell.nav.messages"), "messages")}
-          <span className="nav-sep" aria-hidden="true" />
-          {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
-          {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
-          {media && plugins?.has("games") && link("/games", t("shell.nav.games"), "games")}
-          {!guest && plugins?.has("gaming") && link("/gaming", t("shell.nav.gaming"), "gaming")}
-          {!guest && plugins?.has("rustdesk") && link("/op-afstand", t("shell.nav.remote"), "remote")}
-          {!guest && plugins?.has("camera") && link("/camera", t("shell.nav.camera"), "camera")}
-          {!guest && plugins?.has("sport") && link("/sport", t("shell.nav.sport"), "sport")}
-          <span className="nav-sep" aria-hidden="true" />
-          {!guest && plugins?.has("inzichten") && link("/inzichten", t("shell.nav.insights"), "insights")}
-          {link("/tools", t("shell.nav.tools"), "tools")}
-          {!guest && link("/studio", t("shell.nav.studio"), "studio")}
-          <span className="nav-sep" aria-hidden="true" />
-          {link("/gedeeld", t("shell.nav.shared"), "shared")}
+          {/* Per categorie (Jonas 6-12): ui/NavGroup.tsx; één onderdeel = gewoon een link */}
+          <NavGroup
+            label={t("shell.nav.groups.start")}
+            items={pick([
+              [plugins?.has("dashboard"), "/dashboard", "shell.nav.dashboard", "dashboard"],
+              [!guest, "/vandaag", "shell.nav.today", "today"],
+              [!guest && plugins?.has("agenda"), "/agenda", "shell.nav.agenda", "agenda"],
+            ])}
+          />
+          <NavGroup
+            label={t("shell.nav.groups.files")}
+            items={pick([
+              [!guest, "/", "shell.nav.files", "files"],
+              [!guest, "/fotos", "shell.nav.photos", "photos"],
+              [true, "/gedeeld", "shell.nav.shared", "shared"],
+            ])}
+          />
+          <NavGroup
+            label={t("shell.nav.messages")}
+            items={pick([[!guest && !!messagesHome, messagesHome ?? "/mail", "shell.nav.messages", "messages"]])}
+          />
+          <NavGroup
+            label={t("shell.nav.groups.media")}
+            items={pick([
+              [media, MEDIA_HOME, "shell.nav.media", "media"],
+              [media, MUSIC_HOME, "shell.nav.music", "music"],
+              [media && plugins?.has("games"), "/games", "shell.nav.games", "games"],
+              [!guest && plugins?.has("camera"), "/camera", "shell.nav.camera", "camera"],
+            ])}
+          />
+          <NavGroup
+            label={t("shell.nav.groups.more")}
+            items={pick([
+              [!guest && plugins?.has("gaming"), "/gaming", "shell.nav.gaming", "gaming"],
+              [!guest && plugins?.has("rustdesk"), "/op-afstand", "shell.nav.remote", "remote"],
+              [!guest && plugins?.has("sport"), "/sport", "shell.nav.sport", "sport"],
+              [!guest && plugins?.has("inzichten"), "/inzichten", "shell.nav.insights", "insights"],
+              [true, "/tools", "shell.nav.tools", "tools"],
+              [!guest, "/studio", "shell.nav.studio", "studio"],
+              [!guest && plugins?.has("apps"), "/apps", "shell.nav.apps", "apps"],
+            ])}
+          />
           {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
-          {!guest && plugins?.has("apps") && link("/apps", t("shell.nav.apps"), "apps")}
         </nav>
       )}
       <span className="spacer" />
