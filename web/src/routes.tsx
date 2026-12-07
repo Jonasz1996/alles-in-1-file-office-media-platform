@@ -123,6 +123,8 @@ export const routes: readonly RouteDef[] = [
   // Mail (plugin mail, docs/mail.md): een eigen mailclient voor je IMAP/SMTP-mailbox
   route("/mail", () => import("./mail/MailPage"), ["mail", "berichten"], "mail.title", "messages", own),
   // ntfy-client (plugin ntfy-client): de web-app als ntfy-app, servers en topics van de gebruiker
+  // Dashboard met widgets (plugin dashboard, docs/dashboard.md)
+  route("/dashboard", () => import("./dashboard/DashboardPage"), ["dashboard", "notify"], "dashboard.title", "dashboard"),
   // Games (plugin games, docs/games.md): de bibliotheken Games
   route("/games", () => import("./games/GamesPage"), ["games"], "games.title", "games"),
   // Camera's (plugin camera, docs/camera.md): live beeld en tijdlijn; niet voor gasten

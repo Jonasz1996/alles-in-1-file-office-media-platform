@@ -24,6 +24,7 @@ import type camera from "./areas/camera.nl";
 import type nasshare from "./areas/nasshare.nl";
 import type uitleg from "./areas/uitleg.nl";
 import type filminfo from "./areas/filminfo.nl";
+import type dashboard from "./areas/dashboard.nl";
 import type passkeys from "./areas/passkeys.nl";
 import type comments from "./areas/comments.nl";
 import type recent from "./areas/recent.nl";
@@ -110,6 +111,7 @@ export type Area =
   | "nasshare"
   | "uitleg"
   | "filminfo"
+  | "dashboard"
   // De rondleiding voor nieuwe gebruikers (onboarding/)
   | "onboarding"
   // Passkeys: inloggen zonder wachtwoord (passkeys/)
@@ -198,6 +200,7 @@ export interface Dictionaries {
   nasshare: typeof nasshare;
   uitleg: typeof uitleg;
   filminfo: typeof filminfo;
+  dashboard: typeof dashboard;
   onboarding: typeof onboarding;
   passkeys: typeof passkeys;
   recent: typeof recent;
