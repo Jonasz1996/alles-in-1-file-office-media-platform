@@ -22,6 +22,7 @@ import { libraryPath, watchPath } from "./index";
 import { affectsLibrary } from "./library";
 import { ShowMatchAction } from "./match/Actions";
 import type { Card, ShowDetail } from "./types";
+import { SeasonUpscaleButton } from "./UpscaleButton";
 import "./media.css";
 
 function Episode({ card, show }: { card: Card; show: string }): JSX.Element {
@@ -85,7 +86,10 @@ function ShowView({ detail, reload }: { detail: ShowDetail; reload(): void }): J
         const id = `media-season-${s.season ?? "x"}`;
         return (
           <section key={id} className="media-section" aria-labelledby={id}>
-            <h2 id={id}>{s.season === null ? t("media.showPage.episodes") : t("media.showPage.season", { n: s.season })}</h2>
+            <div className="media-season-head">
+              <h2 id={id}>{s.season === null ? t("media.showPage.episodes") : t("media.showPage.season", { n: s.season })}</h2>
+              <SeasonUpscaleButton nodeIds={s.episodes.flatMap((c) => (c.node_id ? [c.node_id] : []))} />
+            </div>
             <ol className="media-episodes">
               {s.episodes.map((c) => (
                 <Episode key={cardKey(c)} card={c} show={show.title} />

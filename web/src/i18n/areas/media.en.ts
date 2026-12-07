@@ -37,6 +37,8 @@ const en: Translation<typeof nl> = {
   upscale: {
     button: "AI upscaling",
     queued: "Queued for AI upscaling. It runs between :20 and :40 of every hour; follow it in Admin → Media.",
+    season: "Upscale season",
+    seasonQueued: "{n} episodes queued for AI upscaling ({skipped} skipped: already queued or not a video).",
   },
   // The Torrents page (media/TorrentsPage.tsx)
   torrents: {
