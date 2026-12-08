@@ -96,12 +96,18 @@ export function setPagePref(on: boolean): void {
  * antwoord (afgebroken) krijgt er een, anders klopt het gesprek niet meer voor het model. */
 export function forServer(msgs: readonly Msg[]): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
+  // Van de schermafbeeldingen (Scherm meesturen) alleen de nieuwste: de oudere zijn voorbij en
+  // kosten veel plaats in het venster van het model
+  let lastShot = -1;
+  msgs.forEach((m, i) => {
+    if (m.images?.some((x) => x.scherm && x.data)) lastShot = i;
+  });
   for (let i = 0; i < msgs.length; i++) {
     const m = msgs[i];
     if (m.role === "assistant" && !m.content && !m.tool_calls?.length) continue;
     const wire: Record<string, unknown> = { role: m.role, content: m.content };
     const images = (m.images ?? [])
-      .filter((x) => x.file_id || x.data)
+      .filter((x) => (x.file_id || x.data) && (!x.scherm || i === lastShot))
       .map((x) => (x.file_id ? { file_id: x.file_id } : { data: x.data }));
     if (images.length) wire.images = images;
     if (m.tool_calls?.length)

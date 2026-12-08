@@ -50,6 +50,13 @@ export default {
   screen: "Beeld meesturen",
   screenHelp:
     "Stuurt het open bestand of het huidige beeld van de video mee, zodat de assistent kan zien wat jij ziet.",
+  screenShare: "Scherm meesturen",
+  screenShared: "Scherm meesturen (gedeeld)",
+  screenShareHelp:
+    "Stuurt bij elke vraag een schermafbeelding van dit tabblad mee, zonder het paneel. Je browser vraagt één keer per sessie of je dit tabblad wilt delen. Alleen op een computer.",
+  screenShot: "Schermafbeelding",
+  screenDenied: "Het tabblad werd niet gedeeld, dus er gaat geen schermafbeelding mee.",
+  screenSurface: "Deel dit tabblad, niet een ander venster of je hele scherm (dat lukt in Chrome en Edge).",
   screenVideo: "Beeld van de video",
   screenFile: "Open bestand",
   attach: "Afbeelding toevoegen",
