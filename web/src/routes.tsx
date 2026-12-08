@@ -198,9 +198,9 @@ export const routes: readonly RouteDef[] = [
   route("/webscraper/:id?/:tab?", () => import("./scraper/ScraperPage"), ["webscraper"], "webscraper.title", "webscraper", own),
   // Taken (plugin taken, docs/taken.md): /taken/mijn-dag, /taken/<lijst>/<taak>; delen met de agenda
   route("/taken/:view?/:task?", () => import("./taken/TakenPage"), ["taken", "agenda"], "taken.title", "taken", own),
-  // Meldingscentrum (plugin meldingen, docs/meldingen.md): statusbord per app en alle meldingen van
-  // de centrale ntfy. Voor de beheerder (de API laat gewone gebruikers toe met de optie iedereen)
-  route("/meldingen", () => import("./meldingen/MeldingenPage"), ["meldingen"], "meldingen.title", "alerts", own),
+  // Meldingscentrum (plugin meldingen, docs/meldingen.md): Communicatie → Meldingen, statusbord per
+  // app en alle meldingen van de hele cluster (alle ntfy-kanalen). Voor de beheerder (de API laat gewone gebruikers toe met de optie iedereen)
+  route("/meldingen", () => import("./meldingen/MeldingenPage"), ["meldingen", "berichten"], "meldingen.title", "messages", own),
   route("/pushmeldingen", () => import("./ntfyclient/NtfyClientPage"), ["ntfyc", "berichten"], "ntfyc.title", "messages", own),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)

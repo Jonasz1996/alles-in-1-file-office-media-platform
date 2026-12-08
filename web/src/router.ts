@@ -432,8 +432,6 @@ export type NavSection =
   | "sign"
   | "boodschappen"
   | "chat"
-  // Meldingscentrum (plugin meldingen)
-  | "alerts"
   // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
   | "home"
   | "vehicles"

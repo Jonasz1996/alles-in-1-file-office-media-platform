@@ -3,4 +3,6 @@
 export default {
   mail: "Mail",
   push: "Pushmeldingen",
+  // Het Meldingscentrum (plugin meldingen): alle meldingen van de cluster
+  alerts: "Meldingen",
 };
