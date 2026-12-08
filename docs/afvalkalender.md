@@ -24,7 +24,7 @@ Bestond al (BACKLOG punt 34, `app/subscriptions.py`). Nieuw:
   en standaard `refresh_minutes = 1440` (dagelijks). `app/subscriptions.py` haalt zo'n adres
   niet zelf op maar via het nieuwe haakpunt `agenda_source` van de plugin (`app.afval:source`).
   Plugin uit = de haak is weg: de oude ophaaldagen blijven staan, `refresh_error` zegt waarom.
-- Inhoud zoals de losse app: 180 dagen vooruit (en 31 terug), hele-dagafspraken, soort afval in
+- Inhoud zoals de losse app: 180 dagen vooruit vanaf vandaag, hele-dagafspraken, soort afval in
   SUMMARY en CATEGORIES, een VALARM om 18:00 Belgische tijd de avond ervoor (absolute TRIGGER,
   ook in DAVx⁵/Thunderbird). Het belletje van het platform geeft die herinnering ook.
 - Routes: `GET /api/v1/afval/postcodes?q=`, `GET /api/v1/afval/straten?postcode=&q=`,
