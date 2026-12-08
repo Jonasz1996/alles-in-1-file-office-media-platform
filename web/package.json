@@ -13,6 +13,8 @@
     "budget": "node scripts/budget.mjs"
   },
   "dependencies": {
+    "@protomaps/basemaps": "^5.7.2",
+    "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

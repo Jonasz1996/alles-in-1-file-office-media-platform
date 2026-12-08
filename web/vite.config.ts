@@ -201,7 +201,7 @@ function precompress(): Plugin {
       handler() {
         const outDir = resolve(config.root, config.build.outDir);
         for (const file of walk(outDir)) {
-          if (!/\.(js|css|html|svg|webmanifest|json)$/.test(file)) continue;
+          if (!/\.(m?js|css|html|svg|webmanifest|json)$/.test(file)) continue;
           const full = join(outDir, file);
           const data = readFileSync(full);
           if (data.length <= 1024) continue;

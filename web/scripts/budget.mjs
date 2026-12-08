@@ -134,7 +134,9 @@ export const LIMITS = {
   // 115,8 KB: de AI-assistent kijkt mee met wat een pagina van de server laadt (Jonas 8-12,
   // "pagina meesturen via de API"): watchJson in api.ts en het uitzetten ervan in de schil
   // (gemeten 115,59); de rest zit in het chunk van de assistent
-  initialJs: 115.8 * KB,
+  // 116,0 KB: Navigatie (plugin navigatie, 8-12): route, menu-item en Ctrl+K-regel (gemeten
+  // 115,83); de pagina, het beheerblok en MapLibre zijn eigen chunks
+  initialJs: 116.0 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -191,6 +193,11 @@ export const LIMITS = {
   likeRow: 3 * KB,
   // Fase 6 (I2): /over, vaste tekst zonder aanroepen
   about: 8 * KB,
+  // MapLibre (plugin navigatie, 8-12): de kaartbibliotheek (BSD-3) in één eigen chunk
+  // (src/navigatie/kaart.ts), alleen geladen op /navigatie en nooit als de plugin uit staat. Eigen
+  // grens omdat een vectorkaart met WebGL niet in 50 kB past (gemeten 307,6 KB); de worker van
+  // MapLibre is een los bestand (?url) en geen chunk
+  mapLib: 320 * KB,
 };
 
 /** Woordenboeken die in de eerste lading mogen (statisch in i18n/index.ts). */
@@ -209,7 +216,9 @@ export const MEDIA_PAGES = {
 /** Plugins (docs/plugins.md, richtlijn 1 en 7): hun code zit nooit in de eerste lading en nooit in de
  * route Bestanden, zodat een plugin die uit staat de web-app niets kost. Alleen de kleine ingang
  * src/plugins/index.ts (pluginOn) mag erin. Elke plugin met eigen web-code zet hier zijn map bij. */
-export const PLUGIN_MODULE = /^src\/(admin\/(PluginsTab|NasAccess)\.tsx|tools\/(video|vector|photo|craft)\/|insights\/)/;
+export const PLUGIN_MODULE = /^src\/(admin\/(PluginsTab|NasAccess)\.tsx|tools\/(video|vector|photo|craft)\/|insights\/|navigatie\/)/;
+/** De chunk van MapLibre (plugin navigatie): eigen grens mapLib in plaats van lazyChunk. */
+const MAP_LIB = /(^|\/)node_modules\/maplibre-gl\//;
 /** Modules van fase 5 die nooit in de eerste lading horen (alleen media/index.ts wel). */
 const MEDIA_MODULE = /^src\/(media|player|music)\//;
 const MEDIA_ENTRY = "src/media/index.ts";
@@ -461,6 +470,10 @@ function main() {
     const heavy = HEAVY.test(chunks[f].facade ?? "") || chunks[f].modules.some((m) => HEAVY.test(m));
     const size = gz(f);
     lazyCount++;
+    if (chunks[f].modules.some((m) => MAP_LIB.test(m))) {
+      check(`mapLib ${f}`, size, LIMITS.mapLib, chunks[f].facade ?? "");
+      continue;
+    }
     if (size > largest.size) largest = { file: f, size };
     if (heavy) check(`highlighter/worker ${f}`, size, LIMITS.heavyChunk);
     else if (size > LIMITS.lazyChunk) check(`lazy chunk ${f}`, size, LIMITS.lazyChunk, chunks[f].facade ?? "");

@@ -1,0 +1,46 @@
+# Routeserver (plugin navigatie, docs/navigatie.md, Jonas 8-12): Valhalla rekent routes voor auto,
+# fiets en te voet op het wegennet van OpenStreetMap. Image van derden: valhalla-scripted
+# (https://github.com/valhalla/valhalla, MIT), vaste versie hieronder (amd64 en arm64).
+#
+#   cp .env.example .env    # PLATFORM_URL invullen (het adres van het platform in het LAN)
+#   docker compose up -d
+#
+# Welke regio's: die kies je in het platform (Beheer → Plugins → Navigatie → Regio's). start.sh
+# vraagt bij elke start de lijst OSM-extracten op (GET $PLATFORM_URL/api/v1/navigatie/routedata),
+# downloadt ze en bouwt het wegennet als de lijst veranderde. Daarna kijkt het elke
+# CHECK_MINUTES of de lijst veranderde; zo ja, dan stopt de container en bouwt hij bij de herstart
+# (restart: unless-stopped) opnieuw. Tijdens het bouwen zijn er geen routes (België: ± 15 min).
+#
+# Daarna in Beheer → Plugins → Navigatie: adres van de routeserver = http://<deze machine>:8002.
+# Poort: TCP 8002 (http), alleen voor het platform in het LAN; nooit naar buiten doorsturen.
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:${VALHALLA_VERSION:-3.9.3}
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/platform/start.sh"]
+    environment:
+      PLATFORM_URL: ${PLATFORM_URL:?zet PLATFORM_URL in .env}
+      # Vaste lijst in plaats van wat het platform zegt (spaties ertussen); leeg = het platform
+      VALHALLA_PBF: ${VALHALLA_PBF:-}
+      CHECK_MINUTES: ${CHECK_MINUTES:-15}
+      # Minder threads = minder RAM bij het bouwen (de bouw stopt anders met "Killed")
+      server_threads: ${VALHALLA_THREADS:-2}
+      build_admins: "True"
+      build_time_zones: "True"
+      build_elevation: "False"
+      build_transit: "False"
+      use_tiles_ignore_pbf: "True"
+      TZ: ${TZ:-Europe/Brussels}
+    ports:
+      - "${VALHALLA_PORT:-8002}:8002"
+    volumes:
+      # Het wegennet, de OSM-extracten en de configuratie (België ± 2 GB, wereld ± 200 GB)
+      - ${VALHALLA_DATA:-./data}:/custom_files
+      - ./start.sh:/platform/start.sh:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8002/status"]
+      interval: 60s
+      timeout: 5s
+      # Het eerste bouwen duurt (België ± 15 min, Benelux ± 40 min)
+      start_period: 3h
+      retries: 3
