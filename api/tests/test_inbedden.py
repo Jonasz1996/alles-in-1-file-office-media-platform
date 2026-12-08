@@ -24,8 +24,12 @@ def test_manifest():
         assert not p.migrations and not p.tasks and not p.hooks and not p.permissions
         assert p.frame_option == "url" and p.menu == menu
         assert [o.key for o in p.options] == ["url"] and p.options[0].kind == "url"
-    # Niemand anders bedt iets in
-    assert [p.id for p in catalog.PLUGINS if p.frame_option] == ["home-assistant", "homepage"]
+    # Niemand anders bedt iets in, behalve Moonlight Web in Gaming (tests/test_gaming.py)
+    assert [p.id for p in catalog.PLUGINS if p.frame_option] == [
+        "gaming",
+        "home-assistant",
+        "homepage",
+    ]
 
 
 def test_origin_van_een_adres():
@@ -64,7 +68,8 @@ def test_adres_in_de_stand():
     assert plugins.frame_url(state("javascript:alert(1)"), "home-assistant") == ""
     assert plugins.frame_url(state(""), "home-assistant") == ""
     assert plugins.frame_url(state(HA), "homepage") == ""  # niet ingevuld
-    assert plugins.frame_url(state(HA), "gaming") == ""  # geen frame_option
+    assert plugins.frame_url(state(HA), "gaming") == ""  # niet ingevuld
+    assert plugins.frame_url(state(HA), "dashboard") == ""  # geen frame_option
 
 
 async def test_csp_volgt_de_plugins(settings, client):

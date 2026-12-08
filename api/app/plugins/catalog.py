@@ -154,8 +154,9 @@ class Plugin:
     # api/tests/test_plugins.py controleert dat het script ze kent)
     data_dirs: tuple[str, ...] = ()
     # De sleutel van de optie (een http(s)-adres) die de web-app in een iframe toont (plugins
-    # home-assistant en homepage, bugfixronde 8/12 punt 18): zolang de plugin aan staat, komt de
-    # origin daarvan in frame-src van de CSP (plugins.frame_sources, main.web_csp). Leeg: niets.
+    # home-assistant en homepage, bugfixronde 8/12 punt 18; gaming, Jonas 8-12): zolang de plugin
+    # aan staat, komt de origin daarvan in frame-src van de CSP (plugins.frame_sources,
+    # main.web_csp). Leeg: niets.
     frame_option: str = ""
 
     @property
@@ -1632,6 +1633,7 @@ PLUGINS: tuple[Plugin, ...] = (
     # Gaming (Jonas 6-12 en 7-12, docs/gaming.md): streamen naar Sunshine in de browser via een
     # losse container Moonlight Web (infra/gaming). Het platform toont de tab, het adres en of
     # het antwoordt; het protocol zit in de container. Uit: geen tab, geen route.
+    # Jonas 8-12: Moonlight Web ingebed in de tab (frame_option: de origin in frame-src).
     Plugin(
         id="gaming",
         category="integratie",
@@ -1639,11 +1641,13 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Gaming (Moonlight)",
         name_en="Gaming (Moonlight)",
         description="Spellen streamen van je Sunshine-pc's naar de browser, met Moonlight Web "
-        "(een losse container, infra/gaming). Tab Gaming met de status en een knop om te "
-        "spelen. Moonlight Web moet UDP-poorten openzetten (WebRTC).",
+        "(een losse container, infra/gaming). Tab Gaming met Moonlight Web in de pagina: klik in "
+        "het beeld voor volledig scherm met de muis vast. Moonlight Web moet UDP-poorten "
+        "openzetten (WebRTC).",
         description_en="Stream games from your Sunshine PCs to the browser, with Moonlight Web "
-        "(a separate container, infra/gaming). Gaming tab with the status and a button to "
-        "play. Moonlight Web needs open UDP ports (WebRTC).",
+        "(a separate container, infra/gaming). Gaming tab with Moonlight Web in the page: click "
+        "the picture for fullscreen with the mouse captured. Moonlight Web needs open UDP ports "
+        "(WebRTC).",
         routers=("app.routers.gaming:router",),
         options=(
             Option(
@@ -1651,11 +1655,16 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van Moonlight Web",
                 label_en="Moonlight Web address",
                 kind="url",
-                help="Bv. http://192.168.10.147:8080 (de container uit infra/gaming).",
-                help_en="E.g. http://192.168.10.147:8080 (the container from infra/gaming).",
+                help="Het https-adres op hetzelfde domein als media, bv. "
+                "https://moonlight.<jouw domein> (de container uit infra/gaming achter je proxy). "
+                "Een http-adres in het LAN werkt alleen in een eigen venster.",
+                help_en="The https address on the same domain as media, e.g. "
+                "https://moonlight.<your domain> (the container from infra/gaming behind your "
+                "proxy). An http address in the LAN only works in its own window.",
             ),
         ),
         permissions=("netwerk",),
+        frame_option="url",
         off_by_default=True,
     ),
     # Home Assistant in media (bugfixronde 8/12 punt 18, docs/inbedden.md): het dashboard van Home

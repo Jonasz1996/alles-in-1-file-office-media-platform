@@ -241,7 +241,7 @@ _frames_for: list[Any] = [object(), "", ""]
 
 def frame_sources() -> str:
     """De origins die de web-app mag inbedden (frame-src): van de plugins die aan staan en hun
-    frame_option invulden (Home Assistant, eigen homepage). Eén berekening per gelezen stand:
+    frame_option invulden (Home Assistant, eigen homepage, Gaming). Eén berekening per stand:
     main.web_csp vraagt het bij elk antwoord van de web-app."""
     if _frames_for[0] is _cache and _frames_for[1] == force:
         return _frames_for[2]

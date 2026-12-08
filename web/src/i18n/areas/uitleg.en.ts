@@ -122,10 +122,10 @@ const en: Translation<typeof nl> = {
     },
     gaming: {
       title: "Gaming (Moonlight)",
-      what: "Streaming from your Sunshine PC to the browser happens in Moonlight Web, a separate container (infra/gaming). The platform only knows its address and checks that it answers.",
-      how: "Play opens Moonlight Web in its own window.\nMoonlight Web speaks the Moonlight protocol with Sunshine and sends video and audio to the browser over WebRTC.\nControllers and keyboard go back the same way.",
-      where: "Admin → Plugins → Gaming (Moonlight): address; Moonlight Web itself: users and PCs.",
-      trouble: "'Does not answer': the container is down or the address is wrong.\nBlack screen: UDP 40000-40100 unreachable or LAN_ADDRESS wrong in .env.\nPC will not pair: open Sunshine's PIN page and enter the code again.",
+      what: "Streaming from your Sunshine PC to the browser happens in Moonlight Web, a separate container (infra/gaming). The platform knows its address, checks that it answers and shows Moonlight Web in the page.",
+      how: "The Gaming tab shows Moonlight Web embedded; a click on the picture fills the screen and captures the mouse (Relative by default, through the add-on in the container).\nMoonlight Web speaks the Moonlight protocol with Sunshine and sends video and audio to the browser over WebRTC.\nControllers and keyboard go back the same way.",
+      where: "Admin → Plugins → Gaming (Moonlight): address; Moonlight Web itself: users, PCs and settings (codec, bitrate).",
+      trouble: "'Does not answer': the container is down or the address is wrong.\nNot in the page: media and Moonlight Web have to be on the same domain and both on https; otherwise only In its own window works.\nBlack screen: UDP 40000-40100 unreachable or LAN_ADDRESS wrong in .env.\nPC will not pair: open Sunshine's PIN page and enter the code again.",
     },
     rustdesk: {
       title: "Remote (RustDesk)",

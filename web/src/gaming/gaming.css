@@ -26,4 +26,30 @@
 }
 .gaming-help {
   max-width: 40rem;
+  margin-top: 0.5rem;
+}
+/* Moonlight Web ingebed (Jonas 8-12): het kader vult de pagina onder de titel en de tabbladen */
+.gaming-embedded .gaming-state {
+  margin: 0.5rem 0;
+}
+.gaming-frame {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 14rem);
+  min-height: 24rem;
+  border: 0;
+  border-radius: 8px;
+  background: #000;
+}
+.gaming-frame:fullscreen {
+  border-radius: 0;
+}
+.gaming-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+.gaming-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
 }

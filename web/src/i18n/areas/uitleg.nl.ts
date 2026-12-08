@@ -120,10 +120,10 @@ const nl = {
     },
     gaming: {
       title: "Gaming (Moonlight)",
-      what: "Streamen van je Sunshine-pc naar de browser gebeurt in Moonlight Web, een losse container (infra/gaming). Het platform kent alleen het adres en kijkt of het antwoordt.",
-      how: "Spelen opent Moonlight Web in een eigen venster.\nMoonlight Web praat het Moonlight-protocol met Sunshine en stuurt beeld en geluid via WebRTC naar de browser.\nControllers en toetsenbord gaan dezelfde weg terug.",
-      where: "Beheer → Plugins → Gaming (Moonlight): adres; Moonlight Web zelf: gebruikers en pc's.",
-      trouble: "'Antwoordt niet': de container staat uit of het adres klopt niet.\nZwart beeld: UDP 40000-40100 niet bereikbaar of LAN_ADDRESS fout in .env.\nPc niet te koppelen: Sunshine-PIN-pagina openen en de code opnieuw ingeven.",
+      what: "Streamen van je Sunshine-pc naar de browser gebeurt in Moonlight Web, een losse container (infra/gaming). Het platform kent het adres, kijkt of het antwoordt en toont Moonlight Web in de pagina.",
+      how: "De tab Gaming toont Moonlight Web ingebed; een klik in het beeld zet het scherm vol en de muis vast (standaard Relative, door de aanvulling in de container).\nMoonlight Web praat het Moonlight-protocol met Sunshine en stuurt beeld en geluid via WebRTC naar de browser.\nControllers en toetsenbord gaan dezelfde weg terug.",
+      where: "Beheer → Plugins → Gaming (Moonlight): adres; Moonlight Web zelf: gebruikers, pc's en instellingen (codec, bitrate).",
+      trouble: "'Antwoordt niet': de container staat uit of het adres klopt niet.\nNiet in de pagina: media en Moonlight Web moeten op hetzelfde domein en allebei https zijn; anders werkt alleen In eigen venster.\nZwart beeld: UDP 40000-40100 niet bereikbaar of LAN_ADDRESS fout in .env.\nPc niet te koppelen: Sunshine-PIN-pagina openen en de code opnieuw ingeven.",
     },
     rustdesk: {
       title: "Op afstand (RustDesk)",
