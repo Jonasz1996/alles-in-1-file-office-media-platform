@@ -5,6 +5,13 @@
 //
 // Na elke (nieuwe) verbinding komt er een "connected": wat er intussen gebeurde is gemist,
 // dus wie luistert laadt dan opnieuw.
+//
+// Eén stroom voor alle tabbladen van dezelfde gebruiker (8/12): Chromium opent per site hooguit 6
+// verbindingen tegelijk (http/1.1), en elke stroom houdt er één vast. Met een paar tabbladen open
+// bleef zo alles laden. Het tabblad met het slot (Web Locks) verbindt en geeft elke gebeurtenis
+// door via een BroadcastChannel; gaat dat tabblad dicht, dan krijgt een ander het slot en
+// verbindt dat (met "connected", dus iedereen laadt opnieuw). Zonder Web Locks of
+// BroadcastChannel: een eigen stroom, zoals vroeger.
 
 import { useEffect, useRef } from "react";
 import { ApiError, api } from "./api";
@@ -110,12 +117,42 @@ export class LiveEvents {
     return this.controller !== null;
   }
 
-  /** Begint (als dat nog niet zo was) en blijft verbonden tot stop(). */
-  start(): void {
+  /** Begint (als dat nog niet zo was) en blijft verbonden tot stop(). Met user: één stroom
+   * voor alle tabbladen van die gebruiker (zie boven). */
+  start(user?: string): void {
     if (this.controller) return;
     const controller = new AbortController();
     this.controller = controller;
-    void this.run(controller.signal);
+    const locks = globalThis.navigator?.locks;
+    if (user && locks && typeof BroadcastChannel === "function") void this.shared(controller.signal, locks, `platform-events:${user}`);
+    else void this.run(controller.signal);
+  }
+
+  /** Wat het tabblad met de stroom ook naar de andere tabbladen stuurt (null: geen). */
+  private relay: ((event: ServerEvent) => void) | null = null;
+
+  private async shared(signal: AbortSignal, locks: LockManager, name: string): Promise<void> {
+    const channel = new BroadcastChannel(name);
+    let leading = false;
+    channel.onmessage = (e: MessageEvent<ServerEvent>) => {
+      if (!leading) this.emit(e.data, false);
+    };
+    const relay = (event: ServerEvent) => {
+      if (leading) channel.postMessage(event);
+    };
+    this.relay = relay;
+    try {
+      await locks.request(name, { signal }, async () => {
+        leading = true;
+        await this.run(signal);
+      });
+    } catch {
+      /* stop() terwijl een ander tabblad de stroom had */
+    } finally {
+      leading = false;
+      if (this.relay === relay) this.relay = null;
+      channel.close();
+    }
   }
 
   stop(): void {
@@ -130,7 +167,8 @@ export class LiveEvents {
     };
   }
 
-  private emit(event: ServerEvent): void {
+  private emit(event: ServerEvent, relay = true): void {
+    if (relay) this.relay?.(event);
     for (const listener of [...this.listeners]) {
       try {
         listener(event);

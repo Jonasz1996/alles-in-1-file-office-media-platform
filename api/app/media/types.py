@@ -1094,6 +1094,8 @@ class CacheParts(BaseModel):
 class CacheView(BaseModel):
     parts: CacheParts = Field(default_factory=CacheParts)
     free_bytes: int = 0
+    # Het tellen loopt nog (op de achtergrond): de cijfers zijn die van de vorige meting, of 0
+    measuring: bool = False
 
 
 class ProviderView(BaseModel):

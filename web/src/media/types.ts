@@ -871,7 +871,8 @@ export interface MediaAdmin {
     inside?: string | null;
     path?: string | null;
   })[];
-  cache: { parts: Record<"sessions" | "subs" | "trick" | "art" | "audio", number>; free_bytes: number };
+  /** measuring: het tellen loopt nog op de achtergrond (de cijfers zijn van de vorige meting) */
+  cache: { parts: Record<"sessions" | "subs" | "trick" | "art" | "audio", number>; free_bytes: number; measuring?: boolean };
   providers: {
     name: Provider | "caa";
     key_set: boolean;

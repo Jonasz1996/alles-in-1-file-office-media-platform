@@ -798,6 +798,7 @@ const en: Translation<typeof nl> = {
     cache: {
       title: "Cache",
       free: "Free on disk: {size}",
+      measuring: "Still counting the size; these are the numbers of the previous count.",
       parts: {
         sessions: "Running sessions",
         subs: "Subtitles",
@@ -1391,6 +1392,8 @@ const en: Translation<typeof nl> = {
     intro:
       "Turn on what you use. A plugin that is off loads nothing: no code, no pages, no background tasks. Your data is always kept, even when you remove a plugin.",
     empty: "There are no plugins in this version yet.",
+    timeout: "The server did not send the list within 20 seconds.",
+    retry: "Try again",
     menu: {
       start: "Start",
       bestanden: "Files",

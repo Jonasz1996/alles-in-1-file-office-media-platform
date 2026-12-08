@@ -597,6 +597,41 @@ async def test_audio_en_trick_leegmaken(media_app, client, admin, monkeypatch): 
     failed(r, 422, "invalid_input")
 
 
+async def test_trage_telling_houdt_het_overzicht_niet_op(media_app, client, admin, monkeypatch):  # noqa: F811
+    """8/12: de cache tellen liep op de clustermount minutenlang en hield Beheer (en een
+    verbinding van de browser) vast. Nu wacht het overzicht hooguit CACHE_WAIT_S, telt het verder
+    op de achtergrond (één telling tegelijk) en hergebruikt het een verse meting."""
+    from app.media.types import CacheParts, CacheView
+
+    headers, _ = admin
+    gate = asyncio.Event()
+    counted = []
+
+    async def slow(settings):
+        counted.append(1)
+        await gate.wait()
+        return CacheView(parts=CacheParts(audio=7), free_bytes=9)
+
+    monkeypatch.setattr(media_admin, "cache_view", slow)
+    monkeypatch.setattr(media_admin, "CACHE_WAIT_S", 0.05)
+    started = time.monotonic()
+    body = (await overview(client, headers))["cache"]
+    assert time.monotonic() - started < 5
+    assert body["measuring"] is True and body["parts"]["audio"] == 0
+    # nog een keer terwijl de telling loopt: geen tweede telling
+    assert (await overview(client, headers))["cache"]["measuring"] is True
+    assert len(counted) == 1
+    gate.set()
+    await until(lambda: media_admin.cache_meter(app, media_app[0]).task.done())
+    body = (await overview(client, headers))["cache"]
+    assert body["measuring"] is False and body["parts"]["audio"] == 7 and body["free_bytes"] == 9
+    assert len(counted) == 1  # vers: niet opnieuw tellen
+    r = await client.post(f"{BASE}/cache/clear", json={"what": "trick"}, headers=headers)
+    assert r.status_code == 204
+    await overview(client, headers)
+    assert len(counted) == 2  # na het leegmaken telt het opnieuw
+
+
 async def test_trick_leegmaken_maakt_de_sprites_opnieuw(world, client):  # noqa: F811
     """Review golf 5, C3: na het legen van trick/ bleef trick_state op ready staan en zette niets
     de analyse klaar (de scanner en play doen dat alleen voor nieuwe of ongeprobeerde

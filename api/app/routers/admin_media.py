@@ -145,6 +145,7 @@ async def library_copies(
 async def clear_cache(body: CacheClearIn, admin: AdminUser, request: Request, settings: Config):
     on(request)
     await media_admin.clear_cache(settings, body.what)
+    media_admin.cache_stale(request.app, settings)
     return Response(status_code=204)
 
 

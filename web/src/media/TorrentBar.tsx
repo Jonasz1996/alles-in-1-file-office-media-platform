@@ -4,8 +4,11 @@
 // en meteen na "torrents:changed" (TorrentsPage start of stopt iets).
 // Met het kruisje gaat hij weg (bug 15, 6/12) tot er een nieuwe download bij komt; dat onthoudt
 // de browser (localStorage), ook na herladen.
+// Hooguit één aanvraag tegelijk, na TIMEOUT_MS afgebroken, en afgebroken als de balk weggaat (8/12:
+// bij een trage server stapelden ze zich op, bij elke terugkeer naar het tabblad één meer, tot
+// de browser geen verbinding meer vrij had en de hele app bleef laden).
 
-import { type JSX, useCallback, useEffect, useState } from "react";
+import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { fmt, t } from "../i18n";
 import { usePlugins } from "../plugins";
@@ -17,6 +20,7 @@ import "./media.css";
 const BASE = "/api/v1/arr/torrents/downloads";
 const FAST_MS = 5000;
 const SLOW_MS = 60000;
+const TIMEOUT_MS = 20000;
 export const CHANGED = "torrents:changed";
 const HIDDEN_KEY = "torrent-bar-hidden";
 
@@ -55,15 +59,33 @@ function Bar(): JSX.Element | null {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(hiddenIds);
 
+  const running = useRef<AbortController | null>(null);
+
   const load = useCallback(async () => {
-    if (document.visibilityState === "hidden") return;
+    if (document.visibilityState === "hidden" || running.current) return;
+    const controller = new AbortController();
+    running.current = controller;
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const all = await api.request<Active[]>("GET", BASE);
-      setItems(all.filter((d) => d.state === "downloading" || d.state === "importing"));
+      const all = await api.request<Active[]>("GET", BASE, undefined, { signal: controller.signal });
+      if (running.current === controller) setItems(all.filter((d) => d.state === "downloading" || d.state === "importing"));
     } catch {
-      // Geen verbinding of geen rechten: de balk blijft zoals hij was
+      // Geen verbinding, te traag of geen rechten: de balk blijft zoals hij was
+    } finally {
+      clearTimeout(timer);
+      if (running.current === controller) running.current = null;
     }
   }, []);
+
+  // Weg (andere gebruiker, media uit): wat nog loopt afbreken
+  useEffect(
+    () => () => {
+      const busy = running.current;
+      running.current = null;
+      busy?.abort();
+    },
+    [],
+  );
 
   useEffect(() => {
     void load();
