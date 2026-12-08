@@ -165,3 +165,74 @@ async def test_uit_is_weg(client, admin, rt):
     assert r.status_code == 200 and r.json()["active"] is False
     assert (await client.get(API, headers=headers)).status_code == 404
     assert "ntfy-client" not in rt.tasks
+
+
+async def test_ingebouwde_server_en_minimumprioriteit(client, admin, settings, rt):
+    """Bugfixronde 8/12: Meldingen op je telefoon aanzetten zet de ingebouwde server in
+    Pushmeldingen (punt 16, alleen lezen, zonder HTTP); per topic een minimumprioriteit
+    (punt 15): eronder komt een bericht binnen als gelezen."""
+    from app import notify
+    from app.models import User
+    from tests.conftest import ADMIN
+
+    headers, _ = admin
+    topic = (
+        await client.post(
+            "/api/v1/ntfy", json={"origin": "https://media.voorbeeld.be"}, headers=headers
+        )
+    ).json()["topic"]
+    state = (await client.get(API, headers=headers)).json()
+    [server] = state["servers"]
+    assert server["builtin"] and server["url"] == "https://media.voorbeeld.be"
+    [sub] = state["subs"]
+    assert sub["topic"] == topic and sub["server_id"] == server["id"]
+
+    async with maker(settings)() as session:
+        me = await session.scalar(select(User).where(User.email == ADMIN["email"]))
+        await notify.add(session, [me.id], "share", {"by": "Eva", "name": "X"}, "/f/1")
+        await notify.add(session, [me.id], "backup", {"state": "done"})  # stil: niet hier
+    r = await client.post(f"{API}/refresh", headers=headers)
+    assert r.json() == {"new": 1, "errors": {}}
+    [item] = (await client.get(f"{API}/messages", headers=headers)).json()["items"]
+    assert item["message"] == "Eva deelde “X” met je"
+    assert item["click"] == "https://media.voorbeeld.be/f/1" and not item["read"]
+
+    # Minimumprioriteit 4: een gewone melding (3) komt binnen als gelezen, een nieuwe
+    # aanmelding (4) niet
+    r = await client.patch(f"{API}/subs/{sub['id']}", json={"min_priority": 4}, headers=headers)
+    assert r.status_code == 200 and r.json()["min_priority"] == 4
+    assert (
+        await client.patch(f"{API}/subs/{sub['id']}", json={"min_priority": 6}, headers=headers)
+    ).status_code == 422
+    await client.post(f"{API}/read", json={"all": True}, headers=headers)
+    async with maker(settings)() as session:
+        await notify.add(session, [me.id], "share", {"by": "Eva", "name": "Y"}, "/f/2")
+        await notify.add(session, [me.id], "new_device", {"device": "Firefox"})
+    assert (await client.post(f"{API}/refresh", headers=headers)).json()["new"] == 2
+    assert (await client.get(API, headers=headers)).json()["unread"] == {sub["id"]: 1}
+    # Dempen blijft nu ook bewaard (de geladen waarde werd ter plekke gewijzigd)
+    await client.patch(f"{API}/subs/{sub['id']}", json={"muted": True}, headers=headers)
+    [stored] = (await client.get(API, headers=headers)).json()["subs"]
+    assert stored["muted"] is True and stored["min_priority"] == 4
+
+    # Alleen lezen: niet wijzigen, niet sturen, geen tweede topic erop
+    r = await client.put(f"{API}/servers/{server['id']}", json={"url": SERVER}, headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "ntfy_builtin"
+    r = await client.post(f"{API}/subs/{sub['id']}/send", json={"message": "x"}, headers=headers)
+    assert r.status_code == 409
+    r = await client.post(
+        f"{API}/subs", json={"server_id": server["id"], "topic": "iets"}, headers=headers
+    )
+    assert r.status_code == 409
+
+    # Een nieuw geheim adres: hetzelfde abonnement, met het nieuwe onderwerp
+    nieuw = (await client.post("/api/v1/ntfy", json={"renew": True}, headers=headers)).json()
+    [sub2] = (await client.get(API, headers=headers)).json()["subs"]
+    assert sub2["id"] == sub["id"] and sub2["topic"] == nieuw["topic"]
+    assert (await client.post(f"{API}/refresh", headers=headers)).json()["errors"] == {}
+
+    # Uitzetten: de ingebouwde server weg, met zijn berichten
+    assert (await client.delete("/api/v1/ntfy", headers=headers)).status_code == 204
+    state = (await client.get(API, headers=headers)).json()
+    assert state["servers"] == [] and state["subs"] == []
+    assert (await client.get(f"{API}/messages", headers=headers)).json()["items"] == []

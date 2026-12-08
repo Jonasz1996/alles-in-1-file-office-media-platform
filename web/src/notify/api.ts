@@ -121,6 +121,8 @@ export function noticeText(n: Notice): string {
       const key = stage === "soon" ? "notify.thuis.soon" : stage === "late" ? "notify.thuis.late" : "notify.thuis.today";
       return t(key, { title: str(p.title), due });
     }
+    case "test":
+      return t("notify.test");
     case "task": {
       const what = str(p.task) === "upscale" ? t("notify.task.upscale") : t("notify.task.whisper");
       if (str(p.state) !== "failed") return t("notify.task.done", { what, title: str(p.title) });
@@ -135,7 +137,7 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "website", "scrape", "insight", "disk", "quota", "new_device"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

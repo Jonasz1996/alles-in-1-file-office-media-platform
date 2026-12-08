@@ -60,6 +60,11 @@ async def topic_of(session: AsyncSession, user_id: uuid.UUID, *, renew: bool = F
     return topic
 
 
+async def has_topic(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    _, topics = await _all(session)
+    return str(user_id) in topics.values()
+
+
 async def forget(session: AsyncSession, user_id: uuid.UUID) -> None:
     """Geen meldingen meer naar de telefoon: het onderwerp weg."""
     row, topics = await _all(session)
@@ -104,10 +109,10 @@ def server_of(state: dict[str, dict[str, Any]]) -> tuple[str, str]:
 def forward(state, bind, users, kind: str, params: dict[str, Any], link: str | None):
     """Haak notification_added: de melding ook naar de ingestelde ntfy-server sturen, op het
     onderwerp van elke gebruiker die het aanzette. Zonder server: niets (None)."""
-    from app import plugins
+    from app import notify, plugins
 
     server, _ = server_of(state)
-    if not server:
+    if not server or notify.quiet(kind, params):
         return None
     opts = plugins.options_of(state, "ntfy")
     token = str(opts.get("token") or "")

@@ -64,5 +64,6 @@ export default {
     missed: "Gemiste oproep van {from}",
   },
   filter: { label: "Soort meldingen", all: "Alles", system: "Systeem", people: "Mensen" },
+  test: "Testmelding: je meldingen komen aan",
   unknown: "Melding",
 };

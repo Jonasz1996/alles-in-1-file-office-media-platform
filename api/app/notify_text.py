@@ -53,6 +53,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "call.video": "{from} belt je met video",
         "call.group": "{from} belt in {group}",
         "call.missed": "Gemiste oproep van {from}",
+        "test": "Testmelding: je meldingen komen aan",
         "unknown": "Melding",
     },
     "en": {
@@ -98,6 +99,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "call.video": "{from} is video calling you",
         "call.group": "{from} is calling in {group}",
         "call.missed": "Missed call from {from}",
+        "test": "Test notification: your notifications arrive",
         "unknown": "Notification",
     },
 }
@@ -139,6 +141,7 @@ TAGS = {
     "thuis": "house",
     "chat": "speech_balloon",
     "call": "telephone_receiver",
+    "test": "bell",
 }
 
 

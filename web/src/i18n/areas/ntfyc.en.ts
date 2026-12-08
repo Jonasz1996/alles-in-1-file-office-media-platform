@@ -8,7 +8,8 @@ const en: Translation<typeof nl> = {
   servers: "Servers",
   addServer: "Add server",
   addTopic: "Follow topic",
-  noServer: "No ntfy server yet. Add your server (e.g. http://192.168.105.172:8093) and follow a topic, like in the ntfy app on your phone.",
+  noServer:
+    "No ntfy server yet. Add an ntfy server and follow a topic, like in the ntfy app on your phone. Turn on Notifications on your phone in Account and the platform's notifications show up here by themselves.",
   noTopic: "Follow a topic of one of your servers.",
   empty: "No notifications.",
   url: "Server address",
@@ -43,6 +44,14 @@ const en: Translation<typeof nl> = {
   sent: "Sent",
   error: "Fetching failed for {topics}",
   unread: "{n} unread",
+  minPriority: "Minimum priority",
+  prio1: "Everything",
+  prio2: "Low and up",
+  prio3: "Default and up",
+  prio4: "High and up",
+  prio5: "Urgent only",
+  builtin: "built-in",
+  builtinHelp: "The platform's notifications (Account → Notifications on your phone); turn them off there.",
 };
 
 export default en;

@@ -10,12 +10,18 @@ een bericht sturen. Los van de plugin `ntfy`, die de meldingen van het platform 
 - Ophalen: `poll=1&since=<laatste id>` per abonnement. Op de achtergrond elke POLL_S seconden
   (taak `loop`, alleen als de plugin aan staat), en meteen bij "Vernieuwen" in de web-app. In het
   cluster mag elke node dat doen: de unieke sleutel houdt dubbels weg.
+- De ingebouwde server (plugin `ntfy`, Meldingen op je telefoon): wie dat aanzet, krijgt hier
+  een server "builtin" met zijn onderwerp (bugfixronde 8/12 punt 16). Die wordt zonder HTTP
+  gelezen (routers/ntfy.poll_local); sturen of wijzigen kan niet, weghalen wel.
+- Minimumprioriteit per abonnement (punt 15, zoals in de ntfy-app): een bericht eronder komt
+  binnen als gelezen (geen teller); de Android-app toont er geen melding voor.
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
+import copy
 import logging
 import re
 import uuid
@@ -55,7 +61,10 @@ class ClientError(Exception):
 async def _all(session: AsyncSession) -> tuple[Setting | None, dict[str, dict]]:
     row = await session.get(Setting, KEY, populate_existing=True)
     value = row.value if row is not None and isinstance(row.value, dict) else {}
-    return row, {k: dict(v) for k, v in value.items() if isinstance(v, dict)}
+    # Een diepe kopie: een abonnement ter plekke wijzigen (dempen, minimumprioriteit, een nieuw
+    # onderwerp) mag de geladen waarde niet raken, anders ziet SQLAlchemy geen verschil en
+    # bewaart het niets (dempen bleef zo nooit bewaard)
+    return row, {k: copy.deepcopy(v) for k, v in value.items() if isinstance(v, dict)}
 
 
 async def _write(session: AsyncSession, row: Setting | None, everyone: dict) -> None:
@@ -79,7 +88,51 @@ def public_server(s: dict) -> dict:
         "url": s["url"],
         "username": s.get("username") or "",
         "auth": "token" if s.get("kind") == "token" else ("login" if s.get("secret") else "none"),
+        "builtin": bool(s.get("builtin")),
     }
+
+
+def min_priority(sub: dict) -> int:
+    """De minimumprioriteit van een abonnement (1 = alles)."""
+    try:
+        value = int(sub.get("min_priority") or 1)
+    except (TypeError, ValueError):
+        return 1
+    return value if 1 <= value <= 5 else 1
+
+
+async def ensure_builtin(
+    session: AsyncSession, user_id: uuid.UUID, origin: str, topic: str
+) -> None:
+    """De ingebouwde server met het onderwerp van deze gebruiker (Meldingen op je telefoon
+    aanzetten of een nieuw geheim adres): bestaat hij al, dan krijgt zijn abonnement het nieuwe
+    onderwerp (de berichten blijven)."""
+    row, everyone = await _all(session)
+    me = everyone.setdefault(str(user_id), {})
+    servers = list(me.get("servers") or [])
+    server = next((s for s in servers if s.get("builtin")), None)
+    if server is None:
+        server = {"id": uuid.uuid4().hex, "name": "Media", "username": "", "builtin": True}
+        servers.insert(0, server)
+    server["url"] = origin.rstrip("/")
+    subs = list(me.get("subs") or [])
+    mine = [s for s in subs if s["server_id"] == server["id"]]
+    for sub in mine:
+        sub["topic"] = topic
+    if not mine:
+        subs.insert(0, {"id": uuid.uuid4().hex, "server_id": server["id"], "topic": topic,
+                        "name": "Platform"})  # fmt: skip
+    me["servers"] = servers
+    me["subs"] = subs
+    await _write(session, row, everyone)
+
+
+async def drop_builtin(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Meldingen op je telefoon uit: de ingebouwde server weg, met zijn berichten."""
+    _, everyone = await _all(session)
+    for server in (everyone.get(str(user_id)) or {}).get("servers") or []:
+        if server.get("builtin"):
+            await remove_server(session, user_id, server["id"])
 
 
 async def save_server(
@@ -103,6 +156,8 @@ async def save_server(
         found = [s for s in servers if s["id"] == server_id]
         if not found:
             raise ClientError("not_found")
+        if found[0].get("builtin"):
+            raise ClientError("builtin")
         entry = found[0]
     entry["name"] = data.get("name") or ""
     entry["url"] = str(data["url"]).rstrip("/")
@@ -135,20 +190,31 @@ async def remove_server(session: AsyncSession, user_id: uuid.UUID, server_id: st
 
 
 async def add_sub(
-    session: AsyncSession, user_id: uuid.UUID, server_id: str, topic: str, name: str = ""
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    server_id: str,
+    topic: str,
+    name: str = "",
+    min_prio: int = 1,
 ) -> dict:
     if not TOPIC.match(topic):
         raise ClientError("topic")
     row, everyone = await _all(session)
     me = everyone.setdefault(str(user_id), {})
-    if not any(s["id"] == server_id for s in me.get("servers") or []):
+    server = next((s for s in me.get("servers") or [] if s["id"] == server_id), None)
+    if server is None:
         raise ClientError("not_found")
+    if server.get("builtin"):
+        raise ClientError("builtin")
     subs = list(me.get("subs") or [])
     if any(s["server_id"] == server_id and s["topic"] == topic for s in subs):
         raise ClientError("exists")
     if len(subs) >= MAX_SUBS:
         raise ClientError("too_many")
-    entry = {"id": uuid.uuid4().hex, "server_id": server_id, "topic": topic, "name": name}
+    entry: dict[str, Any] = {"id": uuid.uuid4().hex, "server_id": server_id, "topic": topic,
+                             "name": name}  # fmt: skip
+    if min_prio > 1:
+        entry["min_priority"] = min_prio
     subs.append(entry)
     me["subs"] = subs
     await _write(session, row, everyone)
@@ -162,7 +228,7 @@ async def update_sub(
     me = everyone.get(str(user_id), {})
     for s in me.get("subs") or []:
         if s["id"] == sub_id:
-            s.update({k: v for k, v in changes.items() if k in ("name", "muted")})
+            s.update({k: v for k, v in changes.items() if k in ("name", "muted", "min_priority")})
             await _write(session, row, everyone)
             return s
     raise ClientError("not_found")
@@ -217,6 +283,13 @@ def parse(line: str) -> dict[str, Any] | None:
 
 async def fetch(settings: Settings, server: dict, topic: str, since: str) -> list[dict]:
     """De berichten van een topic sinds `since` (een id van de server, of "all")."""
+    if server.get("builtin"):
+        from app.routers import ntfy as built_in
+
+        try:
+            return await built_in.poll_local(settings, topic, since, server["url"])
+        except LookupError as e:  # Meldingen op je telefoon staat uit of kreeg een nieuw adres
+            raise ClientError("not_found") from e
     url = f"{server['url']}/{topic}/json"
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
@@ -244,6 +317,8 @@ async def check(server: dict) -> None:
 
 
 async def publish(settings: Settings, server: dict, topic: str, body: dict[str, Any]) -> None:
+    if server.get("builtin"):
+        raise ClientError("builtin")
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             r = await client.post(
@@ -317,7 +392,12 @@ async def _store(session: AsyncSession, user_id: uuid.UUID, sub: dict, found: li
                 priority=int(m.get("priority") or 3),
                 tags=[str(t)[:64] for t in tags[:20]],
                 click=(str(m["click"])[:1000] if m.get("click") else None),
-                read_at=datetime.now(UTC) if sub.get("muted") else None,
+                # Gedempt of onder de minimumprioriteit: binnen als gelezen (geen teller)
+                read_at=(
+                    datetime.now(UTC)
+                    if sub.get("muted") or int(m.get("priority") or 3) < min_priority(sub)
+                    else None
+                ),
             )
         )
         try:

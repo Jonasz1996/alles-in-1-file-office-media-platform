@@ -13,4 +13,9 @@ export default {
   secret: "Wie dit onderwerp kent, leest je meldingen. Deel het niet; bij twijfel maak je een nieuw adres.",
   copy: "Kopiëren",
   copied: "Gekopieerd",
+  test: "Testmelding sturen",
+  testSent: "Testmelding verstuurd: kijk op je telefoon",
+  qrAlt: "QR-code om dit onderwerp te volgen in de ntfy-app",
+  qrHelp: "Scan met je telefoon: de ntfy-app opent en volgt dit onderwerp meteen.",
+  qrOpen: "Op deze telefoon openen",
 };

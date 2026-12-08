@@ -27,6 +27,8 @@ interface Server {
   url: string;
   username: string;
   auth: "none" | "login" | "token";
+  /** De ingebouwde meldingen van het platform (Meldingen op je telefoon): alleen lezen */
+  builtin?: boolean;
 }
 interface Sub {
   id: string;
@@ -34,7 +36,18 @@ interface Sub {
   topic: string;
   name: string;
   muted?: boolean;
+  /** Zoals in de ntfy-app: eronder komt een bericht binnen als gelezen, zonder melding */
+  min_priority?: number;
 }
+
+// De prioriteiten van ntfy (1 min, 2 laag, 3 standaard, 4 hoog, 5 urgent) als ondergrens
+const PRIORITIES = [
+  [1, "ntfyc.prio1"],
+  [2, "ntfyc.prio2"],
+  [3, "ntfyc.prio3"],
+  [4, "ntfyc.prio4"],
+  [5, "ntfyc.prio5"],
+] as const;
 interface State {
   servers: Server[];
   subs: Sub[];
@@ -118,6 +131,7 @@ export default function NtfyClientPage(_: RouteProps): JSX.Element {
   }
 
   const sub = state?.subs.find((s) => s.id === current) ?? null;
+  const subServer = sub ? state?.servers.find((s) => s.id === sub.server_id) : undefined;
   const label = (s: Sub) => s.name || s.topic;
   const totalUnread = Object.values(state?.unread ?? {}).reduce((a, b) => a + b, 0);
 
@@ -140,7 +154,9 @@ export default function NtfyClientPage(_: RouteProps): JSX.Element {
       {form === "server" || (form && typeof form === "object") ? (
         <ServerForm server={typeof form === "object" ? form : null} onDone={() => { setForm(null); loadState(); }} />
       ) : null}
-      {form === "topic" && state && <TopicForm servers={state.servers} onDone={() => { setForm(null); reload(); }} />}
+      {form === "topic" && state && (
+        <TopicForm servers={state.servers.filter((s) => !s.builtin)} onDone={() => { setForm(null); reload(); }} />
+      )}
       {state && state.servers.length > 0 && !form && (
         <div className="ntfyc-box">
           <nav aria-label={t("ntfyc.topics")} className="ntfyc-side">
@@ -168,9 +184,15 @@ export default function NtfyClientPage(_: RouteProps): JSX.Element {
             <ul>
               {state.servers.map((s) => (
                 <li key={s.id}>
-                  <button type="button" className="link" onClick={() => setForm(s)}>
-                    {s.name || s.url}
-                  </button>
+                  {s.builtin ? (
+                    <span title={t("ntfyc.builtinHelp")}>
+                      {s.name || s.url} <span className="muted">({t("ntfyc.builtin")})</span>
+                    </span>
+                  ) : (
+                    <button type="button" className="link" onClick={() => setForm(s)}>
+                      {s.name || s.url}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -197,6 +219,21 @@ export default function NtfyClientPage(_: RouteProps): JSX.Element {
               {sub && (
                 <>
                   {" "}
+                  <label className="ntfyc-prio">
+                    {t("ntfyc.minPriority")}{" "}
+                    <select
+                      value={sub.min_priority ?? 1}
+                      onChange={(e) =>
+                        void act(() => api.request("PATCH", `${API}/subs/${sub.id}`, { min_priority: Number(e.target.value) }))
+                      }
+                    >
+                      {PRIORITIES.map(([n, key]) => (
+                        <option key={n} value={n}>
+                          {t(key)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>{" "}
                   <Button onClick={() => void act(() => api.request("PATCH", `${API}/subs/${sub.id}`, { muted: !sub.muted }))}>
                     {sub.muted ? t("ntfyc.unmute") : t("ntfyc.mute")}
                   </Button>{" "}
@@ -214,15 +251,16 @@ export default function NtfyClientPage(_: RouteProps): JSX.Element {
                 </>
               )}
             </p>
-            {sub && <SendForm sub={sub} />}
+            {sub && !subServer?.builtin && <SendForm sub={sub} />}
             {items === null && <Spinner />}
             {items?.length === 0 && <p className="muted">{t("ntfyc.empty")}</p>}
             <ul className="ntfyc-messages">
               {items?.map((m) => {
                 const link = safeLink(m.click);
                 const from = state.subs.find((s) => s.id === m.sub_id);
+                const below = m.priority < (from?.min_priority ?? 1);
                 return (
-                  <li key={m.id} className={`${m.read ? "" : "unread"} prio-${m.priority}`}>
+                  <li key={m.id} className={`${m.read ? "" : "unread"} prio-${m.priority}${below ? " below" : ""}`}>
                     <div className="ntfyc-head">
                       <strong>{m.title || (from ? label(from) : m.topic)}</strong>
                       <span className="muted">

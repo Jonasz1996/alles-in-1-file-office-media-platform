@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app import notify, ntfy
 from app.main import app
-from app.models import User
+from app.models import Notification, User
 from app.plugins import catalog, runtime
 from app.routers import ntfy as ntfy_router
 from tests.conftest import ADMIN
@@ -165,3 +165,63 @@ async def test_ook_naar_eigen_ntfy_server(client, admin, settings, rt, monkeypat
     assert url == "http://192.168.10.200" and hdrs == {"Authorization": "Bearer tk_geheim"}
     assert body["topic"] == topic["topic"] and body["message"] == "Eva deelde “X” met je"
     assert body["click"] == "https://media.voorbeeld.be/f/1"
+
+
+async def test_testmelding_en_het_adres_zonder_pad(client, admin, settings, rt):
+    """Bugfixronde 8/12 punt 16: een testmelding, en het onderwerp ook aan de wortel
+    (/<topic>/json), want een link ntfy://<host>/<topic> (de QR-code) kan geen pad hebben."""
+    headers, _ = admin
+    r = await client.post(f"{API}/test", headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "ntfy_off"
+    topic = (await client.post(API, json={}, headers=headers)).json()["topic"]
+    assert (await client.post(f"{API}/test", headers=headers)).status_code == 204
+
+    for path in (f"/{topic}/json?poll=1", f"/ntfy/{topic}/json?poll=1"):
+        r = await client.get(path)
+        assert r.status_code == 200, path
+        [msg] = [json.loads(line) for line in r.text.splitlines()]
+        assert msg["message"] == "Testmelding: je meldingen komen aan"
+        assert msg["tags"] == ["bell"] and msg["click"] == "http://test/account"
+    # Alleen een onderwerp van het platform: andere paden aan de wortel blijven van de web-app
+    r = await client.get("/p0000/json")
+    assert "ndjson" not in r.headers.get("content-type", "")
+    r = await client.get(f"/{topic}/ws")
+    assert r.status_code == 404
+
+
+async def test_geslaagde_reservekopie_stil(client, admin, settings, rt, monkeypatch):
+    """Bugfixronde 8/12 punt 9: "Reservekopie gelukt" kwam als push (soms 3× op enkele
+    minuten). Een geslaagde reservekopie blijft in het belletje, maar gaat niet naar de telefoon
+    (ingebouwd of eigen ntfy-server) en niet per mail; een mislukte wel."""
+    import httpx
+
+    headers, _ = admin
+    sent: list[dict] = []
+
+    async def post(self, url, json=None, headers=None, **kw):
+        sent.append(json)
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    values = {"server": "http://192.168.10.200"}
+    r = await client.put(f"{ADMIN_PLUGINS}/ntfy/options", json={"values": values}, headers=headers)
+    assert r.status_code == 200, r.text
+    topic = (await client.post(API, json={}, headers=headers)).json()["topic"]
+    me = await _me(settings)
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    async with maker(settings)() as session:
+        await notify.add(session, [me.id], "backup", {"state": "done", "where": "x.dump"})
+        await notify.add(session, [me.id], "backup", {"state": "failed", "where": ""})
+    await asyncio.gather(*notify._after)
+    assert [m["message"] for m in sent] == ["Reservekopie mislukt"]
+    monkeypatch.undo()
+
+    r = await client.get(f"/ntfy/{topic}/json?poll=1")
+    assert [json.loads(line)["message"] for line in r.text.splitlines()] == ["Reservekopie mislukt"]
+    # In het belletje staan ze allebei
+    async with maker(settings)() as session:
+        kinds = (await session.execute(select(Notification.params))).scalars().all()
+    assert {k.get("state") for k in kinds} >= {"done", "failed"}
+    assert notify.quiet("backup", {"state": "done"}) and not notify.quiet(
+        "backup", {"state": "failed"}
+    )
+    assert not notify.quiet("share", {})
