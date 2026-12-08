@@ -1,6 +1,7 @@
 # AI-assistent (plugin `assistent`)
 
-Stand: 8-12-2026 (de pagina via de API meesturen, routekaart, tools per vraag). Vraag van Jonas: "lokale AI-integratie: een chatbot + integratie in media waar
+Stand: 8-12-2026 (de pagina via de API meesturen, routekaart, tools per vraag en per onderdeel,
+kennisbank). Vraag van Jonas: "lokale AI-integratie: een chatbot + integratie in media waar
 de AI het scherm kan zien en live meehelpen, zoals jij nu doet in mijn browser"; "alle AI draait op
 CT 151, daarop heb ik al Qwen en Ollama, zelfde model voor alles, moet ik niet altijd opnieuw
 inladen".
@@ -38,6 +39,9 @@ en hoe lang laden duurde (voor de knop "Model laden").
   openen, en (na **Toestaan**) een map maken, hernoemen, verplaatsen, kopiëren, naar de prullenbak,
   een tekstbestand maken en een afspraak zetten. Elke wijziging toont eerst een kaart met wat er
   gebeurt (met namen, niet met id's) en de knoppen Toestaan / Weigeren.
+- **Kennisbank**: bij een vraag hoe iets werkt of waar iets staat zoekt de assistent in de
+  handleiding, de uitleg, de plugins en je eigen notities (map Kennisbank in Mijn bestanden), op
+  trefwoorden, zonder extra model. Zie "Kennisbank".
 - Het gesprek blijft bewaard **op dit apparaat** (localStorage, per gebruiker) tot "Nieuw gesprek".
 
 ## Backend: de bestaande Ollama op CT 151
@@ -56,6 +60,7 @@ Instellingen (Beheer → Plugins → AI-assistent):
 | Hoogstens per antwoord | 600 s | daarna afgebroken |
 | Eerst nadenken | uit | voor een model dat kan nadenken (Qwen3): `think` aan of uit |
 | Pauzevensters | leeg | bv. `20-35`: vragen wachten tot het venster voorbij is |
+| Map met eigen notities (kennisbank) | `Kennisbank` | de map in Mijn bestanden die de kennisbank ook doorzoekt (zie "Kennisbank") |
 
 Afspraken met de server, zodat het model nooit opnieuw ingeladen hoeft te worden:
 
@@ -196,6 +201,7 @@ gebruiker zelf, en alles staat in de gewone activiteitenlog.
 | `tekst_lezen` | `GET /api/v1/files/{id}/content` (hoogstens 200 kB, alleen tekst) | nee |
 | `bekijk_bestand` | de afbeelding van een bestand gaat naar het model | nee |
 | `ga_naar` | een onderdeel openen, met zijn naam (of een map of bestand) | nee |
+| `kennisbank` | `GET /api/v1/assistent/kennis?q=…`: zoeken in de kennisbank (zie "Kennisbank") | nee |
 | `map_maken` | `POST /api/v1/files/{map_id}/folders` | **ja** |
 | `hernoemen`, `verplaatsen` | `PATCH /api/v1/files/{id}` | **ja** |
 | `kopieren` | `POST /api/v1/files/{id}/copy` | **ja** |
@@ -239,12 +245,45 @@ Veiligheid:
 - Antwoorden worden ingekort voor het model (geen previews of handtekeningen, lange lijsten en
   teksten ingekort).
 
+## Kennisbank
+
+Jonas 8-12: een eigen kennisbank, zodat het model niet hoeft te raden hoe iets werkt of waar het
+staat ("verzin geen menu's"). Zoeken gaat **op trefwoorden (BM25), zonder embeddingmodel** (Jonas
+8-12, kaart "Trefwoorden, zonder model"): een embeddingmodel zou Ollama op CT 151 een tweede model
+laten laden, en dat mag niet. Er draait dus niets extra op de GPU; een zoekvraag kost ongeveer
+een milliseconde.
+
+De tool `kennisbank` (altijd bij het model, in de kern) roept `GET /api/v1/assistent/kennis?q=…`
+aan. Het antwoord is platte tekst, zo lang als het antwoord van een tool mag zijn: de beste vier
+passages (hoogstens twee uit hetzelfde document), elk met bron en titel, bij een plugin of die
+aan of uit staat en bij een notitie het id van het bestand (om het met `tekst_lezen` helemaal te
+lezen). De laatste regel zegt waar de eigen notities staan.
+
+| Bron | Wat | Wie |
+|---|---|---|
+| Handleiding | `docs/aan-de-slag.md`, `docs/handleiding/`, de apps, afspelen, passkeys | iedereen |
+| Uitleg | de teksten van "Hoe werkt dit?" (plugin `uitleg`); de build zet ze in `web/dist/kennis/uitleg.json` | iedereen |
+| Plugin | per plugin wat hij doet en waar je hem vindt | iedereen |
+| Plugin: instellingen | label en uitleg van elke instelling (nooit een waarde of geheim) | beheerder |
+| Documentatie | de andere `docs/*.md` en `docs/runbooks/` (niet het stappenplan) | beheerder |
+| Notitie | tekst- en markdownbestanden (`.md`, `.txt`) in de map **Kennisbank** in Mijn bestanden, ook in submappen, tot 200 kB, hoogstens 300 | alleen de eigenaar |
+
+- De vaste bronnen worden één keer per proces gelezen en in passages van hoogstens 900 tekens
+  geknipt (per kop); de notities bij elke vraag, met een kleine cache op inhoud. Een notitie wordt
+  gelezen met de rechten van de gebruiker: alleen zijn eigen boom, niets uit de prullenbak.
+- Woorden worden licht gestemd (taak/taken, map/mappen, delen/deel) en stopwoorden vallen weg.
+- "Onthoud dat ..." geeft het model de tools om een tekstbestand te maken (met bevestiging); zet
+  het dat in de map Kennisbank, dan vindt de kennisbank het later terug.
+- De docs zitten in het image (`/srv/docs`, alleen de `.md`-bestanden: `Dockerfile`,
+  `.dockerignore`).
+
 ## API
 
 | Route | Wat |
 |---|---|
 | `GET /api/v1/assistent/status` | model, geladen, vision, tools, contextvenster, rij, de tools voor de web-app, of een fout; `loading` (een laadbeurt die loopt: model, seconden bezig, geschat) en `load` (niets geladen: model van de knop, geschatte duur, `missing`, keuzelijst voor een beheerder, pauzevenster) |
 | `POST /api/v1/assistent/chat` | `{messages, context}` → NDJSON-stroom: `loading`, `queue`, `pause`, `wait`, `start`, `thinking`, `delta`, `tool_calls`, `done`, `error` |
+| `GET /api/v1/assistent/kennis?q=…` | de kennisbank: platte tekst (zie "Kennisbank") |
 | `POST /api/v1/assistent/load` | `{model?}` → NDJSON-stroom: `loading` (elke seconde), dan `loaded` of `error`. Vooraf een gewone fout: `assistent_other_model` (409), `assistent_no_target` (409), `assistent_not_found` (404), `assistent_pause` (503) |
 
 Niet voor een gast. Fouten vóór de rij (geen model, een afbeelding die niet te lezen is, een model
@@ -260,13 +299,15 @@ zelf) of `{"data": …}` (een JPEG uit de browser). Hoogstens de laatste 4 gaan 
   contextvenster, hartslag
 - `api/app/assistent_tools.py`: de tools
 - `api/app/assistent_laden.py`: het model laden (welk model, schatting, één laadbeurt, onthouden)
-- `api/app/routers/assistent.py`: de drie routes
+- `api/app/assistent_kennis.py`: de kennisbank (bronnen, passages, BM25)
+- `api/app/routers/assistent.py`: de vier routes
 - `web/src/assistent/`: knop en paneel (`Assistent.tsx`), context van de pagina (`context.ts`),
   de gegevens die de pagina laadde (`capture.ts`), korte ids (`refs.ts`), de routekaart
   (`pages.ts`), Scherm meesturen (`screen.ts`), tools uitvoeren (`tools.ts`), de stroom (`stream.ts`), bewaren (`store.ts`), opmaak
   (`Markdown.tsx`), de geschatte voortgang van het laden (`progress.ts`); de knop staat in de balk
   bovenaan via `AssistentSlot` in `web/src/App.tsx`
-- Tests: `api/tests/test_assistent.py` (met een nep-Ollama), `web/src/assistent/assistent.test.ts`
+- Tests: `api/tests/test_assistent.py` (met een nep-Ollama), `api/tests/test_assistent_kennis.py`,
+  `web/src/assistent/assistent.test.ts`
 
 ## Als het niet werkt
 
@@ -287,5 +328,8 @@ zelf) of `{"data": …}` (een JPEG uit de browser). Hoogstens de laatste 4 gaan 
   model; wacht tot het weg is, of stel dat model in.
 - **Geen beeldknoppen**: het geladen model kan niet zien (bv. `qwen2.5` in plaats van een
   vision-model zoals `qwen2.5vl` of `qwen3-vl`). Het platform laadt dan geen ander model in.
+- **De kennisbank vindt een notitie niet**: staat ze in de map Kennisbank (of de map uit de
+  instelling) in Mijn bestanden, als `.md` of `.txt`, kleiner dan 200 kB? Een map die met je
+  gedeeld is telt niet: alleen je eigen bestanden.
 - **Traag**: de GPU is bezig (AI-verslag, upscaling, pentest, ClusterForge). Pauzevensters of een
   kortere wachttijd instellen.

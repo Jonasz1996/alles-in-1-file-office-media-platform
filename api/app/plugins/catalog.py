@@ -2508,6 +2508,18 @@ PLUGINS: tuple[Plugin, ...] = (
                 help_en="E.g. 20-35 to let upscaling go first: requests wait until the window is "
                 "over. Empty: always.",
             ),
+            Option(
+                key="kennis_map",
+                label="Map met eigen notities (kennisbank)",
+                label_en="Folder with own notes (knowledge base)",
+                default="Kennisbank",
+                help="De kennisbank doorzoekt de handleiding, de uitleg en de plugins, en ook de "
+                "tekst- en markdownbestanden in deze map in Mijn bestanden van elke gebruiker "
+                "(met submappen). Op trefwoorden, zonder extra model.",
+                help_en="The knowledge base searches the manual, the explanations and the "
+                "plugins, and also the text and markdown files in this folder in each user's My "
+                "files (with subfolders). By keywords, without an extra model.",
+            ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "gpu"),
         off_by_default=True,

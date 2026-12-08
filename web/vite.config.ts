@@ -6,6 +6,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin, type ResolvedConfig, type Rolldown } from "vite";
+import uitlegEn from "./src/i18n/areas/uitleg.en";
+import uitlegNl from "./src/i18n/areas/uitleg.nl";
 
 // De service worker en het voorcomprimeren draaien pas na de build van de app (closeBundle):
 // de service worker heeft de lijst van de schil nodig, en die staat pas in het manifest van
@@ -219,8 +221,22 @@ function precompress(): Plugin {
   };
 }
 
+/** De kennisbank van de assistent (api/app/assistent_kennis.py) doorzoekt ook de teksten van
+ * "Hoe werkt dit?" (plugin uitleg); die staan in het woordenboek van de web-app. De build zet ze
+ * als kennis/uitleg.json naast de app, waar de API ze leest. */
+function kennis(): Plugin {
+  return {
+    name: "assistent-kennis",
+    apply: "build",
+    generateBundle() {
+      const source = JSON.stringify({ nl: uitlegNl.topics, en: uitlegEn.topics });
+      this.emitFile({ type: "asset", fileName: "kennis/uitleg.json", source });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), chunkGraph(), swPlugin(), precompress()],
+  plugins: [react(), chunkGraph(), swPlugin(), precompress(), kennis()],
   worker: {
     plugins: () => [workerGraph()],
   },

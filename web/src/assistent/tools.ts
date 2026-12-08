@@ -211,6 +211,7 @@ export const KNOWN_TOOLS = [
   "tekst_lezen",
   "bekijk_bestand",
   "ga_naar",
+  "kennisbank",
   "map_maken",
   "hernoemen",
   "verplaatsen",

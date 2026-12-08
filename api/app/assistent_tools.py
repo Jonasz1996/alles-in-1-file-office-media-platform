@@ -86,6 +86,15 @@ TOOLS: tuple[Tool, ...] = (
         kind="navigate",
     ),
     Tool(
+        name="kennisbank",
+        description="Zoek in de handleiding en uitleg van het platform, de plugins en de eigen "
+        "notities (map Kennisbank). Gebruik dit bij vragen hoe iets werkt of waar iets staat.",
+        params=(Param("q", "string", "Trefwoorden, bv. 'map delen link'", True),),
+        path="/api/v1/assistent/kennis",
+        query=("q",),
+        kind="text",
+    ),
+    Tool(
         name="zoeken",
         description="Zoek in de bestanden van de gebruiker (naam, inhoud, foto's).",
         params=(
@@ -628,6 +637,9 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "gooi*",
         "opruim*",
         "sorteer*",
+        # "Onthoud dat ...": een notitie in de map Kennisbank
+        "onthoud*",
+        "noteer*",
     ),
     "agenda": (
         "agenda*",
