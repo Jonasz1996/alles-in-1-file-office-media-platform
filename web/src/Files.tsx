@@ -224,6 +224,11 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
   }, [snap.ids, reorder ? snap.version : 0, custom, sort, words, libraryRoots]);
   // Zonder filter of eigen sortering staan wat nog niet geladen is er al (lege rijen)
   const count = reorder ? viewIds.length : Math.max(snap.total, viewIds.length);
+  // Hoeveel hoofdmappen van bibliotheken eruit gingen (voor "x van y" in het filter)
+  const hiddenRoots = useMemo(
+    () => (libraryRoots ? snap.ids.reduce((n, id) => n + (libraryRoots.has(id) ? 1 : 0), 0) : 0),
+    [snap.ids, libraryRoots],
+  );
   const indexOf = useMemo(() => {
     const m = new Map<string, number>();
     viewIds.forEach((id, i) => m.set(id, i));
@@ -238,9 +243,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
   );
 
   const focusIndex =
-    focus.id !== null && indexOf.has(focus.id)
-      ? (indexOf.get(focus.id) as number)
-      : Math.min(focus.index, count - 1);
+    focus.id !== null && indexOf.has(focus.id) ? (indexOf.get(focus.id) as number) : Math.min(focus.index, count - 1);
   const focused = focusIndex >= 0 ? get(focusIndex) : undefined;
 
   // Wat er niet meer is (weggegooid, verplaatst), is ook niet meer geselecteerd
@@ -315,8 +318,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
   function openMenu(nodes: readonly FileNode[], at: OpenMenu["at"], restore?: Element | null): void {
     const items = actionMenuItems(nodes, env, (action) => runAction(action, nodes));
     if (!items.length) return;
-    const label =
-      nodes.length === 1 ? t("browser.row.actions", { name: nodes[0].name }) : t("browser.selection.menu");
+    const label = nodes.length === 1 ? t("browser.row.actions", { name: nodes[0].name }) : t("browser.selection.menu");
     setMenu({ items, at, label, restore: restore ?? document.activeElement });
   }
 
@@ -393,8 +395,16 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
     lookup: (ids) => browserApi.lookup(ids),
   });
 
+  /** Boven de lijst van een bibliotheek (een sectie): die doet het zelf, in haar eigen map. */
+  const overSection = (e: DragEvent<HTMLElement>) =>
+    !section && e.target instanceof Element && e.target.closest(`[${SECTION_LIST}]`) !== null;
+
   function onPageDragOver(e: DragEvent<HTMLElement>) {
-    drag.edge(e);
+    if (!section) drag.edge(e); // de pagina scrolt, ook boven een sectie
+    if (overSection(e)) {
+      setDragging(false);
+      return;
+    }
     // Uit een ander venster van het platform, op de lege ruimte: in de map die open staat
     if (folder && !dragState.get() && hasNodes(e.dataTransfer)) {
       drag.target(folder).onDragOver(e);
@@ -408,6 +418,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
 
   function onPageDrop(e: DragEvent<HTMLElement>) {
     setDragging(false);
+    if (overSection(e)) return;
     if (folder && !dragState.get() && hasNodes(e.dataTransfer)) {
       drag.target(folder).onDrop(e);
       return;
@@ -481,7 +492,13 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
       : [];
   const newMenu = extraNew.length > 0;
   const newMenuItems = (): MenuItem[] => [
-    { id: "new-folder", label: t("browser.office.new.folder"), icon: "new-folder", shortcut: "n", onSelect: () => void newFolder() },
+    {
+      id: "new-folder",
+      label: t("browser.office.new.folder"),
+      icon: "new-folder",
+      shortcut: "n",
+      onSelect: () => void newFolder(),
+    },
     ...extraNew,
   ];
   const newMenuOpen = menu?.newMenu === true;
@@ -527,7 +544,8 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
   const sortBlocked = snap.complete ? null : t("browser.sort.waiting");
   function changeSort(key: SortKey) {
     if (sortBlocked) return;
-    setSort((s) => nextSort(s, key));
+    if (section) section.onSort(key);
+    else setSort((s) => nextSort(s, key));
   }
 
   // --- sneltoetsen (scope browser) ---
@@ -638,10 +656,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
   }, [open, viewIds, snap.ids, viewing, snap.version]);
   const viewIndex = viewing ? viewerItems.findIndex((n) => n.id === viewing) : -1;
 
-  const cut = useMemo(
-    () => new Set(clip?.mode === "cut" ? clip.nodes.map((n) => n.id) : []),
-    [clip],
-  );
+  const cut = useMemo(() => new Set(clip?.mode === "cut" ? clip.nodes.map((n) => n.id) : []), [clip]);
   const isCut = useCallback((id: string) => cut.has(id), [cut]);
 
   // --- de kop: pad, titel en wat je hier mag ---
@@ -651,9 +666,16 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
   const folderItems = (): MenuItem[] => {
     const items: MenuItem[] = [];
     // Met office het menu Nieuw als submenu (dezelfde items als in de werkbalk)
-    if (newMenu) items.push({ id: "new", label: t("browser.office.newMenu"), icon: "new-folder", items: newMenuItems() });
+    if (newMenu)
+      items.push({ id: "new", label: t("browser.office.newMenu"), icon: "new-folder", items: newMenuItems() });
     else if (can.mkdir)
-      items.push({ id: "new-folder", label: t("browser.newFolder.button"), icon: "new-folder", shortcut: "n", onSelect: () => void newFolder() });
+      items.push({
+        id: "new-folder",
+        label: t("browser.newFolder.button"),
+        icon: "new-folder",
+        shortcut: "n",
+        onSelect: () => void newFolder(),
+      });
     const paste = findAction("paste");
     if (paste) {
       const a = availability(paste, [], env);
@@ -683,7 +705,12 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
         onSelect: () => ui.download([folder]),
       });
     if (can.share)
-      items.push({ id: "share-folder", label: t("browser.folder.share"), icon: "share", onSelect: () => setSharingFolder(true) });
+      items.push({
+        id: "share-folder",
+        label: t("browser.folder.share"),
+        icon: "share",
+        onSelect: () => setSharingFolder(true),
+      });
     return items;
   };
 
@@ -706,9 +733,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
     return out;
   };
 
-  const folderMenu = (
-    <MenuButton icon="more" label={t("browser.selection.folderMenu")} items={folderItems} />
-  );
+  const folderMenu = <MenuButton icon="more" label={t("browser.selection.folderMenu")} items={folderItems} />;
 
   // De selectiebalk met lage voorrang (useDeferredValue): een toets in de lijst (PageDown
   // verplaatst ook de selectie) zet eerst de focus en de rijen, de balk volgt een frame later.
@@ -742,13 +767,114 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
     drag: drag.rows,
   };
 
+  // De lijst (of het raster) van deze map
+  const listBlock =
+    ready && count > 0 ? (
+      <div ref={listRef} className="browser-items">
+        {view === "list" ? (
+          <FileList
+            {...listProps}
+            sort={custom ? sort : SERVER_SORT}
+            sortBlocked={sortBlocked}
+            onSort={changeSort}
+            headerMenu={folderMenu}
+          />
+        ) : (
+          <FileGrid {...listProps} />
+        )}
+      </div>
+    ) : null;
+  // Onder de lijst (browser.css: onderaan in beeld zolang hij laadt), niet erboven: een regel die
+  // verdwijnt als alles er is, verschuift de rijen dan niet
+  const progress = ready && !snap.complete && (
+    <p className="muted browser-progress" aria-live="polite">
+      {t("browser.loadingMore", { loaded: snap.ids.length, total: snap.total })}
+    </p>
+  );
+  const loading = snap.status === "loading" || (snap.status === "ready" && !ready);
+  const overlays = (
+    <>
+      {menu && (
+        <Menu
+          items={menu.items}
+          anchor={menu.at}
+          label={menu.label}
+          initialFocus={menu.focus}
+          onClose={(reason) => {
+            const restore = menu.restore;
+            setMenu(null);
+            if (reason !== "outside" && restore instanceof HTMLElement && restore.isConnected) restore.focus();
+          }}
+        />
+      )}
+
+      {dialogs}
+      {sharingFolder && folder && (
+        <ShareDialog
+          node={folder}
+          onClose={() => setSharingFolder(false)}
+          onChanged={() => store.refresh([folder.id])}
+        />
+      )}
+
+      {viewIndex >= 0 && (
+        <Suspense fallback={null}>
+          <Viewer
+            items={viewerItems}
+            index={viewIndex}
+            onIndexChange={(i) => setViewing(viewerItems[i].id)}
+            onClose={() => setViewing(null)}
+            editText={editText}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+  const onDragLeave = (e: DragEvent<HTMLElement>) => {
+    if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+  };
+
+  // Een bibliotheek als sectie van Mijn bestanden: alleen haar lijst (data-section-list: zie
+  // SECTION_LIST in blobinfo/sections.ts)
+  if (section) {
+    return (
+      <div
+        className={`browser-section${dragging ? " dropping" : ""}`}
+        data-section-list=""
+        onDragOver={onPageDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onPageDrop}
+      >
+        {barNodes.length > 0 && <SelectionBar nodes={barNodes} env={barEnv} {...barActions} />}
+        {loading && <p className="muted">{t("browser.loading")}</p>}
+        {snap.status === "gone" && <p className="muted">{t("browser.gone")}</p>}
+        {snap.status === "error" && (
+          <div className="browser-error">
+            <p role="alert">{t("browser.loadError", { error: errorText(snap.error) })}</p>
+            <Button onClick={() => store.start()}>{t("browser.retry")}</Button>
+          </div>
+        )}
+        {ready && count === 0 && <p className="muted">{words ? t("browser.filter.none") : t("browser.empty")}</p>}
+        {listBlock}
+        {progress}
+        {overlays}
+      </div>
+    );
+  }
+
+  const Sections = lib?.view;
+  const sectionMode: SectionMode = {
+    view,
+    sort,
+    onSort: (key) => setSort((s) => nextSort(s, key)),
+    words,
+  };
+
   return (
     <main
       className={`wide browser${dragging ? " dropping" : ""}`}
       onDragOver={onPageDragOver}
-      onDragLeave={(e) => {
-        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(false);
-      }}
+      onDragLeave={onDragLeave}
       onDrop={onPageDrop}
     >
       <nav className="crumbs" aria-label={t("browser.path")}>
@@ -807,11 +933,6 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
         {title}
       </PageTitle>
       {folderId === null && !guest && <SharedTabs current="mine" />}
-      {folderId === null && !guest && plugins?.has("blobinfo") && (
-        <Suspense fallback={null}>
-          <LibrariesPanel />
-        </Suspense>
-      )}
       {/* BACKLOG punt 9: vanaf 90 % van je limiet een waarschuwing, zodat een upload niet pas
           bij 100 % mislukt (alleen als de beheerder een limiet zette) */}
       {user && quotaFull(user.used_bytes, user.quota_bytes) && (
@@ -877,8 +998,18 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
             </Button>
           )}
           <span className="view-switch" role="group" aria-label={t("browser.view.label")}>
-            <IconButton icon="list" label={t("browser.view.list")} pressed={view === "list"} onClick={() => setView("list")} />
-            <IconButton icon="grid" label={t("browser.view.grid")} pressed={view === "grid"} onClick={() => setView("grid")} />
+            <IconButton
+              icon="list"
+              label={t("browser.view.list")}
+              pressed={view === "list"}
+              onClick={() => setView("list")}
+            />
+            <IconButton
+              icon="grid"
+              label={t("browser.view.grid")}
+              pressed={view === "grid"}
+              onClick={() => setView("grid")}
+            />
           </span>
           <IconButton
             icon="info"
@@ -894,7 +1025,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
             value={filter}
             onChange={setFilter}
             shown={viewIds.length}
-            total={snap.ids.length}
+            total={snap.ids.length - hiddenRoots}
             partial={!snap.complete}
           />
         </div>
@@ -902,7 +1033,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
 
       {barNodes.length > 0 && <SelectionBar nodes={barNodes} env={barEnv} {...barActions} />}
 
-      {snap.status === "loading" && <p className="muted">{t("browser.loading")}</p>}
+      {loading && <p className="muted">{t("browser.loading")}</p>}
       {ready && snap.total === 0 && snap.ids.length === 0 && (
         <div className="browser-empty">
           <p className="muted">{t("browser.empty")}</p>
@@ -920,25 +1051,31 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
           {can.upload && <p className="muted">{t("browser.emptyHint")}</p>}
         </div>
       )}
-      {ready && words !== "" && viewIds.length === 0 && snap.ids.length > 0 && (
+      {!Sections && ready && words !== "" && viewIds.length === 0 && snap.ids.length > 0 && (
         <p className="muted">{t("browser.filter.none")}</p>
       )}
 
       <div className={preview ? "browser-body with-preview" : "browser-body"}>
-        {ready && count > 0 && (
-          <div ref={listRef} className="browser-items">
-            {view === "list" ? (
-              <FileList
-                {...listProps}
-                sort={custom ? sort : SERVER_SORT}
-                sortBlocked={sortBlocked}
-                onSort={changeSort}
-                headerMenu={folderMenu}
-              />
-            ) : (
-              <FileGrid {...listProps} />
+        {Sections && lib && ready ? (
+          <Sections
+            data={lib.data}
+            main={
+              listBlock ? (
+                <>
+                  {listBlock}
+                  {progress}
+                </>
+              ) : words ? (
+                <p className="muted">{t("browser.filter.none")}</p>
+              ) : null
+            }
+            library={(s: Section): ReactNode => (
+              <FolderView key={s.root_id} folderId={s.root_id} section={sectionMode} />
             )}
-          </div>
+            onLayout={sections.setLayout}
+          />
+        ) : (
+          listBlock
         )}
         {preview && ready && (
           <Preview
@@ -948,44 +1085,8 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
           />
         )}
       </div>
-      {/* Onder de lijst (browser.css: onderaan in beeld zolang hij laadt), niet erboven: een regel
-          die verdwijnt als alles er is, verschuift de rijen dan niet */}
-      {ready && !snap.complete && (
-        <p className="muted browser-progress" aria-live="polite">
-          {t("browser.loadingMore", { loaded: snap.ids.length, total: snap.total })}
-        </p>
-      )}
-
-      {menu && (
-        <Menu
-          items={menu.items}
-          anchor={menu.at}
-          label={menu.label}
-          initialFocus={menu.focus}
-          onClose={(reason) => {
-            const restore = menu.restore;
-            setMenu(null);
-            if (reason !== "outside" && restore instanceof HTMLElement && restore.isConnected) restore.focus();
-          }}
-        />
-      )}
-
-      {dialogs}
-      {sharingFolder && folder && (
-        <ShareDialog node={folder} onClose={() => setSharingFolder(false)} onChanged={() => store.refresh([folder.id])} />
-      )}
-
-      {viewIndex >= 0 && (
-        <Suspense fallback={null}>
-          <Viewer
-            items={viewerItems}
-            index={viewIndex}
-            onIndexChange={(i) => setViewing(viewerItems[i].id)}
-            onClose={() => setViewing(null)}
-            editText={editText}
-          />
-        </Suspense>
-      )}
+      {!Sections && progress}
+      {overlays}
     </main>
   );
 }

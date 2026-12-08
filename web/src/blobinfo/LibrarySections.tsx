@@ -99,7 +99,8 @@ export function factsOf(data: OwnLibraries): Map<string, Facts> {
       },
     ],
   ]);
-  for (const l of data.libraries) out.set(l.id, { logical: l.logical, files: l.files, copies: l.copies, source: l.source });
+  for (const l of data.libraries)
+    out.set(l.id, { logical: l.logical, files: l.files, copies: l.copies, source: l.source });
   return out;
 }
 

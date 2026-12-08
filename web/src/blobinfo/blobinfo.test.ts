@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadAreas } from "../i18n";
 import { copiesText, hue } from "./BlobInfoDialog";
 import { arrange, byName, dropAt, move, OUTSIDE, toggle } from "./layout";
-import { blocksOf, kindText, librariesCopiesText, type OwnLibraries, totalText } from "./LibrariesPanel";
+import { factsOf, kindText, librariesCopiesText, type OwnLibraries, sectionOrder, totalText } from "./LibrarySections";
 
 describe("blobinfo", () => {
   beforeAll(async () => {
@@ -55,7 +55,7 @@ describe("blobinfo", () => {
     ]);
   });
 
-  it("maakt van het antwoord een totaalregel en blokken, Bestanden eerst", () => {
+  it("maakt van het antwoord de cijfers per sectie en een totaalregel", () => {
     const data: OwnLibraries = {
       libraries: [
         {
@@ -71,12 +71,6 @@ describe("blobinfo", () => {
           nas: false,
           stored: 517_400_000_000,
           counted_at: "",
-          folders: [
-            { id: "f2", name: "Zebra" },
-            { id: "f1", name: "Alpha" },
-          ],
-          more_folders: 0,
-          loose_files: 1,
         },
       ],
       outside_files: 58_442,
@@ -87,27 +81,29 @@ describe("blobinfo", () => {
       total_files: 59_477,
       total_bytes: 543_900_000_000,
       free_bytes: 1_200_000_000_000,
-      outside: {
-        unique: 280_000_000_000,
-        copies: 3,
-        source: "default",
-        stored: 840_000_000_000,
-        root_id: "root",
-        folders: [{ id: "w", name: "werk" }],
-        more_folders: 0,
-        loose_files: 0,
-      },
+      outside: { unique: 280_000_000_000, copies: 3, source: "default", stored: 840_000_000_000, root_id: "root" },
     };
-    const [outside, series] = blocksOf(data);
-    expect(outside?.id).toBe(OUTSIDE);
-    expect(outside?.name).toBe("Bestanden");
-    expect(outside?.root_id).toBeNull();
-    expect(librariesCopiesText(outside!)).toBe("3 kopieën (standaard)");
-    expect(series?.folders.map((f) => f.name)).toEqual(["Alpha", "Zebra"]);
-    expect(series?.icon).toBe("tv");
+    const facts = factsOf(data);
+    expect(facts.get(OUTSIDE)).toEqual({ logical: 285_200_000_000, files: 58_442, copies: 3, source: "default" });
+    expect(librariesCopiesText(facts.get(OUTSIDE)!)).toBe("3 kopieën (standaard)");
+    expect(librariesCopiesText(facts.get("lib")!)).toBe("2 kopieën (eigen keuze)");
+    expect(factsOf({ ...data, outside: null }).get(OUTSIDE)?.source).toBe("storage");
     const line = totalText(data);
     expect(line).toContain("59.477 bestanden");
     expect(line).toContain("vrij");
     expect(totalText({ ...data, free_bytes: null, total_files: null })).not.toContain("vrij");
+  });
+
+  it("zet Bestanden en de bibliotheken in jouw volgorde, nieuwe achteraan", () => {
+    const sections = [
+      { id: "a", name: "Games", kind: "games", root_id: "ra" },
+      { id: "b", name: "boeken", kind: "books", root_id: "rb" },
+    ];
+    expect(sectionOrder({ sections, layout: { order: [], closed: [] } })).toEqual([OUTSIDE, "a", "b"]);
+    expect(sectionOrder({ sections, layout: { order: ["b", OUTSIDE, "weg"], closed: [] } })).toEqual([
+      "b",
+      OUTSIDE,
+      "a",
+    ]);
   });
 });

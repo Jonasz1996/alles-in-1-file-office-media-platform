@@ -1,11 +1,9 @@
 // Opslag per bestand (plugin blobinfo): de dialoog (blobinfo/BlobInfoDialog.tsx).
 export default {
   title: "Opslag van {name}",
-  totals:
-    "{n} bestand(en) of versie(s), samen {logical}; op de schijf {unique} (dezelfde inhoud maar één keer)",
+  totals: "{n} bestand(en) of versie(s), samen {logical}; op de schijf {unique} (dezelfde inhoud maar één keer)",
   stored: "met kopieën {stored}",
-  noSplit:
-    "Kopieën per bibliotheek staat uit (PLATFORM_BLOB_SPLIT): het aantal kopieën bepaalt de opslag zelf.",
+  noSplit: "Kopieën per bibliotheek staat uit (PLATFORM_BLOB_SPLIT): het aantal kopieën bepaalt de opslag zelf.",
   none: "Geen inhoud (lege map of leeg bestand).",
   blob: "Blob",
   role: "Wat",

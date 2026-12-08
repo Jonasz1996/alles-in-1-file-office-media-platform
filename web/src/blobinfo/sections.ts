@@ -80,19 +80,21 @@ export function useSections(user: string | null, atRoot: boolean, plugin: boolea
   useEffect(() => {
     if (!wanted || !user) return;
     const controller = new AbortController();
-    Promise.all([
-      api.request<Sections>("GET", "/api/v1/blobinfo/sections", undefined, { signal: controller.signal }),
-      loadModule(),
-    ]).then(
-      ([d, m]) => {
+    // Waren er de vorige keer bibliotheken, dan het chunk al meteen mee laden
+    if (cache?.user === user && cache.data.sections.length > 0) void loadModule().catch(() => undefined);
+    api
+      .request<Sections>("GET", "/api/v1/blobinfo/sections", undefined, { signal: controller.signal })
+      .then(async (d) => {
+        // Zonder bibliotheken: geen secties, en het chunk is niet nodig
+        const m = d.sections.length > 0 ? await loadModule() : null;
+        if (controller.signal.aborted) return;
         cache = { user, data: d };
         setData(d);
-        setLoaded(m);
-      },
-      () => {
+        if (m) setLoaded(m);
+      })
+      .catch(() => {
         if (!controller.signal.aborted) setFailed(true); // gewoon de lijst zoals vroeger
-      },
-    );
+      });
     return () => controller.abort();
   }, [wanted, user]);
 
@@ -108,7 +110,12 @@ export function useSections(user: string | null, atRoot: boolean, plugin: boolea
     [user],
   );
 
-  const settled = !atRoot || plugin === false || failed || waited || (wanted && data !== null && loaded !== null);
+  const settled =
+    !atRoot ||
+    plugin === false ||
+    failed ||
+    waited ||
+    (wanted && data !== null && (data.sections.length === 0 || loaded !== null));
   return { data: wanted ? data : null, mod: wanted ? loaded : null, settled, setLayout };
 }
 

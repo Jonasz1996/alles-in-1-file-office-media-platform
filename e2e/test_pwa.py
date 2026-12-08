@@ -222,3 +222,42 @@ def test_nieuwe_versie_en_vernieuwen(site: PwaSite):
     expect(page.locator('meta[name="e2e-build"]')).to_have_attribute("content", "drie")
     page.wait_for_function(CONTROLLED_JS)
     assert page.evaluate(BUILD_JS) == third
+
+
+def test_nieuwe_versie_ander_tabblad_en_vanzelf(site: PwaSite):
+    """Jonas 8-12: "de toast Nieuwe versie beschikbaar — Vernieuwen blijft staan; herlaad bij een
+    nieuwe versie automatisch als er niets openstaat". Koos een ander tabblad al "Vernieuwen",
+    dan herlaadt de knop hier gewoon (eerst deed hij niets meer); en naar een andere pagina gaan
+    neemt de nieuwe versie vanzelf."""
+    user = site.user()
+    context = site.context(user)
+    a = context.new_page()
+    a.goto("/")
+    wait_controlled(a)
+    b = context.new_page()
+    b.goto("/recent")
+    wait_controlled(b)
+
+    # Ronde 1: beide tabbladen zien de nieuwe versie; A neemt hem, dan B met zijn eigen knop
+    site.rebuild("twee")
+    a.evaluate(UPDATE_JS)
+    expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)
+    expect(toasts(b).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)
+    with a.expect_event("load"):
+        toasts(a).get_by_role("button", name="Vernieuwen", exact=True).click()
+    expect(a.locator('meta[name="e2e-build"]')).to_have_attribute("content", "twee")
+    with b.expect_event("load"):
+        toasts(b).get_by_role("button", name="Vernieuwen", exact=True).click()
+    expect(b.locator('meta[name="e2e-build"]')).to_have_attribute("content", "twee")
+    b.close()
+
+    # Ronde 2: nog een build; zonder te klikken: naar een andere pagina gaan laadt hem vanzelf
+    a.wait_for_function(CONTROLLED_JS)
+    site.rebuild("drie")
+    a.evaluate(UPDATE_JS)
+    expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)
+    with a.expect_event("load"):
+        a.get_by_role("link", name="Recent", exact=True).click()
+    expect(a).to_have_url(re.compile(r"/recent$"))
+    expect(a.locator('meta[name="e2e-build"]')).to_have_attribute("content", "drie")
+    expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_have_count(0)

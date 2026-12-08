@@ -109,7 +109,8 @@ const Row = memo(function Row({
       style={style}
       draggable
     >
-      <div role="gridcell" className="cell-name">
+      {/* De naamkolom opent met één klik, op de naam, het icoon of de ruimte ernaast (rowEvents.ts) */}
+      <div role="gridcell" className="cell-name" data-open-area="">
         {/* Een vinkje zonder <input>: goedkoper bij het scrollen; de rij zelf heeft aria-selected */}
         <span
           role="checkbox"
