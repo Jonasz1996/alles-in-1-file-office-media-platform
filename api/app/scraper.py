@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import events, notify
 from app import scraper_extract as sx
+from app import scraper_sitemap as sm
 from app import websites as ws
 from app.config import Settings
 from app.db import get_engine
@@ -66,7 +67,9 @@ MAX_HEADERS = 20
 WEBHOOK_TIMEOUT = 15.0
 WEBHOOK_ITEMS = 200
 STALE = timedelta(minutes=30)  # een slot ouder dan dit is van een node die stopte
+HEARTBEAT = 300.0  # s: zolang een run loopt, blijft zijn slot vers (een sitemap duurt soms lang)
 NOTIFY = ("none", "new", "all")
+SOURCES = (*sx.SOURCES, "sitemap")
 METHODS = ("GET", "POST")
 HEADER_NAME = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$")
 FORBIDDEN_HEADERS = {"host", "content-length", "transfer-encoding", "connection"}
@@ -95,7 +98,7 @@ def iso(at: datetime | None) -> str | None:
 # --- de opdracht --------------------------------------------------------------------------------
 
 
-def clean_urls(raw: Any) -> list[str]:
+def clean_urls(raw: Any, limit: int = MAX_URLS) -> list[str]:
     if isinstance(raw, str):
         raw = raw.splitlines()
     if not isinstance(raw, list):
@@ -109,7 +112,7 @@ def clean_urls(raw: Any) -> list[str]:
             raise ScrapeError("url", url[:100])
         if url not in out:
             out.append(url)
-    if not out or len(out) > MAX_URLS:
+    if not out or len(out) > limit:
         raise ScrapeError("urls")
     return out
 
@@ -167,6 +170,8 @@ def headers_of(settings: Settings, job: ScrapeJob) -> dict[str, str]:
 
 
 def spec_of(job: ScrapeJob) -> sx.Spec:
+    if job.source == "sitemap":  # de selectors staan in de sitemap (scraper_sitemap.py)
+        return sx.Spec(source="sitemap")
     return sx.make_spec(job.source, job.item, job.fields, job.next)
 
 
@@ -193,9 +198,10 @@ def apply(job: ScrapeJob, data: dict[str, Any], settings: Settings) -> None:
             raise ScrapeError("name")
         job.name = name
     if "urls" in data:
-        job.urls = clean_urls(data["urls"])
+        sitemap = (data.get("source") or job.source) == "sitemap"  # tot 500 start-adressen
+        job.urls = clean_urls(data["urls"], sm.MAX_START_URLS if sitemap else MAX_URLS)
     if "source" in data:
-        if data["source"] not in sx.SOURCES:
+        if data["source"] not in SOURCES:
             raise ScrapeError("source")
         job.source = data["source"]
     if "method" in data:
@@ -216,7 +222,8 @@ def apply(job: ScrapeJob, data: dict[str, Any], settings: Settings) -> None:
     if "fields" in data:
         job.fields = data["fields"] if isinstance(data["fields"], list) else []
     if "max_pages" in data:
-        job.max_pages = _int(data["max_pages"], 1, MAX_PAGES, 1)
+        top = sm.MAX_PAGES if job.source == "sitemap" else MAX_PAGES
+        job.max_pages = _int(data["max_pages"], 1, top, 1)
     if "detail_field" in data:
         job.detail_field = str(data["detail_field"] or "").strip()[:60]
     if "detail_fields" in data:
@@ -245,6 +252,14 @@ def apply(job: ScrapeJob, data: dict[str, Any], settings: Settings) -> None:
         job.keep = _int(data["keep"], MIN_KEEP, MAX_KEEP, DEFAULT_KEEP)
     if "paused" in data:
         job.paused = bool(data["paused"])
+    if job.source == "sitemap":
+        # Een sitemap zoals WebScraper.io: de selectors in fields, de rest doet de sitemap
+        job.fields = sm.stored(sm.clean(job.fields))
+        job.item, job.next, job.detail_field, job.detail_fields = "", "", "", []
+        job.method, job.body = "GET", ""
+        job.updated_at = now()
+        return
+    job.max_pages = min(job.max_pages or 1, MAX_PAGES)
     spec = spec_of(job)
     job.fields = [f.public() for f in spec.fields]
     if job.detail_field and job.detail_field not in {f.name for f in spec.fields}:
@@ -415,9 +430,12 @@ class Cfg:
     webhook: str
     keep: int
     last_ok_at: datetime | None
+    sitemap: sm.Sitemap | None = None
+    keys: list[str] = field(default_factory=list)
 
 
 def cfg_of(job: ScrapeJob, settings: Settings) -> Cfg:
+    sitemap = sm.clean(job.fields) if job.source == "sitemap" else None
     return Cfg(
         id=job.id,
         user_id=job.user_id,
@@ -435,6 +453,8 @@ def cfg_of(job: ScrapeJob, settings: Settings) -> Cfg:
         webhook=job.webhook,
         keep=job.keep,
         last_ok_at=aware(job.last_ok_at),
+        sitemap=sitemap,
+        keys=sm.key_columns(sitemap) if sitemap is not None else [],
     )
 
 
@@ -452,9 +472,37 @@ async def fetch(cfg: Cfg, url: str, only: bool, page: int = 1) -> ws.Fetched:
     return await ws.fetch_page(url, only, method=cfg.method, content=content, headers=cfg.headers)
 
 
+async def crawl_sitemap(cfg: Cfg, only: bool) -> Crawl:
+    """Een sitemap zoals WebScraper.io (scraper_sitemap.py): de start-adressen (met hun reeksen),
+    links met kinderen volgen, paginering, elke pagina één keer, hoogstens max_pages."""
+    assert cfg.sitemap is not None
+    out = Crawl()
+
+    async def get(url: str) -> tuple[str, str]:
+        page = await ws.fetch_page(url, only, headers=cfg.headers)
+        return page.text, page.url
+
+    result = await sm.crawl(
+        cfg.sitemap,
+        sm.start_urls(cfg.urls),
+        get,
+        max_pages=cfg.max_pages,
+        delay_ms=cfg.delay_ms,
+        max_records=MAX_ITEMS_RUN,
+    )
+    out.pages, out.errors, out.full = result.pages, result.errors, result.full
+    for data, url in result.records:
+        key = sm.item_key(data, cfg.keys)
+        if key not in out.items:
+            out.items[key] = (data, url)
+    return out
+
+
 async def crawl(cfg: Cfg, only: bool) -> Crawl:
     """Alle pagina's van de opdracht ophalen (met de wachttijd ertussen) en de items verzamelen,
     zonder dubbels (op sleutel)."""
+    if cfg.sitemap is not None:
+        return await crawl_sitemap(cfg, only)
     out = Crawl()
     first = True
     for start in cfg.urls:
@@ -700,6 +748,7 @@ async def execute(
     terug, ook na een fout."""
     user_id: uuid.UUID | None = None
     outcome = Outcome("failed", "internal")
+    beat = asyncio.create_task(_heartbeat(maker, job_id))
     try:
         async with maker() as session:
             job = await session.get(ScrapeJob, job_id)
@@ -724,9 +773,28 @@ async def execute(
         log.exception("webscraper: run van %s mislukt", job_id)
         outcome = Outcome("failed", "internal")
     finally:
+        beat.cancel()
         await _finish(maker, job_id, run_id, outcome)
         if user_id is not None:
             events.publish([user_id], "webscraper", {"id": str(job_id), "state": "done"})
+
+
+async def _heartbeat(maker: async_sessionmaker, job_id: uuid.UUID) -> None:
+    """Het slot vers houden zolang de run loopt: een run van 1000 pagina's met een wachttijd duurt
+    langer dan STALE, en dan mag geen andere node (of de knop) hem nog eens beginnen."""
+    while True:
+        await asyncio.sleep(HEARTBEAT)
+        try:
+            async with maker() as session:
+                await session.execute(
+                    update(ScrapeJob)
+                    .where(ScrapeJob.id == job_id, ScrapeJob.running_at.is_not(None))
+                    .values(running_at=now())
+                    .execution_options(synchronize_session=False)
+                )
+                await session.commit()
+        except Exception:  # noqa: BLE001 - de volgende keer opnieuw
+            log.warning("webscraper: slot van %s niet ververst", job_id, exc_info=True)
 
 
 async def _announce(maker: async_sessionmaker, cfg: Cfg, outcome: Outcome, only: bool) -> None:
@@ -907,8 +975,23 @@ def item_export(it: ScrapeItem, ok_at: datetime | None = None) -> dict[str, Any]
 
 
 def columns(job: ScrapeJob) -> list[str]:
+    if job.source == "sitemap":
+        return sm.columns(job.fields)
     names = [f["name"] for f in job.fields or []]
     return names + [f["name"] for f in job.detail_fields or [] if f["name"] not in names]
+
+
+def column_attrs(job: ScrapeJob) -> dict[str, str]:
+    """Wat er in elke kolom staat: text, html, href, src (of een attribuut): voor links in de
+    resultaten en de feed."""
+    if job.source == "sitemap":
+        return {
+            c: "href" if c.endswith("-href") else "src" if c.endswith("-src") else "text"
+            for c in columns(job)
+        }
+    return {
+        f["name"]: f.get("attr", "text") for f in [*(job.fields or []), *(job.detail_fields or [])]
+    }
 
 
 def cell(value: Any) -> str:

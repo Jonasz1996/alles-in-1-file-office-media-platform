@@ -1,6 +1,7 @@
 // De opzet van een opdracht (plugin webscraper): adressen, items, velden, volgende pagina,
 // detailpagina's, planning, melding en de geavanceerde instellingen, met een voorbeeld van wat
-// de server ervan maakt en voorstellen voor wie geen CSS kent.
+// de server ervan maakt en voorstellen voor wie geen CSS kent. Of een sitemap met eigen regels
+// zoals WebScraper.io (Sitemap.tsx).
 
 import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { api } from "../api";
@@ -25,11 +26,13 @@ import {
   show,
   urlLines,
 } from "./api";
+import { SitemapEditor } from "./Sitemap";
+import type { Sitemap, SitemapSelector } from "./sitemap";
 
 interface Draft {
   name: string;
   urls: string;
-  source: "html" | "json";
+  source: "html" | "json" | "sitemap";
   method: "GET" | "POST";
   body: string;
   headers: string;
@@ -44,9 +47,15 @@ interface Draft {
   notify: "none" | "new" | "all";
   webhook: string;
   keep: number;
+  /** De selectors van een sitemap (zoals WebScraper.io) */
+  selectors: SitemapSelector[];
 }
 
+const MAX_PAGES = 50;
+const MAX_PAGES_SITEMAP = 1000;
+
 function draftOf(job: Job | null): Draft {
+  const sitemap = job?.source === "sitemap";
   return {
     name: job?.name ?? "",
     urls: (job?.urls ?? []).join("\n"),
@@ -55,7 +64,7 @@ function draftOf(job: Job | null): Draft {
     body: job?.body ?? "",
     headers: headersText(job?.headers),
     item: job?.item ?? "",
-    fields: job?.fields.length ? job.fields : [blankField()],
+    fields: !sitemap && job?.fields.length ? job.fields : [blankField()],
     next: job?.next ?? "",
     max_pages: job?.max_pages ?? 1,
     detail_field: job?.detail_field ?? "",
@@ -65,10 +74,32 @@ function draftOf(job: Job | null): Draft {
     notify: job?.notify ?? "new",
     webhook: job?.webhook ?? "",
     keep: job?.keep ?? 1000,
+    selectors: sitemap ? (job.fields as unknown as SitemapSelector[]) : [],
   };
 }
 
 function payload(d: Draft): Record<string, unknown> {
+  if (d.source === "sitemap") {
+    return {
+      name: d.name.trim(),
+      urls: urlLines(d.urls),
+      source: "sitemap",
+      method: "GET",
+      body: "",
+      headers: d.headers,
+      item: "",
+      fields: d.selectors,
+      next: "",
+      max_pages: d.max_pages,
+      detail_field: "",
+      detail_fields: [],
+      delay_ms: d.delay_ms,
+      interval_min: d.interval_min,
+      notify: d.notify,
+      webhook: d.webhook.trim(),
+      keep: d.keep,
+    };
+  }
   return {
     name: d.name.trim(),
     urls: urlLines(d.urls),
@@ -159,6 +190,35 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
     void save(!job);
   }
 
+  /** Een andere soort. Naar een sitemap: de opzet die er al stond wordt de eerste versie (items →
+   * element, velden, volgende pagina → paginering, detailpagina → link met kinderen). */
+  async function changeSource(source: Draft["source"]) {
+    if (source === draft.source) return;
+    if (source !== "sitemap") {
+      set({ source, max_pages: Math.min(draft.max_pages, MAX_PAGES) });
+      return;
+    }
+    const patch: Partial<Draft> = { source, max_pages: Math.max(draft.max_pages, 100) };
+    const p = payload(draft);
+    if (!draft.selectors.length && draft.source === "html" && (p.item || (p.fields as unknown[]).length)) {
+      setBusy(true);
+      try {
+        const converted = await api.request<Sitemap>("POST", `${API}/sitemap/convert`, { ...p, name: p.name || "webscraper", source: "html" });
+        patch.selectors = converted.selectors;
+        patch.urls = converted.startUrl.join("\n");
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        setBusy(false);
+      }
+    }
+    setD((x) => (x ? { ...x, ...patch } : x));
+  }
+
+  function importSitemap(sitemap: Sitemap) {
+    setD((x) => (x ? { ...x, selectors: sitemap.selectors, urls: sitemap.startUrl.join("\n"), name: x.name.trim() ? x.name : sitemap._id } : x));
+  }
+
   function pickSuggestion(selector: string) {
     set({ item: selector });
     void runPreview({ item: selector });
@@ -187,6 +247,7 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
   }
 
   const json = draft.source === "json";
+  const sitemap = draft.source === "sitemap";
   const intervals = draft.interval_min && !INTERVALS.includes(draft.interval_min) ? [...INTERVALS, draft.interval_min].sort((a, b) => a - b) : INTERVALS;
   const keeps = KEEPS.includes(draft.keep) ? KEEPS : [...KEEPS, draft.keep].sort((a, b) => a - b);
   const names = namedFields(draft.fields).map((f) => f.name);
@@ -196,19 +257,46 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
       <Field label={t("webscraper.setup.name")}>
         {(p) => <input {...p} required maxLength={200} value={draft.name} onChange={(e) => set({ name: e.target.value })} />}
       </Field>
-      <Field label={t("webscraper.setup.urls")} hint={t("webscraper.setup.urlsHint")}>
+      <Field label={t("webscraper.setup.urls")} hint={sitemap ? t("webscraper.sitemap.urlsHint") : t("webscraper.setup.urlsHint")}>
         {(p) => <textarea {...p} required rows={2} value={draft.urls} onChange={(e) => set({ urls: e.target.value })} placeholder={t("webscraper.setup.urlPlaceholder")} />}
       </Field>
       <fieldset className="scraper-inline">
         <legend>{t("webscraper.setup.source")}</legend>
         <label>
-          <input type="radio" name="source" checked={!json} onChange={() => set({ source: "html" })} /> {t("webscraper.setup.html")}
+          <input type="radio" name="source" checked={draft.source === "html"} disabled={busy} onChange={() => void changeSource("html")} /> {t("webscraper.setup.html")}
         </label>
         <label>
-          <input type="radio" name="source" checked={json} onChange={() => set({ source: "json" })} /> {t("webscraper.setup.json")}
+          <input type="radio" name="source" checked={json} disabled={busy} onChange={() => void changeSource("json")} /> {t("webscraper.setup.json")}
+        </label>
+        <label>
+          <input type="radio" name="source" checked={sitemap} disabled={busy} onChange={() => void changeSource("sitemap")} /> {t("webscraper.sitemap.source")}
         </label>
       </fieldset>
-      {!json && (
+      {sitemap && (
+        <SitemapEditor
+          selectors={draft.selectors}
+          onChange={(selectors) => setD((x) => (x ? { ...x, selectors } : x))}
+          urls={urlLines(draft.urls)}
+          headers={draft.headers}
+          name={draft.name}
+          onImport={importSitemap}
+        />
+      )}
+      {sitemap && (
+        <Field label={t("webscraper.sitemap.maxPages")} hint={t("webscraper.sitemap.maxPagesHint")}>
+          {(p) => (
+            <input
+              {...p}
+              type="number"
+              min={1}
+              max={MAX_PAGES_SITEMAP}
+              value={draft.max_pages}
+              onChange={(e) => set({ max_pages: Math.max(1, Math.min(MAX_PAGES_SITEMAP, Number(e.target.value) || 1)) })}
+            />
+          )}
+        </Field>
+      )}
+      {!json && !sitemap && (
         <p className="scraper-presets">
           {t("webscraper.setup.presets")}{" "}
           <Button variant="ghost" disabled={busy || !urlLines(draft.urls).length} onClick={() => preset("links")}>
@@ -219,18 +307,20 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
           </Button>
         </p>
       )}
-      <Field label={t("webscraper.setup.item")} hint={json ? t("webscraper.setup.itemHintJson") : t("webscraper.setup.itemHint")}>
-        {(p) => <input {...p} value={draft.item} onChange={(e) => set({ item: e.target.value })} placeholder={json ? "data.results" : "li.product"} />}
-      </Field>
+      {!sitemap && (
+        <Field label={t("webscraper.setup.item")} hint={json ? t("webscraper.setup.itemHintJson") : t("webscraper.setup.itemHint")}>
+          {(p) => <input {...p} value={draft.item} onChange={(e) => set({ item: e.target.value })} placeholder={json ? "data.results" : "li.product"} />}
+        </Field>
+      )}
 
-      <fieldset className="scraper-fieldset">
+      <fieldset className="scraper-fieldset" hidden={sitemap}>
         <legend>{t("webscraper.setup.fields")}</legend>
         <p className="muted">{json ? t("webscraper.setup.fieldsHintJson") : t("webscraper.setup.fieldsHint")}</p>
         <FieldRows fields={draft.fields} json={json} group="item" onChange={(fields) => set({ fields })} />
         <p className="muted scraper-small">{t("webscraper.setup.fieldHelp")}</p>
       </fieldset>
 
-      <div className="scraper-row">
+      <div className="scraper-row" hidden={sitemap}>
         <Field label={t("webscraper.setup.next")} hint={json ? t("webscraper.setup.nextHintJson") : t("webscraper.setup.nextHint")}>
           {(p) => <input {...p} value={draft.next} onChange={(e) => set({ next: e.target.value })} placeholder={json ? "links.next" : "a.next"} />}
         </Field>
@@ -240,15 +330,15 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
               {...p}
               type="number"
               min={1}
-              max={50}
-              value={draft.max_pages}
-              onChange={(e) => set({ max_pages: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })}
+              max={MAX_PAGES}
+              value={Math.min(draft.max_pages, MAX_PAGES)}
+              onChange={(e) => set({ max_pages: Math.max(1, Math.min(MAX_PAGES, Number(e.target.value) || 1)) })}
             />
           )}
         </Field>
       </div>
 
-      <details className="scraper-details" open={!!draft.detail_field}>
+      <details className="scraper-details" open={!!draft.detail_field} hidden={sitemap}>
         <summary>{t("webscraper.setup.detail")}</summary>
         <p className="muted">{t("webscraper.setup.detailHint")}</p>
         <Field label={t("webscraper.setup.detailField")}>
@@ -311,7 +401,7 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
         <div className="scraper-row">
           <Field label={t("webscraper.setup.method")}>
             {(p) => (
-              <select {...p} value={draft.method} onChange={(e) => set({ method: e.target.value as Draft["method"] })}>
+              <select {...p} value={sitemap ? "GET" : draft.method} disabled={sitemap} onChange={(e) => set({ method: e.target.value as Draft["method"] })}>
                 <option value="GET">{t("webscraper.setup.get")}</option>
                 <option value="POST">{t("webscraper.setup.post")}</option>
               </select>
@@ -331,7 +421,7 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
             )}
           </Field>
         </div>
-        {draft.method === "POST" && (
+        {draft.method === "POST" && !sitemap && (
           <Field label={t("webscraper.setup.body")} hint={t("webscraper.setup.bodyHint")}>
             {(p) => <textarea {...p} rows={3} value={draft.body} onChange={(e) => set({ body: e.target.value })} />}
           </Field>
@@ -350,9 +440,13 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
         </p>
       )}
       <p className="scraper-actions">
-        <Button disabled={busy || !urlLines(draft.urls).length} onClick={() => void runPreview()}>
-          {t("webscraper.setup.preview")}
-        </Button>{" "}
+        {!sitemap && (
+          <>
+            <Button disabled={busy || !urlLines(draft.urls).length} onClick={() => void runPreview()}>
+              {t("webscraper.setup.preview")}
+            </Button>{" "}
+          </>
+        )}
         <Button type="submit" disabled={busy}>
           {job ? t("webscraper.setup.save") : t("webscraper.setup.saveRun")}
         </Button>{" "}
@@ -361,7 +455,7 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
         </Button>
         {busy && <Spinner />}
       </p>
-      {preview && <PreviewPanel preview={preview} draft={draft} busy={busy} onPick={pickSuggestion} onFields={applyFields} />}
+      {preview && !sitemap && <PreviewPanel preview={preview} draft={draft} busy={busy} onPick={pickSuggestion} onFields={applyFields} />}
     </form>
   );
 }

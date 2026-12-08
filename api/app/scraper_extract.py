@@ -235,6 +235,11 @@ def _absolute(base: str, value: str) -> str:
     return urljoin(base, value)
 
 
+def absolute(base: str, value: str) -> str:
+    """Een volledig adres (leeg voor javascript:, data: en #)."""
+    return _absolute(base, value)
+
+
 def html_value(el: wt.El, attr: str, base: str) -> str:
     if attr == "text":
         return _clip(" ".join(wt.element_text([el]).split()))

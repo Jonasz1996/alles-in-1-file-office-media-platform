@@ -7,7 +7,8 @@ feed, webhook). Heeft Harvester een export van zijn opdrachten, dan kan er een o
 
 Stand 8-12-2026: Jonas vroeg "een combinatie" van Instant Data Scraper / Web Data Harvester
 (snel, zonder instellen, lijsten en tabellen) en WebScraper.io (eigen regels, sitemaps,
-paginering). Deel 1 is **Snel scrapen** (hieronder); deel 2, de sitemaps van WebScraper.io, volgt.
+paginering). Deel 1 is **Snel scrapen**, deel 2 de **regels-modus** met sitemaps zoals
+WebScraper.io (beide hieronder). Geen migratie: een sitemap is een opdracht met soort `sitemap`.
 
 ## Snel scrapen (zoals Instant Data Scraper)
 
@@ -63,6 +64,46 @@ Hoe het herkennen werkt (`app/scraper_instant.py`, alleen de standaardbibliothee
 - JSON: de lijsten met objecten (`data.results`, …), de velden van het eerste object en het
   adres van de volgende pagina (`next`, `links.next`, `paging.next`, …).
 
+## Regels-modus: sitemaps zoals WebScraper.io
+
+Bij een opdracht kies je als soort **Sitemap (eigen regels, zoals WebScraper.io)**. Een sitemap
+is een boom van selectors, met dezelfde soorten en hetzelfde JSON-formaat als de extensie
+WebScraper.io (`_id`, `startUrl`, `selectors` met `id`, `type`, `parentSelectors`, `selector`,
+`multiple`, ...). Een export uit WebScraper.io (Sitemap → Export Sitemap) plak je in de opzet of
+neem je over met **Opzet overnemen**; elke opdracht (ook een gewone, omgezet) download je weer
+als sitemap bij **Delen** (`GET /jobs/{id}/sitemap.json`) voor Import Sitemap in de extensie.
+
+- **Start-adressen**: tot 500, met reeksen zoals WebScraper.io: `[1-10]`, `[001-100]` (nullen
+  vooraan als begin en einde even lang zijn), `[0-100:10]` (stappen). Hoogstens 5000 na het
+  uitvouwen.
+- **Selectors**: element (een blok; de selectors eronder zoeken daarbinnen), tekst (met regex:
+  wat overeenkomt), link (`id` en `id-href`), afbeelding (`id-src`), attribuut, HTML, groep
+  (alles samen als JSON), tabel (kolommen kop → naam; het voorbeeld stelt ze voor uit de
+  kopregel), paginering, links uit sitemap.xml (ook een index, of via robots.txt; filter op regex
+  en prioriteit). Klikken, scrollen en popup-links kunnen niet zonder browser: die werken als een
+  gewoon element op wat er al staat (een popup volgt het adres in href, data-href of onclick).
+- **Records zoals WebScraper.io**: wat niet "meerdere" is, komt bij elk record; elke selector met
+  "meerdere" maakt eigen records (twee lijsten naast elkaar worden niet per rij gekoppeld). Een
+  link met selectors eronder opent de pagina erachter: de records komen van daar, aangevuld met
+  wat de link en de selectors erboven al hadden. Een link naar een bestand (pdf, zip, ...) is
+  geen pagina: dan is de link zelf het record.
+- **Paginering**: een paginering vindt de andere pagina's (en ook zichzelf: zijn kinderen werken
+  meteen op de eerste pagina, met wat erboven stond) en zoekt op elke pagina verder, met of
+  zonder zichzelf als ouder. Het oude recept (een link met zichzelf als ouder) werkt ook.
+- Elke pagina één keer per run (op adres, zonder #), in de volgorde waarin ze gevonden worden;
+  hoogstens 1000 pagina's per run (instelbaar, standaard 100) en 5000 records. De sleutel: de
+  selectors met "sleutel", anders de href van de eerste link (niet de paginering).
+- **Editor** (`web/src/scraper/Sitemap.tsx`): de boom (elke selector onder zijn eerste ouder,
+  met "ook onder"), een formulier per soort, plakken en exporteren, en het **voorbeeld**: wat de
+  sitemap op één pagina vindt (records, aantal per selector, de pagina's die daarna komen). Bij een
+  gevonden pagina toont Bekijken die pagina met de selector die haar opende, zoals bladeren in
+  WebScraper.io. Een gewone opdracht omzetten (items → element, velden, volgende pagina →
+  paginering, detailpagina → link met kinderen) gebeurt bij het kiezen van de soort.
+- Code: `app/scraper_sitemap.py` (nakijken, de DataExtractor van WebScraper.io nagebouwd, de
+  crawler, sitemap.xml, omzetten), `app/scraper.py` (`crawl_sitemap`), API
+  `POST /sitemap/preview`, `POST /sitemap/convert`, `GET /jobs/{id}/sitemap.json`;
+  tests `api/tests/test_webscraper_sitemap.py`, `e2e/test_webscraper_sitemap_web.py`.
+
 ## Wat het doet
 
 - **Webscraper** in het hoofdmenu (groep Meer): links de opdrachten (een blauw bolletje = nieuwe
@@ -115,7 +156,8 @@ Hoe het herkennen werkt (`app/scraper_instant.py`, alleen de standaardbibliothee
   bewaart dan in één keer (nieuw, gewijzigd met de vorige data in `prev`, nog daar), haalt de
   detailpagina's en stuurt melding en webhook. Een slot (`running_at`, een UPDATE met de oude
   waarde in de WHERE) zorgt dat een opdracht nooit twee keer tegelijk loopt, ook niet in het
-  cluster of met de knop. Een slot ouder dan 30 minuten is van een node die stopte.
+  cluster of met de knop. Een slot ouder dan 30 minuten is van een node die stopte; zolang een run
+  loopt, ververst hij zijn slot elke 5 minuten (een sitemap van 1000 pagina's duurt langer).
 - De taak `app.scraper:loop` kijkt elke 30 s welke opdrachten aan de beurt zijn (hoogstens 10 per
   ronde, 2 tegelijk). Ophalen gaat via `app.websites.fetch_page` (5 MB per pagina, alleen tekst,
   HTML, JSON en XML, doorverwijzingen gevolgd).
@@ -132,7 +174,10 @@ Zie de docstring van `app/routers/webscraper.py`: opdrachten (CRUD, kopiëren, n
 `?wait=true` om te wachten), items met filters, runs, export (CSV, Excel, JSON), feed (zonder
 inloggen, met `?key=`), voorbeeld, opzet exporteren of overnemen, en voor Snel scrapen
 `POST /instant` (herkennen, of met `columns` een volgende pagina met dezelfde kolommen; met
-`html` haalt de server niets op) en `POST /xlsx` (rijen uit de browser als Excel-bestand).
+`html` haalt de server niets op) en `POST /xlsx` (rijen uit de browser als Excel-bestand). Voor
+de regels-modus `POST /sitemap/preview` (één pagina met een sitemap, onder een ouder),
+`POST /sitemap/convert` (een gewone opdracht als sitemap) en `GET /jobs/{id}/sitemap.json`; een
+sitemap van WebScraper.io mag ook in `POST /definitions`.
 
 ## Wat bewust niet
 
@@ -144,5 +189,8 @@ inloggen, met `?key=`), voorbeeld, opzet exporteren of overnemen, en voor Snel s
   bladwijzer werkt in elke browser. "Oneindig scrollen" van Instant Data Scraper kan daardoor
   niet: scroll zelf en klik dan op de bladwijzer.
 - Geen inloggen met een formulier; wel kopteksten (een Cookie uit je browser, of een token).
+- Sitemaps: geen klikken, scrollen of wachten op JavaScript (`delay` en `clickType` worden
+  bewaard voor de export, maar niet gebruikt); de tabel-selector neemt de kolommen niet vanzelf
+  over (het voorbeeld stelt ze voor).
 - Geen robots.txt en geen proxy's: het platform haalt op met een gewone browser-User-Agent en de
   wachttijd die je instelt.
