@@ -60,7 +60,7 @@ def _sftp_error(e: VfsError) -> asyncssh.SFTPError:
 
 
 def key_path(settings: Settings) -> Path:
-    return settings.data_dir / "nas" / "ssh_host_ed25519_key"
+    return plugins.state_dir(settings, "nas") / "ssh_host_ed25519_key"
 
 
 def host_key(settings: Settings) -> asyncssh.SSHKey:
@@ -323,8 +323,11 @@ async def serve(settings: Settings) -> None:
     try:
         while True:
             maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
-            async with maker() as session:
-                wanted = port_of(await plugins.read(session))
+            state = await plugins.read_or_none(maker)
+            if state is None:
+                await asyncio.sleep(CHECK_S)
+                continue
+            wanted = port_of(state)
             if wanted != port:
                 if server is not None:
                     server.close()

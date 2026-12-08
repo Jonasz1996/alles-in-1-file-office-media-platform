@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
+from app import plugins
 from app.config import Settings
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
@@ -96,7 +97,7 @@ class Identity:
 
 
 def _dir(settings: Settings) -> Path:
-    return settings.data_dir / "sync"
+    return plugins.state_dir(settings, "sync")
 
 
 def new_certificate() -> tuple[bytes, bytes]:

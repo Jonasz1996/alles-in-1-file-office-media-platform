@@ -311,7 +311,7 @@ class Engine:
                     await self._send_config(conn)
 
     async def _identity_check(self) -> None:
-        path = self.settings.data_dir / "sync" / "cert.pem"
+        path = ident._dir(self.settings) / "cert.pem"
         try:
             mtime = path.stat().st_mtime
         except OSError:

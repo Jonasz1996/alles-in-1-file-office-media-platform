@@ -26,6 +26,7 @@ from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from fastapi import Depends
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import errors
@@ -82,6 +83,19 @@ async def read(session: AsyncSession, *, fresh: bool = False) -> dict[str, dict[
     _cache = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
     _read_at = time.monotonic()
     return effective(_cache)
+
+
+async def read_or_none(maker: Any) -> dict[str, dict[str, Any]] | None:
+    """Voor de lus van een achtergrondtaak: de stand, of None als de database even niet te
+    bereiken is (een failover van Patroni, het VIP dat verhuist, PostgreSQL dat nog start). De
+    taak houdt dan wat hij had en probeert het de volgende ronde opnieuw, in plaats van te
+    vallen en zijn poort een minuut dicht te zetten."""
+    try:
+        async with maker() as session:
+            return await read(session)
+    except (TimeoutError, OSError, SQLAlchemyError) as e:
+        log.warning("plugins: stand lezen mislukt (%s); volgende ronde opnieuw", e)
+        return None
 
 
 async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[str, Any]:
@@ -204,6 +218,24 @@ def own_hosts() -> dict[str, Any]:
 
 def plugins_dir(settings: Settings) -> Path:
     return settings.data_dir / "plugins"
+
+
+def state_dir(settings: Settings, name: str) -> Path:
+    """De map met de eigen bestanden van een plugin (sleutels, certificaten): data_dir/<name>.
+    In het cluster is de gedeelde datamap van root en mag het platform (uid 10001) er zelf geen
+    map in maken; Platform bijwerken zet de bekende mappen klaar. Lukt het toch niet (een oudere
+    update, een nieuwe plugin), dan data_dir/plugins/_data/<name>: data_dir/plugins is wel van
+    het platform. Een map die al bestaat, blijft gewoon gebruikt."""
+    main = settings.data_dir / name
+    if main.is_dir():
+        return main
+    try:
+        main.mkdir(parents=True, exist_ok=True)
+        return main
+    except PermissionError:
+        spare = plugins_dir(settings) / "_data" / name
+        spare.mkdir(parents=True, exist_ok=True)
+        return spare
 
 
 def asset_dir(settings: Settings, plugin_id: str, version: str | None = None) -> Path | None:

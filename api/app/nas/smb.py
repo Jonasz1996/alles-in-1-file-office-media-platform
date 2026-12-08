@@ -1258,8 +1258,11 @@ async def serve(settings: Settings) -> None:
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     try:
         while True:
-            async with maker() as session:
-                wanted = port_of(await plugins.read(session))
+            state = await plugins.read_or_none(maker)
+            if state is None:
+                await asyncio.sleep(CHECK_S)
+                continue
+            wanted = port_of(state)
             if wanted != port:
                 if listener is not None and server is not None:
                     await stop(listener, server)
