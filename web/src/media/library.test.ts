@@ -7,6 +7,8 @@ import {
   defaultName,
   extraKey,
   guessKind,
+  homeFor,
+  homeKindAt,
   kindIcon,
   NAME_MAX,
   nameToSend,
@@ -18,6 +20,7 @@ import {
   streamText,
   typesFor,
 } from "./library";
+import type { Card, Library, MediaHome } from "./types";
 
 describe("soorten en sorteren", () => {
   it("de soorten per bibliotheek; de eerste is de standaard van de server", () => {
@@ -137,5 +140,46 @@ describe("pickProblem", () => {
   });
   it("een map die al een bibliotheek is, noemt haar naam", () => {
     expect(pickProblem({ id: "a", permission: "owner" }, libs)).toEqual({ reason: "already", name: "Films" });
+  });
+});
+
+describe("Films, Series en Video's (8-12)", () => {
+  const lib = (id: string, kind: Library["kind"]): Library => ({
+    id, name: id, kind, root_id: `r${id}`, mine: true, item_count: 1, scan_state: "idle", scanned_at: null, online: false,
+  });
+  const card = (library_id: string | null, title: string): Card => ({
+    node_id: title, library_id, title, year: null, kind: "movie", poster: null, progress: null, watched: false,
+  });
+  const home: MediaHome = {
+    libraries: [lib("f", "movies"), lib("s", "shows"), lib("v", "videos")],
+    continue: [card("f", "Film"), card("s", "Aflevering"), card(null, "Weg")],
+    next_up: [card("s", "Volgende")],
+    recent: [card("v", "Eigen"), card("f", "Nieuw")],
+    released: [card("f", "Vers")],
+    library_rows: [
+      { library_id: "f", name: "f", kind: "movies", cards: [] },
+      { library_id: "s", name: "s", kind: "shows", cards: [] },
+    ],
+  };
+
+  it("het adres zegt de soort", () => {
+    expect(homeKindAt("/media/films")).toBe("movies");
+    expect(homeKindAt("/media/series/")).toBe("shows");
+    expect(homeKindAt("/media/videos")).toBe("videos");
+    expect(homeKindAt("/media")).toBeNull();
+  });
+
+  it("alleen de bibliotheken en kaarten van die soort", () => {
+    const films = homeFor(home, "movies");
+    expect(films.libraries.map((l) => l.id)).toEqual(["f"]);
+    expect(films.continue.map((c) => c.title)).toEqual(["Film"]);
+    expect(films.next_up).toEqual([]);
+    expect(films.recent.map((c) => c.title)).toEqual(["Nieuw"]);
+    expect(films.released.map((c) => c.title)).toEqual(["Vers"]);
+    expect(films.library_rows.map((r) => r.library_id)).toEqual(["f"]);
+    const series = homeFor(home, "shows");
+    expect(series.next_up.map((c) => c.title)).toEqual(["Volgende"]);
+    expect(series.continue.map((c) => c.title)).toEqual(["Aflevering"]);
+    expect(homeFor(home, null)).toBe(home);
   });
 });

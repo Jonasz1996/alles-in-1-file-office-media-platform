@@ -162,7 +162,7 @@ describe("de routetabel", () => {
     // 8-12 (tabbladbalk): het menu komt uit de lijst in nav/apps.ts, App.tsx tekent hem
     const ids = APPS.map((a) => a.id);
     expect(APPS.map((a) => a.to).filter((to) => to === "/dubbel" || to === "/prullenbak")).toEqual([]);
-    expect(app).toContain("CATEGORIES.map((cat) => (");
+    expect(app).toContain("CATEGORIES.map((cat) => {");
     // Agenda in de categorie Start, meteen na Vandaag
     expect(ids[ids.indexOf("vandaag") + 1]).toBe("agenda");
     expect(APPS.find((a) => a.id === "agenda")?.cat).toBe("start");

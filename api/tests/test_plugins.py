@@ -216,6 +216,7 @@ def test_elke_plugin_heeft_een_plek_in_het_menu():
     assert place["qr-codes"] == ("tools", "")
     assert place["chromium"] == ("browser", "")
     assert place["gaming"] == ("media", "")
+    assert place["camera"] == ("camera", "")  # Jonas 8-12: Camera's een eigen tabblad
     assert place["inzichten"] == ("systeem", "")
     # Elke editor (een plugin met download van de soort editor) staat in Studio
     assert all(p.menu == "studio" for p in catalog.PLUGINS if p.category == "editor")

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
-import { appAt, APPS, CATEGORIES, currentApp, sections, SUBGROUPS, visibleApps, type Who } from "./apps";
+import { appAt, APPS, CATEGORIES, currentApp, HUBS, sections, SUBGROUPS, visibleApps, type Who } from "./apps";
 import { MAX_FAVORITES, noteRecent, recentApps, setFavoritesForTests, setLauncher, toggleFavorite } from "./favorites";
 
 const ALL = new Set(APPS.flatMap((a) => a.plugins ?? []));
@@ -23,7 +23,7 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
       if (a.insteadOf) expect(APPS.map((b) => b.id)).toContain(a.insteadOf);
     }
     // Jonas 8-12: geen Werkplaats meer; Studio, Tools en Browser zijn eigen tabbladen
-    expect(CATEGORIES).toEqual(["start", "bestanden", "communicatie", "media", "thuis", "studio", "tools", "browser"]);
+    expect(CATEGORIES).toEqual(["start", "bestanden", "communicatie", "media", "camera", "thuis", "studio", "tools", "browser"]);
   });
 
   it("een plugin die uit staat, staat nergens; zonder plugins de vaste apps", () => {
@@ -34,15 +34,15 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
 
   it("de gast: alleen Gedeeld met mij en wat voor iedereen is", () => {
     expect(ids({ guest: true, media: true, plugins: ALL })).toEqual([
-      "dashboard", "gedeeld", "video", "live", "muziek", "boeken", "games", "tools",
+      "dashboard", "gedeeld", "films", "series", "live", "muziek", "boeken", "games", "tools",
     ]);
   });
 
   it("Browser en OPNsense alleen voor de beheerder; media alleen als media aan staat", () => {
     expect(ids({ plugins: ALL })).not.toContain("browser");
     expect(ids({ plugins: ALL, admin: true })).toEqual(expect.arrayContaining(["browser", "opnsense"]));
-    expect(ids({ plugins: ALL })).not.toContain("video");
-    expect(ids({ plugins: ALL, media: true })).toEqual(expect.arrayContaining(["video", "muziek"]));
+    expect(ids({ plugins: ALL })).not.toContain("films");
+    expect(ids({ plugins: ALL, media: true })).toEqual(expect.arrayContaining(["films", "series", "muziek"]));
   });
 
   it("Sport zonder de plugin sport maar met workouts: meteen naar Workouts", () => {
@@ -210,4 +210,21 @@ describe("typen voor de launcher er staat", () => {
     expect(handlers).toHaveLength(0);
     vi.useRealTimers();
   });
+});
+
+describe("Jonas 8-12: Camera's, Films en Series, Tools als één link", () => {
+  it("Camera's is een eigen categorie; Video werd Films en Series", () => {
+    const apps = visibleApps({ guest: false, admin: true, media: true, plugins: ALL });
+    expect(sections(apps, "camera")).toEqual([{ sub: null, apps: apps.filter((a) => a.id === "camera") }]);
+    expect(sections(apps, "media")[0].apps.map((a) => a.id).slice(0, 2)).toEqual(["films", "series"]);
+    expect(APPS.find((a) => a.id === "films")?.to).toBe("/media/films");
+    expect(APPS.find((a) => a.id === "series")?.to).toBe("/media/series");
+    expect(APPS.some((a) => a.id === "video")).toBe(false);
+  });
+
+  it("Tools is een hub: de app tools bestaat, de rest staat er als tabblad", () => {
+    expect(HUBS).toEqual({ tools: "tools" });
+    for (const [cat, id] of Object.entries(HUBS)) expect(APPS.find((a) => a.id === id)?.cat).toBe(cat);
+  });
+
 });

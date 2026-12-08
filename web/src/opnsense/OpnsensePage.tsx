@@ -37,6 +37,7 @@ import {
   type Version,
 } from "./api";
 import "./opnsense.css";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 type Open =
   | { kind: "import" }
@@ -104,6 +105,7 @@ export default function OpnsensePage(): JSX.Element {
   return (
     <main className="opn-page">
       <PageTitle>{t("opnsense.title")}</PageTitle>
+      <ToolsTabs current="opnsense" />
       <p className="muted opn-intro">{t("opnsense.intro")}</p>
       {error && (
         <p className="field-error" role="alert">

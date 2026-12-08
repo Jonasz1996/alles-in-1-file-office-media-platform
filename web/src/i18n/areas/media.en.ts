@@ -219,6 +219,9 @@ const en: Translation<typeof nl> = {
     cannotManage: "Profiles can only be managed from a profile without a parental lock.",
   },
   home: {
+    kinds: "Kind of media",
+    all: "All",
+    emptyKind: "No library for {kind} yet",
     libraries: "Libraries",
     continue: "Continue watching",
     nextUp: "Next up",

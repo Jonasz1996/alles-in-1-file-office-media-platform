@@ -112,6 +112,7 @@ const AREAS: Area[] = [
   "comments",
   // Tools (IT-Tools-achtig)
   "tools",
+  "toolstabs",
   // Rondleiding
   "onboarding",
 ];

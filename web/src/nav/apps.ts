@@ -2,7 +2,8 @@
 // met een mega-menu, een launcher met alle apps (Ctrl+K), favorieten in de balk en een onderbalk op
 // een telefoon. Jonas 8-12 (GUI-aanpassingen): Werkplaats en de kop "Maken" weg; Studio (de
 // editors per soort) en Tools (met Netwerk & systemen en Web) zijn eigen tabbladen, de Browser
-// ook; Gaming staat bij Media → Games, Inzichten in Beheer. Eén lijst voor alles (ui/NavGroup.tsx, nav/Launcher.tsx, de onderbalk
+// ook; Gaming staat bij Media → Games, Inzichten in Beheer. Later die dag: Camera's een eigen
+// tabblad, Video weer Films en Series, Tools één link met tabbladen (HUBS). Eén lijst voor alles (ui/NavGroup.tsx, nav/Launcher.tsx, de onderbalk
 // in App.tsx). Een app van een plugin staat in de categorie en onder de kop uit het manifest van
 // die plugin (`menu` en `subgroup` in api/app/plugins/catalog.py); api/tests/test_plugins.py
 // controleert dat deze lijst daarmee klopt. Eén regel per app: die test leest de regels.
@@ -11,8 +12,13 @@ import type { MessageKey } from "../i18n";
 import type { NavSection } from "../router";
 import type { IconName } from "../ui/Icon";
 
-export const CATEGORIES = ["start", "bestanden", "communicatie", "media", "thuis", "studio", "tools", "browser"] as const;
+export const CATEGORIES = ["start", "bestanden", "communicatie", "media", "camera", "thuis", "studio", "tools", "browser"] as const;
 export type Category = (typeof CATEGORIES)[number];
+
+/** Een categorie die in de balk één link is naar haar eerste app, waar de rest als tabbladen
+ * staat (Jonas 8-12: Tools zonder openklapmenu; tools/ToolsTabs.tsx). De launcher toont ze wel
+ * allemaal. */
+export const HUBS: Partial<Record<Category, string>> = { tools: "tools" };
 
 /** De koppen binnen een categorie, in volgorde (zoals catalog.SUBGROUPS). Een app zonder kop in
  * zo'n categorie (Studio, Tools) staat bovenaan, over de hele breedte. */
@@ -62,13 +68,14 @@ export const APPS: readonly AppDef[] = [
   { id: "gesprekken", to: "/gesprekken", label: "shell.nav.chat", icon: "comment", cat: "communicatie", section: "chat", who: "own", plugins: ["gesprekken"] },
   { id: "meldingscentrum", to: "/meldingen", label: "shell.nav.push", icon: "bell", cat: "communicatie", section: "messages", who: "admin", plugins: ["meldingen"] },
   { id: "meldingen", to: "/pushmeldingen", label: "shell.nav.push", icon: "bell", cat: "communicatie", section: "messages", who: "own", plugins: ["ntfy-client"], insteadOf: "meldingscentrum" },
-  { id: "video", to: "/media", label: "shell.nav.video", icon: "video", cat: "media", section: "media", who: "all", media: true },
+  { id: "films", to: "/media/films", label: "shell.nav.films", icon: "video", cat: "media", section: "media", who: "all", media: true },
+  { id: "series", to: "/media/series", label: "shell.nav.series", icon: "tv", cat: "media", section: "media", who: "all", media: true },
   { id: "live", to: "/live", label: "shell.nav.live", icon: "tv", cat: "media", section: "media", who: "all", media: true, plugins: ["iptv"] },
   { id: "muziek", to: "/muziek", label: "shell.nav.music", icon: "audio", cat: "media", section: "music", who: "all", media: true },
   { id: "boeken", to: "/boeken", label: "shell.nav.books", icon: "book", cat: "media", section: "books", who: "all", media: true, plugins: ["boeken"] },
   { id: "games", to: "/games", label: "shell.nav.games", icon: "gamepad", cat: "media", section: "games", who: "all", media: true, plugins: ["games"] },
   { id: "gaming", to: "/gaming", label: "shell.nav.gaming", icon: "play", cat: "media", section: "games", who: "own", plugins: ["gaming"], insteadOf: "games" },
-  { id: "camera", to: "/camera", label: "shell.nav.camera", icon: "camera", cat: "media", section: "camera", who: "own", plugins: ["camera"] },
+  { id: "camera", to: "/camera", label: "shell.nav.camera", icon: "camera", cat: "camera", section: "camera", who: "own", plugins: ["camera"] },
   { id: "sport", to: "/sport", label: "shell.nav.sport", icon: "activity", cat: "media", section: "sport", who: "own", plugins: ["sport", "workouts"], fallback: "/sport/workouts" },
   { id: "home-assistant", to: "/home-assistant", label: "shell.nav.homeAssistant", icon: "smarthome", cat: "thuis", section: "homeassistant", who: "own", plugins: ["home-assistant"] },
   { id: "thuis", to: "/thuis", label: "shell.nav.thuis.home", icon: "home", cat: "thuis", sub: "huishouden", section: "home", who: "own", plugins: ["thuis"] },

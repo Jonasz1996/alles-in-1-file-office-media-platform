@@ -48,7 +48,7 @@ import {
 import { Link } from "./links";
 import { Login } from "./Login";
 import { mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
-import { type App, appAt, CATEGORIES, currentApp, sections, visibleApps } from "./nav/apps";
+import { type App, appAt, CATEGORIES, currentApp, HUBS, sections, visibleApps } from "./nav/apps";
 import { noteRecent, resetFavorites, setLauncher, useFavorites, useLauncher } from "./nav/favorites";
 import { useFitFavorites } from "./nav/fit";
 import { officeListener } from "./office/listener";
@@ -680,8 +680,8 @@ function TopBar({
         ],
   );
 
-  const link = (a: App, tip = false) => (
-    <Link key={a.id} to={a.href} aria-current={here?.id === a.id ? "page" : undefined} title={tip ? t(a.label) : undefined}>
+  const link = (a: App, tip = false, current = here?.id === a.id) => (
+    <Link key={a.id} to={a.href} aria-current={current ? "page" : undefined} title={tip ? t(a.label) : undefined}>
       <Icon name={a.icon} size={20} />
       <span>{t(a.label)}</span>
     </Link>
@@ -774,17 +774,22 @@ function TopBar({
         <nav id="hoofdmenu" aria-label={t("shell.nav.label")}>
           {/* Zes categorieën met een mega-menu (testronde 8/12, ui/NavGroup.tsx); één onderdeel
               voor jou = gewoon een link, een lege categorie valt weg */}
-          {CATEGORIES.map((cat) => (
-            <NavGroup
-              key={cat}
-              label={t(`shell.nav.cat.${cat}`)}
-              parts={sections(apps, cat).map((part) => ({
-                key: part.sub ?? cat,
-                title: part.sub ? t(`shell.nav.sub.${part.sub}` as MessageKey) : null,
-                items: part.apps.map((a) => ({ key: a.id, node: link(a), current: here?.id === a.id })),
-              }))}
-            />
-          ))}
+          {CATEGORIES.map((cat) => {
+            // Tools (Jonas 8-12): één link; de tools staan daar als tabbladen (HUBS)
+            const hub = apps.find((a) => a.id === HUBS[cat]);
+            if (hub) return link(hub, false, here?.cat === cat);
+            return (
+              <NavGroup
+                key={cat}
+                label={t(`shell.nav.cat.${cat}`)}
+                parts={sections(apps, cat).map((part) => ({
+                  key: part.sub ?? cat,
+                  title: part.sub ? t(`shell.nav.sub.${part.sub}` as MessageKey) : null,
+                  items: part.apps.map((a) => ({ key: a.id, node: link(a), current: here?.id === a.id })),
+                }))}
+              />
+            );
+          })}
         </nav>
       )}
       {!setupRequired && pinned.length > 0 && (
@@ -837,7 +842,7 @@ function TopBar({
 }
 
 /** Op een telefoon zonder favorieten: deze in de onderbalk (de eerste vier die je hebt). */
-const QUICK = ["bestanden", "fotos", "video", "vandaag", "gedeeld", "dashboard", "muziek", "tools"];
+const QUICK = ["bestanden", "fotos", "films", "vandaag", "gedeeld", "dashboard", "muziek", "tools"];
 
 const Launcher = lazy(() => import("./nav/Launcher"));
 
