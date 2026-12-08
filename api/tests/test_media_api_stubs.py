@@ -143,6 +143,17 @@ ENDPOINTS = [
     ),
     # Fase 11, stap 7: profielen (eigen tests in tests/test_media_profiles.py)
     ("GET", "/api/v1/media/profiles", None, "user", None, media_profiles.ProfilesOut, None),
+    # Bugfixronde 1 van 8/12: voorkeuren per profiel (tests/arr/test_subfill.py)
+    ("GET", "/api/v1/media/prefs", None, "user", None, media_profiles.PrefsOut, None),
+    (
+        "PUT",
+        "/api/v1/media/prefs",
+        {"subtitles": "nl"},
+        "user",
+        media_profiles.PrefsIn,
+        media_profiles.PrefsOut,
+        None,
+    ),
     (
         "POST",
         "/api/v1/media/profiles",
@@ -496,6 +507,8 @@ BUILT = {
     ("PATCH", "/api/v1/media/profiles/{pid}"),
     ("DELETE", "/api/v1/media/profiles/{pid}"),
     ("POST", "/api/v1/media/profiles/{pid}/select"),
+    ("GET", "/api/v1/media/prefs"),
+    ("PUT", "/api/v1/media/prefs"),
     ("GET", "/api/v1/admin/media/stats"),
     ("GET", "/api/v1/admin/media/profiles"),
     ("PUT", "/api/v1/admin/media/profiles/{user_id}"),

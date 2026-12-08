@@ -275,6 +275,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    MeteoAlarm, alles server-side uit een cache die de taak `app.weer.dienst:loop` ververst. Pagina
    `/weer` (Thuis), tegel op Start, meldingen met probleem-ID, adviezen voor Thuis. Geen migratie
    (setting `weer:*`). Zie `docs/weer.md`.
+26. **Extra ondertitelbronnen** (`ondertitelbronnen`, ingebouwd, aan, 8-12): naast OpenSubtitles
+   (kern) ook Podnapisi, Addic7ed via Gestdown (series) en SubDL (gratis API-sleutel) via het
+   haakpunt `subtitle_source` (`app/arr/bronnen/`, de keuze in `app/arr/subsource.py`). Geen
+   migratie. Zie `docs/ondertitels.md`.
 
 ## Wat bewust niet
 

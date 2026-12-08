@@ -58,6 +58,7 @@ import { CopiesNote, CopiesSelect, copiesSaved, setLibraryCopies } from "./Libra
 import PlayLogBlock from "./PlayLogBlock";
 import StatsBlock from "./StatsBlock";
 import SubsBlock from "./SubsBlock";
+import SubtitlesBlock from "./SubtitlesBlock";
 import UpscaleBlock from "./UpscaleBlock";
 import WhisperBlock from "./WhisperBlock";
 import { usePolling } from "./usePolling";
@@ -266,6 +267,7 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
         {t("admin.downloads.fromMedia")} <Link to="/beheer/downloaden">{t("admin.downloads.tab")}</Link>
       </p>
       <SubsBlock />
+      <SubtitlesBlock />
       {plugins?.has("upscale") && <UpscaleBlock />}
       {plugins?.has("whisper") && <WhisperBlock />}
       <KidsLockBlock />

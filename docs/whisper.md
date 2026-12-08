@@ -17,8 +17,12 @@ GPU-venster (:20-:35). Zelfde opzet als de AI-upscaling (`docs/fase-11/ai-upscal
 ## Werking
 
 1. Een beheerder zet een video in de rij (knop), of de app doet het zelf met **Automatisch**:
-   elke 30 minuten hooguit 5 films/afleveringen **zonder enige ondertitel**, de nieuwste eerst.
-   Staat OpenSubtitles aan, dan pas als die al zocht en niets vond. Elke video één keer.
+   elke 30 minuten hooguit 5 films/afleveringen **zonder ondertitel in de doeltaal** (standaard
+   Nederlands; zonder doeltaal: zonder enige ondertitel), de nieuwste eerst, en niet als het
+   geluid al in die taal is. Zoeken er bronnen (OpenSubtitles, plugin Extra ondertitelbronnen),
+   dan pas als die al zochten en niets vonden. Met **Eerst vertalen** vertaalt het platform eerst
+   een ondertitel in een andere taal als die er is, zonder de kaart (`docs/ondertitels.md`).
+   Elke video één keer.
 2. De ondertitelaar vraagt elke minuut werk (`claim`). De app geeft alleen werk als het aan staat,
    het venster open is (`seconds_left`) en de upscaler de kaart niet gebruikt (een upscale-job
    `running` die zich in de laatste 3 minuten meldde). Andersom krijgt de upscaler geen werk
@@ -36,10 +40,11 @@ GPU-venster (:20-:35). Zelfde opzet als de AI-upscaling (`docs/fase-11/ai-upscal
 
 ## Grenzen
 
-- Geen vertaling naar het Nederlands: Whisper vertaalt alleen naar het Engels. (Een eigen
-  vertaalmotor staat bij de Tools-tab.)
-- Een `.whisper.srt` telt als ondertitel in die taal: OpenSubtitles zoekt voor die taal daarna
-  niet meer. Verwijder hem als je liever een van OpenSubtitles hebt.
+- Whisper zelf vertaalt alleen naar het Engels. Naar een andere doeltaal (Nederlands) vertaalt
+  het platform het resultaat daarna met de vertaalmotor van Tools → Vertalen (taak
+  `ondertitels.vertalen`, `api/app/arr/subfill.py`): `<naam>.nl.whisper.srt`.
+- Een `.whisper.srt` telt als ondertitel in die taal: de bronnen zoeken voor die taal daarna
+  niet meer.
 - Het model komt van huggingface.co (`WHISPER_MODEL_URL`); met `WHISPER_MODEL_SHA256` controleert
   de ondertitelaar het.
 - Single-node zonder kaart: alles blijft werken; zonder ondertitelaar blijft de rij gewoon staan.

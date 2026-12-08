@@ -87,6 +87,13 @@ const en: Translation<typeof nl> = {
     sizes: { s: "small", m: "normal", l: "large", xl: "extra large" },
     back: "Background: {back}",
     backs: { none: "none (with shadow)", half: "semi-transparent", solid: "black" },
+    always: "Default {lang}: {state}",
+    alwaysOn: "on",
+    alwaysOff: "off",
+    alwaysHint: "For this profile, when the audio is another language",
+    alwaysOnSaid: "Subtitles are now on by default",
+    alwaysOffSaid: "Subtitles are now off by default",
+    prefFailed: "The preference could not be saved",
   },
   chapters: {
     untitled: "Chapter {n}",

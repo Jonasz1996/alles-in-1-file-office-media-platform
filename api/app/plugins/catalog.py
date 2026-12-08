@@ -93,6 +93,9 @@ HookPoint = Literal[
     # Boodschappen op een lijst zetten (Thuis → Recepten → naar de boodschappenlijst): de plugin
     # boodschappen neemt het over van de eenvoudige lijst van Thuis
     "shopping_add",
+    # Ondertitelbronnen naast OpenSubtitles (app/arr/subs.py, bugfixronde 1 van 8/12): de haak
+    # krijgt de instellingen van de plugin en geeft een lijst bronnen (app/arr/subsource.Source)
+    "subtitle_source",
     # Een eigen hostnaam (Plugin.own_host_option): elk verzoek voor die naam gaat naar de haak,
     # nooit naar de API of de web-app (main.OwnHosts), ook de WebSockets (app/office/tunnel.py).
     # De haak is een ASGI-app met upgrade/admit/still/forget_login/forget_user/idle_seconds
@@ -1173,6 +1176,56 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.arr_whisper:worker_router",
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "gpu", "achtergrond"),
+    ),
+    # Meer ondertitelbronnen (bugfixronde 1 van 8/12, punt 3: "bijna geen Nederlandse
+    # ondertitels, tegenover Plex"): Podnapisi, Addic7ed via Gestdown en SubDL, naast OpenSubtitles
+    # (kern). Ingebouwd en standaard aan; uit = alleen OpenSubtitles, deze code niet geladen.
+    Plugin(
+        id="ondertitelbronnen",
+        category="integratie",
+        menu="media",
+        name="Extra ondertitelbronnen",
+        name_en="Extra subtitle sources",
+        description="Zoekt ondertitels ook bij Podnapisi, Addic7ed (via Gestdown, alleen series) "
+        "en SubDL (met een gratis API-sleutel), naast OpenSubtitles. Meer Nederlandse "
+        "ondertitels, ook voor films zonder id, en de daggrens van OpenSubtitles (20 downloads "
+        "per dag) raakt minder snel op. Uit: alleen OpenSubtitles.",
+        description_en="Also searches Podnapisi, Addic7ed (through Gestdown, series only) and "
+        "SubDL (with a free API key) for subtitles, next to OpenSubtitles. More Dutch subtitles, "
+        "also for movies without an id, and the daily limit of OpenSubtitles (20 downloads a "
+        "day) runs out less quickly. Off: OpenSubtitles only.",
+        hooks=(("subtitle_source", "app.arr.bronnen:sources"),),
+        options=(
+            Option(
+                key="podnapisi",
+                label="Podnapisi",
+                label_en="Podnapisi",
+                kind="bool",
+                default=True,
+                help="Films en series, zonder account.",
+                help_en="Movies and series, no account needed.",
+            ),
+            Option(
+                key="gestdown",
+                label="Addic7ed (via Gestdown)",
+                label_en="Addic7ed (through Gestdown)",
+                kind="bool",
+                default=True,
+                help="Alleen series, zonder account.",
+                help_en="Series only, no account needed.",
+            ),
+            Option(
+                key="subdl_key",
+                label="API-sleutel van SubDL",
+                label_en="SubDL API key",
+                kind="secret",
+                help="Gratis: maak een account op subdl.com en kies daar API. Leeg: SubDL niet "
+                "gebruiken.",
+                help_en="Free: create an account on subdl.com and pick API there. Empty: do not "
+                "use SubDL.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
     ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB

@@ -10,6 +10,7 @@ import { Fragment, type JSX, type PointerEvent as ReactPointerEvent, useCallback
 import { api } from "../../api";
 import { errorText, locale, t } from "../../i18n";
 import { streamUrl } from "../../media";
+import { mediaPrefs, setSubtitlePref } from "../../media/prefs";
 import type { PlayOut, Quality } from "../../media/types";
 import { Spinner } from "../../ui/Spinner";
 import { useScope, useShortcuts } from "../../ui/keys";
@@ -47,9 +48,10 @@ import {
 } from "../subshift";
 import {
   audioLabel,
-  autoSubtitle,
   currentAudio,
+  initialSubtitle,
   type LabelWords,
+  languageName,
   nextAudio,
   srclang,
   subtitleLabel,
@@ -492,12 +494,33 @@ export default function Player(props: PlayerProps): JSX.Element {
     return track?.state === "pending" ? "pending" : track?.state === "failed" ? "failed" : "ready";
   };
 
-  // De eerste keer (en na een ander audiospoor zolang de kijker niets koos): de regel voor geforceerd
+  // De voorkeur van het profiel (bugfixronde 1 van 8/12): standaard Nederlands aan als het geluid
+  // een andere taal is; null zolang hij er nog niet is
+  const [subPref, setSubPref] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void mediaPrefs().then((p) => {
+      if (!gone) setSubPref(p.subtitles);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+
+  // De eerste keer (en na een ander audiospoor zolang de kijker niets koos): de voorkeur van het
+  // profiel, anders de regel voor geforceerd
   const audioNow = out ? currentAudio(out.tracks.audio, ctl.current?.choice.audio) : null;
   useEffect(() => {
     if (!out || subChosen.current) return;
-    setSub(autoSubtitle(out.tracks.subtitles, audioNow?.lang));
-  }, [out, audioNow?.lang]);
+    setSub(initialSubtitle(out.tracks.subtitles, audioNow?.lang, subPref));
+  }, [out, audioNow?.lang, subPref]);
+
+  const toggleSubPref = () => {
+    const next = subPref && subPref !== "off" ? "off" : "nl";
+    setSubPref(next);
+    announce(t(next === "off" ? "player.subtitles.alwaysOffSaid" : "player.subtitles.alwaysOnSaid"));
+    void setSubtitlePref(next).catch(() => announce(t("player.subtitles.prefFailed")));
+  };
 
   // Een gekozen ondertitel die nog gemaakt wordt: wachten (202 met Retry-After)
   const selectedState = sub ? vttOf(sub) : null;
@@ -1226,6 +1249,17 @@ export default function Player(props: PlayerProps): JSX.Element {
       });
     }
   }
+  const prefOn = subPref !== null && subPref !== "off";
+  subChoices.push({
+    key: "default-lang",
+    label: t("player.subtitles.always", {
+      lang: languageName(prefOn && subPref ? subPref : "nl", loc) ?? "nl",
+      state: t(prefOn ? "player.subtitles.alwaysOn" : "player.subtitles.alwaysOff"),
+    }),
+    hint: t("player.subtitles.alwaysHint"),
+    checked: false,
+    select: toggleSubPref,
+  });
   const forced = out?.forced_available;
   if (forced && !subs.some((s) => s.id === forced)) {
     subChoices.push({
