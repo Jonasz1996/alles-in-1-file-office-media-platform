@@ -1,0 +1,19 @@
+/* Ingebedde pagina's (plugins home-assistant en homepage): de site vult de pagina onder de titel */
+.embed-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.embed-frame {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 11rem);
+  min-height: 24rem;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+  background: var(--surface, #fff);
+}
+.embed-hint {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}

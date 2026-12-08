@@ -140,6 +140,10 @@ class Plugin:
     # en Platform bijwerken maakt ze in het cluster met eigenaar 10001 (bugfixronde 8/12, punt 1;
     # api/tests/test_plugins.py controleert dat het script ze kent)
     data_dirs: tuple[str, ...] = ()
+    # De sleutel van de optie (een http(s)-adres) die de web-app in een iframe toont (plugins
+    # home-assistant en homepage, bugfixronde 8/12 punt 18): zolang de plugin aan staat, komt de
+    # origin daarvan in frame-src van de CSP (plugins.frame_sources, main.web_csp). Leeg: niets.
+    frame_option: str = ""
 
     @property
     def builtin(self) -> bool:
@@ -1588,6 +1592,67 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
         permissions=("netwerk",),
+        off_by_default=True,
+    ),
+    # Home Assistant in media (bugfixronde 8/12 punt 18, docs/inbedden.md): het dashboard van Home
+    # Assistant als pagina in Thuis, ingebed (iframe). Inloggen gebeurt in Home Assistant zelf,
+    # ook met de SSO-knop daar: niets van SSO voor andere apps in het platform (besluit 6-12).
+    Plugin(
+        id="home-assistant",
+        category="integratie",
+        menu="thuis",
+        name="Home Assistant",
+        name_en="Home Assistant",
+        description="Je Home Assistant als pagina in Thuis (ingebed), met een knop om het in een "
+        "eigen venster te openen. Inloggen gebeurt in Home Assistant zelf. Home Assistant moet "
+        "inbedden toestaan: Instellingen → Systeem → Netwerk, Send X-Frame-Options uit (vóór "
+        "2026.8: http: use_x_frame_options: false in configuration.yaml).",
+        description_en="Your Home Assistant as a page in Home (embedded), with a button to open "
+        "it in its own window. You log in on Home Assistant itself. Home Assistant has to allow "
+        "embedding: Settings → System → Network, turn off Send X-Frame-Options (before 2026.8: "
+        "http: use_x_frame_options: false in configuration.yaml).",
+        routers=("app.routers.inbedden:home_assistant",),
+        options=(
+            Option(
+                key="url",
+                label="Adres van Home Assistant",
+                label_en="Home Assistant address",
+                kind="url",
+                help="Het https-adres, bv. https://homeassistant.<jouw domein>. Een http-adres "
+                "toont een https-pagina niet ingebed (wel in een eigen venster).",
+                help_en="The https address, e.g. https://homeassistant.<your domain>. An https "
+                "page does not embed an http address (it does open in its own window).",
+            ),
+        ),
+        frame_option="url",
+        off_by_default=True,
+    ),
+    # Eigen homepage (bugfixronde 8/12 punt 18, docs/inbedden.md): een eigen startpagina of
+    # website (bv. een Homepage-dashboard) als pagina in Start, ingebed zoals Home Assistant.
+    Plugin(
+        id="homepage",
+        category="integratie",
+        menu="start",
+        name="Eigen homepage",
+        name_en="Own homepage",
+        description="Je eigen startpagina of website (bv. een Homepage-dashboard) als pagina in "
+        "Start (ingebed), met een knop om ze in een eigen venster te openen. De site moet "
+        "inbedden toestaan.",
+        description_en="Your own start page or website (e.g. a Homepage dashboard) as a page in "
+        "Start (embedded), with a button to open it in its own window. The site has to allow "
+        "embedding.",
+        routers=("app.routers.inbedden:homepage",),
+        options=(
+            Option(
+                key="url",
+                label="Adres van de homepage",
+                label_en="Homepage address",
+                kind="url",
+                help="Het https-adres van je startpagina, bv. https://home.<jouw domein>.",
+                help_en="The https address of your start page, e.g. https://home.<your domain>.",
+            ),
+        ),
+        frame_option="url",
         off_by_default=True,
     ),
     # Dashboard met widgets (Jonas 6-12, docs/dashboard.md): een eigen startpagina per gebruiker

@@ -122,7 +122,10 @@ export const LIMITS = {
   // 114,5 KB: Jonas 8-12, Werkplaats werd Studio en Tools: de vijftien editors staan per soort in
   // het menu Studio (apps en namen), Games kreeg de tabbladen Bibliotheek en Streamen (gemeten
   // 114,2); Inzichten in Beheer laadt lazy
-  initialJs: 114.5 * KB,
+  // 115 KB: Home Assistant en Eigen homepage (plugins home-assistant en homepage, bugfixronde
+  // 8/12 punt 18): twee routes, twee menu-items en een icoon; samen met het Meldingscentrum
+  // gemeten 114,76 (wat ruimte voor het schommelen van de hashes); de pagina laadt lazy
+  initialJs: 115 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
