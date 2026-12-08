@@ -1641,6 +1641,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     raise ValueError("object nodig")
                 frm, to = _period(body, CLIP_MAX_S * 31)
                 out = delete_range(cid, frm, to, app.events, time.time())
+                # Wat de camera inneemt meteen bijwerken (niet pas bij de volgende ronde)
+                app.janitor.bytes[cid] = usage(cid)
                 log(f"{cid}: {out['deleted']} stukken verwijderd ({out['pinned']} vastgezet)")
                 return self._json(200, out)
             self._error(404, "not_found", "Niet gevonden")

@@ -1,6 +1,6 @@
 # Camera's (plugin `camera`)
 
-Stand: 7-12-2026 (bijgewerkt 8-12, opnemer 1.1.0). Vraag van Jonas: motionEye vervangen door een eigen camera-plugin in media.
+Stand: 7-12-2026 (bijgewerkt 8-12, opnemer 1.2.0: opnames beheren). Vraag van Jonas: motionEye vervangen door een eigen camera-plugin in media.
 RTSP- en ONVIF-camera's opnemen met bewegingsdetectie en een tijdlijn in de web-app. De video staat
 op een **aparte lokale schijf** (de 1 TB M.2-SSD van de Domotica-PI, arm64), **niet** in de
 SeaweedFS-replicatie: video drie keer kopiëren kost te veel ruimte. Bewaartijd per camera.
@@ -92,6 +92,33 @@ Bugfixronde 8/12 punt 11: het log toonde alleen "record gestopt (1)".
   "weer bereikbaar" alleen als het probleem gemeld was). De taak kijkt elke 30 s; de stand staat in
   de setting `camera_events` (sleutel `down`). Een camera die je uitzet, telt niet mee.
 
+## Opnames beheren (opnemer 1.2.0)
+
+Jonas 8-12: de opnames op de opnemer beheren vanuit media. Op `/camera`, onder de tijdlijn van een
+camera, het blok **Opnames**:
+
+- bovenaan wat de opnames van die camera innemen, de bewaartijd en hoeveel er vrij is op de schijf
+  van de opnemer;
+- de opnames van de gekozen dag: stukken die op elkaar volgen (hoogstens 30 s ertussen) staan als
+  één opname met begin, einde, lengte en grootte. Per opname: **afspelen** (in de speler bovenaan),
+  **downloaden** (één mp4, met een naam als `Tuin 08-12-2026 14.58-15.10.mp4`) en **naar Bestanden
+  kopiëren** (kies een map; de taak `camera.clip` zet de mp4 erin en je krijgt een melding met een
+  link; via de shares van Bestanden ziet de NAS hem ook);
+- de beheerder kan ook **vastzetten** (de opnemer ruimt het niet op: niet bij de bewaartijd, niet
+  bij "alleen bij beweging" en niet als de schijf vol raakt; blauw in de tijdlijn) en
+  **verwijderen** (na bevestigen; vastgezette stukken en het stuk dat nog geschreven wordt
+  blijven staan);
+- **Eigen stuk kiezen**: van/tot op die dag, met dezelfde knoppen;
+- **Alle dagen**: per dag de lengte, grootte en bewegingen, met Bekijken en (beheerder) alles van
+  die dag verwijderen.
+
+Een clip is hoogstens een dag; één stuk komt rechtstreeks van de schijf, meer stukken zet de
+opnemer met ffmpeg achter elkaar zonder hercoderen (`-c copy`, bijna geen CPU op de Pi). Met een
+oudere opnemer zegt het blok dat hij bijgewerkt moet worden; de tijdlijn blijft werken.
+
+**Uitrollen**: de opnemer moet opnieuw gebouwd (ClusterForge-rol `camera`, of op de Pi
+`cd infra/camera && docker compose up -d --build`). Daarna zegt `GET /health` `"version": "1.2.0"`.
+
 ## Hoe de opnemer werkt
 
 Per camera twee ffmpeg-processen, elk opnieuw gestart als het stopt (wachttijd 2 s tot 60 s):
@@ -110,8 +137,8 @@ is dat van het drukste moment.
 
 **Opruimen** (elke minuut): ouder dan de bewaartijd weg; bij "alleen bij beweging" elk stuk
 zonder beweging (10 s marge ervoor en erna), 2 minuten nadat het dicht is; en als de schijf minder
-dan `CAMERA_MIN_FREE_GB` vrij heeft, de oudste stukken van alle camera's. Een camera die je
-weghaalt: zijn opnames blijven nog 7 dagen.
+dan `CAMERA_MIN_FREE_GB` vrij heeft, de oudste stukken van alle camera's. Nooit wat vastgezet is
+(tabel `pin` in `events.db`). Een camera die je weghaalt: zijn opnames blijven nog 7 dagen.
 
 **Op een Raspberry Pi**: opnemen kost bijna niets; het kijken decodeert. Gebruik daarom de
 substream voor beweging en live (een Pi 4/5 doet zo makkelijk 4 tot 8 camera's). H.265-camera's
@@ -128,7 +155,7 @@ Een CT (of host) die **alleen de opnemer** draait. Niets van het platform zelf.
 | Poort | `CAMERA_PORT` (standaard **8640**, TCP), alleen in het LAN |
 | Netwerk | `network_mode: host` (ONVIF zoeken = multicast 239.255.255.250:3702) |
 | Opslag | `/data` in de container = een lokale map op de SSD, eigenaar uid **10001** |
-| Gezondheid | `GET /health` zonder token → `{"ok": true, "version": "1.1.0"}` |
+| Gezondheid | `GET /health` zonder token → `{"ok": true, "version": "1.2.0"}` |
 | Stoppen | SIGTERM; ffmpeg sluit het lopende stuk af (`stop_grace_period: 20s`) |
 
 Omgeving:
@@ -170,7 +197,11 @@ Alles behalve `/health` vraagt `Authorization: Bearer <CAMERA_TOKEN>`. Tijden zi
 | `GET /status` | `now`, schijf (`total`, `free`, `min_free`) en per camera: neemt op, kijkt, beweging, bytes, eerste opname, laatste live beeld, `down_since` + `reason`, laatste fouten |
 | `GET /events?after=<id>&limit=` | nieuwe bewegingen (de taak van de plugin volgt hiermee) |
 | `GET /cameras/<id>/live.jpg` | het laatste beeld |
-| `GET /cameras/<id>/timeline?from=&to=` | `segments` (naam, begin, einde, grootte) en `events`, hoogstens 3 dagen |
+| `GET /cameras/<id>/timeline?from=&to=` | `segments` (naam, begin, einde, grootte), `events` en (1.2) `pins`, hoogstens 3 dagen |
+| `GET /cameras/<id>/hours` | 1.2: per uur (UTC) `segments`, `seconds`, `bytes`, `events`; met `bytes` in totaal, `pins` en `retention_days` |
+| `GET /cameras/<id>/clip.mp4?from=&to=` | 1.2: een stuk tijd (hoogstens een dag) als één mp4; één stuk rechtstreeks (met Range), meer met ffmpeg achter elkaar |
+| `POST /cameras/<id>/pins` | 1.2: `{"from", "to", "note"}` vastzetten; `DELETE /cameras/<id>/pins/<pin>` = losmaken |
+| `POST /cameras/<id>/delete` | 1.2: `{"from", "to"}` verwijderen → `deleted`, `bytes`, `pinned` en `open` (bleven staan), `events` |
 | `GET /cameras/<id>/segments/<dag>/<stuk>.mp4` | een stuk video (met Range) |
 | `GET /cameras/<id>/events/<id>.jpg` | het beeld van een beweging |
 | `POST /onvif/probe` | `{"host", "port", "username", "password"}` → `info`, profielen met stream-adressen, en `port` (waar ONVIF antwoordde) |
@@ -180,10 +211,12 @@ Alles behalve `/health` vraagt `Authorization: Bearer <CAMERA_TOKEN>`. Tijden zi
 
 | Route | Wie |
 |---|---|
-| `GET /api/v1/camera/cameras` | ingelogd: de camera's die je mag zien (met `offline`, `offline_since`) + een sleutel voor beelden (12 uur) |
-| `GET /api/v1/camera/cameras/{id}/timeline?from=&to=` | idem |
-| `GET /api/v1/camera/media/{sleutel}/{id}/live.jpg`, `…/segments/{dag}/{stuk}`, `…/events/{id}.jpg` | voor `<img>` en `<video>` |
+| `GET /api/v1/camera/cameras` | ingelogd: de camera's die je mag zien (met `offline`, `offline_since`, `bytes`, `retention_days`) + een sleutel voor beelden (12 uur), de schijf (`disk`) en `manage` (opnemer ≥ 1.2.0) |
+| `GET /api/v1/camera/cameras/{id}/timeline?from=&to=`, `…/live.jpg`, `…/hours` | idem |
+| `POST /api/v1/camera/cameras/{id}/copy` | idem: `{"from", "to", "folder_id"}` → 202 `{"name"}`; de taak `camera.clip` zet de mp4 in die map |
+| `GET /api/v1/camera/media/{sleutel}/{id}/live.jpg`, `…/segments/{dag}/{stuk}`, `…/events/{id}.jpg`, `…/clip.mp4?from=&to=[&download=1]` | voor `<img>`, `<video>` en `<a download>` |
 | `GET/PUT /api/v1/admin/camera/config`, `GET …/status`, `POST …/onvif/probe`, `GET …/onvif/discover` | beheerder |
+| `POST /api/v1/admin/camera/cameras/{id}/pins`, `DELETE …/pins/{pin}`, `POST …/delete` | beheerder: vastzetten, losmaken, verwijderen |
 
 ## Wat (nog) niet
 

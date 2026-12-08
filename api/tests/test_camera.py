@@ -496,8 +496,10 @@ def test_opnemer_vastzetten_en_verwijderen_over_http(recorder):
     assert seg.exists()
     assert _rec(url, "DELETE", f"/cameras/tuin/pins/{pin['id']}").json() == {"ok": True}
     assert _rec(url, "DELETE", f"/cameras/tuin/pins/{pin['id']}").status_code == 404
+    rec.janitor.bytes["tuin"] = 700
     r = _rec(url, "POST", "/cameras/tuin/delete", json={"from": start - 60, "to": now - 60})
     assert r.json() == {"deleted": 1, "bytes": 700, "pinned": 0, "open": 0, "events": 1}
+    assert rec.janitor.bytes["tuin"] == 0  # /status zegt het meteen, niet pas na de ronde
     assert not seg.exists() and rec.events.get(eid) is None
     r = _rec(url, "GET", "/cameras/tuin/clip.mp4", params={"from": start, "to": start + 60})
     assert r.status_code == 404 and r.json()["error"] == "no_recording"

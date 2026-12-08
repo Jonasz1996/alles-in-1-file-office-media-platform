@@ -142,7 +142,8 @@ function TimelineBar({
         })}
         {(data.pins ?? []).map((pin) => {
           const p = span(pin.start, pin.end, from, to);
-          return p && <span key={`pin-${pin.id}`} className="camera-pin" style={{ left: `${p.left}%`, width: `${p.width}%` }} />;
+          const style = p && { left: `${p.left}%`, width: `${p.width}%` };
+          return style && <span key={`pin-${pin.id}`} className="camera-pin" style={style} />;
         })}
         {head && <span className="camera-head" style={{ left: `${head.left}%` }} />}
       </div>
@@ -222,7 +223,17 @@ function Events({ list, cam, events, onPlay }: { list: CameraList; cam: Camera; 
   );
 }
 
-function CameraView({ list, cam, at: initial, admin }: { list: CameraList; cam: Camera; at: number | null; admin: boolean }): JSX.Element {
+function CameraView({
+  list,
+  cam,
+  at: initial,
+  admin,
+}: {
+  list: CameraList;
+  cam: Camera;
+  at: number | null;
+  admin: boolean;
+}): JSX.Element {
   const [day, setDay] = useState(() => dayRange(initial ?? Date.now() / 1000));
   const stage = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Timeline | null>(null);

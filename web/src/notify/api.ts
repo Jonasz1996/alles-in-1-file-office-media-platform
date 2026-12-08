@@ -140,7 +140,12 @@ export function noticeText(n: Notice): string {
       return t("notify.test");
     case "task": {
       const task = str(p.task);
-      const what = task === "upscale" ? t("notify.task.upscale") : task === "camera" ? t("notify.task.camera") : t("notify.task.whisper");
+      const what =
+        task === "upscale"
+          ? t("notify.task.upscale")
+          : task === "camera"
+            ? t("notify.task.camera")
+            : t("notify.task.whisper");
       if (str(p.state) !== "failed") return t("notify.task.done", { what, title: str(p.title) });
       const text = t("notify.task.failed", { what, title: str(p.title) });
       return p.reason ? `${text} (${str(p.reason)})` : text;

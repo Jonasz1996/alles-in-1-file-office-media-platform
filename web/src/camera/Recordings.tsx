@@ -5,7 +5,8 @@
 
 import { type FormEvent, type JSX, useState } from "react";
 import { FolderPicker } from "../FolderPicker";
-import { errorText, fmt, t } from "../i18n";
+import { errorText, fmt, loadAreas, t } from "../i18n";
+import { bcp47 } from "../i18n/locale";
 import { Button, IconButton } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { Icon } from "../ui/Icon";
@@ -40,16 +41,28 @@ function length(seconds: number): string {
   return h ? t("camera.recordings.hm", { h, m: String(m).padStart(2, "0") }) : t("camera.recordings.m", { m });
 }
 
+/** "14:58 – 15:10"; binnen dezelfde minuut met seconden ("14:58:10 – 14:58:14"). */
 function span(p: Period): string {
-  return t("camera.recordings.span", { from: fmt.time(p.start * 1000), to: fmt.time(p.end * 1000) });
+  let from = fmt.time(p.start * 1000);
+  let to = fmt.time(p.end * 1000);
+  if (from === to) {
+    const f = new Intl.DateTimeFormat(bcp47(), { timeStyle: "medium" });
+    from = f.format(p.start * 1000);
+    to = f.format(p.end * 1000);
+  }
+  return t("camera.recordings.span", { from, to });
 }
 
 function Usage({ list, cam }: { list: CameraList; cam: Camera }): JSX.Element {
   const size = fmt.bytes(cam.bytes ?? 0);
   return (
     <p className="muted camera-usage">
-      {cam.retention_days ? t("camera.recordings.usage", { size, days: cam.retention_days }) : t("camera.recordings.usageOnly", { size })}
-      {list.disk ? ` · ${t("camera.recordings.disk", { free: fmt.bytes(list.disk.free), total: fmt.bytes(list.disk.total) })}` : ""}
+      {cam.retention_days
+        ? t("camera.recordings.usage", { size, n: cam.retention_days })
+        : t("camera.recordings.usageOnly", { size })}
+      {list.disk
+        ? ` · ${t("camera.recordings.disk", { free: fmt.bytes(list.disk.free), total: fmt.bytes(list.disk.total) })}`
+        : ""}
     </p>
   );
 }
@@ -157,7 +170,11 @@ function DayList({
                   <IconButton
                     icon="trash"
                     label={t("camera.recordings.deleteDay", { day: fmt.date(d.start * 1000) })}
-                    onClick={() => void onDelete(d).then((done) => done && load())}
+                    onClick={() =>
+                      void onDelete(d).then((done) => {
+                        if (done) void load();
+                      })
+                    }
                   />
                 )}
               </span>
@@ -201,6 +218,14 @@ export function Recordings({
     } catch (e) {
       toast(errorText(e), { kind: "error" });
     }
+  };
+
+  // De mappenkiezer spreekt de taal van Bestanden (gebied browser): eerst laden
+  const startCopy = (p: Period) => {
+    loadAreas(["browser"]).then(
+      () => setCopying(p),
+      (e: unknown) => toast(errorText(e), { kind: "error" }),
+    );
   };
 
   const togglePin = async (p: Period) => {
@@ -275,7 +300,7 @@ export function Recordings({
                       pinned={pinned}
                       admin={admin}
                       onPlay={() => onPlay(r.start)}
-                      onCopy={() => setCopying(r)}
+                      onCopy={() => startCopy(r)}
                       onPin={() => void togglePin(r)}
                       onDelete={() => void remove(r, span(r))}
                     />
@@ -304,7 +329,7 @@ export function Recordings({
                   pinned={pinsIn(data.pins, chosen.start, chosen.end).length > 0}
                   admin={admin}
                   onPlay={() => onPlay(chosen.start)}
-                  onCopy={() => setCopying(chosen)}
+                  onCopy={() => startCopy(chosen)}
                   onPin={() => void togglePin(chosen)}
                   onDelete={() => void remove(chosen, span(chosen))}
                 />

@@ -233,6 +233,16 @@
   gap: 0.15rem;
   margin-left: auto;
 }
+/* Downloaden is een link (download-attribuut): met de rand van de knoppen ernaast */
+.camera-run-actions a.icon-button {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
+}
+.camera-run-actions a.icon-button:hover {
+  border-color: var(--accent);
+}
 .camera-badge.pin {
   color: #fff;
   background: var(--accent, #1a73e8);
