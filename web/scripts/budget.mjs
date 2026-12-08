@@ -125,7 +125,11 @@ export const LIMITS = {
   // 115 KB: Home Assistant en Eigen homepage (plugins home-assistant en homepage, bugfixronde
   // 8/12 punt 18): twee routes, twee menu-items en een icoon; samen met het Meldingscentrum
   // gemeten 114,76 (wat ruimte voor het schommelen van de hashes); de pagina laadt lazy
-  initialJs: 115 * KB,
+  // 115,5 KB: Jonas 8-12: Camera's een eigen tabblad, Video weer Films en Series (drie routes en
+  // twee menu-items), Tools één link met tabbladen (de rij staat op elke tool-pagina en laadt met
+  // die pagina; in de eerste lading de hub in de balk en het kleine gebied toolstabs in de routes),
+  // gemeten 115,2; de pagina's laden lazy
+  initialJs: 115.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

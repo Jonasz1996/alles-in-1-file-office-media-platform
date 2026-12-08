@@ -34,6 +34,7 @@ import {
 } from "./api";
 import { DeviceMap } from "./DeviceMap";
 import "./toestel.css";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 const TRAIL_HOURS = [0, 24, 168] as const;
 type TrailHours = (typeof TRAIL_HOURS)[number];
@@ -180,6 +181,7 @@ export default function ToestelPage(): JSX.Element {
   return (
     <main className="wide tz-page">
       <PageTitle>{t("toestel.title")}</PageTitle>
+      <ToolsTabs current="toestel" />
       <p className="tz-intro">{t("toestel.intro")}</p>
       {error && (
         <p className="tz-error" role="alert">

@@ -6,19 +6,23 @@
 // bibliotheek (niet voor gasten) opent de mappenkiezer en dan de dialoog voor die map; beide
 // laden pas bij de klik. Zonder bibliotheken: uitleg en een link naar Bestanden (daar kan het
 // ook, via het menu van een map).
+//
+// Jonas 8-12 (Video weer opgesplitst): /media/films, /media/series en /media/videos zijn dezelfde
+// start met alleen die soort (library.homeFor); tabbladen bovenaan gaan tussen Alles en de soorten.
 
-import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isGuest, useCurrentUser } from "../currentUser";
 import { useReloadOn } from "../events";
 import { errorText, loadAreas, t } from "../i18n";
 import { Link } from "../links";
 import { usePlugins } from "../plugins";
-import { type RouteProps, useRestoreScroll } from "../router";
+import { type RouteProps, usePath, useRestoreScroll } from "../router";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
 import { Skeleton } from "../ui/Spinner";
+import { Tabs } from "../ui/Tabs";
 import { toast } from "../ui/toast";
 import { getHome } from "./api";
 import { MediaGate } from "./Gate";
@@ -27,7 +31,7 @@ import { CardRow } from "./rows/CardRow";
 import { ContinueRow } from "./rows/ContinueRow";
 import { NextUpRow } from "./rows/NextUpRow";
 import { libraryHref } from "./index";
-import { affectsHome, kindIcon } from "./library";
+import { affectsHome, HOME_KINDS, type HomeKind, homeFor, homeKindAt, kindIcon } from "./library";
 import type { Library, MediaHome } from "./types";
 import "./media.css";
 
@@ -60,8 +64,27 @@ function LibraryList({ libraries }: { libraries: Library[] }): JSX.Element {
 
 type Picker = (props: { onClose(): void }) => JSX.Element;
 
+/** Alles, Films, Series en (als je ze hebt) Video's: dezelfde start, per soort. */
+function KindTabs({ kind, all }: { kind: HomeKind | null; all: MediaHome | null }): JSX.Element {
+  const kinds = (Object.entries(HOME_KINDS) as [string, HomeKind][]).filter(
+    ([, k]) => k !== "videos" || kind === "videos" || all?.libraries.some((l) => l.kind === "videos"),
+  );
+  return (
+    <Tabs
+      label={t("media.home.kinds")}
+      current={kind ?? "all"}
+      tabs={[
+        { id: "all", label: t("media.home.all"), href: "/media" },
+        ...kinds.map(([href, k]) => ({ id: k, label: t(`media.kinds.${k}`), href })),
+      ]}
+    />
+  );
+}
+
 function Home(): JSX.Element {
-  const [home, setHome] = useState<MediaHome | null>(null);
+  const kind = homeKindAt(usePath());
+  const [all, setHome] = useState<MediaHome | null>(null);
+  const home = useMemo(() => all && homeFor(all, kind), [all, kind]);
   const [error, setError] = useState<string | null>(null);
   const gen = useRef(0);
   const guest = isGuest(useCurrentUser());
@@ -144,13 +167,14 @@ function Home(): JSX.Element {
   return (
     <main className="wide media-page">
       {/* Altijd op dezelfde plek: na het maken staat de focus weer op deze knop */}
-      <PageTitle actions={newButton}>{t("media.title")}</PageTitle>
+      <PageTitle actions={newButton}>{kind ? t(`media.kinds.${kind}`) : t("media.title")}</PageTitle>
+      <KindTabs kind={kind} all={all} />
       {error && <p role="alert">{error}</p>}
       {home === null && !error && <Skeleton lines={3} />}
       {home && home.libraries.length === 0 && (
         <EmptyState
-          icon="video"
-          title={t("media.home.emptyTitle")}
+          icon={kind === "shows" ? "tv" : "video"}
+          title={kind ? t("media.home.emptyKind", { kind: t(`media.kinds.${kind}`) }) : t("media.home.emptyTitle")}
           action={
             <Link to="/" className="btn">
               {t("media.home.toFiles")}

@@ -1,6 +1,7 @@
 """Testronde 8/12 (voorstel van Jonas): de tabbladbalk. Vaste categorieën met een mega-menu
-(Thuis, Studio en Tools met koppen; Jonas 8-12: Werkplaats werd Studio en Tools, de Browser een
-eigen tabblad, Gaming een tabblad van Games, Inzichten in Beheer), favorieten rechts in de balk
+(Thuis en Studio met koppen; Jonas 8-12: Werkplaats werd Studio en Tools, de Browser een
+eigen tabblad, Gaming een tabblad van Games, Inzichten in Beheer; later die dag Camera's een eigen
+tabblad, Video weer Films en Series, Tools één link met tabbladen), favorieten rechts in de balk
 (per gebruiker bewaard, hooguit 6),
 een launcher met alle apps (de knop naast het zoekveld en Ctrl+K), Beheer in het accountmenu en op
 een telefoon een onderbalk met je favorieten en Alles. Een plugin die uit staat, staat nergens.
@@ -17,8 +18,9 @@ from playwright.sync_api import expect
 from conftest import account_item
 
 API = "/api/v1"
-# De knoppen met een mega-menu; de Browser is een gewone link (één onderdeel)
-CATEGORIEEN = ["Start", "Bestanden", "Communicatie", "Media", "Thuis", "Studio", "Tools"]
+# De knoppen met een mega-menu; de Browser en Camera's zijn een gewone link (één onderdeel), Tools
+# ook (de tools staan daar als tabbladen)
+CATEGORIEEN = ["Start", "Bestanden", "Communicatie", "Media", "Thuis", "Studio"]
 ZES = ["budget", "taken", "recepten", "boodschappen", "websites", "browser"]
 
 # Hoe de balk erbij staat: scrollen de categorieën, hoeveel favorieten zie je, valt er een half
@@ -62,7 +64,8 @@ def test_tabbladbalk_menu_launcher_en_favorieten(server: Any, admin: Any, browse
 
 
 def balk(server: Any, admin: Any, browsers: Any) -> None:
-    page = browsers.context_as(admin, viewport={"width": 1600, "height": 900}).new_page()
+    # Full HD (Jonas 8-12: Camera's en Tools als link maken de balk breder dan bij 1600)
+    page = browsers.context_as(admin, viewport={"width": 1920, "height": 900}).new_page()
     page.goto("/vandaag")
     nav = page.get_by_role("navigation", name="Hoofdmenu")
     expect(nav.locator(":scope > .nav-group > button")).to_have_text(CATEGORIEEN)
@@ -70,8 +73,10 @@ def balk(server: Any, admin: Any, browsers: Any) -> None:
     expect(nav.get_by_role("link", name="Beheer", exact=True)).to_have_count(0)
     expect(page.get_by_role("navigation", name="Favorieten")).to_have_count(0)
 
-    # De Browser: een eigen tabblad, gewoon een link in de balk
+    # De Browser en Camera's: een eigen tabblad, gewoon een link in de balk
     expect(nav.locator(":scope > a", has_text=re.compile("^Browser$"))).to_have_count(1)
+    expect(nav.locator(":scope > a", has_text=re.compile("^Camera's$"))).to_have_count(1)
+    # (Films en Series in Media: e2e/test_media_soorten.py, met media aan)
 
     # Studio: Studio bovenaan, de editors per soort (Diagrammen bij Documenten)
     nav.get_by_role("button", name="Studio", exact=True).click()
@@ -80,15 +85,21 @@ def balk(server: Any, admin: Any, browsers: Any) -> None:
     expect(documenten.get_by_role("link", name="Diagrammen", exact=True)).to_be_visible()
     page.keyboard.press("Escape")
 
-    # Tools: Tools en QR-codes bovenaan, dan Netwerk & systemen en Web
-    nav.get_by_role("button", name="Tools", exact=True).click()
-    expect(nav.locator(".nav-loose").get_by_role("link")).to_have_text(["Tools", "QR-codes"])
-    netwerk = page.get_by_role("group", name="Netwerk & systemen", exact=True)
-    expect(netwerk.get_by_role("link", name="OPNsense", exact=True)).to_be_visible()
-    expect(page.get_by_role("group", name="Web", exact=True).get_by_role("link").first).to_have_text(
-        "Websites"
+    # Tools: één link; op /tools de tabbladen met de overzichten en de tool-plugins die aan staan
+    nav.locator(":scope > a", has_text=re.compile("^Tools$")).click()
+    expect(page).to_have_url(re.compile(r"/tools(/[a-z-]+)?$"))
+    tools = page.get_by_role("navigation", name="Tools", exact=True)
+    expect(tools.get_by_role("link").first).to_have_text("Converteren")
+    for naam in ("IT-tools", "PDF-tools", "OPNsense", "Websites"):
+        expect(tools.get_by_role("link", name=naam, exact=True)).to_be_visible()
+    tools.get_by_role("link", name="OPNsense", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/opnsense$"))
+    expect(tools.get_by_role("link", name="OPNsense", exact=True)).to_have_attribute(
+        "aria-current", "page"
     )
-    page.keyboard.press("Escape")
+    expect(nav.locator(":scope > a", has_text=re.compile("^Tools$"))).to_have_attribute(
+        "aria-current", "page"
+    )
 
     # Gaming is een tabblad van Games (Media): beide pagina's tonen de tabbladen
     page.goto("/gaming")
@@ -154,7 +165,7 @@ def balk(server: Any, admin: Any, browsers: Any) -> None:
     expect(favorieten.get_by_role("link")).to_have_count(6)
     page.keyboard.press("Control+k")
     launcher.get_by_role("button", name="Taken losmaken uit de balk").first.wait_for()
-    launcher.get_by_role("button", name="Tools vastpinnen in de balk").click()
+    launcher.get_by_role("button", name="Tools vastpinnen in de balk").first.click()
     melding = "Je kunt hooguit 6 apps vastpinnen. Maak er eerst een los."
     expect(page.get_by_role("region", name="Meldingen").get_by_text(melding)).to_be_visible()
     page.keyboard.press("Escape")
@@ -188,7 +199,7 @@ def balk(server: Any, admin: Any, browsers: Any) -> None:
 
     # Een plugin uit: nergens meer, ook niet als favoriet
     server.call(admin, "POST", f"{API}/admin/plugins/budget/disable", expect=200)
-    page.set_viewport_size({"width": 1600, "height": 900})
+    page.set_viewport_size({"width": 1920, "height": 900})
     page.goto("/vandaag")
     expect(favorieten.get_by_role("link")).to_have_count(5)
     expect(favorieten.get_by_role("link", name="Budget")).to_have_count(0)

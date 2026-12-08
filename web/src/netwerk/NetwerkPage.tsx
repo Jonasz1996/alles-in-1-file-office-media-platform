@@ -6,12 +6,14 @@ import { usePlugins } from "../plugins";
 import { PageTitle } from "../ui/PageTitle";
 import SitecheckPage from "./SitecheckPage";
 import SnelheidPage from "./SnelheidPage";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 export default function NetwerkPage(): JSX.Element {
   const plugins = usePlugins();
   return (
     <main className="net-page net-all">
       <PageTitle>{t("netwerk.title")}</PageTitle>
+      <ToolsTabs current="netwerk" />
       {plugins?.has("netwerk-snelheid") !== false && <SnelheidPage embedded />}
       {plugins?.has("netwerk-sitecheck") !== false && <SitecheckPage embedded />}
     </main>

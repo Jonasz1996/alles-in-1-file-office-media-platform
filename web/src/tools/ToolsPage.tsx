@@ -11,8 +11,8 @@ import { useShortcuts } from "../ui/keys";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { usePlugins } from "../plugins";
-import { CATEGORIES, findTool, isEditor, isTab, TABS, tabOf, type ToolDef, type ToolTab, visibleTools } from "./registry";
-import { Tabs } from "../ui/Tabs";
+import { CATEGORIES, findTool, isEditor, isTab, tabOf, type ToolDef, type ToolTab, visibleTools } from "./registry";
+import { ToolsTabs } from "./ToolsTabs";
 import { pushRecent, toggleFavorite, useToolPrefs } from "./prefs";
 import { score } from "./lib/fuzzy";
 import { ShortcutsSection } from "./Shortcuts";
@@ -143,11 +143,7 @@ function Overview({ tab }: { tab: ToolTab }): JSX.Element {
       <p className="tools-intro muted">
         {t("tools.intro")} <Link to="/studio">{t("tools.inStudio")}</Link>
       </p>
-      <Tabs
-        label={t("tools.tabsLabel")}
-        current={tab}
-        tabs={TABS.map((id) => ({ id, label: t(`tools.tabs.${id}`), href: `/tools/${id}` }))}
-      />
+      <ToolsTabs current={tab} />
       <input
         ref={search}
         type="search"

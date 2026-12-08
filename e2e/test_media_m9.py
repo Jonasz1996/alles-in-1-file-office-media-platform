@@ -663,9 +663,9 @@ def test_albums_artiesten_en_de_muziekbalk_met_het_toetsenbord(
 
     # De muziek speelt door bij navigeren: hetzelfde element, de tijd loopt verder
     before = page.evaluate("(s) => document.querySelector(s).currentTime", AUDIO)
-    menu_link(page, "Video").focus()
+    menu_link(page, "Films").focus()
     page.keyboard.press("Enter")
-    expect(page).to_have_url(re.compile(r"/media$"))
+    expect(page).to_have_url(re.compile(r"/media/films$"))
     menu_link(page, "Muziek").focus()
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(r"/muziek$"))

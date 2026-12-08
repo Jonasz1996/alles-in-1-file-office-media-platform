@@ -8,7 +8,6 @@ export default {
   searchKey: "Een tool zoeken",
   noMatch: "Geen tool gevonden voor “{q}”",
   back: "Alle tools",
-  tabsLabel: "Soorten tools",
   tabs: { converteren: "Converteren", "it-tools": "IT-tools", "pdf-tools": "PDF-tools" },
   fullscreen: "Volledig scherm",
   obfuscate: {

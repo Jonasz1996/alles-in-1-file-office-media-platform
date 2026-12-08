@@ -1425,6 +1425,7 @@ export default {
       bestanden: "Bestanden",
       communicatie: "Communicatie",
       media: "Media",
+      camera: "Camera's",
       thuis: "Thuis",
       studio: "Studio",
       tools: "Tools",

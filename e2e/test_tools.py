@@ -38,7 +38,8 @@ def test_elke_tool_opent(context_as, user_factory):
         page.goto(f"/tools/{tool}")
         main = page.locator("#inhoud")
         # Terug naar het tabblad van de tool (Converteren, IT-tools of PDF-tools)
-        expect(main.get_by_role("link", name=re.compile("^(Converteren|IT-tools|PDF-tools)$"))).to_be_visible()
+        back = re.compile("^(Converteren|IT-tools|PDF-tools)$")
+        expect(main.get_by_role("link", name=back)).to_be_visible()
         expect(main.locator(".tools-tool")).to_be_visible()
         # Het stuk van de tool is geladen: geen spinner meer en geen foutmelding
         expect(main.locator(".tools-tool > .spinner-wrap")).to_have_count(0)
@@ -114,11 +115,12 @@ def test_favoriet_bovenaan(context_as, user_factory):
 
 def test_tabbladen(context_as, user_factory):
     """Drie tabbladen bovenaan (Jonas 7-12); de PDF-tools (plugin tools) staan weer op /tools
-    (vielen weg sinds de opsplitsing in plugins), de editors niet (die staan in Studio)."""
+    (vielen weg sinds de opsplitsing in plugins), de editors niet (die staan in Studio). Sinds
+    Jonas 8-12 is het dezelfde rij als de tabbladen van de andere tools (QR-codes, Netwerk...)."""
     user = user_factory(name="Tools Tabs")
     page = context_as(user).new_page()
     page.goto("/tools")
-    tabs = page.get_by_role("navigation", name="Soorten tools")
+    tabs = page.get_by_role("navigation", name="Tools", exact=True)
     expect(tabs.get_by_role("link", name="Converteren")).to_have_attribute("aria-current", "page")
     expect(page.get_by_role("link", name=re.compile("^Afbeeldingen omzetten"))).to_be_visible()
     tabs.get_by_role("link", name="PDF-tools").click()

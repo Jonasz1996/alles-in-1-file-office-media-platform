@@ -6,7 +6,7 @@
 import type { FileNode } from "../api";
 import { permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
-import type { AnalysisState, AnalysisStep, ExtraKind, Library, LibraryKind, ScanState, StreamBrief } from "./types";
+import type { AnalysisState, AnalysisStep, Card, ExtraKind, Library, LibraryKind, MediaHome, ScanState, StreamBrief } from "./types";
 
 /** De sorteringen van GET /libraries/{id}/items (sort=). */
 export type Sort = "title" | "added" | "year";
@@ -87,6 +87,31 @@ export function affectsLibrary(e: EventLike, libraryId: string): boolean {
 
 /** Laat deze gebeurtenis de start (/media) opnieuw laden? Alles van bibliotheken en items, de
  * stand van het kijken (Verder kijken), delingen (een bibliotheek die je nu wel of niet ziet). */
+/** Films, Series en Video's (Jonas 8-12: Video weer opgesplitst): de start van media voor één
+ * soort, op een eigen adres. */
+export const HOME_KINDS = { "/media/films": "movies", "/media/series": "shows", "/media/videos": "videos" } as const;
+export type HomeKind = (typeof HOME_KINDS)[keyof typeof HOME_KINDS];
+
+export function homeKindAt(path: string): HomeKind | null {
+  return (HOME_KINDS as Record<string, HomeKind>)[path.replace(/\/+$/, "")] ?? null;
+}
+
+/** De start (GET /media/home) met alleen de bibliotheken van deze soort en hun kaarten. */
+export function homeFor(home: MediaHome, kind: HomeKind | null): MediaHome {
+  if (kind === null) return home;
+  const libraries = home.libraries.filter((l) => l.kind === kind);
+  const ids = new Set(libraries.map((l) => l.id));
+  const mine = (cards: Card[]) => cards.filter((c) => c.library_id !== null && ids.has(c.library_id));
+  return {
+    libraries,
+    continue: mine(home.continue),
+    next_up: mine(home.next_up),
+    recent: mine(home.recent),
+    released: mine(home.released ?? []),
+    library_rows: (home.library_rows ?? []).filter((r) => ids.has(r.library_id)),
+  };
+}
+
 export function affectsHome(e: EventLike): boolean {
   return (
     e.type === "connected" ||

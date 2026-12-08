@@ -11,6 +11,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { build, type Fields, fileStem, KINDS, type QrKind } from "./content";
 import { contrast, DEFAULT_STYLE, type DotStyle, type EyeStyle, type Style, toSvg } from "./render";
 import "./qr.css";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 type Ecc = "l" | "m" | "q" | "h";
 const ECC_ORDER: readonly Ecc[] = ["l", "m", "q", "h"];
@@ -188,6 +189,7 @@ export default function QrPage(_: RouteProps): JSX.Element {
   return (
     <main className="wide qr-page">
       <PageTitle>{t("qr.title")}</PageTitle>
+      <ToolsTabs current="qr" />
       <p className="muted">{t("qr.intro")}</p>
       <div className="qr-layout">
         <section className="qr-form" aria-label={t("qr.contentLabel")}>
