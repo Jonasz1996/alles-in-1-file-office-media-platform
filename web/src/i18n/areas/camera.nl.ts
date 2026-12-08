@@ -6,6 +6,8 @@ export default {
   liveOf: "Live beeld van {name}",
   noImage: "Nog geen beeld",
   stale: "Geen nieuw beeld",
+  offline: "Onbereikbaar",
+  offlineSince: "Onbereikbaar sinds {when}",
   rec: "Opname",
   motion: "Beweging",
   prevDay: "Vorige dag",
@@ -22,12 +24,34 @@ export default {
   emptyTitle: "Nog geen camera's",
   emptyAdmin: "Voeg een camera toe met Camera's beheren: een RTSP-adres, of zoek ONVIF-camera's in het netwerk.",
   emptyUser: "Er is nog geen camera die je mag zien.",
+  // Per merk (camera/brands.ts): waar je ONVIF en RTSP aanzet; menunamen zoals in de app van het merk
+  brands: {
+    reolink:
+      "Bij nieuwe firmware staan ONVIF en RTSP uit. Zet ze aan in de Reolink-app (tandwiel → More Features → Advanced Network Settings → Server Settings) of in Reolink Client (Device Settings → Network → Advanced → Server Settings). ONVIF-poort 8000, RTSP 554. Geeft de hoofdstream geen beeld (4K, H.265)? Probeer /h265Preview_01_main.",
+    hikvision:
+      "Zet ONVIF aan in de webinterface van de camera (Configuration → Network → Advanced Settings → Integration Protocol) en maak daar een ONVIF-gebruiker: die vul je hierboven in. ONVIF-poort 80, RTSP 554.",
+    dahua: "ONVIF staat meestal aan (poort 80, met admin of een gebruiker met ONVIF-rechten). Zo niet: in de webinterface bij Network → Access Platform → ONVIF. RTSP 554.",
+    tapo: "Maak eerst in de Tapo-app een camera-account (camera → tandwiel → Advanced Settings → Camera Account): die gebruiker en dat wachtwoord vul je hierboven in, niet je TP-Link-ID. ONVIF-poort 2020, RTSP 554.",
+    axis: "Maak in de webinterface een ONVIF-gebruiker (System → ONVIF → ONVIF users) en vul die hierboven in. ONVIF-poort 80, RTSP 554.",
+    foscam: "ONVIF-poort meestal 888. RTSP gebruikt bij veel modellen de HTTP-poort 88, bij andere 554: geeft het voorbeeld geen beeld, verander dan de poort in het adres.",
+    uniview: "ONVIF staat meestal aan op poort 80. RTSP 554.",
+    unknown:
+      "Kies het merk: dan staat de ONVIF-poort goed en zie je voorbeeldadressen. De meeste camera's hebben ONVIF op poort 80; Reolink 8000, Tapo 2020, Foscam 888. Zonder ONVIF: vul het RTSP-adres zelf in.",
+  },
   admin: {
     name: "Naam",
     enabled: "Aan",
     username: "Gebruiker van de camera",
     password: "Wachtwoord van de camera",
     passwordKept: "Leeg laten = het bewaarde wachtwoord houden",
+    brand: "Merk",
+    brandOther: "Ander of onbekend merk",
+    brandAlso: "{name} (ook {also})",
+    ip: "IP-adres",
+    examples: "Voorbeeld: hoofdstream {main}, substream {sub}.",
+    exampleFill: "Voorbeeld invullen",
+    exampleNeedsHost: "Vul eerst het ONVIF-adres (IP) in",
+    portFound: "ONVIF gevonden op poort {port}: de poort is aangepast. Vergeet niet te bewaren.",
     onvifHost: "ONVIF-adres (IP)",
     onvifHint: "Optioneel: dan vraagt de opnemer de stream-adressen zelf op.",
     port: "Poort",

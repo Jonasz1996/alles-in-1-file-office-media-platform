@@ -17,6 +17,7 @@ Omgeving (alle met een standaard, behalve het token):
 - CAMERA_MIN_FREE_GB zoveel GB blijft altijd vrij: de oudste opnames gaan eerst (standaard 20)
 - CAMERA_DETECT_FPS  beelden per seconde voor de bewegingsdetectie (standaard 3)
 - CAMERA_FFMPEG      het programma ffmpeg (standaard ffmpeg)
+- CAMERA_DOWN_AFTER_S zo lang geen beeld = onbereikbaar in /status (standaard 60)
 
 Per camera twee ffmpeg-processen:
 
@@ -30,6 +31,11 @@ Per camera twee ffmpeg-processen:
 Beweging = genoeg pixels die genoeg veranderen tegenover het vorige beeld (`changed_fraction`),
 een paar beelden na elkaar. Een gebeurtenis staat in <data>/events.db (sqlite), met een beeld
 van het drukste moment.
+
+Geeft een camera DOWN_AFTER_S geen beeld, dan staat in /status `down_since` (het laatste beeld) en
+`reason`: de laatste fout van ffmpeg of ONVIF in gewone woorden (`explain`). Het log krijgt bij
+elke stop van ffmpeg de foutregel erbij. ONVIF opvragen (`probe`) probeert, als er op de gegeven
+poort geen ONVIF is, de poorten van andere merken (ONVIF_PORTS).
 
 Elke minuut ruimt de huisbewaarder op: ouder dan de bewaartijd van de camera weg; bij de stand
 "beweging" alle stukken zonder beweging (met 10 s marge); en als de schijf te vol raakt, de oudste
@@ -65,7 +71,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 from xml.sax.saxutils import escape
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 DATA = Path(os.environ.get("CAMERA_DATA", "/data"))
 PORT = int(os.environ.get("CAMERA_PORT", "8640"))
@@ -88,6 +94,14 @@ SETTLE_S = 120.0
 # Camera's die niet meer in de instellingen staan: hun opnames blijven nog zoveel dagen
 ORPHAN_DAYS = 7
 JANITOR_S = 60.0
+# Zo lang geen beeld van een camera = onbereikbaar (in /status: down_since)
+DOWN_AFTER_S = float(os.environ.get("CAMERA_DOWN_AFTER_S", "60"))
+# ONVIF: de tijd voor één verzoek, en voor het uitproberen van de poorten van andere merken
+ONVIF_TIMEOUT = 8.0
+QUICK_TIMEOUT = 3.0
+# De ONVIF-poorten die merken vaak gebruiken (docs/camera.md): de meeste 80, Reolink 8000,
+# TP-Link Tapo en VIGI 2020, Foscam 888, sommige 8080 of 8899 (XMEye).
+ONVIF_PORTS = (80, 8000, 2020, 888, 8080, 8899)
 
 CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -155,6 +169,7 @@ def clean_camera(raw: dict[str, Any]) -> dict[str, Any]:
     }
     if mode == "beweging":
         motion["enabled"] = True
+    brand = str(raw.get("brand") or "").strip().lower()
     return {
         "id": cid,
         "name": str(raw.get("name") or cid).strip()[:80],
@@ -167,7 +182,8 @@ def clean_camera(raw: dict[str, Any]) -> dict[str, Any]:
         "mode": mode,
         "retention_days": int(_num(raw.get("retention_days"), 1, 3650, 7)),
         "motion": motion,
-        # Voor de app (de opnemer doet er niets mee)
+        # Voor de app (de opnemer doet er niets mee); merk: voorbeelden en ONVIF-poort in beheer
+        "brand": brand if re.match(r"^[a-z0-9-]{0,20}$", brand) else "",
         "notify": bool(raw.get("notify", False)),
         "visible_to_all": bool(raw.get("visible_to_all", False)),
     }
@@ -495,11 +511,57 @@ def detect_cmd(url: str, live: Path, fps: float = DETECT_FPS) -> list[str]:
     ]  # fmt: skip
 
 
+# Een foutregel van ffmpeg in gewone woorden (voor het log, /status en de melding in de app)
+FFMPEG_HINTS = (
+    (r"\b40[13]\b|Unauthorized|Forbidden", "gebruiker of wachtwoord klopt niet"),
+    (r"\b404\b|Not Found", "dat pad bestaat niet op de camera (zie de voorbeelden per merk)"),
+    (r"Connection refused", "niets luistert op die poort: staat RTSP aan op de camera?"),
+    (
+        r"timed out|No route to host|Host is unreachable|Network is unreachable"
+        r"|Name or service not known|Temporary failure in name resolution",
+        "camera onbereikbaar: stroom, netwerk of IP-adres nagaan",
+    ),
+    (r"Invalid data found|could not find codec|no video", "geen bruikbare video op dit adres"),
+    (r"End of file|Connection reset|Broken pipe", "de camera verbrak de verbinding"),
+    (r"\b5XX\b|returned 5\d\d", "fout in de camera zelf"),
+)
+
+
+def clean_line(line: str) -> str:
+    """Zonder het voorvoegsel "[rtsp @ 0x55d…]" van ffmpeg."""
+    return re.sub(r"^\[[^\]]* @ 0x[0-9a-f]+\]\s*", "", line.strip())
+
+
+def explain(line: str) -> str:
+    for pattern, hint in FFMPEG_HINTS:
+        if re.search(pattern, line, re.IGNORECASE):
+            return hint
+    return ""
+
+
 # --- ONVIF -------------------------------------------------------------------------------------
 
 
 class OnvifError(Exception):
-    pass
+    """kind: auth (gebruiker of wachtwoord), missing (antwoordt, maar geen ONVIF op die poort),
+    refused (niets op die poort), timeout, unreachable (geen weg naar de camera), other."""
+
+    def __init__(self, message: str, kind: str = "other") -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+# Op deze poort is er geen ONVIF: een andere poort kan wel (probe)
+WRONG_PORT = ("missing", "refused")
+# De camera zelf antwoordt niet: dan heeft een andere poort ook geen zin
+NO_DEVICE = ("timeout", "unreachable")
+
+
+def host_port(host: str, port: int) -> str:
+    """host:poort, een IPv6-adres tussen haken."""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    return f"{host}:{port}"
 
 
 def _local(tag: str) -> str:
@@ -540,10 +602,14 @@ def ws_security(user: str, password: str, now: datetime, nonce: bytes) -> str:
 
 
 class Onvif:
-    def __init__(self, host: str, port: int, user: str, password: str) -> None:
-        self.device = f"http://{host}:{port}/onvif/device_service"
+    def __init__(
+        self, host: str, port: int, user: str, password: str, timeout: float = ONVIF_TIMEOUT
+    ) -> None:
+        self.where = host_port(host, port)
+        self.device = f"http://{self.where}/onvif/device_service"
         self.user = user
         self.password = password
+        self.timeout = timeout
         self.offset = timedelta(0)
 
     def call(self, url: str, body: str, auth: bool = True) -> ET.Element:
@@ -562,28 +628,53 @@ class Onvif:
             headers={"Content-Type": "application/soap+xml; charset=utf-8"},
         )  # fmt: skip
         try:
-            with urllib.request.urlopen(req, timeout=8) as r:  # noqa: S310 - adres van de beheerder
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310 - beheerder
                 return ET.fromstring(r.read())
         except urllib.error.HTTPError as e:
             reason = ""
             with contextlib.suppress(Exception):
                 reason = _text(ET.fromstring(e.read()), "Text")
             if e.code in (400, 401, 500) and ("auth" in reason.lower() or e.code == 401):
-                raise OnvifError("ONVIF: gebruiker of wachtwoord klopt niet") from e
+                raise OnvifError("ONVIF: gebruiker of wachtwoord klopt niet", "auth") from e
+            if e.code in (404, 405):
+                # Bv. een Reolink op poort 80: de webserver antwoordt, ONVIF zit op 8000
+                raise OnvifError(
+                    f"ONVIF: {self.where} antwoordt, maar zonder ONVIF (fout {e.code})", "missing"
+                ) from e
             raise OnvifError(f"ONVIF: fout {e.code} {reason}".strip()) from e
-        except (urllib.error.URLError, OSError, ET.ParseError) as e:
-            raise OnvifError(f"ONVIF: geen antwoord van {self.device} ({e})") from e
+        except ET.ParseError as e:
+            raise OnvifError(f"ONVIF: {self.where} gaf geen ONVIF-antwoord", "missing") from e
+        except (urllib.error.URLError, OSError) as e:
+            raw = e.reason if isinstance(e, urllib.error.URLError) else e
+            if isinstance(raw, ConnectionRefusedError):
+                raise OnvifError(
+                    f"ONVIF: niets luistert op {self.where} (verbinding geweigerd)", "refused"
+                ) from e
+            if isinstance(raw, TimeoutError):
+                raise OnvifError(
+                    f"ONVIF: geen antwoord van {self.where} binnen {self.timeout:.0f} s: staat de "
+                    "camera aan en klopt het IP-adres?",
+                    "timeout",
+                ) from e
+            raise OnvifError(f"ONVIF: {self.where} onbereikbaar ({raw})", "unreachable") from e
 
     def sync_clock(self) -> None:
-        """De klok van de camera: een digest met een verkeerde tijd wordt geweigerd."""
-        with contextlib.suppress(OnvifError):
+        """De klok van de camera: een digest met een verkeerde tijd wordt geweigerd. Is er op
+        deze poort geen ONVIF (of geen camera), dan meteen die fout; een camera die ook hiervoor
+        een login vraagt, mag."""
+        try:
             root = self.call(
                 self.device,
                 '<GetSystemDateAndTime xmlns="http://www.onvif.org/ver10/device/wsdl"/>',
                 auth=False,
             )
-            utc = next(iter(_all(root, "UTCDateTime")), None)
-            if utc is not None:
+        except OnvifError as e:
+            if e.kind in WRONG_PORT + NO_DEVICE:
+                raise
+            return
+        utc = next(iter(_all(root, "UTCDateTime")), None)
+        if utc is not None:
+            with contextlib.suppress(ValueError):
                 parts = [int(_text(utc, n) or 0) for n in ("Year", "Month", "Day")]
                 parts += [int(_text(utc, n) or 0) for n in ("Hour", "Minute", "Second")]
                 cam = datetime(*parts, tzinfo=UTC)  # type: ignore[misc]
@@ -652,6 +743,39 @@ class Onvif:
         if not out:
             raise OnvifError("ONVIF: de camera gaf geen profielen")
         return out
+
+
+def probe(host: str, port: int, user: str, password: str) -> dict[str, Any]:
+    """De profielen via ONVIF op host:port. Is daar geen ONVIF (404, verbinding geweigerd: bv.
+    een Reolink op 80), dan de gebruikelijke poorten van andere merken, kort. In het antwoord
+    staat de poort die werkte."""
+    tried: list[int] = []
+    first: OnvifError | None = None
+    for p in [port, *(x for x in ONVIF_PORTS if x != port)]:
+        o = Onvif(host, p, user, password, ONVIF_TIMEOUT if p == port else QUICK_TIMEOUT)
+        try:
+            profiles = o.profiles()
+        except OnvifError as e:
+            if first is None:
+                first = e
+                if e.kind not in WRONG_PORT:
+                    raise  # camera weg of login fout: een andere poort helpt niet
+            elif e.kind == "auth":
+                raise OnvifError(
+                    f"ONVIF gevonden op poort {p}, maar gebruiker of wachtwoord klopt niet", "auth"
+                ) from e
+            if p != port:
+                tried.append(p)
+            continue
+        return {"info": o.info(), "profiles": profiles, "port": p}
+    assert first is not None
+    also = ", ".join(str(p) for p in tried)
+    raise OnvifError(
+        f"{first}. Ook op poort {also} geen ONVIF: staat ONVIF aan op de camera? (Reolink: "
+        "Instellingen → Netwerk → Geavanceerd → Serverinstellingen, ONVIF en RTSP aanzetten.) Of "
+        "vul het stream-adres zelf in.",
+        first.kind,
+    )
 
 
 def resolve(cam: dict[str, Any]) -> tuple[str, str]:
@@ -752,6 +876,9 @@ class Worker:
         self.threads: list[threading.Thread] = []
         self.urls: tuple[str, str] | None = None
         self.live = DATA / "live" / f"{cam['id']}.jpg"
+        self.started = time.time()
+        # De laatste fout in gewone woorden (ffmpeg of ONVIF), voor /status
+        self.reason = ""
 
     def start(self) -> None:
         self.live.parent.mkdir(parents=True, exist_ok=True)
@@ -783,11 +910,23 @@ class Worker:
             self.urls = resolve(self.cam)
         return self.urls
 
-    def _drain(self, name: str, stream) -> None:
+    def _drain(self, name: str, stream, run: list[str]) -> None:
         for raw in iter(stream.readline, b""):
-            line = raw.decode("utf-8", "replace").strip()
+            line = clean_line(raw.decode("utf-8", "replace"))
             if line:
-                self.errors[name].append(hide_secrets(line, self.cam))
+                line = hide_secrets(line, self.cam)
+                self.errors[name].append(line)
+                run.append(line)
+                del run[:-5]
+
+    def _stopped(self, name: str, rc: int | None, run: list[str], backoff: float) -> None:
+        """Een regel in het log met de fout van ffmpeg erbij (bugfixronde 8/12 punt 11: er stond
+        alleen "record gestopt (1)")."""
+        line = run[-1] if run else ""
+        hint = explain(" ".join(run))
+        what = f"{line} ({hint})" if line and hint else line or hint or "zonder foutmelding"
+        self.reason = hint or line[:200] or f"ffmpeg stopte (code {rc})"
+        log(f"{self.cam['id']}: {name} gestopt ({rc}): {what}; opnieuw over {backoff:.0f} s")
 
     def _loop(self, name: str) -> None:
         backoff = 2.0
@@ -809,12 +948,16 @@ class Worker:
                 )
             except (OSError, OnvifError, ValueError) as e:
                 self.errors[name].append(str(e))
+                self.reason = str(e)[:200]
                 self.urls = None
+                wait = min(backoff, 60)
+                log(f"{self.cam['id']}: {name} start niet: {e}; opnieuw over {wait:.0f} s")
                 self.stop.wait(min(backoff, 60))
                 backoff = min(backoff * 2, 60)
                 continue
             self.procs[name] = proc
-            drain = threading.Thread(target=self._drain, args=(name, proc.stderr), daemon=True)
+            run: list[str] = []
+            drain = threading.Thread(target=self._drain, args=(name, proc.stderr, run), daemon=True)
             drain.start()
             if name == "detect":
                 self._watch(proc)
@@ -828,7 +971,7 @@ class Worker:
             else:
                 # Snel weer gestopt: misschien een ander adres via ONVIF
                 self.urls = None
-            log(f"{self.cam['id']}: {name} gestopt ({rc}); opnieuw over {backoff:.0f} s")
+            self._stopped(name, rc, run, backoff)
             self.stop.wait(backoff)
             backoff = min(backoff * 2, 60)
         self.procs.pop(name, None)
@@ -883,11 +1026,17 @@ class Worker:
             live_at: float | None = self.live.stat().st_mtime
         except OSError:
             live_at = None
+        now = time.time()
+        frame = self.state["last_frame"]
+        down = now - (frame or self.started) > DOWN_AFTER_S
         return {
             "recording": alive("record"),
             "watching": alive("detect"),
             "motion": bool(self.state["motion"]),
             "live_at": live_at,
+            # Geen beeld meer sinds (het laatste beeld, ook van voor een herstart), of null
+            "down_since": (frame or live_at or self.started) if down else None,
+            "reason": self.reason if down else "",
             "errors": {k: list(v) for k, v in self.errors.items() if v},
         }
 
@@ -917,7 +1066,8 @@ class Supervisor:
 
     @staticmethod
     def _key(cam: dict[str, Any]) -> str:
-        keep = {k: v for k, v in cam.items() if k not in ("name", "notify", "visible_to_all")}
+        skip = ("name", "notify", "visible_to_all", "brand")
+        keep = {k: v for k, v in cam.items() if k not in skip}
         keep.pop("retention_days", None)
         return json.dumps(keep, sort_keys=True)
 
@@ -1288,6 +1438,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 }
             return {
                 "version": VERSION,
+                "now": time.time(),
                 "segment_s": SEGMENT_S,
                 "disk": {"total": disk.total, "free": disk.free, "min_free": int(MIN_FREE)},
                 "cameras": cams,
@@ -1306,9 +1457,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             if not host or not re.match(r"^[A-Za-z0-9.\-:\[\]]+$", host):
                 raise ValueError("host: een IP-adres of naam nodig")
             port = int(_num(body.get("port"), 1, 65535, 80))
-            o = Onvif(host, port, user, password)
-            profiles = o.profiles()
-            return {"info": o.info(), "profiles": profiles}
+            return probe(host, port, user, password)
 
     return Handler
 

@@ -65,6 +65,10 @@
   color: #000;
   background: #f2b705;
 }
+.camera-badge.offline {
+  color: #fff;
+  background: #5f6368;
+}
 .camera-live .camera-badge.warn {
   position: absolute;
   top: 0.5rem;
@@ -176,5 +180,15 @@
   display: block;
   font-size: 0.8rem;
   color: #b3261e;
+  overflow-wrap: anywhere;
+}
+.camera-hint {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.85rem;
+}
+.camera-examples p {
+  flex: 1 1 18rem;
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
   overflow-wrap: anywhere;
 }

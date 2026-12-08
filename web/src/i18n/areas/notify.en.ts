@@ -37,6 +37,10 @@ const en: Translation<typeof nl> = {
     failed: "Backup failed",
   },
   camera: "Motion on camera {camera}",
+  cameraOffline: "Camera {camera} unreachable since {since}",
+  cameraBack: "Camera {camera} is reachable again",
+  recorderOffline: "The camera recorder is unreachable since {since}",
+  recorderBack: "The camera recorder is reachable again",
   website: "Website changed: {title}",
   todo: "{by} assigned you a task: “{title}” ({list})",
   scrape: {

@@ -1,6 +1,6 @@
 # Camera's (plugin `camera`)
 
-Stand: 7-12-2026. Vraag van Jonas: motionEye vervangen door een eigen camera-plugin in media.
+Stand: 7-12-2026 (bijgewerkt 8-12, opnemer 1.1.0). Vraag van Jonas: motionEye vervangen door een eigen camera-plugin in media.
 RTSP- en ONVIF-camera's opnemen met bewegingsdetectie en een tijdlijn in de web-app. De video staat
 op een **aparte lokale schijf** (de 1 TB M.2-SSD van de Domotica-PI, arm64), **niet** in de
 SeaweedFS-replicatie: video drie keer kopiëren kost te veel ruimte. Bewaartijd per camera.
@@ -29,6 +29,7 @@ Geen kant-en-klare NVR (geen Frigate, motionEye of ZoneMinder): alleen ffmpeg.
 
 | Instelling | Wat |
 |---|---|
+| Merk | zet de ONVIF-poort, zegt waar je ONVIF en RTSP aanzet, en geeft voorbeeldadressen |
 | Stream om op te nemen | RTSP (of http) van de hoofdstream; gebruiker en wachtwoord apart |
 | Stream voor beweging en live | de substream (kleiner); leeg = de hoofdstream |
 | ONVIF-adres | optioneel: de opnemer vraagt de stream-adressen zelf op (en de substream) |
@@ -37,6 +38,59 @@ Geen kant-en-klare NVR (geen Frigate, motionEye of ZoneMinder): alleen ffmpeg.
 | Gevoeligheid | % van het beeld dat moet bewegen (standaard 1 %) |
 | Melding bij beweging | hoogstens één per camera per 5 minuten |
 | Zichtbaar voor alle gebruikers | anders alleen beheerders; gasten nooit |
+
+## Merken: ONVIF-poort en stream-adressen
+
+Bugfixronde 8/12 punt 10: "Stream-adressen opvragen" op poort 80 van een Reolink gaf "ONVIF: fout
+404". Daar antwoordt de webserver, maar ONVIF zit op **8000**. Kies je in het beheer een merk, dan
+staat de poort goed; vul je het IP in, dan vult "Voorbeeld invullen" de hoofd- en substream in
+(`web/src/camera/brands.ts`).
+
+| Merk | ONVIF | Hoofdstream | Substream |
+|---|---|---|---|
+| Reolink | 8000 | `rtsp://IP:554/h264Preview_01_main` (4K/H.265: `h265Preview_01_main`) | `…/h264Preview_01_sub` |
+| Hikvision (HiLook, Annke) | 80 | `rtsp://IP:554/Streaming/Channels/101` | `…/Channels/102` |
+| Dahua (Amcrest) | 80 | `rtsp://IP:554/cam/realmonitor?channel=1&subtype=0` | `…&subtype=1` |
+| TP-Link Tapo (VIGI) | 2020 | `rtsp://IP:554/stream1` | `…/stream2` |
+| Axis | 80 | `rtsp://IP:554/axis-media/media.amp` | `…?resolution=640x360` |
+| Foscam | 888 | `rtsp://IP:88/videoMain` (soms poort 554) | `…/videoSub` |
+| Uniview | 80 | `rtsp://IP:554/unicast/c1/s0/live` | `…/s1/live` |
+
+- **Reolink**: bij nieuwe firmware staan ONVIF en RTSP uit. Aanzetten in de Reolink-app (tandwiel
+  → More Features → Advanced Network Settings → Server Settings) of in Reolink Client (Device
+  Settings → Network → Advanced → Server Settings).
+- **Hikvision**: ONVIF aanzetten en een aparte ONVIF-gebruiker maken (Configuration → Network →
+  Advanced Settings → Integration Protocol).
+- **Tapo**: een camera-account in de Tapo-app (Advanced Settings → Camera Account), niet je
+  TP-Link-ID.
+
+Is er op de gegeven poort geen ONVIF (404, verbinding geweigerd), dan probeert de opnemer (1.1)
+zelf kort de poorten van de andere merken (80, 8000, 2020, 888, 8080, 8899). Werkt er een, dan
+zet het beheer die poort in het veld ("ONVIF gevonden op poort …", daarna bewaren). De fout zegt
+nu wat er mis is: geen ONVIF op die poort, niets op die poort, geen antwoord van de camera, of
+gebruiker/wachtwoord fout (met de poort waar ONVIF wel antwoordde). Geeft de camera via ONVIF
+zijn fabrikant, dan kiest het beheer het merk vanzelf.
+
+## Onbereikbaar: in het log, op de pagina en als melding
+
+Bugfixronde 8/12 punt 11: het log toonde alleen "record gestopt (1)".
+
+- **Log van de opnemer**: bij elke stop de laatste foutregel van ffmpeg, zonder wachtwoord, met
+  wat ze betekent, bv. `voordeur: detect gestopt (1): method DESCRIBE failed: 401 Unauthorized
+  (gebruiker of wachtwoord klopt niet); opnieuw over 4 s`. Ook een ONVIF-fout bij het starten
+  komt in het log (`start niet: …`). Betekenissen: 401/403 gebruiker of wachtwoord, 404 pad
+  bestaat niet, verbinding geweigerd (staat RTSP aan?), time-out/geen route (onbereikbaar),
+  ongeldige data (geen video op dat adres), verbinding verbroken, 5xx (fout in de camera).
+- **/status** (1.1): per camera `down_since` (geen beeld sinds, na `CAMERA_DOWN_AFTER_S`, standaard
+  60 s) en `reason` (die betekenis). Het beheer toont "Onbereikbaar sinds … : reden", de pagina een
+  grijs label "Onbereikbaar sinds 07:59" op de camera. Een opnemer 1.0 zegt dat niet zelf: dan
+  geldt het laatste live beeld (ouder dan 2 minuten = onbereikbaar).
+- **Melding**: is een camera (of de opnemer zelf) **5 minuten** onbereikbaar, dan krijgen de
+  beheerders één melding "Camera Voordeur onbereikbaar sinds 08/12 07:59 (reden)" (soort
+  `camera_offline`), en "weer bereikbaar" als hij terug is. Via de haken komt ze ook als
+  pushmelding (plugin ntfy) en op het centrale ntfy-topic `media` (plugin ntfy-media, hoog; het
+  "weer bereikbaar" alleen als het probleem gemeld was). De taak kijkt elke 30 s; de stand staat in
+  de setting `camera_events` (sleutel `down`). Een camera die je uitzet, telt niet mee.
 
 ## Hoe de opnemer werkt
 
@@ -74,7 +128,7 @@ Een CT (of host) die **alleen de opnemer** draait. Niets van het platform zelf.
 | Poort | `CAMERA_PORT` (standaard **8640**, TCP), alleen in het LAN |
 | Netwerk | `network_mode: host` (ONVIF zoeken = multicast 239.255.255.250:3702) |
 | Opslag | `/data` in de container = een lokale map op de SSD, eigenaar uid **10001** |
-| Gezondheid | `GET /health` zonder token → `{"ok": true, "version": "1.0.0"}` |
+| Gezondheid | `GET /health` zonder token → `{"ok": true, "version": "1.1.0"}` |
 | Stoppen | SIGTERM; ffmpeg sluit het lopende stuk af (`stop_grace_period: 20s`) |
 
 Omgeving:
@@ -88,6 +142,7 @@ Omgeving:
 | `CAMERA_SEGMENT_S` | `60` | lengte van één stuk |
 | `CAMERA_MIN_FREE_GB` | `20` | zoveel blijft vrij op de schijf |
 | `CAMERA_DETECT_FPS` | `3` | beelden per seconde voor beweging en live |
+| `CAMERA_DOWN_AFTER_S` | `60` | zo lang geen beeld = onbereikbaar in `/status` |
 
 ClusterForge zet daarna in het platform (Beheer → Plugins → Camera's, of de setting `plugins`,
 `camera.options`): `recorder_url` = `http://<IP van de camera-CT>:8640` en `token` = `CAMERA_TOKEN`.
@@ -112,20 +167,20 @@ Alles behalve `/health` vraagt `Authorization: Bearer <CAMERA_TOKEN>`. Tijden zi
 | `GET /health` | leeft hij? |
 | `GET /config` | de camera's, zonder wachtwoorden (`has_password`) |
 | `PUT /config` | `{"cameras": [...]}` alles in één keer; leeg wachtwoord = het oude houden |
-| `GET /status` | schijf (`total`, `free`, `min_free`) en per camera: neemt op, kijkt, beweging, bytes, eerste opname, laatste fouten |
+| `GET /status` | `now`, schijf (`total`, `free`, `min_free`) en per camera: neemt op, kijkt, beweging, bytes, eerste opname, laatste live beeld, `down_since` + `reason`, laatste fouten |
 | `GET /events?after=<id>&limit=` | nieuwe bewegingen (de taak van de plugin volgt hiermee) |
 | `GET /cameras/<id>/live.jpg` | het laatste beeld |
 | `GET /cameras/<id>/timeline?from=&to=` | `segments` (naam, begin, einde, grootte) en `events`, hoogstens 3 dagen |
 | `GET /cameras/<id>/segments/<dag>/<stuk>.mp4` | een stuk video (met Range) |
 | `GET /cameras/<id>/events/<id>.jpg` | het beeld van een beweging |
-| `POST /onvif/probe` | `{"host", "port", "username", "password"}` → profielen met stream-adressen |
+| `POST /onvif/probe` | `{"host", "port", "username", "password"}` → `info`, profielen met stream-adressen, en `port` (waar ONVIF antwoordde) |
 | `GET /onvif/discover` | ONVIF-camera's in het netwerk (WS-Discovery) |
 
 ### API van het platform
 
 | Route | Wie |
 |---|---|
-| `GET /api/v1/camera/cameras` | ingelogd: de camera's die je mag zien + een sleutel voor beelden (12 uur) |
+| `GET /api/v1/camera/cameras` | ingelogd: de camera's die je mag zien (met `offline`, `offline_since`) + een sleutel voor beelden (12 uur) |
 | `GET /api/v1/camera/cameras/{id}/timeline?from=&to=` | idem |
 | `GET /api/v1/camera/media/{sleutel}/{id}/live.jpg`, `…/segments/{dag}/{stuk}`, `…/events/{id}.jpg` | voor `<img>` en `<video>` |
 | `GET/PUT /api/v1/admin/camera/config`, `GET …/status`, `POST …/onvif/probe`, `GET …/onvif/discover` | beheerder |

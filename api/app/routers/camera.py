@@ -47,10 +47,14 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
     except Exception:  # noqa: BLE001 - zonder stand toch de lijst
         status = {"cameras": {}}
     out = []
+    now = time.time()
+    # De klok van de opnemer kan wat anders lopen (zijn tijden naar de onze)
+    skew = now - float(status.get("now") or now)
     for c in mine:
         if not c.get("enabled", True):
             continue
         s = status.get("cameras", {}).get(c["id"], {})
+        since = camera.offline_since(s, now - skew) if s else None
         out.append(
             {
                 "id": c["id"],
@@ -60,6 +64,9 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
                 "motion": bool(s.get("motion")),
                 "live_at": s.get("live_at"),
                 "first": s.get("first"),
+                # Geen beeld meer (sinds, als bekend): "onbereikbaar sinds …" op de pagina
+                "offline": since is not None,
+                "offline_since": since + skew if since else None,
             }
         )
     key = camera.media_key(settings, user.id, [c["id"] for c in out])

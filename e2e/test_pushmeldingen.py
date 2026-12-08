@@ -53,9 +53,13 @@ def test_meldingen_op_je_telefoon_en_pushmeldingen(admin: Any, server: Any, brow
     try:
         page = browsers.context_as(admin, viewport={"width": 1280, "height": 900}).new_page()
         page.goto("/account")
-        block = page.locator("section", has=page.get_by_role("heading", name="Meldingen op je telefoon"))
+        block = page.locator(
+            "section", has=page.get_by_role("heading", name="Meldingen op je telefoon")
+        )
         block.get_by_role("button", name="Aanzetten").click()
-        expect(block.get_by_role("img", name="QR-code om dit onderwerp te volgen in de ntfy-app")).to_be_visible()
+        expect(
+            block.get_by_role("img", name="QR-code om dit onderwerp te volgen in de ntfy-app")
+        ).to_be_visible()
         link = block.get_by_role("link", name="Op deze telefoon openen")
         assert (link.get_attribute("href") or "").startswith("ntfy://")
         origin = page.evaluate("window.location.origin")

@@ -39,6 +39,11 @@ export default {
   },
   // Plugin camera: beweging op een camera met "melding" aan
   camera: "Beweging op camera {camera}",
+  // Plugin camera: een camera of de opnemer is al 5 minuten onbereikbaar, of weer terug
+  cameraOffline: "Camera {camera} onbereikbaar sinds {since}",
+  cameraBack: "Camera {camera} is weer bereikbaar",
+  recorderOffline: "De camera-opnemer is onbereikbaar sinds {since}",
+  recorderBack: "De camera-opnemer is weer bereikbaar",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
   // Plugin taken: iemand wees je een taak toe in een gedeelde lijst
