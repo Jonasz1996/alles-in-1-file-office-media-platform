@@ -63,6 +63,8 @@ export interface ChatImage {
   data?: string;
   /** Alleen voor het paneel: wat het is */
   label?: string;
+  /** Een schermafbeelding van Scherm meesturen: alleen de nieuwste gaat naar het model */
+  scherm?: boolean;
 }
 
 export interface ToolCall {

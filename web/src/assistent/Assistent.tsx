@@ -39,6 +39,17 @@ import { Markdown } from "./Markdown";
 import { type Page, pageList } from "./pages";
 import { clockOf, type LoadClock, loadPercent, secondsLeft } from "./progress";
 import { Refs } from "./refs";
+import {
+  canShare,
+  onSharing,
+  ShareError,
+  screenPref,
+  screenshot,
+  setScreenPref,
+  sharing,
+  startSharing,
+  stopSharing,
+} from "./screen";
 import { forServer, load, loadRefs, pagePref, save, saveRefs, setPagePref } from "./store";
 import { readEvents, visibleText } from "./stream";
 import { describe, nameOf, type Preview, run, toolLabel } from "./tools";
@@ -93,6 +104,11 @@ async function pageNow(share: boolean, pages: readonly Page[], role: Role): Prom
   if (share && ctx.bestand_id) ctx.bestand_naam = await nameOf(ctx.bestand_id);
   if (share && ctx.map_id) ctx.map_naam = await nameOf(ctx.map_id);
   return ctx;
+}
+
+/** De tekst bij een tabblad dat niet gedeeld werd (screen.ts). */
+function shareText(e: unknown): string {
+  return e instanceof ShareError && e.code === "surface" ? t("assistent.screenSurface") : t("assistent.screenDenied");
 }
 
 /** Wat het model van de pagina ziet: met korte ids (refs.ts). */
@@ -152,6 +168,13 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
   const [input, setInput] = useState("");
   const [attached, setAttached] = useState<ChatImage[]>([]);
   const [page, setPage] = useState(pagePref);
+  // Scherm meesturen (screen.ts): de keuze, en of het tabblad nu gedeeld wordt
+  const [screenOn, setScreenOn] = useState(screenPref);
+  const screenRef = useRef(screenOn);
+  screenRef.current = screenOn;
+  const [shared, setShared] = useState(sharing);
+  const panelRef = useRef<HTMLElement>(null);
+  const sendingRef = useRef(false);
   const [, tick] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const confirmRef = useRef<Confirming | null>(null);
@@ -181,6 +204,40 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
   // Meekijken met wat de pagina's van de server laden (capture.ts): vanaf nu, en wat er bij het
   // opstarten al binnenkwam
   useEffect(() => startCapture(), []);
+  // Het delen start of stopt: het vinkje bijwerken. Stopt het (ook via "Stoppen met delen" in de
+  // balk van de browser), dan gaat het vinkje uit: anders vraagt de browser het bij de volgende
+  // vraag meteen opnieuw
+  useEffect(
+    () =>
+      onSharing(() => {
+        const on = sharing();
+        setShared(on);
+        if (!on && screenRef.current) {
+          setScreenOn(false);
+          setScreenPref(false);
+        }
+      }),
+    [],
+  );
+  // Weg (uitloggen, plugin uit): niet blijven delen
+  useEffect(() => () => stopSharing(), []);
+
+  /** Het paneel even verbergen voor een schermafbeelding (screen.ts). */
+  const hidePanel = useCallback(() => {
+    const el = panelRef.current;
+    const before = el?.style.visibility ?? "";
+    if (el) el.style.visibility = "hidden";
+    return () => {
+      if (el) el.style.visibility = before;
+    };
+  }, []);
+
+  /** Een schermafbeelding van het tabblad, als Scherm meesturen aan staat en het model kan zien. */
+  const shotNow = useCallback(async (): Promise<ChatImage | null> => {
+    if (!screenRef.current || !statusRef.current?.vision || !sharing()) return null;
+    const data = await screenshot(hidePanel);
+    return data ? { data, label: t("assistent.screenShot"), scherm: true } : null;
+  }, [hidePanel]);
 
   const setMsgs = useCallback(
     (next: Msg[]) => {
@@ -433,8 +490,13 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
             images: "images" in outcome ? outcome.images : undefined,
             state: m.state === "denied" ? "denied" : outcome.ok ? "done" : "error",
           }));
-          // Na een andere pagina even wachten: de volgende ronde leest de nieuwe pagina
-          if (spec.kind === "navigate" && outcome.ok) await settle();
+          // Na een andere pagina even wachten: de volgende ronde leest de nieuwe pagina (en ziet
+          // haar, met Scherm meesturen)
+          if (spec.kind === "navigate" && outcome.ok) {
+            await settle();
+            const shot = await shotNow();
+            if (shot) patch(tool.id, (m) => ({ ...m, images: [shot] }));
+          }
         }
       }
       setMsgs([
@@ -458,22 +520,42 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
       setBusy(false);
       setPhase(null);
     }
-  }, [askConfirm, loadStatus, patch, setMsgs, role, userId]);
+  }, [askConfirm, loadStatus, patch, setMsgs, role, userId, shotNow]);
 
   const send = useCallback(
-    (text: string) => {
+    async (text: string) => {
       const content = text.trim();
-      if ((!content && !attached.length) || busy) return;
-      setMsgs([
-        ...msgsRef.current,
-        { id: newId(), role: "user", content, images: attached.length ? attached : undefined },
-      ]);
-      setInput("");
-      setAttached([]);
-      stick.current = true;
-      void converse();
+      if ((!content && !attached.length) || busy || sendingRef.current) return;
+      sendingRef.current = true;
+      try {
+        const images = [...attached];
+        // Scherm meesturen: bij de eerste vraag van een sessie vraagt de browser het delen (dit
+        // gebeurt bij een klik of toets, dat moet); daarna gaat er vanzelf een afbeelding mee
+        if (screenRef.current && statusRef.current?.vision && canShare()) {
+          try {
+            if (!sharing()) await startSharing();
+            const shot = await shotNow();
+            if (shot) images.push(shot);
+          } catch (e) {
+            // Niet gedeeld: uitzetten, anders vraagt de browser het bij elke vraag opnieuw
+            setScreenOn(false);
+            setScreenPref(false);
+            setError(shareText(e));
+          }
+        }
+        setMsgs([
+          ...msgsRef.current,
+          { id: newId(), role: "user", content, images: images.length ? images : undefined },
+        ]);
+        setInput("");
+        setAttached([]);
+        stick.current = true;
+        void converse();
+      } finally {
+        sendingRef.current = false;
+      }
     },
-    [attached, busy, converse, setMsgs],
+    [attached, busy, converse, setMsgs, shotNow],
   );
 
   const stop = () => abortRef.current?.abort();
@@ -520,7 +602,7 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      send(input);
+      void send(input);
     }
   };
 
@@ -537,7 +619,26 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
     setPagePref(on);
   };
 
+  const toggleScreen = async (on: boolean) => {
+    setScreenOn(on);
+    setScreenPref(on);
+    setError(null);
+    if (!on) {
+      stopSharing();
+      return;
+    }
+    try {
+      await startSharing();
+    } catch (e) {
+      setScreenOn(false);
+      setScreenPref(false);
+      setError(shareText(e));
+    }
+  };
+
   const vision = !!status?.vision;
+  // Scherm meesturen: een model dat kan zien, en een browser die een tabblad kan delen (computer)
+  const canShareScreen = vision && canShare();
   // "Beeld meesturen" alleen als er iets te zien is: een open bestand of een video
   const canScreen = vision && (!!collectContextSafe(path).bestand_id || !!visibleVideoSafe());
   const seconds = (since: number) => Math.max(0, Math.round((Date.now() - since) / 1000));
@@ -588,6 +689,7 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
   const panel = (
     <div className="assistent">
       <section
+        ref={panelRef}
         id="assistent-paneel"
         className={host ? "assistent-panel assistent-in-dialog" : "assistent-panel"}
         style={{ "--assistent-top": `${top}px` } as CSSProperties}
@@ -663,7 +765,7 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
                     <button
                       type="button"
                       className="assistent-example"
-                      onClick={() => send(t(`assistent.examples.${k}`))}
+                      onClick={() => void send(t(`assistent.examples.${k}`))}
                       disabled={busy}
                     >
                       {t(`assistent.examples.${k}`)}
@@ -723,7 +825,7 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
           className="assistent-form"
           onSubmit={(e) => {
             e.preventDefault();
-            send(input);
+            void send(input);
           }}
         >
           <textarea
@@ -741,6 +843,16 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
               <input type="checkbox" checked={page} onChange={(e) => togglePage(e.target.checked)} />{" "}
               {t("assistent.page")}
             </label>
+            {canShareScreen && (
+              <label className="assistent-check" title={t("assistent.screenShareHelp")}>
+                <input
+                  type="checkbox"
+                  checked={screenOn}
+                  onChange={(e) => void toggleScreen(e.target.checked)}
+                />{" "}
+                {screenOn && shared ? t("assistent.screenShared") : t("assistent.screenShare")}
+              </label>
+            )}
             <span className="spacer" />
             {canScreen && (
               <button

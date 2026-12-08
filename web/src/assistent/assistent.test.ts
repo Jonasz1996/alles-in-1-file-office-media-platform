@@ -185,6 +185,17 @@ describe("gesprek", () => {
     expect(wire).toHaveLength(4); // het lege antwoord valt weg
   });
 
+  it("stuurt alleen de nieuwste schermafbeelding mee", () => {
+    const shot = (n: string) => ({ data: `data:image/jpeg;base64,${n}`, label: "Schermafbeelding", scherm: true });
+    const wire = forServer([
+      { id: "a", role: "user", content: "een", images: [shot("A"), { file_id: ID }] },
+      { id: "b", role: "assistant", content: "ok" },
+      { id: "c", role: "user", content: "twee", images: [shot("B")] },
+    ]);
+    expect(wire[0].images).toEqual([{ file_id: ID }]);
+    expect(wire[2].images).toEqual([{ data: "data:image/jpeg;base64,B" }]);
+  });
+
   it("bewaart geen grote afbeeldingen en geen open bevestiging", () => {
     const kept = forStorage([...msgs, { id: "5", role: "tool", content: "", state: "pending" }]);
     expect(kept[0].images).toEqual([{ file_id: ID, label: "b" }]);

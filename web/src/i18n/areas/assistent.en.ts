@@ -50,6 +50,13 @@ const en: Translation<typeof nl> = {
   pageHelp: "The assistant gets the text of the page, what you selected and which file is open. Never a screenshot.",
   screen: "Send the picture along",
   screenHelp: "Sends the open file or the current frame of the video, so the assistant can see what you see.",
+  screenShare: "Send screen",
+  screenShared: "Send screen (shared)",
+  screenShareHelp:
+    "Sends a screenshot of this tab with every question, without the panel. Your browser asks once per session whether you want to share this tab. Only on a computer.",
+  screenShot: "Screenshot",
+  screenDenied: "The tab was not shared, so no screenshot is sent.",
+  screenSurface: "Share this tab, not another window or your whole screen (this works in Chrome and Edge).",
   screenVideo: "Frame of the video",
   screenFile: "Open file",
   attach: "Add an image",
