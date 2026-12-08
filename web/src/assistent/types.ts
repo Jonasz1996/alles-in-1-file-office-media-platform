@@ -11,7 +11,7 @@ export interface ToolSpec {
   body: string[];
   raw_body: string;
   write: boolean;
-  kind: "api" | "text" | "image" | "navigate";
+  kind: "api" | "text" | "image" | "navigate" | "page";
   confirm: string;
   params: string[];
 }
@@ -33,6 +33,8 @@ export interface Status {
   loading: Loading | null;
   /** Er is niets geladen: wat de knop "Model laden" zou laden */
   load: LoadOffer | null;
+  /** Hoe lang het antwoord van een tool mag zijn (tekens; past bij het venster van het model) */
+  result_chars?: number;
 }
 
 /** Een laadbeurt: hoe lang bezig en hoe lang ongeveer in totaal (s; een schatting). */
@@ -99,14 +101,32 @@ export type StreamEvent =
   | { type: "done" }
   | { type: "error"; code: string; message: string; [k: string]: unknown };
 
-/** Wat er op de pagina staat (context.ts); de server zet het in de systeemprompt. */
+/** Wat er op de pagina staat (context.ts); de server zet het in de systeemprompt
+ * (app/assistent.py, page_lines). Voor het naar het model gaat, worden de ids kort (refs.ts). */
 export interface PageContext {
   pad: string;
+  /** De id van de app (nav/apps.ts): welke tools erbij horen (app/assistent_tools.select) */
+  app?: string;
+  /** De naam van het onderdeel (pages.ts) */
+  onderdeel?: string;
+  /** Het gekozen tabblad (van buiten naar binnen, met ›) */
+  tabblad?: string;
   titel?: string;
+  /** Dit adres is geen pagina ("Pagina niet gevonden") */
+  bestaat_niet?: boolean;
+  /** Pagina meesturen staat uit: alleen het adres */
+  uit?: boolean;
   map_id?: string;
+  map_naam?: string;
   bestand_id?: string;
   bestand_naam?: string;
-  selectie?: string[];
+  /** De titel van een open venster (dialoog) */
+  venster?: string;
+  selectie?: { naam: string; id?: string }[];
   geselecteerde_tekst?: string;
+  /** Wat de pagina van de server laadde, als korte regels (capture.ts) */
+  gegevens?: string;
   tekst?: string;
+  /** De namen van alle onderdelen (pages.ts), voor ga_naar */
+  onderdelen?: string[];
 }

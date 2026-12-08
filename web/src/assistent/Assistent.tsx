@@ -19,6 +19,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -26,17 +27,22 @@ import { createPortal } from "react-dom";
 import { api } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, t } from "../i18n";
+import { showMediaNav, useMediaStatus } from "../media";
+import type { Who } from "../nav/apps";
 import { usePlugins } from "../plugins";
 import { useLocation } from "../router";
 import { Icon } from "../ui/Icon";
 import { announce } from "../ui/toast";
-import { collectContext, screenImage, shrinkImage, visibleVideo } from "./context";
+import { lastSeen, startCapture } from "./capture";
+import { collectContext, type Role, screenImage, shrinkImage, visibleVideo } from "./context";
 import { Markdown } from "./Markdown";
+import { type Page, pageList } from "./pages";
 import { clockOf, type LoadClock, loadPercent, secondsLeft } from "./progress";
-import { forServer, load, pagePref, save, setPagePref } from "./store";
+import { Refs } from "./refs";
+import { forServer, load, loadRefs, pagePref, save, saveRefs, setPagePref } from "./store";
 import { readEvents, visibleText } from "./stream";
 import { describe, nameOf, type Preview, run, toolLabel } from "./tools";
-import type { ChatImage, LoadOffer, Msg, Status, ToolCall, ToolSpec } from "./types";
+import type { ChatImage, LoadOffer, Msg, PageContext, Status, ToolCall, ToolSpec } from "./types";
 import "./assistent.css";
 
 const BASE = "/api/v1/assistent";
@@ -65,6 +71,34 @@ function newId(): string {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Zo lang mag het antwoord van een tool zijn als de status het (nog) niet zegt */
+const RESULT_CHARS = 2400;
+
+/** Na ga_naar: wachten tot de nieuwe pagina haar gegevens heeft (stil op het netwerk), zodat de
+ * volgende ronde die meekrijgt. Hoogstens 3 s. */
+async function settle(): Promise<void> {
+  const start = Date.now();
+  await sleep(500);
+  for (;;) {
+    const now = Date.now();
+    const quiet = now - lastSeen() >= 400;
+    if (now - start > 3000 || (quiet && (lastSeen() > start || now - start > 1500))) return;
+    await sleep(100);
+  }
+}
+
+/** De pagina nu, met de namen van de open map en het open bestand. */
+async function pageNow(share: boolean, pages: readonly Page[], role: Role): Promise<PageContext> {
+  const ctx = collectContext(share, pages, role);
+  if (share && ctx.bestand_id) ctx.bestand_naam = await nameOf(ctx.bestand_id);
+  if (share && ctx.map_id) ctx.map_naam = await nameOf(ctx.map_id);
+  return ctx;
+}
+
+/** Wat het model van de pagina ziet: met korte ids (refs.ts). */
+function forModel(ctx: PageContext, refs: Refs): PageContext {
+  return JSON.parse(refs.short(JSON.stringify(ctx))) as PageContext;
+}
 
 /** De bovenste modale dialoog die open staat (de viewer van een foto of document), of null. Een
  * modale dialoog maakt de rest van de pagina inert (ook de balk bovenaan): dan staan een eigen
@@ -102,10 +136,10 @@ export default function AssistentSlot(): JSX.Element | null {
   if (!plugins?.has("assistent") || !user || user.role === "guest") return null;
   // De tv-weergave is schermvullend en met de afstandsbediening: daar geen knop
   if (path.startsWith("/tv")) return null;
-  return <Assistent userId={user.id} />;
+  return <Assistent userId={user.id} admin={user.role === "admin"} />;
 }
 
-function Assistent({ userId }: { userId: string }): JSX.Element {
+function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.Element {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -134,6 +168,19 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
   const [ownLoad, setOwnLoad] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const loadAbort = useRef<AbortController | null>(null);
+  // De korte ids van dit gesprek (refs.ts) en welke pagina's deze gebruiker heeft (pages.ts)
+  const refsRef = useRef<Refs | null>(null);
+  if (!refsRef.current) refsRef.current = loadRefs(userId);
+  const plugins = usePlugins();
+  const media = showMediaNav(useMediaStatus(), false);
+  const who = useMemo<Who>(() => ({ guest: false, admin, media, plugins }), [admin, media, plugins]);
+  const whoRef = useRef(who);
+  whoRef.current = who;
+  const role: Role = admin ? "admin" : "user";
+
+  // Meekijken met wat de pagina's van de server laden (capture.ts): vanaf nu, en wat er bij het
+  // opstarten al binnenkwam
+  useEffect(() => startCapture(), []);
 
   const setMsgs = useCallback(
     (next: Msg[]) => {
@@ -287,9 +334,11 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
     setError(null);
     let reply: Msg | null = null;
     try {
+      const refs = refsRef.current ?? new Refs();
       for (let round = 0; round < MAX_ROUNDS; round++) {
-        const ctx = collectContext(pagePref());
-        if (ctx.bestand_id) ctx.bestand_naam = await nameOf(ctx.bestand_id);
+        const pages = pageList(whoRef.current, role);
+        const ctx = forModel(await pageNow(pagePref(), pages, role), refs);
+        saveRefs(userId, refs);
         const history = forServer(msgsRef.current);
         const r: Msg = { id: newId(), role: "assistant", content: "" };
         reply = r;
@@ -370,9 +419,14 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
           const outcome =
             spec.kind === "image" && !statusRef.current?.vision
               ? { content: t("assistent.noVision"), ok: false }
-              : await run(spec, call.arguments ?? {}, () =>
-                  askConfirm(tool.id, spec, call.arguments ?? {}, ctrl.signal),
-                );
+              : await run(spec, call.arguments ?? {}, (args) => askConfirm(tool.id, spec, args, ctrl.signal), {
+                  page: async () => forModel(await pageNow(pagePref(), pageList(whoRef.current, role), role), refs),
+                  pages,
+                  role,
+                  refs,
+                  max: statusRef.current?.result_chars ?? RESULT_CHARS,
+                });
+          saveRefs(userId, refs);
           patch(tool.id, (m) => ({
             ...m,
             content: outcome.content,
@@ -380,7 +434,7 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
             state: m.state === "denied" ? "denied" : outcome.ok ? "done" : "error",
           }));
           // Na een andere pagina even wachten: de volgende ronde leest de nieuwe pagina
-          if (spec.kind === "navigate" && outcome.ok) await sleep(800);
+          if (spec.kind === "navigate" && outcome.ok) await settle();
         }
       }
       setMsgs([
@@ -404,7 +458,7 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
       setBusy(false);
       setPhase(null);
     }
-  }, [askConfirm, loadStatus, patch, setMsgs]);
+  }, [askConfirm, loadStatus, patch, setMsgs, role, userId]);
 
   const send = useCallback(
     (text: string) => {
@@ -426,6 +480,8 @@ function Assistent({ userId }: { userId: string }): JSX.Element {
 
   const reset = () => {
     abortRef.current?.abort();
+    refsRef.current = new Refs();
+    saveRefs(userId, refsRef.current);
     setMsgs([]);
     setError(null);
     setAttached([]);

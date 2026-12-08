@@ -103,6 +103,7 @@ const Row = memo(function Row({
       aria-rowindex={index + 2}
       aria-selected={selected}
       data-index={index}
+      data-id={node.id}
       tabIndex={tabbable ? 0 : -1}
       className={classes}
       style={style}
