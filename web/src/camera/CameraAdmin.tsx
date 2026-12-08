@@ -1,6 +1,7 @@
 // "Camera's beheren" op /camera (plugin camera, alleen de beheerder): camera's toevoegen,
 // wijzigen en weghalen, ONVIF-camera's zoeken in het netwerk en hun stream-adressen opvragen, en
 // de stand van de opnemer (schijf, fouten). Een eigen chunk: pas geladen bij een klik.
+// Per merk (brands.ts): de ONVIF-poort, waar je ONVIF en RTSP aanzet, en voorbeeldadressen.
 
 import { type JSX, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,6 +12,7 @@ import { confirm } from "../ui/dialogs";
 import { Field } from "../ui/Field";
 import { Skeleton } from "../ui/Spinner";
 import { toast } from "../ui/toast";
+import { BRANDS, brandFromManufacturer, brandOf, exampleUrl } from "./brands";
 import {
   type CameraConfig,
   discover,
@@ -26,27 +28,81 @@ import {
   withoutLogin,
 } from "./api";
 
+/** Het merk: zet de ONVIF-poort en zegt waar je ONVIF en RTSP aanzet. */
+function BrandSelect({ cam, onChange }: { cam: CameraConfig; onChange: (c: CameraConfig) => void }): JSX.Element {
+  const brand = brandOf(cam.brand);
+  return (
+    <>
+      <div className="camera-row">
+        <Field label={t("camera.admin.brand")}>
+          {(p) => (
+            <select
+              {...p}
+              value={brand?.id ?? ""}
+              onChange={(e) => {
+                const b = brandOf(e.target.value);
+                onChange({ ...cam, brand: b?.id ?? "", onvif: { ...cam.onvif, port: b?.onvifPort ?? cam.onvif.port } });
+              }}
+            >
+              <option value="">{t("camera.admin.brandOther")}</option>
+              {BRANDS.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.also ? t("camera.admin.brandAlso", { name: b.name, also: b.also }) : b.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
+      <p className="camera-hint muted">{brand ? t(brand.hint) : t("camera.brands.unknown")}</p>
+    </>
+  );
+}
+
+/** Voorbeeldadressen van het merk, met het IP van hierboven; invullen met één klik. */
+function BrandExamples({ cam, onChange }: { cam: CameraConfig; onChange: (c: CameraConfig) => void }): JSX.Element | null {
+  const brand = brandOf(cam.brand);
+  if (!brand) return null;
+  const host = cam.onvif.host;
+  const shown = host || t("camera.admin.ip");
+  return (
+    <div className="camera-row camera-examples">
+      <p className="muted">{t("camera.admin.examples", { main: exampleUrl(brand, shown, "main"), sub: exampleUrl(brand, shown, "sub") })}</p>
+      <Button
+        disabled={!host}
+        title={host ? undefined : t("camera.admin.exampleNeedsHost")}
+        onClick={() => onChange({ ...cam, url: exampleUrl(brand, host, "main"), detect_url: exampleUrl(brand, host, "sub") })}
+      >
+        {t("camera.admin.exampleFill")}
+      </Button>
+    </div>
+  );
+}
+
 function Onvif({ cam, onChange }: { cam: CameraConfig; onChange: (c: CameraConfig) => void }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [foundPort, setFoundPort] = useState<number | null>(null);
 
   async function ask() {
     setBusy(true);
     setError(null);
+    setFoundPort(null);
     try {
       const r = await probe({ host: cam.onvif.host, port: cam.onvif.port, username: cam.username, password: cam.password ?? "", camera: cam.id });
       setProfiles(r.profiles);
       const usable = r.profiles.filter((p) => p.stream_uri);
       const main = usable[0];
-      if (main) {
-        onChange({
-          ...cam,
-          url: withoutLogin(main.stream_uri),
-          detect_url: usable[1] ? withoutLogin(usable[1].stream_uri) : "",
-          onvif: { ...cam.onvif, profile: main.token },
-        });
-      }
+      // Opnemer 1.1 probeert andere poorten als er op deze geen ONVIF is: die poort nemen we over
+      const port = r.port ?? cam.onvif.port;
+      if (port !== cam.onvif.port) setFoundPort(port);
+      onChange({
+        ...cam,
+        brand: cam.brand || brandFromManufacturer(r.info.manufacturer)?.id || "",
+        ...(main ? { url: withoutLogin(main.stream_uri), detect_url: usable[1] ? withoutLogin(usable[1].stream_uri) : "" } : {}),
+        onvif: { ...cam.onvif, port, profile: main?.token ?? cam.onvif.profile },
+      });
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -56,6 +112,7 @@ function Onvif({ cam, onChange }: { cam: CameraConfig; onChange: (c: CameraConfi
 
   return (
     <div className="camera-onvif">
+      <BrandSelect cam={cam} onChange={onChange} />
       <div className="camera-row">
         <Field label={t("camera.admin.onvifHost")} hint={t("camera.admin.onvifHint")}>
           {(p) => <input {...p} value={cam.onvif.host} onChange={(e) => onChange({ ...cam, onvif: { ...cam.onvif, host: e.target.value.trim() } })} />}
@@ -76,7 +133,13 @@ function Onvif({ cam, onChange }: { cam: CameraConfig; onChange: (c: CameraConfi
           {t("camera.admin.probe")}
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="camera-error">
+          {error}
+        </p>
+      )}
+      {foundPort !== null && <p className="muted">{t("camera.admin.portFound", { port: foundPort })}</p>}
+      <BrandExamples cam={cam} onChange={onChange} />
       {profiles && (
         <ul className="camera-profiles">
           {profiles.map((p) => (
@@ -208,6 +271,12 @@ function StatusBlock({ status }: { status: Status | null }): JSX.Element | null 
           <li key={id}>
             <strong>{id}</strong>: {s.recording ? t("camera.rec") : t("camera.admin.notRecording")} · {fmt.bytes(s.bytes)}
             {s.first ? ` · ${t("camera.admin.since", { when: fmt.dateTime(s.first * 1000) })}` : ""}
+            {s.down_since ? (
+              <span className="camera-error">
+                {t("camera.offlineSince", { when: fmt.dateTime(s.down_since * 1000) })}
+                {s.reason ? `: ${s.reason}` : ""}
+              </span>
+            ) : null}
             {s.errors &&
               Object.values(s.errors)
                 .flat()

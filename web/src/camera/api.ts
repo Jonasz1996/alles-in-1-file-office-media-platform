@@ -17,6 +17,9 @@ export interface Camera {
   motion: boolean;
   live_at: number | null;
   first: number | null;
+  /** Geen beeld meer van de opnemer (sinds, Unix-seconden, als bekend) */
+  offline?: boolean;
+  offline_since?: number | null;
 }
 
 export interface CameraList {
@@ -91,6 +94,8 @@ export interface CameraConfig {
   password?: string;
   has_password?: boolean;
   onvif: { host: string; port: number; profile: string };
+  /** Merk (camera/brands.ts): ONVIF-poort en voorbeeldadressen; opnemer 1.1 bewaart het */
+  brand?: string;
   mode: Mode;
   retention_days: number;
   motion: MotionSettings;
@@ -104,7 +109,18 @@ export interface Status {
   disk: { total: number; free: number; min_free: number };
   cameras: Record<
     string,
-    { recording: boolean; watching: boolean; motion?: boolean; bytes: number; first: number | null; errors?: Record<string, string[]> }
+    {
+      recording: boolean;
+      watching: boolean;
+      motion?: boolean;
+      bytes: number;
+      first: number | null;
+      live_at?: number | null;
+      /** Opnemer 1.1: geen beeld sinds (Unix-seconden), met de reden in gewone woorden */
+      down_since?: number | null;
+      reason?: string;
+      errors?: Record<string, string[]>;
+    }
   >;
 }
 
@@ -140,6 +156,8 @@ export function status(): Promise<Status> {
 export function probe(body: { host: string; port: number; username: string; password: string; camera?: string }): Promise<{
   info: { manufacturer?: string; model?: string };
   profiles: Profile[];
+  /** Opnemer 1.1: de poort waar ONVIF antwoordde (ook een andere dan gevraagd) */
+  port?: number;
 }> {
   return api.request("POST", `${ADMIN}/onvif/probe`, body);
 }
@@ -207,6 +225,7 @@ export function newCamera(name: string, taken: readonly string[]): CameraConfig 
     username: "",
     password: "",
     onvif: { host: "", port: 80, profile: "" },
+    brand: "",
     mode: "beweging",
     retention_days: 7,
     motion: { enabled: true, percent: 1, pixel: 25, min_frames: 2, post_s: 10 },

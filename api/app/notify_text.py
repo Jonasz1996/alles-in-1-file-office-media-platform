@@ -38,6 +38,10 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.plain": "Reservekopie gelukt",
         "backup.failed": "Reservekopie mislukt",
         "camera": "Beweging op camera {camera}",
+        "camera_offline": "Camera {camera} onbereikbaar sinds {since}",
+        "camera_offline.resolved": "Camera {camera} is weer bereikbaar",
+        "camera_offline.recorder": "De camera-opnemer is onbereikbaar sinds {since}",
+        "camera_offline.recorder.resolved": "De camera-opnemer is weer bereikbaar",
         "website": "Website veranderd: {title}",
         "scrape": "Webscraper “{name}”: {new} nieuw",
         "scrape.changed": "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
@@ -84,6 +88,10 @@ _TEXT: dict[str, dict[str, str]] = {
         "backup.plain": "Backup succeeded",
         "backup.failed": "Backup failed",
         "camera": "Motion on camera {camera}",
+        "camera_offline": "Camera {camera} unreachable since {since}",
+        "camera_offline.resolved": "Camera {camera} is reachable again",
+        "camera_offline.recorder": "The camera recorder is unreachable since {since}",
+        "camera_offline.recorder.resolved": "The camera recorder is reachable again",
         "website": "Website changed: {title}",
         "scrape": "Web scraper “{name}”: {new} new",
         "scrape.changed": "Web scraper “{name}”: {new} new, {changed} changed",
@@ -118,6 +126,10 @@ PRIORITY = {
     "call.video": 5,
     "call.group": 5,
     "call.missed": 4,
+    "camera_offline": 4,
+    "camera_offline.recorder": 4,
+    "camera_offline.resolved": 3,
+    "camera_offline.recorder.resolved": 3,
 }
 TAGS = {
     "share": "link",
@@ -134,6 +146,9 @@ TAGS = {
     "virus": "rotating_light",
     "backup": "package",
     "camera": "video_camera",
+    "camera_offline": "warning",
+    "camera_offline.resolved": "white_check_mark",
+    "camera_offline.recorder.resolved": "white_check_mark",
     "website": "globe_with_meridians",
     "scrape": "spider_web",
     "todo": "white_check_mark",
@@ -217,6 +232,16 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         except ValueError:
             pass
         return key, words[key].format_map(_Safe({**p, "due": due}))
+    if kind == "camera_offline":
+        key = "camera_offline.recorder" if p["recorder"] == "True" else "camera_offline"
+        if state == "resolved":
+            return f"{key}.resolved", words[f"{key}.resolved"].format_map(p)
+        since = p["since"]
+        try:
+            since = datetime.fromisoformat(since).strftime("%d/%m %H:%M") if since else ""
+        except ValueError:
+            pass
+        return key, words[key].format_map(_Safe({**p, "since": since})) + reason
     if kind == "reminder":
         when = p["at"]
         try:

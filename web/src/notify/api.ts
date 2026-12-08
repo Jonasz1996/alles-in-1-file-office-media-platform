@@ -90,6 +90,13 @@ export function noticeText(n: Notice): string {
     }
     case "camera":
       return t("notify.camera", { camera: str(p.camera) });
+    case "camera_offline": {
+      // Bugfixronde 8/12 punt 11: een camera of de opnemer is onbereikbaar, of weer terug
+      const since = p.since ? fmt.dateTime(str(p.since)) : "";
+      const reason = str(p.reason) ? ` (${str(p.reason)})` : "";
+      if (p.recorder) return str(p.state) === "resolved" ? t("notify.recorderBack") : t("notify.recorderOffline", { since }) + reason;
+      return str(p.state) === "resolved" ? t("notify.cameraBack", { camera: str(p.camera) }) : t("notify.cameraOffline", { camera: str(p.camera), since }) + reason;
+    }
     case "website":
       return t("notify.website", { title: str(p.title) });
     case "todo":
@@ -137,7 +144,7 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

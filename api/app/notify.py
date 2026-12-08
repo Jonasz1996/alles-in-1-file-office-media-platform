@@ -23,6 +23,8 @@ Wat er een melding geeft:
 - backup: een reservekopie is gelukt of mislukt (params state, where, reason), voor beheerders.
 - camera: beweging op een camera met "melding" aan (plugin camera; params camera, at), voor
   wie de camera mag zien, met een link naar de tijdlijn.
+- camera_offline: voor beheerders, een camera (params camera, id) of de opnemer zelf (recorder)
+  is al 5 minuten onbereikbaar (since, reason), of weer bereikbaar (state resolved).
 - website: een gevolgde website is veranderd (plugin websites; params title, url), voor wie hem
   volgt, met een link naar de verschillen.
 - scrape: de webscraper vond nieuwe (of gewijzigde) items (plugin webscraper; params name, new,
@@ -82,6 +84,7 @@ Kind = Literal[
     "virus",
     "backup",
     "camera",
+    "camera_offline",
     "website",
     "scrape",
     "todo",

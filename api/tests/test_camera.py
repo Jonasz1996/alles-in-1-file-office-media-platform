@@ -5,14 +5,16 @@ opslag op schijf en het opruimen; de app praat er echt mee over HTTP."""
 from __future__ import annotations
 
 import importlib.util
+import socket
 import sys
 import threading
 import time
 from datetime import UTC, datetime
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from app import camera
@@ -141,6 +143,167 @@ def test_bereik_en_onvif():
     assert op.parse_probe_match(b"<x/>") is None
     header = op.ws_security("admin", "pw", datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC), b"n" * 16)
     assert "2026-01-02T03:04:05.000Z" in header and "PasswordDigest" in header
+
+
+# --- de opnemer: ONVIF op een andere poort, fouten in gewone woorden (bugfixronde 8/12) ---------
+
+
+class _Onvif(BaseHTTPRequestHandler):
+    """Een nep-camera met ONVIF: datum, capabilities, info, profielen en stream-adressen."""
+
+    port = 0
+    user = "admin"
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):  # noqa: N802
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        if "GetSystemDateAndTime" in body:
+            now = datetime.now(UTC)
+            inner = (
+                f"<UTCDateTime><Date><Year>{now.year}</Year><Month>{now.month}</Month>"
+                f"<Day>{now.day}</Day></Date><Time><Hour>{now.hour}</Hour>"
+                f"<Minute>{now.minute}</Minute><Second>{now.second}</Second></Time></UTCDateTime>"
+            )
+        elif f"<Username>{self.user}</Username>" not in body:
+            self.send_response(401)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif "GetCapabilities" in body:
+            inner = f"<Media><XAddr>http://127.0.0.1:{self.port}/onvif/media</XAddr></Media>"
+        elif "GetDeviceInformation" in body:
+            inner = "<Manufacturer>Reolink</Manufacturer><Model>RLC-510A</Model>"
+        elif "GetProfiles" in body:
+            inner = "".join(
+                f'<Profiles token="{t}"><Name>{t}</Name><VideoEncoderConfiguration>'
+                f"<Encoding>H264</Encoding><Resolution><Width>{w}</Width><Height>{h}</Height>"
+                "</Resolution></VideoEncoderConfiguration></Profiles>"
+                for t, w, h in (("main", 2560, 1440), ("sub", 640, 360))
+            )
+        elif "GetStreamUri" in body:
+            which = "main" if ">main<" in body else "sub"
+            inner = f"<Uri>rtsp://127.0.0.1:554/h264Preview_01_{which}</Uri>"
+        else:
+            inner = ""
+        data = (
+            '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body>'
+            f"<R>{inner}</R></s:Body></s:Envelope>"
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/soap+xml")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class _NoOnvif(BaseHTTPRequestHandler):
+    """De webserver van een Reolink op poort 80: antwoordt, maar /onvif bestaat er niet."""
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):  # noqa: N802
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+def _serve(handler) -> tuple[ThreadingHTTPServer, int]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, server.server_address[1]
+
+
+def _closed_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def test_onvif_op_een_andere_poort(monkeypatch):
+    web, web_port = _serve(_NoOnvif)
+    cam, cam_port = _serve(_Onvif)
+    _Onvif.port = cam_port
+    try:
+        # Poort 80 van een Reolink: 404. De opnemer probeert de poorten van andere merken
+        monkeypatch.setattr(op, "ONVIF_PORTS", (_closed_port(), cam_port))
+        r = op.probe("127.0.0.1", web_port, "admin", "pw")
+        assert r["port"] == cam_port and r["info"]["manufacturer"] == "Reolink"
+        assert [p["stream_uri"] for p in r["profiles"]] == [
+            "rtsp://127.0.0.1:554/h264Preview_01_main",
+            "rtsp://127.0.0.1:554/h264Preview_01_sub",
+        ]
+        # Daar ONVIF, maar de login klopt niet: dat zeggen, met de poort
+        with pytest.raises(op.OnvifError) as e:
+            op.probe("127.0.0.1", web_port, "iemand", "pw")
+        assert e.value.kind == "auth" and f"poort {cam_port}" in str(e.value)
+        # Nergens ONVIF: een duidelijke fout met wat je kunt doen
+        monkeypatch.setattr(op, "ONVIF_PORTS", (_closed_port(),))
+        with pytest.raises(op.OnvifError) as e:
+            op.probe("127.0.0.1", web_port, "admin", "pw")
+        msg = str(e.value)
+        assert e.value.kind == "missing" and "zonder ONVIF (fout 404)" in msg
+        assert "Ook op poort" in msg and "Reolink" in msg
+        # Niets op de poort
+        monkeypatch.setattr(op, "ONVIF_PORTS", ())
+        with pytest.raises(op.OnvifError) as e:
+            op.probe("127.0.0.1", _closed_port(), "admin", "pw")
+        assert e.value.kind == "refused" and "niets luistert" in str(e.value)
+    finally:
+        web.shutdown()
+        cam.shutdown()
+
+
+def test_ffmpeg_fout_in_gewone_woorden():
+    line = "[rtsp @ 0x55d0c0ffee00] method DESCRIBE failed: 401 Unauthorized"
+    assert op.clean_line(line) == "method DESCRIBE failed: 401 Unauthorized"
+    assert op.explain(line) == "gebruiker of wachtwoord klopt niet"
+    assert "pad" in op.explain("rtsp://x/s: Server returned 404 Not Found")
+    assert "RTSP aan" in op.explain("rtsp://10.0.0.5:554/s: Connection refused")
+    assert "onbereikbaar" in op.explain("rtsp://10.0.0.5:554/s: No route to host")
+    # Een poort met 5 erin is geen serverfout
+    assert op.explain("rtsp://10.0.0.5:554/s: iets anders") == ""
+    assert (
+        op.clean_camera({"id": "a", "url": "rtsp://x/", "brand": "Reolink"})["brand"] == "reolink"
+    )
+    assert op.clean_camera({"id": "a", "url": "rtsp://x/", "brand": "<x>"})["brand"] == ""
+
+
+def test_opnemer_logt_de_fout_van_ffmpeg(data, monkeypatch, tmp_path, capsys):
+    """Bugfixronde 8/12 punt 11: in het log stond alleen "detect gestopt (1)"."""
+    fake = tmp_path / "ffmpeg"
+    fake.write_text(
+        "#!/bin/sh\n"
+        "echo '[rtsp @ 0x55d0c0ffee00] method DESCRIBE failed: 401 Unauthorized' >&2\n"
+        "echo 'rtsp://admin:zeer-geheim@10.0.0.5:554/s: Server returned 401 Unauthorized' >&2\n"
+        "exit 1\n"
+    )
+    fake.chmod(0o755)
+    monkeypatch.setattr(op, "FFMPEG", str(fake))
+    monkeypatch.setattr(op, "DOWN_AFTER_S", 0.0)
+    cam = op.clean_camera(
+        {"id": "voordeur", "url": "rtsp://10.0.0.5:554/s", "username": "admin",
+         "password": "zeer-geheim", "mode": "geen"}
+    )  # fmt: skip
+    worker = op.Worker(cam, op.Events(data / "events.db"))
+    worker.start()
+    try:
+        end = time.monotonic() + 10
+        while not worker.reason and time.monotonic() < end:
+            time.sleep(0.05)
+        st = worker.status()
+    finally:
+        worker.shutdown()
+    out = capsys.readouterr().out
+    assert (
+        "voordeur: detect gestopt (1): rtsp://admin:***@10.0.0.5:554/s: Server returned 401" in out
+    )
+    assert "(gebruiker of wachtwoord klopt niet)" in out and "zeer-geheim" not in out
+    assert st["reason"] == "gebruiker of wachtwoord klopt niet"
+    assert st["down_since"] == pytest.approx(worker.started) and not st["watching"]
 
 
 # --- de opnemer: opslag en opruimen ------------------------------------------------------------
@@ -356,3 +519,110 @@ async def test_melding_bij_beweging(client, admin, settings, rt, recorder):
     assert n[0].link.startswith("/camera?c=voordeur&t=")
     await camera.poll_once(settings)
     assert await count() == 1
+
+
+# --- onbereikbaar (bugfixronde 8/12 punt 11) ---------------------------------------------------
+
+
+def test_onbereikbaar_volgen():
+    cams = [
+        {"id": "voordeur", "name": "Voordeur", "enabled": True},
+        {"id": "uit", "name": "Uit", "enabled": False},
+    ]
+    now = 1_000_000.0
+
+    def status(down_since, at=now, reason=""):
+        return {
+            "now": at,
+            "cameras": {"voordeur": {"down_since": down_since, "reason": reason}, "uit": {}},
+        }
+
+    # Net weg: onthouden, nog geen melding (een herstart van de camera is er geen)
+    down, alerts = camera.track(cams, status(now - 100), {}, now)
+    assert down == {"voordeur": {"since": now - 100, "sent": False}} and alerts == []
+    # Na NOTIFY_AFTER_S: één melding, met de reden
+    later = now + 250
+    down, alerts = camera.track(cams, status(now - 100, later, "ffmpeg: 401"), down, later)
+    assert down["voordeur"]["sent"] and len(alerts) == 1
+    cam, params = alerts[0]
+    assert cam["id"] == "voordeur" and params == {"since": now - 100, "reason": "ffmpeg: 401"}
+    down, alerts = camera.track(cams, status(now - 100, later + 30), down, later + 30)
+    assert alerts == []
+    # Terug: "weer bereikbaar", en de stand is leeg
+    down, alerts = camera.track(cams, status(None, later + 60), down, later + 60)
+    assert down == {} and alerts == [(cams[0], {"state": "resolved", "since": now - 100})]
+    # Terug vóór de melding: niets
+    down, _ = camera.track(cams, status(now), {}, now)
+    down, alerts = camera.track(cams, status(None, now + 10), down, now + 10)
+    assert down == {} and alerts == []
+
+    # De opnemer zelf weg: zijn eigen melding; wat we van de camera's wisten, blijft
+    known = {"voordeur": {"since": now - 50, "sent": False}}
+    down, alerts = camera.track(cams, None, known, now)
+    assert down == {camera.RECORDER: {"since": now, "sent": False}, **known} and alerts == []
+    down, alerts = camera.track(cams, None, down, now + camera.NOTIFY_AFTER_S)
+    assert alerts == [(None, {"since": now, "reason": ""})]
+    down, alerts = camera.track(cams, status(None, now + 400), down, now + 400)
+    assert alerts == [(None, {"state": "resolved", "since": now})] and down == {}
+
+    # De klok van de opnemer loopt 1000 s achter: zijn tijden naar de onze
+    down, _ = camera.track(cams, status(now - 1000 - 400, now - 1000), {}, now)
+    assert down["voordeur"]["since"] == pytest.approx(now - 400)
+
+
+def test_onbereikbaar_bij_een_oude_opnemer():
+    """Opnemer 1.0 zegt niet zelf wie weg is: het laatste live beeld beslist."""
+    now = 5000.0
+    assert camera.offline_since({"live_at": now - 10}, now) is None
+    assert camera.offline_since({"live_at": now - 600}, now) == now - 600
+    assert camera.offline_since({"recording": False}, now) == 0.0  # nooit beeld gehad
+    assert camera.offline_since({"down_since": None, "live_at": now - 600}, now) is None
+    assert camera.offline_since({"down_since": now - 70}, now) == now - 70
+
+
+async def test_melding_onbereikbaar(client, admin, settings, rt, recorder, monkeypatch):
+    from app import notify_text
+
+    _, url = recorder
+    headers, _ = admin
+    await _aan(client, headers, url)
+    cams = {"cameras": [{"id": "voordeur", "name": "Voordeur", "url": "rtsp://x/"}]}
+    assert (await client.put(f"{ADMIN_API}/config", json=cams, headers=headers)).status_code == 200
+    # De camera geeft geen beeld (in deze test draait er geen ffmpeg): op de pagina onbereikbaar
+    body = (await client.get(f"{API}/cameras", headers=headers)).json()
+    assert body["cameras"][0]["offline"] is True
+
+    async def alerts() -> list[Notification]:
+        async with maker(settings)() as s:
+            q = select(Notification).where(Notification.kind == "camera_offline")
+            return list((await s.scalars(q.order_by(Notification.at))).all())
+
+    monkeypatch.setattr(camera, "NOTIFY_AFTER_S", 0.0)
+    monkeypatch.setattr(camera, "_status_at", 0.0)
+    await camera.poll_once(settings)
+    got = await alerts()
+    assert len(got) == 1 and got[0].params["camera"] == "Voordeur"
+    assert got[0].params["id"] == "voordeur" and got[0].link == "/camera?c=voordeur"
+    since = datetime.fromisoformat(got[0].params["since"])
+    assert since.tzinfo is not None and abs(since.timestamp() - time.time()) < 60
+    key, text = notify_text.text("camera_offline", got[0].params)
+    assert key == "camera_offline" and text.startswith("Camera Voordeur onbereikbaar sinds ")
+    # Nog steeds weg: geen tweede melding
+    monkeypatch.setattr(camera, "_status_at", 0.0)
+    await camera.poll_once(settings)
+    assert len(await alerts()) == 1
+    # De opnemer zelf weg: zijn eigen melding (en poll_once geeft de fout door aan watch)
+    monkeypatch.setattr(camera, "_status_at", 0.0)
+    values = {"recorder_url": f"http://127.0.0.1:{_closed_port()}", "token": TOKEN}
+    await client.put(f"{PLUGINS}/camera/options", json={"values": values}, headers=headers)
+    camera.forget()
+    with pytest.raises(HTTPException):
+        await camera.poll_once(settings)
+    got = await alerts()
+    assert len(got) == 2 and got[1].params.get("recorder") is True and got[1].link == "/camera"
+    assert notify_text.text("camera_offline", got[1].params, "en")[1].startswith(
+        "The camera recorder is unreachable since "
+    )
+    assert notify_text.text("camera_offline", {"recorder": True, "state": "resolved"})[1] == (
+        "De camera-opnemer is weer bereikbaar"
+    )

@@ -9,7 +9,10 @@ instellingen staan bij de opnemer, en de app geeft door (met het token uit Behee
   geen Authorization-kop sturen), voor één gebruiker en de camera's die hij mag zien.
 - `watch`: de taak van de plugin. Volgt nieuwe bewegingen en geeft een melding (belletje, en via
   de haken ook ntfy en mail) voor camera's met "melding" aan, hoogstens één per camera per
-  COOLDOWN_S.
+  COOLDOWN_S. Elke STATUS_EVERY_S kijkt ze ook of elke camera nog beeld geeft (`track`): een
+  camera of de opnemer zelf die NOTIFY_AFTER_S onbereikbaar is, geeft de beheerders één melding
+  "onbereikbaar sinds …" (kind camera_offline), en "weer bereikbaar" als hij terug is
+  (bugfixronde 8/12 punt 11). De stand staat in dezelfde setting als de cursor (sleutel down).
 """
 
 from __future__ import annotations
@@ -18,9 +21,12 @@ import asyncio
 import logging
 import time
 import uuid
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -38,8 +44,15 @@ POLL_S = 5.0
 COOLDOWN_S = 300.0
 KEY_MINUTES = 12 * 60
 CONFIG_TTL_S = 10.0
+# Een opnemer 1.0 zegt niet zelf wie onbereikbaar is: zo lang geen nieuw live beeld = weg
+DOWN_AFTER_S = 120.0
+# Pas na zo lang onbereikbaar een melding: een camera die herstart, is er geen
+NOTIFY_AFTER_S = 300.0
+STATUS_EVERY_S = 30.0
+RECORDER = ""  # de sleutel van de opnemer zelf in cursor["down"]
 
 _config: tuple[float, dict[str, Any]] | None = None
+_status_at = 0.0
 
 
 def recorder(state: dict[str, dict[str, Any]]) -> tuple[str, str]:
@@ -164,7 +177,122 @@ async def notify_new(
     return {"after": after, "sent": sent}
 
 
+# --- onbereikbaar ------------------------------------------------------------------------------
+
+
+def offline_since(status: dict[str, Any], now: float) -> float | None:
+    """Sinds wanneer een camera geen beeld geeft (Unix-seconden van de opnemer; 0.0 = onbekend),
+    of None als hij beeld geeft. Opnemer 1.1 zegt het zelf (down_since), bij 1.0 het laatste
+    live beeld (live_at)."""
+    if "down_since" in status:
+        value = status.get("down_since")
+        return float(value) if value else None
+    live = status.get("live_at")
+    if not live:
+        return 0.0
+    return float(live) if now - float(live) > DOWN_AFTER_S else None
+
+
+Alert = tuple[dict[str, Any] | None, dict[str, Any]]
+
+
+def track(
+    cams: list[dict[str, Any]],
+    status: dict[str, Any] | None,
+    down: dict[str, dict[str, Any]],
+    now: float,
+) -> tuple[dict[str, dict[str, Any]], list[Alert]]:
+    """Eén ronde. status None = de opnemer zelf antwoordt niet. down: wat we wisten,
+    {sleutel: {"since", "sent"}} met RECORDER voor de opnemer. Geeft de nieuwe stand en de
+    meldingen: (camera, of None voor de opnemer; params)."""
+    out: dict[str, dict[str, Any]] = {}
+    alerts: list[Alert] = []
+
+    def step(key: str, cam: dict[str, Any] | None, since: float | None, reason: str = "") -> None:
+        old = down.get(key)
+        if since is None:
+            if old and old.get("sent"):
+                alerts.append((cam, {"state": "resolved", "since": old["since"]}))
+            return
+        entry = {
+            "since": float(old["since"]) if old else (since or now),
+            "sent": bool(old and old.get("sent")),
+        }
+        if not entry["sent"] and now - entry["since"] >= NOTIFY_AFTER_S:
+            entry["sent"] = True
+            alerts.append((cam, {"since": entry["since"], "reason": reason[:200]}))
+        out[key] = entry
+
+    if status is None:
+        step(RECORDER, None, now)
+        # Over de camera's weten we nu niets: hun stand blijft
+        out.update({k: v for k, v in down.items() if k != RECORDER})
+        return out, alerts
+    step(RECORDER, None, None)
+    # De klok van de opnemer kan wat anders lopen: zijn tijden naar de onze
+    skew = now - float(status.get("now") or now)
+    states = status.get("cameras") or {}
+    for cam in cams:
+        if not cam.get("enabled", True):
+            continue
+        st = states.get(cam["id"]) or {}
+        since = offline_since(st, now - skew)
+        if since:
+            since += skew
+        step(cam["id"], cam, since, str(st.get("reason") or ""))
+    return out, alerts
+
+
+def _code(e: HTTPException) -> str:
+    return str(e.detail.get("code")) if isinstance(e.detail, dict) else ""
+
+
+async def check_offline(
+    session: AsyncSession,
+    state: dict[str, dict[str, Any]],
+    settings: Settings,
+    down: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """Kijkt of de camera's beeld geven, meldt wat al NOTIFY_AFTER_S weg is of terug is, en geeft
+    de nieuwe stand."""
+    status: dict[str, Any] | None
+    try:
+        status = await call(state, "GET", "/status", timeout=10)
+        cams = (await config(state))["cameras"]
+    except HTTPException as e:
+        if _code(e) != "camera_offline":
+            return down  # bv. een fout token: daar zegt de beheerpagina al iets over
+        status, cams = None, []
+    new, alerts = track(cams, status, down, time.time())
+    if alerts:
+        admins = await recipients(session, {"visible_to_all": False})
+        zone = _zone(settings.timezone)
+        for cam, params in alerts:
+            params = dict(params)
+            params["since"] = datetime.fromtimestamp(params["since"], zone).isoformat(
+                "T", "seconds"
+            )
+            if cam is None:
+                params["recorder"] = True
+                link = "/camera"
+            else:
+                params.update(camera=cam["name"], id=cam["id"])
+                link = f"/camera?c={cam['id']}"
+            if not params.get("reason"):
+                params.pop("reason", None)
+            await notify.add(session, admins, "camera_offline", params, link)
+    return new
+
+
+def _zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except (KeyError, ValueError):
+        return ZoneInfo("Europe/Brussels")
+
+
 async def poll_once(settings: Settings) -> None:
+    global _status_at
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     async with maker() as session:
         state = await plugins.read(session)
@@ -175,13 +303,23 @@ async def poll_once(settings: Settings) -> None:
             select(Setting).where(Setting.key == CURSOR_KEY).with_for_update()
         )
         cursor = dict(row.value) if row is not None else {}
-        new = await notify_new(session, state, cursor)
+        new = dict(cursor)
+        failed: Exception | None = None
+        if time.monotonic() - _status_at >= STATUS_EVERY_S:
+            _status_at = time.monotonic()
+            new["down"] = await check_offline(session, state, settings, cursor.get("down") or {})
+        try:
+            new.update(await notify_new(session, state, cursor))
+        except HTTPException as e:
+            failed = e  # de opnemer is weg: de stand hierboven toch bewaren
         if new != cursor:
             if row is None:
                 session.add(Setting(key=CURSOR_KEY, value=new))
             else:
                 row.value = new
         await session.commit()
+        if failed is not None:
+            raise failed
 
 
 async def watch(settings: Settings) -> None:

@@ -86,7 +86,7 @@ def message(n: Notification, topic: str, lang: str, base: str = "") -> dict[str,
         "message": body,
         "priority": PRIORITY.get(key, PRIORITY.get(n.kind, 3)),
     }
-    if tag := TAGS.get(n.kind):
+    if tag := TAGS.get(key, TAGS.get(n.kind)):
         out["tags"] = [tag]
     if n.link and base:
         out["click"] = base.rstrip("/") + n.link
@@ -144,7 +144,7 @@ async def _forward(bind, server, token, base, users, kind, params, link) -> None
                 "message": body,
                 "priority": PRIORITY.get(key, PRIORITY.get(kind, 3)),
             }
-            if tag := TAGS.get(kind):
+            if tag := TAGS.get(key, TAGS.get(kind)):
                 payload["tags"] = [tag]
             if link and base:
                 payload["click"] = base + link

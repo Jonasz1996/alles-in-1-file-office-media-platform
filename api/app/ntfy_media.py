@@ -13,6 +13,8 @@ cache van ntfy en gaan via de gsm):
 - backup: een reservekopie mislukte (high); gelukt alleen als ze eerder mislukte ("opgelost");
 - insight: een drempel van Inzichten (high), en "weer normaal" (default) als hij eerder afging;
 - virus: de virusscan vond iets (high), zonder bestandsnaam;
+- camera_offline: een camera of de camera-opnemer is al 5 minuten onbereikbaar (high), en "weer
+  bereikbaar" (default) als dat eerder gemeld is (bugfixronde 8/12 punt 11);
 - update: het platform draait een nieuwe commit (default), één keer per commit.
 
 Geen ruis: hetzelfde probleem hoogstens één keer per uur (DEDUP_S). Wat niet aankwam (ntfy plat)
@@ -23,10 +25,12 @@ verzoek of taak op een melding (timeout 5 s).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -152,6 +156,31 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
             link or "/inzichten",
             key,
         )
+    if kind == "camera_offline":
+        recorder = bool(params.get("recorder"))
+        what = "de camera-opnemer" if recorder else f"camera {params.get('camera') or '?'}"
+        key = "camera:" + ("opnemer" if recorder else str(params.get("id") or params.get("camera")))
+        if params.get("state") == "resolved":
+            return Message(
+                f"Media: {what} weer bereikbaar",
+                f"{what[0].upper()}{what[1:]} is weer bereikbaar.",
+                3,
+                ["white_check_mark", "video_camera"],
+                link or "/camera",
+                key,
+            )
+        since = str(params.get("since") or "")
+        with contextlib.suppress(ValueError):
+            since = datetime.fromisoformat(since).strftime("%d/%m %H:%M")
+        reason = f" ({params['reason']})" if params.get("reason") else ""
+        return Message(
+            f"Media: {what} onbereikbaar",
+            f"Geen verbinding met {what} sinds {since}{reason}.",
+            4,
+            ["warning", "video_camera"],
+            link or "/camera",
+            key,
+        )
     if kind == "virus":
         virus = str(params.get("virus") or "een virus")[:80]
         return Message(
@@ -168,7 +197,7 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
 def resolves(kind: str, params: dict[str, Any]) -> bool:
     """Of dit een "opgelost"-bericht is (alleen sturen als het probleem eerder gemeld is)."""
     return (kind == "backup" and params.get("state") != "failed") or (
-        kind == "insight" and params.get("state") == "resolved"
+        kind in ("insight", "camera_offline") and params.get("state") == "resolved"
     )
 
 

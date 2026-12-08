@@ -145,3 +145,20 @@ async def test_haak_en_beheerblok(client, admin, settings, sent, monkeypatch):
     finally:
         await r.stop()
         del app.state.plugins
+
+
+def test_camera_onbereikbaar():
+    """Bugfixronde 8/12 punt 11: een camera of de opnemer die weg is, naar de centrale ntfy."""
+    down = {"camera": "Voordeur", "id": "voordeur", "since": "2026-12-08T07:02:00+01:00"}
+    m = ntfy_media.message_of("camera_offline", {**down, "reason": "ffmpeg: 401"}, "/camera?c=x")
+    assert m and m.title == "Media: camera Voordeur onbereikbaar" and m.priority == 4
+    assert "sinds 08/12 07:02 (ffmpeg: 401)" in m.body and m.key == "camera:voordeur"
+    assert not ntfy_media.resolves("camera_offline", down)
+    back = {**down, "state": "resolved"}
+    r = ntfy_media.message_of("camera_offline", back, None)
+    assert r and r.priority == 3 and r.key == "camera:voordeur" and r.link == "/camera"
+    assert ntfy_media.resolves("camera_offline", back)
+    rec = ntfy_media.message_of("camera_offline", {"recorder": True, "since": ""}, None)
+    assert (
+        rec and rec.title == "Media: de camera-opnemer onbereikbaar" and rec.key == "camera:opnemer"
+    )
