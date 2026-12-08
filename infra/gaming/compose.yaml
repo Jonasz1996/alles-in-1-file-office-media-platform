@@ -5,12 +5,16 @@
 #   cp .env.example .env   # LAN_ADDRESS invullen (het IP van deze machine in het LAN)
 #   docker compose up -d
 #
-# Daarna in het platform: Beheer → Plugins → Gaming (Moonlight): aanzetten en als adres
-# http://<LAN_ADDRESS>:8080 invullen.
+# Daarna: Moonlight Web met https achter je proxy (bv. https://moonlight.<jouw domein>, zelfde
+# domein als media) en in het platform Beheer → Plugins → Gaming (Moonlight): aanzetten en dat
+# adres invullen. Zie README.md.
 services:
   moonlight-web:
     image: mrcreativ3001/moonlight-web-stream:${MOONLIGHT_WEB_VERSION:-v3.0.2}
     restart: unless-stopped
+    # De aanvulling van het platform (platform/): standaard muis Relative, volledig scherm bij de
+    # eerste klik, H.265 als de browser het kan, en ingebed in media een spel in hetzelfde kader
+    entrypoint: ["sh", "/platform/start.sh"]
     ports:
       - "${MOONLIGHT_WEB_PORT:-8080}:8080"
       # WebRTC (video, audio, invoer): moet gelijk zijn aan WEBRTC_PORT_RANGE
@@ -21,3 +25,5 @@ services:
     volumes:
       # config.json en data.json (gebruikers, pc's, koppelingen): blijven bij een update
       - ${MOONLIGHT_WEB_DATA:-./data}:/moonlight-web/server
+      - ./platform/start.sh:/platform/start.sh:ro
+      - ./platform/platform.js:/moonlight-web/static/platform.js:ro

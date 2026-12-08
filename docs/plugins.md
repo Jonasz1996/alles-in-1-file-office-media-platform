@@ -65,7 +65,7 @@ standaard uit: bv. een plugin die een poort opent).
   onder de origin van het platform mag staan; zie `docs/browser.md`. Het eigen adres kan nooit
   het adres van het platform zijn (Beheer → Plugins weigert dat: `own_host_is_platform`).
 - `frame_option`: de naam van de optie met een **adres dat de web-app inbedt** (iframe; plugins
-  `home-assistant` en `homepage`, bugfixronde 8/12 punt 18). Staat de plugin aan en is dat een
+  `home-assistant` en `homepage`, bugfixronde 8/12 punt 18; `gaming`, `docs/gaming.md`). Staat de plugin aan en is dat een
   geldig http(s)-adres, dan komt alleen de origin ervan bij `frame-src` in de CSP van de web-app
   (`plugins.frame_sources`, `main.web_csp`; de HTML krijgt dan een andere ETag). Zonder zo'n plugin
   is de CSP precies die van `web/nginx.conf`. Zie `docs/inbedden.md`.

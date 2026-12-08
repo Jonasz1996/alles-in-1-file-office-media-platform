@@ -20,28 +20,14 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import { isLoginDone, LOGIN_WINDOW, mixedContent, originOf, popupFeatures } from "./embed";
+import { useFrameBlocked } from "./useFrameBlocked";
 import "./inbedden.css";
-
-const EMBED_RELOAD = "platform-embed-reload";
 
 // De site draait in haar eigen origin (scripts, inloggen, formulieren, pop-ups en downloads
 // werken), maar mag het tabblad van het platform niet zomaar wegnavigeren: alleen na een klik
 // van de gebruiker (een link met target _top op een eigen homepage).
 const SANDBOX =
   "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-top-navigation-by-user-activation";
-
-/** Eén keer herladen per 30 s (zoals App.reloadOnce): daarna blijft de melding staan. */
-function reloadOnce(): boolean {
-  try {
-    const last = Number(sessionStorage.getItem(EMBED_RELOAD) ?? 0);
-    if (Date.now() - last < 30_000) return false;
-    sessionStorage.setItem(EMBED_RELOAD, String(Date.now()));
-  } catch {
-    return false;
-  }
-  window.location.reload();
-  return true;
-}
 
 /** Het inlogvenster van Home Assistant. open() opent het; daarna herlaadt `reload` het kader:
  * - zegt de helper van Home Assistant dat de login klaar is: media sluit het venster;
@@ -121,7 +107,6 @@ export function EmbedPage({ plugin }: { plugin: "home-assistant" | "homepage" })
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [round, setRound] = useState(0);
-  const [blocked, setBlocked] = useState(false);
   // Herladen na het inlogvenster: wat vlak na elkaar komt (venster dicht, focus terug, bericht van
   // de helper) wordt één keer herladen
   const pending = useRef(0);
@@ -149,21 +134,8 @@ export function EmbedPage({ plugin }: { plugin: "home-assistant" | "homepage" })
     };
   }, [plugin]);
 
-  // De CSP hoort bij het geladen document: wie de plugin net aanzette of het adres wijzigde, heeft
-  // in dit tabblad nog de oude, zonder dit adres in frame-src. Blokkeert de browser het frame
-  // daarom, dan één keer herladen: de server geeft dan de nieuwe CSP (main.web_csp).
-  useEffect(() => {
-    const origin = url ? originOf(url) : "";
-    if (!origin) return;
-    const onViolation = (e: SecurityPolicyViolationEvent) => {
-      const directive = e.effectiveDirective || e.violatedDirective;
-      if (!directive.startsWith("frame-src") && !directive.startsWith("child-src")) return;
-      if (originOf(e.blockedURI) !== origin) return;
-      if (!reloadOnce()) setBlocked(true);
-    };
-    document.addEventListener("securitypolicyviolation", onViolation);
-    return () => document.removeEventListener("securitypolicyviolation", onViolation);
-  }, [url]);
+  // Een adres dat de CSP van dit tabblad nog niet kent: één keer herladen (useFrameBlocked)
+  const blocked = useFrameBlocked(url);
 
   return (
     <main className="wide embed-page">
