@@ -159,7 +159,10 @@ export const LIMITS = {
   // de regel in het menu; de pagina laadt pas bij het kiezen
   // 52,5 KB: bugfixronde 1 van 8/12 (punt 4): je bibliotheken met grootte en kopieën bovenaan
   // Mijn bestanden; alleen de lazy import en de plek, het paneel is een eigen chunk (blobinfo)
-  filesRoute: 52.5 * KB,
+  // 54 KB: Jonas 8-12, elke bibliotheek een eigen sectie met de gewone lijst (gemeten 53,4 KB): de
+  // lijst van een bibliotheek als sectie en welke bibliotheken je hebt (blobinfo/sections.ts); de
+  // kopregels, in- en uitklappen en herschikken zijn een eigen chunk (LibrarySections)
+  filesRoute: 54 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

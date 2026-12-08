@@ -24,23 +24,37 @@ API: `GET /api/v1/blobinfo/{node_id}` (leesrecht nodig). Code: `api/app/blobinfo
 Jonas 8-12: "bij bestanden iedere aparte bibliotheek duidelijk weergeven de grootte en hoeveel
 kopieën". Code: `api/app/libstorage.py` (kern, gedeeld door beide plekken).
 
-- **Bovenaan Mijn bestanden** (deze plugin; Jonas 8-12 daarna: "elke bibliotheek ook
-  mogelijkheid om open en dicht te klappen ... en verschuiven van volgorde"):
-  - een totaalregel: hoeveel je opslaat, hoeveel bestanden en wat er nog vrij is (je quotum min
-    wat je gebruikt als de beheerder een quotum zette, hoogstens wat de opslag vrij heeft);
-  - dan een blok per bibliotheek van jezelf, en het blok **Bestanden** (wat buiten je
-    bibliotheken valt): grootte, aantal bestanden, kopieën en wat dat op de schijven inneemt (na
-    ontdubbelen maal de kopieën; voor Bestanden telt inhoud die ook in een bibliotheek staat niet
-    nog eens), met de mappen erin (de eerste 48, de rest met "Alle … mappen tonen"; hoogstens
-    500, daarboven als aantal) en de losse bestanden als aantal. Een map opent die map;
-    Openen opent de hoofdmap van de bibliotheek. Bestanden toont je eigen hoofdmap zonder de
-    hoofdmappen van je bibliotheken (die hebben hun eigen blok);
-  - elk blok klapt in en uit, en verschuift met het handvat (slepen) of met omhoog en omlaag.
-    Volgorde en dichtgeklapte blokken bewaart de server per gebruiker (tabel setting,
-    `blobinfo_layout:<id>`, weg met de gebruiker), dus op elk apparaat hetzelfde. Het hele paneel
-    inklappen blijft (zoals eerst) per apparaat.
-  - `GET /api/v1/blobinfo/libraries` (ook total_*, free_bytes, outside, layout en per bibliotheek
-    folders, more_folders, loose_files) en `PUT /api/v1/blobinfo/layout {order, closed}`.
+- **Mijn bestanden per bibliotheek** (deze plugin). Eerst stond er bovenaan een totaalregel en
+  een blok per bibliotheek met haar mappen (#381), met de gewone lijst eronder. Jonas 8-12
+  daarna: "iedere bibliotheek apart zoals onderaan mijn bestanden maar met grote hoeveelheid
+  files enzo bij, die ik bibliotheek per bibliotheek kan open en dichtvouwen en
+  herrangschikken. lijsten moeten blijven zoals ze vroeger waren allemaal onder elkaar". Nu:
+  - geen blokken bovenaan. Onder de werkbalk staat een **sectie** per bibliotheek van jezelf en
+    de sectie **Bestanden** (je hoofdmap zonder de hoofdmappen van je bibliotheken): elk de
+    gewone lijst van Bestanden (`web/src/Files.tsx`, FolderView met `section`), met alles erop
+    en eraan (openen, selecteren, rechtsklik, slepen, de viewer), onder één kopregel met
+    grootte, aantal bestanden en kopieën. Een bibliotheek toont de inhoud van haar hoofdmap;
+    Openen opent die hoofdmap als gewone pagina. Weergave (lijst/raster), sortering en filter
+    gelden voor alle secties; selecteren in de ene sectie maakt de andere leeg, en de
+    sneltoetsen werken in de lijst waar de focus staat;
+  - elke sectie klapt in en uit (de pijl in de kopregel) en verschuift met het handvat (slepen)
+    of met omhoog en omlaag. Volgorde en dichtgeklapte secties bewaart de server per gebruiker
+    (tabel setting, `blobinfo_layout:<id>`, weg met de gebruiker), dus op elk apparaat
+    hetzelfde. Een sectie is een bibliotheek-id of `outside` (Bestanden);
+  - onderaan één regel met het totaal: hoeveel je opslaat, hoeveel bestanden en wat er nog vrij
+    is (je quotum min wat je gebruikt als de beheerder een quotum zette, hoogstens wat de opslag
+    vrij heeft);
+  - `GET /api/v1/blobinfo/sections` (snel, zonder tellen: je bibliotheken met hun hoofdmap en je
+    volgorde; de lijst wacht daar hooguit 1,5 s op, zodat de hoofdmappen van je bibliotheken
+    niet eerst in Bestanden staan), `GET /api/v1/blobinfo/libraries` (de cijfers; telt met een
+    cache van 5 minuten, de lijsten wachten er niet op) en `PUT /api/v1/blobinfo/layout {order,
+    closed}`. De velden folders, more_folders en loose_files van /libraries gebruikt de web-app
+    niet meer.
+- **Overal in Bestanden** (kern, Jonas 8-12): sorteren op naam gaat zoals een mens leest, zonder
+  hoofdletters en met getallen ("mfa codes" vóór "Nieuwe map", "foto 2" vóór "foto 10") zodra de
+  hele map binnen is; één klik op de naamkolom (naam, icoon of de ruimte ernaast) opent een map
+  of bestand, grootte en datum selecteren; de tweede klik van een dubbelklik doet niets meer in
+  de map die net openging (`web/src/browser/rowEvents.ts`).
 - **/beheer → Opslag** (kern): de tabel **Bestanden per bibliotheek** met alle bibliotheken en
   hun eigenaar, en de rij Buiten de bibliotheken. `GET /api/v1/admin/storage/libraries?fresh=`.
 - Kopieën per bibliotheek: op de NAS (NAS-map aan) = 1, op de NAS; met `PLATFORM_BLOB_SPLIT` de
