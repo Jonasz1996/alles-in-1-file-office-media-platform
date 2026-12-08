@@ -74,6 +74,9 @@ COPY api/migrations ./migrations
 # de standaardbibliotheek; hij maakt zijn boom in /data/cache en ruimt hem weer op
 COPY tools/zoekbench/bench.py ./tools/zoekbench/bench.py
 COPY --from=web /src/dist ./web
+# De kennisbank van de assistent (app/assistent_kennis.py) leest de handleiding en de
+# documentatie als tekst: alleen de .md-bestanden (.dockerignore), geen afbeeldingen
+COPY docs ./docs
 # De app voor de LG webOS-tv (fase 11, stap 9): de downloadpagina maakt er het .ipk van
 COPY apps/webos ./clients/webos
 

@@ -275,8 +275,8 @@ def test_systeemprompt_met_context():
     # Weinig plaats: de gegevens gaan voor de tekst, de onderdelen vallen als laatste weg
     small = ai.system_prompt("Jonas", ctx, "UTC", room=2600)
     assert len(small) <= 2600 and "id=n3 name=b.jpg" in small and "Onderdelen" in small
-    tiny = ai.system_prompt("Jonas", ctx, "UTC", room=1450)
-    assert len(tiny) <= 1450 and "Onderdeel: Bestanden" in tiny and "id=n3" not in tiny
+    tiny = ai.system_prompt("Jonas", ctx, "UTC", room=1550)
+    assert len(tiny) <= 1550 and "Onderdeel: Bestanden" in tiny and "id=n3" not in tiny
     # Een pagina die niet bestaat, en Pagina meesturen uit
     s = ai.system_prompt("Jonas", {"pad": "/bestanden", "bestaat_niet": True, "uit": True}, "UTC")
     assert "Onderdeel: onbekend (adres /bestanden)" in s and "Pagina niet gevonden" in s
@@ -292,9 +292,9 @@ def test_tools_per_vraag():
     from app.assistent_tools import modules_for, select
 
     every = active({"agenda"})
-    # Altijd: huidige_pagina, ga_naar en zoeken
+    # Altijd: huidige_pagina, ga_naar, kennisbank en zoeken
     kern = select(every, modules_for("", "Hoe laat is het?"))
-    assert [t.name for t in kern] == ["huidige_pagina", "ga_naar", "zoeken"]
+    assert [t.name for t in kern] == ["huidige_pagina", "ga_naar", "kennisbank", "zoeken"]
     # Het onderdeel dat open staat, en woorden uit de vraag
     assert "map_inhoud" in {t.name for t in select(every, modules_for("bestanden", "wat is dit?"))}
     names = {t.name for t in select(every, modules_for("muziek", "Zet een afspraak morgen om 9u"))}
@@ -310,6 +310,8 @@ def test_tools_per_vraag():
     make = {t.name for t in select(every, modules_for("bestanden", "Maak een map Facturen"))}
     assert {"map_inhoud", "map_maken", "verplaatsen"} <= make
     assert {"bestanden", "bestanden_schrijven"} <= modules_for("", "Gooi die oude kopie weg")
+    # "Onthoud dat ...": een notitie maken (in de map Kennisbank)
+    assert {"bestanden", "bestanden_schrijven"} <= modules_for("", "Onthoud dat de code 1234 is")
     date = modules_for("", "Zet een afspraak morgen om 9u")
     assert "agenda" in date and "bestanden_schrijven" not in date
     # Geen woorden die toevallig een trefwoord bevatten
@@ -462,12 +464,14 @@ async def test_alleen_de_tools_die_bij_de_vraag_passen(client, admin, settings, 
     assert await ask("Wat kan ik hier?", {"app": "tools"}) == [
         "huidige_pagina",
         "ga_naar",
+        "kennisbank",
         "zoeken",
     ]
     # Media staat uit in de tests: geen tools van media (ze zouden alleen 503 geven)
     assert await ask("Welke films zijn er?", {"app": "films"}) == [
         "huidige_pagina",
         "ga_naar",
+        "kennisbank",
         "zoeken",
     ]
     # Beheer: de beheerder krijgt de tools van beheer (een gewone gebruiker nooit: active())
@@ -909,3 +913,59 @@ async def test_vraag_wacht_op_het_laden(client, admin, settings, rt, ollama, mon
     types = [e["type"] for e in _lines(answer.text)]
     assert types[0] == "loading" and types[-1] == "done"
     assert len(fake.loads) == 2
+
+
+async def test_kennisbank_met_eigen_notities(client, admin, settings, rt, ollama):
+    """De tool kennisbank (GET /kennis): de handleiding voor iedereen, de documentatie alleen voor
+    een beheerder, en de notities uit de eigen map Kennisbank (met submappen), nooit die van een
+    ander, niet uit de prullenbak en geen afbeeldingen of te grote bestanden."""
+    from tests.test_files import mkdir, put
+
+    _, url = ollama
+    headers, _ = admin
+    assert (await client.get(f"{API}/kennis?q=delen", headers=headers)).status_code == 404  # uit
+    await _aan(client, headers, url)
+    root = (await client.get("/api/v1/files/root", headers=headers)).json()["folder"]["id"]
+    folder = await mkdir(client, headers, root, "kennisbank")  # hoofdletters tellen niet
+    sub = await mkdir(client, headers, folder, "Thuis")
+    r = await put(client, headers, sub, "wifi.md", b"# Wifi\n\nDe gastenwifi: zie de koelkast.")
+    assert r.status_code == 201, r.text
+    note = r.json()["id"]
+    await put(client, headers, folder, "foto.png", b"gastenwifi")
+    await put(client, headers, folder, "groot.txt", b"gastenwifi " * 20_000)
+
+    r = await client.get(f"{API}/kennis", params={"q": "gastenwifi"}, headers=headers)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
+    text = r.text
+    assert f"[1] Notitie: Wifi (bestand {note})" in text and "koelkast" in text
+    assert text.count("Notitie:") == 1  # geen afbeelding, geen te groot bestand
+    assert f"Eigen notities: map Kennisbank ({folder}), 1 tekst- of markdownbestand." in text
+    assert len(text) <= ai.result_chars(0)
+    # De handleiding en de documentatie (beheerder)
+    r = await client.get(f"{API}/kennis", params={"q": "map delen link"}, headers=headers)
+    assert "Handleiding: Aan de slag" in r.text
+    q = {"q": "poorten clusterforge smb publiceren"}
+    assert "Documentatie:" in (await client.get(f"{API}/kennis", params=q, headers=headers)).text
+
+    # Een gewone gebruiker: geen documentatie en niet de notities van een ander
+    user, _ = await person(client, headers, "eva@example.nl")
+    r = await client.get(f"{API}/kennis", params={"q": "gastenwifi"}, headers=user)
+    assert r.status_code == 200 and "Notitie" not in r.text and "die is er nog niet" in r.text
+    assert "Documentatie:" not in (await client.get(f"{API}/kennis", params=q, headers=user)).text
+    guest, _ = await person(client, headers, "gast@example.nl", role="guest")
+    r = await client.get(f"{API}/kennis", params={"q": "delen"}, headers=guest)
+    assert r.status_code == 403
+    r = await client.get(f"{API}/kennis", params={"q": ""}, headers=headers)
+    assert r.status_code == 422
+
+    # Een andere map (instelling kennis_map) en de prullenbak
+    values = {"url": url, "kennis_map": "Thuis"}
+    r = await client.put(f"{PLUGINS}/assistent/options", json={"values": values}, headers=headers)
+    assert r.status_code == 200, r.text
+    r = await client.get(f"{API}/kennis", params={"q": "gastenwifi"}, headers=headers)
+    assert "die is er nog niet" in r.text  # Thuis staat niet in de hoofdmap
+    values["kennis_map"] = ""
+    r = await client.put(f"{PLUGINS}/assistent/options", json={"values": values}, headers=headers)
+    assert (await client.delete(f"/api/v1/files/{sub}", headers=headers)).status_code in (200, 204)
+    r = await client.get(f"{API}/kennis", params={"q": "gastenwifi"}, headers=headers)
+    assert "Notitie" not in r.text and "nog geen tekst- of markdownbestanden" in r.text
