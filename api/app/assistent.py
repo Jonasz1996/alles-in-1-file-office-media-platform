@@ -354,23 +354,77 @@ def pause_until(pauses: tuple[tuple[int, int], ...], now: datetime) -> datetime 
 
 # --- berichten naar Ollama ----------------------------------------------------------------------
 
-SYSTEM = """Je bent de assistent van het eigen file-, office- en mediaplatform van deze gebruiker.
-Je helpt live mee met wat de gebruiker nu op het scherm heeft. Antwoord in het Nederlands (of in
-de taal van de gebruiker), kort en concreet.
+SYSTEM = """Je bent de assistent van het eigen cloudplatform van deze gebruiker: bestanden, foto's,
+media, agenda en meer. Je helpt live mee met wat de gebruiker nu open heeft. Antwoord kort en
+concreet, in de taal van de gebruiker (meestal Nederlands).
 
 Regels:
-- Je ziet het scherm niet als beeld; je krijgt hieronder wat er op de pagina staat (pagina,
-  selectie, tekst). Verzin niets wat daar niet staat.
-- Gebruik de tools om bestanden, mappen en de agenda te bekijken of te wijzigen. Zoek eerst op
-  (zoeken, map_inhoud) voor je een id gebruikt: verzin nooit een id.
-- Elke wijziging (iets maken, hernoemen, verplaatsen, weggooien) moet de gebruiker eerst
-  bevestigen in het scherm. Zeg kort wat je gaat doen en roep dan de tool aan.
-- Wordt een actie geweigerd, probeer het dan niet opnieuw tenzij de gebruiker het vraagt.
-- Een afbeelding van een bestand bekijk je met bekijk_bestand (foto's, pdf's, documenten).
+- Je ziet het scherm niet als beeld. Wat er nu open staat, staat hieronder bij "Pagina": het
+  onderdeel, het adres, het tabblad, de selectie, de gegevens die de pagina laadde en de tekst.
+  Meer nodig: roep huidige_pagina aan. Verzin niets wat daar niet staat.
+- Ids zijn kort (n1, n2, ...). Gebruik alleen ids uit de pagina of uit een tool en verzin er
+  nooit een. Tegen de gebruiker gebruik je namen, geen ids.
+- Een ander onderdeel openen: ga_naar met een naam uit "Onderdelen". Verzin geen adressen.
+- Elke wijziging bevestigt de gebruiker eerst in het scherm: zeg kort wat je doet en roep dan de
+  tool aan. Geweigerd: niet opnieuw proberen, tenzij de gebruiker het vraagt.
+- Lukt iets niet met je tools, zeg dat eerlijk en zeg waar de gebruiker het zelf vindt.
 """
 
 
 DAYS = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag")
+MAX_SELECTED = 50
+MAX_APPS = 150
+
+
+def _s(ctx: dict[str, Any], key: str, n: int) -> str:
+    v = ctx.get(key)
+    return _clip(str(v), n) if isinstance(v, str | int | float) and v != "" else ""
+
+
+def _item(v: Any) -> str:
+    """Iets uit de selectie: {naam, id} of een naam."""
+    if isinstance(v, dict):
+        name = _clip(str(v.get("naam") or ""), 200)
+        ref = _clip(str(v.get("id") or ""), 60)
+        return f"{name} ({ref})" if name and ref else name or ref
+    return _clip(str(v), 200)
+
+
+def page_lines(ctx: dict[str, Any]) -> list[str]:
+    """De vaste regels over de pagina (ctx: web/src/assistent/context.ts): onderdeel, adres,
+    tabblad, titel, open map of bestand, venster, selectie en geselecteerde tekst."""
+    where = _s(ctx, "onderdeel", 80) or "onbekend"
+    first = f"- Onderdeel: {where}"
+    if pad := _s(ctx, "pad", 300):
+        first += f" (adres {pad})"
+    if tab := _s(ctx, "tabblad", 80):
+        first += f", tabblad: {tab}"
+    lines = [first]
+    if ctx.get("bestaat_niet"):
+        lines.append('- Deze pagina bestaat niet: de gebruiker ziet "Pagina niet gevonden".')
+    if ctx.get("uit"):
+        lines.append(
+            "- Pagina meesturen staat uit: je ziet alleen het adres. Heb je de pagina nodig, "
+            "vraag de gebruiker dan om het aan te zetten in het paneel."
+        )
+    if titel := _s(ctx, "titel", 200):
+        lines.append(f"- Titel: {titel}")
+    for key, name_key, label in (
+        ("map_id", "map_naam", "Open map"),
+        ("bestand_id", "bestand_naam", "Open bestand"),
+    ):
+        name, ref = _s(ctx, name_key, 200), _s(ctx, key, 60)
+        if name or ref:
+            lines.append(f"- {label}: " + (f"{name} ({ref})" if name and ref else name or ref))
+    if venster := _s(ctx, "venster", 200):
+        lines.append(f"- Open venster: {venster}")
+    sel = ctx.get("selectie")
+    if isinstance(sel, list) and sel:
+        names = ", ".join(_item(x) for x in sel[:MAX_SELECTED])
+        lines.append(f"- Geselecteerd ({len(sel)}): " + _clip(names, 1500))
+    if marked := _s(ctx, "geselecteerde_tekst", 2000):
+        lines.append("- Geselecteerde tekst:\n" + marked)
+    return lines
 
 
 def system_prompt(
@@ -378,43 +432,57 @@ def system_prompt(
     ctx: dict[str, Any],
     tz: str,
     now: datetime | None = None,
-    page_chars: int = 6000,
+    room: int = 12_000,
 ) -> str:
-    try:
-        zone = ZoneInfo(tz)
-    except Exception:  # noqa: BLE001
-        zone = ZoneInfo("Europe/Brussels")
-    t = (now or datetime.now(UTC)).astimezone(zone)
-    day = DAYS[t.weekday()]
-    lines = [SYSTEM, f"Gebruiker: {user_name}. Nu: {day} {t:%d-%m-%Y %H:%M} ({tz})."]
-    page = _clip(str(ctx.get("pad") or ""), 300)
-    if page:
-        lines.append(
-            f"Pagina: {page}"
-            + (f" ({_clip(str(ctx.get('titel') or ''), 200)})" if ctx.get("titel") else "")
-        )
-    for key, label in (
-        ("map_id", "Open map (id)"),
-        ("bestand_id", "Open bestand (id)"),
-        ("bestand_naam", "Open bestand"),
-    ):
-        if ctx.get(key):
-            lines.append(f"{label}: {_clip(str(ctx[key]), 300)}")
-    sel = ctx.get("selectie")
-    if isinstance(sel, list) and sel:
-        lines.append("Geselecteerd: " + ", ".join(_clip(str(s), 200) for s in sel[:50]))
-    if ctx.get("geselecteerde_tekst"):
-        lines.append("Geselecteerde tekst:\n" + _clip(str(ctx["geselecteerde_tekst"]), 2000))
-    if ctx.get("tekst"):
-        lines.append(
-            "Wat er op de pagina staat (ingekort):\n" + _clip(str(ctx["tekst"]), page_chars)
-        )
-    return "\n".join(lines)
+    """De regels, wie en wanneer, en de pagina (ctx) in hoogstens `room` tekens. Past niet alles,
+    dan worden eerst de tekst en de gegevens van de pagina korter (de gegevens krijgen de meeste
+    plaats: daar staan de ids in), en valt daarna de lijst met onderdelen weg."""
+    t = (now or datetime.now(UTC)).astimezone(_zone(tz))
+    head = [
+        SYSTEM,
+        f"Gebruiker: {user_name}. Nu: {DAYS[t.weekday()]} {t:%d-%m-%Y %H:%M} ({tz}).",
+        "Pagina (nu open):",
+        *page_lines(ctx),
+    ]
+    out = "\n".join(head)
+    left = room - len(out)
+    apps = ctx.get("onderdelen")
+    apps_text = ""
+    if isinstance(apps, list) and apps:
+        names = ", ".join(_clip(str(a), 60) for a in apps[:MAX_APPS])
+        apps_text = "\nOnderdelen (voor ga_naar): " + _clip(names, 1200)
+        if left - len(apps_text) < 300:
+            apps_text = ""
+        else:
+            left -= len(apps_text)
+    data = str(ctx.get("gegevens") or "").strip()
+    text = str(ctx.get("tekst") or "").strip()
+    data_head = "\nGegevens die de pagina laadde:\n"
+    text_head = "\nTekst op de pagina:\n"
+    more = "\n(Niet alles paste: huidige_pagina geeft meer.)"
+    left -= len(data_head if data else "") + len(text_head if text else "") + len(more)
+    want_data = want_text = 0
+    if data and text:
+        want_text = min(len(text), max(0, left - min(len(data), int(left * 0.65))))
+        want_data = min(len(data), max(0, left - want_text))
+    elif data:
+        want_data = min(len(data), max(0, left))
+    elif text:
+        want_text = min(len(text), max(0, left))
+    # Een stukje van minder dan 200 tekens zegt niets: dan liever weg
+    if want_data >= min(200, len(data)) > 0:
+        out += data_head + _clip(data, want_data)
+    if want_text >= min(200, len(text)) > 0:
+        out += text_head + _clip(text, want_text)
+    out += apps_text
+    if want_data < len(data) or want_text < len(text):
+        out += more
+    return out
 
 
 def _clip(s: str, n: int) -> str:
     s = s.strip()
-    return s if len(s) <= n else s[: n - 1] + "…"
+    return s if len(s) <= n else s[: max(0, n - 1)] + "…"
 
 
 def to_ollama(
@@ -480,18 +548,31 @@ def _image_keys(m: dict[str, Any]) -> list[str]:
     return keys
 
 
-DEFAULT_CTX = 4096  # de standaard van Ollama als /api/ps het niet zegt
-ANSWER_TOKENS = 1024  # ruimte voor het antwoord
+DEFAULT_CTX = 4096  # de standaard van Ollama (minder dan 24 GB VRAM) als /api/ps het niet zegt
+ANSWER_TOKENS = 768  # ruimte voor het antwoord
+THINK_TOKENS = 1024  # en voor het nadenken, als dat aan staat
 CHARS_PER_TOKEN = 3  # voorzichtig voor Nederlands
 IMAGE_TOKENS = 1000  # ruwweg wat een afbeelding van 1280 px kost
+MIN_RESULT = 1200
+MAX_RESULT = 8000
 
 
-def budget(context: int, tools: list[dict[str, Any]]) -> int:
+def budget(context: int, tools: list[dict[str, Any]], think: bool = False) -> int:
     """Hoeveel tekens systeemprompt + gesprek mogen kosten. We zetten num_ctx nooit zelf (dat
-    laadt het model opnieuw): we passen ons aan het venster aan waarmee het model geladen is."""
+    laadt het model opnieuw): we passen ons aan het venster aan waarmee het model geladen is.
+    Elke tool kost ervan: daarom alleen de tools die bij de vraag passen (assistent_tools.select).
+    """
     ctx = context or DEFAULT_CTX
     tools_tokens = len(json.dumps(tools, ensure_ascii=False)) // CHARS_PER_TOKEN if tools else 0
-    return max(2000, (ctx - ANSWER_TOKENS - tools_tokens) * CHARS_PER_TOKEN)
+    answer = ANSWER_TOKENS + (THINK_TOKENS if think else 0)
+    return max(2000, (ctx - answer - tools_tokens) * CHARS_PER_TOKEN)
+
+
+def result_chars(context: int) -> int:
+    """Hoeveel tekens het antwoord van een tool hoogstens is (de web-app kort het zo in):
+    ruwweg een kwart van wat er na het antwoord in het venster past."""
+    ctx = context or DEFAULT_CTX
+    return max(MIN_RESULT, min(MAX_RESULT, (ctx - ANSWER_TOKENS) * CHARS_PER_TOKEN // 4))
 
 
 def _cost(m: dict[str, Any]) -> int:
@@ -502,30 +583,60 @@ def _cost(m: dict[str, Any]) -> int:
     return n + len(m.get("images") or []) * IMAGE_TOKENS * CHARS_PER_TOKEN
 
 
+def _last_user(msgs: list[dict[str, Any]]) -> int:
+    return max((i for i, m in enumerate(msgs) if m.get("role") == "user"), default=0)
+
+
+def system_room(limit: int, history: list[dict[str, Any]]) -> int:
+    """Hoeveel tekens de systeemprompt (met de pagina) mag kosten; de rest is voor het gesprek
+    (history: zonder systeemprompt). De laatste vraag met haar tool-rondes moet erin; ouder
+    gesprek krijgt tot 40 %. Bij de eerste vraag krijgt de pagina dus bijna alles."""
+    last = _last_user(history)
+    must = sum(_cost(m) for m in history[last:])
+    total = sum(_cost(m) for m in history)
+    keep = min(total, max(int(limit * 0.4), must))
+    return max(1500, limit - keep)
+
+
+CUT = "… (ingekort)"
+
+
+def _shrink(m: dict[str, Any], n: int) -> int:
+    """Een tool-antwoord inkorten tot hoogstens n tekens; geeft hoeveel tekens dat scheelt."""
+    text = str(m.get("content") or "")
+    if len(text) <= n:
+        return 0
+    m["content"] = text[: max(0, n - len(CUT))] + CUT
+    return len(text) - len(m["content"])
+
+
 def fit(messages: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
     """Laat de oudste berichten weg tot alles in het contextvenster past. De systeemprompt en de
-    laatste vraag blijven altijd; een gesprek begint nooit met een los tool-antwoord."""
+    laatste vraag blijven altijd; een gesprek begint nooit met een los tool-antwoord. Past het
+    dan nog niet, dan worden de tool-antwoorden korter: eerst de oudere, de nieuwste het laatst."""
     if not messages:
         return messages
     system, rest = messages[0], list(messages[1:])
     # De laatste vraag van de gebruiker (en wat erna kwam: tool-rondes) blijft altijd
-    last_user = max((i for i, m in enumerate(rest) if m.get("role") == "user"), default=0)
+    last_user = _last_user(rest)
     total = _cost(system) + sum(_cost(m) for m in rest)
     start = 0
     while total > limit and start < last_user:
         total -= _cost(rest[start])
         start += 1
     while start < last_user and rest[start].get("role") != "user":
+        total -= _cost(rest[start])
         start += 1
     kept = rest[start:]
-    # Een lang tool-antwoord dat nog steeds niet past: inkorten (de nieuwste blijven heel)
-    if total > limit:
-        for m in kept[:-1]:
-            if m.get("role") == "tool" and len(str(m.get("content") or "")) > 1500:
-                total -= len(m["content"]) - 1500
-                m["content"] = str(m["content"])[:1500] + "… (ingekort)"
+    tools = [m for m in kept if m.get("role") == "tool"]
+    for floor in (1500, 600):
+        for m in tools[:-1]:
             if total <= limit:
                 break
+            total -= _shrink(m, floor)
+    if total > limit and tools:
+        newest = tools[-1]
+        total -= _shrink(newest, max(800, len(str(newest.get("content") or "")) - (total - limit)))
     return [system, *kept]
 
 

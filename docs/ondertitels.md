@@ -86,6 +86,10 @@ gevonden, downloads over, gepauzeerd tot), wat er met ontbrekende gebeurt, en de
 zonder met hun stand. **Nu zoeken** (`POST …/subtitles/search`) doet meteen een ronde (zoeken,
 dan vertalen of Whisper); **Opnieuw tellen** rekent de telling opnieuw (anders twee minuten oud).
 
+Voor een eigen dashboard of homepage in het LAN: de plugin **Statusadres in het LAN** geeft de
+tellers van OpenSubtitles zonder login op `http://<adres van het platform>/api/v1/status/opensubtitles`
+(`docs/statusadres.md`).
+
 ## Standaard aan in de speler
 
 Per profiel een voorkeur (setting `media_prefs:<gebruiker>`, `GET/PUT /api/v1/media/prefs` met het

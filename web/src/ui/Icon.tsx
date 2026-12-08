@@ -98,6 +98,8 @@ export const ICON_NAMES = [
   "safe",
   // Home Assistant (plugin home-assistant): een huis met een punt erin
   "smarthome",
+  // Een handvat om te slepen (de blokken van je opslag in Bestanden, 8-12)
+  "grip",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

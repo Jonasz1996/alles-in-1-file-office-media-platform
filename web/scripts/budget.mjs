@@ -131,7 +131,10 @@ export const LIMITS = {
   // gemeten 115,2; de pagina's laden lazy
   // 115,6 KB: Weer (plugin weer, 8-12): route, menu-item, Ctrl+K-regel en de tekst van een
   // melding (gemeten 115,3); de pagina, de radar en de Start-tegel zijn eigen chunks
-  initialJs: 115.6 * KB,
+  // 115,8 KB: de AI-assistent kijkt mee met wat een pagina van de server laadt (Jonas 8-12,
+  // "pagina meesturen via de API"): watchJson in api.ts en het uitzetten ervan in de schil
+  // (gemeten 115,59); de rest zit in het chunk van de assistent
+  initialJs: 115.8 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

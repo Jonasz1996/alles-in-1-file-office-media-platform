@@ -14,6 +14,10 @@ stap 4). Eigen code, geen bibliotheek.
   AI-vertaling, geen ondertitel voor slechthorenden tenzij er niets anders is, dan het aantal
   downloads.
 
+- `user_info()` (`/infos/user`, alleen met een account): de tellers van vandaag, voor het
+  statusadres in het LAN (plugin statusadres, Jonas 8-12). Alleen de tellers, niets over wie
+  het account is.
+
 Fouten: `OpenSubsAuth` (sleutel of account geweigerd), `OpenSubsQuota` (de grens voor vandaag
 is op; `reset` zegt wanneer hij terugkomt, als de API dat meldt), anders `OpenSubsError`. Een
 fout noemt nooit een sleutel of wachtwoord.
@@ -71,6 +75,15 @@ class Found:
     episode_kind: bool = False
 
 
+@dataclass(frozen=True)
+class UserInfo:
+    """De downloads van vandaag volgens /infos/user; None als de API het niet zegt."""
+
+    allowed: int | None
+    remaining: int | None
+    used: int | None
+
+
 @dataclass
 class Session:
     """Een verbinding: sleutel, en na login een token en de juiste basis-URL."""
@@ -126,6 +139,23 @@ class Session:
         if isinstance(user.get("allowed_downloads"), int):
             self.remaining = user["allowed_downloads"]
         self._logged_in = True
+
+    def resume(self, token: str, base: str) -> None:
+        """Het token van een eerdere login opnieuw gebruiken (OpenSubtitles wil geen login bij
+        elke aanvraag; een token gaat een dag mee)."""
+        self.token, self.base, self._logged_in = token, base, True
+
+    def forget(self) -> None:
+        """Het token is niet meer goed: de volgende aanvraag logt opnieuw in."""
+        self.token, self.base, self._logged_in = None, API, False
+
+    async def user_info(self) -> UserInfo:
+        """De tellers van vandaag (/infos/user). Alleen met een account: zonder token zegt
+        OpenSubtitles niets over een gebruiker."""
+        await self.login()
+        if not self.token:
+            raise OpenSubsAuth("zonder account geeft OpenSubtitles geen tellers")
+        return parse_user_info(await self._call("GET", "/infos/user"))
 
     async def search(
         self,
@@ -291,6 +321,25 @@ def parse_search(data: Any) -> list[Found]:
             )
         )
     return out
+
+
+def parse_user_info(data: Any) -> UserInfo:
+    """{"data": {"allowed_downloads": 20, "remaining_downloads": 15, "downloads_count": 5,
+    "level": ..., "user_id": ..., "vip": ...}}, soms met de velden onder "attributes". Alleen de
+    tellers; wie het account is, blijft hier."""
+    row = data.get("data") if isinstance(data, dict) else None
+    if isinstance(row, dict) and isinstance(row.get("attributes"), dict):
+        row = row["attributes"]
+    if not isinstance(row, dict):
+        raise OpenSubsError("OpenSubtitles gaf geen gebruikersinfo")
+    allowed = _number(row.get("allowed_downloads"))
+    remaining = _number(row.get("remaining_downloads"))
+    used = _number(row.get("downloads_count"))
+    if remaining is None and allowed is not None and used is not None:
+        remaining = max(0, allowed - used)
+    if allowed is None and remaining is None:
+        raise OpenSubsError("OpenSubtitles gaf geen tellers")
+    return UserInfo(allowed=allowed, remaining=remaining, used=used)
 
 
 def _text(value: Any) -> str | None:

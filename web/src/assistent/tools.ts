@@ -7,12 +7,17 @@
 // leiden), ga_naar opent alleen een pad van het platform zelf, en het model ziet alleen een
 // ingekorte versie van het antwoord.
 
-import { api, ApiError } from "../api";
+import { api, ApiError, type FileNode } from "../api";
 import { errorText, t } from "../i18n";
+import { nodeHref } from "../links";
 import { navigate } from "../router";
-import type { ChatImage, ToolSpec } from "./types";
+import { toLines } from "./capture";
+import { pageReport, type Role } from "./context";
+import { byName, exists, names, type Page, pageAt } from "./pages";
+import { isIdArg, type Refs, UUID } from "./refs";
+import type { ChatImage, PageContext, ToolSpec } from "./types";
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export { UUID };
 /** Zoveel tekens van een antwoord gaan naar het model */
 export const MAX_RESULT = 8000;
 const MAX_TEXT_BYTES = 200_000;
@@ -117,6 +122,7 @@ export function clip(s: string, n = MAX_RESULT): string {
 /** De tools met een eigen naam in het woordenboek (assistent.tools.*); assistent.test.ts houdt
  * deze lijst gelijk met het woordenboek en met de server. */
 export const KNOWN_TOOLS = [
+  "huidige_pagina",
   "zoeken",
   "map_inhoud",
   "bestand_info",
@@ -190,39 +196,100 @@ export interface Outcome {
   ok: boolean;
 }
 
-const TEXT_TYPES = /^(text\/|application\/(json|xml|javascript|x-ndjson|x-yaml|yaml|csv|x-sh|sql|toml))/;
+/** Wat run() nodig heeft buiten de tool zelf. */
+export interface RunEnv {
+  /** De pagina nu, voor het model (korte ids): huidige_pagina */
+  page: () => Promise<PageContext>;
+  /** De pagina's van deze gebruiker (pages.ts): ga_naar */
+  pages: readonly Page[];
+  role: Role;
+  /** Korte ids (refs.ts): terug naar uuids in de argumenten, naar korte ids in het antwoord */
+  refs: Refs;
+  /** Hoeveel tekens het antwoord hoogstens is (status.result_chars) */
+  max: number;
+}
 
-/** Voert één tool uit. confirm() vraagt de gebruiker (alleen bij schrijven). */
+const TEXT_TYPES = /^(text\/|application\/(json|xml|javascript|x-ndjson|x-yaml|yaml|csv|x-sh|sql|toml))/;
+const SHORT_ID = /^n\d+$/;
+
+/** Waar ga_naar heen gaat: een naam van een onderdeel, een adres van het platform of een map of
+ * bestand (uuid). Een adres dat niet bestaat (/bestanden) kan nog de naam van een onderdeel zijn;
+ * anders een fout met de namen die wel bestaan. */
+export async function whereTo(
+  input: unknown,
+  pages: readonly Page[],
+  role: Role,
+): Promise<{ to: string; name?: string } | { error: string }> {
+  const s = typeof input === "string" ? input.trim() : "";
+  const none = () => ({ error: t("assistent.result.noPage", { name: s, pages: names(pages).join(", ") }) });
+  if (!s) return none();
+  if (UUID.test(s)) {
+    try {
+      const n = await api.request<FileNode>("GET", `/api/v1/files/${s.toLowerCase()}`);
+      return { to: nodeHref(n), name: n.name || t("assistent.root") };
+    } catch {
+      return { error: t("assistent.result.badId") };
+    }
+  }
+  if (s.startsWith("/")) {
+    const path = safePath(s);
+    if (!path) return { error: t("assistent.result.badPath") };
+    const bare = path.split(/[?#]/)[0];
+    if (exists(bare, role)) return { to: path, name: pageAt(pages, bare)?.name };
+    const named = byName(pages, bare.split("/").filter(Boolean).join(" "));
+    return named ? { to: named.to, name: named.name } : none();
+  }
+  const named = byName(pages, s);
+  return named ? { to: named.to, name: named.name } : none();
+}
+
+/** Voert één tool uit. confirm() vraagt de gebruiker (alleen bij schrijven), met de argumenten
+ * zoals ze uitgevoerd worden (met de echte ids). */
 export async function run(
   spec: ToolSpec,
-  args: Record<string, unknown>,
-  confirm: () => Promise<boolean>,
+  modelArgs: Record<string, unknown>,
+  confirm: (args: Record<string, unknown>) => Promise<boolean>,
+  env: RunEnv,
 ): Promise<Outcome> {
+  const answer = (content: string, ok: boolean, images?: ChatImage[]): Outcome => ({
+    content: clip(env.refs.short(content), env.max),
+    ok,
+    ...(images ? { images } : {}),
+  });
   try {
+    const args = env.refs.args(modelArgs ?? {});
+    // Een kort id dat we niet kennen (verzonnen, of uit een gesprek van een andere keer)
+    for (const [k, v] of Object.entries(args)) {
+      if (isIdArg(k) && typeof v === "string" && SHORT_ID.test(v.trim())) {
+        return answer(t("assistent.result.unknownId", { id: v.trim() }), false);
+      }
+    }
+    if (spec.kind === "page") return answer(pageReport(await env.page(), env.max), true);
     if (spec.kind === "navigate") {
-      const path = safePath(args.pad);
-      if (!path) return { content: t("assistent.result.badPath"), ok: false };
-      navigate(path);
-      return { content: t("assistent.result.navigated", { path }), ok: true };
+      const where = await whereTo(args.pagina ?? args.pad, env.pages, env.role);
+      if ("error" in where) return answer(where.error, false);
+      navigate(where.to);
+      const shown = where.name ? `${where.name} (${where.to})` : where.to;
+      return answer(t("assistent.result.navigated", { path: shown }), true);
     }
     if (spec.kind === "image") {
       const id = String(args.id ?? "")
         .trim()
         .toLowerCase();
-      if (!UUID.test(id)) return { content: t("assistent.result.badId"), ok: false };
+      if (!UUID.test(id)) return answer(t("assistent.result.badId"), false);
       const name = await nameOf(id);
-      return { content: t("assistent.result.image", { name }), images: [{ file_id: id, label: name }], ok: true };
+      return answer(t("assistent.result.image", { name }), true, [{ file_id: id, label: name }]);
     }
     const req = buildRequest(spec, args);
-    if (spec.write && !(await confirm())) return { content: t("assistent.result.denied"), ok: false };
+    if (spec.write && !(await confirm(args))) return answer(t("assistent.result.denied"), false);
     if (spec.kind === "text" && req.method === "GET") {
       const res = await api.rawRequest(req.url, { headers: { Range: `bytes=0-${MAX_TEXT_BYTES - 1}` } });
       const type = (res.headers.get("Content-Type") ?? "").split(";")[0].trim();
       if (type && !TEXT_TYPES.test(type)) {
         await res.body?.cancel();
-        return { content: t("assistent.result.notText", { type }), ok: false };
+        return answer(t("assistent.result.notText", { type }), false);
       }
-      return { content: clip(await res.text()), ok: true };
+      return answer(await res.text(), true);
     }
     let value: unknown;
     if (req.text !== undefined) {
@@ -235,11 +302,11 @@ export async function run(
     } else {
       value = await api.request<unknown>(req.method, req.url, req.json);
     }
-    const content = value === undefined || value === null ? "OK" : JSON.stringify(compact(value));
-    return { content: clip(content), ok: true };
+    if (value === undefined || value === null) return answer("OK", true);
+    return answer(toLines(value) || JSON.stringify(compact(value)), true);
   } catch (e) {
-    if (e instanceof ToolError) return { content: e.message, ok: false };
-    if (e instanceof ApiError || e instanceof Error) return { content: `Fout: ${errorText(e)}`, ok: false };
+    if (e instanceof ToolError) return answer(e.message, false);
+    if (e instanceof ApiError || e instanceof Error) return answer(`Fout: ${errorText(e)}`, false);
     throw e;
   }
 }

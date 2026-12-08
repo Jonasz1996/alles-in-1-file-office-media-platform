@@ -1,6 +1,6 @@
 # AI-assistent (plugin `assistent`)
 
-Stand: 7-12-2026 (knop rechtsboven en "Model laden": PR na #323). Vraag van Jonas: "lokale AI-integratie: een chatbot + integratie in media waar
+Stand: 8-12-2026 (de pagina via de API meesturen, routekaart, tools per vraag). Vraag van Jonas: "lokale AI-integratie: een chatbot + integratie in media waar
 de AI het scherm kan zien en live meehelpen, zoals jij nu doet in mijn browser"; "alle AI draait op
 CT 151, daarop heb ik al Qwen en Ollama, zelfde model voor alles, moet ik niet altijd opnieuw
 inladen".
@@ -19,10 +19,12 @@ en hoe lang laden duurde (voor de knop "Model laden").
 - **Model laden**: staat er niets geladen op de AI-server, dan toont het paneel "Er is geen model
   geladen" met de knop **Model laden (naam)** en een geschatte duur; tijdens het laden een
   **voortgangsbalk** (een schatting, zie "Model laden" hieronder).
-- De assistent **kijkt mee** met de pagina: bij elke vraag stuurt de web-app het adres, de titel,
-  de open map en het open bestand, de namen van wat geselecteerd is, geselecteerde tekst en de
-  tekst van de pagina (ingekort) mee. **Nooit een schermafbeelding.** Uit te zetten met het vinkje
-  "Pagina meesturen" (onthouden op het apparaat).
+- De assistent **kijkt mee** met de pagina, **via de API, nooit met een schermafbeelding** (Jonas
+  8-12): bij elke vraag stuurt de web-app het onderdeel en het adres, het gekozen tabblad, de open
+  map en het open bestand, een open venster, wat geselecteerd is (met ids), geselecteerde tekst,
+  **de gegevens die de pagina van de server laadde** (de inhoud van de map, de afspraken, de taken,
+  met hun ids) en de tekst van de pagina. Uit te zetten met het vinkje "Pagina meesturen"
+  (onthouden op het apparaat); dan krijgt het model alleen het adres. Zie "De pagina meesturen".
 - **Beeld meesturen** (alleen als het model kan zien): het open bestand (de server maakt er een
   afbeelding van: de preview van een foto, pdf of document) of het huidige beeld van een video
   (canvas in de browser). Ook een afbeelding van je apparaat (knop, plakken of slepen).
@@ -112,6 +114,45 @@ en ClusterForge gebruikt dezelfde Ollama voor zijn eigen assistent. Daarom:
   browser, zodat Nginx Proxy Manager (standaard 60 s) de verbinding niet afbreekt.
 - De browser kan altijd **Stoppen**: dan breekt de server de aanvraag bij Ollama ook af.
 
+## De pagina meesturen
+
+Jonas testte op 8-12: "Pagina meesturen" werkte niet. Het model zei dat hij op `/bestanden` zat,
+dat die pagina niet bestaat, en verzon adressen als `/zoeken?q=...`. Oorzaken: Ollama laadt het
+model standaard met een venster van **4096 tokens** (minder dan 24 GB VRAM; we zetten `num_ctx`
+nooit zelf, dat laadt het model opnieuw), de vijftien tools kostten daar al ±1800 van, en van de
+pagina bleef zo'n 900 tekens over; een tabblad telde als selectie; en er was geen lijst met de
+echte pagina's (Bestanden is `/`, niet `/bestanden`). Nu:
+
+- **Gegevens via de API** (`web/src/assistent/capture.ts`): `api.ts` meldt elk JSON-antwoord op
+  GET (`watchJson`); de assistent onthoudt de laatste per pagina, zonder wat de schil overal vraagt
+  (meldingen, menu, plugins; een adres dat op drie pagina's opduikt, telt ook als schil). Wie de
+  assistent aan had, onthoudt bij het opstarten even de eerste antwoorden (de map komt binnen voor
+  het chunk van de assistent er is). Uit = niemand kijkt mee: één `if` per antwoord.
+  Een antwoord wordt **korte regels** (`toLines`): een lijst als één regel per item
+  (`- id=n4 name=foto.jpg kind=file size=2.1 MB`), zonder previews, handtekeningen, tokens of
+  wachtwoorden, datums in de tijd van de gebruiker.
+- **Korte ids** (`refs.ts`): een uuid kost een model zo'n twintig tokens; alles wat naar het model
+  gaat krijgt `n1`, `n2`, ... en wat het model vraagt krijgt de uuids terug. Per gesprek bewaard.
+  Een kort id dat de web-app niet kent, geeft een duidelijke fout ("zoek het eerst op").
+- **Routekaart** (`pages.ts`): de onderdelen van deze gebruiker uit `nav/apps.ts` (dezelfde lijst
+  als het menu: rol, plugins, media) plus de pagina's zonder menu-item (Zoeken, Prullenbak, de
+  tabbladen van Beheer, ...). Het model krijgt de namen ("Onderdelen") en navigeert met een naam:
+  `ga_naar("Agenda")`. Een adres mag ook, maar alleen als het een route is; `/bestanden` wordt
+  Bestanden (`/`), iets onbekends geeft een fout met de namen die wel bestaan.
+- **Tools per vraag** (`assistent_tools.select`): het model krijgt altijd `huidige_pagina`,
+  `ga_naar` en `zoeken`, plus de tools van het onderdeel dat open staat, van woorden in de vraag
+  ("afspraak" → agenda, "hernoem" → bestanden wijzigen) en die het al gebruikte. De web-app kent
+  ze allemaal. Wijzigen in Bestanden is een eigen module: alleen als de vraag erom vraagt.
+- **Wat past** (`app/assistent.py`): `budget()` rekent met het venster uit `/api/ps`
+  (`context_length`), het antwoord (768 tokens, +1024 als nadenken aan staat) en de tools;
+  `system_room()` geeft de systeemprompt bij de eerste vraag bijna alles, later tot 60 %;
+  `system_prompt()` kort eerst de tekst en de gegevens van de pagina in (de gegevens krijgen de
+  meeste plaats: daar staan de ids), daarna valt de lijst met onderdelen weg; `fit()` laat oude
+  berichten weg en kort tool-antwoorden in. Een tool-antwoord is hoogstens `result_chars`
+  (status: een kwart van het venster, 1200 tot 8000 tekens).
+- **`huidige_pagina`**: dezelfde pagina als tool, met meer plaats (bv. na `ga_naar`, of als niet
+  alles in de systeemprompt paste). Met "Pagina meesturen" uit krijgt het model alleen het adres.
+
 ## Acties (tools)
 
 De lijst staat op één plek: `api/app/assistent_tools.py`. Het model krijgt naam, uitleg en
@@ -121,12 +162,13 @@ gebruiker zelf, en alles staat in de gewone activiteitenlog.
 
 | Tool | Wat | Bevestiging |
 |---|---|---|
+| `huidige_pagina` | wat er nu op de pagina staat (web-app, geen aanvraag) | nee |
 | `zoeken` | `GET /api/v1/search` | nee |
 | `map_inhoud` | `GET /api/v1/files/{map_id}/children` (leeg: de hoofdmap) | nee |
 | `bestand_info` | `GET /api/v1/files/{id}` | nee |
 | `tekst_lezen` | `GET /api/v1/files/{id}/content` (hoogstens 200 kB, alleen tekst) | nee |
 | `bekijk_bestand` | de afbeelding van een bestand gaat naar het model | nee |
-| `ga_naar` | een pagina van het platform openen | nee |
+| `ga_naar` | een onderdeel openen, met zijn naam (of een map of bestand) | nee |
 | `map_maken` | `POST /api/v1/files/{map_id}/folders` | **ja** |
 | `hernoemen`, `verplaatsen` | `PATCH /api/v1/files/{id}` | **ja** |
 | `kopieren` | `POST /api/v1/files/{id}/copy` | **ja** |
@@ -170,12 +212,18 @@ zelf) of `{"data": …}` (een JPEG uit de browser). Hoogstens de laatste 4 gaan 
 - `api/app/assistent_laden.py`: het model laden (welk model, schatting, één laadbeurt, onthouden)
 - `api/app/routers/assistent.py`: de drie routes
 - `web/src/assistent/`: knop en paneel (`Assistent.tsx`), context van de pagina (`context.ts`),
-  tools uitvoeren (`tools.ts`), de stroom (`stream.ts`), bewaren (`store.ts`), opmaak
+  de gegevens die de pagina laadde (`capture.ts`), korte ids (`refs.ts`), de routekaart
+  (`pages.ts`), tools uitvoeren (`tools.ts`), de stroom (`stream.ts`), bewaren (`store.ts`), opmaak
   (`Markdown.tsx`), de geschatte voortgang van het laden (`progress.ts`); de knop staat in de balk
   bovenaan via `AssistentSlot` in `web/src/App.tsx`
 - Tests: `api/tests/test_assistent.py` (met een nep-Ollama), `web/src/assistent/assistent.test.ts`
 
 ## Als het niet werkt
+
+- **"Ik zie de pagina niet"**: staat "Pagina meesturen" aan in het paneel? Is het venster van het
+  model klein (status `context`, standaard 4096), dan past er minder van de pagina in; het model
+  kan meer vragen met `huidige_pagina`. Het venster is een instelling van de AI-server zelf
+  (`OLLAMA_CONTEXT_LENGTH`, beheerd buiten het platform); het platform verandert het nooit.
 
 - **"De AI-server antwoordt niet"**: Ollama moet op het netwerk luisteren (`OLLAMA_HOST=0.0.0.0`);
   kan ClusterForge er al vanaf een andere machine bij, dan is dat zo. Controleer het adres.
