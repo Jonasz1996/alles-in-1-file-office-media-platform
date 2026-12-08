@@ -67,6 +67,7 @@ import { useScope, useShortcuts, type Shortcut } from "./ui/keys";
 import { Menu, MenuButton } from "./ui/Menu";
 import type { MenuItem } from "./ui/menu";
 import { SharedTabs } from "./shares/SharedTabs";
+import { usePlugins } from "./plugins";
 import { PageTitle } from "./ui/PageTitle";
 import { quotaFull } from "./ui/quota";
 import { checkSelect, clickSelect, keySelect, rowSelect, SelectionStore, useSelection } from "./ui/selection";
@@ -76,6 +77,8 @@ import { useViewerParam, Viewer } from "./viewer";
 
 /** Het voorbeeldpaneel (UX 1-12): een eigen chunk, pas als het aan staat. */
 const Preview = lazyWithAreas(() => import("./browser/Preview"), ["browser"]);
+// Je bibliotheken met grootte en kopieën, bovenaan Mijn bestanden (plugin blobinfo)
+const LibrariesPanel = lazyWithAreas(() => import("./blobinfo/LibrariesPanel"), ["blobinfo"]);
 const PREVIEW_KEY = "browser.preview";
 
 function loadPreview(): boolean {
@@ -124,6 +127,7 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   const user = useCurrentUser();
   const me = user?.id ?? null;
   const guest = isGuest(user);
+  const plugins = usePlugins();
   const { store, snap } = useFolderStore(folderId);
   const folder = snap.folder;
   const shared = isShared(folder);
@@ -729,6 +733,11 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
         {title}
       </PageTitle>
       {folderId === null && !guest && <SharedTabs current="mine" />}
+      {folderId === null && !guest && plugins?.has("blobinfo") && (
+        <Suspense fallback={null}>
+          <LibrariesPanel />
+        </Suspense>
+      )}
       {/* BACKLOG punt 9: vanaf 90 % van je limiet een waarschuwing, zodat een upload niet pas
           bij 100 % mislukt (alleen als de beheerder een limiet zette) */}
       {user && quotaFull(user.used_bytes, user.quota_bytes) && (

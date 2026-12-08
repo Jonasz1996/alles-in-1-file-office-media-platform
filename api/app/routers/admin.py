@@ -11,7 +11,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import __version__, errors, jobs, usage
+from app import __version__, errors, jobs, libstorage, usage
 from app.certs import CertManager, HttpsConfig, TooSoon, save_config
 from app.cluster import (
     ClusterStatus,
@@ -324,6 +324,52 @@ async def admin_storage(
         replicas=1 if settings.mode == "standalone" else len(settings.nodes()),
     )
     return StorageOverview(nodes=nodes, totals=totals, users=users)
+
+
+class StorageLibrary(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    owner: str
+    root_id: uuid.UUID
+    files: int
+    logical: int  # de bestanden samen
+    unique: int  # elke inhoud één keer
+    copies: int | None  # None: de opslag beslist (cluster zonder PLATFORM_BLOB_SPLIT)
+    source: str  # library | default | nas | single | storage (app/libstorage.py)
+    nas: bool
+    stored: int | None  # unique x copies
+    counted_at: datetime
+
+
+class StorageLibraries(BaseModel):
+    libraries: list[StorageLibrary]
+    outside_files: int
+    outside_bytes: int
+    split: bool
+    default_copies: int | None
+    counted_at: datetime
+
+
+@router.get("/storage/libraries")
+async def admin_storage_libraries(
+    _: AdminUser,
+    session: Session,
+    settings: Annotated[Settings, Depends(get_settings)],
+    fresh: bool = False,
+) -> StorageLibraries:
+    """Opslag per bibliotheek (bugfixronde 1 van 8/12, punt 4): bestanden, grootte, kopieën en
+    wat dat op de schijven inneemt, en wat er buiten de bibliotheken valt. Vijf minuten in het
+    geheugen; fresh telt opnieuw (app/libstorage.py)."""
+    found = await libstorage.overview(session, settings, fresh=fresh)
+    return StorageLibraries(
+        libraries=[StorageLibrary(**row) for row in found["libraries"]],
+        outside_files=found["outside_files"],
+        outside_bytes=found["outside_bytes"],
+        split=found["split"],
+        default_copies=found["default_copies"],
+        counted_at=found["counted_at"],
+    )
 
 
 # --- Prullenbak ---

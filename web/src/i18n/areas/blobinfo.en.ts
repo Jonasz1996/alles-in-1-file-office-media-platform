@@ -26,6 +26,30 @@ const en: Translation<typeof nl> = {
   more: "Only the 200 largest blobs are shown.",
   explain:
     "A blob is the content itself, stored by its SHA-256. Files with identical content share one blob (same color). An arrow (2× → 3×) means the blob moves in the next round.",
+  libraries: {
+    title: "Libraries",
+    summary: { one: "{n} library, {size} in all", other: "{n} libraries, {size} in all" },
+    size: "Size",
+    files: "Files",
+    copiesHead: "Copies",
+    onDisk: "On the disks",
+    copies: {
+      library: { one: "{n} copy (own choice)", other: "{n} copies (own choice)" },
+      default: { one: "{n} copy (default)", other: "{n} copies (default)" },
+      nas: { one: "{n} copy, on the NAS", other: "{n} copies, on the NAS" },
+      single: { one: "{n} copy (one server)", other: "{n} copies (one server)" },
+      storage: "as the cluster storage keeps them",
+    },
+    kinds: {
+      movies: "Movies",
+      shows: "Series",
+      music: "Music",
+      videos: "Videos",
+      games: "Games",
+      books: "Books",
+    },
+    outside: { one: "Outside your libraries: {size} in {n} file.", other: "Outside your libraries: {size} in {n} files." },
+  },
 };
 
 export default en;

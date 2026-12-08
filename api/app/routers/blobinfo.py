@@ -7,6 +7,12 @@ GET /api/v1/blobinfo/{node_id}   (wie het mag lezen)
     {kind, split, default_copies, blobs: [{sha256, size, role, created_at, files, refs,
      place, copies, nas, target}], totals: {files, logical, unique, stored}, more}
 
+GET /api/v1/blobinfo/libraries   (bugfixronde 1 van 8/12, punt 4)
+    Je eigen bibliotheken, elk met bestanden, grootte, ontdubbelde grootte, kopieën en wat dat
+    op de schijven inneemt; en wat er buiten je bibliotheken valt (app/libstorage.py).
+    {libraries: [{id, name, kind, root_id, files, logical, unique, copies, source, nas, stored,
+     counted_at}], outside_files, outside_bytes, split, default_copies, counted_at}
+
 Fouten: 404 not_found.
 """
 
@@ -21,7 +27,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from app import blobinfo, blobsplit
+from app import blobinfo, blobsplit, libstorage
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Blob, Node, Version
@@ -60,6 +66,44 @@ class InfoOut(BaseModel):
     blobs: list[BlobOut]
     totals: Totals
     more: bool = False
+
+
+class LibraryOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    root_id: uuid.UUID
+    files: int
+    logical: int
+    unique: int
+    copies: int | None
+    source: str
+    nas: bool
+    stored: int | None
+    counted_at: datetime
+
+
+class LibrariesOut(BaseModel):
+    libraries: list[LibraryOut]
+    outside_files: int
+    outside_bytes: int
+    split: bool
+    default_copies: int | None
+    counted_at: datetime
+
+
+# Vóór /{node_id}: anders leest FastAPI "libraries" als een (foute) uuid
+@router.get("/libraries")
+async def libraries(user: CurrentUser, session: Session, settings: Config) -> LibrariesOut:
+    found = await libstorage.overview(session, settings, user.id)
+    return LibrariesOut(
+        libraries=[LibraryOut(**row) for row in found["libraries"]],
+        outside_files=found["outside_files"],
+        outside_bytes=found["outside_bytes"],
+        split=found["split"],
+        default_copies=found["default_copies"],
+        counted_at=found["counted_at"],
+    )
 
 
 @router.get("/{node_id}")

@@ -154,7 +154,9 @@ export const LIMITS = {
   // chunks in de imports (zoeken "Ga naar" als eigen chunk, 7-12) schommelen een paar bytes
   // 52,3 KB: ook de actie "Ondertekenen…" op een PDF (plugin ondertekenen, 7-12) past erin: alleen
   // de regel in het menu; de pagina laadt pas bij het kiezen
-  filesRoute: 52.3 * KB,
+  // 52,5 KB: bugfixronde 1 van 8/12 (punt 4): je bibliotheken met grootte en kopieën bovenaan
+  // Mijn bestanden; alleen de lazy import en de plek, het paneel is een eigen chunk (blobinfo)
+  filesRoute: 52.5 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

@@ -117,6 +117,36 @@ export interface StorageOverview {
   users: StorageUser[];
 }
 
+/** Opslag per bibliotheek (GET /api/v1/admin/storage/libraries, api/app/libstorage.py). */
+export interface StorageLibrary {
+  id: string;
+  name: string;
+  kind: string;
+  owner: string;
+  root_id: string;
+  files: number;
+  /** De bestanden samen */
+  logical: number;
+  /** Elke inhoud één keer */
+  unique: number;
+  /** null: de opslag beslist (cluster zonder PLATFORM_BLOB_SPLIT) */
+  copies: number | null;
+  source: "library" | "default" | "nas" | "single" | "storage";
+  nas: boolean;
+  /** unique x copies */
+  stored: number | null;
+  counted_at: string;
+}
+
+export interface StorageLibraries {
+  libraries: StorageLibrary[];
+  outside_files: number;
+  outside_bytes: number;
+  split: boolean;
+  default_copies: number | null;
+  counted_at: string;
+}
+
 export interface FailedJob {
   id: string;
   type: string;
@@ -171,6 +201,10 @@ export const adminApi = {
   deleteUser: (id: string) => api.request<{ job_id: string }>("DELETE", `/api/v1/users/${id}`),
   https: () => api.request<HttpsDetails>("GET", "/api/v1/admin/https"),
   storage: () => api.request<StorageOverview>("GET", "/api/v1/admin/storage"),
+  storageLibraries: (signal?: AbortSignal, fresh = false) =>
+    api.request<StorageLibraries>("GET", `/api/v1/admin/storage/libraries${fresh ? "?fresh=true" : ""}`, undefined, {
+      signal,
+    }),
   jobs: (before?: string | null) =>
     api.request<JobsPage>("GET", `/api/v1/admin/jobs${before ? `?${new URLSearchParams({ before })}` : ""}`),
   deleteJob: (id: string) => api.request<void>("DELETE", `/api/v1/admin/jobs/${id}`),
