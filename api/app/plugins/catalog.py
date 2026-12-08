@@ -1446,7 +1446,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="meldingen",
         category="functie",
-        menu="start",
+        # Jonas 8/12: Communicatie → Meldingen, de ene plek voor alle meldingen van de cluster
+        menu="communicatie",
         name="Meldingscentrum",
         name_en="Notification center",
         description="Eén plek om te zien of er ergens brandjes zijn: een statusbord per "

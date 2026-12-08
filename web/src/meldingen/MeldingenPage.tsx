@@ -1,4 +1,5 @@
-// /meldingen (plugin meldingen, docs/meldingen.md): het centrale meldingsysteem. Bovenaan het
+// /meldingen (plugin meldingen, docs/meldingen.md): het centrale meldingsysteem, Communicatie →
+// Meldingen (Jonas 8/12: alle meldingen van de hele cluster op één plek). Bovenaan het
 // statusbord (per applicatie groen/oranje/rood en de open problemen), daaronder de lijst: één regel
 // per probleem (herhalingen gebundeld op probleem-ID), filteren op kanaal, de 5 niveaus, open of
 // opgelost en ongelezen; sorteren op tijd of ernst. Gelezen per gebruiker. De server haalt elke
@@ -22,6 +23,7 @@ import {
   stateLabel,
 } from "./filters";
 import "./meldingen.css";
+import { MessagesTabs } from "../messages/MessagesTabs";
 
 const API = "/api/v1/meldingen";
 
@@ -143,6 +145,7 @@ export default function MeldingenPage(_: RouteProps): JSX.Element {
 
   return (
     <main className="meld-page">
+      <MessagesTabs current="alerts" />
       <PageTitle
         actions={
           <Button onClick={() => void refresh()}>

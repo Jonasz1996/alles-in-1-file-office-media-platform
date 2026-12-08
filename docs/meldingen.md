@@ -51,7 +51,7 @@ curl -H "Authorization: Bearer $NTFY_TOKEN" -H "X-Sequence-ID: import-nas" -H "P
   anders het VIP), een token dat de kanalen mag **lezen** (`NTFY_READ_TOKEN`), de kanalen als
   `topic=Naam, ...` (`NTFY_KANALEN`, standaard `media=Media, clusterforge=ClusterForge`), en of
   gewone gebruikers het ook zien (standaard alleen de beheerder).
-- **Pagina `/meldingen`** (Start → Meldingscentrum, Ctrl+K "meldingscentrum"): bovenaan het
+- **Pagina `/meldingen`** (Communicatie → Meldingen, de ene plek voor alle meldingen van de cluster; tabblad naast Mail en Pushmeldingen; Ctrl+K "meldingscentrum"): bovenaan het
   statusbord (per app groen = niets open, geel = waarschuwing, oranje = verstoord, rood = plat,
   grijs = geen gegevens/ntfy niet bereikbaar), klik op een tegel = filter op dat kanaal. Daaronder
   de problemen: filteren op kanaal, de 5 niveaus, open/opgelost en ongelezen; sorteren op tijd of
