@@ -14,8 +14,8 @@ dezelfde browsersessie, met de mogelijkheid om volledig scherm te gaan zoals de 
   (`url`, bv. `http://192.168.10.150:3000`), *Gebruiker* en *Wachtwoord* (de basic auth van de
   container).
 - **Pagina** **Meer → Browser** (`/browser`): de stand van de container (werkt, wachtwoord
-  klopt niet, antwoordt niet, niet ingesteld) en de knop **Browser openen**, die de browser in een
-  eigen venster opent op het eigen adres.
+  klopt niet, antwoordt niet, niet ingesteld) en de knop **Browser openen**, die de browser opent
+  op het eigen adres, in een eigen venster over het hele scherm (zie Gebruik).
 
 ## Waarom een eigen adres
 
@@ -54,8 +54,12 @@ login, de cookies en de opslag van het platform zijn daar niet te lezen.
 
 ## Gebruik
 
-- **Volledig scherm**: de knop in het zijpaneel van de browser (Selkies, links), of F11. Het
-  zijpaneel heeft ook het klembord, de bestanden (downloads van Chromium ophalen, bestanden
+- **Een eigen venster over het hele scherm**, zoals de Proxmox-console (Jonas 8-12): een
+  pop-upvenster zonder tabbladen of werkbalk, zo groot als het scherm zonder taakbalk, op het
+  scherm waar het platform open staat. Het beeld van Chromium past zich aan dat venster aan.
+- **Echt volledig scherm**, ook zonder titelbalk: de knop in het zijpaneel van de browser
+  (Selkies, links), of F11. Een ander venster mag dat niet voor je aanzetten; daarom deze stap.
+  Het zijpaneel heeft ook het klembord, de bestanden (downloads van Chromium ophalen, bestanden
   uploaden), een toetsenbord op het scherm en de instellingen van beeld en geluid.
 - **Dezelfde sessie overal**: opnieuw openen, ook op een ander toestel, toont dezelfde Chromium met
   dezelfde tabbladen. Twee vensters tegelijk zien hetzelfde scherm, zoals de Proxmox-console.
