@@ -42,6 +42,7 @@ from app import websites_text as wt
 
 ROOT = "_root"
 MAX_SELECTORS = 100
+MAX_START_URLS = 500  # start-adressen in een sitemap (een gewone opdracht: 20)
 MAX_START = 5000  # start-adressen na het uitvouwen van de reeksen
 MAX_PAGES = 1000  # pagina's per run
 DEFAULT_PAGES = 100
@@ -547,28 +548,44 @@ def _pages(sel: Sel, found: list[wt.El], page: Page) -> list[dict[str, Any]]:
     return out
 
 
+def _cells(row: wt.El) -> list[wt.El]:
+    return [c for c in row.children if isinstance(c, wt.El) and c.tag in ("td", "th")]
+
+
+def _table_parts(sel: Sel, table: wt.El) -> tuple[wt.El | None, list[wt.El]]:
+    """De kopregel en de rijen van een tabel: volgens de selectors, anders de eerste rij als kop
+    en de rest als rijen."""
+    head_row = None
+    if sel.head_query is not None:
+        hits = sel.head_query.select(table)
+        head_row = hits[0] if hits else None
+    rows = sel.row_query.select(table) if sel.row_query is not None else []
+    all_rows = [d for d in wt.descendants(table) if d.tag == "tr"]
+    if head_row is None and all_rows:
+        head_row = all_rows[0]
+    if not rows:  # bv. geen tbody: dan elke rij behalve de kop
+        rows = all_rows
+    return head_row, [r for r in rows if r is not head_row]
+
+
+def table_headers(sel: Sel, table: wt.El) -> list[str]:
+    """De koppen van een tabel (voor de editor: de kolommen voorstellen)."""
+    head_row, _ = _table_parts(sel, table)
+    if head_row is None:
+        return []
+    return [_text_of(c)[:200] for c in _cells(head_row)][:MAX_COLUMNS]
+
+
 def _table_rows(sel: Sel, tables: list[wt.El], page: Page) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for table in tables:
-        head_row = None
-        if sel.head_query is not None:
-            hits = sel.head_query.select(table)
-            head_row = hits[0] if hits else None
-        rows = sel.row_query.select(table) if sel.row_query is not None else []
-        if head_row is None:
-            all_rows = [d for d in wt.descendants(table) if d.tag == "tr"]
-            head_row = all_rows[0] if all_rows else None
-            if not rows:
-                rows = all_rows[1:]
+        head_row, rows = _table_parts(sel, table)
         heads: dict[str, int] = {}
         if head_row is not None:
-            cells = [c for c in head_row.children if isinstance(c, wt.El) and c.tag in ("td", "th")]
-            for i, c in enumerate(cells):
+            for i, c in enumerate(_cells(head_row)):
                 heads.setdefault(_text_of(c), i)
         for row in rows:
-            if row is head_row:
-                continue
-            cells = [c for c in row.children if isinstance(c, wt.El) and c.tag in ("td", "th")]
+            cells = _cells(row)
             record: dict[str, Any] = {}
             for col in sel.columns:
                 if not col.get("extract", True):
@@ -743,7 +760,7 @@ def process(
                     queue(follow, sel.id, data)
             elif sel is not None and follow and sm.children(sel.id):
                 queue(follow, sel.id, data)
-            else:
+            elif data:  # een record zonder kolommen (een tabel zonder kolommen) telt niet
                 kept.append(data)
     current = sm.by_id.get(task.parent)
     if current is not None and current.is_pagination and current.id not in current.parents:

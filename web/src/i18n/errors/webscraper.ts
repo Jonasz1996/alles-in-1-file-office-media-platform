@@ -5,7 +5,7 @@ export default {
   webscraper_running: { en: "This job is already running" },
   webscraper_name: { en: "Give the job a name" },
   webscraper_url: { en: "This address is not valid (it starts with http or https): {about}" },
-  webscraper_urls: { en: "Give one to twenty addresses" },
+  webscraper_urls: { en: "Give one to twenty addresses (a sitemap: up to 500)" },
   webscraper_source: { en: "Pick HTML, JSON or a sitemap" },
   webscraper_method: { en: "Pick GET or POST" },
   webscraper_headers: { en: "This header is not possible: {about}" },

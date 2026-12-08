@@ -24,10 +24,12 @@ export interface Job {
   id: string;
   name: string;
   urls: string[];
-  source: "html" | "json";
+  /** sitemap: regels zoals WebScraper.io, de selectors staan in fields (sitemap.ts) */
+  source: "html" | "json" | "sitemap";
   method: "GET" | "POST";
   body: string;
   item: string;
+  /** Bij een sitemap: de selectors van WebScraper.io (SitemapSelector) */
   fields: FieldSpec[];
   next: string;
   max_pages: number;

@@ -1,11 +1,12 @@
 // /webscraper (plugin webscraper, docs/webscraper.md): de Harvester-vervanger.
 // - /webscraper: de opdrachten links, rechts de gekozen opdracht;
 // - /webscraper/snel: snel scrapen zonder instellen, zoals Instant Data Scraper (Instant.tsx);
-// - /webscraper/nieuw: een nieuwe opdracht (Editor.tsx);
+// - /webscraper/nieuw: een nieuwe opdracht (Editor.tsx), ook een sitemap met eigen regels zoals
+//   WebScraper.io (Sitemap.tsx);
 // - /webscraper/:id: de resultaten, met de tabbladen opzet, geschiedenis en delen.
 // Een eigen chunk, alleen als de plugin aan staat.
 
-import { type ChangeEvent, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
@@ -54,7 +55,9 @@ export default function ScraperPage({ params }: RouteProps): JSX.Element {
     let body: unknown;
     try {
       const parsed: unknown = JSON.parse(await picked.text());
-      body = Array.isArray(parsed) ? { jobs: parsed } : parsed;
+      // Een lijst, ons eigen bestand ({jobs}) of één sitemap van WebScraper.io (Export Sitemap)
+      const single = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) && !("jobs" in parsed);
+      body = Array.isArray(parsed) ? { jobs: parsed } : single ? { jobs: [parsed] } : parsed;
     } catch {
       toast(t("webscraper.defs.bad"), { kind: "error" });
       return;
@@ -304,8 +307,9 @@ function Results({ job, onChanged }: { job: Job; onChanged: () => void }): JSX.E
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Item[] | null>(null);
   const [total, setTotal] = useState(0);
-  const [columns, setColumns] = useState<string[]>(job.fields.map((f) => f.name));
-  const attrs = useMemo(() => new Map([...job.fields, ...job.detail_fields].map((f) => [f.name, f.attr])), [job.fields, job.detail_fields]);
+  const [columns, setColumns] = useState<string[]>([]);
+  // Wat er in elke kolom staat (text, href, src, …): van de server, ook bij een sitemap
+  const [attrs, setAttrs] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(q.trim()), 300);
@@ -317,11 +321,12 @@ function Results({ job, onChanged }: { job: Job; onChanged: () => void }): JSX.E
       const p = new URLSearchParams({ state, offset: String(offset), limit: "100" });
       if (since) p.set("since", since);
       if (query) p.set("q", query);
-      api.request<{ items: Item[]; total: number; columns: string[] }>("GET", `${API}/jobs/${job.id}/items?${p}`).then(
+      api.request<{ items: Item[]; total: number; columns: string[]; attrs: Record<string, string> }>("GET", `${API}/jobs/${job.id}/items?${p}`).then(
         (r) => {
           setRows((prev) => (offset ? [...(prev ?? []), ...r.items] : r.items));
           setTotal(r.total);
           setColumns(r.columns);
+          setAttrs(r.attrs ?? {});
         },
         (e) => toast(errorText(e), { kind: "error" }),
       );
@@ -418,7 +423,7 @@ function Results({ job, onChanged }: { job: Job; onChanged: () => void }): JSX.E
                             className={changed ? "scraper-changed" : undefined}
                             title={changed ? t("webscraper.results.was", { value: show(before) }) : undefined}
                           >
-                            <Cell value={values[c]} attr={attrs.get(c) ?? "text"} />
+                            <Cell value={values[c]} attr={attrs[c] ?? "text"} />
                           </td>
                         );
                       })}
@@ -565,6 +570,19 @@ function Share({ job }: { job: Job }): JSX.Element {
           ))}
         </p>
       </section>
+      {job.source !== "json" && (
+        <section>
+          <h3>{t("webscraper.share.sitemapTitle")}</h3>
+          <p>{t("webscraper.share.sitemapIntro")}</p>
+          <p>
+            <Button
+              onClick={() => void download(`${API}/jobs/${job.id}/sitemap.json`, fileName(`${job.name}-sitemap`, "json")).catch((e) => toast(errorText(e), { kind: "error" }))}
+            >
+              {t("webscraper.share.sitemapExport")}
+            </Button>
+          </p>
+        </section>
+      )}
       <section>
         <h3>{t("webscraper.share.webhookTitle")}</h3>
         <p>{job.webhook ? t("webscraper.share.webhookOn", { url: job.webhook }) : t("webscraper.share.webhookOff")}</p>

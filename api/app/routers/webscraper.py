@@ -107,7 +107,7 @@ _ERRORS: dict[str, dict[str, Any]] = {
     "urls": {
         "status": 422,
         "code": "webscraper_urls",
-        "message": "Geef één tot twintig adressen",
+        "message": "Geef één tot twintig adressen (een sitemap: tot 500)",
     },
     "source": {
         "status": 422,
@@ -680,7 +680,8 @@ def _counts(sitemap: sm.Sitemap, page: sm.Page, parent: str) -> dict[str, int]:
 async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
     """Eén pagina met een sitemap (zoals WebScraper.io): de records die hij hier maakt (onder
     `parent`: _root voor een start-adres, of de link die deze pagina opende), hoeveel elementen
-    elke selector vindt en welke pagina's hij daarna zou openen. Bewaart niets."""
+    elke selector vindt, welke pagina's hij daarna zou openen en de koppen van elke tabel (om de
+    kolommen voor te stellen). Bewaart niets."""
     try:
         url = sm.expand(sc.clean_urls([body.url])[0], 1)[0]
         headers = sc.clean_headers(body.headers)
@@ -698,6 +699,7 @@ async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
         "columns": sm.columns(body.selectors),
         "counts": {},
         "links": [],
+        "tables": {},
     }
     try:
         page = await ws.fetch_page(url, sc.internet_only(), headers=headers)
@@ -709,6 +711,11 @@ async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
             sitemap, sm.Task(page.url, body.parent), page.text, page.url
         )
         here = sm.Page(wt.parse_html(page.text), page.url)
+        tables: dict[str, list[str]] = {}
+        for sel in sitemap.selectors:
+            found = here.select(sel.query, here.root) if sel.type == "SelectorTable" else []
+            if found:
+                tables[sel.id] = sm.table_headers(sel, found[0])
         return {
             "url": page.url,
             "title": wt.page_title(here.root),
@@ -716,6 +723,7 @@ async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
             "count": len(records),
             "counts": _counts(sitemap, here, body.parent),
             "links": [{"url": t.url, "selector": t.parent} for t in tasks[:100]],
+            "tables": tables,
         }
 
     out.update(await asyncio.to_thread(work))

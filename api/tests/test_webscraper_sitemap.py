@@ -3,8 +3,11 @@ nagebootst: in de motor met een eigen fetch, in de API met een httpx.MockTranspo
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
+import uuid
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -12,6 +15,7 @@ import pytest
 from app import scraper as sc
 from app import scraper_sitemap as sm
 from app.main import app
+from app.models import ScrapeJob
 from app.plugins import runtime
 from tests.factories import code_of
 
@@ -72,6 +76,8 @@ def page_of(url: str) -> str | None:
         "/sitemap.xml": XML_INDEX,
         "/sitemap-1.xml": XML_1,
         "/sitemap-2.xml": XML_2,
+        "/tabel": "<table><thead><tr><th>Naam</th><th>Prijs</th></tr></thead>"
+        "<tbody><tr><td>A</td><td>1</td></tr></tbody></table>",
     }.get(rest)
 
 
@@ -583,6 +589,20 @@ async def test_sitemap_overnemen_draaien_en_exporteren(client, admin, rt, web):
     r = await client.post(f"{API}/definitions", json=defs, headers=headers)
     assert r.json() == {"added": 2, "errors": []}
 
+    # Een sitemap mag tot 500 start-adressen hebben (een gewone opdracht 20)
+    many = [f"{SHOP}/p/{n}" for n in range(1, 401)]
+    r = await client.patch(f"{API}/jobs/{job['id']}", json={"urls": many}, headers=headers)
+    assert r.status_code == 200 and len(r.json()["urls"]) == 400
+    r = await client.patch(
+        f"{API}/jobs/{job['id']}",
+        json={"urls": [*many, *many[:1], *(m + "?x" for m in many)]},
+        headers=headers,
+    )
+    assert r.status_code == 422 and code_of(r) == "webscraper_urls"
+    r = await client.patch(
+        f"{API}/jobs/{job['id']}", json={"source": "html", "urls": many}, headers=headers
+    )
+    assert r.status_code == 422 and code_of(r) == "webscraper_urls"
     # Een kapotte sitemap: de fout met de selector erbij
     bad = copy.deepcopy(SITEMAP)
     bad["selectors"][3]["parentSelectors"] = ["bestaat-niet"]
@@ -699,7 +719,7 @@ async def test_voorbeeld_van_een_sitemap(client, admin, rt, web):
         {"url": f"{SHOP}/p/1", "selector": "titel"},
         {"url": f"{SHOP}/p/2", "selector": "titel"},
     ]
-    assert got["columns"][:3] == ["winkel", "titel", "titel-href"]
+    assert got["columns"][:3] == ["winkel", "titel", "titel-href"] and got["tables"] == {}
     # Een detailpagina: de pagina die de titel opende
     body = {"url": f"{SHOP}/p/1", "selectors": SITEMAP["selectors"], "parent": "titel"}
     got = (await client.post(f"{API}/sitemap/preview", json=body, headers=headers)).json()
@@ -708,6 +728,16 @@ async def test_voorbeeld_van_een_sitemap(client, admin, rt, web):
     body["url"] = f"{SHOP}/p/9"
     got = (await client.post(f"{API}/sitemap/preview", json=body, headers=headers)).json()
     assert got["error"] == "status_404" and got["records"] == []
+    # De koppen van een tabel (de editor stelt er de kolommen mee voor)
+    table = [_sel("t", "SelectorTable", "table", multiple=True)]
+    got = (
+        await client.post(
+            f"{API}/sitemap/preview",
+            json={"url": f"{SHOP}/tabel", "selectors": table},
+            headers=headers,
+        )
+    ).json()
+    assert got["tables"] == {"t": ["Naam", "Prijs"]} and got["count"] == 0
     # Fouten in de sitemap
     for change, code in [
         ({"parent": "weg"}, "webscraper_selector_parent"),
@@ -716,3 +746,37 @@ async def test_voorbeeld_van_een_sitemap(client, admin, rt, web):
     ]:
         r = await client.post(f"{API}/sitemap/preview", json={**body, **change}, headers=headers)
         assert r.status_code == 422 and code_of(r) == code, r.text
+
+
+async def test_slot_blijft_vers_tijdens_een_lange_run(
+    client, admin, settings, rt, web, monkeypatch
+):
+    """Een sitemap van 1000 pagina's met een wachttijd duurt langer dan STALE: zolang de run loopt,
+    houdt hij zijn slot vers (geen tweede run op een andere node)."""
+    headers, _ = admin
+    await client.post(f"{API}/definitions", json={"jobs": [SITEMAP]}, headers=headers)
+    job_id = uuid.UUID((await client.get(f"{API}/jobs", headers=headers)).json()["items"][0]["id"])
+    await client.patch(f"{API}/jobs/{job_id}", json={"delay_ms": 0}, headers=headers)
+    mk = sc.maker_of(settings)
+    async with mk() as session:
+        job = await session.get(ScrapeJob, job_id)
+        job.running_at = sc.now() - timedelta(minutes=40)
+        await session.commit()
+    monkeypatch.setattr(sc, "HEARTBEAT", 0.01)
+    beat = asyncio.create_task(sc._heartbeat(mk, job_id))
+    await asyncio.sleep(0.2)
+    beat.cancel()
+    async with mk() as session:
+        job = await session.get(ScrapeJob, job_id)
+        assert sc.aware(job.running_at) > sc.now() - timedelta(minutes=1)
+    # Een run neemt het slot, houdt het en geeft het terug
+    r = await client.post(f"{API}/jobs/{job_id}/run?wait=true", headers=headers)
+    assert r.status_code == 409 and code_of(r) == "webscraper_running"
+    async with mk() as session:
+        job = await session.get(ScrapeJob, job_id)
+        job.running_at = None
+        await session.commit()
+    r = await client.post(f"{API}/jobs/{job_id}/run?wait=true", headers=headers)
+    assert r.status_code == 200 and r.json()["status"] == "ok"
+    async with mk() as session:
+        assert (await session.get(ScrapeJob, job_id)).running_at is None

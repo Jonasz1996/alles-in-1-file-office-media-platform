@@ -67,6 +67,7 @@ MAX_HEADERS = 20
 WEBHOOK_TIMEOUT = 15.0
 WEBHOOK_ITEMS = 200
 STALE = timedelta(minutes=30)  # een slot ouder dan dit is van een node die stopte
+HEARTBEAT = 300.0  # s: zolang een run loopt, blijft zijn slot vers (een sitemap duurt soms lang)
 NOTIFY = ("none", "new", "all")
 SOURCES = (*sx.SOURCES, "sitemap")
 METHODS = ("GET", "POST")
@@ -97,7 +98,7 @@ def iso(at: datetime | None) -> str | None:
 # --- de opdracht --------------------------------------------------------------------------------
 
 
-def clean_urls(raw: Any) -> list[str]:
+def clean_urls(raw: Any, limit: int = MAX_URLS) -> list[str]:
     if isinstance(raw, str):
         raw = raw.splitlines()
     if not isinstance(raw, list):
@@ -111,7 +112,7 @@ def clean_urls(raw: Any) -> list[str]:
             raise ScrapeError("url", url[:100])
         if url not in out:
             out.append(url)
-    if not out or len(out) > MAX_URLS:
+    if not out or len(out) > limit:
         raise ScrapeError("urls")
     return out
 
@@ -197,7 +198,8 @@ def apply(job: ScrapeJob, data: dict[str, Any], settings: Settings) -> None:
             raise ScrapeError("name")
         job.name = name
     if "urls" in data:
-        job.urls = clean_urls(data["urls"])
+        sitemap = (data.get("source") or job.source) == "sitemap"  # tot 500 start-adressen
+        job.urls = clean_urls(data["urls"], sm.MAX_START_URLS if sitemap else MAX_URLS)
     if "source" in data:
         if data["source"] not in SOURCES:
             raise ScrapeError("source")
@@ -746,6 +748,7 @@ async def execute(
     terug, ook na een fout."""
     user_id: uuid.UUID | None = None
     outcome = Outcome("failed", "internal")
+    beat = asyncio.create_task(_heartbeat(maker, job_id))
     try:
         async with maker() as session:
             job = await session.get(ScrapeJob, job_id)
@@ -770,9 +773,28 @@ async def execute(
         log.exception("webscraper: run van %s mislukt", job_id)
         outcome = Outcome("failed", "internal")
     finally:
+        beat.cancel()
         await _finish(maker, job_id, run_id, outcome)
         if user_id is not None:
             events.publish([user_id], "webscraper", {"id": str(job_id), "state": "done"})
+
+
+async def _heartbeat(maker: async_sessionmaker, job_id: uuid.UUID) -> None:
+    """Het slot vers houden zolang de run loopt: een run van 1000 pagina's met een wachttijd duurt
+    langer dan STALE, en dan mag geen andere node (of de knop) hem nog eens beginnen."""
+    while True:
+        await asyncio.sleep(HEARTBEAT)
+        try:
+            async with maker() as session:
+                await session.execute(
+                    update(ScrapeJob)
+                    .where(ScrapeJob.id == job_id, ScrapeJob.running_at.is_not(None))
+                    .values(running_at=now())
+                    .execution_options(synchronize_session=False)
+                )
+                await session.commit()
+        except Exception:  # noqa: BLE001 - de volgende keer opnieuw
+            log.warning("webscraper: slot van %s niet ververst", job_id, exc_info=True)
 
 
 async def _announce(maker: async_sessionmaker, cfg: Cfg, outcome: Outcome, only: bool) -> None:
