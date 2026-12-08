@@ -34,4 +34,6 @@ export default {
   archive_too_many: { en: "Too many items in this archive (at most 10,000)" },
   archive_empty: { en: "This archive is empty" },
   archive_too_big: { en: "Unpacked, this archive is too big" },
+  mac_no_data: { en: "The list of manufacturers could not be fetched (internet?)" },
+  convert_no_worker: { en: "The media worker is not running; converting is not possible right now" },
 } satisfies Record<string, { en: string }>;

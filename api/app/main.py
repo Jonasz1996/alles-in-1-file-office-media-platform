@@ -704,6 +704,8 @@ app.add_middleware(ToolsBodyLimit)  # vóór multipart: te grote uploads meteen 
 app.add_middleware(OwnHosts)  # een plugin met een eigen hostnaam: daar geen API of web-app
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
+for _kind in errors.database_down_types():
+    app.add_exception_handler(_kind, errors.database_down)
 app.include_router(auth.router)
 app.include_router(auth_oidc.router)
 app.include_router(health.router)
@@ -788,6 +790,8 @@ app.include_router(plugin_routes.admin_router)
 internal_app = FastAPI(title="Platform intern", openapi_url=None, docs_url=None, redoc_url=None)
 internal_app.add_middleware(Edge)
 internal_app.add_exception_handler(RequestValidationError, errors.invalid_input)
+for _kind in errors.database_down_types():
+    internal_app.add_exception_handler(_kind, errors.database_down)
 internal_app.include_router(office_internal.router)
 internal_app.include_router(office_pdf.internal_router)
 internal_app.state = app.state
