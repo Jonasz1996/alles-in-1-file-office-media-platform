@@ -47,6 +47,7 @@ import csv
 import hmac
 import io
 import json
+import re
 import secrets
 import uuid
 from datetime import UTC, datetime
@@ -474,6 +475,17 @@ def _filename(job: ScrapeJob, ext: str) -> str:
     return f"{base[:60] or 'webscraper'}.{ext}"
 
 
+# Een cel die met = + - @ begint, is in Excel een formule (ook uit een CSV): een ' ervoor, behalve
+# bij een getal (-12,50 of +32 470 12 34 56). Gegevens van een website zijn niet te vertrouwen.
+_FORMULA = re.compile(r"^[=+\-@\t\r]")
+_NUMBER = re.compile(r"^[+-]?[\d\s.,]*\d[\d\s.,]*%?$")
+
+
+def _csv_cell(value: Any) -> str:
+    text = sc.cell(value)
+    return f"'{text}" if _FORMULA.match(text) and not _NUMBER.match(text) else text
+
+
 @router.get("/jobs/{job_id}/export.csv")
 async def export_csv(job_id: uuid.UUID, user: Me, session: Session) -> Response:
     job = await _own(session, user, job_id)
@@ -481,17 +493,17 @@ async def export_csv(job_id: uuid.UUID, user: Me, session: Session) -> Response:
     ok_at = sc.aware(job.last_ok_at)
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow([*cols, "Gevonden", "Laatst gezien", "Verdwenen", "Pagina"])
+    w.writerow([*(_csv_cell(c) for c in cols), "Gevonden", "Laatst gezien", "Verdwenen", "Pagina"])
     for it in await _all_items(session, job):
         values = sc.flat(it)
         gone = bool(ok_at and (sc.aware(it.last_seen) or ok_at) < ok_at)
         w.writerow(
             [
-                *(sc.cell(values.get(c)) for c in cols),
+                *(_csv_cell(values.get(c)) for c in cols),
                 sc.iso(it.first_seen),
                 sc.iso(it.last_seen),
                 "ja" if gone else "",
-                it.url,
+                _csv_cell(it.url),
             ]
         )
     name = _filename(job, "csv")
@@ -784,13 +796,14 @@ def _instant(text: str, url: str, kind: str, body: InstantIn) -> dict[str, Any]:
             return {"rows": ex.items, "found": ex.found, "next": nxt, "item": body.item,
                     "columns": body.columns}  # fmt: skip
         tables = si.json_tables(data)
-        if not tables:
+        if not tables and not body.item:
             return {"error": "no_table"}
-        pick = min(body.pick, len(tables) - 1)
-        path = tables[pick]["selector"]
+        pick = min(body.pick, len(tables) - 1) if tables and not body.item else -1
+        path = body.item or tables[pick]["selector"]
         columns = si.json_columns(data, path)
         if not columns:
-            return {"error": "no_table", "tables": tables}
+            return {"error": "empty" if body.item else "no_table", "tables": tables, "pick": pick,
+                    "item": path}  # fmt: skip
         nxt_path = si.json_next(data)
         spec = sx.make_spec("json", path, si.fields_of(columns), nxt_path)
         ex = sx.extract(text, url, spec)
@@ -816,10 +829,18 @@ def _instant(text: str, url: str, kind: str, body: InstantIn) -> dict[str, Any]:
     title = wt.page_title(root)
     found = si.find_tables(page, url)
     candidates = si.find_next(page, url, url)
-    if not found:
+    if body.item:
+        # Een eigen selector voor de rijen: de kolommen zoals bij het herkennen
+        own = si.table_for(page, body.item, url)
+        if own is None or not own.columns:
+            return {"error": "empty", "title": title, "tables": [t.public() for t in found],
+                    "pick": -1, "item": body.item, "next_candidates": candidates}  # fmt: skip
+        chosen, pick = own, -1
+    elif not found:
         return {"error": "no_table", "title": title, "next_candidates": candidates}
-    pick = min(body.pick, len(found) - 1)
-    chosen = found[pick]
+    else:
+        pick = min(body.pick, len(found) - 1)
+        chosen = found[pick]
     return {
         "title": title,
         "tables": [t.public() for t in found],

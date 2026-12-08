@@ -5,6 +5,64 @@ was niet eenduidig te vinden; dit is een algemene webscraper die doet wat zulke 
 (opdrachten met adressen, items en velden, volgende pagina's, detailpagina's, planning, export,
 feed, webhook). Heeft Harvester een export van zijn opdrachten, dan kan er een overname bij komen.
 
+Stand 8-12-2026: Jonas vroeg "een combinatie" van Instant Data Scraper / Web Data Harvester
+(snel, zonder instellen, lijsten en tabellen) en WebScraper.io (eigen regels, sitemaps,
+paginering). Deel 1 is **Snel scrapen** (hieronder); deel 2, de sitemaps van WebScraper.io, volgt.
+
+## Snel scrapen (zoals Instant Data Scraper)
+
+- Knop **Snel scrapen** bovenaan de webscraper (`/webscraper/snel`). Een adres → **Herkennen**: de
+  server zoekt de lijsten en tabellen op de pagina, de beste eerst, en toont de rijen van de
+  beste. **Lijst of tabel** / **Andere tabel proberen** kiest een andere (hoogstens 10, met een
+  voorbeeld van de eerste rij). **Eigen selector voor de rijen**: CSS of XPath, de kolommen
+  worden erbij gezocht.
+- **Kolommen**: teksten, links (`href`) en afbeeldingen (`src`) in de rijen, uitgelijnd op hun
+  pad binnen de rij, met een naam uit de kopregel van een tabel of de klasse van het element.
+  De naam aanpassen kan in de kop van de tabel; het kruisje haalt een kolom weg (terugzetten
+  kan). Het scherm toont de eerste 200 rijen, de export bevat alles.
+- **Volgende pagina's**: de server stelt de link naar de volgende pagina voor (`rel=next`,
+  "Volgende", "›", een paginering met het volgende nummer, …), of je kiest geen of een eigen
+  selector (**Testen**). **Volgende pagina's afgaan**: je browser vraagt pagina na pagina op met
+  dezelfde kolommen, met een willekeurige wachttijd tussen min en max seconden, hoogstens
+  zoveel pagina's (tot 1000) en 50 000 rijen; dubbele rijen overslaan (stopt als een pagina niets
+  nieuws meer geeft), stoppen kan altijd, en een pagina die al gedaan was, stopt het ook.
+- **Exporteren**: CSV (puntkomma en BOM, voor Excel; een cel die met `=`, `+`, `-` of `@` begint
+  en geen getal is, krijgt een `'` ervoor zodat Excel er geen formule van maakt), **Excel**
+  (`.xlsx`, gemaakt door de server, zonder formules), JSON, of **Kopiëren** (tab-gescheiden, om te
+  plakken in een rekenblad). Er wordt niets bewaard.
+- **Bewaren als opdracht**: een gewone opdracht met dezelfde items, velden (de eerste link is de
+  sleutel) en volgende pagina (hoogstens 50), elke dag, met een melding bij nieuwe items; de
+  eerste run start meteen.
+- **Pagina met inloggen of JavaScript**: de **bladwijzer** (sleep de knop naar de
+  bladwijzerbalk). Op de pagina die je wilt scrapen stuurt hij de HTML zoals je browser hem nu
+  toont naar Snel scrapen (venster `webscraper-snel`): hij zegt "hallo" (`postMessage`, alleen
+  naar het adres van dit platform) tot Snel scrapen geladen is en antwoordt, en stuurt dan de
+  pagina. Met rijen op het scherm vraagt Snel scrapen of de nieuwe pagina **bij de rijen** moet
+  (zelfde kolommen; zo ga je met de hand pagina na pagina af) of opnieuw herkend. Wat je aan het
+  doen bent, blijft in dat tabblad bewaard (`sessionStorage`), ook als de bladwijzer het venster
+  opnieuw laadt. Sommige sites laten geen venster naar een andere site toe
+  (`Cross-Origin-Opener-Policy`); dan helpt een **bewaarde pagina**: Ctrl+S en het bestand
+  openen (het adres voor de links komt uit het adresveld, de canonical-link of `og:url`).
+- Kopteksten (een Cookie) kunnen mee met het ophalen, maar worden niet bewaard (bij Bewaren als
+  opdracht wel, versleuteld, zoals bij elke opdracht).
+
+Hoe het herkennen werkt (`app/scraper_instant.py`, alleen de standaardbibliotheek):
+
+- Kandidaten: kinderen van één ouder met dezelfde tag en (bijna) dezelfde klassen, tabelrijen met
+  cellen, en herhalende groepen dieper in de boom; menu's, kop- en voetteksten en dergelijke tellen
+  niet. Een score uit het aantal rijen, hoeveel tekst, links en afbeeldingen erin staan en hoe
+  gelijk de rijen zijn.
+- Per tabel een selector die (zo goed als) precies die rijen kiest, liefst met klassen zodat hij op
+  de volgende pagina's ook werkt; klassen die per rij verschillen (`card-1`, hashes van
+  CSS-in-JS, `active`) tellen niet. Tabelrijen krijgen `:has(> td)` (de kopregel valt weg).
+- De selectors (`app/scraper_css.py`) werken zoals jQuery: alle CSS-combinators en
+  attribuutvergelijkingen, `:not()`, `:is()`, `:has()`, `:nth-child()` en dergelijke, plus
+  jQuery's `:contains()`, `:eq()`, `:first`, `:last`, `:gt()`, `:lt()`, `:even`, `:odd`, `:header`
+  en `_parent_` (het element zelf), en XPath. Dezelfde motor doet nu ook de opdrachten.
+- Een pagina van 2000 kaarten (0,7 MB) is in ongeveer een halve seconde herkend.
+- JSON: de lijsten met objecten (`data.results`, …), de velden van het eerste object en het
+  adres van de volgende pagina (`next`, `links.next`, `paging.next`, …).
+
 ## Wat het doet
 
 - **Webscraper** in het hoofdmenu (groep Meer): links de opdrachten (een blauw bolletje = nieuwe
@@ -37,7 +95,7 @@ feed, webhook). Heeft Harvester een export van zijn opdrachten, dan kan er een o
     uit de kopregel). "Snel beginnen": alle links, of tabelrijen.
 - **Resultaten**: een tabel met de velden; filter op alles, nu op de pagina, nieuw sinds je vorige
   bezoek, gewijzigd (de vorige waarde als tooltip) of verdwenen; zoeken; meer laden. Export naar
-  CSV (puntkomma, voor Excel) of JSON; resultaten wissen.
+  CSV (puntkomma, voor Excel), Excel (`.xlsx`) of JSON; resultaten wissen.
 - **Geschiedenis**: de laatste 50 runs met duur, status (gelukt, deels gelukt, mislukt, niets
   gevonden), pagina's, gevonden, nieuw, gewijzigd, verdwenen en de fout.
 - **Delen**: een feed (RSS 2.0 en JSON Feed 1.1) met een geheime sleutel in het adres, voor een
@@ -71,13 +129,20 @@ feed, webhook). Heeft Harvester een export van zijn opdrachten, dan kan er een o
 ## API
 
 Zie de docstring van `app/routers/webscraper.py`: opdrachten (CRUD, kopiëren, nu ophalen met
-`?wait=true` om te wachten), items met filters, runs, export, feed (zonder inloggen, met
-`?key=`), voorbeeld en opzet exporteren of overnemen.
+`?wait=true` om te wachten), items met filters, runs, export (CSV, Excel, JSON), feed (zonder
+inloggen, met `?key=`), voorbeeld, opzet exporteren of overnemen, en voor Snel scrapen
+`POST /instant` (herkennen, of met `columns` een volgende pagina met dezelfde kolommen; met
+`html` haalt de server niets op) en `POST /xlsx` (rijen uit de browser als Excel-bestand).
 
 ## Wat bewust niet
 
-- Geen browser: pagina's die hun inhoud pas met JavaScript tonen, blijven leeg. Veel van die
-  sites hebben een JSON-API (zie de netwerk-tab van de browser): gebruik dan soort JSON.
+- Geen browser op de server: pagina's die hun inhoud pas met JavaScript tonen, blijven leeg voor
+  een opdracht. Snel scrapen kan ze wel aan via de bladwijzer (je eigen browser). Veel van die
+  sites hebben ook een JSON-API (zie de netwerk-tab van de browser): gebruik dan soort JSON. De
+  plugin Browser (Chromium) is een interactieve browser zonder koppeling om te scrapen.
+- Geen eigen browserextensie (zou ontwikkelaarsmodus of een eigen Web Store-account vragen); de
+  bladwijzer werkt in elke browser. "Oneindig scrollen" van Instant Data Scraper kan daardoor
+  niet: scroll zelf en klik dan op de bladwijzer.
 - Geen inloggen met een formulier; wel kopteksten (een Cookie uit je browser, of een token).
 - Geen robots.txt en geen proxy's: het platform haalt op met een gewone browser-User-Agent en de
   wachttijd die je instelt.

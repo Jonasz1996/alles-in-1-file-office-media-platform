@@ -115,7 +115,7 @@ export function intervalLabel(minutes: number | null): string {
   return INTERVALS.includes(minutes) ? t(`webscraper.when.m${minutes}` as MessageKey) : t("webscraper.when.custom", { n: minutes });
 }
 
-const ERRORS = ["unreachable", "too_big", "private", "kind", "not_json", "empty", "full", "detail", "internal", "stopped"];
+const ERRORS = ["unreachable", "too_big", "private", "kind", "not_json", "empty", "full", "detail", "internal", "stopped", "no_table"];
 
 /** De tekst bij een foutcode van een run ("status_404" → "De website antwoordt met fout 404"). */
 export function errorLabel(code: string): string {
@@ -175,9 +175,14 @@ export function namedFields(fields: FieldSpec[]): FieldSpec[] {
 }
 
 /** Een bestand van de server bewaren (met het token, dus niet met een gewone link). */
-export async function download(path: string, name: string): Promise<void> {
-  const res = await api.rawRequest(path);
-  const url = URL.createObjectURL(await res.blob());
+export async function download(path: string, name: string, init?: RequestInit): Promise<void> {
+  const res = await api.rawRequest(path, init);
+  saveBlob(await res.blob(), name);
+}
+
+/** Een bestand uit de browser bewaren (zoals een download). */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -185,6 +190,32 @@ export async function download(path: string, name: string): Promise<void> {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Kopiëren, ook op http (daar is er geen navigator.clipboard): dan via een tijdelijk tekstveld. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* de oude manier proberen */
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.className = "scraper-offscreen";
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
 }
 
 /** De bestandsnaam zoals de server hem maakt (letters, cijfers, - en _). */

@@ -203,6 +203,19 @@ def test_json_herkennen():
     assert si.json_next([1, 2]) == ""
 
 
+def test_csv_zonder_formules():
+    from app.routers.webscraper import _csv_cell
+
+    assert _csv_cell('=HYPERLINK("x")') == '\'=HYPERLINK("x")'
+    assert _csv_cell("@SOM(A1)") == "'@SOM(A1)"
+    assert _csv_cell("-12,50") == "-12,50" and _csv_cell("+32 470 12 34 56") == "+32 470 12 34 56"
+    assert (
+        _csv_cell(["=1", "b"]) == "'=1 | b"
+        and _csv_cell(None) == ""
+        and _csv_cell("Fiets") == "Fiets"
+    )
+
+
 def test_excel():
     data = xl.workbook(
         ["naam", "prijs", "lijst"],
@@ -296,6 +309,18 @@ async def test_snel_scrapen_api(client, admin, rt, web):
     other = r.json()
     assert other["pick"] == 1 and other["item"] == "table.prijzen > tbody > tr:has(> td)"
     assert other["rows"][0]["Naam"] == "Fiets"
+    # Een eigen selector voor de rijen: de kolommen worden erbij gezocht
+    r = await client.post(
+        f"{API}/instant", json={"url": url, "item": "table.prijzen tr:has(> td)"}, headers=headers
+    )
+    own = r.json()
+    assert (
+        own["pick"] == -1 and own["found"] == other["found"] and own["rows"][0]["Naam"] == "Fiets"
+    )
+    r = await client.post(
+        f"{API}/instant", json={"url": url, "item": "section.bestaat-niet"}, headers=headers
+    )
+    assert r.json()["error"] == "empty" and len(r.json()["tables"]) >= 2
 
     # De volgende pagina met dezelfde opzet (zoals de browser hem ophaalt bij "Alle pagina's")
     r = await client.post(
@@ -335,6 +360,10 @@ async def test_snel_scrapen_api(client, admin, rt, web):
         }
     )
     assert js["next"]["url"] == "http://shop.test/api.json?p=2"
+    r = await client.post(
+        f"{API}/instant", json={"url": api_url, "item": "nergens"}, headers=headers
+    )
+    assert r.json()["error"] == "empty"
     r = await client.post(f"{API}/instant", json={"url": "http://shop.test/leeg"}, headers=headers)
     assert r.json()["error"] == "no_table"
     r = await client.post(f"{API}/instant", json={"url": "http://shop.test/weg"}, headers=headers)

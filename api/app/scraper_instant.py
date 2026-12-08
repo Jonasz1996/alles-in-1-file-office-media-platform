@@ -72,6 +72,8 @@ TAG_NAMES = {
     "time": "datum", "strong": "tekst", "b": "tekst", "em": "tekst", "small": "tekst",
     "td": "kolom", "th": "kolom", "dd": "waarde", "dt": "naam", "label": "label",
 }  # fmt: skip
+# Tags die zeggen wat er in staat, ook als het element zelf een link of span is
+STRONG_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6", "time", "dt", "dd", "label"}
 NEXT_WORDS = {
     "next", "next page", "next ›", "next »", "next >", "volgende", "volgende pagina", "volgende ›",
     "volgende »", "volgende >", "verder", "›", "»", ">", ">>", "→", "suivant", "page suivante",
@@ -373,6 +375,21 @@ def find_tables(page: Page, base: str, limit: int = MAX_TABLES) -> list[Table]:
     return tables[:limit]
 
 
+def table_for(page: Page, selector: str, base: str) -> Table | None:
+    """De rijen van een eigen selector, met de kolommen zoals bij het herkennen (None: niets)."""
+    rows = page.select(selector)[: sx.MAX_ITEMS_PAGE]
+    if not rows:
+        return None
+    texts = [_text(r) for r in rows[:SAMPLE_ROWS]]
+    return Table(
+        selector=selector,
+        rows=rows,
+        kind="table" if rows[0].tag == "tr" else "list",
+        columns=columns_for(rows, base),
+        sample=next((t for t in texts if t), "")[:160],
+    )
+
+
 # --- kolommen -----------------------------------------------------------------------------------
 
 
@@ -445,9 +462,11 @@ def _name(el: wt.El, attr: str, row: wt.El, allowed: Allowed) -> str:
     datum)."""
     node: wt.El | None = el
     cls = ""
+    climbed: list[wt.El] = []
     for _ in range(3):
         if node is None:
             break
+        climbed.append(node)
         cls = _meaningful(_step_in(node, allowed))
         parent = node.parent
         if cls or node is row or parent is None:
@@ -455,7 +474,9 @@ def _name(el: wt.El, attr: str, row: wt.El, allowed: Allowed) -> str:
         if sum(1 for c in parent.children if isinstance(c, wt.El)) != 1:
             break
         node = parent
-    base = cls.strip("_-") if cls else TAG_NAMES.get(el.tag, el.tag)
+    # Zonder klasse: de tag die het meest zegt (`h2 > a` is een titel, geen link)
+    tag = next((n.tag for n in climbed if n.tag in STRONG_TAGS), el.tag)
+    base = cls.strip("_-") if cls else TAG_NAMES.get(tag, tag)
     base = base.replace("_", " ").replace("-", " ").strip() or "tekst"
     if attr == "href":
         return base if base == "link" else f"{base} link"
