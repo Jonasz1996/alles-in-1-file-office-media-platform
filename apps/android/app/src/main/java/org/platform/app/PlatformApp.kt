@@ -25,6 +25,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
         org.platform.app.sync.SyncWorker.schedule(this)
         // Toestel zoeken (0.4.0): de meldingen en direct bereikbaar (als het aan staat)
         org.platform.app.find.Find.resume(this)
+        // Meldingscentrum (0.5.0): om de 15 minuten de problemen van het centrale meldingsysteem
+        org.platform.app.meldingen.MeldingenWorker.schedule(this)
     }
 
     /**
@@ -37,6 +39,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
     suspend fun signOut() {
         // Toestel zoeken uit: de sleutel hoort bij dit account (0.4.0)
         org.platform.app.find.Find.disable(this)
+        // Meldingscentrum: de meldingen waren van dit account
+        org.platform.app.meldingen.Meldingen.reset(this)
         api.logout()
         profileAsked = false
         org.platform.app.media.RecentSearches.clear(this)

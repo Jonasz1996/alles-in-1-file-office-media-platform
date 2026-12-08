@@ -65,3 +65,12 @@ curl -H "Authorization: Bearer $NTFY_TOKEN" -H "X-Sequence-ID: import-nas" -H "P
 - **Standalone:** zonder ntfy werkt media gewoon; het statusbord toont dan "geen gegevens".
 
 API: zie de kop van `api/app/routers/meldingen.py`.
+
+## Android-app (0.5.0)
+
+Het belletje rechtsboven in Media opent het Meldingscentrum (statusbord + problemen; tik = gelezen).
+Om de 15 minuten (WorkManager; Android laat niet vaker toe) haalt de app nieuwe problemen op
+(`/problemen?after=`) en meldt ze in drie kanalen: *plat of dataverlies (5)* met geluid en hoge
+prioriteit, *verstoord (4)* met geluid, *waarschuwing en info (3, 2)* stil; 1 geen melding. Een
+opgelost probleem haalt zijn melding weg. Wie het meteen wil, volgt dezelfde kanalen ook in de
+ntfy-app (die vervangt een melding met dezelfde sequence_id).
