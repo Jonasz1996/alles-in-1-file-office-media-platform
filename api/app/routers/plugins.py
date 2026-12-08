@@ -59,6 +59,9 @@ class OptionsIn(BaseModel):
 class PluginOut(BaseModel):
     id: str
     category: catalog.Category
+    # De categorie van het hoofdmenu (of "systeem") en de kop daarin (catalog.Menu)
+    menu: catalog.Menu
+    subgroup: str = ""
     name: str
     description: str
     name_en: str
@@ -123,6 +126,8 @@ def _out(
     return PluginOut(
         id=plugin.id,
         category=plugin.category,
+        menu=plugin.menu,
+        subgroup=plugin.subgroup,
         name=plugin.name or plugin.id,
         description=plugin.description,
         name_en=plugin.name_en or plugin.name or plugin.id,

@@ -367,3 +367,38 @@ td.admin-usage.bad {
   outline: 2px solid var(--accent, #1e6fd9);
   outline-offset: 2px;
 }
+
+/* Beheer → Plugins: zoeken, filteren en sorteren (testronde 8/12) */
+.plugin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+}
+.plugin-toolbar input[type="search"] {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.plugin-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.plugin-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent, #1e6fd9) 12%, transparent);
+}
+.plugin-card.plugin-found {
+  outline-width: 3px;
+  background: color-mix(in srgb, var(--accent, #1e6fd9) 7%, var(--surface));
+}
+.plugin-card h3:focus {
+  outline: none;
+}

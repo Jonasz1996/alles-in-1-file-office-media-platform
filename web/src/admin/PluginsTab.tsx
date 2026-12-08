@@ -1,14 +1,25 @@
 // /beheer/plugins (docs/plugins.md): installeren, aan- en uitzetten en verwijderen. De API staat
 // in api/app/routers/plugins.py. Een eigen chunk; de teksten staan in het gebied admin.
-import { type ChangeEvent, type JSX, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type JSX, lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../api";
 import { errorText, fmt, locale, t } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { setPlugins } from "../plugins";
-import { useLocation } from "../router";
+import { navigate } from "../router";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { toast } from "../ui/toast";
+import {
+  applyFilter,
+  byMenu,
+  MENUS,
+  NO_FILTER,
+  type PluginFilter,
+  type PluginMenu,
+  pluginFromHash,
+  type SortBy,
+  type StateFilter,
+} from "./pluginFilter";
 import { usePolling } from "./usePolling";
 
 const URL = "/api/v1/admin/plugins";
@@ -18,6 +29,9 @@ export type PluginCategory = "editor" | "integratie" | "functie";
 export interface AdminPlugin {
   id: string;
   category: PluginCategory;
+  /** De categorie van het hoofdmenu (of systeem); een oude server stuurt hem niet */
+  menu?: PluginMenu;
+  subgroup?: string;
   name: string;
   description: string;
   name_en: string;
@@ -70,7 +84,24 @@ const PANELS: Record<string, ReturnType<typeof lazy>> = {
   "ntfy-media": lazy(() => import("./NtfyMediaPanel")),
 };
 
-const CATEGORIES: readonly PluginCategory[] = ["editor", "integratie", "functie"];
+/** De hash van het adres (#plugin-<id> uit Ga naar → Plugin …). De router kijkt alleen naar pad
+ * en query: zonder dit deed een tweede zoekresultaat op deze pagina niets (testronde 8/12). */
+function subscribeHash(cb: () => void): () => void {
+  window.addEventListener("popstate", cb);
+  window.addEventListener("hashchange", cb);
+  return () => {
+    window.removeEventListener("popstate", cb);
+    window.removeEventListener("hashchange", cb);
+  };
+}
+
+function useHash(): string {
+  return useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash,
+    () => "",
+  );
+}
 
 export function pluginName(p: Pick<AdminPlugin, "name" | "name_en">): string {
   return locale() === "en" ? p.name_en : p.name;
@@ -171,19 +202,49 @@ export default function PluginsTab(): JSX.Element {
     }
   }
 
-  // Vanuit het zoekveld (Ga naar → Plugin …): naar de kaart van die plugin
-  const where = useLocation();
-  const shown = list.length > 0;
+  // Vanuit het zoekveld (Ga naar → Plugin …, testronde 8/12): alleen die plugin, gemarkeerd,
+  // bovenaan, tot je "Alle plugins tonen" kiest. Vroeger: de hele lijst, een rand van 2,5 s
+  const only = pluginFromHash(useHash());
+  const found = only ? (list.find((p) => p.id === only) ?? null) : null;
+  const [filter, setFilter] = useState<PluginFilter>(NO_FILTER);
+  const set = (change: Partial<PluginFilter>) => {
+    setFilter((f) => ({ ...f, ...change }));
+    if (only) navigate("/beheer/plugins", { replace: true });
+  };
+  const shown = found ? [found] : applyFilter(list, filter, pluginName);
+  const [back, setBack] = useState<string | null>(null);
+
   useEffect(() => {
-    if (!shown) return;
-    const id = window.location.hash.slice(1);
-    if (!id.startsWith("plugin-")) return;
-    const card = document.getElementById(id);
+    if (!found) return;
+    const card = document.getElementById(`plugin-${found.id}`);
+    card?.scrollIntoView({ block: "nearest" });
+    card?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+  }, [found?.id]);
+
+  // Na "Alle plugins tonen": naar dezelfde kaart in de hele lijst, nog even gemarkeerd
+  useEffect(() => {
+    if (!back || only) return;
+    const card = document.getElementById(`plugin-${back}`);
     card?.scrollIntoView({ block: "center" });
-    card?.classList.add("plugin-found");
-    const off = window.setTimeout(() => card?.classList.remove("plugin-found"), 2500);
+    const off = window.setTimeout(() => setBack(null), 4000);
     return () => window.clearTimeout(off);
-  }, [shown, where]);
+  }, [back, only]);
+
+  const card = (p: AdminPlugin) => (
+    <PluginCard
+      key={p.id}
+      p={p}
+      all={list}
+      busy={busy === p.id}
+      found={p.id === only || p.id === back}
+      onInstall={() => act(p, "POST", "/install", p.builtin ? "admin.plugins.done.installed" : "admin.plugins.done.installing")}
+      onEnable={() => act(p, "POST", "/enable", "admin.plugins.done.enabled")}
+      onDisable={() => act(p, "POST", "/disable", "admin.plugins.done.disabled")}
+      onRemove={() => remove(p)}
+      onUpload={(f) => upload(p, f)}
+      onOptions={(v) => saveOptions(p, v)}
+    />
+  );
 
   return (
     <section aria-labelledby="admin-plugins-title" className="plugins">
@@ -200,34 +261,100 @@ export default function PluginsTab(): JSX.Element {
         </p>
       )}
       {polled.data && list.length === 0 && <p>{t("admin.plugins.empty")}</p>}
-      {CATEGORIES.map((cat) => {
-        const items = list.filter((p) => p.category === cat);
-        if (items.length === 0) return null;
-        return (
-          <div key={cat}>
-            <h3>{t(`admin.plugins.categories.${cat}`)}</h3>
-            <ul className="admin-cards plugin-cards">
-              {items.map((p) => (
-                <PluginCard
-                  key={p.id}
-                  p={p}
-                  all={list}
-                  busy={busy === p.id}
-                  onInstall={() =>
-                    act(p, "POST", "/install", p.builtin ? "admin.plugins.done.installed" : "admin.plugins.done.installing")
-                  }
-                  onEnable={() => act(p, "POST", "/enable", "admin.plugins.done.enabled")}
-                  onDisable={() => act(p, "POST", "/disable", "admin.plugins.done.disabled")}
-                  onRemove={() => remove(p)}
-                  onUpload={(f) => upload(p, f)}
-                  onOptions={(v) => saveOptions(p, v)}
-                />
-              ))}
-            </ul>
+      {list.length > 0 && <PluginToolbar filter={filter} onChange={set} count={shown.length} total={list.length} />}
+      {found && (
+        <p className="plugin-only" role="status">
+          <span>{t("admin.plugins.filter.found", { name: pluginName(found) })}</span>{" "}
+          <Button
+            variant="link"
+            onClick={() => {
+              setBack(found.id);
+              navigate("/beheer/plugins", { replace: true });
+            }}
+          >
+            {t("admin.plugins.filter.showAll")}
+          </Button>
+        </p>
+      )}
+      {only && polled.data && !found && <p role="alert">{t("admin.plugins.filter.unknown", { id: only })}</p>}
+      {list.length > 0 && shown.length === 0 && (
+        <p>
+          {t("admin.plugins.filter.none")}{" "}
+          <Button variant="link" onClick={() => setFilter(NO_FILTER)}>
+            {t("admin.plugins.filter.clear")}
+          </Button>
+        </p>
+      )}
+      {found || filter.sort !== "menu" ? (
+        shown.length > 0 && <ul className="admin-cards plugin-cards">{shown.map(card)}</ul>
+      ) : (
+        byMenu(shown).map(([menu, items]) => (
+          <div key={menu}>
+            <h3>
+              {t(`admin.plugins.menu.${menu}`)} <span className="muted">{items.length}</span>
+            </h3>
+            <ul className="admin-cards plugin-cards">{items.map(card)}</ul>
           </div>
-        );
-      })}
+        ))
+      )}
     </section>
+  );
+}
+
+/** Zoeken, Stand (Aan/Uit), Categorie en Sorteren boven de lijst (testronde 8/12). */
+function PluginToolbar({
+  filter,
+  onChange,
+  count,
+  total,
+}: {
+  filter: PluginFilter;
+  onChange(change: Partial<PluginFilter>): void;
+  count: number;
+  total: number;
+}): JSX.Element {
+  const id = useId();
+  return (
+    <div className="plugin-toolbar" role="search" aria-label={t("admin.plugins.filter.label")}>
+      <input
+        type="search"
+        value={filter.q}
+        placeholder={t("admin.plugins.filter.search")}
+        aria-label={t("admin.plugins.filter.search")}
+        maxLength={100}
+        onChange={(e) => onChange({ q: e.target.value })}
+      />
+      <span className="plugin-filter">
+        <label htmlFor={`${id}-state`}>{t("admin.plugins.filter.state")}</label>
+        <select id={`${id}-state`} value={filter.state} onChange={(e) => onChange({ state: e.target.value as StateFilter })}>
+          <option value="all">{t("admin.plugins.filter.all")}</option>
+          <option value="on">{t("admin.plugins.state.active")}</option>
+          <option value="off">{t("admin.plugins.state.off")}</option>
+        </select>
+      </span>
+      <span className="plugin-filter">
+        <label htmlFor={`${id}-menu`}>{t("admin.plugins.filter.menu")}</label>
+        <select id={`${id}-menu`} value={filter.menu} onChange={(e) => onChange({ menu: e.target.value as PluginMenu | "all" })}>
+          <option value="all">{t("admin.plugins.filter.all")}</option>
+          {MENUS.map((m) => (
+            <option key={m} value={m}>
+              {t(`admin.plugins.menu.${m}`)}
+            </option>
+          ))}
+        </select>
+      </span>
+      <span className="plugin-filter">
+        <label htmlFor={`${id}-sort`}>{t("admin.plugins.filter.sort")}</label>
+        <select id={`${id}-sort`} value={filter.sort} onChange={(e) => onChange({ sort: e.target.value as SortBy })}>
+          <option value="menu">{t("admin.plugins.filter.byMenu")}</option>
+          <option value="name">{t("admin.plugins.filter.byName")}</option>
+          <option value="state">{t("admin.plugins.filter.byState")}</option>
+        </select>
+      </span>
+      <span className="muted" aria-live="polite">
+        {t("admin.plugins.filter.count", { n: count, total })}
+      </span>
+    </div>
   );
 }
 
@@ -235,6 +362,8 @@ interface CardProps {
   p: AdminPlugin;
   all: readonly AdminPlugin[];
   busy: boolean;
+  /** Gevonden via het zoekveld: gemarkeerd */
+  found?: boolean;
   onInstall(): void;
   onEnable(): void;
   onDisable(): void;
@@ -243,7 +372,7 @@ interface CardProps {
   onOptions(values: OptionValues): void;
 }
 
-function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, onUpload, onOptions }: CardProps): JSX.Element {
+function PluginCard({ p, all, busy, found, onInstall, onEnable, onDisable, onRemove, onUpload, onOptions }: CardProps): JSX.Element {
   const file = useRef<HTMLInputElement>(null);
   const installing = p.state === "installing";
   const outdated = p.installed && !p.builtin && p.available_version && p.version !== p.available_version;
@@ -251,8 +380,8 @@ function PluginCard({ p, all, busy, onInstall, onEnable, onDisable, onRemove, on
   if (p.installed && p.version) meta.push(t("admin.plugins.version", { version: p.version }));
   const perms = p.permissions.map((perm) => t(`admin.plugins.perm.${perm}` as MessageKey));
   return (
-    <li className="admin-card plugin-card" data-plugin={p.id} id={`plugin-${p.id}`}>
-      <h3>
+    <li className={`admin-card plugin-card${found ? " plugin-found" : ""}`} data-plugin={p.id} id={`plugin-${p.id}`}>
+      <h3 tabIndex={-1}>
         {pluginName(p)} <span className={`plugin-state ${p.active ? "on" : "off"}`}>{stateText(p, all)}</span>
       </h3>
       <p>{locale() === "en" ? p.description_en : p.description}</p>

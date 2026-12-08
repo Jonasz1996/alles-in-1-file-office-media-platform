@@ -39,6 +39,8 @@ EDITOR_ZIP = _zip(
 DEMO = catalog.Plugin(
     id="demo",
     category="functie",
+    menu="werkplaats",
+    subgroup="maken",
     routers=("tests.plugin_demo:router",),
     tasks=("tests.plugin_demo:task",),
     permissions=("achtergrond",),
@@ -46,6 +48,7 @@ DEMO = catalog.Plugin(
 EDITOR = catalog.Plugin(
     id="demo-editor",
     category="editor",
+    menu="werkplaats",
     asset=catalog.Asset(
         version="1.0",
         url="https://example.invalid/demo.zip",
@@ -54,7 +57,7 @@ EDITOR = catalog.Plugin(
         root="demo-web-1.0",
     ),
 )
-EXTRA = catalog.Plugin(id="demo-extra", category="functie", requires=("demo",))
+EXTRA = catalog.Plugin(id="demo-extra", category="functie", menu="systeem", requires=("demo",))
 
 
 @pytest.fixture
@@ -190,6 +193,21 @@ async def test_installeren_uit_upload(client, admin, rt, settings):
     assert r.status_code == 409 and code_of(r) == "plugin_builtin"
 
 
+def test_elke_plugin_heeft_een_plek_in_het_menu():
+    """Tabbladbalk (testronde 8/12): elke plugin zegt in welke categorie hij hoort, en een kop
+    binnen de categorie bestaat (Beheer → Plugins en het menu groeperen erop)."""
+    menus = set(catalog.Menu.__args__)  # type: ignore[attr-defined]
+    for p in catalog.PLUGINS:
+        assert p.menu in menus, p.id
+        assert p.subgroup == "" or p.subgroup in catalog.SUBGROUPS.get(p.menu, ()), p.id
+    # Wat Jonas voorstelde: Recepten in Keuken, Budget in Geld, Websites volgen in Web
+    place = {p.id: (p.menu, p.subgroup) for p in catalog.PLUGINS}
+    assert place["thuis-recepten"] == ("thuis", "keuken")
+    assert place["budget"] == ("thuis", "geld")
+    assert place["websites"] == ("werkplaats", "web")
+    assert place["gesprekken"] == ("communicatie", "")
+
+
 def test_uitpakken_weigert_paden_buiten_de_map(tmp_path):
     bad = tmp_path / "bad.zip"
     bad.write_bytes(_zip({"../weg.txt": b"x", "index.html": b"y"}))
@@ -201,7 +219,9 @@ def test_uitpakken_weigert_paden_buiten_de_map(tmp_path):
 
 async def test_kapotte_plugin_laat_de_kern_draaien(client, admin, monkeypatch, settings):
     headers, _ = admin
-    broken = catalog.Plugin(id="kapot", category="functie", routers=("tests.bestaat_niet:router",))
+    broken = catalog.Plugin(
+        id="kapot", category="functie", menu="systeem", routers=("tests.bestaat_niet:router",)
+    )
     monkeypatch.setattr(catalog, "PLUGINS", (broken,))
     r = runtime.Runtime(app, settings)
     app.state.plugins = r

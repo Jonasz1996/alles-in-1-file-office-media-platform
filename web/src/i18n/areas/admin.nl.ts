@@ -1409,10 +1409,33 @@ export default {
     intro:
       "Zet aan wat je gebruikt. Een plugin die uit staat, laadt niets: geen code, geen pagina's, geen achtergrondtaken. Je gegevens blijven altijd bewaard, ook als je een plugin verwijdert.",
     empty: "Er zijn nog geen plugins in deze versie.",
-    categories: {
-      editor: "Editors",
-      integratie: "Integraties",
-      functie: "Functies",
+    // De categorieën van het hoofdmenu (catalog.Menu), plus Systeem: geen eigen plek in het menu
+    menu: {
+      start: "Start",
+      bestanden: "Bestanden",
+      communicatie: "Communicatie",
+      media: "Media",
+      thuis: "Thuis",
+      werkplaats: "Werkplaats",
+      systeem: "Systeem",
+    },
+    // Zoeken, filteren en sorteren boven de lijst (testronde 8/12)
+    filter: {
+      label: "Plugins zoeken en filteren",
+      search: "Zoek een plugin…",
+      state: "Stand",
+      menu: "Categorie",
+      sort: "Sorteren",
+      all: "Alle",
+      byMenu: "Per categorie",
+      byName: "Op naam",
+      byState: "Aan eerst",
+      count: "{n} van {total}",
+      none: "Geen plugin past bij je zoekopdracht.",
+      clear: "Filters wissen",
+      found: "Gevonden via zoeken: {name}",
+      showAll: "Alle plugins tonen",
+      unknown: "De plugin {id} bestaat niet (meer) in deze versie.",
     },
     state: {
       active: "Aan",

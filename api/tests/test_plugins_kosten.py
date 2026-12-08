@@ -45,7 +45,7 @@ from app.main import app
 from app.migrate import upgrade
 from app.plugins import catalog, runtime
 
-catalog.PLUGINS = (catalog.Plugin(id="demo", category="functie",
+catalog.PLUGINS = (catalog.Plugin(id="demo", category="functie", menu="systeem",
     routers=("tests.plugin_demo:router",), tasks=("tests.plugin_demo:task",)),)
 
 async def main(force):
