@@ -48,5 +48,10 @@ services:
       # Zware tools (PDF, omzetten, OCR): hoeveel tegelijk, en per gebruiker (elk tot 2 GB)
       PLATFORM_TOOLS_SLOTS_TOTAL: ${TOOLS_SLOTS_TOTAL:-2}
       PLATFORM_TOOLS_SLOTS_PER_USER: ${TOOLS_SLOTS_PER_USER:-1}
+      # Meldingen naar de centrale ntfy (plugin ntfy-media, docs/ntfy-media.md); leeg = uit.
+      # In het cluster zet ClusterForge ze (het token is geheim: nooit in git of chat)
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
     volumes:
       - ${DATA_ROOT:?}:/data
