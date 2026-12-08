@@ -1,5 +1,6 @@
 // /webscraper (plugin webscraper, docs/webscraper.md): de Harvester-vervanger.
 // - /webscraper: de opdrachten links, rechts de gekozen opdracht;
+// - /webscraper/snel: snel scrapen zonder instellen, zoals Instant Data Scraper (Instant.tsx);
 // - /webscraper/nieuw: een nieuwe opdracht (Editor.tsx);
 // - /webscraper/:id: de resultaten, met de tabbladen opzet, geschiedenis en delen.
 // Een eigen chunk, alleen als de plugin aan staat.
@@ -18,22 +19,10 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { Tabs } from "../ui/Tabs";
 import { toast } from "../ui/toast";
-import {
-  API,
-  download,
-  errorLabel,
-  fileName,
-  intervalLabel,
-  type Item,
-  type Job,
-  type Run,
-  safeUrl,
-  shortUrl,
-  show,
-  statusLabel,
-  type Value,
-} from "./api";
+import { API, copyText, download, errorLabel, fileName, intervalLabel, type Item, type Job, type Run, safeUrl, show, statusLabel } from "./api";
+import { Cell } from "./Cell";
 import { Editor } from "./Editor";
+import { Instant } from "./Instant";
 import "./scraper.css";
 
 const TABS = ["", "opzet", "geschiedenis", "delen"] as const;
@@ -55,7 +44,8 @@ export default function ScraperPage({ params }: RouteProps): JSX.Element {
 
   const id = params.id ?? "";
   const creating = id === "nieuw";
-  const current = !creating && id ? (jobs?.find((j) => j.id === id) ?? null) : null;
+  const quick = id === "snel";
+  const current = !creating && !quick && id ? (jobs?.find((j) => j.id === id) ?? null) : null;
 
   async function importDefs(e: ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0];
@@ -84,6 +74,13 @@ export default function ScraperPage({ params }: RouteProps): JSX.Element {
       <PageTitle
         actions={
           <>
+            {!quick && (
+              <>
+                <Button variant="primary" onClick={() => navigate("/webscraper/snel")}>
+                  {t("webscraper.instant.open")}
+                </Button>{" "}
+              </>
+            )}
             <Button onClick={() => navigate("/webscraper/nieuw")}>{t("webscraper.add")}</Button>{" "}
             {jobs && jobs.length > 0 && (
               <Button variant="ghost" onClick={() => void download(`${API}/definitions`, "webscraper-opdrachten.json").catch((e) => toast(errorText(e), { kind: "error" }))}>
@@ -99,13 +96,35 @@ export default function ScraperPage({ params }: RouteProps): JSX.Element {
       >
         {t("webscraper.title")}
       </PageTitle>
-      {jobs === null && <Spinner />}
-      {jobs?.length === 0 && !creating && (
-        <EmptyState icon="list" title={t("webscraper.title")} action={<Button onClick={() => navigate("/webscraper/nieuw")}>{t("webscraper.add")}</Button>}>
+      {quick && (
+        <section className="scraper-quick">
+          <h2>{t("webscraper.instant.open")}</h2>
+          <Instant
+            onSaved={(saved) => {
+              load();
+              navigate(`/webscraper/${saved.id}`);
+            }}
+          />
+        </section>
+      )}
+      {!quick && jobs === null && <Spinner />}
+      {!quick && jobs?.length === 0 && !creating && (
+        <EmptyState
+          icon="list"
+          title={t("webscraper.title")}
+          action={
+            <>
+              <Button variant="primary" onClick={() => navigate("/webscraper/snel")}>
+                {t("webscraper.instant.open")}
+              </Button>{" "}
+              <Button onClick={() => navigate("/webscraper/nieuw")}>{t("webscraper.add")}</Button>
+            </>
+          }
+        >
           {t("webscraper.empty")}
         </EmptyState>
       )}
-      {jobs && (jobs.length > 0 || creating) && (
+      {!quick && jobs && (jobs.length > 0 || creating) && (
         <div className={jobs.length > 0 ? "scraper-box" : undefined}>
           <nav className="scraper-side" aria-label={t("webscraper.title")} hidden={jobs.length === 0}>
             <ul>
@@ -327,7 +346,8 @@ function Results({ job, onChanged }: { job: Job; onChanged: () => void }): JSX.E
     }
   }
 
-  const exportAs = (ext: "csv" | "json") => void download(`${API}/jobs/${job.id}/export.${ext}`, fileName(job.name, ext)).catch((e) => toast(errorText(e), { kind: "error" }));
+  const exportAs = (ext: "csv" | "xlsx" | "json") =>
+    void download(`${API}/jobs/${job.id}/export.${ext}`, fileName(job.name, ext)).catch((e) => toast(errorText(e), { kind: "error" }));
 
   return (
     <div className="stack">
@@ -348,6 +368,9 @@ function Results({ job, onChanged }: { job: Job; onChanged: () => void }): JSX.E
         <span className="muted">{t("webscraper.results.export")}</span>
         <Button variant="ghost" onClick={() => exportAs("csv")}>
           {t("webscraper.results.csv")}
+        </Button>
+        <Button variant="ghost" onClick={() => exportAs("xlsx")}>
+          {t("webscraper.results.excel")}
         </Button>
         <Button variant="ghost" onClick={() => exportAs("json")}>
           {t("webscraper.results.json")}
@@ -414,29 +437,6 @@ function Results({ job, onChanged }: { job: Job; onChanged: () => void }): JSX.E
       )}
     </div>
   );
-}
-
-function Cell({ value, attr }: { value: Value | undefined; attr: string }): JSX.Element {
-  if ((attr === "href" || attr === "src") && value) {
-    const links = (Array.isArray(value) ? value : [value]).map((v) => [v, safeUrl(v)] as const);
-    return (
-      <>
-        {links.map(([v, link], i) => (
-          <span key={`${i}-${v}`} className="scraper-link">
-            {link ? (
-              <a href={link} target="_blank" rel="noopener noreferrer" title={v}>
-                {shortUrl(v)}
-              </a>
-            ) : (
-              v
-            )}
-          </span>
-        ))}
-      </>
-    );
-  }
-  const text = show(value);
-  return <span title={text.length > 200 ? text : undefined}>{text.length > 300 ? `${text.slice(0, 300)}…` : text}</span>;
 }
 
 function Runs({ job }: { job: Job }): JSX.Element {
@@ -518,12 +518,8 @@ function Share({ job }: { job: Job }): JSX.Element {
 
   const feedUrl = (ext: string) => `${window.location.origin}${API}/feed/${job.id}.${ext}?key=${encodeURIComponent(key ?? "")}`;
   async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(t("webscraper.share.copied"));
-    } catch {
-      /* zonder klembord: de gebruiker kan het adres zelf selecteren */
-    }
+    // Zonder klembord kan de gebruiker het adres zelf selecteren
+    if (await copyText(text)) toast(t("webscraper.share.copied"));
   }
 
   return (
@@ -559,12 +555,12 @@ function Share({ job }: { job: Job }): JSX.Element {
         <h3>{t("webscraper.share.exportTitle")}</h3>
         <p>{t("webscraper.share.exportIntro")}</p>
         <p>
-          {(["csv", "json"] as const).map((ext) => (
+          {(["csv", "xlsx", "json"] as const).map((ext) => (
             <Button
               key={ext}
               onClick={() => void download(`${API}/jobs/${job.id}/export.${ext}`, fileName(job.name, ext)).catch((e) => toast(errorText(e), { kind: "error" }))}
             >
-              {ext.toUpperCase()}
+              {t(`webscraper.results.${ext === "xlsx" ? "excel" : ext}`)}
             </Button>
           ))}
         </p>

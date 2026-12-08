@@ -1,6 +1,7 @@
 """Webscraper: de items uit een pagina halen (plugin webscraper, app/scraper.py,
 docs/webscraper.md). Alleen de standaardbibliotheek, bovenop de HTML-boom en de selectors van
-Websites volgen (app/websites_text.py: CSS-selectors en eenvoudige XPath).
+Websites volgen (app/websites_text.py) en de selectors van app/scraper_css.py (CSS zoals jQuery:
+`:eq(1)`, `:contains()`, `:has()`, `+`, `~`; en eenvoudige XPath).
 
 - HTML: `item` kiest de elementen die zich herhalen (een productkaart, een tabelrij, een
   zoekresultaat). Elk veld is een selector binnen zo'n element (leeg = het element zelf) en wat
@@ -27,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urljoin
 
+from app import scraper_css as css
 from app import websites_text as wt
 
 MAX_FIELDS = 30
@@ -104,13 +106,14 @@ class Extract:
 # --- de opdracht nakijken ------------------------------------------------------------------------
 
 
-def compile_selector(text: str, about: str = "") -> Any:
+def compile_selector(text: str, about: str = "") -> css.Query | None:
+    """CSS zoals jQuery (app/scraper_css.py) of een eenvoudige XPath; leeg = None."""
     text = (text or "").strip()
     if len(text) > MAX_SELECTOR:
         raise SpecError("selector", about)
     try:
-        return wt.compile_filter(text)
-    except wt.FilterError as e:
+        return css.compile_query(text)
+    except css.SelectorError as e:
         raise SpecError("selector", about) from e
 
 
@@ -303,7 +306,7 @@ def json_path(value: Any, path: str) -> list[Any]:
     return current
 
 
-def _empty(data: dict[str, Any]) -> bool:
+def is_empty(data: dict[str, Any]) -> bool:
     return all(v in ("", [], None) for v in data.values())
 
 
@@ -312,7 +315,7 @@ def item_key(data: dict[str, Any], fields: list[Field]) -> str:
     ze allemaal leeg zijn)."""
     names = [f.name for f in fields if f.key]
     part = {n: data.get(n) for n in names}
-    if not names or _empty(part):
+    if not names or is_empty(part):
         part = data
     return hashlib.sha256(json.dumps(part, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
@@ -320,10 +323,10 @@ def item_key(data: dict[str, Any], fields: list[Field]) -> str:
 # --- uithalen ------------------------------------------------------------------------------------
 
 
-def _fields_html(el: wt.El, fields: list[Field], base: str) -> dict[str, Any]:
+def fields_html(el: wt.El, fields: list[Field], base: str) -> dict[str, Any]:
     data: dict[str, Any] = {}
     for f in fields:
-        els = [el] if f.sel is None else wt.select(el, f.sel)
+        els = [el] if f.sel is None else f.sel.select(el)
         if f.all:
             values = [_regex(f.rx, html_value(e, f.attr, base)) for e in els[:MAX_ALL]]
             data[f.name] = [v for v in values if v]
@@ -369,24 +372,24 @@ def extract(body: str, base: str, spec: Spec) -> Extract:
         if spec.next:
             link = next((v for v in json_path(root, spec.next) if isinstance(v, str)), "")
             nxt = _absolute(base, link) or None
-        return Extract([d for d in items if not _empty(d)], nxt, found=len(found))
+        return Extract([d for d in items if not is_empty(d)], nxt, found=len(found))
     root = wt.parse_html(body)
-    els = [body_of(root)] if spec.item_sel is None else wt.select(root, spec.item_sel)
-    items = [_fields_html(el, spec.fields, base) for el in els[:MAX_ITEMS_PAGE]]
+    els = [body_of(root)] if spec.item_sel is None else spec.item_sel.select(root)
+    items = [fields_html(el, spec.fields, base) for el in els[:MAX_ITEMS_PAGE]]
     nxt = None
     if spec.next_sel is not None:
-        for el in wt.select(root, spec.next_sel):
+        for el in spec.next_sel.select(root):
             nxt = html_value(el, "href", base) or None
             if nxt:
                 break
-    return Extract([d for d in items if not _empty(d)], nxt, wt.page_title(root), len(els))
+    return Extract([d for d in items if not is_empty(d)], nxt, wt.page_title(root), len(els))
 
 
 def detail(body: str, base: str, source: str, fields: list[Field]) -> dict[str, Any]:
     """De extra velden van een detailpagina (de hele pagina is het item)."""
     if source == "json":
         return _fields_json(parse_json(body), fields)
-    return _fields_html(body_of(wt.parse_html(body)), fields, base)
+    return fields_html(body_of(wt.parse_html(body)), fields, base)
 
 
 def page_url(url: str, page: int) -> str:
@@ -606,10 +609,10 @@ def suggest(body: str, source: str, item: str = "") -> dict[str, Any]:
     first: wt.El | None = None
     if selector:
         try:
-            compiled = wt.compile_filter(selector)
-        except wt.FilterError:
+            compiled = css.compile_query(selector)
+        except css.SelectorError:
             compiled = None
-        hits = wt.select(root, compiled) if compiled is not None else []
+        hits = compiled.select(root) if compiled is not None else []
         # Bij een tabel niet de kopregel (alleen th) maar de eerste rij met gewone cellen
         first = next(
             (h for h in hits[:10] if h.tag != "tr" or any(_is_td(c) for c in h.children)),

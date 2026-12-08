@@ -18,11 +18,18 @@ Voor de ingelogde gebruiker (niet voor een gast), elk zijn eigen opdrachten:
     GET    /api/v1/webscraper/jobs/{id}/runs          → {items} (nieuwste eerst)
     GET    /api/v1/webscraper/jobs/{id}/export.csv    → CSV (puntkomma, voor Excel)
     GET    /api/v1/webscraper/jobs/{id}/export.json   → JSON
+    GET    /api/v1/webscraper/jobs/{id}/export.xlsx   → Excel
     GET    /api/v1/webscraper/jobs/{id}/feed          → {key} of {key: null}
     POST   /api/v1/webscraper/jobs/{id}/feed          → {key}: een nieuwe sleutel
     DELETE /api/v1/webscraper/jobs/{id}/feed          → 204: geen feed meer
     POST   /api/v1/webscraper/preview                 {url, source, item, fields, ...}
                                                       → {items, count, next_url, suggestions}
+    POST   /api/v1/webscraper/instant                 {url, html?, pick?} → de lijsten en tabellen
+                                                      op de pagina, de kolommen en rijen van de
+                                                      gekozen, de volgende pagina; met {item,
+                                                      columns, next} haalt hij een volgende
+                                                      pagina op dezelfde manier (snel scrapen)
+    POST   /api/v1/webscraper/xlsx                    {name, columns, rows} → Excel
     GET    /api/v1/webscraper/definitions             → de opzet van alle opdrachten (een bestand)
     POST   /api/v1/webscraper/definitions             {jobs: [...]} → {added, errors}
 
@@ -40,6 +47,7 @@ import csv
 import hmac
 import io
 import json
+import re
 import secrets
 import uuid
 from datetime import UTC, datetime
@@ -54,7 +62,10 @@ from sqlalchemy import delete, false, func, select
 
 from app import scraper as sc
 from app import scraper_extract as sx
+from app import scraper_instant as si
+from app import scraper_xlsx as xl
 from app import websites as ws
+from app import websites_text as wt
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -231,6 +242,24 @@ class PreviewIn(BaseModel):
     detail_field: str = Field("", max_length=60)
     detail_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=sx.MAX_FIELDS)
     suggest: bool = True
+
+
+class InstantIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+    # De HTML van de pagina zoals je browser hem toont (de bladwijzer): dan haalt de server
+    # niets op, ook geen pagina die pas met JavaScript zijn inhoud krijgt
+    html: str | None = Field(None, max_length=si.MAX_HTML)
+    headers: Headers = None
+    item: str = Field("", max_length=sx.MAX_SELECTOR)
+    columns: list[dict[str, Any]] = Field(default_factory=list, max_length=sx.MAX_FIELDS)
+    next: str = Field("", max_length=sx.MAX_SELECTOR)
+    pick: int = Field(0, ge=0, le=si.MAX_TABLES - 1)
+
+
+class XlsxIn(BaseModel):
+    name: str = Field("webscraper", max_length=200)
+    columns: list[str] = Field(max_length=200)
+    rows: list[list[Any]] = Field(max_length=xl.MAX_ROWS)
 
 
 class DefinitionsIn(BaseModel):
@@ -446,6 +475,17 @@ def _filename(job: ScrapeJob, ext: str) -> str:
     return f"{base[:60] or 'webscraper'}.{ext}"
 
 
+# Een cel die met = + - @ begint, is in Excel een formule (ook uit een CSV): een ' ervoor, behalve
+# bij een getal (-12,50 of +32 470 12 34 56). Gegevens van een website zijn niet te vertrouwen.
+_FORMULA = re.compile(r"^[=+\-@\t\r]")
+_NUMBER = re.compile(r"^[+-]?[\d\s.,]*\d[\d\s.,]*%?$")
+
+
+def _csv_cell(value: Any) -> str:
+    text = sc.cell(value)
+    return f"'{text}" if _FORMULA.match(text) and not _NUMBER.match(text) else text
+
+
 @router.get("/jobs/{job_id}/export.csv")
 async def export_csv(job_id: uuid.UUID, user: Me, session: Session) -> Response:
     job = await _own(session, user, job_id)
@@ -453,17 +493,17 @@ async def export_csv(job_id: uuid.UUID, user: Me, session: Session) -> Response:
     ok_at = sc.aware(job.last_ok_at)
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow([*cols, "Gevonden", "Laatst gezien", "Verdwenen", "Pagina"])
+    w.writerow([*(_csv_cell(c) for c in cols), "Gevonden", "Laatst gezien", "Verdwenen", "Pagina"])
     for it in await _all_items(session, job):
         values = sc.flat(it)
         gone = bool(ok_at and (sc.aware(it.last_seen) or ok_at) < ok_at)
         w.writerow(
             [
-                *(sc.cell(values.get(c)) for c in cols),
+                *(_csv_cell(values.get(c)) for c in cols),
                 sc.iso(it.first_seen),
                 sc.iso(it.last_seen),
                 "ja" if gone else "",
-                it.url,
+                _csv_cell(it.url),
             ]
         )
     name = _filename(job, "csv")
@@ -484,6 +524,48 @@ async def export_json(job_id: uuid.UUID, user: Me, session: Session) -> Response
         json.dumps(out, ensure_ascii=False, indent=2),
         media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get("/jobs/{job_id}/export.xlsx")
+async def export_xlsx(job_id: uuid.UUID, user: Me, session: Session) -> Response:
+    job = await _own(session, user, job_id)
+    cols = sc.columns(job)
+    ok_at = sc.aware(job.last_ok_at)
+    rows: list[list[Any]] = []
+    for it in await _all_items(session, job):
+        values = sc.flat(it)
+        gone = bool(ok_at and (sc.aware(it.last_seen) or ok_at) < ok_at)
+        rows.append(
+            [
+                *(sc.cell(values.get(c)) for c in cols),
+                sc.iso(it.first_seen),
+                sc.iso(it.last_seen),
+                "ja" if gone else "",
+                it.url,
+            ]
+        )
+    head = [*cols, "Gevonden", "Laatst gezien", "Verdwenen", "Pagina"]
+    data = await asyncio.to_thread(xl.workbook, head, rows, job.name)
+    return Response(
+        data,
+        media_type=XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{_filename(job, "xlsx")}"'},
+    )
+
+
+@router.post("/xlsx")
+async def to_xlsx(body: XlsxIn, user: Me) -> Response:
+    """De tabel van de snelle modus als Excel-bestand (de rijen komen van de browser)."""
+    data = await asyncio.to_thread(xl.workbook, body.columns, body.rows, body.name or "webscraper")
+    base = "".join(c if c.isalnum() or c in "-_" else "-" for c in body.name).strip("-")
+    return Response(
+        data,
+        media_type=XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{base[:60] or "webscraper"}.xlsx"'},
     )
 
 
@@ -695,6 +777,124 @@ async def preview(body: PreviewIn, user: Me) -> dict[str, Any]:
                 out["detail"] = {"_error": e.code}
             except sx.SpecError as e:
                 out["detail"] = {"_error": e.code}
+    return out
+
+
+# --- snel scrapen --------------------------------------------------------------------------------
+
+
+def _instant(text: str, url: str, kind: str, body: InstantIn) -> dict[str, Any]:
+    """Het werk van /instant (in een thread): herkennen of, met een vaste opzet, gewoon
+    uithalen."""
+    fixed = bool(body.columns)
+    if kind == "json":
+        data = sx.parse_json(text)
+        if fixed:
+            spec = sx.make_spec("json", body.item, si.fields_of(body.columns), body.next)
+            ex = sx.extract(text, url, spec)
+            nxt = {"selector": body.next, "url": ex.next_url, "text": ""} if ex.next_url else None
+            return {"rows": ex.items, "found": ex.found, "next": nxt, "item": body.item,
+                    "columns": body.columns}  # fmt: skip
+        tables = si.json_tables(data)
+        if not tables and not body.item:
+            return {"error": "no_table"}
+        pick = min(body.pick, len(tables) - 1) if tables and not body.item else -1
+        path = body.item or tables[pick]["selector"]
+        columns = si.json_columns(data, path)
+        if not columns:
+            return {"error": "empty" if body.item else "no_table", "tables": tables, "pick": pick,
+                    "item": path}  # fmt: skip
+        nxt_path = si.json_next(data)
+        spec = sx.make_spec("json", path, si.fields_of(columns), nxt_path)
+        ex = sx.extract(text, url, spec)
+        nxt = {"selector": nxt_path, "url": ex.next_url, "text": ""} if ex.next_url else None
+        return {
+            "tables": tables,
+            "pick": pick,
+            "item": path,
+            "columns": [c.public() for c in columns],
+            "rows": ex.items,
+            "found": ex.found,
+            "next": nxt,
+            "next_candidates": [nxt] if nxt else [],
+        }
+    if fixed:
+        spec = sx.make_spec("html", body.item, si.fields_of(body.columns), body.next)
+        ex = sx.extract(text, url, spec)
+        nxt = {"selector": body.next, "url": ex.next_url, "text": ""} if ex.next_url else None
+        return {"title": ex.title, "rows": ex.items, "found": ex.found, "next": nxt,
+                "item": body.item, "columns": body.columns}  # fmt: skip
+    root = wt.parse_html(text)
+    page = si.Page(root)
+    title = wt.page_title(root)
+    found = si.find_tables(page, url)
+    candidates = si.find_next(page, url, url)
+    if body.item:
+        # Een eigen selector voor de rijen: de kolommen zoals bij het herkennen
+        own = si.table_for(page, body.item, url)
+        if own is None or not own.columns:
+            return {"error": "empty", "title": title, "tables": [t.public() for t in found],
+                    "pick": -1, "item": body.item, "next_candidates": candidates}  # fmt: skip
+        chosen, pick = own, -1
+    elif not found:
+        return {"error": "no_table", "title": title, "next_candidates": candidates}
+    else:
+        pick = min(body.pick, len(found) - 1)
+        chosen = found[pick]
+    return {
+        "title": title,
+        "tables": [t.public() for t in found],
+        "pick": pick,
+        "item": chosen.selector,
+        "columns": [c.public() for c in chosen.columns],
+        "rows": si.rows_of(chosen, url),
+        "found": len(chosen.rows),
+        "next": candidates[0] if candidates else None,
+        "next_candidates": candidates,
+    }
+
+
+@router.post("/instant")
+async def instant(body: InstantIn, user: Me) -> dict[str, Any]:
+    """Snel scrapen, zonder instellen (zoals Instant Data Scraper): haalt de pagina op (of neemt
+    de HTML van de bladwijzer), zoekt de lijsten en tabellen en geeft de rijen van de beste (of
+    van `pick`), met de link naar de volgende pagina. Met `columns` (en `item`, `next`) doet hij
+    wat een opdracht zou doen: zo haalt de browser de volgende pagina's op. Bewaart niets."""
+    try:
+        url = sc.clean_urls([body.url])[0]
+        headers = sc.clean_headers(body.headers)
+    except sc.ScrapeError as e:
+        raise _fail(e) from None
+    out: dict[str, Any] = {
+        "error": None,
+        "kind": "html",
+        "url": url,
+        "title": "",
+        "tables": [],
+        "pick": 0,
+        "item": "",
+        "columns": [],
+        "rows": [],
+        "found": 0,
+        "next": None,
+        "next_candidates": [],
+    }
+    if body.html is not None:
+        text, final = body.html, url
+        kind = "json" if body.html.lstrip()[:1] in ("{", "[") else "html"
+    else:
+        try:
+            page = await ws.fetch_page(url, sc.internet_only(), headers=headers)
+        except ws.WatchError as e:
+            return {**out, "error": e.code}
+        text, final, kind = page.text, page.url, _kind(page)
+    out.update(kind=kind, url=final)
+    try:
+        out.update(await asyncio.to_thread(_instant, text, final, kind, body))
+    except sx.SpecError as e:
+        if e.code in ("not_json",):
+            return {**out, "error": e.code}
+        raise _fail(e) from None
     return out
 
 
