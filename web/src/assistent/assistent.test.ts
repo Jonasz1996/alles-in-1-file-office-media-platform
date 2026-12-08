@@ -11,7 +11,19 @@ import { clockOf, loadPercent, secondsLeft } from "./progress";
 import { Refs } from "./refs";
 import { forServer, forStorage } from "./store";
 import { LineSplitter, parseEvent, visibleText } from "./stream";
-import { buildRequest, clip, compact, KNOWN_TOOLS, type RunEnv, run, safePath, ToolError, whereTo } from "./tools";
+import {
+  buildRequest,
+  clip,
+  compact,
+  describe as preview,
+  KNOWN_TOOLS,
+  type RunEnv,
+  run,
+  safePath,
+  shape,
+  ToolError,
+  whereTo,
+} from "./tools";
 import type { Msg, PageContext, ToolSpec } from "./types";
 
 vi.mock("../router", async (orig) => ({ ...(await orig<typeof import("../router")>()), navigate: vi.fn() }));
@@ -121,6 +133,63 @@ describe("tools", () => {
   it("kent elke tool in het woordenboek", () => {
     expect([...KNOWN_TOOLS].sort()).toEqual(Object.keys(nl.tools).sort());
   });
+
+  it("stuurt een parameter onder een andere naam, en een naam alleen als het veilig is", () => {
+    const tasks = spec({ path: "/api/v1/taken/tasks", query: ["view", "list_id=list", "q"] });
+    expect(buildRequest(tasks, { view: "list", list_id: ID }).url).toBe(`/api/v1/taken/tasks?view=list&list=${ID}`);
+    expect(() => buildRequest(tasks, { list_id: "boodschappen" })).toThrow(ToolError);
+    const ask = spec({ method: "POST", path: "/api/v1/arr/requests", body: ["kind", "tmdb=tmdb_id", "note"], write: true });
+    // Een getal dat geen uuid is (TMDB), en de titel gaat niet mee (alleen voor de bevestiging)
+    expect(buildRequest(ask, { kind: "movie", tmdb: 603, title: "The Matrix" }).json).toEqual({ kind: "movie", tmdb_id: 603 });
+    const cam = spec({ path: "/api/v1/camera/cameras/{cam}/timeline", query: ["van=from", "tot=to"] });
+    expect(buildRequest(cam, { cam: "voordeur", van: "2026-12-08T10:00:00+01:00" }).url).toBe(
+      "/api/v1/camera/cameras/voordeur/timeline?from=2026-12-08T10%3A00%3A00%2B01%3A00",
+    );
+    for (const bad of ["../admin", "a/b", "", "voor deur"]) {
+      expect(() => buildRequest(cam, { cam: bad })).toThrow(ToolError);
+    }
+  });
+
+  it("houdt van een antwoord alleen wat de tool vraagt (pick)", () => {
+    const weer = {
+      location: { name: "Schendelbeke", lat: 50.8, province: "Oost-Vlaanderen" },
+      current: { temp: 4, text: "Bewolkt", icon: "x" },
+      hourly: Array.from({ length: 48 }, (_, i) => ({ time: `T${i}`, temp: i, icon: "y" })),
+      daily: [],
+      moon: "vol",
+    };
+    expect(shape(weer, ["location[name]", "hourly[time,temp]:2", "daily", "warnings"])).toEqual({
+      location: { name: "Schendelbeke" },
+      hourly: [
+        { time: "T0", temp: 0 },
+        { time: "T1", temp: 1 },
+      ],
+      daily: [],
+    });
+    // Een lege sleutel: het antwoord zelf (een lijst)
+    const list = [
+      { id: 1, title: "a", etag: "x" },
+      { id: 2, title: "b", etag: "y" },
+    ];
+    expect(shape(list, ["[id,title]:1"])).toEqual([{ id: 1, title: "a" }]);
+    expect(shape(list, undefined)).toBe(list);
+    expect(shape("tekst", ["x"])).toBe("tekst");
+  });
+
+  it("de bevestiging toont namen: de titel van een taak, de lijst, afvinken", async () => {
+    const spy = vi.spyOn(api, "request").mockImplementation(async (_m: string, url: string) => {
+      if (url === `/api/v1/taken/tasks/${ID}`) return { id: ID, title: "Melk kopen" };
+      if (url === "/api/v1/taken/overview") return { lists: [{ id: ID, name: "Boodschappen" }] };
+      throw new Error(url);
+    });
+    const done = spec({ name: "taak_afvinken", path: "/api/v1/taken/tasks/{id}/done", lookup: "/api/v1/taken/tasks/{id}" });
+    expect((await preview(done, { id: ID, done: true })).lines).toEqual(["Wat: Melk kopen", "Afvinken"]);
+    const make = spec({ name: "taak_maken", path: "/api/v1/taken/tasks" });
+    const p = await preview(make, { title: "Brood", list_id: ID, due: "2026-12-09", note: "volkoren" });
+    expect(p.lines).toEqual(["Titel: Brood", "Lijst: Boodschappen", "Vervaldag: 2026-12-09"]);
+    expect(p.text).toBe("volkoren");
+    spy.mockRestore();
+  });
 });
 
 describe("context", () => {
@@ -183,6 +252,17 @@ describe("gesprek", () => {
     expect(wire.filter((m) => m.role === "tool")).toHaveLength(2);
     expect(wire.some((m) => m.content === "Afgebroken." && m.tool_name === "map_maken")).toBe(true);
     expect(wire).toHaveLength(4); // het lege antwoord valt weg
+  });
+
+  it("stuurt alleen de nieuwste schermafbeelding mee", () => {
+    const shot = (n: string) => ({ data: `data:image/jpeg;base64,${n}`, label: "Schermafbeelding", scherm: true });
+    const wire = forServer([
+      { id: "a", role: "user", content: "een", images: [shot("A"), { file_id: ID }] },
+      { id: "b", role: "assistant", content: "ok" },
+      { id: "c", role: "user", content: "twee", images: [shot("B")] },
+    ]);
+    expect(wire[0].images).toEqual([{ file_id: ID }]);
+    expect(wire[2].images).toEqual([{ data: "data:image/jpeg;base64,B" }]);
   });
 
   it("bewaart geen grote afbeeldingen en geen open bevestiging", () => {
@@ -260,6 +340,15 @@ describe("korte ids (refs)", () => {
 });
 
 describe("gegevens van de pagina (capture)", () => {
+  it("toont Unix-seconden als tijdstip (camera's), andere getallen niet", () => {
+    const at = Date.UTC(2026, 11, 8, 9, 30) / 1000;
+    const out = toLines({ events: [{ id: 7, start: at, end: at + 60, score: 0.5 }], count: 1765186200 });
+    const d = new Date(at * 1000);
+    const pad = (x: number) => String(x).padStart(2, "0");
+    expect(out).toContain(`start=2026-12-${pad(d.getDate())} ${pad(d.getHours())}:30`);
+    expect(out).toContain("count=1765186200");
+  });
+
   beforeEach(() => resetCapture());
 
   it("maakt korte regels van een antwoord, zonder ruis en geheimen", () => {

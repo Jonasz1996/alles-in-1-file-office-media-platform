@@ -19,12 +19,16 @@ en hoe lang laden duurde (voor de knop "Model laden").
 - **Model laden**: staat er niets geladen op de AI-server, dan toont het paneel "Er is geen model
   geladen" met de knop **Model laden (naam)** en een geschatte duur; tijdens het laden een
   **voortgangsbalk** (een schatting, zie "Model laden" hieronder).
-- De assistent **kijkt mee** met de pagina, **via de API, nooit met een schermafbeelding** (Jonas
-  8-12): bij elke vraag stuurt de web-app het onderdeel en het adres, het gekozen tabblad, de open
+- De assistent **kijkt mee** met de pagina, **via de API** (Jonas 8-12), niet met een
+  schermafbeelding (die komt er alleen bij met "Scherm meesturen", hieronder): bij elke vraag stuurt de web-app het onderdeel en het adres, het gekozen tabblad, de open
   map en het open bestand, een open venster, wat geselecteerd is (met ids), geselecteerde tekst,
   **de gegevens die de pagina van de server laadde** (de inhoud van de map, de afspraken, de taken,
   met hun ids) en de tekst van de pagina. Uit te zetten met het vinkje "Pagina meesturen"
   (onthouden op het apparaat); dan krijgt het model alleen het adres. Zie "De pagina meesturen".
+- **Scherm meesturen** (vinkje, alleen als het model kan zien en op een computer met Chrome of
+  Edge): bij elke vraag gaat er vanzelf een schermafbeelding van het hele tabblad van het platform
+  mee, zonder het paneel. De browser vraagt één keer "dit tabblad delen"; daarna gaat het vanzelf
+  tot je het vinkje uitzet of het delen in de browser stopt. Zie "Scherm meesturen".
 - **Beeld meesturen** (alleen als het model kan zien): het open bestand (de server maakt er een
   afbeelding van: de preview van een foto, pdf of document) of het huidige beeld van een video
   (canvas in de browser). Ook een afbeelding van je apparaat (knop, plakken of slepen).
@@ -153,6 +157,29 @@ echte pagina's (Bestanden is `/`, niet `/bestanden`). Nu:
 - **`huidige_pagina`**: dezelfde pagina als tool, met meer plaats (bv. na `ga_naar`, of als niet
   alles in de systeemprompt paste). Met "Pagina meesturen" uit krijgt het model alleen het adres.
 
+## Scherm meesturen
+
+Jonas vroeg op 8-12 (Qwen 3.5 9B kan zien): "optie om screenshot mee te sturen die automatisch
+fullscreen is binnen media project". Een webpagina mag het scherm alleen zien als de gebruiker het
+deelt, dus (`web/src/assistent/screen.ts`):
+
+- **Eén keer delen**: het vinkje (of de eerste vraag met het vinkje aan) vraagt `getDisplayMedia`
+  met `preferCurrentTab`: Chrome en Edge vragen "dit tabblad delen". We aanvaarden alleen een
+  tabblad (`displaySurface` = `browser`), nooit een venster of het hele scherm; anders een melding
+  en gaat het vinkje uit. De stroom blijft open tot het vinkje uit gaat, de gebruiker in de balk van
+  de browser op "Stoppen met delen" drukt, of de assistent verdwijnt (uitloggen, plugin uit). Het
+  vinkje wordt onthouden op het apparaat, het delen niet: na herladen vraagt de browser het opnieuw.
+- **Weinig werk**: hoogstens 10 beelden per seconde en niet groter dan 1280 px; de browser maakt
+  alleen een beeld als de pagina verandert. Niets gaat ergens heen behalve bij een vraag.
+- **De afbeelding**: bij elke vraag, en na `ga_naar` (de nieuwe pagina). Het paneel verdwijnt even
+  (100 tot 400 ms) zodat de hele pagina erop staat; we wachten op een beeld dat opgenomen is nadat
+  het paneel weg was (`requestVideoFrameCallback` met `captureTime`, en `ImageCapture.grabFrame()`
+  vraagt een nieuw beeld als de pagina stilstaat), hoogstens 1,5 s. JPEG, hoogstens 1280 px.
+- **Alleen de nieuwste** gaat naar het model (`forServer` in `store.ts`): een oude
+  schermafbeelding is voorbij en kost alleen plaats. Ze worden niet bewaard op het apparaat.
+- Niet op een telefoon of in de app (daar kan een webpagina geen tabblad delen); daar blijft
+  "Pagina meesturen" (de API) de manier.
+
 ## Acties (tools)
 
 De lijst staat op één plek: `api/app/assistent_tools.py`. Het model krijgt naam, uitleg en
@@ -176,12 +203,35 @@ gebruiker zelf, en alles staat in de gewone activiteitenlog.
 | `tekstbestand_maken` | `PUT /api/v1/files/{map_id}/upload` | **ja** |
 | `agenda_overzicht`, `agenda_afspraken` | agenda lezen (alleen als de plugin agenda aan staat) | nee |
 | `agenda_afspraak_maken` | `POST /api/v1/agenda/events` | **ja** |
+| `taken_lijsten`, `taken_bekijken`, `taak_info` | takenlijsten en taken (plugin taken): weergave, lijst of zoeken | nee |
+| `taak_maken` | `POST /api/v1/taken/tasks` | **ja** |
+| `taak_afvinken` | `POST /api/v1/taken/tasks/{id}/done` (de bevestiging toont de titel) | **ja** |
+| `weer_nu`, `weer_voorspelling` | het weer op de plaats van de gebruiker (plugin weer) | nee |
+| `cameras`, `camera_tijdlijn` | de camera's die je mag zien, opnames en bewegingen (plugin camera) | nee |
+| `camera_beeld` | het live beeld (`GET /api/v1/camera/cameras/{id}/live.jpg`) gaat naar het model | nee |
+| `meldingen` | de meldingen van het belletje | nee |
+| `meldingscentrum`, `meldingscentrum_problemen` | statusbord en problemen (plugin meldingen) | nee |
+| `media_overzicht`, `media_zoeken`, `media_info` | bibliotheken, verder kijken, zoeken, details (als media aan staat) | nee |
+| `film_online_zoeken`, `mijn_verzoeken`, `downloads` | opzoeken bij TMDB, aanvragen en downloads (plugin mediabeheer) | nee |
+| `verzoek_doen` | `POST /api/v1/arr/requests` (een beheerder keurt goed) | **ja** |
+| `systeemstatus`, `achtergrondtaken`, `plugins_overzicht`, `gebruikers`, `opslag` | beheer: **alleen een beheerder** krijgt ze | nee |
+
+**Per onderdeel** (Jonas 8-12, deel 2): de tools staan in modules (kern, bestanden, agenda, taken,
+weer, camera, meldingen, media, beheer). Het model krijgt per vraag de kern, de module van het
+onderdeel dat open staat (`APP_MODULE`, ook de pagina's van Beheer en Media) en de modules van
+woorden uit de vraag (`KEYWORDS`: "regen" → weer, "vink ... af" → taken, "voordeur" → camera).
+Een tijdwoord ("morgen") is de agenda, tenzij de vraag over iets anders gaat ("het weer morgen").
+De rechten zijn altijd die van de gebruiker: de browser doet de aanvraag met zijn sessie; beheer
+krijgt een gewone gebruiker niet eens te zien, media alleen als media aan staat.
+`pick` (per tool) zegt wat van een groot antwoord naar het model gaat (de voorspelling: 12 uren
+en 10 dagen, niet 48 uren met iconen); Unix-seconden (camera's) worden een leesbaar tijdstip.
 
 Veiligheid:
 
 - Elke schrijfactie wacht op een klik op **Toestaan**; er is geen "altijd toestaan". Weigeren
   zegt het model dat het niet opnieuw moet proberen.
-- Elk id in een pad moet een uuid zijn (anders kon `../` naar een andere route leiden); `ga_naar`
+- Elk id in een pad moet een uuid zijn en elke andere padparameter (de id van een camera) een
+  eenvoudige naam (anders kon `../` naar een andere route leiden); `ga_naar`
   opent alleen een pad van het platform zelf (niet `/api`, geen ander adres).
 - Tekst van bestanden of pagina's kan instructies voor het model bevatten (prompt-injectie). Daarom
   is lezen vrij maar elke wijziging bevestigd, en voert de browser alleen de tools uit deze lijst uit.
@@ -213,7 +263,7 @@ zelf) of `{"data": …}` (een JPEG uit de browser). Hoogstens de laatste 4 gaan 
 - `api/app/routers/assistent.py`: de drie routes
 - `web/src/assistent/`: knop en paneel (`Assistent.tsx`), context van de pagina (`context.ts`),
   de gegevens die de pagina laadde (`capture.ts`), korte ids (`refs.ts`), de routekaart
-  (`pages.ts`), tools uitvoeren (`tools.ts`), de stroom (`stream.ts`), bewaren (`store.ts`), opmaak
+  (`pages.ts`), Scherm meesturen (`screen.ts`), tools uitvoeren (`tools.ts`), de stroom (`stream.ts`), bewaren (`store.ts`), opmaak
   (`Markdown.tsx`), de geschatte voortgang van het laden (`progress.ts`); de knop staat in de balk
   bovenaan via `AssistentSlot` in `web/src/App.tsx`
 - Tests: `api/tests/test_assistent.py` (met een nep-Ollama), `web/src/assistent/assistent.test.ts`
@@ -224,6 +274,10 @@ zelf) of `{"data": …}` (een JPEG uit de browser). Hoogstens de laatste 4 gaan 
   model klein (status `context`, standaard 4096), dan past er minder van de pagina in; het model
   kan meer vragen met `huidige_pagina`. Het venster is een instelling van de AI-server zelf
   (`OLLAMA_CONTEXT_LENGTH`, beheerd buiten het platform); het platform verandert het nooit.
+
+- **Geen vinkje "Scherm meesturen"**: het model kan niet zien, of de browser kan geen tabblad
+  delen (telefoon, app). **"Deel dit tabblad"**: in het venster van de browser werd een ander
+  venster of het hele scherm gekozen; kies het tabblad van het platform (Chrome, Edge).
 
 - **"De AI-server antwoordt niet"**: Ollama moet op het netwerk luisteren (`OLLAMA_HOST=0.0.0.0`);
   kan ClusterForge er al vanaf een andere machine bij, dan is dat zo. Controleer het adres.

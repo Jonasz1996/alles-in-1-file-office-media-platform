@@ -11,7 +11,7 @@ import { allowed, resolve } from "../routes";
 export interface Page {
   name: string;
   to: string;
-  /** De id van de app (nav/apps.ts), als het er een is */
+  /** De id van de app (nav/apps.ts), of de sleutel van een pagina zonder app (EXTRA) */
   app?: string;
 }
 
@@ -86,7 +86,8 @@ export function pageList(who: Who, role: Role): Page[] {
     if ((e.admin && !who.admin) || (e.media && !who.media)) continue;
     const r = resolve(e.to);
     if (r.def.pattern === "*" || !allowed(r.def, role) || out.some((p) => p.to === e.to)) continue;
-    out.push({ name: t(`assistent.pages.${e.key}` as Parameters<typeof t>[0]), to: e.to });
+    // De sleutel als id: de server kiest er de tools mee (APP_MODULE in assistent_tools.py)
+    out.push({ name: t(`assistent.pages.${e.key}` as Parameters<typeof t>[0]), to: e.to, app: e.key });
   }
   return out;
 }

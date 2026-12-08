@@ -109,9 +109,18 @@ function when(s: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** Een tijdstip in Unix-seconden (camera's): een sleutel als start, end, at, ..._at of ..._since
+ * met een getal tussen 2001 en 2096. */
+const UNIX_KEY = /^(start|end|at|time|first|since)$|_(at|since)$/;
+
+function unix(key: string, v: number): string | null {
+  if (!UNIX_KEY.test(key) || v < 1e9 || v > 4e9) return null;
+  return when(new Date(v * 1000).toISOString());
+}
+
 function scalar(key: string, v: unknown): string | null {
   if (v === null || v === undefined || v === "") return null;
-  if (typeof v === "number") return /(^|_)(size|bytes)$/.test(key) ? size(v) : String(v);
+  if (typeof v === "number") return /(^|_)(size|bytes)$/.test(key) ? size(v) : (unix(key, v) ?? String(v));
   if (typeof v === "boolean") return v ? "ja" : "nee";
   if (typeof v !== "string") return null;
   const s = when(v.replace(/\s+/g, " ").trim());
