@@ -414,3 +414,11 @@ td.admin-stack > * {
 td.admin-stack > * + * {
   margin-top: 0.3rem;
 }
+
+/* Agenda-abonnementen (Beveiliging): de regel met de knop om mislukte pogingen op te ruimen */
+.admin-subscriptions-stale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}

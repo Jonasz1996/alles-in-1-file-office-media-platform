@@ -622,7 +622,7 @@ function Browse({ id }: { id: string }): JSX.Element {
       );
       if (ok) n++;
     }
-    if (n) toast(t("extern.uploaded", { count: n }));
+    if (n) toast(t("extern.uploaded", { count: n, n }));
     load(path);
   }
 
@@ -643,7 +643,7 @@ function Browse({ id }: { id: string }): JSX.Element {
 
   async function removeSelected(names: string[]): Promise<void> {
     const ok = await confirm({
-      title: t("extern.deleteTitle", { count: names.length }),
+      title: t("extern.deleteTitle", { count: names.length, n: names.length }),
       message: t("extern.deleteText"),
       confirm: t("extern.delete"),
       danger: true,
@@ -663,7 +663,7 @@ function Browse({ id }: { id: string }): JSX.Element {
         folder_id: folderId,
       }),
     );
-    if (r) toast(t("extern.toFilesDone", { count: r.copied }));
+    if (r) toast(t("extern.toFilesDone", { count: r.copied, n: r.copied }));
   }
 
   async function fromFiles(nodeId: string): Promise<void> {
@@ -672,7 +672,7 @@ function Browse({ id }: { id: string }): JSX.Element {
       api.request<{ copied: number }>("POST", `${API}/${id}/from-files`, { node_ids: [nodeId], path }),
     );
     if (r) {
-      toast(t("extern.fromFilesDone", { count: r.copied }));
+      toast(t("extern.fromFilesDone", { count: r.copied, n: r.copied }));
       load(path);
     }
   }
@@ -725,7 +725,7 @@ function Browse({ id }: { id: string }): JSX.Element {
         )}
         {names.length > 0 && (
           <>
-            <span className="muted">{t("extern.selected", { count: names.length })}</span>
+            <span className="muted">{t("extern.selected", { count: names.length, n: names.length })}</span>
             <Button icon="copy" onClick={() => setPicker("to")}>
               {t("extern.toFiles")}
             </Button>
