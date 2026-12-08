@@ -129,6 +129,7 @@ export default {
     diagrams: "Diagrammen",
     network: "Netwerk",
     weather: "Weer",
+    navigation: "Navigatie",
     favorites: "Favorieten",
     quick: "Snelkoppelingen",
   },

@@ -159,6 +159,8 @@ export const routes: readonly RouteDef[] = [
   route("/thuis/verbruik", () => import("./thuis/VerbruikPage"), ["thuis"], "thuis.sections.verbruik", "energy", own),
   // Weer (plugin weer, docs/weer.md)
   route("/weer", () => import("./weer/WeerPage"), ["weer"], "weer.title", "weather", own),
+  // Navigatie (plugin navigatie, docs/navigatie.md)
+  route("/navigatie", () => import("./navigatie/NavigatiePage"), ["navigatie"], "navigatie.title", "navigation", own),
   // Netwerk testen (plugins netwerk-snelheid en netwerk-sitecheck, docs/netwerk.md)
   route("/netwerk", () => import("./netwerk/NetwerkPage"), ["netwerk", "toolstabs"], "netwerk.title", "speedtest", own),
   route("/netwerk/snelheid", () => import("./netwerk/NetwerkPage"), ["netwerk", "toolstabs"], "netwerk.speed.title", "speedtest", own),

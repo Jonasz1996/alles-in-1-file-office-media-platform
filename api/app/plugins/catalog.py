@@ -2176,6 +2176,118 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("netwerk", "achtergrond"),
     ),
     Plugin(
+        id="navigatie",
+        category="functie",
+        menu="thuis",
+        subgroup="huishouden",
+        name="Navigatie",
+        name_en="Navigation",
+        description="Een eigen gps: kaart van OpenStreetMap (MapLibre, vectortegels) die offline "
+        "op het platform staat, routes voor auto, fiets en te voet via een eigen routeserver "
+        "(Valhalla, infra/valhalla) en verkeersinfo van het Vlaams Verkeerscentrum. Regio's "
+        "(België, Benelux, landen, wereld) installeer je hier, met de grootte vooraf. Ontworpen "
+        "om later ook offline in de Android-app en in de auto te werken.",
+        description_en="Your own GPS: an OpenStreetMap map (MapLibre, vector tiles) stored "
+        "offline on the platform, routes by car, bike and on foot via your own routing server "
+        "(Valhalla, infra/valhalla) and traffic info from the Flemish Traffic Centre. Install "
+        "regions (Belgium, Benelux, countries, world) here, with their size shown first. "
+        "Designed to work offline in the Android app and in the car later.",
+        routers=("app.routers.navigatie:router",),
+        data_dirs=("navigatie",),
+        options=(
+            Option(
+                key="routeserver",
+                label="Adres van de routeserver (Valhalla)",
+                label_en="Routing server address (Valhalla)",
+                kind="url",
+                help="De container uit infra/valhalla in het LAN, bv. http://192.168.10.147:8002. "
+                "Leeg: kaart zonder routes.",
+                help_en="The container from infra/valhalla on the LAN, e.g. "
+                "http://192.168.10.147:8002. Empty: map without routes.",
+            ),
+            Option(
+                key="opslag",
+                label="Opslagmap voor kaarten",
+                label_en="Storage folder for maps",
+                help="Een map in de container van het platform. Leeg: <datamap>/navigatie. Een "
+                "regio is honderden MB tot (wereld) ± 120 GB.",
+                help_en="A folder inside the platform container. Empty: <data folder>/navigatie. "
+                "A region is hundreds of MB up to (world) about 120 GB.",
+            ),
+            Option(
+                key="verkeer",
+                label="Verkeersinfo",
+                label_en="Traffic info",
+                kind="bool",
+                default=True,
+                help="Files, ongevallen, werken en afsluitingen op de kaart en langs je route; "
+                "afgesloten wegen vermijden.",
+                help_en="Jams, accidents, roadworks and closures on the map and along your route; "
+                "avoid closed roads.",
+            ),
+            Option(
+                key="verkeer_bronnen",
+                label="Verkeersbronnen",
+                label_en="Traffic sources",
+                default="vvc",
+                help="Met komma's. vvc = Vlaams Verkeerscentrum (DATEX II). Andere landen en "
+                "TomTom/HERE komen later.",
+                help_en="Comma separated. vvc = Flemish Traffic Centre (DATEX II). Other "
+                "countries and TomTom/HERE come later.",
+            ),
+            Option(
+                key="vvc_url",
+                label="Adres van de DATEX II-feed",
+                label_en="DATEX II feed address",
+                kind="url",
+                help="Leeg: https://www.verkeerscentrum.be/uitwisseling/datex2v3full",
+                help_en="Empty: https://www.verkeerscentrum.be/uitwisseling/datex2v3full",
+            ),
+            Option(
+                key="zoekdienst",
+                label="Adressen zoeken (Nominatim)",
+                label_en="Address search (Nominatim)",
+                kind="url",
+                help="Leeg: de publieke Nominatim van OpenStreetMap (max. 1 zoekopdracht per "
+                "seconde). Een eigen Nominatim kan hier.",
+                help_en="Empty: OpenStreetMap's public Nominatim (max 1 search per second). Your "
+                "own Nominatim can go here.",
+            ),
+            Option(
+                key="tegelbron",
+                label="Bron van de wereldkaart",
+                label_en="World map source",
+                kind="url",
+                help="Leeg: de dagelijkse build van Protomaps (https://build.protomaps.com/"
+                "{datum}.pmtiles). Elk PMTiles v3-bestand met de Protomaps-indeling werkt.",
+                help_en="Empty: the Protomaps daily build (https://build.protomaps.com/"
+                "{datum}.pmtiles). Any PMTiles v3 file with the Protomaps schema works.",
+            ),
+            Option(
+                key="maxzoom",
+                label="Hoogste zoomniveau",
+                label_en="Highest zoom level",
+                kind="number",
+                default=15,
+                help="15 = alle details (elke straat, elk huis). 14 is ± de helft kleiner; de "
+                "kaart vergroot dan zelf.",
+                help_en="15 = all detail. 14 is about half the size; the map then overzooms.",
+            ),
+            Option(
+                key="assets",
+                label="Bron van lettertypes en iconen",
+                label_en="Fonts and icons source",
+                kind="url",
+                help="Leeg: https://protomaps.github.io/basemaps-assets (één keer opgehaald en "
+                "daarna lokaal).",
+                help_en="Empty: https://protomaps.github.io/basemaps-assets (fetched once, then "
+                "local).",
+            ),
+        ),
+        permissions=("netwerk",),
+        off_by_default=True,
+    ),
+    Plugin(
         id="thuis-voertuigen",
         category="functie",
         menu="thuis",

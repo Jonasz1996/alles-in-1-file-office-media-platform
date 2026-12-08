@@ -156,7 +156,7 @@ fi
 # api/app/plugins/catalog.py; api/tests/test_plugins.py controleert deze lijst). De gedeelde
 # datamap is van root, en het platform (uid 10001) mag er zelf geen map in maken. Al goed: niets.
 # Kan het niet, dan wijkt het platform uit naar plugins/_data/<map> (app/plugins state_dir).
-for map in apps plugins import cache sync nas ondertekenen vaultx boeken tools; do
+for map in apps plugins import cache sync nas ondertekenen vaultx boeken tools navigatie; do
   if [ ! -d "$DATA/$map" ] || [ "$(stat -c %u "$DATA/$map" 2>/dev/null)" != 10001 ]; then
     if ! { mkdir -p "$DATA/$map" && chown 10001:10001 "$DATA/$map" 2>/dev/null; }; then
       note "kon $DATA/$map niet klaarzetten (eigenaar 10001)"

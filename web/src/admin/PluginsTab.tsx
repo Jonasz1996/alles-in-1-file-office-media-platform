@@ -86,6 +86,7 @@ export function changedOptions(options: readonly PluginOption[], values: OptionV
 const PANELS: Record<string, ReturnType<typeof lazy>> = {
   nas: lazy(() => import("./NasAccess")),
   "ntfy-media": lazy(() => import("./NtfyMediaPanel")),
+  navigatie: lazy(() => import("../navigatie/RegiosPanel")),
 };
 
 /** De hash van het adres (#plugin-<id> uit Ga naar → Plugin …). De router kijkt alleen naar pad

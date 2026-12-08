@@ -84,6 +84,7 @@ export const APPS: readonly AppDef[] = [
   { id: "inventaris", to: "/thuis/inventaris", label: "shell.nav.thuis.inventory", icon: "archive", cat: "thuis", sub: "huishouden", section: "inventory", who: "own", plugins: ["thuis-inventaris"] },
   { id: "onderhoud", to: "/thuis/onderhoud", label: "shell.nav.thuis.chores", icon: "wrench", cat: "thuis", sub: "huishouden", section: "chores", who: "own", plugins: ["thuis-onderhoud"] },
   { id: "weer", to: "/weer", label: "shell.nav.weather", icon: "sun", cat: "thuis", sub: "huishouden", section: "weather", who: "own", plugins: ["weer"] },
+  { id: "navigatie", to: "/navigatie", label: "shell.nav.navigation", icon: "location", cat: "thuis", sub: "huishouden", section: "navigation", who: "own", plugins: ["navigatie"] },
   { id: "verbruik", to: "/thuis/verbruik", label: "shell.nav.thuis.energy", icon: "bolt", cat: "thuis", sub: "huishouden", section: "energy", who: "own", plugins: ["thuis-verbruik"] },
   { id: "recepten", to: "/thuis/recepten", label: "shell.nav.thuis.recipes", icon: "utensils", cat: "thuis", sub: "keuken", section: "recipes", who: "own", plugins: ["thuis-recepten"] },
   { id: "boodschappen", to: "/boodschappen", label: "shell.nav.thuis.shopping", icon: "cart", cat: "thuis", sub: "keuken", section: "boodschappen", who: "own", plugins: ["boodschappen"] },

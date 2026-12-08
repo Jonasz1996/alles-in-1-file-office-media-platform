@@ -1,0 +1,179 @@
+/* Navigatie (plugin navigatie): kaart naast het paneel; op een telefoon het paneel boven de kaart. */
+.nav-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  gap: 0.75rem;
+  height: calc(100vh - 9rem);
+  min-height: 24rem;
+}
+.nav-driving .nav-layout {
+  height: calc(100vh - 5rem);
+}
+.nav-panel {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.nav-map {
+  position: relative;
+  min-height: 20rem;
+  border-radius: 8px;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .nav-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    height: auto;
+  }
+  .nav-panel {
+    max-height: 45vh;
+  }
+  .nav-map {
+    height: 60vh;
+  }
+}
+.nav-field {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+.nav-field label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.nav-field-label {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+.nav-hits {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #ccc);
+  border-radius: 6px;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.nav-hits button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.nav-hits button:hover,
+.nav-hits button:focus {
+  background: var(--hover, rgba(0, 0, 0, 0.06));
+}
+.nav-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+}
+.nav-small {
+  font-size: 0.85rem;
+}
+.nav-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.nav-route {
+  text-align: left;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.nav-route-on {
+  border-color: #1a73e8;
+  box-shadow: inset 3px 0 0 #1a73e8;
+}
+.nav-delay,
+.nav-warn {
+  color: #c62828;
+}
+.nav-steps {
+  margin: 0;
+  padding-left: 1.4rem;
+  font-size: 0.9rem;
+}
+.nav-steps li {
+  margin: 0.2rem 0;
+}
+.nav-traffic {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.nav-traffic li {
+  border-left: 4px solid #546e7a;
+  padding: 0.2rem 0.5rem;
+  margin: 0.25rem 0;
+}
+.nav-traffic-ongeval { border-left-color: #d32f2f; }
+.nav-traffic-file { border-left-color: #e65100; }
+.nav-traffic-afsluiting { border-left-color: #6a1b9a; }
+.nav-traffic-werken { border-left-color: #f9a825; }
+.nav-next {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.nav-next-dist {
+  font-size: 2.2rem;
+  font-weight: 700;
+}
+.nav-next-text {
+  font-size: 1.3rem;
+}
+.nav-marker {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
+}
+.nav-marker-from { background: #2e7d32; }
+.nav-marker-to { background: #c62828; }
+.nav-me {
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-bottom: 26px solid #1a73e8;
+  filter: drop-shadow(0 0 2px #fff);
+}
+.nav-admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.nav-admin-table th,
+.nav-admin-table td {
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border, #ddd);
+  vertical-align: top;
+}
+.nav-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}

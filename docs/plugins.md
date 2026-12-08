@@ -283,6 +283,12 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    /api/v1/status/opensubtitles` zonder login, alleen vanuit het eigen netwerk, voor de tegel
    "API-sleutels en verbruik" van een eigen homepage: de tellers van OpenSubtitles voor vandaag
    (gecachet, nooit de sleutel of het account). Geen migratie. Zie `docs/statusadres.md`.
+28. **Navigatie** (`navigatie`, ingebouwd, standaard UIT, 8-12): een eigen gps. Kaart van
+   OpenStreetMap (MapLibre, vectortegels uit de wereldkaart van Protomaps, per regio uitgesneden
+   en lokaal geserveerd), routes voor auto, fiets en te voet via een eigen routeserver (Valhalla,
+   `infra/valhalla`) en verkeersinfo van het Vlaams Verkeerscentrum (DATEX II, adapterlaag per
+   land). Regio's installeer je in Beheer → Plugins → Navigatie. Geen migratie, geen taak. Zie
+   `docs/navigatie.md`.
 
 ## Wat bewust niet
 
