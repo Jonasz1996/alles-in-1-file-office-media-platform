@@ -1228,6 +1228,26 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Statusadres in het LAN (Jonas 8-12, voor de tegel "API-sleutels en verbruik" van zijn
+    # homepage; docs/statusadres.md): GET /api/v1/status/opensubtitles zonder login, alleen vanuit
+    # het eigen netwerk, gecachet. Standaard aan; uit = geen route.
+    Plugin(
+        id="statusadres",
+        category="integratie",
+        menu="media",
+        name="Statusadres in het LAN",
+        name_en="Status address on the LAN",
+        description="Een klein adres zonder login voor je eigen dashboard of homepage, alleen "
+        "vanuit je eigen netwerk: hoeveel downloads van OpenSubtitles er vandaag nog over zijn "
+        "(http://<adres van het platform>/api/v1/status/opensubtitles). Gecachet, nooit de "
+        "sleutel of het account.",
+        description_en="A small address without login for your own dashboard or homepage, only "
+        "from your own network: how many OpenSubtitles downloads are left today "
+        "(http://<platform address>/api/v1/status/opensubtitles). Cached, never the key or the "
+        "account.",
+        routers=("app.routers.statusadres:router",),
+        permissions=("netwerk",),
+    ),
     # Virusscan (fase 2, open punt): nieuwe bestanden op de achtergrond nakijken met ClamAV
     # (docs/virusscan.md). Ingebouwd maar standaard uit: ClamAV is een eigen container van ±1 GB
     # geheugen (VIRUSSCAN=aan in /opt/platform/.env). Uit = geen taak, geen route; niets in het

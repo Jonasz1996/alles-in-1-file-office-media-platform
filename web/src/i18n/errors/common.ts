@@ -74,4 +74,6 @@ export default {
   comment_empty: { en: "A comment cannot be empty" },
   via_group: { en: "This was shared with a group: ask the owner" },
   not_yours: { en: "Only the author or the owner can remove this" },
+  // Statusadres in het LAN (plugin statusadres, docs/statusadres.md)
+  lan_only: { en: "This address only answers on your own network" },
 } satisfies Record<string, { en: string }>;
