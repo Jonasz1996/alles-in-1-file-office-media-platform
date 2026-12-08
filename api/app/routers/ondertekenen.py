@@ -176,7 +176,7 @@ class CheckIn(BaseModel):
 
 
 def _root(settings: Settings) -> Path:
-    return settings.data_dir / "ondertekenen"
+    return plugins.state_dir(settings, "ondertekenen")
 
 
 async def _run(request: dict) -> dict:

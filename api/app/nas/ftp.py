@@ -113,7 +113,7 @@ def _self_signed(folder: Path) -> tuple[Path, Path]:
 def tls_context(settings: Settings) -> ssl.SSLContext:
     cert, key = settings.tls_dir / "cert.pem", settings.tls_dir / "key.pem"
     if not (cert.exists() and key.exists()):
-        cert, key = _self_signed(settings.data_dir / "nas")
+        cert, key = _self_signed(plugins.state_dir(settings, "nas"))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(cert, key)
@@ -584,8 +584,11 @@ async def serve(settings: Settings) -> None:
     try:
         while True:
             maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
-            async with maker() as session:
-                wanted = conf_of(await plugins.read(session))
+            state = await plugins.read_or_none(maker)
+            if state is None:
+                await asyncio.sleep(CHECK_S)
+                continue
+            wanted = conf_of(state)
             if wanted != current:
                 if listener is not None:
                     listener.close()
