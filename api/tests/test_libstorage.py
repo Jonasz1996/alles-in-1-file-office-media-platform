@@ -144,3 +144,64 @@ async def test_eigen_bibliotheken_in_bestanden(client, admin, settings, rt):
         await plugins.store(session, "blobinfo", installed=True, enabled=False)
     await rt.refresh()
     assert (await client.get(OWN_API, headers=other)).status_code == 404
+
+
+async def test_blokken_met_mappen_totaal_en_volgorde(client, admin, settings, rt):
+    """Jonas 8-12: bovenaan een totaalregel (grootte, bestanden, vrij), dan elke bibliotheek
+    (ook Bestanden, wat erbuiten valt) als blok met haar mappen; volgorde en dichtgeklapte blokken
+    per gebruiker."""
+    headers, _ = admin
+    top = (await root(client, headers))["folder"]["id"]
+    series = await mkdir(client, headers, top, "Series")
+    show_b = await mkdir(client, headers, series, "B-serie")
+    show_a = await mkdir(client, headers, series, "A-serie")
+    await put(client, headers, show_a, "s01e01.mkv", b"aflevering")
+    await put(client, headers, series, "los.nfo", b"nfo")
+    weg = await mkdir(client, headers, series, "Weg")
+    assert (await client.delete(f"/api/v1/files/{weg}", headers=headers)).status_code == 204
+    werk = await mkdir(client, headers, top, "Werk")
+    await put(client, headers, werk, "plan.txt", b"plan")
+    await put(client, headers, top, "notitie.txt", b"notitie")
+    await put(client, headers, top, "kopie.mkv", b"aflevering")  # zelfde inhoud als in Series
+    lib = await library(settings, await me(client, headers), series, "Series", kind="shows")
+
+    out = (await client.get(OWN_API, headers=headers)).json()
+    [row] = out["libraries"]
+    assert [f["name"] for f in row["folders"]] == ["A-serie", "B-serie"]
+    assert row["folders"][0]["id"] == show_a and row["folders"][1]["id"] == show_b
+    assert (row["more_folders"], row["loose_files"]) == (0, 1)
+    # Bestanden: je eigen hoofdmap zonder de hoofdmap van de bibliotheek
+    outside = out["outside"]
+    assert [f["name"] for f in outside["folders"]] == ["Werk"]
+    assert outside["root_id"] == top and outside["loose_files"] == 2
+    assert (out["outside_files"], out["outside_bytes"]) == (3, 4 + 7 + 10)
+    # Ontdubbeld: de kopie van de aflevering neemt buiten de bibliotheek niets extra in
+    assert (outside["unique"], outside["copies"], outside["source"]) == (4 + 7, 1, "single")
+    assert outside["stored"] == 11
+    assert (out["total_files"], out["total_bytes"]) == (5, 10 + 3 + 4 + 7 + 10)
+    assert out["free_bytes"] > 0 and out["quota_bytes"] is None
+    assert out["layout"] == {"order": [], "closed": []}
+
+    # Volgorde en dichtgeklapt: per gebruiker bewaard
+    layout = {"order": [str(lib), "outside", str(lib)], "closed": ["outside"]}
+    r = await client.put("/api/v1/blobinfo/layout", json=layout, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"order": [str(lib), "outside"], "closed": ["outside"]}
+    again = (await client.get(OWN_API, headers=headers)).json()
+    assert again["layout"] == {"order": [str(lib), "outside"], "closed": ["outside"]}
+    bad = {"order": ["<script>"], "closed": []}
+    assert (
+        await client.put("/api/v1/blobinfo/layout", json=bad, headers=headers)
+    ).status_code == 422
+    other = await new_user(client, headers, "ander@example.com")
+    assert (await client.get(OWN_API, headers=other)).json()["layout"]["order"] == []
+
+    # Met een quotum: wat er nog bij kan
+    async with maker(settings)() as session:
+        from app.models import User
+
+        u = await session.get(User, await me(client, headers))
+        u.quota_bytes = 1000
+        await session.commit()
+    capped = (await client.get(OWN_API, headers=headers)).json()
+    assert capped["quota_bytes"] == 1000 and 0 < capped["free_bytes"] <= 1000 - 34
