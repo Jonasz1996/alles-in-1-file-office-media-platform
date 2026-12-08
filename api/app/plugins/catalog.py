@@ -63,6 +63,9 @@ class Option:
     default: str | int | bool = ""
     help: str = ""
     help_en: str = ""
+    # "module:functie" die (settings, stand, host in de adresbalk) krijgt en teruggeeft wat er
+    # geldt als het veld leeg blijft; Beheer → Plugins toont het grijs in het lege veld
+    auto: str = ""
 
 
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
@@ -133,6 +136,10 @@ class Plugin:
     own_host_option: str = ""
     # De kop binnen de categorie van `menu` (SUBGROUPS); leeg: zonder kop
     subgroup: str = ""
+    # Eigen mappen onder data_dir (plugins.state_dir): het platform zet ze klaar bij het aanzetten
+    # en Platform bijwerken maakt ze in het cluster met eigenaar 10001 (bugfixronde 8/12, punt 1;
+    # api/tests/test_plugins.py controleert dat het script ze kent)
+    data_dirs: tuple[str, ...] = ()
 
     @property
     def builtin(self) -> bool:
@@ -650,6 +657,7 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
+        data_dirs=("nas",),
     ),
     Plugin(
         id="nas-ftp",
@@ -695,6 +703,7 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
+        data_dirs=("nas",),
     ),
     Plugin(
         id="nas-nfs",
@@ -1063,6 +1072,7 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.mac_vendor:router",
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven"),
+        data_dirs=("tools",),
     ),
     # Nextcloud- en WebDAV-koppeling (docs/nextcloud.md): de Nextcloud-apps (inlogflow v2,
     # status.php, OCS) en WebDAV onder /remote.php/dav/files en /remote.php/webdav (rclone,
@@ -1629,6 +1639,7 @@ PLUGINS: tuple[Plugin, ...] = (
         tasks=("app.boeken.engine:loop",),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
         migrations=("0056",),
+        data_dirs=("boeken",),
     ),
     # Muziek per map (Jonas 6-12, docs/muziekmappen.md): de submappen van een muziekbibliotheek
     # met een afbeelding en eigen naam/volgorde per map, profielen met afspeellijsten, en een
@@ -1688,6 +1699,7 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-schrijven", "netwerk"),
         off_by_default=True,
+        data_dirs=("vaultx",),
     ),
     # Websites volgen (Jonas 7-12, vervangt changedetection.io; docs/websites.md): websites om de
     # zoveel tijd ophalen, een snapshot bij elke wijziging, de verschillen tonen, meldingen. De
@@ -2359,10 +2371,11 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="addresses",
                 label="Adres voor je apparaten",
                 label_en="Address for your devices",
-                help="Bv. tcp://192.168.10.146:22000 (meer adressen met een komma); de web-app "
-                "toont het bij het apparaat-ID",
-                help_en="E.g. tcp://192.168.10.146:22000 (more with a comma); shown next to the "
-                "device ID",
+                help="Leeg = automatisch tcp://<VIP>:<poort>, bv. tcp://192.168.10.145:22000 "
+                "(meer adressen met een komma); de web-app toont het bij het apparaat-ID",
+                help_en="Empty = automatic tcp://<VIP>:<port>, e.g. tcp://192.168.10.145:22000 "
+                "(more with a comma); shown next to the device ID",
+                auto="app.sync.engine:auto_addresses",
             ),
             Option(
                 key="local_discovery",
@@ -2374,6 +2387,7 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
         off_by_default=True,
+        data_dirs=("sync",),
     ),
     # Diagrammen (Jonas 7-12, "visio alternatief om diagrammen te tekenen"; docs/diagrammen.md):
     # stroomschema's, organigrammen en netwerkschema's tekenen in de browser. Zelf gebouwd
@@ -2429,6 +2443,7 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+        data_dirs=("ondertekenen",),
     ),
     # OPNsense (Jonas 7-12, "mogelijkheid om export te nemen van config en te importeren
     # opnsense systeem"; docs/opnsense.md): de config van de firewall via de API van OPNsense,

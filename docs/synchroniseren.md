@@ -55,8 +55,13 @@ Extra voor onze cloud:
 ## Instellen
 
 1. **Beheer → Plugins → Synchroniseren**: aanzetten. Instellingen: *Poort* (22000), *Naam van
-   het apparaat* (Platform), *Adres voor je apparaten* (bv. `tcp://192.168.10.146:22000`, of de
-   VIP; dat adres toont het tabblad aan de gebruikers) en *Lokale ontdekking*.
+   het apparaat* (Platform), *Adres voor je apparaten* en *Lokale ontdekking*. Het adres toont
+   het tabblad aan de gebruikers. Leeg = automatisch `tcp://<VIP>:<poort>` (grijs in het veld),
+   met als VIP het eerste dat bekend is: `PLATFORM_LAN_ADDRESS` (ClusterForge zet het op het
+   VIP van het platform), het *Extern adres* van NAS-NFS of NAS-FTP, of het IP in de adresbalk
+   als je het platform via zijn IP opent (een domeinnaam niet: die gaat via Nginx Proxy
+   Manager, dat poort 22000 niet doorgeeft). Wil je iets anders, vul het dan zelf in, bv.
+   `tcp://192.168.10.145:22000` (meer adressen met een komma).
 2. De poort publiceren: single install `infra/single/compose.yaml` (`SYNC_PORT`, standaard
    22000/tcp); in ClusterForge 22000/tcp op de platform-stack (alleen LAN, of via een
    port-forward als telefoons van buiten moeten kunnen).

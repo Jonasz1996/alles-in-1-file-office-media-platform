@@ -221,6 +221,50 @@ def test_elke_plugin_heeft_een_plek_in_het_menu():
     assert all(p.menu == "studio" for p in catalog.PLUGINS if p.category == "editor")
 
 
+def test_platform_bijwerken_zet_de_mappen_van_elke_plugin_klaar():
+    """Bugfixronde 8/12 punt 1 (/data/vaultx: Permission denied): het cluster-script maakt elke
+    eigen map van een plugin (`data_dirs`) met eigenaar 10001; een nieuwe plugin met een eigen map
+    moet in die lijst staan."""
+    script = Path(__file__).resolve().parents[2] / "infra/cluster/platform-bijwerken.sh"
+    line = next(x for x in script.read_text().splitlines() if x.startswith("for map in apps "))
+    known = set(line.removeprefix("for map in ").split(";")[0].split())
+    wanted = {d for p in catalog.PLUGINS for d in p.data_dirs}
+    assert wanted and wanted <= known, wanted - known
+
+
+def test_eigen_map_van_een_plugin_wijkt_uit_als_de_datamap_niet_schrijfbaar_is(
+    tmp_path, monkeypatch
+):
+    """Zonder rechten op data_dir (het cluster: de gedeelde map is van root) komen de bestanden in
+    data_dir/plugins/_data/<naam>; daar blijven ze, ook als data_dir/<naam> later wel kan."""
+    from app import plugins
+
+    settings = type("S", (), {"data_dir": tmp_path})()
+    monkeypatch.setattr(plugins, "plugins_dir", lambda s: tmp_path / "plugins")
+    # Gewoon: data_dir/<naam>
+    assert plugins.state_dir(settings, "gewoon") == tmp_path / "gewoon"
+    # Bestaat maar is niet schrijfbaar (van root): uitwijken
+    (tmp_path / "vaultx").mkdir()
+    monkeypatch.setattr(plugins.os, "access", lambda path, mode: Path(path).name != "vaultx")
+    spare = tmp_path / "plugins" / "_data" / "vaultx"
+    assert plugins.state_dir(settings, "vaultx") == spare and spare.is_dir()
+    # Later wel schrijfbaar: de bestanden staan al in de uitwijkmap, dus die blijft
+    monkeypatch.setattr(plugins.os, "access", lambda path, mode: True)
+    assert plugins.state_dir(settings, "vaultx") == spare
+
+    # Een map maken mag niet: ook uitwijken
+    def nee(self, *a, **k):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    real = Path.mkdir
+    monkeypatch.setattr(
+        Path,
+        "mkdir",
+        lambda self, *a, **k: nee(self) if self == tmp_path / "sync" else real(self, *a, **k),
+    )
+    assert plugins.state_dir(settings, "sync") == tmp_path / "plugins" / "_data" / "sync"
+
+
 def test_het_menu_van_de_web_app_klopt_met_de_manifesten():
     """web/src/nav/apps.ts (één regel per app): een app van een plugin staat in de categorie en
     onder de kop uit het manifest van die plugin, en elke plugin die hij noemt, bestaat."""

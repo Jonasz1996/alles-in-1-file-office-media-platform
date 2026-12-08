@@ -132,6 +132,10 @@ class Settings(BaseSettings):
     cluster_edge_port: int = 8082
     cluster_api_port: int = 8000
     cluster_app_one_node: bool = False
+    # Waar toestellen in het LAN het platform rechtstreeks bereiken, zonder Nginx Proxy Manager:
+    # in het cluster het VIP (ClusterForge: PLATFORM_LAN_ADDRESS={{ .params.vip }}). Plugins met
+    # een eigen poort (Synchroniseren, NAS-shares) vullen er hun adres mee in (plugins.lan_host).
+    lan_address: str = ""
     # De commit van deze versie (ClusterForge zet hem), naast het versienummer op /beheer
     commit: str = ""
 

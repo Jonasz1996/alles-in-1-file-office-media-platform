@@ -109,3 +109,40 @@ async def test_uit(people, client, rt):  # noqa: F811
     await rt.refresh()
     assert (await put(client, "20261207T101500Z", snap("1"))).status_code in (404, 405)
     assert (await client.get("/api/v1/vaultx", headers=people["jonas"])).status_code == 404
+
+
+async def test_elke_poging_in_het_log_en_op_de_pagina(people, client, rt, caplog, monkeypatch):  # noqa: F811
+    """Bugfixronde 8/12 punt 12: een geweigerde poging (ongeldig token, opslaan mislukt) staat
+    herkenbaar in het log, zonder token, en de laatste poging staat op de pagina VaultX."""
+    from app.routers import vaultx as router
+
+    monkeypatch.setattr(router, "_last_noted", None)
+    a = "20261208T051000Z"
+    caplog.set_level("INFO", logger="platform.vaultx")
+    r = await put(client, a, snap("1"), headers={"Authorization": "Bearer geheim-fout-token"})
+    assert r.status_code == 401
+    text = caplog.text
+    assert "VaultX-snapshot geweigerd: ongeldig token" in text and "geheim-fout-token" not in text
+    last = (await client.get("/api/v1/vaultx", headers=people["jonas"])).json()["last"]
+    assert last["ok"] is False and last["error"] == "ongeldig token" and a in last["what"]
+    # Dezelfde weigering meteen opnieuw: niet nog eens (VaultX probeert een paar keer)
+    caplog.clear()
+    await put(client, a, snap("1"), headers={"Authorization": "Bearer geheim-fout-token"})
+    assert "geweigerd" not in caplog.text
+
+    # Opslaan mislukt (geen rechten op de map): 500 en de reden in het log en op de pagina
+    def kapot(settings):
+        raise PermissionError(13, "Permission denied", "/data/vaultx")
+
+    with monkeypatch.context() as m:
+        m.setattr(vaultx, "folder", kapot)
+        with pytest.raises(PermissionError):
+            await put(client, a, snap("1"))
+    assert "VaultX-snapshot" in caplog.text and "opslaan mislukt" in caplog.text
+    last = (await client.get("/api/v1/vaultx", headers=people["jonas"])).json()["last"]
+    assert last["ok"] is False and "PermissionError" in last["error"]
+
+    # Gelukt: ook dat staat er
+    assert (await put(client, a, snap("1"))).status_code == 201
+    last = (await client.get("/api/v1/vaultx", headers=people["jonas"])).json()["last"]
+    assert last["ok"] is True and a in last["what"] and last["error"] is None

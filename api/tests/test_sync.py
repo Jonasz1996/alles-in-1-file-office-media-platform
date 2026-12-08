@@ -7,11 +7,18 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
+from app import plugins
 from app.main import app
 from app.models import Setting, SyncFolder
 from app.plugins import catalog, runtime
 from app.sync import ident, lz4, proto, qr, store
-from app.sync.engine import IGNORED_KEY, STATUS_KEY, parse_address, write_setting
+from app.sync.engine import (
+    IGNORED_KEY,
+    STATUS_KEY,
+    auto_addresses,
+    parse_address,
+    write_setting,
+)
 from app.sync.folder import conflict_name, global_of, have
 from app.sync.ignore import Matcher
 from tests.factories import code_of, maker
@@ -156,6 +163,27 @@ def test_conflictnaam_en_adressen():
     assert parse_address("dynamic") == ("dynamic", 22000)  # geen schema: een hostnaam
 
 
+async def test_adres_voor_je_apparaten_automatisch(settings):
+    """Jonas 8-12: poort en VIP voorinvullen. Eerst PLATFORM_LAN_ADDRESS (het VIP), dan het
+    Extern adres van NFS of FTP, dan het IP in de adresbalk; een domeinnaam niet (die gaat via
+    Nginx Proxy Manager), loopback ook niet."""
+    state = plugins.effective({})
+    assert auto_addresses(settings, state, "media.jbogaert.be") == ""
+    assert auto_addresses(settings, state, "127.0.0.1") == ""
+    assert auto_addresses(settings, state, None) == ""
+    assert auto_addresses(settings, state, "192.168.10.145") == "tcp://192.168.10.145:22000"
+    assert auto_addresses(settings, state, "[fd00::5]") == "tcp://[fd00::5]:22000"
+    state = plugins.effective({
+        "nas-ftp": {"options": {"public_ip": "10.0.0.6"}},
+        "sync": {"options": {"port": 22001}},
+    })  # fmt: skip
+    assert auto_addresses(settings, state, "192.168.10.145") == "tcp://10.0.0.6:22001"
+    state["nas-nfs"]["options"] = {"address": "10.0.0.5"}
+    assert auto_addresses(settings, state, "media.jbogaert.be") == "tcp://10.0.0.5:22001"
+    vip = settings.model_copy(update={"lan_address": "192.168.10.145"})
+    assert auto_addresses(vip, state, "media.jbogaert.be") == "tcp://192.168.10.145:22001"
+
+
 def test_in_de_catalogus():
     p = catalog.by_id()["sync"]
     assert p.builtin and not p.default_on and p.migrations == ("0053",)
@@ -178,6 +206,18 @@ async def test_apparaten_en_mappen(client, admin, settings, mounted):
     h, _ = admin
     ov = (await client.get(API, headers=h)).json()
     assert ov["running"] is False and ov["devices"] == [] and ov["is_admin"]
+    # Geen adres ingevuld en het VIP onbekend (de test draait op "test"): niets voorgesteld;
+    # wie het platform via zijn IP opent, krijgt dat IP met de poort
+    assert ov["addresses"] == []
+    ov = (await client.get(f"http://192.168.10.145{API}", headers=h)).json()
+    assert ov["addresses"] == ["tcp://192.168.10.145:22000"]
+    # Beheer → Plugins toont het grijs in het lege veld; de poort staat er al (22000)
+    body = (await client.get("http://192.168.10.145/api/v1/admin/plugins", headers=h)).json()
+    sync = next(p for p in body["plugins"] if p["id"] == "sync")
+    options = {o["key"]: o for o in sync["options"]}
+    assert options["addresses"]["value"] == ""
+    assert options["addresses"]["auto"] == "tcp://192.168.10.145:22000"
+    assert options["port"]["value"] == 22000 and options["port"]["auto"] is None
     own = ov["device_id"]
     assert ident.parse_id(own)
     r = await client.get(f"{API}/qr.svg", headers=h)

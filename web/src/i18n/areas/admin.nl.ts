@@ -1482,6 +1482,7 @@ export default {
     },
     saveOptions: "Instellingen bewaren",
     secretFilled: "Ingevuld (leeg laten houdt de oude waarde)",
+    autoValue: "Automatisch: {value}",
     uploadHint: "Heeft de server geen internet? Download het zip-bestand zelf en kies het hier.",
     enable: "Aanzetten",
     disable: "Uitzetten",

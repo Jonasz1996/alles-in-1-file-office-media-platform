@@ -22,7 +22,7 @@ import anyio
 import httpx
 from fastapi import APIRouter, Depends, Query
 
-from app import errors
+from app import errors, plugins
 from app.config import Settings, get_settings
 from app.security import CurrentUser
 
@@ -116,7 +116,8 @@ async def mac_vendor(
         raise errors.fail(422, "invalid_input", "Geen MAC-adres")
     async with _LOCK:
         if not _TABLE or time.time() - _LOADED_AT > MAX_AGE_S:
-            await _load(Path(settings.data_dir) / "tools" / "oui")
+            base = await anyio.to_thread.run_sync(plugins.state_dir, settings, "tools")
+            await _load(base / "oui")
     if not _TABLE:
         raise errors.fail(
             503, "mac_no_data", "De lijst met fabrikanten kon niet worden opgehaald (internet?)"

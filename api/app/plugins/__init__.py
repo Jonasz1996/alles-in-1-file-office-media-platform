@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import ipaddress
 import logging
+import os
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -187,6 +189,30 @@ def host_of(address: Any) -> str:
     return parts.hostname.lower()
 
 
+def lan_host(settings: Settings, state: dict[str, dict[str, Any]], seen: str | None = None) -> str:
+    """Waar toestellen in het LAN het platform rechtstreeks bereiken, voor plugins met een eigen
+    poort (Synchroniseren, NAS-shares): PLATFORM_LAN_ADDRESS (in het cluster het VIP), anders
+    het Extern adres van NFS of FTP, anders het IP in de adresbalk van wie kijkt (`seen`; een
+    domeinnaam niet: die gaat via Nginx Proxy Manager, dat alleen http doorgeeft). "" = onbekend."""
+    configured = str(settings.lan_address or "").strip()
+    if configured:
+        return configured
+    for plugin_id, key in (("nas-nfs", "address"), ("nas-ftp", "public_ip")):
+        value = str(options_of(state, plugin_id).get(key) or "").strip()
+        if value:
+            return value
+    try:
+        ip = ipaddress.ip_address((seen or "").strip("[]"))
+    except ValueError:
+        return ""
+    return "" if ip.is_loopback or ip.is_unspecified or ip.is_link_local else str(ip)
+
+
+def tcp_address(host: str, port: int) -> str:
+    """tcp://host:poort, met haken rond een IPv6-adres."""
+    return f"tcp://[{host}]:{port}" if ":" in host else f"tcp://{host}:{port}"
+
+
 # [de stand waarvoor berekend, force, {hostnaam: haak}]
 _hosts_for: list[Any] = [object(), "", {}]
 
@@ -220,22 +246,48 @@ def plugins_dir(settings: Settings) -> Path:
     return settings.data_dir / "plugins"
 
 
+_spare_noted: set[str] = set()
+
+
 def state_dir(settings: Settings, name: str) -> Path:
-    """De map met de eigen bestanden van een plugin (sleutels, certificaten): data_dir/<name>.
-    In het cluster is de gedeelde datamap van root en mag het platform (uid 10001) er zelf geen
-    map in maken; Platform bijwerken zet de bekende mappen klaar. Lukt het toch niet (een oudere
-    update, een nieuwe plugin), dan data_dir/plugins/_data/<name>: data_dir/plugins is wel van
-    het platform. Een map die al bestaat, blijft gewoon gebruikt."""
+    """De map met de eigen bestanden van een plugin (sleutels, snapshots, hoezen): data_dir/<name>
+    (de namen staan in het manifest, `data_dirs`). In het cluster is de gedeelde datamap van root
+    en mag het platform (uid 10001) er zelf geen map in maken; Platform bijwerken zet de mappen uit
+    de manifesten klaar (infra/cluster/platform-bijwerken.sh). Lukt het toch niet (een oudere
+    update, een nieuwe plugin, of de map bestaat maar is niet van het platform), dan
+    data_dir/plugins/_data/<name>: data_dir/plugins is wel van het platform. Is er al eens
+    uitgeweken, dan blijft het daar, ook als data_dir/<name> later wel klaarstaat (anders zou wat
+    er al staat zoek zijn). Bugfixronde 8/12 punt 1: elke plugin met een eigen map gaat
+    hierlangs."""
     main = settings.data_dir / name
-    if main.is_dir():
-        return main
-    try:
-        main.mkdir(parents=True, exist_ok=True)
-        return main
-    except PermissionError:
-        spare = plugins_dir(settings) / "_data" / name
-        spare.mkdir(parents=True, exist_ok=True)
+    spare = plugins_dir(settings) / "_data" / name
+    if spare.is_dir():
         return spare
+    if main.is_dir() and os.access(main, os.W_OK | os.X_OK):
+        return main
+    if not main.exists():
+        try:
+            main.mkdir(parents=True, exist_ok=True)
+            return main
+        except OSError:  # PermissionError, alleen-lezen
+            pass
+    spare.mkdir(parents=True, exist_ok=True)
+    if name not in _spare_noted:
+        _spare_noted.add(name)
+        log.warning(
+            "Map %s niet schrijfbaar voor het platform; plugin-bestanden staan in %s", main, spare
+        )
+    return spare
+
+
+def prepare_dirs(settings: Settings, plugin: Any) -> None:
+    """Zet de eigen mappen van een plugin klaar bij het aanzetten (en bij de start), zodat een
+    fout over rechten meteen in het log staat en niet pas bij het eerste verzoek."""
+    for name in getattr(plugin, "data_dirs", ()):
+        try:
+            state_dir(settings, name)
+        except OSError as e:
+            log.error("Plugin %s: map %s niet klaar te zetten: %s", plugin.id, name, e)
 
 
 def asset_dir(settings: Settings, plugin_id: str, version: str | None = None) -> Path | None:

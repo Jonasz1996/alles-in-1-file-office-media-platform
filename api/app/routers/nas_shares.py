@@ -16,6 +16,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from app import plugins
+from app.config import get_settings
 from app.db import Session
 from app.errors import fail
 from app.models import Node, User
@@ -60,9 +61,10 @@ def _error(e: shares.ShareError):
 
 
 def _host(request: Request, state: dict[str, Any]) -> str:
-    """Het adres dat clients gebruiken: het Extern adres van NFS (de VIP), anders de host."""
-    address = str(plugins.options_of(state, "nas-nfs").get("address") or "").strip()
-    return address or (request.url.hostname or "server")
+    """Het adres dat clients gebruiken: PLATFORM_LAN_ADDRESS of het Extern adres van NFS of FTP
+    (de VIP), anders de host in de adresbalk."""
+    seen = request.url.hostname
+    return plugins.lan_host(get_settings(), state, seen) or seen or "server"
 
 
 def _paths(state: dict[str, Any], host: str, name: str, folder: str, email: str) -> dict[str, str]:

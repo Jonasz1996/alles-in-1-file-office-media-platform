@@ -15,5 +15,8 @@ export default {
   items: "Items",
   notes: "Notities",
   size: "Grootte",
+  // De laatste poging van VaultX (bugfixronde 8/12 punt 12), ook als ze geweigerd werd
+  lastOk: "Laatste poging van VaultX: {when}, {what}: gelukt.",
+  lastFailed: "Laatste poging van VaultX: {when}, {what}: geweigerd ({error}).",
   setUp: "Instellen in Beheer → Plugins",
 };

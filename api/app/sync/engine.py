@@ -81,6 +81,15 @@ def options(state: dict) -> dict[str, Any]:
     }
 
 
+def auto_addresses(settings: Settings, state: dict, seen: str | None = None) -> str:
+    """Het adres voor je apparaten als de beheerder er geen invulde (Jonas 8-12: de poort en
+    het VIP voorinvullen): tcp://<VIP>:<poort> volgens plugins.lan_host, "" als dat onbekend
+    is. De motor zelf kondigt dan tcp://:<poort> aan (lokale ontdekking: het adres van wie
+    stuurt); dit adres is voor wat gebruikers op hun apparaat invullen."""
+    host = plugins.lan_host(settings, state, seen)
+    return plugins.tcp_address(host, options(state)["port"]) if host else ""
+
+
 def parse_address(address: str, default_port: int = DEFAULT_PORT) -> tuple[str, int] | None:
     """tcp://host:poort (ook tcp4/tcp6, [ipv6]:poort, of zonder poort)."""
     a = address.strip()

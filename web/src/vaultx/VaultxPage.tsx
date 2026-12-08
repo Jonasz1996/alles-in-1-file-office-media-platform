@@ -20,11 +20,28 @@ export interface Snapshot {
   head: { version?: string; counts?: Record<string, number> } | null;
 }
 
+/** De laatste poging van VaultX (bugfixronde 8/12 punt 12): ook een geweigerde. */
+export interface VaultxAttempt {
+  at: string;
+  ok: boolean;
+  what: string;
+  error: string | null;
+}
+
 export interface VaultxStatus {
   snapshots: Snapshot[];
   viewer: boolean;
   viewer_url: string | null;
   download_url: string | null;
+  last?: VaultxAttempt | null;
+}
+
+/** De regel over de laatste poging: wanneer, wat, en gelukt of geweigerd met de reden. */
+export function attemptText(a: VaultxAttempt): string {
+  const when = fmt.dateTime(new Date(a.at));
+  return a.ok
+    ? t("vaultx.lastOk", { when, what: a.what })
+    : t("vaultx.lastFailed", { when, what: a.what, error: a.error ?? "" });
 }
 
 /** "20261207T101500Z" → een Date (de id is het tijdstip in UTC). */
@@ -55,6 +72,11 @@ export default function VaultxPage(_: RouteProps): JSX.Element {
       <p className="muted">{t("vaultx.intro")}</p>
       {error && <p role="alert">{error}</p>}
       {!status && !error && <Spinner />}
+      {status?.last && (
+        <p className={status.last.ok ? "muted" : "error"} data-last-attempt="">
+          <Icon name={status.last.ok ? "check" : "warning"} size={16} /> {attemptText(status.last)}
+        </p>
+      )}
       {status && !status.snapshots.length && (
         <EmptyState icon="shield" title={t("vaultx.none")}>
           <p>{t("vaultx.noneText")}</p>

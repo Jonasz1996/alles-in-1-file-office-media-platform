@@ -28,10 +28,11 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 import anyio.to_thread
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app import plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -39,7 +40,7 @@ from app.models import Node, Setting, SyncDevice, SyncFile, SyncFolder, User
 from app.routers import files
 from app.security import AdminUser, CurrentUser
 from app.sync import ident, manage, qr, store
-from app.sync.engine import IGNORED_KEY, STATUS_KEY, write_setting
+from app.sync.engine import IGNORED_KEY, STATUS_KEY, auto_addresses, options, write_setting
 
 router = APIRouter(prefix="/api/v1/sync", tags=["sync"])
 Cfg = Annotated[Settings, Depends(get_settings)]
@@ -80,8 +81,14 @@ async def _status(session) -> dict[str, Any]:
 
 
 @router.get("")
-async def overview(user: Me, session: Session, settings: Cfg) -> dict[str, Any]:
+async def overview(user: Me, session: Session, settings: Cfg, request: Request) -> dict[str, Any]:
     status = await _status(session)
+    # Het adres voor je apparaten: wat de beheerder invulde, anders tcp://<VIP>:<poort>
+    state = await plugins.read(session)
+    addresses = options(state)["addresses"]
+    if not addresses:
+        found = auto_addresses(settings, state, request.url.hostname)
+        addresses = [found] if found else []
     running = bool(status) and time.time() - float(status.get("at") or 0) < FRESH_S
     identity = await anyio.to_thread.run_sync(ident.load, settings)
     devices = list(
@@ -158,7 +165,7 @@ async def overview(user: Me, session: Session, settings: Cfg) -> dict[str, Any]:
         "name": status.get("name") or "Platform",
         "port": status.get("port") or 0,
         "listen_error": status.get("listen_error") or "",
-        "addresses": status.get("addresses") or [],
+        "addresses": addresses,
         "devices": out_devices,
         "folders": out_folders,
         "pending_devices": pending_devices if running else [],

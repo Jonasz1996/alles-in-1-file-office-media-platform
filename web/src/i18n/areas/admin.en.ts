@@ -1460,6 +1460,7 @@ const en: Translation<typeof nl> = {
     },
     saveOptions: "Save settings",
     secretFilled: "Filled in (leave empty to keep the old value)",
+    autoValue: "Automatic: {value}",
     uploadHint: "No internet on the server? Download the zip file yourself and choose it here.",
     enable: "Turn on",
     disable: "Turn off",

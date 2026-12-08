@@ -155,6 +155,8 @@ class Runtime:
             for plugin in catalog.PLUGINS:
                 want = plugins.is_on(state, plugin.id)
                 if want and plugin.id not in mounted:
+                    if plugin.data_dirs:
+                        await asyncio.to_thread(plugins.prepare_dirs, self.settings, plugin)
                     try:
                         self._mount(plugin)
                         self._start_tasks(plugin)
