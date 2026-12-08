@@ -309,6 +309,39 @@ async def test_kopieen_van_elke_bibliotheek(media_app, client, admin, monkeypatc
                               headers=admin_headers), 404, "not_found")  # fmt: skip
 
 
+async def test_online_opzoeken_vanaf_beheer(media_app, client, admin):  # noqa: F811
+    """Jonas 8-12: de beheerder zet online opzoeken aan voor elke bibliotheek, ook die van Bert;
+    meteen een ronde opzoeken. De kopieën blijven als ze niet meekomen."""
+    from app.media import lookup
+
+    settings, _ = media_app
+    admin_headers, _ = admin
+    headers, _ = await person(client, admin_headers, "bert@example.nl")
+    top = (await root(client, headers))["folder"]["id"]
+    films = await mkdir(client, headers, top, "Films")
+    r = await client.post("/api/v1/media/libraries",
+                          json={"root_id": films, "kind": "movies", "online": False},
+                          headers=headers)  # fmt: skip
+    lib = r.json()["id"]
+    await client.patch(f"{BASE}/libraries/{lib}", json={"copies": 2}, headers=admin_headers)
+    r = await client.patch(f"{BASE}/libraries/{lib}", json={"online": True}, headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert (r.json()["online"], r.json()["copies"], r.json()["provider_ready"]) == (True, 2, False)
+    async with maker(settings)() as session:
+        keys = (await session.scalars(select(Job.key).where(Job.type == lookup.JOB))).all()
+    assert keys == [lookup.key(lib)]
+    [row] = [v for v in (await overview(client, admin_headers))["libraries"] if v["id"] == lib]
+    assert row["online"] is True
+    # Bert ziet het in Media
+    assert [
+        x["online"] for x in (await client.get("/api/v1/media/libraries", headers=headers)).json()
+    ] == [True]
+    r = await client.patch(f"{BASE}/libraries/{lib}", json={"online": False}, headers=admin_headers)
+    assert r.json()["online"] is False and r.json()["copies"] == 2
+    r = await client.patch(f"{BASE}/libraries/{lib}", json={"online": "ja"}, headers=admin_headers)
+    assert r.status_code == 422
+
+
 async def test_het_overzicht_als_media_op_beheer_uit_staat(media_app, client, admin):  # noqa: F811
     headers, _ = admin
     r = await client.put(f"{BASE}/config", json={"enabled": False}, headers=headers)

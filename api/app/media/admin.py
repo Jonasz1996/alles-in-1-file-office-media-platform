@@ -376,8 +376,9 @@ async def retry_failed(session: AsyncSession, settings: Settings) -> int:
 
 
 async def library_views(session: AsyncSession) -> list[AdminLibrary]:
-    """Alle bibliotheken met eigenaar, aantal, fouten (de probe faalde) en "Weinig zeker"."""
-    from app.media import library
+    """Alle bibliotheken met eigenaar, aantal, fouten (de probe faalde) en "Weinig zeker".
+    provider_ready zoals de laatste secrets.load las (de aanroeper leest de sleutel eerst)."""
+    from app.media import library, lookup
 
     libs = list((await session.scalars(select(MediaLibrary).order_by(MediaLibrary.name))).all())
     if not libs:
@@ -419,7 +420,9 @@ async def library_views(session: AsyncSession) -> list[AdminLibrary]:
     where = await folders(session, libs)
     out = []
     for lib in libs:
-        base = library.view(library.Seen(lib, "owner"), counts.get(lib.id, 0))
+        base = library.view(
+            library.Seen(lib, "owner"), counts.get(lib.id, 0), ready=lookup.provider_ready(lib.kind)
+        )
         out.append(
             AdminLibrary(
                 **base.model_dump(),
@@ -614,6 +617,7 @@ async def overview(app, session: AsyncSession, settings: Settings) -> MediaAdmin
         NoticeView(code=n.code, params=dict(n.params), text=n.text)
         for n in await monitor.notices(app, session)
     ]
+    tmdb = await tmdb_status(session, settings)  # vóór library_views: provider_ready
     out = MediaAdmin(
         worker=worker_view(state, settings),
         ffmpeg=ffmpeg_view(state.caps),
@@ -630,7 +634,6 @@ async def overview(app, session: AsyncSession, settings: Settings) -> MediaAdmin
         blob_split=settings.blob_split,
         blob_default_copies=settings.blob_default_copies,
     )
-    tmdb = await tmdb_status(session, settings)
     await session.close()  # klaar met de database vóór het tellen van de cache (regel 8)
     out.cache = await cache_view_soon(app, settings)
     out.providers = provider_views(tmdb)

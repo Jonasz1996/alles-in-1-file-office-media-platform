@@ -49,6 +49,7 @@ import {
   typesFor,
 } from "./library";
 import { hasReview, ReviewList } from "./match/ReviewList";
+import { OnlineLookup } from "./OnlineLookup";
 import type { Card, Library } from "./types";
 import "./media.css";
 
@@ -367,6 +368,7 @@ function LibraryView({ lib }: { lib: Library }): JSX.Element {
           {lib.scan_state !== "idle" ? t(`media.scan.${lib.scan_state}`) : ""}
         </span>
       </p>
+      <OnlineLookup lib={lib} />
       {lib.kind === "music" && (
         <p className="media-note">
           {t("media.list.musicHint")} <Link to={MUSIC_HOME}>{t("media.list.toMusic")}</Link>

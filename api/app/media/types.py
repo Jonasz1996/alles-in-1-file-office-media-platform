@@ -496,6 +496,10 @@ class Library(BaseModel):
     # Kopieën in het cluster (0019, app/blobsplit.py): 1, 2 of 3; None is de standaard van het
     # cluster (PLATFORM_BLOB_DEFAULT_COPIES)
     copies: Copies | None = None
+    # Is er een bron om online op te zoeken voor dit soort bibliotheek (Jonas 8-12): een werkende
+    # sleutel van TMDB voor films en series, MusicBrainz aan voor muziek. Zonder bron doet
+    # `online` niets; de web-app zegt dat dan.
+    provider_ready: bool = False
 
 
 class LibraryIn(BaseModel):
@@ -519,11 +523,20 @@ class LibraryPatch(BaseModel):
     copies: Copies | None = None
 
 
-class LibraryCopiesIn(BaseModel):
-    """PATCH /api/v1/admin/media/libraries/{id} → 200 AdminLibrary: de kopieën in het cluster van
-    elke bibliotheek, ook die van een ander. null: de standaard van het cluster."""
+class AdminLibraryPatch(BaseModel):
+    """PATCH /api/v1/admin/media/libraries/{id} → 200 AdminLibrary, voor elke bibliotheek, ook
+    die van een ander. Alleen wat meekomt verandert: copies (de kopieën in het cluster; null is de
+    standaard van het cluster) en online (online opzoeken, Jonas 8-12). Zonder een van de twee:
+    422."""
 
-    copies: Copies | None
+    copies: Copies | None = None
+    online: bool | None = None
+
+    @model_validator(mode="after")
+    def _iets(self) -> AdminLibraryPatch:
+        if not self.model_fields_set & {"copies", "online"}:
+            raise ValueError("copies of online")
+        return self
 
 
 class CardProgress(BaseModel):

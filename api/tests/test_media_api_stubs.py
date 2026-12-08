@@ -322,7 +322,7 @@ ENDPOINTS = [
         "/api/v1/admin/media/libraries/{library_id}",
         {"copies": 2},
         "admin",
-        t.LibraryCopiesIn,
+        t.AdminLibraryPatch,
         t.AdminLibrary,
         None,
     ),
