@@ -205,3 +205,53 @@ async def test_blokken_met_mappen_totaal_en_volgorde(client, admin, settings, rt
         await session.commit()
     capped = (await client.get(OWN_API, headers=headers)).json()
     assert capped["quota_bytes"] == 1000 and 0 < capped["free_bytes"] <= 1000 - 34
+
+
+async def test_secties_snel_zonder_tellen(client, admin, settings, rt):
+    """Jonas 8-12 (de lijst per bibliotheek): /sections geeft meteen je bibliotheken met hun
+    hoofdmap en je volgorde, zonder te tellen; een bibliotheek in de prullenbak en die van
+    iemand anders niet."""
+    headers, _ = admin
+    top = (await root(client, headers))["folder"]["id"]
+    games = await mkdir(client, headers, top, "Games")
+    boeken = await mkdir(client, headers, top, "boeken")
+    oud = await mkdir(client, headers, top, "Oud")
+    mine = await me(client, headers)
+    lib_games = await library(settings, mine, games, "Games", kind="games")
+    lib_boeken = await library(settings, mine, boeken, "boeken", kind="books")
+    await library(settings, mine, oud, "Oud")
+    assert (await client.delete(f"/api/v1/files/{oud}", headers=headers)).status_code == 204
+    other = await new_user(client, headers, "ander2@example.com")
+    zijn = await mkdir(client, other, (await root(client, other))["folder"]["id"], "Films")
+    await library(settings, await me(client, other), zijn, "Films")
+
+    called = []
+    real = libstorage.overview
+
+    async def counting(*a, **k):
+        called.append(1)
+        return await real(*a, **k)
+
+    libstorage.overview = counting
+    try:
+        out = (await client.get("/api/v1/blobinfo/sections", headers=headers)).json()
+    finally:
+        libstorage.overview = real
+    assert not called  # niets geteld
+    assert out["root_id"] == top
+    assert [(s["name"], s["kind"], s["root_id"]) for s in out["sections"]] == [
+        ("boeken", "books", boeken),
+        ("Games", "games", games),
+    ]
+    assert {s["id"] for s in out["sections"]} == {str(lib_games), str(lib_boeken)}
+    assert out["layout"] == {"order": [], "closed": []}
+    layout = {"order": [str(lib_games), "outside"], "closed": [str(lib_boeken)]}
+    assert (
+        await client.put("/api/v1/blobinfo/layout", json=layout, headers=headers)
+    ).status_code == 200
+    again = (await client.get("/api/v1/blobinfo/sections", headers=headers)).json()
+    assert again["layout"] == layout
+    assert (await client.get("/api/v1/blobinfo/sections", headers=other)).json()["layout"] == {
+        "order": [],
+        "closed": [],
+    }

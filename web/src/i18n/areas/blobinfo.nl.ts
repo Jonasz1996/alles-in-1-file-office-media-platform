@@ -1,11 +1,9 @@
 // Opslag per bestand (plugin blobinfo): de dialoog (blobinfo/BlobInfoDialog.tsx).
 export default {
   title: "Opslag van {name}",
-  totals:
-    "{n} bestand(en) of versie(s), samen {logical}; op de schijf {unique} (dezelfde inhoud maar één keer)",
+  totals: "{n} bestand(en) of versie(s), samen {logical}; op de schijf {unique} (dezelfde inhoud maar één keer)",
   stored: "met kopieën {stored}",
-  noSplit:
-    "Kopieën per bibliotheek staat uit (PLATFORM_BLOB_SPLIT): het aantal kopieën bepaalt de opslag zelf.",
+  noSplit: "Kopieën per bibliotheek staat uit (PLATFORM_BLOB_SPLIT): het aantal kopieën bepaalt de opslag zelf.",
   none: "Geen inhoud (lege map of leeg bestand).",
   blob: "Blob",
   role: "Wat",
@@ -30,7 +28,6 @@ export default {
     total: "Totaal",
     files: { one: "{n} bestand", other: "{n} bestanden" },
     free: "{size} vrij",
-    stored: "{size} op de schijven",
     copies: {
       library: { one: "{n} kopie (eigen keuze)", other: "{n} kopieën (eigen keuze)" },
       default: { one: "{n} kopie (standaard)", other: "{n} kopieën (standaard)" },
@@ -52,11 +49,7 @@ export default {
     drag: "Versleep om de volgorde te veranderen",
     up: "{name} omhoog",
     down: "{name} omlaag",
-    allFolders: "Alle {count} mappen tonen",
-    fewerFolders: "Minder mappen tonen",
-    moreFolders: { one: "en nog {n} map", other: "en nog {n} mappen" },
-    loose: { one: "{n} los bestand", other: "{n} losse bestanden" },
-    empty: "Nog geen mappen",
+    emptyOutside: "Geen andere mappen of bestanden",
     notSaved: "De volgorde is niet bewaard",
   },
 };

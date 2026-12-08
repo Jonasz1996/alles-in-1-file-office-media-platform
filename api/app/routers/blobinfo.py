@@ -19,9 +19,17 @@ GET /api/v1/blobinfo/libraries   (bugfixronde 1 van 8/12, punt 4)
     valt) als blok met haar mappen; elk blok in- en uitklapbaar en te verslepen. outside en de
     mappen zijn er alleen met bibliotheken (zonder toont de web-app niets).
 
-PUT /api/v1/blobinfo/layout   {order: [blok], closed: [blok]}
-    De volgorde van de blokken en welke dicht staan, per gebruiker (tabel setting, sleutel
-    blobinfo_layout:<id>; weg met de gebruiker). Een blok is een bibliotheek-id of "outside".
+GET /api/v1/blobinfo/sections   (Jonas 8-12, de lijst per bibliotheek)
+    Snel, zonder te tellen: je bibliotheken met hun hoofdmap en je volgorde. Mijn bestanden
+    toont daarmee meteen elke bibliotheek als eigen sectie (dezelfde lijst als altijd, met een
+    kopregel) en haalt hun hoofdmappen uit de sectie Bestanden; de cijfers voor de kopregels
+    komen daarna uit /libraries (die telt, met een cache van 5 minuten).
+    {root_id, sections: [{id, name, kind, root_id}], layout: {order, closed}}
+
+PUT /api/v1/blobinfo/layout   {order: [sectie], closed: [sectie]}
+    De volgorde van de secties en welke dicht staan, per gebruiker (tabel setting, sleutel
+    blobinfo_layout:<id>; weg met de gebruiker). Een sectie is een bibliotheek-id of "outside"
+    (Bestanden: wat buiten je bibliotheken valt).
 
 Fouten: 404 not_found, 422 bij een fout blok.
 """
@@ -40,11 +48,12 @@ from sqlalchemy import select
 from app import blobinfo, blobsplit, libstorage
 from app.config import Settings, get_settings
 from app.db import Session
-from app.models import Blob, Node, Setting, Version
+from app.models import Blob, MediaLibrary, Node, Setting, Version
 from app.routers.auth import used_bytes
 from app.routers.files import get_access, subtree_rows
 from app.security import CurrentUser
 from app.storage import BlobStore
+from app.text import fold
 
 router = APIRouter(prefix="/api/v1/blobinfo", tags=["blobinfo"])
 Config = Annotated[Settings, Depends(get_settings)]
@@ -156,7 +165,41 @@ async def _layout(session, user_id: uuid.UUID) -> Layout:
         return Layout()
 
 
-# Vóór /{node_id}: anders leest FastAPI "libraries" als een (foute) uuid
+class SectionOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    root_id: uuid.UUID
+
+
+class SectionsOut(BaseModel):
+    root_id: uuid.UUID | None
+    sections: list[SectionOut]
+    layout: Layout = Field(default_factory=Layout)
+
+
+# Vóór /{node_id}: anders leest FastAPI "sections" en "libraries" als een (foute) uuid
+@router.get("/sections")
+async def sections(user: CurrentUser, session: Session) -> SectionsOut:
+    """Je bibliotheken met hun hoofdmap, zonder iets te tellen (de lijst wacht hierop)."""
+    rows = (
+        await session.execute(
+            select(MediaLibrary.id, MediaLibrary.name, MediaLibrary.kind, MediaLibrary.root_id)
+            .join(Node, Node.id == MediaLibrary.root_id)
+            .where(MediaLibrary.owner_id == user.id, Node.deleted_at.is_(None))
+        )
+    ).all()
+    # Op naam zoals een mens leest: "boeken" vóór "Games" (de database zet hoofdletters eerst)
+    rows = sorted(rows, key=lambda r: (fold(r.name), str(r.id)))
+    layout = await _layout(session, user.id)
+    await session.commit()  # de leestransactie dicht (PostgreSQL)
+    return SectionsOut(
+        root_id=user.root_id,
+        sections=[SectionOut(id=r.id, name=r.name, kind=r.kind, root_id=r.root_id) for r in rows],
+        layout=layout,
+    )
+
+
 @router.get("/libraries")
 async def libraries(user: CurrentUser, session: Session, settings: Config) -> LibrariesOut:
     found = await libstorage.overview(session, settings, user.id)

@@ -1,7 +1,10 @@
 // De gebeurtenissen van een lijst of raster, op het element eromheen (delegatie): zo heeft een
 // rij geen eigen functies en blijft hij gelijk tussen twee renders (memo), ook bij 10.000 rijen.
 // Elke rij of cel heeft data-index; daarbinnen opent [data-open] (de naam), [data-check] (het
-// vinkje) selecteert erbij of eraf en [data-menu] (⋯) opent het menu.
+// vinkje) selecteert erbij of eraf en [data-menu] (⋯) opent het menu. In de lijst opent ook de
+// rest van de naamkolom ([data-open-area]: het icoon en de lege ruimte naast de naam) met één
+// klik (Jonas 8-12: "een enkele klik op een mapnaam moet de map openen"); grootte en datum
+// selecteren, net als Ctrl, Cmd of Shift erbij.
 
 import {
   type DragEvent,
@@ -44,6 +47,27 @@ export interface RowCallbacks {
   onFocusRow(i: number): void;
   scrollToIndex(i: number): void;
   drag?: DragCallbacks;
+}
+
+/** Wanneer een klik het laatst iets opende. De tweede klik van een dubbelklik (een gewoonte uit
+ * Verkenner; detail 2) komt dan al in de map die net openging: die doet niets. Een gewone klik
+ * (detail 1) telt altijd, hoe snel ook. */
+let openedAt = 0;
+const SECOND_CLICK_MS = 600;
+
+/** Is dit de tweede klik van een dubbelklik waarvan de eerste al iets opende? */
+export function secondClick(e: { detail: number }, now = Date.now()): boolean {
+  return e.detail >= 2 && now - openedAt < SECOND_CLICK_MS;
+}
+
+function markOpened(): void {
+  openedAt = Date.now();
+}
+
+/** Opent een klik zonder Ctrl, Cmd of Shift op dit element de rij? */
+export function opensRow(target: Element): boolean {
+  if (target.closest("[data-open]")) return true;
+  return target.closest("[data-open-area]") !== null && target.closest("[data-check], [data-menu], a, button") === null;
 }
 
 function indexOf(target: EventTarget | null): number | null {
@@ -125,6 +149,10 @@ export function useRowEvents(
     onClick(e: MouseEvent<HTMLDivElement>) {
       const i = indexOf(e.target);
       if (i === null) return;
+      if (secondClick(e)) {
+        e.preventDefault();
+        return;
+      }
       const target = e.target as Element;
       const c = latest.current;
       if (target.closest("[data-menu]")) {
@@ -132,8 +160,9 @@ export function useRowEvents(
         c.onMenu(i, target.closest<HTMLElement>("[data-menu]") as HTMLElement);
         return;
       }
-      if (target.closest("[data-open]") && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      if (opensRow(target) && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
+        markOpened();
         c.onOpen(i);
         return;
       }
@@ -150,6 +179,8 @@ export function useRowEvents(
       const i = indexOf(e.target);
       const target = e.target as Element;
       if (i === null || target.closest("[data-check], [data-menu], a")) return;
+      // De eerste klik opende al (de naamkolom), of de tweede viel in de map die net openging
+      if (secondClick(e) || opensRow(target)) return;
       latest.current.onOpen(i);
     },
     onContextMenu(e: MouseEvent<HTMLDivElement>) {

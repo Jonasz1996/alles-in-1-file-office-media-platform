@@ -5,7 +5,9 @@
 // - Pas na load, nadat de pagina zichtbaar klaar is (een eigen meetpunt app:ready:<pagina>, of
 //   5 s na load) en in een rustig moment (requestIdleCallback, hooguit 2 s): de worker haalt
 //   bij het installeren de schil op en mag niet met de eerste weergave concurreren.
-// - Een nieuwe versie wacht tot de gebruiker "Vernieuwen" kiest (applyUpdate).
+// - Een nieuwe versie wacht tot de gebruiker "Vernieuwen" kiest (applyUpdate), of tot er een
+//   goed moment is: een andere pagina of even niets doen, en niets dat openstaat (autoUpdate.ts,
+//   Jonas 8-12). Nam een ander tabblad de nieuwe versie al, dan herlaadt "Vernieuwen" gewoon.
 // - Een build met VITE_SW=off schrijft elke worker uit en gooit de caches weg (de noodknop).
 
 const SW_URL = "/sw.js";
@@ -21,6 +23,12 @@ function setWaiting(w: ServiceWorker | null): void {
   if (waiting === w) return;
   waiting = w;
   for (const l of listeners) l();
+  // Vanzelf laden zodra er niets openstaat (eigen chunk, pas nu nodig)
+  if (w)
+    void import("./autoUpdate").then(
+      (m) => m.startAutoUpdate(updateReady, applyUpdate),
+      () => undefined,
+    );
 }
 
 /** Staat er een nieuwe versie klaar? */
@@ -37,21 +45,28 @@ export function subscribeUpdate(cb: () => void): () => void {
 }
 
 let reloading = false;
+/** Zo lang wachten op de nieuwe worker; daarna toch herladen. */
+const SWITCH_MS = 3000;
+
+function reload(): void {
+  if (reloading) return;
+  reloading = true;
+  window.location.reload();
+}
 
 /** De nieuwe versie nemen: de wachtende worker activeren en de pagina herladen zodra hij de
- * pagina bedient. */
+ * pagina bedient. Bedient hij hem al (een ander tabblad koos "Vernieuwen"), dan meteen herladen:
+ * anders komt er nooit meer een controllerchange en bleef de melding staan. */
 export function applyUpdate(): void {
   const w = waiting;
-  if (!w || !("serviceWorker" in navigator)) {
-    window.location.reload();
+  const sw = "serviceWorker" in navigator ? navigator.serviceWorker : null;
+  if (!w || !sw || sw.controller === w || w.state === "activated" || w.state === "redundant") {
+    reload();
     return;
   }
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloading) return;
-    reloading = true;
-    window.location.reload();
-  });
+  sw.addEventListener("controllerchange", reload);
   w.postMessage({ type: "skip-waiting" });
+  setTimeout(reload, SWITCH_MS);
 }
 
 function afterLoad(): Promise<void> {
@@ -111,6 +126,14 @@ function watch(reg: ServiceWorkerRegistration): void {
   track(reg.waiting);
   track(reg.installing);
   reg.addEventListener("updatefound", () => track(reg.installing));
+  // Een ander tabblad nam de nieuwe versie (zijn "Vernieuwen"): deze pagina draait nog de oude
+  // code en mist straks chunks die er niet meer zijn. Dan ook hier: melden en vanzelf herladen.
+  // Zonder worker vooraf is het de eerste installatie (clients.claim), geen nieuwe versie.
+  const had = sw.controller !== null;
+  sw.addEventListener("controllerchange", () => {
+    if (!had || reloading) return;
+    setWaiting(sw.controller ?? waiting);
+  });
   const update = () => {
     reg.update().catch(() => undefined); // offline of de server is weg: later opnieuw
   };
@@ -133,7 +156,9 @@ export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || typeof window === "undefined") return;
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
   if (import.meta.env.VITE_SW === "off") {
-    void afterLoad().then(unregisterAll).catch(() => undefined);
+    void afterLoad()
+      .then(unregisterAll)
+      .catch(() => undefined);
     return;
   }
   void (async () => {
