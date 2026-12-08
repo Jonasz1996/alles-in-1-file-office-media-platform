@@ -1,5 +1,8 @@
 /* Gesprekken (plugin gesprekken): lijst links, gesprek rechts; op een gsm één van beide. */
+/* Een main (het paneel zoals elke pagina, testronde 8/12): de hoogte telt de rand en de
+   binnenruimte mee */
 .chat-page {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: 20rem 1fr;
   gap: 1rem;

@@ -178,7 +178,7 @@ export default function ToestelPage(): JSX.Element {
   };
 
   return (
-    <div className="tz-page">
+    <main className="wide tz-page">
       <PageTitle>{t("toestel.title")}</PageTitle>
       <p className="tz-intro">{t("toestel.intro")}</p>
       {error && (
@@ -369,6 +369,6 @@ export default function ToestelPage(): JSX.Element {
           </section>
         </div>
       )}
-    </div>
+    </main>
   );
 }

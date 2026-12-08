@@ -31,7 +31,12 @@ export default {
   // Meldingencentrum (UX 1-12)
   download: { done: "Download klaar: {release} staat in {where}", failed: "Download mislukt: {release}" },
   virus: "Virusscan: in “{name}” zit {virus}",
-  backup: { done: "Reservekopie gelukt ({where})", failed: "Reservekopie mislukt" },
+  backup: {
+    done: "Reservekopie gelukt ({where})",
+    database: "Reservekopie van de database gelukt",
+    plain: "Reservekopie gelukt",
+    failed: "Reservekopie mislukt",
+  },
   // Plugin camera: beweging op een camera met "melding" aan
   camera: "Beweging op camera {camera}",
   // Plugin websites: een gevolgde website is veranderd

@@ -152,3 +152,20 @@ async def test_backup_melding_voor_de_beheerders(client, admin, settings):
     assert sorted(backups, key=str) == sorted(
         [("failed", "/beheer/opslag"), ("done", None)], key=str
     )
+
+
+def test_backup_tekst_zonder_ruwe_bestandsnaam():
+    """Testronde 8-12: het cluster geeft het bestand van de dump mee als --waar; de melding
+    toont dan "van de database" en geen platform-…-3f3e4323653b.dump."""
+    from app import notify_text
+
+    def done(where: str, lang: str = "nl") -> str:
+        return notify_text.text("backup", {"state": "done", "where": where}, lang)[1]
+
+    db = "Reservekopie van de database gelukt"
+    assert done("platform-20261207-235326-3f3e4323653b.dump") == db
+    assert done("/var/backups/platform/platform-0043.db") == db
+    assert done("platform.sql.gz", "en") == "Database backup succeeded"
+    assert done("TrueNAS") == "Reservekopie gelukt (TrueNAS)"
+    assert done("") == "Reservekopie gelukt"
+    assert notify_text.text("backup", {"state": "failed"})[1] == "Reservekopie mislukt"

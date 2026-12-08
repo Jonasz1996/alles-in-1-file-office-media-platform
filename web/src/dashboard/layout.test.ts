@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowed, type Context, defaults, make, move, parseLinks, visible } from "./layout";
+import { allowed, collapseSame, type Context, defaults, make, move, parseLinks, visible } from "./layout";
 
 const user: Context = { plugins: new Set(["agenda"]), admin: false, guest: false, media: true };
 
@@ -30,6 +30,18 @@ describe("dashboard", () => {
     expect(parseLinks("NAS | http://nas.lan\n/media\njavascript:alert(1)\nZoek | https://x.y/z q")).toEqual([
       { label: "NAS", href: "http://nas.lan" },
       { label: "/media", href: "/media" },
+    ]);
+  });
+
+  it("gelijke meldingen als één regel met hoe vaak (testronde 8-12)", () => {
+    const list = [
+      { id: "1", text: "Veel mislukte taken is weer normaal (19)" },
+      { id: "2", text: "Reservekopie van de database gelukt" },
+      { id: "3", text: "Veel mislukte taken is weer normaal (19)" },
+    ];
+    expect(collapseSame(list, (x) => x.text)).toEqual([
+      { item: list[0], count: 2 },
+      { item: list[1], count: 1 },
     ]);
   });
 });

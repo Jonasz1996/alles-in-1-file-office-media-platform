@@ -270,6 +270,27 @@ async def test_meter_meten_samenvatten_opruimen(client, admin, settings, mounted
     assert body["bucket"] == "hour"
 
 
+async def test_het_hele_platform_een_keer_per_minuut(client, admin, settings, mounted, monkeypatch):
+    """Elke node heeft een eigen ronde; het deel voor het hele platform (en de drempels) maar één
+    keer per minuut, ook als een tweede node het slot daarna nog krijgt."""
+    from app.insights import alerts
+
+    calls: list[datetime] = []
+    real = alerts.evaluate
+
+    async def counted(session, now=None):
+        calls.append(now)
+        return await real(session, now)
+
+    monkeypatch.setattr(alerts, "evaluate", counted)
+    now = datetime.now(UTC).replace(second=5)
+    await meter.Meter(settings).once(now)
+    await meter.Meter(settings).once(now + timedelta(seconds=30))  # een tweede node, zelfde minuut
+    assert len(calls) == 1
+    await meter.Meter(settings).once(now + timedelta(minutes=1))
+    assert len(calls) == 2
+
+
 async def test_drempels_en_meldingen(client, admin, settings, mounted):
     from app.insights import alerts
     from app.models import Notification
@@ -314,7 +335,11 @@ async def test_drempels_en_meldingen(client, admin, settings, mounted):
     assert len(found) == 1 and len(n) == 1
     body = (await client.get(f"{API}/alerts", headers=headers)).json()
     assert body["firing"][0]["node"] == "n1"
-    # Weer normaal: een melding "resolved", niets meer overschreden
+    # Net onder de drempel (89 bij 90): nog niet weer normaal, geen melding (testronde 8-12:
+    # een waarde rond de grens gaf telkens "is weer normaal")
+    found, n = await minutes(89.0, now + timedelta(minutes=5))
+    assert len(found) == 1 and len(n) == 1
+    # Weer normaal (10 % onder de drempel): een melding "resolved", niets meer overschreden
     found, n = await minutes(40.0, now + timedelta(minutes=10))
     assert found == [] and sorted(x.params["state"] for x in n) == ["firing", "resolved"]
     # Gewone gebruiker: 403

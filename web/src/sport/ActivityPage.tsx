@@ -108,9 +108,9 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
 
   if (error) {
     return (
-      <div className="sport-page">
+      <main className="wide sport-page">
         <EmptyState icon="info" title={error} action={<Link to="/sport">{t("sport.detail.back")}</Link>} />
-      </div>
+      </main>
     );
   }
   if (!a) return <Spinner />;
@@ -120,7 +120,7 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
   const efforts = Object.entries(a.efforts).sort((x, y) => Number(x[0]) - Number(y[0]));
 
   return (
-    <div className="sport-page">
+    <main className="wide sport-page">
       <p className="sport-back">
         <Link to="/sport">{t("sport.detail.back")}</Link>
       </p>
@@ -275,6 +275,6 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
           {t("sport.fields.file")}: {a.source_name} · {t("sport.fields.points")}: {fmt.number(a.points)}
         </p>
       </section>
-    </div>
+    </main>
   );
 }

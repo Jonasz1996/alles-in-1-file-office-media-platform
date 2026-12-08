@@ -24,6 +24,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import {
+  collapseSame,
   type Context,
   defaults,
   KINDS,
@@ -190,9 +191,15 @@ function Notices(): JSX.Element {
           <Empty text={t("dashboard.empty.notices")} />
         ) : (
           <ul className="dash-list">
-            {n.items.slice(0, 8).map((x) => (
-              <li key={x.id}>{x.link ? <Link to={x.link}>{noticeText(x)}</Link> : noticeText(x)}</li>
-            ))}
+            {collapseSame(n.items, (x) => `${noticeText(x)}\n${x.link ?? ""}`)
+              .slice(0, 8)
+              .map(({ item: x, count }) => (
+                <li key={x.id}>
+                  {x.link ? <Link to={x.link}>{noticeText(x)}</Link> : noticeText(x)}
+                  {count > 1 && <span className="muted"> ×{count}</span>}{" "}
+                  <span className="muted">{fmt.relative(x.at)}</span>
+                </li>
+              ))}
           </ul>
         )
       }

@@ -30,7 +30,12 @@ const en: Translation<typeof nl> = {
   // Notification centre (UX 1-12)
   download: { done: "Download finished: {release} is in {where}", failed: "Download failed: {release}" },
   virus: "Virus scan: “{name}” contains {virus}",
-  backup: { done: "Backup succeeded ({where})", failed: "Backup failed" },
+  backup: {
+    done: "Backup succeeded ({where})",
+    database: "Database backup succeeded",
+    plain: "Backup succeeded",
+    failed: "Backup failed",
+  },
   camera: "Motion on camera {camera}",
   website: "Website changed: {title}",
   todo: "{by} assigned you a task: “{title}” ({list})",

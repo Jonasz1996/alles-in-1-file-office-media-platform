@@ -287,8 +287,10 @@ a.btn:hover {
   flex-wrap: wrap;
 }
 
+/* Basis auto: past de titel niet naast de knoppen, dan gaan de knoppen eronder in plaats van
+   dat de titel midden in een woord breekt ("Gesprekk / en" in de smalle zijbalk, testronde 8/12) */
 .page-title h1 {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }

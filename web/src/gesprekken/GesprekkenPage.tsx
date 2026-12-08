@@ -152,7 +152,7 @@ export default function GesprekkenPage({ params }: RouteProps): JSX.Element {
   const room = rooms?.find((r) => r.id === current) ?? null;
 
   return (
-    <div className={`chat-page${current ? " has-room" : ""}`}>
+    <main className={`wide chat-page${current ? " has-room" : ""}`}>
       <aside className="chat-list" aria-label={t("gesprekken.list")}>
         <PageTitle
           actions={
@@ -255,7 +255,7 @@ export default function GesprekkenPage({ params }: RouteProps): JSX.Element {
           }}
         />
       )}
-    </div>
+    </main>
   );
 }
 

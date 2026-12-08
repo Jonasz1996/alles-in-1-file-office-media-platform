@@ -93,6 +93,19 @@ export function move(list: readonly Widget[], id: string, by: -1 | 1): Widget[] 
   return out;
 }
 
+/** Gelijke regels (dezelfde zin en link) samen, de nieuwste vooraan, met hoe vaak: twee keer
+ * "is weer normaal (19)" onder elkaar oogde als een fout (testronde 8-12). */
+export function collapseSame<T>(list: readonly T[], keyOf: (item: T) => string): { item: T; count: number }[] {
+  const seen = new Map<string, { item: T; count: number }>();
+  for (const item of list) {
+    const key = keyOf(item);
+    const found = seen.get(key);
+    if (found) found.count += 1;
+    else seen.set(key, { item, count: 1 });
+  }
+  return [...seen.values()];
+}
+
 /** Snelkoppelingen: één per regel, "Naam | adres" of alleen een adres. Alleen http(s) en
  * paden in de app (beginnend met /). */
 export function parseLinks(text: string): { label: string; href: string }[] {

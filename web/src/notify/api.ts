@@ -35,6 +35,17 @@ function str(v: unknown): string {
   return typeof v === "string" || typeof v === "number" ? String(v) : "";
 }
 
+/** Een bestand van een databasekopie: het cluster geeft het bestand als --waar mee (bijv.
+ * platform-20261207-235326-3f3e4323653b.dump); geen ruwe bestandsnaam in de melding (testronde
+ * 8-12). Zelfde regel als DB_FILE in api/app/notify_text.py. */
+const DB_FILE = /\.(dump|db|sql|sqlite3?|bak)(\.(gz|zst|xz|bz2))?$/i;
+
+function backupDone(where: string): string {
+  const name = where.trim().split(/[\\/]/).pop() ?? "";
+  if (DB_FILE.test(name)) return t("notify.backup.database");
+  return where.trim() ? t("notify.backup.done", { where }) : t("notify.backup.plain");
+}
+
 /** De zin bij een melding, in de taal van de gebruiker. */
 export function noticeText(n: Notice): string {
   const p = n.params;
@@ -73,7 +84,7 @@ export function noticeText(n: Notice): string {
     case "virus":
       return t("notify.virus", { name: str(p.name), virus: str(p.virus) });
     case "backup": {
-      if (str(p.state) !== "failed") return t("notify.backup.done", { where: str(p.where) });
+      if (str(p.state) !== "failed") return backupDone(str(p.where));
       const text = t("notify.backup.failed");
       return p.reason ? `${text} (${str(p.reason)})` : text;
     }

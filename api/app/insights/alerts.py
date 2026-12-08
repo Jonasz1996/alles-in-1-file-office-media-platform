@@ -5,7 +5,9 @@ Een regel zegt: metriek, hoe (gemiddelde, hoogste of laagste waarde), over hoeve
 boven (>) of onder (<) welke drempel. De meter (app/insights/meter.py) toetst de regels elke
 minuut, op één node tegelijk (in zijn singleton-deel), per node apart: "Geheugen > 95 % op
 jbogaertmedia2". Een melding komt bij het overschrijden en nog eens als het weer normaal is,
-niet elke minuut.
+niet elke minuut. Weer normaal is pas MARGIN (10 %) voorbij de drempel: een waarde die rond de
+grens schommelt (mislukte taken 19, 21, 19 bij drempel 20) gaf anders telkens een paar
+meldingen (testronde 8-12: twee keer "is weer normaal (19)").
 
 De regels staan in de tabel setting (sleutel `inzichten:regels`; zonder rij de standaardregels),
 wat nu overschreden is onder `inzichten:alarm`. Geen migratie nodig.
@@ -84,6 +86,7 @@ DEFAULT_RULES: tuple[Rule, ...] = (
 )
 
 _AGG = {"avg": func.avg, "max": func.max, "min": func.min}
+MARGIN = 0.1
 
 
 class Firing(BaseModel):
@@ -162,6 +165,12 @@ def _over(rule: Rule, value: float) -> bool:
     return value > rule.threshold if rule.op == ">" else value < rule.threshold
 
 
+def _normal(rule: Rule, value: float) -> bool:
+    """Weer normaal: MARGIN voorbij de drempel, niet net eronder (geen aan-uit rond de grens)."""
+    margin = abs(rule.threshold) * MARGIN
+    return value <= rule.threshold - margin if rule.op == ">" else value >= rule.threshold + margin
+
+
 def text_of(metric: str, value: float) -> str:
     unit = SYSTEM_METRICS[metric][2]
     if unit == "pct":
@@ -207,6 +216,8 @@ async def evaluate(session: AsyncSession, now: datetime | None = None) -> list[F
                 after[key] = {"since": old["since"] if old else now.isoformat(), "value": value}
                 if key not in before:
                     changes.append((rule, node, value, "firing"))
+            elif key in before and not _normal(rule, value):
+                after[key] = dict(before[key])  # tussen drempel en marge: blijft overschreden
             elif key in before:
                 changes.append((rule, node, value, "resolved"))
     # Een node zonder metingen meer (weg uit het cluster): stil laten verdwijnen

@@ -6,7 +6,10 @@ Alleen als de plugin `inzichten` aan staat (een `task` in het manifest). Per ron
   data_dir, het geheugen van de app, en de streams die dit proces bedient;
 - één keer voor het hele platform (node "*", via singleton.once, dus één node per ronde):
   de grootte van de database en de wachtrij. Elk uur ook het aantal accounts, bestanden en de
-  totale opslag (een telling over grote tabellen: niet elke minuut).
+  totale opslag (een telling over grote tabellen: niet elke minuut). Elke node heeft een eigen
+  ronde van een minuut en het slot houdt ze alleen uit elkaar: staat het punt "*" van deze
+  minuut er al, dan deed een andere node dit deel al en slaat deze het over. Anders toetste
+  het cluster de drempels drie keer per minuut, op telkens iets andere waarden.
 
 Elk uur vat de meter het vorige uur samen (res "h", gemiddelde per node en meting) en ruimt hij
 op: punten per minuut na RAW_KEEP, uren na HOUR_KEEP. Alles in een paar kleine query's per
@@ -203,6 +206,16 @@ async def store(
     )
 
 
+async def _done(session: AsyncSession, at: datetime) -> bool:
+    """Deed een andere node het deel voor het hele platform van deze minuut al?"""
+    found = await session.scalar(
+        select(InsightSample.metric)
+        .where(InsightSample.at == at, InsightSample.res == "m", InsightSample.node == PLATFORM)
+        .limit(1)
+    )
+    return found is not None
+
+
 async def summarize(session: AsyncSession, hour: datetime) -> int:
     """Het uur [hour, hour+1u) als één punt per node en meting (res "h", het gemiddelde).
     Opnieuw doen schrijft hetzelfde: veilig na een herstart of op twee nodes."""
@@ -255,6 +268,8 @@ class Meter:
             if not mine:
                 return
             async with self.maker() as session:
+                if await _done(session, at):
+                    return
                 values = await platform_metrics(session, self.settings, hourly)
                 await store(session, at, PLATFORM, values)
                 await alerts.evaluate(session, now)

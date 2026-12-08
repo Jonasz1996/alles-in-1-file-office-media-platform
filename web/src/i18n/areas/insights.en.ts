@@ -33,7 +33,7 @@ const en: Translation<typeof nl> = {
   alerts: {
     button: "Thresholds",
     title: "Thresholds and notifications",
-    intro: "Checked every minute, per node. Exceeded: a notification in every admin's bell, and another when it is back to normal.",
+    intro: "Checked every minute, per node. Exceeded: a notification in every admin's bell, and another when it is back to normal (10% past the threshold, so a value near the limit does not keep notifying).",
     add: "Add rule",
     newRule: "New rule",
     on: "On",

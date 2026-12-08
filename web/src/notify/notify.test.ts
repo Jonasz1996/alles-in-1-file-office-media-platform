@@ -53,6 +53,12 @@ describe("het meldingencentrum (UX 1-12)", () => {
     expect(noticeText(n("download", { release: "Film", state: "failed", reason: "kapot" }))).toBe("Download mislukt: Film (kapot)");
     expect(noticeText(n("virus", { name: "a.exe", virus: "Eicar" }))).toBe("Virusscan: in “a.exe” zit Eicar");
     expect(noticeText(n("backup", { state: "failed" }))).toBe("Reservekopie mislukt");
+    // Testronde 8-12: geen ruwe bestandsnaam van de dump
+    expect(noticeText(n("backup", { state: "done", where: "platform-20261207-235326-3f3e4323653b.dump" }))).toBe(
+      "Reservekopie van de database gelukt",
+    );
+    expect(noticeText(n("backup", { state: "done", where: "TrueNAS" }))).toBe("Reservekopie gelukt (TrueNAS)");
+    expect(noticeText(n("backup", { state: "done" }))).toBe("Reservekopie gelukt");
   });
 
   it("systeem of mensen", () => {
