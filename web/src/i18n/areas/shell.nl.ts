@@ -25,6 +25,8 @@ export default {
     games: "Games",
     books: "Boeken",
     gaming: "Gaming",
+    homeAssistant: "Home Assistant",
+    homepage: "Homepage",
     remote: "Op afstand",
     vaultx: "VaultX",
     transfer: "Bestandsoverdracht",

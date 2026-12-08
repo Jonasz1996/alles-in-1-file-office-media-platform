@@ -22,8 +22,9 @@ browser ──https── platform (tab Gaming: adres + status)
 
 ## Waarom een eigen venster en geen iframe
 
-- De CSP van de web-app is vast (`frame-src 'self' https://www.youtube-nocookie.com`, ook in
-  `web/nginx.conf`); een adres per installatie past daar niet in zonder de kern te wijzigen.
+- De CSP van de web-app was vast (`frame-src 'self' https://www.youtube-nocookie.com`, ook in
+  `web/nginx.conf`). Sinds bugfixronde 8/12 kan een plugin een eigen adres laten inbedden
+  (`frame_option`, `docs/inbedden.md`), maar de twee punten hieronder blijven gelden.
 - Het platform draait via https (media.jbogaert.be), Moonlight Web op http in het LAN: een
   http-iframe in een https-pagina blokkeert de browser (gemengde inhoud).
 - De eigen server (`serve.py`) laat alleen de office-tunnel een WebSocket openen; doorgeven via

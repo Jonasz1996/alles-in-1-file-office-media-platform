@@ -34,13 +34,16 @@ def test_plugins_zoeken_filteren_en_ga_naar(admin: Any, browsers: Any) -> None:
     tools.get_by_role("searchbox").fill("")
 
     # Categorie Thuis en Stand Uit: alleen plugins van Thuis die uit staan (in een verse
-    # installatie staan ze aan, dus geen)
+    # installatie staan ze aan, behalve Home Assistant: standaard uit, bugfixronde 8/12 punt 18)
     tools.get_by_label("Categorie").select_option("thuis")
     expect(page.get_by_role("heading", name=re.compile(r"^Thuis \d+$"))).to_be_visible()
     expect(page.get_by_role("heading", name=re.compile(r"^Media \d+$"))).to_have_count(0)
     thuis = cards.count()
     assert 5 <= thuis < total
     tools.get_by_label("Stand").select_option("off")
+    expect(cards).to_have_count(1)
+    expect(cards.first).to_have_attribute("data-plugin", "home-assistant")
+    tools.get_by_role("searchbox").fill("budget")
     expect(page.get_by_text("Geen plugin past bij je zoekopdracht.")).to_be_visible()
     page.get_by_role("button", name="Filters wissen").click()
     expect(cards).to_have_count(total)

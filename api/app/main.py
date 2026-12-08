@@ -6,6 +6,7 @@ import os
 import re
 import signal
 import threading
+import zlib
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -228,6 +229,19 @@ WEB_CSP = (
     "frame-src 'self' https://www.youtube-nocookie.com; "
     "manifest-src 'self'; worker-src 'self'"
 )
+_FRAME_SRC = "frame-src 'self' https://www.youtube-nocookie.com"
+
+
+def web_csp() -> str:
+    """WEB_CSP, met in frame-src ook de adressen die een plugin inbedt (Home Assistant, eigen
+    homepage: plugins.frame_sources, bugfixronde 8/12 punt 18). Zonder zo'n plugin precies
+    WEB_CSP (en dus gelijk aan web/nginx.conf)."""
+    from app import plugins
+
+    extra = plugins.frame_sources()
+    return WEB_CSP.replace(_FRAME_SRC, f"{_FRAME_SRC} {extra}") if extra else WEB_CSP
+
+
 # Bestanden van de web-app en hun media-type; de rest via mimetypes
 WEB_TYPES = {
     ".wasm": "application/wasm",
@@ -933,9 +947,10 @@ def _web_file(request: Request, file: Path, rel: str) -> Response:
     """Eén bestand van de web-app: voorgecomprimeerd als dat kan, met ETag en 304."""
     media_type = WEB_TYPES.get(file.suffix.lower()) or mimetypes.guess_type(file.name)[0]
     immutable = Path(rel).parts[:1] == ("assets",) or IMMUTABLE_WEB.fullmatch(rel) is not None
+    csp = web_csp()
     headers = {
         "Cache-Control": IMMUTABLE if immutable else "no-cache",
-        "Content-Security-Policy": WEB_CSP,
+        "Content-Security-Policy": csp,
     }
     original = file.stat()
     chosen, stat_result = file, original
@@ -957,6 +972,9 @@ def _web_file(request: Request, file: Path, rel: str) -> Response:
             chosen, stat_result = path, st
             headers["Content-Encoding"] = coding
     etag = _etag(stat_result)
+    if csp != WEB_CSP and file.suffix == ".html":
+        # Een andere CSP (een plugin bedt iets in) is een ander antwoord: geen 304 met de oude
+        etag = f'{etag[:-1]}-{zlib.crc32(csp.encode()):08x}"'
     headers["ETag"] = etag
     if _etag_matches(request.headers.get("if-none-match", ""), etag):
         return Response(status_code=304, headers=headers)

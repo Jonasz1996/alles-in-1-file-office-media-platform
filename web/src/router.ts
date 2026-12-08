@@ -460,6 +460,9 @@ export type NavSection =
   | "taken"
   // Boeken (plugin boeken)
   | "books"
+  // Ingebed: Home Assistant (plugin home-assistant) en je eigen homepage (plugin homepage)
+  | "homeassistant"
+  | "homepage"
   | "camera"
   | "websites"
   | "shared"
