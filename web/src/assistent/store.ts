@@ -2,12 +2,14 @@
 // navigeren en herladen. Niet op de server: zo hoeft er geen tabel bij en blijft het privé.
 // Afbeeldingen uit de browser (data) gaan niet mee: te groot; er blijft een vermelding staan.
 
+import { Refs } from "./refs";
 import type { Msg } from "./types";
 
 const KEEP = 60;
 const MAX_TOOL_TEXT = 4000;
 const PREFIX = "assistent:gesprek:";
 const PAGE_KEY = "assistent:pagina";
+const REFS_PREFIX = "assistent:ids:";
 
 export function key(userId: string): string {
   return PREFIX + userId;
@@ -44,6 +46,31 @@ export function save(userId: string, msgs: readonly Msg[]): void {
   try {
     if (msgs.length) localStorage.setItem(key(userId), JSON.stringify(forStorage(msgs)));
     else localStorage.removeItem(key(userId));
+  } catch {
+    /* vol of uitgeschakeld: dan alleen in het geheugen */
+  }
+}
+
+/** De korte ids van het gesprek (refs.ts): n3 blijft n3 na herladen. */
+export function loadRefs(userId: string): Refs {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(REFS_PREFIX + userId) ?? "[]");
+    const pairs = Array.isArray(raw)
+      ? raw.filter(
+          (p): p is [string, string] =>
+            Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1] === "string",
+        )
+      : [];
+    return new Refs(pairs);
+  } catch {
+    return new Refs();
+  }
+}
+
+export function saveRefs(userId: string, refs: Refs): void {
+  try {
+    if (refs.size) localStorage.setItem(REFS_PREFIX + userId, JSON.stringify(refs.pairs()));
+    else localStorage.removeItem(REFS_PREFIX + userId);
   } catch {
     /* vol of uitgeschakeld: dan alleen in het geheugen */
   }

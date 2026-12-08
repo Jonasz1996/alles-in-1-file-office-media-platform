@@ -404,6 +404,38 @@ export function setMediaProfileToken(token: string | null): void {
   }
 }
 
+/** Een JSON-antwoord op GET: adres, waarde, de pagina van de app en wanneer. */
+export type SeenJson = [path: string, value: unknown, page: string, at: number];
+// De AI-assistent (plugin assistent) kijkt mee met wat een pagina van de server laadt
+// (assistent/capture.ts). Niemand kijkt mee: dan kost het niets. Wie hem aan had, onthoudt bij
+// het opstarten even de eerste antwoorden: de eerste pagina (bv. de map) is er voor zijn chunk
+let watcher: ((path: string, value: unknown) => void) | null = null;
+let early: SeenJson[] | null = null;
+const WATCH_KEY = "assistent:meekijken";
+try {
+  if (localStorage.getItem(WATCH_KEY)) {
+    early = [];
+    setTimeout(() => (early = null), 20_000);
+  }
+} catch {
+  /* geen opslag */
+}
+
+/** Meekijken met de JSON-antwoorden op GET (null: niet meer, ook niet bij het opstarten).
+ * Geeft wat er bij het opstarten al binnenkwam. */
+export function watchJson(fn: typeof watcher): SeenJson[] {
+  watcher = fn;
+  const before = early ?? [];
+  early = null;
+  try {
+    if (fn) localStorage.setItem(WATCH_KEY, "1");
+    else localStorage.removeItem(WATCH_KEY);
+  } catch {
+    /* geen opslag */
+  }
+  return before;
+}
+
 export class Api {
   private token: string | null = null;
   private refreshing: Promise<User | null> | null = null;
@@ -478,7 +510,12 @@ export class Api {
 
   private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
     const res = await this.raw(path, init);
-    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+    const value = res.status === 204 ? undefined : await res.json();
+    if ((watcher || early) && (init.method ?? "GET") === "GET") {
+      if (watcher) watcher(path, value);
+      else if (early && early.length < 30) early.push([path, value, location.pathname, Date.now()]);
+    }
+    return value as T;
   }
 
   private send<T>(method: string, path: string, body?: unknown): Promise<T> {

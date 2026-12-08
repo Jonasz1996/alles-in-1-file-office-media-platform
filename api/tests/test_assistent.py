@@ -229,15 +229,84 @@ def test_berichten_naar_ollama():
 
 
 def test_systeemprompt_met_context():
-    s = ai.system_prompt(
-        "Jonas",
-        {"pad": "/map/1", "titel": "Foto's", "selectie": ["a.jpg", "b.jpg"], "tekst": "x" * 9000},
-        "Europe/Brussels",
-        datetime(2026, 12, 7, 11, 0, tzinfo=UTC),
-    )
+    ctx = {
+        "pad": "/map/n1",
+        "app": "bestanden",
+        "onderdeel": "Bestanden",
+        "tabblad": "Mijn bestanden",
+        "titel": "Foto's",
+        "map_id": "n1",
+        "map_naam": "Foto's",
+        "selectie": [{"naam": "a.jpg", "id": "n2"}, "b.jpg"],
+        "gegevens": "items (2):\n- id=n2 name=a.jpg\n- id=n3 name=b.jpg",
+        "tekst": "x" * 15000,
+        "onderdelen": ["Bestanden", "Foto's", "Agenda"],
+    }
+    s = ai.system_prompt("Jonas", ctx, "Europe/Brussels", datetime(2026, 12, 7, 11, 0, tzinfo=UTC))
     assert "Jonas" in s and "maandag 07-12-2026 12:00" in s
-    assert "a.jpg, b.jpg" in s and "/map/1" in s
-    assert len(s) < 9000
+    assert "Onderdeel: Bestanden (adres /map/n1), tabblad: Mijn bestanden" in s
+    assert "Open map: Foto's (n1)" in s and "Geselecteerd (2): a.jpg (n2), b.jpg" in s
+    assert "id=n3 name=b.jpg" in s and "Onderdelen (voor ga_naar): Bestanden, Foto's, Agenda" in s
+    assert "huidige_pagina geeft meer" in s  # de tekst paste niet helemaal
+    assert len(s) <= 12_000
+    # Weinig plaats: de gegevens gaan voor de tekst, de onderdelen vallen als laatste weg
+    small = ai.system_prompt("Jonas", ctx, "UTC", room=2600)
+    assert len(small) <= 2600 and "id=n3 name=b.jpg" in small and "Onderdelen" in small
+    tiny = ai.system_prompt("Jonas", ctx, "UTC", room=1300)
+    assert len(tiny) <= 1300 and "Onderdeel: Bestanden" in tiny and "id=n3" not in tiny
+    # Een pagina die niet bestaat, en Pagina meesturen uit
+    s = ai.system_prompt("Jonas", {"pad": "/bestanden", "bestaat_niet": True, "uit": True}, "UTC")
+    assert "Onderdeel: onbekend (adres /bestanden)" in s and "Pagina niet gevonden" in s
+    assert "Pagina meesturen staat uit" in s
+    # Rommel in de context breekt niets
+    s = ai.system_prompt(
+        "J", {"selectie": "geen lijst", "onderdelen": {"x": 1}, "titel": {}}, "UTC"
+    )
+    assert "- Geselecteerd" not in s and "Onderdelen (" not in s and "- Titel" not in s
+
+
+def test_tools_per_vraag():
+    from app.assistent_tools import modules_for, select
+
+    every = active({"agenda"})
+    # Altijd: huidige_pagina, ga_naar en zoeken
+    kern = select(every, modules_for("", "Hoe laat is het?"))
+    assert [t.name for t in kern] == ["huidige_pagina", "ga_naar", "zoeken"]
+    # Het onderdeel dat open staat, en woorden uit de vraag
+    assert "map_inhoud" in {t.name for t in select(every, modules_for("bestanden", "wat is dit?"))}
+    names = {t.name for t in select(every, modules_for("muziek", "Zet een afspraak morgen om 9u"))}
+    assert "agenda_afspraak_maken" in names and "map_inhoud" not in names
+    assert "hernoemen" in {t.name for t in select(every, modules_for("", "Hernoem dat BESTAND"))}
+    # Wat het model al gebruikte, blijft erbij (ook zonder trefwoord)
+    assert "map_inhoud" in {
+        t.name for t in select(every, modules_for("", "en de volgende?", {"map_inhoud"}))
+    }
+    # Wijzigen in Bestanden alleen als de vraag erom vraagt (en dan ook het opzoeken)
+    look = {t.name for t in select(every, modules_for("bestanden", "Wat staat hier?"))}
+    assert "map_inhoud" in look and "map_maken" not in look
+    make = {t.name for t in select(every, modules_for("bestanden", "Maak een map Facturen"))}
+    assert {"map_inhoud", "map_maken", "verplaatsen"} <= make
+    assert {"bestanden", "bestanden_schrijven"} <= modules_for("", "Gooi die oude kopie weg")
+    date = modules_for("", "Zet een afspraak morgen om 9u")
+    assert "agenda" in date and "bestanden_schrijven" not in date
+    # Geen woorden die toevallig een trefwoord bevatten
+    assert modules_for("", "Ik zoek de mapping van de toetsen") == {"kern"}
+    # Minder tools = meer plaats voor de pagina
+    assert ai.budget(4096, for_model(kern)) > ai.budget(4096, for_model(every))
+    assert ai.budget(4096, for_model(kern), think=True) < ai.budget(4096, for_model(kern))
+
+
+def test_antwoord_van_een_tool_en_plaats_voor_de_pagina():
+    assert ai.result_chars(0) == ai.result_chars(4096) == (4096 - ai.ANSWER_TOKENS) * 3 // 4
+    assert ai.result_chars(1000) == ai.MIN_RESULT and ai.result_chars(131072) == ai.MAX_RESULT
+    limit = 9000
+    first = [{"role": "user", "content": "wat zie je?"}]
+    assert ai.system_room(limit, first) > 8000  # de eerste vraag: bijna alles voor de pagina
+    long = [{"role": "user", "content": "x" * 2000}, {"role": "assistant", "content": "y" * 9000}]
+    long.append({"role": "user", "content": "en nu?"})
+    assert ai.system_room(limit, long) == limit - int(limit * 0.4)
+    huge = [{"role": "user", "content": "z" * 20000}]
+    assert ai.system_room(limit, huge) == 1500
 
 
 def test_past_in_het_contextvenster():
@@ -273,6 +342,11 @@ def test_past_in_het_contextvenster():
     ]
     cut = ai.fit([dict(m) for m in one], small)
     assert len(cut) == 5 and cut[3]["content"].endswith("(ingekort)")
+    assert sum(ai._cost(m) for m in cut) <= small
+    # Alleen het nieuwste tool-antwoord is te lang: dat wordt korter, tot het past
+    last = [msgs[0], msgs[-4], msgs[-3], {"role": "tool", "content": "r" * 40000}]
+    cut = ai.fit([dict(m) for m in last], small)
+    assert cut[3]["content"].endswith("(ingekort)") and sum(ai._cost(m) for m in cut) <= small
 
 
 async def test_wachtrij_om_de_beurt():
@@ -309,6 +383,50 @@ async def test_uit_aan_status_en_gesprek(client, admin, settings, rt, ollama):
     assert "options" not in sent  # nooit iets dat het model opnieuw laadt
     assert sent["messages"][0]["role"] == "system" and "/fotos" in sent["messages"][0]["content"]
     assert sent["tools"] and sent["tools"][0]["type"] == "function"
+
+
+async def test_alleen_de_tools_die_bij_de_vraag_passen(client, admin, settings, rt, ollama):
+    """Elke tool kost plaats in het venster van het model (4096 tokens standaard): het model
+    krijgt de kern, de tools van het onderdeel dat open staat en die waar de vraag over gaat."""
+    fake, url = ollama
+    headers, _ = admin
+    await _aan(client, headers, url)
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["result_chars"] == ai.result_chars(0)  # /api/ps zegt geen context_length
+    assert {"huidige_pagina", "ga_naar", "map_inhoud"} <= {t["name"] for t in st["tools"]}
+    assert next(t for t in st["tools"] if t["name"] == "huidige_pagina")["kind"] == "page"
+
+    async def ask(text, ctx, history=()):
+        msgs = [*history, {"role": "user", "content": text}]
+        r = await client.post(
+            f"{API}/chat", json={"messages": msgs, "context": ctx}, headers=headers
+        )
+        assert r.status_code == 200, r.text
+        return [t["function"]["name"] for t in fake.bodies[-1]["tools"]]
+
+    assert await ask("Wat speelt er?", {"app": "muziek"}) == ["huidige_pagina", "ga_naar", "zoeken"]
+    assert "map_inhoud" in await ask("Wat zie je?", {"app": "bestanden"})
+    assert "hernoemen" in await ask("Hernoem het bestand", {"app": "muziek"})
+    used = [
+        {"role": "user", "content": "Wat staat er in Foto's?"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"id": "1", "name": "map_inhoud", "arguments": {}}],
+        },
+        {"role": "tool", "content": "[]", "tool_name": "map_inhoud"},
+        {"role": "assistant", "content": "Niets."},
+    ]
+    assert "map_inhoud" in await ask("En nu?", {"app": "muziek"}, used)
+    # De pagina staat in de systeemprompt
+    await ask("Wat zie je?", {"app": "bestanden", "onderdeel": "Bestanden", "pad": "/map/n1"})
+    system = fake.bodies[-1]["messages"][0]["content"]
+    assert "Onderdeel: Bestanden (adres /map/n1)" in system
+    # Met een groot venster: een langer antwoord van een tool
+    fake.models[0]["context_length"] = 32768
+    ai.forget()
+    st = (await client.get(f"{API}/status", headers=headers)).json()
+    assert st["context"] == 32768 and st["result_chars"] == ai.result_chars(32768) > 8000 - 1
 
 
 async def test_tool_aanroep_komt_terug(client, admin, settings, rt, ollama):

@@ -7,11 +7,19 @@ eerst een bevestiging (web/src/assistent/tools.ts). Alleen wat hier staat, kan h
 
 Pad: `{x}` wordt de parameter x. Is een padparameter leeg, dan `alt_path` (bv. de hoofdmap).
 kind: "api" (JSON terug), "text" (de inhoud als tekst), "image" (de afbeelding gaat naar het
-model), "navigate" (de web-app gaat naar een pagina; geen aanvraag).
+model), "navigate" (de web-app gaat naar een onderdeel of pagina; geen aanvraag), "page" (de
+web-app geeft wat er nu op de pagina staat; geen aanvraag).
+
+Zuinig (Jonas 8-12): Ollama draait op een GPU van 8 GB standaard met een venster van 4096 tokens,
+en elke tool kost daarvan. Het model krijgt daarom per vraag alleen de tools van `kern` en van de
+modules die erbij horen (select(): het onderdeel dat open staat, woorden uit de vraag, tools die
+het al gebruikte). De web-app kent ze altijd allemaal. Ids zijn voor het model kort (n1, n2, ...;
+web/src/assistent/refs.ts): de web-app zet ze om voor ze een aanvraag doet.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -35,64 +43,75 @@ class Tool:
     query: tuple[str, ...] = ()
     body: tuple[str, ...] = ()
     write: bool = False
-    kind: Literal["api", "text", "image", "navigate"] = "api"
+    kind: Literal["api", "text", "image", "navigate", "page"] = "api"
     plugin: str = ""  # alleen als deze plugin aan staat
+    # Bij welke module de tool hoort (select()); "kern" gaat altijd mee
+    module: str = "kern"
     # Wat de bevestiging toont (web-app; {x} = parameter)
     confirm: str = ""
     # Deze parameter is de hele body (platte tekst), niet JSON
     raw_body: str = ""
 
 
-_ID = "Het id (uuid) van een map of bestand, uit zoeken of map_inhoud."
+_ID = "Id van een map of bestand (bv. n3), uit de pagina of een tool."
 
 TOOLS: tuple[Tool, ...] = (
+    Tool(
+        name="huidige_pagina",
+        description="Alles wat nu op de pagina van de gebruiker staat: adres, onderdeel, "
+        "tabblad, selectie en de gegevens die de pagina geladen heeft.",
+        kind="page",
+    ),
+    Tool(
+        name="ga_naar",
+        description="Open een onderdeel voor de gebruiker. Geef de naam (bv. 'Agenda', "
+        "'Bestanden', 'Films') of een map of bestand (id).",
+        params=(Param("pagina", "string", "Naam van het onderdeel, of een id", True),),
+        kind="navigate",
+    ),
     Tool(
         name="zoeken",
         description="Zoek in de bestanden van de gebruiker (naam, inhoud, foto's).",
         params=(
             Param("q", "string", "Waarop zoeken", True),
-            Param("in", "string", "Alleen in deze map (id), optioneel"),
+            Param("in", "string", "Alleen in deze map (id)"),
         ),
         path="/api/v1/search",
         query=("q", "in"),
     ),
     Tool(
         name="map_inhoud",
-        description="Toon wat er in een map staat (met id's). Zonder map_id: de hoofdmap.",
-        params=(Param("map_id", "string", _ID + " Leeg = hoofdmap."),),
+        description="Wat er in een map staat. Zonder map_id: de hoofdmap.",
+        params=(Param("map_id", "string", _ID),),
         path="/api/v1/files/{map_id}/children",
         alt_path="/api/v1/files/root",
+        module="bestanden",
     ),
     Tool(
         name="bestand_info",
-        description="Gegevens van één bestand of map (naam, grootte, datum, pad).",
+        description="Gegevens van een bestand of map (naam, grootte, datum, pad).",
         params=(Param("id", "string", _ID, True),),
         path="/api/v1/files/{id}",
+        module="bestanden",
     ),
     Tool(
         name="tekst_lezen",
-        description="Lees de tekst van een tekstbestand (txt, md, csv, json, code).",
+        description="Lees een tekstbestand (txt, md, csv, json, code).",
         params=(Param("id", "string", _ID, True),),
         path="/api/v1/files/{id}/content",
         kind="text",
+        module="bestanden",
     ),
     Tool(
         name="bekijk_bestand",
-        description="Bekijk een foto, pdf of document als afbeelding (de eerste pagina).",
+        description="Bekijk een foto, pdf of document als afbeelding.",
         params=(Param("id", "string", _ID, True),),
         kind="image",
-    ),
-    Tool(
-        name="ga_naar",
-        description="Open een pagina in het platform voor de gebruiker, bv. '/', '/map/<id>', "
-        "'/fotos', '/media', '/agenda', '/zoeken?q=…', of een bestand met "
-        "'/map/<map_id>?bestand=<id>'.",
-        params=(Param("pad", "string", "Het pad, begint met /", True),),
-        kind="navigate",
+        module="bestanden",
     ),
     Tool(
         name="map_maken",
-        description="Maak een nieuwe map in een map.",
+        description="Maak een map in een map.",
         params=(
             Param("map_id", "string", "In welke map (id)", True),
             Param("name", "string", "Naam van de nieuwe map", True),
@@ -101,6 +120,7 @@ TOOLS: tuple[Tool, ...] = (
         path="/api/v1/files/{map_id}/folders",
         body=("name",),
         write=True,
+        module="bestanden_schrijven",
         confirm="Map “{name}” maken",
     ),
     Tool(
@@ -111,11 +131,12 @@ TOOLS: tuple[Tool, ...] = (
         path="/api/v1/files/{id}",
         body=("name",),
         write=True,
+        module="bestanden_schrijven",
         confirm="Hernoemen naar “{name}”",
     ),
     Tool(
         name="verplaatsen",
-        description="Verplaats een bestand of map naar een andere map.",
+        description="Verplaats een bestand of map naar een map.",
         params=(
             Param("id", "string", _ID, True),
             Param("parent_id", "string", "De doelmap (id)", True),
@@ -124,6 +145,7 @@ TOOLS: tuple[Tool, ...] = (
         path="/api/v1/files/{id}",
         body=("parent_id",),
         write=True,
+        module="bestanden_schrijven",
         confirm="Verplaatsen naar een andere map",
     ),
     Tool(
@@ -137,20 +159,22 @@ TOOLS: tuple[Tool, ...] = (
         path="/api/v1/files/{id}/copy",
         body=("parent_id",),
         write=True,
+        module="bestanden_schrijven",
         confirm="Kopiëren naar een andere map",
     ),
     Tool(
         name="naar_prullenbak",
-        description="Gooi een bestand of map weg (naar de prullenbak; terug te halen).",
+        description="Bestand of map naar de prullenbak (terug te halen).",
         params=(Param("id", "string", _ID, True),),
         method="DELETE",
         path="/api/v1/files/{id}",
         write=True,
+        module="bestanden_schrijven",
         confirm="Naar de prullenbak",
     ),
     Tool(
         name="tekstbestand_maken",
-        description="Maak een nieuw tekstbestand met inhoud in een map.",
+        description="Maak een tekstbestand met inhoud in een map.",
         params=(
             Param("map_id", "string", "In welke map (id)", True),
             Param("name", "string", "Bestandsnaam, bv. notities.txt", True),
@@ -161,13 +185,15 @@ TOOLS: tuple[Tool, ...] = (
         query=("name",),
         raw_body="tekst",
         write=True,
+        module="bestanden_schrijven",
         confirm="Tekstbestand “{name}” maken",
     ),
     Tool(
         name="agenda_overzicht",
-        description="De agenda's van de gebruiker (met calendar_id).",
+        description="De agenda's van de gebruiker (met id).",
         path="/api/v1/agenda",
         plugin="agenda",
+        module="agenda",
     ),
     Tool(
         name="agenda_afspraken",
@@ -179,6 +205,7 @@ TOOLS: tuple[Tool, ...] = (
         path="/api/v1/agenda/events",
         query=("start", "end"),
         plugin="agenda",
+        module="agenda",
     ),
     Tool(
         name="agenda_afspraak_maken",
@@ -197,6 +224,7 @@ TOOLS: tuple[Tool, ...] = (
         body=("calendar_id", "summary", "start", "end", "all_day", "location", "description"),
         write=True,
         plugin="agenda",
+        module="agenda",
         confirm="Afspraak “{summary}” op {start}",
     ),
 )
@@ -204,6 +232,109 @@ TOOLS: tuple[Tool, ...] = (
 
 def active(on: set[str] | frozenset[str]) -> list[Tool]:
     return [t for t in TOOLS if not t.plugin or t.plugin in on]
+
+
+# --- welke tools per vraag (select) ---------------------------------------------------------------
+
+# Het onderdeel dat open staat (de id van de app, web/src/nav/apps.ts) → module
+APP_MODULE = {
+    "bestanden": "bestanden",
+    "fotos": "bestanden",
+    "gedeeld": "bestanden",
+    "overdracht": "bestanden",
+    "sync": "bestanden",
+    "recent": "bestanden",
+    "agenda": "agenda",
+}
+
+# Woorden in de vraag → module (kleine letters, op een woordgrens; een * = alles erachter)
+KEYWORDS: dict[str, tuple[str, ...]] = {
+    "bestanden": (
+        "bestand*",
+        "map",
+        "mappen",
+        "document*",
+        "pdf*",
+        "foto*",
+        "afbeelding*",
+        "txt",
+        "notitie*",
+    ),
+    # Wijzigen in Bestanden: alleen als de vraag erom vraagt (zes tools, veel plaats)
+    "bestanden_schrijven": (
+        "hernoem*",
+        "verplaats*",
+        "verhuis*",
+        "kopieer*",
+        "kopi*",
+        "prullenbak",
+        "verwijder*",
+        "wis",
+        "gooi*",
+        "opruim*",
+        "sorteer*",
+    ),
+    "agenda": (
+        "agenda*",
+        "afspra*",
+        "kalender*",
+        "vergader*",
+        "verjaardag*",
+        "morgen",
+        "overmorgen",
+        "volgende week",
+    ),
+}
+
+# Een werkwoord dat iets maakt of bewaart: wijzigen in Bestanden als de vraag over bestanden gaat
+WRITE_VERBS = (
+    "maak",
+    "maken",
+    "aanmaken",
+    "nieuw*",
+    "zet",
+    "opslaan",
+    "sla",
+    "bewaar*",
+    "schrijf*",
+)
+# Een module die een andere nodig heeft (om eerst op te zoeken)
+NEEDS = {"bestanden_schrijven": "bestanden"}
+
+
+def _pattern(words: tuple[str, ...]) -> re.Pattern[str]:
+    alts = [re.escape(w[:-1]) + r"\w*" if w.endswith("*") else re.escape(w) for w in words]
+    return re.compile(r"\b(?:" + "|".join(alts) + r")\b", re.IGNORECASE)
+
+
+_KEYWORD_RE = {m: _pattern(ws) for m, ws in KEYWORDS.items()}
+_WRITE_RE = _pattern(WRITE_VERBS)
+BY_NAME = {t.name: t for t in TOOLS}
+
+
+def modules_for(app: str, text: str, used: set[str] | frozenset[str] = frozenset()) -> set[str]:
+    """De modules voor deze vraag: van het onderdeel dat open staat, van de woorden in de vraag
+    en van de tools die het model in dit gesprek al gebruikte."""
+    out = {"kern"}
+    if app in APP_MODULE:
+        out.add(APP_MODULE[app])
+    for module, rx in _KEYWORD_RE.items():
+        if rx.search(text or ""):
+            out.add(module)
+    for name in used:
+        tool = BY_NAME.get(name)
+        if tool is not None:
+            out.add(tool.module)
+    if "bestanden" in out and _WRITE_RE.search(text or ""):
+        out.add("bestanden_schrijven")
+    for module, needed in NEEDS.items():
+        if module in out:
+            out.add(needed)
+    return out
+
+
+def select(tools: list[Tool], modules: set[str]) -> list[Tool]:
+    return [t for t in tools if t.module in modules]
 
 
 def for_model(tools: list[Tool]) -> list[dict[str, Any]]:

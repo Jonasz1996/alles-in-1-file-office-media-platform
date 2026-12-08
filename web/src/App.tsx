@@ -25,7 +25,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ApiError, api, type User } from "./api";
+import { ApiError, api, type User, watchJson } from "./api";
 import { brandingUrl, useBranding } from "./branding";
 import { clipboard } from "./browser/clipboard";
 import { clearUndo } from "./browser/undo";
@@ -595,7 +595,12 @@ const Assistent = lazyWithAreas(() => import("./assistent/Assistent"), ["assiste
 
 function AssistentSlot(): JSX.Element | null {
   const plugins = usePlugins();
-  if (!plugins?.has("assistent")) return null;
+  const on = !!plugins?.has("assistent");
+  // Uit: ook niet meer meekijken bij het opstarten (api.ts, watchJson)
+  useEffect(() => {
+    if (plugins && !on) watchJson(null);
+  }, [plugins, on]);
+  if (!on) return null;
   return (
     <ChunkBoundary>
       <Suspense fallback={null}>
