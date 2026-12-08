@@ -1,6 +1,8 @@
 // /camera (plugin camera, docs/camera.md): live beeld van alle camera's, en per camera een
-// tijdlijn van een dag met opnames (grijs) en bewegingen (rood). Klik in de tijdlijn of op een
-// beweging om af te spelen; na een stuk speelt het volgende. De beheerder voegt camera's toe met
+// tijdlijn van een dag met opnames (grijs), bewegingen (rood) en vastgezette stukken (blauw). Klik
+// in de tijdlijn of op een beweging om af te spelen; na een stuk speelt het volgende. Daaronder de
+// opnames van die dag om te downloaden, naar Bestanden te kopiëren, vast te zetten of te
+// verwijderen, en alle dagen (Recordings.tsx, Jonas 8-12). De beheerder voegt camera's toe met
 // "Camera's beheren" (eigen chunk, CameraAdmin.tsx).
 
 import { type JSX, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +29,7 @@ import {
   type Timeline,
   timeline as loadTimeline,
 } from "./api";
+import { Recordings } from "./Recordings";
 import "./camera.css";
 
 const LIVE_MS = 1000;
@@ -137,6 +140,10 @@ function TimelineBar({
           const p = span(ev.start, Math.max(ev.end, ev.start + 1), from, to);
           return p && <span key={ev.id} className="camera-ev" style={{ left: `${p.left}%`, width: `${p.width}%` }} />;
         })}
+        {(data.pins ?? []).map((pin) => {
+          const p = span(pin.start, pin.end, from, to);
+          return p && <span key={`pin-${pin.id}`} className="camera-pin" style={{ left: `${p.left}%`, width: `${p.width}%` }} />;
+        })}
         {head && <span className="camera-head" style={{ left: `${head.left}%` }} />}
       </div>
       <div className="camera-hours" aria-hidden="true">
@@ -215,8 +222,9 @@ function Events({ list, cam, events, onPlay }: { list: CameraList; cam: Camera; 
   );
 }
 
-function CameraView({ list, cam, at: initial }: { list: CameraList; cam: Camera; at: number | null }): JSX.Element {
+function CameraView({ list, cam, at: initial, admin }: { list: CameraList; cam: Camera; at: number | null; admin: boolean }): JSX.Element {
   const [day, setDay] = useState(() => dayRange(initial ?? Date.now() / 1000));
+  const stage = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Timeline | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [play, setPlay] = useState<{ index: number; offset: number } | null>(null);
@@ -253,6 +261,11 @@ function CameraView({ list, cam, at: initial }: { list: CameraList; cam: Camera;
     if (s) setPlay(s);
     else toast(t("camera.noRecording"));
   };
+  // Afspelen vanuit de lijst onder de tijdlijn: de speler in beeld brengen
+  const playFrom = (when: number) => {
+    pick(when);
+    stage.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  };
   const shift = (days: number) => {
     setPlay(null);
     setDay(dayRange(from + days * 86400 + 3600));
@@ -264,7 +277,7 @@ function CameraView({ list, cam, at: initial }: { list: CameraList; cam: Camera;
 
   return (
     <section className="camera-view" aria-label={cam.name}>
-      <div className="camera-stage">
+      <div className="camera-stage" ref={stage}>
         {play && data ? (
           <Player list={list} cam={cam} data={data} start={play} onTime={setNow} />
         ) : (
@@ -304,6 +317,20 @@ function CameraView({ list, cam, at: initial }: { list: CameraList; cam: Camera;
             {t("camera.summary", { segments: data.segments.length, events: data.events.length })}
             {data.segments.length === 0 && cam.mode === "geen" ? ` ${t("camera.modeNone")}` : ""}
           </p>
+          <Recordings
+            list={list}
+            cam={cam}
+            from={from}
+            data={data}
+            admin={admin}
+            onPlay={playFrom}
+            onChanged={load}
+            onOpenDay={(start) => {
+              setPlay(null);
+              setDay(dayRange(start + 3600));
+              stage.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+            }}
+          />
           <h2>{t("camera.events")}</h2>
           <Events list={list} cam={cam} events={data.events} onPlay={(at) => setPlay(seek(data.segments, at))} />
         </>
@@ -377,7 +404,7 @@ export default function CameraPage(_: RouteProps): JSX.Element {
           <p>{admin ? t("camera.emptyAdmin") : t("camera.emptyUser")}</p>
         </EmptyState>
       )}
-      {list && cam && <CameraView key={cam.id} list={list} cam={cam} at={at} />}
+      {list && cam && <CameraView key={cam.id} list={list} cam={cam} at={at} admin={admin} />}
       {list && !cam && list.cameras.length > 0 && <Grid list={list} onOpen={(id) => select(id)} />}
     </main>
   );

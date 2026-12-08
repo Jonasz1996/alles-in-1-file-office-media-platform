@@ -19,6 +19,7 @@ export default {
   task: {
     whisper: "Ondertitels",
     upscale: "Upscaling",
+    camera: "Camera-clip",
     done: "{what} klaar: “{title}”",
     failed: "{what} mislukt: “{title}”",
   },

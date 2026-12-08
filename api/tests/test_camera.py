@@ -19,7 +19,7 @@ from sqlalchemy import select
 
 from app import camera
 from app.main import app
-from app.models import Notification
+from app.models import Job, Notification
 from app.plugins import catalog, runtime
 from tests.factories import maker
 from tests.test_shares import person
@@ -811,3 +811,173 @@ async def test_melding_onbereikbaar(client, admin, settings, rt, recorder, monke
     assert notify_text.text("camera_offline", {"recorder": True, "state": "resolved"})[1] == (
         "De camera-opnemer is weer bereikbaar"
     )
+
+
+# --- opnames beheren (Jonas 8-12, opnemer 1.2.0) ------------------------------------------------
+
+
+def test_versie_van_de_opnemer():
+    assert camera.supports("1.2.0") and camera.supports("1.10.0") and camera.supports("2.0")
+    assert camera.supports(op.VERSION)
+    for old in ("1.1.0", "1.0", "", None, "onbekend"):
+        assert not camera.supports(old), old
+
+
+def test_naam_van_een_clip():
+    from app import camera_clip
+
+    start = datetime(2026, 12, 8, 7, 10, tzinfo=UTC).timestamp()  # 08:10 in Brussel
+    assert camera_clip.clip_name("Voordeur", start, start + 600, "Europe/Brussels") == (
+        "Voordeur 08-12-2026 08.10-08.20.mp4"
+    )
+    assert camera_clip.clip_name("Tuin/achter", start, start + 86400, "Europe/Brussels") == (
+        "Tuin-achter 08-12-2026 08.10-09-12-2026 08.10.mp4"
+    )
+    assert camera_clip.clip_name(" ../ ", start, start + 60, "Europe/Brussels").startswith(
+        "Camera 08-12-2026"
+    )
+
+
+async def test_opnames_beheren(client, admin, settings, rt, recorder):
+    from app import camera_clip, jobs
+    from tests.test_files import mkdir, root
+
+    rec, url = recorder
+    headers, _ = admin
+    await _aan(client, headers, url)
+    cams = {
+        "cameras": [
+            {"id": "voordeur", "name": "Voordeur", "url": "rtsp://10.0.0.5/s", "retention_days": 9},
+            {"id": "tuin", "url": "rtsp://10.0.0.6/s", "visible_to_all": True},
+        ]
+    }
+    assert (await client.put(f"{ADMIN_API}/config", json=cams, headers=headers)).status_code == 200
+    bas, _ = await person(client, headers, "bas@example.nl")
+    now = time.time()
+    start = now - 1200 - now % 60
+    one = _segment(op.DATA, "voordeur", start, size=5000)
+    two = _segment(op.DATA, "voordeur", start + 60, size=3000)
+
+    # De lijst: per camera schijfgebruik en bewaartijd, de schijf, en of beheren kan
+    body = (await client.get(f"{API}/cameras", headers=headers)).json()
+    assert body["manage"] is True and body["disk"]["total"] > 0 and body["disk"]["free"] > 0
+    voordeur = body["cameras"][0]
+    assert voordeur["retention_days"] == 9 and isinstance(voordeur["bytes"], int)
+    key = body["key"]
+
+    # Per uur (voor de lijst per dag); niet voor wie de camera niet ziet
+    r = await client.get(f"{API}/cameras/voordeur/hours", headers=headers)
+    assert r.status_code == 200, r.text
+    h = r.json()
+    assert h["bytes"] == 8000 and h["retention_days"] == 9
+    assert sum(x["segments"] for x in h["hours"]) == 2
+    assert (await client.get(f"{API}/cameras/voordeur/hours", headers=bas)).status_code == 404
+
+    # Downloaden: één stuk rechtstreeks, met een naam als bestand
+    r = await client.get(
+        f"{API}/media/{key}/voordeur/clip.mp4",
+        params={"from": start, "to": start + 30, "download": 1},
+    )
+    assert r.status_code == 200, r.text
+    assert r.content == one.read_bytes()
+    zone = camera._zone(settings.timezone)
+    when = datetime.fromtimestamp(start, zone)
+    assert f"Voordeur {when:%d-%m-%Y %H.%M}-" in r.headers["content-disposition"]
+    assert r.headers["content-disposition"].startswith("attachment;")
+    r = await client.get(
+        f"{API}/media/{key}/voordeur/clip.mp4", params={"from": start + 30, "to": start}
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "camera_period"
+    r = await client.get(
+        f"{API}/media/{key}/voordeur/clip.mp4", params={"from": now - 9000, "to": now - 8000}
+    )
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "camera_no_recording"
+
+    # Naar Bestanden: een taak, daarna het bestand en een melding met een link
+    top = (await root(client, headers))["folder"]["id"]
+    folder = await mkdir(client, headers, top, "Camera")
+    copy = {"from": start, "to": start + 30, "folder_id": folder}
+    r = await client.post(f"{API}/cameras/voordeur/copy", json=copy, headers=headers)
+    assert r.status_code == 202, r.text
+    name = r.json()["name"]
+    assert name.startswith("Voordeur ") and name.endswith(".mp4")
+    # Dezelfde vraag nog eens: geen tweede taak
+    await client.post(f"{API}/cameras/voordeur/copy", json=copy, headers=headers)
+    async with maker(settings)() as session:
+        types = (await session.scalars(select(Job.type))).all()
+        assert types.count(camera_clip.TYPE) == 1
+    await jobs.run_pending(settings)
+    listing = await client.get(f"/api/v1/files/{folder}/children", headers=headers)
+    rows = listing.json()["children"]
+    assert [x["name"] for x in rows] == [name]
+    node = rows[0]["id"]
+    r = await client.get(f"/api/v1/files/{node}/content", headers=headers)
+    assert r.content == one.read_bytes()
+    async with maker(settings)() as session:
+        note = (
+            await session.scalars(select(Notification).where(Notification.kind == "task"))
+        ).one()
+        assert note.params == {"task": "camera", "state": "done", "title": name}
+        assert note.link == f"/map/{folder}?bestand={node}"
+
+    # Wat niet kan, zegt de API meteen
+    bad = {**copy, "from": now - 9000, "to": now - 8000}
+    r = await client.post(f"{API}/cameras/voordeur/copy", json=bad, headers=headers)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "camera_no_recording"
+    r = await client.post(f"{API}/cameras/voordeur/copy", json=copy, headers=bas)
+    assert r.status_code == 404  # bas ziet de voordeur niet
+    r = await client.post(
+        f"{API}/cameras/tuin/copy", json={**copy, "to": start + 2 * 86400}, headers=bas
+    )
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "camera_period"
+
+    # Vastzetten en verwijderen: alleen de beheerder
+    period = {"from": start - 60, "to": now - 60}
+    r = await client.post(f"{ADMIN_API}/cameras/voordeur/pins", json=period, headers=bas)
+    assert r.status_code == 403
+    r = await client.post(
+        f"{ADMIN_API}/cameras/voordeur/pins",
+        json={"from": start, "to": start + 60, "note": " Inbraak "},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    pin = r.json()
+    assert pin["note"] == "Inbraak"
+    tl = await client.get(
+        f"{API}/cameras/voordeur/timeline", params={"from": start - 60, "to": now}, headers=headers
+    )
+    assert [p["id"] for p in tl.json()["pins"]] == [pin["id"]]
+    r = await client.post(f"{ADMIN_API}/cameras/voordeur/delete", json=period, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["deleted"] == 1 and r.json()["pinned"] == 1
+    assert one.exists() and not two.exists()
+    r = await client.delete(f"{ADMIN_API}/cameras/voordeur/pins/{pin['id']}", headers=headers)
+    assert r.status_code == 200
+    r = await client.delete(f"{ADMIN_API}/cameras/voordeur/pins/{pin['id']}", headers=headers)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "camera_pin_not_found"
+    r = await client.post(f"{ADMIN_API}/cameras/voordeur/delete", json=period, headers=headers)
+    assert r.json()["deleted"] == 1 and not one.exists()
+    r = await client.post(f"{ADMIN_API}/cameras/x!/delete", json=period, headers=headers)
+    assert r.status_code == 404
+
+    # Intussen opgeruimd: de taak mislukt met een reden, en de laatste poging geeft een melding
+    me = (await client.get("/api/v1/auth/me", headers=headers)).json()["id"]
+    payload = {
+        "user": me,
+        "camera": "voordeur",
+        "name": name,
+        "from": start,
+        "to": start + 30,
+        "folder": folder,
+    }
+    with pytest.raises(jobs.JobError, match="Geen opnames meer"):
+        await camera_clip.run(settings, payload)
+    await camera_clip.dead(settings, payload, "Geen opnames meer in dat stuk")
+    async with maker(settings)() as session:
+        failed = (
+            await session.scalars(
+                select(Notification).where(Notification.kind == "task").order_by(Notification.at)
+            )
+        ).all()[-1]
+        assert failed.params["state"] == "failed" and failed.params["task"] == "camera"
+        assert failed.link == "/camera?c=voordeur"

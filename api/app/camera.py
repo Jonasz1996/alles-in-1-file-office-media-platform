@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 import uuid
 from datetime import datetime
@@ -58,6 +59,15 @@ NEEDS = "1.2.0"
 
 _config: tuple[float, dict[str, Any]] | None = None
 _status_at = 0.0
+
+
+def supports(version: Any, needs: str = NEEDS) -> bool:
+    """Of een opnemer van deze versie (zijn /status, bv. "1.2.0") kan wat `needs` vraagt."""
+
+    def parts(value: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in re.findall(r"\d+", value)[:3])
+
+    return bool(version) and parts(str(version)) >= parts(needs)
 
 
 def recorder(state: dict[str, dict[str, Any]]) -> tuple[str, str]:

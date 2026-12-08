@@ -19,6 +19,7 @@ const en: Translation<typeof nl> = {
   task: {
     whisper: "Subtitles",
     upscale: "Upscaling",
+    camera: "Camera clip",
     done: "{what} done: “{title}”",
     failed: "{what} failed: “{title}”",
   },
