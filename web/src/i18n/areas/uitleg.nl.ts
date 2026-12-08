@@ -100,7 +100,7 @@ const nl = {
     muziek: {
       title: "Muziek",
       what: "Muziek toont de bibliotheken van het soort muziek, ingedeeld op artiest en album uit de tags van de bestanden.",
-      how: "De scanner leest de tags (artiest, album, nummer) en de hoes.\nLidarr kan albums van gevolgde artiesten downloaden; YouTube kan audio ophalen.\nAfspeellijsten zijn per gebruiker.",
+      how: "De scanner leest de tags (artiest, album, nummer) en de hoes.\nLidarr kan albums van gevolgde artiesten downloaden. In YouTube opent een kanaalnaam de albums en afspeellijsten van dat kanaal; een hele lijst download je met één knop.\nAfspeellijsten zijn per gebruiker.",
       where: "Beheer → Media; Beheer → Plugins (Lidarr, YouTube).",
       trouble: "Album verkeerd ingedeeld: de tags in de bestanden kloppen niet; pas ze aan en scan opnieuw.",
     },

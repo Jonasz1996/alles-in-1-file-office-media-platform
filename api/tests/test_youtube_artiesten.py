@@ -24,11 +24,16 @@ def _helper(request: httpx.Request) -> httpx.Response:
     if path == "/artiesten":
         assert q["q"] == "eminem"
         return httpx.Response(200, json=[{"id": UC, "title": "Eminem", "handle": "@eminem"}])
+    if path == "/kanaal":
+        assert q["c"] == "@nightlovell" and q["n"] == "1"
+        return httpx.Response(200, json={"id": UC, "title": "Night Lovell", "videos": []})
     if path == "/lijsten":
         assert q["c"] == UC
         return httpx.Response(200, json=[
-            {"id": PL2, "title": "The Eminem Show", "kind": "album", "count": 2},
-            {"id": PL1, "title": "Hits/Best", "kind": "playlist", "count": 1},
+            {"id": PL2, "title": "The Eminem Show", "kind": "album", "count": 2,
+             "thumb": "https://i.ytimg.com/vi/bbbbbbbbbbb/hqdefault.jpg"},
+            {"id": PL1, "title": "Hits/Best", "kind": "playlist", "count": 1,
+             "thumb": "https://elders.example/x.jpg"},
         ])  # fmt: skip
     if path == "/lijst":
         videos = {
@@ -36,7 +41,8 @@ def _helper(request: httpx.Request) -> httpx.Response:
             PL2: [("bbbbbbbbbbb", "Without Me"), ("ccccccccccc", "Sing")],
         }[q["p"]]
         items = [{"id": i, "title": t} for i, t in videos]
-        return httpx.Response(200, json={"id": q["p"], "title": "x", "videos": items})
+        return httpx.Response(200, json={"id": q["p"], "title": "x", "channel": "Eminem",
+                                         "channel_id": UC, "videos": items})  # fmt: skip
     return httpx.Response(404, json={"detail": "?"})
 
 
@@ -55,6 +61,11 @@ async def test_artiest_zoeken_en_alles_downloaden(client, admin, settings, helpe
     assert r.json()[0]["id"] == UC
     r = await client.get(f"{API}/artiesten/{UC}/lijsten", headers=headers)
     assert [x["kind"] for x in r.json()] == ["album", "playlist"]
+    # Een miniatuur alleen van i.ytimg.com (de CSP)
+    assert [x["thumb"] for x in r.json()] == [
+        "https://i.ytimg.com/vi/bbbbbbbbbbb/hqdefault.jpg",
+        None,
+    ]
     assert (await client.get(f"{API}/artiesten/nee/lijsten", headers=headers)).status_code == 422
 
     top = (await root(client, headers))["folder"]["id"]
@@ -87,6 +98,26 @@ async def test_artiest_zoeken_en_alles_downloaden(client, admin, settings, helpe
     assert {j.payload["title"] for j in mp3} == {"Lose Yourself", "Without Me", "Sing"}
 
 
+async def test_kanaal_en_lijst_uit_een_link(client, admin, helper):
+    """Jonas 8-12: op de kanaalnaam klikken of een link plakken. Een link naar een kanaal of een
+    @naam geeft meteen dat kanaal; een link met list=… geeft die ene afspeellijst."""
+    headers, _ = admin
+    for q in ("https://www.youtube.com/@nightlovell", "@nightlovell"):
+        r = await client.get(f"{API}/artiesten", params={"q": q}, headers=headers)
+        assert r.status_code == 200, r.text
+        assert r.json() == [{"id": UC, "title": "Night Lovell", "handle": "@nightlovell"}]
+    link = f"https://www.youtube.com/watch?v=bbbbbbbbbbb&list={PL2}&index=2"
+    for u in (link, f"https://youtube.com/playlist?list={PL2}", PL2):
+        r = await client.get(f"{API}/lijst", params={"u": u}, headers=headers)
+        assert r.status_code == 200, r.text
+        assert r.json() == {"id": PL2, "title": "x", "channel": "Eminem", "channel_id": UC,
+                            "thumb": None, "count": 2}  # fmt: skip
+    r = await client.get(
+        f"{API}/lijst", params={"u": "https://www.youtube.com/watch?v=x"}, headers=headers
+    )
+    assert r.status_code == 422
+
+
 async def _jobs(settings) -> list[Job]:
     async with maker(settings)() as session:
         return list((await session.scalars(select(Job))).all())
@@ -107,14 +138,27 @@ def test_helper_artiesten_en_lijsten(monkeypatch):
         if url.endswith("/releases"):
             raise RuntimeError("geen tab")
         if url.endswith("/playlists"):
-            return {"entries": [{"id": PL1, "title": "Alles", "playlist_count": 9},
+            thumbs = [
+                {"url": "https://i.ytimg.com/vi/a/default.jpg", "width": 120, "height": 90},
+                {"url": "https://i.ytimg.com/vi/a/hqdefault.jpg", "width": 480, "height": 360},
+                {"url": "https://yt3.ggpht.com/avatar.jpg", "width": 900, "height": 900},
+            ]
+            return {"entries": [{"id": PL1, "title": "Alles", "playlist_count": 9,
+                                 "thumbnails": thumbs},
                                 {"id": "aaaaaaaaaaa", "title": "een video"}]}  # fmt: skip
         live = {"id": "bbbbbbbbbbb", "live_status": "is_live"}
-        return {"title": "Alles", "entries": [{"id": "aaaaaaaaaaa", "title": "A"}, live]}
+        return {"title": "Alles", "channel": "Pop Smoke", "channel_id": UC,
+                "entries": [{"id": "aaaaaaaaaaa", "title": "A"}, live]}  # fmt: skip
 
     monkeypatch.setattr(helper, "_flat", flat)
     assert helper.artists("pop smoke", 12) == [
         {"id": UC, "title": "Pop Smoke", "handle": "@popsmoke"}
     ]
-    assert helper.playlists(UC) == [{"id": PL1, "title": "Alles", "kind": "playlist", "count": 9}]
-    assert helper.playlist(PL1, 500)["videos"] == [{"id": "aaaaaaaaaaa", "title": "A"}]
+    assert helper.playlists(UC) == [
+        {"id": PL1, "title": "Alles", "kind": "playlist", "count": 9,
+         "thumb": "https://i.ytimg.com/vi/a/hqdefault.jpg"}
+    ]  # fmt: skip
+    one = helper.playlist(PL1, 500)
+    assert one["videos"] == [{"id": "aaaaaaaaaaa", "title": "A"}]
+    assert (one["channel"], one["channel_id"]) == ("Pop Smoke", UC)
+    assert one["thumb"] == "https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg"

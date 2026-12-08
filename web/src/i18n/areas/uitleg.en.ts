@@ -102,7 +102,7 @@ const en: Translation<typeof nl> = {
     muziek: {
       title: "Music",
       what: "Music shows the libraries of kind music, by artist and album from the file tags.",
-      how: "The scanner reads the tags (artist, album, track) and the cover.\nLidarr can download albums of followed artists; YouTube can fetch audio.\nPlaylists are per user.",
+      how: "The scanner reads the tags (artist, album, track) and the cover.\nLidarr can download albums of followed artists. In YouTube a channel name opens that channel's albums and playlists; download a whole list with one button.\nPlaylists are per user.",
       where: "Admin → Media; Admin → Plugins (Lidarr, YouTube).",
       trouble: "Album filed wrongly: the tags in the files are wrong; fix them and scan again.",
     },
