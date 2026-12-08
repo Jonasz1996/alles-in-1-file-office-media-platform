@@ -6,6 +6,7 @@ ingelogde gebruiker, niet voor een gast. `path` is altijd vanaf de startmap van 
     PUT    /api/v1/extern/connections/{id}           → verbinding (leeg wachtwoord = het oude)
     DELETE /api/v1/extern/connections/{id}           → 204
     POST   /api/v1/extern/test                       → {ok, entries} (zonder te bewaren)
+    POST   /api/v1/extern/shares                     → {shares} (SMB: de shares van de server)
     GET    /api/v1/extern/{id}/list?path=            → {path, readonly, entries}
     POST   /api/v1/extern/{id}/link                  → {url} (downloaden of tonen, 10 min)
     GET    /api/v1/extern/{id}/file?path=&token=     → de inhoud (met Range vanaf een byte)
@@ -18,7 +19,9 @@ ingelogde gebruiker, niet voor een gast. `path` is altijd vanaf de startmap van 
 
 Rechten: wat de server toestaat, en een verbinding met "alleen lezen" weigert elke wijziging
 (extern_readonly). Fouten van de server worden vaste codes (extern_auth, extern_unreachable, …):
-nooit de tekst van de server in een antwoord of log.
+nooit de tekst van de server in een antwoord of log. Wel de naam van de NT-status van SMB en de
+stap waar het misging (params nt_status en step, bugfixronde 1 van 8/12): vaste namen uit het
+protocol, zodat de web-app login, share-lijst en "hosts allow" kan onderscheiden.
 """
 
 from __future__ import annotations
@@ -69,6 +72,16 @@ _STATUS = {
     "denied": (403, "De server weigert dit"),
     "auth": (422, "De server weigert de login"),
     "unreachable": (502, "De server is niet bereikbaar"),
+    "closed": (
+        502,
+        "De server verbreekt de verbinding meteen, nog voor het inloggen: hij laat dit adres "
+        "niet toe (hosts allow)",
+    ),
+    "no_share_list": (
+        403,
+        "De server geeft zijn lijst met shares niet. Vul de naam van een share in bij de "
+        "verbinding",
+    ),
     "no_room": (507, "Geen ruimte meer op de server"),
     "invalid": (422, "Ongeldige naam of instelling"),
     "unsupported": (422, "De server ondersteunt dit niet"),
@@ -80,7 +93,10 @@ _STATUS = {
 
 def _fail(e: ExternError):
     status, text = _STATUS.get(e.code, (502, "Fout van de server"))
-    return fail(status, "not_found" if e.code == "not_found" else f"extern_{e.code}", text)
+    code = "not_found" if e.code == "not_found" else f"extern_{e.code}"
+    # De NT-status (bv. STATUS_LOGON_FAILURE) en de stap: vaste namen, nooit tekst van de server
+    extra = {k: v for k, v in (("nt_status", e.status), ("step", e.step)) if v}
+    return fail(status, code, text, **extra)
 
 
 async def _user(user: CurrentUser) -> User:
@@ -191,6 +207,30 @@ async def test_connection(body: TestIn, user: Me, session: Session, settings: Cf
             c.host_key = old.host_key
     entries, seen = await _try(c)
     return {"ok": True, "count": len(entries), "host_key": seen}
+
+
+@router.post("/shares")
+async def list_shares(body: TestIn, user: Me, session: Session, settings: Cfg) -> dict:
+    """SMB: de shares van de server, om er een te kiezen in het formulier (zoals Dolphin met
+    smb://server/). Met het bewaarde wachtwoord als het om een bestaande verbinding gaat."""
+    if body.kind != "smb":
+        raise fail(422, "extern_invalid", "Alleen voor SMB")
+    data = _data(body)
+    data["share"] = ""
+    c = _probe(body.id or "shares", data)
+    if body.id:
+        old = await _get(session, settings, user, body.id)
+        if not c.password and not body.clear_password:
+            c.password = old.password
+    b = extern.backend(c)
+    try:
+        await b.connect()
+        shares = [e.name for e in await b.list("/")]
+    except ExternError as e:
+        raise _fail(e) from None
+    finally:
+        await b.close()
+    return {"shares": shares}
 
 
 @router.post("/connections", status_code=201)

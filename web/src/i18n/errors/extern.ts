@@ -7,6 +7,15 @@ export default {
   extern_denied: { en: "The server refuses this" },
   extern_auth: { en: "The server refuses the login" },
   extern_unreachable: { en: "The server cannot be reached" },
+  extern_closed: {
+    en: "The server closes the connection right away, before the login: it does not allow this address (hosts allow)",
+  },
+  extern_no_share: {
+    en: "This share does not exist on the server. Leave Share empty to see all shares",
+  },
+  extern_no_share_list: {
+    en: "The server does not give its list of shares. Enter the name of a share in the connection",
+  },
   extern_no_room: { en: "No space left on the server" },
   extern_invalid: { en: "Invalid name or setting" },
   extern_unsupported: { en: "The server does not support this" },

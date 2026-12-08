@@ -2,11 +2,16 @@
 SMB-server (plugin nas-smb). Geen smbprotocol of Samba: alleen wat een bestandsbeheerder nodig
 heeft.
 
-- Dialecten 2.0.2, 2.1, 3.0 en 3.0.2 (de server kiest). 3.1.1 niet: dat vraagt pre-auth
-  integrity en onderhandelcontexten; een server die alleen 3.1.1 wil, geeft code unsupported.
+- Dialecten 2.0.2, 2.1, 3.0, 3.0.2 en 3.1.1 (de server kiest). 3.1.1 met pre-auth integrity
+  (SHA-512) en versleuteling AES-128-GCM of -CCM (bugfixronde 1 van 8/12: TrueNAS met minimaal
+  protocol "SMB3" wil alleen 3.1.1, zoals Windows 11 en Dolphin het spreken).
 - Inloggen met NTLMv2 in SPNEGO (gebruiker, wachtwoord, optioneel domein). Geen Kerberos.
 - Ondertekend: HMAC-SHA256 (2.x) of AES-CMAC (3.x), altijd als de server het vraagt.
-- Versleuteld (AES-128-CCM) als de share of de sessie dat eist (alleen 3.x).
+- Versleuteld (AES-128-CCM, bij 3.1.1 liefst AES-128-GCM) als de share of de sessie dat eist
+  (alleen 3.x).
+- Fouten met de naam van de NT-status en de stap (verbinden, kennismaken, inloggen, shares,
+  share), zodat de web-app zegt wat er misging (TrueNAS: login of share-lijst geweigerd, of
+  "hosts allow" die de verbinding meteen sluit: code closed).
 - Eén verzoek tegelijk per verbinding; lezen en schrijven in stukken van max. 1 MB (credits).
 - Share leeg = de hele server (Jonas 7-12, zoals smb://server in Dolphin): "/" toont de shares
   (srvsvc NetrShareEnum via DCE/RPC op IPC$), "/<share>/..." is die share. Per share een eigen
@@ -28,7 +33,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives import cmac, hashes
 from cryptography.hazmat.primitives.ciphers import algorithms
-from cryptography.hazmat.primitives.ciphers.aead import AESCCM
+from cryptography.hazmat.primitives.ciphers.aead import AESCCM, AESGCM
 from cryptography.hazmat.primitives.kdf.kbkdf import (
     KBKDFHMAC,
     CounterLocation,
@@ -42,7 +47,12 @@ NEGOTIATE, SESSION_SETUP, LOGOFF, TREE_CONNECT, TREE_DISCONNECT = 0, 1, 2, 3, 4
 CREATE, CLOSE, READ, WRITE, QUERY_DIRECTORY, QUERY_INFO, SET_INFO = 5, 6, 8, 9, 0xE, 0x10, 0x11
 IOCTL = 0xB
 FSCTL_PIPE_TRANSCEIVE = 0x0011C017
-DIALECTS = (0x0202, 0x0210, 0x0300, 0x0302)
+DIALECTS = (0x0202, 0x0210, 0x0300, 0x0302, 0x0311)
+SMB311 = 0x0311
+# Onderhandelcontexten van 3.1.1 (MS-SMB2 2.2.3.1)
+PREAUTH_INTEGRITY, ENCRYPTION_CAPS = 0x0001, 0x0002
+SHA512 = 0x0001
+AES128_CCM, AES128_GCM = 0x0001, 0x0002
 
 OK = 0
 PENDING = 0x00000103
@@ -61,9 +71,15 @@ _STATUS = {
     0xC00000A2: "denied",  # MEDIA_WRITE_PROTECTED
     0xC000006D: "auth",  # LOGON_FAILURE
     0xC000006E: "auth",  # ACCOUNT_RESTRICTION
+    0xC000006F: "auth",  # INVALID_LOGON_HOURS
+    0xC0000070: "auth",  # INVALID_WORKSTATION
     0xC0000072: "auth",  # ACCOUNT_DISABLED
     0xC0000071: "auth",  # PASSWORD_EXPIRED
     0xC0000064: "auth",  # NO_SUCH_USER
+    0xC0000193: "auth",  # ACCOUNT_EXPIRED
+    0xC0000224: "auth",  # PASSWORD_MUST_CHANGE
+    0xC0000234: "auth",  # ACCOUNT_LOCKED_OUT
+    0xC000015B: "auth",  # LOGON_TYPE_NOT_GRANTED
     0xC00000CC: "not_found",  # BAD_NETWORK_NAME (share)
     0xC0000101: "not_empty",  # DIRECTORY_NOT_EMPTY
     0xC00000BA: "is_dir",  # FILE_IS_A_DIRECTORY
@@ -73,6 +89,51 @@ _STATUS = {
     0xC00000BB: "unsupported",  # NOT_SUPPORTED
     0xC0000002: "unsupported",  # NOT_IMPLEMENTED
 }
+
+# De namen van de NT-statussen die we tonen (MS-ERREF 2.3); de rest als 0x-getal
+STATUS_NAMES = {
+    0xC000006D: "STATUS_LOGON_FAILURE",
+    0xC000006E: "STATUS_ACCOUNT_RESTRICTION",
+    0xC000006F: "STATUS_INVALID_LOGON_HOURS",
+    0xC0000070: "STATUS_INVALID_WORKSTATION",
+    0xC0000071: "STATUS_PASSWORD_EXPIRED",
+    0xC0000072: "STATUS_ACCOUNT_DISABLED",
+    0xC0000064: "STATUS_NO_SUCH_USER",
+    0xC0000193: "STATUS_ACCOUNT_EXPIRED",
+    0xC0000224: "STATUS_PASSWORD_MUST_CHANGE",
+    0xC0000234: "STATUS_ACCOUNT_LOCKED_OUT",
+    0xC000015B: "STATUS_LOGON_TYPE_NOT_GRANTED",
+    0xC0000022: "STATUS_ACCESS_DENIED",
+    0xC00000CC: "STATUS_BAD_NETWORK_NAME",
+    0xC0000034: "STATUS_OBJECT_NAME_NOT_FOUND",
+    0xC000003A: "STATUS_OBJECT_PATH_NOT_FOUND",
+    0xC000000F: "STATUS_NO_SUCH_FILE",
+    0xC0000035: "STATUS_OBJECT_NAME_COLLISION",
+    0xC0000043: "STATUS_SHARING_VIOLATION",
+    0xC00000A2: "STATUS_MEDIA_WRITE_PROTECTED",
+    0xC0000101: "STATUS_DIRECTORY_NOT_EMPTY",
+    0xC00000BA: "STATUS_FILE_IS_A_DIRECTORY",
+    0xC0000103: "STATUS_NOT_A_DIRECTORY",
+    0xC000007F: "STATUS_DISK_FULL",
+    0xC0000033: "STATUS_OBJECT_NAME_INVALID",
+    0xC00000BB: "STATUS_NOT_SUPPORTED",
+    0xC0000002: "STATUS_NOT_IMPLEMENTED",
+    0xC000000D: "STATUS_INVALID_PARAMETER",
+    0xC0000010: "STATUS_INVALID_DEVICE_REQUEST",
+    0xC0000203: "STATUS_USER_SESSION_DELETED",
+    0xC000035C: "STATUS_NETWORK_SESSION_EXPIRED",
+    0xC00000C9: "STATUS_NETWORK_NAME_DELETED",
+    0xC000009A: "STATUS_INSUFFICIENT_RESOURCES",
+    0xC0000205: "STATUS_INSUFF_SERVER_RESOURCES",
+    0xC00000AC: "STATUS_PIPE_NOT_AVAILABLE",
+    0xC00000B0: "STATUS_PIPE_DISCONNECTED",
+    0xC0000225: "STATUS_NOT_FOUND",
+}
+
+
+def status_name(status: int) -> str:
+    return STATUS_NAMES.get(status, f"0x{status:08X}")
+
 
 # Toegangsrechten en opties voor CREATE
 READ_ACCESS = 0x00120089  # FILE_GENERIC_READ
@@ -200,6 +261,47 @@ def parse_shares(pdu: bytes) -> list[str]:
         raise ExternError("server", "rpc") from None
 
 
+# -- onderhandelen (3.1.1) ----------------------------------------------------------------------
+
+
+def _context(kind: int, data: bytes) -> bytes:
+    return struct.pack("<HHI", kind, len(data), 0) + data
+
+
+def negotiate_contexts(salt: bytes) -> tuple[bytes, int]:
+    """De contexten van 3.1.1: pre-auth integrity (SHA-512 met een zout) en versleuteling (GCM
+    liefst, anders CCM); elk op 8 bytes uitgelijnd. Geeft (bytes, aantal)."""
+    items = [
+        _context(PREAUTH_INTEGRITY, struct.pack("<HHH", 1, len(salt), SHA512) + salt),
+        _context(ENCRYPTION_CAPS, struct.pack("<HHH", 2, AES128_GCM, AES128_CCM)),
+    ]
+    out = b""
+    for item in items:
+        out += b"\0" * (-len(out) % 8) + item
+    return out, len(items)
+
+
+def chosen_cipher(message: bytes, count: int, offset: int) -> int:
+    """De versleuteling die de server koos (0: geen), uit de contexten van zijn antwoord."""
+    pos = offset
+    for _ in range(count):
+        if pos + 8 > len(message):
+            break
+        kind, length = struct.unpack_from("<HH", message, pos)
+        data = message[pos + 8 : pos + 8 + length]
+        if kind == ENCRYPTION_CAPS and len(data) >= 4:
+            n, first = struct.unpack_from("<HH", data, 0)
+            return first if n else 0
+        pos += 8 + length
+        pos += -pos % 8
+    return 0
+
+
+def preauth(previous: bytes, message: bytes) -> bytes:
+    """De volgende waarde van de pre-auth integrity-hash (MS-SMB2 3.2.5.2, 3.2.5.3.1)."""
+    return hashlib.sha512(previous + message).digest()
+
+
 # -- NTLM aan de kant van de client ---------------------------------------------------------------
 
 CLIENT_FLAGS = (ntlm.UNICODE | ntlm.REQUEST_TARGET | ntlm.SIGN | ntlm.SEAL | ntlm.NTLM_KEY
@@ -324,33 +426,43 @@ class SmbBackend(Backend):
         self.dec_key = b""
         self.max_read = 65536
         self.max_write = 65536
+        self.cipher = AES128_CCM
+        self.preauth = b""  # 3.1.1: de hash van de verbinding na NEGOTIATE
+        self.step = ""  # waar we zijn (voor de foutmelding)
+        self._sent = b""  # het laatste verzoek zoals verstuurd (voor de pre-auth hash)
 
     # -- transport ----------------------------------------------------------------------------
 
     async def _recv(self) -> bytes:
         assert self._reader is not None
         head = await asyncio.wait_for(self._reader.readexactly(4), TIMEOUT)
+        if head[0] == 0x83:
+            # NetBIOS "negatieve sessie": Samba weigert dit adres (hosts allow / hosts deny)
+            raise ExternError("closed", "netbios")
         size = int.from_bytes(head[1:], "big")
         data = await asyncio.wait_for(self._reader.readexactly(size), TIMEOUT)
         if data[:4] == b"\xfdSMB":
             data = self._decrypt(data)
         return data
 
+    def _aead(self, key: bytes) -> AESCCM | AESGCM:
+        return AESGCM(key) if self.cipher == AES128_GCM else AESCCM(key, tag_length=16)
+
     def _decrypt(self, data: bytes) -> bytes:
-        signature, nonce = data[4:20], data[20:31]
+        gcm = self.cipher == AES128_GCM
+        signature, nonce = data[4:20], data[20 : 32 if gcm else 31]
         size = struct.unpack_from("<I", data, 36)[0]
         aad = data[20:52]
         try:
-            return AESCCM(self.dec_key, tag_length=16).decrypt(
-                nonce, data[52 : 52 + size] + signature, aad
-            )
+            return self._aead(self.dec_key).decrypt(nonce, data[52 : 52 + size] + signature, aad)
         except Exception as e:  # noqa: BLE001
             raise ExternError("server", "decrypt") from e
 
     def _encrypt(self, msg: bytes) -> bytes:
-        nonce = os.urandom(11)
-        aad = nonce + b"\0" * 5 + struct.pack("<IHHQ", len(msg), 0, 1, self.session_id)
-        sealed = AESCCM(self.enc_key, tag_length=16).encrypt(nonce, msg, aad)
+        nonce = os.urandom(12 if self.cipher == AES128_GCM else 11)
+        aad = nonce + b"\0" * (16 - len(nonce))
+        aad += struct.pack("<IHHQ", len(msg), 0, 1, self.session_id)
+        sealed = self._aead(self.enc_key).encrypt(nonce, msg, aad)
         return b"\xfdSMB" + sealed[-16:] + aad + sealed[:-16]
 
     def _sign(self, msg: bytearray) -> None:
@@ -389,6 +501,7 @@ class SmbBackend(Backend):
                 struct.pack_into("<I", msg, 16, SIGNED)
                 self._sign(msg)
             out = bytes(msg)
+        self._sent = bytes(msg)
         self._writer.write(len(out).to_bytes(4, "big") + out)
         await self._writer.drain()
         while True:
@@ -404,37 +517,56 @@ class SmbBackend(Backend):
                 continue
             if status not in (OK, *allow):
                 code = _STATUS.get(status, "server")
-                raise ExternError(code, f"smb 0x{status:08x}")
+                raise ExternError(code, f"smb 0x{status:08x}", status=status_name(status))
             return _Response(status, data[:64], data[64:], data)
 
     # -- verbinden ------------------------------------------------------------------------------
 
     async def connect(self) -> None:
+        self.step = "connect"
         try:
             self._reader, self._writer = await asyncio.wait_for(
                 asyncio.open_connection(self.host, self.port), TIMEOUT
             )
         except (OSError, TimeoutError) as e:
-            raise ExternError("unreachable", type(e).__name__) from None
+            raise ExternError("unreachable", type(e).__name__, step="connect") from None
         try:
+            self.step = "negotiate"
             await self._negotiate()
+            self.step = "login"
             await self._session_setup()
             if self.root:
+                self.step = "shares"
                 await self.shares()  # meteen een test: inloggen en lijst lukken
             else:
+                self.step = "share"
                 await self._tree_connect()
-        except ExternError:
+        except ExternError as e:
             await self.close()
+            e.step = e.step or self.step
             raise
-        except (OSError, TimeoutError, asyncio.IncompleteReadError, struct.error) as e:
+        except (asyncio.IncompleteReadError, ConnectionResetError, BrokenPipeError) as e:
             await self.close()
-            raise ExternError("unreachable", type(e).__name__) from None
+            # Dicht nog voor het eerste antwoord: de server wil dit adres niet (hosts allow)
+            code = "closed" if self.step == "negotiate" else "unreachable"
+            raise ExternError(code, type(e).__name__, step=self.step) from None
+        except (OSError, TimeoutError, struct.error) as e:
+            await self.close()
+            raise ExternError("unreachable", type(e).__name__, step=self.step) from None
 
     async def _negotiate(self) -> None:
         guid = uuid.uuid4().bytes
         dialects = b"".join(struct.pack("<H", d) for d in DIALECTS)
         caps = 0x40 | 0x1  # ENCRYPTION, DFS
-        body = struct.pack("<HHHHI16sQ", 36, len(DIALECTS), 0x1, 0, caps, guid, 0) + dialects
+        # Met 3.1.1: de contexten na de dialecten (op 8 bytes), hun plek vanaf de kop
+        start = 64 + 36 + len(dialects)
+        pad = -start % 8
+        contexts, count = negotiate_contexts(os.urandom(32))
+        body = (
+            struct.pack("<HHHHI16sIHH", 36, len(DIALECTS), 0x1, 0, caps, guid, start + pad,
+                        count, 0)
+            + dialects + b"\0" * pad + contexts
+        )  # fmt: skip
         r = await self._call(NEGOTIATE, body)
         (_, security, dialect, _, _, _caps, _transact, max_read, max_write) = struct.unpack_from(
             "<HHHH16sIIII", r.body, 0
@@ -442,6 +574,11 @@ class SmbBackend(Backend):
         if dialect not in DIALECTS:
             raise ExternError("unsupported", f"dialect 0x{dialect:04x}")
         self.dialect = dialect
+        if dialect == SMB311:
+            ctx_count = struct.unpack_from("<H", r.body, 6)[0]
+            ctx_offset = struct.unpack_from("<I", r.body, 60)[0]
+            self.cipher = chosen_cipher(r.data, ctx_count, ctx_offset)
+            self.preauth = preauth(preauth(b"\0" * 64, self._sent), r.data)
         self.server_signing_required = bool(security & SIGNING_REQUIRED)
         self.max_read = min(MAX_IO, max_read) if dialect != 0x0202 else min(65536, max_read)
         self.max_write = min(MAX_IO, max_write) if dialect != 0x0202 else min(65536, max_write)
@@ -454,6 +591,8 @@ class SmbBackend(Backend):
         r = await self._call(SESSION_SETUP, body(spnego_init(first)), allow=(MORE_PROCESSING,))
         if r.status != MORE_PROCESSING:
             raise ExternError("auth", "geen challenge")
+        # 3.1.1: elk verzoek en elk antwoord "nog meer" telt mee, het laatste antwoord niet
+        hashed = preauth(preauth(self.preauth, self._sent), r.data)
         self.session_id = r.session_id
         offset, length = struct.unpack_from("<HH", r.body, 4)
         blob = r.data[offset : offset + length]
@@ -463,10 +602,15 @@ class SmbBackend(Backend):
             raise ExternError("server", "spnego") from None
         auth, session_key = ntlm_authenticate(challenge, self.username, self.password, self.domain)
         r = await self._call(SESSION_SETUP, body(spnego_resp(auth)))
+        hashed = preauth(hashed, self._sent)
         flags = struct.unpack_from("<H", r.body, 2)[0]
         if flags & 0x2:  # IS_NULL
             raise ExternError("auth", "anoniem")
-        if self.dialect >= 0x0300:
+        if self.dialect == SMB311:
+            self.signing_key = _kdf(session_key, b"SMBSigningKey\0", hashed)
+            self.enc_key = _kdf(session_key, b"SMBC2SCipherKey\0", hashed)
+            self.dec_key = _kdf(session_key, b"SMBS2CCipherKey\0", hashed)
+        elif self.dialect >= 0x0300:
             self.signing_key = _kdf(session_key, b"SMB2AESCMAC\0", b"SmbSign\0")
             self.enc_key = _kdf(session_key, b"SMB2AESCCM\0", b"ServerIn \0")
             self.dec_key = _kdf(session_key, b"SMB2AESCCM\0", b"ServerOut\0")
@@ -478,7 +622,7 @@ class SmbBackend(Backend):
             self._need_encryption()
 
     def _need_encryption(self) -> None:
-        if self.dialect < 0x0300:
+        if self.dialect < 0x0300 or (self.dialect == SMB311 and not self.cipher):
             raise ExternError("unsupported", "versleuteling")
         self.encrypt = True
 
@@ -491,7 +635,7 @@ class SmbBackend(Backend):
             r = await self._call(TREE_CONNECT, struct.pack("<HHHH", 9, 0, 72, len(path)) + path)
         except ExternError as e:
             if e.code == "not_found" and not self.root and kind == 1:
-                raise ExternError("no_share", "share") from None
+                raise ExternError("no_share", "share", status=e.status) from None
             raise
         self.tree_id = r.tree_id
         share_type, _, share_flags = struct.unpack_from("<BBI", r.body, 2)
@@ -524,17 +668,23 @@ class SmbBackend(Backend):
         return out
 
     async def shares(self) -> list[str]:
-        """De schijf-shares van de server (srvsvc NetrShareEnum op IPC$)."""
-        tree = self._trees.get("IPC$") or await self._tree_connect("IPC$", kind=2)
-        self.tree_id = tree
-        fid, _ = await self._create("srvsvc", WRITE_ACCESS, FILE_OPEN, 0)
+        """De schijf-shares van de server (srvsvc NetrShareEnum op IPC$). Weigert de server
+        dat (IPC$, de pipe of de vraag zelf): code no_share_list, met de NT-status."""
         try:
-            ack = await self._transceive(fid, rpc_bind())
-            if len(ack) < 3 or ack[2] != 12:  # bind_ack
-                raise ExternError("unsupported", "srvsvc")
-            return parse_shares(await self._transceive(fid, rpc_share_enum(self.host)))
-        finally:
-            await self._close(fid)
+            tree = self._trees.get("IPC$") or await self._tree_connect("IPC$", kind=2)
+            self.tree_id = tree
+            fid, _ = await self._create("srvsvc", WRITE_ACCESS, FILE_OPEN, 0)
+            try:
+                ack = await self._transceive(fid, rpc_bind())
+                if len(ack) < 3 or ack[2] != 12:  # bind_ack
+                    raise ExternError("unsupported", "srvsvc")
+                return parse_shares(await self._transceive(fid, rpc_share_enum(self.host)))
+            finally:
+                await self._close(fid)
+        except ExternError as e:
+            if e.code in ("auth", "unreachable", "closed"):
+                raise
+            raise ExternError("no_share_list", str(e), status=e.status, step="shares") from None
 
     async def _at(self, path: str, *, inside: bool = False) -> str | None:
         """Het pad binnen de juiste share (zet tree_id). Bij de hele server: None voor "/";

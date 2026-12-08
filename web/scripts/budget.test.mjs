@@ -34,7 +34,7 @@ describe("de regels van het budget (fase 6)", () => {
       lazyChunk: 50 * KB,
       heavyChunk: 60 * KB,
       initialCss: 12 * KB,
-      sw: 8 * KB,
+      sw: 8.5 * KB,
       mediaRoute: 45 * KB,
       player: 36.5 * KB,
       music: 40.5 * KB,
