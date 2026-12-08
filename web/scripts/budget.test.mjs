@@ -37,7 +37,7 @@ describe("de regels van het budget (fase 6)", () => {
       sw: 8 * KB,
       mediaRoute: 45 * KB,
       player: 36 * KB,
-      music: 40 * KB,
+      music: 40.5 * KB,
       search: 45 * KB,
       mapRoute: 30 * KB,
       mapData: 60 * KB,

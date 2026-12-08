@@ -146,7 +146,9 @@ export const LIMITS = {
   mediaRoute: 45 * KB,
   // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
   player: 36 * KB,
-  music: 40 * KB,
+  // 40,5 KB: YouTube (8-12): de kanaalpagina met albums en afspeellijsten, een eigen lazy chunk
+  // (YouTubeArtists) die pas laadt als je een kanaal opent
+  music: 40.5 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
   search: 45 * KB,
