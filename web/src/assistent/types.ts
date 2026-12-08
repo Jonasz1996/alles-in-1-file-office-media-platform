@@ -14,6 +14,10 @@ export interface ToolSpec {
   kind: "api" | "text" | "image" | "navigate" | "page";
   confirm: string;
   params: string[];
+  /** Wat van het antwoord naar het model gaat ("sleutel", "sleutel:N", "sleutel[a,b]") */
+  pick?: string[];
+  /** Waar de bevestiging de naam van het doel opzoekt ({x} = parameter) */
+  lookup?: string;
 }
 
 /** GET /api/v1/assistent/status */
