@@ -20,7 +20,7 @@ const en: Translation<typeof nl> = {
       what: "Your files are stored as blobs (SeaweedFS in the cluster, a folder on disk on a single node); names, folders, rights and versions live in PostgreSQL.",
       how: "An upload goes to the API in chunks; it stores a blob and creates a database row.\nOverwriting keeps the previous content as a version.\nDeleting moves the item to the trash; only emptying it removes the blob.\nAfter an upload a background job indexes the name and content for Search.",
       where: "Admin → Storage and Admin → Jobs; copies per library in Admin → Media.",
-      trouble: "Upload hangs: check whether storage is full (Insights → Storage) and whether the API is healthy (Admin → Overview, system status).\nFile will not open: the blob is missing on that node; in the cluster replication repairs it as long as a copy exists.",
+      trouble: "Upload hangs: check whether storage is full (Admin → Insights → Storage) and whether the API is healthy (Admin → Overview, system status).\nFile will not open: the blob is missing on that node; in the cluster replication repairs it as long as a copy exists.",
     },
     delen: {
       title: "Sharing",
@@ -159,7 +159,7 @@ const en: Translation<typeof nl> = {
       title: "Insights",
       what: "Insights regularly measures the platform (storage, usage, jobs) and shows it in its own dashboards.",
       how: "A meter job stores a data point per source every few minutes.\nDashboards query those series and draw them.\nThresholds can send a notification.",
-      where: "Insights → edit dashboard; Admin → Plugins.",
+      where: "Admin → Insights → edit dashboard; Admin → Plugins.",
       trouble: "Empty chart: the source has no data points yet; wait a few minutes.",
     },
     agenda: {
@@ -215,7 +215,7 @@ const en: Translation<typeof nl> = {
       title: "Web scraper",
       what: "Collects data from websites. Quick scrape recognises the lists and tables on a page without any setup (like Instant Data Scraper) and exports them; a job fetches the items of a page again regularly, with the fields you pick (like Harvester), or with your own rules in a sitemap with pagination and detail pages (like WebScraper.io).",
       how: "Quick scrape: the server looks for elements that repeat (table rows, cards, list items), turns them into columns (texts, links, images) and finds the link to the next page. Your browser goes through the next pages with a random wait and keeps the rows; exporting to CSV, Excel or JSON stores nothing.\nThe bookmarklet sends the page as your browser shows it (after logging in, with what JavaScript added) only to this platform.\nA run fetches every address, follows the next pages (a link or {page} in the address) and takes the fields of each item with a CSS selector, XPath or JSON path, optionally with a regex.\nThe key fields decide which item is the same: that is how the server sees what is new, what changed (with the old value) and what disappeared from the page.\nFor new and changed items the server can also open the detail page and take more fields there.\nA sitemap (like WebScraper.io) is a tree of selectors: an element is a block the selectors below it search in, a link with selectors below it opens the page behind it, a pagination walks through the next pages (the first one too), and text, image, attribute, HTML, group and table take the data. Start addresses may hold a range ([1-10]); every page is fetched once, at most 1000 per run. A sitemap from the WebScraper.io extension can be pasted into the setup, and every job can become one again (Share → Download sitemap).\nAfter a run: a notification (not the first time), a webhook and the feed (RSS or JSON Feed). No browser runs: pages that only show their content with JavaScript stay empty; use the site's JSON API instead.",
-      where: "Web scraper in the main menu (Workshop, under Web); Admin → Plugins → Web scraper (internet addresses only).",
+      where: "Web scraper in the main menu (Tools, under Web); Admin → Plugins → Web scraper (internet addresses only).",
       trouble: "\"No list or table found\": the content only appears with JavaScript; use the bookmarklet or a saved page.\nThe bookmarklet does nothing: some sites do not allow a window to another site; save the page (Ctrl+S) and open the file.\n\"The item selector found nothing\": the page differs from what you expected or loads its content with JavaScript; open Preview and pick a suggestion.\nError 403 or 429: the site refuses robots or too many requests; set a longer wait or headers (Cookie) under More settings.\nEverything new after changing the setup: the key changed; pick a stable field (the link) as the key.\nA sitemap gives no records: open the preview and view the found pages; the records of a link with selectors below it only come from the page behind it. Clicking and scrolling (Element click, Element scroll) are not possible without a browser.",
     },
     assistent: {

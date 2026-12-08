@@ -1,10 +1,14 @@
 // De route /inzichten/:id? (plugin inzichten, docs/inzichten.md): links de dashboards, rechts
-// het gekozen dashboard met zijn tegels. Bovenaan de filters (periode, gebruiker) en een
-// kruisfilter: klik op een staaf of taartstuk en elke tegel met die indeling filtert erop, zoals
-// in Power BI. Eigen dashboards kun je bewerken; een standaard of gedeeld dashboard kopiëren.
+// het gekozen dashboard met zijn tegels. Jonas 8-12 ("inzichten naar beheer"): voor een beheerder
+// staat het in Beheer → Inzichten (/beheer/inzichten/:id?, AdminInsights); /inzichten stuurt een
+// beheerder daarheen, met de query (Analyseren in Inzichten: ?bron=). Een gewone gebruiker houdt
+// /inzichten, zonder plek in het menu (Bestanden → Analyseren in Inzichten, Ga naar). Bovenaan
+// de filters (periode, gebruiker) en een kruisfilter: klik op een staaf of taartstuk en elke
+// tegel met die indeling filtert erop, zoals in Power BI. Eigen dashboards kun je bewerken; een
+// standaard of gedeeld dashboard kopiëren.
 
 import "./insights.css";
-import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
+import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { api, type User } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, fmt, locale, t } from "../i18n";
@@ -68,7 +72,38 @@ function relayout(tiles: readonly Tile[]): Tile[] {
   return tiles.map((tile, i) => ({ ...tile, y: i, x: 0 }));
 }
 
-export default function InsightsPage({ params }: RouteProps): JSX.Element {
+const ADMIN_BASE = "/beheer/inzichten";
+
+/** De kop van het dashboard: de paginakop, of in Beheer een kop onder die van Beheer. */
+function BoardTitle({ embedded, actions, children }: { embedded: boolean; actions?: ReactNode; children: string }): JSX.Element {
+  if (!embedded) return <PageTitle actions={actions}>{children}</PageTitle>;
+  return (
+    <div className="page-title ins-title">
+      <h2>{children}</h2>
+      {actions && <div className="page-title-actions">{actions}</div>}
+    </div>
+  );
+}
+
+/** /inzichten: een beheerder gaat naar Beheer → Inzichten (zelfde dashboard, zelfde query). */
+export default function InsightsPage({ params }: RouteProps): JSX.Element | null {
+  const me = useCurrentUser();
+  const admin = me?.role === "admin";
+  useEffect(() => {
+    if (admin) navigate(`${ADMIN_BASE}${params.id ? `/${params.id}` : ""}${window.location.search}`, { replace: true });
+  }, [admin, params.id]);
+  if (admin) return null;
+  return <Insights params={params} />;
+}
+
+/** Beheer → Inzichten (Beheer.tsx): dezelfde pagina, onder de tabbladen van Beheer. */
+export function AdminInsights({ params }: RouteProps): JSX.Element {
+  return <Insights params={params} embedded />;
+}
+
+function Insights({ params, embedded = false }: RouteProps & { embedded?: boolean }): JSX.Element {
+  const base = embedded ? ADMIN_BASE : "/inzichten";
+  const Root = embedded ? "div" : "main";
   const me = useCurrentUser();
   const admin = me?.role === "admin";
   const [list, setList] = useState<DashboardSummary[] | null>(null);
@@ -127,7 +162,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
     insightsApi.fromFile(fromFile).then(
       async (made) => {
         await loadList();
-        navigate(`/inzichten/${made.id}`, { replace: true });
+        navigate(`${base}/${made.id}`, { replace: true });
       },
       (e) => {
         toast(errorText(e), { kind: "error" });
@@ -222,7 +257,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
     try {
       const made = await insightsApi.create({ name, copy_of: board.id });
       await loadList();
-      navigate(`/inzichten/${made.id}`);
+      navigate(`${base}/${made.id}`);
     } catch (e) {
       toast(errorText(e), { kind: "error" });
     }
@@ -239,7 +274,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
     try {
       const made = await insightsApi.create({ name });
       await loadList();
-      navigate(`/inzichten/${made.id}`);
+      navigate(`${base}/${made.id}`);
     } catch (e) {
       toast(errorText(e), { kind: "error" });
     }
@@ -286,7 +321,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
       await insightsApi.remove(board.id);
       const left = await loadList();
       toast(t("insights.deleted"));
-      navigate(`/inzichten/${left[0]?.id ?? ""}`, { replace: true });
+      navigate(`${base}/${left[0]?.id ?? ""}`, { replace: true });
     } catch (e) {
       toast(errorText(e), { kind: "error" });
     }
@@ -332,10 +367,10 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
 
   if (error && !board) {
     return (
-      <main className="wide ins-page">
-        <PageTitle>{t("insights.title")}</PageTitle>
+      <Root className={embedded ? "ins-page" : "wide ins-page"}>
+        <BoardTitle embedded={embedded}>{t("insights.title")}</BoardTitle>
         <p role="alert">{error}</p>
-      </main>
+      </Root>
     );
   }
   if (!list) return <Spinner label={t("insights.loading")} />;
@@ -398,7 +433,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
   );
 
   return (
-    <main className="wide ins-page">
+    <Root className={embedded ? "ins-page" : "wide ins-page"}>
       <nav className="ins-side" aria-label={t("insights.dashboards")}>
         {groups.map((g) =>
           g.items.length ? (
@@ -408,11 +443,11 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
                 {g.items.map((d) => (
                   <li key={d.id}>
                     <a
-                      href={`/inzichten/${d.id}`}
+                      href={`${base}/${d.id}`}
                       aria-current={d.id === id ? "page" : undefined}
                       onClick={(e) => {
                         e.preventDefault();
-                        navigate(`/inzichten/${d.id}`);
+                        navigate(`${base}/${d.id}`);
                       }}
                     >
                       {d.name}
@@ -428,7 +463,9 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
         </Button>
       </nav>
       <div className="ins-main">
-        <PageTitle actions={actions}>{board?.name ?? t("insights.title")}</PageTitle>
+        <BoardTitle embedded={embedded} actions={actions}>
+          {board?.name ?? t("insights.title")}
+        </BoardTitle>
         <div className="ins-filters">
           <label>
             {t("insights.period.label")}
@@ -555,6 +592,6 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
           }}
         />
       )}
-    </main>
+    </Root>
   );
 }

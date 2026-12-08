@@ -15,13 +15,15 @@ afterEach(() => {
 });
 
 describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
-  it("elke app staat in een van de zes categorieën en onder een kop die bestaat", () => {
+  it("elke app staat in een categorie en onder een kop die bestaat (of zonder kop bovenaan)", () => {
     expect(new Set(APPS.map((a) => a.id)).size).toBe(APPS.length);
     for (const a of APPS) {
       expect(CATEGORIES).toContain(a.cat);
-      if (SUBGROUPS[a.cat]) expect(SUBGROUPS[a.cat]).toContain(a.sub);
-      else expect(a.sub).toBeUndefined();
+      if (a.sub) expect(SUBGROUPS[a.cat]).toContain(a.sub);
+      if (a.insteadOf) expect(APPS.map((b) => b.id)).toContain(a.insteadOf);
     }
+    // Jonas 8-12: geen Werkplaats meer; Studio, Tools en Browser zijn eigen tabbladen
+    expect(CATEGORIES).toEqual(["start", "bestanden", "communicatie", "media", "thuis", "studio", "tools", "browser"]);
   });
 
   it("een plugin die uit staat, staat nergens; zonder plugins de vaste apps", () => {
@@ -50,14 +52,48 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
     expect(app([])).toBeUndefined();
   });
 
-  it("Thuis en Werkplaats met koppen in vaste volgorde; een lege kop valt weg", () => {
+  it("Thuis, Studio en Tools met koppen in vaste volgorde; een lege kop valt weg", () => {
     const apps = visibleApps({ guest: false, admin: true, media: true, plugins: ALL });
     expect(sections(apps, "thuis").map((s) => s.sub)).toEqual(["huishouden", "keuken", "geld"]);
-    expect(sections(apps, "werkplaats").map((s) => s.sub)).toEqual(["maken", "netwerk", "web"]);
     expect(sections(apps, "start")).toEqual([{ sub: null, apps: apps.filter((a) => a.cat === "start") }]);
     const few = visibleApps({ guest: false, admin: false, media: false, plugins: new Set(["budget"]) });
     expect(sections(few, "thuis").map((s) => s.sub)).toEqual(["geld"]);
     expect(sections(few, "communicatie")).toEqual([]);
+  });
+
+  it("Studio: alle editors bovenaan, dan de editors per soort; Tools: Netwerk & systemen en Web", () => {
+    const apps = visibleApps({ guest: false, admin: true, media: true, plugins: ALL });
+    const parts = (cat: "studio" | "tools" | "browser") => sections(apps, cat).map((s) => [s.sub, s.apps.map((a) => a.id)]);
+    expect(parts("studio")).toEqual([
+      [null, ["studio"]],
+      ["document", ["doc-edit", "sheet-edit", "slides-edit", "pdf-edit", "layout-edit", "diagrammen"]],
+      ["image", ["photo-edit", "raw-edit", "vector-edit", "ui-design"]],
+      ["video", ["video-edit", "effects-edit", "audio-edit"]],
+      ["3d", ["cad-edit", "material-edit", "texture-paint"]],
+    ]);
+    expect(parts("tools")).toEqual([
+      [null, ["tools", "qr"]],
+      ["netwerk", ["netwerk", "opnsense", "op-afstand", "toestel", "vaultx"]],
+      ["web", ["websites", "webscraper"]],
+    ]);
+    expect(parts("browser")).toEqual([[null, ["browser"]]]);
+    // Zonder editors: alleen Studio en Diagrammen
+    const plain = visibleApps({ guest: false, admin: false, media: false, plugins: new Set(["diagrammen"]) });
+    expect(sections(plain, "studio").map((s) => s.sub)).toEqual([null, "document"]);
+    // Inzichten staat niet meer in het menu (Beheer → Inzichten)
+    expect(apps.map((a) => a.id)).not.toContain("inzichten");
+  });
+
+  it("Gaming zit in Games (Media); zonder Games staat Gaming er zelf", () => {
+    const shown = (who: Partial<Who>) => ids({ plugins: new Set(["games", "gaming"]), ...who });
+    expect(shown({ media: true })).toContain("games");
+    expect(shown({ media: true })).not.toContain("gaming");
+    // Geen media voor jou, of de plugin games uit: Gaming als eigen onderdeel van Media
+    expect(shown({})).toContain("gaming");
+    expect(ids({ media: true, plugins: new Set(["gaming"]) })).toContain("gaming");
+    const apps = visibleApps({ guest: false, admin: false, media: true, plugins: new Set(["games", "gaming"]) });
+    expect(currentApp(apps, "games", "/gaming")?.id).toBe("games");
+    expect(apps.find((a) => a.id === "games")?.cat).toBe("media");
   });
 
   it("welke app open is: de markering, en bij een gedeelde markering het langste adres", () => {
@@ -126,8 +162,9 @@ describe("zoeken in de launcher", () => {
     const found = (q: string) => findApps(apps, q).map((a) => a.id);
     expect(found("bud")).toEqual(["budget"]);
     expect(found("keuken")).toEqual(["recepten", "boodschappen"]);
-    expect(found("FOTO")).toEqual(["fotos"]);
-    expect(found("werkplaats web")).toEqual(["websites", "webscraper", "inzichten"]);
+    expect(found("FOTO")).toEqual(["fotos", "photo-edit"]);
+    expect(found("tools web")).toEqual(["websites", "webscraper"]);
+    expect(found("studio foto")).toEqual(["photo-edit"]);
     expect(found("")).toHaveLength(apps.length);
     expect(found("bestaatniet")).toEqual([]);
   });

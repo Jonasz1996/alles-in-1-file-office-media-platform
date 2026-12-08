@@ -18,7 +18,7 @@ const nl = {
       what: "Je bestanden staan als blobs in de opslag (SeaweedFS in het cluster, een map op schijf op één node); namen, mappen, rechten en versies staan in PostgreSQL.",
       how: "Een upload gaat in stukken naar de API, die hem als blob bewaart en een rij in de database maakt.\nBij overschrijven blijft de vorige inhoud als versie bewaard.\nVerwijderen zet het item in de prullenbak; pas leegmaken haalt de blob weg.\nNa een upload indexeert een achtergrondtaak de naam en de inhoud voor Zoeken.",
       where: "Beheer → Opslag en Beheer → Taken; per bibliotheek het aantal kopieën in Beheer → Media.",
-      trouble: "Upload blijft hangen: kijk of de opslag vol is (Inzichten → Opslag) en of de API gezond is (Beheer → Overzicht, systeemstatus).\nBestand niet te openen: de blob ontbreekt op die node; in het cluster herstelt de replicatie dat vanzelf zolang er een kopie is.",
+      trouble: "Upload blijft hangen: kijk of de opslag vol is (Beheer → Inzichten → Opslag) en of de API gezond is (Beheer → Overzicht, systeemstatus).\nBestand niet te openen: de blob ontbreekt op die node; in het cluster herstelt de replicatie dat vanzelf zolang er een kopie is.",
     },
     delen: {
       title: "Delen",
@@ -157,7 +157,7 @@ const nl = {
       title: "Inzichten",
       what: "Inzichten meet geregeld de stand van het platform (opslag, gebruik, taken) en toont dat in eigen dashboards.",
       how: "Een meettaak bewaart elke paar minuten een meetpunt per bron.\nDashboards vragen die reeksen op en tekenen ze zelf.\nDrempels kunnen een melding geven.",
-      where: "Inzichten → dashboard bewerken; Beheer → Plugins.",
+      where: "Beheer → Inzichten → dashboard bewerken; Beheer → Plugins.",
       trouble: "Lege grafiek: de bron heeft nog geen meetpunten; wacht een paar minuten.",
     },
     agenda: {
@@ -213,7 +213,7 @@ const nl = {
       title: "Webscraper",
       what: "Verzamelt gegevens van websites. Snel scrapen herkent zonder instellen de lijsten en tabellen op een pagina (zoals Instant Data Scraper) en exporteert ze; een opdracht haalt de items van een pagina geregeld opnieuw op, met de velden die jij kiest (zoals Harvester), of met eigen regels in een sitemap met paginering en detailpagina's (zoals WebScraper.io).",
       how: "Snel scrapen: de server zoekt elementen die zich herhalen (tabelrijen, kaarten, lijstitems), maakt er kolommen van (teksten, links, afbeeldingen) en zoekt de link naar de volgende pagina. Je browser gaat de volgende pagina's af met een willekeurige wachttijd en houdt de rijen bij; exporteren naar CSV, Excel of JSON gebeurt zonder iets te bewaren.\nDe bladwijzer stuurt de pagina zoals je browser hem toont (na het inloggen, met wat JavaScript toevoegde) alleen naar dit platform.\nEen run haalt elk adres op, volgt de volgende pagina's (een link of {page} in het adres) en haalt per item de velden eruit met een CSS-selector, XPath of JSON-pad, eventueel met een regex.\nDe sleutelvelden bepalen welk item hetzelfde is: zo ziet de server wat nieuw is, wat veranderde (met de oude waarde) en wat van de pagina verdween.\nVoor nieuwe en gewijzigde items kan de server ook de detailpagina openen en daar nog velden halen.\nEen sitemap (zoals WebScraper.io) is een boom van selectors: een element is een blok waarbinnen de selectors eronder zoeken, een link met selectors eronder opent de pagina erachter, een paginering gaat de volgende pagina's af (ook de eerste), en tekst, afbeelding, attribuut, HTML, groep en tabel halen de gegevens. Start-adressen mogen een reeks hebben ([1-10]); elke pagina wordt één keer opgehaald, hoogstens 1000 per run. Een sitemap uit de extensie WebScraper.io plak je zo in de opzet, en elke opdracht kan er weer een worden (Delen → Sitemap downloaden).\nNa een run: een melding (niet de eerste keer), een webhook en de feed (RSS of JSON Feed). Er draait geen browser: pagina's die hun inhoud pas met JavaScript tonen, blijven leeg; gebruik dan de JSON-API van de site.",
-      where: "Webscraper in het hoofdmenu (Werkplaats, onder Web); Beheer → Plugins → Webscraper (alleen adressen op internet).",
+      where: "Webscraper in het hoofdmenu (Tools, onder Web); Beheer → Plugins → Webscraper (alleen adressen op internet).",
       trouble: "\"Geen lijst of tabel gevonden\": de inhoud komt er pas met JavaScript; gebruik de bladwijzer of een bewaarde pagina.\nDe bladwijzer doet niets: sommige sites laten geen venster naar een andere site toe; bewaar de pagina (Ctrl+S) en open het bestand.\n\"De items-selector vond niets\": de pagina is anders dan gedacht of laadt haar inhoud met JavaScript; open Voorbeeld en kies een voorstel.\nFout 403 of 429: de site weigert robots of te veel vragen; zet een langere wachttijd of kopteksten (Cookie) bij Meer instellingen.\nAlles nieuw na een wijziging van de opzet: de sleutel veranderde; kies een vast veld (de link) als sleutel.\nEen sitemap geeft geen records: open het voorbeeld en bekijk de gevonden pagina's; de records van een link met selectors eronder komen pas van de pagina erachter. Klikken en scrollen (Element klikken, Element scrollen) kunnen niet zonder browser.",
     },
     assistent: {

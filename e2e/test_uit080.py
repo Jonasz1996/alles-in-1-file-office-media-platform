@@ -631,6 +631,9 @@ PLUGINROUTE = "GET /api/v#/plugins"
 # lopende downloads, los van de pagina
 TORRENTBAR = "GET /api/v#/arr/torrents/downloads"
 INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
+# Jonas 8-12 ("inzichten naar beheer"): Inzichten is een tabblad van Beheer zodra de plugins
+# geladen zijn (web/src/Beheer.tsx), dus ook niet op een vaste plek in de wandeling
+BEHEER_INZICHTEN = ['    - link "Inzichten":', "      - /url: /beheer/inzichten"]
 # Tabbladbalk (testronde 8/12): de schil vraagt één keer je favorieten (api/app/routers/menu.py),
 # en naast het zoekveld staat de knop van de launcher (web/src/nav/Launcher.tsx)
 MENUROUTE = "GET /api/v#/menu"
@@ -707,7 +710,7 @@ def zonder_inzichten(boom: list[str]) -> list[str]:
     uit: list[str] = []
     i = 0
     while i < len(boom):
-        if boom[i : i + 2] in (INZICHTEN, BERICHTEN, GAMES, DASHBOARD):
+        if boom[i : i + 2] in (INZICHTEN, BEHEER_INZICHTEN, BERICHTEN, GAMES, DASHBOARD):
             i += 2
             continue
         # 7-12: de knop "Hoe werkt dit?" in elke paginakop (plugin uitleg); 8-12: de launcher

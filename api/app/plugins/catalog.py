@@ -12,14 +12,19 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 Category = Literal["editor", "integratie", "functie"]
-# Waar een plugin staat (tabbladbalk, testronde 8/12): een van de zes categorieën van het
-# hoofdmenu, of "systeem" (geen eigen plek in het menu). Beheer → Plugins groepeert erop; het menu
-# en de launcher zetten de pagina's van de plugin in die categorie, onder de kop `subgroup`.
-Menu = Literal["start", "bestanden", "communicatie", "media", "thuis", "werkplaats", "systeem"]
-# De koppen binnen een categorie (leeg: zonder kop)
+# Waar een plugin staat (tabbladbalk, testronde 8/12): een van de categorieën van het hoofdmenu,
+# of "systeem" (geen eigen plek in het menu, of in Beheer). Beheer → Plugins groepeert erop; het
+# menu en de launcher zetten de pagina's van de plugin in die categorie, onder de kop `subgroup`.
+# Jonas 8-12: Werkplaats werd Studio (de editors) en Tools; de Browser is een eigen tabblad.
+Menu = Literal[
+    "start", "bestanden", "communicatie", "media", "thuis", "studio", "tools", "browser", "systeem"
+]
+# De koppen binnen een categorie (leeg: zonder kop; die staan bovenaan)
 SUBGROUPS: dict[str, tuple[str, ...]] = {
     "thuis": ("huishouden", "keuken", "geld"),
-    "werkplaats": ("maken", "netwerk", "web"),
+    # Zoals de soorten op de pagina Studio (web/src/crafts/CraftsPage.tsx)
+    "studio": ("document", "image", "video", "3d"),
+    "tools": ("netwerk", "web"),
 }
 
 _STORYTOLD = "https://github.com/storytold"
@@ -149,8 +154,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="video-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="video",
         name="Video monteren",
         name_en="Video editing",
         description="Video's en clips knippen en monteren in de browser (FilmCraft). Opent en "
@@ -175,8 +180,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="vector-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="image",
         name="Tekenen",
         name_en="Drawing",
         description="Vectortekeningen en logo's maken en bewerken (svg, eps, ai) in de browser "
@@ -201,8 +206,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="doc-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="document",
         name="Tekstverwerker",
         name_en="Word processor",
         description=(
@@ -227,8 +232,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="sheet-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="document",
         name="Rekenblad",
         name_en="Spreadsheet",
         description=(
@@ -253,8 +258,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="slides-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="document",
         name="Presentaties",
         name_en="Presentations",
         description=(
@@ -279,8 +284,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="pdf-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="document",
         name="PDF-editor",
         name_en="PDF editor",
         description=(
@@ -305,8 +310,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="photo-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="image",
         name="Foto bewerken",
         name_en="Photo editing",
         description=(
@@ -331,8 +336,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="layout-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="document",
         name="Opmaak",
         name_en="Layout",
         description=(
@@ -357,8 +362,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="effects-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="video",
         name="Effecten",
         name_en="Effects",
         description=(
@@ -383,8 +388,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="raw-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="image",
         name="RAW ontwikkelen",
         name_en="RAW development",
         description=(
@@ -409,8 +414,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="audio-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="video",
         name="Audio monteren",
         name_en="Audio editing",
         description=(
@@ -435,8 +440,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="cad-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="3d",
         name="CAD-tekenen",
         name_en="CAD drawing",
         description=(
@@ -461,8 +466,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="ui-design",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="image",
         name="UI-ontwerp",
         name_en="UI design",
         description=(
@@ -487,8 +492,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="material-edit",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="3d",
         name="Materialen",
         name_en="Materials",
         description=(
@@ -513,8 +518,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="texture-paint",
         category="editor",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="3d",
         name="Texturen schilderen",
         name_en="Texture painting",
         description=(
@@ -771,8 +776,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="inzichten",
         category="functie",
-        menu="werkplaats",
-        subgroup="web",
+        menu="systeem",
         name="Inzichten",
         name_en="Insights",
         description=(
@@ -1037,8 +1041,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="tools",
         category="functie",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="tools",
         name="Tools op de server",
         name_en="Server tools",
         description="PDF-tools (samenvoegen, splitsen, comprimeren, OCR, …), afbeeldingen, "
@@ -1210,8 +1213,7 @@ PLUGINS: tuple[Plugin, ...] = (
         id="vertalen-lokaal",
         requires=("tools",),
         category="functie",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="tools",
         name="Vertalen (eigen motor)",
         name_en="Translate (own engine)",
         description="Vertalen op je eigen server, zonder LibreTranslate: open vertaalmodellen "
@@ -1444,7 +1446,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="rustdesk",
         category="integratie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="netwerk",
         name="RustDesk (op afstand)",
         name_en="RustDesk (remote)",
@@ -1492,8 +1494,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="gaming",
         category="integratie",
-        menu="werkplaats",
-        subgroup="netwerk",
+        menu="media",
         name="Gaming (Moonlight)",
         name_en="Gaming (Moonlight)",
         description="Spellen streamen van je Sunshine-pc's naar de browser, met Moonlight Web "
@@ -1655,7 +1656,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="vaultx",
         category="integratie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="netwerk",
         name="VaultX-snapshots",
         name_en="VaultX snapshots",
@@ -1695,7 +1696,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="websites",
         category="functie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="web",
         name="Websites volgen",
         name_en="Website changes",
@@ -1731,7 +1732,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="webscraper",
         category="functie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="web",
         name="Webscraper",
         name_en="Web scraper",
@@ -2034,7 +2035,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="netwerk-snelheid",
         category="functie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="netwerk",
         name="Snelheidstest",
         name_en="Speed test",
@@ -2048,7 +2049,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="netwerk-sitecheck",
         category="functie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="netwerk",
         name="Site-check",
         name_en="Site check",
@@ -2284,8 +2285,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="qr-codes",
         category="functie",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="tools",
         name="QR-codes",
         name_en="QR codes",
         description="QR-codes maken voor een link, tekst, wifi, contactkaart, e-mail, sms, "
@@ -2382,8 +2382,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="diagrammen",
         category="functie",
-        menu="werkplaats",
-        subgroup="maken",
+        menu="studio",
+        subgroup="document",
         name="Diagrammen",
         name_en="Diagrams",
         description="Stroomschema's, organigrammen en netwerkschema's tekenen zoals in Visio: "
@@ -2437,7 +2437,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="opnsense",
         category="integratie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="netwerk",
         name="OPNsense",
         name_en="OPNsense",
@@ -2515,7 +2515,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="toestel-zoeken",
         category="functie",
-        menu="werkplaats",
+        menu="tools",
         subgroup="netwerk",
         name="Toestel zoeken",
         name_en="Find my device",
@@ -2571,8 +2571,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="chromium",
         category="integratie",
-        menu="werkplaats",
-        subgroup="netwerk",
+        menu="browser",
         name="Browser (Chromium)",
         name_en="Browser (Chromium)",
         description="Eén Chromium die blijft draaien in een container (infra/browser): van "

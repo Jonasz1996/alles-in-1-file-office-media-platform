@@ -64,7 +64,7 @@ export const TOPICS: readonly Topic[] = [
   { id: "fotos", paths: [/^\/fotos/, /^\/albums?/], plugins: ["gezichten"] },
   { id: "office", paths: [/^\/bewerken\//], plugins: [] },
   { id: "berichten", paths: [/^\/mail/, /^\/pushmeldingen/], plugins: ["mail", "ntfy", "ntfy-client"] },
-  { id: "inzichten", paths: [/^\/inzichten/], plugins: ["inzichten"] },
+  { id: "inzichten", paths: [/^\/inzichten/, /^\/beheer\/inzichten/], plugins: ["inzichten"] },
   { id: "agenda", paths: [/^\/agenda/], plugins: ["agenda", "nextcloud"] },
   { id: "taken", paths: [/^\/taken/], plugins: ["taken", "agenda", "ntfy", "mail"] },
   { id: "tools", paths: [/^\/tools/, /^\/studio/], plugins: ["tools"] },

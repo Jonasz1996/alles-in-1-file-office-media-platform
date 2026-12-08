@@ -661,7 +661,7 @@ code {
   }
 }
 
-/* Tabbladbalk (testronde 8/12): het mega-menu (ui/NavGroup.tsx). Met koppen (Thuis, Werkplaats)
+/* Tabbladbalk (testronde 8/12): het mega-menu (ui/NavGroup.tsx). Met koppen (Thuis, Studio, Tools)
    een kolom per kop; zonder koppen de onderdelen in twee of drie kolommen. Iconen voor de naam. */
 .topbar .nav-mega {
   min-width: 14rem;
@@ -673,10 +673,23 @@ code {
 }
 
 .topbar .nav-mega.nav-columns {
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(11rem, 1fr);
+  grid-template-columns: repeat(var(--nav-cols, 3), minmax(11rem, 1fr));
   gap: 0.25rem 0.75rem;
   align-items: start;
+}
+
+/* Onderdelen zonder kop naast koppen (Studio, Tools): bovenaan, over de hele breedte */
+.topbar .nav-mega .nav-loose {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar .nav-mega .nav-loose > span {
+  min-width: 11rem;
 }
 
 .topbar .nav-part {
@@ -783,6 +796,11 @@ code {
   .topbar .nav-mega.nav-columns {
     grid-template-columns: none;
     grid-auto-flow: row;
+  }
+
+  .topbar .nav-mega .nav-loose {
+    display: grid;
+    border-bottom: 0;
   }
 
   /* Op een telefoon: favorieten en Alles staan in de onderbalk */
