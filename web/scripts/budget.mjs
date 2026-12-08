@@ -114,7 +114,9 @@ export const LIMITS = {
   // 110,08); de pagina laadt lazy
   // 110,4 KB: Workouts (plugin workouts, 8-12, vervangt wger): route en het menu-item van Sport
   // (gemeten 110,3); de pagina laadt lazy
-  initialJs: 110.4 * KB,
+  // 110,6 KB: testronde 8/12, bug 1 (sessie weg bij navigeren): verversen over tabbladen heen
+  // één tegelijk, een fout van de server is geen uitloggen (gemeten 110,41)
+  initialJs: 110.6 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

@@ -132,7 +132,7 @@ const en: Translation<typeof nl> = {
   },
   offline: {
     title: "No connection",
-    text: "The server cannot be reached. As soon as you are back online, we will try again automatically.",
+    text: "The server cannot be reached or gave an error. We will try again automatically.",
   },
   recoveryCodes: "Recovery codes",
   recoveryCodesKeep: "Keep these codes somewhere safe. Each code works once.",

@@ -287,9 +287,10 @@ function prefetch(path: string): void {
 
 type Boot = { state: "checking" } | { state: "offline" } | { state: "done"; message: string | null };
 
-/** Geen verbinding (fetch gooit) of de server zelf is er niet (502/503/504 van de proxy). */
+/** Geen verbinding (fetch gooit) of de server zelf hapert (5xx, ook van de proxy): dan is de
+ * login niet weg, dus niet het inlogscherm (testronde 8/12: "Fout 500" en daarna uitgelogd). */
 function isOffline(e: unknown): boolean {
-  return isNetworkError(e) || (e instanceof ApiError && e.status >= 502 && e.status <= 504);
+  return isNetworkError(e) || (e instanceof ApiError && e.status >= 500);
 }
 
 function LoggedIn({ path }: { path: string }): JSX.Element {

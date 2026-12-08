@@ -97,14 +97,14 @@ ISSUER = "Platform"  # naam in de authenticator-app; wordt de projectnaam zodra 
 # of op de server: python -m app.cli reset-2fa <e-mailadres>.
 FREE_ATTEMPTS = 5
 MAX_LOCK = timedelta(hours=24)
-# Tabbladen van één browser delen het refresh-cookie. Gaan ze tegelijk open (bijv. bij het
-# herstellen van de vorige sessie), dan verversen ze met hetzelfde token en wint er één.
-# Wie dat token binnen deze marge nog eens via het cookie aanbiedt, krijgt refresh_raced en
-# probeert het daarna opnieuw met het nieuwe cookie (zie renew() in web/src/api.ts); de
-# login blijft dan bestaan. Later, of via de body (een app houdt zijn eigen token bij), is
-# het hergebruik en eindigt de hele login. De web-app probeert het tot net na deze marge,
-# zodat ook een gestolen token dat eerder werd gebruikt de login alsnog laat intrekken.
-REFRESH_RACE = timedelta(seconds=5)
+# Tabbladen van één browser delen het refresh-cookie, en het antwoord van /auth/refresh kan
+# onderweg verloren gaan: een navigatie breekt het verzoek af terwijl de server het nieuwe
+# token al bewaarde, of de verbinding valt weg. Dan stuurt de browser het vorige cookie nog
+# eens. Binnen deze marge krijgt dat een eigen nieuw token in dezelfde login (testronde 8/12:
+# de sessie viel weg bij snel navigeren; vroeger was dat na 5 s hergebruik). Later is het
+# hergebruik en eindigt de hele login, zodat een gestolen token dat eerder werd gebruikt nog
+# altijd opvalt. Via de body (een app houdt zijn eigen token bij) is er geen marge.
+REFRESH_GRACE = timedelta(seconds=60)
 
 
 class UserOut(BaseModel):
@@ -318,6 +318,9 @@ async def issue_tokens(
             ip=client_ip(request)[:45],
         )
     )
+    # Eerst het hele antwoord, dan pas bewaren: mislukt er onderweg iets (een 500), dan is het
+    # vorige token niet verbruikt en werkt het gewoon nog (testronde 8/12)
+    out = await user_out(session, user, await security_config(request, session))
     await session.commit()
     response.set_cookie(
         REFRESH_COOKIE,
@@ -332,7 +335,7 @@ async def issue_tokens(
         access_token=access_token(settings, user, family),
         refresh_token=refresh,
         expires_in=settings.access_token_minutes * 60,
-        user=await user_out(session, user, await security_config(request, session)),
+        user=out,
     )
 
 
@@ -748,8 +751,8 @@ async def refresh(
     if row.revoked_at is not None or await family_revoked(session, row.family):
         raise await not_logged_in(session, "Ongeldig refresh-token")
     if row.used_at is not None:
-        if shared and now - aware(row.used_at) <= REFRESH_RACE:
-            raise refresh_raced()
+        if shared and now - aware(row.used_at) <= REFRESH_GRACE:
+            return await grace_tokens(session, settings, request, response, row)
         # Hergebruik: iemand anders heeft dit token mogelijk ook. Trek de hele login in.
         await revoke_family(session, row.family, now)
         await session.commit()
@@ -758,10 +761,9 @@ async def refresh(
         raise await not_logged_in(session, "Refresh-token is verlopen")
     # Voorwaardelijk: is de login intussen ingetrokken (bijv. omdat net 2FA aanging), dan
     # werkt het token niet meer, ook al leek het hierboven nog geldig. En is het intussen
-    # door een ander verzoek gebruikt, dan krijgt alleen dat een nieuw token: zonder deze
-    # voorwaarde kregen beide er een en liep de login in twee takken verder, waarvan je de
-    # tweede nooit meer als hergebruik zou zien. Via het cookie is dat een ander tabblad
-    # (refresh_raced, zie REFRESH_RACE); via de body is het hergebruik zoals hierboven.
+    # door een ander verzoek gebruikt, dan krijgt via de body alleen dat een nieuw token
+    # (hergebruik zoals hierboven). Via het cookie is het een ander tabblad van dezelfde
+    # browser: dat krijgt een eigen nieuw token in dezelfde login (REFRESH_GRACE).
     result = await session.execute(
         update(RefreshToken)
         .where(
@@ -777,8 +779,7 @@ async def refresh(
             select(RefreshToken.revoked_at).where(RefreshToken.id == row.id)
         )
         if shared and revoked is None:
-            await session.rollback()
-            raise refresh_raced()
+            return await grace_tokens(session, settings, request, response, row)
         await revoke_family(session, row.family, now)
         await session.commit()
         raise await not_logged_in(session, "Ongeldig refresh-token")
@@ -790,6 +791,29 @@ async def refresh(
         await revoke_family(session, row.family, now)
         await session.commit()
         raise errors.fail(403, "account_disabled", ACCOUNT_DISABLED)
+    return await issue_tokens(session, settings, request, response, user, row.device, row.family)
+
+
+async def grace_tokens(
+    session: AsyncSession,
+    settings: Settings,
+    request: Request,
+    response: Response,
+    row: RefreshToken,
+) -> Tokens:
+    """Een cookie dat binnen REFRESH_GRACE na zijn eerste gebruik terugkomt: een nieuw token in
+    dezelfde login. Het token van de eerste keer blijft ook geldig (dat andere tabblad, of het
+    antwoord dat de browser nooit kreeg)."""
+    if await family_revoked(session, row.family):
+        raise await not_logged_in(session, "Ongeldig refresh-token")
+    user = await session.get(User, row.user_id)
+    if user is None:
+        raise await not_logged_in(session, "Gebruiker bestaat niet meer")
+    if user.disabled_at is not None:
+        await revoke_family(session, row.family, datetime.now(UTC))
+        await session.commit()
+        raise errors.fail(403, "account_disabled", ACCOUNT_DISABLED)
+    log.info("refresh: hetzelfde cookie binnen de marge nog eens; nieuw token in dezelfde login")
     return await issue_tokens(session, settings, request, response, user, row.device, row.family)
 
 
@@ -825,14 +849,6 @@ async def not_logged_in(session: AsyncSession, message: str) -> HTTPException:
     account, zodat de web-app meteen het formulier voor de eerste beheerder kan tonen."""
     count = await session.scalar(select(func.count()).select_from(User))
     return errors.fail(401, "not_logged_in", message, setup_required=not count)
-
-
-def refresh_raced() -> HTTPException:
-    return errors.fail(
-        401,
-        "refresh_raced",
-        "Je sessie is net in een ander tabblad vernieuwd; probeer het opnieuw",
-    )
 
 
 @router.post("/auth/logout", status_code=204)

@@ -211,10 +211,23 @@ export function errorFromBody(status: number, body: unknown): ApiError {
 const TUS = { "Tus-Resumable": "1.0.0" };
 
 /**
- * Wachttijden (ms) als een ander tabblad tegelijk met hetzelfde cookie ververste en won. Samen
- * net langer dan de marge van de server (REFRESH_RACE, 5 s): daarna is het hergebruik.
+ * Wachttijden (ms) als een ander tabblad tegelijk met hetzelfde cookie ververste en won, bij
+ * een server van vóór 8/12 (refresh_raced; tijdens het bijwerken van het cluster kan er nog een
+ * node zo zijn). Een nieuwere server geeft dan gewoon een nieuw token (REFRESH_GRACE).
  */
 const RACE_RETRIES = [500, 1500, 4000];
+/** Wachttijden (ms) na een fout van de server (5xx) bij verversen: het token is dan niet
+ * verbruikt, dus even later opnieuw (testronde 8/12: "Fout 500" en daarna uitgelogd). */
+const SERVER_RETRIES = [400, 1500];
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Eén refresh tegelijk over alle tabbladen van deze browser (Web Locks): een tweede tabblad
+ * stuurt dan het nieuwe cookie, niet hetzelfde nog eens. Zonder Web Locks meteen. */
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request("platform-refresh", work) : work();
+}
 
 async function raced(res: Response): Promise<boolean> {
   if (res.status !== 401) return false;
@@ -494,16 +507,31 @@ export class Api {
     // In de Android-app (Gesprekken, apps/android ui/Chat.kt): het token komt van de app
     const bridge = appBridge();
     if (bridge) return this.renewFromApp(bridge, wasLoggedIn);
+    return oneAtATime(() => this.renewWithCookie(wasLoggedIn));
+  }
+
+  private async renewWithCookie(wasLoggedIn: boolean): Promise<User | null> {
     const post = () =>
       fetchOrNetworkError(this.fetchFn, "/api/v1/auth/refresh", { method: "POST", credentials: "same-origin" });
     let res = await post();
+    for (const wait of SERVER_RETRIES) {
+      if (res.status < 500) break;
+      await pause(wait);
+      res = await post();
+    }
     // Tabbladen delen het cookie; ververste een ander tabblad net, dan heeft de browser even
-    // later het nieuwe cookie uit dat antwoord. Was het geen eigen tabblad, dan valt de laatste
-    // poging na de marge van de server en trekt die de login in (een gestolen token).
+    // later het nieuwe cookie uit dat antwoord (alleen een oudere server, zie RACE_RETRIES)
     for (const wait of RACE_RETRIES) {
       if (!(await raced(res))) break;
-      await new Promise((resolve) => setTimeout(resolve, wait));
+      await pause(wait);
       res = await post();
+    }
+    if (res.status >= 500) {
+      // Geen uitloggen: de login bestaat nog. Wie ververste krijgt de fout (bij het opstarten
+      // het scherm Geen verbinding, dat het vanzelf opnieuw probeert)
+      const error = errorFromBody(res.status, await res.json().catch(() => null));
+      this.lastRefresh = { setupRequired: null, error };
+      throw error;
     }
     if (!res.ok) {
       this.token = null;

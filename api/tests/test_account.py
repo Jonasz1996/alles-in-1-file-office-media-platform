@@ -798,17 +798,22 @@ def cookie(tokens) -> dict:
 @pytest.mark.anyio
 async def test_twee_tabbladen_verversen_tegelijk(client, admin, monkeypatch):
     """Twee tabbladen van één browser gaan tegelijk open en verversen met hetzelfde cookie.
-    Eén krijgt nieuwe tokens; de ander refresh_raced, en de login blijft bestaan (vroeger
-    werd hij ingetrokken en was je in beide tabbladen uitgelogd)."""
+    Beide krijgen een eigen nieuw token in dezelfde login (vroeger werd de login ingetrokken,
+    en later moest het tweede tabblad het opnieuw proberen met het nieuwe cookie)."""
     headers, tokens = admin
     client.cookies.clear()
     barrier = asyncio.Barrier(2)
     real = auth.family_revoked
+    calls = 0
 
     async def together(session, fam):
-        # Beide hebben het token al gelezen (nog ongebruikt) voordat er één schrijft
-        async with asyncio.timeout(10):
-            await barrier.wait()
+        # Beide hebben het token al gelezen (nog ongebruikt) voordat er één schrijft; daarna
+        # (de tweede kijkt het bij de marge nog eens na) gewoon door
+        nonlocal calls
+        calls += 1
+        if calls <= 2:
+            async with asyncio.timeout(10):
+                await barrier.wait()
         return await real(session, fam)
 
     monkeypatch.setattr(auth, "family_revoked", together)
@@ -816,42 +821,42 @@ async def test_twee_tabbladen_verversen_tegelijk(client, admin, monkeypatch):
         *(client.post("/api/v1/auth/refresh", headers=cookie(tokens)) for _ in range(2))
     )
     monkeypatch.undo()
-    assert sorted(r.status_code for r in results) == [200, 401]
-    lost = next(r for r in results if r.status_code == 401)
-    assert lost.json()["detail"] == {
-        "message": "Je sessie is net in een ander tabblad vernieuwd; probeer het opnieuw",
-        "code": "refresh_raced",
-    }
-    won = next(r for r in results if r.status_code == 200).json()
-    # Het winnende tabblad blijft ingelogd, en het andere lukt het met het nieuwe cookie
-    assert (await client.get("/api/v1/auth/me", headers=bearer(won))).status_code == 200
-    r = await client.post("/api/v1/auth/refresh", headers=cookie(won))
-    assert r.status_code == 200, r.text
-    assert (await client.get("/api/v1/auth/me", headers=bearer(won))).status_code == 200
-    assert (await client.get("/api/v1/auth/me", headers=bearer(r.json()))).status_code == 200
+    assert calls == 3  # de tweede ging langs de marge
+    assert [r.status_code for r in results] == [200, 200], [r.text for r in results]
+    first, second = (r.json() for r in results)
+    assert first["refresh_token"] != second["refresh_token"]
+    # Beide tabbladen blijven ingelogd, en elk nieuw cookie werkt
+    for won in (first, second):
+        assert (await client.get("/api/v1/auth/me", headers=bearer(won))).status_code == 200
+        r = await client.post("/api/v1/auth/refresh", headers=cookie(won))
+        assert r.status_code == 200, r.text
+        assert (await client.get("/api/v1/auth/me", headers=bearer(r.json()))).status_code == 200
 
 
 @pytest.mark.anyio
-async def test_tabblad_net_te_laat_en_echt_hergebruik(client, admin, settings):
-    """Komt het tweede tabblad pas als het eerste al klaar is, dan ook refresh_raced. Wordt
-    hetzelfde token na de marge nog eens aangeboden, dan is dat hergebruik: de hele login
-    eindigt. Zo blijft een gestolen token opvallen."""
+async def test_antwoord_kwijt_bij_navigeren_en_echt_hergebruik(client, admin, settings):
+    """Testronde 8/12: een navigatie breekt /auth/refresh af nadat de server het nieuwe token
+    al bewaarde, en de volgende pagina stuurt het vorige cookie nog eens. Binnen de marge is
+    dat een nieuw token in dezelfde login. Na de marge is hetzelfde token hergebruik: de hele
+    login eindigt. Zo blijft een gestolen token opvallen."""
     _, tokens = admin
     client.cookies.clear()
     r = await client.post("/api/v1/auth/refresh", headers=cookie(tokens))
     assert r.status_code == 200
-    newest = r.json()
+    lost = r.json()  # dit antwoord kwam nooit aan
     for _ in range(2):
         r = await client.post("/api/v1/auth/refresh", headers=cookie(tokens))
-        assert r.status_code == 401
-        assert r.json()["detail"]["code"] == "refresh_raced"
+        assert r.status_code == 200, r.text
+    newest = r.json()
+    assert len({lost["refresh_token"], newest["refresh_token"]}) == 2
     assert (await client.get("/api/v1/auth/me", headers=bearer(newest))).status_code == 200
+    assert (await client.get("/api/v1/auth/me", headers=bearer(lost))).status_code == 200
 
     async with async_sessionmaker(get_engine(settings))() as session:
         await session.execute(
             update(RefreshToken)
             .where(RefreshToken.used_at.is_not(None))
-            .values(used_at=datetime.now(UTC) - auth.REFRESH_RACE - timedelta(seconds=1))
+            .values(used_at=datetime.now(UTC) - auth.REFRESH_GRACE - timedelta(seconds=1))
         )
         await session.commit()
     r = await client.post("/api/v1/auth/refresh", headers=cookie(tokens))
@@ -859,6 +864,31 @@ async def test_tabblad_net_te_laat_en_echt_hergebruik(client, admin, settings):
     assert message_of(r) == "Refresh-token is al gebruikt; log opnieuw in"
     assert (await client.get("/api/v1/auth/me", headers=bearer(newest))).status_code == 401
     assert (await client.post("/api/v1/auth/refresh", headers=cookie(newest))).status_code == 401
+
+
+@pytest.mark.anyio
+async def test_een_fout_onderweg_verbruikt_het_token_niet(client, admin, settings, monkeypatch):
+    """Testronde 8/12 ("Fout 500" en daarna uitgelogd): loopt /auth/refresh vast nadat het
+    token al als gebruikt gold, dan bleef het verbruikt zonder dat de browser het nieuwe kreeg.
+    Nu bewaart de server pas als het antwoord klaar is: het token werkt daarna gewoon nog."""
+    _, tokens = admin
+    client.cookies.clear()
+    real = auth.user_out
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError("database even weg")
+
+    monkeypatch.setattr(auth, "user_out", broken)
+    with pytest.raises(RuntimeError):
+        await client.post("/api/v1/auth/refresh", headers=cookie(tokens))
+    monkeypatch.setattr(auth, "user_out", real)
+    async with async_sessionmaker(get_engine(settings))() as session:
+        rows = (await session.scalars(select(RefreshToken))).all()
+    assert len(rows) == 1 and rows[0].used_at is None
+    # Ook na de marge (zonder marge dus): het token is nooit verbruikt
+    r = await client.post("/api/v1/auth/refresh", headers=cookie(tokens))
+    assert r.status_code == 200, r.text
+    assert (await client.get("/api/v1/auth/me", headers=bearer(r.json()))).status_code == 200
 
 
 @pytest.mark.anyio
