@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -162,6 +163,10 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
                     // Zoeken over alles (0.2.37)
                     IconButton(onClick = { open("media/search") }) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_all))
+                    }
+                    // Meldingscentrum (0.5.0): alleen nuttig voor de beheerder; anders zegt het scherm het
+                    IconButton(onClick = { open("meldingen") }) {
+                        Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.meld_title))
                     }
                     ProfileButton(app) { reloadHome() }
                     TextButton(onClick = { open("live") }) { Text(stringResource(R.string.live)) }
