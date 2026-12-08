@@ -4,6 +4,7 @@ verversen en opzeggen gaat zoals bij elk abonnement (/api/v1/agenda/collections/
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import uuid
 from typing import Annotated
@@ -12,7 +13,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app import afval, subscriptions
+from app import afval, db, subscriptions
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -113,6 +114,12 @@ async def add(
         await _forget(session, c)
         raise fail(422, "agenda_subscribe_failed", str(exc), field="house_number") from exc
     except Exception as exc:
+        if db.unavailable(exc):
+            # De database viel even weg (Jonas 8-12: de DB-VIP weigerde even): 503 met een
+            # duidelijke melding (errors.database_down); het halve abonnement weg als dat lukt
+            with contextlib.suppress(Exception):
+                await _forget(session, c)
+            raise
         # Iets onverwachts (Jonas 8-12 kreeg "Fout 500"): in het log met traceback, en de
         # reden in de web-app in plaats van een kale 500; er blijft niets half staan
         log.exception("Afvalkalender toevoegen mislukt (%s)", c.source_url)

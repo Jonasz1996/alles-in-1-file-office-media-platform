@@ -4,6 +4,7 @@
 // de params van de fout.
 export default {
   not_found: { en: "Not found" },
+  db_unavailable: { en: "The database is briefly unreachable. Please try again in a moment." },
   read_only: { en: "You can only view this" },
   owner_only: { en: "Only the owner can do that" },
   share_root: {

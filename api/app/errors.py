@@ -105,3 +105,35 @@ async def invalid_input(_request: Request, exc: RequestValidationError) -> JSONR
         "errors": found,
     }
     return JSONResponse(status_code=422, content={"detail": detail})
+
+
+def database_down_types() -> tuple[type[BaseException], ...]:
+    """De fouten waarachter een database kan zitten die even weg is (bugfixronde 8/12 punt 3),
+    voor app.add_exception_handler. Niet elke OSError: een download waarvan de client wegvalt,
+    moet zijn eigen fout houden."""
+    from sqlalchemy.exc import DBAPIError
+
+    from app.db import DatabaseUnavailable
+
+    return (DBAPIError, DatabaseUnavailable)
+
+
+async def database_down(request: Request, exc: Exception) -> JSONResponse:
+    """503 met een duidelijke melding als de database even niet te bereiken is, ook na de
+    herkansingen bij het verbinden (app/db.py); elke andere fout gaat door naar de gewone 500
+    (met traceback in het log)."""
+    from app import db
+
+    if not db.unavailable(exc):
+        raise exc
+    db.log.warning(
+        "%s %s: database niet bereikbaar (%s: %s)",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+        exc,
+    )
+    error = fail(503, "db_unavailable", db.UNAVAILABLE, headers={"Retry-After": "5"})
+    return JSONResponse(
+        status_code=error.status_code, content={"detail": error.detail}, headers=error.headers
+    )

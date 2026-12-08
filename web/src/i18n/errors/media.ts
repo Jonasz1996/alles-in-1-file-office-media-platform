@@ -28,4 +28,6 @@ export default {
   media_provider_unavailable: { en: "The provider cannot be reached" },
   media_provider_rate: { en: "The provider is slowing down requests; try again soon" },
   media_playlist_full: { en: "A playlist has at most {max} tracks" },
+  youtube_list: { en: "Give a playlist: a link with list=… or its id" },
+  media_games_off: { en: "Turn on the Games plugin first" },
 } satisfies Record<string, { en: string }>;
