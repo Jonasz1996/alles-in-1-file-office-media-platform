@@ -2443,12 +2443,13 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Browser (Chromium)",
         description="Eén Chromium die blijft draaien in een container (infra/browser): van "
         "overal verder in dezelfde browsersessie, met je tabbladen en logins, volledig scherm "
-        "zoals een console. Op een eigen adres (bv. browser.jouwdomein.be) achter de login van "
-        "het platform. Alleen voor beheerders.",
+        "zoals een console. Met een bestandsbeheer (ook je NAS) en je eigen extensies. Op een "
+        "eigen adres (bv. browser.jouwdomein.be) achter de login van het platform. Alleen voor "
+        "beheerders.",
         description_en="One Chromium that keeps running in a container (infra/browser): carry "
         "on in the same browser session from anywhere, with your tabs and logins, full screen "
-        "like a console. On its own address (e.g. browser.yourdomain.com) behind the platform's "
-        "login. Administrators only.",
+        "like a console. With a file manager (your NAS too) and your own extensions. On its own "
+        "address (e.g. browser.yourdomain.com) behind the platform's login. Administrators only.",
         routers=("app.routers.chromium:router",),
         hooks=(("own_host", "app.chromium.host:HOST"),),
         own_host_option="address",

@@ -6,6 +6,9 @@
 #   cp .env.example .env    # BROWSER_PASSWORD en BROWSER_ORIGIN invullen
 #   docker compose up -d
 #
+# Bestandsbeheer (Jonas 8-12): een bureaublad met taakbalk rond Chromium, en Thunar (NAS via
+# smb://, zip's uitpakken) uit init/50-bestanden.sh; eigen extensies via de map Extensies.
+#
 # Daarna in Beheer → Plugins → Browser (Chromium): eigen adres = BROWSER_ORIGIN, adres van de
 # container = http://<deze machine>:3000, gebruiker en wachtwoord = BROWSER_USER en
 # BROWSER_PASSWORD. In Nginx Proxy Manager: een Proxy Host voor BROWSER_ORIGIN naar het platform
@@ -30,17 +33,32 @@ services:
       PASSWORD: ${BROWSER_PASSWORD:?zet BROWSER_PASSWORD in .env}
       # Alleen het eigen adres mag de WebSocket openen (het platform controleert dat ook)
       SELKIES_ALLOWED_ORIGINS: ${BROWSER_ORIGIN:?zet BROWSER_ORIGIN in .env}
-      # Een browser, geen bureaublad: geen terminal, geen sudo, geen opdrachten via de WebSocket.
-      # Bestanden (downloads ophalen, uploaden) en afdrukken naar je eigen printer blijven aan
+      # Geen terminal, geen sudo, geen opdrachten via de WebSocket. Bestanden (downloads ophalen,
+      # uploaden) en afdrukken naar je eigen printer blijven aan
       HARDEN_DESKTOP: "true"
       SELKIES_FILE_TRANSFERS: ${BROWSER_FILE_TRANSFERS:-upload,download}
       SELKIES_UI_SIDEBAR_SHOW_FILES: "true"
       SELKIES_PRINTING_ENABLED: "true"
+      # Uploads, de downloads van Chromium en de bestanden in het zijpaneel: één map, Downloads
+      SELKIES_FILE_MANAGER_PATH: /config/Downloads
+      # Een bureaublad rond Chromium (Jonas 8-12): taakbalk, startmenu en bestandsbeheer, met
+      # Thunar uit init/50-bestanden.sh voor je NAS (smb://) en zip's uitpakken. "false": Chromium
+      # alleen, over het hele venster. Geen terminals en geen opdrachtregel in het startmenu
+      SELKIES_DESKTOP: ${BROWSER_DESKTOP:-true}
+      SELKIES_DESKTOP_TERMINALS: "false"
+      SELKIES_DESKTOP_RUN_COMMAND: "false"
+      # Bladwijzers in Thunar voor je NAS, gescheiden door spaties (smb://, sftp://, davs://),
+      # zonder wachtwoord: Thunar vraagt het bij het openen
+      BROWSER_NAS: ${BROWSER_NAS:-}
       # Extra vlaggen voor Chromium (bv. --force-dark-mode)
       CHROME_CLI: ${CHROME_CLI:-}
     ports:
       - "${BROWSER_PORT:-3000}:3000"
     volumes:
-      # Het profiel: tabbladen, logins, cookies, downloads. Bewaarde wachtwoorden staan er zonder
-      # sleutelring in (--password-store=basic): houd deze map privé
+      # Het profiel: tabbladen, logins, cookies, extensies, downloads, de instellingen van Thunar
+      # en het bureaublad. Bewaarde wachtwoorden staan er zonder sleutelring in
+      # (--password-store=basic): houd deze map privé
       - ${BROWSER_DATA:-./config}:/config
+      # Bij elke start, als root (linuxserver: /custom-cont-init.d): Thunar en uitpakken erbij,
+      # de mappen Downloads en Extensies, de bladwijzers uit BROWSER_NAS
+      - ./init:/custom-cont-init.d:ro

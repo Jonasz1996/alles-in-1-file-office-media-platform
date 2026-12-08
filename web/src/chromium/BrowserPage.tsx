@@ -145,6 +145,7 @@ export default function BrowserPage(_: RouteProps): JSX.Element {
           <li>{t("chromium.how2")}</li>
           <li>{t("chromium.how3")}</li>
           <li>{t("chromium.how4")}</li>
+          <li>{t("chromium.how5")}</li>
         </ol>
         <p className="muted">{t("chromium.only")}</p>
       </section>
