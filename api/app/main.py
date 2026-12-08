@@ -6,6 +6,7 @@ import os
 import re
 import signal
 import threading
+import time
 import zlib
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import UTC, datetime
@@ -30,6 +31,7 @@ from app import (
     errors,
     events,
     jobs,
+    loopwatch,
     photometa,
     plugins,
     previews,
@@ -299,6 +301,34 @@ def _host(scope) -> str:
     return ""
 
 
+# Een GET die zo lang op zijn antwoord wacht, komt in de log (8/12: "alles blijft laden"; zonder
+# dit zag je op de server niets). Alleen het pad, met id's weggelaten; nooit de query.
+SLOW_S = 10.0
+_LOG_ID = re.compile(
+    r"/(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[^/]{41,})(?=/|$)"
+)
+
+
+def log_path(path: str) -> str:
+    """Het pad voor de log: onder /api/ zonder id's (en lange stukken), anders alleen het eerste
+    stuk (WebDAV en de web-app: daar staan bestandsnamen in)."""
+    if path.startswith("/api/"):
+        return _LOG_ID.sub("/{id}", path)[:160]
+    first = path.lstrip("/").split("/", 1)[0]
+    return f"/{first[:40]}"
+
+
+def _note_slow(scope, status: int, waited: float) -> None:
+    if waited >= SLOW_S and scope.get("method") in ("GET", "HEAD"):
+        log.warning(
+            "Traag antwoord: %s %s → %s na %.1f s",
+            scope["method"],
+            log_path(scope["path"]),
+            status,
+            waited,
+        )
+
+
 class Edge:
     """Wat voorheen Traefik deed: http doorsturen naar https zodra er een certificaat
     is, HSTS over https, beveiligingsheaders op elk antwoord en een grens aan een body
@@ -330,6 +360,7 @@ class Edge:
         extra = _security_headers()
         if secure and certs is not None and certs.active:
             extra.append(HSTS)
+        started = time.monotonic()
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
@@ -338,6 +369,7 @@ class Edge:
                     *message.get("headers", []),
                     *((k, v) for k, v in extra if k not in present),
                 ]
+                _note_slow(scope, message.get("status", 0), time.monotonic() - started)
             await send(message)
 
         await self.app(scope, _bounded(receive), send_with_headers)
@@ -678,8 +710,11 @@ async def lifespan(app: FastAPI):
 
         nas_task = asyncio.create_task(nassync.loop(settings), name="nas-sync")
     log.info("Platform %s gestart (%s), data in %s", __version__, settings.mode, settings.data_dir)
+    # Staat de event loop stil, dan zegt de log waarom (app/loopwatch.py; 8/12)
+    watch = loopwatch.start()
     with _streams_end_on_signal(app):
         yield
+    watch.stop()
     media_runtime.begin_stop(app)  # na een signaal of serve.run al gebeurd
     events.hub.close()  # wat nog openstond afronden (na een signaal al gebeurd)
     events.hub = events.Hub()  # een volgende start in hetzelfde proces (tests) kan weer

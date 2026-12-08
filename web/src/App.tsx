@@ -387,13 +387,14 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
     check();
   }, [reloadUser, check]);
 
-  // Live gebeurtenissen zolang er iemand ingelogd is (en niet eerst 2FA moet aanzetten)
-  const live = user !== null && !accountUnfinished(user);
+  // Live gebeurtenissen zolang er iemand ingelogd is (en niet eerst 2FA moet aanzetten); één
+  // stroom voor alle tabbladen van die gebruiker (events.ts)
+  const live = user !== null && !accountUnfinished(user) ? user.id : null;
   useEffect(() => {
     if (!live) return;
     const stopOffice = liveEvents.subscribe(officeEvents);
     const stopMedia = liveEvents.subscribe(mediaEvents);
-    liveEvents.start();
+    liveEvents.start(live);
     return () => {
       liveEvents.stop();
       stopOffice();

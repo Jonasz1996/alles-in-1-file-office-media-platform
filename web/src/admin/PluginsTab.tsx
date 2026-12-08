@@ -20,9 +20,11 @@ import {
   type SortBy,
   type StateFilter,
 } from "./pluginFilter";
-import { usePolling } from "./usePolling";
+import { PollTimeout, usePolling } from "./usePolling";
 
 const URL = "/api/v1/admin/plugins";
+/** Zo lang mag de lijst duren; daarna afgebroken, met een melding en Opnieuw proberen. */
+const TIMEOUT_MS = 20_000;
 
 export type PluginCategory = "editor" | "integratie" | "functie";
 
@@ -133,14 +135,17 @@ function publish(list: readonly AdminPlugin[]): void {
 export default function PluginsTab(): JSX.Element {
   // Snel opnieuw zolang er iets installeert, anders af en toe
   const [fast, setFast] = useState(false);
+  // Hooguit één aanvraag tegelijk, na 20 s afgebroken (usePolling; 8/12: hangende aanvragen
+  // stapelden zich op tot de hele app bleef laden)
   const polled = usePolling(
-    () =>
-      api.request<{ plugins: AdminPlugin[] }>("GET", URL).then((r) => {
+    (signal) =>
+      api.request<{ plugins: AdminPlugin[] }>("GET", URL, undefined, { signal }).then((r) => {
         setFast(r.plugins.some((p) => p.state === "installing"));
         publish(r.plugins);
         return r.plugins;
       }),
     fast ? 1500 : 30_000,
+    { timeoutMs: TIMEOUT_MS },
   );
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -257,9 +262,17 @@ export default function PluginsTab(): JSX.Element {
           {error}
         </p>
       )}
+      {polled.data == null && polled.error == null && (
+        <p className="muted" role="status">
+          {t("common.loading")}
+        </p>
+      )}
       {polled.error != null && !polled.data && (
         <p role="alert" className="error">
-          {errorText(polled.error)}
+          {polled.error instanceof PollTimeout ? t("admin.plugins.timeout") : errorText(polled.error)}{" "}
+          <Button variant="link" onClick={() => void polled.reload()}>
+            {t("admin.plugins.retry")}
+          </Button>
         </p>
       )}
       {polled.data && list.length === 0 && <p>{t("admin.plugins.empty")}</p>}

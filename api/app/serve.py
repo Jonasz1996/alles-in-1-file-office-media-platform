@@ -28,6 +28,7 @@ is. Zonder office geeft Docker 10 s, met media 30 s (stop_grace_period in compos
 import asyncio
 import contextlib
 import errno
+import faulthandler
 import functools
 import gc
 import logging
@@ -437,9 +438,18 @@ def _raise_fd_limit() -> None:
         log.warning("Limiet op open bestanden blijft %s: %s", soft, e)
 
 
+def _stack_dump_on_signal() -> None:
+    """`docker kill -s USR1 <container>`: de stack van elke thread naar stderr (docker logs),
+    meteen, ook als de event loop vastzit (8/12: "alles blijft laden"). Zonder dit stopte USR1
+    het proces."""
+    with contextlib.suppress(AttributeError, ValueError, RuntimeError):
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
+
+
 def main() -> None:
     settings = get_settings()
     _raise_fd_limit()
+    _stack_dump_on_signal()
 
     async def _main() -> None:
         stop = asyncio.Event()

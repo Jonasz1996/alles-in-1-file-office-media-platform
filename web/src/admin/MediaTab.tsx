@@ -766,6 +766,7 @@ function Cache({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Element {
     <section aria-labelledby="admin-media-cache">
       <Head id="admin-media-cache" title={t("admin.media.cache.title")} heading={heading} />
       <p>{t("admin.media.cache.free", { size: fmt.bytes(a.cache.free_bytes) })}</p>
+      {a.cache.measuring && <p className="muted">{t("admin.media.cache.measuring")}</p>}
       {act.error && <p role="alert">{act.error}</p>}
       <div className="table-wrap">
         <table data-media="cache">

@@ -810,6 +810,7 @@ export default {
     cache: {
       title: "Cache",
       free: "Vrij op de schijf: {size}",
+      measuring: "De grootte wordt nog geteld; dit zijn de cijfers van de vorige telling.",
       parts: {
         sessions: "Lopende sessies",
         subs: "Ondertitels",
@@ -1411,6 +1412,8 @@ export default {
     intro:
       "Zet aan wat je gebruikt. Een plugin die uit staat, laadt niets: geen code, geen pagina's, geen achtergrondtaken. Je gegevens blijven altijd bewaard, ook als je een plugin verwijdert.",
     empty: "Er zijn nog geen plugins in deze versie.",
+    timeout: "De server geeft de lijst niet binnen 20 seconden.",
+    retry: "Opnieuw proberen",
     // De categorieën van het hoofdmenu (catalog.Menu), plus Systeem: geen eigen plek in het menu
     menu: {
       start: "Start",
