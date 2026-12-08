@@ -13,12 +13,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app import plugins
 from app.arr import opensubs, subs
 from app.arr import settings as arr_settings
 from app.db import get_engine
 from app.main import app
 from app.media.state import MediaState
-from app.models import ArrSubtitle, MediaItem, MediaLibrary, MediaProbe, Node
+from app.models import ArrSubtitle, MediaItem, MediaLibrary, MediaProbe, MediaShow, Node
 from tests.arr.test_wanted import make_library
 from tests.test_files import mkdir, put
 from tests.test_shares import person
@@ -39,6 +40,8 @@ class FakeOS:
                 {"id": 3, "lang": "nl", "dl": 999, "machine": True},
             ]
         }
+        # Waarover de ondertitels gaan (feature_details): om een zoekvraag op titel na te kijken
+        self.feature: dict = {"feature_type": "Movie", "title": "Inception", "year": 2010}
         self.quota = False
         self.logins = 0
 
@@ -78,6 +81,7 @@ class FakeOS:
                                 "machine_translated": r.get("machine", False),
                                 "release": f"release-{r['id']}",
                                 "files": [{"file_id": r["id"], "file_name": "x.srt"}],
+                                "feature_details": r.get("feature", self.feature),
                             }
                         }
                     )
@@ -111,6 +115,8 @@ async def fake_os(settings, monkeypatch):
     )
     monkeypatch.setattr(subs, "STATE", subs._State())
     async with maker(settings)() as session:
+        # Alleen OpenSubtitles (de extra bronnen hebben hun eigen tests: test_subsources.py)
+        await plugins.store(session, "ondertitelbronnen", enabled=False)
         await arr_settings.store_opensubs(
             session,
             settings,
@@ -202,12 +208,57 @@ async def test_existing_and_no_ids(client, admin, settings, fake_os):
     assert fake_os.searches == []
 
 
-async def test_without_ids_no_search(client, admin, settings, fake_os):
+async def test_without_ids_title_search(client, admin, settings, fake_os):
+    """Bugfixronde 1 van 8/12: zonder id zoekt de app op titel en jaar, en telt een treffer
+    alleen als hij over dezelfde film gaat (of op de hash past)."""
     headers, _ = admin
     await movie(client, headers, settings, ids={})
+    fake_os.results = {
+        "nl": [
+            {"id": 7, "lang": "nl", "dl": 999, "feature": {"feature_type": "Movie",
+                                                       "title": "Inception: The Cobol Job",
+                                                       "year": 2010}},
+            {"id": 8, "lang": "nl", "dl": 50, "feature": {"feature_type": "Movie",
+                                                      "title": "Inception", "year": 1987}},
+            {"id": 1, "lang": "nl", "dl": 10},
+        ]
+    }  # fmt: skip
     await subs.tick(settings, force=True)
-    assert fake_os.searches == []
-    assert {r.state for r in (await rows(settings)).values()} == {"none"}
+    [search] = fake_os.searches
+    assert search["query"] == "inception" and search["type"] == "movie"
+    assert search["year"] == "2010" and "imdb_id" not in search
+    assert fake_os.downloads == [1]  # niet de andere film, niet het verkeerde jaar
+    assert (await rows(settings))["nl"].state == "found"
+
+
+async def test_episode_title_search(client, admin, settings, fake_os):
+    """Een aflevering zonder id van de serie: op de naam van de serie, met seizoen en
+    aflevering; een treffer van een andere aflevering telt niet."""
+    headers, _ = admin
+    node_id = await movie(client, headers, settings, ids={})
+    async with maker(settings)() as session:
+        item = await session.get(MediaItem, node_id)
+        show = MediaShow(
+            library_id=item.library_id, title="Breaking Bad", sort_title="breaking bad",
+            year=2008, ids={},
+        )  # fmt: skip
+        session.add(show)
+        await session.flush()
+        item.kind, item.show_id, item.season, item.episode = "episode", show.id, 1, 2
+        await session.commit()
+    ep = {"feature_type": "Episode", "parent_title": "Breaking Bad", "title": "Cat's in the Bag",
+          "season_number": 1, "episode_number": 2, "year": 2008}  # fmt: skip
+    fake_os.results = {
+        "nl": [
+            {"id": 4, "lang": "nl", "dl": 99, "feature": {**ep, "episode_number": 3}},
+            {"id": 5, "lang": "nl", "dl": 1, "feature": ep},
+        ]
+    }
+    await subs.tick(settings, force=True)
+    [search] = fake_os.searches
+    assert search["query"] == "breaking bad" and search["type"] == "episode"
+    assert search["season_number"] == "1" and search["episode_number"] == "2"
+    assert fake_os.downloads == [5]
 
 
 async def test_quota_pauses(client, admin, settings, fake_os):
@@ -215,8 +266,11 @@ async def test_quota_pauses(client, admin, settings, fake_os):
     await movie(client, headers, settings)
     fake_os.quota = True
     await subs.tick(settings, force=True)
-    assert subs.STATE.paused_until is not None and subs.STATE.paused_until.year == 2030
-    assert await rows(settings) == {}  # niets onthouden: later opnieuw
+    assert subs.STATE.paused["opensubtitles"].year == 2030
+    # Nederlands had een treffer die niet binnen kon: niets onthouden, later opnieuw. Voor
+    # Engels was er geen treffer: dat telt gewoon als niets gevonden.
+    found = await rows(settings)
+    assert "nl" not in found and found["en"].state == "none"
     await subs.tick(settings)
     assert len(fake_os.searches) == 1
 

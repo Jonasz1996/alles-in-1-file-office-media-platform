@@ -86,6 +86,13 @@ export default {
     sizes: { s: "klein", m: "normaal", l: "groot", xl: "heel groot" },
     back: "Achtergrond: {back}",
     backs: { none: "geen (met schaduw)", half: "half doorzichtig", solid: "zwart" },
+    always: "Standaard {lang}: {state}",
+    alwaysOn: "aan",
+    alwaysOff: "uit",
+    alwaysHint: "Voor dit profiel, als het geluid een andere taal is",
+    alwaysOnSaid: "Ondertitels staan voortaan standaard aan",
+    alwaysOffSaid: "Ondertitels staan voortaan standaard uit",
+    prefFailed: "De voorkeur kon niet bewaard worden",
   },
   chapters: {
     untitled: "Hoofdstuk {n}",

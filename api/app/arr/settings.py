@@ -130,6 +130,13 @@ async def load_opensubs(session: AsyncSession, settings: Settings) -> OpenSubsCo
     )
 
 
+async def load_sub_languages(session: AsyncSession) -> tuple[str, ...]:
+    """De talen voor ondertitels (bij OpenSubtitles bewaard, maar ze gelden voor elke bron;
+    ook zonder sleutel van OpenSubtitles, bugfixronde 1 van 8/12)."""
+    entry = (await _raw(session)).get("opensubtitles")
+    return _languages(entry.get("languages")) if isinstance(entry, dict) else DEFAULT_LANGUAGES
+
+
 async def load_lidarr(session: AsyncSession, settings: Settings) -> LidarrConf | None:
     entry = (await _raw(session)).get("lidarr")
     if not isinstance(entry, dict) or not entry.get("url"):

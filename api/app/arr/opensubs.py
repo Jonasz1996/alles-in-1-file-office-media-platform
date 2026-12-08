@@ -63,6 +63,12 @@ class Found:
     hearing_impaired: bool
     machine: bool  # machine- of AI-vertaling
     fps: float | None = None
+    # Waarover de ondertitel gaat (feature_details): om een zoekvraag op titel na te kijken
+    title: str | None = None  # de film, of de serie bij een aflevering
+    year: int | None = None
+    season: int | None = None
+    episode: int | None = None
+    episode_kind: bool = False
 
 
 @dataclass
@@ -132,6 +138,8 @@ class Session:
         season: int | None = None,
         episode: int | None = None,
         moviehash: str | None = None,
+        query: str | None = None,
+        year: int | None = None,
     ) -> list[Found]:
         await self.login()
         params = search_params(
@@ -143,6 +151,8 @@ class Session:
             season=season,
             episode=episode,
             moviehash=moviehash,
+            query=query,
+            year=year,
         )
         data = await self._call("GET", "/subtitles?" + params)
         return parse_search(data)
@@ -212,15 +222,21 @@ def search_params(
     season: int | None = None,
     episode: int | None = None,
     moviehash: str | None = None,
+    query: str | None = None,
+    year: int | None = None,
 ) -> str:
     """De query voor /subtitles: gesorteerd op naam en in kleine letters (anders stuurt de API
-    door). Bij een aflevering het id van de serie, niet dat van de aflevering."""
+    door). Bij een aflevering het id van de serie, niet dat van de aflevering. Zonder id: op
+    titel (`query`, met het jaar bij een film en het soort), bugfixronde 1 van 8/12."""
     params: dict[str, str] = {"languages": ",".join(sorted({x.lower() for x in languages}))}
     if season is not None or episode is not None:
         if show_imdb and _imdb_number(show_imdb):
             params["parent_imdb_id"] = _imdb_number(show_imdb) or ""
         elif show_tmdb:
             params["parent_tmdb_id"] = str(show_tmdb)
+        elif query:
+            params["query"] = query.lower()
+            params["type"] = "episode"
         if season is not None:
             params["season_number"] = str(season)
         if episode is not None:
@@ -229,6 +245,11 @@ def search_params(
         params["imdb_id"] = _imdb_number(imdb) or ""
     elif tmdb:
         params["tmdb_id"] = str(tmdb)
+    elif query:
+        params["query"] = query.lower()
+        params["type"] = "movie"
+        if year:
+            params["year"] = str(year)
     if moviehash:
         params["moviehash"] = moviehash.lower()
     return urlencode(sorted(params.items()))
@@ -249,6 +270,8 @@ def parse_search(data: Any) -> list[Found]:
         if not isinstance(file_id, int) or not isinstance(lang, str):
             continue
         fps = a.get("fps")
+        fd = a.get("feature_details") if isinstance(a.get("feature_details"), dict) else {}
+        is_episode = str(fd.get("feature_type") or "").lower() == "episode"
         out.append(
             Found(
                 file_id=file_id,
@@ -260,9 +283,22 @@ def parse_search(data: Any) -> list[Found]:
                 hearing_impaired=bool(a.get("hearing_impaired")),
                 machine=bool(a.get("machine_translated") or a.get("ai_translated")),
                 fps=float(fps) if isinstance(fps, int | float) and fps else None,
+                title=_text(fd.get("parent_title") if is_episode else fd.get("title")),
+                year=_number(fd.get("year")),
+                season=_number(fd.get("season_number")),
+                episode=_number(fd.get("episode_number")),
+                episode_kind=is_episode,
             )
         )
     return out
+
+
+def _text(value: Any) -> str | None:
+    return str(value)[:200] if isinstance(value, str) and value.strip() else None
+
+
+def _number(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def best(found: list[Found], lang: str) -> Found | None:

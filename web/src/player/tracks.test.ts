@@ -4,6 +4,8 @@ import {
   audioLabel,
   autoSubtitle,
   currentAudio,
+  initialSubtitle,
+  preferredSubtitle,
   langFits,
   langKey,
   languageName,
@@ -103,6 +105,39 @@ describe("de regel voor geforceerd (Keuze 29)", () => {
 
   it("textTracks laat de beeldsporen weg", () => {
     expect(textTracks(subs).map((s) => s.id)).toEqual(["e3", "e4", "e5"]);
+  });
+});
+
+describe("Nederlands standaard aan (bugfixronde 1 van 8/12)", () => {
+  const subs = [
+    sub("e3", { lang: "eng" }),
+    sub("e4", { lang: "nld", forced: true }),
+    sub("x0", { lang: "nld", sdh: true }),
+    sub("x1", { lang: "nld" }),
+    sub("e6", { lang: "nld", state: "burn" }),
+  ];
+
+  it("Engels geluid: de Nederlandse ondertitel, niet de geforceerde en liefst niet SDH", () => {
+    expect(preferredSubtitle(subs, "eng", "nl")).toBe("x1");
+    expect(preferredSubtitle([sub("x0", { lang: "dut", sdh: true })], "eng", "nl")).toBe("x0");
+    expect(preferredSubtitle(subs, null, "nl")).toBe("x1"); // taal van het geluid onbekend
+  });
+
+  it("Nederlands geluid of uit: niets (dan geldt de regel voor geforceerd)", () => {
+    expect(preferredSubtitle(subs, "dut", "nl")).toBeNull();
+    expect(preferredSubtitle(subs, "eng", "off")).toBeNull();
+    expect(preferredSubtitle(subs, "eng", null)).toBeNull();
+    expect(initialSubtitle(subs, "nld", "nl")).toBe("e4");
+  });
+
+  it("een beeldspoor of een mislukt spoor gaat nooit vanzelf aan", () => {
+    expect(preferredSubtitle([sub("e6", { lang: "nld", state: "burn" })], "eng", "nl")).toBeNull();
+    expect(preferredSubtitle([sub("x2", { lang: "nld", state: "failed" })], "eng", "nl")).toBeNull();
+    expect(preferredSubtitle([sub("x3", { lang: "nld", state: "pending" })], "eng", "nl")).toBe("x3");
+  });
+
+  it("een andere voorkeur: Engels", () => {
+    expect(initialSubtitle(subs, "fra", "en")).toBe("e3");
   });
 });
 

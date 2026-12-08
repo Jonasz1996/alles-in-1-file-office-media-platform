@@ -14,6 +14,8 @@ DELETE /api/v1/admin/arr/opensubtitles        → 204
 PUT    /api/v1/admin/arr/lidarr               LidarrIn → LidarrTest | 422 arr_link_auth | 503
 POST   /api/v1/admin/arr/lidarr/test          → LidarrTest | 404 not_found | 422 | 503
 DELETE /api/v1/admin/arr/lidarr               → 204
+GET    /api/v1/admin/arr/subtitles?fresh=1    → SubtitlesView (dekking in de doeltaal, bronnen)
+POST   /api/v1/admin/arr/subtitles/search     → 202 (een ronde zoeken en aanvullen, nu)
 
 Alleen beheerders. Opslaan test eerst de verbinding; lukt dat niet, dan wordt er niets bewaard.
 Een fout zegt nooit een sleutel of wachtwoord, alleen een vaste reden.
@@ -21,6 +23,9 @@ Een fout zegt nooit een sleutel of wachtwoord, alleen een vaste reden.
 
 from __future__ import annotations
 
+import asyncio
+import datetime as dt
+import logging
 import re
 import uuid
 from typing import Annotated
@@ -29,7 +34,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from app import plugins
-from app.arr import lidarr, opensubs, prowlarr, qbit
+from app.arr import lidarr, opensubs, prowlarr, qbit, subfill, subs, whisper
 from app.arr import settings as arr_settings
 from app.config import Settings, get_settings
 from app.db import Session
@@ -37,6 +42,7 @@ from app.errors import fail
 from app.models import MediaLibrary
 from app.security import AdminUser
 
+log = logging.getLogger("platform.arr")
 router = APIRouter(prefix="/api/v1/admin/arr", tags=["beheer"])
 Config = Annotated[Settings, Depends(get_settings)]
 
@@ -97,6 +103,46 @@ class OpenSubsTest(BaseModel):
 
 
 LANG_RE = re.compile(r"^[a-z]{2}(-[a-z]{2})?$")
+
+
+class SubSourceOut(BaseModel):
+    name: str
+    paused_until: dt.datetime | None = None
+    error: str | None = None
+    found_today: int = 0
+    remaining: int | None = None
+
+
+class SubMissingOut(BaseModel):
+    node_id: uuid.UUID
+    label: str
+    kind: str
+    # Het zoeken in de doeltaal: None (nog niet), none (niets gevonden), found
+    search: str | None
+    tries: int
+    # De Whisper-job van deze video, als er een is
+    whisper: str | None
+
+
+class SubtitlesView(BaseModel):
+    """Beheer → Media → Ondertitels (bugfixronde 1 van 8/12, punt 3)."""
+
+    target: str
+    languages: list[str]
+    sources: list[SubSourceOut]
+    total: int
+    with_lang: int
+    native: int  # gesproken in de doeltaal: geen ondertitel nodig
+    missing: int
+    whisper_queued: int
+    sample: list[SubMissingOut]
+    counted_at: dt.datetime
+    whisper: bool  # plugin aan en ingeschakeld
+    auto: bool
+    translate: bool  # er is een vertaalmotor (Tools → Vertalen)
+
+
+_rounds: set[asyncio.Task] = set()
 
 
 def _subs_error(exc: opensubs.OpenSubsError):
@@ -254,3 +300,64 @@ async def test_lidarr(admin: AdminUser, session: Session, settings: Config):
 async def forget_lidarr(admin: AdminUser, session: Session):
     await arr_settings.forget(session, "lidarr")
     return Response(status_code=204)
+
+
+async def _source_names(session, settings: Settings) -> list[str]:
+    """De bronnen die aan staan, in volgorde (zonder ze iets te vragen)."""
+    names: list[str] = []
+    if await arr_settings.load_opensubs(session, settings) is not None:
+        names.append(subs.OPENSUBS)
+    state = await plugins.read(session)
+    for plugin_id, hook in plugins.hooks(state, "subtitle_source"):
+        try:
+            names += [src.name for src in hook(plugins.options_of(state, plugin_id))]
+        except Exception:  # noqa: BLE001
+            log.exception("arr: de ondertitelbronnen van plugin %s laden niet", plugin_id)
+    return names
+
+
+@router.get("/subtitles", response_model=SubtitlesView)
+async def subtitles_view(admin: AdminUser, session: Session, settings: Config, fresh: bool = False):
+    conf = await whisper.load(session)
+    languages = list(await arr_settings.load_sub_languages(session))
+    target = conf.target or languages[0]
+    names = await _source_names(session, settings)
+    eng = await subfill.translator(session, settings)
+    counted = await subfill.coverage(session, target, fresh=fresh)
+    return SubtitlesView(
+        target=target,
+        languages=languages,
+        sources=[SubSourceOut(**x) for x in subs.status(names)],
+        total=counted["total"],
+        with_lang=counted["with_lang"],
+        native=counted["native"],
+        missing=counted["missing"],
+        whisper_queued=counted["whisper_queued"],
+        sample=[SubMissingOut(**x) for x in counted["sample"]],
+        counted_at=counted["counted_at"],
+        whisper=plugins.on("whisper") and conf.enabled,
+        auto=conf.auto,
+        translate=eng is not None,
+    )
+
+
+async def _round(settings: Settings) -> None:
+    try:
+        await subs.tick(settings, force=True)
+        if plugins.on("whisper"):
+            await whisper.tick(settings, force=True)
+    except Exception:  # noqa: BLE001
+        log.exception("arr: een ronde ondertitels (knop) mislukte")
+    finally:
+        subfill.forget_coverage()
+
+
+@router.post("/subtitles/search", status_code=202)
+async def subtitles_search(admin: AdminUser, settings: Config):
+    """Nu een ronde: zoeken bij de bronnen, dan (met Automatisch aan) vertalen of Whisper."""
+    if any(not t.done() for t in _rounds):
+        return {"started": False}
+    task = asyncio.create_task(_round(settings), name="ondertitels-knop")
+    _rounds.add(task)
+    task.add_done_callback(_rounds.discard)
+    return {"started": True}

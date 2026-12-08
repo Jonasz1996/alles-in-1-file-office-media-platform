@@ -20,6 +20,7 @@ const MODELS = [
   "base",
 ] as const;
 const LANGUAGES = ["auto", "nl", "en", "fr", "de", "es", "it"] as const;
+const TARGETS = ["nl", "en", "fr", "de", ""] as const;
 
 interface View {
   enabled: boolean;
@@ -27,6 +28,9 @@ interface View {
   model: string;
   language: string;
   task: "transcribe" | "translate";
+  /** De doeltaal ("" = geen): wat Whisper in een andere taal hoort, wordt daarnaar vertaald */
+  target: string;
+  translate_first: boolean;
   start: number;
   end: number;
   vram_mb: number;
@@ -132,6 +136,36 @@ export default function WhisperBlock(): JSX.Element {
             />{" "}
             {t("admin.media.whisper.auto")}
           </label>
+          <Field
+            label={t("admin.media.whisper.target")}
+            hint={t("admin.media.whisper.targetHelp")}
+          >
+            {(c) => (
+              <select
+                {...c}
+                name="whisper-target"
+                value={view.target}
+                onChange={(e) => setView({ ...view, target: e.target.value })}
+              >
+                {TARGETS.map((l) => (
+                  <option key={l} value={l}>
+                    {l === "" ? t("admin.media.whisper.noTarget") : l}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <label>
+            <input
+              type="checkbox"
+              checked={view.translate_first}
+              disabled={!view.target}
+              onChange={(e) =>
+                setView({ ...view, translate_first: e.target.checked })
+              }
+            />{" "}
+            {t("admin.media.whisper.translateFirst")}
+          </label>
           <Field label={t("admin.media.whisper.model")}>
             {(c) => (
               <select
@@ -231,6 +265,8 @@ export default function WhisperBlock(): JSX.Element {
                       model: view.model,
                       language: view.language,
                       task: view.task,
+                      target: view.target,
+                      translate_first: view.translate_first,
                       start: view.start,
                       end: view.end,
                       vram_mb: view.vram_mb,

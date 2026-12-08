@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app import errors, notify
-from app.arr import heartbeat, upscale, whisper
+from app.arr import heartbeat, subfill, upscale, whisper
 from app.arr.subs import _once
 from app.config import Settings, get_settings
 from app.db import Session
@@ -95,6 +95,11 @@ class WhisperSettings(BaseModel):
     language: str = Field(default="auto", pattern=LANG.pattern)
     task: Task = "transcribe"
     auto: bool = False
+    # De taal waarin elke film en aflevering een ondertitel hoort te hebben ("" = geen);
+    # Whisper in een andere taal wordt daarna vertaald (app/arr/subfill.py)
+    target: str = Field(default="nl", pattern=r"^([a-z]{2})?$")
+    # Eerst een bestaande ondertitel in een andere taal vertalen (zonder grafische kaart)
+    translate_first: bool = True
 
 
 class WhisperView(WhisperSettings):
@@ -221,6 +226,8 @@ async def _view(session) -> WhisperView:
         language=conf.language,
         task=conf.task,  # type: ignore[arg-type]
         auto=conf.auto,
+        target=conf.target,
+        translate_first=conf.translate_first,
         token_set=conf.token_sha is not None,
         window_open=upscale.seconds_left(dt.datetime.now(), conf.start, conf.end) > 0,
         worker_seen_at=heartbeat.latest(seen, heartbeat.get("whisper").seen_at),
@@ -251,6 +258,8 @@ async def settings_save(body: WhisperSettings, admin: AdminUser, session: Sessio
             language=body.language,
             task=body.task,
             auto=body.auto,
+            target=body.target,
+            translate_first=body.translate_first,
         ),
     )
     return await _view(session)
@@ -425,6 +434,16 @@ async def result(
         row.reason = None
         row.seen_at = row.updated_at = _now()
         by, title, folder = row.created_by, placed.name, placed.parent_id
+        # Bugfixronde 1 van 8/12: in een andere taal dan de doeltaal (standaard nl) → het
+        # platform vertaalt (app/arr/subfill.py); de ondertitel in de gesproken taal blijft
+        if conf.target and lang != conf.target and text.strip():
+            await subfill.queue(
+                session,
+                node.id,
+                subfill.SourceSub("whisper", lang, node=placed.id),
+                conf.target,
+                whisper_id=row.id,
+            )
         await session.commit()
         await notify.task(session, by, "whisper", "done", title, folder_id=folder)
     return Response(status_code=204)

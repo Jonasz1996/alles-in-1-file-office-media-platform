@@ -162,7 +162,9 @@ export const LIMITS = {
   // Fase 5 (Keuze 33)
   mediaRoute: 45 * KB,
   // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
-  player: 36 * KB,
+  // 36,5 KB: bugfixronde 1 van 8/12: Nederlandse ondertitels standaard aan per profiel
+  // (media/prefs.ts, de keuze in tracks.ts en de knop in het menu)
+  player: 36.5 * KB,
   // 40,5 KB: YouTube (8-12): de kanaalpagina met albums en afspeellijsten, een eigen lazy chunk
   // (YouTubeArtists) die pas laadt als je een kanaal opent
   music: 40.5 * KB,
