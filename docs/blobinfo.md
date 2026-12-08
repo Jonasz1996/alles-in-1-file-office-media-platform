@@ -18,3 +18,20 @@ kopieën, bij Bestanden zelf".
 
 API: `GET /api/v1/blobinfo/{node_id}` (leesrecht nodig). Code: `api/app/blobinfo.py`,
 `api/app/routers/blobinfo.py`, `web/src/blobinfo/`. Uit = geen route en geen menu-item.
+
+## Per bibliotheek (bugfixronde 1 van 8/12, punt 4)
+
+Jonas 8-12: "bij bestanden iedere aparte bibliotheek duidelijk weergeven de grootte en hoeveel
+kopieën". Code: `api/app/libstorage.py` (kern, gedeeld door beide plekken).
+
+- **Bovenaan Mijn bestanden** (deze plugin): een kaart per bibliotheek van jezelf met grootte,
+  aantal bestanden, kopieën en wat dat op de schijven inneemt (na ontdubbelen maal de kopieën),
+  en een regel met wat er buiten je bibliotheken staat. De naam opent de map. In te klappen
+  (blijft dicht op dat apparaat). `GET /api/v1/blobinfo/libraries`.
+- **/beheer → Opslag** (kern): de tabel **Bestanden per bibliotheek** met alle bibliotheken en
+  hun eigenaar, en de rij Buiten de bibliotheken. `GET /api/v1/admin/storage/libraries?fresh=`.
+- Kopieën per bibliotheek: op de NAS (NAS-map aan) = 1, op de NAS; met `PLATFORM_BLOB_SPLIT` de
+  eigen keuze (Media → Bibliotheken) of de standaard van het cluster; één server = 1; een cluster
+  zonder split: "zoals de opslag van het cluster" (het platform weet het aantal niet).
+- Zonder de prullenbak. De telling (twee query's per bibliotheek over de boom) blijft vijf
+  minuten in het geheugen; Opnieuw tellen telt meteen.

@@ -1,0 +1,146 @@
+"""Opslag per bibliotheek (bugfixronde 1 van 8/12, punt 4: "bij bestanden iedere aparte
+bibliotheek duidelijk weergeven de grootte en hoeveel kopieën"), app/libstorage.py:
+/beheer → Opslag (alle bibliotheken, GET /api/v1/admin/storage/libraries) en Bestanden (je
+eigen, plugin blobinfo, GET /api/v1/blobinfo/libraries)."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from app import libstorage, plugins
+from app.main import app
+from app.models import MediaLibrary, NasMap
+from app.plugins import runtime
+from tests.factories import maker
+from tests.test_files import mkdir, new_user, put, root
+
+pytestmark = pytest.mark.anyio
+ADMIN_API = "/api/v1/admin/storage/libraries"
+OWN_API = "/api/v1/blobinfo/libraries"
+
+
+@pytest.fixture
+async def rt(settings):
+    plugins.reset_cache()
+    libstorage.forget()
+    r = runtime.Runtime(app, settings)
+    app.state.plugins = r
+    await r.start()
+    yield r
+    await r.stop()
+    del app.state.plugins
+    plugins.reset_cache()
+    libstorage.forget()
+
+
+async def library(settings, owner_id, root_id, name, kind="movies", copies=None) -> uuid.UUID:
+    async with maker(settings)() as session:
+        lib = MediaLibrary(owner_id=owner_id, root_id=uuid.UUID(root_id), kind=kind, name=name)
+        lib.copies = copies
+        session.add(lib)
+        await session.commit()
+        return lib.id
+
+
+async def me(client, headers) -> uuid.UUID:
+    return uuid.UUID((await client.get("/api/v1/auth/me", headers=headers)).json()["id"])
+
+
+async def test_per_bibliotheek_grootte_en_kopieen(client, admin, settings, rt):
+    headers, _ = admin
+    top = (await root(client, headers))["folder"]["id"]
+    films = await mkdir(client, headers, top, "Films")
+    sub = await mkdir(client, headers, films, "Een Film (2020)")
+    await put(client, headers, sub, "een.mkv", b"film een")
+    await put(client, headers, films, "kopie.mkv", b"film een")  # dezelfde inhoud: één blob
+    await put(client, headers, films, "twee.mkv", b"film twee")
+    weg = (await put(client, headers, films, "weg.mkv", b"in de prullenbak")).json()["id"]
+    assert (await client.delete(f"/api/v1/files/{weg}", headers=headers)).status_code == 204
+    await put(client, headers, top, "los.txt", b"buiten")
+    owner = await me(client, headers)
+    lib = await library(settings, owner, films, "Films")
+
+    r = await client.get(ADMIN_API, headers=headers)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    [row] = out["libraries"]
+    assert row["id"] == str(lib) and row["name"] == "Films" and row["kind"] == "movies"
+    assert row["root_id"] == films and row["owner"]
+    assert (row["files"], row["logical"], row["unique"]) == (3, 8 + 8 + 9, 8 + 9)
+    # één server: één kopie
+    assert (row["copies"], row["source"], row["nas"], row["stored"]) == (1, "single", False, 17)
+    assert (out["outside_files"], out["outside_bytes"]) == (1, len(b"buiten"))
+    assert out["split"] is False and out["default_copies"] is None
+
+    # Vijf minuten in het geheugen; fresh telt opnieuw
+    await put(client, headers, films, "drie.mkv", b"drie")
+    assert (await client.get(ADMIN_API, headers=headers)).json()["libraries"][0]["files"] == 3
+    again = (await client.get(ADMIN_API, params={"fresh": True}, headers=headers)).json()
+    assert again["libraries"][0]["files"] == 4 and again["libraries"][0]["unique"] == 21
+
+    # Met PLATFORM_BLOB_SPLIT: de eigen keuze van de bibliotheek of de standaard van het cluster
+    settings.blob_split, settings.blob_default_copies = True, 3
+    try:
+        row = (await client.get(ADMIN_API, headers=headers)).json()["libraries"][0]
+        assert (row["copies"], row["source"], row["stored"]) == (3, "default", 21 * 3)
+        async with maker(settings)() as session:
+            (await session.get(MediaLibrary, lib)).copies = 2
+            await session.commit()
+        out = (await client.get(ADMIN_API, headers=headers)).json()
+        assert out["default_copies"] == 3 and out["split"] is True
+        row = out["libraries"][0]
+        assert (row["copies"], row["source"], row["stored"]) == (2, "library", 21 * 2)
+        # Op de NAS: één kopie, daar
+        async with maker(settings)() as session:
+            session.add(NasMap(library_id=lib, folder="media/Films", enabled=True))
+            await session.commit()
+        row = (await client.get(ADMIN_API, headers=headers)).json()["libraries"][0]
+        assert (row["copies"], row["source"], row["nas"], row["stored"]) == (1, "nas", True, 21)
+    finally:
+        settings.blob_split = False
+
+    # Cluster zonder split: de opslag beslist
+    settings.mode = "cluster"
+    try:
+        async with maker(settings)() as session:
+            await session.delete(await session.get(NasMap, lib))
+            await session.commit()
+        row = (await client.get(ADMIN_API, headers=headers)).json()["libraries"][0]
+        assert (row["copies"], row["source"], row["stored"]) == (None, "storage", None)
+    finally:
+        settings.mode = "standalone"
+
+
+async def test_eigen_bibliotheken_in_bestanden(client, admin, settings, rt):
+    headers, _ = admin
+    top = (await root(client, headers))["folder"]["id"]
+    mine = await mkdir(client, headers, top, "Muziek")
+    await put(client, headers, mine, "nummer.flac", b"muziek")
+    await library(settings, await me(client, headers), mine, "Muziek", kind="music")
+
+    other = await new_user(client, headers, "ander@example.com")
+    their_top = (await root(client, other))["folder"]["id"]
+    theirs = await mkdir(client, other, their_top, "Series")
+    await put(client, other, theirs, "aflevering.mkv", b"serie!")
+    await put(client, other, their_top, "notities.txt", b"los")
+    await library(settings, await me(client, other), theirs, "Series", kind="shows")
+
+    # Elk ziet alleen zijn eigen bibliotheken, en wat buiten die van hem valt
+    out = (await client.get(OWN_API, headers=other)).json()
+    assert [(x["name"], x["files"], x["logical"]) for x in out["libraries"]] == [("Series", 1, 6)]
+    assert "owner" not in out["libraries"][0]
+    assert (out["outside_files"], out["outside_bytes"]) == (1, 3)
+    mine_out = (await client.get(OWN_API, headers=headers)).json()
+    assert [x["name"] for x in mine_out["libraries"]] == ["Muziek"]
+    # De beheerder ziet ze allemaal, met de eigenaar
+    everything = (await client.get(ADMIN_API, headers=headers)).json()
+    assert sorted(x["name"] for x in everything["libraries"]) == ["Muziek", "Series"]
+    assert (await client.get(ADMIN_API, headers=other)).status_code == 403
+
+    # Plugin uit: de route bestaat niet
+    async with maker(settings)() as session:
+        await plugins.store(session, "blobinfo", installed=True, enabled=False)
+    await rt.refresh()
+    assert (await client.get(OWN_API, headers=other)).status_code == 404

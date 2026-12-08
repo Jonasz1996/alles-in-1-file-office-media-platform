@@ -24,4 +24,28 @@ export default {
   more: "Alleen de 200 grootste blobs staan hier.",
   explain:
     "Een blob is de inhoud zelf, opgeslagen op haar SHA-256. Bestanden met dezelfde inhoud delen één blob (zelfde kleur). Een pijl (2× → 3×) betekent dat de blob bij de volgende ronde verhuist.",
+  libraries: {
+    title: "Bibliotheken",
+    summary: { one: "{n} bibliotheek, samen {size}", other: "{n} bibliotheken, samen {size}" },
+    size: "Grootte",
+    files: "Bestanden",
+    copiesHead: "Kopieën",
+    onDisk: "Op de schijven",
+    copies: {
+      library: { one: "{n} kopie (eigen keuze)", other: "{n} kopieën (eigen keuze)" },
+      default: { one: "{n} kopie (standaard)", other: "{n} kopieën (standaard)" },
+      nas: { one: "{n} kopie, op de NAS", other: "{n} kopieën, op de NAS" },
+      single: { one: "{n} kopie (één server)", other: "{n} kopieën (één server)" },
+      storage: "zoals de opslag van het cluster",
+    },
+    kinds: {
+      movies: "Films",
+      shows: "Series",
+      music: "Muziek",
+      videos: "Video's",
+      games: "Games",
+      books: "Boeken",
+    },
+    outside: { one: "Buiten je bibliotheken: {size} in {n} bestand.", other: "Buiten je bibliotheken: {size} in {n} bestanden." },
+  },
 };
