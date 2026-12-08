@@ -380,6 +380,191 @@ def test_schijf_vol_oudste_eerst(data, monkeypatch):
     assert not first.exists() and not second.exists()
 
 
+def test_vastgezet_blijft_staan(data, monkeypatch, capsys):
+    """Opnemer 1.2: een vastgezet stuk tijd blijft staan (bewaartijd, stand "beweging", schijf
+    vol), met de bewegingen erin. Losgemaakt ruimt de volgende ronde het op."""
+    events = op.Events(data / "events.db")
+    now = time.time()
+    base = now - 3600 - now % 60
+    los = _segment(data, "tuin", base)  # geen beweging: weg
+    vast = _segment(data, "tuin", base + 60)  # geen beweging, wel vastgezet
+    old = now - 10 * 86400 - now % 60
+    oud_vast = _segment(data, "tuin", old)
+    oud_los = _segment(data, "tuin", old + 120)
+    pin = events.pin("tuin", base + 70, base + 80, "pakje", now)
+    events.pin("tuin", old + 10, old + 20, "", now)
+    keep = events.start("tuin", old + 12, 0.1)
+    events.update(keep, old + 15, 0.1, done=True)
+    drop = events.start("tuin", old + 200, 0.1)
+    events.update(drop, old + 205, 0.1, done=True)
+
+    cam = op.clean_camera({"id": "tuin", "url": "rtsp://x/", "retention_days": 3})
+    op.prune_camera(cam, events, now, full=True)
+    assert not los.exists() and vast.exists()
+    assert oud_vast.exists() and not oud_los.exists()
+    assert events.get(keep) is not None and events.get(drop) is None
+    assert [p["note"] for p in events.pins("tuin", base, now)] == ["pakje"]
+    assert events.pins("oprit") == []
+
+    # Schijf vol en alleen nog vastgezet: niets weg, wel een regel in het log
+    class Usage:
+        free = 0
+
+    monkeypatch.setattr(op.shutil, "disk_usage", lambda p: Usage())
+    op.free_space(events, ["tuin"], need=100)
+    assert vast.exists() and oud_vast.exists()
+    assert "alleen vastgezette opnames over" in capsys.readouterr().out
+
+    # Losgemaakt: de volgende ronde ruimt het op
+    assert events.unpin("tuin", pin["id"]) and not events.unpin("tuin", pin["id"])
+    op.prune_camera(cam, events, now, full=True)
+    assert not vast.exists() and oud_vast.exists()
+
+    # Continu: de bewaartijd per stuk laat het vastgezette ook staan
+    cont = op.clean_camera(
+        {"id": "oprit", "url": "rtsp://x/", "mode": "continu", "retention_days": 1}
+    )
+    cutoff = now - 86400
+    weg = _segment(data, "oprit", cutoff - 300)
+    blijft = _segment(data, "oprit", cutoff - 180)
+    events.pin("oprit", cutoff - 170, cutoff - 160, "", now)
+    op.prune_camera(cont, events, now, full=True)
+    assert not weg.exists() and blijft.exists()
+
+
+def test_per_uur_en_verwijderen(data):
+    events = op.Events(data / "events.db")
+    now = time.time()
+    hour = now // 3600 * 3600 - 2 * 3600
+    a = _segment(data, "tuin", hour, size=100)
+    b = _segment(data, "tuin", hour + 60, size=200)
+    c = _segment(data, "tuin", hour + 3600, seconds=30, size=300)
+    e1 = events.start("tuin", hour + 10, 0.1)
+    events.update(e1, hour + 20, 0.1, done=True)
+    e2 = events.start("tuin", hour + 3610, 0.1)
+    events.update(e2, hour + 3620, 0.1, done=True)
+    rows = op.hours("tuin", events)
+    assert rows == [
+        {"start": hour, "segments": 2, "seconds": 120, "bytes": 300, "events": 1},
+        {"start": hour + 3600, "segments": 1, "seconds": 30, "bytes": 300, "events": 1},
+    ]
+    assert op.hours("andere", events) == []
+
+    # Verwijderen: niet wat vastgezet is, niet het stuk dat ffmpeg nog schrijft
+    bezig = _segment(data, "tuin", now - 5, seconds=4, size=50)
+    events.pin("tuin", hour + 70, hour + 80, "", now)
+    out = op.delete_range("tuin", hour, now + 60, events, now)
+    assert out == {"deleted": 2, "bytes": 400, "pinned": 1, "open": 1, "events": 2}
+    assert not a.exists() and b.exists() and not c.exists() and bezig.exists()
+    assert events.get(e1) is None and events.get(e2) is None
+
+
+def _rec(url: str, method: str, path: str, **kw):
+    import httpx
+
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    return httpx.request(method, url + path, headers=headers, timeout=30, **kw)
+
+
+def test_opnemer_vastzetten_en_verwijderen_over_http(recorder):
+    rec, url = recorder
+    rec.store.save({"cameras": [{"id": "tuin", "url": "rtsp://x/", "retention_days": 5}]})
+    now = time.time()
+    start = now - 600 - now % 60
+    seg = _segment(op.DATA, "tuin", start, size=700)
+    eid = rec.events.start("tuin", start + 5, 0.1)
+    rec.events.update(eid, start + 9, 0.1, done=True)
+
+    r = _rec(url, "POST", "/cameras/tuin/pins", json={"from": start, "to": start + 60, "note": "x"})
+    assert r.status_code == 200, r.text
+    pin = r.json()
+    assert pin["note"] == "x" and pin["start"] == start
+    for bad in ({"from": start}, {"from": start, "to": start - 1}, {"from": 0, "to": 40 * 86400}):
+        r = _rec(url, "POST", "/cameras/tuin/pins", json=bad)
+        assert r.status_code == 400 and r.json()["error"] == "invalid"
+    assert _rec(url, "POST", "/cameras/weg/pins", json={"from": 1, "to": 2}).status_code == 404
+
+    tl = _rec(url, "GET", "/cameras/tuin/timeline", params={"from": start - 60, "to": now}).json()
+    assert [p["id"] for p in tl["pins"]] == [pin["id"]]
+    h = _rec(url, "GET", "/cameras/tuin/hours").json()
+    assert h["bytes"] == 700 and h["retention_days"] == 5 and h["pins"][0]["id"] == pin["id"]
+    assert sum(r["segments"] for r in h["hours"]) == 1
+
+    # Vastgezet: verwijderen laat het staan; losgemaakt gaat het weg
+    r = _rec(url, "POST", "/cameras/tuin/delete", json={"from": start - 60, "to": now - 60})
+    assert r.json() == {"deleted": 0, "bytes": 0, "pinned": 1, "open": 0, "events": 0}
+    assert seg.exists()
+    assert _rec(url, "DELETE", f"/cameras/tuin/pins/{pin['id']}").json() == {"ok": True}
+    assert _rec(url, "DELETE", f"/cameras/tuin/pins/{pin['id']}").status_code == 404
+    r = _rec(url, "POST", "/cameras/tuin/delete", json={"from": start - 60, "to": now - 60})
+    assert r.json() == {"deleted": 1, "bytes": 700, "pinned": 0, "open": 0, "events": 1}
+    assert not seg.exists() and rec.events.get(eid) is None
+    r = _rec(url, "GET", "/cameras/tuin/clip.mp4", params={"from": start, "to": start + 60})
+    assert r.status_code == 404 and r.json()["error"] == "no_recording"
+    r = _rec(url, "GET", "/cameras/tuin/clip.mp4", params={"from": 0, "to": 2 * 86400})
+    assert r.status_code == 400
+
+
+@pytest.fixture(scope="module")
+def mp4() -> bytes:
+    """Een stuk zoals de opnemer het schrijft (gefragmenteerde mp4, 2 s), met de echte ffmpeg."""
+    import shutil
+    import subprocess
+
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("ffmpeg ontbreekt")
+    out = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+         "-i", "testsrc=duration=2:size=160x120:rate=10", "-c:v", "libx264", "-g", "10",
+         "-pix_fmt", "yuv420p", "-movflags", "+frag_keyframe+empty_moov+default_base_moof",
+         "-f", "mp4", "pipe:1"],
+        capture_output=True, check=True, timeout=60,
+    )  # fmt: skip
+    return out.stdout
+
+
+def _duration(path: Path) -> float:
+    import shutil
+    import subprocess
+
+    probe = shutil.which("ffprobe")
+    assert probe is not None
+    out = subprocess.run(
+        [probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+        capture_output=True, check=True, text=True, timeout=30,
+    )  # fmt: skip
+    return float(out.stdout.strip())
+
+
+def test_clip_met_ffmpeg(recorder, mp4, monkeypatch, tmp_path):
+    import shutil
+
+    rec, url = recorder
+    monkeypatch.setattr(op, "FFMPEG", shutil.which("ffmpeg"))
+    rec.store.save({"cameras": [{"id": "tuin", "url": "rtsp://x/"}]})
+    start = time.time() - 900 - time.time() % 60
+    for i in range(2):
+        p = _segment(op.DATA, "tuin", start + 2 * i, seconds=2)
+        p.write_bytes(mp4)
+        import os
+
+        os.utime(p, (start + 2 * i + 2, start + 2 * i + 2))
+
+    # Eén stuk: rechtstreeks, met Range
+    r = _rec(url, "GET", "/cameras/tuin/clip.mp4", params={"from": start, "to": start + 1})
+    assert r.status_code == 200 and r.content == mp4 and r.headers["accept-ranges"] == "bytes"
+    # Twee stukken: achter elkaar, zonder hercoderen
+    r = _rec(url, "GET", "/cameras/tuin/clip.mp4", params={"from": start, "to": start + 4})
+    assert r.status_code == 200 and r.headers["content-type"] == "video/mp4"
+    out = tmp_path / "clip.mp4"
+    out.write_bytes(r.content)
+    assert _duration(out) == pytest.approx(4.0, abs=0.3)
+    assert not any((op.DATA / "tmp").iterdir())  # de lijst voor ffmpeg is weer weg
+    r = _rec(url, "HEAD", "/cameras/tuin/clip.mp4", params={"from": start, "to": start + 4})
+    assert r.status_code == 200 and r.content == b""
+
+
 # --- de app met een echte opnemer (in dit proces, zonder ffmpeg) -------------------------------
 
 

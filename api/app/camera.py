@@ -13,6 +13,9 @@ instellingen staan bij de opnemer, en de app geeft door (met het token uit Behee
   camera of de opnemer zelf die NOTIFY_AFTER_S onbereikbaar is, geeft de beheerders één melding
   "onbereikbaar sinds …" (kind camera_offline), en "weer bereikbaar" als hij terug is
   (bugfixronde 8/12 punt 11). De stand staat in dezelfde setting als de cursor (sleutel down).
+- Opnames beheren (Jonas 8-12, opnemer 1.2.0): per uur, downloaden en vastzetten/verwijderen gaan
+  via de routers; een clip naar Bestanden is de taak camera.clip (app/camera_clip.py). Een oudere
+  opnemer kent die routes niet: dan 502 camera_old ("werk de opnemer bij").
 """
 
 from __future__ import annotations
@@ -50,6 +53,8 @@ DOWN_AFTER_S = 120.0
 NOTIFY_AFTER_S = 300.0
 STATUS_EVERY_S = 30.0
 RECORDER = ""  # de sleutel van de opnemer zelf in cursor["down"]
+# De opnemer die opnames beheren kent (per uur, clip, vastzetten, verwijderen; Jonas 8-12)
+NEEDS = "1.2.0"
 
 _config: tuple[float, dict[str, Any]] | None = None
 _status_at = 0.0
@@ -94,6 +99,13 @@ async def call(
         status = 502 if r.status_code == 401 else r.status_code
         if r.status_code == 401:
             code, message = "camera_token", "De opnemer weigert het token"
+        if r.status_code == 404 and code == "not_found":
+            # Een onbekende camera heet camera_not_found; dit is een route die hij niet kent
+            raise errors.fail(
+                502,
+                "camera_old",
+                f"Werk de camera-opnemer bij (infra/camera, versie {NEEDS} of nieuwer)",
+            )
         raise errors.fail(
             status, f"camera_{code}" if not code.startswith("camera") else code, message
         )
