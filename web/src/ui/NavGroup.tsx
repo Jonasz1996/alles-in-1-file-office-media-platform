@@ -3,6 +3,8 @@
 // een link; een lege valt weg. Op een telefoon (hamburger) klapt de lijst open onder de knop.
 // Het paneel staat "fixed" onder de knop: het menu zelf scrolt opzij (overflow), en dat zou een
 // gewoon uitklapvenster afknippen.
+// Tabbladbalk (testronde 8/12): een mega-menu. Het paneel heeft koppen (Huishouden, Keuken, Geld)
+// als kolommen, of zonder koppen de onderdelen in twee of drie kolommen, met iconen.
 import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./Icon";
 
@@ -12,12 +14,21 @@ export interface NavItem {
   current: boolean;
 }
 
-export function NavGroup({ label, items }: { label: string; items: readonly NavItem[] }): JSX.Element | null {
+/** Een kop in het paneel met zijn onderdelen; title null: zonder kop. */
+export interface NavPart {
+  key: string;
+  title: string | null;
+  items: readonly NavItem[];
+}
+
+export function NavGroup({ label, parts }: { label: string; parts: readonly NavPart[] }): JSX.Element | null {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
+  const items = parts.flatMap((p) => p.items);
   const current = items.some((i) => i.current);
+  const titled = parts.some((p) => p.title);
 
   useEffect(() => {
     if (!open) return;
@@ -78,10 +89,24 @@ export function NavGroup({ label, items }: { label: string; items: readonly NavI
         {label}
         <Icon name="chevron-down" size={16} />
       </button>
-      <div ref={panel} id={id} className="nav-panel" hidden={!open}>
-        {items.map((i) => (
-          <span key={i.key}>{i.node}</span>
-        ))}
+      <div
+        ref={panel}
+        id={id}
+        className={titled ? "nav-panel nav-mega nav-columns" : `nav-panel nav-mega${items.length > 4 ? " nav-wide" : ""}`}
+        hidden={!open}
+      >
+        {titled
+          ? parts.map((p) => (
+              <div key={p.key} className="nav-part" role="group" aria-labelledby={`${id}-${p.key}`}>
+                <span id={`${id}-${p.key}`} className="nav-heading">
+                  {p.title}
+                </span>
+                {p.items.map((i) => (
+                  <span key={i.key}>{i.node}</span>
+                ))}
+              </div>
+            ))
+          : items.map((i) => <span key={i.key}>{i.node}</span>)}
       </div>
     </span>
   );

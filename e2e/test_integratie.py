@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import expect
 
-from conftest import PASSWORD, cdp_profile, unique_email
+from conftest import PASSWORD, account_item, cdp_profile, unique_email
 from verhaal import (
     API,
     MOD,
@@ -105,8 +105,10 @@ def test_01_eerste_start_met_2fa_en_twee_accounts(verhaal: Verhaal) -> None:
     page.get_by_label("Wachtwoord", exact=True).fill(anna.password)
     page.get_by_role("button", name="Account aanmaken", exact=True).click()
     enable_2fa_in_ui(v, page, anna)
-    nav = page.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link", name="Beheer", exact=True)).to_be_visible()
+    expect(page.get_by_role("navigation", name="Hoofdmenu")).to_be_visible()
+    # Beheer staat sinds de tabbladbalk (testronde 8/12) in het accountmenu
+    expect(account_item(page, "Beheer")).to_be_visible()
+    page.keyboard.press("Escape")
     me = v.api(anna, "GET", f"{API}/auth/me", expect=200).json()
     assert me["role"] == "admin" and me["totp_enabled"] and not me["totp_setup_required"]
     # Een tweede /auth/setup kan niet meer

@@ -631,6 +631,10 @@ PLUGINROUTE = "GET /api/v#/plugins"
 # lopende downloads, los van de pagina
 TORRENTBAR = "GET /api/v#/arr/torrents/downloads"
 INZICHTEN = ['    - link "Inzichten":', "      - /url: /inzichten"]
+# Tabbladbalk (testronde 8/12): de schil vraagt één keer je favorieten (api/app/routers/menu.py),
+# en naast het zoekveld staat de knop van de launcher (web/src/nav/Launcher.tsx)
+MENUROUTE = "GET /api/v#/menu"
+LAUNCHER = '  - button "Alle apps"'
 # Huisstijl (api/app/routers/branding.py): de schil en het inlogscherm vragen één keer het eigen
 # logo, de achtergrond en de accentkleur, los van de pagina
 HUISSTIJL = "GET /api/v#/branding"
@@ -706,8 +710,8 @@ def zonder_inzichten(boom: list[str]) -> list[str]:
         if boom[i : i + 2] in (INZICHTEN, BERICHTEN, GAMES, DASHBOARD):
             i += 2
             continue
-        # 7-12: de knop "Hoe werkt dit?" in elke paginakop (plugin uitleg)
-        if boom[i].strip() == UITLEG:
+        # 7-12: de knop "Hoe werkt dit?" in elke paginakop (plugin uitleg); 8-12: de launcher
+        if boom[i].strip() == UITLEG or boom[i] == LAUNCHER:
             i += 1
             continue
         uit.append(boom[i])
@@ -969,6 +973,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 FAVROUTE,
                 HUISSTIJL,
                 GESPREKKEN,
+                MENUROUTE,
             )
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)
@@ -1003,6 +1008,5 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
         expect(main.get_by_role("listitem").filter(has_text=regel)).to_have_text(regel)
     oud = json.loads(OPNAME.read_text())["paginas"]
     # Zonder wat het belletje vraagt (Meldingen, BACKLOG punt 7) en de lijst van plugins
-    assert [r for r in verkeer.neem() if r not in (MELDINGEN, PLUGINROUTE, HUISSTIJL)] == oud[
-        "gijs /bestaat-niet"
-    ]["api"]
+    los = (MELDINGEN, PLUGINROUTE, HUISSTIJL, MENUROUTE)
+    assert [r for r in verkeer.neem() if r not in los] == oud["gijs /bestaat-niet"]["api"]

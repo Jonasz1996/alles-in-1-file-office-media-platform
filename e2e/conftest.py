@@ -1114,6 +1114,13 @@ def menu_link(page: Any, name: str) -> Any:
     )
 
 
+def account_item(page: Any, name: str) -> Any:
+    """Een onderdeel van het accountmenu rechtsboven (opent het menu eerst). Sinds de
+    tabbladbalk (testronde 8/12) staan Beheer en Apps daar, niet meer in het hoofdmenu."""
+    page.locator("header.topbar > .menu-button").click()
+    return page.get_by_role("menu").get_by_role("menuitem", name=name, exact=True)
+
+
 def shared_link(page: Any) -> Any:
     """De link naar Gedeeld met mij. Sinds 7-12 een tabblad van Bestanden (bovenaan Mijn
     bestanden, Gedeeld met mij en Gedeeld door mij), geen onderdeel van het hoofdmenu meer;

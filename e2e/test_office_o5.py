@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page, expect
 
-from conftest import create_user, menu_link
+from conftest import account_item, create_user, menu_link
 from office_harness import Office, docx_text, fake_info, fixture, type_in_editor
 from test_office_o2 import (
     callback,
@@ -163,7 +163,6 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
     er meteen weer. De status van office in de app gold eerst nog tot een minuut na het opslaan.
     Uit met de knop Opslaan, weer aan met Enter in het formulier."""
     tab = office_tab(office, office_browsers)
-    nav = tab.get_by_role("navigation", name="Hoofdmenu")
     switch = tab.get_by_label("Bewerken en omzetten naar PDF aan", exact=True)
     limit = tab.get_by_label("Hooguit zoveel bewerkers op één document", exact=True)
     save = tab.get_by_role("button", name="Opslaan", exact=True)
@@ -183,7 +182,7 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
         new.click()  # office aan: het menu Nieuw met alles
         expect(items).to_have_text(with_office)
         tab.keyboard.press("Escape")
-        nav.get_by_role("link", name="Beheer", exact=True).click()
+        account_item(tab, "Beheer").click()
         tab.get_by_role("navigation", name="Onderdelen van beheer").get_by_role(
             "link", name="Office", exact=True
         ).click()
@@ -197,7 +196,7 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
         expect(items).to_have_text([re.compile(r"^MapN$"), "Tekstbestand", "Notitie"])
         tab.keyboard.press("Escape")
 
-        nav.get_by_role("link", name="Beheer", exact=True).click()
+        account_item(tab, "Beheer").click()
         tab.get_by_role("navigation", name="Onderdelen van beheer").get_by_role(
             "link", name="Office", exact=True
         ).click()

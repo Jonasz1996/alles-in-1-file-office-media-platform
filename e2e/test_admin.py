@@ -166,8 +166,12 @@ def test_account_in_het_engels(context_as, server, user_factory):
     page.get_by_role("button", name="Taal wijzigen", exact=True).click()
     expect(page.get_by_role("heading", name="Storage", exact=True)).to_be_visible()
     expect(page.locator("html")).to_have_attribute("lang", "en")
+    # Het hoofdmenu per categorie (tabbladbalk, testronde 8/12): de knop Files, en in zijn
+    # mega-menu de link Files
     nav = page.get_by_role("navigation", name="Main menu")
+    nav.get_by_role("button", name="Files", exact=True).click()
     expect(nav.get_by_role("link", name="Files", exact=True)).to_be_visible()
+    page.keyboard.press("Escape")
     expect(page.get_by_role("heading", name="Devices and sessions", exact=True)).to_be_visible()
     me = server.call(other, "GET", "/api/v1/auth/me", expect=200).json()
     assert me["locale"] == "en"
