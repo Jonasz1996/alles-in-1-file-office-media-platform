@@ -2013,6 +2013,86 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
+    # Weer (Jonas 8-12, vervangt de losse app weer.jbogaert.be; docs/weer.md): Open-Meteo (gratis,
+    # zonder sleutel), radar van RainViewer, waarschuwingen van MeteoAlarm, alles server-side uit
+    # een cache die de taak ververst. Start-tegel, meldingen met probleem-ID, adviezen voor Thuis.
+    # Uit = geen routes, geen taak, geen tegel; de cache blijft in setting weer:*.
+    Plugin(
+        id="weer",
+        category="functie",
+        menu="thuis",
+        subgroup="huishouden",
+        name="Weer",
+        name_en="Weather",
+        description="Het weer zoals weer.jbogaert.be, maar uitgebreid: nu, per uur, 14 dagen, "
+        "regen binnen het uur, neerslagradar, waarschuwingen (geel/oranje/rood) per provincie, "
+        "UV, luchtkwaliteit, pollen en maanfase. Meldingen bij waarschuwingen en eigen drempels "
+        "(vorst, storm, regen, hitte), een tegel op Start en adviezen voor Thuis. Weerdata: "
+        "Open-Meteo.com (CC BY 4.0), radar RainViewer, waarschuwingen MeteoAlarm.",
+        description_en="The weather like weer.jbogaert.be, but more: now, hourly, 14 days, rain "
+        "within the hour, precipitation radar, warnings (yellow/orange/red) per province, UV, air "
+        "quality, pollen and moon phase. Notifications for warnings and your own thresholds "
+        "(frost, storm, rain, heat), a tile on Start and advice for Home. Weather data: "
+        "Open-Meteo.com (CC BY 4.0), radar RainViewer, warnings MeteoAlarm.",
+        routers=("app.routers.weer:router",),
+        tasks=("app.weer.dienst:loop",),
+        options=(
+            Option(
+                key="standaardlocatie",
+                label="Standaardlocatie",
+                label_en="Default location",
+                default="Schendelbeke, 50.799, 3.899",
+                help="Naam, breedtegraad, lengtegraad. Voor wie zelf nog niets koos.",
+                help_en="Name, latitude, longitude. For users who did not pick one yet.",
+            ),
+            Option(
+                key="meldingen",
+                label="Meldingen",
+                label_en="Notifications",
+                kind="bool",
+                default=True,
+                help="Waarschuwingen en eigen drempels als melding (belletje, ntfy).",
+                help_en="Warnings and own thresholds as notifications (bell, ntfy).",
+            ),
+            Option(
+                key="radar",
+                label="Neerslagradar",
+                label_en="Precipitation radar",
+                kind="bool",
+                default=True,
+                help="RainViewer (gratis, persoonlijk gebruik): afgelopen 2 uur.",
+                help_en="RainViewer (free, personal use): last 2 hours.",
+            ),
+            Option(
+                key="ochtend_uur",
+                label="Uur van de ochtendsamenvatting",
+                label_en="Hour of the morning summary",
+                kind="number",
+                default=7,
+                help="Standaard voor wie de ochtendsamenvatting aanzet (4-11).",
+                help_en="Default for users who turn on the morning summary (4-11).",
+            ),
+            Option(
+                key="bron",
+                label="Weerbron",
+                label_en="Weather source",
+                default="open-meteo",
+                help="open-meteo (gratis, zonder sleutel). Een andere bron kan later zonder "
+                "herbouw.",
+                help_en="open-meteo (free, no key). Another source can be added later.",
+            ),
+            Option(
+                key="sleutel",
+                label="Sleutel van de weerbron",
+                label_en="Weather source key",
+                kind="secret",
+                default="",
+                help="Leeg laten voor Open-Meteo. Nooit in de browser.",
+                help_en="Leave empty for Open-Meteo. Never sent to the browser.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+    ),
     Plugin(
         id="thuis-voertuigen",
         category="functie",

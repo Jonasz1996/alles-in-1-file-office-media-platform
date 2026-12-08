@@ -31,6 +31,7 @@ const en: Translation<typeof nl> = {
     links: "Shortcuts",
     note: "Note",
     system: "System status",
+    weer: "Weather",
   },
   empty: {
     media: "Nothing to continue.",

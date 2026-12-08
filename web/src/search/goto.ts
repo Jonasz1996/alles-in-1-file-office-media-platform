@@ -61,6 +61,7 @@ const PAGES: readonly Row[] = [
   ["/gesprekken", "shell.nav.chat", "gesprekken chat bellen videobellen berichten talk call", "plugin:gesprekken"],
   ["/extern", "search.goto.extern", "externe opslag nas smb sftp ftp nfs share server external storage", "plugin:extern"],
   ["/overdracht", "shell.nav.transfer", "bestandsoverdracht overdracht wetransfer gokapi versturen delen transfer", "plugin:overdracht"],
+  ["/weer", "search.goto.weather", "weer weerbericht regen radar temperatuur waarschuwing weather", "plugin:weer"],
   ["/netwerk", "search.goto.network", "netwerk snelheidstest speedtest site-check sitecheck ping network", "plugin:netwerk-snelheid"],
   ["/netwerk", "search.goto.network", "netwerk site-check sitecheck website controleren network", "plugin:netwerk-sitecheck"],
   ["/camera", "shell.nav.camera", "camera camera's beveiliging opnames motioneye cameras", "plugin:camera"],

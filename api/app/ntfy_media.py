@@ -65,6 +65,9 @@ class Message:
     tags: list[str] = field(default_factory=list)
     link: str = "/beheer"
     key: str = ""  # om te ontdubbelen; leeg = altijd sturen
+    # Ontdubbelen op iets anders dan de probleem-ID (weer: de ID + de kleur, zodat een
+    # kleurwissel binnen het uur toch als update gaat); leeg = key
+    dedup: str = ""
 
 
 @dataclass(frozen=True)
@@ -199,13 +202,43 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
             "/beheer/plugins",
             f"virus:{virus}",
         )
+    if kind == "weer":
+        return _weer(params, link)
     return None
+
+
+WEER_TAGS = {5: ["rotating_light"], 4: ["warning"], 3: ["warning"]}
+
+
+def _weer(params: dict[str, Any], link: str | None) -> Message | None:
+    """Plugin weer (app/weer/meldingen.py): waarschuwingen en eigen drempels met hun vaste
+    probleem-ID; de ochtendsamenvatting en adviezen voor Thuis zijn persoonlijk (niet naar ntfy)."""
+    state = params.get("state")
+    pid = str(params.get("id") or "")
+    if state not in ("open", "update", "resolved") or not pid:
+        return None
+    title = str(params.get("title") or "Weer")[:120]
+    try:
+        prio = min(5, max(1, int(params.get("prio") or 3)))
+    except (TypeError, ValueError):
+        prio = 3
+    if state == "resolved":
+        return Message(f"Opgelost: {title}", "Voorbij.", 1, ["opgelost"], link or "/weer", pid)
+    return Message(
+        title,
+        str(params.get("text") or title)[:500],
+        prio,
+        [*WEER_TAGS.get(prio, ["warning"]), "cloud"],
+        link or "/weer",
+        pid,
+        dedup=f"{pid}:{params.get('level') or ''}",
+    )
 
 
 def resolves(kind: str, params: dict[str, Any]) -> bool:
     """Of dit een "opgelost"-bericht is (alleen sturen als het probleem eerder gemeld is)."""
     return (kind == "backup" and params.get("state") != "failed") or (
-        kind in ("insight", "camera_offline") and params.get("state") == "resolved"
+        kind in ("insight", "camera_offline", "weer") and params.get("state") == "resolved"
     )
 
 
@@ -284,11 +317,14 @@ async def deliver(cfg: Config, bind, msg: Message, *, resolved: bool = False) ->
                     return False  # nooit gemeld: geen "opgelost"
                 firing.discard(msg.key)
                 _sent.pop(msg.key, None)
+                for seen in [k for k in _sent if k.startswith(msg.key + ":")]:
+                    _sent.pop(seen, None)
             else:
-                last = _sent.get(msg.key)
+                seen = msg.dedup or msg.key
+                last = _sent.get(seen)
                 if last is not None and time.monotonic() - last < DEDUP_S:
                     return False
-                _sent[msg.key] = time.monotonic()
+                _sent[seen] = time.monotonic()
                 firing.add(msg.key)
             if firing != set(state.get("firing") or []):
                 state["firing"] = sorted(firing)[-200:]

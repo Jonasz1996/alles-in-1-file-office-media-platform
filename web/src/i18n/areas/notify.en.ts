@@ -51,6 +51,7 @@ const en: Translation<typeof nl> = {
     download: "Transfer “{title}”: {name} downloaded",
     upload: "Transfer “{title}”: {name} received",
   },
+  weer: { open: "{title}: {text}", resolved: "Over: {title}" },
   thuis: { today: "Today: {title}", soon: "{title} on {due}", late: "Overdue: {title} (since {due})" },
   chat: { one: "{from}: {text}", group: "{from} in {group}: {text}" },
   call: {

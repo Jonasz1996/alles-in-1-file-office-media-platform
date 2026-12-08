@@ -1,11 +1,12 @@
 // /thuis (plugin thuis, docs/thuis.md): het overzicht. Een kaart per onderdeel dat aan staat (met
 // het aantal), de herinneringen van de komende 60 dagen (en wat te laat is) en de vaste kosten.
 
-import { type JSX, useCallback, useEffect, useState } from "react";
+import { type JSX, lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { useReloadOn } from "../events";
-import { errorText, type MessageKey, t } from "../i18n";
+import { errorText, loadAreas, type MessageKey, t } from "../i18n";
 import { Link } from "../links";
+import { usePlugins } from "../plugins";
 import { Button } from "../ui/Button";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
@@ -13,6 +14,8 @@ import { toast } from "../ui/toast";
 import { money, type Reminder, SECTIONS } from "./api";
 import { ReminderList } from "./Reminders";
 import "./thuis.css";
+
+const WeerAdvice = lazy(() => Promise.all([import("../weer/ThuisWeer"), loadAreas(["weer"])]).then(([m]) => ({ default: m.WeerAdvice })));
 
 interface Overview {
   plugins: string[];
@@ -34,6 +37,7 @@ const ICONS: Record<string, string> = {
 
 export default function ThuisPage(): JSX.Element {
   const [data, setData] = useState<Overview | null>(null);
+  const plugins = usePlugins();
   const load = useCallback(() => {
     api.request<Overview>("GET", "/api/v1/thuis").then(setData, (e) => toast(errorText(e), { kind: "error" }));
   }, []);
@@ -66,6 +70,11 @@ export default function ThuisPage(): JSX.Element {
         ))}
       </div>
       {data.costs && data.costs.month > 0 && <p className="thuis-banner">{t("thuis.costsMonth", { month: money(data.costs.month), year: money(data.costs.year) })}</p>}
+      {plugins?.has("weer") && (
+        <Suspense fallback={null}>
+          <WeerAdvice />
+        </Suspense>
+      )}
       <h2>{t("thuis.reminders.upcoming")}</h2>
       <ReminderList items={data.reminders} onChanged={load} />
     </main>

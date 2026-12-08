@@ -270,6 +270,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    eigen), schema's per dag, trainingen met sets, herhalingen, gewicht en RIR (vanzelf bewaard,
    met wat je vorige keer deed), voortgang en records per oefening (geschat 1RM), lichaamsgewicht
    en overnemen uit wger (API-sleutel) of een csv. Migratie 0058. Zie `docs/workouts.md`.
+25. **Weer** (`weer`, ingebouwd, aan, 8-12): vervangt de losse app weer.jbogaert.be. Open-Meteo
+   (gratis, zonder sleutel) achter een adapterlaag, radar van RainViewer en waarschuwingen van
+   MeteoAlarm, alles server-side uit een cache die de taak `app.weer.dienst:loop` ververst. Pagina
+   `/weer` (Thuis), tegel op Start, meldingen met probleem-ID, adviezen voor Thuis. Geen migratie
+   (setting `weer:*`). Zie `docs/weer.md`.
 
 ## Wat bewust niet
 

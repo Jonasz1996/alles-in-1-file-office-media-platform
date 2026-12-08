@@ -117,6 +117,7 @@ const en: Translation<typeof nl> = {
     sync: "Sync",
     diagrams: "Diagrams",
     network: "Network",
+    weather: "Weather",
     favorites: "Favourites",
     quick: "Shortcuts",
   },

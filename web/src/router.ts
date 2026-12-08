@@ -442,6 +442,8 @@ export type NavSection =
   | "recipes"
   | "documents"
   | "energy"
+  // Weer (plugin weer)
+  | "weather"
   | "speedtest"
   | "sitecheck"
   // OPNsense (plugin opnsense)

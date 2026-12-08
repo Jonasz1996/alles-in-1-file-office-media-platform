@@ -37,6 +37,7 @@ export const KINDS: readonly Kind[] = [
   { type: "links", icon: "link", size: "m", options: ["title", "links"] },
   { type: "note", icon: "comment", size: "m", options: ["title", "text"] },
   { type: "system", icon: "shield", size: "m", admin: true },
+  { type: "weer", icon: "sun", size: "m", plugin: "weer" },
 ];
 
 export interface Context {
@@ -74,7 +75,7 @@ export function make(type: string): Widget {
 
 /** De standaardindeling als je nog niets bewaarde. */
 export function defaults(ctx: Context): Widget[] {
-  return ["clock", "storage", "continue", "agenda", "tasks", "recent", "notices", "system"]
+  return ["clock", "weer", "storage", "continue", "agenda", "tasks", "recent", "notices", "system"]
     .filter((type) => allowed(type, ctx))
     .map((type, i) => ({ ...make(type), id: `std${i}` }));
 }

@@ -37,6 +37,10 @@ Wat er een melding geeft:
   missed), met een link naar het gesprek.
 - thuis: een herinnering van Thuis (plugins thuis-*, app/thuis/herinneringen.py; params title,
   due, stage soon/today/late, plugin), met een link naar het ding.
+- weer: een weerwaarschuwing (MeteoAlarm), een eigen drempel (vorst, storm, regen, hitte), de
+  ochtendsamenvatting of een advies voor Thuis (plugin weer, app/weer/meldingen.py; params state
+  open/update/resolved/ochtend/advies, id = probleem-ID, level, prio, kind, title, text,
+  location), met een link naar /weer.
 - test: een testmelding die je zelf stuurt (Account → Meldingen op je telefoon), om te zien of
   de pushmelding aankomt.
 
@@ -90,6 +94,7 @@ Kind = Literal[
     "todo",
     "transfer",
     "thuis",
+    "weer",
     "chat",
     "call",
     "test",

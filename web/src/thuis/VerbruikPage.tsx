@@ -2,9 +2,10 @@
 // afname/injectie, gas, water, vermogen) met hun verbruik per uur/dag/week/maand/jaar als staafjes,
 // het totaal en de kost.
 
-import { type FormEvent, type JSX, useCallback, useEffect, useState } from "react";
+import { type FormEvent, type JSX, lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import { errorText, fmt, type MessageKey, t } from "../i18n";
+import { errorText, fmt, loadAreas, type MessageKey, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { EmptyState } from "../ui/EmptyState";
@@ -15,6 +16,8 @@ import { toast } from "../ui/toast";
 import { CHOICES, choiceLabel, money } from "./api";
 import "./thuis.css";
 
+// Weer naast het verbruik en de adviezen (plugin weer): een eigen chunk, alleen als hij aan staat
+const WeerHistory = lazy(() => Promise.all([import("../weer/ThuisWeer"), loadAreas(["weer"])]).then(([m]) => ({ default: m.WeerHistory })));
 const API = "/api/v1/thuis/verbruik";
 type Period = "uur" | "dag" | "week" | "maand" | "jaar";
 const RANGES = ["1", "7", "30", "90", "365", "1825"] as const;
@@ -49,6 +52,7 @@ interface Entity {
 export default function VerbruikPage(): JSX.Element {
   const [period, setPeriod] = useState<Period>("dag");
   const [days, setDays] = useState<(typeof RANGES)[number]>("30");
+  const plugins = usePlugins();
   const [meters, setMeters] = useState<Meter[] | null>(null);
   const [adding, setAdding] = useState(false);
   const load = useCallback(() => {
@@ -101,6 +105,11 @@ export default function VerbruikPage(): JSX.Element {
         </EmptyState>
       )}
       {meters?.map((m) => <MeterCard key={m.id} meter={m} onChanged={load} />)}
+      {plugins?.has("weer") && (
+        <Suspense fallback={null}>
+          <WeerHistory days={Number(days)} />
+        </Suspense>
+      )}
     </main>
   );
 }
