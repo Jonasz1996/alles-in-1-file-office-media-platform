@@ -219,6 +219,9 @@ export default {
     cannotManage: "Profielen beheren kan alleen vanuit een profiel zonder kinderslot.",
   },
   home: {
+    kinds: "Soort media",
+    all: "Alles",
+    emptyKind: "Nog geen bibliotheek voor {kind}",
     libraries: "Bibliotheken",
     continue: "Verder kijken",
     nextUp: "Volgende aflevering",

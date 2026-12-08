@@ -98,6 +98,10 @@ export const routes: readonly RouteDef[] = [
   // Zonder media zijn ze er niet (de poort media/Gate.tsx zegt dan "niet gevonden"). Gasten mogen:
   // ze zien de bibliotheken die met hen gedeeld zijn
   route("/media", () => import("./media/LibraryHome"), media, "media.title", "media"),
+  // Jonas 8-12: Video weer opgesplitst in Films en Series (dezelfde start, één soort)
+  route("/media/films", () => import("./media/LibraryHome"), media, "media.kinds.movies", "media"),
+  route("/media/series", () => import("./media/LibraryHome"), media, "media.kinds.shows", "media"),
+  route("/media/videos", () => import("./media/LibraryHome"), media, "media.kinds.videos", "media"),
   route("/media/bibliotheek/:id", () => import("./media/Library"), media, "media.library", "media"),
   route("/media/item/:node", () => import("./media/ItemPage"), media, "media.item", "media"),
   route("/media/serie/:id", () => import("./media/ShowPage"), media, "media.show", "media"),
@@ -156,15 +160,15 @@ export const routes: readonly RouteDef[] = [
   // Weer (plugin weer, docs/weer.md)
   route("/weer", () => import("./weer/WeerPage"), ["weer"], "weer.title", "weather", own),
   // Netwerk testen (plugins netwerk-snelheid en netwerk-sitecheck, docs/netwerk.md)
-  route("/netwerk", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.title", "speedtest", own),
-  route("/netwerk/snelheid", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.speed.title", "speedtest", own),
-  route("/netwerk/sitecheck", () => import("./netwerk/NetwerkPage"), ["netwerk"], "netwerk.site.title", "speedtest", own),
+  route("/netwerk", () => import("./netwerk/NetwerkPage"), ["netwerk", "toolstabs"], "netwerk.title", "speedtest", own),
+  route("/netwerk/snelheid", () => import("./netwerk/NetwerkPage"), ["netwerk", "toolstabs"], "netwerk.speed.title", "speedtest", own),
+  route("/netwerk/sitecheck", () => import("./netwerk/NetwerkPage"), ["netwerk", "toolstabs"], "netwerk.site.title", "speedtest", own),
   // OPNsense (plugin opnsense, docs/opnsense.md): alleen beheerders
-  route("/opnsense", () => import("./opnsense/OpnsensePage"), ["opnsense"], "opnsense.title", "opnsense", {
+  route("/opnsense", () => import("./opnsense/OpnsensePage"), ["opnsense", "toolstabs"], "opnsense.title", "opnsense", {
     roles: ["admin"],
   }),
   // Toestel zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md): ?toestel=<id>
-  route("/toestel-zoeken", () => import("./toestel/ToestelPage"), ["toestel"], "toestel.title", "toestel", own),
+  route("/toestel-zoeken", () => import("./toestel/ToestelPage"), ["toestel", "toolstabs"], "toestel.title", "toestel", own),
   // Browser (plugin chromium, docs/browser.md): alleen beheerders
   route("/browser", () => import("./chromium/BrowserPage"), ["chromium"], "chromium.title", "browser", {
     roles: ["admin"],
@@ -179,11 +183,11 @@ export const routes: readonly RouteDef[] = [
   // /ondertekenen/controleren; de pagina's van de PDF tonen we met de viewer (gebied viewer)
   route("/ondertekenen/:tab?", () => import("./ondertekenen/OndertekenenPage"), ["ondertekenen", "viewer"], "ondertekenen.title", "sign", own),
   // QR-codes (plugin qr-codes, docs/qr.md)
-  route("/qr", () => import("./qr/QrPage"), ["qr", "tools", "browser"], "qr.title", "qr", own),
+  route("/qr", () => import("./qr/QrPage"), ["qr", "tools", "browser", "toolstabs"], "qr.title", "qr", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)
-  route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx"], "vaultx.title", "vaultx", own),
+  route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx", "toolstabs"], "vaultx.title", "vaultx", own),
   // Op afstand (plugin rustdesk, docs/rustdesk.md)
-  route("/op-afstand", () => import("./rustdesk/RemotePage"), ["rustdesk"], "rustdesk.title", "remote", own),
+  route("/op-afstand", () => import("./rustdesk/RemotePage"), ["rustdesk", "toolstabs"], "rustdesk.title", "remote", own),
   // Games (plugin games, docs/games.md): de bibliotheken Games
   route("/games", () => import("./games/GamesPage"), ["games"], "games.title", "games"),
   // Boeken (plugin boeken, docs/boeken.md): vervangt Readarr; /boeken/gewenst, /boeken/schrijver/<id>,
@@ -193,11 +197,11 @@ export const routes: readonly RouteDef[] = [
   route("/camera", () => import("./camera/CameraPage"), ["camera"], "camera.title", "camera", own),
   // Websites volgen (plugin websites, docs/websites.md): /websites/settings en /websites/edit/:id
   // zijn de adressen die de Chrome-extensie van changedetection.io gebruikt
-  route("/websites", websitesPage, ["websites"], "websites.title", "websites", own),
-  route("/websites/settings", websitesPage, ["websites"], "websites.extension", "websites", own),
-  route("/websites/edit/:id", websitesPage, ["websites"], "websites.title", "websites", own),
+  route("/websites", websitesPage, ["websites", "toolstabs"], "websites.title", "websites", own),
+  route("/websites/settings", websitesPage, ["websites", "toolstabs"], "websites.extension", "websites", own),
+  route("/websites/edit/:id", websitesPage, ["websites", "toolstabs"], "websites.title", "websites", own),
   // Webscraper (plugin webscraper, docs/webscraper.md): /webscraper/nieuw, /webscraper/:id/:tab
-  route("/webscraper/:id?/:tab?", () => import("./scraper/ScraperPage"), ["webscraper"], "webscraper.title", "webscraper", own),
+  route("/webscraper/:id?/:tab?", () => import("./scraper/ScraperPage"), ["webscraper", "toolstabs"], "webscraper.title", "webscraper", own),
   // Taken (plugin taken, docs/taken.md): /taken/mijn-dag, /taken/<lijst>/<taak>; delen met de agenda
   route("/taken/:view?/:task?", () => import("./taken/TakenPage"), ["taken", "agenda"], "taken.title", "taken", own),
   // Meldingscentrum (plugin meldingen, docs/meldingen.md): Communicatie → Meldingen, statusbord per
@@ -213,7 +217,7 @@ export const routes: readonly RouteDef[] = [
   route("/inzichten/:id?", () => import("./insights/InsightsPage"), ["insights"], "insights.title", "insights", own),
   // Tools (IT-Tools-achtig, en snelkoppelingen): één chunk voor het overzicht, elke groep tools
   // laadt apart (tools/registry.ts). Ook voor een gast (de tools draaien in de browser)
-  route("/tools/:tool?", () => import("./tools/ToolsPage"), ["tools", "browser"], "tools.title", "tools"),
+  route("/tools/:tool?", () => import("./tools/ToolsPage"), ["tools", "browser", "toolstabs"], "tools.title", "tools"),
   // Studio: alle editors (plugins met download) op één plek, installeren voor de beheerder
   route("/studio/:tool?", () => import("./crafts/CraftsPage"), ["tools", "browser"], "tools.crafts.title", "studio", own),
   // Deze pagina zit in de schil zelf (App gebruikt NoAccess uit hetzelfde bestand): geen chunk

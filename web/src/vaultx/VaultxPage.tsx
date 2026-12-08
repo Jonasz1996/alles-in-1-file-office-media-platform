@@ -11,6 +11,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 export interface Snapshot {
   id: string;
@@ -69,6 +70,7 @@ export default function VaultxPage(_: RouteProps): JSX.Element {
   return (
     <main className="wide">
       <PageTitle>{t("vaultx.title")}</PageTitle>
+      <ToolsTabs current="vaultx" />
       <p className="muted">{t("vaultx.intro")}</p>
       {error && <p role="alert">{error}</p>}
       {!status && !error && <Spinner />}

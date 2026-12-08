@@ -15,9 +15,19 @@ Category = Literal["editor", "integratie", "functie"]
 # Waar een plugin staat (tabbladbalk, testronde 8/12): een van de categorieën van het hoofdmenu,
 # of "systeem" (geen eigen plek in het menu, of in Beheer). Beheer → Plugins groepeert erop; het
 # menu en de launcher zetten de pagina's van de plugin in die categorie, onder de kop `subgroup`.
-# Jonas 8-12: Werkplaats werd Studio (de editors) en Tools; de Browser is een eigen tabblad.
+# Jonas 8-12: Werkplaats werd Studio (de editors) en Tools; de Browser is een eigen tabblad, later
+# die dag ook Camera's.
 Menu = Literal[
-    "start", "bestanden", "communicatie", "media", "thuis", "studio", "tools", "browser", "systeem"
+    "start",
+    "bestanden",
+    "communicatie",
+    "media",
+    "camera",
+    "thuis",
+    "studio",
+    "tools",
+    "browser",
+    "systeem",
 ]
 # De koppen binnen een categorie (leeg: zonder kop; die staan bovenaan)
 SUBGROUPS: dict[str, tuple[str, ...]] = {
@@ -1910,7 +1920,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="camera",
         category="functie",
-        menu="media",
+        menu="camera",
         name="Camera's",
         name_en="Cameras",
         description="Bewakingscamera's (RTSP en ONVIF) opnemen met bewegingsdetectie: live beeld, "

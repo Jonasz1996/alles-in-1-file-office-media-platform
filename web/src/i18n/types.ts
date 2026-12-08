@@ -72,6 +72,7 @@ import type shell from "./areas/shell.nl";
 import type sport from "./areas/sport.nl";
 import type insights from "./areas/insights.nl";
 import type tools from "./areas/tools.nl";
+import type toolstabs from "./areas/toolstabs.nl";
 import type trash from "./areas/trash.nl";
 import type upload from "./areas/upload.nl";
 import type versions from "./areas/versions.nl";
@@ -195,7 +196,9 @@ export type Area =
   // Opmerkingen bij mappen en bestanden (comments/)
   | "comments"
   // Tools: hulpjes in de browser en snelkoppelingen (tools/)
-  | "tools";
+  | "tools"
+  // De tabbladen van Tools op elke tool-pagina (tools/ToolsTabs.tsx; klein, zonder het hele tools)
+  | "toolstabs";
 
 /** Meervoudsvormen (Intl.PluralRules); "other" is altijd nodig. Een object met de sleutel
  * "other" is daarom altijd een meervoud, nooit een groep sleutels. */
@@ -308,6 +311,7 @@ export interface Dictionaries {
   recent: typeof recent;
   comments: typeof comments;
   tools: typeof tools;
+  toolstabs: typeof toolstabs;
 }
 
 /** "browser.title", "common.close", "shell.nav.files": gebied, dan het pad in het woordenboek. */

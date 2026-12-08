@@ -40,7 +40,7 @@ Een plugin met download maakt het **image** lichter: Tekenen (±200 MB wasm) en 
 
 Elke plugin is één `catalog.Plugin` in `api/app/plugins/catalog.py`: `id`, `category` (editor,
 integratie, functie), `menu` (verplicht: de categorie van het hoofdmenu, `start`, `bestanden`,
-`communicatie`, `media`, `thuis`, `studio`, `tools` of `browser`, of `systeem` zonder eigen plek in
+`communicatie`, `media`, `camera`, `thuis`, `studio`, `tools` of `browser`, of `systeem` zonder eigen plek in
 het menu of in Beheer; Jonas 8-12: Werkplaats werd Studio en Tools) met eventueel `subgroup` (een
 kop binnen die categorie, `catalog.SUBGROUPS`; zonder kop staat een pagina bovenaan; Beheer →
 Plugins groepeert erop, testronde 8/12; een eigen pagina staat als één regel in `web/src/nav/apps.ts` in dezelfde

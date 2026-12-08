@@ -189,7 +189,8 @@ def test_twee_tabbladen_verder_kijken_binnen_2_s(media, media_browsers, ffmpeg_c
 
     # Verder kijken op /media: pas voorbij 60 s. A (gepauzeerd) springt naar 50 % (1:30)
     b.goto("/media")
-    expect(b.get_by_role("link", name=re.compile(r"^Films"))).to_be_visible()
+    films = b.locator(".media-libraries").get_by_role("link", name=re.compile(r"^Films"))
+    expect(films).to_be_visible()
     expect(row(b, CONTINUE)).to_have_count(0)
     with a.expect_response(put_event("seek")) as sought:
         pressed = time.monotonic()
@@ -309,7 +310,8 @@ def test_volgende_aflevering_en_gezien_markeren(media, media_browsers, ffmpeg_co
     open_app(a)
     open_app(b)
     b.goto("/media")
-    expect(b.get_by_role("link", name=re.compile(r"^Series"))).to_be_visible()
+    libraries = b.locator(".media-libraries")
+    expect(libraries.get_by_role("link", name=re.compile(r"^Series"))).to_be_visible()
     expect(row(b, NEXT)).to_have_count(0)
 
     # A kijkt S01E01 uit: de stand aan het eind is gezien (Keuze 36, 90 %). Een aflevering van

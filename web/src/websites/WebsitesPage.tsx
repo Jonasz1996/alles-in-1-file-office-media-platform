@@ -21,6 +21,7 @@ import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import "./websites.css";
 import { type DiffLine, errorKey, INTERVALS, intervalLabel, safeUrl, hostOf } from "./util";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 const API = "/api/v1/websites";
 const STORE = "https://chromewebstore.google.com/detail/changedetectionio-website/kefcfmgmlhmankjmnbijimhofdjekbop";
@@ -91,6 +92,7 @@ export default function WebsitesPage({ params }: RouteProps): JSX.Element {
       >
         {t("websites.title")}
       </PageTitle>
+      <ToolsTabs current="websites" />
       {form && (
         <WatchForm
           watch={form === "new" ? null : form}

@@ -25,6 +25,7 @@ import { Cell } from "./Cell";
 import { Editor } from "./Editor";
 import { Instant } from "./Instant";
 import "./scraper.css";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 const TABS = ["", "opzet", "geschiedenis", "delen"] as const;
 type Tab = (typeof TABS)[number];
@@ -99,6 +100,7 @@ export default function ScraperPage({ params }: RouteProps): JSX.Element {
       >
         {t("webscraper.title")}
       </PageTitle>
+      <ToolsTabs current="webscraper" />
       {quick && (
         <section className="scraper-quick">
           <h2>{t("webscraper.instant.open")}</h2>

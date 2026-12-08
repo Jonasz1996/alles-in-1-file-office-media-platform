@@ -212,7 +212,8 @@ def test_bibliotheek_maken_en_kijken_met_het_toetsenbord(media, media_browsers, 
 
     # /media: de bibliotheek als link; Enter opent het raster
     page.goto("/media")
-    link = page.get_by_role("link", name=re.compile(r"^Films"))
+    # in de lijst Bibliotheken (Films is sinds 8-12 ook een tabblad bovenaan)
+    link = page.locator(".media-libraries").get_by_role("link", name=re.compile(r"^Films"))
     expect(link).to_be_visible()
     link.focus()
     page.keyboard.press("Enter")
@@ -339,7 +340,8 @@ def test_series_de_start_en_opnieuw_scannen(media, media_browsers, ffmpeg_count)
     assert focused_text(page) == after
 
     # De bibliotheek: één kaart, de serie; Enter opent haar
-    link = page.get_by_role("link", name=re.compile(r"^Series"))
+    # (binnen de lijst van bibliotheken: "Series" is sinds Jonas 8-12 ook een tabblad)
+    link = page.locator(".media-libraries").get_by_role("link", name=re.compile(r"^Series"))
     link.focus()
     page.keyboard.press("Enter")
     grid = page.get_by_role("grid", name="Inhoud van Series")

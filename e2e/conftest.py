@@ -1088,11 +1088,21 @@ def zoek_browsers(
         pytest.fail("Problemen in de browser:\n" + "\n".join(problems), pytrace=False)
 
 
+# Jonas 8-12: Tools is één link in de balk; deze tools staan op /tools als tabbladen
+TOOL_TABS = {"QR-codes", "Netwerk", "OPNsense", "Op afstand", "Toestel zoeken", "VaultX"}
+TOOL_TABS |= {"Websites", "Webscraper"}
+
+
 def menu_link(page: Any, name: str) -> Any:
     """Een link uit het hoofdmenu. Sinds 7-12 staat het menu per categorie (ui/NavGroup.tsx):
     zit de link in een groep, dan klapt dit die groep eerst open (een groep met één
     onderdeel is gewoon een link). Eerst wacht dit tot het menu stilstaat: wat plugins
-    toevoegen (Dashboard, Agenda) maakt van een losse link soms pas later een groep."""
+    toevoegen (Dashboard, Agenda) maakt van een losse link soms pas later een groep. Een tool
+    (TOOL_TABS): via de link Tools, dan het tabblad met die naam."""
+    if name in TOOL_TABS:
+        page.locator("#hoofdmenu").get_by_role("link", name="Tools", exact=True).click()
+        tabs = page.get_by_role("navigation", name="Tools", exact=True)
+        return tabs.get_by_role("link", name=name, exact=True)
     exact = re.compile(rf"^{re.escape(name)}$")
     nav = page.locator("#hoofdmenu")
     nav.locator("a").filter(has_text=exact).first.wait_for(state="attached")

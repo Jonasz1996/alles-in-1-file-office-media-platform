@@ -13,6 +13,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import "./rustdesk.css";
+import { ToolsTabs } from "../tools/ToolsTabs";
 
 export interface RemoteStatus {
   id_server: string;
@@ -71,6 +72,7 @@ export default function RemotePage(_: RouteProps): JSX.Element {
       >
         {t("rustdesk.title")}
       </PageTitle>
+      <ToolsTabs current="op-afstand" />
       <p className="muted">{t("rustdesk.intro")}</p>
       {error && <p role="alert">{error}</p>}
       {!status && !error && <Spinner />}

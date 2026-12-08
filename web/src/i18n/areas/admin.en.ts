@@ -1404,6 +1404,7 @@ const en: Translation<typeof nl> = {
       bestanden: "Files",
       communicatie: "Communication",
       media: "Media",
+      camera: "Cameras",
       thuis: "Home",
       studio: "Studio",
       tools: "Tools",
