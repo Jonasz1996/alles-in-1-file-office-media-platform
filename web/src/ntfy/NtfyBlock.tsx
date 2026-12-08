@@ -1,5 +1,7 @@
 // Meldingen op je telefoon (plugin ntfy, docs/ntfy.md): het blok op /account. Account.tsx laadt
-// dit lazy, met het gebied ntfy, en alleen als de plugin aan staat.
+// dit lazy, met het gebied ntfy, en alleen als de plugin aan staat. Met een QR-code (een link
+// ntfy://<host>/<onderwerp> die de ntfy-app opent en volgt) en een testmelding (bugfixronde 8/12
+// punt 16).
 
 import { type JSX, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
@@ -8,20 +10,56 @@ import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { Field } from "../ui/Field";
 import { toast } from "../ui/toast";
+import "./ntfy.css";
 
 const URL = "/api/v1/ntfy";
 
-/** Het adres dat je in de ntfy-app als server invult. */
+/** Het adres dat je in de ntfy-app als server invult: het platform zelf (het antwoordt op
+ * /<onderwerp>/json, zoals een ntfy-server; /ntfy ervoor werkt ook nog). */
 export function serverUrl(origin: string = window.location.origin): string {
-  return `${origin}/ntfy`;
+  return origin;
+}
+
+/** De link die de ntfy-app opent en meteen volgt (docs.ntfy.sh/subscribe/phone, "deep links"):
+ * ntfy://<host>/<onderwerp>, met secure=false voor http. Een server met een pad kan zo niet
+ * (de app neemt alleen host en poort): dan null. */
+export function deepLink(server: string, topic: string, display = "Platform"): string | null {
+  let url: globalThis.URL;
+  try {
+    url = new globalThis.URL(server);
+  } catch {
+    return null;
+  }
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.pathname.replace(/\/+$/, "") !== "") return null;
+  const q = new URLSearchParams({ display });
+  if (url.protocol === "http:") q.set("secure", "false");
+  return `ntfy://${url.host}/${encodeURIComponent(topic)}?${q}`;
 }
 
 export default function NtfyBlock(): JSX.Element {
   // undefined: nog niet geladen; null: uit
   const [topic, setTopic] = useState<string | null | undefined>(undefined);
-  // Een eigen ntfy-server (bv. die van het relaycluster): dan dat adres, anders <origin>/ntfy
+  // Een eigen ntfy-server (bv. die van het relaycluster): dan dat adres, anders het platform zelf
   const [server, setServer] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
+  const shown = server ?? serverUrl();
+  const link = topic ? deepLink(shown, topic) : null;
+
+  useEffect(() => {
+    setQr(null);
+    if (!link) return;
+    let stop = false;
+    api.request<{ svg: string }>("POST", "/api/v1/qr", { text: link }).then(
+      (r) => {
+        if (!stop) setQr(r.svg);
+      },
+      () => {},
+    );
+    return () => {
+      stop = true;
+    };
+  }, [link]);
 
   const load = useCallback(() => {
     api.request<{ topic: string | null; server?: string | null }>("GET", URL).then(
@@ -49,7 +87,10 @@ export default function NtfyBlock(): JSX.Element {
     run(async () => {
       if (renew && !(await confirm({ title: t("ntfy.renew"), message: t("ntfy.renewConfirm"), confirm: t("ntfy.renew") })))
         return;
-      const r = await api.request<{ topic: string; server?: string | null }>("POST", URL, { renew });
+      const r = await api.request<{ topic: string; server?: string | null }>("POST", URL, {
+        renew,
+        origin: window.location.origin,
+      });
       setTopic(r.topic);
       setServer(r.server ?? null);
     });
@@ -57,6 +98,11 @@ export default function NtfyBlock(): JSX.Element {
     run(async () => {
       await api.request("DELETE", URL);
       setTopic(null);
+    });
+  const sendTest = () =>
+    run(async () => {
+      await api.request("POST", `${URL}/test`);
+      toast(t("ntfy.testSent"), { kind: "ok" });
     });
   const copy = (text: string) =>
     navigator.clipboard.writeText(text).then(
@@ -76,15 +122,26 @@ export default function NtfyBlock(): JSX.Element {
       {topic && (
         <div className="stack">
           <p>{server ? t("ntfy.stepsOwn") : t("ntfy.steps")}</p>
+          {link && (
+            <figure className="ntfy-qr">
+              {qr ? <img src={qr} alt={t("ntfy.qrAlt")} width={176} height={176} /> : <span className="ntfy-qr-wait" />}
+              <figcaption className="muted">
+                {t("ntfy.qrHelp")} <a href={link}>{t("ntfy.qrOpen")}</a>
+              </figcaption>
+            </figure>
+          )}
           <Field label={t("ntfy.server")}>
-            {(p) => <input {...p} readOnly value={server ?? serverUrl()} onFocus={(e) => e.currentTarget.select()} />}
+            {(p) => <input {...p} readOnly value={shown} onFocus={(e) => e.currentTarget.select()} />}
           </Field>
-          <Button onClick={() => void copy(server ?? serverUrl())}>{t("ntfy.copy")}</Button>
+          <Button onClick={() => void copy(shown)}>{t("ntfy.copy")}</Button>
           <Field label={t("ntfy.topic")} hint={t("ntfy.secret")}>
             {(p) => <input {...p} readOnly value={topic} onFocus={(e) => e.currentTarget.select()} />}
           </Field>
           <Button onClick={() => void copy(topic)}>{t("ntfy.copy")}</Button>
           <p>
+            <Button disabled={busy} onClick={() => void sendTest()}>
+              {t("ntfy.test")}
+            </Button>{" "}
             <Button disabled={busy} onClick={() => void turnOn(true)}>
               {t("ntfy.renew")}
             </Button>{" "}

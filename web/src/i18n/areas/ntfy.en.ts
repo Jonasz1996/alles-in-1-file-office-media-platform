@@ -15,6 +15,11 @@ const en: Translation<typeof nl> = {
   secret: "Anyone who knows this topic can read your notifications. Don't share it; if in doubt, make a new address.",
   copy: "Copy",
   copied: "Copied",
+  test: "Send test notification",
+  testSent: "Test notification sent: check your phone",
+  qrAlt: "QR code to follow this topic in the ntfy app",
+  qrHelp: "Scan with your phone: the ntfy app opens and follows this topic right away.",
+  qrOpen: "Open on this phone",
 };
 
 export default en;

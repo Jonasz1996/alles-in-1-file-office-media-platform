@@ -1327,7 +1327,11 @@ PLUGINS: tuple[Plugin, ...] = (
         description_en="The notifications of the bell also as push notifications on your phone "
         "or computer, with the free ntfy app (Android, iOS) or a browser. Each user turns it on "
         "in Account and gets a secret address. No ntfy server needed.",
-        routers=("app.routers.ntfy:router", "app.routers.ntfy:stream_router"),
+        routers=(
+            "app.routers.ntfy:router",
+            "app.routers.ntfy:stream_router",
+            "app.routers.ntfy:root_router",
+        ),
         # Ook naar een eigen ntfy-server, bv. die van het relaycluster (ClusterForge postfix-relay
         # 1.1.0): leeg = alleen het ingebouwde adres /ntfy
         hooks=(("notification_added", "app.ntfy:forward"),),

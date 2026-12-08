@@ -56,6 +56,7 @@ const en: Translation<typeof nl> = {
     missed: "Missed call from {from}",
   },
   filter: { label: "Kind of notifications", all: "All", system: "System", people: "People" },
+  test: "Test notification: your notifications arrive",
   unknown: "Notification",
 };
 

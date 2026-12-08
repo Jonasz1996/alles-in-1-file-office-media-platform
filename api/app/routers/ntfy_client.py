@@ -6,7 +6,7 @@ ingelogde gebruiker, niet voor een gast.
     PUT    /api/v1/ntfy-client/servers/{id}            → server
     DELETE /api/v1/ntfy-client/servers/{id}            → 204 (met zijn abonnementen en berichten)
     POST   /api/v1/ntfy-client/subs                    {server_id, topic, name} → sub
-    PATCH  /api/v1/ntfy-client/subs/{id}               {name?, muted?} → sub
+    PATCH  /api/v1/ntfy-client/subs/{id}               {name?, muted?, min_priority?} → sub
     DELETE /api/v1/ntfy-client/subs/{id}               → 204 (met zijn berichten)
     POST   /api/v1/ntfy-client/refresh                 → {new, errors}
     GET    /api/v1/ntfy-client/messages?sub=&before=   → {items} (nieuwste eerst, 50 per keer)
@@ -45,6 +45,7 @@ _STATUS = {
     "auth": (422, "De ntfy-server weigert de login"),
     "unreachable": (502, "De ntfy-server is niet bereikbaar"),
     "server": (502, "De ntfy-server gaf een fout"),
+    "builtin": (409, "De ingebouwde meldingen van het platform kun je hier alleen lezen"),
 }
 
 
@@ -74,11 +75,14 @@ class SubIn(BaseModel):
     server_id: str = Field(min_length=1, max_length=32)
     topic: str = Field(min_length=1, max_length=64)
     name: str = Field("", max_length=100)
+    min_priority: int = Field(1, ge=1, le=5)
 
 
 class SubPatch(BaseModel):
     name: str | None = Field(None, max_length=100)
     muted: bool | None = None
+    # Zoals in de ntfy-app: eronder komt een bericht binnen als gelezen, zonder melding
+    min_priority: int | None = Field(None, ge=1, le=5)
 
 
 class ReadIn(BaseModel):
@@ -164,7 +168,9 @@ async def delete_server(server_id: str, user: Me, session: Session) -> Response:
 @router.post("/subs", status_code=201)
 async def add_sub(body: SubIn, user: Me, session: Session, settings: Cfg) -> dict:
     try:
-        sub = await nc.add_sub(session, user.id, body.server_id, body.topic, body.name)
+        sub = await nc.add_sub(
+            session, user.id, body.server_id, body.topic, body.name, body.min_priority
+        )
     except nc.ClientError as e:
         raise _fail(e) from None
     await nc.refresh_user(session, settings, user.id)  # meteen wat de server nog bewaart

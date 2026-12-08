@@ -529,11 +529,11 @@ def relay_of(state: dict[str, dict[str, Any]]) -> tuple[str, int] | None:
 def notify_by_mail(state, bind, users, kind: str, params: dict[str, Any], link: str | None):
     """Haak notification_added: elke melding ook als mail naar de ontvanger, via de relay. Alleen
     als de beheerder dat aanzette en er een relay is; anders niets (None)."""
-    from app import plugins
+    from app import notify, plugins
 
     opts = plugins.options_of(state, "mail")
     relay = relay_of(state)
-    if not opts.get("notify_mail") or relay is None:
+    if not opts.get("notify_mail") or relay is None or notify.quiet(kind, params):
         return None
     sender = str(opts.get("sender") or "").strip()
     base = str(opts.get("platform_url") or "").strip().rstrip("/")

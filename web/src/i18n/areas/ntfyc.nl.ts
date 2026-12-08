@@ -6,7 +6,8 @@ export default {
   servers: "Servers",
   addServer: "Server toevoegen",
   addTopic: "Topic volgen",
-  noServer: "Nog geen ntfy-server. Voeg je server toe (bv. http://192.168.105.172:8093) en volg een topic, zoals in de ntfy-app op je gsm.",
+  noServer:
+    "Nog geen ntfy-server. Voeg een ntfy-server toe en volg een topic, zoals in de ntfy-app op je gsm. Zet je in Account Meldingen op je telefoon aan, dan staan de meldingen van het platform hier vanzelf.",
   noTopic: "Volg een topic van een van je servers.",
   empty: "Geen meldingen.",
   url: "Adres van de server",
@@ -41,4 +42,12 @@ export default {
   sent: "Verstuurd",
   error: "Ophalen mislukt bij {topics}",
   unread: "{n} ongelezen",
+  minPriority: "Minimale prioriteit",
+  prio1: "Alles",
+  prio2: "Laag en hoger",
+  prio3: "Standaard en hoger",
+  prio4: "Hoog en hoger",
+  prio5: "Alleen urgent",
+  builtin: "ingebouwd",
+  builtinHelp: "De meldingen van het platform (Account → Meldingen op je telefoon); uitzetten doe je daar.",
 };

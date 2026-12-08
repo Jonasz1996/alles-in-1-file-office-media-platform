@@ -35,6 +35,11 @@ Wat er een melding geeft:
   missed), met een link naar het gesprek.
 - thuis: een herinnering van Thuis (plugins thuis-*, app/thuis/herinneringen.py; params title,
   due, stage soon/today/late, plugin), met een link naar het ding.
+- test: een testmelding die je zelf stuurt (Account → Meldingen op je telefoon), om te zien of
+  de pushmelding aankomt.
+
+Een geslaagde reservekopie komt alleen in het belletje, niet als pushmelding of mail (quiet;
+bugfixronde 8/12: "geslaagde back-ups stil, alleen mislukte melden").
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -84,6 +89,7 @@ Kind = Literal[
     "thuis",
     "chat",
     "call",
+    "test",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)
@@ -93,6 +99,13 @@ DRAIN_S = 6.0  # drain(): hoe lang een commando wacht op pushmeldingen (ntfy: 5 
 QUOTA_FULL = 0.9
 QUOTA_AGAIN = timedelta(days=1)
 _last_purge = 0.0
+
+
+def quiet(kind: str, params: dict[str, Any] | None) -> bool:
+    """Alleen in het belletje: geen pushmelding (ntfy) en geen mail. Een geslaagde reservekopie
+    kwam soms drie keer op enkele minuten als push (bugfixronde 8/12 punt 9); een mislukte wel,
+    en ntfy-media meldt "weer gelukt" alleen na een mislukte."""
+    return kind == "backup" and (params or {}).get("state") != "failed"
 
 
 async def add(
