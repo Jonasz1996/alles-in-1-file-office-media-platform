@@ -12,6 +12,15 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 Category = Literal["editor", "integratie", "functie"]
+# Waar een plugin staat (tabbladbalk, testronde 8/12): een van de zes categorieën van het
+# hoofdmenu, of "systeem" (geen eigen plek in het menu). Beheer → Plugins groepeert erop; het menu
+# en de launcher zetten de pagina's van de plugin in die categorie, onder de kop `subgroup`.
+Menu = Literal["start", "bestanden", "communicatie", "media", "thuis", "werkplaats", "systeem"]
+# De koppen binnen een categorie (leeg: zonder kop)
+SUBGROUPS: dict[str, tuple[str, ...]] = {
+    "thuis": ("huishouden", "keuken", "geld"),
+    "werkplaats": ("maken", "netwerk", "web"),
+}
 
 _STORYTOLD = "https://github.com/storytold"
 
@@ -86,6 +95,8 @@ class Plugin:
 
     id: str
     category: Category
+    # Verplicht, zodat een nieuwe plugin meteen in de juiste groep van het menu landt
+    menu: Menu
     # Wat /beheer toont (de web-app kiest op taal)
     name: str = ""
     description: str = ""
@@ -115,6 +126,8 @@ class Plugin:
     # De sleutel van de optie (een url) met het eigen adres van de plugin (haakpunt own_host): de
     # hostnaam daarvan is van de plugin zolang hij aan staat. Leeg: geen eigen hostnaam.
     own_host_option: str = ""
+    # De kop binnen de categorie van `menu` (SUBGROUPS); leeg: zonder kop
+    subgroup: str = ""
 
     @property
     def builtin(self) -> bool:
@@ -136,6 +149,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="video-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Video monteren",
         name_en="Video editing",
         description="Video's en clips knippen en monteren in de browser (FilmCraft). Opent en "
@@ -160,6 +175,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="vector-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Tekenen",
         name_en="Drawing",
         description="Vectortekeningen en logo's maken en bewerken (svg, eps, ai) in de browser "
@@ -184,6 +201,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="doc-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Tekstverwerker",
         name_en="Word processor",
         description=(
@@ -208,6 +227,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="sheet-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Rekenblad",
         name_en="Spreadsheet",
         description=(
@@ -232,6 +253,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="slides-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Presentaties",
         name_en="Presentations",
         description=(
@@ -256,6 +279,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="pdf-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="PDF-editor",
         name_en="PDF editor",
         description=(
@@ -280,6 +305,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="photo-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Foto bewerken",
         name_en="Photo editing",
         description=(
@@ -304,6 +331,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="layout-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Opmaak",
         name_en="Layout",
         description=(
@@ -328,6 +357,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="effects-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Effecten",
         name_en="Effects",
         description=(
@@ -352,6 +383,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="raw-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="RAW ontwikkelen",
         name_en="RAW development",
         description=(
@@ -376,6 +409,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="audio-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Audio monteren",
         name_en="Audio editing",
         description=(
@@ -400,6 +435,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="cad-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="CAD-tekenen",
         name_en="CAD drawing",
         description=(
@@ -424,6 +461,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="ui-design",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="UI-ontwerp",
         name_en="UI design",
         description=(
@@ -448,6 +487,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="material-edit",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Materialen",
         name_en="Materials",
         description=(
@@ -472,6 +513,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="texture-paint",
         category="editor",
+        menu="werkplaats",
+        subgroup="maken",
         name="Texturen schilderen",
         name_en="Texture painting",
         description=(
@@ -499,6 +542,7 @@ PLUGINS: tuple[Plugin, ...] = (
         id="tpb",
         requires=("mediabeheer",),
         category="integratie",
+        menu="media",
         name="The Pirate Bay",
         name_en="The Pirate Bay",
         description=(
@@ -527,6 +571,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="nas",
         category="functie",
+        menu="bestanden",
         name="NAS-toegang",
         name_en="NAS access",
         description=(
@@ -545,6 +590,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="nas-shares",
         category="functie",
+        menu="bestanden",
         name="NAS-shares",
         name_en="NAS shares",
         description=(
@@ -573,6 +619,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="nas-sftp",
         category="functie",
+        menu="bestanden",
         name="SFTP",
         name_en="SFTP",
         description=(
@@ -602,6 +649,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="nas-ftp",
         category="functie",
+        menu="bestanden",
         name="FTP en FTPS",
         name_en="FTP and FTPS",
         description=(
@@ -646,6 +694,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="nas-nfs",
         category="functie",
+        menu="bestanden",
         name="NFS",
         name_en="NFS",
         description=(
@@ -692,6 +741,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="nas-smb",
         category="functie",
+        menu="bestanden",
         name="SMB (Windows-share)",
         name_en="SMB (Windows share)",
         description=(
@@ -721,6 +771,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="inzichten",
         category="functie",
+        menu="werkplaats",
+        subgroup="web",
         name="Inzichten",
         name_en="Insights",
         description=(
@@ -745,6 +797,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="agenda",
         category="functie",
+        menu="start",
         name="Agenda",
         name_en="Calendar",
         description="Agenda's, taken en contacten: in de web-app, en op je telefoon of in "
@@ -772,6 +825,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="afvalkalender",
         category="functie",
+        menu="start",
         name="Afvalkalender",
         name_en="Waste collection calendar",
         description="De ophaaldagen van je afval (recycleapp.be) in de agenda: kies postcode, "
@@ -793,6 +847,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="taken",
         category="functie",
+        menu="start",
         name="Taken",
         name_en="Tasks",
         description="Takenlijsten zoals Microsoft To Do: Mijn dag, belangrijk, gepland, stappen, "
@@ -829,6 +884,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="iptv",
         category="functie",
+        menu="media",
         name="Live tv",
         name_en="Live TV",
         description="Live tv kijken in de browser en in de apps: kanalen uit je m3u-lijst, een "
@@ -847,6 +903,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="sport",
         category="functie",
+        menu="media",
         name="Sport",
         name_en="Sport",
         description="Je eigen sportactiviteiten uit GPX- en TCX-bestanden (of een export van "
@@ -866,6 +923,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="workouts",
         category="functie",
+        menu="media",
         name="Workouts",
         name_en="Workouts",
         description="Krachttraining bijhouden in Sport → Workouts, zoals wger: oefeningen, "
@@ -887,6 +945,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="youtube",
         category="integratie",
+        menu="media",
         name="YouTube",
         name_en="YouTube",
         description="Video's zoeken en kijken in Muziek → YouTube, en bewaren als mp3 of mp4 in "
@@ -905,6 +964,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="lidarr",
         category="integratie",
+        menu="media",
         name="Lidarr (muziek downloaden)",
         name_en="Lidarr (music downloads)",
         description="Albums downloaden met Lidarr (de container lidarr) via Prowlarr en "
@@ -922,6 +982,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="upscale",
         category="functie",
+        menu="media",
         name="AI-upscaling",
         name_en="AI upscaling",
         description="Foto's en video's vergroten met AI op de grafische kaart (RTX 3060 Ti), "
@@ -948,6 +1009,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="mediabeheer",
         category="integratie",
+        menu="media",
         name="Films en series downloaden",
         name_en="Movie and series downloads",
         description="Films en series volgen en vanzelf downloaden, verzoeken van gezinsleden, "
@@ -975,6 +1037,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="tools",
         category="functie",
+        menu="werkplaats",
+        subgroup="maken",
         name="Tools op de server",
         name_en="Server tools",
         description="PDF-tools (samenvoegen, splitsen, comprimeren, OCR, …), afbeeldingen, "
@@ -1004,6 +1068,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="nextcloud",
         category="integratie",
+        menu="bestanden",
         name="Nextcloud-apps en WebDAV",
         name_en="Nextcloud apps and WebDAV",
         description="Inloggen met de Nextcloud-apps (telefoon, desktop-sync) en je bestanden "
@@ -1021,6 +1086,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="apps",
         category="functie",
+        menu="systeem",
         name="Client-apps",
         name_en="Client apps",
         description="De pagina Apps: de apps voor Android, tv (webOS), Windows, Linux en macOS "
@@ -1041,6 +1107,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="gezichten",
         category="functie",
+        menu="bestanden",
         name="Gezichten en zoeken op beeld",
         name_en="Faces and image search",
         description='Gezichten op je foto\'s automatisch herkennen en groeperen ("Is dit …?"), '
@@ -1062,6 +1129,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="whisper",
         category="functie",
+        menu="media",
         name="Ondertitels met Whisper",
         name_en="Subtitles with Whisper",
         description="Ondertitels maken of naar het Nederlands vertalen met Whisper op de "
@@ -1086,6 +1154,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="virusscan",
         category="functie",
+        menu="systeem",
         name="Virusscan",
         name_en="Virus scan",
         description=(
@@ -1141,6 +1210,8 @@ PLUGINS: tuple[Plugin, ...] = (
         id="vertalen-lokaal",
         requires=("tools",),
         category="functie",
+        menu="werkplaats",
+        subgroup="maken",
         name="Vertalen (eigen motor)",
         name_en="Translate (own engine)",
         description="Vertalen op je eigen server, zonder LibreTranslate: open vertaalmodellen "
@@ -1174,6 +1245,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="ntfy-media",
         category="integratie",
+        menu="communicatie",
         name="Meldingen naar ntfy (beheer)",
         name_en="Notifications to ntfy (admin)",
         description="Meldingen over het platform zelf (disk bijna vol, reservekopie mislukt, "
@@ -1234,6 +1306,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="ntfy",
         category="functie",
+        menu="communicatie",
         name="Meldingen op je telefoon",
         name_en="Notifications on your phone",
         description="De meldingen van het belletje ook als pushmelding op je telefoon of "
@@ -1289,6 +1362,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="mail",
         category="functie",
+        menu="communicatie",
         name="Mail",
         name_en="Mail",
         description="Een eenvoudige mailclient in de web-app voor je eigen mailbox (IMAP en "
@@ -1352,6 +1426,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="ntfy-client",
         category="functie",
+        menu="communicatie",
         name="ntfy-client",
         name_en="ntfy client",
         description="Je ntfy-meldingen in de web-app, zoals in de ntfy-app op je gsm: servers "
@@ -1369,6 +1444,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="rustdesk",
         category="integratie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="RustDesk (op afstand)",
         name_en="RustDesk (remote)",
         description="Computers op afstand bedienen met RustDesk over je eigen server "
@@ -1415,6 +1492,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="gaming",
         category="integratie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="Gaming (Moonlight)",
         name_en="Gaming (Moonlight)",
         description="Spellen streamen van je Sunshine-pc's naar de browser, met Moonlight Web "
@@ -1443,6 +1522,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="dashboard",
         category="functie",
+        menu="start",
         name="Dashboard",
         name_en="Dashboard",
         description="Een eigen dashboard met widgets: klok, verder kijken, nieuw in media, "
@@ -1459,6 +1539,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="filminfo",
         category="functie",
+        menu="media",
         name="Film- en serie-info",
         name_en="Movie and show info",
         description="Meer info bij films en series uit TMDB: regie, scenario, acteurs met foto en "
@@ -1476,6 +1557,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="blobinfo",
         category="functie",
+        menu="bestanden",
         name="Opslag per bestand",
         name_en="Storage per file",
         description='Rechtsklik "Opslag" in Bestanden: welke blobs (de inhoud op de schijf) een '
@@ -1493,6 +1575,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="uitleg",
         category="functie",
+        menu="systeem",
         name="Technische uitleg",
         name_en="Technical explanations",
         description='Een knop "Hoe werkt dit?" bij elke pagina: welke onderdelen meedoen (bv. '
@@ -1508,6 +1591,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="games",
         category="functie",
+        menu="media",
         name="Games",
         name_en="Games",
         description="Een bibliotheek voor spellen: maak van een map een bibliotheek Games, kies "
@@ -1527,6 +1611,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="boeken",
         category="functie",
+        menu="media",
         name="Boeken",
         name_en="Books",
         description="Boeken zoals Readarr: maak van een map een bibliotheek Boeken (kies hoeveel "
@@ -1551,6 +1636,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="muziekmappen",
         category="functie",
+        menu="media",
         name="Muziek per map",
         name_en="Music by folder",
         description="Muziek per submap: elke map met een afbeelding (cover.jpg of zelf gekozen), "
@@ -1569,6 +1655,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="vaultx",
         category="integratie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="VaultX-snapshots",
         name_en="VaultX snapshots",
         description="Ontvangt de versleutelde alleen-lezen snapshots van VaultX (kluizen en "
@@ -1607,6 +1695,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="websites",
         category="functie",
+        menu="werkplaats",
+        subgroup="web",
         name="Websites volgen",
         name_en="Website changes",
         description="Websites om de zoveel tijd laten ophalen, elke versie bewaren en zien wat er "
@@ -1641,6 +1731,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="webscraper",
         category="functie",
+        menu="werkplaats",
+        subgroup="web",
         name="Webscraper",
         name_en="Web scraper",
         description="Gegevens van websites verzamelen: per opdracht de items op een pagina "
@@ -1676,6 +1768,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="camera",
         category="functie",
+        menu="media",
         name="Camera's",
         name_en="Cameras",
         description="Bewakingscamera's (RTSP en ONVIF) opnemen met bewegingsdetectie: live beeld, "
@@ -1719,6 +1812,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="overdracht",
         category="functie",
+        menu="bestanden",
         name="Bestandsoverdracht",
         name_en="File transfer",
         description="Bestanden versturen zoals met WeTransfer of Gokapi: uploaden zonder grens op "
@@ -1741,6 +1835,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis",
         category="functie",
+        menu="thuis",
+        subgroup="huishouden",
         name="Thuis",
         name_en="Home",
         description="De basis van Thuis: een overzicht van alles in huis en de herinneringen "
@@ -1768,6 +1864,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-voertuigen",
         category="functie",
+        menu="thuis",
+        subgroup="huishouden",
         name="Voertuigen",
         name_en="Vehicles",
         description="Auto's en moto's: tanken met verbruik, onderhoud, herstellingen, kosten en "
@@ -1782,6 +1880,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-planten",
         category="functie",
+        menu="thuis",
+        subgroup="huishouden",
         name="Planten",
         name_en="Plants",
         description="Je planten met een dagboek (water, bemesten, verpotten, snoeien), foto's en "
@@ -1796,6 +1896,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-inventaris",
         category="functie",
+        menu="thuis",
+        subgroup="huishouden",
         name="Inventaris",
         name_en="Inventory",
         description="Alles wat je in huis hebt, zoals Homebox: locatie, aankoop, serienummer, "
@@ -1808,6 +1910,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-onderhoud",
         category="functie",
+        menu="thuis",
+        subgroup="huishouden",
         name="Huisonderhoud",
         name_en="Home maintenance",
         description="Terugkerende klussen in huis (filters, dakgoot, ketel, rookmelders) met een "
@@ -1820,6 +1924,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-kosten",
         category="functie",
+        menu="thuis",
+        subgroup="geld",
         name="Vaste kosten",
         name_en="Fixed costs",
         description="Abonnementen en vaste kosten met het totaal per maand en per jaar, "
@@ -1832,6 +1938,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-recepten",
         category="functie",
+        menu="thuis",
+        subgroup="keuken",
         name="Recepten",
         name_en="Recipes",
         description="Recepten (ook overnemen van een receptensite), categorieën en labels, "
@@ -1852,6 +1960,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-documenten",
         category="functie",
+        menu="bestanden",
         name="Documentenkluis",
         name_en="Document vault",
         description="Belangrijke papieren (identiteitskaart, paspoort, polissen, "
@@ -1864,6 +1973,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="thuis-verbruik",
         category="functie",
+        menu="thuis",
+        subgroup="huishouden",
         name="Verbruik",
         name_en="Energy use",
         description="Stroom (P1-meter), gas en water uit Home Assistant: verbruik per uur, dag, "
@@ -1902,6 +2013,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="budget",
         category="functie",
+        menu="thuis",
+        subgroup="geld",
         name="Budget",
         name_en="Budget",
         description="Een envelopbudget zoals Actual Budget: rekeningen, transacties (ook "
@@ -1921,6 +2034,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="netwerk-snelheid",
         category="functie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="Snelheidstest",
         name_en="Speed test",
         description="Meet de snelheid tussen je apparaat en de server (download, upload, ping en "
@@ -1933,6 +2048,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="netwerk-sitecheck",
         category="functie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="Site-check",
         name_en="Site check",
         description="Alles over een website van buitenaf, zoals Web-Check: DNS, certificaat, "
@@ -1969,6 +2086,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="assistent",
         category="functie",
+        menu="systeem",
         name="AI-assistent",
         name_en="AI assistant",
         description="Een chatbot rechtsboven, naast de meldingen, die meekijkt met de pagina "
@@ -2089,6 +2207,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="gesprekken",
         category="functie",
+        menu="communicatie",
         name="Gesprekken",
         name_en="Conversations",
         description="Chatten en bellen met de andere gebruikers, zoals met WhatsApp, Messenger "
@@ -2145,6 +2264,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="extern",
         category="functie",
+        menu="bestanden",
         name="Externe opslag",
         name_en="External storage",
         description="Verbinden met een andere server via SMB (Windows-shares, NAS), SFTP, FTP/FTPS "
@@ -2164,6 +2284,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="qr-codes",
         category="functie",
+        menu="werkplaats",
+        subgroup="maken",
         name="QR-codes",
         name_en="QR codes",
         description="QR-codes maken voor een link, tekst, wifi, contactkaart, e-mail, sms, "
@@ -2181,6 +2303,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="boodschappen",
         category="functie",
+        menu="thuis",
+        subgroup="keuken",
         name="Boodschappen",
         name_en="Shopping list",
         description="Boodschappenlijsten die je deelt met je huisgenoten: wat de een erop zet, "
@@ -2200,6 +2324,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="sync",
         category="functie",
+        menu="bestanden",
         name="Synchroniseren",
         name_en="Sync",
         description="Mappen synchroniseren met je telefoon, pc en NAS, compatibel met Syncthing: "
@@ -2257,6 +2382,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="diagrammen",
         category="functie",
+        menu="werkplaats",
+        subgroup="maken",
         name="Diagrammen",
         name_en="Diagrams",
         description="Stroomschema's, organigrammen en netwerkschema's tekenen zoals in Visio: "
@@ -2274,6 +2401,7 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="ondertekenen",
         category="functie",
+        menu="bestanden",
         name="Ondertekenen",
         name_en="Signing",
         description="PDF's ondertekenen met je eID: een gekwalificeerde elektronische "
@@ -2309,6 +2437,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="opnsense",
         category="integratie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="OPNsense",
         name_en="OPNsense",
         description="De config van je OPNsense-firewall exporteren en bewaren met versies "
@@ -2385,6 +2515,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="toestel-zoeken",
         category="functie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="Toestel zoeken",
         name_en="Find my device",
         description="Zie waar je telefoon is op een kaart, laat hem rinkelen (ook op stil) met "
@@ -2439,6 +2571,8 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         id="chromium",
         category="integratie",
+        menu="werkplaats",
+        subgroup="netwerk",
         name="Browser (Chromium)",
         name_en="Browser (Chromium)",
         description="Eén Chromium die blijft draaien in een container (infra/browser): van "

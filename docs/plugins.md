@@ -39,7 +39,10 @@ Een plugin met download maakt het **image** lichter: Tekenen (±200 MB wasm) en 
 ## Manifest
 
 Elke plugin is één `catalog.Plugin` in `api/app/plugins/catalog.py`: `id`, `category` (editor,
-integratie, functie), naam en beschrijving (nl en en), `version`, `asset` (download: adres, sha256,
+integratie, functie), `menu` (verplicht: de categorie van het hoofdmenu, `start`, `bestanden`,
+`communicatie`, `media`, `thuis` of `werkplaats`, of `systeem` zonder eigen plek in het menu) met
+eventueel `subgroup` (een kop binnen die categorie, `catalog.SUBGROUPS`; Beheer → Plugins groepeert
+erop, testronde 8/12), naam en beschrijving (nl en en), `version`, `asset` (download: adres, sha256,
 grootte), `requires` (andere plugins), `routers` en `tasks` (als `"module:naam"`), `permissions`
 (ter info in /beheer), `migrations`, `hooks`, `options` en `off_by_default` (ingebouwd, maar
 standaard uit: bv. een plugin die een poort opent).
