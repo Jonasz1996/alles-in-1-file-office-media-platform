@@ -395,6 +395,7 @@ const PhotoCell = memo(function PhotoCell({
     <div
       role="gridcell"
       data-index={i}
+      data-id={it?.id}
       tabIndex={tab ? 0 : -1}
       aria-selected={selected}
       aria-label={it ? (note ? `${cellLabel(it)}, ${note}` : cellLabel(it)) : t("common.loading")}

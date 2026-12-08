@@ -1,13 +1,20 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../api";
 import { loadAreas, resetI18nForTests } from "../i18n";
 import nl from "../i18n/areas/assistent.nl";
-import { fromLocation, tidyText } from "./context";
+import { navigate } from "../router";
+import { describeData, pageData, record, resetCapture, toLines } from "./capture";
+import { activeTabs, fromLocation, pageReport, selection, tidyText } from "./context";
 import { blocks } from "./Markdown";
+import { byName, norm, pageAt, pageList } from "./pages";
 import { clockOf, loadPercent, secondsLeft } from "./progress";
+import { Refs } from "./refs";
 import { forServer, forStorage } from "./store";
 import { LineSplitter, parseEvent, visibleText } from "./stream";
-import { buildRequest, clip, compact, KNOWN_TOOLS, safePath, ToolError } from "./tools";
-import type { Msg, ToolSpec } from "./types";
+import { buildRequest, clip, compact, KNOWN_TOOLS, type RunEnv, run, safePath, ToolError, whereTo } from "./tools";
+import type { Msg, PageContext, ToolSpec } from "./types";
+
+vi.mock("../router", async (orig) => ({ ...(await orig<typeof import("../router")>()), navigate: vi.fn() }));
 
 const ID = "0b9f4a3e-6f0c-4c47-9a53-1c2d3e4f5a6b";
 
@@ -30,7 +37,7 @@ function spec(p: Partial<ToolSpec>): ToolSpec {
 
 beforeAll(async () => {
   resetI18nForTests("nl");
-  await loadAreas(["assistent"]);
+  await loadAreas(["shell", "assistent"]);
 });
 
 describe("de stroom", () => {
@@ -226,5 +233,186 @@ describe("model laden: geschatte voortgang", () => {
       expected: 20,
     });
     expect(parseEvent('{"type":"loaded","model":"q","seconds":8.1}')?.type).toBe("loaded");
+  });
+});
+
+const ID2 = "1c2d3e4f-5a6b-4c47-9a53-0b9f4a3e6f0c";
+
+describe("korte ids (refs)", () => {
+  it("maakt van elk uuid een kort id en terug, ook na bewaren", () => {
+    const refs = new Refs();
+    expect(refs.short(`map ${ID} en /api/v1/files/${ID2.toUpperCase()}/children en weer ${ID}`)).toBe(
+      "map n1 en /api/v1/files/n2/children en weer n1",
+    );
+    expect(refs.args({ id: "n1", parent_id: " n2 ", name: "n1", in: ID, pagina: "/map/n2?bestand=n1" })).toEqual({
+      id: ID,
+      parent_id: ID2,
+      name: "n1", // een naam is geen id
+      in: ID,
+      pagina: `/map/${ID2}?bestand=${ID}`,
+    });
+    // Onbekend: blijft staan (de tool meldt het dan)
+    expect(refs.args({ id: "n9" })).toEqual({ id: "n9" });
+    const again = new Refs(refs.pairs());
+    expect(again.id("n2")).toBe(ID2);
+    expect(again.short(`nieuw ${"2".repeat(8)}-0000-4000-8000-000000000000`)).toContain("n3");
+  });
+});
+
+describe("gegevens van de pagina (capture)", () => {
+  beforeEach(() => resetCapture());
+
+  it("maakt korte regels van een antwoord, zonder ruis en geheimen", () => {
+    const listing = {
+      total: 2,
+      items: [
+        { id: ID, name: "Vakantie", kind: "dir", preview_url: "/x", etag: "e", owner: { name: "Jonas", id: 1 } },
+        { id: ID2, name: "rapport.pdf", kind: "file", size: 2_202_009, token: "geheim", modified_at: "2026-12-03" },
+      ],
+    };
+    const text = toLines(listing);
+    expect(text).toBe(
+      `total=2\nitems (2):\n- id=${ID} name=Vakantie kind=dir owner.id=1 owner.name=Jonas\n` +
+        `- id=${ID2} name=rapport.pdf kind=file size=2.1 MB modified_at=2026-12-03`,
+    );
+    expect(text).not.toContain("geheim");
+    // Geneste objecten met lijsten (zoals het weer) en losse lijsten
+    expect(toLines({ daily: { time: ["2026-12-08", "2026-12-09"], max: [7, 9] }, unit: "C" })).toBe(
+      "unit=C\ndaily.time: 2026-12-08, 2026-12-09\ndaily.max: 7, 9",
+    );
+    expect(toLines([1, 2])).toBe("lijst: 1, 2");
+    expect(toLines(null)).toBe("");
+    // Wat in elke rij hetzelfde is, staat er één keer
+    const rows = ["a", "b", "c"].map((name) => ({ id: name, name, permission: "owner", owner: { name: "Jonas" } }));
+    expect(toLines({ children: rows })).toBe(
+      "children (3), allemaal permission=owner owner.name=Jonas:\n- id=a name=a\n- id=b name=b\n- id=c name=c",
+    );
+  });
+
+  it("onthoudt per pagina, niet wat de schil overal vraagt", () => {
+    record("/api/v1/plugins", { on: [] }, "/agenda");
+    record("/api/v1/agenda/events?start=a", { events: [{ id: ID, summary: "Tandarts" }] }, "/agenda");
+    record("/api/v1/files/root/children", { items: [{ id: ID2, name: "Foto's" }] }, "/");
+    expect(pageData("/agenda").map((d) => d.path)).toEqual(["/api/v1/agenda/events?start=a"]);
+    // Een adres dat op drie pagina's opduikt, is van de schil
+    for (const page of ["/", "/agenda", "/taken"]) record("/api/v1/teller", { n: 1 }, page);
+    expect(pageData("/").map((d) => d.path)).toEqual(["/api/v1/files/root/children"]);
+    expect(describeData("/agenda", 1000)).toBe(
+      `[/api/v1/agenda/events?start=a]\nevents (1):\n- id=${ID} summary=Tandarts`,
+    );
+    expect(describeData("/onbekend", 1000)).toBe("");
+    // Een lijst gaat voor wat later kwam maar geen lijst is (de inhoud van de map voor een status)
+    record("/api/v1/status", { ok: true }, "/");
+    expect(describeData("/", 1000).startsWith("[/api/v1/files/root/children]")).toBe(true);
+  });
+});
+
+describe("routekaart (pages)", () => {
+  const who = { guest: false, admin: false, media: true, plugins: new Set(["agenda", "taken"]) };
+
+  it("kent de onderdelen van deze gebruiker, met het juiste adres", () => {
+    const pages = pageList(who, "user");
+    const files = pages.find((p) => p.app === "bestanden");
+    expect(files).toEqual({ name: "Bestanden", to: "/", app: "bestanden" });
+    expect(pages.some((p) => p.to === "/agenda")).toBe(true);
+    expect(pages.some((p) => p.to === "/zoeken")).toBe(true);
+    // Geen plugin, geen beheer: niet in de lijst
+    expect(pages.some((p) => p.to === "/budget" || p.to.startsWith("/beheer"))).toBe(false);
+    expect(pageList({ ...who, admin: true }, "admin").some((p) => p.to === "/beheer/plugins")).toBe(true);
+  });
+
+  it("vindt een pagina bij haar naam", () => {
+    const pages = pageList(who, "user");
+    expect(norm("Foto's  & Video")).toBe("fotos video");
+    expect(byName(pages, "bestanden")?.to).toBe("/");
+    expect(byName(pages, "Foto's")?.to).toBe("/fotos");
+    expect(byName(pages, "fotos")?.to).toBe("/fotos");
+    expect(byName(pages, "instellingen")?.to).toBe("/account");
+    expect(byName(pages, "prullenb")?.to).toBe("/prullenbak");
+    expect(byName(pages, "iets dat niet bestaat")).toBeNull();
+    expect(pageAt(pages, "/map/x")?.app).toBe("bestanden");
+    expect(pageAt(pages, "/agenda")?.app).toBe("agenda");
+  });
+
+  it("ga_naar: een naam, een adres, en nooit een verzonnen adres", async () => {
+    const pages = pageList(who, "user");
+    expect(await whereTo("Agenda", pages, "user")).toEqual({ to: "/agenda", name: "Agenda" });
+    expect(await whereTo("/zoeken?q=zee", pages, "user")).toEqual({ to: "/zoeken?q=zee", name: "Zoeken" });
+    // /bestanden bestaat niet: dat is de naam van Bestanden ("/")
+    expect(await whereTo("/bestanden", pages, "user")).toEqual({ to: "/", name: "Bestanden" });
+    const bad = await whereTo("/geheim", pages, "user");
+    expect("error" in bad && bad.error).toContain("Bestanden, ");
+    expect("error" in (await whereTo("https://evil.example", pages, "user"))).toBe(true);
+    const spy = vi.spyOn(api, "request").mockResolvedValue({ id: ID, kind: "file", name: "a.pdf", parent_id: ID2 });
+    expect(await whereTo(ID, pages, "user")).toEqual({ to: `/map/${ID2}?bestand=${ID}`, name: "a.pdf" });
+    spy.mockRestore();
+  });
+});
+
+describe("de pagina voor het model", () => {
+  // Nep-elementen: alleen wat selection() en activeTabs() gebruiken
+  function el(p: { role?: string; text: string; id?: string; inPanel?: boolean }) {
+    return {
+      innerText: p.text,
+      getAttribute: (a: string) => (a === "role" ? (p.role ?? null) : null),
+      closest: (sel: string) =>
+        sel === ".assistent" ? (p.inPanel ? {} : null) : sel === "[data-id]" && p.id ? { dataset: { id: p.id } } : null,
+      querySelector: () => null,
+    };
+  }
+  const root = (els: ReturnType<typeof el>[]) => ({ querySelectorAll: () => els }) as unknown as ParentNode;
+
+  it("een tabblad is geen selectie; een rij geeft haar id mee", () => {
+    const tab = el({ role: "tab", text: "Mijn bestanden" });
+    const row = el({ role: "row", text: "foto.jpg\n2 MB", id: ID });
+    const mine = el({ text: "in het paneel", inPanel: true });
+    expect(selection(root([tab, row, mine]))).toEqual([{ naam: "foto.jpg", id: ID }]);
+    expect(activeTabs(root([tab]))).toBe("Mijn bestanden");
+  });
+
+  it("huidige_pagina: alles, maar binnen de grens; de gegevens krijgen de meeste plaats", () => {
+    const ctx: PageContext = {
+      pad: "/map/n1",
+      onderdeel: "Bestanden",
+      tabblad: "Mijn bestanden",
+      map_id: "n1",
+      map_naam: "Vakantie",
+      selectie: [{ naam: "a.jpg", id: "n2" }],
+      gegevens: `items (1):\n- id=n2 name=a.jpg${"d".repeat(3000)}`,
+      tekst: "t".repeat(3000),
+    };
+    const out = pageReport(ctx, 2000);
+    expect(out.length).toBeLessThanOrEqual(2000);
+    expect(out).toContain("Onderdeel: Bestanden (adres /map/n1), tabblad: Mijn bestanden");
+    expect(out).toContain("Open map: Vakantie (n1)");
+    expect(out).toContain("Geselecteerd (1): a.jpg (n2)");
+    expect(out.split("d").length).toBeGreaterThan(out.split("t").length);
+    expect(pageReport({ pad: "/x", uit: true }, 500)).toContain("Pagina meesturen staat uit");
+  });
+
+  it("run: huidige_pagina, onbekende ids en ga_naar", async () => {
+    const refs = new Refs();
+    const env: RunEnv = {
+      page: async () => ({ pad: "/agenda", onderdeel: "Agenda" }),
+      pages: pageList({ guest: false, admin: false, media: false, plugins: new Set(["agenda"]) }, "user"),
+      role: "user",
+      refs,
+      max: 2000,
+    };
+    const no = async () => false;
+    const page = await run(spec({ kind: "page", name: "huidige_pagina" }), {}, no, env);
+    expect(page).toEqual({ content: "Onderdeel: Agenda (adres /agenda)", ok: true });
+    const map = spec({ name: "map_inhoud", path: "/api/v1/files/{map_id}/children", alt_path: "/api/v1/files/root" });
+    const unknown = await run(map, { map_id: "n7" }, no, env);
+    expect(unknown.ok).toBe(false);
+    expect(unknown.content).toContain("n7");
+    const go = await run(spec({ kind: "navigate", name: "ga_naar" }), { pagina: "/bestanden" }, no, env);
+    expect(go).toEqual({ content: "Pagina geopend: Bestanden (/)", ok: true });
+    expect(navigate).toHaveBeenLastCalledWith("/");
+    // Het antwoord van een tool: korte ids en korte regels
+    const spy = vi.spyOn(api, "request").mockResolvedValue({ items: [{ id: ID, name: "Vakantie", url: "/x" }] });
+    const list = await run(map, {}, no, env);
+    expect(list).toEqual({ content: "items (1):\n- id=n1 name=Vakantie", ok: true });
+    spy.mockRestore();
   });
 });

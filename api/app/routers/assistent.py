@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from app import assistent as ai
 from app import assistent_laden as laden
 from app import plugins, previews
-from app.assistent_tools import active, for_model, for_web
+from app.assistent_tools import active, for_model, for_web, modules_for, select
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -83,6 +83,8 @@ async def status(me: Me, session: Session, settings: Cfg) -> dict[str, Any]:
         "tools": for_web(tools),
         "loading": busy.info() if busy is not None else None,
         "load": None,
+        # Hoe lang het antwoord van een tool mag zijn (de web-app kort het in)
+        "result_chars": ai.result_chars(0),
     }
     try:
         if not cfg.url:
@@ -108,6 +110,7 @@ async def status(me: Me, session: Session, settings: Cfg) -> dict[str, Any]:
         vision="vision" in caps,
         tools_ok="tools" in caps,
         context=choice.context,
+        result_chars=ai.result_chars(choice.context),
     )
     # Zonder ingesteld model: onthouden welk model de assistent gebruikt (voor de knop)
     if (
@@ -177,6 +180,27 @@ class MessageIn(BaseModel):
 class ChatIn(BaseModel):
     messages: list[MessageIn] = Field(min_length=1)
     context: dict[str, Any] = Field(default_factory=dict)
+
+
+def _app(ctx: dict[str, Any]) -> str:
+    """Het onderdeel dat open staat (de id uit web/src/nav/apps.ts)."""
+    v = ctx.get("app")
+    return v if isinstance(v, str) else ""
+
+
+def _question(sent: list[MessageIn]) -> str:
+    """De laatste vraag van de gebruiker."""
+    return next((m.content for m in reversed(sent) if m.role == "user"), "")
+
+
+def _used(sent: list[MessageIn], last: int = 6) -> set[str]:
+    """De tools die het model net gebruikte (de vorige vraag en deze): die blijven erbij."""
+    out: set[str] = set()
+    for m in sent[-last:]:
+        out.update(c.name for c in m.tool_calls)
+        if m.tool_name:
+            out.add(m.tool_name)
+    return out
 
 
 async def _file_image(session, user, settings: Settings, node_id: uuid.UUID) -> str:
@@ -256,13 +280,19 @@ async def chat(body: ChatIn, me: Me, session: Session, settings: Cfg) -> Streami
                 images[img["_key"]] = await anyio.to_thread.run_sync(ai.data_image, img["data"])
     except ai.AssistError as e:
         raise _err(e, 422 if e.code in ("image", "no_vision") else 503) from None
-    tools = for_model(active(_on(state))) if "tools" in caps else []
-    limit = ai.budget(choice.context, tools)
-    system = ai.system_prompt(
-        me.display_name, body.context, settings.timezone, page_chars=min(6000, limit // 4)
+    # Alleen de tools die bij deze vraag passen: elke tool kost plaats in het venster
+    # (app/assistent_tools.select)
+    chosen = select(
+        active(_on(state)), modules_for(_app(body.context), _question(sent), _used(sent))
     )
-    messages = ai.fit(ai.to_ollama(system, msgs, images), limit)
+    tools = for_model(chosen) if "tools" in caps else []
     think = cfg.think if "thinking" in caps else None
+    limit = ai.budget(choice.context, tools, think=bool(think))
+    history = ai.to_ollama("", msgs, images)[1:]
+    system = ai.system_prompt(
+        me.display_name, body.context, settings.timezone, room=ai.system_room(limit, history)
+    )
+    messages = ai.fit([{"role": "system", "content": system}, *history], limit)
     await session.close()  # niet met een databaseverbinding op de GPU wachten
     before = laden.follow(job, final=False) if job is not None else None
     return StreamingResponse(
