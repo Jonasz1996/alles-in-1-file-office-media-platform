@@ -5,6 +5,13 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.5.0** — *Meldingscentrum* (plugin meldingen van het platform, voor de beheerder): het
+  belletje rechtsboven in Media opent het statusbord (per applicatie groen/geel/oranje/rood met de
+  open problemen) en de lijst met problemen; tik = gelezen, *Alles gelezen*, filter op kanaal,
+  open of ongelezen. Om de 15 minuten komen nieuwe problemen als melding op de telefoon: plat of
+  dataverlies (5) en verstoord (4) met geluid, waarschuwing en info (3, 2) stil, gelukt (1) niet.
+  Een opgelost probleem haalt zijn melding weg. Per niveau een eigen meldingskanaal in de
+  instellingen van Android (geluid, trillen, niet storen naar keuze).
 - **0.4.0** — *Toestel zoeken* (plugin toestel-zoeken van het platform), op het tabblad
   *Synchroniseren*: de telefoon meldt om de 15, 30 of 60 minuten haar plek, en op de pagina Toestel
   zoeken laat je ze rinkelen (ook op stil, tot je op *Stoppen* tikt of 5 minuten), vraag je meteen

@@ -302,12 +302,14 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("sync") { SyncScreen(app) }
             // Gesprekken (0.3.0): chatten en bellen, de web-pagina in een WebView (ui/Chat.kt)
             composable("chat") { org.platform.app.ui.ChatScreen(app) { go(nav, "media") } }
+            // Meldingscentrum (0.5.0): statusbord en problemen (meldingen/MeldingenScreen.kt)
+            composable("meldingen") { org.platform.app.meldingen.MeldingenScreen(app) }
         }
     }
 }
 
-/** De pagina van een snelkoppeling (res/xml/shortcuts.xml), alleen deze drie. */
-private val SHORTCUTS = setOf("music", "media/offline", "live")
+/** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 

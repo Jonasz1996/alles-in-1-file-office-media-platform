@@ -295,4 +295,14 @@
     <string name="find_done_timeout">Na 5 minuten vanzelf gestopt</string>
     <string name="find_done_replaced">Vervangen door een nieuwe opdracht</string>
     <string name="find_done_off">Toestel zoeken is uitgezet op het toestel</string>
+    <!-- Meldingscentrum (0.5.0) -->
+    <string name="meld_title">Meldingscentrum</string>
+    <string name="meld_read_all">Alles gelezen</string>
+    <string name="meld_only_open">Alleen open</string>
+    <string name="meld_only_unread">Alleen ongelezen</string>
+    <string name="meld_empty">Geen meldingen.</string>
+    <string name="meld_resolved">Opgelost</string>
+    <string name="meld_channel_urgent">Meldingen: plat of dataverlies (5)</string>
+    <string name="meld_channel_high">Meldingen: verstoord (4)</string>
+    <string name="meld_channel_low">Meldingen: waarschuwing en info (3, 2)</string>
 </resources>

@@ -373,6 +373,7 @@ class PureTest {
         assertEquals("Serie · S02E05", widgetLine(ep))
         assertEquals("music", allowedRoute("music"))
         assertEquals("play/0000000a-0000-0000-0000-000000000001", allowedRoute("play/0000000a-0000-0000-0000-000000000001"))
+        assertEquals("meldingen", allowedRoute("meldingen"))
         assertNull(allowedRoute("files/../x"))
         assertNull(allowedRoute("play/abc"))
         assertNull(allowedRoute(null))
@@ -576,5 +577,30 @@ class PureTest {
         assertTrue(FindApi.gone(401, """{"detail": {"code": "toestel_token", "message": "Onbekend toestel"}}"""))
         assertFalse(FindApi.gone(401, """{"detail": {"code": "token_expired"}}"""))
         assertFalse(FindApi.gone(404, """{"detail": {"code": "toestel_token"}}"""))
+    }
+
+    @Test
+    fun meldingscentrum() {
+        val m = org.platform.app.meldingen.Meldingen
+        assertEquals(m.URGENT, m.channelFor(5))
+        assertEquals(m.HOOG, m.channelFor(4))
+        assertEquals(m.LAAG, m.channelFor(3))
+        assertEquals(m.LAAG, m.channelFor(2))
+        assertNull(m.channelFor(1))
+        val p = org.platform.app.meldingen.MProbleem(id = "a", priority = 5, open = true, unread = true)
+        assertEquals(org.platform.app.meldingen.Actie.Melden(m.URGENT), m.actie(p))
+        // Opgelost: de melding weg; gelezen: niets; gelukt (1): nooit een melding
+        assertEquals(org.platform.app.meldingen.Actie.Weghalen, m.actie(p.copy(open = false)))
+        assertEquals(org.platform.app.meldingen.Actie.Niets, m.actie(p.copy(unread = false)))
+        assertEquals(org.platform.app.meldingen.Actie.Niets, m.actie(p.copy(priority = 1, open = false)))
+        assertEquals(m.noteId("a"), m.noteId("a"))
+        val json = Json { ignoreUnknownKeys = true }
+        val items = json.decodeFromString(
+            org.platform.app.meldingen.MProblemen.serializer(),
+            """{"items":[{"id":"x","kanaal":"media","priority":4,"open":true,"unread":true,"tags":[],"count":2}]}""",
+        ).items
+        assertEquals(4, items[0].priority)
+        assertEquals(2, items[0].count)
+        assertEquals("", org.platform.app.meldingen.meldTime("geen tijd"))
     }
 }

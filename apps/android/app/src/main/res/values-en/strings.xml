@@ -289,4 +289,14 @@
     <string name="find_done_timeout">Stopped by itself after 5 minutes</string>
     <string name="find_done_replaced">Replaced by a new command</string>
     <string name="find_done_off">Find my device was turned off on the device</string>
+    <!-- Notification center (0.5.0) -->
+    <string name="meld_title">Notification center</string>
+    <string name="meld_read_all">Mark all read</string>
+    <string name="meld_only_open">Open only</string>
+    <string name="meld_only_unread">Unread only</string>
+    <string name="meld_empty">No notifications.</string>
+    <string name="meld_resolved">Resolved</string>
+    <string name="meld_channel_urgent">Notifications: down or data loss (5)</string>
+    <string name="meld_channel_high">Notifications: degraded (4)</string>
+    <string name="meld_channel_low">Notifications: warning and info (3, 2)</string>
 </resources>
