@@ -50,6 +50,7 @@ export const APPS: readonly AppDef[] = [
   { id: "vandaag", to: "/vandaag", label: "shell.nav.today", icon: "sun", cat: "start", section: "today", who: "own" },
   { id: "agenda", to: "/agenda", label: "shell.nav.agenda", icon: "calendar", cat: "start", section: "agenda", who: "own", plugins: ["agenda"] },
   { id: "taken", to: "/taken", label: "shell.nav.tasks", icon: "check", cat: "start", section: "taken", who: "own", plugins: ["taken"] },
+  { id: "meldingscentrum", to: "/meldingen", label: "shell.nav.alerts", icon: "shield", cat: "start", section: "alerts", who: "admin", plugins: ["meldingen"] },
   { id: "bestanden", to: "/", label: "shell.nav.files", icon: "folder", cat: "bestanden", section: "files", who: "own" },
   { id: "fotos", to: "/fotos", label: "shell.nav.photos", icon: "photo", cat: "bestanden", section: "photos", who: "own" },
   { id: "gedeeld", to: "/gedeeld", label: "shell.nav.shared", icon: "share", cat: "bestanden", section: "shared", who: "guest" },

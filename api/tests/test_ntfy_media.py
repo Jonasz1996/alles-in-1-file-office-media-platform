@@ -3,8 +3,10 @@ alleen meldingen over het platform, ontdubbelen, "opgelost", update, wachtrij, t
 
 from __future__ import annotations
 
+import json
 import uuid
 
+import httpx
 import pytest
 
 from app import notify, ntfy_media, plugins
@@ -79,7 +81,10 @@ async def test_ontdubbelen_opgelost_en_wachtrij(settings, sent, monkeypatch):
     assert await send("insight", fire)
     assert not await send("insight", fire)  # binnen het uur: niet nog eens
     assert await send("insight", calm)
-    assert [m.priority for _, m in out] == [4, 3]
+    # Centraal meldingsysteem: drempel = waarschuwing (3), opgelost = 1 met de tag opgelost
+    assert [m.priority for _, m in out] == [3, 1]
+    assert out[-1][1].tags[0] == "opgelost" and out[-1][1].key == out[0][1].key
+    assert ntfy_media.sequence_id(out[0][1].key) == "media-insight-CPU-n1"
     # Backup: gelukt alleen na een mislukte, en de stand overleeft het proces (database)
     assert not await send("backup", {"state": "done"})
     assert await send("backup", {"state": "failed"})
@@ -101,7 +106,8 @@ async def test_ontdubbelen_opgelost_en_wachtrij(settings, sent, monkeypatch):
 async def test_update_een_keer_per_commit(settings, sent, monkeypatch):
     out, _ = sent
     bind = get_engine(settings)
-    cfg = ntfy_media.Config("http://n", "tk", "media", 3, "")
+    # Een update is info (2): standaard (3) niet gestuurd, dat meldt ClusterForge
+    cfg = ntfy_media.Config("http://n", "tk", "media", 2, "")
     settings.commit = "aaaa"
     assert not await ntfy_media.announce_update(settings, cfg, bind)  # eerste keer: stil
     settings.commit = "bbbbbbbbbbbbbbbb"
@@ -162,3 +168,27 @@ def test_camera_onbereikbaar():
     assert (
         rec and rec.title == "Media: de camera-opnemer onbereikbaar" and rec.key == "camera:opnemer"
     )
+
+
+async def test_probleem_id_in_het_bericht(monkeypatch):
+    """post() stuurt de sleutel als sequence_id mee (centraal meldingsysteem 8/12)."""
+
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": "x"})
+
+    real = httpx.AsyncClient
+
+    def client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+    cfg = ntfy_media.Config("http://n", "tk", "media", 3, "")
+    msg = ntfy_media.message_of("backup", {"state": "failed"}, None)
+    assert msg and (await ntfy_media.post(cfg, msg))[0]
+    assert seen[-1]["sequence_id"] == "media-backup" and seen[-1]["priority"] == 4
+    assert (await ntfy_media.post(cfg, ntfy_media.test_message()))[0]
+    assert "sequence_id" not in seen[-1]

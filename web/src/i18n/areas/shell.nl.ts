@@ -117,6 +117,7 @@ export default {
     gamesLibrary: "Bibliotheek",
     gamesStream: "Streamen",
     mail: "Mail",
+    alerts: "Meldingscentrum",
     push: "Meldingen",
     video: "Video",
     live: "Live tv",

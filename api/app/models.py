@@ -3228,3 +3228,79 @@ class BodyWeight(Base):
     day: Mapped[date] = mapped_column(Date)
     weight: Mapped[float] = mapped_column(Float)
     note: Mapped[str] = mapped_column(String(200), default="")
+
+
+class MeldingProbleem(Base):
+    """Een probleem in het Meldingscentrum (plugin meldingen, migratie 0059, docs/meldingen.md):
+    alle ntfy-berichten van één kanaal (topic per applicatie op de centrale ntfy) met dezelfde
+    probleem-ID (de sequence_id van ntfy) samen. Een "Opgelost"-bericht met dezelfde ID sluit hem,
+    een herhaling telt op (count). Een bericht van prioriteit 1-2 is info: meteen dicht."""
+
+    __tablename__ = "melding_probleem"
+    __table_args__ = (
+        UniqueConstraint("kanaal", "sleutel", name="uq_melding_probleem_sleutel"),
+        Index("ix_melding_probleem_last_at", "last_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    kanaal: Mapped[str] = mapped_column(String(64))
+    sleutel: Mapped[str] = mapped_column(String(200))
+    title: Mapped[str] = mapped_column(String(500), default="")
+    message: Mapped[str] = mapped_column(Text, default="")
+    priority: Mapped[int] = mapped_column(Integer, default=3)
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    click: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    count: Mapped[int] = mapped_column(Integer, default=1)
+    open: Mapped[bool] = mapped_column(Boolean, default=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MeldingBericht(Base):
+    """Eén ntfy-bericht van een probleem (de geschiedenis). ntfy_id is uniek per kanaal: zo komt
+    hetzelfde bericht nooit twee keer binnen, ook niet als elke node van het cluster ophaalt."""
+
+    __tablename__ = "melding_bericht"
+    __table_args__ = (UniqueConstraint("kanaal", "ntfy_id", name="uq_melding_bericht_ntfy_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    probleem_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("melding_probleem.id", ondelete="CASCADE"), index=True
+    )
+    kanaal: Mapped[str] = mapped_column(String(64))
+    ntfy_id: Mapped[str] = mapped_column(String(64))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    title: Mapped[str] = mapped_column(String(500), default="")
+    message: Mapped[str] = mapped_column(Text, default="")
+    priority: Mapped[int] = mapped_column(Integer, default=3)
+    opgelost: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class MeldingGelezen(Base):
+    """Gelezen per gebruiker en probleem. read_at None = bewust ongelezen gezet (gaat voor op
+    "alles gelezen"); een probleem dat na read_at opnieuw kwam, is weer ongelezen."""
+
+    __tablename__ = "melding_gelezen"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    probleem_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("melding_probleem.id", ondelete="CASCADE"), primary_key=True
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MeldingLezer(Base):
+    """Per gebruiker: alles wat vóór alles_gelezen_at binnenkwam, is gelezen ("alles als
+    gelezen" zonder een rij per probleem)."""
+
+    __tablename__ = "melding_lezer"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    alles_gelezen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

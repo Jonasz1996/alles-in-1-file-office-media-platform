@@ -15,7 +15,14 @@ cache van ntfy en gaan via de gsm):
 - virus: de virusscan vond iets (high), zonder bestandsnaam;
 - camera_offline: een camera of de camera-opnemer is al 5 minuten onbereikbaar (high), en "weer
   bereikbaar" (default) als dat eerder gemeld is (bugfixronde 8/12 punt 11);
-- update: het platform draait een nieuwe commit (default), één keer per commit.
+- update: het platform draait een nieuwe commit (info), één keer per commit.
+
+Centraal meldingsysteem (Jonas 8/12, docs/meldingen.md): elke melding met een sleutel krijgt een
+vaste probleem-ID (ntfy sequence_id `media-<sleutel>`), een "opgelost" gaat met dezelfde ID, tag
+`opgelost` en prioriteit 1, en altijd (ook onder de minimale prioriteit). Vaste prioriteiten:
+5 = dienst plat/dataverlies, 4 = verstoord/back-up mislukt (back-up, camera, virus, disk),
+3 = waarschuwing (drempel van Inzichten), 2 = info (update; standaard niet gestuurd, dat meldt
+ClusterForge), 1 = gelukt/ruis.
 
 Geen ruis: hetzelfde probleem hoogstens één keer per uur (DEDUP_S). Wat niet aankwam (ntfy plat)
 gaat in een kleine wachtrij en de taak probeert het elke minuut opnieuw; nooit faalt er een
@@ -28,8 +35,9 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
@@ -151,7 +159,7 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
         return Message(
             f"Media: {name}",
             f"Drempel overschreden: {name}{where} ({value}).",
-            4,
+            3,
             ["warning", "chart_with_upwards_trend"],
             link or "/inzichten",
             key,
@@ -225,6 +233,11 @@ async def post(cfg: Config, msg: Message) -> tuple[bool, str]:
         "priority": msg.priority,
         "tags": msg.tags,
     }
+    if msg.key:
+        # De vaste probleem-ID (centraal meldingsysteem 8/12): een update of "Opgelost" met
+        # dezelfde ID vervangt de melding in de ntfy-app en sluit het probleem in het
+        # Meldingscentrum (plugin meldingen)
+        payload["sequence_id"] = sequence_id(msg.key)
     if cfg.base:
         payload["click"] = cfg.base + (msg.link if msg.link.startswith("/") else "/" + msg.link)
     try:
@@ -280,7 +293,12 @@ async def deliver(cfg: Config, bind, msg: Message, *, resolved: bool = False) ->
             if firing != set(state.get("firing") or []):
                 state["firing"] = sorted(firing)[-200:]
                 await _save_state(bind, state)
-    if msg.priority < cfg.min_priority:
+    if resolved:
+        # Opgelost = prioriteit 1 (gelukt/ruis) met de tag opgelost, en altijd sturen: anders
+        # blijft het probleem open in het Meldingscentrum
+        tags = ["opgelost", *(t for t in msg.tags if t not in ("opgelost", "white_check_mark"))]
+        msg = replace(msg, priority=1, tags=tags)
+    elif msg.priority < cfg.min_priority:
         return False
     ok, why = await post(cfg, msg)
     if not ok:
@@ -288,6 +306,11 @@ async def deliver(cfg: Config, bind, msg: Message, *, resolved: bool = False) ->
         _queue.append((cfg, msg))
         del _queue[:-QUEUE_MAX]
     return ok
+
+
+def sequence_id(key: str) -> str:
+    """De probleem-ID voor ntfy (X-Sequence-ID): media-<sleutel> (letters, cijfers, - en _)."""
+    return ("media-" + re.sub(r"[^A-Za-z0-9_-]+", "-", key).strip("-"))[:64]
 
 
 def forward(state, bind, users, kind: str, params: dict[str, Any], link: str | None):
@@ -331,7 +354,7 @@ async def announce_update(settings: Settings, cfg: Config, bind) -> bool:
     msg = Message(
         "Media: platform bijgewerkt",
         f"Het platform draait nu commit {commit[:12]}.",
-        3,
+        2,
         ["arrows_counterclockwise"],
         "/beheer",
     )

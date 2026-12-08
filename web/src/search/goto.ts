@@ -56,6 +56,7 @@ const PAGES: readonly Row[] = [
   // Alles uit het hoofdmenu (Jonas 7-12: "zoeken zoals bij Nextcloud", ook de plugins)
   ["/dashboard", "shell.nav.dashboard", "dashboard widgets overzicht start", "plugin:dashboard"],
   ["/mail", "search.goto.mail", "mail e-mail inbox imap smtp berichten email", "plugin:mail"],
+  ["/meldingen", "shell.nav.alerts", "meldingscentrum meldingen status storingen problemen alerts brandjes clusterforge", "plugin:meldingen"],
   ["/pushmeldingen", "search.goto.push", "pushmeldingen ntfy meldingen notificaties push notifications", "plugin:ntfy-client"],
   ["/gesprekken", "shell.nav.chat", "gesprekken chat bellen videobellen berichten talk call", "plugin:gesprekken"],
   ["/extern", "search.goto.extern", "externe opslag nas smb sftp ftp nfs share server external storage", "plugin:extern"],

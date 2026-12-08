@@ -1,0 +1,51 @@
+// Notification center (plugin meldingen): the page /meldingen (meldingen/MeldingenPage.tsx).
+import type { Translation } from "../types";
+import type nl from "./meldingen.nl";
+
+const en: Translation<typeof nl> = {
+  title: "Notification center",
+  board: "Status per application",
+  list: "Notifications",
+  refresh: "Refresh",
+  readAll: "Mark all as read",
+  markRead: "Read",
+  markUnread: "Unread",
+  open: "Open",
+  details: "History",
+  hide: "Hide",
+  more: "Load more",
+  empty: "No notifications with these filters.",
+  noChannels:
+    "No channels yet. In Admin → Plugins → Notification center set the ntfy server, a token that may read and the channels (one topic per application).",
+  allChannels: "All channels",
+  channel: "Channel",
+  state: "State",
+  stateOpen: "Open problems",
+  stateClosed: "Resolved and info",
+  stateAll: "Everything",
+  unreadOnly: "Unread only",
+  sort: "Sort",
+  sortTime: "Newest first",
+  sortPrio: "Most severe first",
+  levels: "Levels",
+  ok: "All good",
+  warn: "Warning",
+  problem: "Problem",
+  down: "Down",
+  unknown: "No data",
+  unreachable: "ntfy unreachable",
+  openCount: { one: "{n} open problem", other: "{n} open problems" },
+  unreadCount: "{n} unread",
+  times: "{n}×",
+  since: "since {at}",
+  closedAt: "resolved {at}",
+  resolved: "Resolved",
+  prio5: "5 · down / data loss",
+  prio4: "4 · degraded",
+  prio3: "3 · warning",
+  prio2: "2 · info",
+  prio1: "1 · success",
+  error: "Fetching failed for: {topics}",
+};
+
+export default en;
