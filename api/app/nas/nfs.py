@@ -982,8 +982,10 @@ async def serve(settings: Settings) -> None:
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     try:
         while True:
-            async with maker() as session:
-                state = await plugins.read(session)
+            state = await plugins.read_or_none(maker)
+            if state is None:
+                await asyncio.sleep(CHECK_S)
+                continue
             wanted, clients = port_of(state), clients_of(state)
             extra = (pmap_port_of(state), address_of(state))
             if (wanted, extra) != (port, current):

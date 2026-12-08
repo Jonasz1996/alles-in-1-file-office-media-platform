@@ -151,9 +151,11 @@ if ! systemctl is-active --quiet cf-platform-mount || ! mountpoint -q "$DATA"; t
 fi
 [ -f "$ACTIVE" ] || note "let op: de overstap is nog niet gedaan; er wordt alleen gebouwd"
 # De mappen die het platform zelf vult: apps (de client-apps, api/app/client_fetch.py) en
-# plugins (de editors en andere plugins met download, docs/plugins.md). De gedeelde datamap is
-# van root, en het platform (uid 10001) mag er zelf geen map in maken. Al goed: niets.
-for map in apps plugins; do
+# plugins (de editors en andere plugins met download, docs/plugins.md), en de eigen mappen van
+# plugins (app/plugins state_dir: sync = Synchroniseren, nas = SFTP/FTP-sleutels, ondertekenen).
+# De gedeelde datamap is van root, en het platform (uid 10001) mag er zelf geen map in maken.
+# Al goed: niets.
+for map in apps plugins sync nas ondertekenen; do
   if [ ! -d "$DATA/$map" ] || [ "$(stat -c %u "$DATA/$map" 2>/dev/null)" != 10001 ]; then
     if ! { mkdir -p "$DATA/$map" && chown 10001:10001 "$DATA/$map" 2>/dev/null; }; then
       note "kon $DATA/$map niet klaarzetten (eigenaar 10001)"

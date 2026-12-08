@@ -34,6 +34,8 @@ log = logging.getLogger("app.plugins")
 CATCH_ALL = "/{path:path}"
 # Een taak die faalt, start na zoveel seconden opnieuw (zolang de plugin aan staat)
 RETRY_S = 60.0
+# Zo lang moet een taak na een fout weer draaien voor de fout uit /beheer gaat
+HEALTHY_S = 30.0
 
 
 def load(ref: str) -> Any:
@@ -100,7 +102,15 @@ class Runtime:
     # -- taken ------------------------------------------------------------------------------
 
     async def _guarded(self, plugin_id: str, ref: str) -> None:
+        loop = asyncio.get_running_loop()
         while True:
+            # Draait de taak na een fout weer HEALTHY_S seconden, dan is de fout opgelost: weg
+            # uit /beheer (anders bleef een fout van één keer, bv. de database die even weg was
+            # bij het starten, er staan tot de volgende herstart).
+            failure = self.failures.get(plugin_id)
+            timer = None
+            if failure is not None and failure.startswith(f"Taak {ref}:"):
+                timer = loop.call_later(HEALTHY_S, self._clear, plugin_id, failure)
             try:
                 await load(ref)(self.settings)
                 return
@@ -111,7 +121,15 @@ class Runtime:
                 log.exception(
                     "Plugin %s: taak %s faalde; opnieuw over %ss", plugin_id, ref, RETRY_S
                 )
-                await asyncio.sleep(RETRY_S)
+            finally:
+                if timer is not None:
+                    timer.cancel()
+            await asyncio.sleep(RETRY_S)
+
+    def _clear(self, plugin_id: str, failure: str) -> None:
+        if self.failures.get(plugin_id) == failure:
+            self.failures.pop(plugin_id, None)
+            log.info("Plugin %s: taak draait weer", plugin_id)
 
     def _start_tasks(self, plugin: catalog.Plugin) -> None:
         self.tasks[plugin.id] = [
