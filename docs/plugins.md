@@ -252,6 +252,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    Bay) en downloaden (qBittorrent), zelf een release kiezen, Gewenst, Activiteit, Kalender,
    bestanden downloaden en overnemen uit Readarr. Migratie 0056, taak `app.boeken.engine:loop`.
    Zie `docs/boeken.md`.
+24. **Workouts** (`workouts`, ingebouwd, aan, 8-12): vervangt wger. Het tabblad Workouts in Sport
+   (naast Activiteiten van de plugin `sport`; elk los aan of uit): oefeningen (56 standaard en
+   eigen), schema's per dag, trainingen met sets, herhalingen, gewicht en RIR (vanzelf bewaard,
+   met wat je vorige keer deed), voortgang en records per oefening (geschat 1RM), lichaamsgewicht
+   en overnemen uit wger (API-sleutel) of een csv. Migratie 0058. Zie `docs/workouts.md`.
 
 ## Wat bewust niet
 

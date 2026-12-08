@@ -195,6 +195,8 @@ export const routes: readonly RouteDef[] = [
   route("/pushmeldingen", () => import("./ntfyclient/NtfyClientPage"), ["ntfyc", "berichten"], "ntfyc.title", "messages", own),
   // Sport (de Strava-vervanger, vervangt Endurain): eigen activiteiten, dus niet voor gasten
   // (één route met één chunk: het budget van de eerste lading)
+  // Workouts (plugin workouts, vervangt wger): het tabblad Workouts in Sport; vóór /sport/:id
+  route("/sport/workouts/:view?/:id?", () => import("./workouts/WorkoutsPage"), ["workouts"], "workouts.title", "sport", own),
   route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),
   // Inzichten (plugin inzichten, docs/inzichten.md): dashboards en monitoring, een eigen chunk
   route("/inzichten/:id?", () => import("./insights/InsightsPage"), ["insights"], "insights.title", "insights", own),

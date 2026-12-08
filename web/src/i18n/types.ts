@@ -39,6 +39,7 @@ import type opnsense from "./areas/opnsense.nl";
 import type toestel from "./areas/toestel.nl";
 import type chromium from "./areas/chromium.nl";
 import type boodschappen from "./areas/boodschappen.nl";
+import type workouts from "./areas/workouts.nl";
 import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
@@ -157,6 +158,8 @@ export type Area =
   // Browser (plugin chromium)
   | "chromium"
   | "boodschappen"
+  // Workouts (plugin workouts, vervangt wger)
+  | "workouts"
   | "diagram"
   | "gesprekken"
   // Externe opslag (plugin extern)
@@ -277,6 +280,7 @@ export interface Dictionaries {
   toestel: typeof toestel;
   chromium: typeof chromium;
   boodschappen: typeof boodschappen;
+  workouts: typeof workouts;
   diagram: typeof diagram;
   gesprekken: typeof gesprekken;
   extern: typeof extern;
