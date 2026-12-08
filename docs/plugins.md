@@ -221,7 +221,9 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    Selkies), van overal verder in dezelfde sessie, volledig scherm zoals de Proxmox-console. Op
    een **eigen adres** (optie `address`, haak `own_host`): het platform zet alles daar achter zijn
    login (ticket, dan een cookie voor dat adres) en logt op de container in met basic auth.
-   Pagina **Meer → Browser**. Geen migratie. Zie `docs/browser.md`.
+   Pagina **Meer → Browser**. 8-12: opent in een eigen venster over het hele scherm; een
+   bureaublad met Thunar (de NAS over smb://, zip's uitpakken) en eigen extensies uit de map
+   Extensies (`infra/browser/init`). Geen migratie. Zie `docs/browser.md`.
 14. **AI-assistent** (`assistent`, ingebouwd, standaard **uit**, 7-12): een chatbot (knop
    rechtsboven, naast de meldingen) die meekijkt met de pagina (tekst, selectie, open bestand; geen
    schermafbeeldingen) en meehelpt via de eigen API, met Toestaan bij elke wijziging. Draait op de

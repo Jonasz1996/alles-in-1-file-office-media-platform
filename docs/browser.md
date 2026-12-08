@@ -8,7 +8,9 @@ dezelfde browsersessie, met de mogelijkheid om volledig scherm te gaan zoals de 
 - **Container** (`infra/browser`): één Chromium die blijft draaien, met beeld, geluid, muis en
   toetsenbord over een WebSocket naar je eigen browser (Selkies, in het image
   `lscr.io/linuxserver/chromium`, vaste tag). Tabbladen, logins, cookies en downloads staan in
-  `/config` en blijven bewaard. Poort TCP 3000, alleen in het LAN, met basic auth.
+  `/config` en blijven bewaard. Poort TCP 3000, alleen in het LAN, met basic auth. Rond Chromium
+  staat een bureaublad met een taakbalk en Thunar als bestandsbeheer, en Chromium laadt je eigen
+  extensies uit de map Extensies (Jonas 8-12, zie *Bestanden en NAS* en *Eigen extensies*).
 - **Platform**: plugin `chromium` (categorie integratie, standaard **uit**, alleen beheerders).
   Opties: *Eigen adres* (`address`, bv. `https://browser.jbogaert.be`), *Adres van de container*
   (`url`, bv. `http://192.168.10.150:3000`), *Gebruiker* en *Wachtwoord* (de basic auth van de
@@ -67,6 +69,54 @@ login, de cookies en de opslag van het platform zijn daar niet te lezen.
   van Selkies).
 - Geen GPU: video kijken in deze browser kost processortijd van de machine met de container.
 
+## Bestanden en NAS
+
+Vraag van Jonas (8-12): een bestandsbeheer in de browser, om de NAS te koppelen (SMB) en daar op te
+slaan, en zijn eigen extensie (VaultX Invuller) kunnen installeren.
+
+- **Bureaublad**: rond Chromium staat het bureaublad van Selkies (`BROWSER_DESKTOP=true` in
+  `.env`, standaard aan): een taakbalk, een menu linksonder en gewone vensters, zonder terminal en
+  zonder opdrachtregel. Chromium opent er altijd gemaximaliseerd. `BROWSER_DESKTOP=false` geeft
+  Chromium alleen, zoals eerst (dan zonder Thunar).
+- **Thunar** (menu linksonder) is het bestandsbeheer. Het image heeft het niet: het script
+  `infra/browser/init/50-bestanden.sh` zet het er bij elke start bij als het ontbreekt (`thunar`,
+  `thunar-archive-plugin`, `xarchiver`, `7zip`, `gvfs-backends`). De eerste start van een nieuwe
+  container duurt daardoor ±1 minuut langer en heeft internet nodig; zonder internet start de
+  browser gewoon, zonder Thunar.
+- **De NAS**: in Thunar Ctrl+L en bv. `smb://192.168.10.203/media` (ook `sftp://` en `davs://`).
+  GVFS praat zelf SMB: geen mount en geen extra rechten voor de container. Thunar vraagt gebruiker
+  en wachtwoord, en na een herstart van de container opnieuw (er is geen sleutelring). Adressen in
+  `BROWSER_NAS` (gescheiden door spaties, zonder wachtwoord) staan als bladwijzer in de zijbalk van
+  Thunar.
+- **Opslaan op de NAS**: Chromium slaat op in Downloads; sleep of kopieer het daarna in Thunar naar
+  de NAS. Rechtstreeks vanuit het opslaan-venster van Chromium naar de NAS gaat niet: dat vraagt
+  een FUSE-mount in de container (`/dev/fuse` en `SYS_ADMIN`), en die rechten krijgt een Chromium
+  zonder sandbox bewust niet. Wil je het toch (niet getest): koppel de share op de machine zelf
+  (bv. op de Proxmox-host, als bind mount in de LXC, schrijfbaar voor `PUID`) en voeg in
+  `compose.yaml` een volume toe, bv. `- /mnt/nas:/config/NAS`.
+- **Downloads** (`/config/Downloads`) is de gedeelde map: de uploads uit het zijpaneel komen erin,
+  de downloads van Chromium ook, en het zijpaneel (Bestanden) toont ze
+  (`SELKIES_FILE_MANAGER_PATH`).
+- **Zip's** uitpakken: rechtsklik op de zip in Thunar (xarchiver; ook 7z en tar).
+
+## Eigen extensies
+
+- Zet elke uitgepakte extensie in de map **Extensies** (`/config/Extensies/<naam>/manifest.json`,
+  of één map dieper, zoals een zip soms uitpakt). Chromium laadt ze bij elke start, zonder
+  ontwikkelaarsmodus (`/etc/chromium.d/platform-extensies`, uit het init-script). Een naam met
+  spaties mag.
+- Een nieuwe extensie: sluit Chromium en open hem opnieuw via het menu linksonder (of herstart de
+  container).
+- Bv. VaultX Invuller: de zip downloaden in de browser (of uploaden via het zijpaneel), in Thunar
+  uitpakken naar Extensies, Chromium opnieuw openen, de extensie vastmaken in de werkbalk
+  (puzzelstukje, punaise) en aanmelden met je kluis.
+- Dezelfde map geeft altijd dezelfde extensie-ID. De instellingen en de opslag van een extensie
+  staan in het profiel in `/config` en blijven bewaard, ook in een nieuwe container (getest: een
+  teller in `chrome.storage.local` liep door over een herstart en over een nieuwe container).
+- Laden via `chrome://extensions` (ontwikkelaarsmodus, Uitgepakte extensie laden) werkt ook en
+  blijft ook bewaard, zolang de map in `/config` staat.
+- Een extensie weg: haar map uit Extensies verwijderen en Chromium opnieuw openen.
+
 ## Problemen
 
 - *Het venster werd geblokkeerd*: sta pop-ups toe voor het platform, of kies **In dit tabblad
@@ -80,11 +130,16 @@ login, de cookies en de opslag van het platform zijn daar niet te lezen.
   container (`BROWSER_USER`, `BROWSER_PASSWORD`).
 - Stand *antwoordt niet*: de container draait niet of het adres klopt niet (`http://`, poort
   3000; https met het zelfondertekende certificaat van poort 3001 werkt niet).
+- *Geen Thunar in het menu*: de container had bij de start geen internet (Debian-pakketbronnen);
+  `docker compose logs browser` toont `browser: ... installeren lukte niet`. Herstart de container.
+- *Extensie laadt niet*: `manifest.json` staat niet in `Extensies/<map>` (of één map dieper), of
+  Chromium draaide al; sluit hem en open hem opnieuw via het menu.
 
 ## Wat bewust niet
 
 - Geen browser per gebruiker: er is één sessie, alleen voor beheerders.
 - Geen iframe in het platform: de CSP van het platform blijft vast, en het eigen adres is net de
   scheiding.
+- Geen FUSE of mounts in de container (zie *Opslaan op de NAS*): de NAS gaat via Thunar.
 - Chromium zelf bijwerken gaat met een nieuwe tag van het image (`CHROMIUM_VERSION`), zoals de
   andere containers; het platform doet dat niet.
