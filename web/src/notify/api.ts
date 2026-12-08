@@ -97,6 +97,12 @@ export function noticeText(n: Notice): string {
       if (p.recorder) return str(p.state) === "resolved" ? t("notify.recorderBack") : t("notify.recorderOffline", { since }) + reason;
       return str(p.state) === "resolved" ? t("notify.cameraBack", { camera: str(p.camera) }) : t("notify.cameraOffline", { camera: str(p.camera), since }) + reason;
     }
+    case "media_damaged": {
+      // Bugfixronde 1 van 8/12: bestanden missen stukken in de opslag (api/app/media/integrity.py)
+      if (str(p.state) === "resolved") return t("notify.damagedResolved");
+      const tail = str(p.auto) === "started" ? t("notify.damagedStarted") : str(p.auto) === "paused" ? t("notify.damagedPaused") : "";
+      return t("notify.damaged", { count: str(p.count), names: str(p.names) }) + tail;
+    }
     case "website":
       return t("notify.website", { title: str(p.title) });
     case "todo":
@@ -146,7 +152,7 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

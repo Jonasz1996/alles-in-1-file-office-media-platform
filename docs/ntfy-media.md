@@ -24,6 +24,7 @@ centraal op het Mailrelay-cluster van ClusterForge (VIP `http://192.168.109.10`,
 | Reservekopie mislukt | high (4) | "weer gelukt" (3), alleen na een mislukte |
 | Drempel van Inzichten (o.a. SeaweedFS, schijf, CPU) | high (4) | "weer normaal" (3), alleen als hij eerder afging |
 | Virus gevonden (zonder bestandsnaam) | high (4) | |
+| Beschadigde bestanden in media (zonder namen; `docs/media-beschadigd.md`) | high (4) | "geen meer" (3), alleen na een melding |
 | Platform bijgewerkt (nieuwe commit) | default (3) | |
 
 - Nooit persoonlijke meldingen (delen, opmerkingen, gesprekken, nieuwe aanmelding, opslag van

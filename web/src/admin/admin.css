@@ -402,3 +402,15 @@ td.admin-usage.bad {
 .plugin-card h3:focus {
   outline: none;
 }
+
+/* Twee knoppen in de laatste kolom van een brede tabel (Bibliotheken: Opnieuw scannen en
+   Controleren, bugfixronde 1 van 8/12): onder elkaar, zodat de tabel niet breder wordt */
+td.admin-stack > * {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+}
+
+td.admin-stack > * + * {
+  margin-top: 0.3rem;
+}

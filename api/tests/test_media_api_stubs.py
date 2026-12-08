@@ -14,6 +14,7 @@ from fastapi.routing import iter_route_contexts
 
 from app.config import MediaConfig
 from app.main import app
+from app.media import integrity
 from app.media import types as t
 from app.media.loadtest import LoadtestPlay, LoadtestPlayIn
 from app.media.playlog import PlayLogLine, PlayReport
@@ -316,6 +317,27 @@ ENDPOINTS = [
     ("POST", "/api/v1/admin/media/retry", None, "admin", None, None, None),
     # M10 (M0-hotfix, alleen deze test): opnieuw scannen vanaf /beheer, ook van een ander
     ("POST", "/api/v1/admin/media/libraries/{library_id}/scan", None, "admin", None, None, 202),
+    # Bugfixronde 1 van 8/12: Controleren en de beschadigde bestanden (app/media/integrity.py)
+    ("POST", "/api/v1/admin/media/libraries/{library_id}/check", None, "admin", None, None, 202),
+    ("GET", "/api/v1/admin/media/damaged", None, "admin", None, integrity.DamagedView, None),
+    (
+        "POST",
+        "/api/v1/admin/media/damaged/repair",
+        {},
+        "admin",
+        integrity.DamagedRepairIn,
+        None,
+        None,
+    ),
+    (
+        "PUT",
+        "/api/v1/admin/media/damaged/auto",
+        {"auto": True},
+        "admin",
+        integrity.DamagedAutoIn,
+        integrity.DamagedView,
+        None,
+    ),
     # Replicatie per bibliotheek (0019): de kopieën in het cluster, ook van een ander
     (
         "PATCH",
@@ -507,6 +529,10 @@ BUILT = {
     ("DELETE", "/api/v1/admin/media/sessions/{session_id}"),
     ("POST", "/api/v1/admin/media/retry"),
     ("POST", "/api/v1/admin/media/libraries/{library_id}/scan"),
+    ("POST", "/api/v1/admin/media/libraries/{library_id}/check"),
+    ("GET", "/api/v1/admin/media/damaged"),
+    ("POST", "/api/v1/admin/media/damaged/repair"),
+    ("PUT", "/api/v1/admin/media/damaged/auto"),
     ("PATCH", "/api/v1/admin/media/libraries/{library_id}"),
     ("POST", "/api/v1/admin/media/cache/clear"),
     ("PUT", "/api/v1/admin/media/tmdb"),

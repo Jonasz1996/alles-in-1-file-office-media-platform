@@ -51,6 +51,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import access, errors, jobs
 from app.config import BenchResult, MediaConfig, Settings
 from app.media import errors as media_errors
+from app.media import integrity
 from app.media.state import MediaPolicy, MediaState, media_policy, media_state
 from app.media.types import (
     AdminLibrary,
@@ -358,8 +359,14 @@ async def retry_failed(session: AsyncSession, settings: Settings) -> int:
         .execution_options(synchronize_session=False)
     )
     count = result.rowcount or 0
-    shas = set((await session.scalars(select(MediaProbe.blob_sha).where(STUCK))).all()) | marked
-    await session.execute(delete(MediaProbe).where(MediaProbe.state == "failed"))
+    # Een beschadigd bestand (media.integrity) blijft staan: opnieuw lezen gaat via Controleren
+    # of Herstellen, anders verdwijnt het even uit de lijst en komt er een tweede melding
+    intact = or_(MediaProbe.error.is_(None), MediaProbe.error != integrity.DAMAGED)
+    shas = (
+        set((await session.scalars(select(MediaProbe.blob_sha).where(STUCK, intact))).all())
+        | marked
+    )
+    await session.execute(delete(MediaProbe).where(MediaProbe.state == "failed", intact))
     await session.execute(
         update(MediaProbe)
         .where(MediaProbe.trick_state == "failed")

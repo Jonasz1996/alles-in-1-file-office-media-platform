@@ -51,6 +51,7 @@ import { toast } from "../ui/toast";
 import { type AdminUser, adminApi, type Notice } from "./api";
 import { noticeText } from "./format";
 import CleanupBlock from "./CleanupBlock";
+import DamagedBlock from "./DamagedBlock";
 import IptvBlock from "./IptvBlock";
 import KidsLockBlock from "./KidsLockBlock";
 import { CopiesNote, CopiesSelect, copiesSaved, setLibraryCopies } from "./LibraryCopies";
@@ -257,6 +258,7 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
       <Sessions a={a} reload={reload} />
       <Reasons a={a} />
       <Jobs a={a} reload={reload} />
+      <DamagedBlock />
       <Libraries a={a} reload={reload} />
       <Cache a={a} reload={reload} />
       <Providers a={a} reload={reload} />
@@ -642,6 +644,12 @@ function rescan(id: string): Promise<unknown> {
   return api.request<unknown>("POST", `/api/v1/admin/media/libraries/${encodeURIComponent(id)}/scan`);
 }
 
+/** Controleren (bugfixronde 1 van 8/12): elk bestand helemaal lezen en de inhoud nakijken; wat
+ *  beschadigd is, komt in het blok Beschadigde bestanden. */
+function checkLibrary(id: string): Promise<{ queued: number }> {
+  return api.request<{ queued: number }>("POST", `/api/v1/admin/media/libraries/${encodeURIComponent(id)}/check`);
+}
+
 /** PATCH /api/v1/admin/media/libraries/{id}: online opzoeken aan of uit, ook van een ander;
  *  aanzetten zet meteen een ronde opzoeken klaar (8-12). */
 function setLibraryOnline(id: string, online: boolean): Promise<unknown> {
@@ -748,7 +756,7 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                       }}
                     />
                   </td>
-                  <td>
+                  <td className="admin-stack">
                     <Button
                       busy={act.busy === lib.id}
                       disabled={act.busy !== null && act.busy !== lib.id}
@@ -762,6 +770,27 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                       }}
                     >
                       {t("admin.media.libraries.rescan")}
+                    </Button>
+                    <Button
+                      busy={act.busy === `${lib.id}:check`}
+                      disabled={act.busy !== null && act.busy !== `${lib.id}:check`}
+                      aria-label={t("admin.media.libraries.checkLabel", { name: lib.name })}
+                      data-media="check"
+                      onClick={async () => {
+                        act.press();
+                        const yes = await confirm({
+                          title: t("admin.media.libraries.checkTitle", { name: lib.name }),
+                          message: t("admin.media.libraries.checkText"),
+                          confirm: t("admin.media.libraries.check"),
+                        });
+                        if (!yes) return;
+                        await act.run(`${lib.id}:check`, async () => {
+                          const done = await checkLibrary(lib.id);
+                          return t("admin.media.libraries.checking", { n: done.queued, name: lib.name });
+                        });
+                      }}
+                    >
+                      {t("admin.media.libraries.check")}
                     </Button>
                   </td>
                 </tr>

@@ -425,6 +425,11 @@ def test_de_bestaande_soorten_veranderen_niet():
         "default",
         3700.0,
     )
+    # Een afspeellijst of artiest van YouTube uitlezen (7-12, #338): hooguit 5 minuten
+    assert (jobs._kinds["youtube.lijst"].lane, jobs._kinds["youtube.lijst"].timeout) == (
+        "default",
+        300.0,
+    )
     # Live tv: de kanaallijst en de gids ophalen gaat naar buiten, in de rij media_net
     assert (jobs._kinds["iptv.refresh"].lane, jobs._kinds["iptv.refresh"].timeout) == (
         "media_net",
@@ -436,6 +441,7 @@ def test_de_bestaande_soorten_veranderen_niet():
         "analysis.index",
         "analysis.backfill",
         "youtube.mp3",
+        "youtube.lijst",
         "iptv.refresh",
         *ocr,
         *faces,

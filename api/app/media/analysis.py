@@ -10,10 +10,11 @@ houdt de rest niet tegen; WorkerBusy of WorkerDown wordt jobs.Defer(30), zonder 
 telt. Lopen er 2 of meer live transcodes, dan wacht de analyse: Defer(60) (M4 zet de teller in
 busy_live).
 
-Alleen een fout van het bestand zelf (FILE_ERRORS: unreadable, unknown_format, too_large) wordt
-een opgeslagen probe met state failed. Een andere WorkerFailed van de probe (ffmpeg_missing,
-not_built, timeout, internal, …) slaat niets op: de job mislukt die poging en probeert het later
-opnieuw, met backoff (jobs.MAX_ATTEMPTS).
+Alleen een fout van het bestand zelf (FILE_ERRORS: unreadable, unknown_format, too_large,
+damaged) wordt een opgeslagen probe met state failed. damaged (een leesfout EIO, ook in een
+latere stap) is een beschadigd bestand: app/media/integrity.py meldt en herstelt dat. Een andere
+WorkerFailed van de probe (ffmpeg_missing, not_built, timeout, internal, …) slaat niets op: de
+job mislukt die poging en probeert het later opnieuw, met backoff (jobs.MAX_ATTEMPTS).
 """
 
 from __future__ import annotations
@@ -168,7 +169,9 @@ async def load(maker: async_sessionmaker[AsyncSession], sha: str) -> Probe | Non
 # een hogere PROBE_VERSION). Elke andere WorkerFailed (ffmpeg_missing, not_built, timeout,
 # internal, …) zegt iets over de worker of de omgeving, niet over het bestand: die gaat door,
 # zodat de job het later opnieuw probeert (met backoff) en er niets blijvends staat.
-FILE_ERRORS = frozenset({Code.UNREADABLE.value, Code.UNKNOWN_FORMAT.value, Code.TOO_LARGE.value})
+FILE_ERRORS = frozenset(
+    {Code.UNREADABLE.value, Code.UNKNOWN_FORMAT.value, Code.TOO_LARGE.value, Code.DAMAGED.value}
+)
 
 
 async def probe_blob(settings: Settings, sha: str) -> Probe:
@@ -232,6 +235,19 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
             raise jobs.Defer(DEFER_BUSY) from None
         except jobs.Defer:
             raise
+        except client.WorkerFailed as exc:
+            if exc.code == Code.DAMAGED.value and item.name != "probe":
+                # Verder in het bestand een leesfout (EIO): beschadigd, de rest heeft geen zin
+                # (bugfixronde 1 van 8/12, app/media/integrity.py)
+                from app.media import integrity
+
+                async with maker() as session:
+                    await integrity.mark(session, sha)
+                    await session.commit()
+                return
+            if item.name == "probe":
+                raise
+            log.exception("analysestap %s mislukt", item.name)
         except Exception:
             if item.name == "probe":
                 raise

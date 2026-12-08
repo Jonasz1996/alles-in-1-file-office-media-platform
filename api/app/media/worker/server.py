@@ -39,6 +39,10 @@ from app.media.worker import args as A
 from app.media.worker import run as R
 
 log = logging.getLogger("platform.media.worker")
+# Bugfixronde 1 van 8/12: lezen gaf EIO (ontbrekende stukken in de opslag, SeaweedFS). Dat is
+# het bestand, niet de worker: Code.DAMAGED, en de app probeert het niet steeds opnieuw. ffmpeg
+# en ffprobe zeggen het met de strerror van EIO in hun laatste regels.
+READ_ERROR = os.strerror(errno.EIO)
 
 # Hoe lang een opdracht hooguit duurt (None: tot de app de verbinding sluit)
 TIMEOUT: dict[Op, float | None] = {
@@ -341,11 +345,19 @@ class Worker:
         except TimeoutError:
             return wire.error(Code.TIMEOUT, f"{ctx.op.value} duurde langer dan {limit:g} s")
         except OpError as exc:
+            if exc.code == Code.UNREADABLE and READ_ERROR in (exc.detail or ""):
+                # ffmpeg of ffprobe kreeg EIO van de opslag: het bestand mist stukken
+                return wire.error(Code.DAMAGED, exc.detail)
             return wire.error(exc.code, exc.detail)
         except FileNotFoundError:
             return wire.error(Code.FFMPEG_MISSING, "ffmpeg of ffprobe ontbreekt")
         except (ConnectionError, BrokenPipeError):
             raise asyncio.CancelledError from None
+        except OSError as exc:
+            if exc.errno == errno.EIO:
+                return wire.error(Code.DAMAGED, "leesfout (EIO): het bestand mist stukken")
+            log.exception("opdracht %s", ctx.op.value)
+            return wire.error(Code.INTERNAL, exc.__class__.__name__)
         except Exception as exc:
             log.exception("opdracht %s", ctx.op.value)
             return wire.error(Code.INTERNAL, exc.__class__.__name__)

@@ -48,7 +48,7 @@ from pathlib import Path, PurePosixPath
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.arr import (
@@ -203,8 +203,17 @@ def _candidates(
 
 
 async def _blocked(session: AsyncSession, wanted: ArrWanted) -> set[str]:
+    """De zwarte lijst: de releases van mislukte grabs. Niet een grab die vervangen werd omdat
+    het bestand later beschadigd raakte in de opslag (media.integrity.REPAIRED): aan die release
+    lag het niet."""
+    from app.media.integrity import REPAIRED
+
     rows = await session.scalars(
-        select(ArrGrab.guid).where(ArrGrab.wanted_id == wanted.id, ArrGrab.state == "failed")
+        select(ArrGrab.guid).where(
+            ArrGrab.wanted_id == wanted.id,
+            ArrGrab.state == "failed",
+            or_(ArrGrab.reason.is_(None), ArrGrab.reason != REPAIRED),
+        )
     )
     return set(rows)
 

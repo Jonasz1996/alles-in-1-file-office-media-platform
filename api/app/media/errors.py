@@ -196,7 +196,7 @@ def from_worker(exc: BaseException) -> HTTPException:
             return ffmpeg_missing()
         if exc.code == Code.TIMEOUT:
             return timeout()
-        if exc.code in (Code.UNREADABLE, Code.UNKNOWN_FORMAT):
+        if exc.code in (Code.UNREADABLE, Code.UNKNOWN_FORMAT, Code.DAMAGED):
             return unavailable("probe")
         if exc.code in (Code.FAILED, Code.INTERNAL):
             return transcode_failed()
