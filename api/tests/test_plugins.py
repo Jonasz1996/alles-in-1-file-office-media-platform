@@ -41,8 +41,8 @@ EDITOR_ZIP = _zip(
 DEMO = catalog.Plugin(
     id="demo",
     category="functie",
-    menu="werkplaats",
-    subgroup="maken",
+    menu="tools",
+    subgroup="web",
     routers=("tests.plugin_demo:router",),
     tasks=("tests.plugin_demo:task",),
     permissions=("achtergrond",),
@@ -50,7 +50,7 @@ DEMO = catalog.Plugin(
 EDITOR = catalog.Plugin(
     id="demo-editor",
     category="editor",
-    menu="werkplaats",
+    menu="studio",
     asset=catalog.Asset(
         version="1.0",
         url="https://example.invalid/demo.zip",
@@ -202,12 +202,23 @@ def test_elke_plugin_heeft_een_plek_in_het_menu():
     for p in catalog.PLUGINS:
         assert p.menu in menus, p.id
         assert p.subgroup == "" or p.subgroup in catalog.SUBGROUPS.get(p.menu, ()), p.id
-    # Wat Jonas voorstelde: Recepten in Keuken, Budget in Geld, Websites volgen in Web
+    # Wat Jonas voorstelde: Recepten in Keuken, Budget in Geld, Websites volgen in Web. Jonas 8-12:
+    # Werkplaats werd Studio en Tools, de Browser een eigen tabblad, Gaming bij Media (Games),
+    # Inzichten in Beheer (systeem)
     place = {p.id: (p.menu, p.subgroup) for p in catalog.PLUGINS}
     assert place["thuis-recepten"] == ("thuis", "keuken")
     assert place["budget"] == ("thuis", "geld")
-    assert place["websites"] == ("werkplaats", "web")
+    assert place["websites"] == ("tools", "web")
     assert place["gesprekken"] == ("communicatie", "")
+    assert place["photo-edit"] == ("studio", "image")
+    assert place["diagrammen"] == ("studio", "document")
+    assert place["opnsense"] == ("tools", "netwerk")
+    assert place["qr-codes"] == ("tools", "")
+    assert place["chromium"] == ("browser", "")
+    assert place["gaming"] == ("media", "")
+    assert place["inzichten"] == ("systeem", "")
+    # Elke editor (een plugin met download van de soort editor) staat in Studio
+    assert all(p.menu == "studio" for p in catalog.PLUGINS if p.category == "editor")
 
 
 def test_het_menu_van_de_web_app_klopt_met_de_manifesten():
@@ -222,14 +233,14 @@ def test_het_menu_van_de_web_app_klopt_met_de_manifesten():
         app = re.search(r'id: "([a-z0-9-]+)"', row)
         cat = re.search(r'cat: "([a-z]+)"', row)
         assert app and cat, row
-        sub = re.search(r'sub: "([a-z]+)"', row)
+        sub = re.search(r'sub: "([a-z0-9]+)"', row)
         names = re.search(r"plugins: \[([^\]]*)\]", row)
         for name in re.findall(r'"([a-z0-9-]+)"', names.group(1)) if names else []:
             assert name in known, (app.group(1), name)
             place = (known[name].menu, known[name].subgroup)
             assert place == (cat.group(1), sub.group(1) if sub else ""), (app.group(1), name, place)
             checked += 1
-    assert checked >= 35
+    assert checked >= 45
 
 
 def test_uitpakken_weigert_paden_buiten_de_map(tmp_path):

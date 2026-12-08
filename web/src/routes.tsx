@@ -81,6 +81,8 @@ export const routes: readonly RouteDef[] = [
   route("/fotos/personen/:id", () => import("./photos/people/PersonPage"), people, "photos_people.person", "photos", own),
   route("/dubbel", () => import("./dupes/DupesPage"), ["dupes"], "dupes.title", "files", own),
   route("/beheer/:tab?", () => import("./Beheer"), ["admin"], "admin.title", "admin", { roles: ["admin"] }),
+  // Beheer → Inzichten met een dashboard (Jonas 8-12, "inzichten naar beheer")
+  route("/beheer/:tab/:id", () => import("./Beheer"), ["admin"], "admin.title", "admin", { roles: ["admin"] }),
   // Account linkt naar /over (I2): daarom ook het gebied about (het woordenboek van /over; de link
   // gebruikt er twee zinnen van)
   route("/account", () => import("./Account"), ["account", "about"], "account.title", "account"),
@@ -128,8 +130,9 @@ export const routes: readonly RouteDef[] = [
   // ntfy-client (plugin ntfy-client): de web-app als ntfy-app, servers en topics van de gebruiker
   // Dashboard met widgets (plugin dashboard, docs/dashboard.md)
   route("/dashboard", () => import("./dashboard/DashboardPage"), ["dashboard", "notify"], "dashboard.title", "dashboard"),
-  // Gaming (plugin gaming, docs/gaming.md): Moonlight Web openen
-  route("/gaming", () => import("./gaming/GamingPage"), ["gaming"], "gaming.title", "gaming", own),
+  // Gaming (plugin gaming, docs/gaming.md): Moonlight Web openen. Jonas 8-12: een tabblad van
+  // Media → Games, dus dezelfde markering in het menu
+  route("/gaming", () => import("./gaming/GamingPage"), ["gaming"], "gaming.title", "games", own),
   // Overdracht (plugin overdracht, docs/overdracht.md): bestanden versturen en ontvangen
   route("/overdracht/:id?", () => import("./overdracht/OverdrachtPage"), ["overdracht"], "overdracht.title", "transfer", own),
   // Externe opslag (plugin extern, docs/externe-opslag.md): een tabblad van Bestanden

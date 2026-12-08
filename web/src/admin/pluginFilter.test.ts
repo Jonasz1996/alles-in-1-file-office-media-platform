@@ -16,7 +16,7 @@ function plugin(id: string, name: string, extra: Partial<Filterable> = {}): Filt
 }
 
 const list: Filterable[] = [
-  plugin("websites", "Websites volgen", { menu: "werkplaats", description: "Werkt met changedetection.io" }),
+  plugin("websites", "Websites volgen", { menu: "tools", description: "Werkt met changedetection.io" }),
   plugin("budget", "Budget", { menu: "thuis" }),
   plugin("camera", "Camera's", { menu: "media", enabled: false, active: false }),
   plugin("thuis-recepten", "Recepten", { menu: "thuis", installed: false, enabled: false, active: false }),
@@ -68,7 +68,7 @@ describe("Beheer → Plugins: zoeken, filteren en sorteren (testronde 8/12)", ()
       ["start", 1],
       ["media", 1],
       ["thuis", 2],
-      ["werkplaats", 1],
+      ["tools", 1],
       ["systeem", 1],
     ]);
   });

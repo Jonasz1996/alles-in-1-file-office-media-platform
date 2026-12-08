@@ -10,6 +10,8 @@ export default {
     jobs: "Taken",
     groups: "Groepen",
     security: "Beveiliging",
+    // Inzichten (plugin inzichten; Jonas 8-12: "inzichten naar beheer")
+    insights: "Inzichten",
     plugins: "Plugins",
   },
   keys: {
@@ -1416,7 +1418,9 @@ export default {
       communicatie: "Communicatie",
       media: "Media",
       thuis: "Thuis",
-      werkplaats: "Werkplaats",
+      studio: "Studio",
+      tools: "Tools",
+      browser: "Browser",
       systeem: "Systeem",
     },
     // Zoeken, filteren en sorteren boven de lijst (testronde 8/12)

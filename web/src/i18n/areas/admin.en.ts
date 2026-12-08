@@ -12,6 +12,7 @@ const en: Translation<typeof nl> = {
     jobs: "Jobs",
     groups: "Groups",
     security: "Security",
+    insights: "Insights",
     plugins: "Plugins",
   },
   keys: {
@@ -1396,7 +1397,9 @@ const en: Translation<typeof nl> = {
       communicatie: "Communication",
       media: "Media",
       thuis: "Home",
-      werkplaats: "Workshop",
+      studio: "Studio",
+      tools: "Tools",
+      browser: "Browser",
       systeem: "System",
     },
     filter: {

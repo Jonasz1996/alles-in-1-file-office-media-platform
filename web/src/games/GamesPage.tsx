@@ -15,6 +15,7 @@ import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
+import { GamesTabs } from "./GamesTabs";
 import { Skeleton } from "../ui/Spinner";
 import "./games.css";
 
@@ -150,6 +151,7 @@ export default function GamesPage(_: RouteProps): JSX.Element {
       >
         {t("games.title")}
       </PageTitle>
+      <GamesTabs current="library" />
       {error && <p role="alert">{error}</p>}
       {shelves === null && !error && <Skeleton lines={3} />}
       {shelves && shelves.length === 0 && (

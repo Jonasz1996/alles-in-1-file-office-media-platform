@@ -10,6 +10,7 @@ import { Link } from "../links";
 import type { RouteProps } from "../router";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { GamesTabs } from "../games/GamesTabs";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import "./gaming.css";
@@ -55,6 +56,7 @@ export default function GamingPage(_: RouteProps): JSX.Element {
       >
         {t("gaming.title")}
       </PageTitle>
+      <GamesTabs current="stream" />
       <p className="muted">{t("gaming.intro")}</p>
       {error && <p role="alert">{error}</p>}
       {!status && !error && <Spinner />}

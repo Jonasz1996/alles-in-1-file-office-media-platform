@@ -119,7 +119,10 @@ export const LIMITS = {
   // 113,5 KB: de tabbladbalk (testronde 8/12): de apps per categorie voor het mega-menu
   // (nav/apps.ts), favorieten, de balk passend maken (nav/fit.ts), de onderbalk op een telefoon
   // en typen opvangen tot de launcher er staat (gemeten 113,3); de launcher zelf laadt lazy
-  initialJs: 113.5 * KB,
+  // 114,5 KB: Jonas 8-12, Werkplaats werd Studio en Tools: de vijftien editors staan per soort in
+  // het menu Studio (apps en namen), Games kreeg de tabbladen Bibliotheek en Streamen (gemeten
+  // 114,2); Inzichten in Beheer laadt lazy
+  initialJs: 114.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

@@ -3,7 +3,7 @@
 
 /** De categorieën van het hoofdmenu, plus "systeem" (geen eigen plek in het menu); zoals
  * catalog.Menu in api/app/plugins/catalog.py, in de volgorde van het menu. */
-export const MENUS = ["start", "bestanden", "communicatie", "media", "thuis", "werkplaats", "systeem"] as const;
+export const MENUS = ["start", "bestanden", "communicatie", "media", "thuis", "studio", "tools", "browser", "systeem"] as const;
 export type PluginMenu = (typeof MENUS)[number];
 
 export type StateFilter = "all" | "on" | "off";
