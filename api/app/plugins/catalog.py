@@ -859,6 +859,27 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0021",),
         permissions=("bestanden-lezen", "netwerk"),
     ),
+    # Workouts (Jonas 8-12, vervangt wger; docs/workouts.md): het tabblad Workouts in Sport,
+    # naast Activiteiten. Oefeningen, schema's, trainingen met sets, herhalingen en gewicht,
+    # voortgang per oefening en lichaamsgewicht; overnemen uit wger. Staat los van de plugin
+    # sport: elk kan aan of uit. Uit = geen routes, geen tabblad; de gegevens blijven.
+    Plugin(
+        id="workouts",
+        category="functie",
+        name="Workouts",
+        name_en="Workouts",
+        description="Krachttraining bijhouden in Sport → Workouts, zoals wger: oefeningen, "
+        "schema's per dag, trainingen met sets, herhalingen en gewicht, je voortgang en records "
+        "per oefening, en je lichaamsgewicht. Overnemen uit wger met je API-sleutel. Uit: het "
+        "tabblad verdwijnt; je trainingen blijven bewaard.",
+        description_en="Track strength training in Sport → Workouts, like wger: exercises, "
+        "routines per day, sessions with sets, reps and weight, your progress and records per "
+        "exercise, and your body weight. Import from wger with your API key. Off: the tab goes "
+        "away; your sessions are kept.",
+        routers=("app.routers.workouts:router",),
+        migrations=("0058",),
+        permissions=("netwerk",),
+    ),
     # YouTube (fixlijst 26-11, punt 7): zoeken, kijken en als mp3/mp4 bewaren in Muziek →
     # YouTube, met abonnementen. Het zware werk doet de eigen container youtube (yt-dlp, ffmpeg;
     # YOUTUBE_URL in .env). Was kern; ingebouwd en standaard aan. Uit = geen routes, geen taak,
