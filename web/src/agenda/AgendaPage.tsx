@@ -794,14 +794,14 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
   const plugins = usePlugins();
   if (plugins !== null && !plugins.has("agenda")) {
     return (
-      <div className="agenda-page">
+      <main className="agenda-page">
         <PageTitle>{t("agenda.title")}</PageTitle>
         <EmptyState icon="warning" title={t("agenda.off")} />
-      </div>
+      </main>
     );
   }
   return (
-    <div className="agenda-page">
+    <main className="agenda-page">
       <PageTitle>{t("agenda.title")}</PageTitle>
       <p className="muted">{t("agenda.intro")}</p>
       {error && <EmptyState icon="warning" title={error} />}
@@ -812,6 +812,6 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
         {tab === "contacts" && <ContactsTab info={info} />}
         {tab === "connect" && <ConnectTab info={info} onChanged={() => setRound((n) => n + 1)} />}
       </div>
-    </div>
+    </main>
   );
 }

@@ -164,8 +164,8 @@ export default function SportHome(_: RouteProps): JSX.Element {
     new Intl.DateTimeFormat(locale(), { day: "numeric", month: "numeric" }).format(new Date(`${r.key}T12:00:00`));
 
   return (
-    <div
-      className={`sport-page${dragging ? " sport-dragging" : ""}`}
+    <main
+      className={`wide sport-page${dragging ? " sport-dragging" : ""}`}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
@@ -371,6 +371,6 @@ export default function SportHome(_: RouteProps): JSX.Element {
           }}
         />
       )}
-    </div>
+    </main>
   );
 }

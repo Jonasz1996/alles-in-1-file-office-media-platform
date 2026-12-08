@@ -76,7 +76,7 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
   else body = <OverviewView key={reload} byId={byId} />;
 
   return (
-    <div className="wo-page">
+    <main className="wide wo-page">
       <PageTitle
         actions={
           <>
@@ -106,7 +106,7 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
           }}
         />
       )}
-    </div>
+    </main>
   );
 }
 

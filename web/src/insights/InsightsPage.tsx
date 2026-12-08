@@ -332,10 +332,10 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
 
   if (error && !board) {
     return (
-      <div className="ins-page">
+      <main className="wide ins-page">
         <PageTitle>{t("insights.title")}</PageTitle>
         <p role="alert">{error}</p>
-      </div>
+      </main>
     );
   }
   if (!list) return <Spinner label={t("insights.loading")} />;
@@ -398,7 +398,7 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
   );
 
   return (
-    <div className="ins-page">
+    <main className="wide ins-page">
       <nav className="ins-side" aria-label={t("insights.dashboards")}>
         {groups.map((g) =>
           g.items.length ? (
@@ -555,6 +555,6 @@ export default function InsightsPage({ params }: RouteProps): JSX.Element {
           }}
         />
       )}
-    </div>
+    </main>
   );
 }

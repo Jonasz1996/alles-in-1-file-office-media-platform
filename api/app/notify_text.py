@@ -5,6 +5,7 @@ brengt: de plugins ntfy (pushmelding) en mail (meldingen per mail via de relay).
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -33,6 +34,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "download.failed": "Download mislukt: {release}",
         "virus": "Virusscan: in “{name}” zit {virus}",
         "backup.done": "Reservekopie gelukt ({where})",
+        "backup.database": "Reservekopie van de database gelukt",
+        "backup.plain": "Reservekopie gelukt",
         "backup.failed": "Reservekopie mislukt",
         "camera": "Beweging op camera {camera}",
         "website": "Website veranderd: {title}",
@@ -76,6 +79,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "download.failed": "Download failed: {release}",
         "virus": "Virus scan: “{name}” contains {virus}",
         "backup.done": "Backup succeeded ({where})",
+        "backup.database": "Database backup succeeded",
+        "backup.plain": "Backup succeeded",
         "backup.failed": "Backup failed",
         "camera": "Motion on camera {camera}",
         "website": "Website changed: {title}",
@@ -137,6 +142,20 @@ TAGS = {
 }
 
 
+# Een bestand van een databasekopie (platform-ctl.sh db-backup geeft het bestand als --waar mee,
+# bijv. platform-20261207-235326-3f3e4323653b.dump): geen ruwe bestandsnaam in de melding
+# (testronde 8-12). Zelfde regel als web/src/notify/api.ts.
+DB_FILE = re.compile(r"\.(dump|db|sql|sqlite3?|bak)(\.(gz|zst|xz|bz2))?$", re.IGNORECASE)
+
+
+def backup_key(where: str) -> str:
+    """De zin voor een gelukte reservekopie: database, met een plaats, of zonder."""
+    name = re.split(r"[\\/]", where.strip())[-1]
+    if DB_FILE.search(name):
+        return "backup.database"
+    return "backup.done" if where.strip() else "backup.plain"
+
+
 class _Safe(dict):
     def __missing__(self, key: str) -> str:
         return ""
@@ -164,6 +183,9 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         key = "task.failed" if state == "failed" else "task.done"
         out = words[key].format_map(_Safe({**p, "what": what}))
         return key, out + (reason if state == "failed" else "")
+    if kind == "backup" and state != "failed":
+        key = backup_key(p["where"])
+        return key, words[key].format_map(p)
     if kind in ("download", "backup"):
         key = f"{kind}.{'failed' if state == 'failed' else 'done'}"
         return key, words[key].format_map(p) + (reason if state == "failed" else "")

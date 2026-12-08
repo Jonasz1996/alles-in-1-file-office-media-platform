@@ -31,7 +31,7 @@ export default {
   alerts: {
     button: "Drempels",
     title: "Drempels en meldingen",
-    intro: "Elke minuut getoetst, per node. Overschreden: een melding in het belletje van elke beheerder, en nog een als het weer normaal is.",
+    intro: "Elke minuut getoetst, per node. Overschreden: een melding in het belletje van elke beheerder, en nog een als het weer normaal is (10 % voorbij de drempel, zodat een waarde rond de grens niet steeds meldt).",
     add: "Regel toevoegen",
     newRule: "Nieuwe regel",
     on: "Aan",

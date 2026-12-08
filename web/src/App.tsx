@@ -30,7 +30,9 @@ import { clearUndo } from "./browser/undo";
 import { CurrentUser, ShellActionsContext } from "./currentUser";
 import { liveEvents } from "./events";
 import {
+  type Area,
   applyAccountLocale,
+  areasLoaded,
   errorText,
   isNetworkError,
   type Locale,
@@ -233,7 +235,35 @@ function Overlays(): JSX.Element {
   );
 }
 
+/** De titel van het tabblad meteen bij een ander pad (testronde 8-12, bug 4). AfterNavigation
+ * zet hem pas als de pagina er staat, en een trage pagina liet zo de vorige titel staan (URL
+ * /sport, tabblad nog "VaultX"). Is het woordenboek van de titel er nog niet: eerst "Laden…", dan
+ * de titel zodra het woordenboek er is (dat komt vóór het chunk), tenzij de pagina er al een zette. */
+function useTitleAtOnce(titleKey: MessageKey, path: string): void {
+  useLayoutEffect(() => {
+    const area = titleKey.slice(0, titleKey.indexOf(".")) as Area;
+    const full = () => t("shell.pageTitle", { title: t(titleKey) });
+    if (areasLoaded([area])) {
+      document.title = full();
+      return;
+    }
+    const waiting = t("shell.pageTitle", { title: t("common.loading") });
+    document.title = waiting;
+    let live = true;
+    loadAreas([area]).then(
+      () => {
+        if (live && document.title === waiting) document.title = full();
+      },
+      () => undefined, // de pagina zelf toont de fout
+    );
+    return () => {
+      live = false;
+    };
+  }, [titleKey, path]);
+}
+
 function PageArea({ route, path }: { route: Resolved; path: string }): JSX.Element {
+  useTitleAtOnce(route.def.title, path);
   return (
     <div id="inhoud" tabIndex={-1}>
       <PageBoundary path={path}>
