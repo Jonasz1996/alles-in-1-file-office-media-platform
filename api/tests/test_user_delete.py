@@ -68,6 +68,8 @@ async def test_alles_weg_en_blobs_vrijgegeven(client, admin, settings, hub):
         await create_album(
             session, owner, "Vakantie", items=[await session.get(Node, uuid.UUID(a))]
         )
+        # De volgorde van haar bibliotheken in Bestanden (plugin blobinfo): weg met haar
+        session.add(Setting(key=f"blobinfo_layout:{anna}", value={"order": ["outside"]}))
         await session.commit()
     before = await check_refs(settings)
     assert len(before) == 4  # a v1, a v2, gedeeld (ref_count 2), weg
@@ -92,6 +94,7 @@ async def test_alles_weg_en_blobs_vrijgegeven(client, admin, settings, hub):
     assert await count(settings, Upload) == 0
     assert await count(settings, Version) == 0
     assert await count(settings, Setting, Setting.key == f"menu:{anna}") == 0
+    assert await count(settings, Setting, Setting.key == f"blobinfo_layout:{anna}") == 0
     after = await check_refs(settings)  # ref_count klopt en de bestanden op schijf ook
     assert list(after.values()) == [1]  # alleen Jonas' kopie
     assert len(blob_files(settings)) == 1
