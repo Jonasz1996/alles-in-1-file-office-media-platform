@@ -29,6 +29,7 @@ const nl = {
     links: "Snelkoppelingen",
     note: "Notitie",
     system: "Systeemstatus",
+    weer: "Weer",
   },
   empty: {
     media: "Niets om verder te kijken.",

@@ -75,6 +75,7 @@ export default {
     push: "Pushmeldingen",
     extern: "Externe opslag",
     network: "Netwerk",
+    weather: "Weer",
     adminMedia: "Media (beheer)",
     adminOffice: "Office (beheer)",
     adminSearch: "Zoeken (beheer)",

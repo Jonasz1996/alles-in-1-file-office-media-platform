@@ -125,7 +125,9 @@ export const LIMITS = {
   // 115 KB: Home Assistant en Eigen homepage (plugins home-assistant en homepage, bugfixronde
   // 8/12 punt 18): twee routes, twee menu-items en een icoon; samen met het Meldingscentrum
   // gemeten 114,76 (wat ruimte voor het schommelen van de hashes); de pagina laadt lazy
-  initialJs: 115 * KB,
+  // 115,4 KB: Weer (plugin weer, 8-12): route, menu-item, Ctrl+K-regel en de tekst van een
+  // melding (gemeten 115,1); de pagina, de radar en de Start-tegel zijn eigen chunks
+  initialJs: 115.4 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

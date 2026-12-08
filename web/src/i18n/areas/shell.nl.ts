@@ -126,6 +126,7 @@ export default {
     sync: "Synchroniseren",
     diagrams: "Diagrammen",
     network: "Netwerk",
+    weather: "Weer",
     favorites: "Favorieten",
     quick: "Snelkoppelingen",
   },

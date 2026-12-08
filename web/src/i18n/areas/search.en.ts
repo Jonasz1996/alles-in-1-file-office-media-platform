@@ -70,6 +70,7 @@ const en: Translation<typeof nl> = {
     push: "Push notifications",
     extern: "External storage",
     network: "Network",
+    weather: "Weather",
     adminMedia: "Media (admin)",
     adminOffice: "Office (admin)",
     adminSearch: "Search (admin)",

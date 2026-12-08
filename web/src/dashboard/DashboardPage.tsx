@@ -2,11 +2,11 @@
 // laadt los; een fout in één widget laat de rest staan. Bewerken: widgets toevoegen, verschuiven,
 // groter/kleiner, opties (snelkoppelingen, notitie) en weghalen. De indeling bewaart de server
 // per gebruiker (GET/PUT /api/v1/dashboard).
-import { type JSX, type ReactNode, useEffect, useState } from "react";
+import { type JSX, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { api, type SystemStatus } from "../api";
 import { type AgendaEvent, tasks } from "../agenda/api";
 import { isGuest, useCurrentUser } from "../currentUser";
-import { errorText, fmt, t } from "../i18n";
+import { errorText, fmt, loadAreas, t } from "../i18n";
 import { Link } from "../links";
 import { getHome } from "../media/api";
 import { cardHref } from "../media/grid";
@@ -39,6 +39,8 @@ import {
 import "./dashboard.css";
 
 const API = "/api/v1/dashboard";
+// De tegel Weer (plugin weer): een eigen chunk, alleen als hij op je Start staat
+const WeerTile = lazy(() => Promise.all([import("../weer/WeerTile"), loadAreas(["weer"])]).then(([m]) => m));
 
 type Loaded<T> = { data: T } | { error: string } | null;
 
@@ -290,6 +292,12 @@ function body(w: Widget): JSX.Element {
       return <System />;
     case "links":
       return <Links w={w} />;
+    case "weer":
+      return (
+        <Suspense fallback={<Spinner />}>
+          <WeerTile />
+        </Suspense>
+      );
     case "note":
       return w.options.text ? <p className="dash-note">{w.options.text}</p> : <Empty text={t("dashboard.empty.note")} />;
     default:

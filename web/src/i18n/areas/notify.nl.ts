@@ -59,6 +59,8 @@ export default {
     upload: "Overdracht “{title}”: {name} ontvangen",
   },
   // Plugins thuis-*: een herinnering (onderhoud, water geven, garantie, betaling, …)
+  // Plugin weer: waarschuwing, eigen drempel, ochtendsamenvatting of advies (tekst van de server)
+  weer: { open: "{title}: {text}", resolved: "Voorbij: {title}" },
   thuis: { today: "Vandaag: {title}", soon: "{title} op {due}", late: "Te laat: {title} (sinds {due})" },
   // Plugin gesprekken: een nieuw bericht of een oproep
   chat: { one: "{from}: {text}", group: "{from} in {group}: {text}" },
