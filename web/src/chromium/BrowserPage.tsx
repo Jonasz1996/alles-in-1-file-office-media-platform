@@ -1,8 +1,10 @@
 // /browser (plugin chromium, docs/browser.md): één Chromium in een container (infra/browser), van
 // overal te gebruiken in dezelfde sessie. De browser staat op een eigen adres, een andere origin
 // dan het platform (zie api/app/chromium/__init__.py): deze pagina haalt een ticket en opent dat
-// adres in een eigen venster, waar het ticket het cookie van dat adres wordt. Volledig scherm
-// doet de browser zelf (de knop in zijn zijbalk, of F11).
+// adres in een eigen venster, waar het ticket het cookie van dat adres wordt. Dat venster is een
+// pop-upvenster zonder tabbladen en werkbalk, zo groot als het scherm (zoals de Proxmox-console;
+// Jonas 8-12). Echt volledig scherm, ook zonder titelbalk, doet de browser zelf (de knop in zijn
+// zijbalk, of F11): een ander venster mag dat niet vragen.
 import { type JSX, useEffect, useState } from "react";
 import { api } from "../api";
 import { errorText, t } from "../i18n";
@@ -21,11 +23,38 @@ export interface ChromiumStatus {
 
 const WINDOW = "platform-browser";
 
+/** Het deel van het scherm zonder taakbalk (`availLeft` en `availTop` kent niet elke browser). */
+export interface ScreenArea {
+  availWidth: number;
+  availHeight: number;
+  availLeft?: number;
+  availTop?: number;
+}
+
+/** Een pop-upvenster (geen tabbladen, geen werkbalk) over het hele scherm, op het scherm van dit
+ * venster: links en boven kunnen negatief zijn bij een tweede scherm links of boven. */
+export function windowFeatures(area: ScreenArea): string {
+  const n = (v: number | undefined) => Math.round(Number.isFinite(v) ? (v as number) : 0);
+  return `popup=yes,left=${n(area.availLeft)},top=${n(area.availTop)},width=${n(area.availWidth)},height=${n(area.availHeight)}`;
+}
+
 /** Het venster openen vóór het ticket er is (anders houdt de pop-upblokker het tegen), zonder
- * opener: de pagina's op het adres van de browser kunnen dit venster dan niet aansturen. */
-export function openWindow(open: (url: string, target: string) => Window | null): Window | null {
-  const w = open("about:blank", WINDOW);
-  if (w) w.opener = null;
+ * opener: de pagina's op het adres van de browser kunnen dit venster dan niet aansturen.
+ * `width` en `height` gaan over de inhoud; daarna nog de buitenmaat op het scherm zetten, zolang
+ * het venster leeg is en van ons (daarna mag dat niet meer). */
+export function openWindow(
+  open: (url: string, target: string, features: string) => Window | null,
+  area: ScreenArea = window.screen,
+): Window | null {
+  const w = open("about:blank", WINDOW, windowFeatures(area));
+  if (!w) return null;
+  w.opener = null;
+  try {
+    w.moveTo(Math.round(area.availLeft ?? 0), Math.round(area.availTop ?? 0));
+    w.resizeTo(Math.round(area.availWidth), Math.round(area.availHeight));
+  } catch {
+    // een browser die dat niet toelaat: het venster blijft zoals hij het opende
+  }
   return w;
 }
 
@@ -51,7 +80,7 @@ export default function BrowserPage(_: RouteProps): JSX.Element {
   async function open(here: boolean): Promise<void> {
     setError(null);
     setBlocked(false);
-    const w = here ? null : openWindow((url, target) => window.open(url, target));
+    const w = here ? null : openWindow((url, target, features) => window.open(url, target, features));
     if (!here && !w) {
       setBlocked(true);
       return;
