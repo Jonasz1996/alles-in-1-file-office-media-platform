@@ -10,7 +10,10 @@ GET  /api/v1/youtube/abonnementen → [{channel, title, auto, folder, sponsor}]
 POST /api/v1/youtube/abonnementen {channel: link, @naam of UC…} → het abonnement (201)
 PUT  /api/v1/youtube/abonnementen/{channel} {auto: off|mp3|mp4, folder, sponsor}
 DELETE /api/v1/youtube/abonnementen/{channel}
-GET  /api/v1/youtube/artiesten?q=…  → kanalen [{id, title, handle}] (Jonas 7-12)
+GET  /api/v1/youtube/artiesten?q=…  → kanalen [{id, title, handle}] (Jonas 7-12); een link naar
+                                    een kanaal, @naam of UC… geeft meteen dat ene kanaal
+GET  /api/v1/youtube/lijst?u=…      → {id, title, channel, channel_id, thumb, count}: een
+                                    afspeellijst uit een link (list=…) of zijn id (Jonas 8-12)
 GET  /api/v1/youtube/artiesten/{kanaal}/lijsten → [{id, title, kind: album|playlist, count}]
 POST /api/v1/youtube/artiesten/download {artist, lists: [{id, title}], folder, kind, sponsor}
                                     → {"folder": "<map van de artiest>", "lists": n} (202): een
@@ -56,6 +59,8 @@ VIDEO_ID = r"^[A-Za-z0-9_-]{11}$"
 _ID_IN_URL = re.compile(r"(?:v=|youtu\.be/|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})")
 _CHANNEL = re.compile(r"(?:^|/channel/)(UC[A-Za-z0-9_-]{22})(?:$|[/?#])")
 _HANDLE = re.compile(r"(?:^|/)(@[A-Za-z0-9._-]{3,100})(?:$|[/?#])")
+_LIST_IN_URL = re.compile(r"(?:^|[?&#])list=([A-Za-z0-9_-]{10,64})(?:$|[&#])")
+_LIST_ALONE = re.compile(r"^(?:PL|OLAK5uy_|UU|FL|RD|LL|OL)[A-Za-z0-9_-]{8,62}$")
 CHANNEL_ID = r"^UC[A-Za-z0-9_-]{22}$"
 
 
@@ -185,14 +190,54 @@ async def conversions(user: CurrentUser, session: Session) -> list[Conversion]:
 
 @router.get("/artiesten")
 async def artists(
-    user: CurrentUser, settings: Config, q: str = Query(min_length=1, max_length=200)
+    user: CurrentUser, settings: Config, q: str = Query(min_length=1, max_length=500)
 ) -> list[dict]:
     _no_guest(user)
     _on(settings)
+    text = q.strip()
+    ref = next((m.group(1) for p in (_CHANNEL, _HANDLE) if (m := p.search(text))), None)
     try:
-        return await service.artists(settings, q.strip())
+        if ref:
+            # Een geplakte link of @naam: meteen dat kanaal (de helper zoekt een @naam op)
+            found = await service.channel(settings, ref, n=1)
+            handle = ref if ref.startswith("@") else None
+            return [{"id": found["id"], "title": found.get("title") or ref, "handle": handle}]
+        return await service.artists(settings, text[:200])
     except service.YoutubeError as exc:
         raise fail(502, "youtube_failed", str(exc)) from None
+
+
+@router.get("/lijst")
+async def playlist_info(
+    user: CurrentUser, settings: Config, u: str = Query(min_length=10, max_length=500)
+) -> dict:
+    """Eén afspeellijst uit een geplakte link (…list=…) of zijn id: om hem in één keer te
+    downloaden (POST /artiesten/download met deze ene lijst)."""
+    _no_guest(user)
+    _on(settings)
+    text = u.strip()
+    found = _LIST_IN_URL.search(text)
+    list_id = found.group(1) if found else text if _LIST_ALONE.match(text) else None
+    if not list_id:
+        raise fail(422, "youtube_list", "Geef een afspeellijst: een link met list=… of zijn id")
+    try:
+        data = await service.playlist(settings, list_id)
+    except service.YoutubeError as exc:
+        raise fail(502, "youtube_failed", str(exc)) from None
+    return {
+        "id": list_id,
+        "title": str(data.get("title") or list_id)[:200],
+        "channel": str(data.get("channel") or "")[:200],
+        "channel_id": data.get("channel_id"),
+        "thumb": _thumb(data.get("thumb")),
+        "count": len(data["videos"]),
+    }
+
+
+def _thumb(value: object) -> str | None:
+    """Alleen een miniatuur van i.ytimg.com (de enige host in de CSP van de app)."""
+    url = str(value or "")
+    return url if url.startswith("https://i.ytimg.com/") and len(url) <= 500 else None
 
 
 @router.get("/artiesten/{channel}/lijsten")
@@ -202,9 +247,14 @@ async def artist_lists(
     _no_guest(user)
     _on(settings)
     try:
-        return await service.playlists(settings, channel)
+        rows = await service.playlists(settings, channel)
     except service.YoutubeError as exc:
         raise fail(502, "youtube_failed", str(exc)) from None
+    return [
+        {**row, "thumb": _thumb(row.get("thumb"))}
+        for row in rows
+        if isinstance(row, dict) and row.get("id")
+    ]
 
 
 def _folder_name(text: str, fallback: str) -> str:

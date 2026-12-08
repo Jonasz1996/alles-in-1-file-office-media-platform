@@ -1168,6 +1168,69 @@ PLUGINS: tuple[Plugin, ...] = (
     # Meldingen op je telefoon (feature 6/12, "Meldingscentrum (ntfy)"; docs/ntfy.md): eigen code
     # die praat zoals een ntfy-server, zodat de ntfy-app de meldingen van het belletje toont. Geen
     # container. Uit = geen routes, geen import; de onderwerpen (setting ntfy_topics) blijven.
+    # Meldingen naar de centrale ntfy (handleiding 8/12/2026, docs/ntfy-media.md): de ntfy van
+    # het Mailrelay-cluster, topic media, token van ClusterForge (env NTFY_URL/NTFY_TOKEN/
+    # NTFY_TOPIC). Alleen meldingen over het platform zelf. Zonder token kost hij niets.
+    Plugin(
+        id="ntfy-media",
+        category="integratie",
+        name="Meldingen naar ntfy (beheer)",
+        name_en="Notifications to ntfy (admin)",
+        description="Meldingen over het platform zelf (disk bijna vol, reservekopie mislukt, "
+        "drempels van Inzichten, virus gevonden, update) naar de centrale ntfy-server, topic "
+        "media. URL, token en topic komen van ClusterForge (NTFY_URL, NTFY_TOKEN, NTFY_TOPIC) of "
+        "staan hieronder. Zonder token: uit. Nooit persoonlijke gegevens in een melding.",
+        description_en="Notifications about the platform itself (disk nearly full, backup "
+        "failed, Insights thresholds, virus found, update) to the central ntfy server, topic "
+        "media. URL, token and topic come from ClusterForge (NTFY_URL, NTFY_TOKEN, NTFY_TOPIC) "
+        "or are set below. Without a token: off. Never personal data in a notification.",
+        routers=("app.routers.ntfy_media:router",),
+        tasks=("app.ntfy_media:loop",),
+        hooks=(("notification_added", "app.ntfy_media:forward"),),
+        options=(
+            Option(
+                key="url",
+                label="ntfy-server",
+                label_en="ntfy server",
+                kind="url",
+                help="Leeg: NTFY_URL uit de omgeving, anders http://192.168.109.10 (Mailrelay).",
+                help_en="Empty: NTFY_URL from the environment, else http://192.168.109.10.",
+            ),
+            Option(
+                key="token",
+                label="Token (alleen schrijven)",
+                label_en="Token (publish only)",
+                kind="secret",
+                help="Leeg: NTFY_TOKEN uit de omgeving (ClusterForge zet het).",
+                help_en="Empty: NTFY_TOKEN from the environment (set by ClusterForge).",
+            ),
+            Option(
+                key="topic",
+                label="Topic",
+                label_en="Topic",
+                help="Leeg: NTFY_TOPIC, anders media.",
+                help_en="Empty: NTFY_TOPIC, else media.",
+            ),
+            Option(
+                key="min_priority",
+                label="Minimale prioriteit (1-5)",
+                label_en="Minimum priority (1-5)",
+                kind="number",
+                default=3,
+                help="3 = ter info en hoger, 4 = alleen wat vandaag bekeken moet worden.",
+                help_en="3 = info and up, 4 = only what needs a look today.",
+            ),
+            Option(
+                key="platform_url",
+                label="Adres van het platform",
+                label_en="Platform address",
+                kind="url",
+                help="Voor de link in een melding, bv. https://media.jbogaert.be.",
+                help_en="For the link in a notification.",
+            ),
+        ),
+        permissions=("netwerk",),
+    ),
     Plugin(
         id="ntfy",
         category="functie",
@@ -2380,12 +2443,13 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Browser (Chromium)",
         description="Eén Chromium die blijft draaien in een container (infra/browser): van "
         "overal verder in dezelfde browsersessie, met je tabbladen en logins, volledig scherm "
-        "zoals een console. Op een eigen adres (bv. browser.jouwdomein.be) achter de login van "
-        "het platform. Alleen voor beheerders.",
+        "zoals een console. Met een bestandsbeheer (ook je NAS) en je eigen extensies. Op een "
+        "eigen adres (bv. browser.jouwdomein.be) achter de login van het platform. Alleen voor "
+        "beheerders.",
         description_en="One Chromium that keeps running in a container (infra/browser): carry "
         "on in the same browser session from anywhere, with your tabs and logins, full screen "
-        "like a console. On its own address (e.g. browser.yourdomain.com) behind the platform's "
-        "login. Administrators only.",
+        "like a console. With a file manager (your NAS too) and your own extensions. On its own "
+        "address (e.g. browser.yourdomain.com) behind the platform's login. Administrators only.",
         routers=("app.routers.chromium:router",),
         hooks=(("own_host", "app.chromium.host:HOST"),),
         own_host_option="address",

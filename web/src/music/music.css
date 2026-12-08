@@ -491,8 +491,45 @@ a.music-card:hover .music-card-title {
   min-width: 0;
 }
 
+/* Kiezen naast Downloaden bij een album of afspeellijst (in .card is een label een raster) */
+.youtube-info label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Een lijst zonder miniatuur van i.ytimg.com (een album met een hoes van elders) */
+.youtube-thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 160px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* De kanaalnaam bij een video: aanklikbaar zoals op YouTube (Jonas 8-12) */
+button.youtube-channel {
+  font-weight: 600;
+}
+
+button.youtube-channel:hover,
+button.youtube-channel:focus-visible {
+  text-decoration: underline;
+}
+
+.youtube-found {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
 @media (max-width: 480px) {
-  .youtube-results img {
+  .youtube-results img,
+  .youtube-thumb {
     width: 112px;
   }
 }

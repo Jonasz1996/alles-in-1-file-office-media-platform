@@ -1,0 +1,337 @@
+"""Meldingen naar de centrale ntfy (plugin `ntfy-media`, docs/ntfy-media.md).
+
+Volgens de handleiding van 8/12/2026 ("ntfy-integratie voor alle projecten"): de ntfy-server van
+het Mailrelay-cluster (ClusterForge), één topic voor het hele platform (`media`), een eigen
+token per app dat alleen mag schrijven. ClusterForge zet NTFY_URL, NTFY_TOKEN en NTFY_TOPIC in
+de omgeving; in Beheer → Plugins kan je ze overschrijven. Geen URL of token = uit (de haak geeft
+dan None en kost niets).
+
+Alleen meldingen over het platform zelf, nooit iets persoonlijks (meldingen staan 72 uur in de
+cache van ntfy en gaan via de gsm):
+
+- disk: een datadisk is bijna vol (high), per node;
+- backup: een reservekopie mislukte (high); gelukt alleen als ze eerder mislukte ("opgelost");
+- insight: een drempel van Inzichten (high), en "weer normaal" (default) als hij eerder afging;
+- virus: de virusscan vond iets (high), zonder bestandsnaam;
+- update: het platform draait een nieuwe commit (default), één keer per commit.
+
+Geen ruis: hetzelfde probleem hoogstens één keer per uur (DEDUP_S). Wat niet aankwam (ntfy plat)
+gaat in een kleine wachtrij en de taak probeert het elke minuut opnieuw; nooit faalt er een
+verzoek of taak op een melding (timeout 5 s).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import Settings
+
+log = logging.getLogger("platform.ntfy_media")
+
+PLUGIN = "ntfy-media"
+DEFAULT_URL = "http://192.168.109.10"
+DEFAULT_TOPIC = "media"
+TIMEOUT_S = 5.0
+DEDUP_S = 3600.0
+RETRY_S = 60.0
+QUEUE_MAX = 20
+STATE_KEY = "ntfy_media"  # setting: {"firing": [sleutels], "commit": "..."}
+
+
+@dataclass
+class Message:
+    title: str
+    body: str
+    priority: int = 3
+    tags: list[str] = field(default_factory=list)
+    link: str = "/beheer"
+    key: str = ""  # om te ontdubbelen; leeg = altijd sturen
+
+
+@dataclass(frozen=True)
+class Config:
+    url: str
+    token: str
+    topic: str
+    min_priority: int
+    base: str  # het adres van het platform, voor de Click-link
+
+    @property
+    def on(self) -> bool:
+        return bool(self.url and self.token)
+
+    @property
+    def source(self) -> str:
+        return "env" if os.environ.get("NTFY_TOKEN") else "plugin"
+
+
+def config(state: dict[str, dict[str, Any]]) -> Config:
+    """Plugin-instellingen gaan voor; leeg = de omgeving (ClusterForge). NTFY_URL valt terug op
+    het VIP van het Mailrelay-cluster, maar zonder token staat het uit."""
+    from app import plugins
+
+    opts = plugins.options_of(state, PLUGIN)
+
+    def pick(key: str, env: str, default: str = "") -> str:
+        return str(opts.get(key) or "").strip() or os.environ.get(env, "").strip() or default
+
+    try:
+        level = int(opts.get("min_priority") or 3)
+    except (TypeError, ValueError):
+        level = 3
+    return Config(
+        url=pick("url", "NTFY_URL", DEFAULT_URL).rstrip("/"),
+        token=pick("token", "NTFY_TOKEN"),
+        topic=pick("topic", "NTFY_TOPIC", DEFAULT_TOPIC),
+        min_priority=min(5, max(1, level)),
+        base=pick("platform_url", "PLATFORM_PUBLIC_URL").rstrip("/"),
+    )
+
+
+# --- van een melding (app/notify.py) naar een bericht ---
+
+
+def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message | None:
+    """Het bericht voor deze melding, of None (persoonlijk of niet voor de beheerder)."""
+    if kind == "disk":
+        node = str(params.get("node") or "")
+        return Message(
+            "Media: datadisk bijna vol",
+            f"De datadisk van {node or 'een node'} staat op {params.get('percent', '?')} %. "
+            "Opruimen of extra schijf nodig.",
+            4,
+            ["warning", "floppy_disk"],
+            link or "/beheer/opslag",
+            f"disk:{node}",
+        )
+    if kind == "backup":
+        if params.get("state") == "failed":
+            return Message(
+                "Media: reservekopie mislukt",
+                "De reservekopie van het platform is mislukt. Bekijk Beheer → Opslag.",
+                4,
+                ["warning", "package"],
+                link or "/beheer/opslag",
+                "backup",
+            )
+        return Message(
+            "Media: reservekopie weer gelukt",
+            "De reservekopie is weer gelukt.",
+            3,
+            ["white_check_mark", "package"],
+            "/beheer/opslag",
+            "backup",
+        )
+    if kind == "insight":
+        name = str(params.get("name") or "drempel")
+        node = str(params.get("node") or "")
+        where = f" op {node}" if node else ""
+        value = str(params.get("value") or "")
+        key = f"insight:{name}:{node}"
+        if params.get("state") == "resolved":
+            return Message(
+                f"Media: {name} weer normaal",
+                f"{name}{where} is weer normaal ({value}).",
+                3,
+                ["white_check_mark"],
+                link or "/inzichten",
+                key,
+            )
+        return Message(
+            f"Media: {name}",
+            f"Drempel overschreden: {name}{where} ({value}).",
+            4,
+            ["warning", "chart_with_upwards_trend"],
+            link or "/inzichten",
+            key,
+        )
+    if kind == "virus":
+        virus = str(params.get("virus") or "een virus")[:80]
+        return Message(
+            "Media: virus gevonden",
+            f"De virusscan vond {virus} in een geüpload bestand.",
+            4,
+            ["rotating_light"],
+            "/beheer/plugins",
+            f"virus:{virus}",
+        )
+    return None
+
+
+def resolves(kind: str, params: dict[str, Any]) -> bool:
+    """Of dit een "opgelost"-bericht is (alleen sturen als het probleem eerder gemeld is)."""
+    return (kind == "backup" and params.get("state") != "failed") or (
+        kind == "insight" and params.get("state") == "resolved"
+    )
+
+
+# --- sturen, ontdubbelen, wachtrij ---
+
+_sent: dict[str, float] = {}  # sleutel → monotonic van de laatste keer
+_queue: list[tuple[Config, Message]] = []
+_locks: dict[int, asyncio.Lock] = {}
+
+
+def _lock() -> asyncio.Lock:
+    """Eén slot per event loop (een commando draait elk zijn eigen asyncio.run)."""
+    loop = asyncio.get_running_loop()
+    return _locks.setdefault(id(loop), asyncio.Lock())
+
+
+async def post(cfg: Config, msg: Message) -> tuple[bool, str]:
+    """Eén bericht naar ntfy. (gelukt, uitleg); nooit een uitzondering."""
+    import httpx
+
+    payload: dict[str, Any] = {
+        "topic": cfg.topic,
+        "title": msg.title,
+        "message": msg.body,
+        "priority": msg.priority,
+        "tags": msg.tags,
+    }
+    if cfg.base:
+        payload["click"] = cfg.base + (msg.link if msg.link.startswith("/") else "/" + msg.link)
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
+            # JSON naar de wortel van de server: dan mogen titel en tekst gewoon UTF-8 zijn
+            r = await client.post(
+                cfg.url + "/", json=payload, headers={"Authorization": f"Bearer {cfg.token}"}
+            )
+    except Exception as exc:  # noqa: BLE001 - ntfy plat: de app werkt gewoon verder
+        return False, type(exc).__name__
+    if r.status_code >= 400:
+        return False, f"HTTP {r.status_code}"
+    return True, "ok"
+
+
+async def _state(bind) -> dict[str, Any]:
+    from app.models import Setting
+
+    async with AsyncSession(bind) as session:
+        row = await session.get(Setting, STATE_KEY)
+        return dict(row.value) if row and isinstance(row.value, dict) else {}
+
+
+async def _save_state(bind, value: dict[str, Any]) -> None:
+    from app.models import Setting
+
+    async with AsyncSession(bind) as session:
+        row = await session.get(Setting, STATE_KEY)
+        if row is None:
+            session.add(Setting(key=STATE_KEY, value=value))
+        else:
+            row.value = value
+        await session.commit()
+
+
+async def deliver(cfg: Config, bind, msg: Message, *, resolved: bool = False) -> bool:
+    """Ontdubbelen en sturen; wat niet aankwam, gaat in de wachtrij."""
+    async with _lock():
+        state = await _state(bind)
+        firing = set(state.get("firing") or [])
+        if msg.key:
+            if resolved:
+                if msg.key not in firing:
+                    return False  # nooit gemeld: geen "opgelost"
+                firing.discard(msg.key)
+                _sent.pop(msg.key, None)
+            else:
+                last = _sent.get(msg.key)
+                if last is not None and time.monotonic() - last < DEDUP_S:
+                    return False
+                _sent[msg.key] = time.monotonic()
+                firing.add(msg.key)
+            if firing != set(state.get("firing") or []):
+                state["firing"] = sorted(firing)[-200:]
+                await _save_state(bind, state)
+    if msg.priority < cfg.min_priority:
+        return False
+    ok, why = await post(cfg, msg)
+    if not ok:
+        log.warning("ntfy: %s niet verstuurd (%s), later opnieuw", msg.title, why)
+        _queue.append((cfg, msg))
+        del _queue[:-QUEUE_MAX]
+    return ok
+
+
+def forward(state, bind, users, kind: str, params: dict[str, Any], link: str | None):
+    """Haak notification_added. Zonder URL of token, of een melding die niet voor ntfy is: None."""
+    cfg = config(state)
+    if not cfg.on:
+        return None
+    msg = message_of(kind, params, link)
+    if msg is None:
+        return None
+    return deliver(cfg, bind, msg, resolved=resolves(kind, params))
+
+
+async def retry() -> int:
+    """De wachtrij opnieuw proberen; het aantal dat nu aankwam."""
+    done = 0
+    while _queue:
+        cfg, msg = _queue[0]
+        ok, _ = await post(cfg, msg)
+        if not ok:
+            break
+        _queue.pop(0)
+        done += 1
+    return done
+
+
+async def announce_update(settings: Settings, cfg: Config, bind) -> bool:
+    """Eén keer per commit: "platform bijgewerkt" (default). De eerste node die het ziet, stuurt."""
+    commit = (settings.commit or "").strip()
+    if not commit or not cfg.on:
+        return False
+    async with _lock():
+        state = await _state(bind)
+        if state.get("commit") == commit:
+            return False
+        first = "commit" not in state
+        state["commit"] = commit
+        await _save_state(bind, state)
+    if first:
+        return False  # de eerste keer met deze plugin: niets te melden
+    msg = Message(
+        "Media: platform bijgewerkt",
+        f"Het platform draait nu commit {commit[:12]}.",
+        3,
+        ["arrows_counterclockwise"],
+        "/beheer",
+    )
+    return await deliver(cfg, bind, msg)
+
+
+async def loop(settings: Settings) -> None:
+    """De taak van de plugin: na de start de update melden, daarna elke minuut de wachtrij."""
+    from app import plugins
+    from app.db import get_engine
+
+    bind = get_engine(settings)
+    try:
+        await announce_update(settings, config(plugins.current()), bind)
+    except Exception:  # noqa: BLE001
+        log.exception("ntfy: update melden mislukt")
+    while True:
+        await asyncio.sleep(RETRY_S)
+        try:
+            await retry()
+        except Exception:  # noqa: BLE001
+            log.exception("ntfy: wachtrij mislukt")
+
+
+def test_message() -> Message:
+    return Message(
+        "Media: testmelding",
+        "Dit is een testmelding van het media-platform. Komt ze aan, dan werkt ntfy.",
+        3,
+        ["white_check_mark"],
+        "/beheer/plugins",
+    )

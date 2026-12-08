@@ -102,7 +102,7 @@ const en: Translation<typeof nl> = {
     muziek: {
       title: "Music",
       what: "Music shows the libraries of kind music, by artist and album from the file tags.",
-      how: "The scanner reads the tags (artist, album, track) and the cover.\nLidarr can download albums of followed artists; YouTube can fetch audio.\nPlaylists are per user.",
+      how: "The scanner reads the tags (artist, album, track) and the cover.\nLidarr can download albums of followed artists. In YouTube a channel name opens that channel's albums and playlists; download a whole list with one button.\nPlaylists are per user.",
       where: "Admin → Media; Admin → Plugins (Lidarr, YouTube).",
       trouble: "Album filed wrongly: the tags in the files are wrong; fix them and scan again.",
     },
@@ -136,10 +136,10 @@ const en: Translation<typeof nl> = {
     },
     browser: {
       title: "Browser (Chromium)",
-      what: "One Chromium runs in a container (infra/browser) and keeps running when you close the window. The picture goes to your browser as video, your keys and mouse go back (Selkies).",
-      how: "The browser has an address of its own (e.g. browser.example.com) that Nginx Proxy Manager points at the platform. The platform passes everything on that address to the container, WebSockets too.\nOpen browser opens a window of its own that fills the screen (like the Proxmox console) and asks for a ticket (1 minute, once); the browser's address turns it into a cookie (12 hours). Administrators only, with the platform's 2FA and sign-out.\nAn address of its own and not a path under the platform: Chromium runs in the container without its sandbox. On another origin a leak in a website can never reach your platform login.",
-      where: "Admin → Plugins → Browser (Chromium): own address, container address, user and password (the ones from infra/browser/.env).",
-      trouble: "'Does not answer': the container is down or its address is wrong.\n'Refuses the password': BROWSER_PASSWORD in .env and the password in Admin differ.\nBlack screen or 'connection lost': Websockets Support is off in NPM, or PLATFORM_TRUSTED_PROXIES lacks NPM (the WebSocket then gets 403).\n'Open the browser through the platform': the cookie expired (after 12 hours) or you signed out; open it again through this page.",
+      what: "One Chromium runs in a container (infra/browser) and keeps running when you close the window. The picture goes to your browser as video, your keys and mouse go back (Selkies). Around Chromium sits a desktop with a taskbar and Thunar, a file manager.",
+      how: "The browser has an address of its own (e.g. browser.example.com) that Nginx Proxy Manager points at the platform. The platform passes everything on that address to the container, WebSockets too.\nOpen browser opens a window of its own that fills the screen (like the Proxmox console) and asks for a ticket (1 minute, once); the browser's address turns it into a cookie (12 hours). Administrators only, with the platform's 2FA and sign-out.\nAn address of its own and not a path under the platform: Chromium runs in the container without its sandbox. On another origin a leak in a website can never reach your platform login.\nFiles: Downloads is the shared folder (upload, download, the sidebar). Thunar opens your NAS over smb:// without a mount (GVFS); you copy files there. Saving straight from Chromium onto the NAS is not possible: the container would need extra rights for that.\nYour own extensions: Chromium loads every unpacked folder in Extensies at each start. The profile, the extensions and their settings live in /config and are kept, also in a new container.",
+      where: "Admin → Plugins → Browser (Chromium): own address, container address, user and password (the ones from infra/browser/.env). The desktop and the NAS bookmarks in Thunar: BROWSER_DESKTOP and BROWSER_NAS in that .env.",
+      trouble: "'Does not answer': the container is down or its address is wrong.\n'Refuses the password': BROWSER_PASSWORD in .env and the password in Admin differ.\nBlack screen or 'connection lost': Websockets Support is off in NPM, or PLATFORM_TRUSTED_PROXIES lacks NPM (the WebSocket then gets 403).\n'Open the browser through the platform': the cookie expired (after 12 hours) or you signed out; open it again through this page.\nNo Thunar in the menu: the container had no internet at start to install it; restart the container.\nExtension does not load: manifest.json must be in Extensies/<folder> (or one folder deeper); close Chromium and open it again from the menu.",
     },
     nas: {
       title: "NAS access",

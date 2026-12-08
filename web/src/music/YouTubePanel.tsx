@@ -4,6 +4,9 @@
 // nummer na afloop meteen geïndexeerd. De gebeurtenis youtube.mp3 zegt wanneer het klaar is.
 // Daarnaast: als video (mp4) bewaren, sponsorstukken eruit knippen (SponsorBlock) en abonnementen
 // op kanalen zonder Google-account, met per kanaal automatisch bewaren (api/app/youtube/subs.py).
+// De kanaalnaam bij een video is aanklikbaar zoals op YouTube (Jonas 8-12): die opent de
+// kanaalpagina (YouTubeArtists) met zijn albums en afspeellijsten, elk in één keer te downloaden.
+// Een geplakte link naar een kanaal of een afspeellijst opent die pagina meteen.
 import {
   type FormEvent,
   type JSX,
@@ -21,9 +24,13 @@ import type { Library } from "../media/types";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { toast } from "../ui/toast";
+import type { Start } from "./YouTubeArtists";
+import { linkKind } from "./youtubeLinks";
 
 // Artiesten in één keer downloaden (Jonas 7-12): een eigen chunk
 const YouTubeArtists = lazy(() => import("./YouTubeArtists").then((m) => ({ default: m.YouTubeArtists })));
+
+type View = "search" | "subs" | "artists";
 
 const BASE = "/api/v1/youtube";
 
@@ -84,7 +91,15 @@ export default function YouTubePanel({
   const [mine, setMine] = useState<Conversion[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"search" | "subs" | "artists">("search");
+  const [view, setView] = useState<View>("search");
+  // De kanaalpagina: n telt elke nieuwe opening (key: een ander kanaal = een nieuwe pagina); ze
+  // blijft staan als je even naar Zoeken gaat, zodat Terug en weer Artiesten niets opnieuw laden
+  const [page, setPage] = useState<{ n: number; start: Start | null; from: View | null }>({
+    n: 0,
+    start: null,
+    from: null,
+  });
+  const [artistsShown, setArtistsShown] = useState(false);
   const [sponsor, setSponsor] = useState(false);
   const [subs, setSubs] = useState<Sub[]>([]);
   const [feed, setFeed] = useState<Result[] | null>(null);
@@ -169,15 +184,41 @@ export default function YouTubePanel({
     reload().catch(() => {});
   });
 
+  function show(next: View) {
+    if (next === "artists") setArtistsShown(true);
+    setView(next);
+  }
+
+  function openPage(start: Start, from: View | null) {
+    setPage((old) => ({ n: old.n + 1, start, from }));
+    show("artists");
+  }
+
+  function openChannel(r: Result) {
+    openPage(
+      r.channel_id
+        ? { channel: { id: r.channel_id, title: r.channel } }
+        : { query: r.channel },
+      view,
+    );
+  }
+
   async function search(e: FormEvent) {
     e.preventDefault();
-    if (!query.trim()) return;
+    const q = query.trim();
+    if (!q) return;
+    // Een link naar een afspeellijst of een kanaal: meteen die lijst of dat kanaal
+    const link = linkKind(q);
+    if (link) {
+      openPage(link === "list" ? { list: q } : { query: q }, "search");
+      return;
+    }
     setBusy("search");
     try {
       setResults(
         await api.request<Result[]>(
           "GET",
-          `${BASE}/zoek?q=${encodeURIComponent(query.trim())}`,
+          `${BASE}/zoek?q=${encodeURIComponent(q.slice(0, 200))}`,
         ),
       );
       setError(null);
@@ -237,7 +278,16 @@ export default function YouTubePanel({
         <div className="youtube-info">
           <strong>{r.title}</strong>
           <span className="muted">
-            {r.channel}
+            {r.channel ? (
+              <Button
+                variant="link"
+                className="youtube-channel"
+                title={t("music.youtube.openChannel")}
+                onClick={() => openChannel(r)}
+              >
+                {r.channel}
+              </Button>
+            ) : null}
             {meta}
           </span>
           <span className="toolbar">
@@ -295,14 +345,14 @@ export default function YouTubePanel({
       >
         <Button
           aria-pressed={view === "search"}
-          onClick={() => setView("search")}
+          onClick={() => show("search")}
         >
           {t("music.youtube.viewSearch")}
         </Button>
-        <Button aria-pressed={view === "subs"} onClick={() => setView("subs")}>
+        <Button aria-pressed={view === "subs"} onClick={() => show("subs")}>
           {t("music.youtube.viewSubs")}
         </Button>
-        <Button aria-pressed={view === "artists"} onClick={() => setView("artists")} data-youtube-artists="">
+        <Button aria-pressed={view === "artists"} onClick={() => show("artists")} data-youtube-artists="">
           {t("music.youtube.viewArtists")}
         </Button>
       </div>
@@ -314,7 +364,7 @@ export default function YouTubePanel({
               type="search"
               name="youtube-q"
               value={query}
-              maxLength={200}
+              maxLength={500}
               placeholder={t("music.youtube.placeholder")}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -493,10 +543,18 @@ export default function YouTubePanel({
         </section>
       )}
 
-      {view === "artists" && enabled && (
-        <Suspense fallback={null}>
-          <YouTubeArtists target={target} sponsor={sponsor} />
-        </Suspense>
+      {artistsShown && enabled && (
+        <div hidden={view !== "artists"}>
+          <Suspense fallback={null}>
+            <YouTubeArtists
+              key={page.n}
+              target={target}
+              sponsor={sponsor}
+              start={page.start}
+              onBack={page.from && page.from !== "artists" ? () => show(page.from as View) : undefined}
+            />
+          </Suspense>
+        </div>
       )}
 
       {mine.length > 0 && (

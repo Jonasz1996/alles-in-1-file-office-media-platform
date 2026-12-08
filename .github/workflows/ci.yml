@@ -1138,7 +1138,8 @@ jobs:
       - run: pip install ansible ansible-lint yamllint shellcheck-py
       - run: |
           shellcheck infra/single/install.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
-            infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh
+            infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
+            infra/browser/init/*.sh
       - run: yamllint -s .
       - name: Ansible lint
         working-directory: infra/ansible

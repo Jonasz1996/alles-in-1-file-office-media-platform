@@ -19,7 +19,8 @@ const en: Translation<typeof nl> = {
   how1: "Open gives a window of its own that fills the screen, without tabs or toolbar (like the Proxmox console), on the browser's address. You are signed in right away (12 hours, then again through this page).",
   how2: "True full screen, without the title bar too: the button in the browser's sidebar, or F11. Esc or the same button takes you back.",
   how3: "Close the window and the browser keeps running. Open it later on another device and you are where you were.",
-  how4: "Downloads land in the browser's Downloads folder; fetch them through Files in the sidebar.",
+  how4: "Downloads land in the browser's Downloads folder. Fetch them through Files in the sidebar, or put them on your NAS with Thunar (menu bottom left): Ctrl+L and smb://address/share.",
+  how5: "Your own extension: unpack it into the Extensies folder (in Thunar: right-click the zip) and open Chromium again from the menu bottom left. It then loads at every start, with its settings.",
   only: "Administrators only: the browser has one session, with the logins of whoever uses it. Signing out of the platform closes it right away.",
 };
 

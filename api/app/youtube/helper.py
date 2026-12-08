@@ -11,9 +11,10 @@ controle, alleen voor een test), `YOUTUBE_OUT` (standaard `/out`, in de app
     GET  /kanaal?c=<UC…|@naam>&n=15     → {id, title, videos: [{id, title, published}]}
     GET  /artiesten?q=…&n=12            → [{id: UC…, title, handle}] (kanalen, zoals de filter
                                           "Kanaal" op youtube.com)
-    GET  /lijsten?c=<UC…>               → [{id, title, kind: playlist|album}] (de tabs
-                                          Afspeellijsten en Releases van het kanaal)
-    GET  /lijst?p=<lijst-id>&n=500      → {id, title, videos: [{id, title}]}
+    GET  /lijsten?c=<UC…>               → [{id, title, kind: playlist|album, count, thumb}] (de
+                                          tabs Afspeellijsten en Releases van het kanaal)
+    GET  /lijst?p=<lijst-id>&n=500      → {id, title, channel, channel_id, thumb, videos:
+                                          [{id, title}]}
     POST /mp3 {"id": "<video>", "job": "<uuid>", "kind": "mp3"|"mp4", "sponsor": false}
                                         → {"name": "<bestand>.mp3|.mp4", "title", "artist", "size"}
 
@@ -211,6 +212,19 @@ def artists(query: str, n: int) -> list[dict[str, Any]]:
     return out[:n]
 
 
+def _thumb(entry: dict[str, Any]) -> str | None:
+    """De grootste miniatuur van i.ytimg.com (de enige host die de CSP van de app toelaat)."""
+    best: tuple[int, str] | None = None
+    for th in entry.get("thumbnails") or []:
+        url = str(th.get("url") or "") if isinstance(th, dict) else ""
+        if not url.startswith("https://i.ytimg.com/") or len(url) > 500:
+            continue
+        size = int(th.get("width") or 0) * int(th.get("height") or 0)
+        if best is None or size >= best[0]:
+            best = (size, url)
+    return best[1] if best else None
+
+
 def playlists(cid: str) -> list[dict[str, Any]]:
     """De afspeellijsten (tab Afspeellijsten) en albums (tab Releases) van een kanaal. Een tab
     die het kanaal niet heeft, slaat hij over."""
@@ -233,6 +247,7 @@ def playlists(cid: str) -> list[dict[str, Any]]:
                     "title": str(e.get("title") or pid)[:200],
                     "kind": kind,
                     "count": int(count) if isinstance(count, int) else None,
+                    "thumb": _thumb(e),
                 }
             )
     return out[:LISTS_MAX]
@@ -250,7 +265,15 @@ def playlist(pid: str, n: int) -> dict[str, Any]:
         videos.append({"id": e["id"], "title": str(e.get("title") or "")[:300]})
         if len(videos) >= n:
             break
-    return {"id": pid, "title": str(info.get("title") or pid)[:200], "videos": videos}
+    return {
+        "id": pid,
+        "title": str(info.get("title") or pid)[:200],
+        "channel": str(info.get("channel") or info.get("uploader") or "")[:200],
+        "channel_id": _channel_id(info.get("channel_id")),
+        "thumb": _thumb(info)
+        or (f"https://i.ytimg.com/vi/{videos[0]['id']}/mqdefault.jpg" if videos else None),
+        "videos": videos,
+    }
 
 
 def _refuse(info: dict[str, Any], *, incomplete: bool) -> str | None:

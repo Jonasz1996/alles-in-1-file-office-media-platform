@@ -89,6 +89,7 @@ KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=90)
 PER_USER = 200
 PURGE_EVERY_S = 3600.0
+DRAIN_S = 6.0  # drain(): hoe lang een commando wacht op pushmeldingen (ntfy: 5 s)
 QUOTA_FULL = 0.9
 QUOTA_AGAIN = timedelta(days=1)
 _last_purge = 0.0
@@ -160,6 +161,13 @@ def _plugins_after(
         task = asyncio.get_running_loop().create_task(run())
         _after.add(task)
         task.add_done_callback(_after.discard)
+
+
+async def drain() -> None:
+    """Wacht (hoogstens DRAIN_S) tot wat plugins na een melding doen klaar is. Voor een commando
+    (app.cli) dat daarna stopt: anders breekt asyncio.run de pushmelding halverwege af."""
+    if _after:
+        await asyncio.wait(list(_after), timeout=DRAIN_S)
 
 
 async def _trim(session: AsyncSession, user_id: uuid.UUID) -> None:
