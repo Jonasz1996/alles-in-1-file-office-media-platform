@@ -30,7 +30,6 @@ const en: Translation<typeof nl> = {
     total: "Total",
     files: { one: "{n} file", other: "{n} files" },
     free: "{size} free",
-    stored: "{size} on the disks",
     copies: {
       library: { one: "{n} copy (own choice)", other: "{n} copies (own choice)" },
       default: { one: "{n} copy (default)", other: "{n} copies (default)" },
@@ -52,11 +51,7 @@ const en: Translation<typeof nl> = {
     drag: "Drag to change the order",
     up: "Move {name} up",
     down: "Move {name} down",
-    allFolders: "Show all {count} folders",
-    fewerFolders: "Show fewer folders",
-    moreFolders: { one: "and {n} more folder", other: "and {n} more folders" },
-    loose: { one: "{n} loose file", other: "{n} loose files" },
-    empty: "No folders yet",
+    emptyOutside: "No other folders or files",
     notSaved: "The order was not saved",
   },
 };

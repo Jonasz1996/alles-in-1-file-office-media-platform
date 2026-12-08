@@ -11,6 +11,7 @@ import {
   type DragEvent,
   type JSX,
   memo,
+  type ReactNode,
   Suspense,
   useCallback,
   useDeferredValue,
@@ -42,7 +43,7 @@ import { FileList } from "./browser/FileList";
 import { FilterBox } from "./browser/FilterBox";
 import { filterIds } from "./browser/filter";
 import { focusRow, rowElement } from "./browser/rowEvents";
-import { isServerSort, nextSort, SERVER_SORT, type Sort, type SortKey, sortIds } from "./browser/sort";
+import { nextSort, SERVER_SORT, type Sort, type SortKey, sortIds } from "./browser/sort";
 import { canUndo, undoLast } from "./browser/undo";
 import { useBrowserUi } from "./browser/useBrowserUi";
 import { useDrag } from "./browser/useDrag";
@@ -68,6 +69,7 @@ import { Menu, MenuButton } from "./ui/Menu";
 import type { MenuItem } from "./ui/menu";
 import { SharedTabs } from "./shares/SharedTabs";
 import { usePlugins } from "./plugins";
+import { SECTION_LIST, type Section, useSections } from "./blobinfo/sections";
 import { PageTitle } from "./ui/PageTitle";
 import { quotaFull } from "./ui/quota";
 import { checkSelect, clickSelect, keySelect, rowSelect, SelectionStore, useSelection } from "./ui/selection";
@@ -77,8 +79,6 @@ import { useViewerParam, Viewer } from "./viewer";
 
 /** Het voorbeeldpaneel (UX 1-12): een eigen chunk, pas als het aan staat. */
 const Preview = lazyWithAreas(() => import("./browser/Preview"), ["browser"]);
-// Je bibliotheken met grootte en kopieën, bovenaan Mijn bestanden (plugin blobinfo)
-const LibrariesPanel = lazyWithAreas(() => import("./blobinfo/LibrariesPanel"), ["blobinfo"]);
 const PREVIEW_KEY = "browser.preview";
 
 function loadPreview(): boolean {
@@ -123,7 +123,30 @@ function useActionsVersion(): number {
   return useSyncExternalStore(subscribeActions, actionsVersion, actionsVersion);
 }
 
-function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
+/**
+ * Een bibliotheek als sectie van Mijn bestanden (Jonas 8-12, blobinfo/LibrarySections.tsx): de
+ * gewone lijst van haar hoofdmap, zonder kop, pad of werkbalk. Weergave, sortering en filter zijn
+ * die van de pagina.
+ */
+interface SectionMode {
+  view: View;
+  sort: Sort;
+  onSort(key: SortKey): void;
+  /** Het filter van de pagina (bijgesneden) */
+  words: string;
+}
+
+/** Selecteren gebeurt in één lijst tegelijk: wie iets selecteert, maakt de andere leeg. */
+let selecting: { clear(): void } | null = null;
+
+/** Staat de focus in de lijst van een bibliotheek (een sectie)? Dan zijn de sneltoetsen van die
+ * lijst, niet die van Bestanden. */
+function focusInSection(): boolean {
+  const el = document.activeElement;
+  return el instanceof Element && el.closest(`[${SECTION_LIST}]`) !== null;
+}
+
+function FolderView({ folderId, section }: { folderId: string | null; section?: SectionMode }): JSX.Element {
   const user = useCurrentUser();
   const me = user?.id ?? null;
   const guest = isGuest(user);
@@ -133,16 +156,33 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   const shared = isShared(folder);
   const can = folderActions(folder);
   // Een map van iemand anders hoort bij "Gedeeld met mij" (gasten hebben alleen dat)
-  useNavSection(guest || shared ? "shared" : null);
+  useNavSection(!section && (guest || shared) ? "shared" : null);
   // Favorieten (BACKLOG punt 25): de lijst voor het menu, één keer per sessie
   useEffect(() => {
-    if (me && !guest) loadFavorites(me).catch(() => undefined);
+    if (me && !guest && !section) loadFavorites(me).catch(() => undefined);
   }, [me, guest]);
   useActionsVersion();
 
-  const [view, setViewState] = useState<View>(loadView);
-  const [sort, setSort] = useState<Sort>(SERVER_SORT);
+  // Mijn bestanden met de plugin blobinfo: elke bibliotheek een eigen sectie, en deze lijst
+  // (Bestanden) zonder hun hoofdmappen. Eerst even wachten op de secties (hooguit 1,5 s): anders
+  // springt de lijst.
+  const atRoot = folderId === null && !guest && !section;
+  const sections = useSections(me, atRoot, plugins === null ? null : plugins.has("blobinfo"));
+  const lib =
+    sections.data && sections.mod && sections.data.sections.length > 0
+      ? { data: sections.data, view: sections.mod.default }
+      : null;
+  const libraryRoots = useMemo(
+    () => (lib ? new Set(lib.data.sections.map((s) => s.root_id)) : null),
+    [lib?.data.sections],
+  );
+  const mainClosed = !!lib && lib.data.layout.closed.includes("outside");
+
+  const [ownView, setViewState] = useState<View>(loadView);
+  const [ownSort, setSort] = useState<Sort>(SERVER_SORT);
   const [filter, setFilter] = useState("");
+  const view = section ? section.view : ownView;
+  const sort = section ? section.sort : ownSort;
   const [selection] = useState(() => new SelectionStore());
   const sel = useSelection(selection);
   const clip = useSyncExternalStore(clipboard.subscribe, clipboard.getSnapshot, clipboard.getSnapshot);
@@ -167,17 +207,21 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
     saveView(v);
   }, []);
 
-  // --- wat er getoond wordt: de volgorde (server of eigen sortering) en het filter ---
-  const words = filter.trim();
-  const custom = !isServerSort(sort) && snap.complete;
-  const reorder = custom || words !== "";
+  // --- wat er getoond wordt: de volgorde en het filter ---
+  const words = section ? section.words : filter.trim();
+  // Zodra de hele map er is, altijd zelf sorteren, ook op naam: zoals een mens leest, zonder
+  // hoofdletters ("mfa codes" vóór "Nieuwe map") en met getallen ("foto 2" vóór "foto 10"). Tot
+  // dan de volgorde van de server (een al gesorteerde lijst kost TimSort bijna niets).
+  const custom = snap.complete;
+  const reorder = custom || words !== "" || libraryRoots !== null;
   const viewIds = useMemo(() => {
     let ids = snap.ids;
+    if (libraryRoots) ids = ids.filter((id) => !libraryRoots.has(id));
     if (custom) ids = sortIds(ids, snap.nodes, sort);
     if (words) ids = filterIds(ids, snap.nodes, words);
     return ids;
     // version: de nodes zelf veranderden (de Map wordt in place bijgewerkt)
-  }, [snap.ids, reorder ? snap.version : 0, custom, sort, words]);
+  }, [snap.ids, reorder ? snap.version : 0, custom, sort, words, libraryRoots]);
   // Zonder filter of eigen sortering staan wat nog niet geladen is er al (lege rijen)
   const count = reorder ? viewIds.length : Math.max(snap.total, viewIds.length);
   const indexOf = useMemo(() => {
@@ -205,6 +249,25 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
     if (s.selected.size === 0 && s.anchor === null && s.focus === null) return;
     selection.retain(new Set(snap.ids));
   }, [snap.ids, selection]);
+  // Met secties: selecteren in de ene lijst maakt de andere leeg (één selectie, één selectiebalk)
+  const [claim] = useState(() => ({ clear: () => selection.clear() }));
+  useEffect(() => {
+    if (sel.selected.size === 0 || selecting === claim) return;
+    const other = selecting;
+    selecting = claim;
+    other?.clear();
+  }, [sel.selected, claim]);
+  useEffect(
+    () => () => {
+      if (selecting === claim) selecting = null;
+    },
+    [claim],
+  );
+  // Bestanden dichtgeklapt: wat daar geselecteerd was, is niet meer te zien (en Delete mag er
+  // dan niets mee doen)
+  useEffect(() => {
+    if (mainClosed) selection.clear();
+  }, [mainClosed, selection]);
 
   const selected = useMemo(() => {
     const out: FileNode[] = [];
@@ -468,9 +531,12 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
   }
 
   // --- sneltoetsen (scope browser) ---
+  // Die van deze lijst (acties, selecteren, het menu, een nieuwe map) en die van de pagina. Een
+  // bibliotheek als sectie heeft alleen de eerste, en alleen met de focus in haar lijst; Bestanden
+  // dan niet als de focus in zo'n sectie staat (anders gooit Delete daar iets van hier weg).
   const inList = () => !!listRef.current?.contains(document.activeElement);
-  const shortcuts: Shortcut[] = actionShortcuts(target, env, runAction, inList);
-  shortcuts.push(
+  const listKeys: Shortcut[] = actionShortcuts(target, env, runAction, inList);
+  listKeys.push(
     {
       combo: " ",
       label: t("browser.keys.toggle"),
@@ -504,17 +570,6 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       },
     },
     {
-      combo: "mod+z",
-      label: t("browser.undo"),
-      when: canUndo,
-      run: undoLast,
-    },
-    {
-      combo: "g",
-      label: t("browser.keys.view"),
-      run: () => setView(view === "list" ? "grid" : "list"),
-    },
-    {
       combo: "n",
       label: t("browser.keys.newFolder"),
       when: () => can.mkdir,
@@ -525,6 +580,19 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       label: t("browser.office.keys.newMenu"),
       when: () => newMenu && newButton.current !== null,
       run: () => openNewMenu("first"),
+    },
+  );
+  const pageKeys: Shortcut[] = [
+    {
+      combo: "mod+z",
+      label: t("browser.undo"),
+      when: canUndo,
+      run: undoLast,
+    },
+    {
+      combo: "g",
+      label: t("browser.keys.view"),
+      run: () => setView(view === "list" ? "grid" : "list"),
     },
     // Ctrl/Cmd+F is sinds 1-12 het zoekveld bovenaan (zoeken in deze map, search/appBar.ts)
     {
@@ -537,18 +605,24 @@ function FolderView({ folderId }: { folderId: string | null }): JSX.Element {
       label: t("browser.keys.search"),
       run: () => focusInput(SEARCH_INPUT_ID),
     },
-  );
+  ];
+  const gate =
+    (ok: () => boolean) =>
+    (b: Shortcut): Shortcut => ({ ...b, when: () => ok() && (b.when ? b.when() : true) });
+  const shortcuts = section
+    ? listKeys.map(gate(inList))
+    : [...listKeys.map(gate(() => !focusInSection())), ...pageKeys];
   useShortcuts(shortcuts, { scope: "browser" });
 
   // --- klaar en scrollpositie ---
-  const ready = snap.status === "ready";
+  const ready = snap.status === "ready" && sections.settled;
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || section) return;
     // Na de eerste rijen op het scherm (de meting van de eerste weergave)
     const frame = requestAnimationFrame(() => markReady("folder"));
     return () => cancelAnimationFrame(frame);
   }, [ready]);
-  useRestoreScroll(ready);
+  useRestoreScroll(ready && !section);
 
   // --- de viewer: de bestanden in de volgorde van de lijst ---
   const open = viewing !== null;

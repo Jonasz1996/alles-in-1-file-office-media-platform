@@ -18,43 +18,29 @@
   font-weight: 600;
 }
 
-/* Je opslag bovenaan Mijn bestanden (LibrariesPanel): een totaalregel, dan een blok per
-   bibliotheek en Bestanden, elk in- en uitklapbaar en te verslepen (Jonas 8-12) */
-.libraries-panel {
-  margin-block: var(--space-3) var(--space-4);
-}
-.libraries-title {
-  cursor: pointer;
-  margin: 0 0 var(--space-2);
-}
-.libraries-title [data-files="total"] {
-  font-variant-numeric: tabular-nums;
-}
-.library-blocks {
+/* Mijn bestanden per bibliotheek (LibrarySections, Jonas 8-12): elke sectie is de gewone lijst
+   onder één kopregel (geen kaart of blok), in- en uitklapbaar en te verslepen */
+.library-sections {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  gap: var(--space-4);
 }
-.library-block {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  padding: var(--space-2) var(--space-3);
-}
-.library-block.drop-before {
+.library-section.drop-before {
   box-shadow: 0 -3px 0 0 var(--accent);
 }
-.library-block.drop-after {
+.library-section.drop-after {
   box-shadow: 0 3px 0 0 var(--accent);
 }
-.library-head {
+.library-section-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 2px solid var(--line-strong);
+}
+.library-section.is-closed .library-section-head {
+  border-bottom-color: var(--line);
 }
 .library-grip {
   display: inline-flex;
@@ -78,6 +64,9 @@
   cursor: pointer;
   text-align: start;
 }
+.library-name {
+  font-size: 1.05em;
+}
 .library-kind {
   font-size: 0.875em;
 }
@@ -98,39 +87,11 @@
   gap: var(--space-1);
   margin-inline-start: auto;
 }
-.library-body {
-  margin-top: var(--space-2);
+.library-section-body > .browser-section > .muted,
+.library-section-body > .muted {
+  margin: var(--space-2) 0;
 }
-.library-folders {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: var(--space-1) var(--space-3);
-  list-style: none;
+.library-total {
   margin: 0;
-  padding: 0;
-}
-.library-folders a {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-.library-folders a:hover span,
-.library-folders a:focus-visible span {
-  text-decoration: underline;
-}
-.library-folders a span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.library-more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-2) 0 0;
+  font-variant-numeric: tabular-nums;
 }
