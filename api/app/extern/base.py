@@ -21,11 +21,19 @@ TIMEOUT = 20.0
 
 class ExternError(Exception):
     """code: not_found, exists, not_dir, is_dir, not_empty, denied, auth, unreachable,
-    no_room, invalid, unsupported, server, host_key."""
+    no_room, invalid, unsupported, server, host_key, closed (de server verbreekt de verbinding
+    meteen), no_share_list (de server geeft zijn shares niet).
 
-    def __init__(self, code: str, detail: str = "") -> None:
+    status: de code van het protocol als die er is (bij SMB de naam, bv. STATUS_LOGON_FAILURE),
+    step: waar het misging (connect, negotiate, login, shares, share). Beide zijn vaste namen
+    uit het protocol, nooit tekst van de server: ze mogen in een antwoord (bugfixronde 1 van
+    8/12, punt 5)."""
+
+    def __init__(self, code: str, detail: str = "", *, status: str = "", step: str = "") -> None:
         super().__init__(detail or code)
         self.code = code
+        self.status = status
+        self.step = step
 
 
 @dataclass(frozen=True)

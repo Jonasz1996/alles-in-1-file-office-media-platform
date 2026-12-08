@@ -21,6 +21,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import "./extern.css";
+import { type Failure, failure } from "./failure";
 
 const API = "/api/v1/extern";
 type Kind = "smb" | "sftp" | "ftp" | "ftps" | "nfs";
@@ -84,6 +85,27 @@ function iconOf(e: Entry): IconName {
   if (/\.(docx?|odt|xlsx?|ods|pptx?|odp|rtf)$/.test(n)) return "document";
   return "file";
 }
+
+/** Een fout met de SMB-code, de stap en een tip (zie failure.ts). */
+function FailureText({ f }: { f: Failure }): JSX.Element {
+  return (
+    <div role="alert" className="extern-error" data-extern="error">
+      <p>{f.text}</p>
+      {f.detail && (
+        <p className="extern-detail" data-extern="detail">
+          {f.detail}
+        </p>
+      )}
+      {f.tip && (
+        <p className="extern-tip" data-extern="tip">
+          {f.tip}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type Outcome = { ok: true; text: string } | { ok: false; failure: Failure };
 
 // -- verbindingen -----------------------------------------------------------------------------------
 
@@ -195,8 +217,10 @@ function ConnectionForm({
   const [gid, setGid] = useState(String(initial?.gid ?? 1000));
   const [readonly, setReadonly] = useState(initial?.readonly ?? false);
   const [forgetKey, setForgetKey] = useState(false);
-  const [busy, setBusy] = useState<"test" | "save" | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<"test" | "save" | "shares" | null>(null);
+  const [result, setResult] = useState<Outcome | null>(null);
+  // SMB: de shares van de server (Shares ophalen), om er een te kiezen zoals in Dolphin
+  const [shares, setShares] = useState<string[] | null>(null);
 
   function body(): Record<string, unknown> {
     return {
@@ -226,7 +250,21 @@ function ConnectionForm({
       const r = await api.request<{ count: number }>("POST", `${API}/test`, { ...body(), id: initial?.id ?? null });
       setResult({ ok: true, text: t("extern.testOk", { n: r.count }) });
     } catch (e) {
-      setResult({ ok: false, text: errorText(e) });
+      setResult({ ok: false, failure: failure(e, kind) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function fetchShares(): Promise<void> {
+    setBusy("shares");
+    setResult(null);
+    try {
+      const r = await api.request<{ shares: string[] }>("POST", `${API}/shares`, { ...body(), id: initial?.id ?? null });
+      setShares(r.shares);
+    } catch (e) {
+      setShares(null);
+      setResult({ ok: false, failure: failure(e, kind) });
     } finally {
       setBusy(null);
     }
@@ -243,7 +281,7 @@ function ConnectionForm({
       toast(t("extern.saved"));
       onSaved(c);
     } catch (err) {
-      setResult({ ok: false, text: errorText(err) });
+      setResult({ ok: false, failure: failure(err, kind) });
     } finally {
       setBusy(null);
     }
@@ -255,7 +293,14 @@ function ConnectionForm({
       <form className="extern-form" onSubmit={(e) => void save(e)}>
         <Field label={t("extern.fKind")}>
           {(p) => (
-            <select {...p} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            <select
+              {...p}
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as Kind);
+                setShares(null);
+              }}
+            >
               {KINDS.map((k) => (
                 <option key={k} value={k}>
                   {t(`extern.kind.${k}`)}
@@ -270,7 +315,18 @@ function ConnectionForm({
         </Field>
         <div className="extern-row">
           <Field label={t("extern.fHost")}>
-            {(p) => <input {...p} required value={host} onChange={(e) => setHost(e.target.value)} data-autofocus />}
+            {(p) => (
+              <input
+                {...p}
+                required
+                value={host}
+                onChange={(e) => {
+                  setHost(e.target.value);
+                  setShares(null);
+                }}
+                data-autofocus
+              />
+            )}
           </Field>
           <Field label={t("extern.fPort")} hint={t("extern.fPortHint", { port: PORTS[kind] })}>
             {(p) => <input {...p} inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} />}
@@ -283,6 +339,31 @@ function ConnectionForm({
           >
             {(p) => <input {...p} placeholder={kind === "smb" ? t("extern.fSharePlaceholder") : undefined} value={share} onChange={(e) => setShare(e.target.value)} />}
           </Field>
+        )}
+        {kind === "smb" && (
+          <div className="extern-shares" data-extern="shares">
+            <Button
+              icon="search"
+              onClick={() => void fetchShares()}
+              busy={busy === "shares"}
+              disabled={busy !== null || !host.trim()}
+            >
+              {t("extern.fetchShares")}
+            </Button>
+            {shares?.length === 0 && <span className="muted">{t("extern.noShares")}</span>}
+            {shares && shares.length > 0 && (
+              <span className="extern-share-pick" role="group" aria-label={t("extern.pickShare")}>
+                <Button variant="ghost" aria-pressed={share === ""} onClick={() => setShare("")}>
+                  {t("extern.wholeServer")}
+                </Button>
+                {shares.map((s) => (
+                  <Button key={s} variant="ghost" aria-pressed={share === s} onClick={() => setShare(s)}>
+                    {s}
+                  </Button>
+                ))}
+              </span>
+            )}
+          </div>
         )}
         <Field label={t("extern.fPath")} hint={t("extern.fPathHint")}>
           {(p) => <input {...p} value={path} onChange={(e) => setPath(e.target.value)} />}
@@ -366,11 +447,12 @@ function ConnectionForm({
             </label>
           </div>
         )}
-        {result && (
-          <p role={result.ok ? "status" : "alert"} className={result.ok ? "extern-ok" : "extern-error"}>
+        {result?.ok && (
+          <p role="status" className="extern-ok">
             {result.text}
           </p>
         )}
+        {result && !result.ok && <FailureText f={result.failure} />}
         <p className="row">
           <Button type="submit" variant="primary" busy={busy === "save"} disabled={busy !== null}>
             {t("extern.save")}
@@ -403,7 +485,8 @@ function Browse({ id }: { id: string }): JSX.Element {
   const [conn, setConn] = useState<Connection | null>(null);
   const [path, setPath] = useState("/");
   const [listing, setListing] = useState<Listing | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ e: unknown } | null>(null);
+  const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [picker, setPicker] = useState<"to" | "from" | null>(null);
@@ -427,7 +510,7 @@ function Browse({ id }: { id: string }): JSX.Element {
           setListing(l);
           setPath(l.path);
         },
-        (e) => setError(errorText(e)),
+        (e) => setError({ e }),
       );
     },
     [id],
@@ -660,7 +743,29 @@ function Browse({ id }: { id: string }): JSX.Element {
         )}
       </div>
       {readonly && <p className="muted">{t("extern.readonlyNote")}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <>
+          <FailureText f={failure(error.e, conn?.kind)} />
+          {conn && (
+            <p>
+              <Button icon="settings" onClick={() => setEditing(true)}>
+                {t("extern.edit")}
+              </Button>
+            </p>
+          )}
+        </>
+      )}
+      {editing && conn && (
+        <ConnectionForm
+          initial={conn}
+          onClose={() => setEditing(false)}
+          onSaved={(c) => {
+            setEditing(false);
+            setConn(c);
+            load("/");
+          }}
+        />
+      )}
       {!listing && !error && <Spinner />}
       {listing && entries.length === 0 && <p className="muted">{t("extern.empty")}</p>}
       {listing && entries.length > 0 && (

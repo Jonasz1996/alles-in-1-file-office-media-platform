@@ -264,6 +264,27 @@ async def test_smb(client, admin, settings, rt):  # noqa: F811
         await scenario(client, headers, {"kind": "smb", "host": "127.0.0.1", "port": port,
                                          "share": "platform", "username": login,
                                          "password": password})  # fmt: skip
+        # Shares ophalen: de eigen server geeft geen lijst (geen srvsvc) → no_share_list, met
+        # de stap; een fout wachtwoord → extern_auth met de NT-status en de stap login
+        conn = {"kind": "smb", "host": "127.0.0.1", "port": port, "username": login}
+        r = await client.post(f"{API}/shares", headers=headers, json={**conn, "password": password})
+        assert r.status_code == 403, r.text
+        detail = r.json()["detail"]
+        assert detail["code"] == "extern_no_share_list"
+        assert detail["params"]["step"] == "shares" and detail["params"]["nt_status"]
+        r = await client.post(f"{API}/shares", headers=headers, json={**conn, "password": "fout"})
+        assert r.status_code == 422, r.text
+        detail = r.json()["detail"]
+        assert detail["code"] == "extern_auth"
+        assert detail["params"] == {"nt_status": "STATUS_LOGON_FAILURE", "step": "login"}
+        # Een bewaarde verbinding: het bewaarde wachtwoord, ook al staat er een share in
+        r = await client.post(f"{API}/connections", headers=headers,
+                              json={**conn, "share": "platform", "password": password})  # fmt: skip
+        assert r.status_code == 201, r.text
+        cid = r.json()["id"]
+        r = await client.post(f"{API}/shares", headers=headers, json={**conn, "id": cid})
+        assert r.json()["detail"]["code"] == "extern_no_share_list", r.text
+        await client.delete(f"{API}/connections/{cid}", headers=headers)
     finally:
         await smb.stop(listener, server)
 
@@ -283,6 +304,15 @@ async def test_nfs(client, admin, settings, rt):  # noqa: F811
 
 async def test_gast_en_onbereikbaar(client, admin, rt):  # noqa: F811
     headers, _ = admin
+    r = await client.post(f"{API}/shares", headers=headers,
+                          json={"kind": "sftp", "host": "127.0.0.1", "username": "x"})  # fmt: skip
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "extern_invalid"
+    r = await client.post(f"{API}/shares", headers=headers,
+                          json={"kind": "smb", "host": "127.0.0.1", "port": free_port(),
+                                "username": "x", "password": "y"})  # fmt: skip
+    assert r.status_code == 502, r.text
+    assert r.json()["detail"]["code"] == "extern_unreachable"
+    assert r.json()["detail"]["params"]["step"] == "connect"
     r = await client.post(f"{API}/test", headers=headers,
                           json={"kind": "sftp", "host": "127.0.0.1", "port": free_port(),
                                 "username": "x", "password": "y"})  # fmt: skip

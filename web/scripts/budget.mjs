@@ -160,7 +160,9 @@ export const LIMITS = {
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
-  sw: 8 * KB,
+  // 8,5 KB: bugfixronde 1 van 8/12: sw.js draagt de namen van alle assets (629, elk met een hash)
+  // en die lijst groeit met elke lazy chunk; de code van de service worker zelf veranderde niet
+  sw: 8.5 * KB,
   // Fase 5 (Keuze 33)
   mediaRoute: 45 * KB,
   // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
