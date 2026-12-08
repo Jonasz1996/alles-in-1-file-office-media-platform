@@ -17,6 +17,9 @@ const en: Translation<typeof nl> = {
   items: "Items",
   notes: "Notes",
   size: "Size",
+  // De laatste poging van VaultX (bugfixronde 8/12 punt 12), ook als ze geweigerd werd
+  lastOk: "Last attempt by VaultX: {when}, {what}: succeeded.",
+  lastFailed: "Last attempt by VaultX: {when}, {what}: refused ({error}).",
   setUp: "Set up in Admin → Plugins",
 };
 export default en;

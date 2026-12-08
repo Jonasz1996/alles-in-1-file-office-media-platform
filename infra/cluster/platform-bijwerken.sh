@@ -150,12 +150,13 @@ if ! systemctl is-active --quiet cf-platform-mount || ! mountpoint -q "$DATA"; t
   fail "$DATA is niet gemount (journalctl -u cf-platform-mount); eerst dat oplossen"
 fi
 [ -f "$ACTIVE" ] || note "let op: de overstap is nog niet gedaan; er wordt alleen gebouwd"
-# De mappen die het platform zelf vult: apps (de client-apps, api/app/client_fetch.py) en
-# plugins (de editors en andere plugins met download, docs/plugins.md), en de eigen mappen van
-# plugins (app/plugins state_dir: sync = Synchroniseren, nas = SFTP/FTP-sleutels, ondertekenen).
-# De gedeelde datamap is van root, en het platform (uid 10001) mag er zelf geen map in maken.
-# Al goed: niets.
-for map in apps plugins sync nas ondertekenen; do
+# De mappen die het platform zelf vult: apps (de client-apps, api/app/client_fetch.py), plugins
+# (de editors en andere plugins met download, docs/plugins.md), import en cache (downloads,
+# YouTube, Lidarr; caches van IPTV en Sport), en de eigen mappen van plugins (`data_dirs` in
+# api/app/plugins/catalog.py; api/tests/test_plugins.py controleert deze lijst). De gedeelde
+# datamap is van root, en het platform (uid 10001) mag er zelf geen map in maken. Al goed: niets.
+# Kan het niet, dan wijkt het platform uit naar plugins/_data/<map> (app/plugins state_dir).
+for map in apps plugins import cache sync nas ondertekenen vaultx boeken tools; do
   if [ ! -d "$DATA/$map" ] || [ "$(stat -c %u "$DATA/$map" 2>/dev/null)" != 10001 ]; then
     if ! { mkdir -p "$DATA/$map" && chown 10001:10001 "$DATA/$map" 2>/dev/null; }; then
       note "kon $DATA/$map niet klaarzetten (eigenaar 10001)"

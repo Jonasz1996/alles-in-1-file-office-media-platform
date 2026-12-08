@@ -62,7 +62,9 @@ def allowed(url: str) -> bool:
 
 
 def root(settings) -> Path:
-    return Path(settings.data_dir) / "boeken" / "hoezen"
+    from app import plugins
+
+    return plugins.state_dir(settings, "boeken") / "hoezen"
 
 
 def find(settings, sha: str, size: str) -> Path | None:

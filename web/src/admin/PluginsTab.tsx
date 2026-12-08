@@ -62,6 +62,8 @@ export interface PluginOption {
   help_en: string;
   value: string | number | boolean | null;
   filled: boolean;
+  /** Wat geldt als het veld leeg blijft (bv. het adres van Synchroniseren met het VIP) */
+  auto?: string | null;
 }
 
 type OptionValues = Record<string, string | number | boolean>;
@@ -486,7 +488,13 @@ function PluginOptions({ p, busy, onSave }: { p: AdminPlugin; busy: boolean; onS
                     id={id}
                     type={o.kind === "secret" ? "password" : o.kind === "number" ? "number" : o.kind === "url" ? "url" : "text"}
                     value={String(value(o))}
-                    placeholder={o.kind === "secret" && o.filled ? t("admin.plugins.secretFilled") : undefined}
+                    placeholder={
+                      o.kind === "secret" && o.filled
+                        ? t("admin.plugins.secretFilled")
+                        : o.auto
+                          ? t("admin.plugins.autoValue", { value: o.auto })
+                          : undefined
+                    }
                     autoComplete="off"
                     onChange={(e) => set(o.key, e.target.value)}
                   />

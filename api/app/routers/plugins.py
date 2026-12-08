@@ -16,6 +16,7 @@ binnen plugins.CACHE_S. Elke wijziging staat in de log van de app.
 
 from __future__ import annotations
 
+import importlib
 import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
@@ -50,6 +51,8 @@ class OptionOut(BaseModel):
     # Een geheim gaat nooit terug: alleen of het ingevuld is (value = null, filled)
     value: str | int | bool | None
     filled: bool
+    # Wat geldt als het veld leeg blijft (Option.auto), alleen als het leeg is
+    auto: str | None = None
 
 
 class OptionsIn(BaseModel):
@@ -115,7 +118,10 @@ def _state(row: dict[str, Any], plugin_id: str) -> str:
 
 
 def _out(
-    plugin: catalog.Plugin, state: dict[str, dict[str, Any]], rt: runtime.Runtime | None = None
+    plugin: catalog.Plugin,
+    state: dict[str, dict[str, Any]],
+    rt: runtime.Runtime | None = None,
+    seen: str | None = None,
 ) -> PluginOut:
     row = state[plugin.id]
     status = _state(row, plugin.id)
@@ -146,11 +152,38 @@ def _out(
         progress=list(done) if done and status == "installing" else None,
         permissions=list(plugin.permissions),
         failure=rt.failures.get(plugin.id) if rt is not None else None,
-        options=_options_out(plugin, state),
+        options=_options_out(plugin, state, rt, seen),
     )
 
 
-def _options_out(plugin: catalog.Plugin, state: dict[str, dict[str, Any]]) -> list[OptionOut]:
+def _auto(
+    plugin: catalog.Plugin,
+    option: catalog.Option,
+    state: dict[str, dict[str, Any]],
+    rt: runtime.Runtime | None,
+    seen: str | None,
+) -> str | None:
+    """De waarde die geldt als het veld leeg blijft; pas berekend (en de code van de plugin
+    geladen) als de plugin geïnstalleerd is."""
+    if not option.auto or not state[plugin.id].get("installed"):
+        return None
+    module, _, attr = option.auto.partition(":")
+    try:
+        found = getattr(importlib.import_module(module), attr)(
+            rt.settings if rt is not None else get_settings(), state, seen
+        )
+    except Exception:
+        log.exception("plugin %s: %s geeft geen waarde", plugin.id, option.auto)
+        return None
+    return str(found) if found not in ("", None) else None
+
+
+def _options_out(
+    plugin: catalog.Plugin,
+    state: dict[str, dict[str, Any]],
+    rt: runtime.Runtime | None = None,
+    seen: str | None = None,
+) -> list[OptionOut]:
     values = plugins.options_of(state, plugin.id)
     return [
         OptionOut(
@@ -162,6 +195,7 @@ def _options_out(plugin: catalog.Plugin, state: dict[str, dict[str, Any]]) -> li
             help_en=o.help_en or o.help,
             value=None if o.kind == "secret" else values[o.key],
             filled=values[o.key] not in ("", None),
+            auto=_auto(plugin, o, state, rt, seen) if values[o.key] in ("", None) else None,
         )
         for o in plugin.options
     ]
@@ -199,7 +233,8 @@ def _plugin(plugin_id: str) -> catalog.Plugin:
 async def overview(admin: AdminUser, session: Session, request: Request) -> PluginsOut:
     state = await plugins.read(session, fresh=True)
     rt = runtime.current(request.app)
-    return PluginsOut(plugins=[_out(p, state, rt) for p in catalog.PLUGINS])
+    seen = request.url.hostname
+    return PluginsOut(plugins=[_out(p, state, rt, seen) for p in catalog.PLUGINS])
 
 
 async def _one(request: Request, session, plugin: catalog.Plugin) -> PluginOut:
@@ -209,7 +244,7 @@ async def _one(request: Request, session, plugin: catalog.Plugin) -> PluginOut:
     rt = runtime.current(request.app)
     if rt is not None:
         await rt.sync(state)
-    return _out(plugin, state, rt)
+    return _out(plugin, state, rt, request.url.hostname)
 
 
 def _not_busy(plugin: catalog.Plugin, state: dict[str, dict[str, Any]]) -> None:

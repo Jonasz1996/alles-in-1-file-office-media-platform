@@ -7,7 +7,8 @@ snapshot op media. Het protocol is dat van VaultX (vaultx/docs/media-sync.md):
 - De snapshot is al versleuteld (AES-256-GCM met een sleutel uit de wachtzin, de kluis zelf
   end-to-end). Media bewaart de bytes en leest alleen de kop (tijdstip, instantie, versie,
   schema, aantallen): `VXSNAP1\\n<kop als JSON>\\n<versleuteld>`.
-- Bestanden in data_dir/vaultx: `<id>.vxsnap`, `<id>.json` (de kop en sha256) en `viewer.html`.
+- Bestanden in data_dir/vaultx (plugins.state_dir: in het cluster anders
+  data_dir/plugins/_data/vaultx): `<id>.vxsnap`, `<id>.json` (de kop en sha256) en `viewer.html`.
 - De viewer (één HTML-bestand van VaultX) toont media aan ingelogde gebruikers via een getekend
   adres, met `Content-Security-Policy: sandbox`: de HTML komt van VaultX en draait zo niet op de
   oorsprong van het platform (geen toegang tot de sessie). De snapshot haalt hij met een getekend
@@ -46,7 +47,9 @@ META = re.compile(rb'(<meta name="vaultx-snapshot-url" content=")[^"]*(")')
 
 
 def folder(settings: Settings) -> Path:
-    return Path(settings.data_dir) / "vaultx"
+    from app import plugins
+
+    return plugins.state_dir(settings, "vaultx")
 
 
 def _key(settings: Settings) -> bytes:
