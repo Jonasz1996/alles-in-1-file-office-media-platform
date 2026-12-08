@@ -16,6 +16,7 @@ sleutel. Alleen dit vaste adres wordt opgehaald, hooguit `MAX_BYTES`.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -31,12 +32,13 @@ API = "https://api.fostplus.be/recyclecms/public/v1"
 HEADERS = {"x-consumer": "recycleapp.be", "Accept": "application/json", "User-Agent": ""}
 TIMEOUT_S = 20.0
 MAX_BYTES = 5_000_000
-# Zoveel dagen vooruit (zoals de losse app) en terug (zodat de laatste ophaling nog te zien is)
+# Zoveel dagen vooruit, vanaf vandaag (zoals de losse app en de Home Assistant-bron; de API
+# weigert of negeert andere vensters en een eigen paginagrootte)
 DAYS_AHEAD = 180
-DAYS_BACK = 31
 ZONE = ZoneInfo("Europe/Brussels")
 REMIND_AT = time(18, 0)
 SCHEME = "afval"
+log = logging.getLogger("platform.agenda")
 
 
 def _nl(value: Any) -> str:
@@ -63,7 +65,12 @@ async def _get(path: str, params: dict[str, str], method: str = "GET") -> dict[s
     except httpx.HTTPError as exc:
         raise SubscribeError("recycleapp.be reageert niet") from exc
     if r.status_code != 200:
-        raise SubscribeError(f"recycleapp.be gaf {r.status_code}")
+        # De reden van de API mee (kort), zodat een fout in de web-app zegt wat er mis is
+        reason = _reason(r)
+        log.warning("recycleapp.be %s %s gaf %s: %s", method, path, r.status_code, r.text[:500])
+        raise SubscribeError(
+            f"recycleapp.be gaf {r.status_code}" + (f": {reason}" if reason else "")
+        )
     if len(r.content) > MAX_BYTES:
         raise SubscribeError("Het antwoord van recycleapp.be is te groot")
     try:
@@ -73,6 +80,18 @@ async def _get(path: str, params: dict[str, str], method: str = "GET") -> dict[s
     if not isinstance(data, dict):
         raise SubscribeError("recycleapp.be gaf geen geldig antwoord")
     return data
+
+
+def _reason(r: httpx.Response) -> str:
+    try:
+        data = r.json()
+    except ValueError:
+        return r.text.strip()[:120]
+    if isinstance(data, dict):
+        for key in ("message", "error", "detail"):
+            if isinstance(data.get(key), str):
+                return data[key][:120]
+    return ""
 
 
 def _items(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -236,13 +255,13 @@ async def fetch_ics(zip_id: str, street_id: str, number: str, today: date | None
             "zipcodeId": zip_id,
             "streetId": street_id,
             "houseNumber": number,
-            "fromDate": (today - timedelta(days=DAYS_BACK)).isoformat(),
+            "fromDate": today.isoformat(),
             "untilDate": (today + timedelta(days=DAYS_AHEAD)).isoformat(),
-            "size": "400",
         },
     )
     rows = collections_from(data)
     if not rows:
+        log.warning("recycleapp.be: geen ophaaldagen in %s", str(data)[:500])
         raise SubscribeError("recycleapp.be kent geen ophaaldagen voor dat adres")
     return build_ics(rows)
 

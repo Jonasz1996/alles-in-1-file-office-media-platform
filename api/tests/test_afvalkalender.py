@@ -152,6 +152,11 @@ async def test_zoeken_toevoegen_en_verversen(client, admin, settings, api, rt):
     assert sub["source_url"].startswith("afval:recycleapp?")
     params = api["vragen"][-1][2]
     assert (params["zipcodeId"], params["streetId"], params["houseNumber"]) == (ZIP, STREET, "12")
+    # Zoals de Home Assistant-bron: vanaf vandaag, zonder eigen paginagrootte
+    assert (
+        "size" not in params
+        and params["fromDate"] == afval.datetime.now(afval.ZONE).date().isoformat()
+    )
 
     events = (
         await client.get(
