@@ -69,8 +69,13 @@ Op **/beheer → Beveiliging**:
   probeert te raden; het account gaat dan vanzelf even op slot.
 - **Agenda-abonnementen**: alle iCal-adressen die gebruikers als agenda volgen, met eigenaar, het
   aantal items en de laatste ophaling of de fout; de fouten staan bovenaan. **Weghalen** haalt
-  het abonnement bij de gebruiker weg. De server haalt elk adres elk uur op, zelf (niet de
-  browser van de gebruiker). Daarom geldt:
+  het abonnement bij de gebruiker weg; **Opnieuw proberen** (bij een fout) haalt het meteen op,
+  met de rechten van de eigenaar. Een bron van een plugin staat er in gewone taal
+  ("Afvalkalender (recycleapp.be)" in plaats van `afval:recycleapp?…`). Een abonnement dat nog
+  nooit iets ophaalde en een fout heeft, is een **mislukte poging** (vóór 8-12 kon een
+  afvalkalender die bij het toevoegen misliep half blijven staan): bovenaan staat dan
+  **Mislukte pogingen opruimen**, dat alleen die weghaalt (nooit vanzelf). De server haalt elk
+  adres elk uur op, zelf (niet de browser van de gebruiker). Daarom geldt:
   - alleen `http(s)://` en `webcal://`, geen adres met een wachtwoord erin, hooguit 10 MB en
     20 seconden, en elke doorverwijzing wordt opnieuw nagekeken;
   - een adres in het **eigen netwerk** (192.168.…, 10.…) kan alleen een beheerder kiezen, zodat

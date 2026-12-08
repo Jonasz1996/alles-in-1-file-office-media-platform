@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import date
 
 import pytest
@@ -231,3 +232,61 @@ async def test_onverwachte_fout_geeft_reden_en_laat_niets_staan(
 
 async def _raise(*args, **kwargs):
     raise RuntimeError("kapot")
+
+
+async def test_mislukte_poging_in_beheer_opnieuw_en_opruimen(client, admin, settings, api, rt):
+    """Bugfixronde 1 van 8/12 (Beheer → Beveiliging): een half abonnement van vóór 8-12 (toevoegen
+    mislukte onverwacht, het abonnement bleef staan en gaf elke dag een fout van recycleapp.be).
+    De beheerder ziet de bron als afvalkalender en "mislukte poging", kan opnieuw proberen
+    (fout blijft in refresh_error, geen foutcode) en de mislukte pogingen opruimen."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.db import get_engine
+    from app.models import DavCollection
+
+    headers, _ = admin
+    url = "/api/v1/admin/agenda/subscriptions"
+    me = (await client.get("/api/v1/auth/me", headers=headers)).json()
+    async with async_sessionmaker(get_engine(settings), expire_on_commit=False)() as s:
+        for nr in ("12", "13"):
+            s.add(
+                DavCollection(
+                    owner_id=uuid.UUID(me["id"]),
+                    kind="calendar",
+                    slug=f"afval-oud-{nr}",
+                    name=f"Afvalkalender {nr}",
+                    components="VEVENT",
+                    seq=0,
+                    source_url=afval.make_url(ZIP_ANDER, STREET, nr),
+                    refresh_error="recycleapp.be gaf 400: Invalid street",
+                    refresh_minutes=24 * 60,
+                )
+            )
+        await s.commit()
+
+    page = (await client.get(url, headers=headers)).json()
+    assert (page["failing"], page["stale"]) == (2, 2)
+    first = page["subscriptions"][0]
+    assert first["plugin"] == "afval" and first["stale"] is True and first["items"] == 0
+
+    # Opnieuw proberen terwijl recycleapp.be nog steeds weigert: 200, de nieuwe reden erin
+    api["collections"] = subscriptions.SubscribeError("recycleapp.be gaf 400: Invalid street")
+    r = await client.post(f"{url}/{first['id']}/refresh", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["stale"] is True and r.json()["refresh_error"].startswith("recycleapp.be gaf")
+
+    # Nu lukt het: de eerste is geen mislukte poging meer
+    api["collections"] = ophalingen(("2026-12-23T00:00:00.000Z", "GFT"))
+    r = await client.post(f"{url}/{first['id']}/refresh", headers=headers)
+    assert r.status_code == 200, r.text
+    assert (r.json()["stale"], r.json()["refresh_error"], r.json()["items"]) == (False, None, 1)
+
+    # Opruimen: alleen de mislukte poging gaat weg
+    r = await client.post(f"{url}/cleanup", headers=headers)
+    assert r.status_code == 200 and r.json() == {"removed": 1}
+    page = (await client.get(url, headers=headers)).json()
+    assert [s["id"] for s in page["subscriptions"]] == [first["id"]]
+    assert (page["failing"], page["stale"]) == (0, 0)
+    assert (await client.post(f"{url}/cleanup", headers=headers)).json() == {"removed": 0}
+    missing = "00000000-0000-0000-0000-000000000000"
+    assert (await client.post(f"{url}/{missing}/refresh", headers=headers)).status_code == 404

@@ -28,7 +28,10 @@ Bestond al (BACKLOG punt 34, `app/subscriptions.py`). Nieuw:
   SUMMARY en CATEGORIES, een VALARM om 18:00 Belgische tijd de avond ervoor (absolute TRIGGER,
   ook in DAVx⁵/Thunderbird). Het belletje van het platform geeft die herinnering ook.
 - Routes: `GET /api/v1/afval/postcodes?q=`, `GET /api/v1/afval/straten?postcode=&q=`,
-  `POST /api/v1/afval`.
+  `POST /api/v1/afval`. Mislukt het eerste ophalen, dan blijft er niets staan (sinds 8-12 ook
+  bij een onverwachte fout). Een half abonnement van daarvoor toont Beheer → Beveiliging als
+  mislukte poging, met **Opnieuw proberen** en **Mislukte pogingen opruimen**
+  (`api/app/routers/admin_agenda.py`).
 - Web: Agenda → Verbinden → "Afvalkalender" (eigen chunk `WasteCalendar.tsx`, alleen als de
   plugin aan staat).
 
