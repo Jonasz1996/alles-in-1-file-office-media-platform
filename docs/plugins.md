@@ -42,7 +42,9 @@ Elke plugin is één `catalog.Plugin` in `api/app/plugins/catalog.py`: `id`, `ca
 integratie, functie), `menu` (verplicht: de categorie van het hoofdmenu, `start`, `bestanden`,
 `communicatie`, `media`, `thuis` of `werkplaats`, of `systeem` zonder eigen plek in het menu) met
 eventueel `subgroup` (een kop binnen die categorie, `catalog.SUBGROUPS`; Beheer → Plugins groepeert
-erop, testronde 8/12), naam en beschrijving (nl en en), `version`, `asset` (download: adres, sha256,
+erop, testronde 8/12; een eigen pagina staat als één regel in `web/src/nav/apps.ts` in dezelfde
+categorie en onder dezelfde kop, voor het mega-menu, de launcher en de favorieten, en
+`api/tests/test_plugins.py` controleert dat), naam en beschrijving (nl en en), `version`, `asset` (download: adres, sha256,
 grootte), `requires` (andere plugins), `routers` en `tasks` (als `"module:naam"`), `permissions`
 (ter info in /beheer), `migrations`, `hooks`, `options` en `off_by_default` (ingebouwd, maar
 standaard uit: bv. een plugin die een poort opent).
@@ -214,7 +216,7 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (`opnsense_backup`, de XML versleuteld). Zie `docs/opnsense.md`.
 22. **Toestel zoeken** (`toestel-zoeken`, ingebouwd, aan, 7-12): find my device met de Android-app
    (0.4.0, tabblad Synchroniseren). De telefoon meldt om de 15, 30 of 60 minuten haar plek; de
-   pagina /toestel-zoeken (menu Meer) toont ze op een kaart (tegels via de server, optie
+   pagina /toestel-zoeken (menu Werkplaats) toont ze op een kaart (tegels via de server, optie
    `tiles_url`) met de route, laat de telefoon rinkelen (ook op stil, met een bericht), stopt en
    vraagt meteen een nieuwe plek. *Direct bereikbaar*: een open verbinding (SSE) voor opdrachten
    binnen enkele seconden. Eigen sleutel per toestel. Migratie 0057, taak

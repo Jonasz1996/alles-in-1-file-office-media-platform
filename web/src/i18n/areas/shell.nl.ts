@@ -71,11 +71,51 @@ export default {
       speedtest: "Snelheidstest",
       sitecheck: "Site-check",
     },
-    // Bovenmenu per categorie: de knoppen die een groep openen
-    groups: { start: "Start", files: "Bestanden", media: "Media", more: "Meer", thuis: "Thuis", netwerk: "Netwerk" },
+    // Tabbladbalk (testronde 8/12, nav/apps.ts): zes categorieën met een mega-menu, koppen erin
+    cat: {
+      start: "Start",
+      bestanden: "Bestanden",
+      communicatie: "Communicatie",
+      media: "Media",
+      thuis: "Thuis",
+      werkplaats: "Werkplaats",
+    },
+    sub: {
+      huishouden: "Huishouden",
+      keuken: "Keuken",
+      geld: "Geld",
+      maken: "Maken",
+      netwerk: "Netwerk & systemen",
+      web: "Web",
+    },
+    mail: "Mail",
+    push: "Meldingen",
+    video: "Video",
+    live: "Live tv",
+    sync: "Synchroniseren",
+    diagrams: "Diagrammen",
+    network: "Netwerk",
+    favorites: "Favorieten",
+    quick: "Snelkoppelingen",
   },
-  // Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+K (Keuze 45). De suggesties en de
-  // pagina /zoeken zijn van Z4
+  // De launcher met alle apps (tabbladbalk, testronde 8/12; nav/Launcher.tsx)
+  launcher: {
+    title: "Alle apps",
+    open: "Alle apps",
+    openKey: "Alle apps ({keys})",
+    key: "Alle apps openen",
+    all: "Alles",
+    search: "Zoek een app…",
+    results: "Gevonden apps",
+    none: "Geen app gevonden.",
+    recent: "Recent gebruikt",
+    pin: "{name} vastpinnen in de balk",
+    unpin: "{name} losmaken uit de balk",
+    full: "Je kunt hooguit {n} apps vastpinnen. Maak er eerst een los.",
+    hint: "Tik op de ster bij een app om hem vast te pinnen in de balk (hooguit {n}).",
+  },
+  // Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+F (tot 1-12 Ctrl/Cmd+K, Keuze
+  // 45; nu opent Ctrl/Cmd+K de launcher). De suggesties en de pagina /zoeken zijn van Z4
   search: {
     region: "Zoeken in alles",
     label: "Zoeken",

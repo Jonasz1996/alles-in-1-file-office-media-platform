@@ -94,6 +94,7 @@ from app.routers import (
     media_suboffset,
     media_subs,
     memories,
+    menu,
     myshares,
     notifications,
     ocr,
@@ -770,6 +771,7 @@ app.include_router(stream_file.router)
 # Nextcloud-clients en WebDAV (app/nc/)
 app.include_router(app_passwords.router)
 app.include_router(notifications.router)
+app.include_router(menu.router)
 app.include_router(recent.router)
 app.include_router(favorites.router)
 app.include_router(activity.router)

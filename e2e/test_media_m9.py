@@ -239,7 +239,9 @@ def shelf(media_app: Any) -> dict[str, Any]:
     source = fixtures.make("album")
     shas: list[str] = []
     for sub, ext in (("flac", "flac"), ("opus", "opus"), ("mp3", "mp3"), ("aac", "m4a")):
-        folder = media_app.folder(owner, f"Sinus {sub}", parent=root)
+        # Sinds 7-12 (plugin muziekmappen, standaard aan) is elke map met nummers een album met
+        # de naam van de map: dezelfde naam als het album in de tags
+        folder = media_app.folder(owner, f"Sinus ({sub})", parent=root)
         for n in range(1, TRACKS + 1):
             data = (source / sub / f"{n:02d}.{ext}").read_bytes()
             shas.append(hashlib.sha256(data).hexdigest())
@@ -661,7 +663,7 @@ def test_albums_artiesten_en_de_muziekbalk_met_het_toetsenbord(
 
     # De muziek speelt door bij navigeren: hetzelfde element, de tijd loopt verder
     before = page.evaluate("(s) => document.querySelector(s).currentTime", AUDIO)
-    menu_link(page, "Media").focus()
+    menu_link(page, "Video").focus()
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(r"/media$"))
     menu_link(page, "Muziek").focus()

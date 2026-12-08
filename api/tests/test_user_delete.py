@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app import events, jobs, userdelete
 from app.events import Hub
-from app.models import Album, Blob, Job, Node, Share, Upload, User, Version
+from app.models import Album, Blob, Job, Node, Setting, Share, Upload, User, Version
 from tests.factories import create_album, maker
 from tests.test_files import blob_files, check_refs, mkdir, put, root
 from tests.test_public import new_link
@@ -58,6 +58,9 @@ async def test_alles_weg_en_blobs_vrijgegeven(client, admin, settings, hub):
     await put(client, jonas, jonas_root, "kopie.txt", b"zelfde inhoud")
     share = await share_with(client, anna_h, work, user_id=piet, permission="write")
     await new_link(client, anna_h, work, permission="read")
+    # Haar vastgepinde apps (tabbladbalk): weg met haar
+    r = await client.put("/api/v1/menu", headers=anna_h, json={"favorites": ["budget"]})
+    assert r.status_code == 200
     # Een lopende upload van Piet in Anna's map (reserveert in haar quotum)
     assert (await create(client, piet_h, work, "bezig.bin", 100)).status_code == 201
     async with maker(settings)() as session:
@@ -68,6 +71,7 @@ async def test_alles_weg_en_blobs_vrijgegeven(client, admin, settings, hub):
         await session.commit()
     before = await check_refs(settings)
     assert len(before) == 4  # a v1, a v2, gedeeld (ref_count 2), weg
+    assert await count(settings, Setting, Setting.key == f"menu:{anna}") == 1
 
     with hub.subscribe(uuid.UUID(piet)) as sub:
         job_id = await block_and_delete(client, jonas, anna)
@@ -87,6 +91,7 @@ async def test_alles_weg_en_blobs_vrijgegeven(client, admin, settings, hub):
     assert await count(settings, Share) == 0
     assert await count(settings, Upload) == 0
     assert await count(settings, Version) == 0
+    assert await count(settings, Setting, Setting.key == f"menu:{anna}") == 0
     after = await check_refs(settings)  # ref_count klopt en de bestanden op schijf ook
     assert list(after.values()) == [1]  # alleen Jonas' kopie
     assert len(blob_files(settings)) == 1

@@ -116,7 +116,10 @@ export const LIMITS = {
   // (gemeten 110,3); de pagina laadt lazy
   // 110,6 KB: testronde 8/12, bug 1 (sessie weg bij navigeren): verversen over tabbladen heen
   // één tegelijk, een fout van de server is geen uitloggen (gemeten 110,41)
-  initialJs: 110.6 * KB,
+  // 113,5 KB: de tabbladbalk (testronde 8/12): de apps per categorie voor het mega-menu
+  // (nav/apps.ts), favorieten, de balk passend maken (nav/fit.ts), de onderbalk op een telefoon
+  // en typen opvangen tot de launcher er staat (gemeten 113,3); de launcher zelf laadt lazy
+  initialJs: 113.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

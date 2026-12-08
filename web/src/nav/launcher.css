@@ -1,0 +1,98 @@
+/* De launcher (nav/Launcher.tsx, tabbladbalk testronde 8/12): alle apps als tegels per categorie */
+.launcher {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.launcher-search {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 1.05rem;
+}
+
+.launcher h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: 1rem;
+}
+
+.launcher h4 {
+  margin: var(--space-1) 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Alle tegels in een rij even hoog, ook als een naam op twee regels staat */
+.launcher-tile {
+  position: relative;
+  display: grid;
+}
+
+.launcher-tile a {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.9rem 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--fg);
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.2;
+}
+
+.launcher-tile a:hover,
+.launcher-tile a:focus-visible {
+  background: var(--hover);
+}
+
+.launcher-tile a .icon {
+  color: var(--accent, #1e6fd9);
+}
+
+/* Een lange naam (Bestandsoverdracht) breekt af met een koppelteken, niet buiten de tegel */
+.launcher-tile a span {
+  max-width: 100%;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.launcher-pin {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+.launcher-tile:hover .launcher-pin,
+.launcher-pin:focus-visible,
+.launcher-pin[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.launcher-pin[aria-pressed="true"] {
+  color: #e0a100;
+}
+
+.launcher-pin[aria-pressed="true"] path {
+  fill: currentColor;
+}

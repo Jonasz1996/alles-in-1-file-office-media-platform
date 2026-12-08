@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import io
+import re
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -206,6 +208,28 @@ def test_elke_plugin_heeft_een_plek_in_het_menu():
     assert place["budget"] == ("thuis", "geld")
     assert place["websites"] == ("werkplaats", "web")
     assert place["gesprekken"] == ("communicatie", "")
+
+
+def test_het_menu_van_de_web_app_klopt_met_de_manifesten():
+    """web/src/nav/apps.ts (één regel per app): een app van een plugin staat in de categorie en
+    onder de kop uit het manifest van die plugin, en elke plugin die hij noemt, bestaat."""
+    src = (Path(__file__).resolve().parents[2] / "web/src/nav/apps.ts").read_text()
+    rows = [line for line in src.splitlines() if line.strip().startswith('{ id: "')]
+    assert len(rows) >= 40
+    known = catalog.by_id()
+    checked = 0
+    for row in rows:
+        app = re.search(r'id: "([a-z0-9-]+)"', row)
+        cat = re.search(r'cat: "([a-z]+)"', row)
+        assert app and cat, row
+        sub = re.search(r'sub: "([a-z]+)"', row)
+        names = re.search(r"plugins: \[([^\]]*)\]", row)
+        for name in re.findall(r'"([a-z0-9-]+)"', names.group(1)) if names else []:
+            assert name in known, (app.group(1), name)
+            place = (known[name].menu, known[name].subgroup)
+            assert place == (cat.group(1), sub.group(1) if sub else ""), (app.group(1), name, place)
+            checked += 1
+    assert checked >= 35
 
 
 def test_uitpakken_weigert_paden_buiten_de_map(tmp_path):

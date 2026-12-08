@@ -15,6 +15,7 @@ import {
 import { allowed, isPublicPath, publicRoutes, resolve, routes } from "./routes";
 import app from "./App.tsx?raw";
 import files from "./Files.tsx?raw";
+import { APPS } from "./nav/apps";
 
 describe("match", () => {
   it("vaste paden en parameters", () => {
@@ -158,18 +159,17 @@ describe("de routetabel", () => {
   });
 
   it("1-12: Dubbel en Prullenbak staan niet meer in het hoofdmenu maar in Bestanden; Agenda wel, na Vandaag", () => {
-    const nav = app.slice(app.indexOf('<nav id="hoofdmenu" aria-label={t("shell.nav.label")}>'), app.indexOf("</nav>"));
-    const regels = nav.split("\n").map((r) => r.trim());
-    expect(nav).not.toContain("/dubbel");
-    expect(nav).not.toContain("/prullenbak");
-    // 6-12: per categorie (ui/NavGroup.tsx); Agenda in de groep Start, meteen na Vandaag
-    const vandaag = regels.indexOf('[!guest, "/vandaag", "shell.nav.today", "today"],');
-    expect(vandaag).toBeGreaterThan(0);
-    expect(regels[vandaag + 1]).toBe('[!guest && plugins?.has("agenda"), "/agenda", "shell.nav.agenda", "agenda"],');
+    // 8-12 (tabbladbalk): het menu komt uit de lijst in nav/apps.ts, App.tsx tekent hem
+    const ids = APPS.map((a) => a.id);
+    expect(APPS.map((a) => a.to).filter((to) => to === "/dubbel" || to === "/prullenbak")).toEqual([]);
+    expect(app).toContain("CATEGORIES.map((cat) => (");
+    // Agenda in de categorie Start, meteen na Vandaag
+    expect(ids[ids.indexOf("vandaag") + 1]).toBe("agenda");
+    expect(APPS.find((a) => a.id === "agenda")?.cat).toBe("start");
     expect(files).toContain('<Link to="/dubbel" className="btn">');
     expect(files).toContain('<Link to="/prullenbak" className="btn">');
     // 7-12: Gedeeld met mij is een tabblad van Bestanden; alleen gasten hebben het in het menu
-    expect(regels).toContain('[guest, "/gedeeld", "shell.nav.shared", "shared"],');
+    expect(APPS.find((a) => a.id === "gedeeld")?.who).toBe("guest");
     expect(files).toContain('<SharedTabs current="mine" />');
   });
 

@@ -4,7 +4,9 @@
 // Fase 5 (M0): Media en Muziek in het menu en de plek van de muziekbalk, alleen als media aan
 // staat (media/index.ts). Zonder media is de schil die van fase 4.
 //
-// Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+K (search/AppBarSearch.tsx).
+// Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+F (search/AppBarSearch.tsx).
+// Testronde 8/12: de tabbladbalk, zes categorieën met een mega-menu, favorieten en de launcher
+// met alle apps (Ctrl/Cmd+K); welke apps waar staan: nav/apps.ts.
 // 0.8.2: Dubbel (/dubbel) in het menu, net als Prullenbak niet voor een gast.
 
 import {
@@ -45,7 +47,10 @@ import {
 } from "./i18n";
 import { Link } from "./links";
 import { Login } from "./Login";
-import { MEDIA_HOME, MUSIC_HOME, mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
+import { mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
+import { type App, appAt, CATEGORIES, currentApp, sections, visibleApps } from "./nav/apps";
+import { noteRecent, resetFavorites, setLauncher, useFavorites, useLauncher } from "./nav/favorites";
+import { useFitFavorites } from "./nav/fit";
 import { officeListener } from "./office/listener";
 import { markReady } from "./perf";
 import { AppStatus } from "./pwa/AppStatus";
@@ -63,10 +68,10 @@ import { allowed, isPublicPath, publicRoutes, type Resolved, resolve } from "./r
 import { AppBarSearch } from "./search/AppBarSearch";
 import { NoAccess } from "./shellPages";
 import { DialogHost } from "./ui/dialogs";
-import { useShortcuts } from "./ui/keys";
+import { formatCombo, useShortcuts } from "./ui/keys";
 import type { MenuItem } from "./ui/menu";
 import { Icon } from "./ui/Icon";
-import { NavGroup, type NavItem } from "./ui/NavGroup";
+import { NavGroup } from "./ui/NavGroup";
 import { MenuButton } from "./ui/Menu";
 import { focusPage, requestPageFocus } from "./ui/PageTitle";
 import { ShortcutHelp, openShortcutHelp } from "./ui/ShortcutHelp";
@@ -373,6 +378,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
       clipboard.clear();
       clearUndo();
       resetMedia();
+      resetFavorites();
       setCodes(null);
       setUser(null);
     };
@@ -436,6 +442,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
     clipboard.clear(); // zie api.onLoggedOut
     clearUndo();
     resetMedia();
+    resetFavorites();
     await api.logout();
     setCodes(null);
     setUser(null);
@@ -632,41 +639,52 @@ function TopBar({
   // Gedeeld met mij is een tabblad van Bestanden (Jonas 7-12); alleen gasten hebben het als tab
   const raw = override ?? section;
   const current = raw === "shared" && !guest ? "files" : raw;
-  // Inzichten is een plugin: het menu-item alleen als hij aan staat (docs/plugins.md)
+  // Welke apps (plugins, media, rol): nav/apps.ts, voor het menu, de launcher en de favorieten
   const plugins = usePlugins();
   // Fase 5: Media en Muziek alleen als media aan staat (een gast: met een gedeelde bibliotheek)
   const media = showMediaNav(useMediaStatus(!setupRequired), guest);
   const brand = useBranding();
+  const admin = user.role === "admin";
+  const apps = useMemo(() => visibleApps({ guest, admin, media, plugins }), [guest, admin, media, plugins]);
 
   // Op een telefoon zit het menu achter een knop (hamburger); na een klik op een link dicht
   const [navOpen, setNavOpen] = useState(false);
   const { path } = useLocation();
   useEffect(() => setNavOpen(false), [path]);
+  const here = currentApp(apps, current, path);
+  const favorites = useFavorites();
+  const pinned = favorites.map((id) => apps.find((a) => a.id === id)).filter((a): a is App => !!a);
+  // Te smal: de favorieten eerst alleen als icoon, dan de laatste weg (nav/fit.ts)
+  const bar = useRef<HTMLElement>(null);
+  const fitKey = [pinned.map((a) => a.id).join(), apps.map((a) => a.id).join(), locale(), user.display_name].join("|");
+  useFitFavorites(bar, fitKey);
+  // Recent gebruikt (de launcher): na elke navigatie naar een app
+  useEffect(() => {
+    const app = appAt(apps, path);
+    if (app) noteRecent(user.id, app.id);
+  }, [apps, path, user.id]);
 
-  // Sneltoetsen overal (UX 1-12): Alt+Shift+letter naar een onderdeel; ? toont ze allemaal
+  // Sneltoetsen overal (UX 1-12): Alt+Shift+letter naar een onderdeel; ? toont ze allemaal.
+  // Ctrl/Cmd+K opent de launcher met alle apps (tabbladbalk, testronde 8/12)
   useShortcuts(
     setupRequired
       ? []
-      : navKeys({ guest, admin: user.role === "admin", media, plugins }).map((k) => ({
-          combo: k.combo,
-          label: t("shell.nav.go", { name: t(k.label) }),
-          run: () => navigate(k.to),
-        })),
+      : [
+          ...navKeys({ guest, admin, media, plugins }).map((k) => ({
+            combo: k.combo,
+            label: t("shell.nav.go", { name: t(k.label) }),
+            run: () => navigate(k.to),
+          })),
+          { combo: "mod+k", label: t("shell.launcher.key"), allowInInput: true, run: () => setLauncher("toggle") },
+        ],
   );
 
-  // Mail & meldingen (Jonas 7-12): mailclient en ntfy-client in één tab, met tabbladen
-  // (messages/MessagesTabs.tsx); naar Mail, of naar Pushmeldingen als mail uit staat
-  const messagesHome = plugins?.has("mail") ? "/mail" : plugins?.has("ntfy-client") ? "/pushmeldingen" : null;
-  const link = (to: string, label: string, s: NavSection) => (
-    <Link to={to} aria-current={current === s ? "page" : undefined}>
-      {label}
+  const link = (a: App, tip = false) => (
+    <Link key={a.id} to={a.href} aria-current={here?.id === a.id ? "page" : undefined} title={tip ? t(a.label) : undefined}>
+      <Icon name={a.icon} size={20} />
+      <span>{t(a.label)}</span>
     </Link>
   );
-  // De onderdelen van één categorie: [zichtbaar, adres, tekst, sectie]
-  const pick = (list: [boolean | undefined, string, MessageKey, NavSection][]): NavItem[] =>
-    list
-      .filter(([on]) => on)
-      .map(([, to, label, s]) => ({ key: to, node: link(to, t(label), s), current: current === s }));
 
   const themes: { value: Theme; label: string }[] = [
     { value: "light", label: t("shell.theme.light") },
@@ -718,11 +736,22 @@ function TopBar({
       onSelect: openShortcutHelp,
     },
     { id: "tour", label: t("shell.account.tour"), icon: "info", onSelect: openTour },
+    // Tabbladbalk (testronde 8/12): Beheer en de downloads van de apps uit de balk, naar hier
+    ...(admin && !setupRequired
+      ? [{ id: "admin", label: t("shell.nav.admin"), icon: "shield" as const, separatorBefore: true, onSelect: () => navigate("/beheer") }]
+      : []),
+    ...(!guest && !setupRequired && plugins?.has("apps")
+      ? [{ id: "apps", label: t("shell.nav.apps"), icon: "download" as const, separatorBefore: !admin, onSelect: () => navigate("/apps") }]
+      : []),
     { id: "logout", label: t("shell.account.logout"), icon: "logout", separatorBefore: true, onSelect: onLogout },
   ];
 
+  // Op een telefoon: een onderbalk met 4 favorieten (of de gewone startpunten) en Alles
+  const quick = (pinned.length > 0 ? pinned : QUICK.flatMap((id) => apps.filter((a) => a.id === id))).slice(0, 4);
+
   return (
-    <header className={navOpen ? "topbar nav-open" : "topbar"}>
+    <>
+    <header ref={bar} className={navOpen ? "topbar nav-open" : "topbar"}>
       {!setupRequired && (
         <button
           type="button"
@@ -742,100 +771,40 @@ function TopBar({
       </strong>
       {!setupRequired && (
         <nav id="hoofdmenu" aria-label={t("shell.nav.label")}>
-          {/* Per categorie (Jonas 6-12): ui/NavGroup.tsx; één onderdeel = gewoon een link */}
-          <NavGroup
-            label={t("shell.nav.groups.start")}
-            items={pick([
-              [plugins?.has("dashboard"), "/dashboard", "shell.nav.dashboard", "dashboard"],
-              [!guest, "/vandaag", "shell.nav.today", "today"],
-              [!guest && plugins?.has("agenda"), "/agenda", "shell.nav.agenda", "agenda"],
-              [!guest && plugins?.has("taken"), "/taken", "shell.nav.tasks", "taken"],
-            ])}
-          />
-          <NavGroup
-            label={t("shell.nav.groups.files")}
-            items={pick([
-              [!guest, "/", "shell.nav.files", "files"],
-              [!guest, "/fotos", "shell.nav.photos", "photos"],
-              [guest, "/gedeeld", "shell.nav.shared", "shared"],
-              [!guest && plugins?.has("overdracht"), "/overdracht", "shell.nav.transfer", "transfer"],
-              [!guest && plugins?.has("ondertekenen"), "/ondertekenen", "shell.nav.sign", "sign"],
-            ])}
-          />
-          <NavGroup
-            label={t("shell.nav.messages")}
-            items={pick([[!guest && !!messagesHome, messagesHome ?? "/mail", "shell.nav.messages", "messages"]])}
-          />
-          <NavGroup
-            label={t("shell.nav.chat")}
-            items={pick([[!guest && plugins?.has("gesprekken"), "/gesprekken", "shell.nav.chat", "chat"]])}
-          />
-          <NavGroup
-            label={t("shell.nav.groups.media")}
-            items={pick([
-              [media, MEDIA_HOME, "shell.nav.media", "media"],
-              [media, MUSIC_HOME, "shell.nav.music", "music"],
-              [media && plugins?.has("games"), "/games", "shell.nav.games", "games"],
-              [media && plugins?.has("boeken"), "/boeken", "shell.nav.books", "books"],
-              [!guest && plugins?.has("camera"), "/camera", "shell.nav.camera", "camera"],
-            ])}
-          />
-          <NavGroup
-            label={t("shell.nav.groups.thuis")}
-            items={pick([
-              [!guest && plugins?.has("thuis"), "/thuis", "shell.nav.thuis.home", "home"],
-              [!guest && plugins?.has("thuis-voertuigen"), "/thuis/voertuigen", "shell.nav.thuis.vehicles", "vehicles"],
-              [!guest && plugins?.has("thuis-planten"), "/thuis/planten", "shell.nav.thuis.plants", "plants"],
-              [!guest && plugins?.has("thuis-inventaris"), "/thuis/inventaris", "shell.nav.thuis.inventory", "inventory"],
-              [!guest && plugins?.has("thuis-onderhoud"), "/thuis/onderhoud", "shell.nav.thuis.chores", "chores"],
-              [!guest && plugins?.has("thuis-kosten"), "/thuis/kosten", "shell.nav.thuis.costs", "costs"],
-              [!guest && plugins?.has("budget"), "/budget", "shell.nav.budget", "budget"],
-              [!guest && plugins?.has("thuis-recepten"), "/thuis/recepten", "shell.nav.thuis.recipes", "recipes"],
-              [!guest && plugins?.has("boodschappen"), "/boodschappen", "shell.nav.thuis.shopping", "boodschappen"],
-              [!guest && plugins?.has("thuis-documenten"), "/thuis/documenten", "shell.nav.thuis.documents", "documents"],
-              [!guest && plugins?.has("thuis-verbruik"), "/thuis/verbruik", "shell.nav.thuis.energy", "energy"],
-            ])}
-          />
-          <NavGroup
-            label={t("shell.nav.groups.netwerk")}
-            items={pick([
-              [
-                !guest && (plugins?.has("netwerk-snelheid") || plugins?.has("netwerk-sitecheck")),
-                "/netwerk",
-                "shell.nav.groups.netwerk",
-                "speedtest",
-              ],
-              [user.role === "admin" && plugins?.has("opnsense"), "/opnsense", "shell.nav.opnsense", "opnsense"],
-            ])}
-          />
-          <NavGroup
-            label={t("shell.nav.groups.more")}
-            items={pick([
-              [!guest && plugins?.has("gaming"), "/gaming", "shell.nav.gaming", "gaming"],
-              [!guest && plugins?.has("rustdesk"), "/op-afstand", "shell.nav.remote", "remote"],
-              [!guest && plugins?.has("vaultx"), "/vaultx", "shell.nav.vaultx", "vaultx"],
-              [
-                !guest && (plugins?.has("sport") || plugins?.has("workouts")),
-                plugins?.has("sport") ? "/sport" : "/sport/workouts",
-                "shell.nav.sport",
-                "sport",
-              ],
-              [!guest && plugins?.has("inzichten"), "/inzichten", "shell.nav.insights", "insights"],
-              [!guest && plugins?.has("websites"), "/websites", "shell.nav.websites", "websites"],
-              [!guest && plugins?.has("webscraper"), "/webscraper", "shell.nav.webscraper", "webscraper"],
-              [true, "/tools", "shell.nav.tools", "tools"],
-              [!guest && plugins?.has("qr-codes"), "/qr", "shell.nav.qr", "qr"],
-              [!guest && plugins?.has("toestel-zoeken"), "/toestel-zoeken", "shell.nav.findDevice", "toestel"],
-              [user.role === "admin" && plugins?.has("chromium"), "/browser", "shell.nav.browser", "browser"],
-              [!guest, "/studio", "shell.nav.studio", "studio"],
-              [!guest && plugins?.has("apps"), "/apps", "shell.nav.apps", "apps"],
-            ])}
-          />
-          {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
+          {/* Zes categorieën met een mega-menu (testronde 8/12, ui/NavGroup.tsx); één onderdeel
+              voor jou = gewoon een link, een lege categorie valt weg */}
+          {CATEGORIES.map((cat) => (
+            <NavGroup
+              key={cat}
+              label={t(`shell.nav.cat.${cat}`)}
+              parts={sections(apps, cat).map((part) => ({
+                key: part.sub ?? cat,
+                title: part.sub ? t(`shell.nav.sub.${part.sub}` as MessageKey) : null,
+                items: part.apps.map((a) => ({ key: a.id, node: link(a), current: here?.id === a.id })),
+              }))}
+            />
+          ))}
+        </nav>
+      )}
+      {!setupRequired && pinned.length > 0 && (
+        <nav className="nav-favorites" aria-label={t("shell.nav.favorites")}>
+          {pinned.map((a) => link(a, true))}
         </nav>
       )}
       <span className="spacer" />
       {!setupRequired && <AppBarSearch />}
+      {!setupRequired && (
+        <button
+          type="button"
+          className="icon-button launcher-button"
+          aria-label={t("shell.launcher.open")}
+          title={t("shell.launcher.openKey", { keys: formatCombo("mod+k") })}
+          aria-haspopup="dialog"
+          onClick={() => setLauncher(true)}
+        >
+          <Icon name="grid" size={20} />
+        </button>
+      )}
       {!setupRequired && <AssistentSlot />}
       {!setupRequired && (
         <ChunkBoundary>
@@ -847,10 +816,39 @@ function TopBar({
       <MenuButton
         items={items}
         label={t("shell.account.menu", { name: user.display_name })}
-        className={current === "account" ? "current" : undefined}
+        className={current === "account" || current === "admin" || current === "apps" ? "current" : undefined}
       >
         {user.display_name}
       </MenuButton>
     </header>
+    {!setupRequired && (
+      <nav className="bottom-bar" aria-label={t("shell.nav.quick")}>
+        {quick.map((a) => link(a))}
+        <button type="button" aria-haspopup="dialog" onClick={() => setLauncher(true)}>
+          <Icon name="grid" size={20} />
+          <span>{t("shell.launcher.all")}</span>
+        </button>
+      </nav>
+    )}
+    {!setupRequired && <LauncherSlot apps={apps} userId={user.id} />}
+    </>
+  );
+}
+
+/** Op een telefoon zonder favorieten: deze in de onderbalk (de eerste vier die je hebt). */
+const QUICK = ["bestanden", "fotos", "video", "vandaag", "gedeeld", "dashboard", "muziek", "tools"];
+
+const Launcher = lazy(() => import("./nav/Launcher"));
+
+/** De launcher met alle apps (nav/Launcher.tsx, een eigen chunk): pas bij het eerste openen. */
+function LauncherSlot({ apps, userId }: { apps: readonly App[]; userId: string }): JSX.Element | null {
+  const open = useLauncher();
+  if (!open) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <Launcher apps={apps} userId={userId} onClose={() => setLauncher(false)} />
+      </Suspense>
+    </ChunkBoundary>
   );
 }
