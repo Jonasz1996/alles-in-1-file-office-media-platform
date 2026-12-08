@@ -152,6 +152,11 @@ async def test_zoeken_toevoegen_en_verversen(client, admin, settings, api, rt):
     assert sub["source_url"].startswith("afval:recycleapp?")
     params = api["vragen"][-1][2]
     assert (params["zipcodeId"], params["streetId"], params["houseNumber"]) == (ZIP, STREET, "12")
+    # Zoals de Home Assistant-bron: vanaf vandaag, zonder eigen paginagrootte
+    assert (
+        "size" not in params
+        and params["fromDate"] == afval.datetime.now(afval.ZONE).date().isoformat()
+    )
 
     events = (
         await client.get(
@@ -206,3 +211,23 @@ async def test_een_gewoon_abonnement_kan_geen_afval_adres_zijn(client, admin):
         headers=headers,
     )
     assert r.status_code == 422
+
+
+async def test_onverwachte_fout_geeft_reden_en_laat_niets_staan(
+    client, admin, api, rt, monkeypatch
+):
+    headers, _ = admin
+
+    monkeypatch.setattr(subscriptions, "refresh", _raise)
+    r = await client.post(
+        "/api/v1/afval",
+        json={"zipcode_id": ZIP, "street_id": STREET, "house_number": "22"},
+        headers=headers,
+    )
+    assert r.status_code == 422 and "RuntimeError: kapot" in r.json()["detail"]["message"]
+    cals = (await client.get("/api/v1/agenda", headers=headers)).json()["calendars"]
+    assert [c["name"] for c in cals] == ["Persoonlijk"]
+
+
+async def _raise(*args, **kwargs):
+    raise RuntimeError("kapot")
