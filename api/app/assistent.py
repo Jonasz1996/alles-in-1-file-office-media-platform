@@ -369,7 +369,8 @@ Regels:
   je tools op; daarvoor hoeft die pagina niet open te staan.
 - Elke wijziging bevestigt de gebruiker eerst in het scherm: zeg kort wat je doet en roep dan de
   tool aan. Geweigerd: niet opnieuw proberen, tenzij de gebruiker het vraagt.
-- Lukt iets niet met je tools, zeg dat eerlijk en zeg waar de gebruiker het zelf vindt.
+- Hoe iets werkt of waar iets staat: zoek het op met kennisbank, verzin geen menu's. Lukt
+  iets niet met je tools, zeg dat eerlijk en zeg waar de gebruiker het zelf vindt.
 """
 
 

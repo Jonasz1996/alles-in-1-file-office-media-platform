@@ -97,6 +97,7 @@ export default {
     tekst_lezen: "Tekst lezen",
     bekijk_bestand: "Afbeelding bekijken",
     ga_naar: "Pagina openen",
+    kennisbank: "Kennisbank doorzoeken",
     map_maken: "Map maken",
     hernoemen: "Hernoemen",
     verplaatsen: "Verplaatsen",

@@ -5,6 +5,8 @@
     POST /api/v1/assistent/chat    ChatIn → NDJSON-stroom (app/assistent.chat)
     POST /api/v1/assistent/load    {model?} → NDJSON-stroom: loading ..., loaded | error
                                    (het model laden als er niets geladen is, app/assistent_laden)
+    GET  /api/v1/assistent/kennis?q=…  → platte tekst: de kennisbank (app/assistent_kennis), voor
+                                   de tool kennisbank
 
 Niet voor een gast. De tools voert de web-app zelf uit (met bevestiging bij schrijven).
 """
@@ -12,20 +14,24 @@ Niet voor een gast. De tools voert de web-app zelf uit (met bevestiging bij schr
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import anyio
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import assistent as ai
+from app import assistent_kennis as kennis
 from app import assistent_laden as laden
 from app import plugins, previews
 from app.assistent_tools import Tool, active, for_model, for_web, modules_for, select
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
+from app.models import Node
+from app.routers import files as files_router
 from app.routers.files import get_tree_access
 from app.security import CurrentUser
 from app.storage import BlobStore
@@ -310,3 +316,83 @@ async def chat(
         media_type="application/x-ndjson",
         headers=NDJSON_HEADERS,
     )
+
+
+# --- de kennisbank ------------------------------------------------------------------------------
+
+# Hoogstens zoveel rijen uit de map met notities bekijken (de rest telt niet mee)
+MAX_NOTE_ROWS = 5000
+
+
+def _uitleg(settings: Settings) -> Path | None:
+    """De teksten van "Hoe werkt dit?" uit de gebouwde web-app (vite.config.ts: kennis)."""
+    for root in (settings.web_dist, Path(__file__).resolve().parents[3] / "web" / "dist"):
+        path = root / "kennis" / "uitleg.json"
+        if path.is_file():
+            return path
+    return None
+
+
+async def _notes(
+    session, me: Any, settings: Settings, name: str
+) -> tuple[list[kennis.Passage], tuple[str, str] | None]:
+    """De eigen notities: tekst- en markdownbestanden in de map `name` in de eigen bestanden
+    (ook in submappen, niet uit de prullenbak). Alleen de eigen boom van de gebruiker."""
+    if not me.root_id:
+        return [], None
+    folder = await files_router.sibling(session, me.root_id, name)
+    if folder is None or folder.kind != "dir":
+        return [], None
+    rows = await files_router.subtree_rows(
+        session,
+        folder.id,
+        Node.id,
+        Node.kind,
+        Node.name,
+        Node.size,
+        Node.blob_id,
+        live=True,
+        limit=MAX_NOTE_ROWS,
+    )
+    picked = [r for r in rows if r.kind == "file" and r.blob_id and kennis.is_note(r.name, r.size)]
+    picked = picked[: kennis.MAX_NOTES]
+    blobs = BlobStore(settings.blob_dir)
+
+    def read_all() -> list[kennis.Passage]:
+        out: list[kennis.Passage] = []
+        for r in picked:
+            path = blobs.path(r.blob_id)
+            try:
+                out += kennis.note_passages(str(r.id), r.blob_id, r.name, path.read_bytes)
+            except OSError:
+                continue  # de inhoud is (nog) niet op deze node: overslaan
+        return out
+
+    found = await anyio.to_thread.run_sync(read_all)
+    if picked:
+        what = f"{len(picked)} tekst- of markdownbestand{'en' if len(picked) != 1 else ''}"
+    else:
+        what = "nog geen tekst- of markdownbestanden"
+    return found, (str(folder.id), what)
+
+
+@router.get("/kennis", response_class=PlainTextResponse)
+async def kennisbank(
+    me: Me,
+    session: Session,
+    settings: Cfg,
+    q: Annotated[str, Query(min_length=1, max_length=300)],
+) -> PlainTextResponse:
+    """Zoeken in de kennisbank (app/assistent_kennis, docs/assistent.md "Kennisbank"): de
+    handleiding, de uitleg, de plugins (een beheerder ziet ook hun instellingen en de
+    documentatie) en de eigen notities, op trefwoorden (BM25, geen model). Platte tekst voor het
+    model, zo lang als het antwoord van een tool mag zijn."""
+    state = await plugins.read(session)
+    name = kennis.folder_name(state)
+    notes, folder = await _notes(session, me, settings, name)
+    await session.close()
+    corpus = await anyio.to_thread.run_sync(kennis.static, kennis.docs_dir(), _uitleg(settings))
+    role = "admin" if me.role == "admin" else "user"
+    found = await anyio.to_thread.run_sync(kennis.search, q, corpus[role], notes)
+    text = kennis.render(q, found, _on(state), folder, name, ai.result_chars(0))
+    return PlainTextResponse(text, headers={"Cache-Control": "no-store"})

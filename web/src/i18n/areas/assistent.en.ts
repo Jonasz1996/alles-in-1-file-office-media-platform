@@ -97,6 +97,7 @@ const en: Translation<typeof nl> = {
     tekst_lezen: "Read text",
     bekijk_bestand: "Look at image",
     ga_naar: "Open page",
+    kennisbank: "Search knowledge base",
     map_maken: "Make folder",
     hernoemen: "Rename",
     verplaatsen: "Move",
