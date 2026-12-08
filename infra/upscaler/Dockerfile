@@ -30,8 +30,10 @@ COPY upscaler.py /usr/local/bin/upscaler.py
 
 ENV NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,video,utility,graphics \
-    UPSCALER_WORK=/work
+    UPSCALER_WORK=/work \
+    UPSCALER_UID=10001
 
+# Geen USER: de container start als root, zet /work (ook een bind mount die als root werd gemaakt)
+# op uid 10001 en werkt daarna als die gebruiker (prepare() in upscaler.py).
 RUN useradd -u 10001 -M -d /work upscaler && mkdir -p /work && chown 10001:10001 /work
-USER 10001
 CMD ["python3", "-u", "/usr/local/bin/upscaler.py"]

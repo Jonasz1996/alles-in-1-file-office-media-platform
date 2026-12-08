@@ -402,16 +402,22 @@ async def _job(session, job_id: uuid.UUID) -> ArrUpscale:
     return row
 
 
+def _idle(kind: str, note: str) -> Response:
+    """Niets te doen: 204, met de reden in X-Platform-Note (ASCII), zodat de helper die in zijn
+    log zet (bugfixronde 1 van 8/12: de log zei alleen "niets te doen", terwijl de kaart bezet
+    bleef door een vastgelopen job van de andere helper)."""
+    heartbeat.seen(kind, note)
+    return Response(status_code=204, headers={"X-Platform-Note": note})
+
+
 @worker_router.post("/claim", response_model=Claim)
 async def claim(conf: Worker, session: Session):
     left = upscale.seconds_left(dt.datetime.now(), conf.start, conf.end)
     if not conf.enabled or left <= 0:
-        heartbeat.seen("upscaler", "uit" if not conf.enabled else "buiten het venster")
-        return Response(status_code=204)
+        return _idle("upscaler", "uit" if not conf.enabled else "buiten het venster")
     # De kaart is van de ondertitelaar (Whisper) zolang die bezig is
     if await whisper.gpu_busy(session, ArrWhisper):
-        heartbeat.seen("upscaler", "de kaart is bezig")
-        return Response(status_code=204)
+        return _idle("upscaler", "de kaart is van de ondertitelaar")
     now = _now()
     rows = list(
         await session.scalars(
@@ -423,13 +429,12 @@ async def claim(conf: Worker, session: Session):
     # Er is maar één upscaler: een job die loopt, is van hem (hervatten)
     row = next((r for r in rows if r.state == "running"), None) or (rows[0] if rows else None)
     if row is None:
-        heartbeat.seen("upscaler", "niets in de rij")
-        return Response(status_code=204)
+        return _idle("upscaler", "niets in de rij")
     node = await session.get(Node, row.node_id)
     if node is None or not node.blob_id or node.deleted_at is not None:
         row.state, row.reason, row.updated_at = "failed", "het origineel is weg", now
         await session.commit()
-        return Response(status_code=204)
+        return _idle("upscaler", "het origineel is weg")
     row.state = "running"
     row.seen_at = row.updated_at = now
     await session.commit()

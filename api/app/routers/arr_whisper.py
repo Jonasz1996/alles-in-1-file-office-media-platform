@@ -289,15 +289,21 @@ async def _job(session, job_id: uuid.UUID) -> ArrWhisper:
     return row
 
 
+def _idle(kind: str, note: str) -> Response:
+    """Niets te doen: 204, met de reden in X-Platform-Note (ASCII), zodat de helper die in zijn
+    log zet (bugfixronde 1 van 8/12: de log zei alleen "niets te doen", terwijl de kaart bezet
+    bleef door een vastgelopen job van de andere helper)."""
+    heartbeat.seen(kind, note)
+    return Response(status_code=204, headers={"X-Platform-Note": note})
+
+
 @worker_router.post("/claim", response_model=Claim)
 async def claim(conf: Worker, session: Session):
     left = upscale.seconds_left(dt.datetime.now(), conf.start, conf.end)
     if not conf.enabled or left <= 0:
-        heartbeat.seen("whisper", "uit" if not conf.enabled else "buiten het venster")
-        return Response(status_code=204)
+        return _idle("whisper", "uit" if not conf.enabled else "buiten het venster")
     if await whisper.gpu_busy(session, ArrUpscale):
-        heartbeat.seen("whisper", "de kaart is bezig")
-        return Response(status_code=204)
+        return _idle("whisper", "de kaart is van de upscaler")
     now = _now()
     rows = list(
         await session.scalars(
@@ -308,13 +314,12 @@ async def claim(conf: Worker, session: Session):
     )
     row = next((r for r in rows if r.state == "running"), None) or (rows[0] if rows else None)
     if row is None:
-        heartbeat.seen("whisper", "niets in de rij")
-        return Response(status_code=204)
+        return _idle("whisper", "niets in de rij")
     node = await session.get(Node, row.node_id)
     if node is None or not node.blob_id or node.deleted_at is not None:
         row.state, row.reason, row.updated_at = "failed", "de video is weg", now
         await session.commit()
-        return Response(status_code=204)
+        return _idle("whisper", "de video is weg")
     row.state = "running"
     row.seen_at = row.updated_at = now
     await session.commit()

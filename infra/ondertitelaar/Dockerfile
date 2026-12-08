@@ -32,9 +32,11 @@ COPY ondertitelaar.py /usr/local/bin/ondertitelaar.py
 ENV NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
     WHISPER_WORK=/work \
-    WHISPER_MODELS=/models
+    WHISPER_MODELS=/models \
+    WHISPER_UID=10002
 
+# Geen USER: de container start als root, zet /work en /models (ook een bind mount die als root
+# werd gemaakt) op uid 10002 en werkt daarna als die gebruiker (prepare() in ondertitelaar.py).
 RUN useradd -u 10002 -M -d /work ondertitelaar \
  && mkdir -p /work /models && chown 10002:10002 /work /models
-USER 10002
 CMD ["python3", "-u", "/usr/local/bin/ondertitelaar.py"]

@@ -163,6 +163,15 @@ for map in apps plugins import cache sync nas ondertekenen vaultx boeken tools; 
     fi
   fi
 done
+# Ook wat erin staat (bugfixronde 1 van 8/12: een kopie of terugzetting als root geeft Permission
+# denied in de map zelf), maar alleen in de eigen mappen van plugins: die zijn klein (sleutels,
+# snapshots, hoezen). apps, plugins, import en cache niet: daar kan veel in staan.
+for map in sync nas ondertekenen vaultx boeken tools; do
+  [ -d "$DATA/$map" ] || continue
+  if ! find "$DATA/$map" \( ! -uid 10001 -o ! -gid 10001 \) -exec chown -h 10001:10001 {} + 2>/dev/null; then
+    note "kon niet alles in $DATA/$map op eigenaar 10001 zetten"
+  fi
+done
 
 # Draait het platform op meer dan één node? Hier zonder VIP is al fout; de
 # andere nodes vragen we via http (PLATFORM_CLUSTER_NODES, geen geheim).

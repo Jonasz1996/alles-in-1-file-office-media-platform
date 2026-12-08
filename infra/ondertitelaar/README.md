@@ -48,3 +48,12 @@ docker compose logs -f
 - `te weinig vrij videogeheugen`: het AI-verslag loopt uit; hij probeert het volgende venster.
 - `sha256 klopt niet`: `WHISPER_MODEL_SHA256` in `.env` past niet bij het model; leeg laten of
   de juiste waarde zetten (de log toont de sha256 van een opgehaald model).
+- `Permission denied: '/work/…'` (voor 8/12): de map voor `work/` of `models/` op de host was van
+  root. Sinds bugfixronde 1 van 8/12 start de container als root, zet hij die mappen zelf op uid
+  10002 (`WHISPER_UID`) en werkt hij daarna als die gebruiker: de image opnieuw bouwen
+  (`docker compose up -d --build`, of de rol in ClusterForge) is genoeg. Start hij toch als een
+  andere gebruiker, dan werkt hij in /tmp van de container en zegt de log dat.
+- Een job die drie keer na elkaar op dezelfde fout stukloopt, geeft hij op (`mislukt: …` in de
+  log, met de reden op /beheer). Zo houdt hij de kaart niet bezet voor de upscaler.
+- `niets te doen (…)`: tussen haakjes staat waarom (uit, buiten het venster, niets in de rij, of
+  de kaart is van de upscaler).

@@ -124,7 +124,9 @@ async def test_gpu_shared_with_upscaler(client, admin, settings, fake_os, window
     async with maker(settings)() as session:
         session.add(ArrUpscale(node_id=node_id, state="running", seen_at=dt.datetime.now(dt.UTC)))
         await session.commit()
-    assert (await client.post("/api/v1/whisper/claim", headers=w)).status_code == 204
+    r = await client.post("/api/v1/whisper/claim", headers=w)
+    # De reden staat in een kop: de ondertitelaar zet hem in zijn log (bugfixronde 1 van 8/12)
+    assert r.status_code == 204 and r.headers["X-Platform-Note"] == "de kaart is van de upscaler"
     # De upscaler viel stil (lang niet gezien): de kaart is weer vrij
     async with maker(settings)() as session:
         row = await session.scalar(select(ArrUpscale))
@@ -138,6 +140,7 @@ async def test_gpu_shared_with_upscaler(client, admin, settings, fake_os, window
     await client.put("/api/v1/admin/arr/upscale", json=body, headers=headers)
     r = await client.post("/api/v1/upscaler/claim", headers={"Authorization": f"Bearer {up}"})
     assert r.status_code == 204
+    assert r.headers["X-Platform-Note"] == "de kaart is van de ondertitelaar"
 
 
 async def test_cancel_stops_worker(client, admin, settings, fake_os, open_window):  # noqa: F811

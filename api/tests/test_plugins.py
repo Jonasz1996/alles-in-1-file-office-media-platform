@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import re
 import zipfile
 from pathlib import Path
@@ -244,13 +245,23 @@ def test_eigen_map_van_een_plugin_wijkt_uit_als_de_datamap_niet_schrijfbaar_is(
     monkeypatch.setattr(plugins, "plugins_dir", lambda s: tmp_path / "plugins")
     # Gewoon: data_dir/<naam>
     assert plugins.state_dir(settings, "gewoon") == tmp_path / "gewoon"
-    # Bestaat maar is niet schrijfbaar (van root): uitwijken
+    # Bestaat maar is niet schrijfbaar (van root), ook als os.access ja zegt (FUSE zoals de weed
+    # mount; bugfixronde 1 van 8/12): de proef met een echt bestand faalt, dus uitwijken
     (tmp_path / "vaultx").mkdir()
-    monkeypatch.setattr(plugins.os, "access", lambda path, mode: Path(path).name != "vaultx")
+    real_write = Path.write_bytes
+
+    def write(self, data):
+        if self.parent == tmp_path / "vaultx":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_write(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", write)
+    assert plugins.os.access(tmp_path / "vaultx", os.W_OK)
     spare = tmp_path / "plugins" / "_data" / "vaultx"
     assert plugins.state_dir(settings, "vaultx") == spare and spare.is_dir()
+    assert not list((tmp_path / "vaultx").iterdir())  # geen proefbestand achtergebleven
     # Later wel schrijfbaar: de bestanden staan al in de uitwijkmap, dus die blijft
-    monkeypatch.setattr(plugins.os, "access", lambda path, mode: True)
+    monkeypatch.setattr(Path, "write_bytes", real_write)
     assert plugins.state_dir(settings, "vaultx") == spare
 
     # Een map maken mag niet: ook uitwijken

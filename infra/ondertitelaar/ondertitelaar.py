@@ -18,12 +18,21 @@ De lus:
 5. Alles klaar: de stukken samen tot één SRT (tijden verschoven per stuk, opnieuw genummerd) en
    als `result?lang=<taal>` naar de app. Dan /work/<job> weg.
 
-Een fout in een stuk: nog twee keer proberen, dan `fail` met een korte reden.
+Een fout in een stuk: nog twee keer proberen, dan `fail` met een korte reden. Een fout in de job
+zelf (de werkmap, het model, de audio): de volgende minuut opnieuw, en de derde keer na elkaar
+`fail`, zodat een job die nooit kan lukken de kaart niet bezet houdt.
+
+De werkmappen (bugfixronde 1 van 8/12, `Permission denied: '/work/<job>'`): de container start als
+root, zet /work en /models op de dienstgebruiker (WHISPER_UID, standaard 10002; een bind mount die
+Docker of ClusterForge maakte, is van root) en werkt daarna als die gebruiker, nooit als root.
+Start de container toch als een andere gebruiker en is een map niet schrijfbaar, dan een map in
+/tmp van de container, met één regel in de log.
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -31,6 +40,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -46,6 +56,7 @@ MODEL_BASE = os.environ.get(
 MODEL_SHA256 = os.environ.get("WHISPER_MODEL_SHA256", "").strip().lower()
 GPU = os.environ.get("WHISPER_GPU", "0")
 THREADS = os.environ.get("WHISPER_THREADS", "4")
+UID = int(os.environ.get("WHISPER_UID", "10002"))
 CHUNK_S = 300
 POLL_S = 60
 SAFETY = 1.5
@@ -163,6 +174,9 @@ def call(method: str, path: str, body: dict | bytes | None = None) -> tuple[int,
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             raw = r.read()
+            if r.status == 204:  # waarom er niets te doen is (uit, venster, de kaart is bezig...)
+                note = r.headers.get("X-Platform-Note")
+                return r.status, ({"note": note} if note else None)
             return r.status, (json.loads(raw) if raw else None)
     except urllib.error.HTTPError as e:
         return e.code, None
@@ -248,7 +262,90 @@ def do_chunk(wav: Path, folder: Path, n: int, model: Path, lang: str, task: str)
     return found
 
 
+# --- de werkmappen ------------------------------------------------------------------------------
+
+
+def own(top: Path, uid: int, gid: int) -> None:
+    """De map en alles erin van uid:gid (symlinks niet volgen)."""
+    paths = [str(top)]
+    for root, dirs, files in os.walk(top):
+        paths += [os.path.join(root, name) for name in dirs + files]
+    for path in paths:
+        st = os.lstat(path)
+        if (st.st_uid, st.st_gid) != (uid, gid):
+            os.lchown(path, uid, gid)
+
+
+def prepare(dirs: list[Path], uid: int = UID) -> None:
+    """Als root gestart: de werkmappen van de dienstgebruiker maken en daarna als die verder."""
+    if os.getuid() != 0:
+        return
+    for top in dirs:
+        try:
+            top.mkdir(parents=True, exist_ok=True)
+            own(top, uid, uid)
+        except OSError as exc:
+            log(f"kon {top} niet klaarzetten voor uid {uid}: {exc}")
+    os.setgroups([])
+    os.setgid(uid)
+    os.setuid(uid)
+
+
+def writable(path: Path) -> bool:
+    """Echt een bestand proberen te maken: os.access zegt op sommige mounts ja (FUSE, NFS met
+    root_squash) terwijl schrijven faalt."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / f".schrijftest-{os.getpid()}"
+        probe.write_bytes(b"")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def usable(wanted: Path, spare_name: str) -> Path:
+    """De werkmap, of (niet schrijfbaar) een map in /tmp van de container, met één regel uitleg."""
+    if writable(wanted):
+        return wanted
+    spare = Path(tempfile.gettempdir()) / spare_name
+    spare.mkdir(parents=True, exist_ok=True)
+    log(
+        f"{wanted} is niet schrijfbaar voor uid {os.getuid()}: tijdelijk {spare} in de container"
+        f" (start de container als root, of zet {wanted} op eigenaar {os.getuid()})"
+    )
+    return spare
+
+
 # --- de lus -------------------------------------------------------------------------------------
+
+# Een fout van het netwerk (de app herstart): geen fout van de job
+NETWORK = (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException)
+
+
+def attempt(claim: dict, errors: dict[str, int]) -> str:
+    """Eén job, met een teller van fouten na elkaar per job; de derde = `fail` met de reden
+    (bugfixronde 1 van 8/12: een vaste rechtenfout hield de job "bezig", elke minuut opnieuw, en
+    zo kreeg de upscaler de kaart nooit). Geeft de stand voor de log."""
+    job = claim["id"]
+    try:
+        work(claim)
+    except NETWORK as exc:
+        return f"de app op {URL} is niet bereikbaar: {exc}"
+    except Exception as exc:  # noqa: BLE001 - elke andere fout telt
+        n = errors[job] = errors.get(job, 0) + 1
+        reason = f"{type(exc).__name__}: {exc}"[:200]
+        if n < TRIES:
+            return f"fout bij {claim.get('name', job)} ({n} van {TRIES}): {reason}"
+        errors.pop(job, None)
+        try:
+            call("POST", f"/api/v1/whisper/jobs/{job}/fail", {"reason": reason})
+        except Exception:  # noqa: BLE001 - dan geeft de app hem de volgende keer opnieuw
+            pass
+        shutil.rmtree(WORK / job, ignore_errors=True)
+        return f"{claim.get('name', job)} mislukt: {reason}"
+    errors.pop(job, None)
+    return "aan het werk"
 
 
 def work(claim: dict) -> None:
@@ -310,20 +407,24 @@ def work(claim: dict) -> None:
 
 
 def main() -> int:
+    global WORK, MODELS
+    prepare([WORK, MODELS])
     if not URL or not TOKEN:
         log("PLATFORM_URL en WHISPER_TOKEN ontbreken")
         return 2
-    WORK.mkdir(parents=True, exist_ok=True)
+    WORK = usable(WORK, "ondertitelaar-work")
+    MODELS = usable(MODELS, "ondertitelaar-models")
     log(f"verbinden met {URL}")
     last = ""
+    errors: dict[str, int] = {}
     while True:
         try:
             status, claim = call("POST", "/api/v1/whisper/claim")
             if status == 200 and claim:
-                state = "aan het werk"
-                work(claim)
+                state = attempt(claim, errors)
             elif status == 204:
-                state = "aangemeld bij de app; niets te doen (uit, buiten het venster of lege rij)"
+                why = (claim or {}).get("note") or "uit, buiten het venster of lege rij"
+                state = f"aangemeld bij de app; niets te doen ({why})"
             elif status == 401:
                 state = "de app weigert het token (zie /beheer → Media)"
             else:

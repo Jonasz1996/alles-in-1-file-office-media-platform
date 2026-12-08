@@ -100,3 +100,16 @@ docker compose logs -f                    # "het venster gaat dicht" of "klaar" 
 - Tijdelijke ruimte in `work/`: het origineel, ~4 GB per lopend stuk, plus de klare stukken.
 - Het videogeheugen blijft onder de grens van /beheer (standaard 4096 MB). Is er minder vrij,
   bijvoorbeeld omdat een andere AI-taak uitloopt, dan wacht de upscaler tot het volgende venster.
+
+## Problemen
+
+- `Permission denied: '/work/…'`: de map voor `work/` op de host was van root. Sinds
+  bugfixronde 1 van 8/12 start de container als root, zet hij `/work` zelf op uid 10001
+  (`UPSCALER_UID`) en werkt hij daarna als die gebruiker: de image opnieuw bouwen
+  (`docker compose up -d --build`, of de rol in ClusterForge) is genoeg. Start hij toch als een
+  andere gebruiker, dan werkt hij in /tmp van de container en zegt de log dat.
+- `niets te doen (de kaart is van de ondertitelaar)`: Whisper is bezig. Liep een Whisper-job
+  vast (zoals de rechtenfout hierboven bij de ondertitelaar), dan geeft de nieuwe ondertitelaar
+  hem na drie fouten op en komt de kaart vrij; of annuleer de job op /beheer.
+- Een job die drie keer na elkaar op dezelfde fout stukloopt, geeft hij op (`mislukt: …` in de
+  log, met de reden op /beheer).
