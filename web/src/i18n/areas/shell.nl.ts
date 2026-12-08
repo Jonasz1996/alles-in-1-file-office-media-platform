@@ -44,6 +44,8 @@ export default {
     dupes: "Dubbel",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",
+    sportActivities: "Activiteiten",
+    sportWorkouts: "Workouts",
     insights: "Inzichten",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",

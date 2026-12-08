@@ -783,7 +783,12 @@ function TopBar({
               [!guest && plugins?.has("gaming"), "/gaming", "shell.nav.gaming", "gaming"],
               [!guest && plugins?.has("rustdesk"), "/op-afstand", "shell.nav.remote", "remote"],
               [!guest && plugins?.has("vaultx"), "/vaultx", "shell.nav.vaultx", "vaultx"],
-              [!guest && plugins?.has("sport"), "/sport", "shell.nav.sport", "sport"],
+              [
+                !guest && (plugins?.has("sport") || plugins?.has("workouts")),
+                plugins?.has("sport") ? "/sport" : "/sport/workouts",
+                "shell.nav.sport",
+                "sport",
+              ],
               [!guest && plugins?.has("inzichten"), "/inzichten", "shell.nav.insights", "insights"],
               [!guest && plugins?.has("websites"), "/websites", "shell.nav.websites", "websites"],
               [!guest && plugins?.has("webscraper"), "/webscraper", "shell.nav.webscraper", "webscraper"],

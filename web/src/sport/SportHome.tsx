@@ -29,6 +29,7 @@ import {
 import { Bars } from "./Bars";
 import { duration, km, meters, sportLabel } from "./format";
 import { SettingsDialog } from "./SettingsDialog";
+import { SportTabs } from "./SportTabs";
 import "./sport.css";
 
 const ACCEPT = ".gpx,.tcx,.gz,.zip,application/gpx+xml,application/zip";
@@ -192,6 +193,7 @@ export default function SportHome(_: RouteProps): JSX.Element {
       >
         {t("sport.title")}
       </PageTitle>
+      <SportTabs current="activities" />
       <input
         ref={input}
         type="file"

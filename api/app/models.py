@@ -3106,3 +3106,125 @@ class FindCommand(Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     detail: Mapped[str] = mapped_column(String(300), default="")
+
+
+# --- Workouts (plugin workouts, migratie 0058, docs/workouts.md): vervangt wger ---------------
+
+
+class WorkoutExercise(Base):
+    """Een oefening. owner_id NULL = een standaardoefening (app/workouts/standard.py, voor
+    iedereen, vaste id's); anders een eigen oefening van die gebruiker. kind zegt wat je per set
+    noteert: weight (gewicht + herhalingen), reps (alleen herhalingen), time (seconden) of
+    distance (meters). wger_id: de oefening in wger waaruit ze overgenomen is."""
+
+    __tablename__ = "workout_exercise"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    name_en: Mapped[str] = mapped_column(String(120), default="")
+    category: Mapped[str] = mapped_column(String(20))
+    equipment: Mapped[str] = mapped_column(String(20), default="")
+    kind: Mapped[str] = mapped_column(String(10), default="weight")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WorkoutRoutine(Base):
+    """Een schema (in wger een routine): oefeningen per dag met de geplande sets."""
+
+    __tablename__ = "workout_routine"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(Text, default="")
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WorkoutRoutineItem(Base):
+    """Eén oefening op een dag van een schema. reps is tekst ("8-12", "5", "AMRAP")."""
+
+    __tablename__ = "workout_routine_item"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    routine_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workout_routine.id", ondelete="CASCADE"), index=True
+    )
+    day: Mapped[str] = mapped_column(String(60), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    exercise_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workout_exercise.id", ondelete="CASCADE")
+    )
+    sets: Mapped[int] = mapped_column(Integer, default=3)
+    reps: Mapped[str] = mapped_column(String(20), default="")
+    weight: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rest_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str] = mapped_column(String(300), default="")
+
+
+class WorkoutSession(Base):
+    """Een training (in wger een workout session): wanneer, welk schema en welke dag, notities en
+    een indruk (1 slecht, 2 gewoon, 3 goed). wger_id: "s:<sessie>" of "d:<datum>" uit wger, zodat
+    opnieuw overnemen niets dubbel maakt."""
+
+    __tablename__ = "workout_session"
+    __table_args__ = (Index("ix_workout_session_owner_start", "owner_id", "started_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    routine_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workout_routine.id", ondelete="SET NULL"), nullable=True
+    )
+    day: Mapped[str] = mapped_column(String(60), default="")
+    name: Mapped[str] = mapped_column(String(100), default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    impression: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WorkoutSet(Base):
+    """Eén set in een training. Gewicht in kg, afstand in meter. done = gedaan (een set uit het
+    schema die je nog niet deed, staat er met done False)."""
+
+    __tablename__ = "workout_set"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workout_session.id", ondelete="CASCADE"), index=True
+    )
+    exercise_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workout_exercise.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    weight: Mapped[float | None] = mapped_column(Float, nullable=True)
+    seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    distance: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rir: Mapped[float | None] = mapped_column(Float, nullable=True)
+    done: Mapped[bool] = mapped_column(Boolean, default=True)
+    note: Mapped[str] = mapped_column(String(200), default="")
+
+
+class BodyWeight(Base):
+    """Het lichaamsgewicht van een gebruiker op een dag (kg); één per dag."""
+
+    __tablename__ = "body_weight"
+    __table_args__ = (UniqueConstraint("owner_id", "day", name="uq_body_weight_day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    weight: Mapped[float] = mapped_column(Float)
+    note: Mapped[str] = mapped_column(String(200), default="")
