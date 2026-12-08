@@ -52,3 +52,10 @@ Account aanzette (haakpunt `notification_added` in `app/notify.py`, op de achter
 per melding: de node die de melding maakt, stuurt ze). Account toont dan dat adres; in de app log
 je in met een gebruiker van die ntfy-server (die vraagt een login om te lezen). Het ingebouwde
 adres `/ntfy` blijft ook werken.
+
+## Centrale ntfy van ClusterForge (8/12)
+
+De centrale ntfy-server geeft elke app een token dat alleen naar zijn eigen topic mag schrijven
+(`media`). De geheime onderwerpen per gebruiker hierboven passen daar niet in: gebruik voor de
+centrale server de plugin **Meldingen naar ntfy (beheer)** (`docs/ntfy-media.md`). Het
+ingebouwde adres `/ntfy` per gebruiker blijft werken.

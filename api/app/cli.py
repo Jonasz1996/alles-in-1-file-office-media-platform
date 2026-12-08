@@ -822,7 +822,7 @@ PG_BACKUP = (
 
 async def tell_backup(settings: Settings, state: str, where: str = "", reason: str = "") -> None:
     """Een melding "backup" (done of failed) voor alle beheerders (meldingencentrum, UX 1-12)."""
-    from app import notify
+    from app import notify, plugins
 
     async with AsyncSession(get_engine(settings)) as session:
         admins = list(await session.scalars(select(User.id).where(User.role == "admin")))
@@ -830,7 +830,9 @@ async def tell_backup(settings: Settings, state: str, where: str = "", reason: s
         if reason:
             params["reason"] = reason[:200]
         link = None if state == "done" else "/beheer/opslag"
+        await plugins.read(session)  # de stand van de plugins (ntfy-media, mail) in dit proces
         await notify.add(session, admins, "backup", params, link)
+    await notify.drain()
 
 
 def _tell_backup(settings: Settings, state: str, where: str = "", reason: str = "") -> None:

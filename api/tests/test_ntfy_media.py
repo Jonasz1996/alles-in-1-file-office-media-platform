@@ -1,0 +1,147 @@
+"""Meldingen naar de centrale ntfy (plugin ntfy-media, docs/ntfy-media.md): env of plugin,
+alleen meldingen over het platform, ontdubbelen, "opgelost", update, wachtrij, testmelding."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from app import notify, ntfy_media, plugins
+from app.db import get_engine
+from app.main import app
+from app.plugins import catalog, runtime
+from tests.factories import maker
+
+pytestmark = pytest.mark.anyio
+API = "/api/v1/admin/ntfy-media"
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    for k in ("NTFY_URL", "NTFY_TOKEN", "NTFY_TOPIC"):
+        monkeypatch.delenv(k, raising=False)
+    plugins.reset_cache()
+    ntfy_media._sent.clear()
+    ntfy_media._queue.clear()
+    yield
+    plugins.reset_cache()
+    ntfy_media._sent.clear()
+    ntfy_media._queue.clear()
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    out: list[tuple[ntfy_media.Config, ntfy_media.Message]] = []
+    up = {"ok": True}
+
+    async def fake(cfg, msg):
+        if not up["ok"]:
+            return False, "ConnectError"
+        out.append((cfg, msg))
+        return True, "ok"
+
+    monkeypatch.setattr(ntfy_media, "post", fake)
+    return out, up
+
+
+def test_manifest_en_config(monkeypatch):
+    p = catalog.by_id()["ntfy-media"]
+    assert p.builtin and p.default_on and not p.migrations
+    assert p.tasks == ("app.ntfy_media:loop",)
+    state = plugins.current()
+    cfg = ntfy_media.config(state)
+    assert not cfg.on and cfg.url == "http://192.168.109.10" and cfg.topic == "media"
+    assert ntfy_media.forward(state, None, [], "disk", {"node": "n1", "percent": 95}, None) is None
+    monkeypatch.setenv("NTFY_TOKEN", "tk")
+    monkeypatch.setenv("NTFY_URL", "http://ntfy.test/")
+    cfg = ntfy_media.config(state)
+    assert cfg.on and cfg.url == "http://ntfy.test" and cfg.source == "env"
+    # Persoonlijke meldingen gaan nooit naar ntfy
+    for kind in ("share", "quota", "new_device", "chat", "comment"):
+        assert ntfy_media.message_of(kind, {"name": "geheim.pdf"}, "/x") is None
+    v = ntfy_media.message_of("virus", {"name": "geheim.pdf", "virus": "Eicar"}, None)
+    assert v and "geheim" not in v.body and v.priority == 4
+
+
+async def test_ontdubbelen_opgelost_en_wachtrij(settings, sent, monkeypatch):
+    out, up = sent
+    bind = get_engine(settings)
+    cfg = ntfy_media.Config("http://n", "tk", "media", 3, "https://media.test")
+    fire = {"name": "CPU", "node": "n1", "value": "95 %", "state": "firing"}
+    calm = {**fire, "state": "resolved", "value": "10 %"}
+
+    async def send(kind, params):
+        msg = ntfy_media.message_of(kind, params, "/inzichten")
+        return await ntfy_media.deliver(cfg, bind, msg, resolved=ntfy_media.resolves(kind, params))
+
+    assert not await send("insight", calm)  # nooit gemeld: geen "opgelost"
+    assert await send("insight", fire)
+    assert not await send("insight", fire)  # binnen het uur: niet nog eens
+    assert await send("insight", calm)
+    assert [m.priority for _, m in out] == [4, 3]
+    # Backup: gelukt alleen na een mislukte, en de stand overleeft het proces (database)
+    assert not await send("backup", {"state": "done"})
+    assert await send("backup", {"state": "failed"})
+    ntfy_media._sent.clear()
+    assert await send("backup", {"state": "done"})
+    # Onder de minimale prioriteit: niet sturen
+    low = ntfy_media.Config("http://n", "tk", "media", 4, "")
+    n = len(out)
+    await ntfy_media.deliver(low, bind, ntfy_media.test_message())
+    assert len(out) == n
+    # ntfy plat: wachtrij, later opnieuw
+    up["ok"] = False
+    assert not await ntfy_media.deliver(cfg, bind, ntfy_media.test_message())
+    assert len(ntfy_media._queue) == 1
+    up["ok"] = True
+    assert await ntfy_media.retry() == 1 and not ntfy_media._queue
+
+
+async def test_update_een_keer_per_commit(settings, sent, monkeypatch):
+    out, _ = sent
+    bind = get_engine(settings)
+    cfg = ntfy_media.Config("http://n", "tk", "media", 3, "")
+    settings.commit = "aaaa"
+    assert not await ntfy_media.announce_update(settings, cfg, bind)  # eerste keer: stil
+    settings.commit = "bbbbbbbbbbbbbbbb"
+    assert await ntfy_media.announce_update(settings, cfg, bind)
+    assert not await ntfy_media.announce_update(settings, cfg, bind)
+    assert "bbbbbbbbbbbb" in out[-1][1].body
+
+
+async def test_haak_en_beheerblok(client, admin, settings, sent, monkeypatch):
+    out, _ = sent
+    headers, tokens = admin
+    r = runtime.Runtime(app, settings)
+    app.state.plugins = r
+    await r.start()
+    try:
+        st = (await client.get(API, headers=headers)).json()
+        assert st["on"] is False and st["has_token"] is False and "token" not in st
+        assert (await client.post(f"{API}/test", headers=headers)).json() == {
+            "ok": False,
+            "detail": "no_config",
+        }
+        async with maker(settings)() as s:
+            await plugins.store(
+                s, "ntfy-media", options={"token": "geheim", "platform_url": "https://m.test"}
+            )
+        st = (await client.get(API, headers=headers)).json()
+        assert st["on"] and st["source"] == "plugin" and "geheim" not in str(st)
+        assert (await client.post(f"{API}/test", headers=headers)).json()["ok"] is True
+        # Een melding via de kern komt via de haak aan
+        async with maker(settings)() as s:
+            await notify.add(
+                s,
+                [uuid.UUID(tokens["user"]["id"])],
+                "disk",
+                {"node": "n1", "percent": 93},
+                "/beheer/opslag",
+            )
+        await notify.drain()
+        assert out[-1][1].title == "Media: datadisk bijna vol"
+        assert out[-1][0].base == "https://m.test"
+    finally:
+        await r.stop()
+        del app.state.plugins
