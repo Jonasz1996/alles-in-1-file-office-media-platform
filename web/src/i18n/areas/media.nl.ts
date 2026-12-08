@@ -27,6 +27,20 @@ export default {
   live: "Live tv",
   shared: "Gedeeld met jou",
   nasShare: "Delen via NAS",
+  // Online opzoeken van een bibliotheek (media/OnlineLookup.tsx, 8-12)
+  online: {
+    label: "Online opzoeken",
+    labelMusic: "Online opzoeken bij MusicBrainz",
+    hint: "Posters, omschrijving, acteurs en meer van TMDB.",
+    hintMusic: "Gegevens en hoezen van MusicBrainz.",
+    off: "Online opzoeken staat uit: deze bibliotheek toont alleen wat in de bestanden staat, zonder posters, omschrijving of acteurs van TMDB.",
+    offMusic: "Online opzoeken staat uit: deze bibliotheek toont alleen wat in de bestanden staat.",
+    turnOn: "Online opzoeken aanzetten",
+    started: "Online opzoeken staat aan. De gegevens komen de komende minuten binnen.",
+    stopped: "Online opzoeken staat uit. Wat al opgezocht is, blijft staan.",
+    noKey: "Er is nog geen werkende sleutel van TMDB, dus er komt nog niets binnen. Een beheerder vult die in bij Beheer → Media → Online metadata.",
+    noMusicbrainz: "MusicBrainz staat uit, dus er komt nog niets binnen. Een beheerder zet het aan bij Beheer → Media.",
+  },
   scan: {
     queued: "Scan staat klaar",
     running: "Bezig met scannen",

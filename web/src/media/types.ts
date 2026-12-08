@@ -178,6 +178,9 @@ export type LibraryKind = "movies" | "shows" | "music" | "videos" | "games" | "b
 
 export const LIBRARY_KINDS: readonly LibraryKind[] = ["movies", "shows", "music", "videos"];
 
+/** De soorten die online opzoeken: films en series bij TMDB, muziek bij MusicBrainz */
+export const ONLINE_KINDS: readonly LibraryKind[] = ["movies", "shows", "music"];
+
 export type ScanState = "idle" | "queued" | "running" | "failed";
 
 /** GET /api/v1/media/libraries (een regel) */
@@ -196,6 +199,9 @@ export interface Library {
   online: boolean;
   /** Kopieën in het cluster (0019): 1, 2 of 3; null is de standaard van het cluster */
   copies?: Copies | null;
+  /** Is er een bron om online op te zoeken: een werkende sleutel van TMDB (films, series) of
+   * MusicBrainz aan (muziek). Zonder bron doet online niets (8-12). */
+  provider_ready?: boolean;
 }
 
 /** Kopieën in het cluster per bibliotheek (replicatie per bibliotheek, 0019) */

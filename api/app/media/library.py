@@ -12,7 +12,10 @@
   bestanden blijven.
 - Kopieën in het cluster (copies, app/blobsplit.py): alleen een beheerder zet ze, bij het maken
   of wijzigen (403 admin_only voor een ander), en vanaf /beheer ook bij de bibliotheek van een
-  ander (set_copies).
+  ander (admin_update).
+- Online opzoeken (online, Keuze 39; Jonas 8-12): de eigenaar op de pagina van de bibliotheek,
+  een beheerder op /beheer voor elke bibliotheek (admin_update). Aanzetten zet meteen een ronde
+  opzoeken klaar (set_online).
 
 Een gast is een gebruiker met minder rechten: hij ziet een gedeelde bibliotheek, maar maakt er
 zelf geen (zijn eigen map mag hij niet eens openen: files.get_access geeft 403 guest).
@@ -30,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import access, blobsplit, errors, plugins
 from app.media import errors as media_errors
-from app.media.types import NO_SCAN, Library, LibraryIn, LibraryPatch
+from app.media.types import NO_SCAN, AdminLibraryPatch, Library, LibraryIn, LibraryPatch
 from app.models import MediaItem, MediaLibrary, Node, User
 
 MAX_LIBRARIES = 20
@@ -140,7 +143,8 @@ async def counts(session: AsyncSession, library_ids: list[uuid.UUID]) -> dict[uu
     return {library_id: n for library_id, n in rows}
 
 
-def view(found: Seen, count: int | None = None) -> Library:
+def view(found: Seen, count: int | None = None, *, ready: bool = False) -> Library:
+    """ready: is er een bron voor online opzoeken (lookup.provider_ready, na secrets.load)."""
     lib = found.library
     return Library(
         id=lib.id,
@@ -153,6 +157,7 @@ def view(found: Seen, count: int | None = None) -> Library:
         scanned_at=lib.scanned_at,
         online=lib.online,
         copies=lib.copies,  # type: ignore[arg-type]
+        provider_ready=ready,
     )
 
 
@@ -238,7 +243,7 @@ async def update(
     session: AsyncSession, user: User, library_id: uuid.UUID, body: LibraryPatch
 ) -> Seen:
     """Naam, taal of online opzoeken wijzigen: alleen de eigenaar. De kopieën: alleen een
-    beheerder (die eigenaar is; anders via /beheer, set_copies)."""
+    beheerder (die eigenaar is; anders via /beheer, admin_update)."""
     found = await get_seen(session, user, library_id, "owner")
     lib = found.library
     if "copies" in body.model_fields_set:
@@ -251,33 +256,48 @@ async def update(
     if body.name is not None:
         lib.name = body.name[:255]
     if body.online is not None:
-        lib.online = body.online
+        await set_online(session, lib, body.online)
     if body.language is not None:
         lib.language = body.language
     await session.commit()
     return found
 
 
+async def set_online(session: AsyncSession, lib: MediaLibrary, online: bool) -> None:
+    """Online opzoeken aan of uit (de eigenaar, of /beheer voor elke bibliotheek). Gaat het aan,
+    dan meteen een ronde opzoeken in dezelfde transactie (anders pas bij de housekeeping, 5
+    minuten later). Wat al opgezocht is, blijft staan als het uit gaat."""
+    from app.media import lookup
+
+    turned_on = online and not lib.online
+    lib.online = online
+    if turned_on and lib.kind in lookup.ONLINE_KINDS:
+        await lookup.queue_library(session, lib.id)
+
+
+async def admin_update(
+    session: AsyncSession, library_id: uuid.UUID, body: AdminLibraryPatch
+) -> MediaLibrary | None:
+    """PATCH vanaf /beheer, voor elke bibliotheek: de kopieën (alleen als ze meekomen; null is
+    de standaard van het cluster) en online opzoeken. None als de bibliotheek er niet is."""
+    lib = await session.get(MediaLibrary, library_id)
+    if lib is None:
+        return None
+    if "copies" in body.model_fields_set:
+        if lib.copies != body.copies:
+            lib.copies = body.copies
+            await session.commit()
+            blobsplit.kick()
+    if body.online is not None:
+        await set_online(session, lib, body.online)
+    await session.commit()
+    return lib
+
+
 def admin_only(user: User) -> None:
     """De kopieën in het cluster zijn van de beheerder: 403 admin_only voor ieder ander."""
     if user.role != "admin":
         raise errors.fail(403, "admin_only", "Alleen voor beheerders")
-
-
-async def set_copies(
-    session: AsyncSession, library_id: uuid.UUID, copies: int | None
-) -> MediaLibrary | None:
-    """De kopieën van een bibliotheek, vanaf /beheer (ook die van een ander). None als de
-    bibliotheek er niet is. De volgende ronde van blobsplit verhuist de inhoud."""
-    lib = await session.get(MediaLibrary, library_id)
-    if lib is None:
-        return None
-    changed = lib.copies != copies
-    lib.copies = copies
-    await session.commit()
-    if changed:
-        blobsplit.kick()
-    return lib
 
 
 async def delete(session: AsyncSession, user: User, library_id: uuid.UUID) -> None:

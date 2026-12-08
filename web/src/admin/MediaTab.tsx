@@ -41,6 +41,7 @@ import type {
   SessionView,
   WorkClass,
 } from "../media/types";
+import { ONLINE_KINDS } from "../media/types";
 import { TmdbAttribution } from "../media/match/Attribution";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
@@ -641,6 +642,12 @@ function rescan(id: string): Promise<unknown> {
   return api.request<unknown>("POST", `/api/v1/admin/media/libraries/${encodeURIComponent(id)}/scan`);
 }
 
+/** PATCH /api/v1/admin/media/libraries/{id}: online opzoeken aan of uit, ook van een ander;
+ *  aanzetten zet meteen een ronde opzoeken klaar (8-12). */
+function setLibraryOnline(id: string, online: boolean): Promise<unknown> {
+  return api.request<unknown>("PATCH", `/api/v1/admin/media/libraries/${encodeURIComponent(id)}`, { online });
+}
+
 /** Welke bron een bibliotheek met Online metadata aan mist (integratie, punt 6; open punt 3 van
  *  M8): films en series TMDB zonder sleutel, muziek MusicBrainz uit. Zonder die bron gebeurt er
  *  niets (alleen lokale gegevens); null als er niets ontbreekt. */
@@ -677,6 +684,7 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                 <th className="wide-only">{t("admin.media.libraries.scanned")}</th>
                 <th className="wide-only">{t("admin.media.libraries.errors")}</th>
                 <th className="wide-only">{t("admin.media.libraries.low")}</th>
+                <th>{t("admin.media.libraries.online")}</th>
                 <th>{t("admin.media.libraries.copies")}</th>
                 <th>
                   <span className="sr-only">{t("admin.media.libraries.rescan")}</span>
@@ -703,6 +711,29 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                   </td>
                   <td className="wide-only">{fmt.number(lib.errors)}</td>
                   <td className="wide-only">{fmt.number(lib.low_confidence)}</td>
+                  <td>
+                    {ONLINE_KINDS.includes(lib.kind) ? (
+                      <input
+                        type="checkbox"
+                        checked={lib.online}
+                        disabled={act.busy !== null}
+                        aria-label={t("admin.media.libraries.onlineLabel", { name: lib.name })}
+                        data-media="online"
+                        onChange={(e) => {
+                          const online = e.target.checked;
+                          act.press();
+                          void act.run(`${lib.id}:online`, async () => {
+                            await setLibraryOnline(lib.id, online);
+                            return t(online ? "admin.media.libraries.onlineOn" : "admin.media.libraries.onlineOff", {
+                              name: lib.name,
+                            });
+                          });
+                        }}
+                      />
+                    ) : (
+                      <span className="muted">{t("admin.media.libraries.onlineNone")}</span>
+                    )}
+                  </td>
                   <td>
                     <CopiesSelect
                       lib={lib}

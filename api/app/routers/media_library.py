@@ -17,7 +17,9 @@ GET    /api/v1/media/shows/{show_id}           → ShowDetail
 
 from __future__ import annotations
 
+import logging
 import uuid
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -26,6 +28,7 @@ from app.config import Settings, get_settings
 from app.db import Session
 from app.media import (
     importer,  # noqa: F401 - registreert media.import (rij import)
+    lookup,
     progress,
     runtime,
     scanner,
@@ -33,6 +36,7 @@ from app.media import (
 from app.media import items as media_items
 from app.media import library as media_library
 from app.media import viewer as media_viewer
+from app.media.providers import secrets
 from app.media.types import (
     ITEMS_PAGE,
     CardPage,
@@ -47,6 +51,8 @@ from app.media.types import (
 )
 from app.security import CurrentUser
 
+log = logging.getLogger("platform.media")
+
 router = APIRouter(
     prefix="/api/v1/media", tags=["media"], dependencies=[Depends(media_viewer.resolve)]
 )
@@ -54,29 +60,52 @@ router = APIRouter(
 Config = Annotated[Settings, Depends(get_settings)]
 
 
+async def _ready(session, settings: Settings) -> Callable[[str], bool]:
+    """provider_ready per soort (Library.provider_ready): de sleutel van TMDB eerst uit de
+    database (één rij), zodat elke node hetzelfde zegt."""
+    try:
+        await secrets.load(session, settings)
+    except Exception:  # noqa: BLE001 - alleen ter informatie: dan wat in het geheugen staat
+        log.warning("de sleutel van TMDB lezen mislukt", exc_info=True)
+    return lookup.provider_ready
+
+
 @router.get("/libraries", response_model=list[Library])
-async def libraries(user: CurrentUser, request: Request, session: Session):
+async def libraries(user: CurrentUser, request: Request, session: Session, settings: Config):
     runtime.require(request)
     found = await media_library.seen(session, user)
     counts = await media_library.counts(session, [s.library.id for s in found])
-    return [media_library.view(s, counts.get(s.library.id, 0)) for s in found]
+    ready = await _ready(session, settings)
+    return [
+        media_library.view(s, counts.get(s.library.id, 0), ready=ready(s.library.kind))
+        for s in found
+    ]
 
 
 @router.post("/libraries", status_code=201, response_model=Library)
-async def create_library(body: LibraryIn, user: CurrentUser, request: Request, session: Session):
+async def create_library(
+    body: LibraryIn, user: CurrentUser, request: Request, session: Session, settings: Config
+):
     runtime.require(request)
     found = await media_library.create(session, user, body)
-    return media_library.view(found, 0)
+    ready = await _ready(session, settings)
+    return media_library.view(found, 0, ready=ready(found.library.kind))
 
 
 @router.patch("/libraries/{library_id}", response_model=Library)
 async def update_library(
-    library_id: uuid.UUID, body: LibraryPatch, user: CurrentUser, request: Request, session: Session
+    library_id: uuid.UUID,
+    body: LibraryPatch,
+    user: CurrentUser,
+    request: Request,
+    session: Session,
+    settings: Config,
 ):
     runtime.require(request)
     found = await media_library.update(session, user, library_id, body)
     counts = await media_library.counts(session, [library_id])
-    return media_library.view(found, counts.get(library_id, 0))
+    ready = await _ready(session, settings)
+    return media_library.view(found, counts.get(library_id, 0), ready=ready(found.library.kind))
 
 
 @router.delete("/libraries/{library_id}", status_code=204)

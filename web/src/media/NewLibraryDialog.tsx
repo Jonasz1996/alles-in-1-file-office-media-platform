@@ -24,12 +24,16 @@ import { createLibrary } from "./api";
 import { pluginOn } from "../plugins";
 import { libraryHref, mediaStatus } from "./index";
 import { defaultName, guessKind, NAME_MAX, nameToSend, pickProblem } from "./library";
-import { LIBRARY_KINDS, type LibraryKind } from "./types";
+import { LIBRARY_KINDS, type LibraryKind, ONLINE_KINDS } from "./types";
 import "./media.css";
 
 function NewLibrary({ folder, onClose }: { folder: FileNode; onClose(): void }): JSX.Element {
   const [kind, setKind] = useState<LibraryKind>(() => guessKind(folder.name));
   const [name, setName] = useState(() => defaultName(folder.name));
+  // Online opzoeken (8-12): standaard aan voor films en series (TMDB), uit voor muziek
+  const [online, setOnline] = useState<boolean | null>(null);
+  const looksUp = ONLINE_KINDS.includes(kind);
+  const onlineOn = online ?? (kind === "movies" || kind === "shows");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -39,7 +43,12 @@ function NewLibrary({ folder, onClose }: { folder: FileNode; onClose(): void }):
     setBusy(true);
     setError(null);
     try {
-      const lib = await createLibrary({ root_id: folder.id, kind, name: nameToSend(name) });
+      const lib = await createLibrary({
+        root_id: folder.id,
+        kind,
+        name: nameToSend(name),
+        ...(looksUp ? { online: onlineOn } : {}),
+      });
       onClose();
       void mediaStatus.load();
       toast(t("media.newLibrary.created", { name: lib.name }), {
@@ -84,6 +93,15 @@ function NewLibrary({ folder, onClose }: { folder: FileNode; onClose(): void }):
             <input {...c} value={name} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setName(e.target.value)} />
           )}
         </Field>
+        {looksUp && (
+          <label className="media-kind">
+            <input type="checkbox" checked={onlineOn} onChange={(e) => setOnline(e.target.checked)} />
+            <span>
+              <span className="media-kind-name">{t("media.online.label")}</span>
+              <small className="muted">{t(kind === "music" ? "media.online.hintMusic" : "media.online.hint")}</small>
+            </span>
+          </label>
+        )}
         {error && (
           <p className="field-error" role="alert">
             {error}

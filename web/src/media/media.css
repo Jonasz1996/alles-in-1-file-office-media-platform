@@ -494,3 +494,26 @@ a.media-card:hover .media-card-title {
   display: none;
 }
 .media-season-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+/* Online opzoeken (media/OnlineLookup.tsx, 8-12) */
+.media-online {
+  margin: var(--space-3) 0;
+}
+
+.media-online[data-online="off"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.media-online[data-online="off"] p {
+  margin: 0;
+  flex: 1 1 20rem;
+}
+
+.media-online-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

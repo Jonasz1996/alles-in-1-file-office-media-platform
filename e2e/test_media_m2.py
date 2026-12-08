@@ -208,6 +208,7 @@ def test_bibliotheek_maken_en_kijken_met_het_toetsenbord(media, media_browsers, 
     expect(dialog).to_have_count(0)
     [library] = libraries(media, owner)
     assert library["kind"] == "movies" and library["root_id"] == films and library["mine"]
+    assert library["online"] is True  # online opzoeken: standaard aan voor films (8-12)
 
     # /media: de bibliotheek als link; Enter opent het raster
     page.goto("/media")

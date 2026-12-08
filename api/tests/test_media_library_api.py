@@ -208,6 +208,57 @@ async def test_wijzigen_en_weghalen_alleen_de_eigenaar(people, client):
     assert (await client.delete(f"{URL}/{uuid.uuid4()}", headers=p["jonas"])).status_code == 404
 
 
+async def lookups(settings) -> list[str]:
+    """De sleutels van de klaargezette rondes online opzoeken."""
+    from app.media import lookup
+
+    async with maker(settings)() as session:
+        return list(
+            (
+                await session.scalars(
+                    select(Job.key).where(Job.type == lookup.JOB, Job.status == "queued")
+                )
+            ).all()
+        )
+
+
+async def test_online_opzoeken_aanzetten(people, client, monkeypatch):
+    """Jonas 8-12: films en series kregen geen posters, omschrijving of acteurs van TMDB, want
+    online opzoeken stond uit en de web-app zette het nooit aan. De eigenaar zet het aan: meteen
+    een ronde opzoeken (niet pas bij de housekeeping). provider_ready zegt of er een bron is."""
+    from app.media import lookup
+    from app.media.providers import secrets
+
+    p = people
+    lib = (await make(client, p["jonas"], p["films"])).json()
+    assert (lib["online"], lib["provider_ready"]) == (False, False)
+    assert await lookups(p["settings"]) == []
+    r = await client.patch(f"{URL}/{lib['id']}", json={"online": True}, headers=p["jonas"])
+    assert r.status_code == 200 and r.json()["online"] is True
+    assert await lookups(p["settings"]) == [lookup.key(lib["id"])]
+    # nog eens aan: geen tweede ronde; uit: de ronde blijft (die ziet dan dat het uit staat)
+    await client.patch(f"{URL}/{lib['id']}", json={"online": True}, headers=p["jonas"])
+    r = await client.patch(f"{URL}/{lib['id']}", json={"online": False}, headers=p["jonas"])
+    assert r.json()["online"] is False
+    assert await lookups(p["settings"]) == [lookup.key(lib["id"])]
+    # met een werkende sleutel van TMDB: een bron voor films, niet voor eigen video's
+    monkeypatch.setattr(secrets, "usable", lambda: True)
+    own = await mkdir(client, p["jonas"], p["top"], "Filmpjes")
+    assert (await make(client, p["jonas"], own, kind="videos", online=True)).json()[
+        "provider_ready"
+    ] is False
+    ready = {
+        x["kind"]: x["provider_ready"] for x in (await client.get(URL, headers=p["jonas"])).json()
+    }
+    assert ready == {"movies": True, "videos": False}
+    # een eigen video-bibliotheek zoekt niets op: geen ronde erbij
+    assert await lookups(p["settings"]) == [lookup.key(lib["id"])]
+    # alleen de eigenaar
+    await share_with(client, p["jonas"], p["films"], user_id=p["bas_id"], permission="write")
+    r = await client.patch(f"{URL}/{lib['id']}", json={"online": True}, headers=p["bas"])
+    assert r.status_code == 403 and code(r) == "media_not_owner"
+
+
 async def test_kopieen_in_het_cluster_alleen_voor_beheerders(people, client, monkeypatch):
     """Replicatie per bibliotheek (0019): een beheerder zet copies bij het maken en wijzigen;
     null zet de standaard terug, weglaten verandert niets. Voor een gewone gebruiker 403
