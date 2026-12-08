@@ -170,7 +170,7 @@ def test_camera_merk_voorbeelden_en_onbereikbaar(
                 break
             time.sleep(0.3)
         assert cam["reason"] == "gebruiker of wachtwoord klopt niet", cam
-        assert st["version"] == "1.1.0"
+        assert st["version"] == "1.2.0"
         page.reload()
         expect(page.locator(".camera-badge.offline", has_text="Onbereikbaar sinds")).to_be_visible()
         page.get_by_role("button", name="Camera's beheren").first.click()

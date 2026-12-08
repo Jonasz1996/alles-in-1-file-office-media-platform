@@ -39,7 +39,12 @@ poort geen ONVIF is, de poorten van andere merken (ONVIF_PORTS).
 
 Elke minuut ruimt de huisbewaarder op: ouder dan de bewaartijd van de camera weg; bij de stand
 "beweging" alle stukken zonder beweging (met 10 s marge); en als de schijf te vol raakt, de oudste
-stukken van alle camera's.
+stukken van alle camera's. Nooit wat vastgezet is (1.2): een vastgezet stuk tijd (tabel pin in
+events.db) blijft staan met zijn bewegingen, tot je het losmaakt.
+
+Opnames beheren (1.2, Jonas 8-12): per uur hoeveel er is (`/hours`), een stuk tijd als één mp4
+(`/clip.mp4`, de stukken achter elkaar met ffmpeg, zonder hercoderen), vastzetten en losmaken
+(`/pins`) en verwijderen (`/delete`, nooit wat vastgezet is of nog geschreven wordt).
 """
 
 from __future__ import annotations
@@ -57,6 +62,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -71,7 +77,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 from xml.sax.saxutils import escape
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 DATA = Path(os.environ.get("CAMERA_DATA", "/data"))
 PORT = int(os.environ.get("CAMERA_PORT", "8640"))
@@ -106,6 +112,11 @@ ONVIF_PORTS = (80, 8000, 2020, 888, 8080, 8899)
 CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SEGMENT = re.compile(r"^\d{6}\.mp4$")
+# Een clip (downloaden, kopiëren): hoogstens zo lang; een stuk dat zo kort geleden nog
+# geschreven werd, blijft bij verwijderen staan (ffmpeg schrijft het nog)
+CLIP_MAX_S = 86400.0
+OPEN_S = 10.0
+PIN_MAX_S = 31 * 86400.0
 MODES = ("continu", "beweging", "geen")
 SCHEMES = ("rtsp", "rtsps", "http", "https")
 
@@ -281,6 +292,13 @@ class Events:
             "score REAL NOT NULL DEFAULT 0, open INTEGER NOT NULL DEFAULT 1)"
         )
         self.db.execute("CREATE INDEX IF NOT EXISTS event_cam ON event (camera, start)")
+        # Vastgezette stukken tijd (1.2): de huisbewaarder laat ze staan
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS pin (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "camera TEXT NOT NULL, start REAL NOT NULL, end REAL NOT NULL, "
+            "note TEXT NOT NULL DEFAULT '', created REAL NOT NULL)"
+        )
+        self.db.execute("CREATE INDEX IF NOT EXISTS pin_cam ON pin (camera, start)")
         # Na een herstart loopt er niets meer
         self.db.execute("UPDATE event SET open = 0 WHERE open = 1")
 
@@ -339,15 +357,70 @@ class Events:
             ).fetchone()
         return self._row(r) if r else None
 
+    # Een beweging die een vastgezet stuk raakt (met de marge van de opnames), blijft staan
+    _UNPINNED = (
+        "NOT EXISTS (SELECT 1 FROM pin WHERE pin.camera = event.camera "
+        "AND pin.start < event.end + ? AND pin.end > event.start - ?)"
+    )
+
     def older(self, cam: str, before: float) -> list[int]:
+        where = f"camera = ? AND end < ? AND open = 0 AND {self._UNPINNED}"
+        args = (cam, before, PAD_S, PAD_S)
+        with self.lock:
+            rows = self.db.execute(f"SELECT id FROM event WHERE {where}", args).fetchall()
+            self.db.execute(f"DELETE FROM event WHERE {where}", args)
+        return [r[0] for r in rows]
+
+    def delete_within(self, cam: str, frm: float, to: float) -> list[int]:
+        """De bewegingen helemaal binnen [frm, to) weg (niet wat vastgezet is); geeft hun id's."""
+        where = f"camera = ? AND start >= ? AND end <= ? AND open = 0 AND {self._UNPINNED}"
+        args = (cam, frm, to, PAD_S, PAD_S)
+        with self.lock:
+            rows = self.db.execute(f"SELECT id FROM event WHERE {where}", args).fetchall()
+            self.db.execute(f"DELETE FROM event WHERE {where}", args)
+        return [r[0] for r in rows]
+
+    def per_hour(self, cam: str) -> dict[int, int]:
+        """Het aantal bewegingen per uur (begin van het uur in Unix-seconden, UTC)."""
         with self.lock:
             rows = self.db.execute(
-                "SELECT id FROM event WHERE camera = ? AND end < ? AND open = 0", (cam, before)
+                "SELECT CAST(start / 3600 AS INTEGER) * 3600, COUNT(*) FROM event "
+                "WHERE camera = ? GROUP BY 1",
+                (cam,),
             ).fetchall()
-            self.db.execute(
-                "DELETE FROM event WHERE camera = ? AND end < ? AND open = 0", (cam, before)
+        return {int(h): int(n) for h, n in rows}
+
+    # -- vastzetten --
+
+    @staticmethod
+    def _pin(r: tuple) -> dict[str, Any]:
+        return {"id": r[0], "start": r[1], "end": r[2], "note": r[3], "created": r[4]}
+
+    def pins(self, cam: str, frm: float | None = None, to: float | None = None) -> list[dict]:
+        """De vastgezette stukken van een camera (die [frm, to) raken, als gegeven)."""
+        lo = -1.0 if frm is None else frm
+        hi = 1e18 if to is None else to
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT id, start, end, note, created FROM pin "
+                "WHERE camera = ? AND start < ? AND end > ? ORDER BY start",
+                (cam, hi, lo),
+            ).fetchall()
+        return [self._pin(r) for r in rows]
+
+    def pin(self, cam: str, start: float, end: float, note: str, now: float) -> dict[str, Any]:
+        with self.lock:
+            cur = self.db.execute(
+                "INSERT INTO pin (camera, start, end, note, created) VALUES (?, ?, ?, ?, ?)",
+                (cam, start, end, note, now),
             )
-        return [r[0] for r in rows]
+            pid = int(cur.lastrowid or 0)
+        return {"id": pid, "start": start, "end": end, "note": note, "created": now}
+
+    def unpin(self, cam: str, pid: int) -> bool:
+        with self.lock:
+            cur = self.db.execute("DELETE FROM pin WHERE camera = ? AND id = ?", (cam, pid))
+        return cur.rowcount > 0
 
 
 # --- beweging ----------------------------------------------------------------------------------
@@ -453,6 +526,73 @@ def segments(cam: str, frm: float, to: float) -> list[dict[str, Any]]:
                 out.append(
                     {"name": f"{day}/{name}", "start": start, "end": end, "size": st.st_size}
                 )
+    return out
+
+
+def pinned(start: float, end: float, pins: list[dict[str, Any]]) -> bool:
+    """Raakt het stuk [start, end) een vastgezet stuk tijd?"""
+    return any(p["start"] < end and p["end"] > start for p in pins)
+
+
+def _span(day: str, path: Path) -> tuple[float, float] | None:
+    """Begin en einde (laatste schrijftijd) van een stuk op schijf, of None."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    start = segment_start(day, path.name)
+    return start, max(start + 1, st.st_mtime)
+
+
+def hours(cam: str, events: Events) -> list[dict[str, Any]]:
+    """Per uur (UTC, begin in Unix-seconden) hoeveel er is: stukken, seconden, bytes en
+    bewegingen. De web-app maakt er dagen in de tijdzone van de gebruiker van."""
+    out: dict[int, dict[str, Any]] = {}
+
+    def bucket(h: int) -> dict[str, Any]:
+        return out.setdefault(h, {"start": h, "segments": 0, "seconds": 0, "bytes": 0, "events": 0})
+
+    base = rec_dir(cam)
+    for day in _listdir(base):
+        if not DAY.match(day):
+            continue
+        for name in _listdir(base / day):
+            if not SEGMENT.match(name):
+                continue
+            try:
+                st = os.stat(base / day / name)
+            except OSError:
+                continue
+            if st.st_size == 0:
+                continue
+            start = segment_start(day, name)
+            b = bucket(int(start // 3600 * 3600))
+            b["segments"] += 1
+            b["seconds"] += round(max(1.0, min(st.st_mtime - start, 2.0 * SEGMENT_S)))
+            b["bytes"] += st.st_size
+    for h, n in events.per_hour(cam).items():
+        bucket(h)["events"] += n
+    return [out[h] for h in sorted(out)]
+
+
+def delete_range(cam: str, frm: float, to: float, events: Events, now: float) -> dict[str, int]:
+    """De stukken die in [frm, to) beginnen weg, en de bewegingen helemaal daarbinnen. Nooit wat
+    vastgezet is, en niet het stuk dat ffmpeg nog schrijft."""
+    pins = events.pins(cam)
+    out = {"deleted": 0, "bytes": 0, "pinned": 0, "open": 0, "events": 0}
+    for s in segments(cam, frm, to):
+        if not frm <= s["start"] < to:
+            continue
+        if pinned(s["start"], s["end"], pins):
+            out["pinned"] += 1
+        elif s["end"] > now - OPEN_S:
+            out["open"] += 1
+        else:
+            out["bytes"] += _unlink(rec_dir(cam) / s["name"])
+            out["deleted"] += 1
+    ids = events.delete_within(cam, frm, to)
+    _drop_event_images(cam, ids)
+    out["events"] = len(ids)
     return out
 
 
@@ -1121,6 +1261,7 @@ def prune_camera(cam: dict[str, Any], events: Events, now: float, full: bool) ->
     freed = 0
     cutoff = now - cam["retention_days"] * 86400
     base = rec_dir(cid)
+    pins = events.pins(cid)
     try:
         days = sorted(d for d in os.listdir(base) if DAY.match(d))
     except OSError:
@@ -1130,9 +1271,12 @@ def prune_camera(cam: dict[str, Any], events: Events, now: float, full: bool) ->
         day_end = segment_start(day, "000000.mp4") + 86400
         if day_end <= cutoff:
             for f in (base / day).iterdir():
+                span = _span(day, f) if pins and SEGMENT.match(f.name) else None
+                if span and pinned(*span, pins):
+                    continue  # vastgezet: blijft
                 freed += _unlink(f)
             with contextlib.suppress(OSError):
-                (base / day).rmdir()
+                (base / day).rmdir()  # alleen als hij leeg is
             continue
         recent = day_end > now - 2 * 86400
         if cam["mode"] == "beweging" and (full or recent):
@@ -1140,7 +1284,7 @@ def prune_camera(cam: dict[str, Any], events: Events, now: float, full: bool) ->
             seg_list = [s for s in seg_list if s["name"].startswith(day)]
             evs = events.between(cid, segment_start(day, "000000.mp4") - 600, day_end + 600)
             for s in seg_list:
-                if s["end"] > now - SETTLE_S:
+                if s["end"] > now - SETTLE_S or pinned(s["start"], s["end"], pins):
                     continue
                 if not any(
                     e["start"] - PAD_S < s["end"] and e["end"] + PAD_S > s["start"] for e in evs
@@ -1148,7 +1292,11 @@ def prune_camera(cam: dict[str, Any], events: Events, now: float, full: bool) ->
                     freed += _unlink(base / s["name"])
         else:
             for s in segments(cid, segment_start(day, "000000.mp4"), day_end):
-                if s["end"] < cutoff and s["name"].startswith(day):
+                if (
+                    s["end"] < cutoff
+                    and s["name"].startswith(day)
+                    and not pinned(s["start"], s["end"], pins)
+                ):
                     freed += _unlink(base / s["name"])
         if day < today:
             with contextlib.suppress(OSError):
@@ -1158,24 +1306,37 @@ def prune_camera(cam: dict[str, Any], events: Events, now: float, full: bool) ->
 
 
 def free_space(events: Events, cams: list[str], need: float = MIN_FREE) -> int:
-    """De oudste stukken van alle camera's weg tot er `need` bytes vrij is."""
+    """De oudste stukken van alle camera's weg tot er `need` bytes vrij is. Nooit wat vastgezet
+    is: staat er alleen nog vastgezet, dan zegt het log dat de schijf vol is."""
     freed = 0
+    pins = {cid: events.pins(cid) for cid in cams}
+
+    def removable(cid: str, day: str) -> list[str]:
+        names = sorted(n for n in _listdir(rec_dir(cid) / day) if SEGMENT.match(n))
+        if not pins[cid]:
+            return names
+        out = []
+        for n in names:
+            span = _span(day, rec_dir(cid) / day / n)
+            if span and not pinned(*span, pins[cid]):
+                out.append(n)
+        return out
+
     while shutil.disk_usage(DATA).free < need:
-        oldest: tuple[str, str] | None = None
+        oldest: tuple[str, str, list[str]] | None = None
         for cid in cams:
-            try:
-                days = sorted(d for d in os.listdir(rec_dir(cid)) if DAY.match(d))
-            except OSError:
-                continue
-            for day in days:
-                if any(SEGMENT.match(n) for n in os.listdir(rec_dir(cid) / day)):
-                    if oldest is None or day < oldest[1]:
-                        oldest = (cid, day)
+            for day in sorted(d for d in _listdir(rec_dir(cid)) if DAY.match(d)):
+                if oldest is not None and day >= oldest[1]:
+                    break
+                names = removable(cid, day)
+                if names:
+                    oldest = (cid, day, names)
                     break
         if oldest is None:
+            if any(pins.values()):
+                log("schijf bijna vol: alleen vastgezette opnames over (maak er los)")
             break
-        cid, day = oldest
-        names = sorted(n for n in os.listdir(rec_dir(cid) / day) if SEGMENT.match(n))
+        cid, day, names = oldest
         # Het lopende stuk niet: dan zou de schijf leeglopen terwijl ffmpeg schrijft
         if len(names) <= 1 and day >= day_of(time.time()):
             break
@@ -1271,6 +1432,17 @@ def _range(header: str | None, size: int) -> tuple[int, int] | None:
     return start, end
 
 
+def _period(q: dict[str, Any], longest: float) -> tuple[float, float]:
+    """from en to (Unix-seconden) uit een vraag of body: to na from, hoogstens `longest`."""
+    try:
+        frm, to = float(q["from"]), float(q["to"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("from en to (Unix-seconden) nodig") from None
+    if not to > frm or to - frm > longest:
+        raise ValueError(f"from/to: to na from, hoogstens {int(longest // 3600)} uur")
+    return frm, to
+
+
 def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = f"camera-opnemer/{VERSION}"
@@ -1355,6 +1527,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
         def do_POST(self) -> None:  # noqa: N802
             self._route("POST")
 
+        def do_DELETE(self) -> None:  # noqa: N802
+            self._route("DELETE")
+
         def _route(self, method: str) -> None:
             parts = urlsplit(self.path)
             path = parts.path.rstrip("/") or "/"
@@ -1393,6 +1568,11 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             if method == "GET" and path == "/onvif/discover":
                 timeout = _num(q.get("timeout"), 1, 10, 3)
                 return self._json(200, {"cameras": discover(timeout)})
+            if len(seg) >= 3 and seg[0] == "cameras" and method != "GET":
+                cid = seg[1]
+                if app.store.camera(cid) is None or not CAMERA_ID.match(cid):
+                    return self._error(404, "camera_not_found", "Onbekende camera")
+                return self._manage(method, cid, seg[2:])
             if len(seg) >= 3 and seg[0] == "cameras" and method == "GET":
                 cid = seg[1]
                 cam = app.store.camera(cid)
@@ -1410,8 +1590,23 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                         {
                             "segments": segments(cid, frm, to),
                             "events": app.events.between(cid, frm, to),
+                            "pins": app.events.pins(cid, frm, to),
                         },
                     )
+                if seg[2:] == ["hours"]:
+                    rows = hours(cid, app.events)
+                    return self._json(
+                        200,
+                        {
+                            "hours": rows,
+                            "bytes": sum(r["bytes"] for r in rows),
+                            "pins": app.events.pins(cid),
+                            "retention_days": cam["retention_days"],
+                        },
+                    )
+                if seg[2:] == ["clip.mp4"]:
+                    frm, to = _period(q, CLIP_MAX_S)
+                    return self._clip(cid, frm, to)
                 if (
                     len(seg) == 5
                     and seg[2] == "segments"
@@ -1426,6 +1621,83 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                         DATA / "events" / cid / seg[3], "image/jpeg", "private, max-age=3600"
                     )
             self._error(404, "not_found", "Niet gevonden")
+
+        def _manage(self, method: str, cid: str, rest: list[str]) -> None:
+            """Vastzetten, losmaken en verwijderen (de app laat dat alleen beheerders doen)."""
+            if method == "POST" and rest == ["pins"]:
+                body = self._body()
+                if not isinstance(body, dict):
+                    raise ValueError("object nodig")
+                frm, to = _period(body, PIN_MAX_S)
+                note = str(body.get("note") or "").strip()[:200]
+                return self._json(200, app.events.pin(cid, frm, to, note, time.time()))
+            if method == "DELETE" and len(rest) == 2 and rest[0] == "pins" and rest[1].isdigit():
+                if not app.events.unpin(cid, int(rest[1])):
+                    return self._error(404, "pin_not_found", "Niet vastgezet")
+                return self._json(200, {"ok": True})
+            if method == "POST" and rest == ["delete"]:
+                body = self._body()
+                if not isinstance(body, dict):
+                    raise ValueError("object nodig")
+                frm, to = _period(body, CLIP_MAX_S * 31)
+                out = delete_range(cid, frm, to, app.events, time.time())
+                # Wat de camera inneemt meteen bijwerken (niet pas bij de volgende ronde)
+                app.janitor.bytes[cid] = usage(cid)
+                log(f"{cid}: {out['deleted']} stukken verwijderd ({out['pinned']} vastgezet)")
+                return self._json(200, out)
+            self._error(404, "not_found", "Niet gevonden")
+
+        def _clip(self, cid: str, frm: float, to: float) -> None:
+            """De stukken die [frm, to) raken als één mp4: één stuk rechtstreeks (met Range),
+            meer stukken achter elkaar met ffmpeg (zonder hercoderen), gestreamd."""
+            parts = segments(cid, frm, to)
+            if not parts:
+                return self._error(404, "no_recording", "Geen opnames in dat stuk")
+            if len(parts) == 1:
+                return self._file(rec_dir(cid) / parts[0]["name"], "video/mp4", "no-store")
+            if self.command == "HEAD":
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            (DATA / "tmp").mkdir(exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                "w", dir=DATA / "tmp", suffix=".txt", delete=False, encoding="utf-8"
+            ) as f:
+                for part in parts:
+                    f.write(f"file '{(rec_dir(cid) / part['name']).as_posix()}'\n")
+            listing = Path(f.name)
+            proc = subprocess.Popen(
+                [FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin",
+                 "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy",
+                 "-movflags", "+frag_keyframe+empty_moov+default_base_moof",
+                 "-f", "mp4", "pipe:1"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            )  # fmt: skip
+            try:
+                assert proc.stdout is not None
+                chunk = proc.stdout.read1(256 * 1024)
+                if not chunk:
+                    proc.wait(timeout=10)
+                    log(f"{cid}: clip maken mislukt ({proc.returncode})")
+                    return self._error(502, "clip_failed", "De clip maken lukte niet")
+                # Zonder lengte vooraf: het antwoord eindigt als de verbinding sluit
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                while chunk:
+                    self.wfile.write(chunk)
+                    chunk = proc.stdout.read1(256 * 1024)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait()
+                with contextlib.suppress(OSError):
+                    listing.unlink()
 
         def _status(self) -> dict[str, Any]:
             disk = shutil.disk_usage(DATA)

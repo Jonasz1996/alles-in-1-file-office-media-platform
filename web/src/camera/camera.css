@@ -112,6 +112,13 @@
   width: 2px;
   background: var(--accent, #1a73e8);
 }
+/* Vastgezet (opnemer 1.2.0): een blauwe streep onderaan, die de opnemer niet opruimt */
+.camera-pin {
+  position: absolute;
+  bottom: 0;
+  height: 0.3rem;
+  background: var(--accent, #1a73e8);
+}
 .camera-hours {
   position: relative;
   height: 1.1rem;
@@ -191,4 +198,68 @@
   margin: 0.25rem 0;
   font-size: 0.85rem;
   overflow-wrap: anywhere;
+}
+
+/* Opnames beheren (Recordings.tsx, Jonas 8-12) */
+.camera-recordings {
+  margin: 1rem 0;
+}
+.camera-usage {
+  margin: 0.25rem 0 0.5rem;
+}
+.camera-runs {
+  list-style: none;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+}
+.camera-runs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+}
+.camera-runs li[aria-current] .camera-run-when {
+  font-weight: 700;
+}
+.camera-run-when {
+  font-variant-numeric: tabular-nums;
+  min-width: 8.5rem;
+}
+.camera-run-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-left: auto;
+}
+/* Downloaden is een link (download-attribuut): met de rand van de knoppen ernaast */
+.camera-run-actions a.icon-button {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
+}
+.camera-run-actions a.icon-button:hover {
+  border-color: var(--accent);
+}
+.camera-badge.pin {
+  color: #fff;
+  background: var(--accent, #1a73e8);
+}
+.camera-own,
+.camera-days {
+  margin: 0.5rem 0;
+}
+.camera-own summary,
+.camera-days summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.camera-own-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
 }

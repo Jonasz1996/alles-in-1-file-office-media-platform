@@ -22,6 +22,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "disk": "De datadisk van {node} is voor {percent}% vol",
         "task.whisper": "Ondertitels",
         "task.upscale": "Upscaling",
+        "task.camera": "Camera-clip",
         "task.done": "{what} klaar: “{title}”",
         "task.failed": "{what} mislukt: “{title}”",
         "comment": "{by} schreef bij “{name}”: {text}",
@@ -76,6 +77,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "disk": "The data disk of {node} is {percent}% full",
         "task.whisper": "Subtitles",
         "task.upscale": "Upscaling",
+        "task.camera": "Camera clip",
         "task.done": "{what} done: “{title}”",
         "task.failed": "{what} failed: “{title}”",
         "comment": "{by} commented on “{name}”: {text}",
@@ -209,7 +211,8 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         key = "insight.resolved" if state == "resolved" else "insight.firing"
         return key, words[key].format_map(_Safe({**p, "node": node}))
     if kind == "task":
-        what = words["task.upscale" if p["task"] == "upscale" else "task.whisper"]
+        task = p["task"] if p["task"] in ("upscale", "camera") else "whisper"
+        what = words[f"task.{task}"]
         key = "task.failed" if state == "failed" else "task.done"
         out = words[key].format_map(_Safe({**p, "what": what}))
         return key, out + (reason if state == "failed" else "")

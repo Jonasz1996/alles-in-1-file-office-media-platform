@@ -20,6 +20,9 @@ export interface Camera {
   /** Geen beeld meer van de opnemer (sinds, Unix-seconden, als bekend) */
   offline?: boolean;
   offline_since?: number | null;
+  /** Wat de opnames van deze camera innemen, en hoeveel dagen hij ze bewaart (Jonas 8-12) */
+  bytes?: number;
+  retention_days?: number | null;
 }
 
 export interface CameraList {
@@ -27,6 +30,10 @@ export interface CameraList {
   key: string;
   segment_s: number | null;
   now: number;
+  /** De schijf van de opnemer */
+  disk?: { total: number; free: number } | null;
+  /** Opnemer 1.2.0: opnames downloaden, naar Bestanden, vastzetten en verwijderen */
+  manage?: boolean;
 }
 
 export interface Segment {
@@ -44,9 +51,46 @@ export interface MotionEvent {
   open: boolean;
 }
 
+/** Een vastgezet stuk: de opnemer ruimt het niet op (bewaartijd, schijf bijna vol). */
+export interface Pin {
+  id: number;
+  start: number;
+  end: number;
+  note: string;
+  created: number;
+}
+
 export interface Timeline {
   segments: Segment[];
   events: MotionEvent[];
+  /** Opnemer 1.2.0 */
+  pins?: Pin[];
+}
+
+/** Per uur (UTC, begin in Unix-seconden) wat er is. */
+export interface Hour {
+  start: number;
+  segments: number;
+  seconds: number;
+  bytes: number;
+  events: number;
+}
+
+export interface Hours {
+  hours: Hour[];
+  bytes: number;
+  pins: Pin[];
+  retention_days: number;
+}
+
+export interface Deleted {
+  deleted: number;
+  bytes: number;
+  /** Vastgezet, bleef staan */
+  pinned: number;
+  /** Nog bezig met opnemen, bleef staan */
+  open: number;
+  events: number;
 }
 
 export function cameras(): Promise<CameraList> {
@@ -56,6 +100,27 @@ export function cameras(): Promise<CameraList> {
 export function timeline(cam: string, from: number, to: number): Promise<Timeline> {
   const q = new URLSearchParams({ from: String(Math.floor(from)), to: String(Math.ceil(to)) });
   return api.request<Timeline>("GET", `${API}/cameras/${encodeURIComponent(cam)}/timeline?${q}`);
+}
+
+export function hours(cam: string): Promise<Hours> {
+  return api.request<Hours>("GET", `${API}/cameras/${encodeURIComponent(cam)}/hours`);
+}
+
+/** Een stuk als mp4 naar een map in Bestanden (op de achtergrond; een melding als het er staat). */
+export function copyClip(cam: string, from: number, to: number, folderId: string): Promise<{ name: string }> {
+  return api.request("POST", `${API}/cameras/${encodeURIComponent(cam)}/copy`, { from, to, folder_id: folderId });
+}
+
+export function pin(cam: string, from: number, to: number, note = ""): Promise<Pin> {
+  return api.request("POST", `${ADMIN}/cameras/${encodeURIComponent(cam)}/pins`, { from, to, note });
+}
+
+export function unpin(cam: string, id: number): Promise<{ ok: boolean }> {
+  return api.request("DELETE", `${ADMIN}/cameras/${encodeURIComponent(cam)}/pins/${id}`);
+}
+
+export function deleteRange(cam: string, from: number, to: number): Promise<Deleted> {
+  return api.request("POST", `${ADMIN}/cameras/${encodeURIComponent(cam)}/delete`, { from, to });
 }
 
 const seg = encodeURIComponent;
@@ -71,6 +136,13 @@ export function segmentUrl(key: string, cam: string, s: Pick<Segment, "name">): 
 
 export function eventImageUrl(key: string, cam: string, id: number): string {
   return `${API}/media/${seg(key)}/${seg(cam)}/events/${id}.jpg`;
+}
+
+/** Een stuk (hoogstens een dag) als één mp4; download: als bestand met een naam. */
+export function clipUrl(key: string, cam: string, from: number, to: number, download = false): string {
+  const q = new URLSearchParams({ from: String(Math.floor(from)), to: String(Math.ceil(to)) });
+  if (download) q.set("download", "1");
+  return `${API}/media/${seg(key)}/${seg(cam)}/clip.mp4?${q}`;
 }
 
 // --- beheer ---------------------------------------------------------------------------------
@@ -192,6 +264,71 @@ export function seek(segments: readonly Segment[], t: number): { index: number; 
     if (t < s.end) return { index: i, offset: Math.max(0, t - s.start) };
   }
   return null;
+}
+
+/** Een aaneengesloten stuk opname: stukken die op elkaar volgen (hoogstens `gap` s ertussen). */
+export interface Run {
+  start: number;
+  end: number;
+  size: number;
+  segments: number;
+}
+
+export function runs(segments: readonly Segment[], gap = 30): Run[] {
+  const out: Run[] = [];
+  for (const s of [...segments].sort((a, b) => a.start - b.start)) {
+    const last = out[out.length - 1];
+    if (last && s.start - last.end <= gap) {
+      last.end = Math.max(last.end, s.end);
+      last.size += s.size;
+      last.segments += 1;
+    } else {
+      out.push({ start: s.start, end: s.end, size: s.size, segments: 1 });
+    }
+  }
+  return out;
+}
+
+/** De vastgezette stukken die [a, b) raken. */
+export function pinsIn(pins: readonly Pin[] | undefined, a: number, b: number): Pin[] {
+  return (pins ?? []).filter((p) => p.start < b && p.end > a);
+}
+
+/** Een dag (lokale tijd) uit de uren van GET …/hours. */
+export interface Day {
+  start: number;
+  end: number;
+  segments: number;
+  seconds: number;
+  bytes: number;
+  events: number;
+}
+
+/** De uren samen per dag in de tijdzone van de browser, de nieuwste eerst. */
+export function days(rows: readonly Hour[]): Day[] {
+  const byDay = new Map<number, Day>();
+  for (const h of rows) {
+    const [start, end] = dayRange(h.start);
+    const d = byDay.get(start) ?? { start, end, segments: 0, seconds: 0, bytes: 0, events: 0 };
+    d.segments += h.segments;
+    d.seconds += h.seconds;
+    d.bytes += h.bytes;
+    d.events += h.events;
+    byDay.set(start, d);
+  }
+  return [...byDay.values()].sort((a, b) => b.start - a.start);
+}
+
+/** "08:10" op de dag die om `dayStart` (lokale middernacht) begint, in Unix-seconden; null als
+ * het geen tijd is. Ook rond de omschakeling van zomer- en wintertijd. */
+export function timeOn(dayStart: number, value: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  const d = new Date(dayStart * 1000);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, min).getTime() / 1000;
 }
 
 /** Een id uit een naam: kleine letters, cijfers en -, hoogstens 32 tekens. */

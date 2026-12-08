@@ -6,4 +6,12 @@ export default {
   camera_key: { en: "Key expired; reload the page" },
   camera_not_found: { en: "Unknown camera" },
   camera_media: { en: "Not found" },
+  camera_token: { en: "The camera recorder refuses the token" },
+  // Opnames beheren (Jonas 8-12, opnemer 1.2.0)
+  camera_old: { en: "Update the camera recorder (infra/camera, version 1.2.0 or newer)" },
+  camera_period: { en: "Pick a stretch of at most {hours} hours" },
+  camera_no_recording: { en: "No recordings in that stretch" },
+  camera_pin_not_found: { en: "That stretch is not pinned (any more)" },
+  camera_clip_failed: { en: "Making the clip did not work" },
+  camera_invalid: { en: "The camera recorder did not accept that" },
 } satisfies Record<string, { en: string }>;
