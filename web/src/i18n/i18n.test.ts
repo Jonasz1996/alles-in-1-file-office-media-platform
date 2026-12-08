@@ -83,6 +83,7 @@ const AREAS: Area[] = [
   "filminfo",
   "dashboard",
   "gaming",
+  "inbedden",
   "rustdesk",
   "muziekmappen",
   "vaultx",

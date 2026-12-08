@@ -54,7 +54,9 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
 
   it("Thuis, Studio en Tools met koppen in vaste volgorde; een lege kop valt weg", () => {
     const apps = visibleApps({ guest: false, admin: true, media: true, plugins: ALL });
-    expect(sections(apps, "thuis").map((s) => s.sub)).toEqual(["huishouden", "keuken", "geld"]);
+    expect(sections(apps, "thuis").map((s) => s.sub)).toEqual([null, "huishouden", "keuken", "geld"]);
+    // Home Assistant (bugfixronde 8/12 punt 18) zonder kop bovenaan
+    expect(sections(apps, "thuis")[0].apps.map((a) => a.id)).toEqual(["home-assistant"]);
     expect(sections(apps, "start")).toEqual([{ sub: null, apps: apps.filter((a) => a.cat === "start") }]);
     const few = visibleApps({ guest: false, admin: false, media: false, plugins: new Set(["budget"]) });
     expect(sections(few, "thuis").map((s) => s.sub)).toEqual(["geld"]);

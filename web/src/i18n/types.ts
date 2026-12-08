@@ -30,6 +30,7 @@ import type uitleg from "./areas/uitleg.nl";
 import type filminfo from "./areas/filminfo.nl";
 import type dashboard from "./areas/dashboard.nl";
 import type gaming from "./areas/gaming.nl";
+import type inbedden from "./areas/inbedden.nl";
 import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
 import type vaultx from "./areas/vaultx.nl";
@@ -147,6 +148,8 @@ export type Area =
   | "filminfo"
   | "dashboard"
   | "gaming"
+  // Ingebed: Home Assistant en je eigen homepage (plugins home-assistant en homepage)
+  | "inbedden"
   | "rustdesk"
   | "muziekmappen"
   | "vaultx"
@@ -274,6 +277,7 @@ export interface Dictionaries {
   filminfo: typeof filminfo;
   dashboard: typeof dashboard;
   gaming: typeof gaming;
+  inbedden: typeof inbedden;
   rustdesk: typeof rustdesk;
   muziekmappen: typeof muziekmappen;
   vaultx: typeof vaultx;

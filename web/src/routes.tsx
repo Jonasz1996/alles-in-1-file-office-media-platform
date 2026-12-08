@@ -133,6 +133,9 @@ export const routes: readonly RouteDef[] = [
   // Gaming (plugin gaming, docs/gaming.md): Moonlight Web openen. Jonas 8-12: een tabblad van
   // Media → Games, dus dezelfde markering in het menu
   route("/gaming", () => import("./gaming/GamingPage"), ["gaming"], "gaming.title", "games", own),
+  // Home Assistant en je eigen homepage, ingebed (plugins home-assistant en homepage, docs/inbedden.md)
+  route("/home-assistant", () => import("./inbedden/HomeAssistantPage"), ["inbedden"], "inbedden.ha.title", "homeassistant", own),
+  route("/homepage", () => import("./inbedden/HomepagePage"), ["inbedden"], "inbedden.homepage.title", "homepage", own),
   // Overdracht (plugin overdracht, docs/overdracht.md): bestanden versturen en ontvangen
   route("/overdracht/:id?", () => import("./overdracht/OverdrachtPage"), ["overdracht"], "overdracht.title", "transfer", own),
   // Externe opslag (plugin extern, docs/externe-opslag.md): een tabblad van Bestanden

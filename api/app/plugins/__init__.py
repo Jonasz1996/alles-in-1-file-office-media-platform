@@ -21,6 +21,7 @@ import importlib
 import ipaddress
 import logging
 import os
+import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -208,6 +209,54 @@ def lan_host(settings: Settings, state: dict[str, dict[str, Any]], seen: str | N
     return "" if ip.is_loopback or ip.is_unspecified or ip.is_link_local else str(ip)
 
 
+_HOST = re.compile(r"^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|[0-9a-f:.]+)$")
+
+
+def origin_of(address: Any) -> str:
+    """scheme://host[:poort] van een http(s)-adres, of "" (geen adres, een login erin, of tekens
+    die niet in een hostnaam horen: het komt in de CSP-header)."""
+    host = host_of(address)
+    if not host or not _HOST.match(host):
+        return ""
+    parts = urlsplit(str(address).strip())
+    netloc = f"[{host}]" if ":" in host else host
+    if parts.port:
+        netloc += f":{parts.port}"
+    return f"{parts.scheme}://{netloc}"
+
+
+def frame_url(state: dict[str, dict[str, Any]], plugin_id: str) -> str:
+    """Het adres dat een plugin met frame_option in de web-app inbedt, of "" (niet ingevuld of
+    geen geldig http(s)-adres)."""
+    plugin = catalog.by_id().get(plugin_id)
+    if plugin is None or not plugin.frame_option:
+        return ""
+    value = str(options_of(state, plugin_id).get(plugin.frame_option) or "").strip()
+    return value if origin_of(value) else ""
+
+
+# [de stand waarvoor berekend, force, de origins met een spatie ertussen]
+_frames_for: list[Any] = [object(), "", ""]
+
+
+def frame_sources() -> str:
+    """De origins die de web-app mag inbedden (frame-src): van de plugins die aan staan en hun
+    frame_option invulden (Home Assistant, eigen homepage). Eén berekening per gelezen stand:
+    main.web_csp vraagt het bij elk antwoord van de web-app."""
+    if _frames_for[0] is _cache and _frames_for[1] == force:
+        return _frames_for[2]
+    state = effective(_cache)
+    found: list[str] = []
+    for plugin in catalog.PLUGINS:
+        if not plugin.frame_option or not _is_on(state, plugin.id):
+            continue
+        origin = origin_of(options_of(state, plugin.id).get(plugin.frame_option))
+        if origin and origin not in found:
+            found.append(origin)
+    _frames_for[:] = [_cache, force, " ".join(found)]
+    return _frames_for[2]
+
+
 def tcp_address(host: str, port: int) -> str:
     """tcp://host:poort, met haken rond een IPv6-adres."""
     return f"tcp://[{host}]:{port}" if ":" in host else f"tcp://{host}:{port}"
@@ -311,3 +360,4 @@ def reset_cache() -> None:
     global _cache, _read_at, force
     _cache, _read_at, force = None, 0.0, ""
     _hosts_for[:] = [object(), "", {}]
+    _frames_for[:] = [object(), "", ""]

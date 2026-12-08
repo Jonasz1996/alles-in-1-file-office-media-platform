@@ -25,6 +25,8 @@ const en: Translation<typeof nl> = {
     games: "Games",
     books: "Books",
     gaming: "Gaming",
+    homeAssistant: "Home Assistant",
+    homepage: "Homepage",
     remote: "Remote",
     vaultx: "VaultX",
     transfer: "File transfer",
