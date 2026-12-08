@@ -2,7 +2,10 @@
 const nl = {
   ha: {
     title: "Home Assistant",
-    hint: "Leeg of \"weigert verbinding\"? Zet in Home Assistant bij Instellingen → Systeem → Netwerk \"Send X-Frame-Options\" uit (vóór versie 2026.8: use_x_frame_options: false onder http: in configuration.yaml, dan herstarten). Inloggen gebeurt in Home Assistant zelf; lukt dat hier niet, open het dan in een eigen venster.",
+    hint: "Zie je het inlogscherm van Home Assistant? Klik op Inloggen: de login (ook met SSO) opent in een apart venster, want de SSO-knop werkt niet binnen dit kader. Daarna sluit het venster en verschijnt Home Assistant hier. Leeg of \"weigert verbinding\"? Zet in Home Assistant bij Instellingen → Systeem → Netwerk \"Send X-Frame-Options\" uit (vóór versie 2026.8: use_x_frame_options: false onder http: in configuration.yaml).",
+    login: "Inloggen",
+    waiting: "Log in in het venster dat net openging en laat Home Assistant je login onthouden. Daarna sluit het venster vanzelf of sluit je het zelf, en verschijnt Home Assistant hier.",
+    popupBlocked: "Je browser hield het inlogvenster tegen. Sta pop-ups toe voor deze site, of gebruik \"In eigen venster openen\".",
   },
   homepage: {
     title: "Homepage",

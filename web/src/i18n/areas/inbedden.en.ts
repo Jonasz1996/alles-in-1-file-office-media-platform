@@ -5,7 +5,10 @@ import type nl from "./inbedden.nl";
 const en: Translation<typeof nl> = {
   ha: {
     title: "Home Assistant",
-    hint: "Empty or \"refused to connect\"? In Home Assistant, turn off \"Send X-Frame-Options\" under Settings → System → Network (before version 2026.8: use_x_frame_options: false under http: in configuration.yaml, then restart). You log in on Home Assistant itself; if that does not work here, open it in its own window.",
+    hint: "Seeing the Home Assistant login screen? Click Log in: the login (SSO too) opens in a separate window, because the SSO button does not work inside this frame. Afterwards the window closes and Home Assistant appears here. Empty or \"refused to connect\"? In Home Assistant, turn off \"Send X-Frame-Options\" under Settings → System → Network (before version 2026.8: use_x_frame_options: false under http: in configuration.yaml).",
+    login: "Log in",
+    waiting: "Log in in the window that just opened and let Home Assistant remember your login. Then the window closes by itself or you close it, and Home Assistant appears here.",
+    popupBlocked: "Your browser blocked the login window. Allow pop-ups for this site, or use \"Open in its own window\".",
   },
   homepage: {
     title: "Homepage",
