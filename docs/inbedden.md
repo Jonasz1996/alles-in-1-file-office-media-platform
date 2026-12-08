@@ -57,10 +57,32 @@ gebruiker wegnavigeren.
 3. Plugin **Home Assistant** aanzetten bij Beheer → Plugins en het adres invullen, bv.
    `https://homeassistant.jbogaert.be` (een pad mag: `/lovelace/thuis`).
 
-Inloggen: de eerste keer log je in het frame in bij Home Assistant zelf. Media en Home Assistant
-onder hetzelfde domein (jbogaert.be) zijn voor de browser dezelfde site, dus de login van Home
-Assistant blijft gewoon bewaard. Weigert een loginpagina (bv. die van Authentik) zelf om ingebed
-te worden, log dan één keer in via **In eigen venster openen** en herlaad daarna.
+Stuurt de proxy van Home Assistant zelf `frame-ancestors`, zet het adres van media erin.
+
+## Inloggen (knop Inloggen)
+
+Authentik weigert bewust ingebed te worden (`X-Frame-Options: DENY`, tegen clickjacking) en dat
+blijft zo. Daardoor werkt de SSO-knop van Home Assistant niet binnen het kader (Jonas 8-12). Media
+en Home Assistant onder hetzelfde domein (jbogaert.be) zijn voor de browser wel dezelfde site, dus
+venster en kader delen de login van Home Assistant. Daarom:
+
+1. Zie je in het kader het inlogscherm, klik dan op **Inloggen** (bovenaan, naast Herladen). De
+   login van Home Assistant opent in een apart venster (`window.open`, naam `platform-ha-login`),
+   in het midden van media. Media toont "Log in in het venster dat net openging...".
+2. Log daar in zoals altijd (ook met SSO). Laat Home Assistant je login onthouden: alleen dan
+   bewaart de frontend ze in de browser (`hassTokens`) en ziet het kader ze.
+3. Het venster sluit vanzelf als de helper van Home Assistant geïnstalleerd is
+   (`infra/home-assistant/`), anders sluit je het zelf. Media herlaadt dan het kader en Home
+   Assistant staat er, ingelogd.
+
+Media kijkt alleen of het venster nog open is (`window.closed`), luistert naar het bericht van de
+helper (`postMessage` met alleen `{type: "platform-ha-ingelogd"}`, enkel van de origin van Home
+Assistant) en herlaadt het kader ook als je terugkomt naar media terwijl het venster open staat.
+Gaat de login langs een site met `Cross-Origin-Opener-Policy`, dan ziet media het venster
+onderweg "dicht" gaan; het kader herlaadt dan ook de eerstvolgende keer dat je terugkomt naar
+media (binnen 10 minuten). Media leest niets van Home Assistant en kent geen tokens: er zit geen
+SSO-code in media. Houdt de browser het venster tegen, dan zegt media dat (pop-ups toestaan, of
+In eigen venster openen).
 
 Niet ingebed: de microfoon (Assist met spraak) en andere toestemmingen van de browser; daarvoor
 In eigen venster openen.
@@ -76,6 +98,9 @@ het tabblad van media.
 
 - `api/tests/test_inbedden.py`: manifest, `origin_of` (ook pogingen om de CSP-header open te
   breken), de CSP en ETag met de plugin aan en uit, de API (uit = 404, gast = 403).
-- `web/src/inbedden/embed.test.ts`: gemengde inhoud en origins.
+- `web/src/inbedden/embed.test.ts`: gemengde inhoud en origins, plaats van het inlogvenster,
+  welk bericht "login klaar" betekent.
 - `e2e/test_inbedden.py`: twee nagebootste sites; Thuis → Home Assistant toont de eerste in het
-  frame; een ander adres terwijl de app open staat: één keer herladen, dan de tweede.
+  frame; een ander adres terwijl de app open staat: één keer herladen, dan de tweede. Een
+  nagebootste Home Assistant voor Inloggen: met de helper (venster sluit vanzelf), zonder (zelf
+  sluiten) en een SSO-stap met `Cross-Origin-Opener-Policy` (herladen bij terugkomen).

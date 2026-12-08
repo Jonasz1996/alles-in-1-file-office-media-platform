@@ -17,3 +17,9 @@
   margin-top: 0.5rem;
   font-size: 0.85rem;
 }
+.embed-waiting {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--accent-soft, rgba(80, 140, 255, 0.15));
+}
