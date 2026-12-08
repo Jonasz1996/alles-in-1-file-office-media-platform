@@ -15,6 +15,8 @@ cache van ntfy en gaan via de gsm):
 - virus: de virusscan vond iets (high), zonder bestandsnaam;
 - camera_offline: een camera of de camera-opnemer is al 5 minuten onbereikbaar (high), en "weer
   bereikbaar" (default) als dat eerder gemeld is (bugfixronde 8/12 punt 11);
+- media_damaged: bestanden missen stukken in de opslag (high, zonder namen), en "opgelost" als
+  er geen meer zijn (bugfixronde 1 van 8/12, app/media/integrity.py);
 - update: het platform draait een nieuwe commit (info), één keer per commit.
 
 Centraal meldingsysteem (Jonas 8/12, docs/meldingen.md): elke melding met een sleutel krijgt een
@@ -202,6 +204,33 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
             "/beheer/plugins",
             f"virus:{virus}",
         )
+    if kind == "media_damaged":
+        # Bugfixronde 1 van 8/12 (app/media/integrity.py): zonder namen (ntfy gaat via de gsm)
+        key = "beschadigd"
+        if params.get("state") == "resolved":
+            return Message(
+                "Media: geen beschadigde bestanden meer",
+                "Er zijn geen beschadigde bestanden meer in media.",
+                3,
+                ["white_check_mark", "floppy_disk"],
+                link or "/beheer/media",
+                key,
+            )
+        count = int(params.get("count") or 0)
+        tail = {
+            "started": " Opnieuw downloaden is gestart.",
+            "paused": " Automatisch herstel staat op pauze (te veel tegelijk): kijk of de opslag"
+            " in orde is en herstel ze in Beheer → Media.",
+        }.get(str(params.get("auto") or ""), "")
+        return Message(
+            "Media: beschadigde bestanden",
+            f"{count} bestand(en) in media missen stukken in de opslag.{tail}",
+            4,
+            ["warning", "floppy_disk"],
+            link or "/beheer/media",
+            key,
+            dedup=f"{key}:{count}",
+        )
     if kind == "weer":
         return _weer(params, link)
     return None
@@ -238,7 +267,8 @@ def _weer(params: dict[str, Any], link: str | None) -> Message | None:
 def resolves(kind: str, params: dict[str, Any]) -> bool:
     """Of dit een "opgelost"-bericht is (alleen sturen als het probleem eerder gemeld is)."""
     return (kind == "backup" and params.get("state") != "failed") or (
-        kind in ("insight", "camera_offline", "weer") and params.get("state") == "resolved"
+        kind in ("insight", "camera_offline", "weer", "media_damaged")
+        and params.get("state") == "resolved"
     )
 
 

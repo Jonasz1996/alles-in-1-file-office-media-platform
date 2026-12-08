@@ -46,6 +46,7 @@ from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.extract import step as extract_step  # noqa: F401 - registreert de stap text (Z2)
 from app.media import analysis as media_analysis  # noqa: F401 - registreert media.analyse
+from app.media import integrity as media_integrity  # noqa: F401 - media.controle en media.herstel
 from app.media import runtime as media_runtime
 from app.migrate import upgrade
 from app.ocr import step as ocr_step  # noqa: F401 - registreert de stap ocr (X1)

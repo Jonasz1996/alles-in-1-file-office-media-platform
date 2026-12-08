@@ -41,6 +41,10 @@ const en: Translation<typeof nl> = {
   cameraBack: "Camera {camera} is reachable again",
   recorderOffline: "The camera recorder is unreachable since {since}",
   recorderBack: "The camera recorder is reachable again",
+  damaged: "Damaged files in media: {count} (new: {names})",
+  damagedStarted: "; downloading them again",
+  damagedPaused: "; automatic repair is paused (too many at once)",
+  damagedResolved: "No more damaged files in media",
   website: "Website changed: {title}",
   todo: "{by} assigned you a task: “{title}” ({list})",
   scrape: {

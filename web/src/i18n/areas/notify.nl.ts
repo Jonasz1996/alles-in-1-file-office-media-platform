@@ -44,6 +44,10 @@ export default {
   cameraBack: "Camera {camera} is weer bereikbaar",
   recorderOffline: "De camera-opnemer is onbereikbaar sinds {since}",
   recorderBack: "De camera-opnemer is weer bereikbaar",
+  damaged: "Beschadigde bestanden in media: {count} (nieuw: {names})",
+  damagedStarted: "; opnieuw downloaden is gestart",
+  damagedPaused: "; automatisch herstel staat op pauze (te veel tegelijk)",
+  damagedResolved: "Geen beschadigde bestanden meer in media",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
   // Plugin taken: iemand wees je een taak toe in een gedeelde lijst

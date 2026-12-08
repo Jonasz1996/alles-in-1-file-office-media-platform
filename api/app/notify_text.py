@@ -42,6 +42,10 @@ _TEXT: dict[str, dict[str, str]] = {
         "camera_offline.resolved": "Camera {camera} is weer bereikbaar",
         "camera_offline.recorder": "De camera-opnemer is onbereikbaar sinds {since}",
         "camera_offline.recorder.resolved": "De camera-opnemer is weer bereikbaar",
+        "media_damaged": "Beschadigde bestanden in media: {count} (nieuw: {names})",
+        "media_damaged.started": "; opnieuw downloaden is gestart",
+        "media_damaged.paused": "; automatisch herstel staat op pauze (te veel tegelijk)",
+        "media_damaged.resolved": "Geen beschadigde bestanden meer in media",
         "website": "Website veranderd: {title}",
         "scrape": "Webscraper “{name}”: {new} nieuw",
         "scrape.changed": "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
@@ -92,6 +96,10 @@ _TEXT: dict[str, dict[str, str]] = {
         "camera_offline.resolved": "Camera {camera} is reachable again",
         "camera_offline.recorder": "The camera recorder is unreachable since {since}",
         "camera_offline.recorder.resolved": "The camera recorder is reachable again",
+        "media_damaged": "Damaged files in media: {count} (new: {names})",
+        "media_damaged.started": "; downloading them again",
+        "media_damaged.paused": "; automatic repair is paused (too many at once)",
+        "media_damaged.resolved": "No more damaged files in media",
         "website": "Website changed: {title}",
         "scrape": "Web scraper “{name}”: {new} new",
         "scrape.changed": "Web scraper “{name}”: {new} new, {changed} changed",
@@ -130,6 +138,8 @@ PRIORITY = {
     "camera_offline.recorder": 4,
     "camera_offline.resolved": 3,
     "camera_offline.recorder.resolved": 3,
+    "media_damaged": 4,
+    "media_damaged.resolved": 3,
 }
 TAGS = {
     "share": "link",
@@ -149,6 +159,8 @@ TAGS = {
     "camera_offline": "warning",
     "camera_offline.resolved": "white_check_mark",
     "camera_offline.recorder.resolved": "white_check_mark",
+    "media_damaged": "warning",
+    "media_damaged.resolved": "white_check_mark",
     "website": "globe_with_meridians",
     "scrape": "spider_web",
     "todo": "white_check_mark",
@@ -242,6 +254,12 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         except ValueError:
             pass
         return key, words[key].format_map(_Safe({**p, "since": since})) + reason
+    if kind == "media_damaged":
+        if state == "resolved":
+            return "media_damaged.resolved", words["media_damaged.resolved"]
+        auto = p["auto"] if p["auto"] in ("started", "paused") else ""
+        tail = words[f"media_damaged.{auto}"] if auto else ""
+        return kind, words[kind].format_map(p) + tail
     if kind == "reminder":
         when = p["at"]
         try:

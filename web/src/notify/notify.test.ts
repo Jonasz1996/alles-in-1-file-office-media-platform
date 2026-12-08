@@ -61,6 +61,20 @@ describe("het meldingencentrum (UX 1-12)", () => {
     expect(noticeText(n("backup", { state: "done" }))).toBe("Reservekopie gelukt");
   });
 
+  it("beschadigde bestanden in media (bugfixronde 1 van 8/12)", () => {
+    expect(noticeText(n("media_damaged", { state: "open", count: 30, new: 30, names: "The Bear S01E01 …", auto: "paused" }))).toBe(
+      "Beschadigde bestanden in media: 30 (nieuw: The Bear S01E01 …); automatisch herstel staat op pauze (te veel tegelijk)",
+    );
+    expect(noticeText(n("media_damaged", { state: "open", count: 1, names: "Film", auto: "started" }))).toBe(
+      "Beschadigde bestanden in media: 1 (nieuw: Film); opnieuw downloaden is gestart",
+    );
+    expect(noticeText(n("media_damaged", { state: "open", count: 1, names: "Film", auto: "off" }))).toBe(
+      "Beschadigde bestanden in media: 1 (nieuw: Film)",
+    );
+    expect(noticeText(n("media_damaged", { state: "resolved" }))).toBe("Geen beschadigde bestanden meer in media");
+    expect(groupOf("media_damaged")).toBe("system");
+  });
+
   it("systeem of mensen", () => {
     expect(["download", "virus", "backup", "insight", "disk"].map(groupOf)).toEqual(Array(5).fill("system"));
     expect(["share", "comment", "mention", "request", "reminder"].map(groupOf)).toEqual(Array(5).fill("people"));

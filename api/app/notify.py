@@ -89,6 +89,7 @@ Kind = Literal[
     "backup",
     "camera",
     "camera_offline",
+    "media_damaged",
     "website",
     "scrape",
     "todo",

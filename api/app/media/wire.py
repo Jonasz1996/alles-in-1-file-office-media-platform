@@ -121,6 +121,9 @@ class Code(StrEnum):
     FFMPEG_MISSING = "ffmpeg_missing"
     UNKNOWN_FORMAT = "unknown_format"  # geen demuxer uit de witte lijst past
     UNREADABLE = "unreadable"  # ffprobe of ffmpeg kon de bron niet lezen
+    # Een leesfout van de opslag zelf (EIO): het bestand mist stukken (SeaweedFS: ontbrekende
+    # chunks op alle kopieën). Blijvend: niet opnieuw proberen (app/media/integrity.py)
+    DAMAGED = "damaged"
     FAILED = "failed"  # ffmpeg stopte met een fout
     TIMEOUT = "timeout"
     INTERNAL = "internal"
