@@ -203,12 +203,35 @@ gebruiker zelf, en alles staat in de gewone activiteitenlog.
 | `tekstbestand_maken` | `PUT /api/v1/files/{map_id}/upload` | **ja** |
 | `agenda_overzicht`, `agenda_afspraken` | agenda lezen (alleen als de plugin agenda aan staat) | nee |
 | `agenda_afspraak_maken` | `POST /api/v1/agenda/events` | **ja** |
+| `taken_lijsten`, `taken_bekijken`, `taak_info` | takenlijsten en taken (plugin taken): weergave, lijst of zoeken | nee |
+| `taak_maken` | `POST /api/v1/taken/tasks` | **ja** |
+| `taak_afvinken` | `POST /api/v1/taken/tasks/{id}/done` (de bevestiging toont de titel) | **ja** |
+| `weer_nu`, `weer_voorspelling` | het weer op de plaats van de gebruiker (plugin weer) | nee |
+| `cameras`, `camera_tijdlijn` | de camera's die je mag zien, opnames en bewegingen (plugin camera) | nee |
+| `camera_beeld` | het live beeld (`GET /api/v1/camera/cameras/{id}/live.jpg`) gaat naar het model | nee |
+| `meldingen` | de meldingen van het belletje | nee |
+| `meldingscentrum`, `meldingscentrum_problemen` | statusbord en problemen (plugin meldingen) | nee |
+| `media_overzicht`, `media_zoeken`, `media_info` | bibliotheken, verder kijken, zoeken, details (als media aan staat) | nee |
+| `film_online_zoeken`, `mijn_verzoeken`, `downloads` | opzoeken bij TMDB, aanvragen en downloads (plugin mediabeheer) | nee |
+| `verzoek_doen` | `POST /api/v1/arr/requests` (een beheerder keurt goed) | **ja** |
+| `systeemstatus`, `achtergrondtaken`, `plugins_overzicht`, `gebruikers`, `opslag` | beheer: **alleen een beheerder** krijgt ze | nee |
+
+**Per onderdeel** (Jonas 8-12, deel 2): de tools staan in modules (kern, bestanden, agenda, taken,
+weer, camera, meldingen, media, beheer). Het model krijgt per vraag de kern, de module van het
+onderdeel dat open staat (`APP_MODULE`, ook de pagina's van Beheer en Media) en de modules van
+woorden uit de vraag (`KEYWORDS`: "regen" → weer, "vink ... af" → taken, "voordeur" → camera).
+Een tijdwoord ("morgen") is de agenda, tenzij de vraag over iets anders gaat ("het weer morgen").
+De rechten zijn altijd die van de gebruiker: de browser doet de aanvraag met zijn sessie; beheer
+krijgt een gewone gebruiker niet eens te zien, media alleen als media aan staat.
+`pick` (per tool) zegt wat van een groot antwoord naar het model gaat (de voorspelling: 12 uren
+en 10 dagen, niet 48 uren met iconen); Unix-seconden (camera's) worden een leesbaar tijdstip.
 
 Veiligheid:
 
 - Elke schrijfactie wacht op een klik op **Toestaan**; er is geen "altijd toestaan". Weigeren
   zegt het model dat het niet opnieuw moet proberen.
-- Elk id in een pad moet een uuid zijn (anders kon `../` naar een andere route leiden); `ga_naar`
+- Elk id in een pad moet een uuid zijn en elke andere padparameter (de id van een camera) een
+  eenvoudige naam (anders kon `../` naar een andere route leiden); `ga_naar`
   opent alleen een pad van het platform zelf (niet `/api`, geen ander adres).
 - Tekst van bestanden of pagina's kan instructies voor het model bevatten (prompt-injectie). Daarom
   is lezen vrij maar elke wijziging bevestigd, en voert de browser alleen de tools uit deze lijst uit.

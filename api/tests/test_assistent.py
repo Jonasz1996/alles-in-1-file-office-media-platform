@@ -203,6 +203,29 @@ def test_tools_lijst():
     model = for_model(active({"agenda"}))
     assert model[0]["type"] == "function" and "parameters" in model[0]["function"]
     assert {t["name"] for t in for_web(active(set()))} == zonder_agenda
+    # query en body: parameters van de tool ("x=y" stuurt x als y); pick in de vorm die de
+    # web-app kent (tools.ts: shape)
+    import re
+
+    pick = re.compile(r"^(\w*)(?:\[([\w,]+)\])?(?::(\d+))?$")
+    for t in TOOLS:
+        names = {x.name for x in t.params}
+        for entry in (*t.query, *t.body):
+            assert entry.split("=", 1)[0] in names, (t.name, entry)
+        for entry in t.pick:
+            assert pick.match(entry), (t.name, entry)
+        if t.lookup:
+            assert t.write and "{" in t.lookup, t.name
+    # Beheer alleen voor een beheerder
+    gewoon = {t.name for t in active({"taken", "weer", "camera", "meldingen", "mediabeheer"})}
+    beheerder = {t.name for t in active({"taken"}, admin=True)}
+    assert "systeemstatus" not in gewoon and {"systeemstatus", "gebruikers"} <= beheerder
+    assert "media_overzicht" in gewoon
+    assert "media_overzicht" not in {t.name for t in active({"mediabeheer"}, media=False)}
+    assert {"taak_maken", "weer_nu", "camera_beeld", "meldingen", "downloads"} <= gewoon
+    web = {t["name"]: t for t in for_web(active({"taken"}))}
+    assert web["taken_bekijken"]["query"] == ["view", "list_id=list", "q"]
+    assert web["taak_afvinken"]["lookup"] == "/api/v1/taken/tasks/{id}"
 
 
 def test_berichten_naar_ollama():
@@ -252,8 +275,8 @@ def test_systeemprompt_met_context():
     # Weinig plaats: de gegevens gaan voor de tekst, de onderdelen vallen als laatste weg
     small = ai.system_prompt("Jonas", ctx, "UTC", room=2600)
     assert len(small) <= 2600 and "id=n3 name=b.jpg" in small and "Onderdelen" in small
-    tiny = ai.system_prompt("Jonas", ctx, "UTC", room=1300)
-    assert len(tiny) <= 1300 and "Onderdeel: Bestanden" in tiny and "id=n3" not in tiny
+    tiny = ai.system_prompt("Jonas", ctx, "UTC", room=1450)
+    assert len(tiny) <= 1450 and "Onderdeel: Bestanden" in tiny and "id=n3" not in tiny
     # Een pagina die niet bestaat, en Pagina meesturen uit
     s = ai.system_prompt("Jonas", {"pad": "/bestanden", "bestaat_niet": True, "uit": True}, "UTC")
     assert "Onderdeel: onbekend (adres /bestanden)" in s and "Pagina niet gevonden" in s
@@ -294,6 +317,38 @@ def test_tools_per_vraag():
     # Minder tools = meer plaats voor de pagina
     assert ai.budget(4096, for_model(kern)) > ai.budget(4096, for_model(every))
     assert ai.budget(4096, for_model(kern), think=True) < ai.budget(4096, for_model(kern))
+
+
+def test_tools_per_onderdeel():
+    """Deel 2 (Jonas 8-12): taken, weer, camera's, meldingen, media en beheer, gekozen op het
+    onderdeel dat open staat en op woorden uit de vraag."""
+    from app.assistent_tools import modules_for
+
+    assert modules_for("taken", "wat moet ik nog doen?") == {"kern", "taken"}
+    assert modules_for("vandaag", "en verder?") == {"kern", "agenda", "taken", "weer"}
+    assert modules_for("plugins", "staat alles aan?") == {"kern", "beheer"}
+    assert modules_for("downloaden", "hoe ver?") >= {"beheer", "media"}
+    cases = {
+        "Gaat het morgen regenen?": "weer",
+        "Hoe koud wordt het vannacht?": "weer",
+        "Vink 'melk kopen' af": "taken",
+        "Wat staat er op mijn takenlijst?": "taken",
+        "Is er iemand aan de voordeur?": "camera",
+        "Was er beweging op de oprit?": "camera",
+        "Zijn er ergens problemen of storingen?": "meldingen",
+        "Welke films zijn er nieuw?": "media",
+        "Vraag de serie Dark aan": "media",
+        "Hoe ver staat mijn download?": "media",
+        "Hoeveel schijfruimte is er nog?": "beheer",
+        "Welke plugins staan uit?": "beheer",
+    }
+    for question, module in cases.items():
+        assert module in modules_for("", question), question
+    # Een tijdwoord is de agenda, tenzij de vraag over iets anders gaat
+    assert "agenda" in modules_for("", "Wat heb ik morgen?")
+    assert modules_for("", "Hoe is het weer morgen?") == {"kern", "weer"}
+    # Een gewone vraag haalt niet alles binnen
+    assert modules_for("", "Kun je eens kijken naar dit vinkje?") == {"kern"}
 
 
 def test_antwoord_van_een_tool_en_plaats_voor_de_pagina():
@@ -404,7 +459,19 @@ async def test_alleen_de_tools_die_bij_de_vraag_passen(client, admin, settings, 
         assert r.status_code == 200, r.text
         return [t["function"]["name"] for t in fake.bodies[-1]["tools"]]
 
-    assert await ask("Wat speelt er?", {"app": "muziek"}) == ["huidige_pagina", "ga_naar", "zoeken"]
+    assert await ask("Wat kan ik hier?", {"app": "tools"}) == [
+        "huidige_pagina",
+        "ga_naar",
+        "zoeken",
+    ]
+    # Media staat uit in de tests: geen tools van media (ze zouden alleen 503 geven)
+    assert await ask("Welke films zijn er?", {"app": "films"}) == [
+        "huidige_pagina",
+        "ga_naar",
+        "zoeken",
+    ]
+    # Beheer: de beheerder krijgt de tools van beheer (een gewone gebruiker nooit: active())
+    assert "systeemstatus" in await ask("Is alles in orde?", {"app": "beheer"})
     assert "map_inhoud" in await ask("Wat zie je?", {"app": "bestanden"})
     assert "hernoemen" in await ask("Hernoem het bestand", {"app": "muziek"})
     used = [

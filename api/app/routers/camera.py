@@ -1,7 +1,7 @@
 """Camera's (plugin camera, docs/camera.md): live beeld, tijdlijn en beheer, doorgegeven aan de
 camera-opnemer (app/camera.py). Uit = deze routers niet gekoppeld.
 
-Gebruikers (ingelogd): GET /api/v1/camera/cameras, …/{id}/timeline
+Gebruikers (ingelogd): GET /api/v1/camera/cameras, …/{id}/timeline, …/{id}/live.jpg
 Beelden en video (<img>/<video>, zonder Authorization-kop): /api/v1/camera/media/{sleutel}/…
 Beheer: /api/v1/admin/camera/config|status|onvif/probe|onvif/discover
 """
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import time
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import httpx
@@ -73,22 +74,54 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
     return {"cameras": out, "key": key, "segment_s": status.get("segment_s"), "now": time.time()}
 
 
+def _moment(value: str, field: str) -> float:
+    """Unix-seconden, of een tijdstip in ISO 8601 (de assistent: een model rekent slecht in
+    Unix-seconden); zonder tijdzone in UTC."""
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    try:
+        at = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise errors.fail(
+            422, "invalid_input", "Geef een tijdstip (ISO 8601 of Unix-seconden)", field=field
+        ) from None
+    return (at if at.tzinfo else at.replace(tzinfo=UTC)).timestamp()
+
+
+async def _mine(session, user, cam: str) -> dict[str, dict[str, Any]]:
+    """De stand van de plugins, als deze camera bestaat en de gebruiker ze mag zien."""
+    state = await _state(session)
+    conf = await camera.config(state)
+    if not CAMERA_ID.match(cam) or cam not in {
+        c["id"] for c in camera.visible(conf["cameras"], user) if c.get("enabled", True)
+    }:
+        raise errors.fail(404, "camera_not_found", "Onbekende camera")
+    return state
+
+
 @router.get("/cameras/{cam}/timeline")
 async def timeline(
     cam: str,
     user: CurrentUser,
     session: Session,
-    frm: Annotated[float, Query(alias="from")],
-    to: Annotated[float, Query()],
+    frm: Annotated[str, Query(alias="from", max_length=40)],
+    to: Annotated[str, Query(max_length=40)],
 ) -> dict[str, Any]:
-    """Opnames en bewegingen tussen from en to (Unix-seconden, hoogstens 3 dagen)."""
-    state = await _state(session)
-    conf = await camera.config(state)
-    if cam not in {c["id"] for c in camera.visible(conf["cameras"], user)}:
-        raise errors.fail(404, "camera_not_found", "Onbekende camera")
+    """Opnames en bewegingen tussen from en to (Unix-seconden of ISO 8601, hoogstens 3 dagen)."""
+    start, end = _moment(frm, "query.from"), _moment(to, "query.to")
+    state = await _mine(session, user, cam)
     return await camera.call(
-        state, "GET", f"/cameras/{cam}/timeline", params={"from": frm, "to": to}
+        state, "GET", f"/cameras/{cam}/timeline", params={"from": start, "to": end}
     )
+
+
+@router.get("/cameras/{cam}/live.jpg")
+async def live_now(cam: str, request: Request, user: CurrentUser, session: Session):
+    """Het live beeld met de sessie, zonder sleutel (de assistent: camera_beeld); dezelfde
+    camera's als /cameras."""
+    return await _proxy(await _mine(session, user, cam), f"/cameras/{cam}/live.jpg", request)
 
 
 # --- beelden en video --------------------------------------------------------------------------

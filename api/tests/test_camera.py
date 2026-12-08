@@ -473,6 +473,29 @@ async def test_camera_beheer_tijdlijn_en_beelden(client, admin, settings, rt, re
     assert r.status_code == 200 and r.content == b"\xff\xd8jpg"
     assert (await client.get(f"{API}/media/{key}/voordeur/live.jpg")).status_code == 404
     assert (await client.get(f"{API}/media/vals/voordeur/live.jpg")).status_code == 403
+    # Met de sessie (de assistent: camera_beeld), alleen een camera die je mag zien
+    (op.DATA / "live").mkdir(parents=True, exist_ok=True)
+    (op.DATA / "live" / "voordeur.jpg").write_bytes(b"\xff\xd8live")
+    r = await client.get(f"{API}/cameras/voordeur/live.jpg", headers=headers)
+    assert r.status_code == 200 and r.content == b"\xff\xd8live"
+    assert r.headers["content-type"] == "image/jpeg"
+    r = await client.get(f"{API}/cameras/voordeur/live.jpg", headers=bas)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "camera_not_found"
+    assert (await client.get(f"{API}/cameras/voordeur/live.jpg")).status_code == 401
+    assert (
+        await client.get(f"{API}/cameras/Voor..deur/live.jpg", headers=headers)
+    ).status_code == 404
+    # De tijdlijn ook met tijdstippen in ISO 8601 (een model rekent slecht in Unix-seconden)
+    iso = {
+        "from": datetime.fromtimestamp(now - 3600, UTC).isoformat(),
+        "to": datetime.fromtimestamp(now, UTC).isoformat().replace("+00:00", "Z"),
+    }
+    r = await client.get(f"{API}/cameras/voordeur/timeline", params=iso, headers=headers)
+    assert r.status_code == 200 and r.json()["events"][0]["id"] == eid
+    r = await client.get(
+        f"{API}/cameras/voordeur/timeline", params={"from": "gisteren", "to": now}, headers=headers
+    )
+    assert r.status_code == 422 and r.json()["detail"]["params"]["field"] == "query.from"
     bas_key = (await client.get(f"{API}/cameras", headers=bas)).json()["key"]
     r = await client.get(f"{API}/media/{bas_key}/voordeur/segments/{name}")
     assert r.status_code == 404

@@ -15,14 +15,14 @@ import uuid
 from typing import Annotated, Any, Literal
 
 import anyio
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import assistent as ai
 from app import assistent_laden as laden
 from app import plugins, previews
-from app.assistent_tools import active, for_model, for_web, modules_for, select
+from app.assistent_tools import Tool, active, for_model, for_web, modules_for, select
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -60,15 +60,23 @@ def _on(state: dict[str, dict[str, Any]]) -> set[str]:
     return {pid for pid in state if plugins.is_on(state, pid)}
 
 
+def _tools(state: dict[str, dict[str, Any]], me: Any, request: Request) -> list[Tool]:
+    """De tools voor deze gebruiker: plugins die aan staan, beheer alleen voor een beheerder,
+    media alleen als media aan staat."""
+    from app.media import runtime as media_runtime
+
+    return active(_on(state), admin=me.role == "admin", media=media_runtime.enabled(request.app))
+
+
 @router.get("/status")
-async def status(me: Me, session: Session, settings: Cfg) -> dict[str, Any]:
+async def status(me: Me, session: Session, settings: Cfg, request: Request) -> dict[str, Any]:
     """Hoe het ervoor staat. `loading`: een laadbeurt die nu loopt ({model, elapsed, expected});
     `load`: als er niets geladen is, wat de knop "Model laden" zou laden (app/assistent_laden)."""
     state = await plugins.read(session)
     mem = await laden.memory(session)
     await session.close()
     cfg = ai.config(state)
-    tools = active(_on(state))
+    tools = _tools(state, me, request)
     busy = laden.LOADER.busy()
     out: dict[str, Any] = {
         "configured": bool(cfg.url),
@@ -228,7 +236,9 @@ async def _file_image(session, user, settings: Settings, node_id: uuid.UUID) -> 
 
 
 @router.post("/chat")
-async def chat(body: ChatIn, me: Me, session: Session, settings: Cfg) -> StreamingResponse:
+async def chat(
+    body: ChatIn, me: Me, session: Session, settings: Cfg, request: Request
+) -> StreamingResponse:
     """Eén beurt van het gesprek. Fouten vóór de wachtrij (geen model, geen afbeelding) zijn een
     gewone fout (422/503); daarna komt alles als regels in de stroom (app/assistent.chat)."""
     state = await plugins.read(session)
@@ -283,7 +293,7 @@ async def chat(body: ChatIn, me: Me, session: Session, settings: Cfg) -> Streami
     # Alleen de tools die bij deze vraag passen: elke tool kost plaats in het venster
     # (app/assistent_tools.select)
     chosen = select(
-        active(_on(state)), modules_for(_app(body.context), _question(sent), _used(sent))
+        _tools(state, me, request), modules_for(_app(body.context), _question(sent), _used(sent))
     )
     tools = for_model(chosen) if "tools" in caps else []
     think = cfg.think if "thinking" in caps else None
