@@ -1,4 +1,5 @@
-"""Webscraper (plugin webscraper, app/scraper.py, app/scraper_extract.py, docs/webscraper.md).
+"""Webscraper (plugin webscraper, app/scraper.py, app/scraper_extract.py, app/scraper_sitemap.py,
+docs/webscraper.md).
 
 Voor de ingelogde gebruiker (niet voor een gast), elk zijn eigen opdrachten:
 
@@ -30,8 +31,15 @@ Voor de ingelogde gebruiker (niet voor een gast), elk zijn eigen opdrachten:
                                                       columns, next} haalt hij een volgende
                                                       pagina op dezelfde manier (snel scrapen)
     POST   /api/v1/webscraper/xlsx                    {name, columns, rows} → Excel
+    POST   /api/v1/webscraper/sitemap/preview         {url, selectors, parent?} → wat een sitemap
+                                                      (zoals WebScraper.io) op die pagina vindt:
+                                                      records, aantallen per selector, links
+    POST   /api/v1/webscraper/sitemap/convert         {name, urls, item, fields, next, ...}
+                                                      → de opdracht als WebScraper.io-sitemap
+    GET    /api/v1/webscraper/jobs/{id}/sitemap.json  → de opdracht als WebScraper.io-sitemap
     GET    /api/v1/webscraper/definitions             → de opzet van alle opdrachten (een bestand)
-    POST   /api/v1/webscraper/definitions             {jobs: [...]} → {added, errors}
+    POST   /api/v1/webscraper/definitions             {jobs: [...]} → {added, errors}; een
+                                                      sitemap van WebScraper.io mag ook
 
 Zonder inloggen, met de sleutel (een verkeerde sleutel geeft 404, zoals een opdracht die niet
 bestaat; ?key= maskeert de toegangslog):
@@ -63,6 +71,7 @@ from sqlalchemy import delete, false, func, select
 from app import scraper as sc
 from app import scraper_extract as sx
 from app import scraper_instant as si
+from app import scraper_sitemap as sm
 from app import scraper_xlsx as xl
 from app import websites as ws
 from app import websites_text as wt
@@ -100,7 +109,11 @@ _ERRORS: dict[str, dict[str, Any]] = {
         "code": "webscraper_urls",
         "message": "Geef één tot twintig adressen",
     },
-    "source": {"status": 422, "code": "webscraper_source", "message": "Kies HTML of JSON"},
+    "source": {
+        "status": 422,
+        "code": "webscraper_source",
+        "message": "Kies HTML, JSON of een sitemap",
+    },
     "method": {"status": 422, "code": "webscraper_method", "message": "Kies GET of POST"},
     "headers": {
         "status": 422,
@@ -165,6 +178,46 @@ _ERRORS: dict[str, dict[str, Any]] = {
         "message": "Geef minstens één veld",
     },
     "not_json": {"status": 422, "code": "webscraper_not_json", "message": "De pagina is geen JSON"},
+    "sitemap": {
+        "status": 422,
+        "code": "webscraper_sitemap",
+        "message": "Dit is geen sitemap van WebScraper.io (met startUrl en selectors)",
+    },
+    "selectors": {
+        "status": 422,
+        "code": "webscraper_selectors",
+        "message": "Een sitemap heeft één tot honderd selectors",
+    },
+    "selector_id": {
+        "status": 422,
+        "code": "webscraper_selector_id",
+        "message": "Elke selector en kolom heeft een eigen naam nodig, zonder _ vooraan ({about})",
+    },
+    "selector_type": {
+        "status": 422,
+        "code": "webscraper_selector_type",
+        "message": "Deze soort selector kennen we niet ({about})",
+    },
+    "selector_parent": {
+        "status": 422,
+        "code": "webscraper_selector_parent",
+        "message": "De ouder van deze selector bestaat niet of kan geen kinderen hebben ({about})",
+    },
+    "selector_cycle": {
+        "status": 422,
+        "code": "webscraper_selector_cycle",
+        "message": "Deze element-selector staat (via andere) onder zichzelf ({about})",
+    },
+    "table": {
+        "status": 422,
+        "code": "webscraper_table",
+        "message": "De kolommen van deze tabel-selector kloppen niet ({about})",
+    },
+    "not_html": {
+        "status": 409,
+        "code": "webscraper_not_html",
+        "message": "Een JSON-opdracht kan geen sitemap worden: WebScraper.io werkt met webpagina's",
+    },
 }
 _ABOUT = {"item": "items", "next": "volgende pagina"}
 
@@ -191,14 +244,16 @@ Headers = list[dict[str, str]] | dict[str, str] | str | None
 class JobIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     urls: list[str] | str
-    source: Literal["html", "json"] = "html"
+    source: Literal["html", "json", "sitemap"] = "html"
     method: Literal["GET", "POST"] = "GET"
     body: str = Field("", max_length=sc.MAX_BODY)
     headers: Headers = None
     item: str = Field("", max_length=sx.MAX_SELECTOR)
-    fields: list[dict[str, Any]] = Field(default_factory=list, max_length=sx.MAX_FIELDS)
+    # Bij een sitemap: de selectors van WebScraper.io
+    fields: list[dict[str, Any]] = Field(default_factory=list, max_length=sm.MAX_SELECTORS)
     next: str = Field("", max_length=sx.MAX_SELECTOR)
-    max_pages: int = Field(1, ge=1, le=sc.MAX_PAGES)
+    # Hoogstens 50 per adres; een sitemap tot 1000 per run
+    max_pages: int = Field(1, ge=1, le=sm.MAX_PAGES)
     detail_field: str = Field("", max_length=60)
     detail_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=sx.MAX_FIELDS)
     delay_ms: int = Field(1000, ge=0, le=sc.MAX_DELAY_MS)
@@ -212,14 +267,14 @@ class JobIn(BaseModel):
 class JobPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=200)
     urls: list[str] | str | None = None
-    source: Literal["html", "json"] | None = None
+    source: Literal["html", "json", "sitemap"] | None = None
     method: Literal["GET", "POST"] | None = None
     body: str | None = Field(None, max_length=sc.MAX_BODY)
     headers: Headers = None
     item: str | None = Field(None, max_length=sx.MAX_SELECTOR)
-    fields: list[dict[str, Any]] | None = Field(None, max_length=sx.MAX_FIELDS)
+    fields: list[dict[str, Any]] | None = Field(None, max_length=sm.MAX_SELECTORS)
     next: str | None = Field(None, max_length=sx.MAX_SELECTOR)
-    max_pages: int | None = Field(None, ge=1, le=sc.MAX_PAGES)
+    max_pages: int | None = Field(None, ge=1, le=sm.MAX_PAGES)
     detail_field: str | None = Field(None, max_length=60)
     detail_fields: list[dict[str, Any]] | None = Field(None, max_length=sx.MAX_FIELDS)
     delay_ms: int | None = Field(None, ge=0, le=sc.MAX_DELAY_MS)
@@ -263,7 +318,28 @@ class XlsxIn(BaseModel):
 
 
 class DefinitionsIn(BaseModel):
+    # Opdrachten van GET /definitions, of sitemaps van WebScraper.io
     jobs: list[dict[str, Any]] = Field(max_length=sc.MAX_JOBS)
+
+
+class SitemapPreviewIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+    selectors: list[dict[str, Any]] = Field(max_length=sm.MAX_SELECTORS)
+    # Welke selector deze pagina opende (_root: een start-adres)
+    parent: str = Field(sm.ROOT, max_length=200)
+    headers: Headers = None
+
+
+class ConvertIn(BaseModel):
+    name: str = Field("webscraper", max_length=200)
+    urls: list[str] = Field(default_factory=list, max_length=sc.MAX_URLS)
+    source: Literal["html", "json", "sitemap"] = "html"
+    item: str = Field("", max_length=sx.MAX_SELECTOR)
+    fields: list[dict[str, Any]] = Field(default_factory=list, max_length=sm.MAX_SELECTORS)
+    next: str = Field("", max_length=sx.MAX_SELECTOR)
+    max_pages: int = Field(1, ge=1, le=sm.MAX_PAGES)
+    detail_field: str = Field("", max_length=60)
+    detail_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=sx.MAX_FIELDS)
 
 
 async def _own(session, user, job_id: uuid.UUID) -> ScrapeJob:
@@ -307,10 +383,17 @@ async def list_jobs(user: Me, session: Session) -> dict[str, Any]:
     return {"items": [sc.public(j, *numbers[j.id]) for j in jobs]}
 
 
+def _job_data(body: JobIn) -> dict[str, Any]:
+    data = body.model_dump()
+    if body.source == "sitemap" and "max_pages" not in body.model_fields_set:
+        data["max_pages"] = sm.DEFAULT_PAGES  # een sitemap gaat meer pagina's af
+    return data
+
+
 @router.post("/jobs", status_code=201)
 async def add(body: JobIn, user: Me, session: Session, settings: Cfg) -> dict[str, Any]:
     try:
-        job = await sc.create(session, settings, user.id, body.model_dump())
+        job = await sc.create(session, settings, user.id, _job_data(body))
     except (sc.ScrapeError, sx.SpecError) as e:
         raise _fail(e) from None
     return await _one(session, job, settings)
@@ -434,6 +517,7 @@ async def items(
         "items": [sc.item_public(it, since, ok_at) for it in page],
         "total": total,
         "columns": sc.columns(job),
+        "attrs": sc.column_attrs(job),
     }
 
 
@@ -569,6 +653,125 @@ async def to_xlsx(body: XlsxIn, user: Me) -> Response:
     )
 
 
+# --- sitemaps zoals WebScraper.io ---------------------------------------------------------------
+
+
+def _counts(sitemap: sm.Sitemap, page: sm.Page, parent: str) -> dict[str, int]:
+    """Hoeveel elementen elke selector op deze pagina vindt, binnen de elementen van zijn ouder
+    (een selector onder een link werkt pas op de pagina erachter: die telt hier niet)."""
+    counts: dict[str, int] = {}
+
+    def walk(pid: str, els: list[wt.El], depth: int) -> None:
+        for sel in sitemap.children(pid):
+            if sel.query is None or (sel.id == pid and not sel.is_element):
+                continue
+            hits = [h for e in els for h in page.select(sel.query, e)]
+            counts[sel.id] = counts.get(sel.id, 0) + len(hits)
+            if sel.is_element and depth < 10 and sel.id != pid:
+                walk(sel.id, hits[:500] if sel.multiple else hits[:1], depth + 1)
+            if sel.is_pagination and sel.id != pid and depth < 10:
+                walk(sel.id, [page.root], depth + 1)  # de eerste pagina hoort erbij
+
+    walk(parent, [page.root], 0)
+    return counts
+
+
+@router.post("/sitemap/preview")
+async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
+    """Eén pagina met een sitemap (zoals WebScraper.io): de records die hij hier maakt (onder
+    `parent`: _root voor een start-adres, of de link die deze pagina opende), hoeveel elementen
+    elke selector vindt en welke pagina's hij daarna zou openen. Bewaart niets."""
+    try:
+        url = sm.expand(sc.clean_urls([body.url])[0], 1)[0]
+        headers = sc.clean_headers(body.headers)
+        sitemap = sm.clean(body.selectors)
+        if body.parent != sm.ROOT and body.parent not in sitemap.by_id:
+            raise sm.SitemapError("selector_parent", body.parent)
+    except (sc.ScrapeError, sx.SpecError) as e:
+        raise _fail(e) from None
+    out: dict[str, Any] = {
+        "error": None,
+        "url": url,
+        "title": "",
+        "records": [],
+        "count": 0,
+        "columns": sm.columns(body.selectors),
+        "counts": {},
+        "links": [],
+    }
+    try:
+        page = await ws.fetch_page(url, sc.internet_only(), headers=headers)
+    except ws.WatchError as e:
+        return {**out, "error": e.code}
+
+    def work() -> dict[str, Any]:
+        records, tasks, _xml = sm.process(
+            sitemap, sm.Task(page.url, body.parent), page.text, page.url
+        )
+        here = sm.Page(wt.parse_html(page.text), page.url)
+        return {
+            "url": page.url,
+            "title": wt.page_title(here.root),
+            "records": records[:50],
+            "count": len(records),
+            "counts": _counts(sitemap, here, body.parent),
+            "links": [{"url": t.url, "selector": t.parent} for t in tasks[:100]],
+        }
+
+    out.update(await asyncio.to_thread(work))
+    return out
+
+
+def _webscraper(body: ConvertIn) -> dict[str, Any]:
+    try:
+        return sm.to_webscraper(
+            body.name,
+            body.urls,
+            body.source,
+            body.item,
+            body.fields,
+            body.next,
+            body.max_pages,
+            body.detail_field,
+            body.detail_fields,
+        )
+    except sx.SpecError as e:
+        raise _fail(e) from None
+
+
+@router.post("/sitemap/convert")
+async def sitemap_convert(body: ConvertIn, user: Me) -> dict[str, Any]:
+    """Een (nog niet bewaarde) opdracht als sitemap van WebScraper.io: zo begint de editor van de
+    regels-modus met wat er al stond."""
+    return _webscraper(body)
+
+
+@router.get("/jobs/{job_id}/sitemap.json")
+async def job_sitemap(job_id: uuid.UUID, user: Me, session: Session) -> Response:
+    """De opdracht als sitemap voor WebScraper.io (Import Sitemap): een sitemap zoals hij is,
+    een gewone opdracht omgezet (items, velden, volgende pagina, detailpagina)."""
+    job = await _own(session, user, job_id)
+    data = _webscraper(
+        ConvertIn.model_construct(
+            name=job.name,
+            urls=list(job.urls or []),
+            source=job.source,
+            item=job.item,
+            fields=list(job.fields or []),
+            next=job.next,
+            max_pages=job.max_pages,
+            detail_field=job.detail_field,
+            detail_fields=list(job.detail_fields or []),
+        )
+    )
+    name = _filename(job, "json").removesuffix(".json")
+    return Response(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}-sitemap.json"'},
+    )
+
+
 # --- feed ---------------------------------------------------------------------------------------
 
 
@@ -601,7 +804,7 @@ def _missing() -> Response:
 
 def _title_link(job: ScrapeJob, it: ScrapeItem) -> tuple[str, str]:
     values = sc.flat(it)
-    attrs = {f["name"]: f.get("attr", "text") for f in [*job.fields, *job.detail_fields]}
+    attrs = sc.column_attrs(job)
     title = next(
         (
             sc.cell(values.get(n))
@@ -925,10 +1128,12 @@ async def import_definitions(
     added = 0
     errors: list[dict[str, str]] = []
     for entry in body.jobs:
-        name = str(entry.get("name") or "")[:200]
-        allowed = {k: v for k, v in entry.items() if k in JobIn.model_fields and k != "headers"}
+        name = str(entry.get("name") or entry.get("_id") or "")[:200]
         try:
-            data = JobIn.model_validate({**allowed, "paused": True}).model_dump()
+            if sm.is_webscraper(entry):  # een sitemap van WebScraper.io
+                entry = sm.from_webscraper(entry)
+            allowed = {k: v for k, v in entry.items() if k in JobIn.model_fields and k != "headers"}
+            data = _job_data(JobIn.model_validate({**allowed, "paused": True}))
             await sc.create(session, settings, user.id, data)
             added += 1
         except (sc.ScrapeError, sx.SpecError) as e:
