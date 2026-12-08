@@ -3,12 +3,16 @@ import { t } from "../i18n";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 
-/** De server is niet te bereiken (bij het opstarten). Probeert het vanzelf opnieuw zodra de
- * browser weer online is, en met de knop. */
+/** De server is niet te bereiken of hapert (bij het opstarten). Probeert het vanzelf opnieuw
+ * zodra de browser weer online is, na 10 s (een node die even een fout gaf), en met de knop. */
 export function OfflineScreen({ onRetry }: { onRetry(): void }): JSX.Element {
   useEffect(() => {
     window.addEventListener("online", onRetry);
-    return () => window.removeEventListener("online", onRetry);
+    const later = window.setTimeout(onRetry, 10_000);
+    return () => {
+      window.removeEventListener("online", onRetry);
+      window.clearTimeout(later);
+    };
   }, [onRetry]);
   return (
     <main className="center">

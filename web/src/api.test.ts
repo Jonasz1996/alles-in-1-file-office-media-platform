@@ -86,6 +86,42 @@ describe("Api", () => {
     expect(seen.filter((s) => s.startsWith("/api/v1/tus "))).toEqual(["/api/v1/tus Bearer A1"]);
   });
 
+  it("een fout van de server bij verversen is geen uitloggen (testronde 8/12)", async () => {
+    let loggedOut = false;
+    let refreshes = 0;
+    const api = new Api(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/login")) return json(tokens);
+      if (url.endsWith("/refresh")) {
+        refreshes++;
+        return json({ detail: "Interne fout" }, 500);
+      }
+      return json({ detail: "verlopen" }, 401);
+    });
+    api.onLoggedOut = () => (loggedOut = true);
+    await api.login("j@x.nl", "geheim");
+    // Drie pogingen (meteen, na 0,4 s en na 1,5 s), dan de fout zelf; de login blijft
+    await expect(api.me()).rejects.toMatchObject({ status: 500 });
+    expect(refreshes).toBe(3);
+    expect(loggedOut).toBe(false);
+    expect(api.loggedIn).toBe(true);
+  });
+
+  it("na een fout van de server lukt verversen de volgende keer gewoon", async () => {
+    let refreshes = 0;
+    const api = new Api(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/refresh")) {
+        refreshes++;
+        return refreshes === 1 ? json({ detail: "Interne fout" }, 502) : json(tokens);
+      }
+      return json(user);
+    });
+    await expect(api.refresh()).resolves.toMatchObject({ email: "j@x.nl" });
+    expect(refreshes).toBe(2);
+    expect(api.loggedIn).toBe(true);
+  });
+
   it("zonder sessie (bij het openen van de pagina) is een mislukte refresh geen uitloggen", async () => {
     let loggedOut = false;
     const api = new Api(async () => json({ detail: "Geen refresh-token" }, 401));

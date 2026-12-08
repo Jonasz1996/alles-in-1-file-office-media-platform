@@ -141,7 +141,7 @@ export default {
   },
   offline: {
     title: "Geen verbinding",
-    text: "De server is niet te bereiken. Zodra je weer online bent, proberen we het vanzelf opnieuw.",
+    text: "De server is niet te bereiken of gaf een fout. We proberen het vanzelf opnieuw.",
   },
   recoveryCodes: "Herstelcodes",
   recoveryCodesKeep: "Bewaar deze codes op een veilige plek. Elke code werkt één keer.",
