@@ -4,6 +4,7 @@ verversen en opzeggen gaat zoals bij elk abonnement (/api/v1/agenda/collections/
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Annotated
 
@@ -20,6 +21,7 @@ from app.routers import caldav
 from app.routers.agenda import COLOR, CollectionOut, Minutes, _out
 from app.security import CurrentUser
 
+log = logging.getLogger("platform.agenda")
 router = APIRouter(prefix="/api/v1/afval", tags=["afvalkalender"])
 Config = Annotated[Settings, Depends(get_settings)]
 DEFAULT_COLOR = "#2e7d32"
@@ -108,7 +110,23 @@ async def add(
     try:
         items = await subscriptions.refresh(session, settings, c)
     except subscriptions.SubscribeError as exc:
-        await session.delete(c)
-        await session.commit()
+        await _forget(session, c)
         raise fail(422, "agenda_subscribe_failed", str(exc), field="house_number") from exc
+    except Exception as exc:
+        # Iets onverwachts (Jonas 8-12 kreeg "Fout 500"): in het log met traceback, en de
+        # reden in de web-app in plaats van een kale 500; er blijft niets half staan
+        log.exception("Afvalkalender toevoegen mislukt (%s)", c.source_url)
+        await _forget(session, c)
+        reason = f"{type(exc).__name__}: {exc}"[:200]
+        raise fail(
+            422, "agenda_subscribe_failed", f"Toevoegen mislukt: {reason}", field="house_number"
+        ) from exc
     return _out(c, items)
+
+
+async def _forget(session, c: DavCollection) -> None:
+    await session.rollback()
+    still = await session.get(DavCollection, c.id)
+    if still is not None:
+        await session.delete(still)
+        await session.commit()
