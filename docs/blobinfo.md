@@ -24,10 +24,23 @@ API: `GET /api/v1/blobinfo/{node_id}` (leesrecht nodig). Code: `api/app/blobinfo
 Jonas 8-12: "bij bestanden iedere aparte bibliotheek duidelijk weergeven de grootte en hoeveel
 kopieën". Code: `api/app/libstorage.py` (kern, gedeeld door beide plekken).
 
-- **Bovenaan Mijn bestanden** (deze plugin): een kaart per bibliotheek van jezelf met grootte,
-  aantal bestanden, kopieën en wat dat op de schijven inneemt (na ontdubbelen maal de kopieën),
-  en een regel met wat er buiten je bibliotheken staat. De naam opent de map. In te klappen
-  (blijft dicht op dat apparaat). `GET /api/v1/blobinfo/libraries`.
+- **Bovenaan Mijn bestanden** (deze plugin; Jonas 8-12 daarna: "elke bibliotheek ook
+  mogelijkheid om open en dicht te klappen ... en verschuiven van volgorde"):
+  - een totaalregel: hoeveel je opslaat, hoeveel bestanden en wat er nog vrij is (je quotum min
+    wat je gebruikt als de beheerder een quotum zette, hoogstens wat de opslag vrij heeft);
+  - dan een blok per bibliotheek van jezelf, en het blok **Bestanden** (wat buiten je
+    bibliotheken valt): grootte, aantal bestanden, kopieën en wat dat op de schijven inneemt (na
+    ontdubbelen maal de kopieën; voor Bestanden telt inhoud die ook in een bibliotheek staat niet
+    nog eens), met de mappen erin (de eerste 48, de rest met "Alle … mappen tonen"; hoogstens
+    500, daarboven als aantal) en de losse bestanden als aantal. Een map opent die map;
+    Openen opent de hoofdmap van de bibliotheek. Bestanden toont je eigen hoofdmap zonder de
+    hoofdmappen van je bibliotheken (die hebben hun eigen blok);
+  - elk blok klapt in en uit, en verschuift met het handvat (slepen) of met omhoog en omlaag.
+    Volgorde en dichtgeklapte blokken bewaart de server per gebruiker (tabel setting,
+    `blobinfo_layout:<id>`, weg met de gebruiker), dus op elk apparaat hetzelfde. Het hele paneel
+    inklappen blijft (zoals eerst) per apparaat.
+  - `GET /api/v1/blobinfo/libraries` (ook total_*, free_bytes, outside, layout en per bibliotheek
+    folders, more_folders, loose_files) en `PUT /api/v1/blobinfo/layout {order, closed}`.
 - **/beheer → Opslag** (kern): de tabel **Bestanden per bibliotheek** met alle bibliotheken en
   hun eigenaar, en de rij Buiten de bibliotheken. `GET /api/v1/admin/storage/libraries?fresh=`.
 - Kopieën per bibliotheek: op de NAS (NAS-map aan) = 1, op de NAS; met `PLATFORM_BLOB_SPLIT` de

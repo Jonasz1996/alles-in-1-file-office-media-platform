@@ -24,13 +24,13 @@ export default {
   more: "Alleen de 200 grootste blobs staan hier.",
   explain:
     "Een blob is de inhoud zelf, opgeslagen op haar SHA-256. Bestanden met dezelfde inhoud delen één blob (zelfde kleur). Een pijl (2× → 3×) betekent dat de blob bij de volgende ronde verhuist.",
+  // Je opslag bovenaan Mijn bestanden (blobinfo/LibrariesPanel.tsx; Jonas 8-12: een totaalregel,
+  // dan elke bibliotheek en Bestanden als blok met haar mappen, in- en uitklapbaar en te verslepen)
   libraries: {
-    title: "Bibliotheken",
-    summary: { one: "{n} bibliotheek, samen {size}", other: "{n} bibliotheken, samen {size}" },
-    size: "Grootte",
-    files: "Bestanden",
-    copiesHead: "Kopieën",
-    onDisk: "Op de schijven",
+    total: "Totaal",
+    files: { one: "{n} bestand", other: "{n} bestanden" },
+    free: "{size} vrij",
+    stored: "{size} op de schijven",
     copies: {
       library: { one: "{n} kopie (eigen keuze)", other: "{n} kopieën (eigen keuze)" },
       default: { one: "{n} kopie (standaard)", other: "{n} kopieën (standaard)" },
@@ -46,6 +46,17 @@ export default {
       games: "Games",
       books: "Boeken",
     },
-    outside: { one: "Buiten je bibliotheken: {size} in {n} bestand.", other: "Buiten je bibliotheken: {size} in {n} bestanden." },
+    outsideName: "Bestanden",
+    outsideNote: "buiten je bibliotheken",
+    open: "Openen",
+    drag: "Versleep om de volgorde te veranderen",
+    up: "{name} omhoog",
+    down: "{name} omlaag",
+    allFolders: "Alle {count} mappen tonen",
+    fewerFolders: "Minder mappen tonen",
+    moreFolders: { one: "en nog {n} map", other: "en nog {n} mappen" },
+    loose: { one: "{n} los bestand", other: "{n} losse bestanden" },
+    empty: "Nog geen mappen",
+    notSaved: "De volgorde is niet bewaard",
   },
 };

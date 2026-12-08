@@ -32,6 +32,7 @@ export const PATHS: Partial<Record<IconName, readonly string[]>> = {
   trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v6", "M14 11v6"],
   restore: ["M4 12a8 8 0 1 0 2.34-5.66", "M4 4v5h5"],
   more: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
+  grip: ["M9 6h.01", "M15 6h.01", "M9 12h.01", "M15 12h.01", "M9 18h.01", "M15 18h.01"],
   "chevron-left": ["M15 6l-6 6 6 6"],
   "chevron-up": ["M6 15l6-6 6 6"],
   "chevron-down": ["M6 9l6 6 6-6"],

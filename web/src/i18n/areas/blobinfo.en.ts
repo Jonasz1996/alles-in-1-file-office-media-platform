@@ -27,12 +27,10 @@ const en: Translation<typeof nl> = {
   explain:
     "A blob is the content itself, stored by its SHA-256. Files with identical content share one blob (same color). An arrow (2× → 3×) means the blob moves in the next round.",
   libraries: {
-    title: "Libraries",
-    summary: { one: "{n} library, {size} in all", other: "{n} libraries, {size} in all" },
-    size: "Size",
-    files: "Files",
-    copiesHead: "Copies",
-    onDisk: "On the disks",
+    total: "Total",
+    files: { one: "{n} file", other: "{n} files" },
+    free: "{size} free",
+    stored: "{size} on the disks",
     copies: {
       library: { one: "{n} copy (own choice)", other: "{n} copies (own choice)" },
       default: { one: "{n} copy (default)", other: "{n} copies (default)" },
@@ -48,7 +46,18 @@ const en: Translation<typeof nl> = {
       games: "Games",
       books: "Books",
     },
-    outside: { one: "Outside your libraries: {size} in {n} file.", other: "Outside your libraries: {size} in {n} files." },
+    outsideName: "Files",
+    outsideNote: "outside your libraries",
+    open: "Open",
+    drag: "Drag to change the order",
+    up: "Move {name} up",
+    down: "Move {name} down",
+    allFolders: "Show all {count} folders",
+    fewerFolders: "Show fewer folders",
+    moreFolders: { one: "and {n} more folder", other: "and {n} more folders" },
+    loose: { one: "{n} loose file", other: "{n} loose files" },
+    empty: "No folders yet",
+    notSaved: "The order was not saved",
   },
 };
 

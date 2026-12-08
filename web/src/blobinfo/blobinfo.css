@@ -18,7 +18,8 @@
   font-weight: 600;
 }
 
-/* Je bibliotheken bovenaan Bestanden (LibrariesPanel): een kaart per bibliotheek */
+/* Je opslag bovenaan Mijn bestanden (LibrariesPanel): een totaalregel, dan een blok per
+   bibliotheek en Bestanden, elk in- en uitklapbaar en te verslepen (Jonas 8-12) */
 .libraries-panel {
   margin-block: var(--space-3) var(--space-4);
 }
@@ -26,41 +27,110 @@
   cursor: pointer;
   margin: 0 0 var(--space-2);
 }
-.libraries-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-3);
+.libraries-title [data-files="total"] {
+  font-variant-numeric: tabular-nums;
+}
+.library-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.library-card {
+.library-block {
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--surface);
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
 }
-.library-name {
+.library-block.drop-before {
+  box-shadow: 0 -3px 0 0 var(--accent);
+}
+.library-block.drop-after {
+  box-shadow: 0 3px 0 0 var(--accent);
+}
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.library-grip {
+  display: inline-flex;
+  cursor: grab;
+  color: var(--muted);
+  padding: var(--space-1);
+  touch-action: none;
+}
+.is-dragging .library-grip {
+  cursor: grabbing;
+}
+.library-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 600;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: var(--space-1) 0;
+  cursor: pointer;
+  text-align: start;
 }
 .library-kind {
-  margin-inline-start: var(--space-2);
   font-size: 0.875em;
 }
 .library-facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2) var(--space-3);
-  margin: var(--space-2) 0 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-size: 0.875em;
+  font-variant-numeric: tabular-nums;
 }
-.library-facts dt {
-  font-size: 0.8em;
+.library-facts > span + span::before {
+  content: " · ";
+  white-space: pre;
   color: var(--muted);
 }
-.library-facts dd {
+.library-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.library-body {
+  margin-top: var(--space-2);
+}
+.library-folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-1) var(--space-3);
+  list-style: none;
   margin: 0;
-  font-variant-numeric: tabular-nums;
+  padding: 0;
+}
+.library-folders a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.library-folders a:hover span,
+.library-folders a:focus-visible span {
+  text-decoration: underline;
+}
+.library-folders a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
 }
