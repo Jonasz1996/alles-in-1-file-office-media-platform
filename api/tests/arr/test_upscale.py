@@ -66,7 +66,8 @@ async def test_queue_and_worker(client, admin, settings, fake_os, open_window): 
     assert (await client.post("/api/v1/upscaler/claim")).status_code == 401
     token = (await client.post("/api/v1/admin/arr/upscale/token", headers=headers)).json()["token"]
     w = {"Authorization": f"Bearer {token}"}
-    assert (await client.post("/api/v1/upscaler/claim", headers=w)).status_code == 204
+    r = await client.post("/api/v1/upscaler/claim", headers=w)
+    assert r.status_code == 204 and r.headers["X-Platform-Note"] == "uit"
     body = {"enabled": True, "start": 20, "end": 40, "vram_mb": 4096}
     r = await client.put("/api/v1/admin/arr/upscale", json=body, headers=headers)
     assert r.status_code == 200 and r.json()["window_open"] is True

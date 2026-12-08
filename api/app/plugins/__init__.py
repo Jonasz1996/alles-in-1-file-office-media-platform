@@ -296,6 +296,23 @@ def plugins_dir(settings: Settings) -> Path:
 
 
 _spare_noted: set[str] = set()
+_writable_seen: set[Path] = set()
+
+
+def _writable(path: Path) -> bool:
+    """Kan het platform hier echt een bestand maken? os.access zegt op sommige mounts ja (FUSE
+    zoals de weed mount, NFS met root_squash) terwijl schrijven faalt met Permission denied
+    (bugfixronde 1 van 8/12). Een geslaagde proef onthouden we (state_dir loopt per verzoek)."""
+    if path in _writable_seen:
+        return True
+    probe = path / f".platform-schrijftest-{os.getpid()}"
+    try:
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError:
+        return False
+    _writable_seen.add(path)
+    return True
 
 
 def state_dir(settings: Settings, name: str) -> Path:
@@ -312,12 +329,13 @@ def state_dir(settings: Settings, name: str) -> Path:
     spare = plugins_dir(settings) / "_data" / name
     if spare.is_dir():
         return spare
-    if main.is_dir() and os.access(main, os.W_OK | os.X_OK):
+    if main.is_dir() and _writable(main):
         return main
     if not main.exists():
         try:
             main.mkdir(parents=True, exist_ok=True)
-            return main
+            if _writable(main):
+                return main
         except OSError:  # PermissionError, alleen-lezen
             pass
     spare.mkdir(parents=True, exist_ok=True)
@@ -358,6 +376,7 @@ def now_iso() -> str:
 def reset_cache() -> None:
     """Voor tests: het geheugen leeg."""
     global _cache, _read_at, force
+    _writable_seen.clear()
     _cache, _read_at, force = None, 0.0, ""
     _hosts_for[:] = [object(), "", {}]
     _frames_for[:] = [object(), "", ""]
