@@ -279,6 +279,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (kern) ook Podnapisi, Addic7ed via Gestdown (series) en SubDL (gratis API-sleutel) via het
    haakpunt `subtitle_source` (`app/arr/bronnen/`, de keuze in `app/arr/subsource.py`). Geen
    migratie. Zie `docs/ondertitels.md`.
+27. **Statusadres in het LAN** (`statusadres`, ingebouwd, aan, 8-12): `GET
+   /api/v1/status/opensubtitles` zonder login, alleen vanuit het eigen netwerk, voor de tegel
+   "API-sleutels en verbruik" van een eigen homepage: de tellers van OpenSubtitles voor vandaag
+   (gecachet, nooit de sleutel of het account). Geen migratie. Zie `docs/statusadres.md`.
 
 ## Wat bewust niet
 
