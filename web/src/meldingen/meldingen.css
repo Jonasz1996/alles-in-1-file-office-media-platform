@@ -1,0 +1,161 @@
+/* Meldingscentrum: statusbord (tegels per applicatie) en de lijst met problemen. */
+.meld-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.meld-tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.6rem;
+  align-items: center;
+  text-align: left;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--surface-1, rgba(127, 127, 127, 0.08));
+  color: inherit;
+  cursor: pointer;
+}
+.meld-tile > :not(.meld-dot) {
+  grid-column: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meld-tile .meld-dot {
+  grid-row: 1 / span 3;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+.meld-tile.current {
+  border-color: var(--accent, #2563eb);
+}
+.meld-tile.state-ok .meld-dot {
+  background: #16a34a;
+}
+.meld-tile.state-warn .meld-dot {
+  background: #eab308;
+}
+.meld-tile.state-problem .meld-dot {
+  background: #ea580c;
+}
+.meld-tile.state-down .meld-dot {
+  background: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.25);
+}
+.meld-tile.state-down,
+.meld-tile.state-problem {
+  border-left: 4px solid #dc2626;
+}
+.meld-tile .badge,
+.meld-count {
+  justify-self: start;
+  background: var(--accent, #2563eb);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 0.8em;
+}
+.meld-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.meld-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.meld-levels legend {
+  float: left;
+  margin-right: 0.5rem;
+}
+.meld-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.meld-items > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  background: var(--surface-1, rgba(127, 127, 127, 0.08));
+  border-left: 4px solid transparent;
+}
+.meld-items > li.unread {
+  border-left-color: var(--accent, #2563eb);
+}
+.meld-items > li.open.prio-5,
+.meld-items > li.open.prio-4 {
+  border-left-color: #dc2626;
+}
+.meld-items > li.open.prio-3 {
+  border-left-color: #eab308;
+}
+.meld-items > li.closed {
+  opacity: 0.8;
+}
+.meld-items > li:not(.unread) strong {
+  font-weight: 500;
+}
+.meld-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.meld-head > .muted {
+  margin-left: auto;
+}
+.meld-prio {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 4px;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: #fff;
+  background: #6b7280;
+}
+.meld-prio.prio-5 {
+  background: #dc2626;
+}
+.meld-prio.prio-4 {
+  background: #ea580c;
+}
+.meld-prio.prio-3 {
+  background: #ca8a04;
+}
+.meld-prio.prio-2 {
+  background: #2563eb;
+}
+.meld-resolved {
+  color: #16a34a;
+  font-weight: 500;
+}
+.meld-text {
+  white-space: pre-wrap;
+  margin: 0.3rem 0;
+}
+.meld-actions {
+  margin: 0.2rem 0 0;
+}
+.meld-history {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.9em;
+}
+.meld-history li.resolved {
+  color: #16a34a;
+}

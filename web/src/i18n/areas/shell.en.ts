@@ -106,6 +106,7 @@ const en: Translation<typeof nl> = {
     gamesLibrary: "Library",
     gamesStream: "Streaming",
     mail: "Mail",
+    alerts: "Notification center",
     push: "Notifications",
     video: "Video",
     live: "Live TV",

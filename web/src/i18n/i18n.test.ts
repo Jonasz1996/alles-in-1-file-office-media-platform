@@ -71,6 +71,7 @@ const AREAS: Area[] = [
   "notify",
   "ntfy",
   "ntfyc",
+  "meldingen",
   "berichten",
   "games",
   "camera",

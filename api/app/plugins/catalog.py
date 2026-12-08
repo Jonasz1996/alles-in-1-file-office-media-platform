@@ -1435,6 +1435,65 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk",),
     ),
+    # Meldingscentrum (centraal meldingsysteem, Jonas 8/12; app/meldingen.py, docs/meldingen.md):
+    # leest de kanalen (een topic per applicatie) van de centrale ntfy op het Mailrelay-cluster,
+    # bundelt op probleem-ID (ntfy sequence_id), "Opgelost" sluit, prioriteit 1-5, gelezen per
+    # gebruiker, statusbord per app. Eigen tabellen (0059); uit = geen routes, geen taak, geen JS.
+    Plugin(
+        id="meldingen",
+        category="functie",
+        menu="start",
+        name="Meldingscentrum",
+        name_en="Notification center",
+        description="Eén plek om te zien of er ergens brandjes zijn: een statusbord per "
+        "applicatie (groen/rood en open problemen) en daaronder alle meldingen van de centrale "
+        "ntfy (een kanaal per app; ClusterForge meldt de infra). Gebundeld per probleem, "
+        "Opgelost sluit, filteren op prioriteit 1-5 en kanaal, gelezen per gebruiker.",
+        description_en="One place to see whether anything is on fire: a status board per "
+        "application (green/red and open problems) and below it all notifications from the "
+        "central ntfy (one channel per app; ClusterForge reports infrastructure). Bundled per "
+        "problem, Resolved closes, filter on priority 1-5 and channel, read status per user.",
+        routers=("app.routers.meldingen:router",),
+        tasks=("app.meldingen:loop",),
+        migrations=("0059",),
+        options=(
+            Option(
+                key="url",
+                label="ntfy-server",
+                label_en="ntfy server",
+                kind="url",
+                help="Leeg: NTFY_URL uit de omgeving, anders http://192.168.109.10 (Mailrelay).",
+                help_en="Empty: NTFY_URL from the environment, else http://192.168.109.10.",
+            ),
+            Option(
+                key="token",
+                label="Token (lezen)",
+                label_en="Token (read)",
+                kind="secret",
+                help="Een token dat de kanalen mag lezen. Leeg: NTFY_READ_TOKEN uit de omgeving.",
+                help_en="A token that may read the channels. Empty: NTFY_READ_TOKEN.",
+            ),
+            Option(
+                key="kanalen",
+                label="Kanalen (topic=Naam, ...)",
+                label_en="Channels (topic=Name, ...)",
+                default="",
+                help="Een topic per applicatie, bv. media=Media, clusterforge=ClusterForge, "
+                "vaultx=VaultX. Leeg: NTFY_KANALEN, anders media en clusterforge.",
+                help_en="One topic per application, e.g. media=Media, clusterforge=ClusterForge.",
+            ),
+            Option(
+                key="iedereen",
+                label="Ook voor gewone gebruikers",
+                label_en="Also for regular users",
+                kind="bool",
+                default=False,
+                help="Uit: alleen de beheerder ziet het Meldingscentrum.",
+                help_en="Off: only the admin sees the notification center.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+    ),
     # ntfy-client (Jonas 7/12): de web-app als ntfy-app. Servers toevoegen (meerdere), topics
     # volgen, berichten lezen, als gelezen markeren, wissen en sturen (docs/ntfy-client.md). Los
     # van de plugin ntfy (die stuurt meldingen van het platform naar ntfy). Eigen tabel (0045);

@@ -18,6 +18,7 @@ import type mail from "./areas/mail.nl";
 import type notify from "./areas/notify.nl";
 import type ntfy from "./areas/ntfy.nl";
 import type ntfyc from "./areas/ntfyc.nl";
+import type meldingen from "./areas/meldingen.nl";
 import type berichten from "./areas/berichten.nl";
 import type games from "./areas/games.nl";
 import type camera from "./areas/camera.nl";
@@ -126,6 +127,8 @@ export type Area =
   | "ntfy"
   // ntfy-client: de web-app als ntfy-app (ntfyclient/, plugin ntfy-client)
   | "ntfyc"
+  // Meldingscentrum (meldingen/, plugin meldingen)
+  | "meldingen"
   // De tabbladen van "Mail & meldingen" (messages/)
   | "berichten"
   // Games (plugin games): de pagina /games
@@ -259,6 +262,7 @@ export interface Dictionaries {
   notify: typeof notify;
   ntfy: typeof ntfy;
   ntfyc: typeof ntfyc;
+  meldingen: typeof meldingen;
   berichten: typeof berichten;
   games: typeof games;
   camera: typeof camera;
