@@ -1,0 +1,15 @@
+/* Downloader (plugin downloader): formulier, pakketten en hun downloads. */
+.downloader-form { max-width: 44rem; margin-bottom: 1.5rem; }
+.downloader-form textarea { width: 100%; min-height: 8rem; font-family: var(--mono, monospace); }
+.downloader-form fieldset { border: 0; padding: 0; margin: 0.75rem 0; }
+.downloader-form label.check { display: block; margin: 0.25rem 0; }
+.downloader-package { border: 1px solid var(--border, rgba(127, 127, 127, 0.3)); border-radius: 10px; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+.downloader-package header { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+.downloader-package header h2 { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
+.downloader-items { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.downloader-items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--border, rgba(127, 127, 127, 0.15)); }
+.downloader-name { overflow-wrap: anywhere; }
+.downloader-meta { font-size: 0.85rem; }
+.downloader-items progress { width: 100%; max-width: 28rem; height: 0.6rem; }
+.downloader-actions { display: flex; gap: 0.25rem; align-items: start; flex-wrap: wrap; justify-content: end; }
+.downloader-bad { color: var(--danger, #b91c1c); }

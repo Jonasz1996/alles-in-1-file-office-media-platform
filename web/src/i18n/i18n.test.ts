@@ -88,6 +88,7 @@ const AREAS: Area[] = [
   "muziekmappen",
   "vaultx",
   "overdracht",
+  "downloader",
   "qr",
   "ondertekenen",
   "opnsense",

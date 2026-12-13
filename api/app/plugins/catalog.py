@@ -2062,6 +2062,87 @@ PLUGINS: tuple[Plugin, ...] = (
         migrations=("0048",),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
+    # Downloader (Jonas 13-12, vervangt pyLoad; docs/downloader.md): alles downloaden. Links
+    # plakken (of een linklijst), per pakket naar een map in Bestanden of naar je eigen pc (de
+    # browser haalt het op als het klaar is). http(s) en ftp(s) hervatbaar en in stukken tegelijk,
+    # video's van sites via de YouTube-helper (yt-dlp), torrents via Media → Torrents (mediabeheer,
+    # beheerder). Per pakket een vinkje voor ClamAV (plugin virusscan) en voor uitpakken (tools).
+    # Eigen tabellen (0060); uit = geen routes, geen taak, geen tab; de gegevens blijven.
+    Plugin(
+        id="downloader",
+        category="functie",
+        menu="bestanden",
+        name="Downloader",
+        name_en="Downloader",
+        description="Alles downloaden zoals met pyLoad: links of een linklijst plakken, en het "
+        "komt in een map in Bestanden of op je eigen pc. Hervat na een onderbreking, downloadt "
+        "in stukken tegelijk, ook ftp, video's van websites (yt-dlp) en torrents (via Media → "
+        "Torrents). Per download een vinkje om eerst met ClamAV te scannen en om archieven uit "
+        "te pakken.",
+        description_en="Download anything like with pyLoad: paste links or a link list, and it "
+        "lands in a folder in Files or on your own PC. Resumes after an interruption, downloads "
+        "in parallel chunks, also ftp, videos from websites (yt-dlp) and torrents (via Media → "
+        "Torrents). Per download a checkbox to scan with ClamAV first and to unpack archives.",
+        routers=("app.routers.downloader:router",),
+        tasks=("app.downloader.service:loop",),
+        migrations=("0060",),
+        data_dirs=("downloader",),
+        options=(
+            Option(
+                key="parallel",
+                label="Downloads tegelijk",
+                label_en="Downloads at once",
+                kind="number",
+                default=3,
+            ),
+            Option(
+                key="parts",
+                label="Stukken per download",
+                label_en="Chunks per download",
+                kind="number",
+                default=4,
+                help="Grote bestanden in zoveel stukken tegelijk (als de server het kan).",
+                help_en="Large files in this many chunks at once (if the server allows it).",
+            ),
+            Option(
+                key="speed_kb",
+                label="Snelheidsgrens (KB/s)",
+                label_en="Speed limit (KB/s)",
+                kind="number",
+                default=0,
+                help="Voor alle downloads samen; 0 = geen grens.",
+                help_en="For all downloads together; 0 = no limit.",
+            ),
+            Option(
+                key="max_gb",
+                label="Grootste download (GB)",
+                label_en="Largest download (GB)",
+                kind="number",
+                default=0,
+                help="0 = geen grens.",
+                help_en="0 = no limit.",
+            ),
+            Option(
+                key="keep_days",
+                label="Bestanden voor de pc bewaren (dagen)",
+                label_en="Keep files for the PC (days)",
+                kind="number",
+                default=7,
+                help="Daarna haalt de server ze weg.",
+                help_en="After that the server deletes them.",
+            ),
+            Option(
+                key="lan",
+                label="Ook adressen in het eigen netwerk",
+                label_en="Local network addresses too",
+                kind="bool",
+                default=False,
+                help="Uit: de server downloadt niets van 192.168.…, localhost en dergelijke.",
+                help_en="Off: the server downloads nothing from 192.168.…, localhost and such.",
+            ),
+        ),
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
+    ),
     # Thuis (Jonas 7-12, docs/thuis.md): een eigen hoofdcategorie in het menu. De basis (thuis)
     # heeft het overzicht, de herinneringen (melding via belletje/ntfy/mail en de agenda "Thuis")
     # en de tabellen (0049, ook voor de onderdelen); elk onderdeel is een eigen plugin die thuis

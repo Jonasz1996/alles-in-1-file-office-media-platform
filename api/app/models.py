@@ -3304,3 +3304,61 @@ class MeldingLezer(Base):
     alles_gelezen_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class DlPackage(Base):
+    """Een pakket van de downloader (plugin downloader, migratie 0060; vervangt pyLoad): een of
+    meer links die samen naar één plek gaan. target "cloud": in de map folder_id in Bestanden;
+    "pc": de server houdt het bestand even bij, en de gebruiker haalt het met de browser op.
+    scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken."""
+
+    __tablename__ = "dl_package"
+    __table_args__ = (Index("ix_dl_package_user", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    target: Mapped[str] = mapped_column(String(10), default="cloud")
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    scan: Mapped[bool] = mapped_column(Boolean, default=False)
+    extract: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DlItem(Base):
+    """Eén link van een pakket (plugin downloader, migratie 0060). kind: http, ftp, video (via de
+    YouTube-helper, yt-dlp) of torrent (via Media → Torrents: torrent_id). state: queued, active,
+    paused, done, failed, infected (ClamAV vond iets; het bestand is weg). De delen staan tot het
+    einde in de werkmap van de plugin, zodat hervatten (ook na een herstart) verder gaat waar het
+    was. Klaar: node_id (in Bestanden) of path (voor de pc, onder de map van de plugin)."""
+
+    __tablename__ = "dl_item"
+    __table_args__ = (
+        Index("ix_dl_item_package", "package_id"),
+        Index("ix_dl_item_state", "state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    package_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dl_package.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    url: Mapped[str] = mapped_column(String(4000))
+    kind: Mapped[str] = mapped_column(String(10), default="http")
+    # Bij video: "video" of "audio" (alleen het geluid, mp3)
+    mode: Mapped[str] = mapped_column(String(10), default="video")
+    name: Mapped[str] = mapped_column(String(255), default="")
+    size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    done_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    speed: Mapped[int] = mapped_column(Integer, default=0)
+    parts: Mapped[int] = mapped_column(Integer, default=1)
+    state: Mapped[str] = mapped_column(String(12), default="queued")
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    virus: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    node_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    torrent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
