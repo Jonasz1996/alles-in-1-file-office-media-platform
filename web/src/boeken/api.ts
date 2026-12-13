@@ -21,7 +21,14 @@ export type Reason =
   | "language"
   | "seeders"
   | "too_large"
-  | "too_small";
+  | "too_small"
+  | "required"
+  | "ignored"
+  | "not_better";
+export type Protocol = "torrent" | "usenet";
+/** Welke boeken van een nieuwe schrijver gevolgd worden (Monitor van Readarr). */
+export type Monitor = "all" | "future" | "missing" | "existing" | "first" | "latest" | "none";
+export const MONITORS: readonly Monitor[] = ["all", "future", "missing", "existing", "first", "latest", "none"];
 export type Lang = "nl" | "en" | "de" | "fr" | "es" | "it";
 export const LANGS: readonly Lang[] = ["nl", "en", "de", "fr", "es", "it"];
 /** De taal van een boek (MARC, zoals Open Library): de talen van de instellingen. */
@@ -98,6 +105,8 @@ export interface Book {
   source: Source;
   added: string;
   grab: GrabState | null;
+  /** De soorten die er zijn maar een beter formaat kunnen krijgen (Verbeteren tot) */
+  upgrade: Format[];
 }
 
 export interface LibraryView {
@@ -148,7 +157,8 @@ export interface Grab {
   reason: string | null;
   created_at: string;
   done_at: string | null;
-  /** Live uit qBittorrent, alleen tijdens het downloaden */
+  protocol: Protocol;
+  /** Live uit qBittorrent, SABnzbd of NZBGet, alleen tijdens het downloaden */
   stage: string | null;
   speed: number | null;
   eta: number | null;
@@ -206,6 +216,7 @@ export interface Release {
   seeders: number;
   leechers: number;
   published: string | null;
+  protocol: Protocol;
   format: string | null;
   languages: string[];
   score: number;
@@ -232,7 +243,51 @@ export interface Settings {
   skip_no_year: boolean;
   skip_sets: boolean;
   rename: boolean;
+  /** Een beter formaat zoeken tot het formaat van "verbeteren tot" (cutoff van Readarr) */
+  upgrade: boolean;
+  ebook_cutoff: string;
+  audio_cutoff: string;
+  min_pages: number;
+  skip_no_isbn: boolean;
+  skip_secondary: boolean;
+  unknown_language: boolean;
+  ignore_terms: string[];
+  must_contain: string[];
+  must_not_contain: string[];
+  preferred: string[];
+  max_ebook_mb: number;
+  max_audio_mb: number;
+  rss: boolean;
+  prefer_usenet: boolean;
+  author_folder: string;
+  book_folder: string;
+  file_name: string;
 }
+
+/** De instellingen die Overnemen uit Readarr kan zetten (ReadarrResult.settings). */
+export const SETTING_KEYS = [
+  "languages",
+  "unknown_language",
+  "min_pages",
+  "skip_no_isbn",
+  "skip_no_year",
+  "skip_sets",
+  "skip_secondary",
+  "ignore_terms",
+  "ebook_formats",
+  "ebook_cutoff",
+  "audio_formats",
+  "audio_cutoff",
+  "upgrade",
+  "must_contain",
+  "must_not_contain",
+  "preferred",
+  "rename",
+  "author_folder",
+  "book_folder",
+  "file_name",
+] as const satisfies readonly (keyof Settings)[];
+export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export interface SettingsOut extends Settings {
   all_ebook_formats: string[];
@@ -253,6 +308,140 @@ export interface ReadarrResult {
   books: number;
   new_books: number;
   with_files: number;
+  /** De instellingen die uit Readarr kwamen (leeg zonder "ook de instellingen") */
+  settings: string[];
+}
+
+/** Readarr naast de bibliotheek (Vergelijken; verandert niets). */
+export interface Compare {
+  version: string;
+  authors: number;
+  books: number;
+  monitored: number;
+  with_files: number;
+  files: number;
+  here_authors: number;
+  here_books: number;
+  here_monitored: number;
+  here_with_files: number;
+  here_files: number;
+  missing_authors: string[];
+  missing_books: string[];
+  missing_files: string[];
+}
+
+export type ListKind = "goodreads" | "ol_shelf" | "ol_list" | "csv";
+export const LIST_KINDS: readonly ListKind[] = ["goodreads", "ol_shelf", "ol_list", "csv"];
+
+/** Een lijst (Import list van Readarr): een Goodreads-plank, een Open Library-plank of -lijst,
+ * of een CSV-export. */
+export interface BookList {
+  id: string;
+  kind: ListKind;
+  name: string;
+  source: string;
+  library_id: string;
+  monitor: boolean;
+  want: Want;
+  search: boolean;
+  enabled: boolean;
+  shelf: string;
+  synced_at: string | null;
+  error: string | null;
+  added: number;
+  missed: number;
+  waiting: number;
+  seen: number;
+}
+
+export interface ListIn {
+  kind: ListKind;
+  name: string;
+  source: string;
+  library_id: string;
+  monitor: boolean;
+  want: Want;
+  search: boolean;
+  csv?: string;
+  shelf?: string;
+}
+
+export type ListPatch = Partial<Pick<BookList, "name" | "monitor" | "want" | "search" | "enabled">>;
+
+export interface Exclusions {
+  authors: { key: string; name: string }[];
+  books: { key: string; title: string; author_id: string; author: string }[];
+}
+
+export type BookAction = "monitor" | "unmonitor" | "want" | "search" | "delete";
+export type AuthorAction = "monitor" | "unmonitor" | "monitor_new" | "want" | "search" | "refresh" | "delete";
+
+export interface BulkIn {
+  library_id: string;
+  target: "books" | "authors";
+  ids: string[];
+  action: BookAction | AuthorAction;
+  want?: Want;
+  monitor_new?: "all" | "none";
+  files?: boolean;
+  exclude?: boolean;
+}
+
+export interface Move {
+  book_id: string;
+  book: string;
+  old: string;
+  new: string;
+  dir: boolean;
+}
+
+export interface Organized {
+  moves: Move[];
+  done: number;
+  failed: { path: string; reason: string }[];
+  truncated: boolean;
+}
+
+export type UsenetClient = "sabnzbd" | "nzbget";
+
+export interface UsenetOut {
+  client: UsenetClient | null;
+  url: string;
+  username: string;
+  category: string;
+  remote_path: string;
+  key_set: boolean;
+  password_set: boolean;
+  /** Waar het platform de klare downloads ziet (de map import/usenet) */
+  local_path: string;
+}
+
+export interface UsenetIn {
+  client: UsenetClient | null;
+  url: string;
+  /** Leeg laten: de bewaarde sleutel blijft; "" met clear: weg */
+  key: string | null;
+  username: string;
+  password: string | null;
+  category: string;
+  remote_path: string;
+}
+
+export type CheckName = "torrents" | "usenet" | "prowlarr" | "rss" | "openlibrary" | "lists" | "library";
+export const CHECKS: readonly CheckName[] = ["torrents", "usenet", "prowlarr", "rss", "openlibrary", "lists", "library"];
+
+export interface Check {
+  name: string;
+  ok: boolean;
+  configured: boolean;
+  detail: string | null;
+  at: string | null;
+}
+
+export interface Status {
+  checks: Check[];
+  rss_minutes: number;
+  search_hours: number;
 }
 
 export type AuthorPatch = Partial<Pick<Author, "name" | "monitored" | "monitor_new" | "want">> & {
@@ -283,14 +472,26 @@ export function lookup(q: string, kind: "schrijver" | "boek", libraryId: string 
 export const addAuthor = (body: {
   library_id: string;
   ol_key: string;
-  monitor: "all" | "future" | "none";
+  monitor: Monitor;
+  monitor_new?: "all" | "none";
   want: Want;
   search: boolean;
 }): Promise<AuthorDetail> => req<AuthorDetail>("POST", `${API}/schrijvers`, body);
 
+/** Weghalen: met files ook de bestanden (naar de prullenbak), met exclude komt het niet terug. */
+export interface RemoveOptions {
+  files: boolean;
+  exclude: boolean;
+}
+
+function removeQuery(o: RemoveOptions): string {
+  return new URLSearchParams({ bestanden: String(o.files), uitsluiten: String(o.exclude) }).toString();
+}
+
 export const changeAuthor = (id: string, patch: AuthorPatch): Promise<AuthorDetail> =>
   req<AuthorDetail>("PATCH", `${API}/schrijvers/${seg(id)}`, patch);
-export const removeAuthor = (id: string): Promise<void> => req<void>("DELETE", `${API}/schrijvers/${seg(id)}`);
+export const removeAuthor = (id: string, o: RemoveOptions): Promise<void> =>
+  req<void>("DELETE", `${API}/schrijvers/${seg(id)}?${removeQuery(o)}`);
 export const refreshAuthor = (id: string): Promise<AuthorDetail> =>
   req<AuthorDetail>("POST", `${API}/schrijvers/${seg(id)}/vernieuwen`);
 
@@ -298,11 +499,13 @@ export const addBook = (body: { library_id: string; ol_key: string; want: Want; 
   req<BookDetail>("POST", `${API}/boeken`, body);
 export const changeBook = (id: string, patch: BookPatch): Promise<BookDetail> =>
   req<BookDetail>("PATCH", `${API}/boeken/${seg(id)}`, patch);
-export const removeBook = (id: string): Promise<void> => req<void>("DELETE", `${API}/boeken/${seg(id)}`);
+export const removeBook = (id: string, o: RemoveOptions): Promise<void> =>
+  req<void>("DELETE", `${API}/boeken/${seg(id)}?${removeQuery(o)}`);
 export const editions = (id: string): Promise<Edition[]> => req<Edition[]>("GET", `${API}/boeken/${seg(id)}/edities`);
 export const searchNow = (id: string): Promise<void> => req<void>("POST", `${API}/boeken/${seg(id)}/zoeken`);
-export const searchAll = (libraryId: string): Promise<{ books: number }> =>
-  req<{ books: number }>("POST", `${API}/zoek-alles?${new URLSearchParams({ library: libraryId })}`);
+/** Alles zoeken wat ontbreekt, of (beter) alles wat een beter formaat kan krijgen. */
+export const searchAll = (libraryId: string, soort: "ontbrekend" | "beter" = "ontbrekend"): Promise<{ books: number }> =>
+  req<{ books: number }>("POST", `${API}/zoek-alles?${new URLSearchParams({ library: libraryId, soort })}`);
 export const releases = (id: string, format: Format): Promise<Releases> =>
   req<Releases>("GET", `${API}/boeken/${seg(id)}/releases?${new URLSearchParams({ format })}`);
 export const pick = (id: string, token: string, n: number, format: Format): Promise<Grab> =>
@@ -316,5 +519,45 @@ export const settings = (): Promise<SettingsOut> => req<SettingsOut>("GET", `${A
 export const saveSettings = (s: Settings): Promise<SettingsOut> => req<SettingsOut>("PUT", `${API}/instellingen`, s);
 export const scan = (libraryId: string): Promise<ScanResult> =>
   req<ScanResult>("POST", `${API}/scannen?${new URLSearchParams({ library: libraryId })}`);
-export const readarr = (body: { library_id: string; url: string; key: string }): Promise<ReadarrResult> =>
+export const readarr = (body: { library_id: string; url: string; key: string; settings: boolean }): Promise<ReadarrResult> =>
   req<ReadarrResult>("POST", `${API}/overnemen/readarr`, body);
+export const compareReadarr = (body: { library_id: string; url: string; key: string }): Promise<Compare> =>
+  req<Compare>("POST", `${API}/overnemen/readarr/vergelijken`, body);
+
+// --- 13-12: alles van Readarr (api/app/routers/boeken_meer.py) ---------------------------------
+
+export const lists = (): Promise<BookList[]> => req<BookList[]>("GET", `${API}/lijsten`);
+export const addList = (body: ListIn): Promise<BookList> => req<BookList>("POST", `${API}/lijsten`, body);
+export const changeList = (id: string, patch: ListPatch): Promise<BookList> =>
+  req<BookList>("PATCH", `${API}/lijsten/${seg(id)}`, patch);
+export const removeList = (id: string): Promise<void> => req<void>("DELETE", `${API}/lijsten/${seg(id)}`);
+export const syncList = (id: string): Promise<BookList> => req<BookList>("POST", `${API}/lijsten/${seg(id)}/nu`);
+
+export const exclusions = (libraryId: string): Promise<Exclusions> =>
+  req<Exclusions>("GET", `${API}/uitsluitingen?${new URLSearchParams({ library: libraryId })}`);
+export const include = (libraryId: string, key: string): Promise<void> =>
+  req<void>("DELETE", `${API}/uitsluitingen?${new URLSearchParams({ library: libraryId, key })}`);
+
+export const bulk = (body: BulkIn): Promise<{ changed: number }> => req<{ changed: number }>("POST", `${API}/bulk`, body);
+export const merge = (body: { kind: "book" | "author"; keep: string; gone: string }): Promise<{ id: string }> =>
+  req<{ id: string }>("POST", `${API}/samenvoegen`, body);
+export const organize = (body: {
+  library_id: string;
+  book_ids?: string[];
+  author_ids?: string[];
+  apply: boolean;
+}): Promise<Organized> => req<Organized>("POST", `${API}/ordenen`, body);
+
+export const usenet = (): Promise<UsenetOut> => req<UsenetOut>("GET", `${API}/usenet`);
+export const saveUsenet = (body: UsenetIn): Promise<UsenetOut> => req<UsenetOut>("PUT", `${API}/usenet`, body);
+export const testUsenet = (body: UsenetIn): Promise<{ version: string }> =>
+  req<{ version: string }>("POST", `${API}/usenet/test`, body);
+
+export const status = (): Promise<Status> => req<Status>("GET", `${API}/status`);
+export const rssNow = (): Promise<{ releases: number; chosen: number }> =>
+  req<{ releases: number; chosen: number }>("POST", `${API}/rss`);
+
+/** De iCal-link van de kalender (het pad met de geheime sleutel), of null. */
+export const feed = (): Promise<{ path: string | null }> => req<{ path: string | null }>("GET", `${API}/kalender`);
+export const newFeed = (): Promise<{ path: string | null }> => req<{ path: string | null }>("POST", `${API}/kalender`);
+export const stopFeed = (): Promise<void> => req<void>("DELETE", `${API}/kalender`);

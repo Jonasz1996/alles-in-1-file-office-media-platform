@@ -117,10 +117,12 @@ class Compare:
     version: str = ""
     authors: int = 0
     books: int = 0
+    monitored: int = 0
     with_files: int = 0
     files: int = 0
     here_authors: int = 0
     here_books: int = 0
+    here_monitored: int = 0
     here_with_files: int = 0
     here_files: int = 0
     missing_authors: list[str] = field(default_factory=list)
@@ -471,8 +473,10 @@ async def _compare(session: AsyncSession, lib: MediaLibrary, api: Readarr) -> Co
         label = f"{names.get(item.get('authorId'), '?')} – {title}"
         stats = item.get("statistics") if isinstance(item.get("statistics"), dict) else {}
         n_files = int(stats.get("bookFileCount") or 0)
+        watched = item.get("monitored") is True
         out.books += 1
         out.files += n_files
+        out.monitored += watched
         if n_files:
             out.with_files += 1
         foreign = _str(item.get("foreignBookId"), 100) or ""
@@ -485,6 +489,8 @@ async def _compare(session: AsyncSession, lib: MediaLibrary, api: Readarr) -> Co
                 out.missing_books.append(label)
             continue
         out.here_books += 1
+        # Gevolgd in Readarr en hier ook (anders zoekt Boeken het na het uitzetten niet meer)
+        out.here_monitored += watched and here.monitored
         if n_files:
             if present.get(here.id) is not None:
                 out.here_with_files += 1

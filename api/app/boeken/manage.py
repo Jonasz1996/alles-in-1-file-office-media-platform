@@ -35,6 +35,7 @@ from app.arr import settings as arr_settings
 from app.boeken import engine, formats, library, naming, usenet
 from app.boeken import settings as book_settings
 from app.config import Settings
+from app.errors import fail
 from app.models import Book, BookAuthor, BookGrab, MediaLibrary, Node, User
 
 log = logging.getLogger("platform.boeken")
@@ -728,7 +729,7 @@ async def _ensure_dirs(
         if found is not None and found.kind == "dir":
             parent = found.id
         elif found is not None:
-            raise HTTPException(409, {"code": "name_taken", "message": f"{part} is een bestand"})
+            raise fail(409, "name_taken", f"{part} is een bestand")
         else:
             out = await files.new_folder(parent, files.NewFolder(name=part), owner, session)
             parent = out.id

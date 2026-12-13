@@ -210,6 +210,7 @@ class GrabOut(BaseModel):
     reason: str | None
     created_at: dt.datetime
     done_at: dt.datetime | None
+    protocol: str = "torrent"  # torrent | usenet
     # Live uit qBittorrent (alleen tijdens het downloaden)
     stage: str | None = None
     speed: int | None = None
@@ -404,10 +405,12 @@ class CompareOut(BaseModel):
     version: str
     authors: int
     books: int
+    monitored: int
     with_files: int
     files: int
     here_authors: int
     here_books: int
+    here_monitored: int
     here_with_files: int
     here_files: int
     missing_authors: list[str]
@@ -560,6 +563,7 @@ def _grab_out(g: BookGrab, book: Book | None, author: BookAuthor | None, live=No
         reason=g.reason,
         created_at=g.created_at,
         done_at=g.done_at,
+        protocol="usenet" if engine.is_usenet(g) else "torrent",
     )
     if live is not None and g.state == "downloading":
         out.stage, out.speed, out.eta, out.seeds = live.stage, live.speed, live.eta, live.seeds

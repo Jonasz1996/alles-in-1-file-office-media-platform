@@ -375,7 +375,7 @@ async def test_usenet_van_zoeken_tot_importeren(client, admin, settings, rt, ol,
     async with maker(settings)() as session:
         assert (await session.get(BookGrab, grab.id)).progress == pytest.approx(0.4)
     act = (await client.get(f"{B}/activiteit", headers=headers)).json()
-    assert act["queue"][0]["eta"] == 60
+    assert act["queue"][0]["eta"] == 60 and act["queue"][0]["protocol"] == "usenet"
     # Klaar: de map staat in <data>/import/usenet (zoals de downloader hem deelt)
     folder = usenet.staging_root(settings) / "boeken" / usenet.name_of(grab.id)
     folder.mkdir(parents=True)
@@ -654,7 +654,7 @@ async def test_readarr_instellingen_en_vergelijken(client, admin, settings, rt, 
     assert r.status_code == 200, r.text
     cmp = r.json()
     assert (cmp["authors"], cmp["books"], cmp["with_files"], cmp["files"]) == (1, 3, 1, 2)
-    assert (cmp["here_authors"], cmp["here_books"]) == (0, 0)
+    assert (cmp["monitored"], cmp["here_authors"], cmp["here_books"]) == (1, 0, 0)
     assert cmp["missing_authors"] == ["Terry Pratchett"]
     r = await client.post(f"{B}/overnemen/readarr", json={**body, "settings": True},
                           headers=headers)  # fmt: skip
@@ -678,6 +678,7 @@ async def test_readarr_instellingen_en_vergelijken(client, admin, settings, rt, 
         await client.post(f"{B}/overnemen/readarr/vergelijken", json=body, headers=headers)
     ).json()
     assert (cmp["here_authors"], cmp["here_books"], cmp["here_with_files"]) == (1, 2, 0)
+    assert cmp["here_monitored"] == 1
     assert cmp["missing_books"] == ["? – Zwerfboek"]
     assert cmp["missing_files"] == ["Terry Pratchett – Guards! Guards!"]
 
