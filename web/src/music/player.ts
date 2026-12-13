@@ -17,12 +17,10 @@
 
 import { errorText } from "../i18n";
 import { musicBar, streamUrl } from "../media";
-import { getCodecs, play, putProgress } from "../media/api";
-import { ORIGIN } from "../media/progressSync";
+import { getCodecs, play } from "../media/api";
 import type { ClientProfile, PlayOut } from "../media/types";
 import { buildProfile } from "../player/caps";
 import { mediaSourceClass, mseSupported } from "../player/mse";
-import { nextSeq } from "../player/progress";
 import { closeQuietly, isAbort, playBody, responseError } from "../player/session";
 import { GaplessRun, PREFETCH_S, type RunTrack, trackSeconds } from "./gapless";
 import {
@@ -63,6 +61,25 @@ const RATE_KEY = "music.spokenRate";
 export const RATES: readonly number[] = [0.75, 1, 1.25, 1.5, 1.75, 2];
 /** Zo vaak (ms) meldt de speler waar je bent in een luisterboek (zoals de videospeler). */
 export const TICK_MS = 15_000;
+
+type Spoken = typeof import("../media/spoken");
+/** De voortgang van gesproken woord: lazy, pas bij het eerste luisterboek (budget muziek). */
+let spokenMod: Spoken | null = null;
+let spokenLoad: Promise<Spoken> | null = null;
+
+function loadSpoken(): Promise<Spoken> {
+  spokenLoad ??= import("../media/spoken").then(
+    (m) => {
+      spokenMod = m;
+      return m;
+    },
+    (e: unknown) => {
+      spokenLoad = null; // offline: de volgende keer opnieuw
+      throw e;
+    },
+  );
+  return spokenLoad;
+}
 
 function readRate(): number {
   try {
@@ -455,6 +472,7 @@ export class MusicPlayer {
   /** Dit nummer begint (of de run schoof door): voor een luisterboek de voortgang bijhouden. */
   private startSpoken(item: QueueItem): void {
     this.spoken = item.spoken ? item : null;
+    if (item.spoken) void loadSpoken().catch(() => undefined);
     this.lastTick = Date.now();
     this.applyRate(item);
   }
@@ -472,11 +490,11 @@ export class MusicPlayer {
       position_ms: Math.round(position * 1000),
       duration_ms: Math.round(duration * 1000),
       event,
-      origin: ORIGIN,
-      seq: nextSeq(),
       started_at: started,
     };
-    void putProgress(item.node_id, body, { keepalive }).catch(() => undefined);
+    const node = item.node_id;
+    if (spokenMod) spokenMod.sendSpoken(node, body, keepalive);
+    else void loadSpoken().then((m) => m.sendSpoken(node, body, keepalive), () => undefined);
   }
 
   private begin(item: QueueItem, out: PlayOut, startS: number, autoplay: boolean): void {

@@ -186,7 +186,8 @@ def test_welke_revisies_een_downgrade_weghaalt():
                       ("0029", 36), ("0028", 37), ("0027", 38), ("0026", 39), ("0025", 40),
                       ("0024", 41), ("0023", 42), ("0022", 43), ("0021", 44), ("0020", 45),
                       ("0019", 46), ("0018", 47), ("0016", 48), ("0014", 49), ("0013", 50),
-                      ("0012", 51), ("0011", 52), ("0010", 53), ("0009", 54), ("0007", 56)]:  # fmt: skip
+                      ("0012", 51), ("0011", 52), ("0010", 53), ("0009", 54),
+                      ("0007", 56)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014

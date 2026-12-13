@@ -283,3 +283,10 @@ export function bookCss(
   parts.push(rewriteCss(css, base, urlFor));
   return parts.join("\n");
 }
+
+/** Event-attributen (onclick=…) al uit de tekst van een hoofdstuk, vóór DOMParser: Chrome meldt
+ * ze anders bij het parsen als CSP-overtreding (uitgevoerd worden ze nooit, en epubDom.ts laat
+ * ze hoe dan ook weg). Alleen binnen tags; een tag met ">" in een waarde blijft zoals hij is. */
+export function stripHandlers(text: string): string {
+  return text.replace(/<[A-Za-z][^<>]*>/g, (tag) => tag.replace(/\s+on[a-z0-9_.:-]*\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/gi, ""));
+}

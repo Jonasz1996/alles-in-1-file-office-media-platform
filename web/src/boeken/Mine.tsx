@@ -227,7 +227,6 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
               <p>{t("boeken.mine.importMissing")}</p>
               <ul className="boeken-unmatched">
                 {result.unmatched.map((x, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: een vaste lijst
                   <li key={i}>{x}</li>
                 ))}
               </ul>

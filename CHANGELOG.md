@@ -29,6 +29,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   monitor options when adding an author, mass editor, merge books or authors, organize files
   with a preview, series view, cover view, extra filters, Wanted → better format, an iCal feed,
   and taking over Readarr's settings plus a compare step before turning Readarr off.
+- **Books, reading and listening**: read EPUBs in the browser (contents, font size, light/sepia/
+  dark, your place synced across devices; scripts and remote content stay out), open PDFs in
+  the file viewer, listen to audiobooks in the music player (resume, 0.75×-2× speed), *My
+  books* per user (want to read, reading, read, stopped, stars, dates, notes, books per year,
+  import from Goodreads or The StoryGraph), an OPDS catalogue for e-reader apps (app password),
+  send to your e-reader through the Mail plugin, and a notification when a monitored author has
+  a new book.
 
 ## [0.9.0] - 2026-12-13
 

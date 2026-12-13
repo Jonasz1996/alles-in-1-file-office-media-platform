@@ -7,7 +7,7 @@
 // style-attribuut toe: dat komt via element.style (CSSOM), herschreven zoals de CSS van het boek.
 // Het rekenwerk zonder DOM staat in epub.ts.
 
-import { bookCss, dirOf, isMedia, resolvePath, rewriteCss, splitHref } from "./epub";
+import { bookCss, dirOf, isMedia, resolvePath, rewriteCss, splitHref, stripHandlers } from "./epub";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
 const SVG = "http://www.w3.org/2000/svg";
@@ -95,7 +95,8 @@ export interface ChapterCtx {
 }
 
 /** Een hoofdstuk lezen: als XHTML, en anders (een slordig bestand) als HTML. */
-export function parseChapter(text: string): Document {
+export function parseChapter(raw: string): Document {
+  const text = stripHandlers(raw);
   const parser = new DOMParser();
   const xml = parser.parseFromString(text, "application/xhtml+xml");
   if (xml.documentElement && xml.getElementsByTagName("parsererror").length === 0) return xml;

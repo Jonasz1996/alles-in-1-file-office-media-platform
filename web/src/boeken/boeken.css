@@ -768,6 +768,7 @@
 }
 
 .boeken-years {
+  width: auto;
   border-collapse: collapse;
 }
 

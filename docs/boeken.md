@@ -101,6 +101,33 @@ zo vindt het zoeken ook de Nederlandse uitgave).
   telt schrijvers, boeken, gevolgde boeken, boeken met bestanden en bestanden in Readarr en hier,
   met de eerste 50 die ontbreken. Verandert niets: de stap vóór Readarr uitzetten.
 
+## Lezen, luisteren en Mijn boeken (13-12, deel 2)
+
+- **Lezen** (pagina van een boek → *Lezen* of *Verder lezen*, `/boeken/lezen/<boek>?bestand=<id>`):
+  een EPUB in de browser, met de inhoudsopgave, vorige/volgende hoofdstuk (ook met de pijltjes),
+  lettergrootte, licht/sepia/donker, met of zonder schreef en volledig scherm. Waar je bent gaat
+  naar de server, dus je leest op een ander apparaat verder. Aan het eind: *Gelezen*. Een PDF
+  opent in de viewer van Bestanden (*Openen*); andere formaten (MOBI, AZW3) download je of stuur
+  je naar je e-reader.
+- **Luisteren**: een luisterboek speelt in de muziekspeler, alle delen op volgorde (natuurlijk
+  gesorteerd: deel 2 vóór deel 10), verder waar je was (de voortgang van Media per bestand) en op
+  je eigen snelheid (0,75× tot 2×, alleen voor gesproken woord).
+- **Mijn boeken** (tabblad, per gebruiker): wil lezen, aan het lezen, gelezen, gestopt; sterren,
+  begonnen/gelezen op, hoe ver, een notitie; *Gelezen per jaar* (boeken en pagina's). *Overnemen
+  uit Goodreads of StoryGraph*: de CSV-export; status, sterren, data en recensies komen over voor
+  boeken die al in een bibliotheek staan (op ISBN, anders titel en schrijver).
+- **Naar e-reader**: mailt het e-book (EPUB, anders PDF, hooguit 50 MB) via je eigen account van
+  de plugin Mail naar het adres van je e-reader (Mijn boeken → *Op je e-reader*; bij Kindle je
+  eigen adres eerst als goedgekeurde afzender zetten).
+- **OPDS-catalogus** (`/api/v1/boeken/opds`) voor KOReader, Moon+ Reader, Thorium, …: inloggen
+  met je e-mailadres en een **app-wachtwoord** (Account → Apps en synchronisatie), nooit je
+  gewone wachtwoord.
+  Bibliotheken, Nieuw, Alles, Schrijvers, Mijn boeken per status en zoeken (OpenSearch); alleen
+  boeken met een e-book, alleen wat je mag zien.
+- **Melding** (meldingscentrum) als een gevolgde schrijver bij het vernieuwen een nieuw boek
+  krijgt (van dit of vorig jaar, of zonder jaar), voor de eigenaar van de bibliotheek, wie de
+  schrijver toevoegde en wie een boek van die schrijver in Mijn boeken heeft.
+
 ## Hoe
 
 - Een bibliotheek Boeken is een `MediaLibrary` met `kind = "books"` (`NO_SCAN`: de mediascanner
@@ -117,11 +144,25 @@ zo vindt het zoeken ook de Nederlandse uitgave).
   iCal-sleutels in `boeken_kalender` (sha256 + versleuteld). Uitsluitingen: `ids["skip"]` van
   een schrijver en `skip_authors` in de lijsten; samengevoegde mappen: `ids["paths"]`. API erbij:
   `app/routers/boeken_meer.py`. Een usenet-download heeft een guid die met `nzb:` begint.
-- Web: `web/src/boeken/` (BoekenPage, Lists, Detail, Activity, Dialogs, Settings, Manage),
-  woordenboek `boeken.nl/en.ts`, foutcodes `i18n/errors/boeken.ts`.
-- Tests: `api/tests/test_boeken.py`, `test_boeken_bibliotheek.py` en `test_boeken_meer.py` (met
-  nep-Open Library, -Prowlarr, -qBittorrent, -SABnzbd, -Goodreads en -Readarr),
-  `web/src/boeken/model.test.ts`, `e2e/test_boeken_web.py`.
+- Deel 2: tabel `book_read` (migratie 0065; status, sterren, data, hoe ver, notitie en de plek
+  in een EPUB per gebruiker en boek; samenvoegen neemt de rijen mee), `reading.py` (regels,
+  per jaar, CSV van Goodreads/StoryGraph), API `app/routers/boeken_lezen.py` (Mijn boeken,
+  plek, overnemen, luisteren, e-reader) en `app/routers/boeken_opds.py` (OPDS 1.2, eigen XML;
+  Basic met een app-wachtwoord). De melding: soort `book` in `notify.py`, gemaakt in
+  `engine.announce`. Luisteren gebruikt de voortgang van Media (`PUT /api/v1/media/progress`)
+  met het mediaprofiel; de muziekspeler meldt alleen voor gesproken woord (`spoken` in de rij).
+- De lezer: `web/src/boeken/epub.ts` (zip, pakket, inhoudsopgave, CSS herschrijven, percentage)
+  en `epubDom.ts` (elk hoofdstuk opnieuw opgebouwd zonder scripts, formulieren, frames of
+  adressen van buiten; links via de lezer). Het boek staat in een iframe met
+  `sandbox="allow-same-origin"` (geen scripts); de CSP van de app blijft gelden, daarom komt de
+  CSS als opgebouwd stylesheet (adoptedStyleSheets) en een style-attribuut via element.style.
+  Lettertypen uit het boek (@font-face) laadt de CSP niet: het boek krijgt de gekozen letter.
+- Web: `web/src/boeken/` (BoekenPage, Lists, Detail, Activity, Dialogs, Settings, Manage, Mine,
+  Reader), woordenboek `boeken.nl/en.ts`, foutcodes `i18n/errors/boeken.ts`.
+- Tests: `api/tests/test_boeken.py`, `test_boeken_bibliotheek.py`, `test_boeken_meer.py` (met
+  nep-Open Library, -Prowlarr, -qBittorrent, -SABnzbd, -Goodreads en -Readarr) en
+  `test_boeken_lezen.py`, `web/src/boeken/model.test.ts`, `epub.test.ts`, `reader.test.ts`,
+  `e2e/test_boeken_web.py`.
 
 ## Niet getest tegen het echte
 

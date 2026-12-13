@@ -297,7 +297,7 @@ export default function BoekenPage({ params }: RouteProps): JSX.Element {
             }))}
           />
           {tab !== "mijn" && <LibraryLine overview={o} lib={ref} onChoose={chooseLibrary} />}
-          {admin && !o.ready && <p className="muted boeken-note">{t("boeken.notReady")}</p>}
+          {admin && !o.ready && tab !== "mijn" && <p className="muted boeken-note">{t("boeken.notReady")}</p>}
           {libError && !current && tab !== "mijn" && <p role="alert">{libError}</p>}
           {tab === "mijn" ? (
             <MyBooksView />

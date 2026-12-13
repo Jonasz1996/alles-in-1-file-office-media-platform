@@ -222,7 +222,8 @@ function Reader({ book, file }: { book: A.BookDetail; file: A.BookFile }): JSX.E
     const el = doc?.scrollingElement;
     if (!epub || !win || !el) return;
     const max = el.scrollHeight - win.innerHeight;
-    const fraction = max > 4 ? Math.min(1, Math.max(0, win.scrollY / max)) : 0;
+    // Past het hoofdstuk op het scherm, dan zie je het helemaal
+    const fraction = max > 4 ? Math.min(1, Math.max(0, win.scrollY / max)) : 1;
     const c = where.current.chapter;
     where.current = { chapter: c, fraction };
     setPercent(percentOf(epub.spine, c, fraction));
@@ -453,7 +454,6 @@ function Reader({ book, file }: { book: A.BookDetail; file: A.BookFile }): JSX.E
             >
               {tocIndex < 0 && <option value={-1}>{t("boeken.reader.toc")}</option>}
               {toc.map((x, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: de inhoudsopgave verandert niet
                 <option key={i} value={i}>
                   {`${" ".repeat(x.depth * 3)}${x.label}`}
                 </option>

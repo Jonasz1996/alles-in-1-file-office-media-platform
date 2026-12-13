@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { writeZip } from "../tools/lib/zip";
-import { attr, bookCss, cssImports, entities, navToc, ncxToc, openEpub, percentOf, resolvePath, rewriteCss, splitHref } from "./epub";
+import { attr, bookCss, cssImports, entities, navToc, ncxToc, openEpub, percentOf, resolvePath, rewriteCss, splitHref, stripHandlers } from "./epub";
 
 const enc = new TextEncoder();
 
@@ -139,5 +139,11 @@ describe("EPUB lezen (Boeken, 13-12)", () => {
     expect(out.indexOf(".extra")).toBeLessThan(out.indexOf(".main"));
     expect(out).toContain('url("blob:a")');
     expect(out.match(/\.main/g)?.length).toBe(1);
+  });
+
+  it("haalt event-attributen uit de tags, niet uit de tekst", () => {
+    const html = `<p class="a" onclick="x()" ONMOUSEOVER='y()' onload=z>De sonate onder="ja" bleef</p><img src="a.png" onerror="w()"/>`;
+    expect(stripHandlers(html)).toBe(`<p class="a">De sonate onder="ja" bleef</p><img src="a.png"/>`);
+    expect(stripHandlers("<svg:a xlink:href='#x' onfocus=\"q()\">x</svg:a>")).toBe("<svg:a xlink:href='#x'>x</svg:a>");
   });
 });
