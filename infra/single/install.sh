@@ -1324,14 +1324,15 @@ broncode() {
   versie_info
 }
 
-# De commit en de builddatum voor Beheer → Over & updates (PLATFORM_COMMIT en PLATFORM_BUILD_DATE
-# in compose.yaml). De datum is die van de eerste build van deze commit ($PLATFORM_ROOT/.versie, één regel per commit):
-# zo zet een tweede run met dezelfde code de app niet opnieuw op.
+# De commit en de builddatum voor Beheer → Over & updates. De datum is die van de eerste build van
+# deze commit ($PLATFORM_ROOT/.versie, één regel per commit). versie_bestand zet ze in
+# <data>/updates/versie.json, dat de app bij elke vraag leest: niet in de omgeving van de app, want
+# dan zette een losse `docker compose up -d` (zonder deze waarden) de app opnieuw op.
 versie_info() {
   local commit datum f=$PLATFORM_ROOT/.versie
   commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null) || return 0
   # Eén regel per commit ("<commit> <datum>"): terug naar een eerdere commit (een mislukte run
-  # ertussen) geeft dezelfde datum, en dus dezelfde omgeving van de app (geen nieuwe container).
+  # ertussen) geeft dezelfde datum.
   datum=$(awk -v c="$commit" '$1 == c { print $2; exit }' "$f" 2>/dev/null) || datum=""
   if [ -z "$datum" ]; then
     datum=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -1339,7 +1340,14 @@ versie_info() {
       mv -f "$f.nieuw" "$f" 2>/dev/null || rm -f "$f.nieuw"
     fi
   fi
-  export PLATFORM_COMMIT=$commit PLATFORM_BUILD_DATE=$datum
+  VERSIE_COMMIT=$commit VERSIE_DATUM=$datum
+}
+
+versie_bestand() {
+  [ -n "${VERSIE_COMMIT:-}" ] || return 0
+  app_dir 750 "$DATA_ROOT/updates" || return 1
+  # shellcheck disable=SC2016 # $1 en $2 zijn voor de sh van de app
+  as_app_in "$DATA_ROOT/updates" sh -c 'printf "{\"commit\": \"%s\", \"build_date\": \"%s\"}\n" "$1" "$2" >versie.json.nieuw && mv -f versie.json.nieuw versie.json' sh "$VERSIE_COMMIT" "$VERSIE_DATUM"
 }
 
 # De zelfupdate (plugin updates, docs/updates.md): alleen met systemd en alleen voor deze single
@@ -1483,7 +1491,7 @@ main() {
   want_p=$(want_places) || exit 1
   want_a=$(want_analyse) || exit 1
   want_b=$(want_beeld) || exit 1
-  GEO_STATE="" BACKUP_FILE="" BEELD_STATE=""
+  GEO_STATE="" BACKUP_FILE="" BEELD_STATE="" VERSIE_COMMIT="" VERSIE_DATUM=""
   check_host
 
   stap "Pakketten"
@@ -1604,6 +1612,7 @@ main() {
   # dan faalde het weghalen stil
   if [ -n "$old_app" ] && [ "$old_app" != "$new_app" ]; then docker image rm "$old_app" >/dev/null 2>&1 || true; fi
 
+  versie_bestand || echo "Let op: de versie voor Over & updates kon niet weggeschreven worden."
   zelfupdate_setup || echo "Let op: de zelfupdate kon niet klaargezet worden; de rest werkt gewoon."
 
   slot
