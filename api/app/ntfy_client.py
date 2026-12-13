@@ -1,5 +1,5 @@
 """ntfy-client (plugin `ntfy-client`, docs/ntfy-client.md): de web-app als ntfy-app. Je voegt
-ntfy-servers toe (meerdere: bv. http://192.168.105.172:8093 en later het relaycluster), abonneert
+ntfy-servers toe (meerdere: bv. http://192.168.1.40:8093 en later het relaycluster), abonneert
 je op topics, en ziet de berichten in de web-app: lezen, als gelezen markeren, wissen, en zelf
 een bericht sturen. Los van de plugin `ntfy`, die de meldingen van het platform naar ntfy stuurt.
 

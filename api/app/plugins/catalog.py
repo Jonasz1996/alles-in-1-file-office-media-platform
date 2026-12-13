@@ -763,8 +763,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="clients",
                 label="Clients",
                 label_en="Clients",
-                help="Per regel: IP of subnet en e-mailadres, bv. 192.168.10.0/24 jo@voorbeeld.be",
-                help_en="One per line: IP or subnet and email, e.g. 192.168.10.0/24 jo@example.com",
+                help="Per regel: IP of subnet en e-mailadres, bv. 192.168.1.0/24 jo@voorbeeld.be",
+                help_en="One per line: IP or subnet and email, e.g. 192.168.1.0/24 jo@example.com",
             ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
@@ -1397,7 +1397,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van het platform",
                 label_en="Platform address",
                 kind="url",
-                help="Voor de link in een melding, bv. https://media.jbogaert.be.",
+                help="Voor de link in een melding, bv. https://media.example.com.",
                 help_en="For the link in a notification.",
             ),
         ),
@@ -1625,8 +1625,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="ID-server (IP of naam)",
                 label_en="ID server (IP or name)",
                 kind="text",
-                help="De machine met hbbs/hbbr, bv. 192.168.10.147 of rustdesk.jbogaert.be.",
-                help_en="The machine running hbbs/hbbr, e.g. 192.168.10.147.",
+                help="De machine met hbbs/hbbr, bv. 192.168.1.20 of rustdesk.example.com.",
+                help_en="The machine running hbbs/hbbr, e.g. 192.168.1.20.",
             ),
             Option(
                 key="key",
@@ -1641,10 +1641,10 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van RustDesk in de browser (optioneel)",
                 label_en="RustDesk in the browser address (optional)",
                 kind="url",
-                help="De container uit infra/rustdesk-web, bv. https://192.168.10.147:3001; "
+                help="De container uit infra/rustdesk-web, bv. https://192.168.1.20:3001; "
                 "leeg = geen knop.",
                 help_en="The container from infra/rustdesk-web, e.g. "
-                "https://192.168.10.147:3001; empty = no button.",
+                "https://192.168.1.20:3001; empty = no button.",
             ),
         ),
         permissions=("netwerk",),
@@ -2023,8 +2023,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van de opnemer",
                 label_en="Recorder address",
                 kind="url",
-                help="Bv. http://192.168.10.50:8640 (de camera-opnemer, infra/camera).",
-                help_en="E.g. http://192.168.10.50:8640 (the camera recorder, infra/camera).",
+                help="Bv. http://192.168.1.50:8640 (de camera-opnemer, infra/camera).",
+                help_en="E.g. http://192.168.1.50:8640 (the camera recorder, infra/camera).",
             ),
             Option(
                 key="token",
@@ -2095,7 +2095,7 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
-    # Weer (Jonas 8-12, vervangt de losse app weer.jbogaert.be; docs/weer.md): Open-Meteo (gratis,
+    # Weer (Jonas 8-12, vervangt een losse weer-app; docs/weer.md): Open-Meteo (gratis,
     # zonder sleutel), radar van RainViewer, waarschuwingen van MeteoAlarm, alles server-side uit
     # een cache die de taak ververst. Start-tegel, meldingen met probleem-ID, adviezen voor Thuis.
     # Uit = geen routes, geen taak, geen tegel; de cache blijft in setting weer:*.
@@ -2106,12 +2106,13 @@ PLUGINS: tuple[Plugin, ...] = (
         subgroup="huishouden",
         name="Weer",
         name_en="Weather",
-        description="Het weer zoals weer.jbogaert.be, maar uitgebreid: nu, per uur, 14 dagen, "
+        description="Het weer zoals een losse weer-app, maar uitgebreid: nu, per uur, 14 dagen, "
         "regen binnen het uur, neerslagradar, waarschuwingen (geel/oranje/rood) per provincie, "
         "UV, luchtkwaliteit, pollen en maanfase. Meldingen bij waarschuwingen en eigen drempels "
         "(vorst, storm, regen, hitte), een tegel op Start en adviezen voor Thuis. Weerdata: "
         "Open-Meteo.com (CC BY 4.0), radar RainViewer, waarschuwingen MeteoAlarm.",
-        description_en="The weather like weer.jbogaert.be, but more: now, hourly, 14 days, rain "
+        description_en="The weather like a separate weather app, but more: now, hourly, 14 days, "
+        "rain "
         "within the hour, precipitation radar, warnings (yellow/orange/red) per province, UV, air "
         "quality, pollen and moon phase. Notifications for warnings and your own thresholds "
         "(frost, storm, rain, heat), a tile on Start and advice for Home. Weather data: "
@@ -2200,10 +2201,10 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van de routeserver (Valhalla)",
                 label_en="Routing server address (Valhalla)",
                 kind="url",
-                help="De container uit infra/valhalla in het LAN, bv. http://192.168.10.147:8002. "
+                help="De container uit infra/valhalla in het LAN, bv. http://192.168.1.20:8002. "
                 "Leeg: kaart zonder routes.",
                 help_en="The container from infra/valhalla on the LAN, e.g. "
-                "http://192.168.10.147:8002. Empty: map without routes.",
+                "http://192.168.1.20:8002. Empty: map without routes.",
             ),
             Option(
                 key="opslag",
@@ -2419,8 +2420,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van Home Assistant",
                 label_en="Home Assistant address",
                 kind="url",
-                help="Bv. http://192.168.10.20:8123",
-                help_en="E.g. http://192.168.10.20:8123",
+                help="Bv. http://192.168.1.30:8123",
+                help_en="E.g. http://192.168.1.30:8123",
             ),
             Option(
                 key="ha_token",
@@ -2796,9 +2797,9 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="addresses",
                 label="Adres voor je apparaten",
                 label_en="Address for your devices",
-                help="Leeg = automatisch tcp://<VIP>:<poort>, bv. tcp://192.168.10.145:22000 "
+                help="Leeg = automatisch tcp://<VIP>:<poort>, bv. tcp://192.168.1.10:22000 "
                 "(meer adressen met een komma); de web-app toont het bij het apparaat-ID",
-                help_en="Empty = automatic tcp://<VIP>:<port>, e.g. tcp://192.168.10.145:22000 "
+                help_en="Empty = automatic tcp://<VIP>:<port>, e.g. tcp://192.168.1.10:22000 "
                 "(more with a comma); shown next to the device ID",
                 auto="app.sync.engine:auto_addresses",
             ),
@@ -3033,7 +3034,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="The browser's own address",
                 kind="url",
                 help="Een eigen (sub)domein dat in Nginx Proxy Manager naar het platform wijst, "
-                "met WebSockets aan, bv. https://browser.jbogaert.be. Niet het adres van het "
+                "met WebSockets aan, bv. https://browser.example.com. Niet het adres van het "
                 "platform zelf: alles op dit adres gaat naar de browser.",
                 help_en="A (sub)domain of its own that Nginx Proxy Manager points at the "
                 "platform, with WebSockets on, e.g. https://browser.example.com. Not the "
@@ -3044,9 +3045,9 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van de container",
                 label_en="Container address",
                 kind="url",
-                help="De container uit infra/browser in het LAN, bv. http://192.168.10.147:3000.",
+                help="De container uit infra/browser in het LAN, bv. http://192.168.1.20:3000.",
                 help_en="The container from infra/browser on the LAN, e.g. "
-                "http://192.168.10.147:3000.",
+                "http://192.168.1.20:3000.",
             ),
             Option(
                 key="user",

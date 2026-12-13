@@ -17,7 +17,7 @@ const en: Translation<typeof nl> = {
   size: "Size",
   sizes: { s: "Small", m: "Medium", l: "Full width" },
   linksLabel: "Shortcuts (one per line: Name | address)",
-  linksHint: "NAS | http://192.168.10.10\nMedia | /media",
+  linksHint: "NAS | http://192.168.1.5\nMedia | /media",
   textLabel: "Text",
   kinds: {
     clock: "Clock",

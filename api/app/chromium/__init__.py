@@ -2,7 +2,7 @@
 (infra/browser: linuxserver/chromium, gestreamd met Selkies), van overal te gebruiken in dezelfde
 sessie, volledig scherm zoals een console.
 
-Waarom een eigen hostnaam (optie address, bv. https://browser.jbogaert.be) en geen pad onder het
+Waarom een eigen hostnaam (optie address, bv. https://browser.example.com) en geen pad onder het
 platform: de container draait Chromium zonder zijn sandbox (--no-sandbox, zoals elke
 linuxserver-desktop) en surft naar willekeurige sites. Een lek in Chromium geeft dan code in de
 container, en die container levert ook de pagina's (HTML en JavaScript) van de browser. Op het

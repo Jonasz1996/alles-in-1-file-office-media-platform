@@ -101,7 +101,7 @@
     <string name="shortcut_offline">Offline</string>
     <string name="shortcut_live">Live tv</string>
     <string name="server_title">Je platform</string>
-    <string name="server_hint">Adres, bijvoorbeeld https://media.voorbeeld.be of http://192.168.10.146</string>
+    <string name="server_hint">Adres, bijvoorbeeld https://media.voorbeeld.be of http://192.168.1.10</string>
     <string name="server_connect">Verbinden</string>
     <string name="server_none">Geen platform gevonden op dit adres.</string>
     <string name="login_title">Inloggen</string>

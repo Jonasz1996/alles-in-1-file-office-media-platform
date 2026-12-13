@@ -2,7 +2,7 @@
 
 Ontwerp: docs/fase-11/ai-upscaling.md.
 
-De upscaler is een eigen container op de node met de RTX 3060 Ti (jbogaertmedia2). Hij haalt
+De upscaler is een eigen container op de node met de RTX 3060 Ti (de GPU-node). Hij haalt
 werk bij de app (routers/arr_upscale.py, met een eigen token) en werkt alleen binnen het
 venster: standaard van minuut 20 tot 35 van elk uur, want de kaart is daarbuiten van Jonas' AI-
 verslag (:00-:15) en de security-analyse (:45-:00). Buiten het venster geeft de app geen werk;

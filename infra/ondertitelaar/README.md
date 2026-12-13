@@ -9,7 +9,7 @@ Hij gebruikt de kaart alleen in het venster van /beheer → Media → Automatisc
 (standaard minuut **20 tot 35** van elk uur) en **nooit tegelijk met de upscaler**: wie bezig is,
 gaat voor. Ontwerp en werking: `docs/whisper.md`.
 
-Alles hieronder gebeurt op **jbogaertmedia2** (192.168.10.147), in de LXC van het platform.
+Alles hieronder gebeurt op de GPU-node (192.168.1.20), in de LXC van het platform.
 
 ## 1. De kaart in de LXC
 
@@ -20,7 +20,7 @@ LXC, NVIDIA container toolkit). Heb je de upscaler al draaien, dan is dit al geb
 
 1. Op /beheer → Media → Automatische ondertitels: **Token voor de ondertitelaar maken** en het
    token kopiëren. Zet daar ook **Aan** en kijk of het venster 20 tot 35 is.
-2. In de LXC van het platform op jbogaertmedia2:
+2. In de LXC van het platform op de GPU-node:
 
 ```bash
 cd /opt/platform/src/infra/ondertitelaar   # of waar de repo staat

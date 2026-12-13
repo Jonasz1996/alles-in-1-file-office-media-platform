@@ -204,7 +204,6 @@ export async function setLocale(l: Locale, o?: { account?: boolean }): Promise<v
 }
 
 const RELOAD_FLAG = "platform-locale-reload";
-
 /**
  * Na het inloggen: heeft het account een andere taal dan de app nu gebruikt, dan die bewaren en
  * één keer herladen. Geeft true als de pagina herlaadt. Lukt bewaren niet (opslag uit), of kwam
