@@ -138,7 +138,9 @@ export const LIMITS = {
   // 115,83); de pagina, het beheerblok en MapLibre zijn eigen chunks
   // 116,3 KB: meertalig (13/12): de standaardtaal van de installatie moet vóór het inloggen
   // gelden (applyInstallLocale in i18n/locale.ts, bij GET /api/v1/branding); gemeten 116,0 KB
-  initialJs: 116.3 * KB,
+  // 116,5 KB: Downloader (plugin downloader, 13-12): route, menu-item en Ctrl+K-regel; de pagina
+  // laadt lazy
+  initialJs: 116.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

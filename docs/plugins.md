@@ -289,6 +289,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    `infra/valhalla`) en verkeersinfo van het Vlaams Verkeerscentrum (DATEX II, adapterlaag per
    land). Regio's installeer je in Beheer → Plugins → Navigatie. Geen migratie, geen taak. Zie
    `docs/navigatie.md`.
+29. **Downloader** (`downloader`, ingebouwd, aan, 13-12): vervangt pyLoad. Links of een linklijst
+   plakken; naar een map in Bestanden of naar de eigen pc. http(s) en ftp(s) hervatbaar en in
+   stukken, video's via de YouTube-helper (yt-dlp), torrents via Media → Torrents. Vinkjes voor
+   ClamAV (plugin virusscan) en uitpakken (plugin tools). Migratie 0062, taak
+   `app.downloader.service:loop`, eigen map `downloader`. Zie `docs/downloader.md`.
 
 ## Wat bewust niet
 

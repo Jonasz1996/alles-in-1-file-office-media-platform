@@ -140,6 +140,8 @@ export const routes: readonly RouteDef[] = [
   // Home Assistant en je eigen homepage, ingebed (plugins home-assistant en homepage, docs/inbedden.md)
   route("/home-assistant", () => import("./inbedden/HomeAssistantPage"), ["inbedden"], "inbedden.ha.title", "homeassistant", own),
   route("/homepage", () => import("./inbedden/HomepagePage"), ["inbedden"], "inbedden.homepage.title", "homepage", own),
+  // Downloader (plugin downloader, docs/downloader.md): alles downloaden, de pyLoad-vervanger
+  route("/downloader", () => import("./downloader/DownloaderPage"), ["downloader"], "downloader.title", "downloader", own),
   // Overdracht (plugin overdracht, docs/overdracht.md): bestanden versturen en ontvangen
   route("/overdracht/:id?", () => import("./overdracht/OverdrachtPage"), ["overdracht"], "overdracht.title", "transfer", own),
   // Externe opslag (plugin extern, docs/externe-opslag.md): een tabblad van Bestanden

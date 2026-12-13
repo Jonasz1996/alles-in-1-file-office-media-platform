@@ -35,6 +35,7 @@ import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
+import type downloader from "./areas/downloader.nl";
 import type qr from "./areas/qr.nl";
 import type ondertekenen from "./areas/ondertekenen.nl";
 import type opnsense from "./areas/opnsense.nl";
@@ -158,6 +159,8 @@ export type Area =
   | "muziekmappen"
   | "vaultx"
   | "overdracht"
+  // Downloader (plugin downloader): de pagina /downloader
+  | "downloader"
   | "qr"
   // Ondertekenen (plugin ondertekenen)
   | "ondertekenen"
@@ -294,6 +297,7 @@ export interface Dictionaries {
   muziekmappen: typeof muziekmappen;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
+  downloader: typeof downloader;
   qr: typeof qr;
   ondertekenen: typeof ondertekenen;
   opnsense: typeof opnsense;
