@@ -1325,15 +1325,19 @@ broncode() {
 }
 
 # De commit en de builddatum voor Beheer → Over & updates (PLATFORM_COMMIT en PLATFORM_BUILD_DATE
-# in compose.yaml). De datum is die van de eerste build van deze commit ($PLATFORM_ROOT/.versie):
+# in compose.yaml). De datum is die van de eerste build van deze commit ($PLATFORM_ROOT/.versie, één regel per commit):
 # zo zet een tweede run met dezelfde code de app niet opnieuw op.
 versie_info() {
-  local commit datum="" f=$PLATFORM_ROOT/.versie
+  local commit datum f=$PLATFORM_ROOT/.versie
   commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null) || return 0
-  if [ -f "$f" ] && [ "$(sed -n 1p "$f")" = "$commit" ]; then datum=$(sed -n 2p "$f"); fi
+  # Eén regel per commit ("<commit> <datum>"): terug naar een eerdere commit (een mislukte run
+  # ertussen) geeft dezelfde datum, en dus dezelfde omgeving van de app (geen nieuwe container).
+  datum=$(awk -v c="$commit" '$1 == c { print $2; exit }' "$f" 2>/dev/null)
   if [ -z "$datum" ]; then
     datum=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    printf '%s\n%s\n' "$commit" "$datum" >"$f" 2>/dev/null || true
+    if { tail -n 19 "$f" 2>/dev/null | grep -E '^[0-9a-f]{40} ' || true; echo "$commit $datum"; } >"$f.nieuw"; then
+      mv -f "$f.nieuw" "$f" 2>/dev/null || rm -f "$f.nieuw"
+    fi
   fi
   export PLATFORM_COMMIT=$commit PLATFORM_BUILD_DATE=$datum
 }
