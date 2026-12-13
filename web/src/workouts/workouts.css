@@ -317,3 +317,356 @@
     display: none;
   }
 }
+
+/* Deel 2: gym-modus, rusttimer, schijven, spierkaart, kalender, trofeeën, lichaam */
+
+.wo-chip {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--selected);
+  color: var(--selected-fg);
+  font-size: var(--text-s);
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.wo-gym input {
+  min-height: 2.75rem;
+  font-size: 1.2rem;
+}
+
+.wo-gym input[type="checkbox"] {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.wo-gym-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.wo-timer {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.wo-timer-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 4px;
+  background: var(--accent);
+  transition: width 250ms linear;
+}
+
+.wo-timer-time {
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wo-timer-label {
+  color: var(--muted);
+}
+
+.wo-plates {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 6rem;
+  padding: var(--space-2) 0;
+}
+
+.wo-plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.7rem;
+  writing-mode: vertical-rl;
+}
+
+.wo-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+}
+
+.wo-weekdays legend {
+  margin-bottom: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.wo-muscle-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+}
+
+.wo-muscle-pick label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.wo-muscles {
+  display: grid;
+  grid-template-columns: minmax(12rem, 20rem) 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 40rem) {
+  .wo-muscles {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wo-musclemap {
+  width: 100%;
+  height: auto;
+}
+
+.wo-body {
+  fill: var(--surface-2);
+  stroke: var(--line);
+}
+
+.wo-muscle {
+  fill: var(--accent);
+}
+
+.wo-map-label {
+  fill: var(--muted);
+  font-size: 7px;
+}
+
+.wo-hbars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-hbars li,
+.vo-goals li {
+  display: grid;
+  grid-template-columns: 9rem 1fr 7rem;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.wo-hbar {
+  display: block;
+  height: 0.6rem;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+
+.wo-hbar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.wo-trophies {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-trophies li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  opacity: 0.75;
+}
+
+.wo-trophies li.wo-earned {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.wo-trophies li.wo-earned strong::before {
+  content: "🏆 ";
+}
+
+.wo-cal-title {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.wo-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.wo-cal-head {
+  padding: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-s);
+  text-align: center;
+}
+
+.wo-cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 5.5rem;
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-size: var(--text-s);
+}
+
+.wo-cal-day.wo-today {
+  border-color: var(--accent);
+}
+
+.wo-cal-n {
+  color: var(--muted);
+}
+
+.wo-cal-item {
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wo-cal-session {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.wo-cal-planned {
+  border: 1px dashed var(--line-strong);
+}
+
+.wo-cal-activity {
+  background: var(--tag-3);
+  color: var(--fg);
+}
+
+.wo-cal-weight {
+  color: var(--muted);
+}
+
+.wo-cal-legend {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.wo-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-photos li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wo-photos label {
+  position: relative;
+  cursor: pointer;
+}
+
+.wo-photos label input {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+}
+
+.wo-photos img,
+.wo-photo-wait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border: 2px solid transparent;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+}
+
+.wo-photos .wo-picked img {
+  border-color: var(--accent);
+}
+
+.wo-compare-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.wo-compare-photos img {
+  width: 100%;
+  border-radius: var(--radius-m);
+}
+
+.wo-compare {
+  border-collapse: collapse;
+}
+
+.wo-compare th,
+.wo-compare td {
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+@media print {
+  .wo-page .btn,
+  .wo-page nav,
+  .wo-page .icon-button {
+    display: none;
+  }
+
+  .wo-page input,
+  .wo-page select {
+    border: 0;
+    background: none;
+  }
+}

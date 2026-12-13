@@ -1553,6 +1553,7 @@ const en: Translation<typeof nl> = {
       studio: "Studio",
       tools: "Tools",
       browser: "Browser",
+      jarvis: "Jarvis",
       systeem: "System",
     },
     filter: {

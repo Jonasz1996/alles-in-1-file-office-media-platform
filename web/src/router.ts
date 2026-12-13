@@ -455,6 +455,8 @@ export type NavSection =
   | "toestel"
   // Printers (plugin printserver)
   | "printers"
+  // Jarvis (plugin jarvis)
+  | "jarvis"
   // Browser (plugin chromium)
   | "browser"
   // Budget (plugin budget)

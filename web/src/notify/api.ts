@@ -111,6 +111,9 @@ export function noticeText(n: Notice): string {
     case "meldingen_stil":
       // Testronde 13/12: een kanaal van het Meldingscentrum is al lang stil
       return t("notify.meldingenSilent", { kanaal: str(p.kanaal), uren: str(p.uren) });
+    case "upscaler_gpu":
+      // Online-test 13/12: de upscaler pakt niets op zonder GPU; één melding per dag
+      return t("notify.upscalerGpu", { reason: str(p.reason) });
     case "website":
       return t("notify.website", { title: str(p.title) });
     case "gear":
@@ -168,7 +171,7 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "meldingen_stil", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "meldingen_stil", "upscaler_gpu", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

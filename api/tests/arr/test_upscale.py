@@ -185,6 +185,16 @@ async def test_geen_gpu_geen_claim(client, admin, settings, fake_os, open_window
         assert r.status_code == 204 and "GPU" in r.headers["X-Platform-Note"]
     notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
     assert len(notes) == 1 and notes[0]["params"]["reason"] == "[0] invalid gpu device"
+    # Een eigen soort, geen "taak mislukt" (online-test 13/12)
+    assert notes[0]["kind"] == "upscaler_gpu"
+    # Ook na een herstart van de app (het geheugen leeg) niet opnieuw binnen 24 uur
+    from app.arr import heartbeat
+
+    heartbeat.BEATS["upscaler"].gpu_error = None
+    r = await client.post("/api/v1/upscaler/claim", json=no_gpu, headers=w)
+    assert r.status_code == 204
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    assert len(notes) == 1
     async with maker(settings)() as session:
         assert (await session.scalar(select(ArrUpscale.state))) == "queued"
 
@@ -192,9 +202,14 @@ async def test_geen_gpu_geen_claim(client, admin, settings, fake_os, open_window
     assert (await client.post("/api/v1/upscaler/claim", headers=w)).status_code == 200
     r = await client.post(
         f"/api/v1/upscaler/jobs/{job['id']}/fail",
-        json={"reason": "realesrgan-ncnn-vulkan: invalid gpu device"},
+        json={"reason": "realesrgan-ncnn-vulkan: vkCreateInstance failed -9"},
         headers=w,
     )
     assert r.status_code == 204
+    # Geen mislukte taak en geen melding per taak: de job staat meteen weer in de rij
+    async with maker(settings)() as session:
+        assert (await session.scalar(select(ArrUpscale.state))) == "queued"
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    assert [n["kind"] for n in notes] == ["upscaler_gpu"]
     r = await client.post("/api/v1/upscaler/claim", headers=w)
     assert r.status_code == 200 and r.json()["id"] == job["id"]

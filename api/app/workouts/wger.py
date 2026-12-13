@@ -12,7 +12,12 @@ Wat er meekomt:
   indruk;
 - **oefeningen** (`/api/v2/exerciseinfo/{id}/`): alleen die in een schema of training staan. Een
   oefening met dezelfde naam als een standaardoefening (of een eigen) wordt die; anders een eigen
-  oefening met de naam (Nederlands, anders Engels) en categorie uit wger.
+  oefening met de naam (Nederlands, anders Engels), categorie en spieren uit wger;
+- **lichaamsmaten** (`/api/v2/measurement-category/` en `/api/v2/measurement/`);
+- **galerij** (`/api/v2/gallery/`): de foto's gaan naar Bestanden (Sport/Voortgangsfoto's);
+- supersets (meer oefeningen in één slot), RIR en de start en het einde van een schema.
+
+`source` telt wat wger zelf heeft, om na het overnemen te vergelijken (wger uitzetten).
 
 Opnieuw overnemen maakt niets dubbel: trainingen onthouden hun sessie (`wger_id`), schema's
 worden vervangen, gewicht per dag overschreven. Fouten zijn `WgerError` met een vaste reden; de
@@ -22,6 +27,7 @@ sleutel komt nooit in een fout of log.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
 from decimal import Decimal, InvalidOperation
@@ -36,6 +42,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import (
     BodyWeight,
     WorkoutExercise,
+    WorkoutMeasure,
+    WorkoutMeasureCat,
+    WorkoutPhoto,
     WorkoutRoutine,
     WorkoutRoutineItem,
     WorkoutSession,
@@ -76,6 +85,10 @@ EQUIPMENT = {
 }
 
 
+PhotoSink = Callable[[str, bytes], Awaitable[uuid.UUID]]
+MAX_PHOTO = 40 * 1024 * 1024
+
+
 class WgerError(Exception):
     """Een vaste reden, nooit de sleutel."""
 
@@ -90,7 +103,66 @@ class Summary:
     sets: int = 0
     skipped: int = 0
     no_routines: bool = False
+    measures: int = 0
+    photos: int = 0
     notes: list[str] = field(default_factory=list)
+    source: dict[str, int] = field(default_factory=dict)
+
+
+# wger-spieren (Latijnse naam of name_en) → de onze; de eerste die past, wint
+MUSCLE_WORDS: tuple[tuple[str, str], ...] = (
+    ("biceps femoris", "hamstrings"),
+    ("semitendinosus", "hamstrings"),
+    ("hamstring", "hamstrings"),
+    ("brachioradialis", "onderarm"),
+    ("forearm", "onderarm"),
+    ("biceps", "biceps"),
+    ("brachialis", "biceps"),
+    ("anterior deltoid", "voorste-schouder"),
+    ("posterior deltoid", "achterste-schouder"),
+    ("deltoid", "zijschouder"),
+    ("shoulder", "voorste-schouder"),
+    ("serratus", "borst"),
+    ("pectoralis", "borst"),
+    ("chest", "borst"),
+    ("triceps", "triceps"),
+    ("obliquus", "schuine-buik"),
+    ("oblique", "schuine-buik"),
+    ("rectus abdominis", "buik"),
+    ("abs", "buik"),
+    ("gastrocnemius", "kuiten"),
+    ("soleus", "kuiten"),
+    ("calves", "kuiten"),
+    ("gluteus", "bilspieren"),
+    ("glutes", "bilspieren"),
+    ("trapezius", "trapezius"),
+    ("quadriceps", "quadriceps"),
+    ("quads", "quadriceps"),
+    ("latissimus", "lats"),
+    ("lats", "lats"),
+    ("erector", "onderrug"),
+    ("lower back", "onderrug"),
+    ("adductor", "adductoren"),
+)
+
+
+def muscle_of(m: Any) -> str | None:
+    if not isinstance(m, dict):
+        return None
+    text = f"{m.get('name') or ''} | {m.get('name_en') or ''}".lower()
+    for word, ours in MUSCLE_WORDS:
+        if word in text:
+            return ours
+    return None
+
+
+def muscles_from(rows: Any) -> list[str]:
+    out: list[str] = []
+    for m in rows if isinstance(rows, list) else []:
+        ours = muscle_of(m)
+        if ours and ours not in out:
+            out.append(ours)
+    return out
 
 
 def check_base(base: str) -> str:
@@ -143,6 +215,37 @@ class Wger:
             return resp.json()
         except ValueError as exc:
             raise WgerError("geen wger op dit adres (geen JSON)") from exc
+
+    async def image(self, url: str) -> tuple[bytes, str]:
+        """Een foto uit de galerij: alleen van de wger zelf (zelfde host), nooit elders."""
+        parts = urlsplit(url)
+        own = urlsplit(self._base)
+        if parts.netloc and parts.netloc != own.netloc:
+            raise WgerError("foto op een andere host")
+        if not parts.path.startswith("/"):
+            raise NotThere(url)
+        target = self._base + parts.path
+        try:
+            async with self._client.stream(
+                "GET",
+                target,
+                headers={"Authorization": f"Token {self._key}"},
+                timeout=TIMEOUT,
+                follow_redirects=False,
+            ) as resp:
+                if resp.status_code == 404:
+                    raise NotThere(url)
+                if resp.status_code >= 300:
+                    raise WgerError(f"wger gaf HTTP {resp.status_code}")
+                buf = bytearray()
+                async for chunk in resp.aiter_bytes():
+                    buf += chunk
+                    if len(buf) > MAX_PHOTO:
+                        raise WgerError("foto te groot")
+        except httpx.HTTPError as exc:
+            raise WgerError("wger is niet bereikbaar") from exc
+        name = parts.path.rsplit("/", 1)[-1] or "foto.jpg"
+        return bytes(buf), name
 
     async def pages(self, path: str, **params: Any) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
@@ -281,6 +384,8 @@ class Exercises:
         names: dict[str, str] = {}
         cat = ""
         equipment = ""
+        prim: list[str] = []
+        sec: list[str] = []
         try:
             info = await self.api.get(f"/api/v2/exerciseinfo/{wger_id}/")
         except NotThere:
@@ -298,6 +403,8 @@ class Exercises:
             eq = info.get("equipment")
             if isinstance(eq, list) and eq and isinstance(eq[0], dict):
                 equipment = EQUIPMENT.get(str(eq[0].get("name", "")).lower(), "")
+            prim = muscles_from(info.get("muscles"))
+            sec = [m for m in muscles_from(info.get("muscles_secondary")) if m not in prim]
         nl = names.get("nl")
         en = names.get("en")
         name = (nl or en or next(iter(names.values()), "") or f"wger-oefening {wger_id}")[:120]
@@ -315,6 +422,9 @@ class Exercises:
             kind="weight",
             notes="",
             wger_id=wger_id,
+            muscles=prim,
+            muscles2=sec,
+            aliases="",
         )
         self.session.add(ex)
         await self.session.flush()
@@ -325,8 +435,14 @@ class Exercises:
 
 
 async def take_over(
-    session: AsyncSession, owner: uuid.UUID, base: str, key: str, tz: ZoneInfo
+    session: AsyncSession,
+    owner: uuid.UUID,
+    base: str,
+    key: str,
+    tz: ZoneInfo,
+    photo: PhotoSink | None = None,
 ) -> Summary:
+    """photo: bewaart een foto uit de galerij (naam, bytes) en geeft het id van het bestand."""
     if not key.strip():
         raise WgerError("geen API-sleutel")
     out = Summary()
@@ -367,6 +483,7 @@ async def take_over(
                 await session.scalars(select(BodyWeight).where(BodyWeight.owner_id == owner))
             ).all()
         }
+        out.source["weights"] = len(entries)
         for e in entries:
             d = parse_day(e.get("date"))
             w = num(e.get("weight"))
@@ -395,6 +512,7 @@ async def take_over(
             rid = r.get("id")
             if not isinstance(rid, int) or r.get("is_template"):
                 continue
+            out.source["routines"] = out.source.get("routines", 0) + 1
             try:
                 struct = await api.get(f"/api/v2/routine/{rid}/structure/")
             except NotThere:
@@ -409,19 +527,29 @@ async def take_over(
                 session.add(mine)
             mine.name = (str(r.get("name") or "") or f"Schema {rid}")[:100]
             mine.description = str(r.get("description") or "")
+            mine.start = parse_day(r.get("start"))
+            mine.end = parse_day(r.get("end"))
+            if mine.start and mine.end and mine.end < mine.start:
+                mine.end = None
             mine.updated_at = datetime.now(UTC)
             await session.flush()
             await session.execute(
                 delete(WorkoutRoutineItem).where(WorkoutRoutineItem.routine_id == mine.id)
             )
             pos = 0
+            letters = 0
             days = struct.get("days") if isinstance(struct, dict) else None
             for di, day in enumerate(days if isinstance(days, list) else []):
                 if not isinstance(day, dict) or day.get("is_rest"):
                     continue
                 label = (str(day.get("name") or "") or f"Dag {di + 1}")[:60]
                 for slot in day.get("slots") or []:
-                    for entry in (slot.get("entries") if isinstance(slot, dict) else None) or []:
+                    entries = (slot.get("entries") if isinstance(slot, dict) else None) or []
+                    superset = ""
+                    if len(entries) > 1:
+                        letters += 1
+                        superset = chr(ord("A") + (letters - 1) % 26)
+                    for entry in entries:
                         if not isinstance(entry, dict) or not isinstance(
                             entry.get("exercise"), int
                         ):
@@ -451,6 +579,9 @@ async def take_over(
                                 weight=weight,
                                 rest_s=int(rest) if rest else None,
                                 note=str(entry.get("comment") or "")[:300],
+                                superset=superset,
+                                rir=first_value(entry.get("rir_configs")),
+                                progression=None,
                             )
                         )
                         pos += 1
@@ -466,6 +597,8 @@ async def take_over(
             logs = await api.pages("/api/v2/workoutlog/")
         except NotThere:
             logs = []
+        out.source["sessions"] = len(sessions)
+        out.source["sets"] = len(logs)
         groups: dict[str, list[dict[str, Any]]] = {}
         for log in logs:
             sid = log.get("session")
@@ -556,8 +689,111 @@ async def take_over(
                 out.sets += 1
             out.sessions += 1
         out.exercises = ex.created
+        await _measures(session, owner, api, out)
+        if photo is not None:
+            await _gallery(session, owner, api, out, photo)
     await session.commit()
     return out
+
+
+async def _measures(session: AsyncSession, owner: uuid.UUID, api: Wger, out: Summary) -> None:
+    try:
+        cats = await api.pages("/api/v2/measurement-category/")
+        rows = await api.pages("/api/v2/measurement/")
+    except NotThere:
+        return
+    out.source["measures"] = len(rows)
+    mine = {
+        c.wger_id: c
+        for c in (
+            await session.scalars(
+                select(WorkoutMeasureCat).where(WorkoutMeasureCat.owner_id == owner)
+            )
+        ).all()
+        if c.wger_id is not None
+    }
+    pos = len(mine)
+    for c in cats:
+        cid = c.get("id")
+        if not isinstance(cid, int):
+            continue
+        if cid not in mine:
+            mine[cid] = WorkoutMeasureCat(owner_id=owner, wger_id=cid, position=pos)
+            session.add(mine[cid])
+            pos += 1
+        mine[cid].name = (str(c.get("name") or "") or f"Maat {cid}")[:60]
+        mine[cid].unit = str(c.get("unit") or "")[:12]
+    await session.flush()
+    have = {
+        (v.cat_id, v.day): v
+        for v in (
+            await session.scalars(
+                select(WorkoutMeasure).where(
+                    WorkoutMeasure.cat_id.in_([c.id for c in mine.values()])
+                )
+            )
+        ).all()
+    }
+    for row in rows:
+        cat = mine.get(row.get("category"))
+        d = parse_day(row.get("date"))
+        v = num(row.get("value"))
+        if cat is None or d is None or v is None:
+            out.skipped += 1
+            continue
+        m = have.get((cat.id, d))
+        if m is None:
+            m = WorkoutMeasure(cat_id=cat.id, day=d, value=v, note="")
+            session.add(m)
+            have[(cat.id, d)] = m
+        m.value = v
+        m.note = str(row.get("notes") or "")[:200]
+        out.measures += 1
+
+
+async def _gallery(
+    session: AsyncSession, owner: uuid.UUID, api: Wger, out: Summary, photo: PhotoSink
+) -> None:
+    try:
+        rows = await api.pages("/api/v2/gallery/")
+    except NotThere:
+        return
+    out.source["photos"] = len(rows)
+    known = set(
+        (
+            await session.scalars(
+                select(WorkoutPhoto.wger_id).where(
+                    WorkoutPhoto.owner_id == owner, WorkoutPhoto.wger_id.is_not(None)
+                )
+            )
+        ).all()
+    )
+    for row in rows:
+        gid = row.get("id")
+        d = parse_day(row.get("date"))
+        if not isinstance(gid, int) or d is None:
+            out.skipped += 1
+            continue
+        if gid in known:
+            out.photos += 1
+            continue
+        try:
+            data, name = await api.image(str(row.get("image") or ""))
+        except (NotThere, WgerError):
+            out.skipped += 1
+            continue
+        node_id = await photo(f"{d.isoformat()} {name}"[:200], data)
+        session.add(
+            WorkoutPhoto(
+                owner_id=owner,
+                node_id=node_id,
+                day=d,
+                note=str(row.get("description") or "")[:300],
+                wger_id=gid,
+            )
+        )
+        await session.flush()
+        out.photos += 1
 
 
 def _key_id(k: str) -> Any:

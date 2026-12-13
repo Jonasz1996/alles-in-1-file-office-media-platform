@@ -59,8 +59,9 @@ def test_workouts_zoals_wger(browsers, server: Server, user_factory) -> None:
     expect(page.get_by_role("heading", name="Geschiedenis")).to_be_visible()
     expect(page.locator(".wo-stats")).to_contain_text("85 kg")
 
-    # Lichaamsgewicht
-    page.get_by_role("link", name="Gewicht", exact=True).click()
+    # Lichaamsgewicht (tabblad Lichaam, deel Gewicht)
+    page.get_by_role("link", name="Lichaam", exact=True).click()
+    expect(page.get_by_role("link", name="Gewicht", exact=True)).to_have_attribute("aria-current", "page")
     page.get_by_label("Gewicht (kg)").fill("81,5")
     page.get_by_role("button", name="Bewaren").click()
     expect(page.locator(".wo-list")).to_contain_text("81,5 kg")
