@@ -14,6 +14,10 @@ Een eigen gps in het platform, fase 1 van 3 (Jonas, 8/12/2026). Code: `api/app/n
   opvraagt), adressen zoeken (Nominatim, max. 1 per seconde, 24 u cache) en het installeren van een
   regio. Zoeken in de buurt stuurt een vak van ±1° rond je plek, afgerond op 0,1° (niet je precieze
   plek).
+- **Je plek in de browser**: "Mijn locatie" en rijden vragen de plek aan de browser. Daarvoor staat
+  in de kop `Permissions-Policy` `geolocation=(self)` zolang de plugin aan staat (alleen de eigen
+  pagina's; `app/main.py`, `_permissions_policy`). Uit: `geolocation=()` zoals altijd. De losse
+  web-image (`web/nginx.conf`) volgt de standaard (plugin uit), daar blijft de plek dicht.
 - **Geen geheimen naar buiten**: `GET /gezondheid` (zonder login) geeft alleen of het werkt, geen
   foutteksten; foutmeldingen van verkeersbronnen gaan zonder querystring of `key=`/`token=` naar
   `/verkeer` en `/route` (klaar voor de sleutels van TomTom of HERE).
