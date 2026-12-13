@@ -1332,7 +1332,7 @@ versie_info() {
   commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null) || return 0
   # Eén regel per commit ("<commit> <datum>"): terug naar een eerdere commit (een mislukte run
   # ertussen) geeft dezelfde datum, en dus dezelfde omgeving van de app (geen nieuwe container).
-  datum=$(awk -v c="$commit" '$1 == c { print $2; exit }' "$f" 2>/dev/null)
+  datum=$(awk -v c="$commit" '$1 == c { print $2; exit }' "$f" 2>/dev/null) || datum=""
   if [ -z "$datum" ]; then
     datum=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     if { tail -n 19 "$f" 2>/dev/null | grep -E '^[0-9a-f]{40} ' || true; echo "$commit $datum"; } >"$f.nieuw"; then
