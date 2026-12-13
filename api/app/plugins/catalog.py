@@ -937,14 +937,15 @@ PLUGINS: tuple[Plugin, ...] = (
         menu="media",
         name="Sport",
         name_en="Sport",
-        description="Je eigen sportactiviteiten uit GPX- en TCX-bestanden (of een export van "
-        "Strava): afstand, tempo, hoogte en een kaart. Importeren via rechtsklik in Bestanden. "
-        "Uit: de pagina Sport verdwijnt; je activiteiten blijven bewaard.",
-        description_en="Your own sport activities from GPX and TCX files (or a Strava export): "
-        "distance, pace, elevation and a map. Import with right-click in Files. Off: the Sport "
-        "page goes away; your activities are kept.",
-        routers=("app.routers.sport:router",),
-        migrations=("0021",),
+        description="Je eigen sportactiviteiten uit GPX-, TCX- en FIT-bestanden (of een export "
+        "van Strava), of zelf ingevoerd: afstand, tempo, hoogte en een kaart. Importeren via "
+        "rechtsklik in Bestanden. Uit: de pagina Sport verdwijnt; je activiteiten blijven "
+        "bewaard.",
+        description_en="Your own sport activities from GPX, TCX and FIT files (or a Strava "
+        "export), or entered by hand: distance, pace, elevation and a map. Import with "
+        "right-click in Files. Off: the Sport page goes away; your activities are kept.",
+        routers=("app.routers.sport:router", "app.routers.sport_gear:router"),
+        migrations=("0021", "0060", "0061"),
         permissions=("bestanden-lezen", "netwerk"),
     ),
     # Workouts (Jonas 8-12, vervangt wger; docs/workouts.md): het tabblad Workouts in Sport,
@@ -2313,12 +2314,13 @@ PLUGINS: tuple[Plugin, ...] = (
         subgroup="huishouden",
         name="Planten",
         name_en="Plants",
-        description="Je planten met een dagboek (water, bemesten, verpotten, snoeien), foto's en "
-        "herinneringen om water te geven en te bemesten. Vervangt Plant-it (overnemen via zijn "
-        "API, met foto's).",
-        description_en="Your plants with a diary (watering, fertilizing, repotting, pruning), "
-        "photos and reminders to water and fertilize. Replaces Plant-it (import via its API, with "
-        "photos).",
+        description="Je planten met een dagboek, status, verzorging, foto's, groei en "
+        "herinneringen (water, bemesten, sproeien, verpotten, winterrust), een ingebouwde "
+        "plantengids en een overzicht. Vervangt Plant-it (overnemen via zijn API, met foto's en "
+        "herinneringen).",
+        description_en="Your plants with a diary, status, care, photos, growth and reminders "
+        "(watering, fertilizing, misting, repotting, winter rest), a built-in plant guide and an "
+        "overview. Replaces Plant-it (import via its API, with photos and reminders).",
         requires=("thuis",),
         routers=("app.routers.thuis_planten:router",),
     ),

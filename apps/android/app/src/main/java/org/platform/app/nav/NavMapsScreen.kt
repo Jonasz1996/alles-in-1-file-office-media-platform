@@ -50,6 +50,10 @@ fun NavMapsScreen(app: PlatformApp) {
     var running by remember { mutableStateOf<Set<String>>(emptySet()) }
     var wifi by remember { mutableStateOf(NavStore.wifiOnly(context)) }
     var speak by remember { mutableStateOf(NavStore.speak(context)) }
+    var free by remember { mutableStateOf(NavStore.free(context)) }
+    /** Waarom een download mislukte (WorkManager), of niet kon beginnen (te weinig ruimte). */
+    var failed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var refused by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val progress by Nav.progress.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -58,11 +62,18 @@ fun NavMapsScreen(app: PlatformApp) {
         infoError = err
         loading = false
     }
-    // Wat er loopt (ook na een herstart van de app) en wat er klaar is
+    // Wat er loopt (ook na een herstart van de app), wat er klaar is of mislukte; halve downloads
+    // zonder download die nog loopt of wacht ruimen we op (gestopt, mislukt, oude versie)
     LaunchedEffect(info, local) {
         while (true) {
-            val ids = (info?.regions?.map { it.id } ?: emptyList()) + local.map { it.id }
-            val now = withContext(Dispatchers.IO) { ids.filter { Nav.downloading(context, it) }.toSet() }
+            val ids = ((info?.regions?.map { it.id } ?: emptyList()) + local.map { it.id }).distinct()
+            val (now, errors) = withContext(Dispatchers.IO) {
+                NavStore.cleanup(context) { Nav.active(context, it) != false }
+                ids.filter { Nav.active(context, it) == true }.toSet() to
+                    ids.mapNotNull { id -> Nav.failure(context, id)?.let { id to it } }.toMap()
+            }
+            failed = errors
+            free = NavStore.free(context)
             if (now != running) {
                 running = now
                 local = NavStore.local(context)
@@ -75,7 +86,7 @@ fun NavMapsScreen(app: PlatformApp) {
         item {
             Text(stringResource(R.string.nav_maps), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.nav_maps_hint), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.nav_free, NavLogic.size(NavStore.free(context))), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.nav_free, NavLogic.size(free)), style = MaterialTheme.typography.bodySmall)
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +123,19 @@ fun NavMapsScreen(app: PlatformApp) {
                 outdated = have != null && NavLogic.outdated(have, r),
                 running = r.id in running,
                 progress = progress[r.id],
-                onDownload = { Nav.download(context, r, info!!.offline); running = running + r.id },
+                error = (refused[r.id] ?: failed[r.id])?.let { downloadErrorText(it, r.bytes, free) },
+                onDownload = {
+                    // Eerst kijken of de kaart past (de oude blijft staan tot de nieuwe binnen is)
+                    val need = r.bytes - NavStore.partFile(context, r.id).length()
+                    if (!NavLogic.enoughSpace(NavStore.free(context), need)) {
+                        refused = refused + (r.id to "space")
+                    } else {
+                        refused = refused - r.id
+                        failed = failed - r.id
+                        Nav.download(context, r, info!!.offline)
+                        running = running + r.id
+                    }
+                },
                 onCancel = { Nav.cancel(context, r.id); running = running - r.id },
                 onDelete = { NavStore.delete(context, r.id); local = NavStore.local(context) },
             )
@@ -128,6 +151,7 @@ fun NavMapsScreen(app: PlatformApp) {
                     outdated = false,
                     running = false,
                     progress = null,
+                    error = null,
                     onDownload = {},
                     onCancel = {},
                     onDelete = { NavStore.delete(context, l.id); local = NavStore.local(context) },
@@ -135,6 +159,16 @@ fun NavMapsScreen(app: PlatformApp) {
             }
         }
     }
+}
+
+/** De reden van een mislukte download (codes van NavDownloadWorker en NavMapsScreen). */
+@Composable
+private fun downloadErrorText(code: String, bytes: Long, free: Long): String = when (code) {
+    "space" -> stringResource(R.string.nav_dl_space, NavLogic.size(bytes + NavLogic.SPACE_MARGIN), NavLogic.size(free))
+    "gone" -> stringResource(R.string.nav_dl_gone)
+    "off" -> stringResource(R.string.nav_plugin_off)
+    "login" -> stringResource(R.string.nav_dl_login)
+    else -> stringResource(R.string.nav_dl_failed, code.ifBlank { "?" })
 }
 
 @Composable
@@ -145,6 +179,7 @@ private fun RegionCard(
     outdated: Boolean,
     running: Boolean,
     progress: Pair<Long, Long>?,
+    error: String?,
     onDownload: () -> Unit,
     onCancel: () -> Unit,
     onDelete: () -> Unit,
@@ -154,6 +189,9 @@ private fun RegionCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(NavLogic.size(bytes), style = MaterialTheme.typography.bodySmall)
+            }
+            if (!running && error != null) {
+                Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             when {
                 running -> {

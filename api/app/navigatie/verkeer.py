@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 import time
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
@@ -289,6 +290,18 @@ async def current(opts: dict[str, Any], *, force: bool = False) -> dict[str, Any
     }
 
 
+_QUERY = re.compile(r"(https?://[^\s'\"?#]+)\?[^\s'\"#]*")
+_SECRET = re.compile(r"(?i)\b(key|apikey|api_key|token|access_token|secret)=[^\s&'\"]+")
+
+
+def safe_error(text: str) -> str:
+    """Een foutmelding zonder geheimen: geen querystring in adressen (een TomTom- of HERE-sleutel
+    staat daar, sleutelronde) en geen key=/token=-waarden. Iedereen met een login ziet ze in
+    /verkeer en /route."""
+    text = _QUERY.sub(r"\1?…", text)
+    return _SECRET.sub(r"\1=…", text)[:200]
+
+
 async def _refresh(opts: dict[str, Any]) -> None:
     from datetime import UTC, datetime
 
@@ -300,8 +313,8 @@ async def _refresh(opts: dict[str, Any]) -> None:
                 items.extend(await b.meldingen(c))
                 _cache["ok_at"][b.id] = datetime.now(UTC).isoformat()
             except Exception as exc:  # noqa: BLE001 - de laatste goede data blijft staan
-                log.warning("navigatie: verkeersbron %s: %s", b.id, exc)
-                errors[b.id] = str(exc)[:200]
+                log.warning("navigatie: verkeersbron %s: %s", b.id, safe_error(str(exc)))
+                errors[b.id] = safe_error(str(exc))
     _cache["at"] = time.monotonic()
     _cache["errors"] = errors
     if items or not errors:

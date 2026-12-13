@@ -228,7 +228,11 @@ def test_nieuwe_versie_ander_tabblad_en_vanzelf(site: PwaSite):
     """Jonas 8-12: "de toast Nieuwe versie beschikbaar — Vernieuwen blijft staan; herlaad bij een
     nieuwe versie automatisch als er niets openstaat". Koos een ander tabblad al "Vernieuwen",
     dan herlaadt de knop hier gewoon (eerst deed hij niets meer); en naar een andere pagina gaan
-    neemt de nieuwe versie vanzelf."""
+    neemt de nieuwe versie vanzelf.
+
+    Ronde 2 is ook de val van 13/12: de nieuwe pagina laadt haar chunks via de oude worker, dus
+    de browser wisselt niet meteen. Herladen terwijl hij wisselt, bleef hangen (in de headless
+    shell van CI altijd); nu schrijft de app eerst uit en zet de nieuwe worker daarna opnieuw."""
     user = site.user()
     context = site.context(user)
     a = context.new_page()
@@ -253,7 +257,7 @@ def test_nieuwe_versie_ander_tabblad_en_vanzelf(site: PwaSite):
 
     # Ronde 2: nog een build; zonder te klikken: naar een andere pagina gaan laadt hem vanzelf
     a.wait_for_function(CONTROLLED_JS)
-    site.rebuild("drie")
+    third = site.rebuild("drie")
     a.evaluate(UPDATE_JS)
     expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)
     with a.expect_event("load"):
@@ -261,3 +265,6 @@ def test_nieuwe_versie_ander_tabblad_en_vanzelf(site: PwaSite):
     expect(a).to_have_url(re.compile(r"/recent$"))
     expect(a.locator('meta[name="e2e-build"]')).to_have_attribute("content", "drie")
     expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_have_count(0)
+    # En de nieuwe worker bedient de pagina weer (ook na de omweg via uitschrijven)
+    a.wait_for_function(CONTROLLED_JS, timeout=30_000)
+    assert a.evaluate(BUILD_JS) == third

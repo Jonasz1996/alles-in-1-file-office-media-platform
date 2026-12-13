@@ -6,7 +6,7 @@
 
 import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import { errorText, fmt, type MessageKey, t } from "../i18n";
+import { errorText, fmt, locale, type MessageKey, t } from "../i18n";
 import { Link } from "../links";
 import { navigate, type RouteProps, useLocation } from "../router";
 import { Button } from "../ui/Button";
@@ -38,6 +38,7 @@ import {
 import { ImportButton, ItemExtra, ListExtra, ListLine } from "./Extras";
 import { ReminderList } from "./Reminders";
 import { usePlugins } from "../plugins";
+import { exportPlants, GuidePicker, guideFields, PlantDiary, PlantOverview } from "./Planten";
 import { GroceryList, MealPlan } from "./Recipes";
 import "./thuis.css";
 
@@ -47,7 +48,14 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
   const id = parts[1] as Section["id"];
   const section = SECTIONS[id] ?? SECTIONS.voertuigen;
   const shop = usePlugins()?.has("boodschappen") ?? false;
-  const tab = id === "recepten" && (parts[2] === "boodschappen" || parts[2] === "menu") ? parts[2] : "recepten";
+  const tab =
+    id === "recepten" && (parts[2] === "boodschappen" || parts[2] === "menu")
+      ? parts[2]
+      : id === "planten" && (parts[2] === "dagboek" || parts[2] === "overzicht")
+        ? parts[2]
+        : id === "planten"
+          ? "planten"
+          : "recepten";
 
   return (
     <main className="thuis-page">
@@ -63,7 +71,22 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
           }))}
         />
       )}
-      {tab === "boodschappen" ? (
+      {id === "planten" && (
+        <Tabs
+          label={t("thuis.sections.planten")}
+          current={tab}
+          tabs={(["planten", "dagboek", "overzicht"] as const).map((x) => ({
+            id: x,
+            label: t(x === "planten" ? "thuis.plant.tabPlants" : x === "dagboek" ? "thuis.plant.tabDiary" : "thuis.plant.tabOverview"),
+            href: x === "planten" ? "/thuis/planten" : `/thuis/planten/${x}`,
+          }))}
+        />
+      )}
+      {tab === "dagboek" ? (
+        <PlantDiary />
+      ) : tab === "overzicht" ? (
+        <PlantOverview />
+      ) : tab === "boodschappen" ? (
         <GroceryList />
       ) : tab === "menu" ? (
         <MealPlan />
@@ -80,6 +103,8 @@ function Items({ section, current }: { section: Section; current: string | null 
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("");
   const [tag, setTag] = useState("");
+  const [place, setPlace] = useState("");
+  const [state, setState] = useState("");
   const [adding, setAdding] = useState(false);
   const base = `/thuis/${section.id}`;
 
@@ -97,9 +122,22 @@ function Items({ section, current }: { section: Section; current: string | null 
       (i) =>
         (!q || `${i.title} ${Object.values(i.data).join(" ")}`.toLowerCase().includes(q)) &&
         (!cat || (cat === "-" ? !i.data.categorie : i.data.categorie === cat)) &&
-        (!tag || ((i.data.labels as string[] | undefined) ?? []).includes(tag)),
+        (!tag || ((i.data.labels as string[] | undefined) ?? []).includes(tag)) &&
+        (!place || (place === "-" ? !i.data.locatie : i.data.locatie === place)) &&
+        (!state || (i.data.status ?? "levend") === state),
     );
-  }, [items, query, cat, tag]);
+  }, [items, query, cat, tag, place, state]);
+  // Planten: filteren op locatie en status
+  const plantFacets = useMemo(() => {
+    if (section.kind !== "plant") return null;
+    const places = new Set<string>();
+    const states = new Set<string>();
+    for (const i of items ?? []) {
+      if (i.data.locatie) places.add(String(i.data.locatie));
+      states.add(String(i.data.status ?? "levend"));
+    }
+    return { places: [...places].sort((a, b) => a.localeCompare(b)), states: CHOICES.status.filter((x) => states.has(x)) };
+  }, [items, section.kind]);
   // Recepten (zoals Nextcloud Cookbook): filteren op categorie en label
   const facets = useMemo(() => {
     if (section.kind !== "recipe") return null;
@@ -123,6 +161,14 @@ function Items({ section, current }: { section: Section; current: string | null 
               {addLabel}
             </Button>{" "}
             <ImportButton section={section} onDone={load} currentId={current} />
+            {section.kind === "plant" && (
+              <>
+                {" "}
+                <Button variant="ghost" icon="download" onClick={() => void exportPlants()}>
+                  {t("thuis.plant.export")}
+                </Button>
+              </>
+            )}
           </>
         }
       >
@@ -169,6 +215,31 @@ function Items({ section, current }: { section: Section; current: string | null 
                     {facets.tags.map((c) => (
                       <option key={c} value={c}>
                         {c}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+            {plantFacets && (plantFacets.places.length > 0 || plantFacets.states.length > 1) && (
+              <div className="thuis-facets">
+                {plantFacets.places.length > 0 && (
+                  <select aria-label={t("thuis.f.locatie")} value={place} onChange={(e) => setPlace(e.target.value)}>
+                    <option value="">{t("thuis.plant.allPlaces")}</option>
+                    {plantFacets.places.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                    <option value="-">{t("thuis.plant.noPlace")}</option>
+                  </select>
+                )}
+                {plantFacets.states.length > 1 && (
+                  <select aria-label={t("thuis.f.status")} value={state} onChange={(e) => setState(e.target.value)}>
+                    <option value="">{t("thuis.plant.allStates")}</option>
+                    {plantFacets.states.map((c) => (
+                      <option key={c} value={c}>
+                        {choiceLabel("status", c)}
                       </option>
                     ))}
                   </select>
@@ -298,6 +369,7 @@ export function FieldInput({ def, value, onChange, id, ...aria }: { def: FieldDe
             {choiceLabel(def.choices!, c)}
           </option>
         ))}
+        {value !== "" && !(CHOICES[def.choices] ?? []).includes(String(value)) && <option value={String(value)}>{String(value)}</option>}
       </select>
     );
   }
@@ -327,6 +399,20 @@ function ItemForm({ section, item, onDone }: { section: Section; item: Item | nu
   return (
     <form className="thuis-form" onSubmit={(e) => void submit(e)}>
       <Field label={t("thuis.name")}>{(p) => <input {...p} required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} data-autofocus />}</Field>
+      {section.kind === "plant" && (
+        <GuidePicker
+          onPick={(s) => {
+            const extra = guideFields(s);
+            setValues((old) => {
+              const next = { ...old };
+              for (const [k, v] of Object.entries(extra)) if (next[k] === "" || next[k] === undefined || (k === "winterrust" && !item)) next[k] = v;
+              if (!next.soort) next.soort = locale() === "en" ? s.en : s.nl;
+              return next;
+            });
+            if (!title.trim()) setTitle(locale() === "en" ? s.en : s.nl);
+          }}
+        />
+      )}
       <div className="thuis-grid">
         {section.fields.map((d) => (
           <div key={d.key} className={d.wide ? "wide" : undefined}>
@@ -353,6 +439,19 @@ function LogPanel({ section, item, onChanged }: { section: Section; item: Item; 
   const [busy, setBusy] = useState(false);
   useEffect(() => setValues(formValues(section.logs[kind] ?? [], {})), [kind, section.logs]);
   const logs = (item.logs ?? []).filter((x) => x.kind !== "stand");
+  // Een regel aanpassen (datum en notitie), zoals in Plant-it
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editAt, setEditAt] = useState("");
+  const [editNote, setEditNote] = useState("");
+  async function saveEdit(logId: string) {
+    try {
+      await api.request("PATCH", `${section.api}/${item.id}/log/${logId}`, { at: editAt, data: { notitie: editNote } });
+      setEditId(null);
+      onChanged();
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    }
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -412,7 +511,24 @@ function LogPanel({ section, item, onChanged }: { section: Section; item: Item; 
               </tr>
             </thead>
             <tbody>
-              {logs.slice(0, 300).map((x) => (
+              {logs.slice(0, 300).map((x) =>
+                editId === x.id ? (
+                  <tr key={x.id}>
+                    <td>
+                      <input type="date" aria-label={t("thuis.date")} value={editAt} onChange={(e) => setEditAt(e.target.value)} />
+                    </td>
+                    <td>{logLabel(x.kind)}</td>
+                    <td>
+                      <input aria-label={label("notitie")} value={editNote} onChange={(e) => setEditNote(e.target.value)} />
+                    </td>
+                    <td>
+                      <Button onClick={() => void saveEdit(x.id)}>{t("thuis.plant.saveLog")}</Button>{" "}
+                      <Button variant="ghost" onClick={() => setEditId(null)}>
+                        {t("thuis.cancel")}
+                      </Button>
+                    </td>
+                  </tr>
+                ) : (
                 <tr key={x.id}>
                   <td>{dateText(x.at)}</td>
                   <td>{logLabel(x.kind)}</td>
@@ -423,12 +539,27 @@ function LogPanel({ section, item, onChanged }: { section: Section; item: Item; 
                       .join(" · ")}
                   </td>
                   <td>
+                    {section.kind === "plant" && (
+                      <Button
+                        variant="ghost"
+                        aria-label={t("thuis.plant.editLog")}
+                        title={t("thuis.plant.editLog")}
+                        onClick={() => {
+                          setEditId(x.id);
+                          setEditAt(x.at.slice(0, 10));
+                          setEditNote(String(x.data.notitie ?? ""));
+                        }}
+                      >
+                        ✎
+                      </Button>
+                    )}
                     <Button variant="ghost" aria-label={t("thuis.logRemove")} title={t("thuis.logRemove")} onClick={() => void remove(x.id)}>
                       ✕
                     </Button>
                   </td>
                 </tr>
-              ))}
+                ),
+              )}
             </tbody>
           </table>
         </div>

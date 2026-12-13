@@ -22,26 +22,114 @@ SPIKE_SPEED = 50.0
 # Snelheid over dit venster (seconden aan elke kant): bewegen, de grafiek en de topsnelheid
 SPEED_WINDOW = 5.0
 
-SPORTS = ("run", "ride", "walk", "hike", "swim", "ski", "row", "other")
+# De sporten (sleutel hooguit 16 tekens; in de database, de API en de web-app). Per sport: de groep
+# in de keuzelijst, de snelheid (m/s) waaronder je stilstaat, de familie van de beste tijden
+# (EFFORTS; dezelfde familie deelt de records, zoals Strava een trailrun meetelt bij lopen) en of
+# het tempo (min/km) de maat is in plaats van km/u.
+SPORT_INFO: dict[str, tuple[str, float, str | None, bool]] = {
+    "run": ("run", 0.7, "run", True),
+    "trail": ("run", 0.5, "run", True),
+    "vrun": ("run", 0.7, "run", True),
+    "ride": ("ride", 1.0, "ride", False),
+    "gravel": ("ride", 1.0, "ride", False),
+    "mtb": ("ride", 0.8, "ride", False),
+    "ebike": ("ride", 1.0, "ebike", False),
+    "emtb": ("ride", 0.8, "ebike", False),
+    "vride": ("ride", 1.0, "ride", False),
+    "walk": ("walk", 0.5, "walk", True),
+    "hike": ("walk", 0.4, "hike", True),
+    "mountain": ("walk", 0.3, None, True),
+    "snowshoe": ("winter", 0.3, None, True),
+    "ski": ("winter", 0.8, None, False),
+    "xcski": ("winter", 0.6, None, False),
+    "skate": ("winter", 0.8, None, False),
+    "swim": ("water", 0.2, None, True),
+    "oswim": ("water", 0.2, None, True),
+    "row": ("water", 0.5, None, False),
+    "kayak": ("water", 0.5, None, False),
+    "canoe": ("water", 0.5, None, False),
+    "sup": ("water", 0.4, None, False),
+    "windsurf": ("water", 1.0, None, False),
+    "inline": ("other", 0.8, None, False),
+    "tri": ("other", 0.5, None, False),
+    "swimrun": ("other", 0.3, None, False),
+    "glide": ("other", 1.0, None, False),
+    "climb": ("other", 0.1, None, False),
+    "fitness": ("other", 0.3, None, False),
+    "yoga": ("other", 0.1, None, False),
+    "football": ("other", 0.3, None, False),
+    "tennis": ("other", 0.3, None, False),
+    "padel": ("other", 0.3, None, False),
+    "golf": ("other", 0.3, None, False),
+    "other": ("other", 0.5, None, False),
+}
+SPORTS = tuple(SPORT_INFO)
 # Onder deze snelheid (m/s) sta je stil, per sport
-MIN_SPEED = {"run": 0.7, "walk": 0.5, "hike": 0.4, "ride": 1.0, "ski": 0.8, "swim": 0.2}
-# De afstanden van de beste tijden, per sport (meter)
+MIN_SPEED = {k: v[1] for k, v in SPORT_INFO.items()}
+# De afstanden van de beste tijden, per familie (meter)
 EFFORTS: dict[str, tuple[float, ...]] = {
     "run": (400, 1000, 1609.344, 5000, 10000, 21097.5, 42195),
     "walk": (1000, 5000, 10000),
     "hike": (1000, 5000, 10000),
     "ride": (5000, 10000, 20000, 40000, 50000, 100000),
+    "ebike": (5000, 10000, 20000, 40000, 50000, 100000),
 }
 
-_HINTS = {
-    "run": ("run", "running", "hardlo", "lopen", "trail", "jog", "treadmill"),
-    "ride": ("ride", "bike", "biking", "cycl", "fiets", "wielren", "mtb", "gravel", "e-bike"),
-    "hike": ("hike", "hiking", "wander", "berg", "mountaineer"),
+
+def family(sport: str) -> str | None:
+    """De familie van de beste tijden van een sport (None: geen beste tijden)."""
+    info = SPORT_INFO.get(sport)
+    return info[2] if info else None
+
+
+def members(fam: str) -> tuple[str, ...]:
+    """De sporten van een familie van beste tijden."""
+    return tuple(k for k, v in SPORT_INFO.items() if v[2] == fam)
+
+
+# Wat in een bestand of export staat → de sport. De volgorde telt: specifiek eerst (een
+# "VirtualRide" is binnenfietsen, geen rit; "EBikeRide" een e-bike).
+_HINTS: dict[str, tuple[str, ...]] = {
+    "emtb": ("e-mtb", "emtb", "e_bike_mountain", "e-mountain", "mountain biking (electric)",
+             "emountainbike"),
+    "ebike": ("e-bike", "ebike", "e_bik", "electric", "elektrisch"),
+    "vride": ("virtual ride", "virtualride", "cycling (virtual)", "indoor_cycling",
+              "indoor cycling", "spin", "rollers", "trainer", "binnenfiets"),
+    "vrun": ("treadmill", "indoor_running", "indoor run", "virtualrun", "virtual run",
+             "loopband"),
+    "mtb": ("mtb", "mountain bik", "mountainbik", "mountainbiking"),
+    "gravel": ("gravel", "cyclocross", "veldrit"),
+    "swimrun": ("swimrun",),
+    "tri": ("triathlon", "multisport"),
+    "trail": ("trail",),
+    "oswim": ("open water", "open_water", "openwater"),
+    "xcski": ("cross country", "cross_country", "crosscountry", "langlauf", "nordic",
+              "backcountry"),
+    "snowshoe": ("snowshoe", "sneeuwschoen"),
+    "mountain": ("mountaineer", "alpinis", "bergbeklim", "bergsport"),
+    "skate": ("ice skat", "iceskat", "ice_skat", "schaats"),
+    "inline": ("inline", "rollerski", "skeeler"),
+    "windsurf": ("windsurf", "kitesurf", "kite"),
+    "sup": ("standup", "stand up", "stand_up", "paddleboard", "sup"),
+    "kayak": ("kayak", "kajak", "rafting"),
+    "canoe": ("canoe", "kano"),
+    "glide": ("paraglid", "hang_gliding", "hanggliding", "parapent"),
+    "climb": ("climb", "boulder", "klim"),
+    "yoga": ("yoga", "pilates"),
+    "football": ("soccer", "football", "voetbal"),
+    "tennis": ("tennis", "racket"),
+    "padel": ("padel",),
+    "golf": ("golf",),
+    "fitness": ("fitness", "training", "strength", "cardio", "workout", "weight", "gym",
+                "crossfit", "hiit", "elliptical", "crosstrainer", "kracht"),
+    "run": ("run", "running", "hardlo", "lopen", "jog"),
+    "ride": ("ride", "bike", "biking", "cycl", "fiets", "wielren", "halfbike"),
+    "hike": ("hike", "hiking", "wander", "berg"),
     "walk": ("walk", "wandel", "stap"),
     "swim": ("swim", "zwem"),
-    "ski": ("ski", "snowboard", "langlauf"),
-    "row": ("row", "roei", "kayak", "kajak", "canoe", "kano", "sup", "paddle"),
-}
+    "ski": ("ski", "snowboard"),
+    "row": ("row", "roei", "paddle", "peddel"),
+}  # fmt: skip
 # Strava zet een getal in <type> (GPX van Strava): 1 rit, 9 loop, 10 wandeling, 11 hike
 _STRAVA_NUM = {"1": "ride", "4": "hike", "9": "run", "10": "walk", "11": "hike", "16": "swim"}
 
@@ -160,6 +248,8 @@ def guess_sport(hint: str | None, raw: Raw | None = None, a: Analysis | None = N
     """De sport uit wat het bestand zegt; anders uit de snelheid."""
     if hint:
         h = hint.strip().lower()
+        if h in SPORT_INFO:
+            return h
         if h in _STRAVA_NUM:
             return _STRAVA_NUM[h]
         for sport, words in _HINTS.items():
@@ -261,7 +351,7 @@ def analyse(raw: Raw, sport: str, *, ele_filter: bool = True) -> Analysis:
             moving_cum[i] = moving_cum[i - 1] + (dt if moving else 0.0)
         a.moving = moving_cum[-1]
         a.max_speed = max((s for s in speed if s is not None), default=0.0)
-        a.efforts = _efforts(t, dist, EFFORTS.get(sport, ()))
+        a.efforts = _efforts(t, dist, EFFORTS.get(family(sport) or "", ()))
     else:
         a.speed = [None] * n
 
@@ -328,19 +418,49 @@ def _efforts(t: Sequence[float], dist: Sequence[float], targets: Sequence[float]
 
 def default_name(sport: str, start: datetime | None) -> str:
     """Zoals Strava: "Ochtendloop", "Middagrit", ... in de tijdzone van het platform."""
-    nouns = {
-        "run": "loop",
-        "ride": "rit",
-        "walk": "wandeling",
-        "hike": "bergwandeling",
-        "swim": "zwemsessie",
-        "ski": "skitocht",
-        "row": "roeitocht",
-        "other": "activiteit",
-    }
-    noun = nouns.get(sport, "activiteit")
+    noun = NOUNS.get(sport, "activiteit")
     if start is None:
         return noun.capitalize()
     h = start.hour
     part = "Nacht" if h < 5 else "Ochtend" if h < 12 else "Middag" if h < 18 else "Avond"
     return f"{part}{noun}"
+
+
+# Voor de naam zonder naam in het bestand: "Ochtendloop", "Avondrit", ...
+NOUNS = {
+    "run": "loop",
+    "trail": "trailrun",
+    "vrun": "loop op de loopband",
+    "ride": "rit",
+    "gravel": "gravelrit",
+    "mtb": "mountainbikerit",
+    "ebike": "e-bikerit",
+    "emtb": "e-mountainbikerit",
+    "vride": "binnenrit",
+    "walk": "wandeling",
+    "hike": "bergwandeling",
+    "mountain": "bergtocht",
+    "snowshoe": "sneeuwschoentocht",
+    "ski": "skitocht",
+    "xcski": "langlauftocht",
+    "skate": "schaatstocht",
+    "swim": "zwemsessie",
+    "oswim": "zwemtocht in open water",
+    "row": "roeitocht",
+    "kayak": "kajaktocht",
+    "canoe": "kanotocht",
+    "sup": "suptocht",
+    "windsurf": "windsurfsessie",
+    "inline": "skeelertocht",
+    "tri": "triatlon",
+    "swimrun": "swimrun",
+    "glide": "vlucht",
+    "climb": "klimsessie",
+    "fitness": "training",
+    "yoga": "yogasessie",
+    "football": "voetbalmatch",
+    "tennis": "tennismatch",
+    "padel": "padelmatch",
+    "golf": "golfronde",
+    "other": "activiteit",
+}

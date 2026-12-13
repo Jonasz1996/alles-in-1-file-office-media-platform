@@ -184,6 +184,18 @@
   background: var(--surface-2);
 }
 
+.sport-preview-none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.sport-manual-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
 .sport-preview polyline {
   fill: none;
   stroke: var(--accent);
@@ -398,4 +410,69 @@
   width: 100%;
   max-width: 48rem;
   font: inherit;
+}
+
+.sport-badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  font-size: var(--text-s);
+}
+
+.sport-badge-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.sport-gear-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.sport-gear-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.sport-gear-retired {
+  opacity: 0.75;
+}
+
+.sport-gear-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.sport-gear-bar progress {
+  flex: 1;
+  max-width: 16rem;
+}
+
+.sport-gear-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.sport-gear-sports {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: var(--space-2) var(--space-3);
+}
+
+.sport-gear-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-1) 0 var(--space-2);
 }

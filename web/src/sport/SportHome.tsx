@@ -5,8 +5,9 @@
 import { type DragEvent, type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
 import { Link } from "../links";
-import type { RouteProps } from "../router";
+import { navigate, type RouteProps, useQueryParam } from "../router";
 import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
 import { Dialog } from "../ui/Dialog";
 import { EmptyState } from "../ui/EmptyState";
 import { PageTitle } from "../ui/PageTitle";
@@ -19,20 +20,23 @@ import {
   importFile,
   type Records,
   records,
-  SPORTS,
+  recordsFamily,
   type SportConfig,
   type SportKind,
+  type Gear,
+  gearList,
   type Stats,
   sportConfig,
   stats,
 } from "./api";
 import { Bars } from "./Bars";
 import { duration, km, meters, sportLabel } from "./format";
+import { ManualDialog, SportOptions } from "./ManualDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { SportTabs } from "./SportTabs";
 import "./sport.css";
 
-const ACCEPT = ".gpx,.tcx,.gz,.zip,application/gpx+xml,application/zip";
+const ACCEPT = ".gpx,.tcx,.fit,.gz,.zip,application/gpx+xml,application/zip";
 
 export function Preview({ points }: { points: string }): JSX.Element | null {
   if (!points) return null;
@@ -49,7 +53,13 @@ export function Preview({ points }: { points: string }): JSX.Element | null {
 function ActivityCard({ a }: { a: ActivityItem }): JSX.Element {
   return (
     <li className="sport-card">
-      <Preview points={a.preview} />
+      {a.preview ? (
+        <Preview points={a.preview} />
+      ) : (
+        <div className="sport-preview sport-preview-none" aria-hidden="true">
+          <Icon name="activity" />
+        </div>
+      )}
       <div className="sport-card-body">
         <Link to={`/sport/${a.id}`} className="sport-card-name">
           {a.name}
@@ -81,6 +91,8 @@ export default function SportHome(_: RouteProps): JSX.Element {
   const [sport, setSport] = useState<SportKind | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [q, setQ] = useState("");
+  const [gearId, setGearId] = useQueryParam("gear");
+  const [gear, setGear] = useState<Gear[]>([]);
   const [items, setItems] = useState<ActivityItem[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -92,6 +104,7 @@ export default function SportHome(_: RouteProps): JSX.Element {
   const [results, setResults] = useState<ImportOutcome[] | null>(null);
   const [dragging, setDragging] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const gen = useRef(0);
 
@@ -99,7 +112,7 @@ export default function SportHome(_: RouteProps): JSX.Element {
     const mine = ++gen.current;
     setItems(null);
     setError(null);
-    activities({ sport, year, q: q.trim() || null }).then(
+    activities({ sport, year, q: q.trim() || null, gear: gearId }).then(
       (page) => {
         if (gen.current !== mine) return;
         setItems(page.items);
@@ -108,8 +121,10 @@ export default function SportHome(_: RouteProps): JSX.Element {
       (e) => gen.current === mine && setError(errorText(e)),
     );
     stats(year, sport).then(setSt, () => setSt(null));
-    records(sport && sport !== "other" ? sport : "run").then(setRec, () => setRec(null));
-  }, [sport, year, q]);
+    const fam = recordsFamily(sport);
+    if (fam) records(fam).then(setRec, () => setRec(null));
+    else setRec(null);
+  }, [sport, year, q, gearId]);
 
   useEffect(() => {
     const id = setTimeout(load, q ? 250 : 0);
@@ -118,13 +133,14 @@ export default function SportHome(_: RouteProps): JSX.Element {
 
   useEffect(() => {
     sportConfig().then(setConfig, () => setConfig(null));
+    gearList().then(setGear, () => setGear([]));
   }, []);
 
   async function more(): Promise<void> {
     if (!cursor) return;
     setLoadingMore(true);
     try {
-      const page = await activities({ sport, year, q: q.trim() || null, cursor });
+      const page = await activities({ sport, year, q: q.trim() || null, gear: gearId, cursor });
       setItems((cur) => [...(cur ?? []), ...page.items]);
       setCursor(page.cursor);
     } catch (e) {
@@ -185,6 +201,12 @@ export default function SportHome(_: RouteProps): JSX.Element {
                 {t("sport.settings.button")}
               </Button>
             )}
+            <Button icon="activity" onClick={() => navigate("/sport/uitrusting")}>
+              {t("sport.gear.title")}
+            </Button>
+            <Button icon="pen" onClick={() => setAdding(true)}>
+              {t("sport.manual.button")}
+            </Button>
             <Button variant="primary" icon="upload" busy={busy !== null} onClick={() => input.current?.click()}>
               {t("sport.import.button")}
             </Button>
@@ -219,11 +241,7 @@ export default function SportHome(_: RouteProps): JSX.Element {
           <span>{t("sport.filter.sport")}</span>
           <select value={sport ?? ""} onChange={(e) => setSport((e.target.value || null) as SportKind | null)}>
             <option value="">{t("sport.sports.all")}</option>
-            {SPORTS.map((s) => (
-              <option key={s} value={s}>
-                {sportLabel(s)}
-              </option>
-            ))}
+            <SportOptions />
           </select>
         </label>
         <label>
@@ -237,6 +255,19 @@ export default function SportHome(_: RouteProps): JSX.Element {
             ))}
           </select>
         </label>
+        {(gear.length > 0 || gearId) && (
+          <label>
+            <span>{t("sport.gear.title")}</span>
+            <select value={gearId ?? ""} onChange={(e) => setGearId(e.target.value || null, { replace: true })}>
+              <option value="">{t("sport.gear.all")}</option>
+              {gear.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           <span>{t("sport.filter.search")}</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -360,6 +391,15 @@ export default function SportHome(_: RouteProps): JSX.Element {
             ))}
           </ul>
         </Dialog>
+      )}
+      {adding && (
+        <ManualDialog
+          onClose={() => setAdding(false)}
+          onSaved={(a) => {
+            setAdding(false);
+            navigate(`/sport/${a.id}`);
+          }}
+        />
       )}
       {settingsOpen && config && (
         <SettingsDialog

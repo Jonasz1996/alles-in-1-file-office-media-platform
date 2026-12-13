@@ -4,8 +4,31 @@ import { api } from "../api";
 
 const API = "/api/v1/sport";
 
-export type SportKind = "run" | "ride" | "walk" | "hike" | "swim" | "ski" | "row" | "other";
-export const SPORTS: readonly SportKind[] = ["run", "ride", "walk", "hike", "swim", "ski", "row", "other"];
+/** De groepen van de keuzelijst, met hun sporten (zoals app/sport/track.SPORT_INFO). */
+export const SPORT_GROUPS = {
+  run: ["run", "trail", "vrun"],
+  ride: ["ride", "gravel", "mtb", "ebike", "emtb", "vride"],
+  walk: ["walk", "hike", "mountain"],
+  winter: ["snowshoe", "ski", "xcski", "skate"],
+  water: ["swim", "oswim", "row", "kayak", "canoe", "sup", "windsurf"],
+  other: ["inline", "tri", "swimrun", "glide", "climb", "fitness", "yoga", "football", "tennis", "padel", "golf", "other"],
+} as const;
+export type SportGroup = keyof typeof SPORT_GROUPS;
+export type SportKind = (typeof SPORT_GROUPS)[SportGroup][number];
+export const SPORTS: readonly SportKind[] = Object.values(SPORT_GROUPS).flat();
+/** Sporten met het tempo (min/km) als maat in plaats van km/u. */
+export const PACE_SPORTS: ReadonlySet<SportKind> = new Set<SportKind>([
+  "run", "trail", "vrun", "walk", "hike", "mountain", "snowshoe", "swim", "oswim",
+]);
+/** De familie van de beste tijden (de records): wie erbij hoort, deelt de lijst. */
+export function recordsFamily(s: SportKind | null): SportKind | null {
+  if (!s) return "run";
+  if (["run", "trail", "vrun"].includes(s)) return "run";
+  if (["ride", "gravel", "mtb", "vride"].includes(s)) return "ride";
+  if (["ebike", "emtb"].includes(s)) return "ebike";
+  if (s === "walk" || s === "hike") return s;
+  return null;
+}
 
 export interface ImportOutcome {
   name: string;
@@ -80,17 +103,45 @@ export interface Activity {
   /** zuid, west, noord, oost */
   bbox: [number, number, number, number];
   efforts: Record<string, number>;
+  calories: number | null;
+  /** Wat een import meebracht (weer, beschrijving, ...) */
+  meta: Record<string, unknown>;
+  gear: GearRef[];
+  /** gpx, tcx, fit of manual (zelf ingevoerd, zonder bestand) */
   source_name: string;
   source_fmt: string;
   series: Series;
   splits: Split[];
 }
 
-export interface ActivityPatch {
+export interface ActivityPatch extends Partial<Numbers> {
   name?: string;
   sport?: SportKind;
   notes?: string;
   ele_filter?: boolean;
+  /** De uitrusting (vervangt wat er was) */
+  gear?: string[];
+}
+
+/** De cijfers van een activiteit zonder kaart (zelf ingevoerd of uit de totalen van het bestand). */
+export interface Numbers {
+  start_at: string;
+  elapsed: number;
+  moving: number | null;
+  distance: number;
+  gain: number;
+  loss: number;
+  avg_hr: number | null;
+  max_hr: number | null;
+  calories: number | null;
+}
+
+export interface ManualIn extends Partial<Numbers> {
+  sport: SportKind;
+  start_at: string;
+  elapsed: number;
+  name?: string | null;
+  notes?: string;
 }
 
 export interface Totals {
@@ -154,9 +205,15 @@ export function activities(p: {
   sport?: SportKind | null;
   year?: number | null;
   q?: string | null;
+  gear?: string | null;
   cursor?: string | null;
 }): Promise<ActivityPage> {
   return api.request<ActivityPage>("GET", `${API}/activities${query({ ...p, limit: 50 })}`);
+}
+
+/** Zelf invoeren, zonder bestand. */
+export function addActivity(body: ManualIn): Promise<Activity> {
+  return api.request<Activity>("POST", `${API}/activities`, body);
 }
 
 export function activity(id: string): Promise<Activity> {
@@ -208,4 +265,57 @@ export async function tileUrl(z: number, x: number, y: number, signal?: AbortSig
   } catch {
     return null;
   }
+}
+
+// --- uitrusting (app/routers/sport_gear.py) ---------------------------------------------------
+
+export const GEAR_KINDS = ["shoes", "bike", "trainer", "boat", "skis", "snowshoes", "racket", "board", "paddle", "skates", "other"] as const;
+export type GearKind = (typeof GEAR_KINDS)[number];
+
+export interface GearRef {
+  id: string;
+  name: string;
+  kind: GearKind;
+  active: boolean;
+}
+
+export interface Gear extends GearRef {
+  notes: string;
+  /** meter, wat er al op stond vóór Sport */
+  start_distance: number;
+  /** meter; een melding als het totaal erover gaat */
+  alert_distance: number | null;
+  default_sports: SportKind[];
+  /** meter: start_distance + de activiteiten */
+  distance: number;
+  moving: number;
+  count: number;
+  last: string | null;
+  over: boolean;
+}
+
+export interface GearIn {
+  name: string;
+  kind: GearKind;
+  notes?: string;
+  active?: boolean;
+  start_distance?: number;
+  alert_distance?: number | null;
+  default_sports?: SportKind[];
+}
+
+export function gearList(): Promise<Gear[]> {
+  return api.request<Gear[]>("GET", `${API}/gear`);
+}
+
+export function addGear(body: GearIn): Promise<Gear> {
+  return api.request<Gear>("POST", `${API}/gear`, body);
+}
+
+export function patchGear(id: string, body: Partial<GearIn>): Promise<Gear> {
+  return api.request<Gear>("PATCH", `${API}/gear/${encodeURIComponent(id)}`, body);
+}
+
+export function deleteGear(id: string): Promise<void> {
+  return api.request<void>("DELETE", `${API}/gear/${encodeURIComponent(id)}`);
 }

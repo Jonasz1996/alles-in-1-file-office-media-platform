@@ -25,6 +25,8 @@ Wat er een melding geeft:
   wie de camera mag zien, met een link naar de tijdlijn.
 - camera_offline: voor beheerders, een camera (params camera, id) of de opnemer zelf (recorder)
   is al 5 minuten onbereikbaar (since, reason), of weer bereikbaar (state resolved).
+- gear: een stuk uitrusting van Sport ging over zijn grens (params name, km, limit;
+  app/sport/gear.py), met een link naar /sport/uitrusting;
 - website: een gevolgde website is veranderd (plugin websites; params title, url), voor wie hem
   volgt, met een link naar de verschillen.
 - scrape: de webscraper vond nieuwe (of gewijzigde) items (plugin webscraper; params name, new,
@@ -98,6 +100,7 @@ Kind = Literal[
     "weer",
     "chat",
     "call",
+    "gear",
     "test",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]

@@ -413,16 +413,247 @@ async def test_plantit_overnemen(client, admin, settings, rt, monkeypatch):
     body = {"url": "http://plantit.lan/", "api_key": "sleutel"}
     r = await client.post(f"{P}/import/plantit", json=body, headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json() == {"plants": 1, "logs": 5, "photos": 1, "skipped": 0}
+    assert r.json() == {"plants": 1, "logs": 5, "photos": 1, "reminders": 0, "skipped": 0}
     items = (await client.get(P, headers=headers)).json()["items"]
     assert items[0]["title"] == "Ficus" and items[0]["data"]["water_dagen"] == 7
     assert items[0]["data"]["soort"] == "Ficus lyrata" and items[0]["data"]["foto"]
     one = (await client.get(f"{P}/{items[0]['id']}", headers=headers)).json()
     assert [f["name"] for f in one["files"]] == ["plantit-abc.png"]
     kinds = sorted(x["kind"] for x in one["logs"])
-    assert kinds == ["bemest", "foto", "notitie", "water", "water", "water"]
+    assert kinds == ["bemest", "foto", "water", "water", "water", "zaai"]
     r = await client.post(f"{P}/import/plantit", json=body, headers=headers)
     assert r.json()["plants"] == 0 and r.json()["photos"] == 0
+
+
+async def test_plantit_alles_overnemen(client, admin, settings, rt, monkeypatch):
+    """Status, botanische info, herinneringen, fotodatum en avatar (Plant-it 0.9)."""
+    headers, _ = admin
+    plants = [
+        {
+            "id": 1,
+            "info": {"personalName": "Monstera", "state": "ALIVE", "location": "Living"},
+            "botanicalInfoId": 50,
+            "botanicalInfoSpecies": "Monstera deliciosa",
+            "avatarImageId": "b",
+        },
+        {
+            "id": 2,
+            "info": {
+                "personalName": "Oude cactus",
+                "state": "DEAD",
+                "endDate": "2026-01-05T00:00:00.000+00:00",
+            },
+            "botanicalInfoSpecies": "Iets onbekends",
+        },
+    ]
+    reminders = [
+        {
+            "id": 9,
+            "targetId": 1,
+            "action": "WATERING",
+            "enabled": True,
+            "frequency": {"quantity": 1, "unit": "WEEKS"},
+        },
+        {
+            "id": 10,
+            "targetId": 1,
+            "action": "REPOTTING",
+            "enabled": True,
+            "frequency": {"quantity": 2, "unit": "YEARS"},
+        },
+        {
+            "id": 11,
+            "targetId": 1,
+            "action": "PRUNING",
+            "enabled": True,
+            "start": "2026-03-01T00:00:00.000+00:00",
+            "frequency": {"quantity": 6, "unit": "MONTHS"},
+        },
+        {
+            "id": 12,
+            "targetId": 1,
+            "action": "MISTING",
+            "enabled": False,
+            "frequency": {"quantity": 2, "unit": "DAYS"},
+        },
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/api/plant":
+            return httpx.Response(200, json={"content": plants, "totalPages": 1})
+        if path == "/api/botanical-info/50":
+            return httpx.Response(
+                200,
+                json={
+                    "scientificName": "Monstera deliciosa",
+                    "family": "Araceae",
+                    "genus": "Monstera",
+                    "synonyms": ["Philodendron pertusum"],
+                    "plantCareInfo": {"light": 6, "humidity": 70, "minTemp": 12, "phMin": 5.5},
+                },
+            )
+        if path == "/api/diary/entry":
+            e = [
+                {
+                    "id": 1,
+                    "type": "PROPAGATING",
+                    "date": "2026-11-01T08:00:00.000+00:00",
+                    "diaryTargetId": 1,
+                },
+                {
+                    "id": 2,
+                    "type": "WATER_CHANGING",
+                    "date": "2026-11-02T08:00:00.000+00:00",
+                    "diaryTargetId": 1,
+                    "note": "vaas",
+                },
+            ]
+            return httpx.Response(200, json={"content": e, "totalPages": 1})
+        if path == "/api/reminder":
+            return httpx.Response(200, json=reminders)
+        if path == "/api/image/entity/all/1":
+            return httpx.Response(200, json=["a", "b"])
+        if path in ("/api/image/content/a", "/api/image/content/b"):
+            return httpx.Response(200, content=b"\xff\xd8\xff" + b"0" * 50)
+        if path == "/api/image/metadata/a":
+            return httpx.Response(
+                200,
+                json={
+                    "id": "a",
+                    "createOn": "2025-06-01T10:00:00.000+00:00",
+                    "description": "Eerste blad",
+                },
+            )
+        return httpx.Response(404)
+
+    mock_client(monkeypatch, importeren, handler)
+    body = {"url": "http://plantit.lan", "api_key": "k"}
+    r = await client.post(f"{P}/import/plantit", json=body, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"plants": 2, "logs": 2, "photos": 2, "reminders": 3, "skipped": 0}
+    items = (await client.get(P, headers=headers)).json()["items"]
+    assert [i["title"] for i in items] == ["Monstera"]
+    m = items[0]
+    d = m["data"]
+    assert d["latijn"] == "Monstera deliciosa" and d["familie"] == "Araceae"
+    assert d["synoniemen"] == ["Philodendron pertusum"] and d["vochtigheid"] == 70
+    assert d["licht"] == "helder" and d["ph_min"] == 5.5 and d["status"] == "levend"
+    # Uit de herinneringen: water om de 7 dagen, verpotten om de 24 maanden
+    assert d["water_dagen"] == 7 and d["verpot_maanden"] == 24
+    # Uit de plantengids: wat Plant-it niet had
+    assert d["giftig"] == "ja" and d["gids"] == "monstera-deliciosa" and d["bemest_dagen"] == 14
+    one = (await client.get(f"{P}/{m['id']}", headers=headers)).json()
+    keys = {x["key"] for x in one["reminders"]}
+    assert {"water", "bemest", "verpot", None} <= keys
+    snoei = next(x for x in one["reminders"] if x["key"] is None)
+    assert snoei["title"] == "Snoeien: Monstera" and snoei["every"] == 6
+    assert snoei["unit"] == "month"
+    assert sorted(x["kind"] for x in one["logs"] if x["kind"] != "foto") == [
+        "stek",
+        "water_ververs",
+    ]
+    photos = [x for x in one["logs"] if x["kind"] == "foto"]
+    first = next(x for x in photos if x["data"].get("notitie") == "Eerste blad")
+    assert first["at"].startswith("2025-06-01")
+    # Avatar b = de hoofdfoto
+    b = next(f for f in one["files"] if f["name"] == "plantit-b.jpg")
+    assert d["foto"] == b["id"]
+    assert one["summary"]["tip"]["nl"].startswith("Laat de bovenste")
+    # De dode plant: gearchiveerd, status dood, geen herinneringen
+    arch = (await client.get(f"{P}?archief=1", headers=headers)).json()["items"]
+    dead = next(i for i in arch if i["title"] == "Oude cactus")
+    assert dead["data"]["status"] == "dood" and dead["data"]["einddatum"] == "2026-01-05"
+    assert dead["next"] is None
+    # Nog eens: niets dubbel
+    r = await client.post(f"{P}/import/plantit", json=body, headers=headers)
+    assert r.json() == {"plants": 0, "logs": 0, "photos": 0, "reminders": 0, "skipped": 2}
+
+
+async def test_planten_gids_dagboek_overzicht_export(client, admin, settings, rt):
+    headers, _ = admin
+    r = await client.get(f"{P}/gids", params={"q": "vrouwen"}, headers=headers)
+    first = r.json()["items"][0]
+    assert first["latijn"] == "Dracaena trifasciata" and first["giftig"] == "licht"
+    r = await client.get(f"{P}/gids", params={"q": "sansevieria"}, headers=headers)
+    assert r.json()["items"][0]["id"] == "dracaena-trifasciata"
+    assert len((await client.get(f"{P}/gids", headers=headers)).json()["items"]) == 30
+    a = (
+        await client.post(P, json={"title": "A", "data": {"locatie": "Keuken"}}, headers=headers)
+    ).json()
+    b = (
+        await client.post(
+            P,
+            json={"title": "B", "data": {"status": "geschonken", "water_dagen": 3}},
+            headers=headers,
+        )
+    ).json()
+    assert b["reminders"] == []
+    for kind, at in (("water", "2026-12-01"), ("bemest", "2026-12-02"), ("meting", "2026-12-03")):
+        data = {"hoogte": "42,5"} if kind == "meting" else {}
+        r = await client.post(
+            f"{P}/{a['id']}/log", json={"kind": kind, "at": at, "data": data}, headers=headers
+        )
+        assert r.status_code == 201, r.text
+    await client.post(
+        f"{P}/{b['id']}/log", json={"kind": "zaai", "at": "2026-11-01"}, headers=headers
+    )
+    all_ = (await client.get(f"{P}/dagboek", headers=headers)).json()["items"]
+    assert [(x["plant"], x["kind"]) for x in all_] == [
+        ("A", "meting"),
+        ("A", "bemest"),
+        ("A", "water"),
+        ("B", "zaai"),
+    ]
+    only = (await client.get(f"{P}/dagboek", params={"soort": "water"}, headers=headers)).json()[
+        "items"
+    ]
+    assert [x["kind"] for x in only] == ["water"]
+    span = (
+        await client.get(
+            f"{P}/dagboek", params={"van": "2026-12-02", "tot": "2026-12-02"}, headers=headers
+        )
+    ).json()["items"]
+    assert [x["kind"] for x in span] == ["bemest"]
+    mine = (await client.get(f"{P}/dagboek", params={"plant": b["id"]}, headers=headers)).json()[
+        "items"
+    ]
+    assert [x["kind"] for x in mine] == ["zaai"]
+    one = (await client.get(f"{P}/{a['id']}", headers=headers)).json()
+    assert one["summary"]["growth"] == [{"at": "2026-12-03", "cm": 42.5}]
+    o = (await client.get(f"{P}/overzicht", headers=headers)).json()
+    assert o["plants"] == 2 and o["states"] == {"levend": 1, "geschonken": 1}
+    assert o["places"] == {"Keuken": 1} and o["logs"]["water"] == 1 and o["total_logs"] == 4
+    # Bemesten in bulk
+    r = await client.post(f"{P}/water", json={"ids": [a["id"]], "kind": "bemest"}, headers=headers)
+    assert r.json() == {"done": 1}
+    # Export en weer inlezen
+    r = await client.get(f"{P}/export.csv", headers=headers)
+    assert r.status_code == 200 and "planten.csv" in r.headers["content-disposition"]
+    text = r.text
+    assert text.splitlines()[0].lstrip("\ufeff").startswith("naam;soort;latijn")
+    await client.delete(f"{P}/{b['id']}", headers=headers)
+    r = await client.post(f"{P}/import/csv", json={"text": text}, headers=headers)
+    assert r.json()["plants"] == 2
+    again = (await client.get(P, headers=headers)).json()["items"]
+    copy_b = next(i for i in again if i["title"] == "B")
+    assert copy_b["data"]["status"] == "geschonken" and copy_b["data"]["water_dagen"] == 3
+
+
+def test_planten_winterrust():
+    t = date(2026, 12, 10)
+    last = {"water": date(2026, 12, 8), "bemest": date(2026, 11, 20)}
+    data = {"water_dagen": 7, "bemest_dagen": 14, "verpot_maanden": 12}
+    plain = {a.key: a for a in K.autos("plant", "X", data, last, t)}
+    assert plain["water"].due == date(2026, 12, 15) and plain["bemest"].due == date(2026, 12, 4)
+    assert plain["verpot"].due == date(2027, 12, 10) and plain["verpot"].unit == "month"
+    winter = {a.key: a for a in K.autos("plant", "X", {**data, "winterrust": True}, last, t)}
+    assert winter["water"].due == date(2026, 12, 22) and winter["water"].every == 14
+    assert winter["bemest"].due == date(2027, 3, 1)
+    summer = {"water": date(2026, 6, 1)}
+    s = {a.key: a for a in K.autos("plant", "X", {"water_dagen": 7, "winterrust": True}, summer, t)}
+    assert s["water"].due == date(2026, 6, 8)
+    assert K.autos("plant", "X", {**data, "status": "dood"}, last, t) == []
 
 
 async def test_recepten_en_boodschappen(client, admin, settings, rt, monkeypatch):
