@@ -375,6 +375,8 @@ class PureTest {
         assertEquals("play/0000000a-0000-0000-0000-000000000001", allowedRoute("play/0000000a-0000-0000-0000-000000000001"))
         assertEquals("meldingen", allowedRoute("meldingen"))
         assertEquals("navigatie", allowedRoute("navigatie"))
+        assertEquals("assistent", allowedRoute("assistent"))
+        assertEquals("chat", allowedRoute("chat"))
         assertNull(allowedRoute("files/../x"))
         assertNull(allowedRoute("play/abc"))
         assertNull(allowedRoute(null))

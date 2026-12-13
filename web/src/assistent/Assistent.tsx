@@ -155,8 +155,13 @@ export default function AssistentSlot(): JSX.Element | null {
   return <Assistent userId={user.id} admin={user.role === "admin"} />;
 }
 
+/** Meteen open met ?assistent=1 (de auto-launcher van de Android-app, 0.7.0). Puur, getest. */
+export function openFromUrl(search: string): boolean {
+  return new URLSearchParams(search).get("assistent") === "1";
+}
+
 function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => openFromUrl(window.location.search));
   const [status, setStatus] = useState<Status | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [msgs, setMsgsState] = useState<Msg[]>(() => load(userId));

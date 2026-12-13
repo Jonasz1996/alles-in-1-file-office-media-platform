@@ -441,9 +441,17 @@ private fun Instruction(state: NavState) {
         Column(Modifier.padding(16.dp)) {
             when {
                 state.arrived -> Text(stringResource(R.string.nav_arrived), style = MaterialTheme.typography.headlineSmall)
-                next != null && step != null -> {
-                    Text(NavLogic.distance(next.meters), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text(step.tekst, style = MaterialTheme.typography.titleMedium)
+                next != null && step != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        androidx.compose.ui.res.painterResource(org.platform.app.auto.turnRes(Turn.of(step.type))),
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(NavLogic.distance(next.meters), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text(step.tekst, style = MaterialTheme.typography.titleMedium)
+                    }
                 }
                 else -> state.trip?.stappen?.firstOrNull()?.let { Text(it.tekst, style = MaterialTheme.typography.titleMedium) }
             }
