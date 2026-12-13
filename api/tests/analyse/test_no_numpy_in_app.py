@@ -3,8 +3,9 @@
 - De app importeert ze nooit: geen import buiten app/analyse/worker/ (AST), en `python -I` met
   app.main en app.cli laadt ze niet.
 - De job api draait zonder de extra: `uv sync --frozen` installeert ze niet, en uv.lock voegt met
-  de extra analyse precies vijf pakketten toe (numpy, onnxruntime, protobuf, flatbuffers,
-  packaging), met de versies van §3.11.
+  de extra analyse precies deze pakketten toe (numpy, onnxruntime, protobuf, flatbuffers), met de
+  versies van §3.11. Eerst waren het er vijf; sinds 7-12 trekt pikepdf (#311) packaging al naar
+  /opt/venv (de Dockerfile telt sindsdien niet meer vast, e8d712a2).
 """
 
 from __future__ import annotations
@@ -25,7 +26,6 @@ EXTRA = {
     "flatbuffers": "25.12.19",
     "numpy": "2.5.4",
     "onnxruntime": "1.31.1",
-    "packaging": "26.3",
     "protobuf": "7.36.2",
 }
 
@@ -141,7 +141,7 @@ def _closure(packages: dict, deps: list[dict]) -> set[str]:
     return {name for name, _ in seen}
 
 
-def test_de_extra_analyse_is_precies_vijf_pakketten():
+def test_de_extra_analyse_is_precies_deze_pakketten():
     lock = tomllib.loads((API / "uv.lock").read_text())
     packages = {p["name"]: p for p in lock["package"]}
     root = packages["platform-api"]
