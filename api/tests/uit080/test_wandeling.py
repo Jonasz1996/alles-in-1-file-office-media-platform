@@ -148,6 +148,14 @@ NIEUW = {
     "sport_activity_gear": 0,
     "dl_item": 0,  # 0062 downloader
     "dl_package": 0,
+    "workout_measure_cat": 0,  # 0063 workouts: meer
+    "workout_measure": 0,
+    "workout_photo": 0,
+    "food_item": 0,  # 0064 voeding
+    "food_plan": 0,
+    "food_meal": 0,
+    "food_meal_item": 0,
+    "food_log": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
