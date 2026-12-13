@@ -134,8 +134,16 @@ def _seed(server: Server) -> None:
         db.commit()
 
 
-def test_weer_pagina_en_tegel(browsers, server: Server, user_factory) -> None:
+def test_weer_pagina_en_tegel(browsers, server: Server, admin, user_factory) -> None:
     _seed(server)
+    # Zonder ingestelde locatie is de standaard Brussel: hier de locatie van de nepdata
+    server.call(
+        admin,
+        "PUT",
+        "/api/v1/admin/plugins/weer/options",
+        json={"values": {"standaardlocatie": "Schendelbeke, 50.799, 3.899"}},
+        expect=200,
+    )
     wim = user_factory(name="Wim Weer")
     page = browsers.context_as(wim).new_page()
     page.goto("/weer")
