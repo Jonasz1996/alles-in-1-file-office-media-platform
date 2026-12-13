@@ -5,6 +5,10 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.7.1** — *Speler*: de knoppen rechtsboven (ondertitels en audio, hoofdstukken, casten)
+  verdwijnen nu samen met de rest van de bediening na enkele seconden, en komen terug bij een tik
+  of een toets. Het menu Ondertitels en audio en het menu Hoofdstukken sluiten zichzelf na 8
+  seconden zonder aanraken of toets, zodat ze niet over de ondertitels blijven staan.
 - **0.7.0** — *Navigatie in Android Auto*: de app is ook een navigatie-app in de auto. Ze toont
   de kaart (ook offline), de volgende stap met pijltje, de aankomsttijd, *Waar naartoe?* (recente
   bestemmingen, zoeken met toetsenbord of stem) en een routevoorbeeld met *Start*. "Navigeer naar"
