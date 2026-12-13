@@ -1,0 +1,3 @@
+# Wat CUPS niet herkent (PCL of PostScript van een Windows-driver, via LPD, raw 9100 of SMB) gaat
+# ongewijzigd naar de printer, zoals een gewone printserver doet.
+application/octet-stream

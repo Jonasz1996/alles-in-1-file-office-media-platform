@@ -140,6 +140,9 @@ export const LIMITS = {
   // gelden (applyInstallLocale in i18n/locale.ts, bij GET /api/v1/branding); gemeten 116,0 KB
   // 116,5 KB: Downloader (plugin downloader, 13-12): route, menu-item en Ctrl+K-regel; de pagina
   // laadt lazy
+  // Printers (plugin printserver, 13-12): route, menu-item, icoon en de actie Afdrukken in het
+  // register van Bestanden (+0,18 KB; samen met Downloader gemeten 116,3 KB); de pagina, het
+  // formulier en de dialoog Afdrukken zijn eigen chunks
   initialJs: 116.5 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)

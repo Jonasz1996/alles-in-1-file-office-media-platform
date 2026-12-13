@@ -139,6 +139,13 @@ const nl = {
       where: "Beheer → Plugins → Browser (Chromium): eigen adres, adres van de container, gebruiker en wachtwoord (die uit infra/browser/.env). Het bureaublad en de NAS-bladwijzers in Thunar: BROWSER_DESKTOP en BROWSER_NAS in die .env.",
       trouble: "'Antwoordt niet': de container staat uit of het adres van de container klopt niet.\n'Weigert het wachtwoord': BROWSER_PASSWORD in .env en het wachtwoord in Beheer verschillen.\nZwart scherm of 'verbinding verbroken': Websockets Support staat uit in NPM, of PLATFORM_TRUSTED_PROXIES bevat NPM niet (de WebSocket krijgt dan 403).\n'Open de browser via het platform': het cookie is verlopen (na 12 uur) of je logde uit; open hem opnieuw via deze pagina.\nGeen Thunar in het menu: de container had bij de start geen internet om het te installeren; herstart de container.\nExtensie laadt niet: manifest.json moet in Extensies/<map> staan (of één map dieper); sluit Chromium en open hem opnieuw via het menu.",
     },
+    printers: {
+      title: "Printers (printserver)",
+      what: "Het platform deelt je printers in het netwerk, zoals een printserver: telefoons, tablets en computers printen erop zonder eigen driver, en je print rechtstreeks uit Bestanden.",
+      how: "CUPS (in de container printserver) kent de drivers en zet elke opdracht om voor de printer.\nDe app is de voordeur: IPP en AirPrint (631), LPD (515), raw (9100-9109) en SMB, met de rechten per printer.\nDe aankondiger zegt in het netwerk welke printers er zijn (mDNS), zodat iPhone, Mac en Android ze vanzelf zien.\nWindows en LPD vragen geen wachtwoord: koppel het IP van een toestel aan een gebruiker, of zet de printer open voor het LAN.",
+      where: "Tools → Printers (Beheer: printers, drivers, wie mag printen); Beheer → Plugins → Printserver (poorten, adres, toestellen zonder login); .env: PRINTSERVER=aan.",
+      trouble: "'CUPS draait niet': de container printserver staat uit (PRINTSERVER=aan en het update-commando).\nPrinter niet zichtbaar op de iPhone: aankondigen aan, en hetzelfde netwerk (mDNS gaat niet door routers).\n'Zonder driver lukte niet': de printer staat uit of spreekt geen IPP Everywhere; kies een driver.\nWindows blijft wachten: koppel het IP van de pc aan een gebruiker (Toestellen zonder login).",
+    },
     nas: {
       title: "NAS-toegang",
       what: "Het platform is zelf een NAS: SFTP, FTP, NFS en SMB zijn eigen servers in de app, met de rechten van je account.",

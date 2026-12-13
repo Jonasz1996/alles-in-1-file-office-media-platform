@@ -453,6 +453,8 @@ export type NavSection =
   | "opnsense"
   // Toestel zoeken (plugin toestel-zoeken)
   | "toestel"
+  // Printers (plugin printserver)
+  | "printers"
   // Browser (plugin chromium)
   | "browser"
   // Budget (plugin budget)

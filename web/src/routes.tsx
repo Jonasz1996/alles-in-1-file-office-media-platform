@@ -171,6 +171,8 @@ export const routes: readonly RouteDef[] = [
   route("/opnsense", () => import("./opnsense/OpnsensePage"), ["opnsense", "toolstabs"], "opnsense.title", "opnsense", {
     roles: ["admin"],
   }),
+  // Printers (plugin printserver, docs/printserver.md): verbinden, opdrachten en (beheerder) Beheer
+  route("/printers", () => import("./printers/PrintersPage"), ["printers", "toolstabs"], "printers.title", "printers", own),
   // Toestel zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md): ?toestel=<id>
   route("/toestel-zoeken", () => import("./toestel/ToestelPage"), ["toestel", "toolstabs"], "toestel.title", "toestel", own),
   // Browser (plugin chromium, docs/browser.md): alleen beheerders

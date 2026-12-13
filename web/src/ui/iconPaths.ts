@@ -101,4 +101,5 @@ export const PATHS: Partial<Record<IconName, readonly string[]>> = {
   code: ["M8 7l-5 5 5 5", "M16 7l5 5-5 5", "M14 4l-4 16"],
   smarthome: ["M4 11l8-7 8 7", "M6 9.5V20h12V9.5", "M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
   safe: ["M4 4h16v15H4z", "M12 15a3.5 3.5 0 1 0-3.5-3.5A3.5 3.5 0 0 0 12 15z", "M12 11.5h.01", "M7 19v2", "M17 19v2"],
+  printer: ["M6 9V3h12v6", "M6 18H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-2", "M6 14h12v7H6z"],
 };

@@ -102,6 +102,11 @@ const SPORT_FILE = /\.(gpx|tcx)(\.gz)?$|\.zip$/i;
 
 /** De PDF-tools (/tools): PDF's, en afbeeldingen (die worden een PDF). */
 const PDF_FILE = /\.pdf$/i;
+/** Wat de printserver zonder omzetten kan printen (PRINTABLE in app/routers/printserver.py). */
+const PRINT_MIME = /^(application\/(pdf|postscript)|text\/plain|image\/(jpeg|png|gif|tiff|bmp|pwg-raster|urf))$/i;
+function printableFile(n: FileNode): boolean {
+  return PRINT_MIME.test((n.mime ?? "").split(";")[0].trim());
+}
 /** Vertalen (/tools/translate): tekst en ondertitels. */
 const TRANSLATE_FILE = /\.(txt|md|srt|vtt|docx|odt|pdf)$/i;
 /** Inzichten (plugin): een tabel als bron. */
@@ -548,6 +553,24 @@ const BUILT_IN: BrowserAction[] = [
     when: (sel, _folder, env) =>
       !env.guest && pluginOn("ondertekenen") && single(sel) && sel[0].kind === "file" && PDF_FILE.test(sel[0].name) ? OK : HIDDEN,
     run: (sel) => navigate(`/ondertekenen?bestand=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Afdrukken (plugin printserver): PDF, afbeeldingen, tekst of PostScript naar een printer.
+    // Eigen chunk met het woordenboek printers
+    id: "print",
+    labelKey: "browser.actions.print",
+    icon: "printer",
+    group: "convert",
+    when: (sel, _folder, env) =>
+      !env.guest && pluginOn("printserver") && single(sel) && sel[0].kind === "file" && printableFile(sel[0]) ? OK : HIDDEN,
+    run: async (sel) => {
+      try {
+        const m = await import("../printers/PrintDialog");
+        await m.openPrint(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
   },
   {
     // Omzetten (fase 10): afbeeldingen naar een ander formaat, kleiner, zonder locatie

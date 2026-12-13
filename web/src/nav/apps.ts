@@ -113,6 +113,7 @@ export const APPS: readonly AppDef[] = [
   { id: "netwerk", to: "/netwerk", label: "shell.nav.network", icon: "wifi", cat: "tools", sub: "netwerk", section: "speedtest", who: "own", plugins: ["netwerk-snelheid", "netwerk-sitecheck"] },
   { id: "opnsense", to: "/opnsense", label: "shell.nav.opnsense", icon: "shield", cat: "tools", sub: "netwerk", section: "opnsense", who: "admin", plugins: ["opnsense"] },
   { id: "op-afstand", to: "/op-afstand", label: "shell.nav.remote", icon: "monitor", cat: "tools", sub: "netwerk", section: "remote", who: "own", plugins: ["rustdesk"] },
+  { id: "printers", to: "/printers", label: "shell.nav.printers", icon: "printer", cat: "tools", sub: "netwerk", section: "printers", who: "own", plugins: ["printserver"] },
   { id: "toestel", to: "/toestel-zoeken", label: "shell.nav.findDevice", icon: "location", cat: "tools", sub: "netwerk", section: "toestel", who: "own", plugins: ["toestel-zoeken"] },
   { id: "vaultx", to: "/vaultx", label: "shell.nav.vaultx", icon: "safe", cat: "tools", sub: "netwerk", section: "vaultx", who: "own", plugins: ["vaultx"] },
   { id: "websites", to: "/websites", label: "shell.nav.websites", icon: "eye", cat: "tools", sub: "web", section: "websites", who: "own", plugins: ["websites"] },
