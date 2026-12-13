@@ -144,12 +144,18 @@ NIEUW = {
     "melding_gelezen": 0,
     "melding_lezer": 0,
     "melding_probleem": 0,
+    "sport_gear": 0,  # 0061 sport-uitrusting
+    "sport_activity_gear": 0,
+    "dl_item": 0,  # 0062 downloader
+    "dl_package": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
 FASE11 = (
     # Bug 1 van 6/12: klaar-controle voor de waakhond van het cluster (DB en datamap)
     "/health/ready",
+    # Security 13/12: security.txt (RFC 9116)
+    "/.well-known/security.txt",
     "/api/v1/admin/arr",
     "/api/v1/arr/",
     "/api/v1/apps",

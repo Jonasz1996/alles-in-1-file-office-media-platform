@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
         if (data.scheme == "platform" && data.host == "auth") org.platform.app.ui.Sso.incoming = data
     }
 
-    // Android TV (0.7.3): de toets Menu of Ondertitels van de afstandsbediening opent in de
+    // Android TV (0.8.1): de toets Menu of Ondertitels van de afstandsbediening opent in de
     // speler het menu Ondertitels en audio (ui/Tv.kt, TvKeys)
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (org.platform.app.ui.TvKeys.handle(event)) return true
@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun PlatformTheme(content: @Composable () -> Unit) {
     val blue = Color(0xFF2F6FDE)
-    // Op de tv altijd donker (0.7.3): een wit scherm in een donkere kamer verblindt
+    // Op de tv altijd donker (0.8.1): een wit scherm in een donkere kamer verblindt
     val dark = isSystemInDarkTheme() || androidx.compose.ui.platform.LocalContext.current.isTv()
     val scheme = if (dark) darkColorScheme(primary = blue) else lightColorScheme(primary = blue)
     MaterialTheme(colorScheme = scheme, content = content)
@@ -214,7 +214,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
     // Voortgang van offline kijken die nog niet op het platform staat
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
-    // Android TV (0.7.3): het menu staat links (NavigationRail), met de pijltjes te bereiken;
+    // Android TV (0.8.1): het menu staat links (NavigationRail), met de pijltjes te bereiken;
     // onderaan zou het onder de rand van de tv vallen en ver van de inhoud staan
     val tv = remember { context.isTv() }
     // Navigatie (0.6.0): de kaart over het hele scherm
@@ -318,6 +318,10 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("navigatie/kaarten") { org.platform.app.nav.NavMapsScreen(app) }
             // De assistent (0.7.0, uit de auto-launcher): de web-app met het paneel meteen open
             composable("assistent") { org.platform.app.ui.WebPage(app, "/?assistent=1") { nav.popBackStack() } }
+            // Jarvis (0.8.0, plugin jarvis): de assistent met spraak. "jarvis_praat" komt van de
+            // assistent-knop of de spraakknop van een headset: meteen luisteren
+            composable("jarvis") { org.platform.app.ui.WebPage(app, "/jarvis", mic = true) { nav.popBackStack() } }
+            composable("jarvis_praat") { org.platform.app.ui.WebPage(app, "/jarvis?praat=1", mic = true) { nav.popBackStack() } }
         }
       }
     }
@@ -340,15 +344,21 @@ private fun tabLabel(tab: String): Int = when (tab) {
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
-private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie", "chat", "assistent")
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 
 /** Een pagina die een intent van buiten mag openen (puur, getest in PureTest): de drie snelkoppelingen, of een film (widget). */
 fun allowedRoute(route: String?): String? = route?.takeIf { it in SHORTCUTS || PLAY.matches(it) }
 
+/** Jarvis (0.8.0): de assistent-knop (lang op Home drukken, als je de app als assistent koos) of
+ * de spraakknop van een headset opent Jarvis die meteen luistert. Puur, getest in PureTest. */
+fun assistRoute(action: String?): String? =
+    if (action == android.content.Intent.ACTION_ASSIST || action == android.content.Intent.ACTION_VOICE_COMMAND) "jarvis_praat" else null
+
 private fun shortcutRoute(intent: android.content.Intent?): String? =
-    allowedRoute(intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route"))
+    assistRoute(intent?.action)
+        ?: allowedRoute(intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route"))
 
 private fun go(nav: NavHostController, tab: String) {
     nav.navigate(tab) {

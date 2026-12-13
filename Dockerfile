@@ -23,7 +23,10 @@ WORKDIR /srv
 # Jonas: "Ja, erin", Vraag 15; spike S5: 69 MiB). Ook alleen de worker start hem (ops/ocr.py), en
 # alleen op een grijs beeld dat render zelf maakte, nooit op de ruwe blob (Keuze 22).
 # libarchive-tools brengt libarchive mee: 7z en rar uitpakken (api/app/libarchive.py)
+# upgrade (security 13/12): de pakketten van de basis zelf ook bijwerken, niet alleen wat er bij
+# komt; anders bleven kritieke CVE's van een oudere python:3.12-slim in het image.
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ffmpeg \
        tesseract-ocr tesseract-ocr-nld tesseract-ocr-eng tesseract-ocr-osd \
        libarchive-tools \

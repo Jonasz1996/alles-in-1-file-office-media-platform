@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
@@ -121,6 +122,7 @@ private val TILES = listOf(
     Tile(R.string.music, Icons.Filled.MusicNote, "music"),
     Tile(R.string.chat, Icons.Filled.Chat, "chat"),
     Tile(R.string.auto_assistant, Icons.Filled.SmartToy, "assistent"),
+    Tile(R.string.shortcut_jarvis, Icons.Filled.Mic, "jarvis"),
     Tile(R.string.live, Icons.Filled.LiveTv, "live"),
     Tile(R.string.media, Icons.Filled.Movie, null),
 )

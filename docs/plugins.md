@@ -244,6 +244,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    nooit korter); staat er niets geladen, dan laadt de knop "Model laden" hetzelfde model met een
    geschatte voortgang. Wachtrij, time-outs en pauzevensters voor de gedeelde GPU. Geen migratie.
    Zie `docs/assistent.md`.
+   **Jarvis** (`jarvis`, ingebouwd, standaard **uit**, 13-12; vereist `assistent`): de
+   assistent met spraak, handsfree. Eigen hoofdtabblad (menu `jarvis`), microfoonknop in de balk,
+   wekwoord, voorlezen, ja/nee bij een bevestiging, NL + EN. Spraak via de eigen spraakdienst
+   `infra/spraak` (whisper.cpp + Piper op de processor, geen GPU). Geen migratie, niets bewaard.
+   Zie `docs/jarvis.md`.
 17. **Budget** (`budget`, ingebouwd, aan, 7-12): vervangt Actual Budget. Envelopbudget per maand,
    rekeningen met transacties (splitsen, overschrijvingen, afstemmen), bankbestanden (CSV, OFX,
    QIF, CAMT.053), regels, vaste transacties (ook uit Thuis → Vaste kosten), rapporten en
@@ -271,7 +276,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (naast Activiteiten van de plugin `sport`; elk los aan of uit): oefeningen (56 standaard en
    eigen), schema's per dag, trainingen met sets, herhalingen, gewicht en RIR (vanzelf bewaard,
    met wat je vorige keer deed), voortgang en records per oefening (geschat 1RM), lichaamsgewicht
-   en overnemen uit wger (API-sleutel) of een csv. Migratie 0058. Zie `docs/workouts.md`.
+   en overnemen uit wger (API-sleutel) of een csv. Migratie 0058. 13-12 (migratie 0063): spieren
+   en spierkaart, supersets, progressie, sjablonen, gym-modus met rusttimer en schijven,
+   kalender, statistieken, trofeeën, lichaamsmaten, voortgangsfoto's, kg/lb, export. Zie
+   `docs/workouts.md`.
 25. **Weer** (`weer`, ingebouwd, aan, 8-12): vervangt de losse app weer.jbogaert.be. Open-Meteo
    (gratis, zonder sleutel) achter een adapterlaag, radar van RainViewer en waarschuwingen van
    MeteoAlarm, alles server-side uit een cache die de taak `app.weer.dienst:loop` ververst. Pagina
@@ -303,6 +311,10 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    (`infra/printserver`, alleen een Unix-socket); de voordeur is eigen code. Pagina **Tools →
    Printers**, rechtsklik **Afdrukken…** in Bestanden. Geen migratie (setting `printserver`), taak
    `app.printserver.serve:serve`. Zie `docs/printserver.md`.
+31. **Voeding** (`voeding`, ingebouwd, aan, 13-12): het voedingsdeel van wger, tabblad Voeding in
+   Sport. Dagboek met totalen tegenover doelen, voedingsmiddelen (eigen, Open Food Facts,
+   streepjescode), plannen met doelen en vaste maaltijden, overzicht, overnemen uit wger.
+   Migratie 0064. Zie `docs/voeding.md`.
 
 ## Wat bewust niet
 

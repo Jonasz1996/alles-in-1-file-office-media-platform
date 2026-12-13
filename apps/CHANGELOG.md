@@ -5,10 +5,16 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
-- **0.7.3** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
+- **0.8.1** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
   Synchroniseren) links in plaats van onderaan, met de pijltjes te bereiken, en de app is altijd
   donker. In de speler opent het tandwiel in de balk, of de toets Menu of CC van de
   afstandsbediening, het menu Ondertitels en audio. De app stond al in de tv-launcher sinds 0.2.10.
+- **0.8.0** — *Jarvis*: een nieuw tabblad voor de assistent met spraak (plugin Jarvis op het
+  platform). Zeg "Jarvis" en stel je vraag, of tik op de bol; Jarvis leest zijn antwoord voor en
+  vraagt een wijziging met "ja" of "nee" te bevestigen. De app vraagt alleen de microfoon, en alleen
+  voor de pagina's van je eigen platform. Ook als snelkoppeling (lang drukken op het icoon), als tegel
+  in *Media auto*, en via de assistent-knop of de spraakknop van een headset: kies de app daarvoor
+  in de instellingen van Android (Standaard-apps → Digitale assistent), waar je toestel dat toelaat.
 - **0.7.2** — *Speler*: de knoppen rechtsboven (ondertitels en audio, hoofdstukken, casten)
   verdwijnen nu samen met de rest van de bediening na enkele seconden, en komen terug bij een tik
   of een toets. Het menu Ondertitels en audio en het menu Hoofdstukken sluiten zichzelf na 8

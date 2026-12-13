@@ -293,7 +293,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     // Of de bediening van de speler nu te zien is: de knoppen rechtsboven (ondertitels,
     // hoofdstukken, casten) gaan mee weg, anders bleven ze altijd over het beeld staan
     var controlsShown by remember { mutableStateOf(true) }
-    // Android TV (0.7.3): Menu of CC op de afstandsbediening opent het menu Ondertitels en audio
+    // Android TV (0.8.1): Menu of CC op de afstandsbediening opent het menu Ondertitels en audio
     val tv = remember { context.isTv() }
     DisposableEffect(Unit) {
         TvKeys.onMenu = { showTracks = true }

@@ -27,6 +27,7 @@ Menu = Literal[
     "studio",
     "tools",
     "browser",
+    "jarvis",
     "systeem",
 ]
 # De koppen binnen een categorie (leeg: zonder kop; die staan bovenaan)
@@ -1062,8 +1063,29 @@ PLUGINS: tuple[Plugin, ...] = (
         "routines per day, sessions with sets, reps and weight, your progress and records per "
         "exercise, and your body weight. Import from wger with your API key. Off: the tab goes "
         "away; your sessions are kept.",
-        routers=("app.routers.workouts:router",),
-        migrations=("0058",),
+        routers=("app.routers.workouts:router", "app.routers.workouts_meer:router"),
+        migrations=("0058", "0063"),
+        permissions=("netwerk",),
+    ),
+    # Voeding (Jonas 13-12, het voedingsdeel van wger; docs/voeding.md): het tabblad Voeding in
+    # Sport. Voedingsmiddelen (eigen, Open Food Facts, streepjescode), plannen met doelen en vaste
+    # maaltijden, en het dagboek met totalen. Los aan of uit; uit = geen routes, geen tabblad.
+    Plugin(
+        id="voeding",
+        category="functie",
+        menu="media",
+        name="Voeding",
+        name_en="Nutrition",
+        description="Bijhouden wat je eet in Sport → Voeding, zoals wger: voedingsmiddelen "
+        "zoeken in Open Food Facts of met de streepjescode, plannen met doelen (kcal, eiwit, "
+        "koolhydraten, vet) en vaste maaltijden, en een dagboek met je totalen. Overnemen uit "
+        "wger. Uit: het tabblad verdwijnt; je gegevens blijven.",
+        description_en="Track what you eat in Sport → Nutrition, like wger: find foods in Open "
+        "Food Facts or by barcode, plans with goals (kcal, protein, carbs, fat) and set meals, "
+        "and a diary with your totals. Import from wger. Off: the tab goes away; your data is "
+        "kept.",
+        routers=("app.routers.voeding:router",),
+        migrations=("0064",),
         permissions=("netwerk",),
     ),
     # YouTube (fixlijst 26-11, punt 7): zoeken, kijken en als mp3/mp4 bewaren in Muziek →
@@ -2829,6 +2851,110 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "gpu"),
+        off_by_default=True,
+    ),
+    # Jarvis (Jonas 13-12; docs/jarvis.md): de AI-assistent met spraak, handsfree. Een eigen
+    # hoofdtabblad Jarvis, het wekwoord ("Jarvis"), spraak naar tekst en voorlezen, in het
+    # Nederlands en het Engels. Het gesprek is dat van de assistent (dezelfde Ollama, hetzelfde
+    # model: nooit een ander laden). Spraak gaat via de eigen spraakdienst infra/spraak
+    # (whisper.cpp en Piper op de processor, geen grafische kaart). Uit: geen routes, geen tab,
+    # geen JavaScript, geen microfoon (Permissions-Policy). Geen tabellen: er wordt niets bewaard.
+    Plugin(
+        id="jarvis",
+        category="functie",
+        menu="jarvis",
+        name="Jarvis (spraak)",
+        name_en="Jarvis (voice)",
+        description='Praat met de AI-assistent: zeg "Jarvis" en stel je vraag, handsfree. Jarvis '
+        "verstaat Nederlands en Engels, leest zijn antwoord voor en vraagt een wijziging met "
+        '"ja" of "nee" te bevestigen. Een eigen tabblad, en ook in de Android-app (ook als '
+        "assistent van je telefoon). Spraak wordt omgezet door je eigen spraakdienst "
+        "(infra/spraak); er wordt niets bewaard.",
+        description_en='Talk to the AI assistant: say "Jarvis" and ask your question, hands '
+        "free. Jarvis understands Dutch and English, reads its answer aloud and asks you to "
+        'confirm a change with "yes" or "no". A tab of its own, and in the Android app too '
+        "(also as your phone's assistant). Speech is converted by your own speech service "
+        "(infra/spraak); nothing is stored.",
+        requires=("assistent",),
+        routers=("app.routers.jarvis:router",),
+        options=(
+            Option(
+                key="url",
+                label="Adres van de spraakdienst",
+                label_en="Speech service address",
+                kind="url",
+                help="De container uit infra/spraak in het LAN, bv. http://192.168.1.20:8089.",
+                help_en="The container from infra/spraak on the LAN, e.g. "
+                "http://192.168.1.20:8089.",
+            ),
+            Option(
+                key="token",
+                label="Token van de spraakdienst",
+                label_en="Speech service token",
+                kind="secret",
+                help="SPRAAK_TOKEN in infra/spraak/.env.",
+                help_en="SPRAAK_TOKEN in infra/spraak/.env.",
+            ),
+            Option(
+                key="naam",
+                label="Naam en wekwoord",
+                label_en="Name and wake word",
+                default="Jarvis",
+                help='Zeg deze naam om Jarvis te wekken (bv. "Hé Jarvis, ..."). Een naam die '
+                "goed klinkt en weinig in gewone zinnen voorkomt, werkt het best.",
+                help_en='Say this name to wake Jarvis (e.g. "Hey Jarvis, ..."). A name that '
+                "sounds clear and is rare in ordinary sentences works best.",
+            ),
+            Option(
+                key="talen",
+                label="Talen",
+                label_en="Languages",
+                default="nl,en",
+                help="nl, en of nl,en. De eerste is de standaard als Jarvis twijfelt.",
+                help_en="nl, en or nl,en. The first is the default when Jarvis is unsure.",
+            ),
+            Option(
+                key="stem_server",
+                label="Voorlezen met de spraakdienst",
+                label_en="Read aloud with the speech service",
+                kind="bool",
+                default=True,
+                help="Aan: dezelfde stem op elk toestel (Piper). Uit: de stem van de browser of "
+                "de telefoon zelf.",
+                help_en="On: the same voice on every device (Piper). Off: the voice of the "
+                "browser or phone itself.",
+            ),
+            Option(
+                key="stem_nl",
+                label="Stem in het Nederlands",
+                label_en="Dutch voice",
+                default="nl_BE-nathalie-medium",
+                help="Een Piper-stem, bv. nl_BE-nathalie-medium, nl_BE-rdh-medium of "
+                "nl_NL-mls-medium.",
+                help_en="A Piper voice, e.g. nl_BE-nathalie-medium, nl_BE-rdh-medium or "
+                "nl_NL-mls-medium.",
+            ),
+            Option(
+                key="stem_en",
+                label="Stem in het Engels",
+                label_en="English voice",
+                default="en_GB-alan-medium",
+                help="Een Piper-stem, bv. en_GB-alan-medium of en_US-ryan-high.",
+                help_en="A Piper voice, e.g. en_GB-alan-medium or en_US-ryan-high.",
+            ),
+            Option(
+                key="opvolgen_s",
+                label="Blijven luisteren na een antwoord (s)",
+                label_en="Keep listening after an answer (s)",
+                kind="number",
+                default=8,
+                help="Zo lang kun je na een antwoord meteen verder praten, zonder de naam te "
+                "zeggen. 0: altijd eerst de naam.",
+                help_en="For this long after an answer you can carry on talking without saying "
+                "the name. 0: always say the name first.",
+            ),
+        ),
+        permissions=("netwerk",),
         off_by_default=True,
     ),
     # Gesprekken (Jonas 7-12; docs/gesprekken.md): chatten en bellen zoals Nextcloud Talk,

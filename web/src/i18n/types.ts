@@ -24,6 +24,7 @@ import type games from "./areas/games.nl";
 import type camera from "./areas/camera.nl";
 import type websites from "./areas/websites.nl";
 import type assistent from "./areas/assistent.nl";
+import type jarvis from "./areas/jarvis.nl";
 import type nasshare from "./areas/nasshare.nl";
 import type blobinfo from "./areas/blobinfo.nl";
 import type uitleg from "./areas/uitleg.nl";
@@ -43,6 +44,7 @@ import type toestel from "./areas/toestel.nl";
 import type chromium from "./areas/chromium.nl";
 import type boodschappen from "./areas/boodschappen.nl";
 import type workouts from "./areas/workouts.nl";
+import type voeding from "./areas/voeding.nl";
 import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
@@ -146,6 +148,8 @@ export type Area =
   | "websites"
   // AI-assistent (plugin assistent): de knop en het chatpaneel
   | "assistent"
+  // Jarvis (plugin jarvis): de assistent met spraak
+  | "jarvis"
   // Delen via NAS (plugin nas-shares)
   | "nasshare"
   // Opslag per bestand (plugin blobinfo)
@@ -174,6 +178,8 @@ export type Area =
   | "boodschappen"
   // Workouts (plugin workouts, vervangt wger)
   | "workouts"
+  // Voeding (plugin voeding, het voedingsdeel van wger)
+  | "voeding"
   | "diagram"
   | "gesprekken"
   // Externe opslag (plugin extern)
@@ -289,6 +295,7 @@ export interface Dictionaries {
   camera: typeof camera;
   websites: typeof websites;
   assistent: typeof assistent;
+  jarvis: typeof jarvis;
   nasshare: typeof nasshare;
   blobinfo: typeof blobinfo;
   uitleg: typeof uitleg;
@@ -308,6 +315,7 @@ export interface Dictionaries {
   chromium: typeof chromium;
   boodschappen: typeof boodschappen;
   workouts: typeof workouts;
+  voeding: typeof voeding;
   diagram: typeof diagram;
   gesprekken: typeof gesprekken;
   extern: typeof extern;

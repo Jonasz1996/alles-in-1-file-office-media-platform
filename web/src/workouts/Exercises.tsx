@@ -21,6 +21,8 @@ import {
   get,
   KINDS,
   type Kind,
+  type Muscle,
+  MUSCLES,
   type Progress,
   send,
 } from "./api";
@@ -29,11 +31,17 @@ import { LineChart } from "./charts";
 export function ExercisesView({ exercises, onChanged }: { exercises: readonly Exercise[]; onChanged(): void }): JSX.Element {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | "">("");
+  const [muscle, setMuscle] = useState<Muscle | "">("");
   const [editing, setEditing] = useState<Exercise | "new" | null>(null);
   const shown = useMemo(() => {
     const f = fold(q.trim());
-    return exercises.filter((e) => (!cat || e.category === cat) && (!f || fold(e.name).includes(f) || fold(e.name_en).includes(f)));
-  }, [exercises, q, cat]);
+    return exercises.filter(
+      (e) =>
+        (!cat || e.category === cat) &&
+        (!muscle || e.muscles.includes(muscle) || e.muscles2.includes(muscle)) &&
+        (!f || fold(`${e.name} ${e.name_en} ${e.aliases}`).includes(f)),
+    );
+  }, [exercises, q, cat, muscle]);
 
   return (
     <div className="wo-stack">
@@ -44,6 +52,14 @@ export function ExercisesView({ exercises, onChanged }: { exercises: readonly Ex
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {t(`workouts.categories.${c}`)}
+            </option>
+          ))}
+        </select>
+        <select aria-label={t("workouts.muscles.label")} value={muscle} onChange={(e) => setMuscle(e.target.value as Muscle | "")}>
+          <option value="">{t("workouts.muscles.all")}</option>
+          {MUSCLES.map((m) => (
+            <option key={m} value={m}>
+              {t(`workouts.muscles.${m}`)}
             </option>
           ))}
         </select>
@@ -63,7 +79,12 @@ export function ExercisesView({ exercises, onChanged }: { exercises: readonly Ex
                     {exerciseName(e)}
                   </Link>
                   <span className="muted">
-                    {[e.equipment && t(`workouts.equipment.${e.equipment}`), t(`workouts.kinds.${e.kind}`), e.own && t("workouts.exercise.own")]
+                    {[
+                      e.muscles.map((m) => t(`workouts.muscles.${m}`)).join(", "),
+                      e.equipment && t(`workouts.equipment.${e.equipment}`),
+                      t(`workouts.kinds.${e.kind}`),
+                      e.own && t("workouts.exercise.own"),
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -98,6 +119,13 @@ function ExerciseDialog({ exercise, onClose, onSaved }: { exercise: Exercise | n
   const [equipment, setEquipment] = useState<Equipment>(exercise?.equipment ?? "");
   const [kind, setKind] = useState<Kind>(exercise?.kind ?? "weight");
   const [notes, setNotes] = useState(exercise?.notes ?? "");
+  const [aliases, setAliases] = useState(exercise?.aliases ?? "");
+  const [role, setRole] = useState<Record<string, "" | "1" | "2">>(() => {
+    const out: Record<string, "" | "1" | "2"> = {};
+    for (const m of exercise?.muscles ?? []) out[m] = "1";
+    for (const m of exercise?.muscles2 ?? []) out[m] = "2";
+    return out;
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,7 +133,16 @@ function ExerciseDialog({ exercise, onClose, onSaved }: { exercise: Exercise | n
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const body = { name: name.trim(), category, equipment, kind, notes };
+    const body = {
+      name: name.trim(),
+      category,
+      equipment,
+      kind,
+      notes,
+      aliases: aliases.trim(),
+      muscles: MUSCLES.filter((m) => role[m] === "1"),
+      muscles2: MUSCLES.filter((m) => role[m] === "2"),
+    };
     try {
       if (exercise) await send("PATCH", `/exercises/${exercise.id}`, body);
       else await send("POST", "/exercises", body);
@@ -166,6 +203,22 @@ function ExerciseDialog({ exercise, onClose, onSaved }: { exercise: Exercise | n
             </select>
           )}
         </Field>
+        <Field label={t("workouts.exercise.aliases")} hint={t("workouts.exercise.aliasesHint")}>
+          {(c) => <input {...c} maxLength={300} value={aliases} onChange={(e) => setAliases(e.target.value)} />}
+        </Field>
+        <fieldset className="wo-muscle-pick">
+          <legend>{t("workouts.muscles.label")}</legend>
+          {MUSCLES.map((m) => (
+            <label key={m}>
+              <span>{t(`workouts.muscles.${m}`)}</span>
+              <select value={role[m] ?? ""} onChange={(e) => setRole({ ...role, [m]: e.target.value as "" | "1" | "2" })}>
+                <option value="">–</option>
+                <option value="1">{t("workouts.muscles.primary")}</option>
+                <option value="2">{t("workouts.muscles.secondary")}</option>
+              </select>
+            </label>
+          ))}
+        </fieldset>
         <Field label={t("workouts.exercise.notes")}>{(c) => <textarea {...c} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
         <div className="wo-actions">
           {exercise && (

@@ -35,6 +35,7 @@ import { Icon } from "../ui/Icon";
 import { announce } from "../ui/toast";
 import { lastSeen, startCapture } from "./capture";
 import { collectContext, type Role, screenImage, shrinkImage, visibleVideo } from "./context";
+import { emit, register, type Stem } from "./bridge";
 import { Markdown } from "./Markdown";
 import { type Page, pageList } from "./pages";
 import { clockOf, type LoadClock, loadPercent, secondsLeft } from "./progress";
@@ -180,6 +181,8 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
   const [shared, setShared] = useState(sharing);
   const panelRef = useRef<HTMLElement>(null);
   const sendingRef = useRef(false);
+  // Jarvis (plugin jarvis, bridge.ts): de taal van een gesproken vraag; het antwoord wordt voorgelezen
+  const voiceRef = useRef<Stem | null>(null);
   const [, tick] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const confirmRef = useRef<Confirming | null>(null);
@@ -249,6 +252,7 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
       msgsRef.current = next;
       setMsgsState(next);
       save(userId, next);
+      emit({ type: "msgs" });
     },
     [userId],
   );
@@ -378,10 +382,12 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
         const c: Confirming = { msgId, preview, resolve };
         confirmRef.current = c;
         setConfirming(c);
+        emit({ type: "confirm", title: preview.title, lines: preview.lines });
         signal.addEventListener("abort", () => resolve(false), { once: true });
       });
       confirmRef.current = null;
       setConfirming(null);
+      emit({ type: "confirmed", ok });
       patch(msgId, (m) => ({ ...m, state: ok ? "running" : "denied" }));
       return ok;
     },
@@ -395,6 +401,12 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
     setBusy(true);
     setError(null);
     let reply: Msg | null = null;
+    // Voor Jarvis: hoe het gesprek eindigde (bridge.ts)
+    let ended: string | null = null;
+    const failWith = (text: string) => {
+      ended = text;
+      setError(text);
+    };
     try {
       const refs = refsRef.current ?? new Refs();
       for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -406,10 +418,11 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
         reply = r;
         setMsgs([...msgsRef.current, r]);
         setPhase({ kind: "waiting", since: Date.now() });
+        emit({ type: "round" });
         const res = await api.rawRequest(`${BASE}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
-          body: JSON.stringify({ messages: history, context: ctx }),
+          body: JSON.stringify({ messages: history, context: ctx, stem: voiceRef.current ?? undefined }),
           signal: ctrl.signal,
         });
         let calls: ToolCall[] = [];
@@ -436,18 +449,19 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
             const shown = visibleText(text);
             setPhase(shown.thinking && !shown.text ? { kind: "thinking", since: Date.now() } : null);
             patch(r.id, (m) => ({ ...m, content: text }));
+            emit({ type: "delta", text: shown.text });
           } else if (ev.type === "tool_calls") calls = ev.calls;
           else if (ev.type === "error") {
             failed = true;
             const { code, message, type: _type, ...params } = ev;
-            setError(errorText({ code: `assistent_${code}`, message, params }));
+            failWith(errorText({ code: `assistent_${code}`, message, params }));
           }
         }
         const final = visibleText(text).text;
         if (!final && !calls.length) {
           setMsgs(msgsRef.current.filter((m) => m.id !== r.id));
           reply = null;
-          if (!failed) setError(t("assistent.offline"));
+          if (!failed) failWith(t("assistent.offline"));
           return;
         }
         patch(r.id, (m) => ({ ...m, content: final, tool_calls: calls.length ? calls : undefined }));
@@ -516,14 +530,16 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
         const r = reply as Msg | null;
         if (r && !msgsRef.current.find((m) => m.id === r.id)?.content)
           setMsgs(msgsRef.current.filter((m) => m.id !== r.id));
-        setError(errorText(e));
+        failWith(errorText(e));
         void loadStatus(); // bv. geen model geladen: dan toont het paneel de knop Model laden
       }
     } finally {
       confirmRef.current?.resolve(false);
       abortRef.current = null;
+      voiceRef.current = null;
       setBusy(false);
       setPhase(null);
+      emit({ type: "end", error: ended });
     }
   }, [askConfirm, loadStatus, patch, setMsgs, role, userId, shotNow]);
 
@@ -536,7 +552,8 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
         const images = [...attached];
         // Scherm meesturen: bij de eerste vraag van een sessie vraagt de browser het delen (dit
         // gebeurt bij een klik of toets, dat moet); daarna gaat er vanzelf een afbeelding mee
-        if (screenRef.current && statusRef.current?.vision && canShare()) {
+        // (Een gesproken vraag vraagt het delen nooit: dat moet bij een klik)
+        if (screenRef.current && statusRef.current?.vision && canShare() && (!voiceRef.current || sharing())) {
           try {
             if (!sharing()) await startSharing();
             const shot = await shotNow();
@@ -574,6 +591,33 @@ function Assistent({ userId, admin }: { userId: string; admin: boolean }): JSX.E
     setAttached([]);
     inputRef.current?.focus();
   };
+
+  // Jarvis (bridge.ts): vragen stellen, stoppen en bevestigen zonder het paneel
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
+  useEffect(
+    () =>
+      register({
+        ask: async (text, opts) => {
+          if (busyRef.current || sendingRef.current || !text.trim()) return false;
+          voiceRef.current = opts?.stem ?? null;
+          busyRef.current = true;
+          await sendRef.current(text);
+          return true;
+        },
+        stop: () => abortRef.current?.abort(),
+        confirm: (ok) => confirmRef.current?.resolve(ok),
+        open: () => setOpen(true),
+        busy: () => busyRef.current || sendingRef.current,
+        msgs: () => msgsRef.current,
+        reset: () => resetRef.current(),
+      }),
+    [],
+  );
 
   const attach = (img: ChatImage) => setAttached((a) => [...a, img].slice(-MAX_ATTACH));
 

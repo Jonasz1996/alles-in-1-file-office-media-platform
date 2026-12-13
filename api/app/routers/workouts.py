@@ -59,6 +59,7 @@ from app.models import (
     WorkoutSet,
 )
 from app.security import CurrentUser
+from app.workouts import progress as prog
 from app.workouts import standard, stats, wger
 
 router = APIRouter(prefix="/api/v1/workouts", tags=["workouts"])
@@ -107,6 +108,16 @@ class ExerciseIn(BaseModel):
     equipment: Equipment = ""
     kind: Kind = "weight"
     notes: str = Field("", max_length=5000)
+    muscles: list[str] = Field(default_factory=list, max_length=17)
+    muscles2: list[str] = Field(default_factory=list, max_length=17)
+    aliases: str = Field("", max_length=300)
+
+
+def _muscles(values: list[str]) -> list[str]:
+    bad = [m for m in values if m not in standard.MUSCLES]
+    if bad:
+        raise errors.fail(422, "workouts_muscle", "Onbekende spier")
+    return list(dict.fromkeys(values))
 
 
 def exercise_out(e: WorkoutExercise) -> dict[str, Any]:
@@ -119,6 +130,9 @@ def exercise_out(e: WorkoutExercise) -> dict[str, Any]:
         "kind": e.kind,
         "notes": e.notes,
         "own": e.owner_id is not None,
+        "muscles": list(e.muscles or []),
+        "muscles2": list(e.muscles2 or []),
+        "aliases": e.aliases or "",
     }
 
 
@@ -175,6 +189,9 @@ async def create_exercise(body: ExerciseIn, user: CurrentUser, session: Session)
         equipment=body.equipment,
         kind=body.kind,
         notes=body.notes,
+        muscles=_muscles(body.muscles),
+        muscles2=_muscles(body.muscles2),
+        aliases=body.aliases.strip(),
     )
     session.add(e)
     await session.commit()
@@ -200,6 +217,9 @@ async def edit_exercise(
     e.equipment = body.equipment
     e.kind = body.kind
     e.notes = body.notes
+    e.muscles = _muscles(body.muscles)
+    e.muscles2 = _muscles(body.muscles2)
+    e.aliases = body.aliases.strip()
     await session.commit()
     return exercise_out(e)
 
@@ -299,6 +319,9 @@ class ItemIn(BaseModel):
     weight: float | None = Field(None, ge=0, le=2000)
     rest_s: int | None = Field(None, ge=0, le=3600)
     note: str = Field("", max_length=300)
+    superset: str = Field("", max_length=4)
+    rir: float | None = Field(None, ge=0, le=10)
+    progression: dict[str, Any] | None = None
 
 
 class RoutineIn(BaseModel):
@@ -306,6 +329,19 @@ class RoutineIn(BaseModel):
     description: str = Field("", max_length=5000)
     archived: bool = False
     items: list[ItemIn] = Field(default_factory=list, max_length=MAX_ITEMS)
+    start: date | None = None
+    end: date | None = None
+    # dag van het schema → weekdagen (0 = maandag)
+    schedule: dict[str, list[int]] = Field(default_factory=dict)
+
+
+def _schedule(body: RoutineIn) -> dict[str, list[int]]:
+    days = {i.day.strip() for i in body.items}
+    out: dict[str, list[int]] = {}
+    for day, wds in list(body.schedule.items())[:20]:
+        if day.strip() in days:
+            out[day.strip()] = sorted({w for w in wds if isinstance(w, int) and 0 <= w <= 6})
+    return {k: v for k, v in out.items() if v}
 
 
 def _days(items: list[WorkoutRoutineItem]) -> list[str]:
@@ -343,6 +379,9 @@ async def routine_out(session: AsyncSession, r: WorkoutRoutine) -> dict[str, Any
         "name": r.name,
         "description": r.description,
         "archived": r.archived,
+        "start": r.start.isoformat() if r.start else None,
+        "end": r.end.isoformat() if r.end else None,
+        "schedule": dict(r.schedule or {}),
         "days": _days(items),
         "items": [
             {
@@ -354,6 +393,9 @@ async def routine_out(session: AsyncSession, r: WorkoutRoutine) -> dict[str, Any
                 "weight": i.weight,
                 "rest_s": i.rest_s,
                 "note": i.note,
+                "superset": i.superset or "",
+                "rir": i.rir,
+                "progression": i.progression,
             }
             for i in items
         ],
@@ -388,8 +430,14 @@ async def _save_items(session: AsyncSession, user: User, r: WorkoutRoutine, body
                 weight=i.weight,
                 rest_s=i.rest_s,
                 note=i.note,
+                superset=i.superset.strip().upper()[:4],
+                rir=i.rir,
+                progression=prog.check(i.progression),
             )
         )
+    r.start = body.start
+    r.end = body.end if body.end and (not body.start or body.end >= body.start) else None
+    r.schedule = _schedule(body)
 
 
 @router.post("/routines", status_code=201)
@@ -452,6 +500,7 @@ class SetIn(BaseModel):
     rir: float | None = Field(None, ge=0, le=10)
     done: bool = True
     note: str = Field("", max_length=200)
+    rest_s: int | None = Field(None, ge=0, le=7200)
 
 
 class SessionIn(BaseModel):
@@ -481,6 +530,7 @@ def set_out(s: WorkoutSet) -> dict[str, Any]:
         "rir": s.rir,
         "done": s.done,
         "note": s.note,
+        "rest_s": s.rest_s,
     }
 
 
@@ -541,6 +591,22 @@ async def session_out(session: AsyncSession, user: User, ws: WorkoutSession) -> 
     sets = await _sets(session, ws.id)
     ex_ids = list(dict.fromkeys(s.exercise_id for s in sets))
     routine = await session.get(WorkoutRoutine, ws.routine_id) if ws.routine_id else None
+    plan: list[dict[str, Any]] = []
+    if routine is not None:
+        for i in await _items(session, routine.id):
+            if ws.day and i.day != ws.day:
+                continue
+            plan.append(
+                {
+                    "exercise_id": str(i.exercise_id),
+                    "sets": i.sets,
+                    "reps": i.reps,
+                    "rest_s": i.rest_s,
+                    "rir": i.rir,
+                    "superset": i.superset or "",
+                    "note": i.note,
+                }
+            )
     return {
         "id": str(ws.id),
         "name": ws.name,
@@ -553,7 +619,37 @@ async def session_out(session: AsyncSession, user: User, ws: WorkoutSession) -> 
         "impression": ws.impression,
         "sets": [set_out(s) for s in sets],
         "previous": await _previous(session, user, ex_ids, ws.started_at),
+        "plan": plan,
     }
+
+
+async def records_in(session: AsyncSession, user: User, ws: WorkoutSession) -> list[dict[str, Any]]:
+    """De persoonlijke records van deze training: per oefening de zwaarste set, het geschatte
+    maximum en de meeste herhalingen, beter dan in elke training ervoor (een eerste keer telt
+    niet)."""
+    sets = [s for s in await _sets(session, ws.id) if s.done]
+    out: list[dict[str, Any]] = []
+    for ex_id in dict.fromkeys(s.exercise_id for s in sets):
+        now = stats.summarize(_rows([s for s in sets if s.exercise_id == ex_id]))
+        q = (
+            select(WorkoutSet)
+            .join(WorkoutSession, WorkoutSession.id == WorkoutSet.session_id)
+            .where(
+                WorkoutSession.owner_id == user.id,
+                WorkoutSession.started_at < ws.started_at,
+                WorkoutSet.exercise_id == ex_id,
+                WorkoutSet.done.is_(True),
+            )
+        )
+        before = list((await session.scalars(q)).all())
+        if not before:
+            continue
+        old = stats.summarize(_rows(before))
+        for key in ("best_weight", "best_e1rm", "max_reps"):
+            a, b = getattr(now, key), getattr(old, key)
+            if a is not None and b is not None and a > b:
+                out.append({"exercise_id": str(ex_id), "kind": key, "value": a, "before": b})
+    return out
 
 
 def _volume(sets: list[WorkoutSet]) -> float:
@@ -641,10 +737,15 @@ async def start_session(body: StartIn, user: CurrentUser, session: Session) -> d
     prev = await _previous(
         session, user, list(dict.fromkeys(i.exercise_id for i in planned)), ws.started_at
     )
+    weeks = None
+    if planned:
+        r0 = await session.get(WorkoutRoutine, planned[0].routine_id)
+        if r0 is not None and r0.start is not None:
+            weeks = prog.weeks_between(r0.start, ws.started_at.date())
     pos = 0
     for i in planned:
         last = prev.get(str(i.exercise_id), [])
-        reps = int(i.reps.split("-")[0]) if i.reps.split("-")[0].isdigit() else None
+        p = prog.plan(i.sets, i.reps, i.weight, i.progression, last, weeks)
         for n in range(i.sets):
             before = last[n] if n < len(last) else (last[-1] if last else None)
             session.add(
@@ -652,10 +753,11 @@ async def start_session(body: StartIn, user: CurrentUser, session: Session) -> d
                     session_id=ws.id,
                     exercise_id=i.exercise_id,
                     position=pos,
-                    reps=reps if reps is not None else (before or {}).get("reps"),
-                    weight=i.weight if i.weight is not None else (before or {}).get("weight"),
+                    reps=p.reps if p.reps is not None else (before or {}).get("reps"),
+                    weight=p.weight if p.weight is not None else (before or {}).get("weight"),
                     seconds=(before or {}).get("seconds"),
                     distance=(before or {}).get("distance"),
+                    rir=None,
                     done=False,
                     note="",
                 )
@@ -696,10 +798,13 @@ async def put_session(
                 rir=s.rir,
                 done=s.done,
                 note=s.note,
+                rest_s=s.rest_s,
             )
         )
     await session.commit()
-    return await session_out(session, user, ws)
+    out = await session_out(session, user, ws)
+    out["records"] = await records_in(session, user, ws)
+    return out
 
 
 @router.delete("/sessions/{sid}", status_code=204)
@@ -906,8 +1011,16 @@ async def take_over_wger(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, Any]:
     _no_guest(user)
+    from app.workouts import photos as photo_store
+
+    async def photo(name: str, data: bytes) -> uuid.UUID:
+        try:
+            return await photo_store.store(session, settings, user, name, data)
+        except photo_store.PhotoError as exc:
+            raise wger.WgerError(f"foto: {exc}") from None
+
     try:
-        s = await wger.take_over(session, user.id, body.url, body.key, _tz(settings))
+        s = await wger.take_over(session, user.id, body.url, body.key, _tz(settings), photo)
     except wger.WgerError as exc:
         await session.rollback()
         raise errors.fail(422, "workouts_wger", f"wger: {exc}") from None
@@ -920,4 +1033,7 @@ async def take_over_wger(
         "sets": s.sets,
         "skipped": s.skipped,
         "no_routines": s.no_routines,
+        "measures": s.measures,
+        "photos": s.photos,
+        "source": s.source,
     }

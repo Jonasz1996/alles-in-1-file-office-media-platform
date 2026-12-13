@@ -1,0 +1,64 @@
+/* Voeding (plugin voeding): het dagboek, plannen en voedingsmiddelen. Bouwt op workouts.css. */
+
+.vo-goals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vo-goals li {
+  grid-template-columns: 8rem 1fr 10rem;
+}
+
+.vo-over > span {
+  background: var(--warn);
+}
+
+.vo-grams {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.vo-pick {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.vo-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vo-pick-row:hover,
+.vo-pick-row:focus-visible {
+  background: var(--hover);
+}
+
+.vo-video {
+  width: 100%;
+  max-height: 40vh;
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.vo-fav {
+  color: var(--warn);
+}
+
+.vo-grams input {
+  width: 5.5rem;
+}
