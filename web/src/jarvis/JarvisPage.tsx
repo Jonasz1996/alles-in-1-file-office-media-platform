@@ -53,7 +53,7 @@ export default function JarvisPage(): JSX.Element {
   const { question, answer } = useLastTurn();
   const [typed, setTyped] = useState("");
   const e = jarvis();
-  const problem = errorLine(s) ?? (s.status?.error && s.status.error.code !== "starting" ? s.status.error.message : null);
+  const problem = errorLine(s) ?? (s.status?.error && s.status.error.code !== "jarvis_starting" ? s.status.error.message : null);
   // ?praat=1: meteen luisteren (de assistent-knop van de Android-app, 0.8.0), zodra de assistent er is
   const [autoTalk, setAutoTalk] = useState(() => new URLSearchParams(window.location.search).get("praat") === "1");
   useEffect(() => {
