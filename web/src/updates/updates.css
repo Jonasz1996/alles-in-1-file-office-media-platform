@@ -1,0 +1,19 @@
+/* Beheer → Over & updates (plugin updates) */
+.updates section + section { margin-top: 1.5rem; }
+.updates-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0.5rem 0 1rem; }
+.updates-facts dt { color: var(--muted, #666); }
+.updates-facts dd { margin: 0; }
+.updates-managed { border-left: 3px solid var(--accent, #2563eb); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.updates-managed p { margin: 0.25rem 0; }
+.updates-list { list-style: none; padding: 0; margin: 0.5rem 0; }
+.updates-list li { border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.25)); }
+.updates-release { all: unset; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; padding: 0.5rem 0; width: 100%; }
+.updates-release:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }
+.updates-notes pre, .updates-log { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0.25rem 0 0.75rem; }
+.updates-log { font-family: ui-monospace, monospace; font-size: 0.85em; max-height: 24rem; overflow: auto; padding: 0.5rem; background: rgba(127, 127, 127, 0.1); }
+.updates-links { padding-left: 1.2rem; }
+.updates-coffee { font-size: 0.9em; }
+.updates-warning { color: var(--danger, #b91c1c); }
+.updates-steps { padding-left: 1.4rem; }
+.updates-steps li { margin: 0.25rem 0; }
+.updates-managed h3 { font-size: 1em; margin: 0.75rem 0 0.25rem; }

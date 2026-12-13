@@ -3,9 +3,9 @@ K2-09, K2-15).
 
 Het image zelf bouwt alleen in CI. Hier: het blok staat direct na `RUN uv sync --frozen --no-dev
 --no-cache` (sinds 0.8.2 met --no-cache: de cache van uv, ±146 MiB, bleef anders in het image; a0.md
-Open 9), het zet de vijf pakketten met --no-cache in /opt/analyse en nooit
+Open 9), het zet de pakketten van de extra met --no-cache in /opt/analyse en nooit
 in /opt/venv, /run/analyse staat in de RUN van media, en de stap in ci.yml kijkt het image na met
-dezelfde vijf versies als uv.lock. Een stand-in met dit blok is in de sandbox gebouwd (a0.md).
+dezelfde versies als uv.lock (EXTRA). Een stand-in met dit blok is in de sandbox gebouwd (a0.md).
 
 En de job analyse-image (I2, x3a.md Open 9): na X2b zet hij de echte bron van SigLIP 2 om in de
 dienst analyse-omzetten, met beeld_model van install.sh (test_omzetter_echt.sh), maar alleen achter
@@ -69,11 +69,14 @@ def test_geen_cache_van_uv_in_de_images():
                     assert "--no-cache" in part.split(), (path, part)
 
 
-# Uit de export met hashes de blokken van precies de vijf namen van analyse.txt (veilig F1)
-AWK = "awk 'NR == FNR { vijf[$1]; next } /^[a-z]/ { mee = $1 in vijf } mee'"
+# Uit de export met hashes de blokken van precies de namen van analyse.txt (veilig F1)
+AWK = "awk 'NR == FNR { extra[$1]; next } /^[a-z]/ { mee = $1 in extra } mee'"
 
 
-def test_het_blok_zet_precies_vijf_pakketten_in_opt_analyse():
+def test_het_blok_zet_de_extra_in_opt_analyse():
+    """Sinds 7-12 (e8d712a2) geen vaste telling van vijf meer (pikepdf trok packaging naar
+    /opt/venv): numpy en onnxruntime moeten in analyse.txt staan, en elk pakket daarvan heeft zijn
+    blok met hashes. Welke pakketten precies, houdt test_no_numpy_in_app.EXTRA bij (uit uv.lock)."""
     run = _analyse_run()
     stappen = [
         "groupadd --system --gid 10003 analyse",
@@ -84,10 +87,11 @@ def test_het_blok_zet_precies_vijf_pakketten_in_opt_analyse():
         "uv export --frozen --no-dev --no-emit-project --no-hashes"
         " | grep -E '^[a-z]' | sort > /tmp/basis.txt",
         "comm -23 /tmp/alles.txt /tmp/basis.txt > /tmp/analyse.txt",
-        'test "$(wc -l < /tmp/analyse.txt)" -eq 5',
+        "grep -q '^numpy==' /tmp/analyse.txt",
+        "grep -q '^onnxruntime==' /tmp/analyse.txt",
         "uv export --frozen --no-dev --no-emit-project --no-header --no-annotate --extra analyse"
         f" | {AWK} /tmp/analyse.txt - > /tmp/hashes.txt",
-        "test \"$(grep -c '^[a-z]' /tmp/hashes.txt)\" -eq 5",
+        'test "$(grep -c \'^[a-z]\' /tmp/hashes.txt)" -eq "$(wc -l < /tmp/analyse.txt)"',
         "uv pip install --no-cache --python /opt/venv/bin/python --no-deps --compile-bytecode"
         " --require-hashes --target /opt/analyse -r /tmp/hashes.txt",
         "rm /tmp/alles.txt /tmp/basis.txt /tmp/analyse.txt /tmp/hashes.txt",
@@ -114,8 +118,8 @@ protobuf==7.36.2 ; python_full_version >= '3.12' \\
 """
 
 
-def test_awk_neemt_precies_de_blokken_van_de_vijf(tmp_path):
-    """Review A0, veilig F1: uv pip install kreeg de vijf als naam==versie, zonder hash, terwijl
+def test_awk_neemt_precies_de_blokken_van_de_extra(tmp_path):
+    """Review A0, veilig F1: uv pip install kreeg de extra als naam==versie, zonder hash, terwijl
     uv sync de rest met de sha256 uit uv.lock haalt. Nu gaat --require-hashes mee, met de
     blokken uit de export met hashes. De stap met awk uit de Dockerfile, hier gedraaid: een
     naam uit analyse.txt komt mee met al zijn --hash-regels (ook met een marker), een andere
@@ -166,9 +170,9 @@ def test_images_kijkt_het_image_na():
     )
     script = run.split("<< 'PY'\n", 1)[1].split("\nPY\n", 1)[0]
     compile(script, "analyse.py", "exec")
-    vijf = re.search(r"^VIJF = (\{.*?\})$", script, re.M | re.S)
-    assert vijf is not None
-    versies = ast.literal_eval(vijf.group(1))
+    extra = re.search(r"^EXTRA = (\{.*?\})$", script, re.M | re.S)
+    assert extra is not None
+    versies = ast.literal_eval(extra.group(1))
     assert {k.removeprefix("google."): v for k, v in versies.items()} == EXTRA
     assert "POORT = 160 * 10**6" in script
     assert '"/root/.cache/uv"' in script

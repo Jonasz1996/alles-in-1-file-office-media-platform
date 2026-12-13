@@ -615,11 +615,13 @@ async def _follow_one(
 
 async def leftovers(session: AsyncSession, settings: Settings) -> None:
     """Wat de import in de staging liet staan (bv. "in gebruik"), elk uur opnieuw, een dag lang;
-    hooguit één per ronde. Lege mappen weg."""
+    hooguit één per ronde. Lege mappen weg, allemaal: ook die na de map van de nieuwe poging (de
+    volgorde is die van de namen, dus willekeurig; eerst stopte de lus daar)."""
     root = staging_dir(settings)
     if not root.is_dir():
         return
     now = _now()
+    retried = False
     for grab_dir in sorted(root.iterdir()):
         try:
             grab_id = uuid.UUID(grab_dir.name)
@@ -628,6 +630,8 @@ async def leftovers(session: AsyncSession, settings: Settings) -> None:
         files = await asyncio.to_thread(_files, grab_dir)
         if not files:
             await asyncio.to_thread(shutil.rmtree, grab_dir, True)
+            continue
+        if retried:
             continue
         row = await session.get(BookGrab, grab_id)
         if row is None or row.state != "imported":
@@ -640,13 +644,13 @@ async def leftovers(session: AsyncSession, settings: Settings) -> None:
         lib = await session.get(MediaLibrary, book.library_id) if book is not None else None
         if lib is None:
             continue
+        retried = True
         try:
             await start_import(row.staged or f"boeken/{row.id}", lib)
         except HTTPException:
-            return
+            continue  # de import kan nu niet: deze ronde geen nieuwe poging meer
         row.updated_at = now
         await session.commit()
-        return
 
 
 # --- schrijvers vernieuwen en boeken aanvullen ---------------------------------------------------

@@ -12,6 +12,7 @@ import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 import { toast } from "../ui/toast";
 import { dateText, type Item, money, type Section } from "./api";
+import { PlantCare } from "./Planten";
 import { RecipeExtra } from "./Recipes";
 
 const n = (v: unknown) => (typeof v === "number" ? v : Number(v));
@@ -49,7 +50,6 @@ interface Totals {
 
 export function ListExtra({ section, items, onChanged }: { section: Section; items: Item[] | null; onChanged: () => void }): JSX.Element | null {
   const [totals, setTotals] = useState<Totals | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (section.kind !== "thing" && section.kind !== "cost") return;
     api.request<Totals>("GET", `${section.api}/totaal`).then(setTotals, () => setTotals(null));
@@ -73,39 +73,62 @@ export function ListExtra({ section, items, onChanged }: { section: Section; ite
       </div>
     );
   }
-  if (section.kind === "plant" && items && items.some((i) => i.next?.key === "water" && i.next.days_left <= 0)) {
-    const due = items.filter((i) => i.next?.key === "water" && i.next.days_left <= 0);
-    async function water() {
-      const ids = selected.size ? [...selected] : due.map((i) => i.id);
-      await api.request("POST", `${section.api}/water`, { ids }).catch((e) => toast(errorText(e), { kind: "error" }));
-      setSelected(new Set());
-      onChanged();
-    }
-    return (
-      <div className="thuis-banner">
-        <span>
-          💧{" "}
-          {due.map((i) => (
-            <label key={i.id} className="thuis-check">
-              <input
-                type="checkbox"
-                checked={selected.has(i.id)}
-                onChange={(e) => {
-                  const next = new Set(selected);
-                  if (e.target.checked) next.add(i.id);
-                  else next.delete(i.id);
-                  setSelected(next);
-                }}
-              />{" "}
-              {i.title}
-            </label>
-          ))}
-        </span>{" "}
-        <Button onClick={() => void water()}>{t("thuis.plant.waterAll")}</Button>
-      </div>
-    );
+  if (section.kind === "plant" && items) {
+    return <PlantBulk section={section} items={items} onChanged={onChanged} />;
   }
   return null;
+}
+
+/** Planten die water of bemesting nodig hebben: aanvinken en in één keer loggen. */
+function PlantBulk({ section, items, onChanged }: { section: Section; items: Item[]; onChanged: () => void }): JSX.Element | null {
+  const [kind, setKind] = useState<"water" | "bemest">("water");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const dueOf = (k: string) => items.filter((i) => !i.archived && i.next?.key === k && i.next.days_left <= 0);
+  const water = dueOf("water");
+  const bemest = dueOf("bemest");
+  if (!water.length && !bemest.length) return null;
+  const current = kind === "bemest" && bemest.length ? "bemest" : water.length ? "water" : "bemest";
+  const due = current === "water" ? water : bemest;
+  async function go() {
+    const picked = [...selected].filter((id) => due.some((i) => i.id === id));
+    const ids = picked.length ? picked : due.map((i) => i.id);
+    await api.request("POST", `${section.api}/water`, { ids, kind: current }).catch((e) => toast(errorText(e), { kind: "error" }));
+    setSelected(new Set());
+    onChanged();
+  }
+  return (
+    <div className="thuis-banner">
+      {water.length > 0 && bemest.length > 0 && (
+        <span className="thuis-actions">
+          <Button variant={current === "water" ? "primary" : "ghost"} onClick={() => setKind("water")}>
+            💧 {t("thuis.plant.dueWater")} ({water.length})
+          </Button>
+          <Button variant={current === "bemest" ? "primary" : "ghost"} onClick={() => setKind("bemest")}>
+            🌱 {t("thuis.plant.dueBemest")} ({bemest.length})
+          </Button>
+        </span>
+      )}
+      <span>
+        {current === "water" ? "💧" : "🌱"}{" "}
+        {due.map((i) => (
+          <label key={i.id} className="thuis-check">
+            <input
+              type="checkbox"
+              checked={selected.has(i.id)}
+              onChange={(e) => {
+                const next = new Set(selected);
+                if (e.target.checked) next.add(i.id);
+                else next.delete(i.id);
+                setSelected(next);
+              }}
+            />{" "}
+            {i.title}
+          </label>
+        ))}
+      </span>{" "}
+      <Button onClick={() => void go()}>{current === "water" ? t("thuis.plant.waterAll") : t("thuis.plant.bemestAll")}</Button>
+    </div>
+  );
 }
 
 interface VehicleStats {
@@ -157,14 +180,20 @@ export function ItemExtra({ section, item, onChanged }: { section: Section; item
       onChanged();
     }
     return (
-      <div className="thuis-actions">
-        <Button variant="primary" onClick={() => void log("water")}>
-          <span aria-hidden="true">💧</span> {t("thuis.plant.water")}
-        </Button>{" "}
-        <Button onClick={() => void log("bemest")}>
-          <span aria-hidden="true">🌱</span> {t("thuis.plant.bemest")}
-        </Button>
-      </div>
+      <>
+        <div className="thuis-actions">
+          <Button variant="primary" onClick={() => void log("water")}>
+            <span aria-hidden="true">💧</span> {t("thuis.plant.water")}
+          </Button>{" "}
+          <Button onClick={() => void log("bemest")}>
+            <span aria-hidden="true">🌱</span> {t("thuis.plant.bemest")}
+          </Button>{" "}
+          <Button onClick={() => void log("sproei")}>
+            <span aria-hidden="true">💦</span> {t("thuis.plant.sproei")}
+          </Button>
+        </div>
+        <PlantCare item={item} />
+      </>
     );
   }
   if (section.kind === "thing" && s.warranty) {
