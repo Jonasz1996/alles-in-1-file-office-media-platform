@@ -173,16 +173,26 @@ def build(root_id: uuid.UUID, rows: list[_Row]) -> Tree:
         return Entry(node.id, node.name, True, path, author_dir, found, cover_in(node),
                      node.modified_at, node.id)  # fmt: skip
 
-    def is_book_dir(node: _Row) -> bool:
+    def is_book_dir(node: _Row, author: str | None = None) -> bool:
         """Een map met boekbestanden erin, of alleen delen (CD1, Deel 2, 01) eronder. Een map
-        met e-books met verschillende namen ("01 - Titel.epub", "02 - Andere.epub") is een
-        reeks: elk bestand een boek. Audiobestanden met verschillende namen zijn hoofdstukken."""
+        met e-books met verschillende titels ("01 - Titel.epub", "02 - Andere.epub") is een
+        reeks: elk bestand een boek. Audiobestanden met verschillende namen zijn hoofdstukken.
+        Eén boek blijft het als de namen een titel delen ("Schrijver - Titel.mobi" naast
+        "Titel - Schrijver.epub", bv. na een upgrade), of als elk bestand een ander formaat
+        heeft zonder nummer vooraan."""
         children = kids.get(node.id, [])
         files = [c for c in children if c.kind == "file" and formats.kind_of(c.name)]
         if files:
             if any(formats.kind_of(c.name) == "audiobook" for c in files):
                 return True
-            return len({formats.squash(c.name.rsplit(".", 1)[0]) for c in files}) <= 1
+            if len({formats.squash(c.name.rsplit(".", 1)[0]) for c in files}) <= 1:
+                return True
+            keys = [title_keys(c.name, author, True) for c in files]
+            if set.intersection(*keys):
+                return True
+            exts = [formats.ext_of(c.name) for c in files]
+            numbered = any(re.match(r"^\s*\d", c.name) for c in files)
+            return len(set(exts)) == len(exts) <= 4 and not numbered
         subdirs = [c for c in children if c.kind == "dir"]
         return bool(subdirs) and all(PART.match(c.name.strip()) for c in subdirs)
 
@@ -195,7 +205,7 @@ def build(root_id: uuid.UUID, rows: list[_Row]) -> Tree:
         tree.authors[top.name] = top.id
         for item in kids.get(top.id, []):
             path = f"{top.name}/{item.name}"
-            if item.kind == "file" or is_book_dir(item):
+            if item.kind == "file" or is_book_dir(item, top.name):
                 e = entry(item, path, top.name)
                 if e is not None:
                     tree.entries.append(e)
