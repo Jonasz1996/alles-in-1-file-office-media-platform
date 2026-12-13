@@ -100,6 +100,8 @@ NIEUW = {
 FASE11 = (
     # Bug 1 van 6/12: klaar-controle voor de waakhond van het cluster (DB en datamap)
     "/health/ready",
+    # Security 13/12: security.txt (RFC 9116)
+    "/.well-known/security.txt",
     "/api/v1/admin/arr",
     "/api/v1/arr/",
     "/api/v1/apps",

@@ -867,6 +867,30 @@ class Info(BaseModel):
     mode: str
 
 
+# security.txt (RFC 9116; pentest 13/12, info): waar een lek gemeld wordt. Expires is verplicht
+# en hoogstens een jaar vooruit; de app rekent hem bij elk verzoek uit, dus hij verloopt nooit.
+SECURITY_TXT_DAGEN = 180
+
+
+@app.get("/.well-known/security.txt", tags=["systeem"], include_in_schema=False)
+async def security_txt() -> Response:
+    from datetime import UTC, datetime, timedelta
+
+    s = get_settings()
+    contact = s.security_contact.strip() or (
+        f"https://github.com/{s.clients_repo}/security/advisories/new"
+    )
+    if "@" in contact and not contact.startswith(("mailto:", "https://", "http://")):
+        contact = f"mailto:{contact}"
+    expires = (datetime.now(UTC) + timedelta(days=SECURITY_TXT_DAGEN)).replace(microsecond=0)
+    body = (
+        f"Contact: {contact}\n"
+        f"Expires: {expires.isoformat().replace('+00:00', 'Z')}\n"
+        "Preferred-Languages: nl, en\n"
+    )
+    return Response(body, media_type="text/plain; charset=utf-8")
+
+
 @app.get("/health", tags=["systeem"])
 async def health() -> Status:
     """Liveness: het proces draait."""
