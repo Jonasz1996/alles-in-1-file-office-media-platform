@@ -115,6 +115,8 @@ const AREAS: Area[] = [
   // Tools (IT-Tools-achtig)
   "tools",
   "toolstabs",
+  // Printers (plugin printserver)
+  "printers",
   // Rondleiding
   "onboarding",
 ];

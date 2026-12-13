@@ -141,6 +141,13 @@ const en: Translation<typeof nl> = {
       where: "Admin → Plugins → Browser (Chromium): own address, container address, user and password (the ones from infra/browser/.env). The desktop and the NAS bookmarks in Thunar: BROWSER_DESKTOP and BROWSER_NAS in that .env.",
       trouble: "'Does not answer': the container is down or its address is wrong.\n'Refuses the password': BROWSER_PASSWORD in .env and the password in Admin differ.\nBlack screen or 'connection lost': Websockets Support is off in NPM, or PLATFORM_TRUSTED_PROXIES lacks NPM (the WebSocket then gets 403).\n'Open the browser through the platform': the cookie expired (after 12 hours) or you signed out; open it again through this page.\nNo Thunar in the menu: the container had no internet at start to install it; restart the container.\nExtension does not load: manifest.json must be in Extensies/<folder> (or one folder deeper); close Chromium and open it again from the menu.",
     },
+    printers: {
+      title: "Printers (print server)",
+      what: "The platform shares your printers on the network, like a print server: phones, tablets and computers print without their own driver, and you print straight from Files.",
+      how: "CUPS (in the printserver container) knows the drivers and converts every job for the printer.\nThe app is the front door: IPP and AirPrint (631), LPD (515), raw (9100-9109) and SMB, with the rights per printer.\nThe announcer tells the network which printers exist (mDNS), so iPhone, Mac and Android find them by themselves.\nWindows and LPD ask no password: link a device's IP to a user, or open the printer to the LAN.",
+      where: "Tools → Printers (Admin: printers, drivers, who may print); Admin → Plugins → Print server (ports, address, devices without login); .env: PRINTSERVER=aan.",
+      trouble: "'CUPS is not running': the printserver container is off (PRINTSERVER=aan and the update command).\nPrinter not visible on the iPhone: announce on, and the same network (mDNS does not cross routers).\n'Driverless failed': the printer is off or does not speak IPP Everywhere; choose a driver.\nWindows keeps waiting: link the PC's IP to a user (Devices without login).",
+    },
     nas: {
       title: "NAS access",
       what: "The platform is a NAS itself: SFTP, FTP, NFS and SMB are servers inside the app, with your account's rights.",

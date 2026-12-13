@@ -1123,6 +1123,22 @@ compose_files() {
   if virusscan_on && [ -f "$dir/compose.virusscan.yaml" ]; then
     compose+=(-f "$dir/compose.virusscan.yaml")
   fi
+  # Printserver (plugin printserver): CUPS alleen met PRINTSERVER=aan in .env
+  if printserver_on && [ -f "$dir/compose.printserver.yaml" ]; then
+    compose+=(-f "$dir/compose.printserver.yaml")
+  fi
+}
+
+printserver_on() {
+  [ "$(sed -n 's/^PRINTSERVER=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" = aan ]
+}
+
+# Na de app: CUPS bouwen en starten (plugin printserver). Breekt nooit af: de app draait al.
+printserver_start() {
+  printserver_on && [ -f "$SRC/infra/single/compose.printserver.yaml" ] || return 0
+  if ! BUILDX_NO_DEFAULT_ATTESTATIONS=1 "${compose[@]}" up -d --build --no-deps printserver </dev/null; then
+    echo "Let op: de printserver kon niet starten (de melding van Docker staat hierboven); printen wacht."
+  fi
 }
 
 virusscan_on() {
@@ -1499,6 +1515,7 @@ main() {
   geo_load_running "$app_before" "$app_after"
 
   virusscan_start
+  printserver_start
 
   if [ "$MEDIA_ON" = 1 ] || [ "$MEDIA_LOCAL" = 1 ]; then
     stap "Media starten"

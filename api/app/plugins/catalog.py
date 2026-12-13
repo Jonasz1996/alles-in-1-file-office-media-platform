@@ -100,6 +100,10 @@ HookPoint = Literal[
     # nooit naar de API of de web-app (main.OwnHosts), ook de WebSockets (app/office/tunnel.py).
     # De haak is een ASGI-app met upgrade/admit/still/forget_login/forget_user/idle_seconds
     "own_host",
+    # Printen via de eigen SMB-server (plugin printserver): de haak heeft printer(session,
+    # user_id, share), any_printer(session, user_id) en submit(session, user_id, printer, pad,
+    # titel, ip); zie app/printserver/smbprint.py
+    "smb_printer",
 ]
 
 
@@ -796,6 +800,94 @@ PLUGINS: tuple[Plugin, ...] = (
         options=(Option(key="port", label="Poort", label_en="Port", kind="number", default=445),),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
+    ),
+    # Printserver (Jonas 13-12, docs/printserver.md): CUPS in een eigen container
+    # (infra/printserver) voor de drivers; de voordeur is eigen code in het API-proces: IPP en
+    # AirPrint (631, ook ipps), LPD (515), raw 9100-9109 per printer en print-shares via nas-smb.
+    # Standaard uit: hij opent poorten en vraagt de container (PRINTSERVER=aan in .env).
+    Plugin(
+        id="printserver",
+        category="functie",
+        menu="tools",
+        subgroup="netwerk",
+        name="Printserver",
+        name_en="Print server",
+        description=(
+            "Je printers delen in het netwerk: IPP en AirPrint (iPhone, Mac, Android, Windows), "
+            "LPD, raw 9100 en via SMB. Per printer een driver (zonder driver met IPP "
+            "Everywhere, uit de lijst, een eigen PPD of algemeen) en wie erop mag printen. "
+            "Vraagt de container printserver (CUPS, PRINTSERVER=aan in .env). Opent poorten."
+        ),
+        description_en=(
+            "Share your printers on the network: IPP and AirPrint (iPhone, Mac, Android, "
+            "Windows), LPD, raw 9100 and over SMB. Per printer a driver (driverless with IPP "
+            "Everywhere, from the list, your own PPD or generic) and who may print. Needs the "
+            "printserver container (CUPS, PRINTSERVER=aan in .env). Opens ports."
+        ),
+        routers=("app.routers.printserver:router", "app.routers.printserver:admin"),
+        tasks=("app.printserver.serve:serve",),
+        hooks=(("smb_printer", "app.printserver.smbprint:HOOK"),),
+        options=(
+            Option(
+                key="ipp_port",
+                label="Poort voor IPP en AirPrint",
+                label_en="IPP and AirPrint port",
+                kind="number",
+                default=631,
+                help="631 is de standaard (ook ipps); 0 = uit",
+                help_en="631 is the default (ipps too); 0 = off",
+            ),
+            Option(
+                key="lpd_port",
+                label="Poort voor LPD",
+                label_en="LPD port",
+                kind="number",
+                default=515,
+                help="0 = uit",
+                help_en="0 = off",
+            ),
+            Option(
+                key="address",
+                label="Extern adres",
+                label_en="External address",
+                help="Het IP waarop toestellen de printers bereiken (de VIP of het IP van de "
+                "server); leeg = automatisch",
+                help_en="The IP devices use to reach the printers (the VIP or the server IP); "
+                "empty = automatic",
+            ),
+            Option(
+                key="mdns_name",
+                label="Naam in het netwerk",
+                label_en="Network name",
+                default="printserver",
+                help="Zo heet de server in AirPrint en Bonjour (printserver.local)",
+                help_en="The server name in AirPrint and Bonjour (printserver.local)",
+            ),
+            Option(
+                key="clients",
+                label="Toestellen zonder login",
+                label_en="Devices without login",
+                help="LPD en raw kennen geen login, Windows vraagt bij IPP geen wachtwoord. Een "
+                "IP of subnet en een e-mailadres, gescheiden door ; bv. 192.168.10.20 "
+                "jo@voorbeeld.be; 192.168.10.0/24 an@voorbeeld.be: dat toestel print als die "
+                'gebruiker. Voor printers met toegang "iedereen in het LAN" niet nodig',
+                help_en="LPD and raw have no login, Windows asks no password for IPP. An IP or "
+                "subnet and an email, separated by ; e.g. 192.168.10.20 jo@example.com; "
+                "192.168.10.0/24 an@example.com: that device prints as that user. Not needed "
+                "for printers open to the whole LAN",
+            ),
+            Option(
+                key="socket_dir",
+                label="Map met de socket van CUPS",
+                label_en="CUPS socket folder",
+                default="/run/printserver",
+                help="Gedeeld met de container printserver (compose.printserver.yaml)",
+                help_en="Shared with the printserver container (compose.printserver.yaml)",
+            ),
+        ),
+        permissions=("bestanden-lezen", "netwerk", "achtergrond"),
+        off_by_default=True,
+        data_dirs=("printserver",),
     ),
     # Inzichten (docs/inzichten.md): dashboards en monitoring over de gegevens van het platform,
     # zoals Power BI maar eigen code (geen Grafana of Metabase). Ingebouwd en aan; uit = geen

@@ -34,6 +34,7 @@ export default {
     sign: "Ondertekenen",
     opnsense: "OPNsense",
     findDevice: "Toestel zoeken",
+    printers: "Printers",
     browser: "Browser",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",

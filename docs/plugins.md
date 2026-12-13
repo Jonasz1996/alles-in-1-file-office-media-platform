@@ -55,7 +55,9 @@ standaard uit: bv. een plugin die een poort opent).
   geïmporteerd; een haak die niet laadt of faalt, laat de rest werken. Punten nu:
   `torrent_search` (een extra zoekbron bij Media → Torrents, zie `app/arr/torrents.py`, `Extra`)
   en `app_password_created` (na het maken van een app-wachtwoord, met het wachtwoord zelf; SMB
-  bewaart er de NT-hash van, zie `docs/nas-protocollen.md`), en `own_host` (zie hieronder).
+  bewaart er de NT-hash van, zie `docs/nas-protocollen.md`), `own_host` (zie hieronder) en
+  `smb_printer` (print-shares in de eigen SMB-server: de plugin `printserver` zegt welke share
+  een printer is en neemt de opdracht aan, zie `docs/printserver.md`).
 - `own_host_option`: de naam van de optie met het **eigen adres** van de plugin (bv.
   `https://browser.jbogaert.be`). Staat de plugin aan en is dat adres ingevuld, dan gaat elk
   verzoek voor die hostnaam naar de haak `own_host` van de plugin (middleware `OwnHosts` in
@@ -289,6 +291,13 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    `infra/valhalla`) en verkeersinfo van het Vlaams Verkeerscentrum (DATEX II, adapterlaag per
    land). Regio's installeer je in Beheer → Plugins → Navigatie. Geen migratie, geen taak. Zie
    `docs/navigatie.md`.
+29. **Printserver** (`printserver`, ingebouwd, standaard **uit**, 13-12): printers delen in het
+   netwerk met IPP/IPPS, AirPrint en Mopria (mDNS), LPD, raw 9100-9109 en SMB-printshares (haak
+   `smb_printer`), per printer een driver (zonder driver, uit de lijst, eigen PPD, algemeen of
+   raw) en wie erop mag printen. CUPS (drivers) draait in een eigen container
+   (`infra/printserver`, alleen een Unix-socket); de voordeur is eigen code. Pagina **Tools →
+   Printers**, rechtsklik **Afdrukken…** in Bestanden. Geen migratie (setting `printserver`), taak
+   `app.printserver.serve:serve`. Zie `docs/printserver.md`.
 
 ## Wat bewust niet
 
