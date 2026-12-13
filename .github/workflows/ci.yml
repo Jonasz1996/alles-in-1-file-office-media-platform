@@ -1137,8 +1137,8 @@ jobs:
           python-version: "3.12"
       - run: pip install ansible ansible-lint yamllint shellcheck-py
       - run: |
-          shellcheck infra/single/install.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
-            infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
+          shellcheck infra/single/install.sh infra/single/zelfupdate.sh deploy/quickstart.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
+            tools/demo/demo.sh infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
             infra/browser/init/*.sh infra/valhalla/start.sh
       - run: yamllint -s .
       - name: Ansible lint
@@ -1224,6 +1224,8 @@ jobs:
           echo "$ds"; bestaat "$ds"
       - name: install.sh controleren (test_install_env.sh)
         run: bash infra/single/tests/test_install_env.sh
+      - name: Zelfupdate (back-up, bijwerken, terugrollen; nep-docker en nep-install.sh)
+        run: bash infra/single/tests/test_zelfupdate.sh
       # Media in install.sh (M10): de functies, en docker compose config -q voor alle 8
       # combinaties (office aan/uit × media aan/uit × grenzen ja/nee)
       - name: Media in install.sh controleren (test_install_media.sh)

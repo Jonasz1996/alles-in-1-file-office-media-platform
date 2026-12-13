@@ -2,7 +2,7 @@
 
 Ontwerp: docs/whisper.md.
 
-De ondertitelaar is een eigen container op de node met de RTX 3060 Ti (jbogaertmedia2), naast
+De ondertitelaar is een eigen container op de node met de RTX 3060 Ti (de GPU-node), naast
 de upscaler (infra/ondertitelaar). Hij haalt werk bij de app (routers/arr_whisper.py, met een
 eigen token) en werkt alleen binnen het venster: standaard van minuut 20 tot 35 van elk uur,
 want de kaart is daarbuiten van Jonas' AI-verslag en de security-analyse. Er draait nooit

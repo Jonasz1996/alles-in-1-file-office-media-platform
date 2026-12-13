@@ -332,7 +332,7 @@ Doet een reverse proxy zoals Nginx Proxy Manager (NPM) het certificaat, dan laat
 HTTPS op `/beheer` leeg. Vanaf 0.8.2:
 
 1. Zet in `/opt/platform/.env` het adres van de proxy, bijvoorbeeld
-   `TRUSTED_PROXIES=192.168.102.244`. Een netwerk mag ook (`192.168.102.0/24`), meer adressen
+   `TRUSTED_PROXIES=192.168.1.2`. Een netwerk mag ook (`192.168.1.0/24`), meer adressen
    met komma's. Daarna `docker compose up -d` in `/opt/platform`.
 2. Maak in NPM een Proxy Host naar `http://<IP van de container>:<PORT>`. Zet **Websockets
    Support** aan: de editor van office gebruikt een WebSocket. Het certificaat zet je op het

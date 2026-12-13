@@ -113,6 +113,8 @@ export function noticeText(n: Notice): string {
       return t("notify.meldingenSilent", { kanaal: str(p.kanaal), uren: str(p.uren) });
     case "website":
       return t("notify.website", { title: str(p.title) });
+    case "gear":
+      return t("notify.gear", { name: str(p.name), km: str(p.km), limit: str(p.limit) });
     case "todo":
       return t("notify.todo", { by: str(p.by), title: str(p.title), list: str(p.list) });
     case "scrape": {

@@ -265,6 +265,8 @@ export default defineConfig({
     // tekst van een stylesheet was leeg (0.8.2). Alleen ?raw krijgt de echte tekst; een gewone
     // import van een stylesheet blijft leeg.
     css: { include: [/\.css\?raw$/] },
+    // Nederlands als taal van de tests (src/test-setup.ts)
+    setupFiles: ["./src/test-setup.ts"],
   },
   server: {
     proxy: {

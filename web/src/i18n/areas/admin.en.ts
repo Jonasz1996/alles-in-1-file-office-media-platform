@@ -13,6 +13,8 @@ const en: Translation<typeof nl> = {
     groups: "Groups",
     security: "Security",
     insights: "Insights",
+    // Over & updates (plugin updates, 13/12)
+    updates: "About & updates",
     plugins: "Plugins",
   },
   keys: {
@@ -59,6 +61,10 @@ const en: Translation<typeof nl> = {
     accentHint: "Buttons, links and the selection, in the light and the dark theme. Text on buttons turns white or black by itself.",
     saveAccent: "Save colour",
     tooLarge: "Too large (at most {mb} MB)",
+    language: "Default language",
+    languageHint: "For users who did not pick a language yet (everyone picks their own in their account menu). Automatic: the browser's language, otherwise English.",
+    languageAuto: "Automatic (browser)",
+    languageEnv: "Automatic ({lang}, from PLATFORM_DEFAULT_LOCALE)",
   },
   background: {
     title: "Rounds on one node",
@@ -1021,7 +1027,7 @@ const en: Translation<typeof nl> = {
       playlistFile: "Or an m3u file",
       playlistSet: { url: "Set (address)", file: "Set (file)", none: "Not set yet" },
       guideUrl: "Guide address (XMLTV)",
-      guideHint: "For example https://epgiptv.jbogaert.be/guide.xml. Empty: the guide named in the m3u (url-tvg), if any.",
+      guideHint: "For example https://epg.example.com/guide.xml. Empty: the guide named in the m3u (url-tvg), if any.",
       maxStreams: "Channels at once",
       maxStreamsHint: "The number of connections your provider allows. One channel is one connection, however many people watch.",
       video: "Video",
@@ -1053,7 +1059,7 @@ const en: Translation<typeof nl> = {
     },
     upscale: {
       title: "AI upscaling (RTX 3060 Ti)",
-      intro: "The upscaler on jbogaertmedia2 enlarges photos and videos with AI and puts the result next to the original (video: AI 4K, photo: AI 2x or 4x). It only uses the card inside the window below, so your AI report and the security analysis go first. Choose a video with the AI upscaling button on its page, or a photo or video with AI enlarge in Files; regular users can do that too.",
+      intro: "The upscaler on the GPU node enlarges photos and videos with AI and puts the result next to the original (video: AI 4K, photo: AI 2x or 4x). It only uses the card inside the window below, so your AI report and the security analysis go first. Choose a video with the AI upscaling button on its page, or a photo or video with AI enlarge in Files; regular users can do that too.",
       kind: { image: "photo", video: "video" },
       preset: { natuurlijk: "natural", animatie: "animation" },
       enabled: "On",
@@ -1083,7 +1089,7 @@ const en: Translation<typeof nl> = {
     },
     whisper: {
       title: "Automatic subtitles (Whisper, RTX 3060 Ti)",
-      intro: "The subtitler on jbogaertmedia2 listens to films and episodes and puts a subtitle next to the video as <name>.<language>.whisper.srt. Everything runs locally on the card, only inside the window below, and never at the same time as the upscaler. Choose a video with the Make subtitles button on its page, or turn on Automatic.",
+      intro: "The subtitler on the GPU node listens to films and episodes and puts a subtitle next to the video as <name>.<language>.whisper.srt. Everything runs locally on the card, only inside the window below, and never at the same time as the upscaler. Choose a video with the Make subtitles button on its page, or turn on Automatic.",
       enabled: "On",
       auto: "Automatic: films and episodes without a subtitle in the target language (when the sources found nothing)",
       target: "Target language",

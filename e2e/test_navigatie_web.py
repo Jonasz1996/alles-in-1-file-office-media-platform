@@ -64,13 +64,20 @@ def _kaart(path: Path, maxzoom: int = 8) -> None:
 def test_navigatie_kaart_en_regios(admin: Any, server: Any, browsers: Any) -> None:
     server.call(admin, "POST", "/api/v1/admin/plugins/navigatie/enable", expect=200)
     _kaart(server.data_dir / "navigatie" / "kaart" / "belgie.pmtiles")
-    page = browsers.context_as(admin, viewport={"width": 1280, "height": 900}).new_page()
+    page = browsers.context_as(
+        admin,
+        viewport={"width": 1280, "height": 900},
+        geolocation={"latitude": 51.05, "longitude": 3.72},
+        permissions=["geolocation"],
+    ).new_page()
     tiles: list[str] = []
     page.on(
         "response",
         lambda r: tiles.append(r.url) if "/api/v1/navigatie/tegels/" in r.url and r.ok else None,
     )
-    page.goto("/navigatie")
+    response = page.goto("/navigatie")
+    assert response is not None
+    assert response.headers["permissions-policy"].endswith("geolocation=(self)")
     expect(page.get_by_role("heading", name="Navigatie", exact=True)).to_be_visible()
     expect(page.locator(".nav-map canvas.maplibregl-canvas")).to_be_visible(timeout=20_000)
     page.wait_for_function("() => document.querySelector('.maplibregl-canvas')?.width > 0")
@@ -81,6 +88,11 @@ def test_navigatie_kaart_en_regios(admin: Any, server: Any, browsers: Any) -> No
     assert tiles, "MapLibre vroeg geen tegels op"
     expect(page.get_by_text("Er is nog geen routeserver ingesteld")).to_be_visible()
     expect(page.get_by_role("button", name="Route berekenen")).to_be_disabled()
+
+    # "Mijn locatie": met de plugin aan mag de pagina de plek vragen (Permissions-Policy
+    # geolocation=(self)). Eerst stond die voor alles dicht en faalde de knop altijd (review 13-12)
+    page.get_by_role("button", name="Mijn locatie").first.click()
+    expect(page.get_by_role("searchbox", name="Van")).to_have_value("Mijn locatie")
 
     # Beheer → Plugins → Navigatie: het blok Regio's
     page.goto("/beheer/plugins#plugin-navigatie")

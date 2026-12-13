@@ -49,6 +49,7 @@ import type sync from "./areas/sync.nl";
 import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type weer from "./areas/weer.nl";
+import type updates from "./areas/updates.nl";
 import type navigatie from "./areas/navigatie.nl";
 import type budget from "./areas/budget.nl";
 import type webscraper from "./areas/webscraper.nl";
@@ -180,6 +181,8 @@ export type Area =
   | "netwerk"
   // Weer (plugin weer): de pagina /weer en de tegel op Start
   | "weer"
+  // Over & updates (plugin updates): Beheer → Over & updates
+  | "updates"
   // Navigatie (plugin navigatie): de pagina /navigatie
   | "navigatie"
   // Budget (plugin budget): de pagina /budget
@@ -305,6 +308,7 @@ export interface Dictionaries {
   thuis: typeof thuis;
   netwerk: typeof netwerk;
   weer: typeof weer;
+  updates: typeof updates;
   navigatie: typeof navigatie;
   budget: typeof budget;
   webscraper: typeof webscraper;

@@ -52,6 +52,7 @@ export default {
   meldingenSilent: "Meldingscentrum: al {uren} uur niets ontvangen van {kanaal}",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
+  gear: "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
   // Plugin taken: iemand wees je een taak toe in een gedeelde lijst
   todo: "{by} wees je een taak toe: “{title}” ({list})",
   // Plugin webscraper: nieuwe (of gewijzigde) items

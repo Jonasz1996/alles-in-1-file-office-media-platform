@@ -2,7 +2,7 @@
 // @protomaps/basemaps als JSON naast de API (api/app/navigatie/stijl/<smaak>.json), zodat de
 // server ze kan geven zonder Node. Opnieuw maken na een update van @protomaps/basemaps:
 //   npm run navigatie:stijl
-// Een test (src/navigatie/stijl.test.ts) faalt als de bestanden niet meer kloppen.
+// Een test (scripts/navigatie-stijl.test.mjs) faalt als de bestanden niet meer kloppen.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

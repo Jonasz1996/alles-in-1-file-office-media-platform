@@ -1,7 +1,7 @@
 """Meldingscentrum (plugin `meldingen`, docs/meldingen.md): het centrale meldingsysteem van 8/12.
 
 Jonas: "1 centraal meldingsysteem in media dat ik direct kan zien of er nergens brandjes zijn".
-Afspraken voor alle projecten (transport: ntfy op het Mailrelay-cluster, VIP 192.168.109.10, een
+Afspraken voor alle projecten (transport: ntfy op het Mailrelay-cluster (NTFY_URL), een
 kanaal = topic per applicatie):
 
 - ClusterForge meldt alle infra (dienst up/down, schijf, back-ups, certificaten, updates,
@@ -50,7 +50,8 @@ from app.models import (
 log = logging.getLogger("platform.meldingen")
 
 PLUGIN = "meldingen"
-DEFAULT_URL = "http://192.168.109.10"
+# Geen standaardadres (publieke release, 13/12): plugin-optie of NTFY_URL, anders uit
+DEFAULT_URL = ""
 DEFAULT_KANALEN = "media=Media, clusterforge=ClusterForge"
 POLL_S = 60.0
 TIMEOUT = 10.0
