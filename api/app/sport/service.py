@@ -28,7 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import SportActivity
-from app.sport import pack, track
+from app.sport import gear, pack, track
 from app.sport.parse import MAX_BYTES, Parsed, ParseError, Summary, parse
 
 # Een zip: hooguit zoveel bestanden en zoveel bytes uitgepakt (tegen een zipbom)
@@ -316,6 +316,7 @@ async def import_one(
         return Outcome(name=name, status="duplicate", id=found)
     session.add(built.row)
     await session.commit()
+    await gear.attach_defaults(session, built.row)
     return Outcome(name=name, status="new", id=built.row.id)
 
 

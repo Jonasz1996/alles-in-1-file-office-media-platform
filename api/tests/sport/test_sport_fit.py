@@ -294,4 +294,4 @@ async def test_migratie_gelijk_aan_model(settings):
 
     async with get_engine(settings).connect() as conn:
         changes = await conn.run_sync(diff)
-    assert [c for c in changes if "sport_activity" in repr(c)] == []
+    assert [c for c in changes if "sport_" in repr(c)] == []

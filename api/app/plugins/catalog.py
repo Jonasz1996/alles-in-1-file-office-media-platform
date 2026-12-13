@@ -944,8 +944,8 @@ PLUGINS: tuple[Plugin, ...] = (
         description_en="Your own sport activities from GPX, TCX and FIT files (or a Strava "
         "export), or entered by hand: distance, pace, elevation and a map. Import with "
         "right-click in Files. Off: the Sport page goes away; your activities are kept.",
-        routers=("app.routers.sport:router",),
-        migrations=("0021", "0060"),
+        routers=("app.routers.sport:router", "app.routers.sport_gear:router"),
+        migrations=("0021", "0060", "0061"),
         permissions=("bestanden-lezen", "netwerk"),
     ),
     # Workouts (Jonas 8-12, vervangt wger; docs/workouts.md): het tabblad Workouts in Sport,
