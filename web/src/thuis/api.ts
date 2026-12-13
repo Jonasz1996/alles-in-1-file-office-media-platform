@@ -126,24 +126,45 @@ export const SECTIONS: Record<Section["id"], Section> = {
     fields: [
       f("soort"),
       f("latijn"),
+      f("status", "choice", { choices: "status" }),
       f("locatie"),
       f("water_dagen", "number"),
       f("bemest_dagen", "number"),
-      f("licht"),
+      f("sproei_dagen", "number"),
+      f("verpot_maanden", "number"),
+      f("winterrust", "bool"),
+      f("licht", "choice", { choices: "licht" }),
+      f("vochtigheid", "number"),
+      f("temp_min", "number"),
+      f("temp_max", "number"),
+      f("ph_min", "number"),
+      f("ph_max", "number"),
+      f("giftig", "choice", { choices: "giftig" }),
+      f("familie"),
+      f("geslacht"),
       f("pot"),
       f("aangekocht", "date"),
+      f("einddatum", "date"),
       f("prijs", "number"),
       f("winkel"),
+      f("synoniemen", "list"),
       f("labels", "list"),
       f("notities", "long", { wide: true }),
     ],
     logs: {
       water: [f("notitie")],
       bemest: [f("notitie")],
-      verpot: [f("notitie")],
-      snoei: [f("notitie")],
       sproei: [f("notitie")],
+      verpot: [f("notitie")],
+      verplant: [f("notitie")],
+      snoei: [f("notitie")],
       behandel: [f("notitie")],
+      biostimuleer: [f("notitie")],
+      water_ververs: [f("notitie")],
+      zaai: [f("notitie")],
+      stek: [f("notitie")],
+      meting: [f("hoogte", "number"), f("notitie")],
+      observatie: [f("notitie", "long")],
       notitie: [f("notitie", "long")],
     },
   },
@@ -281,6 +302,9 @@ export const CHOICES: Record<string, string[]> = {
   periode: ["week", "maand", "kwartaal", "halfjaar", "jaar"],
   moment: ["ontbijt", "middag", "avond"],
   soort_meter: ["stroom_afname", "stroom_injectie", "gas", "water", "vermogen", "teller"],
+  licht: ["zon", "helder", "halfschaduw", "schaduw"],
+  status: ["gekocht", "geplant", "levend", "geschonken", "dood"],
+  giftig: ["ja", "licht", "nee"],
 };
 
 /** Een waarde om te tonen. */
@@ -288,7 +312,8 @@ export function show(def: FieldDef, value: unknown): string {
   if (value === null || value === undefined || value === "") return "";
   if (def.type === "bool") return value ? "✓" : "✗";
   if (def.type === "list") return (value as string[]).join(", ");
-  if (def.type === "choice" && def.choices) return choiceLabel(def.choices, String(value));
+  // Een keuzeveld met een oude vrije tekst (bv. licht van vóór de keuzes): de tekst zelf
+  if (def.type === "choice" && def.choices) return (CHOICES[def.choices] ?? []).includes(String(value)) ? choiceLabel(def.choices, String(value)) : String(value);
   if (def.type === "date") return dateText(String(value));
   return String(value);
 }
