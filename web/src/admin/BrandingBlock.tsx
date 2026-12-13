@@ -4,6 +4,7 @@ import { type JSX, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { applyAccent, type Branding, type BrandingKind, brandingUrl, setBranding, useBranding } from "../branding";
 import { errorText, t } from "../i18n";
+import { LOCALES } from "../i18n/locale";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
 
@@ -14,7 +15,7 @@ const DEFAULT_ACCENT = "#1d5fd1";
 
 export default function BrandingBlock(): JSX.Element {
   const brand = useBranding();
-  const [busy, setBusy] = useState<BrandingKind | "accent" | null>(null);
+  const [busy, setBusy] = useState<BrandingKind | "accent" | "locale" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputs = useRef<Partial<Record<BrandingKind, HTMLInputElement | null>>>({});
   const [color, setColor] = useState(brand.accent ?? DEFAULT_ACCENT);
@@ -24,7 +25,11 @@ export default function BrandingBlock(): JSX.Element {
     void run("accent", () => api.request<Branding>("PUT", "/api/v1/admin/branding", { accent }), t(accent ? "admin.branding.saved" : "admin.branding.removed"));
   }
 
-  async function run(kind: BrandingKind | "accent", work: () => Promise<Branding>, done: string) {
+  function saveLocale(locale: string | null) {
+    void run("locale", () => api.request<Branding>("PUT", "/api/v1/admin/branding", { locale }), t("admin.branding.saved"));
+  }
+
+  async function run(kind: BrandingKind | "accent" | "locale", work: () => Promise<Branding>, done: string) {
     setBusy(kind);
     setError(null);
     try {
@@ -104,6 +109,32 @@ export default function BrandingBlock(): JSX.Element {
             </li>
           );
         })}
+        <li className="branding-item">
+          <div aria-hidden="true" className="branding-preview" />
+          <div>
+            <label htmlFor="branding-locale">
+              <strong>{t("admin.branding.language")}</strong>
+            </label>
+            <p className="muted">{t("admin.branding.languageHint")}</p>
+            <select
+              id="branding-locale"
+              value={brand.locale_set && brand.locale ? brand.locale : ""}
+              disabled={busy !== null}
+              onChange={(e) => saveLocale(e.currentTarget.value || null)}
+            >
+              <option value="">
+                {!brand.locale_set && brand.locale
+                  ? t("admin.branding.languageEnv", { lang: t(`shell.language.${brand.locale as "nl" | "en"}`) })
+                  : t("admin.branding.languageAuto")}
+              </option>
+              {LOCALES.map((l) => (
+                <option key={l} value={l}>
+                  {t(`shell.language.${l}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </li>
         <li className="branding-item">
           <div className="branding-preview branding-accent" style={{ background: color }} aria-hidden="true" />
           <div>

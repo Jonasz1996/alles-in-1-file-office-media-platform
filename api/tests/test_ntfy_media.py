@@ -53,7 +53,8 @@ def test_manifest_en_config(monkeypatch):
     assert p.tasks == ("app.ntfy_media:loop",)
     state = plugins.current()
     cfg = ntfy_media.config(state)
-    assert not cfg.on and cfg.url == "http://192.168.109.10" and cfg.topic == "media"
+    # Geen standaardadres meer (publieke release): zonder optie en zonder NTFY_URL uit
+    assert not cfg.on and cfg.url == "" and cfg.topic == "media"
     assert ntfy_media.forward(state, None, [], "disk", {"node": "n1", "percent": 95}, None) is None
     monkeypatch.setenv("NTFY_TOKEN", "tk")
     monkeypatch.setenv("NTFY_URL", "http://ntfy.test/")
@@ -131,7 +132,13 @@ async def test_haak_en_beheerblok(client, admin, settings, sent, monkeypatch):
         }
         async with maker(settings)() as s:
             await plugins.store(
-                s, "ntfy-media", options={"token": "geheim", "platform_url": "https://m.test"}
+                s,
+                "ntfy-media",
+                options={
+                    "url": "http://ntfy.test",
+                    "token": "geheim",
+                    "platform_url": "https://m.test",
+                },
             )
         st = (await client.get(API, headers=headers)).json()
         assert st["on"] and st["source"] == "plugin" and "geheim" not in str(st)

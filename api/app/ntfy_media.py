@@ -50,7 +50,8 @@ from app.config import Settings
 log = logging.getLogger("platform.ntfy_media")
 
 PLUGIN = "ntfy-media"
-DEFAULT_URL = "http://192.168.109.10"
+# Geen standaardadres (publieke release, 13/12): plugin-optie of NTFY_URL, anders uit
+DEFAULT_URL = ""
 DEFAULT_TOPIC = "media"
 TIMEOUT_S = 5.0
 DEDUP_S = 3600.0

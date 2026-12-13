@@ -137,7 +137,15 @@ def _seed(data_dir: Path) -> None:
         db.commit()
 
 
-def test_weer_pagina_en_tegel(browsers, server: Server, user_factory) -> None:
+def test_weer_pagina_en_tegel(browsers, server: Server, admin, user_factory) -> None:
+    # Zonder ingestelde locatie is de standaard Brussel: eerst de locatie van de nepdata
+    server.call(
+        admin,
+        "PUT",
+        "/api/v1/admin/plugins/weer/options",
+        json={"values": {"standaardlocatie": "Schendelbeke, 50.799, 3.899"}},
+        expect=200,
+    )
     # Vers (at = nu): de taak haalt na de herstart niets op, dus de echte bron overschrijft niets
     server.seeded(_seed)
     wim = user_factory(name="Wim Weer")

@@ -27,11 +27,12 @@ log = logging.getLogger("platform.weer")
 
 PLUGIN = "weer"
 ROUND_S = 60.0
+# Zonder standaardlocatie in Beheer → Plugins → Weer: Brussel (publieke release, 13/12)
 DEFAULT_LOC = {
-    "name": "Schendelbeke",
-    "lat": 50.799,
-    "lon": 3.899,
-    "province": "Oost-Vlaanderen",
+    "name": "Brussel",
+    "lat": 50.846,
+    "lon": 4.352,
+    "province": "Brussel",
     "country": "BE",
 }
 MAX_FAVORITES = 12

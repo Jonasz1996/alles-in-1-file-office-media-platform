@@ -1,0 +1,46 @@
+# Documentation site (docs-site/, MkDocs Material, English and Dutch). The build runs on every
+# change to docs-site/ so a broken page shows up early; publishing to GitHub Pages only by hand
+# (Actions → Docs → Run workflow with publish = true), once the repository is public.
+name: Docs
+
+on:
+  push:
+    paths: ["docs-site/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs-site/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to GitHub Pages"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r docs-site/requirements.txt
+      - run: mkdocs build --strict -f docs-site/mkdocs.yml -d "$RUNNER_TEMP/site"
+      - if: github.event.inputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    if: github.event.inputs.publish == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

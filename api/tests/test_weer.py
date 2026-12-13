@@ -314,8 +314,9 @@ async def test_api_cache_en_pagina(client, admin, rt, nep):
     # Pagina openen zonder cache: geen aanroep naar een bron, wel een antwoord
     r = await client.get(f"{API}/huidig", headers=headers)
     assert r.status_code == 200 and r.json()["available"] is False and calls == []
-    assert r.json()["location"]["name"] == "Schendelbeke"
-    assert r.json()["location"]["province"] == "Oost-Vlaanderen"
+    # Zonder standaardlocatie in Beheer: Brussel (publieke release, 13/12)
+    assert r.json()["location"]["name"] == "Brussel"
+    assert r.json()["location"]["province"] == "Brussel"
 
     # Zoeken (Geocoding, nl) en met een klik ophalen
     r = await client.get(f"{API}/zoek", params={"q": "Schendelbeke"}, headers=headers)
@@ -440,6 +441,8 @@ async def test_meldingen_probleem_id(client, admin, rt, nep, settings, monkeypat
     await_store = plugins.store
     async with AsyncSession(get_engine(settings)) as s:
         await await_store(s, "ntfy-media", options={"url": "http://ntfy", "token": "t"})
+        # Een plek in Oost-Vlaanderen (de waarschuwing van de nep-MeteoAlarm)
+        await await_store(s, "weer", options={"standaardlocatie": "Schendelbeke, 50.799, 3.899"})
         await plugins.read(s, fresh=True)
     eng = get_engine(settings)
 

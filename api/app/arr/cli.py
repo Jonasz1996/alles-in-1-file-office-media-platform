@@ -83,7 +83,7 @@ async def koppel(
         text = conf_file.read_text() if conf_file.exists() else ""
         if old is not None and linkconf.qbit_matches(text, old.username, old.password):
             if old.url.rstrip("/") != qbit_url.rstrip("/") or old.save_path != downloads:
-                # Een adres van één node (bv. http://192.168.10.146:8080) werkt niet na een
+                # Een adres van één node (bv. http://192.168.1.10:8080) werkt niet na een
                 # failover: altijd de qBittorrent van deze node zelf.
                 await arr_settings.store_qbit(
                     session,

@@ -1,7 +1,7 @@
 """De motor achter Vertalen. Instellingen in de tabel setting, rij `tools_translate` (geen
 migratie):
 
-    {"url": "http://192.168.10.50:5000", "key": <geheim of null>}
+    {"url": "http://192.168.1.50:5000", "key": <geheim of null>}
 
 De sleutel (api_key van LibreTranslate, als die er een vraagt) is versleuteld zoals die van TMDB
 (`seal`, naam `translate.key`) en staat nooit in een antwoord.

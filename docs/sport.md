@@ -36,6 +36,24 @@ zonder nieuwe afhankelijkheden: alleen de standaardbibliotheek van Python en de 
 - De sport komt uit het bestand (`<type>` in GPX, ook de getallen van Strava; `Sport` in TCX),
   anders uit de snelheid. De naam uit het bestand, anders zoals Strava: "Ochtendloop", "Avondrit".
 
+## Uitrusting (13-12)
+
+`/sport/uitrusting` (knop "Uitrusting" op Sport; `app/sport/gear.py`, `app/routers/sport_gear.py`,
+migratie `0061`): schoenen, fiets, fietstrainer, kajak, ski's, sneeuwschoenen, racket, board,
+peddel, schaatsen of anders (de soorten van FitTrackee). Per stuk:
+
+- een **kilometerteller**: wat er al op stond ("Al gedaan") plus de afstand van alle gekoppelde
+  activiteiten, met de tijd, het aantal en de laatste keer;
+- **standaard voor** sporten: een nieuwe activiteit (import of zelf ingevoerd) van die sport krijgt
+  de actieve stukken vanzelf;
+- een **grens** (bijvoorbeeld 700 km): één melding in het belletje (soort `gear`) als het totaal
+  erover gaat, en "Vervangen?" op de kaart; een andere grens geeft opnieuw een melding;
+- **uit dienst**: blijft bij oude activiteiten, niet meer standaard.
+
+Bij een activiteit: "Uitrusting kiezen" (meerdere kan, zoals FitTrackee 1.2). Op Sport filter je
+de lijst op een stuk (`?gear=<id>`). Een stuk verwijderen haalt het van de activiteiten; die
+blijven.
+
 ## Het hoogtefilter
 
 `api/app/sport/elevation.py` (uitleg bovenin het bestand). Kort:
@@ -92,6 +110,24 @@ en tiles.
 Endurain (CT 133) is weg. Heb je nog een export of de GPX-bestanden: zet ze als zip in Bestanden of
 sleep de zip op `/sport`. Een bulk-export van Strava (`activities/*.gpx.gz`, `*.fit.gz`) werkt ook
 rechtstreeks, FIT-bestanden inbegrepen.
+
+## Van FitTrackee naar Sport (13-12)
+
+`/sport` → **Uit FitTrackee**: adres, e-mailadres en wachtwoord van je FitTrackee-account. Het
+overnemen loopt op de server (`app/sport/fittrackee.py`, routes in
+`app/routers/sport_fittrackee.py`: `POST`/`GET /api/v1/sport/fittrackee`); het venster toont de
+stand en mag dicht. Het wachtwoord gaat alleen naar FitTrackee en wordt nergens bewaard.
+
+- Workouts met een bestand: het originele GPX/TCX/FIT (KML/KMZ of kapot: de GPX van FitTrackee).
+  Stond hetzelfde bestand er al (een eerdere zip-import), dan wordt die activiteit aangevuld.
+- Workouts zonder bestand: een activiteit zonder kaart met de cijfers van FitTrackee.
+- Titel, sport, beschrijving + privénotitie (in de notities), calorieën, het weer (meta) en de
+  uitrusting (met standaard per sport). De km per uitrusting rekent Sport zelf.
+- Foto's: in Bestanden, `Sport/FitTrackee/<datum> <titel>`, en zichtbaar op de activiteit.
+- Nog eens overnemen maakt niets dubbel (ext_id `fittrackee:<id>`); wat je in Sport wijzigde blijft.
+- Niet: volgers, reacties, likes en de zichtbaarheid (Sport is alleen voor jezelf).
+
+Pas FitTrackee uitzetten als de aantallen in het venster kloppen met FitTrackee.
 
 ## Nog niet
 

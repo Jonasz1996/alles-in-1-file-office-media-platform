@@ -1,21 +1,21 @@
 """dl_package, dl_item: Downloader (plugin downloader, vervangt pyLoad)
 
-Revision ID: 0061
-Revises: 0060
+Revision ID: 0062
+Revises: 0061
 Create Date: 2026-12-13 18:00:00.000000
 
 Twee nieuwe tabellen, op SQLite en PostgreSQL gelijk: pakketten (waar het naartoe gaat, scannen,
 uitpakken) en hun links (soort, voortgang, stand). Niets aan bestaande tabellen. De downgrade
 haalt ze weg.
 
-Keten: ... -> 0059 (meldingen) -> 0060 (sport meer) -> 0061 (deze).
+Keten: ... -> 0060 (sport meer) -> 0061 (sport uitrusting) -> 0062 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0061"
-down_revision = "0060"
+revision = "0062"
+down_revision = "0061"
 branch_labels = None
 depends_on = None
 
