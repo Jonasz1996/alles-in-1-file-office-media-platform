@@ -555,7 +555,8 @@ async def test_fuzz_met_vaste_seed(worker, tmp_path):
         try:
             probe = await client.probe(target, limit_s=90)
         except WorkerFailed as exc:
-            assert exc.code in {Code.UNREADABLE, Code.UNKNOWN_FORMAT, Code.TIMEOUT}, (
+            # DAMAGED (bugfixronde 1 van 8/12): een kapot bestand is ook een nette fout
+            assert exc.code in {Code.UNREADABLE, Code.UNKNOWN_FORMAT, Code.TIMEOUT, Code.DAMAGED}, (
                 i,
                 exc.code,
                 exc.detail[:200],
