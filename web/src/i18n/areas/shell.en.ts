@@ -30,6 +30,7 @@ const en: Translation<typeof nl> = {
     remote: "Remote",
     vaultx: "VaultX",
     transfer: "File transfer",
+    downloader: "Downloader",
     qr: "QR codes",
     sign: "Sign",
     opnsense: "OPNsense",

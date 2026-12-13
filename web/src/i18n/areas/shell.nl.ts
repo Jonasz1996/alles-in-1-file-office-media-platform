@@ -30,6 +30,7 @@ export default {
     remote: "Op afstand",
     vaultx: "VaultX",
     transfer: "Bestandsoverdracht",
+    downloader: "Downloader",
     qr: "QR-codes",
     sign: "Ondertekenen",
     opnsense: "OPNsense",

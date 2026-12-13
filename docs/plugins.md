@@ -291,7 +291,12 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    `infra/valhalla`) en verkeersinfo van het Vlaams Verkeerscentrum (DATEX II, adapterlaag per
    land). Regio's installeer je in Beheer → Plugins → Navigatie. Geen migratie, geen taak. Zie
    `docs/navigatie.md`.
-29. **Printserver** (`printserver`, ingebouwd, standaard **uit**, 13-12): printers delen in het
+29. **Downloader** (`downloader`, ingebouwd, aan, 13-12): vervangt pyLoad. Links of een linklijst
+   plakken; naar een map in Bestanden of naar de eigen pc. http(s) en ftp(s) hervatbaar en in
+   stukken, video's via de YouTube-helper (yt-dlp), torrents via Media → Torrents. Vinkjes voor
+   ClamAV (plugin virusscan) en uitpakken (plugin tools). Migratie 0062, taak
+   `app.downloader.service:loop`, eigen map `downloader`. Zie `docs/downloader.md`.
+30. **Printserver** (`printserver`, ingebouwd, standaard **uit**, 13-12): printers delen in het
    netwerk met IPP/IPPS, AirPrint en Mopria (mDNS), LPD, raw 9100-9109 en SMB-printshares (haak
    `smb_printer`), per printer een driver (zonder driver, uit de lijst, eigen PPD, algemeen of
    raw) en wie erop mag printen. CUPS (drivers) draait in een eigen container

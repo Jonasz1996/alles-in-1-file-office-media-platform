@@ -428,6 +428,7 @@ export type NavSection =
   | "remote"
   | "vaultx"
   | "transfer"
+  | "downloader"
   | "qr"
   | "sign"
   | "boodschappen"
