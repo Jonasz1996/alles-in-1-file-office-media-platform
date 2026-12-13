@@ -238,7 +238,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             }
         },
     ) { padding ->
-      Row(Modifier.padding(padding)) {
+      Row(Modifier.fillMaxSize().padding(padding)) {
         if (tv && bars) {
             NavigationRail {
                 TABS.forEach { tab ->
