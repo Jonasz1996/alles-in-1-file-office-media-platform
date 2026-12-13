@@ -80,9 +80,24 @@ KINDS: dict[str, Kind] = {
                 "aangekocht": "date",
                 "prijs": "number",
                 "winkel": "text",
+                "status": "text",
+                "einddatum": "date",
+                "familie": "text",
+                "geslacht": "text",
+                "synoniemen": "list",
                 "water_dagen": "number",
                 "bemest_dagen": "number",
+                "sproei_dagen": "number",
+                "verpot_maanden": "number",
+                "winterrust": "bool",
                 "licht": "text",
+                "vochtigheid": "number",
+                "temp_min": "number",
+                "temp_max": "number",
+                "ph_min": "number",
+                "ph_max": "number",
+                "giftig": "text",
+                "gids": "text",
                 "pot": "text",
                 "notities": "long",
                 "labels": "list",
@@ -91,14 +106,26 @@ KINDS: dict[str, Kind] = {
             logs={
                 "water": None,
                 "bemest": None,
-                "verpot": None,
-                "snoei": None,
                 "sproei": None,
+                "verpot": None,
+                "verplant": None,
+                "snoei": None,
                 "behandel": None,
+                "biostimuleer": None,
+                "water_ververs": None,
+                "zaai": None,
+                "stek": None,
+                "observatie": None,
+                "meting": "hoogte",
                 "notitie": None,
                 "foto": None,
             },
-            done_logs={"water": "water", "bemest": "bemest"},
+            done_logs={
+                "water": "water",
+                "bemest": "bemest",
+                "sproei": "sproei",
+                "verpot": "verpot",
+            },
         ),
         Kind(
             "thing",
@@ -418,16 +445,7 @@ def autos(
                 )
             )
     elif kind == "plant":
-        for key, field_, what in (
-            ("water", "water_dagen", "Water geven"),
-            ("bemest", "bemest_dagen", "Bemesten"),
-        ):
-            n = data.get(field_)
-            if n:
-                base = last.get(key) or today
-                out.append(
-                    Auto(key, f"{what}: {title}", base + timedelta(days=int(n)), int(n), "day")
-                )
+        out.extend(plant_autos(title, data, last, today))
     elif kind == "thing":
         if d := day("garantie_tot"):
             out.append(Auto("garantie", f"Garantie loopt af: {title}", d, lead=30))
@@ -454,4 +472,65 @@ def autos(
         if d := day("vervalt"):
             lead = int(data.get("herinner_dagen") or 30)
             out.append(Auto("vervalt", f"{title} vervalt", d, lead=min(lead, 365)))
+    return out
+
+
+# --- planten --------------------------------------------------------------------------------
+
+# Status van een plant (zoals Plant-it): wie dood of weggeschonken is, krijgt geen herinneringen
+PLANT_STATES = ("gekocht", "geplant", "levend", "geschonken", "dood")
+PLANT_GONE = ("geschonken", "dood")
+# Winterrust: november t/m februari
+WINTER_MONTHS = (11, 12, 1, 2)
+
+
+def in_winter(d: date) -> bool:
+    return d.month in WINTER_MONTHS
+
+
+def after_winter(d: date) -> date:
+    """De eerste dag na de winterrust (1 maart) als d in de winter valt, anders d."""
+    if not in_winter(d):
+        return d
+    return date(d.year + (1 if d.month >= 11 else 0), 3, 1)
+
+
+def plant_autos(title: str, data: dict[str, Any], last: dict[str, date], today: date) -> list[Auto]:
+    """Water, bemesten en sproeien om de zoveel dagen, verpotten om de zoveel maanden, vanaf de
+    laatste keer. Met winterrust: in de winter water om de dubbele tijd en niet bemesten (dat
+    schuift naar 1 maart)."""
+    if str(data.get("status") or "") in PLANT_GONE:
+        return []
+    winter = bool(data.get("winterrust"))
+    out: list[Auto] = []
+    for key, field_, what in (
+        ("water", "water_dagen", "Water geven"),
+        ("bemest", "bemest_dagen", "Bemesten"),
+        ("sproei", "sproei_dagen", "Sproeien"),
+    ):
+        n = data.get(field_)
+        if not n:
+            continue
+        days = int(n)
+        base = last.get(key) or today
+        due = base + timedelta(days=days)
+        if winter and key in ("water", "sproei") and in_winter(due):
+            due = base + timedelta(days=days * 2)
+            days *= 2
+        if winter and key == "bemest":
+            due = after_winter(due)
+        out.append(Auto(key, f"{what}: {title}", due, days, "day"))
+    months = data.get("verpot_maanden")
+    if months:
+        base = last.get("verpot") or last.get("verplant") or today
+        out.append(
+            Auto(
+                "verpot",
+                f"Verpotten: {title}",
+                add_period(base, int(months), "month"),
+                int(months),
+                "month",
+                lead=7,
+            )
+        )
     return out

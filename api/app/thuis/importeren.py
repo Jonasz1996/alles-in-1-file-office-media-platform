@@ -5,9 +5,13 @@ LubeLogger (voertuigen): via zijn API (adres + gebruiker + wachtwoord, of een AP
 taxrecords, odometerrecords en reminders. Of uit een CSV-export (per soort record; de kolommen
 zoals LubeLogger ze kent: Date, Odometer, FuelConsumed, Cost, IsFillToFull, Description, Notes).
 
-Plant-it (planten): via zijn API (adres + API-sleutel, kop "Key"): /api/plant, /api/diary/entry
-en de foto's per plant (/api/image/entity/all/{id}, /api/image/content/{id}). Of een CSV met een
-plant per regel.
+Plant-it (planten, server 0.x): via zijn API (adres + API-sleutel, kop "Key"): /api/plant (met
+status, einddatum, prijs, winkel), /api/botanical-info/{id} (Latijnse naam, familie, geslacht,
+synoniemen, verzorging), /api/diary/entry (alle 12 soorten), /api/reminder (water, bemesten,
+sproeien, verpotten → vaste ritmes; de rest eigen herinneringen) en de foto's per plant
+(/api/image/entity/all/{id}, /api/image/metadata/{id} voor datum en beschrijving,
+/api/image/content/{id}; de avatar wordt de hoofdfoto). Wat de plantengids kent, vult lege
+verzorgingsvelden aan. Of een CSV met een plant per regel (ook onze eigen export).
 
 Opnieuw overnemen zet niets dubbel: elk ding en elke log onthoudt waar hij vandaan kwam (source).
 """
@@ -26,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import HomeItem, HomeLog, HomeReminder, User
 from app.thuis import kinds as K
-from app.thuis import store
+from app.thuis import plantgids, store
 
 log = logging.getLogger("platform.thuis")
 
@@ -338,14 +342,47 @@ async def lubelogger_csv(
 PLANTIT_TYPES = {
     "WATERING": "water",
     "FERTILIZING": "bemest",
-    "BIOSTIMULATING": "behandel",
+    "BIOSTIMULATING": "biostimuleer",
     "MISTING": "sproei",
-    "TRANSPLANTING": "verpot",
+    "TRANSPLANTING": "verplant",
     "REPOTTING": "verpot",
     "PRUNING": "snoei",
     "TREATMENT": "behandel",
-    "OBSERVATION": "notitie",
+    "OBSERVATION": "observatie",
+    "SEEDING": "zaai",
+    "PROPAGATING": "stek",
+    "WATER_CHANGING": "water_ververs",
 }
+PLANTIT_STATES = {
+    "PURCHASED": "gekocht",
+    "PLANTED": "geplant",
+    "ALIVE": "levend",
+    "GIFTED": "geschonken",
+    "DEAD": "dood",
+}
+# Een herinnering van Plant-it voor deze soort wordt een vast ritme van de plant
+PLANTIT_RHYTHM = {
+    "WATERING": ("water_dagen", "day"),
+    "FERTILIZING": ("bemest_dagen", "day"),
+    "MISTING": ("sproei_dagen", "day"),
+    "REPOTTING": ("verpot_maanden", "month"),
+}
+PLANTIT_ACTION_NL = {
+    "BIOSTIMULATING": "Biostimuleren",
+    "TRANSPLANTING": "Verplanten",
+    "PRUNING": "Snoeien",
+    "TREATMENT": "Behandelen",
+    "OBSERVATION": "Bekijken",
+    "SEEDING": "Zaaien",
+    "PROPAGATING": "Stekken",
+    "WATER_CHANGING": "Water verversen",
+    "WATERING": "Water geven",
+    "FERTILIZING": "Bemesten",
+    "MISTING": "Sproeien",
+    "REPOTTING": "Verpotten",
+}
+UNIT_DAYS = {"DAYS": 1, "WEEKS": 7, "MONTHS": 30, "YEARS": 365}
+UNITS = {"DAYS": "day", "WEEKS": "week", "MONTHS": "month", "YEARS": "year"}
 
 
 async def _pages(client: httpx.AsyncClient, url: str, size: int = 100) -> list[dict]:
@@ -367,6 +404,80 @@ async def _pages(client: httpx.AsyncClient, url: str, size: int = 100) -> list[d
     return out
 
 
+async def _try(client: httpx.AsyncClient, url: str) -> Any:
+    """Een GET die mag mislukken (oudere Plant-it zonder dat adres): None."""
+    try:
+        return await _get(client, url)
+    except (ImportError_, httpx.HTTPError, ValueError):
+        return None
+
+
+def _rhythm(freq: Any, unit_kind: str) -> int | None:
+    """Een frequentie van Plant-it ({quantity, unit}) in dagen of maanden."""
+    if not isinstance(freq, dict):
+        return None
+    try:
+        q = int(freq.get("quantity") or 0)
+    except (TypeError, ValueError):
+        return None
+    unit = str(freq.get("unit") or "DAYS").upper()
+    if q <= 0 or unit not in UNIT_DAYS:
+        return None
+    if unit_kind == "month":
+        return max(1, round(q * UNIT_DAYS[unit] / 30))
+    return q * UNIT_DAYS[unit]
+
+
+def _botanical(b: dict[str, Any]) -> dict[str, Any]:
+    care = b.get("plantCareInfo") or {}
+    out: dict[str, Any] = {
+        "latijn": b.get("scientificName"),
+        "familie": b.get("family"),
+        "geslacht": b.get("genus"),
+        "synoniemen": [str(x) for x in (b.get("synonyms") or []) if x][:30],
+        "vochtigheid": care.get("humidity"),
+        "temp_min": care.get("minTemp"),
+        "temp_max": care.get("maxTemp"),
+        "ph_min": care.get("phMin"),
+        "ph_max": care.get("phMax"),
+    }
+    light = care.get("light")
+    if isinstance(light, (int, float)) and light:
+        # Plant-it: 0-10 (Trefle); hoe hoger, hoe meer zon
+        out["licht"] = (
+            "zon"
+            if light >= 8
+            else "helder"
+            if light >= 6
+            else "halfschaduw"
+            if light >= 4
+            else "schaduw"
+        )
+    return {k: v for k, v in out.items() if v not in (None, "", [])}
+
+
+def _fill_missing(item: HomeItem, extra: dict[str, Any]) -> bool:
+    """Lege velden van een ding aanvullen (opnieuw overnemen overschrijft niets)."""
+    data = dict(item.data or {})
+    changed = False
+    try:
+        clean = K.coerce(item.kind, extra)
+    except K.Invalid:
+        clean = {}
+        for k, v in extra.items():
+            try:
+                clean.update(K.coerce(item.kind, {k: v}))
+            except K.Invalid:
+                continue
+    for k, v in clean.items():
+        if data.get(k) in (None, "", []):
+            data[k] = v
+            changed = True
+    if changed:
+        item.data = data
+    return changed
+
+
 async def plantit(
     session: AsyncSession,
     settings: Any,
@@ -377,7 +488,7 @@ async def plantit(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, int]:
     base = _base(url)
-    stats = {"plants": 0, "logs": 0, "photos": 0, "skipped": 0}
+    stats = {"plants": 0, "logs": 0, "photos": 0, "reminders": 0, "skipped": 0}
     items, seen = await _existing_sources(session, user.id, "plantit:")
     async with httpx.AsyncClient(
         timeout=TIMEOUT,
@@ -387,31 +498,41 @@ async def plantit(
     ) as client:
         plants = await _pages(client, f"{base}/api/plant", 50)
         by_id: dict[Any, HomeItem] = {}
+        avatars: dict[Any, str] = {}
+        botanical: dict[Any, dict[str, Any]] = {}
         for p in plants:
             pid = p.get("id")
             info = p.get("info") or {}
             source = f"plantit:{pid}"
+            state = PLANTIT_STATES.get(str(info.get("state") or "").upper())
+            data: dict[str, Any] = {
+                "soort": p.get("botanicalInfoSpecies"),
+                "locatie": info.get("location"),
+                "notities": info.get("note"),
+                "aangekocht": info.get("startDate"),
+                "einddatum": info.get("endDate"),
+                "status": state,
+                "prijs": info.get("purchasedPrice"),
+                "winkel": info.get("seller"),
+            }
+            bid = p.get("botanicalInfoId")
+            if bid is not None:
+                if bid not in botanical:
+                    b = await _try(client, f"{base}/api/botanical-info/{bid}")
+                    botanical[bid] = _botanical(b) if isinstance(b, dict) else {}
+                data.update({k: v for k, v in botanical[bid].items() if v})
+            data = {k: v for k, v in data.items() if v not in (None, "", [])}
+            if p.get("avatarImageId"):
+                avatars[pid] = str(p["avatarImageId"])
             item = items.get(source)
             if item is None:
                 title = info.get("personalName") or p.get("botanicalInfoSpecies") or f"Plant {pid}"
-                data = {
-                    "soort": p.get("botanicalInfoSpecies"),
-                    "locatie": info.get("location"),
-                    "notities": info.get("note"),
-                    "aangekocht": info.get("startDate"),
-                    "prijs": info.get("purchasedPrice"),
-                    "winkel": info.get("seller"),
-                }
-                try:
-                    item = await store.create(
-                        session, user.id, "plant", str(title), data, source=source, commit=False
-                    )
-                except K.Invalid:
-                    data.pop("aangekocht", None)
-                    item = await store.create(
-                        session, user.id, "plant", str(title), data, source=source, commit=False
-                    )
+                item = await _create_lenient(session, user, str(title), data, source)
                 stats["plants"] += 1
+            else:
+                _fill_missing(item, data)
+            if state in K.PLANT_GONE and not item.archived:
+                item.archived = True
             by_id[pid] = item
         await session.commit()
         entries = await _pages(client, f"{base}/api/diary/entry", 100)
@@ -427,7 +548,7 @@ async def plantit(
                 stats["skipped"] += 1
                 continue
             seen.add(key)
-            data: dict[str, Any] = {}
+            data = {}
             if e.get("note"):
                 data["notitie"] = str(e["note"])
             if log_kind == "notitie" and typ not in PLANTIT_TYPES:
@@ -437,20 +558,115 @@ async def plantit(
             )
             stats["logs"] += 1
         await session.commit()
+        stats["reminders"] += await _plantit_reminders(session, client, base, by_id, seen)
         for item in by_id.values():
             # Hoe vaak water: het gemiddelde van de laatste keren, als er geen vaste waarde is
+            # (Plant-it zelf); daarna vult de plantengids aan wat nog leeg is
             if not (item.data or {}).get("water_dagen"):
                 guess = await _interval(session, item, "water")
                 if guess:
                     item.data = {**(item.data or {}), "water_dagen": guess}
+            d = item.data or {}
+            soort = plantgids.match(d.get("latijn"), d.get("soort"))
+            if soort is not None:
+                _fill_missing(item, soort.fields())
             await store.sync_auto(session, item)
         await session.commit()
         if photos:
             for pid, item in by_id.items():
                 stats["photos"] += await _plantit_photos(
-                    session, settings, user, client, base, pid, item, seen
+                    session, settings, user, client, base, pid, item, seen, avatars.get(pid)
                 )
     return stats
+
+
+async def _create_lenient(
+    session: AsyncSession, user: User, title: str, data: dict[str, Any], source: str
+) -> HomeItem:
+    """Een plant maken; een veld dat niet klopt (bv. een rare datum) laten vallen."""
+    try:
+        return await store.create(
+            session, user.id, "plant", title, data, source=source, commit=False
+        )
+    except K.Invalid:
+        ok: dict[str, Any] = {}
+        for k, v in data.items():
+            try:
+                K.coerce("plant", {k: v})
+            except K.Invalid:
+                continue
+            ok[k] = v
+        return await store.create(session, user.id, "plant", title, ok, source=source, commit=False)
+
+
+async def _plantit_reminders(
+    session: AsyncSession,
+    client: httpx.AsyncClient,
+    base: str,
+    by_id: dict[Any, HomeItem],
+    seen: set[str],
+) -> int:
+    """De herinneringen van Plant-it: water, bemesten, sproeien en verpotten worden het vaste
+    ritme van de plant (als die er nog geen heeft); de andere een eigen herinnering."""
+    rows = await _try(client, f"{base}/api/reminder")
+    if not isinstance(rows, list):
+        return 0
+    have_notes = set(
+        (
+            await session.scalars(
+                select(HomeReminder.notes).where(
+                    HomeReminder.item_id.in_([i.id for i in by_id.values()] or [None]),
+                    HomeReminder.notes.like("%(plantit:r%"),
+                )
+            )
+        ).all()
+    )
+    n = 0
+    for r in rows:
+        if not isinstance(r, dict) or r.get("enabled") is False:
+            continue
+        item = by_id.get(r.get("targetId"))
+        action = str(r.get("action") or "").upper()
+        if item is None or not action:
+            continue
+        if action in PLANTIT_RHYTHM:
+            field_, unit_kind = PLANTIT_RHYTHM[action]
+            every = _rhythm(r.get("frequency"), unit_kind)
+            if every and not (item.data or {}).get(field_):
+                item.data = {**(item.data or {}), field_: every}
+                n += 1
+            continue
+        key = f"plantit:r{r.get('id')}"
+        if any(f"({key})" in x for x in have_notes) or key in seen:
+            continue
+        freq = r.get("frequency") or {}
+        unit = UNITS.get(str(freq.get("unit") or "DAYS").upper(), "day")
+        try:
+            every = int(freq.get("quantity") or 0) or None
+        except (TypeError, ValueError):
+            every = None
+        start = K.parse_date(r.get("start")) or store.today()
+        due = start
+        if every:
+            due = K.next_on_or_after(start, every, unit, store.today())
+        session.add(
+            HomeReminder(
+                user_id=item.user_id,
+                item_id=item.id,
+                plugin="thuis-planten",
+                key=None,
+                title=f"{PLANTIT_ACTION_NL.get(action, action.title())}: {item.title}"[:300],
+                due=due,
+                every=every,
+                unit=unit,
+                notes=f"Plant-it ({key})",
+                created_at=store.now(),
+            )
+        )
+        seen.add(key)
+        n += 1
+    await session.commit()
+    return n
 
 
 async def _interval(session: AsyncSession, item: HomeItem, kind: str) -> int | None:
@@ -470,7 +686,7 @@ async def _interval(session: AsyncSession, item: HomeItem, kind: str) -> int | N
 
 
 async def _plantit_photos(
-    session, settings, user, client, base, pid, item: HomeItem, seen: set[str]
+    session, settings, user, client, base, pid, item: HomeItem, seen: set[str], avatar=None
 ) -> int:
     try:
         ids = await _get(client, f"{base}/api/image/entity/all/{pid}")
@@ -487,23 +703,29 @@ async def _plantit_photos(
         r = await client.get(f"{base}/api/image/content/{image_id}")
         if r.status_code != 200 or not r.content or len(r.content) > MAX_PHOTO:
             continue
+        # Datum en beschrijving van de foto (Plant-it 0.5+), anders vandaag
+        meta = await _try(client, f"{base}/api/image/metadata/{image_id}")
+        meta = meta if isinstance(meta, dict) else {}
         kind = r.headers.get("content-type", "image/jpeg").split(";")[0]
         ext = {"image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(kind, "jpg")
         folder = await store.folder_of(session, user, item)
         node = await store.save_file(
             session, settings, user, folder, f"plantit-{image_id}.{ext}", r.content
         )
+        data: dict[str, Any] = {"node": str(node.id)}
+        if meta.get("description"):
+            data["notitie"] = str(meta["description"])
         await store.add_log(
             session,
             item,
             "foto",
-            store.now(),
-            {"node": str(node.id)},
+            meta.get("createOn") or store.now(),
+            data,
             source=key,
             commit=False,
             sync=False,
         )
-        if not (item.data or {}).get("foto"):
+        if str(image_id) == str(avatar or "") or not (item.data or {}).get("foto"):
             item.data = {**(item.data or {}), "foto": str(node.id)}
         await session.commit()
         seen.add(key)
@@ -513,10 +735,15 @@ async def _plantit_photos(
 
 async def plants_csv(session: AsyncSession, user: User, text: str) -> dict[str, int]:
     """Planten uit een CSV: naam (of name), soort, locatie, water_dagen, bemest_dagen, notities,
-    laatst_water."""
+    laatst_water, en de andere velden van een plant met hun eigen naam (zoals onze export)."""
     rows = read_csv(text)
     stats = {"plants": 0, "skipped": 0}
     items, _ = await _existing_sources(session, user.id, "plantcsv:")
+    extra = [
+        k
+        for k in K.KINDS["plant"].fields
+        if k not in ("soort", "locatie", "water_dagen", "bemest_dagen", "notities", "foto", "gids")
+    ]
     for r in rows:
         name = pick(r, "naam", "name", "personalname", "plant")
         if not name:
@@ -526,13 +753,21 @@ async def plants_csv(session: AsyncSession, user: User, text: str) -> dict[str, 
         if source in items:
             stats["skipped"] += 1
             continue
-        data = {
+        data: dict[str, Any] = {
             "soort": pick(r, "soort", "species", "botanicalinfospecies"),
             "locatie": pick(r, "locatie", "location"),
             "water_dagen": pick(r, "water_dagen", "waterdays", "watering"),
             "bemest_dagen": pick(r, "bemest_dagen", "fertilizedays", "fertilizing"),
             "notities": pick(r, "notities", "notes", "note"),
         }
+        for k in extra:
+            v = pick(r, k)
+            if v:
+                data[k] = (
+                    (v.lower() in ("ja", "yes", "true", "1"))
+                    if K.KINDS["plant"].fields[k] == "bool"
+                    else v
+                )
         try:
             item = await store.create(
                 session, user.id, "plant", name, data, source=source, commit=False
@@ -540,6 +775,8 @@ async def plants_csv(session: AsyncSession, user: User, text: str) -> dict[str, 
         except K.Invalid:
             stats["skipped"] += 1
             continue
+        if _truthy(pick(r, "gearchiveerd", "archived")):
+            item.archived = True
         last = pick(r, "laatst_water", "lastwatered")
         if last:
             await store.add_log(session, item, "water", last, {}, commit=False)

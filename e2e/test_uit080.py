@@ -602,10 +602,18 @@ NASROUTE = "GET /api/v#/admin/nas"
 # Huisstijl (logo, achtergrond en accentkleur) op het overzicht van /beheer: e2e/test_admin.py
 # test_huisstijl_logo_en_achtergrond test het blok
 HUISSTIJLBLOK = '    - region "Huisstijl":'
+# Bugfixronde 8/12 (#377): op /beheer/opslag het blok "Bestanden per bibliotheek" met zijn eigen
+# route (api/tests/test_libstorage.py en e2e/test_bibliotheken_opslag.py testen het)
+BIBLIOTHEKENBLOK = '    - region "Bestanden per bibliotheek":'
+BIBLIOTHEKENROUTE = "GET /api/v#/admin/storage/libraries"
+# 8/12 (#386): Mijn bestanden toont elke bibliotheek als eigen sectie; de schil vraagt welke er
+# zijn (snel, zonder tellen), los van de lijst (e2e/test_bibliotheken_opslag.py test de secties)
+SECTIESROUTE = "GET /api/v#/blobinfo/sections"
 
 
 def zonder_log(boom: list[str]) -> list[str]:
-    for blok in (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK, NASBLOK, HUISSTIJLBLOK):
+    blokken = (LOGBLOK, LINKBLOK, ABOBLOK, ACHTERBLOK, NASBLOK, HUISSTIJLBLOK, BIBLIOTHEKENBLOK)
+    for blok in blokken:
         if blok not in boom:
             continue
         i = boom.index(blok)
@@ -977,6 +985,8 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
                 HUISSTIJL,
                 GESPREKKEN,
                 MENUROUTE,
+                BIBLIOTHEKENROUTE,
+                SECTIESROUTE,
             )
         ]
     assert nu == verwacht, "anders dan de web van 0.8.0:\n" + verschil(verwacht, nu)

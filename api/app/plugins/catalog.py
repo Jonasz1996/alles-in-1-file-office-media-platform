@@ -2313,12 +2313,13 @@ PLUGINS: tuple[Plugin, ...] = (
         subgroup="huishouden",
         name="Planten",
         name_en="Plants",
-        description="Je planten met een dagboek (water, bemesten, verpotten, snoeien), foto's en "
-        "herinneringen om water te geven en te bemesten. Vervangt Plant-it (overnemen via zijn "
-        "API, met foto's).",
-        description_en="Your plants with a diary (watering, fertilizing, repotting, pruning), "
-        "photos and reminders to water and fertilize. Replaces Plant-it (import via its API, with "
-        "photos).",
+        description="Je planten met een dagboek, status, verzorging, foto's, groei en "
+        "herinneringen (water, bemesten, sproeien, verpotten, winterrust), een ingebouwde "
+        "plantengids en een overzicht. Vervangt Plant-it (overnemen via zijn API, met foto's en "
+        "herinneringen).",
+        description_en="Your plants with a diary, status, care, photos, growth and reminders "
+        "(watering, fertilizing, misting, repotting, winter rest), a built-in plant guide and an "
+        "overview. Replaces Plant-it (import via its API, with photos and reminders).",
         requires=("thuis",),
         routers=("app.routers.thuis_planten:router",),
     ),
