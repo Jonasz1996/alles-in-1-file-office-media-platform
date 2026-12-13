@@ -937,14 +937,15 @@ PLUGINS: tuple[Plugin, ...] = (
         menu="media",
         name="Sport",
         name_en="Sport",
-        description="Je eigen sportactiviteiten uit GPX- en TCX-bestanden (of een export van "
-        "Strava): afstand, tempo, hoogte en een kaart. Importeren via rechtsklik in Bestanden. "
-        "Uit: de pagina Sport verdwijnt; je activiteiten blijven bewaard.",
-        description_en="Your own sport activities from GPX and TCX files (or a Strava export): "
-        "distance, pace, elevation and a map. Import with right-click in Files. Off: the Sport "
-        "page goes away; your activities are kept.",
+        description="Je eigen sportactiviteiten uit GPX-, TCX- en FIT-bestanden (of een export "
+        "van Strava), of zelf ingevoerd: afstand, tempo, hoogte en een kaart. Importeren via "
+        "rechtsklik in Bestanden. Uit: de pagina Sport verdwijnt; je activiteiten blijven "
+        "bewaard.",
+        description_en="Your own sport activities from GPX, TCX and FIT files (or a Strava "
+        "export), or entered by hand: distance, pace, elevation and a map. Import with "
+        "right-click in Files. Off: the Sport page goes away; your activities are kept.",
         routers=("app.routers.sport:router",),
-        migrations=("0021",),
+        migrations=("0021", "0060"),
         permissions=("bestanden-lezen", "netwerk"),
     ),
     # Workouts (Jonas 8-12, vervangt wger; docs/workouts.md): het tabblad Workouts in Sport,

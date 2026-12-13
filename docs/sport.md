@@ -1,15 +1,29 @@
 # Sport: de Strava-vervanger (vervangt Endurain)
 
-Een eigen sporttracker binnen het platform: je activiteiten uit GPX- en TCX-bestanden, met een
-hoogtefilter voor als de GPS wegvalt. Zelf gebouwd (geen code van Endurain of andere projecten),
+Een eigen sporttracker binnen het platform: je activiteiten uit GPX-, TCX- en FIT-bestanden, of
+zelf ingevoerd, met een hoogtefilter voor als de GPS wegvalt. Zelf gebouwd (geen code van Endurain of andere projecten),
 zonder nieuwe afhankelijkheden: alleen de standaardbibliotheek van Python en de bestaande web-app.
 
 ## Wat het doet
 
 - **Importeren** op `/sport` met de knop Importeren of door bestanden op de pagina te slepen:
-  GPX, TCX, `.gpx.gz`/`.tcx.gz` (zoals de bulk-export van Strava) en een **zip** met een hele
-  export (Strava, Endurain, Garmin: alle GPX/TCX erin; FIT-bestanden worden overgeslagen). In
-  **Bestanden** kun je eigen GPX/TCX/zip-bestanden selecteren en "Importeren in Sport" kiezen.
+  GPX, TCX, FIT, `.gpx.gz`/`.tcx.gz`/`.fit.gz` (zoals de bulk-export van Strava) en een **zip**
+  met een hele export (Strava, Endurain, Garmin, FitTrackee: alle GPX/TCX/FIT erin). In
+  **Bestanden** kun je eigen GPX/TCX/FIT/zip-bestanden selecteren en "Importeren in Sport" kiezen.
+- **FIT** (13-12): eigen lezer in `api/app/sport/fit.py` (geen bibliotheek), naar de openbare
+  beschrijving van het formaat: punten (plek, hoogte, hartslag, cadans, vermogen), de pauzeknop,
+  sport en subsport, de totalen en de calorieën van het toestel. Een FIT of TCX **zonder plek**
+  (rollers, loopband, zwembad) wordt een activiteit zonder kaart met de totalen van het toestel.
+- **Zelf invoeren** (13-12): knop "Zelf invoeren" (`POST /api/v1/sport/activities`): sport, start,
+  duur, afstand, hoogtemeters, hartslag, calorieën. Zonder kaart; de cijfers blijven te wijzigen
+  ("Cijfers wijzigen"). Een activiteit met route rekent zijn cijfers uit de punten (422
+  `sport_has_track` bij wijzigen).
+- **35 sporten** in groepen (lopen, fietsen, wandelen en bergen, winter, water, overige), met de
+  sporten van FitTrackee en Strava erin (trail, loopband, gravel, mountainbike, e-bike,
+  binnenfietsen, langlauf, schaatsen, open water, kajak, sup, triatlon, padel, ...). De lijst staat
+  in `api/app/sport/track.SPORT_INFO` (stilstand-snelheid, tempo of km/u, familie van de beste
+  tijden) en `web/src/sport/api.ts` (`SPORT_GROUPS`). Beste tijden delen een familie: een trailrun
+  en een loop op de loopband tellen mee bij lopen; een e-bike niet bij fietsen.
   Hetzelfde bestand twee keer importeren geeft geen tweede activiteit (sha256 van de inhoud).
 - **Overzicht**: afstand van de laatste 12 weken en per maand, totalen per sport, je beste tijden
   (hardlopen: 400 m, 1 km, 1 mijl, 5 km, 10 km, halve en hele marathon; fietsen 5 tot 100 km;
@@ -58,7 +72,9 @@ ziet alleen de server, nooit wie er kijkt. In een cluster heeft elke node zijn e
 ## Opslag
 
 Eén tabel, `sport_activity` (migratie `0021`): de cijfers per activiteit, de ruwe punten compact
-(zlib) en het originele bestand (zlib). Alleen de eigenaar ziet zijn activiteiten; een gast heeft
+(zlib) en het originele bestand (zlib). Migratie `0060` (13-12) voegt `calories`, `meta` (wat een
+import meebracht) en `ext_id` (de activiteit in een andere app, voor FitTrackee) toe; een
+activiteit zonder bestand heeft `source_fmt` "manual" en 0 punten. Alleen de eigenaar ziet zijn activiteiten; een gast heeft
 geen Sport. Een account verwijderen haalt zijn activiteiten mee weg. Een downgrade onder 0021 wist
 alle activiteiten (`app.cli db-downgrade` waarschuwt).
 
@@ -74,12 +90,12 @@ en tiles.
 ## Van Endurain naar Sport
 
 Endurain (CT 133) is weg. Heb je nog een export of de GPX-bestanden: zet ze als zip in Bestanden of
-sleep de zip op `/sport`. Een bulk-export van Strava (`activities/*.gpx.gz`) werkt ook rechtstreeks;
-FIT-bestanden in die export worden (nog) overgeslagen.
+sleep de zip op `/sport`. Een bulk-export van Strava (`activities/*.gpx.gz`, `*.fit.gz`) werkt ook
+rechtstreeks, FIT-bestanden inbegrepen.
 
 ## Nog niet
 
-- FIT-bestanden (binair formaat van Garmin) lezen.
+- KML/KMZ (FitTrackee kan dat; de FitTrackee-import neemt daarvoor de GPX die FitTrackee maakt).
 - Hoogtecorrectie met een hoogtemodel (DEM).
 - Segmenten, heatmap van alle routes, koppeling met Garmin/Strava-accounts.
 

@@ -184,6 +184,18 @@
   background: var(--surface-2);
 }
 
+.sport-preview-none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.sport-manual-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
 .sport-preview polyline {
   fill: none;
   stroke: var(--accent);

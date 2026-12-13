@@ -20,7 +20,7 @@ def test_manifest():
     p = catalog.by_id()["sport"]
     assert p.builtin and p.default_on and p.category == "functie"
     assert p.routers == ("app.routers.sport:router",)
-    assert p.migrations == ("0021",)
+    assert p.migrations == ("0021", "0060")
 
 
 @pytest.fixture

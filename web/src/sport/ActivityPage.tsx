@@ -1,6 +1,7 @@
 // /sport/:id: één activiteit: de cijfers, de kaart, het hoogteprofiel (met de ruwe GPS-hoogte en
 // wat het filter herstelde), splits per kilometer, beste tijden en notities. Naam, sport en het
-// hoogtefilter zijn te wijzigen; het originele bestand is te downloaden.
+// hoogtefilter zijn te wijzigen; het originele bestand is te downloaden. Een activiteit zonder
+// kaart (zelf ingevoerd, of een FIT/TCX van binnen) heeft alleen de cijfers, en die zijn te wijzigen.
 
 import { type JSX, useEffect, useState } from "react";
 import { errorText, fmt, t } from "../i18n";
@@ -19,12 +20,12 @@ import {
   deleteActivity,
   downloadSource,
   patchActivity,
-  SPORTS,
   type SportConfig,
   type SportKind,
   sportConfig,
 } from "./api";
-import { duration, km, meters, pace, sportLabel, speedKmh, usesPace } from "./format";
+import { duration, km, meters, pace, speedKmh, usesPace } from "./format";
+import { ManualDialog, SportOptions } from "./ManualDialog";
 import { Profile } from "./Profile";
 import { RouteMap } from "./RouteMap";
 import "./sport.css";
@@ -46,6 +47,7 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
   const [hover, setHover] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState("");
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     setA(null);
@@ -116,6 +118,8 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
   if (!a) return <Spinner />;
 
   const timed = a.moving > 0;
+  const hasTrack = a.points >= 2;
+  const manual = a.source_fmt === "manual";
   const paceLike = usesPace(a.sport);
   const efforts = Object.entries(a.efforts).sort((x, y) => Number(x[0]) - Number(y[0]));
 
@@ -130,9 +134,16 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
             <Button icon="rename" onClick={() => void rename()}>
               {t("sport.detail.rename")}
             </Button>
-            <Button icon="download" onClick={() => void downloadSource(a).catch((e) => toast(errorText(e), { kind: "error" }))}>
-              {t("sport.detail.download")}
-            </Button>
+            {!hasTrack && (
+              <Button icon="pen" onClick={() => setEditing(true)}>
+                {t("sport.manual.edit")}
+              </Button>
+            )}
+            {!manual && (
+              <Button icon="download" onClick={() => void downloadSource(a).catch((e) => toast(errorText(e), { kind: "error" }))}>
+                {t("sport.detail.download")}
+              </Button>
+            )}
             <Button icon="trash" variant="danger" onClick={() => void remove()}>
               {t("sport.detail.delete")}
             </Button>
@@ -150,11 +161,7 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
             disabled={busy}
             onChange={(e) => void change({ sport: e.target.value as SportKind })}
           >
-            {SPORTS.map((s) => (
-              <option key={s} value={s}>
-                {sportLabel(s)}
-              </option>
-            ))}
+            <SportOptions />
           </select>
         </label>
       </div>
@@ -169,9 +176,11 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
           ) : (
             <Stat label={t("sport.fields.speed")} value={t("sport.units.kmh", { v: speedKmh(a.distance / a.moving) })} />
           ))}
-        {timed && <Stat label={t("sport.fields.maxSpeed")} value={t("sport.units.kmh", { v: speedKmh(a.max_speed) })} />}
-        <Stat label={t("sport.fields.gain")} value={t("sport.units.m", { v: meters(a.gain) })} />
-        <Stat label={t("sport.fields.loss")} value={t("sport.units.m", { v: meters(a.loss) })} />
+        {timed && a.max_speed > 0 && (
+          <Stat label={t("sport.fields.maxSpeed")} value={t("sport.units.kmh", { v: speedKmh(a.max_speed) })} />
+        )}
+        {(hasTrack || a.gain > 0) && <Stat label={t("sport.fields.gain")} value={t("sport.units.m", { v: meters(a.gain) })} />}
+        {(hasTrack || a.loss > 0) && <Stat label={t("sport.fields.loss")} value={t("sport.units.m", { v: meters(a.loss) })} />}
         {a.ele_min !== null && a.ele_max !== null && (
           <Stat label={t("sport.fields.eleRange")} value={`${meters(a.ele_min)} – ${t("sport.units.m", { v: meters(a.ele_max) })}`} />
         )}
@@ -179,13 +188,17 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
         {a.max_hr !== null && <Stat label={t("sport.fields.maxHr")} value={t("sport.units.bpm", { v: Math.round(a.max_hr) })} />}
         {a.avg_cad !== null && <Stat label={t("sport.fields.cadence")} value={t("sport.units.spm", { v: Math.round(a.avg_cad) })} />}
         {a.avg_power !== null && <Stat label={t("sport.fields.power")} value={t("sport.units.watt", { v: Math.round(a.avg_power) })} />}
+        {a.calories !== null && <Stat label={t("sport.fields.calories")} value={t("sport.units.kcal", { v: Math.round(a.calories) })} />}
       </dl>
-      {!timed && <p className="muted">{t("sport.detail.noTime")}</p>}
+      {hasTrack && !timed && <p className="muted">{t("sport.detail.noTime")}</p>}
+      {!hasTrack && <p className="muted">{manual ? t("sport.detail.manual") : t("sport.detail.noTrack")}</p>}
 
-      <section className="sport-section">
-        <h2 className="sr-only">{t("sport.detail.map")}</h2>
-        <RouteMap lat={a.series.lat} lon={a.series.lon} bbox={a.bbox} config={config} hover={hover} />
-      </section>
+      {hasTrack && (
+        <section className="sport-section">
+          <h2 className="sr-only">{t("sport.detail.map")}</h2>
+          <RouteMap lat={a.series.lat} lon={a.series.lon} bbox={a.bbox} config={config} hover={hover} />
+        </section>
+      )}
 
       {a.series.ele && (
         <section className="sport-section">
@@ -271,10 +284,23 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
             {t("sport.detail.notesSave")}
           </Button>
         </div>
-        <p className="muted">
-          {t("sport.fields.file")}: {a.source_name} · {t("sport.fields.points")}: {fmt.number(a.points)}
-        </p>
+        {!manual && (
+          <p className="muted">
+            {t("sport.fields.file")}: {a.source_name} · {t("sport.fields.points")}: {fmt.number(a.points)}
+          </p>
+        )}
       </section>
+      {editing && (
+        <ManualDialog
+          activity={a}
+          onClose={() => setEditing(false)}
+          onSaved={(x) => {
+            setA(x);
+            setEditing(false);
+            toast(t("sport.detail.saved"));
+          }}
+        />
+      )}
     </main>
   );
 }
