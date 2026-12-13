@@ -180,6 +180,10 @@ class Settings(BaseSettings):
     # (mailto:...) of URL; leeg = de pagina voor beveiligingsmeldingen van de repository (geen
     # privé-adres in de code: het repo is publiek)
     security_contact: str = ""
+    # /api/docs, /redoc en /api/openapi.json (pentest 13/12: publiek leesbaar): leeg = aan buiten
+    # productie en uit in productie (PLATFORM_ENVIRONMENT=production, het image); "aan" of "uit"
+    # wint daarvan
+    api_docs: str = ""
     # Zware tools op /tools (PDF, omzetten, archieven, OCR): hoeveel tegelijk op deze node, en per
     # gebruiker. Meer kerntjes en geheugen: hoger zetten (elk werk mag tot 2 GB gebruiken)
     tools_slots_total: int = 2

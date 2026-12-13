@@ -748,11 +748,25 @@ async def lifespan(app: FastAPI):
     log.info("Platform %s gestopt", __version__)
 
 
+def api_docs_on(settings: Settings | None = None) -> bool:
+    """De API-documentatie (Swagger, ReDoc, openapi.json) publiek? Pentest 13/12: niet in
+    productie, tenzij PLATFORM_API_DOCS=aan. app.openapi() blijft altijd werken (openapi_ts)."""
+    s = settings or get_settings()
+    keuze = s.api_docs.strip().lower()
+    if keuze in ("aan", "on", "true", "1"):
+        return True
+    if keuze in ("uit", "off", "false", "0"):
+        return False
+    return s.environment != "production"
+
+
+_DOCS = api_docs_on()
 app = FastAPI(
     title="Platform API",
     version=__version__,
-    openapi_url="/api/openapi.json",
-    docs_url="/api/docs",
+    openapi_url="/api/openapi.json" if _DOCS else None,
+    docs_url="/api/docs" if _DOCS else None,
+    redoc_url="/redoc" if _DOCS else None,
     lifespan=lifespan,
 )
 # De binnenste: /office/ naar de document server (alleen als office aan staat), vóór de

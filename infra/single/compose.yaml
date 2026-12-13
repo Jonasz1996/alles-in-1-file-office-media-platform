@@ -48,6 +48,8 @@ services:
       # /.well-known/security.txt: waar een lek gemeld wordt (mailto: of URL); leeg = de pagina
       # voor beveiligingsmeldingen van de repository
       PLATFORM_SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+      # API-documentatie (/api/docs, /redoc, /api/openapi.json): leeg = uit in productie; "aan" zet ze aan
+      PLATFORM_API_DOCS: ${API_DOCS:-}
       # Zware tools (PDF, omzetten, OCR): hoeveel tegelijk, en per gebruiker (elk tot 2 GB)
       PLATFORM_TOOLS_SLOTS_TOTAL: ${TOOLS_SLOTS_TOTAL:-2}
       PLATFORM_TOOLS_SLOTS_PER_USER: ${TOOLS_SLOTS_PER_USER:-1}
