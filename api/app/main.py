@@ -748,11 +748,25 @@ async def lifespan(app: FastAPI):
     log.info("Platform %s gestopt", __version__)
 
 
+def api_docs_on(settings: Settings | None = None) -> bool:
+    """De API-documentatie (Swagger, ReDoc, openapi.json) publiek? Pentest 13/12: niet in
+    productie, tenzij PLATFORM_API_DOCS=aan. app.openapi() blijft altijd werken (openapi_ts)."""
+    s = settings or get_settings()
+    keuze = s.api_docs.strip().lower()
+    if keuze in ("aan", "on", "true", "1"):
+        return True
+    if keuze in ("uit", "off", "false", "0"):
+        return False
+    return s.environment != "production"
+
+
+_DOCS = api_docs_on()
 app = FastAPI(
     title="Platform API",
     version=__version__,
-    openapi_url="/api/openapi.json",
-    docs_url="/api/docs",
+    openapi_url="/api/openapi.json" if _DOCS else None,
+    docs_url="/api/docs" if _DOCS else None,
+    redoc_url="/redoc" if _DOCS else None,
     lifespan=lifespan,
 )
 # De binnenste: /office/ naar de document server (alleen als office aan staat), vóór de
@@ -875,6 +889,30 @@ class Info(BaseModel):
     environment: str
     node: str
     mode: str
+
+
+# security.txt (RFC 9116; pentest 13/12, info): waar een lek gemeld wordt. Expires is verplicht
+# en hoogstens een jaar vooruit; de app rekent hem bij elk verzoek uit, dus hij verloopt nooit.
+SECURITY_TXT_DAGEN = 180
+
+
+@app.get("/.well-known/security.txt", tags=["systeem"], include_in_schema=False)
+async def security_txt() -> Response:
+    from datetime import UTC, datetime, timedelta
+
+    s = get_settings()
+    contact = s.security_contact.strip() or (
+        f"https://github.com/{s.clients_repo}/security/advisories/new"
+    )
+    if "@" in contact and not contact.startswith(("mailto:", "https://", "http://")):
+        contact = f"mailto:{contact}"
+    expires = (datetime.now(UTC) + timedelta(days=SECURITY_TXT_DAGEN)).replace(microsecond=0)
+    body = (
+        f"Contact: {contact}\n"
+        f"Expires: {expires.isoformat().replace('+00:00', 'Z')}\n"
+        "Preferred-Languages: nl, en\n"
+    )
+    return Response(body, media_type="text/plain; charset=utf-8")
 
 
 @app.get("/health", tags=["systeem"])
