@@ -11,6 +11,7 @@ mislukt).
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import shutil
 import uuid
@@ -38,6 +39,20 @@ LIST_TYPE = (
 LIST_TIMEOUT = httpx.Timeout(120.0, connect=5.0)
 LIST_MAX = 500
 EVENT = "youtube.mp3"
+# job.key is String(128): een album-id van YouTube ("OLAK5uy_…", 41 tekens; LIST_ID laat er 64 toe)
+# met de gebruiker en de map erbij is langer, en PostgreSQL weigert dat (SQLite niet)
+KEY_MAX = 128
+
+
+def job_key(*parts: object) -> str:
+    """De key van een taak (dubbel klaarzetten voorkomen): de delen met ":", en is dat te lang
+    voor job.key, dan het type en een sha256 van het geheel (even uniek)."""
+    key = ":".join(str(p) for p in parts)
+    if len(key) <= KEY_MAX:
+        return key
+    return f"{parts[0]}:{hashlib.sha256(key.encode()).hexdigest()}"
+
+
 SEARCH_TIMEOUT = httpx.Timeout(30.0, connect=5.0)
 FETCH_TIMEOUT = httpx.Timeout(3600.0, connect=5.0)
 CHUNK = 1024 * 1024
@@ -153,7 +168,8 @@ async def enqueue_list(
         "kind": kind,
         "sponsor": sponsor,
     }
-    await jobs.enqueue(session, LIST_TYPE, payload, key=f"{LIST_TYPE}:{user.id}:{list_id}:{folder}")
+    key = job_key(LIST_TYPE, user.id, list_id, folder)
+    await jobs.enqueue(session, LIST_TYPE, payload, key=key)
 
 
 async def run_list(settings: Settings, payload: dict[str, Any]) -> None:
@@ -202,7 +218,7 @@ async def enqueue(
         "kind": kind,
         "sponsor": sponsor,
     }
-    await jobs.enqueue(session, TYPE, payload, key=f"{TYPE}:{user.id}:{video}:{folder}:{kind}")
+    await jobs.enqueue(session, TYPE, payload, key=job_key(TYPE, user.id, video, folder, kind))
     if commit:
         await session.commit()
     return job
