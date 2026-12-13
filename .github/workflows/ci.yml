@@ -1137,7 +1137,7 @@ jobs:
           python-version: "3.12"
       - run: pip install ansible ansible-lint yamllint shellcheck-py
       - run: |
-          shellcheck infra/single/install.sh infra/single/zelfupdate.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
+          shellcheck infra/single/install.sh infra/single/zelfupdate.sh deploy/quickstart.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
             infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
             infra/browser/init/*.sh infra/valhalla/start.sh
       - run: yamllint -s .

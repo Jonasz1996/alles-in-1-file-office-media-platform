@@ -106,7 +106,7 @@ export function Color(): JSX.Element {
 }
 
 export function Subnet(): JSX.Element {
-  const [input, setInput] = useState("192.168.10.0/24");
+  const [input, setInput] = useState("192.168.1.0/24");
   const s = useMemo(() => {
     try {
       return subnet(input);

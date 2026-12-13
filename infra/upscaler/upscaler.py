@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """De upscaler (fase 11, stap 5c): vergroot video's en foto's vooraf met AI op de RTX 3060 Ti.
 
-Draait als eigen container op de node met de kaart (jbogaertmedia2) en praat met de app via
+Draait als eigen container op de node met de kaart (de GPU-node) en praat met de app via
 /api/v1/upscaler (token van /beheer → Media → AI-upscaling). Alleen de standaardbibliotheek van
 Python; ffmpeg (met NVENC), ffprobe, nvidia-smi en realesrgan-ncnn-vulkan staan in de image.
 

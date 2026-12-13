@@ -1044,7 +1044,7 @@ const en: Translation<typeof nl> = {
     settings: "Settings",
     settingsHint: "The platform provides the page and the files; the translating itself goes through a server with the LibreTranslate API for now. An empty address turns Translate off.",
     url: "Address of the translation server",
-    urlHint: "For example http://192.168.10.50:5000",
+    urlHint: "For example http://192.168.1.50:5000",
     key: "API key (only if the server asks for one)",
     keyHint: "Leave empty if none is needed",
     keyKept: "A key is stored; leaving this empty keeps it",
@@ -1272,7 +1272,7 @@ const en: Translation<typeof nl> = {
     contrastBlack: "Contrast with black: {v}",
   },
   subnet: {
-    input: "Address with prefix or mask, e.g. 192.168.10.0/24",
+    input: "Address with prefix or mask, e.g. 192.168.1.0/24",
     network: "Network",
     broadcast: "Broadcast",
     mask: "Mask",
