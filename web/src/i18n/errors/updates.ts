@@ -8,4 +8,4 @@ export default {
   updates_running: { en: "An update is already running" },
   updates_unknown_tag: { en: "That version is not among the releases" },
   updates_write: { en: "Could not write the update request" },
-};
+} satisfies Record<string, { en: string }>;
