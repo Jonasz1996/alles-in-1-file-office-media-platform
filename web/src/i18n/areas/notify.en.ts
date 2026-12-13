@@ -51,6 +51,8 @@ const en: Translation<typeof nl> = {
   website: "Website changed: {title}",
   gear: "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
   todo: "{by} assigned you a task: “{title}” ({list})",
+  // Plugin boeken: a monitored author has a new book (part 2, 13-12)
+  book: { one: "New book by {author}: “{title}”", more: "{count} new books by {author}, including “{title}”" },
   scrape: {
     new: "Web scraper “{name}”: {new} new",
     changed: "Web scraper “{name}”: {new} new, {changed} changed",

@@ -87,6 +87,8 @@ export default {
     next: "Volgende",
     seek: "Positie in het nummer",
     volume: "Volume",
+    // Gesproken woord (een luisterboek uit Boeken): sneller of trager
+    speed: "Snelheid",
     mute: "Geluid uit",
     unmute: "Geluid aan",
     queue: "De rij",

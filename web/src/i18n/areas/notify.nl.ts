@@ -56,6 +56,8 @@ export default {
   gear: "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
   // Plugin taken: iemand wees je een taak toe in een gedeelde lijst
   todo: "{by} wees je een taak toe: “{title}” ({list})",
+  // Plugin boeken: een gevolgde schrijver heeft een nieuw boek (deel 2, 13-12)
+  book: { one: "Nieuw boek van {author}: “{title}”", more: "{count} nieuwe boeken van {author}, o.a. “{title}”" },
   // Plugin webscraper: nieuwe (of gewijzigde) items
   scrape: {
     new: "Webscraper “{name}”: {new} nieuw",

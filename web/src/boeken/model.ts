@@ -2,10 +2,10 @@
 // Gewenst en de kalender komen alle drie uit GET /api/v1/boeken/bibliotheek/{id}.
 
 import { collator, fold } from "../i18n";
-import type { Author, Book, Format, Grab, Want } from "./api";
+import type { Author, Book, BookFile, Format, Grab, Listen, MyBook, ReadStatus, Want } from "./api";
 
-export type View = "bibliotheek" | "gewenst" | "activiteit" | "kalender" | "instellingen" | "schrijver" | "boek";
-export const VIEWS: readonly View[] = ["bibliotheek", "gewenst", "activiteit", "kalender", "instellingen", "schrijver", "boek"];
+export type View = "bibliotheek" | "mijn" | "gewenst" | "activiteit" | "kalender" | "instellingen" | "schrijver" | "boek" | "lezen";
+export const VIEWS: readonly View[] = ["bibliotheek", "mijn", "gewenst", "activiteit", "kalender", "instellingen", "schrijver", "boek", "lezen"];
 export type ListTab = "schrijvers" | "boeken" | "reeksen";
 export type Filter =
   | "all"
@@ -69,6 +69,11 @@ export function viewPath(view: View, id?: string | null): string {
 
 export const authorPath = (id: string): string => viewPath("schrijver", id);
 export const bookPath = (id: string): string => viewPath("boek", id);
+/** De lezer (deel 2, 13-12): een boek, en eventueel welk bestand. */
+export const readerPath = (id: string, node?: string | null): string =>
+  `${viewPath("lezen", id)}${node ? `?bestand=${encodeURIComponent(node)}` : ""}`;
+/** Het adres van de OPDS-catalogus (voor e-reader-apps, met een app-wachtwoord). */
+export const OPDS_PATH = "/api/v1/boeken/opds";
 
 /** De weergave uit het adres (/boeken/:view?/:id?); onbekend wordt de bibliotheek. */
 export function parseView(raw: string | undefined): View {
@@ -350,4 +355,53 @@ export function templateOk(template: string): boolean {
 /** De iCal-link met het adres van de server ervoor, en eventueel ook niet-gevolgde boeken. */
 export function feedUrl(origin: string, path: string, unmonitored: boolean): string {
   return `${origin}${path}${unmonitored ? "&ongevolgd=1" : ""}`;
+}
+
+// --- lezen, luisteren en Mijn boeken (deel 2, 13-12) ------------------------------------------
+
+/** Wat de browser zelf kan lezen: EPUB in de lezer, PDF in de viewer van Bestanden. */
+export function readable<T extends Pick<BookFile, "format" | "kind">>(files: readonly T[]): { epub: T | null; pdf: T | null } {
+  const ebooks = files.filter((f) => f.kind === "ebook");
+  return {
+    epub: ebooks.find((f) => f.format.toLowerCase() === "epub") ?? null,
+    pdf: ebooks.find((f) => f.format.toLowerCase() === "pdf") ?? null,
+  };
+}
+
+/** Welk EPUB de lezer opent: het gevraagde (?bestand=), anders dat waar je was, anders het eerste. */
+export function pickEpub<T extends Pick<BookFile, "id" | "format" | "kind">>(
+  files: readonly T[],
+  wanted: string | null,
+  place: string | null,
+): T | null {
+  const epubs = files.filter((f) => f.kind === "ebook" && f.format.toLowerCase() === "epub");
+  return epubs.find((f) => f.id === wanted) ?? epubs.find((f) => f.id === place) ?? epubs[0] ?? null;
+}
+
+/** De boeken van Mijn boeken met deze status, het laatst bijgewerkt eerst. */
+export function byStatus(books: readonly MyBook[], status: ReadStatus): MyBook[] {
+  return books.filter((b) => b.mine.status === status).sort((a, b) => b.mine.updated_at.localeCompare(a.mine.updated_at));
+}
+
+/** Een luisterboek als rij voor de muziekspeler: elk bestand een deel, als gesproken woord. */
+export function listenQueue(l: Pick<Listen, "title" | "author" | "cover" | "tracks">): {
+  node_id: string;
+  title: string;
+  artist: string | null;
+  album: string | null;
+  album_id: null;
+  duration_ms: number | null;
+  cover: string | null;
+  spoken: true;
+}[] {
+  return l.tracks.map((tr) => ({
+    node_id: tr.node_id,
+    title: tr.name.replace(/\.[a-z0-9]{1,5}$/i, ""),
+    artist: l.author || null,
+    album: l.title,
+    album_id: null,
+    duration_ms: tr.duration_ms > 0 ? tr.duration_ms : null,
+    cover: l.cover,
+    spoken: true,
+  }));
 }

@@ -35,6 +35,10 @@ describe("meldingen", () => {
     expect(noticeText(n("reminder", { title: "Tandarts", at: "2026-12-10T18:00:00Z", calendar: "Persoonlijk" }))).toMatch(
       /^Herinnering: Tandarts, .*2026.* \(Persoonlijk\)$/,
     );
+    expect(noticeText(n("book", { author: "Terry Pratchett", title: "Mort", count: 1 }))).toBe("Nieuw boek van Terry Pratchett: “Mort”");
+    expect(noticeText(n("book", { author: "Terry Pratchett", title: "Mort", count: 3 }))).toBe(
+      "3 nieuwe boeken van Terry Pratchett, o.a. “Mort”",
+    );
     expect(noticeText(n("iets-nieuws", {}))).toBe("Melding");
   });
 
@@ -76,7 +80,7 @@ describe("het meldingencentrum (UX 1-12)", () => {
   });
 
   it("systeem of mensen", () => {
-    expect(["download", "virus", "backup", "insight", "disk"].map(groupOf)).toEqual(Array(5).fill("system"));
+    expect(["download", "virus", "backup", "insight", "disk", "book"].map(groupOf)).toEqual(Array(6).fill("system"));
     expect(["share", "comment", "mention", "request", "reminder"].map(groupOf)).toEqual(Array(5).fill("people"));
   });
 });

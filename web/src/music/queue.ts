@@ -22,6 +22,9 @@ export interface QueueItem {
   duration_ms: number | null;
   /** Alleen in het geheugen (een ondertekend adres van de server) */
   cover?: string | null;
+  /** Gesproken woord (een luisterboek, Boeken 13-12): de speler meldt de voortgang (verder
+   * luisteren) en speelt op de eigen snelheid */
+  spoken?: boolean;
 }
 
 export interface QueueState {
@@ -75,6 +78,7 @@ function parseItem(raw: unknown): QueueItem | null {
     album: text(r.album),
     album_id: text(r.album_id),
     duration_ms: typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms : null,
+    ...(r.spoken === true ? { spoken: true } : {}),
   };
 }
 
@@ -104,7 +108,7 @@ export function parseQueue(raw: string | null, owner: string | null): QueueState
 
 /** Wat in de opslag gaat: zonder hoes. */
 export function serializeQueue(state: QueueState, owner: string): string {
-  const items = state.items.map(({ uid, node_id, title, artist, album, album_id, duration_ms }) => ({
+  const items = state.items.map(({ uid, node_id, title, artist, album, album_id, duration_ms, spoken }) => ({
     uid,
     node_id,
     title,
@@ -112,6 +116,7 @@ export function serializeQueue(state: QueueState, owner: string): string {
     album,
     album_id,
     duration_ms,
+    ...(spoken ? { spoken: true } : {}),
   }));
   return JSON.stringify({ owner, items, index: state.index, position: Math.round(state.position * 10) / 10 });
 }
