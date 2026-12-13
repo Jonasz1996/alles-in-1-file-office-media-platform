@@ -264,8 +264,9 @@ OPENAPI = "GET /api/openapi.json"
 
 # Velden die er na 0.8.0 bij kwamen in elk antwoord van hun soort, zonder dat iets van 0.8.0
 # verandert: password_change_required (account resetten, 0018; hier altijd false) in elke
-# gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node
-NIEUWE_VELDEN = ("password_change_required", "comments")
+# gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node;
+# app_one_node en https.proxy in /admin/status (testronde 13/12: API stand-by en HTTPS via NPM)
+NIEUWE_VELDEN = ("password_change_required", "comments", "app_one_node", "proxy")
 
 
 def zonder_reset(waarde):

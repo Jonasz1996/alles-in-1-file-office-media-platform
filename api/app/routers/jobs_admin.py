@@ -2,15 +2,17 @@
 pagina's), opnieuw proberen en weggooien. En hoe ver de foto's zijn (photos: de statusregel)
 met "alles nalopen" (previews.recheck)."""
 
+import re
 import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter
 from pydantic import BaseModel
+from sqlalchemy import select
 
 from app import errors, jobs, previews
 from app.db import Session
-from app.models import Job
+from app.models import Job, Node
 from app.security import AdminUser
 
 router = APIRouter(prefix="/api/v1", tags=["beheer"])
@@ -25,6 +27,8 @@ class FailedJob(BaseModel):
     attempts: int
     error: str | None
     finished_at: datetime | None
+    # Testronde 13/12: de bestandsnaam in plaats van de hash (taken op inhoud, bv. media.analyse)
+    label: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -41,6 +45,7 @@ class RunningJob(BaseModel):
     key: str | None
     attempts: int
     started_at: datetime | None
+    label: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -97,21 +102,56 @@ def parse_cursor(value: str) -> tuple[datetime, uuid.UUID]:
         raise errors.fail(422, "invalid_input", "Ongeldige invoer", field="query.before") from None
 
 
+SHA = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _sha_of(job: Job) -> str | None:
+    payload = job.payload if isinstance(job.payload, dict) else {}
+    for value in (payload.get("sha"), (job.key or "").rpartition(":")[2]):
+        if isinstance(value, str) and SHA.match(value):
+            return value
+    return None
+
+
+async def labels(session, rows: list[Job]) -> dict[uuid.UUID, str]:
+    """Per taak op een inhoud (sha) de naam van een bestand met die inhoud."""
+    shas = {sha for j in rows if (sha := _sha_of(j))}
+    if not shas:
+        return {}
+    found = await session.execute(
+        select(Node.blob_id, Node.name)
+        .where(Node.blob_id.in_(shas), Node.deleted_at.is_(None))
+        .order_by(Node.name)
+    )
+    names: dict[str, str] = {}
+    for sha, name in found.all():
+        names.setdefault(sha, name)
+    return {j.id: names[sha] for j in rows if (sha := _sha_of(j)) and sha in names}
+
+
 @router.get("/admin/jobs", tags=["beheer"])
 async def admin_jobs(_: AdminUser, session: Session, before: str | None = None) -> JobsOverview:
     """Hoeveel taken er klaarstaan, lopen, klaar en mislukt zijn (ook per soort), wat nu loopt,
     en de mislukte, de laatst mislukte eerst, per 100 (before: next_before van de vorige)."""
     page = parse_cursor(before) if before else None
     failed = await jobs.failed(session, PAGE, page)
+    now_running = await jobs.running(session)
+    names = await labels(session, [*failed, *now_running])
     return JobsOverview(
         counts=await jobs.counts(session),
         photos=PhotoIndex(**await previews.photo_counts(session)),
         by_type=[
             TypeCount(type=t, status=s, count=c) for t, s, c in await jobs.counts_by_type(session)
         ],
-        running=[RunningJob.model_validate(j) for j in await jobs.running(session)],
+        running=[
+            RunningJob.model_validate(j).model_copy(update={"label": names.get(j.id)})
+            for j in now_running
+        ],
         oldest_queued_at=await jobs.oldest_queued(session),
-        failed=[FailedJob.model_validate(j) for j in failed],
+        failed=[
+            FailedJob.model_validate(j).model_copy(update={"label": names.get(j.id)})
+            for j in failed
+        ],
         next_before=cursor(failed[-1]) if len(failed) == PAGE else None,
     )
 

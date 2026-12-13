@@ -74,3 +74,18 @@ Om de 15 minuten (WorkManager; Android laat niet vaker toe) haalt de app nieuwe 
 prioriteit, *verstoord (4)* met geluid, *waarschuwing en info (3, 2)* stil; 1 geen melding. Een
 opgelost probleem haalt zijn melding weg. Wie het meteen wil, volgt dezelfde kanalen ook in de
 ntfy-app (die vervangt een melding met dezelfde sequence_id).
+
+## Ontvanger bewaken (testronde 13/12)
+
+Na 8/12 kwam er niets meer binnen in het Meldingscentrum, terwijl ClusterForge wel meldde. Nu:
+
+- **Automatisch herstarten**: een ophaalronde die langer dan 120 s duurt (bv. een
+  databaseverbinding naar een primaire die na een failover weg is) wordt afgebroken; de volgende
+  ronde begint vers. Eén bericht dat niet opgeslagen kan worden (bv. een NUL-teken, dat
+  PostgreSQL weigert) wordt gelogd en overgeslagen in plaats van het hele kanaal tegen te houden.
+- **Laatste melding ontvangen om**: elke tegel van het statusbord toont wanneer het laatste
+  bericht van dat kanaal binnenkwam, en een ophaalfout (token, server, onbereikbaar, of de
+  ontvanger staat stil) ook als er open problemen zijn.
+- **Lang stil**: optie `stil_uren` (standaard 24, 0 = uit). Komt er op een kanaal zo lang niets
+  binnen, dan staat dat op de tegel en krijgen de beheerders één melding (`meldingen_stil`) in het
+  belletje, tot er weer iets binnenkomt.

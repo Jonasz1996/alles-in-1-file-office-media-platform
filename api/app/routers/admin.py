@@ -102,6 +102,9 @@ class HttpsSummary(BaseModel):
     state: str | None
     expires_at: datetime | None
     days_left: int | None
+    # Testronde 13/12: https staat hier uit, maar deze vraag kwam via https binnen (een reverse
+    # proxy zoals NPM doet https): dan is "Uit" misleidend
+    proxy: bool = False
 
 
 class SystemInfo(BaseModel):
@@ -116,11 +119,20 @@ class SystemInfo(BaseModel):
 
 
 class Counts(ClusterStatus):
+    # De app draait op één node tegelijk (actief/passief): "api" uit op de andere = stand-by
+    app_one_node: bool = False
     users: int = 0
     files: int = 0
     stored_bytes: int = 0
     logical_bytes: int = 0
     system: SystemInfo | None = None
+
+
+def via_https(request: Request) -> bool:
+    """Kwam deze vraag via https binnen bij een proxy ervoor (X-Forwarded-Proto, Forwarded)?"""
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    forwarded = request.headers.get("forwarded", "").lower()
+    return proto == "https" or "proto=https" in forwarded
 
 
 async def system_info(
@@ -146,11 +158,13 @@ async def system_info(
             )
         )
     certs: CertManager | None = getattr(request.app.state, "certs", None)
-    https = HttpsSummary(state=None, expires_at=None, days_left=None)
+    https = HttpsSummary(state=None, expires_at=None, days_left=None, proxy=via_https(request))
     if certs is not None:
         expires = certs.not_after
         days = int((expires - now).total_seconds() // 86400) if expires else None
-        https = HttpsSummary(state=certs.state, expires_at=expires, days_left=days)
+        https = HttpsSummary(
+            state=certs.state, expires_at=expires, days_left=days, proxy=via_https(request)
+        )
         # params: error is de code van de fout (zie HttpsStatus), plus zijn eigen params
         if certs.state == "fout" and certs.error:
             params = {**certs.error_params, "error": certs.error_code or "unexpected"}
@@ -231,6 +245,7 @@ async def admin_status(
     )
     return Counts(
         **base.model_dump(),
+        app_one_node=settings.mode == "cluster" and settings.cluster_app_one_node,
         users=users or 0,
         files=files or 0,
         stored_bytes=int(stored or 0),

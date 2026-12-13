@@ -38,7 +38,17 @@ async def test_systeemblok(client, admin, settings, monkeypatch):
         "oldest_queued_at": None,
         "runner_alive": True,
     }
-    assert system["https"] == {"state": "uit", "expires_at": None, "days_left": None}
+    assert system["https"] == {
+        "state": "uit",
+        "expires_at": None,
+        "days_left": None,
+        "proxy": False,
+    }
+    # Testronde 13/12: achter een proxy die https doet (NPM) is "uit" geen probleem
+    proxied = await client.get(
+        "/api/v1/admin/status", headers={**headers, "X-Forwarded-Proto": "https"}
+    )
+    assert proxied.json()["system"]["https"]["proxy"] is True
     assert body["status"] == "ok" or body["notices"][0]["code"] == "disk_full"
     assert body["messages"] == [n["text"] for n in body["notices"]]
 

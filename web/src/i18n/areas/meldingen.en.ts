@@ -45,6 +45,15 @@ const en: Translation<typeof nl> = {
   prio3: "3 · warning",
   prio2: "2 · info",
   prio1: "1 · success",
+  silent: "Nothing received for {n} hours",
+  lastAt: "Last notification received {at}",
+  lastNever: "No notification received yet",
+  poll: {
+    auth: "Fetching refused: the read token is wrong",
+    server: "Fetching failed: ntfy server error",
+    unreachable: "Fetching failed: ntfy unreachable",
+    stopped: "Fetching has stopped: the receiver is not running",
+  },
   error: "Fetching failed for: {topics}",
 };
 
