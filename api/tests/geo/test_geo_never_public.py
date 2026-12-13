@@ -287,6 +287,7 @@ async def test_het_contract_van_de_publieke_routes(client):
     assert met_coordinaten == {
         ("GET", "/api/v1/files/{node_id}/location"),
         ("GET", "/api/v1/photos/map"),
+        ("POST", "/api/v1/sport/activities"),  # zelf ingevoerd (0060): zonder route
         ("GET", "/api/v1/sport/activities/{activity_id}"),
         ("PATCH", "/api/v1/sport/activities/{activity_id}"),
     }

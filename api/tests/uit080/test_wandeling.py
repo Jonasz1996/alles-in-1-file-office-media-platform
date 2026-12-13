@@ -144,6 +144,10 @@ NIEUW = {
     "melding_gelezen": 0,
     "melding_lezer": 0,
     "melding_probleem": 0,
+    "sport_gear": 0,  # 0061 sport-uitrusting
+    "sport_activity_gear": 0,
+    "dl_item": 0,  # 0062 downloader
+    "dl_package": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
