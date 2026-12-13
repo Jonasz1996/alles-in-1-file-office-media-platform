@@ -100,6 +100,7 @@
     <string name="shortcut_music">Muziek</string>
     <string name="shortcut_offline">Offline</string>
     <string name="shortcut_live">Live tv</string>
+    <string name="shortcut_jarvis">Jarvis</string>
     <string name="server_title">Je platform</string>
     <string name="server_hint">Adres, bijvoorbeeld https://media.voorbeeld.be of http://192.168.1.10</string>
     <string name="server_connect">Verbinden</string>

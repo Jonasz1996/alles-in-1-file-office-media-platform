@@ -1,0 +1,203 @@
+/* Jarvis (plugin jarvis): de knop in de balk en het tabblad met de bol. */
+
+.jarvis-button {
+  position: relative;
+}
+.jarvis-button.jarvis-on {
+  color: var(--accent);
+}
+.jarvis-ring {
+  position: absolute;
+  inset: 4px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.55;
+}
+.jarvis-luistert .jarvis-ring,
+.jarvis-bevestigt .jarvis-ring {
+  border-color: var(--ok);
+  opacity: 1;
+  animation: jarvis-pulse 1s ease-in-out infinite;
+}
+.jarvis-verstaat .jarvis-ring,
+.jarvis-denkt .jarvis-ring {
+  border-style: dashed;
+  opacity: 1;
+  animation: jarvis-spin 2.4s linear infinite;
+}
+.jarvis-spreekt .jarvis-ring {
+  opacity: 1;
+  animation: jarvis-pulse 0.6s ease-in-out infinite;
+}
+
+@keyframes jarvis-pulse {
+  50% {
+    transform: scale(1.18);
+    opacity: 0.5;
+  }
+}
+@keyframes jarvis-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.jarvis-page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.jarvis-orb-wrap {
+  display: grid;
+  place-items: center;
+  width: 13rem;
+  height: 13rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 70%);
+}
+.jarvis-orb {
+  width: 9rem;
+  height: 9rem;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  color: var(--accent-fg);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 55%, white) 0%, var(--accent) 55%,
+    color-mix(in srgb, var(--accent) 70%, black) 100%);
+  box-shadow: 0 0 2.5rem color-mix(in srgb, var(--accent) 45%, transparent), var(--shadow-2);
+  transition: transform 80ms linear, filter 200ms;
+}
+.jarvis-orb svg {
+  width: 3rem;
+  height: 3rem;
+}
+.jarvis-orb:disabled {
+  cursor: default;
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.jarvis-uit .jarvis-orb,
+.jarvis-fout .jarvis-orb {
+  filter: saturate(0.3);
+}
+.jarvis-luistert .jarvis-orb,
+.jarvis-bevestigt .jarvis-orb {
+  box-shadow: 0 0 3.5rem color-mix(in srgb, var(--ok) 60%, transparent), var(--shadow-2);
+}
+.jarvis-verstaat .jarvis-orb,
+.jarvis-denkt .jarvis-orb {
+  animation: jarvis-breathe 1.6s ease-in-out infinite;
+}
+.jarvis-spreekt .jarvis-orb {
+  animation: jarvis-talk 0.45s ease-in-out infinite;
+}
+@keyframes jarvis-breathe {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+@keyframes jarvis-talk {
+  50% {
+    box-shadow: 0 0 4.5rem color-mix(in srgb, var(--accent) 70%, transparent), var(--shadow-2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-ring,
+  .jarvis-orb {
+    animation: none !important;
+    transition: none;
+  }
+}
+
+.jarvis-state {
+  font-size: var(--text-xl);
+  margin: 0;
+}
+.jarvis-hint {
+  color: var(--muted);
+  margin: 0;
+}
+.jarvis-warn {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--warn);
+  margin: 0;
+}
+
+.jarvis-turn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-align: left;
+}
+.jarvis-turn p {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-l);
+  background: var(--surface-2);
+  line-height: var(--leading);
+}
+.jarvis-turn p span {
+  display: block;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.jarvis-answer {
+  border-left: 3px solid var(--accent);
+}
+
+.jarvis-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+  justify-content: center;
+}
+.jarvis-check {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.jarvis-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+}
+.jarvis-type input {
+  flex: 1 1 14rem;
+}
+.jarvis-link {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.jarvis-tips {
+  width: 100%;
+  text-align: left;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.jarvis-tips h2 {
+  font-size: var(--text-m);
+  margin: 0 0 var(--space-2);
+}
+.jarvis-tips ul {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-5);
+}
+.jarvis-service {
+  margin-top: var(--space-3);
+}
