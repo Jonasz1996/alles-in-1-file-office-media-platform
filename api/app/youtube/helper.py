@@ -17,6 +17,9 @@ controle, alleen voor een test), `YOUTUBE_OUT` (standaard `/out`, in de app
                                           [{id, title}]}
     POST /mp3 {"id": "<video>", "job": "<uuid>", "kind": "mp3"|"mp4", "sponsor": false}
                                         → {"name": "<bestand>.mp3|.mp4", "title", "artist", "size"}
+    POST /video {"url": "https://…", "job": "<uuid>", "kind": "video"|"audio", "lan": false}
+                                        → {"name", "title", "size"} (de downloader: een video
+                                          van elke site die yt-dlp kent; audio = mp3)
 
 `/mp3` met kind mp3 downloadt het beste geluid en zet het om naar mp3 (VBR, de beste kwaliteit),
 met titel, artiest (de artiest van YouTube Music, anders het kanaal), album ("YouTube" als er
@@ -351,6 +354,97 @@ def fetch(video: str, job: str, kind: str = "mp3", sponsor: bool = False) -> dic
     }
 
 
+def _private_host(host: str) -> bool:
+    """Wijst de naam naar het eigen netwerk (192.168.…, localhost, …)?"""
+    import ipaddress
+    import socket
+
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(str(info[4][0]).split("%")[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            return True
+    return False
+
+
+def fetch_url(url: str, job: str, kind: str = "video", lan: bool = False) -> dict[str, Any]:
+    """Een video (of alleen het geluid, als mp3) van een site die yt-dlp kent (de downloader).
+    Zonder lan geen adressen uit het eigen netwerk, ook niet na een doorverwijzing van yt-dlp
+    (elk formaat wordt nagekeken)."""
+    from urllib.parse import urlsplit
+
+    from yt_dlp import YoutubeDL
+
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("geen http(s)-adres")
+    if not lan and _private_host(parts.hostname):
+        raise ValueError("adres in het eigen netwerk")
+    target = _out() / job
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    audio = kind == "audio"
+
+    def check(info: dict[str, Any], *, incomplete: bool) -> str | None:
+        if _live(info):
+            return "een livestream kan niet"
+        if not lan:
+            for f in info.get("requested_formats") or [info]:
+                host = urlsplit(str(f.get("url") or "")).hostname
+                if host and _private_host(host):
+                    return "adres in het eigen netwerk"
+        return None
+
+    opts: dict[str, Any] = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "format": "bestaudio/best" if audio else "bv*+ba/b",
+        "outtmpl": {"default": str(target / "%(title).150B.%(ext)s")},
+        "windowsfilenames": True,
+        "max_filesize": MAX_BYTES * 8,
+        "match_filter": check,
+        "postprocessors": (
+            [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "0"}]
+            if audio
+            else []
+        ),
+    }
+    if not audio:
+        opts["merge_output_format"] = "mp4/mkv"
+    with YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=True) or {}
+    files = sorted(
+        (f for f in target.iterdir() if f.is_file() and not f.name.endswith((".part", ".ytdl"))),
+        key=lambda f: f.stat().st_size,
+        reverse=True,
+    )
+    if audio:
+        files = [f for f in files if f.suffix == ".mp3"]
+    if not files:
+        reason = check(info, incomplete=False) or "geen video gevonden"
+        shutil.rmtree(target, ignore_errors=True)
+        raise ValueError(reason)
+    for extra in target.iterdir():
+        if extra != files[0]:
+            extra.unlink(missing_ok=True)
+    return {
+        "name": files[0].name,
+        "title": str(info.get("title") or ""),
+        "size": files[0].stat().st_size,
+    }
+
+
+class VideoIn(BaseModel):
+    url: str = Field(min_length=8, max_length=4000)
+    job: uuid.UUID
+    kind: Literal["video", "audio"] = "video"
+    lan: bool = False
+
+
 class Mp3In(BaseModel):
     id: str = Field(pattern=VIDEO_ID.pattern)
     job: uuid.UUID
@@ -448,6 +542,19 @@ async def mp3(body: Mp3In, x_key: str | None = Header(default=None)):
     async with _slots:
         try:
             return await asyncio.to_thread(fetch, body.id, str(body.job), body.kind, body.sponsor)
+        except ValueError as exc:
+            return _error(422, str(exc)[:200])
+        except Exception as exc:  # noqa: BLE001
+            return _error(502, f"downloaden mislukt: {str(exc)[:200]}")
+
+
+@app.post("/video")
+async def video(body: VideoIn, x_key: str | None = Header(default=None)):
+    if (refused := _refused(x_key)) is not None:
+        return refused
+    async with _slots:
+        try:
+            return await asyncio.to_thread(fetch_url, body.url, str(body.job), body.kind, body.lan)
         except ValueError as exc:
             return _error(422, str(exc)[:200])
         except Exception as exc:  # noqa: BLE001

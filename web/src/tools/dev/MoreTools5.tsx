@@ -388,7 +388,7 @@ export function EmailNormalize(): JSX.Element {
 }
 
 export function Ipv4Convert(): JSX.Element {
-  const [input, setInput] = useState("192.168.10.146");
+  const [input, setInput] = useState("192.168.1.10");
   const r = useMemo(() => {
     try {
       return ipv4Forms(input);
@@ -405,8 +405,8 @@ export function Ipv4Convert(): JSX.Element {
 }
 
 export function Ipv4Range(): JSX.Element {
-  const [start, setStart] = useState("192.168.10.100");
-  const [end, setEnd] = useState("192.168.10.200");
+  const [start, setStart] = useState("192.168.1.100");
+  const [end, setEnd] = useState("192.168.1.200");
   const r = useMemo(() => {
     try {
       return rangeToCidrs(start.trim(), end.trim());

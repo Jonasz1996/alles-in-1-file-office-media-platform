@@ -88,6 +88,9 @@ async def test_artiest_zoeken_en_alles_downloaden(client, admin, settings, helpe
     # De lijst-taken zetten per video een mp3-taak in de juiste submap
     lijst = [j for j in await _jobs(settings) if j.type == service.LIST_TYPE]
     assert len(lijst) == 2
+    # job.key is String(128): het album-id (41 tekens) met gebruiker en map past niet, PostgreSQL
+    # weigerde dat (SQLite niet); dan een sha256 (service.job_key)
+    assert all(j.key and len(j.key) <= 128 for j in lijst), [j.key for j in lijst]
     for job in lijst:
         await service.run_list(settings, job.payload)
     mp3 = [j for j in await _jobs(settings) if j.type == service.TYPE]

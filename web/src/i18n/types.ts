@@ -35,6 +35,7 @@ import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
+import type downloader from "./areas/downloader.nl";
 import type qr from "./areas/qr.nl";
 import type ondertekenen from "./areas/ondertekenen.nl";
 import type opnsense from "./areas/opnsense.nl";
@@ -49,6 +50,7 @@ import type sync from "./areas/sync.nl";
 import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type weer from "./areas/weer.nl";
+import type updates from "./areas/updates.nl";
 import type navigatie from "./areas/navigatie.nl";
 import type budget from "./areas/budget.nl";
 import type webscraper from "./areas/webscraper.nl";
@@ -74,6 +76,7 @@ import type sport from "./areas/sport.nl";
 import type insights from "./areas/insights.nl";
 import type tools from "./areas/tools.nl";
 import type toolstabs from "./areas/toolstabs.nl";
+import type printers from "./areas/printers.nl";
 import type trash from "./areas/trash.nl";
 import type upload from "./areas/upload.nl";
 import type versions from "./areas/versions.nl";
@@ -157,6 +160,8 @@ export type Area =
   | "muziekmappen"
   | "vaultx"
   | "overdracht"
+  // Downloader (plugin downloader): de pagina /downloader
+  | "downloader"
   | "qr"
   // Ondertekenen (plugin ondertekenen)
   | "ondertekenen"
@@ -180,6 +185,8 @@ export type Area =
   | "netwerk"
   // Weer (plugin weer): de pagina /weer en de tegel op Start
   | "weer"
+  // Over & updates (plugin updates): Beheer → Over & updates
+  | "updates"
   // Navigatie (plugin navigatie): de pagina /navigatie
   | "navigatie"
   // Budget (plugin budget): de pagina /budget
@@ -201,7 +208,9 @@ export type Area =
   // Tools: hulpjes in de browser en snelkoppelingen (tools/)
   | "tools"
   // De tabbladen van Tools op elke tool-pagina (tools/ToolsTabs.tsx; klein, zonder het hele tools)
-  | "toolstabs";
+  | "toolstabs"
+  // Printers (plugin printserver, printers/): /printers en Afdrukken in Bestanden
+  | "printers";
 
 /** Meervoudsvormen (Intl.PluralRules); "other" is altijd nodig. Een object met de sleutel
  * "other" is daarom altijd een meervoud, nooit een groep sleutels. */
@@ -291,6 +300,7 @@ export interface Dictionaries {
   muziekmappen: typeof muziekmappen;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
+  downloader: typeof downloader;
   qr: typeof qr;
   ondertekenen: typeof ondertekenen;
   opnsense: typeof opnsense;
@@ -305,6 +315,7 @@ export interface Dictionaries {
   thuis: typeof thuis;
   netwerk: typeof netwerk;
   weer: typeof weer;
+  updates: typeof updates;
   navigatie: typeof navigatie;
   budget: typeof budget;
   webscraper: typeof webscraper;
@@ -316,6 +327,7 @@ export interface Dictionaries {
   comments: typeof comments;
   tools: typeof tools;
   toolstabs: typeof toolstabs;
+  printers: typeof printers;
 }
 
 /** "browser.title", "common.close", "shell.nav.files": gebied, dan het pad in het woordenboek. */

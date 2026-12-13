@@ -279,7 +279,16 @@ async def regio_bestand(regio: str, settings: Config, user: CurrentUser):
     path = dienst.map_path(settings, regio)
     if not path.is_file():
         raise fail(404, "not_found", "Deze regio is niet geïnstalleerd")
-    return FileResponse(path, media_type="application/vnd.pmtiles", filename=f"{regio}.pmtiles")
+    # De versie (installed_at uit /info): de app zet een afgebroken download alleen verder als het
+    # nog dezelfde kaart is (plus ETag/If-Range van FileResponse)
+    have = {i["id"]: i for i in dienst.installed(settings)}
+    version = str(have.get(regio, {}).get("installed_at") or "")
+    return FileResponse(
+        path,
+        media_type="application/vnd.pmtiles",
+        filename=f"{regio}.pmtiles",
+        headers={"X-Kaart-Versie": version} if version else None,
+    )
 
 
 # --- beheer ---
@@ -335,9 +344,14 @@ async def gezondheid(settings: Config) -> dict[str, Any]:
         state = "leeg"
     elif not rs.get("ok"):
         state = "fout"
+    # Zonder login: geen foutteksten (adressen, en later sleutels van verkeersbronnen in een
+    # foutmelding), alleen of het werkt; de details staan in Beheer → Plugins → Navigatie
     return {
         "status": state,
         "regions": [i["id"] for i in have],
-        "routeserver": rs,
-        "traffic": {"ok_at": ok_at, "errors": verkeer._cache.get("errors") or {}},
+        "routeserver": {"ok": bool(rs.get("ok")), "version": rs.get("version")},
+        "traffic": {
+            "ok_at": ok_at,
+            "errors": dict.fromkeys(verkeer._cache.get("errors") or {}, "fout"),
+        },
     }

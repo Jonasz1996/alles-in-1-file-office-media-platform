@@ -182,7 +182,7 @@ class Activity(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     name: Mapped[str] = mapped_column(String(255))
     kind: Mapped[str] = mapped_column(String(8))
-    action: Mapped[str] = mapped_column(String(16))
+    action: Mapped[str] = mapped_column(String(8))
     place: Mapped[str | None] = mapped_column(String(255), nullable=True)
     mpath: Mapped[str] = mapped_column(Text, default="")
     detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -1883,12 +1883,19 @@ class SportActivity(Base):
     twee keer importeren geeft geen tweede activiteit. day: de startdag in PLATFORM_TIMEZONE.
     preview: het spoor in hooguit 120 punten op 0–1000 ("x,y x,y ..."), voor de lijst.
     efforts: de beste tijden per afstand ({"5000": 1520.4}). ele_filter: het hoogtefilter aan
-    (standaard) of uit voor deze activiteit."""
+    (standaard) of uit voor deze activiteit.
+
+    Sinds 0060: een activiteit zonder punten met een plek (points 0: zelf ingevoerd, of een FIT/TCX
+    van binnen) heeft de cijfers van de gebruiker of van het bestand zelf; source_fmt "manual" =
+    zonder bestand. calories: uit het bestand of zelf ingevuld. meta: wat een import meebracht
+    (weer, de beschrijving, ...). ext_id: de activiteit in een andere app ("fittrackee:<id>"), zodat
+    nog eens overnemen niets dubbel maakt."""
 
     __tablename__ = "sport_activity"
     __table_args__ = (
         UniqueConstraint("owner_id", "source_sha", name="uq_sport_activity_source"),
         Index("ix_sport_activity_owner_start", "owner_id", "start_at"),
+        Index("ix_sport_activity_owner_ext", "owner_id", "ext_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -1924,8 +1931,51 @@ class SportActivity(Base):
     source_name: Mapped[str] = mapped_column(String(255))
     source_fmt: Mapped[str] = mapped_column(String(8))
     source_sha: Mapped[str] = mapped_column(String(64))
+    calories: Mapped[float | None] = mapped_column(Float, nullable=True)
+    meta: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    ext_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class SportGear(Base):
+    """Uitrusting van Sport (migratie 0061): schoenen, een fiets, ... met een kilometerteller. De
+    totalen komen uit de gekoppelde activiteiten (sport_activity_gear); start_distance is wat er
+    al op stond vóór Sport (meter). alert_distance: een melding als het totaal erover gaat (één
+    keer; alerted_at). default_sports: nieuwe activiteiten van die sporten krijgen dit stuk
+    vanzelf. Uit dienst (active false): blijft bij oude activiteiten, niet meer standaard.
+    ext_id: het stuk in een andere app ("fittrackee:<id>")."""
+
+    __tablename__ = "sport_gear"
+    __table_args__ = (Index("ix_sport_gear_owner", "owner_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(16))
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    start_distance: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    alert_distance: Mapped[float | None] = mapped_column(Float, nullable=True)
+    alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    default_sports: Mapped[list] = mapped_column(JSON, default=list)
+    ext_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class SportActivityGear(Base):
+    """Welke uitrusting bij een activiteit hoorde (meerdere kan: schoenen en een fiets)."""
+
+    __tablename__ = "sport_activity_gear"
+    __table_args__ = (Index("ix_sport_activity_gear_gear", "gear_id"),)
+
+    activity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sport_activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    gear_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sport_gear.id", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class TorrentRequest(Base):
@@ -2277,7 +2327,7 @@ class TransferLog(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     transfer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transfer.id", ondelete="CASCADE"))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    event: Mapped[str] = mapped_column(String(16))
+    event: Mapped[str] = mapped_column(String(8))
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -2373,7 +2423,7 @@ class NetResult(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(8))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     target: Mapped[str] = mapped_column(String(500), default="")
     data: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -3345,3 +3395,61 @@ class MeldingLezer(Base):
     alles_gelezen_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class DlPackage(Base):
+    """Een pakket van de downloader (plugin downloader, migratie 0062; vervangt pyLoad): een of
+    meer links die samen naar één plek gaan. target "cloud": in de map folder_id in Bestanden;
+    "pc": de server houdt het bestand even bij, en de gebruiker haalt het met de browser op.
+    scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken."""
+
+    __tablename__ = "dl_package"
+    __table_args__ = (Index("ix_dl_package_user", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    target: Mapped[str] = mapped_column(String(10), default="cloud")
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    scan: Mapped[bool] = mapped_column(Boolean, default=False)
+    extract: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DlItem(Base):
+    """Eén link van een pakket (plugin downloader, migratie 0062). kind: http, ftp, video (via de
+    YouTube-helper, yt-dlp) of torrent (via Media → Torrents: torrent_id). state: queued, active,
+    paused, done, failed, infected (ClamAV vond iets; het bestand is weg). De delen staan tot het
+    einde in de werkmap van de plugin, zodat hervatten (ook na een herstart) verder gaat waar het
+    was. Klaar: node_id (in Bestanden) of path (voor de pc, onder de map van de plugin)."""
+
+    __tablename__ = "dl_item"
+    __table_args__ = (
+        Index("ix_dl_item_package", "package_id"),
+        Index("ix_dl_item_state", "state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    package_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dl_package.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    url: Mapped[str] = mapped_column(String(4000))
+    kind: Mapped[str] = mapped_column(String(10), default="http")
+    # Bij video: "video" of "audio" (alleen het geluid, mp3)
+    mode: Mapped[str] = mapped_column(String(10), default="video")
+    name: Mapped[str] = mapped_column(String(255), default="")
+    size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    done_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    speed: Mapped[int] = mapped_column(Integer, default=0)
+    parts: Mapped[int] = mapped_column(Integer, default=1)
+    state: Mapped[str] = mapped_column(String(12), default="queued")
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    virus: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    node_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    torrent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -24,6 +24,8 @@ object NavStore {
 
     fun mapFile(context: Context, id: String): File = File(mapsDir(context), "$id.pmtiles")
     fun partFile(context: Context, id: String): File = File(mapsDir(context), "$id.pmtiles.part")
+    /** Versie en ETag van de halve download (NavLogic.partMeta). */
+    fun partMetaFile(context: Context, id: String): File = File(mapsDir(context), "$id.pmtiles.part.versie")
     private fun metaFile(context: Context, id: String): File = File(mapsDir(context), "$id.json")
 
     /** De kaarten die volledig op het toestel staan. */
@@ -39,8 +41,30 @@ object NavStore {
 
     fun delete(context: Context, id: String) {
         mapFile(context, id).delete()
-        partFile(context, id).delete()
+        deletePart(context, id)
         metaFile(context, id).delete()
+    }
+
+    /** Een halve download weg (gestopt, mislukt of te groot): geen ruimte vasthouden voor niets. */
+    fun deletePart(context: Context, id: String) {
+        partFile(context, id).delete()
+        partMetaFile(context, id).delete()
+    }
+
+    /**
+     * Halve downloads zonder download die nog loopt of wacht (gestopt, mislukt, de app weg tijdens
+     * een download): weg. `active(id)`: loopt of wacht er een download van die regio (bij twijfel true).
+     */
+    fun cleanup(context: Context, active: (String) -> Boolean) {
+        val files = mapsDir(context).listFiles().orEmpty()
+        val ids = files.mapNotNull { f ->
+            when {
+                f.name.endsWith(".pmtiles.part") -> f.name.removeSuffix(".pmtiles.part")
+                f.name.endsWith(".pmtiles.part.versie") -> f.name.removeSuffix(".pmtiles.part.versie")
+                else -> null
+            }
+        }.toSet()
+        for (id in ids) if (!active(id)) deletePart(context, id)
     }
 
     fun free(context: Context): Long = runCatching { dir(context).usableSpace }.getOrDefault(0)

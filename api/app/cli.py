@@ -1186,7 +1186,7 @@ def main(argv: list[str] | None = None) -> int:
         help="een andere agenda-app overnemen via haar iCal-adres (bv. de losse Agenda-app)",
     )
     takeover.add_argument("email", help="e-mailadres van wie de agenda krijgt")
-    takeover.add_argument("adres", help="het iCal-adres, bv. http://192.168.105.172:5269/ics")
+    takeover.add_argument("adres", help="het iCal-adres, bv. http://192.168.1.40:5269/ics")
     takeover.add_argument(
         "--agenda", default=None, help="naam van de agenda (standaard de naam uit de bron)"
     )

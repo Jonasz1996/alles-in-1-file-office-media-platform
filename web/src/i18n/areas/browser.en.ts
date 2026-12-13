@@ -134,6 +134,7 @@ const en: Translation<typeof nl> = {
     sport: "Import into Sport",
     pdfTools: "PDF tools…",
     sign: "Sign…",
+    print: "Print…",
     translate: "Translate…",
     insights: "Analyse in Insights",
     editIn: {

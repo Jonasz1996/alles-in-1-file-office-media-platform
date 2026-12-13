@@ -1,0 +1,148 @@
+/* Printers (plugin printserver): /printers en Afdrukken in Bestanden */
+.printers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 1.5rem;
+}
+.printer-card {
+  background: var(--panel, rgba(127, 127, 127, 0.08));
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+.printer-card header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.printer-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.printer-card header p {
+  margin: 0.15rem 0 0;
+}
+.printer-state {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 600;
+}
+.printer-stopped {
+  color: var(--warning, #b7791f);
+}
+.printer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+.printer-badges .badge {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.15);
+}
+.printer-connect summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.printer-connect dl {
+  margin: 0.5rem 0;
+}
+.printer-connect dt {
+  font-size: 0.8rem;
+  opacity: 0.7;
+  margin-top: 0.5rem;
+}
+.printer-connect dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.printer-connect code,
+.printers-table code,
+.printers-found code {
+  word-break: break-all;
+}
+.printer-how {
+  padding-left: 1.1rem;
+  font-size: 0.9rem;
+}
+.printer-how li {
+  margin: 0.3rem 0;
+}
+.printers-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.printers-row input {
+  flex: 1 1 14rem;
+}
+.printers-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+.printers-cols label.check {
+  display: flex;
+}
+.printers-ok {
+  color: var(--success, #2f855a);
+}
+.printers-warn {
+  color: var(--warning, #b7791f);
+}
+.printers-jobs,
+.printers-admin {
+  max-width: 60rem;
+  margin-top: 1.5rem;
+}
+.printers-joblist,
+.printers-found,
+.printers-driverlist {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.printers-joblist li,
+.printers-found li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+.printers-joblist .muted {
+  flex: 1 1 14rem;
+}
+.printers-found li > div {
+  flex: 1 1 16rem;
+}
+.printers-jobname {
+  font-weight: 600;
+}
+.printers-driverlist {
+  max-height: 16rem;
+  overflow: auto;
+}
+.printers-table td {
+  vertical-align: top;
+}
+.printers-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.printer-form fieldset {
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem 0.75rem;
+}
+.printer-form fieldset label.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.3rem 0;
+}

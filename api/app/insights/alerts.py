@@ -4,7 +4,7 @@ beheerders (het belletje, app.notify kind "insight").
 Een regel zegt: metriek, hoe (gemiddelde, hoogste of laagste waarde), over hoeveel minuten, en
 boven (>) of onder (<) welke drempel. De meter (app/insights/meter.py) toetst de regels elke
 minuut, op één node tegelijk (in zijn singleton-deel), per node apart: "Geheugen > 95 % op
-jbogaertmedia2". Een melding komt bij het overschrijden en nog eens als het weer normaal is,
+de GPU-node". Een melding komt bij het overschrijden en nog eens als het weer normaal is,
 niet elke minuut. Weer normaal is pas MARGIN (10 %) voorbij de drempel: een waarde die rond de
 grens schommelt (mislukte taken 19, 21, 19 bij drempel 20) gaf anders telkens een paar
 meldingen (testronde 8-12: twee keer "is weer normaal (19)").

@@ -100,6 +100,8 @@ export const ICON_NAMES = [
   "smarthome",
   // Een handvat om te slepen (de blokken van je opslag in Bestanden, 8-12)
   "grip",
+  // Printers (plugin printserver)
+  "printer",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
