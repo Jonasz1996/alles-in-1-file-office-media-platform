@@ -2279,7 +2279,7 @@ class Transfer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Wanneer hij dicht ging (verlopen of op); None = open
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Migratie 0061 (13-12, Gokapi/transfer.sh aanvullen). e2e: de inhoud en de namen zijn in de
+    # Migratie 0063 (13-12, Gokapi/transfer.sh aanvullen). e2e: de inhoud en de namen zijn in de
     # browser versleuteld (AES-GCM); de sleutel staat alleen in het #-deel van de link. e2e_meta:
     # de versleutelde lijst met echte namen (base64), die alleen de browser kan lezen.
     e2e: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -2301,7 +2301,7 @@ class Transfer(Base):
 
 
 class TransferLink(Base):
-    """Een eigen link per ontvanger van een overdracht (migratie 0061): een naam ("Piet") en een
+    """Een eigen link per ontvanger van een overdracht (migratie 0063): een naam ("Piet") en een
     eigen maximum aantal downloads. Het maximum van de overdracht zelf telt ook."""
 
     __tablename__ = "transfer_link"
@@ -2327,13 +2327,13 @@ class TransferLog(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     transfer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transfer.id", ondelete="CASCADE"))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    event: Mapped[str] = mapped_column(String(8))
+    event: Mapped[str] = mapped_column(String(16))
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     ip: Mapped[str] = mapped_column(String(45), default="")
     user_agent: Mapped[str] = mapped_column(String(500), default="")
-    # Migratie 0061: via welke link per ontvanger (None = de gewone link) en welk protocol
+    # Migratie 0063: via welke link per ontvanger (None = de gewone link) en welk protocol
     # (web, direct, curl, sftp, smb, ftp, nfs)
     link_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     via: Mapped[str] = mapped_column(String(8), default="web", server_default="web")

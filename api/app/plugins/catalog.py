@@ -2156,7 +2156,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "account send files to you.",
         routers=("app.routers.overdracht:router",),
         tasks=("app.overdracht:loop",),
-        migrations=("0048", "0061"),
+        migrations=("0048", "0063"),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
     # Downloader (Jonas 13-12, vervangt pyLoad; docs/downloader.md): alles downloaden. Links

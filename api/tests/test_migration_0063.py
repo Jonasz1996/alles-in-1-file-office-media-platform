@@ -1,5 +1,5 @@
-"""Migratie 0061 (overdracht aanvullen, 13-12): de modellen van transfer, transfer_link en
-transfer_log zijn precies wat de migratie maakt, en terug naar 0059 en weer omhoog werkt."""
+"""Migratie 0063 (overdracht aanvullen, 13-12): de modellen van transfer, transfer_link en
+transfer_log zijn precies wat de migratie maakt, en terug naar 0062 en weer omhoog werkt."""
 
 import pytest
 from alembic import command
@@ -37,7 +37,7 @@ async def test_modellen_gelijk_aan_de_migratie_en_terug(tmp_path):
     def columns(tables, name):
         return {c[1] for c in tables[name]["columns"]}
 
-    await migrate(settings, command.downgrade, "0059")
+    await migrate(settings, command.downgrade, "0062")
     tables = await schema(settings)
     assert "transfer_link" not in tables and "e2e" not in columns(tables, "transfer")
     await migrate(settings, command.upgrade, "head")
