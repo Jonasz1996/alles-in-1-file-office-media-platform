@@ -168,6 +168,29 @@ async def test_server_plat_en_rechten(client, admin, settings, rt, ntfy):
     assert r.json()["errors"] == {"media": "unreachable", "clusterforge": "unreachable"}
     board = (await client.get(API, headers=headers)).json()
     assert {k["state"] for k in board["kanalen"]} == {"unknown"}
+    assert {k["detail"] for k in board["kanalen"]} == {"ConnectError: plat"}
+
+    # Online-test 13/12: wat de server zegt komt mee (ntfy-JSON, of de status van een proxy)
+    ntfy["down"] = False
+    await setup(settings, token="fout")
+    r = await client.post(f"{API}/vernieuwen", headers=headers)
+    assert r.json()["errors"] == {"media": "auth", "clusterforge": "auth"}
+    board = (await client.get(API, headers=headers)).json()
+    assert {k["detail"] for k in board["kanalen"]} == {"HTTP 403"}
+    resp = httpx.Response(
+        403,
+        json={"code": 40301, "http": 403, "error": "forbidden"},
+        request=httpx.Request("GET", "http://x"),
+    )
+    assert ml.error_detail(resp) == "HTTP 403: forbidden (40301)"
+    html = httpx.Response(
+        502, text="<html>Bad gateway</html>", headers={"content-type": "text/html"}
+    )
+    assert ml.error_detail(html) == "HTTP 502"
+    await setup(settings)
+    assert (await client.post(f"{API}/vernieuwen", headers=headers)).json()["errors"] == {}
+    board = (await client.get(API, headers=headers)).json()
+    assert {k["detail"] for k in board["kanalen"]} == {None}
 
     async with maker(settings)() as s:
         await create_user(s, "gebruiker@example.nl")

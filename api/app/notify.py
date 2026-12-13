@@ -93,6 +93,7 @@ Kind = Literal[
     "camera_offline",
     "media_damaged",
     "meldingen_stil",
+    "upscaler_gpu",
     "website",
     "scrape",
     "todo",

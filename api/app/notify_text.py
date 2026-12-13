@@ -48,6 +48,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "media_damaged.paused": "; automatisch herstel staat op pauze (te veel tegelijk)",
         "media_damaged.resolved": "Geen beschadigde bestanden meer in media",
         "meldingen_stil": "Meldingscentrum: al {uren} uur niets ontvangen van {kanaal}",
+        "upscaler_gpu": "AI-upscaling wacht: geen bruikbare GPU ({reason}). Er wordt niets "
+        "opgepakt tot de GPU werkt.",
         "website": "Website veranderd: {title}",
         "gear": "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
         "scrape": "Webscraper “{name}”: {new} nieuw",
@@ -105,6 +107,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "media_damaged.paused": "; automatic repair is paused (too many at once)",
         "media_damaged.resolved": "No more damaged files in media",
         "meldingen_stil": "Notification center: nothing received from {kanaal} for {uren} hours",
+        "upscaler_gpu": "AI upscaling is waiting: no usable GPU ({reason}). Nothing is picked up "
+        "until the GPU works.",
         "website": "Website changed: {title}",
         "gear": "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
         "scrape": "Web scraper “{name}”: {new} new",
@@ -147,6 +151,7 @@ PRIORITY = {
     "media_damaged": 4,
     "media_damaged.resolved": 3,
     "meldingen_stil": 4,
+    "upscaler_gpu": 3,
 }
 TAGS = {
     "share": "link",
@@ -169,6 +174,7 @@ TAGS = {
     "media_damaged": "warning",
     "media_damaged.resolved": "white_check_mark",
     "meldingen_stil": "warning",
+    "upscaler_gpu": "warning",
     "website": "globe_with_meridians",
     "gear": "athletic_shoe",
     "scrape": "spider_web",
