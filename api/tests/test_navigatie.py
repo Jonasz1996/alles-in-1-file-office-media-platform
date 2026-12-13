@@ -506,6 +506,19 @@ async def test_uit_geen_routes(client, admin):
     assert r.status_code == 404
 
 
+async def test_plek_in_de_browser_alleen_met_de_plugin(client, admin, rt):
+    """Permissions-Policy: met de plugin aan mag de eigen pagina de plek vragen ("Mijn locatie",
+    rijden in de browser); uit blijft geolocation=() (review 13-12: de knop faalde altijd)."""
+    headers, _ = admin
+    r = await client.get("/health")
+    assert r.headers["permissions-policy"].endswith("geolocation=()")
+    await enable(client, headers)
+    r = await client.get("/health")
+    assert r.headers["permissions-policy"] == (
+        "camera=(self), microphone=(self), display-capture=(self), geolocation=(self)"
+    )
+
+
 # --- hulp ---
 
 
