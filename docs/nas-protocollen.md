@@ -116,6 +116,14 @@ een eigen naam, zodat je niet de hele boom hoeft te koppelen.
 - SFTP/FTP kennen geen shares: de dialoog toont het pad van de map in de gewone boom.
 - Optie *Alleen shares*: SMB en NFS bieden dan alleen nog de shares aan, niet meer de hele boom.
 - Host in de paden: de optie *Extern adres* van NFS, anders de hostnaam van de webpagina.
+- Meer opties (13-12, `PATCH /api/v1/nas/shares/{id}`): **vervaldatum** (daarna geven SMB en
+  NFS de share niet meer; een bestaande NFS-koppeling blijft tot ze opnieuw koppelt), **alleen
+  lezen** (ook voor wie schrijfrecht heeft; via NFS kan een handle het niet per share afdwingen,
+  dus alleen te koppelen door wie alleen leesrecht heeft) en **IP-adressen of netwerken** die
+  mogen koppelen (CIDR, één per regel).
+- Een maximum aantal downloads via de NAS gaat met een overdracht (*Ook via SFTP, SMB, FTP en
+  NFS*, docs/overdracht.md): een eigen login `o-xxxxxx` die alleen die map ziet en elke download
+  telt.
 - WebDAV-sync van een map zit al in de plugin *Nextcloud-apps en WebDAV*.
 
 ## ClusterForge en de firewall

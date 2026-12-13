@@ -22,6 +22,67 @@ export interface NasShare {
   mine: boolean;
   paths: Record<string, string>;
   rights: Record<string, string>;
+  expires_at?: string | null;
+  read_only?: boolean;
+  allowed_ips?: string;
+  expired?: boolean;
+}
+
+/** ISO → waarde voor <input type="datetime-local"> in de lokale tijd. */
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Geavanceerd (13-12): vervaldatum, alleen lezen, toegelaten IP-adressen. */
+function Advanced({ share, onSaved }: { share: NasShare; onSaved(s: NasShare): void }): JSX.Element {
+  const [expires, setExpires] = useState(share.expires_at ? toLocalInput(share.expires_at) : "");
+  const [readOnly, setReadOnly] = useState(!!share.read_only);
+  const [ips, setIps] = useState(share.allowed_ips ?? "");
+  const [busy, setBusy] = useState(false);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      onSaved(
+        await api.request<NasShare>("PATCH", `${API}/${encodeURIComponent(share.id)}`, {
+          expires_at: expires ? new Date(expires).toISOString() : null,
+          read_only: readOnly,
+          allowed_ips: ips,
+        }),
+      );
+      toast(t("nasshare.saved"), { kind: "ok" });
+    } catch (err) {
+      toast(errorText(err), { kind: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary>{t("nasshare.advanced")}</summary>
+      <form className="stack" onSubmit={(e) => void save(e)}>
+        <Field label={t("nasshare.expires")} hint={t("nasshare.expiresHint")}>
+          {(c) => <input {...c} type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />}
+        </Field>
+        <label>
+          <input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} /> {t("nasshare.readOnly")}
+        </label>
+        <Field label={t("nasshare.ips")} hint={t("nasshare.ipsHint")}>
+          {(c) => <textarea {...c} rows={2} value={ips} placeholder="192.168.1.0/24" onChange={(e) => setIps(e.target.value)} />}
+        </Field>
+        <p className="muted">{t("nasshare.downloadsHint")}</p>
+        <div className="dialog-actions">
+          <Button type="submit" busy={busy}>
+            {t("nasshare.save")}
+          </Button>
+        </div>
+      </form>
+    </details>
+  );
 }
 
 /** Hetzelfde voorstel als de server (shares.slug): "Mijn films" → "Mijn-films". */
@@ -40,7 +101,7 @@ export function rows(share: Pick<NasShare, "paths" | "rights">): { proto: string
     .map((p) => ({ proto: p, path: share.paths[p], right: share.rights[p] ?? "off" }));
 }
 
-function ShareView({ share, onRemoved }: { share: NasShare; onRemoved(): void }): JSX.Element {
+function ShareView({ share, onRemoved, onSaved }: { share: NasShare; onRemoved(): void; onSaved(s: NasShare): void }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const list = rows(share);
   const noRights = list.every((r) => r.right === "off");
@@ -67,6 +128,11 @@ function ShareView({ share, onRemoved }: { share: NasShare; onRemoved(): void })
   return (
     <div className="stack">
       <p>{t("nasshare.isShare", { name: share.name, folder: share.folder })}</p>
+      {share.expired && (
+        <p className="field-error" role="alert">
+          {t("nasshare.expired")}
+        </p>
+      )}
       {list.length === 0 ? (
         <p className="muted">{t("nasshare.noProtocols")}</p>
       ) : (
@@ -84,6 +150,7 @@ function ShareView({ share, onRemoved }: { share: NasShare; onRemoved(): void })
       )}
       {noRights && list.length > 0 && <p className="muted">{t("nasshare.askAdmin")}</p>}
       <p className="muted">{t("nasshare.login")}</p>
+      {share.mine && <Advanced share={share} onSaved={onSaved} />}
       {share.mine && (
         <div className="dialog-actions">
           <Button busy={busy} onClick={() => void remove()}>
@@ -128,7 +195,7 @@ function NasShareDialog({ node, onClose }: { node: { id: string; name: string };
   return (
     <Dialog title={t("nasshare.title", { name: node.name })} size="s" onClose={onClose}>
       {share === undefined && !error && <Spinner />}
-      {share && <ShareView share={share} onRemoved={onClose} />}
+      {share && <ShareView share={share} onRemoved={onClose} onSaved={setShare} />}
       {share === null && (
         <form className="stack" onSubmit={(e) => void create(e)}>
           <p>{t("nasshare.intro")}</p>

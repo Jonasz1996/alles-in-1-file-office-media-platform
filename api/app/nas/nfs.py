@@ -468,7 +468,7 @@ class Server:
         logins = sorted({c.login for c in self.clients if _allowed(self.clients, peer, c.login)})
         async with self._maker() as session:
             found = shares.by_name(await shares.load(session), path)
-            if found is None:
+            if found is None or not shares.usable(found, peer):
                 return None
             node_id = uuid.UUID(found["node_id"])
             value = await access.load(session)
@@ -478,7 +478,10 @@ class Server:
                 )
                 if user is None or user.disabled_at is not None:
                     continue
-                if access.level(value, user.id, "nfs") == "off":
+                level = access.level(value, user.id, "nfs")
+                # Alleen lezen: NFS kan dat niet per share afdwingen, dus alleen voor wie via NFS
+                # sowieso alleen mag lezen
+                if level == "off" or (found.get("read_only") and level == "write"):
                     continue
                 try:
                     await files.get_tree_access(session, user, node_id, "read")
@@ -487,8 +490,24 @@ class Server:
                 return node_id, user
         return None
 
+    async def _transfer(self, path: str, peer: str):
+        """Een overdracht met deze login (/o-xxxxxx), als dit IP-adres hem mag koppelen."""
+        from app import overdracht_nas
+
+        if not overdracht_nas.is_login(path):
+            return None
+        async with self._maker() as session:
+            t = await overdracht_nas.by_login(session, path)
+        return t if t is not None and overdracht_nas.nfs_allowed(t, peer) else None
+
     async def m_mnt(self, r: Reader, w: Writer, peer: str) -> None:
         path = r.string(1024).strip("/")
+        transfer = await self._transfer(path, peer) if path else None
+        if transfer is not None:
+            log.info("nfs: %s koppelt overdracht /%s", peer, path)
+            w.u32(OK).opaque(transfer.folder_id.bytes + transfer.id.bytes)
+            w.u32(1).u32(1)
+            return
         share = await self._share(path, peer) if path else None
         if share is not None:
             node_id, owner = share
@@ -556,9 +575,26 @@ class Server:
             raise NfsError(BADHANDLE)
         node_id, user_id = uuid.UUID(bytes=fh[:16]), uuid.UUID(bytes=fh[16:])
         email, level = await self._user(user_id)
+        if not email:
+            # Geen gebruiker: misschien een overdracht (handle = bestand + overdracht-id)
+            vfs = await self._transfer_vfs(user_id, peer)
+            if vfs is not None:
+                return vfs, node_id, user_id
         if level == "off" or not _allowed(self.clients, peer, email):
             raise NfsError(ACCES)
         return IdVfs(self.settings, user_id, level == "write"), node_id, user_id
+
+    async def _transfer_vfs(self, transfer_id: uuid.UUID, peer: str) -> IdVfs | None:
+        from app import overdracht_nas
+        from app.models import Transfer
+
+        if not overdracht_nas.active():
+            return None
+        async with self._maker() as session:
+            t = await session.get(Transfer, transfer_id)
+        if t is None or not overdracht_nas.nfs_allowed(t, peer):
+            return None
+        return overdracht_nas.TransferIdVfs(self.settings, t, peer, "nfs")
 
     @staticmethod
     def _fh(w: Writer, node_id: uuid.UUID, user_id: uuid.UUID) -> None:

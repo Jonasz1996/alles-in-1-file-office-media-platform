@@ -3,13 +3,21 @@ in SMB (`\\\\<server>\\<naam>`) en NFS (`<server>:/<naam>`), in plaats van (of n
 boom. Een share is een map van de eigenaar; wie de map in de app mag zien (deling) en NAS-rechten
 heeft, kan de share ook koppelen. Het recht (lezen of schrijven) blijft dat van Beheer → NAS.
 
-Opslag: setting "nas_shares" = {"shares": [{"id", "name", "node_id", "owner_id", "created_at"}]}.
-Geen migratie. Plugin-optie "only_shares": de hele boom (SMB "platform", NFS "/") niet meer
-aanbieden, alleen de shares.
+Opslag: setting "nas_shares" = {"shares": [{"id", "name", "node_id", "owner_id", "created_at",
+"expires_at"?, "read_only"?, "allowed_ips"?}]}. Geen migratie.
+
+Geavanceerd (13-12): een vervaldatum (daarna geeft SMB/NFS de share niet meer), alleen lezen (ook
+voor wie schrijfrecht heeft; via NFS alleen te koppelen door wie alleen leesrecht heeft) en de
+IP-adressen of netwerken die mogen koppelen. Een maximum aantal downloads via de NAS gaat met
+een overdracht (app/overdracht_nas.py).
+
+Plugin-optie "only_shares": de hele boom (SMB "platform", NFS "/") niet meer aanbieden, alleen
+de shares.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import uuid
 from datetime import UTC, datetime
@@ -81,6 +89,72 @@ async def add(
     }
     await _store(session, [*shares, share])
     return share
+
+
+async def change(
+    session: AsyncSession, share_id: str, user_id: uuid.UUID, admin: bool, values: dict[str, Any]
+) -> dict[str, Any]:
+    """Vervaldatum, alleen lezen en IP-adressen van een share aanpassen (alleen wat in values
+    staat)."""
+    shares = await load(session)
+    found = next((s for s in shares if s.get("id") == share_id), None)
+    if found is None or (found.get("owner_id") != str(user_id) and not admin):
+        raise ShareError("nas_share_not_found")
+    for key in ("expires_at", "read_only", "allowed_ips"):
+        if key in values:
+            found[key] = values[key]
+    await _store(session, shares)
+    return found
+
+
+def clean_networks(text: str) -> str:
+    """De IP-adressen of netwerken, één per regel; ongeldig: ShareError("nas_share_ips")."""
+    out = []
+    for part in re.split(r"[\s,;]+", text or ""):
+        if not part:
+            continue
+        try:
+            out.append(str(ipaddress.ip_network(part, strict=False)))
+        except ValueError:
+            raise ShareError("nas_share_ips") from None
+    return "\n".join(out)
+
+
+def expired(share: dict[str, Any], now: datetime | None = None) -> bool:
+    raw = share.get("expires_at")
+    if not raw:
+        return False
+    try:
+        when = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return False
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when <= (now or datetime.now(UTC))
+
+
+def ip_ok(share: dict[str, Any], ip: str) -> bool:
+    text = str(share.get("allowed_ips") or "").strip()
+    if not text:
+        return True
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    for part in text.split():
+        try:
+            if addr in ipaddress.ip_network(part, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def usable(share: dict[str, Any], ip: str) -> bool:
+    """Niet verlopen, en dit adres mag (geen lijst = iedereen). ip "" = niet controleren."""
+    return not expired(share) and (not ip or ip_ok(share, ip))
 
 
 async def remove(session: AsyncSession, share_id: str, user_id: uuid.UUID, admin: bool) -> None:

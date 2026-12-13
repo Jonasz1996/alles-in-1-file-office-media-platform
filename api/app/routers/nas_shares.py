@@ -4,12 +4,14 @@ NFS-share, met het verbindingspad erbij.
 GET    /api/v1/nas/shares                 → [ShareOut] (eigen; de beheerder ziet alles)
 GET    /api/v1/nas/shares/for/{node_id}   → ShareOut | null (de knop in Bestanden en Media)
 POST   /api/v1/nas/shares {node_id, name?} → 201 ShareOut | 403 | 404 | 409 nas_share_exists
+PATCH  /api/v1/nas/shares/{id} {expires_at?, read_only?, allowed_ips?} → ShareOut (13-12)
 DELETE /api/v1/nas/shares/{id}            → 204 (de map en de bestanden blijven)
 """
 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
@@ -45,6 +47,17 @@ class ShareOut(BaseModel):
     paths: dict[str, str]
     # Het recht van de vrager per protocol (Beheer → NAS): off, read of write
     rights: dict[str, str]
+    # Geavanceerd (13-12): vervaldatum, alleen lezen, toegelaten IP-adressen
+    expires_at: str | None = None
+    read_only: bool = False
+    allowed_ips: str = ""
+    expired: bool = False
+
+
+class ShareChange(BaseModel):
+    expires_at: datetime | None = None
+    read_only: bool | None = None
+    allowed_ips: str | None = Field(default=None, max_length=5000)
 
 
 MESSAGES = {
@@ -52,6 +65,7 @@ MESSAGES = {
     "nas_share_exists": (409, "Er is al een share met die naam"),
     "nas_share_name": (422, "Gebruik letters, cijfers, - _ of . (max 63)"),
     "nas_share_limit": (422, "Te veel shares"),
+    "nas_share_ips": (422, "Geen geldig IP-adres of netwerk"),
 }
 
 
@@ -104,6 +118,10 @@ async def _view(
         mine=owner.id == user.id,
         paths=_paths(state, _host(request, state), share["name"], folder, user.email),
         rights=rights,
+        expires_at=share.get("expires_at"),
+        read_only=bool(share.get("read_only")),
+        allowed_ips=str(share.get("allowed_ips") or ""),
+        expired=shares.expired(share),
     )
 
 
@@ -155,6 +173,28 @@ async def create_share(
         raise _error(e) from None
     view = await _view(session, request, user, share, await plugins.read(session))
     assert view is not None
+    return view
+
+
+@router.patch("/{share_id}", response_model=ShareOut)
+async def change_share(
+    share_id: str, body: ShareChange, request: Request, user: CurrentUser, session: Session
+) -> ShareOut:
+    values: dict[str, Any] = {}
+    sent = body.model_fields_set
+    try:
+        if "expires_at" in sent:
+            values["expires_at"] = body.expires_at.isoformat() if body.expires_at else None
+        if body.read_only is not None:
+            values["read_only"] = body.read_only
+        if body.allowed_ips is not None:
+            values["allowed_ips"] = shares.clean_networks(body.allowed_ips)
+        found = await shares.change(session, share_id, user.id, user.role == "admin", values)
+    except shares.ShareError as e:
+        raise _error(e) from None
+    view = await _view(session, request, user, found, await plugins.read(session))
+    if view is None:
+        raise fail(404, "nas_share_not_found", "Share niet gevonden")
     return view
 
 

@@ -272,6 +272,8 @@ class SmbSession:
     level: str = "off"
     checked: float = 0.0
     trees: dict[int, str] = field(default_factory=dict)  # tree-id → "disk" of "ipc"
+    # Ingelogd met de login van een overdracht (app/overdracht_nas.py): alleen die map, lezen
+    transfer: Any = None
 
 
 @dataclass
@@ -618,8 +620,9 @@ class Connection:
         if found is None:
             self.sessions.pop(sess.id, None)
             raise SmbError(LOGON_FAILURE)
-        user_id, level, key = found
+        user_id, level, key, transfer = found
         sess.user_id, sess.level, sess.key, sess.checked = user_id, level, key, time.monotonic()
+        sess.transfer = transfer
         out = b""
         if sess.token is not None and sess.token.spnego:
             mic = None
@@ -633,6 +636,8 @@ class Connection:
     async def refresh(self, sess: SmbSession) -> None:
         if time.monotonic() - sess.checked < CHECK_S or sess.user_id is None:
             return
+        if sess.transfer is not None:  # een overdracht: TransferIdVfs controleert elke keer
+            return
         sess.level = await self.server.level_of(sess.user_id)
         sess.checked = time.monotonic()
 
@@ -640,9 +645,18 @@ class Connection:
         await self.refresh(sess)
         if sess.level == "off" or sess.user_id is None:
             raise SmbError(ACCESS_DENIED)
+        if sess.transfer is not None:
+            from app.overdracht_nas import TransferIdVfs
+
+            return TransferIdVfs(self.settings, sess.transfer, self.peer, "smb")
         tree = sess.trees.get(tree_id) if tree_id is not None else None
-        root = uuid.UUID(tree[6:]) if tree and tree.startswith("share:") else None
-        return IdVfs(self.settings, sess.user_id, sess.level == "write", root)
+        root = None
+        writable = sess.level == "write"
+        if tree and tree.startswith(("share:", "share-ro:")):
+            kind, _, raw = tree.partition(":")
+            root = uuid.UUID(raw)
+            writable = writable and kind == "share"  # share met "alleen lezen"
+        return IdVfs(self.settings, sess.user_id, writable, root)
 
     async def tree_connect(self, m: Message, sess: SmbSession) -> bytes:
         _, _, offset, length = struct.unpack_from("<HHHH", m.body, 0)
@@ -655,16 +669,24 @@ class Connection:
         else:
             if not share or sess.user_id is None:
                 raise SmbError(BAD_NETWORK_NAME)
-            # Een share (plugin nas-shares): die map als "\\"; anders de hele eigen boom, behalve
-            # met de optie "Alleen shares"
-            root = await self.server.share_root(sess.user_id, share)
-            if root is not None:
-                sess.trees[tree_id] = f"share:{root}"
-            elif shares_only():
-                raise SmbError(BAD_NETWORK_NAME)
+            writable = sess.level == "write"
+            if sess.transfer is not None:
+                # Een overdracht: elke naam geeft zijn map, alleen lezen
+                sess.trees[tree_id] = "transfer"
+                writable = False
             else:
-                sess.trees[tree_id] = "disk"
-            kind, access_mask = 1, FULL_ACCESS if sess.level == "write" else READ_ACCESS
+                # Een share (plugin nas-shares): die map als "\\"; anders de hele eigen boom,
+                # behalve met de optie "Alleen shares"
+                found = await self.server.share_root(sess.user_id, share, self.peer)
+                if found is not None:
+                    root, read_only = found
+                    sess.trees[tree_id] = f"share-ro:{root}" if read_only else f"share:{root}"
+                    writable = writable and not read_only
+                elif shares_only():
+                    raise SmbError(BAD_NETWORK_NAME)
+                else:
+                    sess.trees[tree_id] = "disk"
+            kind, access_mask = 1, FULL_ACCESS if writable else READ_ACCESS
         m.tree_id = tree_id
         return struct.pack("<HBBIII", 16, kind, 0, 0x30, 0, access_mask)
 
@@ -1156,11 +1178,29 @@ class Server:
 
     async def login(
         self, auth: ntlm.Authenticate, server_challenge: bytes, ip: str
-    ) -> tuple[uuid.UUID, str, bytes] | None:
+    ) -> tuple[uuid.UUID, str, bytes, Any] | None:
         try:
             dav_limiter.refuse(ip)
         except HTTPException:
             return None
+        from app import overdracht_nas
+
+        if overdracht_nas.is_login(auth.user):
+            async with self._maker() as session:
+                t = await overdracht_nas.by_login(session, auth.user)
+                owner = await session.get(User, t.owner_id) if t is not None else None
+            key = (
+                ntlm.verify(auth, server_challenge, bytes.fromhex(t.nas_nt))
+                if t and t.nas_nt
+                else None
+            )
+            if t is None or key is None or owner is None or owner.disabled_at is not None:
+                dav_limiter.add(ip)
+                log.info("smb: overdracht %r vanaf %s mislukt", auth.user, ip)
+                return None
+            if not overdracht_nas.usable(t, ip):
+                return None
+            return t.owner_id, "read", key, t
         async with self._maker() as session:
             user = await _find_user(session, auth.user, auth.domain)
             key = None
@@ -1178,11 +1218,14 @@ class Server:
             level = access.level(await access.load(session), user.id, "smb")
             if level == "off":
                 return None
-            return user.id, level, key
+            return user.id, level, key, None
 
-    async def share_root(self, user_id: uuid.UUID, name: str) -> uuid.UUID | None:
-        """De map van de share met deze naam (plugin nas-shares), als deze gebruiker erbij mag;
-        anders None."""
+    async def share_root(
+        self, user_id: uuid.UUID, name: str, ip: str = ""
+    ) -> tuple[uuid.UUID, bool] | None:
+        """De map van de share met deze naam (plugin nas-shares) en of hij alleen lezen is, als
+        deze gebruiker erbij mag (en de share niet verlopen is, en dit IP-adres mag); anders
+        None."""
         from app.nas import shares
         from app.routers import files
 
@@ -1194,11 +1237,13 @@ class Server:
             if found is None or user is None:
                 return None
             node_id = uuid.UUID(found["node_id"])
+            if not shares.usable(found, ip):
+                return None
             try:
                 await files.get_tree_access(session, user, node_id, "read")
             except HTTPException:
                 return None
-            return node_id
+            return node_id, bool(found.get("read_only"))
 
     async def level_of(self, user_id: uuid.UUID) -> str:
         async with self._maker() as session:
