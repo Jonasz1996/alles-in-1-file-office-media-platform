@@ -1,5 +1,5 @@
 """Een agenda overnemen van een andere agenda-app via haar iCal-adres (plugin agenda,
-docs/agenda-plugin.md): voor de losse Agenda-app (`http://192.168.105.172:5269/ics`), en voor
+docs/agenda-plugin.md): voor de losse Agenda-app (`http://192.168.1.40:5269/ics`), en voor
 elke app die een iCal-adres geeft.
 
 Anders dan een abonnement (app/subscriptions.py) gebeurt dit één keer en worden de afspraken en

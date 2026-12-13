@@ -28,7 +28,7 @@ export default {
   site: {
     title: "Site-check",
     intro: "Bekijk een website van buitenaf: DNS, IP en hosting, certificaat, beveiligingskoppen, doorverwijzingen, open poorten, domein en techniek. De server doet de check, niet je browser.",
-    url: "Adres (bv. media.jbogaert.be)",
+    url: "Adres (bv. media.example.com)",
     ports: "Ook de bekende poorten nakijken",
     run: "Nakijken",
     running: "Bezig met nakijken (tot 30 seconden)…",

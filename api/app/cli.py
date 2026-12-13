@@ -831,7 +831,14 @@ async def tell_backup(settings: Settings, state: str, where: str = "", reason: s
             params["reason"] = reason[:200]
         link = None if state == "done" else "/beheer/opslag"
         await plugins.read(session)  # de stand van de plugins (ntfy-media, mail) in dit proces
-        await notify.add(session, admins, "backup", params, link)
+        if state == "failed":
+            await notify.add(session, admins, "backup", params, link)
+        else:
+            # Testronde 13/12: een geslaagde reservekopie is stil (het belletje en het dashboard
+            # toonden "Reservekopie van de database gelukt ×29"). Alleen de plugins horen het,
+            # zodat ntfy-media "weer gelukt" stuurt na een mislukte; oude meldingen gaan weg.
+            await notify.forget_kind(session, "backup", lambda p: p.get("state") != "failed")
+            notify.after_only(session, admins, "backup", params, link)
     await notify.drain()
 
 
@@ -1186,7 +1193,7 @@ def main(argv: list[str] | None = None) -> int:
         help="een andere agenda-app overnemen via haar iCal-adres (bv. de losse Agenda-app)",
     )
     takeover.add_argument("email", help="e-mailadres van wie de agenda krijgt")
-    takeover.add_argument("adres", help="het iCal-adres, bv. http://192.168.105.172:5269/ics")
+    takeover.add_argument("adres", help="het iCal-adres, bv. http://192.168.1.40:5269/ics")
     takeover.add_argument(
         "--agenda", default=None, help="naam van de agenda (standaard de naam uit de bron)"
     )

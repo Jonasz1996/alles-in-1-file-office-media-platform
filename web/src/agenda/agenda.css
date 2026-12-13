@@ -1,7 +1,5 @@
 /* Agenda en contacten (/agenda) */
-.agenda-page {
-  max-width: 52rem;
-}
+/* Testronde 13/12: even breed als de andere pagina's (main.wide) */
 .agenda-month {
   display: flex;
   align-items: center;

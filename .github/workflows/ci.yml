@@ -1137,9 +1137,9 @@ jobs:
           python-version: "3.12"
       - run: pip install ansible ansible-lint yamllint shellcheck-py
       - run: |
-          shellcheck infra/single/install.sh infra/single/zelfupdate.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
-            infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
-            infra/browser/init/*.sh infra/valhalla/start.sh
+          shellcheck infra/single/install.sh infra/single/zelfupdate.sh deploy/quickstart.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
+            tools/demo/demo.sh infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
+            infra/browser/init/*.sh infra/valhalla/start.sh infra/printserver/entrypoint.sh
       - run: yamllint -s .
       - name: Ansible lint
         working-directory: infra/ansible
@@ -1177,6 +1177,8 @@ jobs:
           # De YouTube-module (fixlijst 26-11, punt 7): de sleutel maakt install.sh
           echo "YOUTUBE_KEY=$(openssl rand -hex 32)" >> "$env_file"
           "${single[@]}" -f infra/single/compose.arr.yaml -f infra/single/compose.youtube.yaml config -q
+          # De printserver (plugin printserver): CUPS in een eigen container naast de app
+          "${single[@]}" -f infra/single/compose.printserver.yaml config -q
           # AI-upscaling (fase 11, stap 5c): de container voor de node met de RTX 3060 Ti
           cp infra/upscaler/.env.example infra/upscaler/.env
           docker compose -f infra/upscaler/compose.yaml config -q

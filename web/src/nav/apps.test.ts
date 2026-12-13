@@ -75,7 +75,7 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
     ]);
     expect(parts("tools")).toEqual([
       [null, ["tools", "qr"]],
-      ["netwerk", ["netwerk", "opnsense", "op-afstand", "toestel", "vaultx"]],
+      ["netwerk", ["netwerk", "opnsense", "op-afstand", "printers", "toestel", "vaultx"]],
       ["web", ["websites", "webscraper"]],
     ]);
     expect(parts("browser")).toEqual([[null, ["browser"]]]);

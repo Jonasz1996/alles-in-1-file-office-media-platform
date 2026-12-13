@@ -410,8 +410,53 @@ def _idle(kind: str, note: str) -> Response:
     return Response(status_code=204, headers={"X-Platform-Note": note})
 
 
+class ClaimIn(BaseModel):
+    # Testronde 13/12: de helper vond geen bruikbare Vulkan-GPU ("invalid gpu device"): niets
+    # geven, één melding voor de beheerders, en later opnieuw
+    gpu_error: str | None = Field(None, max_length=300)
+
+
+GPU_ERRORS = ("invalid gpu device", "vkcreateinstance", "vkenumeratephysicaldevices", "no vulkan")
+
+
+async def _no_gpu(session, reason: str) -> Response:
+    first = not heartbeat.get("upscaler").gpu_error
+    note = f"geen bruikbare GPU: {reason}"[:200]
+    resp = _idle("upscaler", note.encode("ascii", "replace").decode())
+    heartbeat.BEATS["upscaler"].gpu_error = reason
+    if first:
+        admins = list(await session.scalars(select(User.id).where(User.role == "admin")))
+        await notify.add(
+            session,
+            admins,
+            "task",
+            {"task": "upscale", "state": "failed", "title": "geen bruikbare GPU (Vulkan)",
+             "reason": reason[:200]},
+            "/beheer/media",
+        )  # fmt: skip
+    return resp
+
+
+async def _gpu_back(session) -> None:
+    """De GPU werkt weer: wat door het ontbreken ervan mislukte, terug in de rij (één keer)."""
+    heartbeat.get("upscaler").gpu_error = None
+    rows = await session.scalars(select(ArrUpscale).where(ArrUpscale.state == "failed"))
+    now = _now()
+    changed = False
+    for row in rows:
+        reason = (row.reason or "").lower()
+        if any(e in reason for e in GPU_ERRORS):
+            row.state, row.reason, row.updated_at = "queued", None, now
+            changed = True
+    if changed:
+        await session.commit()
+
+
 @worker_router.post("/claim", response_model=Claim)
-async def claim(conf: Worker, session: Session):
+async def claim(conf: Worker, session: Session, body: ClaimIn | None = None):
+    if body is not None and body.gpu_error:
+        return await _no_gpu(session, body.gpu_error)
+    await _gpu_back(session)
     left = upscale.seconds_left(dt.datetime.now(), conf.start, conf.end)
     if not conf.enabled or left <= 0:
         return _idle("upscaler", "uit" if not conf.enabled else "buiten het venster")

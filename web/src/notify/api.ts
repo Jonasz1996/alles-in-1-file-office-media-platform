@@ -64,7 +64,12 @@ export function noticeText(n: Notice): string {
       return state === "declined" && p.reason ? `${text} (${str(p.reason)})` : text;
     }
     case "reminder":
-      return t("notify.reminder", { title: str(p.title), when: p.at ? fmt.dateTime(str(p.at)) : "", calendar: str(p.calendar) });
+      // Testronde 13/12: een afspraak voor de hele dag (bv. een ophaling) toont alleen de dag
+      return t("notify.reminder", {
+        title: str(p.title),
+        when: p.day ? fmt.date(`${str(p.day)}T12:00:00`) : p.at ? fmt.dateTime(str(p.at)) : "",
+        calendar: str(p.calendar),
+      });
     case "comment":
       return t("notify.comment", { by: str(p.by), name: str(p.name), text: str(p.text) });
     case "mention":
@@ -103,8 +108,13 @@ export function noticeText(n: Notice): string {
       const tail = str(p.auto) === "started" ? t("notify.damagedStarted") : str(p.auto) === "paused" ? t("notify.damagedPaused") : "";
       return t("notify.damaged", { count: str(p.count), names: str(p.names) }) + tail;
     }
+    case "meldingen_stil":
+      // Testronde 13/12: een kanaal van het Meldingscentrum is al lang stil
+      return t("notify.meldingenSilent", { kanaal: str(p.kanaal), uren: str(p.uren) });
     case "website":
       return t("notify.website", { title: str(p.title) });
+    case "gear":
+      return t("notify.gear", { name: str(p.name), km: str(p.km), limit: str(p.limit) });
     case "todo":
       return t("notify.todo", { by: str(p.by), title: str(p.title), list: str(p.list) });
     case "scrape": {
@@ -158,7 +168,7 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "meldingen_stil", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

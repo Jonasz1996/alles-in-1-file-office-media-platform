@@ -12,7 +12,7 @@ import { getHome } from "../media/api";
 import { cardHref } from "../media/grid";
 import { showMediaNav, useMediaStatus } from "../media/index";
 import type { Card } from "../media/types";
-import { list as notices, noticeText } from "../notify/api";
+import { list as notices, type Notice, noticeText } from "../notify/api";
 import { usePlugins } from "../plugins";
 import { recent } from "../recent/api";
 import { todayRange, todaysEvents, todaysTasks } from "../recent/TodayPage";
@@ -184,6 +184,13 @@ function Tasks(): JSX.Element {
   );
 }
 
+/** Wat op het dashboard samenvalt: dezelfde tekst en link, en bij een stand die wisselt (camera
+ * onbereikbaar / weer bereikbaar, testronde 13/12) alleen de nieuwste per camera. */
+function noticeKey(x: Notice): string {
+  if (x.kind === "camera_offline") return `camera_offline\n${String(x.params.id ?? x.params.camera ?? "")}`;
+  return `${noticeText(x)}\n${x.link ?? ""}`;
+}
+
 function Notices(): JSX.Element {
   const list = useLoad(() => notices(), 60_000);
   return (
@@ -193,7 +200,7 @@ function Notices(): JSX.Element {
           <Empty text={t("dashboard.empty.notices")} />
         ) : (
           <ul className="dash-list">
-            {collapseSame(n.items, (x) => `${noticeText(x)}\n${x.link ?? ""}`)
+            {collapseSame(n.items, noticeKey)
               .slice(0, 8)
               .map(({ item: x, count }) => (
                 <li key={x.id}>

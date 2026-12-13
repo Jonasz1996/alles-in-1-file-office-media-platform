@@ -30,10 +30,12 @@ export default {
     remote: "Op afstand",
     vaultx: "VaultX",
     transfer: "Bestandsoverdracht",
+    downloader: "Downloader",
     qr: "QR-codes",
     sign: "Ondertekenen",
     opnsense: "OPNsense",
     findDevice: "Toestel zoeken",
+    printers: "Printers",
     browser: "Browser",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",

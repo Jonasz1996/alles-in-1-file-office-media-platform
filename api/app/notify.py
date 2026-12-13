@@ -25,6 +25,8 @@ Wat er een melding geeft:
   wie de camera mag zien, met een link naar de tijdlijn.
 - camera_offline: voor beheerders, een camera (params camera, id) of de opnemer zelf (recorder)
   is al 5 minuten onbereikbaar (since, reason), of weer bereikbaar (state resolved).
+- gear: een stuk uitrusting van Sport ging over zijn grens (params name, km, limit;
+  app/sport/gear.py), met een link naar /sport/uitrusting;
 - website: een gevolgde website is veranderd (plugin websites; params title, url), voor wie hem
   volgt, met een link naar de verschillen.
 - scrape: de webscraper vond nieuwe (of gewijzigde) items (plugin webscraper; params name, new,
@@ -44,8 +46,8 @@ Wat er een melding geeft:
 - test: een testmelding die je zelf stuurt (Account → Meldingen op je telefoon), om te zien of
   de pushmelding aankomt.
 
-Een geslaagde reservekopie komt alleen in het belletje, niet als pushmelding of mail (quiet;
-bugfixronde 8/12: "geslaagde back-ups stil, alleen mislukte melden").
+Een geslaagde reservekopie is helemaal stil: geen pushmelding, geen mail (quiet; bugfixronde 8/12)
+en sinds testronde 13/12 ook niet meer in het belletje (cli.tell_backup gebruikt after_only).
 
 Een melding is kind + params (geen kant-en-klare tekst): de web-app maakt er de zin van, in de
 taal van de gebruiker. Zoals app.securitylog schrijft `add` in een eigen sessie met een eigen
@@ -90,6 +92,7 @@ Kind = Literal[
     "camera",
     "camera_offline",
     "media_damaged",
+    "meldingen_stil",
     "website",
     "scrape",
     "todo",
@@ -98,6 +101,7 @@ Kind = Literal[
     "weer",
     "chat",
     "call",
+    "gear",
     "test",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
@@ -147,6 +151,42 @@ async def add(
         return
     events.publish(users, "notification", {"kind": kind})
     _plugins_after(session, users, kind, params or {}, link)
+
+
+def after_only(
+    session: AsyncSession,
+    user_ids: Iterable[uuid.UUID],
+    kind: Kind,
+    params: dict[str, Any] | None = None,
+    link: str | None = None,
+) -> None:
+    """Geen melding in het belletje, alleen wat plugins erna doen (bv. ntfy-media die een
+    eerder gemeld probleem als opgelost meldt)."""
+    users = list(dict.fromkeys(user_ids))
+    if users:
+        _plugins_after(session, users, kind, params or {}, link)
+
+
+async def forget_kind(session: AsyncSession, kind: str, match) -> int:
+    """De meldingen van deze soort waarvan de params aan `match` voldoen weg (opruimen van ruis).
+    Geeft hoeveel."""
+    try:
+        async with AsyncSession(session.bind, expire_on_commit=False) as own:
+            rows = (
+                await own.execute(
+                    select(Notification.id, Notification.params).where(Notification.kind == kind)
+                )
+            ).all()
+            ids = [i for i, p in rows if match(p if isinstance(p, dict) else {})]
+            for start in range(0, len(ids), 500):
+                await own.execute(
+                    delete(Notification).where(Notification.id.in_(ids[start : start + 500]))
+                )
+            await own.commit()
+            return len(ids)
+    except Exception:  # noqa: BLE001
+        log.exception("meldingen %s opruimen mislukt", kind)
+        return 0
 
 
 # Wat plugins na een melding doen (haakpunt notification_added: pushmelding naar een ntfy-server,

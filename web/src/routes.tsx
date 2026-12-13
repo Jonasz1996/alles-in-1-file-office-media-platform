@@ -140,6 +140,8 @@ export const routes: readonly RouteDef[] = [
   // Home Assistant en je eigen homepage, ingebed (plugins home-assistant en homepage, docs/inbedden.md)
   route("/home-assistant", () => import("./inbedden/HomeAssistantPage"), ["inbedden"], "inbedden.ha.title", "homeassistant", own),
   route("/homepage", () => import("./inbedden/HomepagePage"), ["inbedden"], "inbedden.homepage.title", "homepage", own),
+  // Downloader (plugin downloader, docs/downloader.md): alles downloaden, de pyLoad-vervanger
+  route("/downloader", () => import("./downloader/DownloaderPage"), ["downloader"], "downloader.title", "downloader", own),
   // Overdracht (plugin overdracht, docs/overdracht.md): bestanden versturen en ontvangen
   route("/overdracht/:id?", () => import("./overdracht/OverdrachtPage"), ["overdracht"], "overdracht.title", "transfer", own),
   // Externe opslag (plugin extern, docs/externe-opslag.md): een tabblad van Bestanden
@@ -169,6 +171,8 @@ export const routes: readonly RouteDef[] = [
   route("/opnsense", () => import("./opnsense/OpnsensePage"), ["opnsense", "toolstabs"], "opnsense.title", "opnsense", {
     roles: ["admin"],
   }),
+  // Printers (plugin printserver, docs/printserver.md): verbinden, opdrachten en (beheerder) Beheer
+  route("/printers", () => import("./printers/PrintersPage"), ["printers", "toolstabs"], "printers.title", "printers", own),
   // Toestel zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md): ?toestel=<id>
   route("/toestel-zoeken", () => import("./toestel/ToestelPage"), ["toestel", "toolstabs"], "toestel.title", "toestel", own),
   // Browser (plugin chromium, docs/browser.md): alleen beheerders

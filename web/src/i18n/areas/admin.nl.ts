@@ -41,6 +41,7 @@ export default {
     api: "API",
     up: "ok",
     down: "uit",
+    standby: "stand-by",
   },
   // BACKLOG punt 55: wie het achtergrondwerk doet
   branding: {
@@ -59,6 +60,10 @@ export default {
     accentHint: "Knoppen, links en de selectie, in het lichte en het donkere thema. De tekst op de knoppen wordt vanzelf wit of zwart.",
     saveAccent: "Kleur bewaren",
     tooLarge: "Te groot (hooguit {mb} MB)",
+    language: "Standaardtaal",
+    languageHint: "Voor wie zelf nog geen taal koos (iedereen kiest zijn eigen taal in het menu van zijn account). Automatisch: de taal van de browser, anders Engels.",
+    languageAuto: "Automatisch (browser)",
+    languageEnv: "Automatisch ({lang}, uit PLATFORM_DEFAULT_LOCALE)",
   },
   background: {
     title: "Rondes op één node",
@@ -141,6 +146,7 @@ export default {
     title: "HTTPS",
     state: {
       uit: "Uit: alleen http",
+      proxy: "Via de proxy (https daar)",
       bezig: "Certificaat wordt aangevraagd…",
       actief: "Actief",
       fout: "Aanvragen mislukt",
@@ -273,7 +279,7 @@ export default {
     group: "Alleen voor deze groep (leeg: iedereen in Authentik)",
     groupHint: "De naam van een groep in Authentik; de claim “groups” moet hem bevatten.",
     base: "Adres van het platform (leeg: zoals de server het ziet)",
-    baseHint: "Nodig achter een proxy met een ander adres, bijv. https://media.jbogaert.be.",
+    baseHint: "Nodig achter een proxy met een ander adres, bijv. https://media.example.com.",
     createUsers: "Nieuwe accounts aanmaken bij de eerste login (als gewone gebruiker)",
     trustEmail: "E-mailadres van de provider vertrouwen, ook als het niet als geverifieerd is gemarkeerd",
     linkNote: "Een bestaand account koppelt nooit vanzelf: de gebruiker logt in met zijn wachtwoord en koppelt bij Account. Daarna telt alleen het account bij de provider zelf. Inloggen met wachtwoord en 2FA blijft altijd werken. Nieuwe accounts (alleen als er nog geen account met dat adres is) zijn gewone gebruikers.",
@@ -1033,7 +1039,7 @@ export default {
       playlistFile: "Of een m3u-bestand",
       playlistSet: { url: "Ingesteld (adres)", file: "Ingesteld (bestand)", none: "Nog niet ingesteld" },
       guideUrl: "Adres van de gids (XMLTV)",
-      guideHint: "Bijvoorbeeld https://epgiptv.jbogaert.be/guide.xml. Leeg: de gids uit de m3u (url-tvg), als die er is.",
+      guideHint: "Bijvoorbeeld https://epg.example.com/guide.xml. Leeg: de gids uit de m3u (url-tvg), als die er is.",
       maxStreams: "Kanalen tegelijk",
       maxStreamsHint: "Zoveel verbindingen laat je aanbieder toe. Eén kanaal is één verbinding, hoeveel mensen er ook kijken.",
       video: "Beeld",
@@ -1065,7 +1071,7 @@ export default {
     },
     upscale: {
       title: "AI-upscaling (RTX 3060 Ti)",
-      intro: "De upscaler op jbogaertmedia2 vergroot foto's en video's met AI en zet het resultaat naast het origineel (video: AI 4K, foto: AI 2x of 4x). Hij gebruikt de kaart alleen binnen het venster hieronder, zodat je AI-verslag en de security-analyse voorgaan. Kies een video met de knop AI-upscaling op zijn pagina, of een foto of video met AI-vergroten in Bestanden; ook gewone gebruikers kunnen dat.",
+      intro: "De upscaler op de GPU-node vergroot foto's en video's met AI en zet het resultaat naast het origineel (video: AI 4K, foto: AI 2x of 4x). Hij gebruikt de kaart alleen binnen het venster hieronder, zodat je AI-verslag en de security-analyse voorgaan. Kies een video met de knop AI-upscaling op zijn pagina, of een foto of video met AI-vergroten in Bestanden; ook gewone gebruikers kunnen dat.",
       kind: { image: "foto", video: "video" },
       preset: { natuurlijk: "natuurlijk", animatie: "animatie" },
       enabled: "Aan",
@@ -1095,7 +1101,7 @@ export default {
     },
     whisper: {
       title: "Automatische ondertitels (Whisper, RTX 3060 Ti)",
-      intro: "De ondertitelaar op jbogaertmedia2 luistert naar films en afleveringen en zet een ondertitel als <naam>.<taal>.whisper.srt naast de video. Alles gebeurt lokaal op de kaart, alleen binnen het venster hieronder, en nooit tegelijk met de upscaler. Kies een video met de knop Ondertitels maken op zijn pagina, of zet Automatisch aan.",
+      intro: "De ondertitelaar op de GPU-node luistert naar films en afleveringen en zet een ondertitel als <naam>.<taal>.whisper.srt naast de video. Alles gebeurt lokaal op de kaart, alleen binnen het venster hieronder, en nooit tegelijk met de upscaler. Kies een video met de knop Ondertitels maken op zijn pagina, of zet Automatisch aan.",
       enabled: "Aan",
       auto: "Automatisch: films en afleveringen zonder ondertitel in de doeltaal (als de bronnen niets vonden)",
       target: "Doeltaal",

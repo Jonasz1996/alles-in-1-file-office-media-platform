@@ -1043,7 +1043,7 @@ export default {
     settings: "Instellingen",
     settingsHint: "Het platform doet de pagina en de bestanden; het vertalen zelf gaat voorlopig via een server met de API van LibreTranslate. Leeg adres zet Vertalen uit.",
     url: "Adres van de vertaalserver",
-    urlHint: "Bijvoorbeeld http://192.168.10.50:5000",
+    urlHint: "Bijvoorbeeld http://192.168.1.50:5000",
     key: "API-sleutel (alleen als de server er een vraagt)",
     keyHint: "Leeg laten als er geen nodig is",
     keyKept: "Er is een sleutel bewaard; leeg laten houdt hem",
@@ -1271,7 +1271,7 @@ export default {
     contrastBlack: "Contrast met zwart: {v}",
   },
   subnet: {
-    input: "Adres met prefix of masker, bijv. 192.168.10.0/24",
+    input: "Adres met prefix of masker, bijv. 192.168.1.0/24",
     network: "Netwerk",
     broadcast: "Broadcast",
     mask: "Masker",

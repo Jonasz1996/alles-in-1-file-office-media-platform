@@ -6,7 +6,7 @@ brengt: de plugins ntfy (pushmelding) en mail (meldingen per mail via de relay).
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 _TEXT: dict[str, dict[str, str]] = {
@@ -47,7 +47,9 @@ _TEXT: dict[str, dict[str, str]] = {
         "media_damaged.started": "; opnieuw downloaden is gestart",
         "media_damaged.paused": "; automatisch herstel staat op pauze (te veel tegelijk)",
         "media_damaged.resolved": "Geen beschadigde bestanden meer in media",
+        "meldingen_stil": "Meldingscentrum: al {uren} uur niets ontvangen van {kanaal}",
         "website": "Website veranderd: {title}",
+        "gear": "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
         "scrape": "Webscraper “{name}”: {new} nieuw",
         "scrape.changed": "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
         "todo": "{by} wees je een taak toe: “{title}” ({list})",
@@ -102,7 +104,9 @@ _TEXT: dict[str, dict[str, str]] = {
         "media_damaged.started": "; downloading them again",
         "media_damaged.paused": "; automatic repair is paused (too many at once)",
         "media_damaged.resolved": "No more damaged files in media",
+        "meldingen_stil": "Notification center: nothing received from {kanaal} for {uren} hours",
         "website": "Website changed: {title}",
+        "gear": "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
         "scrape": "Web scraper “{name}”: {new} new",
         "scrape.changed": "Web scraper “{name}”: {new} new, {changed} changed",
         "todo": "{by} assigned you a task: “{title}” ({list})",
@@ -142,6 +146,7 @@ PRIORITY = {
     "camera_offline.recorder.resolved": 3,
     "media_damaged": 4,
     "media_damaged.resolved": 3,
+    "meldingen_stil": 4,
 }
 TAGS = {
     "share": "link",
@@ -163,7 +168,9 @@ TAGS = {
     "camera_offline.recorder.resolved": "white_check_mark",
     "media_damaged": "warning",
     "media_damaged.resolved": "white_check_mark",
+    "meldingen_stil": "warning",
     "website": "globe_with_meridians",
+    "gear": "athletic_shoe",
     "scrape": "spider_web",
     "todo": "white_check_mark",
     "transfer": "outbox_tray",
@@ -186,6 +193,22 @@ def backup_key(where: str) -> str:
     if DB_FILE.search(name):
         return "backup.database"
     return "backup.done" if where.strip() else "backup.plain"
+
+
+def local(at: datetime) -> datetime:
+    """Een tijd in de tijdzone van het platform (TZ van de instellingen, standaard
+    Europe/Brussels); een tijd zonder zone is UTC."""
+    from zoneinfo import ZoneInfo
+
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=UTC)
+    try:
+        from app.config import get_settings
+
+        zone = ZoneInfo(get_settings().timezone)
+    except Exception:  # noqa: BLE001
+        zone = ZoneInfo("Europe/Brussels")
+    return at.astimezone(zone)
 
 
 class _Safe(dict):
@@ -253,7 +276,7 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
             return f"{key}.resolved", words[f"{key}.resolved"].format_map(p)
         since = p["since"]
         try:
-            since = datetime.fromisoformat(since).strftime("%d/%m %H:%M") if since else ""
+            since = local(datetime.fromisoformat(since)).strftime("%d/%m %H:%M") if since else ""
         except ValueError:
             pass
         return key, words[key].format_map(_Safe({**p, "since": since})) + reason
@@ -264,9 +287,14 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         tail = words[f"media_damaged.{auto}"] if auto else ""
         return kind, words[kind].format_map(p) + tail
     if kind == "reminder":
+        # Testronde 13/12: de tijd in de tijdzone van het platform (niet in UTC), en bij een
+        # afspraak voor de hele dag alleen de dag
         when = p["at"]
         try:
-            when = datetime.fromisoformat(when).strftime("%d/%m %H:%M") if when else ""
+            if p["day"]:
+                when = datetime.fromisoformat(p["day"]).strftime("%d/%m")
+            elif when:
+                when = local(datetime.fromisoformat(when)).strftime("%d/%m %H:%M")
         except ValueError:
             pass
         return kind, words[kind].format_map(_Safe({**p, "when": when}))

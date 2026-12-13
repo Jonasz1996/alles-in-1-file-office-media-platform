@@ -19,6 +19,10 @@ Eén share: `\\\\<server>\\platform` (elke naam behalve IPC$ werkt) = de eigen b
 gaat naar een tijdelijk bestand en staat in Bestanden bij CLOSE (overschrijven = oude inhoud als
 versie); verwijderen gaat naar de prullenbak. Geen named streams, geen oplocks; CHANGE_NOTIFY
 blijft hangen tot de client hem annuleert (geen meldingen).
+
+Printen (plugin printserver, haak `smb_printer`): een printer met SMB aan is een print-share met
+zijn naam. Wat erin geschreven wordt, gaat bij CLOSE als opdracht naar CUPS. Wie alleen mag
+printen (geen NAS-toegang), logt in met het recht "print": geen bestanden, alleen printers.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ import logging
 import os
 import shutil
 import struct
+import tempfile
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -275,6 +280,23 @@ class SmbSession:
 
 
 @dataclass
+class Spool:
+    """Een print-opdracht die binnenkomt (print-share, plugin printserver)."""
+
+    path: Path
+    fd: int
+    printer: str
+    title: str
+    size: int = 0
+
+
+def _print_hook() -> Any:
+    """De haak smb_printer van de plugin printserver, of None als die uit staat."""
+    found = plugins.hooks(plugins.current(), "smb_printer")
+    return found[0][1] if found else None
+
+
+@dataclass
 class Handle:
     fid: int
     session_id: int
@@ -288,6 +310,7 @@ class Handle:
     listing: list[tuple[str, Entry]] | None = None
     pos: int = 0
     notifies: list[int] = field(default_factory=list)
+    spool: Spool | None = None
 
 
 @dataclass
@@ -638,7 +661,7 @@ class Connection:
 
     async def vfs(self, sess: SmbSession, tree_id: int | None = None) -> IdVfs:
         await self.refresh(sess)
-        if sess.level == "off" or sess.user_id is None:
+        if sess.level in ("off", "print") or sess.user_id is None:
             raise SmbError(ACCESS_DENIED)
         tree = sess.trees.get(tree_id) if tree_id is not None else None
         root = uuid.UUID(tree[6:]) if tree and tree.startswith("share:") else None
@@ -654,6 +677,14 @@ class Connection:
             kind, access_mask = 2, READ_ACCESS
         else:
             if not share or sess.user_id is None:
+                raise SmbError(BAD_NETWORK_NAME)
+            # Een printer (plugin printserver): een print-share met de naam van de printer
+            printer = await self.server.printer(sess.user_id, share)
+            if printer is not None:
+                sess.trees[tree_id] = f"print:{printer}"
+                m.tree_id = tree_id
+                return struct.pack("<HBBIII", 16, 3, 0, 0x30, 0, FULL_ACCESS)
+            if sess.level == "print":
                 raise SmbError(BAD_NETWORK_NAME)
             # Een share (plugin nas-shares): die map als "\\"; anders de hele eigen boom, behalve
             # met de optie "Alleen shares"
@@ -686,6 +717,8 @@ class Connection:
         return struct.pack("<QQ", fid, fid)
 
     def size_of(self, h: Handle) -> int:
+        if h.spool is not None:
+            return h.spool.size
         p = self.pending.get(h.entry.id)
         return p.size if p is not None else h.entry.size
 
@@ -726,6 +759,11 @@ class Connection:
         if sess.trees.get(m.tree_id) == "ipc":
             raise SmbError(OBJECT_NAME_NOT_FOUND)
         raw = m.data[name_off : name_off + name_len].decode("utf-16-le", "replace")
+        tree = sess.trees.get(m.tree_id, "")
+        if tree.startswith("print:"):
+            if options & DIRECTORY_FILE:
+                raise SmbError(NOT_A_DIRECTORY)
+            return await self.create_print(m, sess, tree[6:], raw)
         parts = self._parts(raw)
         vfs = await self.vfs(sess, m.tree_id)
         target, parent, name = await self._resolve(vfs, parts)
@@ -775,6 +813,46 @@ class Connection:
         )  # fmt: skip
         return body, fid
 
+    async def create_print(self, m: Message, sess: SmbSession, printer: str,
+                           raw: str) -> tuple[bytes, int]:  # fmt: skip
+        """Elke CREATE op een print-share is een nieuwe opdracht (een spoolbestand)."""
+        fd, name = await anyio.to_thread.run_sync(
+            lambda: tempfile.mkstemp(prefix="smbprint-"))  # fmt: skip
+        title = raw.replace("\\", "/").rsplit("/", 1)[-1]
+        entry = Entry(name=title or printer, is_dir=False, size=0,
+                      mtime=datetime.now().astimezone(), id=uuid.uuid4())  # fmt: skip
+        fid = self.next_id()
+        h = Handle(fid, sess.id, m.tree_id, entry, None, writable=True,
+                   spool=Spool(Path(name), fd, printer, title))  # fmt: skip
+        self.handles[fid] = h
+        body = struct.pack(
+            "<HBBI32sQQII16sII", 89, 0, 0, 2, _times(entry), 0, 0, ATTR_ARCHIVE, 0,
+            self._fid_bytes(fid), 0, 0,
+        )  # fmt: skip
+        return body, fid
+
+    async def finish_print(self, sess: SmbSession, h: Handle, send: bool) -> None:
+        """Het spoolbestand dicht; met inhoud en `send` naar de printserver (op de achtergrond:
+        CLOSE wacht niet op CUPS), anders weg."""
+        spool = h.spool
+        assert spool is not None
+        h.spool = None
+        os.close(spool.fd)
+        hook = _print_hook()
+        if not send or spool.size == 0 or hook is None or sess.user_id is None:
+            await anyio.Path(spool.path).unlink(missing_ok=True)
+            return
+        user_id = sess.user_id
+
+        async def go() -> None:
+            async with self.server._maker() as session:
+                await hook.submit(session, user_id, spool.printer, spool.path, spool.title,
+                                  self.peer)  # fmt: skip
+
+        task = asyncio.create_task(go())
+        self.server.print_tasks.add(task)
+        task.add_done_callback(self.server.print_tasks.discard)
+
     async def _pending(self, vfs: IdVfs, h: Handle, keep: bool) -> Pending:
         p = self.pending.get(h.entry.id)
         if p is not None:
@@ -812,11 +890,19 @@ class Connection:
             if other.entry.id == h.entry.id:
                 other.entry, other.blob, other.dirty = h.entry, None, False
 
-    async def close_handle(self, h: Handle) -> None:
+    async def close_handle(self, h: Handle, send: bool = False) -> None:
         self.handles.pop(h.fid, None)
         sess = self.sessions.get(h.session_id)
         for async_id in list(h.notifies):
             await self.finish_notify(async_id, NOTIFY_CLEANUP)
+        if h.spool is not None:
+            if sess is None:
+                os.close(h.spool.fd)
+                await anyio.Path(h.spool.path).unlink(missing_ok=True)
+                h.spool = None
+            else:
+                await self.finish_print(sess, h, send)
+            return
         if sess is None:
             return
         try:
@@ -854,7 +940,7 @@ class Connection:
     async def close(self, m: Message, sess: SmbSession, prev: dict) -> bytes:
         flags = struct.unpack_from("<H", m.body, 2)[0]
         h = self.handle_of(m.body[8:24], prev)
-        await self.close_handle(h)
+        await self.close_handle(h, send=True)
         if flags & 1 and not h.delete_on_close:
             e = h.entry
             size = e.size
@@ -869,6 +955,11 @@ class Connection:
         return struct.pack("<HH", 4, 0)
 
     async def read(self, m: Message, sess: SmbSession, prev: dict) -> bytes:
+        if self.handle_of(m.body[16:32], prev).spool is not None:
+            raise SmbError(ACCESS_DENIED)
+        return await self._read(m, sess, prev)
+
+    async def _read(self, m: Message, sess: SmbSession, prev: dict) -> bytes:
         _, _, _, length, offset = struct.unpack_from("<HBBIQ", m.body, 0)
         h = self.handle_of(m.body[16:32], prev)
         if h.entry.is_dir:
@@ -897,6 +988,11 @@ class Connection:
         if not h.writable:
             raise SmbError(ACCESS_DENIED)
         data = m.data[data_off : data_off + length]
+        if h.spool is not None:
+            spool = h.spool
+            await anyio.to_thread.run_sync(os.pwrite, spool.fd, data, offset)
+            spool.size = max(spool.size, offset + len(data))
+            return struct.pack("<HHIIHH", 17, 0, len(data), 0, 0, 0)
         vfs = await self.vfs(sess)
         p = await self._pending(vfs, h, keep=True)
         await anyio.to_thread.run_sync(os.pwrite, p.fd, data, offset)
@@ -1096,7 +1192,7 @@ class Connection:
             return done
         if info_type != 1:
             raise SmbError(NOT_SUPPORTED)
-        if cls in (4, 19, 14, 16):  # tijden, allocatie, positie, modus: negeren
+        if cls in (4, 19, 14, 16) or h.spool is not None:  # tijden, allocatie, positie, modus
             return done
         vfs = await self.vfs(sess, h.tree_id)
         if not vfs.writable:
@@ -1153,6 +1249,7 @@ class Server:
         self.settings = settings
         self._maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
         self.connections: set[Connection] = set()
+        self.print_tasks: set[asyncio.Task] = set()
 
     async def login(
         self, auth: ntlm.Authenticate, server_challenge: bytes, ip: str
@@ -1177,8 +1274,20 @@ class Server:
                 return None
             level = access.level(await access.load(session), user.id, "smb")
             if level == "off":
-                return None
+                hook = _print_hook()
+                if hook is None or not await hook.any_printer(session, user.id):
+                    return None
+                level = "print"  # alleen printers (plugin printserver), geen bestanden
             return user.id, level, key
+
+    async def printer(self, user_id: uuid.UUID, share: str) -> str | None:
+        """De printer achter deze share (plugin printserver), als deze gebruiker er via SMB op
+        mag printen; anders None."""
+        hook = _print_hook()
+        if hook is None:
+            return None
+        async with self._maker() as session:
+            return await hook.printer(session, user_id, share)
 
     async def share_root(self, user_id: uuid.UUID, name: str) -> uuid.UUID | None:
         """De map van de share met deze naam (plugin nas-shares), als deze gebruiker erbij mag;
@@ -1205,7 +1314,12 @@ class Server:
             user = await session.get(User, user_id)
             if user is None or user.disabled_at is not None or user.role == "guest":
                 return "off"
-            return access.level(await access.load(session), user.id, "smb")
+            level = access.level(await access.load(session), user.id, "smb")
+            if level == "off":
+                hook = _print_hook()
+                if hook is not None and await hook.any_printer(session, user.id):
+                    return "print"
+            return level
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = str((writer.get_extra_info("peername") or ("?",))[0])

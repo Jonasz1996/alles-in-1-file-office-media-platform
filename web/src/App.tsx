@@ -45,6 +45,7 @@ import {
   setLocale,
   t,
 } from "./i18n";
+import { LOCALES } from "./i18n/locale";
 import { Link } from "./links";
 import { Login } from "./Login";
 import { mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
@@ -697,10 +698,8 @@ function TopBar({
     { value: "dark", label: t("shell.theme.dark") },
     { value: "system", label: t("shell.theme.system") },
   ];
-  const languages: { value: Locale; label: string }[] = [
-    { value: "nl", label: t("shell.language.nl") },
-    { value: "en", label: t("shell.language.en") },
-  ];
+  // Een taal erbij = LOCALES + vertaalbestanden (docs/meertalig.md)
+  const languages: { value: Locale; label: string }[] = LOCALES.map((l) => ({ value: l, label: t(`shell.language.${l}`) }));
 
   const items: MenuItem[] = [
     ...(setupRequired
