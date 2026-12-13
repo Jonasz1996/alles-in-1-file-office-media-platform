@@ -103,3 +103,17 @@ def test_geen_httpexception_buiten_errors_py():
         if "HTTPException(" in line
     ]
     assert not offenders, f"Gebruik errors.fail(...) in plaats van HTTPException(: {offenders}"
+
+
+def test_de_engelse_teksten_voor_de_api_zijn_bij():
+    """app/errors_en.json is een kopie van de catalogi (scripts/errors_en.py opnieuw draaien)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("errors_en", API / "scripts" / "errors_en.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert (APP / "errors_en.json").read_text(encoding="utf-8") == mod.render(mod.collect()), (
+        "app/errors_en.json loopt achter: cd api && python scripts/errors_en.py"
+    )
+    assert mod.collect()["not_logged_in"] == "You are not logged in"
