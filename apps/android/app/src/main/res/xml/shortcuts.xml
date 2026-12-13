@@ -37,4 +37,17 @@
             <extra android:name="route" android:value="live" />
         </intent>
     </shortcut>
+    <!-- Jarvis (0.8.0): meteen naar de assistent met spraak -->
+    <shortcut
+        android:shortcutId="jarvis"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_jarvis"
+        android:shortcutShortLabel="@string/shortcut_jarvis">
+        <intent
+            android:action="org.platform.app.OPEN"
+            android:targetPackage="org.platform.app"
+            android:targetClass="org.platform.app.MainActivity">
+            <extra android:name="route" android:value="jarvis_praat" />
+        </intent>
+    </shortcut>
 </shortcuts>

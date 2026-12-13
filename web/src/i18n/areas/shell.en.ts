@@ -36,6 +36,7 @@ const en: Translation<typeof nl> = {
     opnsense: "OPNsense",
     findDevice: "Find my device",
     printers: "Printers",
+    jarvis: "Jarvis",
     browser: "Browser",
     chat: "Conversations",
     camera: "Cameras",
@@ -46,6 +47,7 @@ const en: Translation<typeof nl> = {
     sport: "Sport",
     sportActivities: "Activities",
     sportWorkouts: "Workouts",
+    sportNutrition: "Nutrition",
     insights: "Insights",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",
@@ -79,6 +81,7 @@ const en: Translation<typeof nl> = {
       studio: "Studio",
       tools: "Tools",
       browser: "Browser",
+      jarvis: "Jarvis",
     },
     sub: {
       huishouden: "Household",

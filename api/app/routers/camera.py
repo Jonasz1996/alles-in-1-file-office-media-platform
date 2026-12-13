@@ -102,7 +102,10 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
         if not c.get("enabled", True):
             continue
         s = status.get("cameras", {}).get(c["id"], {})
-        since = camera.offline_since(s, now - skew) if s else None
+        # Zelfde regel als de melding (camera.track): een camera die de opnemer niet kent, heeft
+        # geen beeld; alleen zonder antwoord van de opnemer weten we het niet (testronde 13/12)
+        known = bool(status.get("cameras"))
+        since = camera.offline_since(s, now - skew) if (s or known) else None
         out.append(
             {
                 "id": c["id"],

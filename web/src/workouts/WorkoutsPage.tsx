@@ -1,6 +1,7 @@
 // /sport/workouts (plugin workouts, docs/workouts.md): het tabblad Workouts in Sport, de
 // vervanger van wger. /sport/workouts/:view?/:id?: overzicht, trainingen, training/<id>,
-// schemas, schema/<id|nieuw>, oefeningen, oefening/<id>, gewicht. Eén chunk.
+// schemas, schema/<id|nieuw>, oefeningen, oefening/<id>, kalender, statistieken,
+// lichaam/<gewicht|maten|fotos> (gewicht = lichaam/gewicht). Eén chunk.
 
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
@@ -18,21 +19,26 @@ import { BarChart } from "./charts";
 import { ExercisesView, ProgressView } from "./Exercises";
 import { RoutineEditor, RoutinesView } from "./Routines";
 import { SessionEditor, SessionRow, StartDialog, WgerDialog } from "./Session";
-import { WeightView } from "./Weight";
+import { BodyView } from "./Body";
+import { SettingsDialog } from "./Settings";
+import { CalendarView, StatsView } from "./Stats";
 import "./workouts.css";
 
-const TABS = ["", "trainingen", "schemas", "oefeningen", "gewicht"] as const;
+const TABS = ["", "trainingen", "schemas", "oefeningen", "kalender", "statistieken", "lichaam"] as const;
 const TAB_OF: Record<string, (typeof TABS)[number]> = {
   training: "trainingen",
   schema: "schemas",
   oefening: "oefeningen",
+  gewicht: "lichaam",
 };
 const TAB_LABEL = {
   "": "overview",
   trainingen: "sessions",
   schemas: "routines",
   oefeningen: "exercises",
-  gewicht: "weight",
+  kalender: "calendar",
+  statistieken: "stats",
+  lichaam: "body",
 } as const;
 
 export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
@@ -41,6 +47,7 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [wgerOpen, setWgerOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [reload, setReload] = useState(0);
   const view = params.view ?? "";
   const tab = (TABS as readonly string[]).includes(view) ? (view as (typeof TABS)[number]) : (TAB_OF[view] ?? "");
@@ -51,9 +58,14 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
   useEffect(() => {
     if (plugins?.has("workouts")) loadExercises();
   }, [plugins, loadExercises]);
+  // Alleen Voeding aan: dan is dat Sport
+  useEffect(() => {
+    if (plugins !== null && !plugins.has("workouts") && plugins.has("voeding")) navigate("/sport/voeding", { replace: true });
+  }, [plugins]);
   const byId = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
 
   if (plugins !== null && !plugins.has("workouts")) {
+    if (plugins.has("voeding")) return <Spinner />;
     return (
       <main className="wide wo-page">
         <PageTitle>{t("workouts.title")}</PageTitle>
@@ -72,7 +84,9 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
   else if (tab === "trainingen") body = <SessionsView byId={byId} />;
   else if (tab === "schemas") body = <RoutinesView byId={byId} />;
   else if (tab === "oefeningen") body = <ExercisesView exercises={exercises} onChanged={loadExercises} />;
-  else if (tab === "gewicht") body = <WeightView />;
+  else if (tab === "kalender") body = <CalendarView />;
+  else if (tab === "statistieken") body = <StatsView byId={byId} />;
+  else if (tab === "lichaam") body = <BodyView part={view === "gewicht" ? "gewicht" : params.id} />;
   else body = <OverviewView key={reload} byId={byId} />;
 
   return (
@@ -80,6 +94,9 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
       <PageTitle
         actions={
           <>
+            <Button icon="settings" onClick={() => setSettings(true)}>
+              {t("workouts.settings.button")}
+            </Button>
             <Button onClick={() => setWgerOpen(true)}>{t("workouts.wger.button")}</Button>
             <Button variant="primary" onClick={() => setStarting(true)}>
               {t("workouts.start.button")}
@@ -97,6 +114,7 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
       />
       {body}
       {starting && <StartDialog onClose={() => setStarting(false)} />}
+      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
       {wgerOpen && (
         <WgerDialog
           onClose={() => setWgerOpen(false)}

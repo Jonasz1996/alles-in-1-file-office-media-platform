@@ -180,7 +180,7 @@ export function Jobs(): JSX.Element {
               <ul className="admin-running">
                 {page.running.map((j) => (
                   <li key={j.id}>
-                    {jobTypeLabel(j.type)} <code>{jobSubject(j.key)}</code>{" "}
+                    {jobTypeLabel(j.type)} <Subject label={j.label} jobKey={j.key} />{" "}
                     {j.started_at && (
                       <span className="muted">
                         {t("admin.jobs.started")} {ago(j.started_at)}
@@ -222,8 +222,8 @@ export function Jobs(): JSX.Element {
                     {failed.map((j) => (
                       <tr key={j.id}>
                         <td>{jobTypeLabel(j.type)}</td>
-                        <td>
-                          <code>{jobSubject(j.key)}</code>
+                        <td className="wrap">
+                          <Subject label={j.label} jobKey={j.key} />
                         </td>
                         <td>{j.attempts}</td>
                         <td className="wrap">{j.error}</td>
@@ -253,4 +253,11 @@ export function Jobs(): JSX.Element {
       {error && <p role="alert">{error}</p>}
     </section>
   );
+}
+
+/** Waarover de taak gaat: de bestandsnaam als de server die kent (testronde 13/12), anders de
+ * sleutel (de hash staat dan in de tooltip). */
+function Subject({ label, jobKey }: { label?: string | null; jobKey: string | null }): JSX.Element {
+  if (label) return <span title={jobKey ?? undefined}>{label}</span>;
+  return <code>{jobSubject(jobKey)}</code>;
 }

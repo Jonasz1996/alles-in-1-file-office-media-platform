@@ -46,6 +46,8 @@ const en: Translation<typeof nl> = {
   damagedStarted: "; downloading them again",
   damagedPaused: "; automatic repair is paused (too many at once)",
   damagedResolved: "No more damaged files in media",
+  upscalerGpu: "AI upscaling is waiting: no usable GPU ({reason}). Nothing is picked up until the GPU works.",
+  meldingenSilent: "Notification center: nothing received from {kanaal} for {uren} hours",
   website: "Website changed: {title}",
   gear: "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
   todo: "{by} assigned you a task: “{title}” ({list})",

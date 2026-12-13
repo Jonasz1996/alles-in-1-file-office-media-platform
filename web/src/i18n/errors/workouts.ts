@@ -7,4 +7,7 @@ export default {
   workouts_standard: { en: "A standard exercise cannot be changed or deleted" },
   workouts_in_use: { en: "This exercise is in a routine or session" },
   workouts_wger: { en: "Import from wger failed" },
+  workouts_muscle: { en: "Unknown muscle" },
+  workouts_month: { en: "Invalid month" },
+  workouts_photo: { en: "That photo cannot be added" },
 } satisfies Record<string, { en: string }>;

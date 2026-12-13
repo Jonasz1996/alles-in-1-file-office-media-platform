@@ -83,9 +83,11 @@ def test_lezen_geeft_ok_mismatch_gone_of_damaged(tmp_path, monkeypatch):
         integrity.read_check(path, sha)
 
 
-async def test_de_worker_maakt_van_eio_damaged():
+async def test_de_worker_maakt_van_eio_damaged(tmp_path):
     worker = worker_server.Worker.__new__(worker_server.Worker)
-    ctx = SimpleNamespace(op=Op.KEYFRAMES, args=SimpleNamespace(fallback=False), children=[])
+    ctx = SimpleNamespace(
+        op=Op.KEYFRAMES, args=SimpleNamespace(fallback=False), children=[], inputs=[]
+    )
 
     async def ffmpeg(ctx):
         raise worker_server.OpError(
@@ -101,6 +103,17 @@ async def test_de_worker_maakt_van_eio_damaged():
     assert (await worker._execute(ctx, ffmpeg))["code"] == "damaged"
     assert (await worker._execute(ctx, python))["code"] == "damaged"
     assert (await worker._execute(ctx, stuk))["code"] == "unreadable"
+
+    # Testronde 13/12 (CI, fuzz): een demuxer meldt "Input/output error" voor een kapot bestand
+    # dat gewoon leest. Na nalezen van de invoer: unreadable, niet damaged.
+    kapot = tmp_path / "kapot.mp4"
+    kapot.write_bytes(b"\x00" * 100_000)
+    fd = os.open(kapot, os.O_RDONLY)
+    try:
+        ctx.inputs = [fd]
+        assert (await worker._execute(ctx, ffmpeg))["code"] == "unreadable"
+    finally:
+        os.close(fd)
 
 
 @pytest.fixture

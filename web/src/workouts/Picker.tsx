@@ -25,7 +25,7 @@ export function ExercisePicker({
   const shown = useMemo(() => {
     const f = fold(q.trim());
     return exercises
-      .filter((e) => (!cat || e.category === cat) && (!f || fold(e.name).includes(f) || fold(e.name_en).includes(f)))
+      .filter((e) => (!cat || e.category === cat) && (!f || fold(`${e.name} ${e.name_en} ${e.aliases ?? ""}`).includes(f)))
       .slice(0, 200);
   }, [exercises, q, cat]);
 

@@ -194,6 +194,9 @@ class MessageIn(BaseModel):
 class ChatIn(BaseModel):
     messages: list[MessageIn] = Field(min_length=1)
     context: dict[str, Any] = Field(default_factory=dict)
+    # Jarvis (plugin jarvis): de gebruiker sprak deze vraag in deze taal en het antwoord wordt
+    # voorgelezen: kort, in spreektaal, zonder opmaak (app/jarvis.voice_prompt)
+    stem: Literal["nl", "en"] | None = None
 
 
 def _app(ctx: dict[str, Any]) -> str:
@@ -305,9 +308,18 @@ async def chat(
     think = cfg.think if "thinking" in caps else None
     limit = ai.budget(choice.context, tools, think=bool(think))
     history = ai.to_ollama("", msgs, images)[1:]
+    voice = ""
+    if body.stem and plugins.is_on(state, "jarvis"):
+        from app import jarvis
+
+        voice = jarvis.voice_prompt(jarvis.config(state).name, body.stem)
     system = ai.system_prompt(
-        me.display_name, body.context, settings.timezone, room=ai.system_room(limit, history)
+        me.display_name,
+        body.context,
+        settings.timezone,
+        room=ai.system_room(limit, history) - len(voice),
     )
+    system += voice
     messages = ai.fit([{"role": "system", "content": system}, *history], limit)
     await session.close()  # niet met een databaseverbinding op de GPU wachten
     before = laden.follow(job, final=False) if job is not None else None

@@ -58,7 +58,7 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
           : "recepten";
 
   return (
-    <main className="thuis-page">
+    <main className="thuis-page wide">
       {id === "recepten" && (
         <Tabs
           label={t("thuis.sections.recepten")}

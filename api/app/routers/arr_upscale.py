@@ -60,7 +60,7 @@ from app.arr import heartbeat, upscale, whisper
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
-from app.models import ArrUpscale, ArrWhisper, Node, User
+from app.models import ArrUpscale, ArrWhisper, Node, Setting, User
 from app.security import AdminUser, CurrentUser
 from app.storage import BlobStore, TooLarge
 
@@ -410,8 +410,68 @@ def _idle(kind: str, note: str) -> Response:
     return Response(status_code=204, headers={"X-Platform-Note": note})
 
 
+class ClaimIn(BaseModel):
+    # Testronde 13/12: de helper vond geen bruikbare Vulkan-GPU ("invalid gpu device"): niets
+    # geven, één melding voor de beheerders, en later opnieuw
+    gpu_error: str | None = Field(None, max_length=300)
+
+
+GPU_ERRORS = ("invalid gpu device", "vkcreateinstance", "vkenumeratephysicaldevices", "no vulkan")
+
+
+GPU_NOTE = "upscaler_gpu"  # setting: {"at": iso} van de laatste melding over de GPU
+GPU_NOTE_EVERY = dt.timedelta(hours=24)
+
+
+async def _no_gpu(session, reason: str) -> Response:
+    """Niets geven. De beheerders horen het hooguit één keer per GPU_NOTE_EVERY, ook over een
+    herstart van de app of de helper heen (online-test 13/12: de melding kwam na elke update
+    opnieuw als push, en leek op een mislukte taak)."""
+    note = f"geen bruikbare GPU: {reason}"[:200]
+    resp = _idle("upscaler", note.encode("ascii", "replace").decode())
+    heartbeat.BEATS["upscaler"].gpu_error = reason
+    row = await session.get(Setting, GPU_NOTE)
+    now = _now()
+    last = _parse((row.value or {}).get("at")) if row is not None else None
+    if last is None or now - last >= GPU_NOTE_EVERY:
+        if row is None:
+            session.add(Setting(key=GPU_NOTE, value={"at": now.isoformat()}))
+        else:
+            row.value = {"at": now.isoformat()}
+        await session.commit()
+        admins = list(await session.scalars(select(User.id).where(User.role == "admin")))
+        await notify.add(session, admins, "upscaler_gpu", {"reason": reason[:200]}, "/beheer/media")
+    return resp
+
+
+def _parse(value) -> dt.datetime | None:
+    try:
+        at = dt.datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=dt.UTC)
+
+
+async def _gpu_back(session) -> None:
+    """De GPU werkt weer: wat door het ontbreken ervan mislukte, terug in de rij (één keer)."""
+    heartbeat.get("upscaler").gpu_error = None
+    rows = await session.scalars(select(ArrUpscale).where(ArrUpscale.state == "failed"))
+    now = _now()
+    changed = False
+    for row in rows:
+        reason = (row.reason or "").lower()
+        if any(e in reason for e in GPU_ERRORS):
+            row.state, row.reason, row.updated_at = "queued", None, now
+            changed = True
+    if changed:
+        await session.commit()
+
+
 @worker_router.post("/claim", response_model=Claim)
-async def claim(conf: Worker, session: Session):
+async def claim(conf: Worker, session: Session, body: ClaimIn | None = None):
+    if body is not None and body.gpu_error:
+        return await _no_gpu(session, body.gpu_error)
+    await _gpu_back(session)
     left = upscale.seconds_left(dt.datetime.now(), conf.start, conf.end)
     if not conf.enabled or left <= 0:
         return _idle("upscaler", "uit" if not conf.enabled else "buiten het venster")
@@ -585,6 +645,13 @@ async def result(
 @worker_router.post("/jobs/{job_id}/fail", status_code=204)
 async def failed(job_id: uuid.UUID, body: FailIn, conf: Worker, session: Session):
     row = await _job(session, job_id)
+    if any(e in (body.reason or "").lower() for e in GPU_ERRORS):
+        # Geen fout van de job maar van de GPU (een oudere helper, of de GPU viel net weg):
+        # terug in de rij, geen melding per taak (online-test 13/12); de GPU-melding volgt via
+        # de claim
+        row.state, row.reason, row.updated_at = "queued", None, _now()
+        await session.commit()
+        return await _no_gpu(session, body.reason or "")
     row.state = "failed"
     row.reason = body.reason
     row.seen_at = row.updated_at = _now()

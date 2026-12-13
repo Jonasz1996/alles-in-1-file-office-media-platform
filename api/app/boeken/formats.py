@@ -181,12 +181,19 @@ class Want:
 
 @dataclass
 class Prefs:
-    """De instellingen die het kiezen bepalen (app/boeken/settings.py)."""
+    """De instellingen die het kiezen bepalen (app/boeken/settings.py): het kwaliteitsprofiel
+    (formaten in volgorde), het releaseprofiel (moet, mag niet, voorkeur) en de grootte."""
 
     languages: tuple[str, ...] = ("nl", "en")
     ebook_formats: tuple[str, ...] = DEFAULT_EBOOK
     audio_formats: tuple[str, ...] = DEFAULT_AUDIO
     min_seeders: int = 1
+    must_contain: tuple[str, ...] = ()
+    must_not_contain: tuple[str, ...] = ()
+    preferred: tuple[str, ...] = ()
+    max_ebook: int = 400 * 1024**2
+    max_audio: int = 12 * 1024**3
+    prefer_usenet: bool = False
 
 
 @dataclass(frozen=True)
@@ -196,6 +203,7 @@ class Candidate:
     size: int
     seeders: int
     categories: tuple[str, ...] = ()
+    usenet: bool = False  # een NZB: geen seeders
 
 
 @dataclass
@@ -212,6 +220,28 @@ class Verdict:
 
 MAX_SIZE = {"ebook": 400 * 1024**2, "audiobook": 12 * 1024**3}
 MIN_SIZE = {"ebook": 5 * 1024, "audiobook": 2 * 1024**2}
+PREFERRED_SCORE = 150  # per voorkeurwoord; het formaat (1000 per plek) weegt altijd zwaarder
+PREFERRED_MAX = 450
+USENET_SCORE = 300
+
+
+def term_in(term: str, title: str) -> bool:
+    """Staat een woord uit het releaseprofiel in de naam? Zonder hoofdletters en accenten, als
+    heel woord ("retail" niet in "retailer"); /…/ is een reguliere expressie (hoofdletters maken
+    niet uit)."""
+    term = term.strip()
+    if len(term) > 2 and term.startswith("/") and term.endswith("/"):
+        try:
+            return re.search(term[1:-1], title, re.IGNORECASE) is not None
+        except re.error:
+            return False
+    needle = words(term).strip()
+    return bool(needle) and f" {needle} " in words(title)
+
+
+def rank(fmt: str | None, order: tuple[str, ...]) -> int:
+    """De plek van een formaat in de volgorde (0 = het beste); onbekend achteraan."""
+    return order.index(fmt) if fmt in order else len(order)
 
 
 def fits(want: Want, name: str) -> bool:
@@ -234,8 +264,14 @@ def fits(want: Want, name: str) -> bool:
 
 
 def judge(
-    want: Want, candidate: Candidate, prefs: Prefs, blocked: set[str] = frozenset()
+    want: Want,
+    candidate: Candidate,
+    prefs: Prefs,
+    blocked: set[str] = frozenset(),
+    better_than: int | None = None,
 ) -> Verdict:
+    """Mag deze release, en hoe goed is hij? better_than: een upgrade (cutoff van Readarr): het
+    formaat moet beter zijn dan die plek in de volgorde (wat er nu staat)."""
     release = parse(candidate.title, candidate.categories, " ".join((want.title, *want.alt_titles)))
     reasons: list[str] = []
     order = prefs.audio_formats if want.format == "audiobook" else prefs.ebook_formats
@@ -252,32 +288,47 @@ def judge(
         reasons.append("audio")
     if release.format and release.format not in order:
         reasons.append("format")
+    if better_than is not None and rank(release.format, order) >= better_than:
+        reasons.append("not_better")
     langs = set(prefs.languages)
     if release.languages and langs and not (release.languages & langs):
         reasons.append("language")
-    if candidate.seeders < prefs.min_seeders:
+    if not candidate.usenet and candidate.seeders < prefs.min_seeders:
         reasons.append("seeders")
-    if candidate.size and candidate.size > MAX_SIZE[want.format]:
+    if prefs.must_contain and not any(term_in(t, candidate.title) for t in prefs.must_contain):
+        reasons.append("required")
+    if any(term_in(t, candidate.title) for t in prefs.must_not_contain):
+        reasons.append("ignored")
+    largest = prefs.max_audio if want.format == "audiobook" else prefs.max_ebook
+    if candidate.size and candidate.size > largest:
         reasons.append("too_large")
     if candidate.size and candidate.size < MIN_SIZE[want.format]:
         reasons.append("too_small")
     # Het formaat: het eerste uit de lijst het hoogst; onbekend (de naam zegt niets) het laagst
-    rank = len(order) - order.index(release.format) if release.format in order else 0
-    score = rank * 1000
+    place = len(order) - order.index(release.format) if release.format in order else 0
+    score = place * 1000
     book_lang = next((c for c, m in MARC.items() if m == want.language), None)
     if book_lang and book_lang in release.languages:
         score += 400
     elif prefs.languages and prefs.languages[0] in release.languages:
         score += 200
+    bonus = sum(PREFERRED_SCORE for t in prefs.preferred if term_in(t, candidate.title))
+    score += min(bonus, PREFERRED_MAX)
+    if candidate.usenet and prefs.prefer_usenet:
+        score += USENET_SCORE
     score += min(candidate.seeders, 200)
     return Verdict(candidate, release, score, reasons)
 
 
 def choose(
-    want: Want, candidates: list[Candidate], prefs: Prefs, blocked: set[str] = frozenset()
+    want: Want,
+    candidates: list[Candidate],
+    prefs: Prefs,
+    blocked: set[str] = frozenset(),
+    better_than: int | None = None,
 ) -> tuple[Verdict | None, list[Verdict]]:
     """De beste release (of None) en alle oordelen, de beste eerst."""
-    verdicts = [judge(want, c, prefs, blocked) for c in candidates]
+    verdicts = [judge(want, c, prefs, blocked, better_than) for c in candidates]
     verdicts.sort(key=lambda v: (v.ok, v.score, v.candidate.seeders), reverse=True)
     best = next((v for v in verdicts if v.ok), None)
     return best, verdicts

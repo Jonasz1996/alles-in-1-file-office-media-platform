@@ -130,3 +130,38 @@ def test_lead_of():
     assert reminders.lead_of("BEGIN:VALARM\r\nTRIGGER:PT5M\r\nEND:VALARM\r\n", START) == timedelta(
         0
     )
+
+
+async def test_ophaling_een_keer_en_zonder_uur(client, admin, settings):
+    """Testronde 13/12: de afvalkalender gaf twee identieke pushmeldingen om 18:00 ("10/12
+    00:00", UTC). Dezelfde ophaling in twee agenda's geeft er nu één, met alleen de dag."""
+    from app import notify_text
+
+    headers, _ = admin
+    dav = await app_password(client, headers)
+    home = f"/remote.php/dav/calendars/{ME}/persoonlijk/"
+    for uid in ("afval-1", "afval-2"):
+        ics = (
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//NL\r\nBEGIN:VEVENT\r\n"
+            f"UID:{uid}\r\nSUMMARY:PMD\r\nDTSTART;VALUE=DATE:20261211\r\n"
+            "DTEND;VALUE=DATE:20261212\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\n"
+            "TRIGGER;VALUE=DATE-TIME:20261210T170000Z\r\nEND:VALARM\r\n"
+            "END:VEVENT\r\nEND:VCALENDAR\r\n"
+        )
+        r = await client.put(f"{home}{uid}.ics", content=ics, headers=dav)
+        assert r.status_code == 201, r.text
+    assert await reminders.run_once(settings, now=at(-61)) == 0
+    assert await reminders.run_once(settings, now=at(-58)) == 2  # twee afspraken...
+    [one] = await reminders_of(client, headers)  # ...maar één melding
+    assert one["params"]["day"] == "2026-12-11"
+    _, text = notify_text.text("reminder", one["params"])
+    assert text.startswith("Herinnering: PMD, 11/12 (")
+
+
+def test_herinnering_in_de_tijdzone_van_het_platform():
+    from app import notify_text
+
+    _, text = notify_text.text(
+        "reminder", {"title": "Tandarts", "at": "2026-12-10T17:00:00+00:00", "calendar": "Werk"}
+    )
+    assert text == "Herinnering: Tandarts, 10/12 18:00 (Werk)"

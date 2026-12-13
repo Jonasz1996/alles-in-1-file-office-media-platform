@@ -179,5 +179,6 @@ async def test_hsts_alleen_over_https_met_certificaat(client, certs, settings, w
         ):
             r = await c.request("PROPFIND" if "dav" in path else "GET", path)
             assert r.status_code == status, (path, r.text)
-            assert r.headers.get("strict-transport-security") == "max-age=31536000", path
+            hsts = r.headers.get("strict-transport-security")
+            assert hsts == "max-age=31536000; includeSubDomains", path
             assert r.headers.get("x-content-type-options") == "nosniff", path

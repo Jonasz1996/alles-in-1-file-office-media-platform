@@ -19,7 +19,12 @@ job mislukt die poging en probeert het later opnieuw, met backoff (jobs.MAX_ATTE
 
 from __future__ import annotations
 
+import asyncio
+import errno
 import logging
+import os
+import re
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -48,6 +53,19 @@ LANE = "media"
 TIMEOUT = 3600.0
 DEFER_BUSY = 30.0
 DEFER_LIVE = 60.0
+# Testronde 13/12: 718 analyses mislukten op 8/12 met "internal: OSError" (EIO/ENOTCONN van de
+# opslag op node 2), elk na 3 pogingen. Een opslag die even weg is, is geen fout van het bestand:
+# deze node pauzeert de analyse (STORAGE_PAUSE s), zonder dat een poging telt, en een ronde
+# (REPLAN) zet wat zo mislukte opnieuw klaar zodra de opslag weer leest.
+STORAGE_PAUSE = 600.0
+STORAGE_ERRNOS = frozenset(
+    {"EIO", "ENOTCONN", "ESTALE", "ENODEV", "EHOSTDOWN", "ENXIO", "ETIMEDOUT"}
+)
+REPLAN = "media.analyse.herplannen"
+REPLAN_S = 900.0
+REPLAN_MAX = 2000
+_paused_until = 0.0
+_paused_why = ""
 
 Applies = Callable[[Probe, str | None], bool]
 
@@ -207,8 +225,74 @@ async def _probe_step(ctx: StepContext) -> None:
 step("probe", 0, lambda probe, kind: True)(_probe_step)
 
 
+def storage_error(exc: BaseException) -> bool:
+    """Zegt deze fout iets over de opslag (de mount) in plaats van over het bestand?"""
+    if isinstance(exc, client.WorkerFailed):
+        if exc.code != Code.INTERNAL.value:
+            return False
+        words = set(re.split(r"\W+", exc.detail or ""))
+        return "OSError" in words and (not words - {"OSError", ""} or bool(words & STORAGE_ERRNOS))
+    if isinstance(exc, OSError) and not isinstance(exc, FileNotFoundError):
+        return errno.errorcode.get(exc.errno or 0, "") in STORAGE_ERRNOS
+    return False
+
+
+def paused() -> float:
+    """Hoeveel seconden de analyse op deze node nog pauzeert (0: niet)."""
+    return max(0.0, _paused_until - time.monotonic())
+
+
+def pause(why: str) -> None:
+    global _paused_until, _paused_why
+    if not paused():
+        log.warning("media-analyse: opslag geeft fouten (%s); %g s pauze", why, STORAGE_PAUSE)
+    _paused_until = time.monotonic() + STORAGE_PAUSE
+    _paused_why = why[:200]
+
+
+def pause_state() -> dict[str, Any] | None:
+    left = paused()
+    return {"seconds": int(left), "why": _paused_why} if left else None
+
+
 async def run(settings: Settings, payload: dict[str, Any]) -> None:
     """De job media.analyse: de stappen op volgorde."""
+    if (left := paused()) > 0:
+        raise jobs.Defer(left)
+    try:
+        await _run(settings, payload)
+    except jobs.Defer:
+        raise
+    except Exception as exc:
+        if storage_error(exc) and await _storage_down(settings, payload, exc):
+            pause(str(exc))
+            raise jobs.Defer(STORAGE_PAUSE) from None
+        raise
+
+
+async def _storage_down(settings: Settings, payload: dict[str, Any], exc: BaseException) -> bool:
+    """Een fout met een errno van de opslag (EIO, ENOTCONN, ...) telt meteen. Een kale "OSError"
+    (zonder errno, van een oudere worker) alleen als het bestand ook hier niet te lezen is:
+    anders zou een andere fout de analyse op deze node eindeloos laten pauzeren."""
+    words = set(re.split(r"\W+", str(exc)))
+    if words & STORAGE_ERRNOS or isinstance(exc, OSError):
+        return True
+    path = BlobStore(settings.blob_dir).path(str(payload.get("sha") or ""))
+
+    def readable() -> bool:
+        try:
+            with open(path, "rb") as f:
+                f.read(1)
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+
+    return not await asyncio.to_thread(readable)
+
+
+async def _run(settings: Settings, payload: dict[str, Any]) -> None:
     if busy_live() >= 2:
         raise jobs.Defer(DEFER_LIVE)
     sha = str(payload["sha"])
@@ -245,13 +329,77 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
                     await integrity.mark(session, sha)
                     await session.commit()
                 return
-            if item.name == "probe":
+            if item.name == "probe" or storage_error(exc):
                 raise
             log.exception("analysestap %s mislukt", item.name)
-        except Exception:
+        except Exception as exc:
+            if storage_error(exc):
+                raise
             if item.name == "probe":
                 raise
             log.exception("analysestap %s mislukt", item.name)
 
 
 jobs.register(JOB, run, lane=LANE, timeout=TIMEOUT)
+
+
+def _replannable(error: str | None) -> bool:
+    """Een mislukte analyse door de opslag (8/12: "WorkerFailed: internal: OSError"), niet door
+    het bestand."""
+    text = error or ""
+    if "OSError" not in text:
+        return False
+    words = set(re.split(r"\W+", text))
+    return not (words & {"ENOENT", "EACCES", "EPERM"})
+
+
+def storage_reads(settings: Settings) -> bool:
+    """Leest de opslag weer (de map van de blobs opsommen lukt)?"""
+    try:
+        with os.scandir(settings.blob_dir) as it:
+            next(it, None)
+        return True
+    except OSError:
+        return False
+
+
+async def replan(settings: Settings) -> int:
+    """Ronde: wat door de opslag mislukte, opnieuw klaarzetten zodra de opslag weer leest. Elke
+    taak hoogstens één keer automatisch (payload replanned), zodat niets eindeloos rondgaat."""
+    if paused() or not await asyncio.to_thread(storage_reads, settings):
+        return 0
+    from sqlalchemy import update
+
+    from app.models import Job
+
+    maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+    async with maker() as session:
+        rows = (
+            await session.execute(
+                select(Job.id, Job.error, Job.payload)
+                .where(Job.type == JOB, Job.status == "failed")
+                .limit(REPLAN_MAX)
+            )
+        ).all()
+        count = 0
+        for job_id, error, payload in rows:
+            data = dict(payload) if isinstance(payload, dict) else {}
+            if data.get("replanned") or not _replannable(error):
+                continue
+            data["replanned"] = True
+            await session.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.status == "failed")
+                .values(payload=data, **jobs._retry_values())
+                .execution_options(synchronize_session=False)
+            )
+            count += 1
+        if count:
+            jobs._kick_after_commit(session)
+        await session.commit()
+    if count:
+        log.info("media-analyse: %d mislukte analyses opnieuw ingepland", count)
+    return count
+
+
+jobs.housekeeping(REPLAN, replan, REPLAN_S)

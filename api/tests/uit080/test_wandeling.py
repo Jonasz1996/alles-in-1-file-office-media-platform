@@ -144,12 +144,26 @@ NIEUW = {
     "melding_gelezen": 0,
     "melding_lezer": 0,
     "melding_probleem": 0,
+    "sport_gear": 0,  # 0061 sport-uitrusting
+    "sport_activity_gear": 0,
+    "dl_item": 0,  # 0062 downloader
+    "dl_package": 0,
+    "workout_measure_cat": 0,  # 0063 workouts: meer
+    "workout_measure": 0,
+    "workout_photo": 0,
+    "food_item": 0,  # 0064 voeding
+    "food_plan": 0,
+    "food_meal": 0,
+    "food_meal_item": 0,
+    "food_log": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
 FASE11 = (
     # Bug 1 van 6/12: klaar-controle voor de waakhond van het cluster (DB en datamap)
     "/health/ready",
+    # Security 13/12: security.txt (RFC 9116)
+    "/.well-known/security.txt",
     "/api/v1/admin/arr",
     "/api/v1/arr/",
     "/api/v1/apps",
@@ -264,8 +278,9 @@ OPENAPI = "GET /api/openapi.json"
 
 # Velden die er na 0.8.0 bij kwamen in elk antwoord van hun soort, zonder dat iets van 0.8.0
 # verandert: password_change_required (account resetten, 0018; hier altijd false) in elke
-# gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node
-NIEUWE_VELDEN = ("password_change_required", "comments")
+# gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node;
+# app_one_node en https.proxy in /admin/status (testronde 13/12: API stand-by en HTTPS via NPM)
+NIEUWE_VELDEN = ("password_change_required", "comments", "app_one_node", "proxy", "beeld_available")
 
 
 def zonder_reset(waarde):

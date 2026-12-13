@@ -64,7 +64,7 @@ export default function VerbruikPage(): JSX.Element {
   useEffect(load, [load]);
 
   return (
-    <main className="thuis-page">
+    <main className="thuis-page wide">
       <PageTitle actions={<Button variant="primary" onClick={() => setAdding(true)}>{t("thuis.add.meter")}</Button>}>{t("thuis.sections.verbruik")}</PageTitle>
       <div className="thuis-row thuis-filters">
         <Field label={t("thuis.energy.period")}>

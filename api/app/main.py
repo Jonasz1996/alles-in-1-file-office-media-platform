@@ -25,6 +25,7 @@ from fastapi.responses import (
     Response,
 )
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
     __version__,
@@ -201,10 +202,13 @@ SECURITY_HEADERS = [
 #   scherm nodig.
 # - Navigatie (plugin navigatie): "Mijn locatie" en rijden in de browser vragen de plek. Met
 #   geolocation=() faalde dat altijd, ook met toestemming (review 13-12).
-def _permissions_policy(calls: bool, location: bool) -> tuple[bytes, bytes]:
+# - Jarvis (plugin jarvis): alleen de microfoon (het wekwoord en de vragen).
+def _permissions_policy(calls: bool, location: bool, voice: bool = False) -> tuple[bytes, bytes]:
     media = (
         "camera=(self), microphone=(self), display-capture=(self)"
         if calls
+        else "camera=(), microphone=(self)"
+        if voice
         else "camera=(), microphone=()"
     )
     geo = "geolocation=(self)" if location else "geolocation=()"
@@ -220,12 +224,15 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
     from app import plugins
 
     if _policy_for[0] is not plugins._cache:
-        policy = _permissions_policy(plugins.on("gesprekken"), plugins.on("navigatie"))
+        policy = _permissions_policy(
+            plugins.on("gesprekken"), plugins.on("navigatie"), plugins.on("jarvis")
+        )
         _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy]]
     return list(_policy_for[1])
 
 
-HSTS = (b"strict-transport-security", b"max-age=31536000")
+# includeSubDomains: online-test 13/12 (vóór online gaan)
+HSTS = (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
 ACME_PATH = "/.well-known/acme-challenge/"
 # Vangrail voor een body die stilvalt (headers binnen, daarna niets meer): zonder proxy
 # ervoor zou zo'n verbinding anders voor altijd openblijven. Uploads geven zelf al na 60 s
@@ -340,6 +347,19 @@ def _note_slow(scope, status: int, waited: float) -> None:
         )
 
 
+def _proxy_https(scope) -> bool:
+    """De vraag kwam via https binnen bij een proxy ervoor (NPM: X-Forwarded-Proto of
+    Forwarded). Dan hoort HSTS erbij (online-test 13/12: achter NPM ontbrak hij). Een vervalste
+    header over http doet niets: een browser negeert HSTS over http."""
+    for key, value in scope.get("headers", []):
+        if key == b"x-forwarded-proto":
+            if value.split(b",")[0].strip().lower() == b"https":
+                return True
+        elif key == b"forwarded" and b"proto=https" in value.lower():
+            return True
+    return False
+
+
 class Edge:
     """Wat voorheen Traefik deed: http doorsturen naar https zodra er een certificaat
     is, HSTS over https, beveiligingsheaders op elk antwoord en een grens aan een body
@@ -369,7 +389,7 @@ class Edge:
             return await RedirectResponse(url, status_code=308)(scope, receive, send)
 
         extra = _security_headers()
-        if secure and certs is not None and certs.active:
+        if (secure and certs is not None and certs.active) or _proxy_https(scope):
             extra.append(HSTS)
         started = time.monotonic()
 
@@ -748,11 +768,25 @@ async def lifespan(app: FastAPI):
     log.info("Platform %s gestopt", __version__)
 
 
+def api_docs_on(settings: Settings | None = None) -> bool:
+    """De API-documentatie (Swagger, ReDoc, openapi.json) publiek? Pentest 13/12: niet in
+    productie, tenzij PLATFORM_API_DOCS=aan. app.openapi() blijft altijd werken (openapi_ts)."""
+    s = settings or get_settings()
+    keuze = s.api_docs.strip().lower()
+    if keuze in ("aan", "on", "true", "1"):
+        return True
+    if keuze in ("uit", "off", "false", "0"):
+        return False
+    return s.environment != "production"
+
+
+_DOCS = api_docs_on()
 app = FastAPI(
     title="Platform API",
     version=__version__,
-    openapi_url="/api/openapi.json",
-    docs_url="/api/docs",
+    openapi_url="/api/openapi.json" if _DOCS else None,
+    docs_url="/api/docs" if _DOCS else None,
+    redoc_url="/redoc" if _DOCS else None,
     lifespan=lifespan,
 )
 # De binnenste: /office/ naar de document server (alleen als office aan staat), vóór de
@@ -764,6 +798,7 @@ app.add_middleware(ToolsBodyLimit)  # vóór multipart: te grote uploads meteen 
 app.add_middleware(OwnHosts)  # een plugin met een eigen hostnaam: daar geen API of web-app
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
+app.add_exception_handler(StarletteHTTPException, errors.http_error)
 for _kind in errors.database_down_types():
     app.add_exception_handler(_kind, errors.database_down)
 app.include_router(auth.router)
@@ -851,6 +886,7 @@ app.include_router(plugin_routes.admin_router)
 internal_app = FastAPI(title="Platform intern", openapi_url=None, docs_url=None, redoc_url=None)
 internal_app.add_middleware(Edge)
 internal_app.add_exception_handler(RequestValidationError, errors.invalid_input)
+internal_app.add_exception_handler(StarletteHTTPException, errors.http_error)
 for _kind in errors.database_down_types():
     internal_app.add_exception_handler(_kind, errors.database_down)
 internal_app.include_router(office_internal.router)
@@ -875,6 +911,30 @@ class Info(BaseModel):
     environment: str
     node: str
     mode: str
+
+
+# security.txt (RFC 9116; pentest 13/12, info): waar een lek gemeld wordt. Expires is verplicht
+# en hoogstens een jaar vooruit; de app rekent hem bij elk verzoek uit, dus hij verloopt nooit.
+SECURITY_TXT_DAGEN = 180
+
+
+@app.get("/.well-known/security.txt", tags=["systeem"], include_in_schema=False)
+async def security_txt() -> Response:
+    from datetime import UTC, datetime, timedelta
+
+    s = get_settings()
+    contact = s.security_contact.strip() or (
+        f"https://github.com/{s.clients_repo}/security/advisories/new"
+    )
+    if "@" in contact and not contact.startswith(("mailto:", "https://", "http://")):
+        contact = f"mailto:{contact}"
+    expires = (datetime.now(UTC) + timedelta(days=SECURITY_TXT_DAGEN)).replace(microsecond=0)
+    body = (
+        f"Contact: {contact}\n"
+        f"Expires: {expires.isoformat().replace('+00:00', 'Z')}\n"
+        "Preferred-Languages: nl, en\n"
+    )
+    return Response(body, media_type="text/plain; charset=utf-8")
 
 
 @app.get("/health", tags=["systeem"])
@@ -1066,6 +1126,24 @@ async def web_app(
     candidate = (root / path).resolve()
     if path and candidate.is_relative_to(root) and candidate.is_file():
         return _web_file(request, candidate, path)
-    if Path(path).parts[:1] == ("assets",) or Path(path).suffix:
+    if Path(path).parts[:1] == ("assets",) or Path(path).suffix or _probe(path):
         raise errors.fail(404, "not_found", "Niet gevonden")
     return _web_file(request, index, "index.html")
+
+
+# Wat scanners proberen (online-test 13/12: /.env en /.git/config gaven 200 met de web-app). Er
+# lekte niets, maar een echte 404 is duidelijker en scant sneller af. Geen route van de web-app
+# begint zo (web/src/routes.tsx).
+SCANNER_DIRS = frozenset(
+    {"wp-admin", "wp-content", "wp-includes", "wordpress", "phpmyadmin", "pma", "cgi-bin",
+     "vendor", "actuator", "boaform", "owa", "autodiscover", "solr", "jenkins", "hnap1"}
+)  # fmt: skip
+
+
+def _probe(path: str) -> bool:
+    """Een verborgen bestand of map (/.env, /.git/config; /.well-known heeft eigen routes) of een
+    bekend scannerpad."""
+    parts = [p for p in path.split("/") if p]
+    if any(p.startswith(".") and p != ".well-known" for p in parts):
+        return True
+    return bool(parts) and parts[0].lower() in SCANNER_DIRS
