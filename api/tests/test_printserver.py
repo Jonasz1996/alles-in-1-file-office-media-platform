@@ -53,7 +53,7 @@ class FakeCups:
             return text.rsplit("/printers/", 1)[1].strip("/")
         return None
 
-    def _printer_group(self, name: str) -> ipp.Group:
+    def _printer_group(self, name: str, want: ipp.Attr | None = None) -> ipp.Group:
         p = self.printers[name]
         model = {"everywhere": "HP LaserJet (driverloos)", "raw": "Local Raw Printer"}.get(
             p.get("ppd") or "", "Generic PostScript Printer"
@@ -89,6 +89,10 @@ class FakeCups:
             ipp.Attr("media-default", [ipp.keyword(p.get("media", "iso_a4_210x297mm"))]),
             ipp.Attr("printer-uuid", [ipp.uri(f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, name)}")]),
         ]
+        # Zoals cupsd: alleen wat gevraagd is
+        asked = set(want.texts()) if want is not None else {"all"}
+        if not asked & {"all", "printer-description"}:
+            attrs = [a for a in attrs if a.name in asked]
         return ipp.Group(ipp.PRINTER, attrs)
 
     def _job_group(self, j: dict[str, Any]) -> ipp.Group:
@@ -114,19 +118,20 @@ class FakeCups:
         def missing() -> ipp.Message:
             return ipp.response(ipp.NOT_FOUND, msg.request_id, "The printer does not exist")
 
+        want = msg.get("requested-attributes")
         if op == ipp.CUPS_GET_DEFAULT:
             if self.default not in self.printers:
                 return ipp.response(ipp.NOT_FOUND, msg.request_id, "No default printer")
-            answer.groups.append(self._printer_group(self.default))
+            answer.groups.append(self._printer_group(self.default, want))
         elif op == ipp.CUPS_GET_PRINTERS:
             if not self.printers:
                 return ipp.response(ipp.NOT_FOUND, msg.request_id, "No printers")
-            answer.groups += [self._printer_group(n) for n in self.printers]
+            answer.groups += [self._printer_group(n, want) for n in self.printers]
         elif op in (ipp.GET_PRINTER_ATTRIBUTES, ipp.VALIDATE_JOB):
             if name is None or name not in self.printers:
                 return missing()
             if op == ipp.GET_PRINTER_ATTRIBUTES:
-                answer.groups.append(self._printer_group(name))
+                answer.groups.append(self._printer_group(name, want))
         elif op == ipp.CUPS_ADD_MODIFY_PRINTER:
             assert name is not None
             p = self.printers.setdefault(name, {})
@@ -159,7 +164,9 @@ class FakeCups:
         elif op == ipp.PRINT_JOB:
             if name is None or name not in self.printers:
                 return missing()
-            user = msg.get("requesting-user-name")
+            # Zoals cupsd: van "localhost" (de socket) telt job-originating-user-name
+            user = msg.get("job-originating-user-name", None) or msg.get("requesting-user-name")
+            host = msg.get("job-originating-host-name", None)
             title = msg.get("job-name")
             fmt = msg.get("document-format")
             job_group = msg.group(ipp.JOB)
@@ -167,6 +174,7 @@ class FakeCups:
                 "id": len(self.jobs) + 1,
                 "printer": name,
                 "user": user.text() if user else "",
+                "host": host.text() if host else "localhost",
                 "name": title.text() if title else "",
                 "format": fmt.text() if fmt else "",
                 "data": data,
@@ -575,14 +583,41 @@ async def test_ipp_voordeur(client, admin, settings, rt, cups, fast):  # noqa: F
             )
         )
         g = a.group(ipp.PRINTER)
-        assert g.get("printer-uri-supported").texts() == [
-            f"{uri}/Bureau",
-            f"ipps://127.0.0.1:{ports['ipp_port']}/printers/Bureau",
-        ]
-        assert g.get("uri-authentication-supported").texts() == ["basic", "basic"]
-        assert g.get("uri-security-supported").texts() == ["none", "tls"]
+        # Eén adres met het schema van de verbinding (libcups plakt er meer aan elkaar)
+        assert g.get("printer-uri-supported").texts() == [f"{uri}/Bureau"]
+        assert g.get("uri-authentication-supported").texts() == ["basic"]
+        assert g.get("uri-security-supported").texts() == ["none"]
         assert [x.name for x in g.attrs].count("media-default") == 1
         assert g.get("media-default").text() == "iso_a4_210x297mm"
+
+        # Een statusvraag (macOS, Windows) vraagt niet naar printer-name: toch gewoon antwoorden,
+        # met alleen wat gevraagd is
+        a = ipp_answer(
+            await c.post(
+                "/printers/Bureau",
+                headers=ctype,
+                content=ipp_request(
+                    ipp.GET_PRINTER_ATTRIBUTES,
+                    f"{uri}/Bureau",
+                    requested_attributes=[
+                        ipp.keyword("printer-state"),
+                        ipp.keyword("job-template"),
+                    ],
+                ),
+            )
+        )
+        assert a.code == ipp.OK
+        g = a.group(ipp.PRINTER)
+        assert g.get("printer-state") is not None
+        for name in ("printer-name", "printer-uri-supported", "auth-info-required"):
+            assert g.get(name) is None, name
+
+        # Een IPP-versie die we niet spreken: een IPP-status, geen HTTP-fout
+        old = ipp.request(ipp.GET_PRINTER_ATTRIBUTES, attrs=[("printer-uri", [ipp.uri(uri)])])
+        old.version = (0, 0)
+        r = await c.post("/printers/Bureau", headers=ctype, content=old.encode())
+        assert r.status_code == 200
+        assert ipp.parse(r.content)[0].code == ipp.VERSION_NOT_SUPPORTED
         # CUPS bouwt zijn adressen uit Host: die van het toestel gaat mee
         assert f"127.0.0.1:{ports['ipp_port']}" in cups.hosts
 
@@ -611,10 +646,20 @@ async def test_ipp_voordeur(client, admin, settings, rt, cups, fast):  # noqa: F
         )
         assert a.code == ipp.OK and cups.jobs[-1]["user"] == ADMIN["email"]
 
-        # Iedereen in het LAN: zonder login, als anoniem@IP
-        hal = ipp_request(ipp.PRINT_JOB, f"{uri}/Hal") + b"tekst"
+        # Iedereen in het LAN: zonder login, als anoniem@IP; een eigen job-originating-user-name
+        # (die vertrouwt CUPS van de socket) zet niemand anders zijn naam op een opdracht
+        hal = (
+            ipp_request(
+                ipp.PRINT_JOB,
+                f"{uri}/Hal",
+                job_originating_user_name=[ipp.name(ADMIN["email"])],
+                job_originating_host_name=[ipp.name("elders")],
+            )
+            + b"tekst"
+        )
         a = ipp_answer(await c.post("/printers/Hal", headers=ctype, content=hal))
         assert a.code == ipp.OK and cups.jobs[-1]["user"] == "anoniem@127.0.0.1"
+        assert cups.jobs[-1]["host"] == "127.0.0.1"
         anon_job = cups.jobs[-1]["id"]
 
         # Onbekend, of IPP uit: bestaat niet; beheer via IPP: geweigerd
@@ -703,7 +748,12 @@ async def test_ipp_voordeur(client, admin, settings, rt, cups, fast):  # noqa: F
                 content=ipp_request(ipp.GET_PRINTER_ATTRIBUTES, f"{uri}/Hal"),
             )
         )
-        assert a.group(ipp.PRINTER).get("uri-authentication-supported").texts() == ["none", "none"]
+        g = a.group(ipp.PRINTER)
+        assert g.get("printer-uri-supported").texts() == [
+            f"ipps://127.0.0.1:{ports['ipp_port']}/printers/Hal"
+        ]
+        assert g.get("uri-authentication-supported").texts() == ["none"]
+        assert g.get("uri-security-supported").texts() == ["tls"]
 
 
 def _json(path: Path) -> dict | None:

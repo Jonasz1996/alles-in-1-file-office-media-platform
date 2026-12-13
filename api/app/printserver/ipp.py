@@ -58,6 +58,7 @@ OK, OK_IGNORED = 0x0000, 0x0001
 BAD_REQUEST, FORBIDDEN, NOT_AUTHENTICATED, NOT_AUTHORIZED = 0x0400, 0x0401, 0x0402, 0x0403
 NOT_POSSIBLE, NOT_FOUND, DOCUMENT_FORMAT = 0x0404, 0x0406, 0x040A
 INTERNAL_ERROR, OPERATION_NOT_SUPPORTED, SERVICE_UNAVAILABLE = 0x0500, 0x0501, 0x0502
+VERSION_NOT_SUPPORTED = 0x0503
 
 # De operaties die een opdracht aanmaken of er iets aan doen
 SUBMIT = frozenset({PRINT_JOB, PRINT_URI, CREATE_JOB})
@@ -99,6 +100,14 @@ class Incomplete(Exception):
 
 class Malformed(Exception):
     """Geen geldig IPP-bericht."""
+
+
+class BadVersion(Malformed):
+    """Een IPP-versie die we niet spreken (alleen 1.x en 2.x); het antwoord is een IPP-status."""
+
+    def __init__(self, request_id: int) -> None:
+        super().__init__("versie")
+        self.request_id = request_id
 
 
 @dataclass
@@ -221,7 +230,7 @@ def parse(data: bytes, max_attrs: int = _MAX_ATTRS) -> tuple[Message, int]:
         raise Incomplete
     major, minor, code, request_id = struct.unpack_from(">BBHI", data, 0)
     if major not in (1, 2):
-        raise Malformed("versie")
+        raise BadVersion(request_id)
     msg = Message(code, request_id, [], (major, minor))
     pos = 8
     group: Group | None = None

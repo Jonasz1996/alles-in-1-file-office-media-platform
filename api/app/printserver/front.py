@@ -49,6 +49,17 @@ REALM = "Printers"
 _HOST_OK = re.compile(r"^[A-Za-z0-9.\-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$")
 _PRINTER_PATH = re.compile(r"^/(?:printers|ipp/print|classes)/([^/?#]+)")
 _REWRITE = frozenset({ipp.GET_PRINTER_ATTRIBUTES, ipp.CUPS_GET_PRINTERS, ipp.CUPS_GET_DEFAULT})
+# Een vraag naar een groep geeft (ook) alle beschrijvende attributen van de printer
+_ALL = frozenset({"all", "printer-description"})
+
+
+def _wanted(msg: ipp.Message) -> set[str] | None:
+    """De attributen waar de client om vroeg; None = alles."""
+    asked = msg.get("requested-attributes")
+    if asked is None:
+        return None
+    names = set(asked.texts())
+    return None if names & _ALL else names
 
 
 class BadRequest(Exception):
@@ -319,6 +330,13 @@ class Front:
                     await writer.drain()
                     return False
                 buf += chunk
+            except ipp.BadVersion as e:
+                answer = ipp.response(
+                    ipp.VERSION_NOT_SUPPORTED, e.request_id, "Alleen IPP 1.x en 2.x"
+                ).encode()
+                writer.write(_reply("200 OK", {"Content-Type": "application/ipp"}, answer, True))
+                await writer.drain()
+                return False
             except ipp.Malformed:
                 writer.write(_reply("400 Bad Request", {}, close=True))
                 await writer.drain()
@@ -338,6 +356,13 @@ class Front:
             await writer.drain()
             return not close
         host = self.host_of(req)
+        want = _wanted(msg) if msg.code in _REWRITE else None
+        if want is not None and "printer-name" not in want:
+            # We herkennen een printer in het antwoord aan zijn naam (een statusvraag van macOS
+            # of Windows vraagt er vaak niet om); rewrite() haalt hem er weer uit
+            asked = msg.get("requested-attributes")
+            assert asked is not None
+            msg.set("requested-attributes", [*asked.values, ipp.keyword("printer-name")])
         try:
             raw = await self.cups.forward(req.path, msg.encode(), body.rest(rest), host)
         except Unreachable:
@@ -352,7 +377,7 @@ class Front:
             await writer.drain()
             return False
         if msg.code in _REWRITE:
-            raw = self.rewrite(raw, host, secure, who, msg.code)
+            raw = self.rewrite(raw, host, secure, who, msg.code, want)
         if msg.code in ipp.SUBMIT:
             log.info("printserver: opdracht van %s (%s) via IPP", who.ident, ip)
         writer.write(_reply("200 OK", {"Content-Type": "application/ipp"}, raw, not body.done))
@@ -377,6 +402,11 @@ class Front:
             return ipp.NOT_FOUND, "Deze printer bestaat niet"
         anonymous = who.user_id is None
         user_name = [ipp.name(who.ident)]
+        # cupsd neemt deze over van "localhost" (dat zijn wij, via de socket): de client kiest
+        # ze dus niet zelf, anders zet hij andermans naam op een opdracht
+        for g in msg.groups:
+            g.drop("job-originating-user-name")
+            g.drop("job-originating-host-name")
         if op in ipp.READ_OPS:
             return None
         if op in ipp.SUBMIT or op == ipp.IDENTIFY_PRINTER:
@@ -389,6 +419,9 @@ class Front:
                     return "login"
                 return ipp.FORBIDDEN, "Je mag niet printen op deze printer"
             msg.set("requesting-user-name", user_name)
+            if op in ipp.SUBMIT and who.ip:
+                # Anders staat bij elke opdracht "localhost"
+                msg.set("job-originating-host-name", [ipp.name(who.ip)])
             return None
         if op in ipp.JOB_OPS:
             job_id = job_id_of(msg)
@@ -413,12 +446,28 @@ class Front:
             return None
         return ipp.FORBIDDEN, "Printers beheer je in de web-app van het platform"
 
-    def rewrite(self, raw: bytes, host: str, secure: bool, who: config.Who, op: int) -> bytes:
+    def rewrite(
+        self,
+        raw: bytes,
+        host: str,
+        secure: bool,
+        who: config.Who,
+        op: int,
+        want: set[str] | None = None,
+    ) -> bytes:
         """De adressen en de manier van inloggen zoals wij ze aanbieden; printers die er voor
-        deze persoon niet zijn, gaan uit een lijst."""
+        deze persoon niet zijn, gaan uit een lijst. `want`: de gevraagde attributen (None =
+        alles); wat de client niet vroeg, voegen we niet toe."""
+
+        def wanted(name: str) -> bool:
+            return want is None or name in want
+
         try:
             answer, used = ipp.parse(raw)
         except (ipp.Incomplete, ipp.Malformed):
+            return raw
+        if answer.code >= 0x0400:
+            # Een fout van CUPS zelf (geen standaardprinter, wachtrij nog niet klaar): zoals ze is
             return raw
         keep: list[ipp.Group] = []
         for g in answer.groups:
@@ -437,24 +486,24 @@ class Front:
             # laatste (die van Beheer) houden, anders weigeren strikte clients het antwoord
             last = {a.name: a for a in g.attrs}
             g.attrs = [a for a in g.attrs if last[a.name] is a]
+            if not wanted("printer-name"):
+                g.drop("printer-name")
             login = config.needs_login(printer)
-            uris = [f"ipp://{host}/printers/{printer.name}"]
-            schemes = ["none"]
-            if self.tls is not None:
-                uris.append(f"ipps://{host}/printers/{printer.name}")
-                schemes.append("tls")
-            g.set("printer-uri-supported", [ipp.uri(u) for u in uris])
-            g.set(
-                "uri-authentication-supported",
-                [ipp.keyword("basic" if login else "none") for _ in uris],
-            )
-            g.set("uri-security-supported", [ipp.keyword(s) for s in schemes])
-            g.set(
-                "auth-info-required",
-                [ipp.keyword("username"), ipp.keyword("password")]
+            # Eén adres, met het schema van deze verbinding, zoals cupsd het doet: libcups
+            # (lp, lpstat, CUPS-clients op Linux en macOS) plakt meerdere waarden met een
+            # komma aan elkaar en gebruikt dat dan als adres
+            scheme = "ipps" if secure else "ipp"
+            ours = {
+                "printer-uri-supported": [ipp.uri(f"{scheme}://{host}/printers/{printer.name}")],
+                "uri-authentication-supported": [ipp.keyword("basic" if login else "none")],
+                "uri-security-supported": [ipp.keyword("tls" if secure else "none")],
+                "auth-info-required": [ipp.keyword("username"), ipp.keyword("password")]
                 if login
                 else [ipp.keyword("none")],
-            )
+            }
+            for name, values in ours.items():
+                if wanted(name):
+                    g.set(name, values)
             keep.append(g)
         if not any(g.tag == ipp.PRINTER for g in keep) and op != ipp.CUPS_GET_PRINTERS:
             return ipp.response(
