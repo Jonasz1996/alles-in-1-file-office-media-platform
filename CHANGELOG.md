@@ -4,8 +4,22 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/). The release workflow takes the notes of a version
 from this file (`tools/release/notes.py`), so every tag `vX.Y.Z` needs a `## [X.Y.Z]` section.
+Set the date of a version on the day it is tagged.
+Versions before 0.9 are summarised; the full history is in the git log and in `docs/`.
 
 ## [Unreleased]
+
+## [0.9.0] - 2026-12-13
+
+First public release. Self-hosted files, office and media in one platform, on a single server
+or a three-node cluster, in English and Dutch.
+
+### Highlights
+- **One-click updates** with backup and automatic rollback (*Admin → About & updates*).
+- **Plugins** for everything beyond files and office; a plugin that is off costs nothing.
+- **Quick start** with Docker Compose and a prebuilt image on GHCR, or the one-line installer.
+- **English and Dutch**, per user, with a default language per installation.
+- **No telemetry** and no defaults from the developer's own network.
 
 ### Added
 - **About & updates** (plugin `updates`): version, commit and build date; new releases from a
@@ -16,16 +30,23 @@ from this file (`tools/release/notes.py`), so every tag `vX.Y.Z` needs a `## [X.
   English when no language is known.
 - Quick start with Docker Compose and a prebuilt image on GHCR (`deploy/`), release workflow,
   documentation site in English and Dutch (`docs-site/`), `SECURITY.md`, issue templates.
+- Demo data, screenshots and a short demo GIF made from an empty demo server (`tools/demo/`).
 - Plugin system: almost every feature beyond files and office is a plugin that can be switched
   off (calendar, sport, live TV, YouTube, downloads, upscaling, subtitles, NAS protocols, insights,
   notifications, weather, navigation, assistant, cameras, chat and calls, and more).
 
 ### Changed
+- Licensed under the GNU Affero General Public License v3.0 (`LICENSE`).
 - No defaults from the developer's own network: the Ollama address, the ntfy address and the
   default weather location are empty until set under *Admin → Plugins* (weather falls back to
   Brussels).
 
-Versions before 0.9 are summarised; the full history is in the git log and in `docs/`.
+### Upgrading
+- From 0.8.x: back up first, then update as usual (*Admin → About & updates*, `install.sh`, or
+  the ClusterForge steps on that page). No manual migration steps.
+- After updating, fill in once under *Admin → Plugins* what used to have a default: the Ollama
+  address (Assistant), the ntfy address (Notifications, ntfy for media) and the default weather
+  location.
 
 ## [0.8.3] - 2026-11-24
 
@@ -69,4 +90,5 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ### Added
 - Files: folders, upload, sharing with people and links, versions, trash, WebDAV.
 
-[Unreleased]: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/compare/v0.8.3...v0.9.0

@@ -8,7 +8,7 @@ Plex samen, met foto's, agenda, tools en meer als plugins.
 [Documentatie](docs-site/docs/index.nl.md) · [Installeren](docs-site/docs/install.nl.md) ·
 [Wijzigingen](CHANGELOG.md) · [Beveiliging](SECURITY.md) · [English](README.md)
 
-![Bestanden](docs-site/docs/assets/screenshots/files-nl.png)
+![Een korte rondleiding met demogegevens](docs-site/docs/assets/demo.gif)
 
 </div>
 
@@ -27,6 +27,11 @@ Plex samen, met foto's, agenda, tools en meer als plugins.
   een zwevend IP onder [ClusterForge](https://github.com/Jonasz1996/ClusterForge).
 - **Nederlands en Engels**, per gebruiker, met een standaard per installatie.
 - **Privé**: geen telemetrie, geen account bij ons ([Privacy](docs-site/docs/privacy.nl.md)).
+
+| | |
+|---|---|
+| ![Plugins](docs-site/docs/assets/screenshots/plugins-nl.png) | ![Over & updates](docs-site/docs/assets/screenshots/updates-nl.png) |
+| ![Foto's](docs-site/docs/assets/screenshots/photos-nl.png) | ![Beheer](docs-site/docs/assets/screenshots/admin-nl.png) |
 
 ## Snelle start
 
@@ -51,4 +56,6 @@ staat in [docs/archief](docs/archief/README-tot-0.8.md).
 
 ## Licentie
 
-Wordt gekozen vóór de publieke release.
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Je mag het platform vrij
+gebruiken, aanpassen en delen. Bied je een aangepaste versie via een netwerk aan anderen aan,
+dan moet je hen ook de broncode daarvan aanbieden.
