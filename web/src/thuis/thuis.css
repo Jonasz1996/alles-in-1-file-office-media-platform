@@ -74,3 +74,7 @@
   .thuis-side, .thuis-noprint, .thuis-head button, header, nav, .page-title { display: none !important; }
   .thuis-box { display: block; }
 }
+/* Planten: plantengids, verzorging, groei */
+.thuis-guide { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,0.08)); }
+.thuis-care { display: flex; flex-direction: column; gap: 0.5rem; }
+.thuis-chart-small { height: 5rem; max-width: 30rem; }

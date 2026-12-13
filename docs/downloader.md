@@ -4,7 +4,7 @@ Jonas 13-12: "een downloader plugin waarmee je alles kan downloaden (onder ander
 al hebben), die we kunnen laten scannen door ClamAV (vinkje aan of niet), en laten downloaden naar
 ergens in de cloud of ergens op pc". Vervangt pyLoad (de aparte container kan weg).
 
-Ingebouwd en standaard aan. Uit: geen routes, geen taak, geen menu-item; de tabellen (0060) en
+Ingebouwd en standaard aan. Uit: geen routes, geen taak, geen menu-item; de tabellen (0061) en
 wat er al gedownload is, blijven.
 
 ## Wat het kan
@@ -74,7 +74,7 @@ wat er al gedownload is, blijven.
 
 ## Uitrol
 
-- Migratie 0060 (twee nieuwe tabellen).
+- Migratie 0061 (twee nieuwe tabellen).
 - Video's: de YouTube-helper opnieuw bouwen (nieuw eindpunt `/video`).
 - Niets nieuws te openen in de firewall: de server haalt zelf op (uitgaand).
 

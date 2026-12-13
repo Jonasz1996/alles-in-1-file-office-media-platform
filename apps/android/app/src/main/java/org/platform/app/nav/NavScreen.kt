@@ -67,6 +67,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.platform.app.PlatformApp
 import org.platform.app.R
@@ -150,12 +151,13 @@ fun NavScreen(app: PlatformApp, open: (String) -> Unit) {
     val cell = fix?.let { (it.lat * 2).roundToInt() to (it.lon * 2).roundToInt() }
     val region = remember(local, cell) { NavLogic.regionFor(local, fix?.lat, fix?.lon) }
     var styleLoaded by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(region?.id, region?.installed_at, info, flavor) {
+    LaunchedEffect(region?.id, region?.installed_at, info, flavor, local) {
         val online = info != null && info!!.regions.isNotEmpty()
-        val json = Nav.style(app, context, region, online, flavor)
-        if (json != null) {
-            navMap.setStyle(json)
-            styleLoaded = if (region != null) region.name else ""
+        // Buiten de kaarten op het toestel: die van het platform; zonder netwerk de grootste van het toestel
+        val style = Nav.style(app, context, region, online, flavor, NavLogic.largest(local))
+        if (style != null) {
+            navMap.setStyle(style.json)
+            styleLoaded = style.region?.name ?: ""
         } else {
             styleLoaded = null
         }
@@ -216,8 +218,14 @@ fun NavScreen(app: PlatformApp, open: (String) -> Unit) {
         scope.launch {
             try {
                 results = Nav.search(app, q, NavEngine.state.value.fix)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                searchError = e.message ?: e.toString()
+                searchError = when (val code = Nav.errorCode(e)) {
+                    "off" -> context.getString(R.string.nav_plugin_off)
+                    "offline" -> context.getString(R.string.nav_search_offline)
+                    else -> code
+                }
             } finally {
                 searching = false
             }
@@ -308,7 +316,10 @@ fun NavScreen(app: PlatformApp, open: (String) -> Unit) {
                     onChoose = { NavEngine.choose(it) },
                     onStart = {
                         follow = true
-                        NavEngine.start(context)
+                        // Zonder toestemming voor de plek: eerst vragen (navigeren start dan niet)
+                        if (!NavEngine.start(context)) {
+                            askPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        }
                     },
                     onClear = {
                         query = ""
@@ -373,8 +384,10 @@ private fun MapStatus(styleLoaded: String?, infoError: String?, nothing: Boolean
 @Composable
 fun navErrorText(code: String): String = when (code) {
     "no_position" -> stringResource(R.string.nav_no_position)
+    "no_permission" -> stringResource(R.string.nav_permission)
     "navigatie_geen_route" -> stringResource(R.string.nav_no_route)
     "offline" -> stringResource(R.string.nav_offline_route)
+    "off" -> stringResource(R.string.nav_plugin_off)
     else -> code
 }
 

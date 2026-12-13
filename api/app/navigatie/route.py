@@ -185,7 +185,21 @@ async def _nominatim(url: str, params: dict[str, Any]) -> Any:
             r = await c.get(url, params={**params, "format": "jsonv2", "accept-language": "nl"})
     if r.status_code != 200:
         raise RouteFout("navigatie_zoeken", f"Zoeken mislukt (HTTP {r.status_code})")
-    return r.json()
+    try:
+        return r.json()
+    except ValueError as exc:
+        # Een foutpagina in HTML (overbelast, geblokkeerd): een nette fout, geen 500
+        raise RouteFout("navigatie_zoeken", "Zoeken mislukt (geen geldig antwoord)") from exc
+
+
+def _viewbox(near: tuple[float, float]) -> str:
+    """Zoeken in de buurt: een vak van ±1° rond je plek, op 0,1° afgerond. Zo krijgt de
+    zoekdienst (standaard de publieke van OpenStreetMap) niet je precieze plek, en past het
+    bij de cache (die ook per 0,1° werkt)."""
+    lon, lat = round(near[0], 1), round(near[1], 1)
+    w, e = max(-180.0, lon - 1), min(180.0, lon + 1)
+    n, s = min(90.0, lat + 1), max(-90.0, lat - 1)
+    return f"{w:.1f},{n:.1f},{e:.1f},{s:.1f}"
 
 
 async def search(
@@ -198,8 +212,7 @@ async def search(
         return hit[1]
     params: dict[str, Any] = {"q": q, "limit": 8}
     if near:
-        lon, lat = near
-        params["viewbox"] = f"{lon - 1:.3f},{lat + 1:.3f},{lon + 1:.3f},{lat - 1:.3f}"
+        params["viewbox"] = _viewbox(near)
     try:
         data = await _nominatim(f"{base}/search", params)
     except httpx.HTTPError as exc:
@@ -219,7 +232,7 @@ async def reverse(base: str, lat: float, lon: float) -> dict[str, Any] | None:
         return hit[1][0] if hit[1] else None
     try:
         data = await _nominatim(f"{base}/reverse", {"lat": lat, "lon": lon, "zoom": 18})
-    except (httpx.HTTPError, RouteFout):
+    except (httpx.HTTPError, RouteFout, ValueError):
         return None
     p = _place(data) if isinstance(data, dict) else None
     _search[key] = (time.monotonic(), [p] if p else [])

@@ -138,6 +138,9 @@ class Settings(BaseSettings):
     lan_address: str = ""
     # De commit van deze versie (ClusterForge zet hem), naast het versienummer op /beheer
     commit: str = ""
+    # Wanneer deze versie gebouwd is (install.sh zet hem: de eerste build van deze commit), voor
+    # Beheer → Over & updates. Leeg = onbekend.
+    build_date: str = ""
 
     # Office (fase 4): de document server van OnlyOffice in een eigen container op het
     # interne netwerk. Leeg = geen office; de app is dan precies fase 3.

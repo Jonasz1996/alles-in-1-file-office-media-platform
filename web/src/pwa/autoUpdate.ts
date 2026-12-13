@@ -7,6 +7,7 @@
 // - of als je even niets doet (IDLE_MS geen muis, toets of aanraking, of het tabblad staat op de
 //   achtergrond), elke CHECK_MS opnieuw bekeken;
 // en alleen als er niets openstaat (somethingOpen). De melding met "Vernieuwen" blijft er tot dan.
+// Het wisselen zelf (ook voor "Vernieuwen") staat hier ook: switchVersion.
 
 /** Iets in een venster, menu of keuzelijst. */
 const OPEN =
@@ -80,4 +81,53 @@ export function startAutoUpdate(pending: () => boolean, apply: () => void): void
   };
   setInterval(tick, CHECK_MS);
   document.addEventListener("visibilitychange", tick);
+}
+
+/** Zo lang mag de browser erover doen om naar de nieuwe worker te wisselen (normaal enkele
+ * honderdsten van een seconde); daarna de omweg via uitschrijven. */
+export const SWITCH_MS = 1000;
+
+/** Wat switchVersion van de browser gebruikt (in een test na te bootsen). */
+export interface SwitchEnv {
+  /** De registratie van deze pagina nu. */
+  registration(): Promise<ServiceWorkerRegistration | undefined>;
+  onControllerChange(cb: () => void): void;
+  reload(): void;
+  wait(ms: number): Promise<void>;
+}
+
+/**
+ * Naar de wachtende worker w wisselen en de pagina herladen.
+ *
+ * Eerst de gewone weg: "skip-waiting", en herladen zodra hij de pagina bedient
+ * (controllerchange; het herladen wacht dan zelf tot hij klaar is met activeren). De browser
+ * wisselt pas als de oude worker niets meer te doen heeft. Is die nog bezig (de nieuwe pagina laadt
+ * net haar chunks via hem, een video speelt, een vraag aan de API), dan begint het wisselen niet.
+ * Herladen komt dan bij de oude worker terecht terwijl de browser hem stopt om te wisselen, en de
+ * pagina blijft hangen met de melding nog open (Chromium; Jonas 8-12: de melding bleef staan).
+ * Daarom na SWITCH_MS de omweg: de registratie uitschrijven, zodat het herladen rechtstreeks naar de
+ * server gaat. registerServiceWorker() zet daarna de nieuwe versie, zonder wachten: er is dan geen
+ * oude worker meer.
+ */
+export async function switchVersion(w: ServiceWorker, env: SwitchEnv): Promise<void> {
+  env.onControllerChange(env.reload);
+  w.postMessage({ type: "skip-waiting" });
+  await env.wait(SWITCH_MS);
+  if (w.state === "installed") {
+    // Het wisselen begon niet. Lukt uitschrijven niet, dan toch herladen.
+    const reg = await env.registration().catch(() => undefined);
+    if (reg?.waiting) await reg.unregister().catch(() => false);
+  }
+  env.reload();
+}
+
+/** switchVersion met de echte browser. */
+export function takeUpdate(w: ServiceWorker, reload: () => void): Promise<void> {
+  const sw = navigator.serviceWorker;
+  return switchVersion(w, {
+    registration: () => sw.getRegistration(),
+    onControllerChange: (cb) => sw.addEventListener("controllerchange", cb),
+    reload,
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  });
 }

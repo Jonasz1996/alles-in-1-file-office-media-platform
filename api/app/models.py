@@ -182,7 +182,7 @@ class Activity(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     name: Mapped[str] = mapped_column(String(255))
     kind: Mapped[str] = mapped_column(String(8))
-    action: Mapped[str] = mapped_column(String(16))
+    action: Mapped[str] = mapped_column(String(8))
     place: Mapped[str | None] = mapped_column(String(255), nullable=True)
     mpath: Mapped[str] = mapped_column(Text, default="")
     detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -1883,12 +1883,19 @@ class SportActivity(Base):
     twee keer importeren geeft geen tweede activiteit. day: de startdag in PLATFORM_TIMEZONE.
     preview: het spoor in hooguit 120 punten op 0–1000 ("x,y x,y ..."), voor de lijst.
     efforts: de beste tijden per afstand ({"5000": 1520.4}). ele_filter: het hoogtefilter aan
-    (standaard) of uit voor deze activiteit."""
+    (standaard) of uit voor deze activiteit.
+
+    Sinds 0060: een activiteit zonder punten met een plek (points 0: zelf ingevoerd, of een FIT/TCX
+    van binnen) heeft de cijfers van de gebruiker of van het bestand zelf; source_fmt "manual" =
+    zonder bestand. calories: uit het bestand of zelf ingevuld. meta: wat een import meebracht
+    (weer, de beschrijving, ...). ext_id: de activiteit in een andere app ("fittrackee:<id>"), zodat
+    nog eens overnemen niets dubbel maakt."""
 
     __tablename__ = "sport_activity"
     __table_args__ = (
         UniqueConstraint("owner_id", "source_sha", name="uq_sport_activity_source"),
         Index("ix_sport_activity_owner_start", "owner_id", "start_at"),
+        Index("ix_sport_activity_owner_ext", "owner_id", "ext_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -1924,6 +1931,9 @@ class SportActivity(Base):
     source_name: Mapped[str] = mapped_column(String(255))
     source_fmt: Mapped[str] = mapped_column(String(8))
     source_sha: Mapped[str] = mapped_column(String(64))
+    calories: Mapped[float | None] = mapped_column(Float, nullable=True)
+    meta: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    ext_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -2240,7 +2250,7 @@ class TransferLog(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     transfer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transfer.id", ondelete="CASCADE"))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    event: Mapped[str] = mapped_column(String(16))
+    event: Mapped[str] = mapped_column(String(8))
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -2332,7 +2342,7 @@ class NetResult(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(8))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     target: Mapped[str] = mapped_column(String(500), default="")
     data: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -3307,7 +3317,7 @@ class MeldingLezer(Base):
 
 
 class DlPackage(Base):
-    """Een pakket van de downloader (plugin downloader, migratie 0060; vervangt pyLoad): een of
+    """Een pakket van de downloader (plugin downloader, migratie 0061; vervangt pyLoad): een of
     meer links die samen naar één plek gaan. target "cloud": in de map folder_id in Bestanden;
     "pc": de server houdt het bestand even bij, en de gebruiker haalt het met de browser op.
     scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken."""
@@ -3326,7 +3336,7 @@ class DlPackage(Base):
 
 
 class DlItem(Base):
-    """Eén link van een pakket (plugin downloader, migratie 0060). kind: http, ftp, video (via de
+    """Eén link van een pakket (plugin downloader, migratie 0061). kind: http, ftp, video (via de
     YouTube-helper, yt-dlp) of torrent (via Media → Torrents: torrent_id). state: queued, active,
     paused, done, failed, infected (ClamAV vond iets; het bestand is weg). De delen staan tot het
     einde in de werkmap van de plugin, zodat hervatten (ook na een herstart) verder gaat waar het

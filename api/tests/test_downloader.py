@@ -28,7 +28,7 @@ SMALL = b"hallo downloader\n" * 1000
 
 def test_manifest():
     p = catalog.by_id()["downloader"]
-    assert p.builtin and p.default_on and p.migrations == ("0060",)
+    assert p.builtin and p.default_on and p.migrations == ("0061",)
     assert p.menu == "bestanden" and p.data_dirs == ("downloader",)
     assert p.tasks == ("app.downloader.service:loop",)
 

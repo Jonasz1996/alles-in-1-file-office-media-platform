@@ -338,19 +338,27 @@ async def test_0010_naar_0012_op_100000_nodes(tmp_path):
     async with get_engine(settings).connect() as conn:
         pages = (await conn.exec_driver_sql("PRAGMA page_count")).scalar()
 
+    def wal_frames() -> int:
+        # Elk frame in de WAL is een kop van 24 bytes en een pagina; de WAL begint met 32 bytes
+        wal = path.with_name(path.name + "-wal").stat().st_size
+        return (wal - 32) // (24 + 4096) if wal else 0
+
     start = time.monotonic()
-    await migrate(settings, command.upgrade, "head")
+    await migrate(settings, command.upgrade, "0012")
     took = time.monotonic() - start
-    # Elk frame in de WAL is een kop van 24 bytes en een pagina; de WAL zelf begint met 32 bytes
-    wal = path.with_name(path.name + "-wal").stat().st_size
-    frames = (wal - 32) // (24 + 4096) if wal else 0
+    frames = wal_frames()
     print(f"\n0010 -> 0012 op 100.000 nodes: {took * 1000:.0f} ms, {frames} pagina's in de WAL; "
           f"de database heeft {pages} pagina's")  # fmt: skip
     assert pages > 5000
-    # ±80 pagina's: vooral sqlite_master (de tekst van alle triggers) en de nieuwe tabellen en
-    # indexen. Zou node herschreven worden, dan waren het er tienduizenden
-    assert 0 < frames < 300, frames
+    # Vooral sqlite_master (de tekst van alle triggers) en de nieuwe tabellen en indexen van alle
+    # migraties tot head: ±80 pagina's tot 0012, 387 met head 0059. Zou node herschreven worden,
+    # dan waren het er tienduizenden (de database heeft er >30.000)
+    assert 0 < frames < 1000, frames
     assert took < 2, took
+    # Daarna tot de head: elke latere migratie maakt eigen tabellen (sqlite_master groeit, eerst
+    # gemeten tot de head: 387 frames op 13/12). Ook samen herschrijven ze node niet.
+    await migrate(settings, command.upgrade, "head")
+    assert wal_frames() < 3000, wal_frames()
     async with get_engine(settings).connect() as conn:
         assert (await conn.exec_driver_sql("SELECT count(*) FROM beeld_owner")).scalar() == 0
         found = await conn.execute(sa.text("SELECT version_num FROM alembic_version"))

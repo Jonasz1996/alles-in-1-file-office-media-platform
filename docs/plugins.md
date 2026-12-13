@@ -292,7 +292,7 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
 29. **Downloader** (`downloader`, ingebouwd, aan, 13-12): vervangt pyLoad. Links of een linklijst
    plakken; naar een map in Bestanden of naar de eigen pc. http(s) en ftp(s) hervatbaar en in
    stukken, video's via de YouTube-helper (yt-dlp), torrents via Media → Torrents. Vinkjes voor
-   ClamAV (plugin virusscan) en uitpakken (plugin tools). Migratie 0060, taak
+   ClamAV (plugin virusscan) en uitpakken (plugin tools). Migratie 0061, taak
    `app.downloader.service:loop`, eigen map `downloader`. Zie `docs/downloader.md`.
 
 ## Wat bewust niet

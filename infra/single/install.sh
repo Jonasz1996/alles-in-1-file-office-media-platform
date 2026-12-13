@@ -1321,6 +1321,81 @@ broncode() {
     git clone -q --branch "$BRANCH" "$REPO" "$SRC"
   fi
   echo "Versie $(git -C "$SRC" log -1 --format='%h %s')"
+  versie_info
+}
+
+# De commit en de builddatum voor Beheer → Over & updates. De datum is die van de eerste build van
+# deze commit ($PLATFORM_ROOT/.versie, één regel per commit). versie_bestand zet ze in
+# <data>/updates/versie.json, dat de app bij elke vraag leest: niet in de omgeving van de app, want
+# dan zette een losse `docker compose up -d` (zonder deze waarden) de app opnieuw op.
+versie_info() {
+  local commit datum f=$PLATFORM_ROOT/.versie
+  commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null) || return 0
+  # Eén regel per commit ("<commit> <datum>"): terug naar een eerdere commit (een mislukte run
+  # ertussen) geeft dezelfde datum.
+  datum=$(awk -v c="$commit" '$1 == c { print $2; exit }' "$f" 2>/dev/null) || datum=""
+  if [ -z "$datum" ]; then
+    datum=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if { tail -n 19 "$f" 2>/dev/null | grep -E '^[0-9a-f]{40} ' || true; echo "$commit $datum"; } >"$f.nieuw"; then
+      mv -f "$f.nieuw" "$f" 2>/dev/null || rm -f "$f.nieuw"
+    fi
+  fi
+  VERSIE_COMMIT=$commit VERSIE_DATUM=$datum
+}
+
+versie_bestand() {
+  [ -n "${VERSIE_COMMIT:-}" ] || return 0
+  app_dir 750 "$DATA_ROOT/updates" || return 1
+  # shellcheck disable=SC2016 # $1 en $2 zijn voor de sh van de app
+  as_app_in "$DATA_ROOT/updates" sh -c 'printf "{\"commit\": \"%s\", \"build_date\": \"%s\"}\n" "$1" "$2" >versie.json.nieuw && mv -f versie.json.nieuw versie.json' sh "$VERSIE_COMMIT" "$VERSIE_DATUM"
+}
+
+# De zelfupdate (plugin updates, docs/updates.md): alleen met systemd en alleen voor deze single
+# installatie (nooit in het cluster: daar werkt ClusterForge bij). Het script komt buiten de
+# broncode te staan (een nieuw bestand via mv, zodat een lopende zelfupdate zijn eigen kopie
+# houdt), met een pad-eenheid op <data>/updates/aanvraag.json. ZELFUPDATE=uit: niets, en een
+# bestaande pad-eenheid gaat uit. Een fout hier stopt de installatie nooit.
+zelfupdate_setup() {
+  local unit=/etc/systemd/system/platform-zelfupdate origin
+  [ -f "$SRC/infra/single/zelfupdate.sh" ] || return 0
+  [ -d /run/systemd/system ] || { echo "Zelfupdate: geen systemd, overgeslagen."; return 0; }
+  if [ "${ZELFUPDATE:-aan}" = uit ]; then
+    systemctl disable --now platform-zelfupdate.path >/dev/null 2>&1 || true
+    rm -f "$DATA_ROOT/updates/updater.json"
+    echo "Zelfupdate: uit (ZELFUPDATE=uit)."
+    return 0
+  fi
+  app_dir 750 "$DATA_ROOT/updates" || return 1
+  cp "$SRC/infra/single/zelfupdate.sh" "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" &&
+    chmod 700 "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" &&
+    mv -f "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" "$PLATFORM_ROOT/zelfupdate.sh" || return 1
+  cat >"$unit.service" <<UNIT
+[Unit]
+Description=Platform: zelfupdate (Beheer → Over & updates)
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=PLATFORM_ROOT=$PLATFORM_ROOT
+ExecStart=/bin/bash $PLATFORM_ROOT/zelfupdate.sh
+TimeoutStartSec=3h
+UNIT
+  cat >"$unit.path" <<UNIT
+[Unit]
+Description=Platform: wacht op een aanvraag voor een zelfupdate
+
+[Path]
+PathExists=$DATA_ROOT/updates/aanvraag.json
+Unit=platform-zelfupdate.service
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload && systemctl enable --now platform-zelfupdate.path >/dev/null 2>&1 || return 1
+  origin=$(git -C "$SRC" remote get-url origin 2>/dev/null || true)
+  printf '{"versie":1,"origin":"%s"}\n' "${origin//\"/}" >"$DATA_ROOT/updates/updater.json" &&
+    chmod 644 "$DATA_ROOT/updates/updater.json"
+  echo "Zelfupdate: klaar (Beheer → Over & updates)."
 }
 
 instellingen() {
@@ -1416,7 +1491,7 @@ main() {
   want_p=$(want_places) || exit 1
   want_a=$(want_analyse) || exit 1
   want_b=$(want_beeld) || exit 1
-  GEO_STATE="" BACKUP_FILE="" BEELD_STATE=""
+  GEO_STATE="" BACKUP_FILE="" BEELD_STATE="" VERSIE_COMMIT="" VERSIE_DATUM=""
   check_host
 
   stap "Pakketten"
@@ -1536,6 +1611,9 @@ main() {
   # oude mediaworker en de oude analyse draaiden er tot media_start en analyse_start nog op, en
   # dan faalde het weghalen stil
   if [ -n "$old_app" ] && [ "$old_app" != "$new_app" ]; then docker image rm "$old_app" >/dev/null 2>&1 || true; fi
+
+  versie_bestand || echo "Let op: de versie voor Over & updates kon niet weggeschreven worden."
+  zelfupdate_setup || echo "Let op: de zelfupdate kon niet klaargezet worden; de rest werkt gewoon."
 
   slot
 }
