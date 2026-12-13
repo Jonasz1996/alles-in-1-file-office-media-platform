@@ -106,6 +106,8 @@ export interface PhotoSettings {
   faces_forbidden: boolean;
   faces_available: boolean;
   beeld: OnOff;
+  /** Of de server zoeken op beeld kent (de analyse staat aan); anders geeft /photos/beeld 501. */
+  beeld_available?: boolean;
 }
 
 /** PATCH /me/photo-settings: alleen wat verandert. faces aan: 403 faces_forbidden of 409

@@ -26,24 +26,31 @@ export function showSwitch(known: Known | null): boolean {
 }
 
 export default function BeeldSwitch(): JSX.Element | null {
-  const user = useCurrentUser();
-  const known = useBeeld(user?.id ?? null);
-  const show = showSwitch(known);
+  const userId = useCurrentUser()?.id ?? null;
   const [beeld, setBeeld] = useState<OnOff | null>(null);
+  const [available, setAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Eerst de instellingen: kent de server zoeken op beeld niet (de analyse staat uit), dan geen
+  // GET /photos/beeld (online-test 13/12: die gaf op Account een 501 in de console)
   useEffect(() => {
-    if (!show) return;
+    if (!userId) return;
     let live = true;
     photoSettings().then(
-      (s) => live && setBeeld(s.beeld),
+      (s) => {
+        if (!live) return;
+        setBeeld(s.beeld);
+        setAvailable(s.beeld_available !== false);
+      },
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [show]);
+  }, [userId]);
 
+  const known = useBeeld(userId && available ? userId : null);
+  const show = available && showSwitch(known);
   if (!show || !known || beeld === null) return null;
 
   async function change(on: boolean): Promise<void> {
