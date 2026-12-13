@@ -24,8 +24,13 @@ android {
         applicationId = "org.platform.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 63
-        versionName = "0.5.0"
+        versionCode = 64
+        versionName = "0.6.0"
+        // MapLibre (Navigatie) brengt eigen code per processor mee: alleen wat telefoons, tv's
+        // en de emulator gebruiken (scheelt een kleine 15 MB)
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     val store = secret("storeFile", "PLATFORM_KEYSTORE")
@@ -103,6 +108,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Navigatie (0.6.0): de kaart, ook offline uit een PMTiles-bestand (pmtiles://file://)
+    implementation("org.maplibre.gl:android-sdk:12.3.0")
 
     testImplementation("junit:junit:4.13.2")
 }

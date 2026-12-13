@@ -50,16 +50,33 @@ TomTom/HERE-sleutel voor wereldwijd (sleutelronde), elk een nieuwe klasse.
 
 Zie de docstring van `api/app/routers/navigatie.py`.
 
-## Fase 2 en 3 (ontwerp)
+## Fase 2: offline in de Android-app (0.6.0)
 
-- **Fase 2, offline in de Android-app**: `GET /api/v1/navigatie/regios/{id}/bestand` geeft het
-  `.pmtiles`-bestand met Range (hervatbaar downloaden); de app serveert het lokaal aan MapLibre
-  Native (dezelfde stijl: `web/src/navigatie/style.ts`, lettertypes en iconen via
-  `/fonts` en `/sprites`). Routes offline: Valhalla heeft een mobiele build; anders online via
-  `/route` (hetzelfde antwoord).
-- **Fase 3, in de auto**: Android Auto via de Car App Library (NavigationTemplate) gebruikt
-  dezelfde `/route` (stappen met `tekst`, `spraak`, `type` = Valhalla-manoeuvre, index in de
-  lijn) en `/verkeer`. Eigen launcher: een aparte app die onze apps en de assistent opent.
+- Knop *Navigatie* rechtsboven in Media (en de snelkoppeling `navigatie`). De kaart is MapLibre
+  Native (`org.maplibre.gl:android-sdk` 12.3, Maven Central) in `apps/android/.../nav/`.
+- **Kaarten** (scherm *Kaarten*): de regio's uit `GET /info` (`bytes`, `installed_at` = versie,
+  `bbox`) naar het toestel halen. Een WorkManager-taak met melding haalt eerst de stijl
+  (`GET /stijl/{light|dark}.json`), iconen en lettertypes (`offline` in `/info`: stapels x
+  bereiken), dan `GET /regios/{id}/bestand` met Range: verder na een onderbreking, opnieuw als het
+  platform intussen een nieuwere versie heeft. Standaard alleen via wifi. *Bijwerken* verschijnt
+  als `installed_at` op het platform anders is.
+- **Offline**: de stijl wordt `pmtiles://file://<kaart>` + `file://` voor lettertypes en iconen
+  (`NavLogic.offlineStyle`). De app kiest de kleinste kaart op het toestel die je plek bevat;
+  zonder kaart de tegels van het platform (`NavLogic.onlineStyle`, met het token via de OkHttp
+  van MapLibre).
+- **Navigeren**: zoeken en routes gaan via het platform (`/zoek`, `/route`); de laatste route
+  wordt bewaard, zodat je zonder netwerk verder rijdt (afwijken rekent dan niet opnieuw). Je
+  plek met de LocationManager (geen Google-diensten), stappen uitgesproken (nl-BE), tijdens het
+  navigeren een dienst op de voorgrond (type location) met de volgende stap in de melding.
+- **Stijl**: dezelfde lagen als de web-app. `web/scripts/navigatie-stijl.mjs` schrijft ze naar
+  `api/app/navigatie/stijl/`; na een update van `@protomaps/basemaps`: `npm run navigatie:stijl`
+  (een test faalt anders).
+- Niet offline: zoeken en een nieuwe route (Valhalla op het toestel is te zwaar voor nu).
+
+## Fase 3: in de auto
+
+Android Auto via de Car App Library (NavigationTemplate) gebruikt dezelfde `NavEngine` en
+`NavMap` als de telefoon. Eigen launcher: zie de sectie hieronder zodra fase 3 er is.
 
 ## ClusterForge
 

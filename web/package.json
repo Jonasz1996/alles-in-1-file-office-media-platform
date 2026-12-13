@@ -10,7 +10,8 @@
     "test": "vitest run",
     "preview": "vite preview",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "budget": "node scripts/budget.mjs"
+    "budget": "node scripts/budget.mjs",
+    "navigatie:stijl": "node scripts/navigatie-stijl.mjs"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",

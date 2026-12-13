@@ -212,6 +212,19 @@ async def test_installeren_via_http_en_tegels_via_de_api(client, admin, rt, tmp_
         info = r.json()
         assert [x["id"] for x in info["regions"]] == ["belgie"] and info["maxzoom"] == 7
         assert info["bounds"][0] == pytest.approx(regios.BE[0]) and info["routing"] is False
+        # Fase 2 (de Android-app): grootte, versie en gebied per regio, en wat offline mee moet
+        be = info["regions"][0]
+        assert be["bytes"] > 0 and be["installed_at"] and be["bbox"] == list(regios.BE)
+        assert info["offline"]["fonts"][0] == "Noto Sans Regular" and 0 in info["offline"]["ranges"]
+
+        # De kaartstijl voor MapLibre Native: paden op dit platform, lagen van Protomaps
+        r = await client.get(f"{API}/stijl/dark.json", headers=headers)
+        st = r.json()
+        assert r.status_code == 200 and st["version"] == 8 and len(st["layers"]) > 50
+        assert st["sprite"] == "/api/v1/navigatie/sprites/dark"
+        assert st["sources"]["protomaps"]["maxzoom"] == 7
+        assert {ly.get("source") for ly in st["layers"]} - {None} == {"protomaps"}
+        assert (await client.get(f"{API}/stijl/paars.json", headers=headers)).status_code == 422
 
         z, x, y = 6, P.lon_to_x(4.4, 6), P.lat_to_y(50.8, 6)
         r = await client.get(f"{API}/tegels/{z}/{x}/{y}.mvt", headers=headers)

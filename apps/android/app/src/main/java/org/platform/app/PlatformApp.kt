@@ -27,6 +27,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
         org.platform.app.find.Find.resume(this)
         // Meldingscentrum (0.5.0): om de 15 minuten de problemen van het centrale meldingsysteem
         org.platform.app.meldingen.MeldingenWorker.schedule(this)
+        // Navigatie (0.6.0): routes via het platform, de dienst tijdens het navigeren
+        org.platform.app.nav.Nav.init(this)
     }
 
     /**
@@ -56,6 +58,9 @@ class PlatformApp : Application(), ImageLoaderFactory {
             coil.Coil.imageLoader(this@PlatformApp).memoryCache?.clear()
             // Gesprekken: de pagina hield het token van dit account
             org.platform.app.ui.ChatWeb.reset()
+            // Navigatie: route en bestemmingen waren van dit account (de kaarten blijven)
+            org.platform.app.nav.NavEngine.clear(this@PlatformApp)
+            org.platform.app.nav.NavStore.reset(this@PlatformApp)
         }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { coil.Coil.imageLoader(this@PlatformApp).diskCache?.clear() }

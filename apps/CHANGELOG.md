@@ -5,6 +5,12 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.6.0** — *Navigatie* (plugin navigatie van het platform), via de knop rechtsboven in Media:
+  een kaart met je plek, adressen zoeken, een route plannen voor auto, fiets of te voet (met
+  verkeer onderweg en een andere route om uit te kiezen) en navigeren met gesproken stappen.
+  Onder *Kaarten* haal je een regio (België, Benelux, ...) naar de telefoon: dan werken de kaart,
+  je plek en een route die je al plande ook zonder netwerk. Verder na een onderbreking, standaard
+  alleen via wifi, en *Bijwerken* als het platform een nieuwere kaart heeft.
 - **0.5.0** — *Meldingscentrum* (plugin meldingen van het platform, voor de beheerder): het
   belletje rechtsboven in Media opent het statusbord (per applicatie groen/geel/oranje/rood met de
   open problemen) en de lijst met problemen; tik = gelezen, *Alles gelezen*, filter op kanaal,
