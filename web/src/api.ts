@@ -2,6 +2,7 @@
 // httpOnly-cookie, zodat JavaScript het niet kan lezen. Bij een 401 wordt één keer ververst.
 
 import { fmt } from "./i18n/fmt";
+import { currentLocale } from "./i18n/locale";
 import type { Locale } from "./i18n/types";
 import type { RuleItemsPrivate } from "./photos/people/types";
 
@@ -478,6 +479,9 @@ export class Api {
     const headers = new Headers(init.headers);
     const hadToken = this.token !== null;
     if (this.token) headers.set("Authorization", `Bearer ${this.token}`);
+    // De taal van de app, niet die van de browser: de server geeft de foutmelding in die taal
+    // (online-test 13/12; in het Nederlands toont de app de tekst van de server)
+    if (!headers.has("Accept-Language")) headers.set("Accept-Language", currentLocale());
     if (path.startsWith("/api/v1/media")) {
       const profile = mediaProfileToken();
       if (profile) headers.set("X-Media-Profile", profile);

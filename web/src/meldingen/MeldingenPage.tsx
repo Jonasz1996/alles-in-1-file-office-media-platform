@@ -37,6 +37,7 @@ export interface Kanaal {
   unread: number;
   error: string | null;
   error_since?: string | null;
+  detail?: string | null;
   polled_at: string | null;
   /** Testronde 13/12: het laatste bericht van dit kanaal, en of het al lang stil is */
   last_at?: string | null;

@@ -49,6 +49,7 @@ export default {
   damagedStarted: "; opnieuw downloaden is gestart",
   damagedPaused: "; automatisch herstel staat op pauze (te veel tegelijk)",
   damagedResolved: "Geen beschadigde bestanden meer in media",
+  upscalerGpu: "AI-upscaling wacht: geen bruikbare GPU ({reason}). Er wordt niets opgepakt tot de GPU werkt.",
   meldingenSilent: "Meldingscentrum: al {uren} uur niets ontvangen van {kanaal}",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",

@@ -15,6 +15,7 @@ const AAN: PhotoSettings = {
   faces: "aan",
   faces_forbidden: false,
   faces_available: true,
+  beeld_available: false,
   beeld: "uit",
 };
 
