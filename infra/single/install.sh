@@ -1129,13 +1129,37 @@ compose_files() {
   fi
 }
 
-printserver_on() {
+printserver_wanted() {
   [ "$(sed -n 's/^PRINTSERVER=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" = aan ]
+}
+
+# De poorten van de printserver (IPP_PORT en LPD_PORT uit .env, raw 9100-9109) die op deze machine
+# al van een andere dienst zijn (CUPS van Debian op 631, node_exporter op 9100): de app publiceert
+# ze, en zou dan niet starten. docker-proxy (Docker zelf, voor de app die al draait) telt niet.
+printserver_busy() {
+  local ipp lpd
+  command -v ss >/dev/null 2>&1 || return 0
+  ipp=$(sed -n 's/^IPP_PORT=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)
+  lpd=$(sed -n 's/^LPD_PORT=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)
+  ss -Hltnp 2>/dev/null | grep -v docker-proxy |
+    awk -v ipp="${ipp:-631}" -v lpd="${lpd:-515}" '{ n = split($4, a, ":"); p = a[n] + 0
+      if (p == ipp || p == lpd || (p >= 9100 && p <= 9109)) print p }' | sort -un | paste -sd' ' -
+}
+
+printserver_on() {
+  printserver_wanted && [ -z "$(printserver_busy)" ]
 }
 
 # Na de app: CUPS bouwen en starten (plugin printserver). Breekt nooit af: de app draait al.
 printserver_start() {
-  printserver_on && [ -f "$SRC/infra/single/compose.printserver.yaml" ] || return 0
+  local busy
+  printserver_wanted && [ -f "$SRC/infra/single/compose.printserver.yaml" ] || return 0
+  busy=$(printserver_busy)
+  if [ -n "$busy" ]; then
+    echo "Let op: poort $busy is al van een andere dienst op deze machine; de printserver start niet"
+    echo "(de app wel). Zet die dienst uit, of kies IPP_PORT en LPD_PORT in .env."
+    return 0
+  fi
   if ! BUILDX_NO_DEFAULT_ATTESTATIONS=1 "${compose[@]}" up -d --build --no-deps printserver </dev/null; then
     echo "Let op: de printserver kon niet starten (de melding van Docker staat hierboven); printen wacht."
   fi
