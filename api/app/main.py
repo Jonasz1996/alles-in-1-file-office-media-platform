@@ -201,10 +201,13 @@ SECURITY_HEADERS = [
 #   scherm nodig.
 # - Navigatie (plugin navigatie): "Mijn locatie" en rijden in de browser vragen de plek. Met
 #   geolocation=() faalde dat altijd, ook met toestemming (review 13-12).
-def _permissions_policy(calls: bool, location: bool) -> tuple[bytes, bytes]:
+# - Jarvis (plugin jarvis): alleen de microfoon (het wekwoord en de vragen).
+def _permissions_policy(calls: bool, location: bool, voice: bool = False) -> tuple[bytes, bytes]:
     media = (
         "camera=(self), microphone=(self), display-capture=(self)"
         if calls
+        else "camera=(), microphone=(self)"
+        if voice
         else "camera=(), microphone=()"
     )
     geo = "geolocation=(self)" if location else "geolocation=()"
@@ -220,7 +223,9 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
     from app import plugins
 
     if _policy_for[0] is not plugins._cache:
-        policy = _permissions_policy(plugins.on("gesprekken"), plugins.on("navigatie"))
+        policy = _permissions_policy(
+            plugins.on("gesprekken"), plugins.on("navigatie"), plugins.on("jarvis")
+        )
         _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy]]
     return list(_policy_for[1])
 

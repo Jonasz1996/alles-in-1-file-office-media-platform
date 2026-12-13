@@ -22,8 +22,8 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
       if (a.sub) expect(SUBGROUPS[a.cat]).toContain(a.sub);
       if (a.insteadOf) expect(APPS.map((b) => b.id)).toContain(a.insteadOf);
     }
-    // Jonas 8-12: geen Werkplaats meer; Studio, Tools en Browser zijn eigen tabbladen
-    expect(CATEGORIES).toEqual(["start", "bestanden", "communicatie", "media", "camera", "thuis", "studio", "tools", "browser"]);
+    // Jonas 8-12: geen Werkplaats meer; Studio, Tools en Browser zijn eigen tabbladen. 13-12: Jarvis ook
+    expect(CATEGORIES).toEqual(["start", "bestanden", "communicatie", "media", "camera", "thuis", "studio", "tools", "browser", "jarvis"]);
   });
 
   it("een plugin die uit staat, staat nergens; zonder plugins de vaste apps", () => {

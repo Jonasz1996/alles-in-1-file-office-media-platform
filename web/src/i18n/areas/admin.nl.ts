@@ -1574,6 +1574,7 @@ export default {
       studio: "Studio",
       tools: "Tools",
       browser: "Browser",
+      jarvis: "Jarvis",
       systeem: "Systeem",
     },
     // Zoeken, filteren en sorteren boven de lijst (testronde 8/12)

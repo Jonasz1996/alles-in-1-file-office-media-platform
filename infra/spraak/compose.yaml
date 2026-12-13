@@ -1,0 +1,23 @@
+# De spraakdienst van Jarvis (plugin jarvis, docs/jarvis.md): spraak naar tekst (whisper.cpp) en
+# tekst naar spraak (Piper) op de processor. Op een gewone node, GEEN grafische kaart.
+#
+#   cp .env.example .env   # SPRAAK_TOKEN invullen (hetzelfde als in /beheer → Plugins → Jarvis)
+#   docker compose up -d --build
+services:
+  spraak:
+    build: .
+    image: platform-spraak:local
+    restart: unless-stopped
+    env_file: ${SPRAAK_ENV_FILE:-.env}
+    ports:
+      # Alleen het LAN: de app praat met de dienst, nooit de browser
+      - "${SPRAAK_BIND:-0.0.0.0}:${SPRAAK_PUBLISH_PORT:-8089}:8089"
+    volumes:
+      # Het whisper-model (±190 MB) en de stemmen (±60 MB per stem): blijven bij een nieuwe image
+      - ${SPRAAK_MODELS_DIR:-./models}:/models
+    deploy:
+      resources:
+        limits:
+          # whisper.cpp gebruikt SPRAAK_THREADS kernen; zo blijft er voor de rest genoeg over
+          cpus: "${SPRAAK_CPUS:-4}"
+          memory: 2g

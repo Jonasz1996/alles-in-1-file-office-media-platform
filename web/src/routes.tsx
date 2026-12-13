@@ -175,6 +175,8 @@ export const routes: readonly RouteDef[] = [
   route("/printers", () => import("./printers/PrintersPage"), ["printers", "toolstabs"], "printers.title", "printers", own),
   // Toestel zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md): ?toestel=<id>
   route("/toestel-zoeken", () => import("./toestel/ToestelPage"), ["toestel", "toolstabs"], "toestel.title", "toestel", own),
+  // Jarvis (plugin jarvis, docs/jarvis.md): de assistent met spraak, een eigen hoofdtabblad
+  route("/jarvis", () => import("./jarvis/JarvisPage"), ["jarvis"], "jarvis.title", "jarvis", own),
   // Browser (plugin chromium, docs/browser.md): alleen beheerders
   route("/browser", () => import("./chromium/BrowserPage"), ["chromium"], "chromium.title", "browser", {
     roles: ["admin"],
