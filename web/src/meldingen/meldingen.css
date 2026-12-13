@@ -159,3 +159,13 @@
 .meld-history li.resolved {
   color: #16a34a;
 }
+/* Testronde 13/12: ophalen mislukt of lang stil, en wanneer de laatste melding kwam */
+.meld-tile .meld-alert {
+  color: #b45309;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.meld-tile .meld-last {
+  opacity: 0.75;
+  font-size: 0.8em;
+}

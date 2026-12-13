@@ -18,6 +18,7 @@ const en: Translation<typeof nl> = {
     lijkt: "Looks alike",
   },
   group: {
+    showAll: "Show all {n}",
     files: { one: "{n} file", other: "{n} files" },
   },
   item: {

@@ -52,3 +52,35 @@ def test_foto_onder_de_grens() -> None:
     assert up.image_scale(6000, 4000, 4) == 2  # ×4 is 384 MP: dan ×2
     assert up.image_scale(6000, 4000, 2) == 2
     assert up.image_scale(12000, 9000, 4) is None  # ook ×2 is te groot
+
+
+def test_gpu_fout_herkennen(monkeypatch, tmp_path) -> None:
+    """Testronde 13/12: zonder Vulkan-GPU niet claimen; de fout herkennen en bewaren."""
+    assert up.gpu_problem("[0] Invalid GPU device")
+    assert up.gpu_problem("vkCreateInstance failed -9")
+    assert not up.gpu_problem("CUDA out of memory")
+
+    calls: list[list[str]] = []
+
+    class Done:
+        def __init__(self, cmd):
+            self.returncode = 0 if cmd[0] == "ffmpeg" else 255
+            self.stdout = ""
+            self.stderr = "" if cmd[0] == "ffmpeg" else "[0] invalid gpu device\n"
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return Done(cmd)
+
+    monkeypatch.setattr(up.subprocess, "run", fake_run)
+    up._gpu.update(at=0.0, error=None)
+    assert up.gpu_error() == "[0] invalid gpu device"
+    n = len(calls)
+    assert up.gpu_error() == "[0] invalid gpu device"  # bewaard: niet opnieuw proberen
+    assert len(calls) == n
+    try:
+        up.run(["realesrgan-ncnn-vulkan", "-i", "x"])
+    except up.NoGpu as exc:
+        assert "invalid gpu device" in str(exc)
+    else:
+        raise AssertionError("NoGpu verwacht")

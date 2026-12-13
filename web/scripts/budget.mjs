@@ -143,7 +143,9 @@ export const LIMITS = {
   // Printers (plugin printserver, 13-12): route, menu-item, icoon en de actie Afdrukken in het
   // register van Bestanden (+0,18 KB; samen met Downloader gemeten 116,3 KB); de pagina, het
   // formulier en de dialoog Afdrukken zijn eigen chunks
-  initialJs: 116.5 * KB,
+  // 116,7 KB: Voeding (plugin voeding, 13-12): de route en het derde tabblad van Sport (gemeten
+  // net boven 116,5 KB); de pagina zelf is een eigen chunk
+  initialJs: 116.7 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

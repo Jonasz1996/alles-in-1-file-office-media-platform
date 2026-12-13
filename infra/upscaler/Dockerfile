@@ -9,7 +9,7 @@ ARG REALESRGAN_VERSION=v0.2.5.0
 ARG REALESRGAN_ZIP=realesrgan-ncnn-vulkan-20220424-ubuntu.zip
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl gnupg unzip python3 libvulkan1 libgomp1 \
+ && apt-get install -y --no-install-recommends ca-certificates curl gnupg unzip python3 libvulkan1 libglvnd0 libgomp1 \
  && curl -fsSL https://repo.jellyfin.org/jellyfin_team.gpg.key | gpg --dearmor -o /usr/share/keyrings/jellyfin.gpg \
  && echo "deb [signed-by=/usr/share/keyrings/jellyfin.gpg] https://repo.jellyfin.org/debian bookworm main" \
       > /etc/apt/sources.list.d/jellyfin.list \
@@ -23,6 +23,15 @@ RUN apt-get update \
  && chmod +x /opt/realesrgan/realesrgan-ncnn-vulkan \
  && ln -s /opt/realesrgan/realesrgan-ncnn-vulkan /usr/local/bin/realesrgan-ncnn-vulkan \
  && apt-get purge -y gnupg unzip && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+
+# De Vulkan-ICD van NVIDIA (online-test 13/12: "vkCreateInstance failed -9" =
+# VK_ERROR_INCOMPATIBLE_DRIVER). De container toolkit zet de driverbibliotheken erin, maar niet in
+# elke opstelling (LXC, oudere toolkit) ook dit JSON-bestand: zonder vindt de Vulkan-loader de
+# kaart niet. libGLX_nvidia heeft libGLdispatch (libglvnd0) nodig. Zet de toolkit zijn eigen
+# bestand neer, dan staat dat in /etc/vulkan/icd.d en gaat het voor.
+RUN mkdir -p /usr/share/vulkan/icd.d \
+ && printf '%s\n' '{"file_format_version": "1.0.0", "ICD": {"library_path": "libGLX_nvidia.so.0", "api_version": "1.3"}}' \
+      > /usr/share/vulkan/icd.d/nvidia_icd.json
 
 # realesrgan-ncnn-vulkan zoekt zijn modellen in ./models
 WORKDIR /opt/realesrgan

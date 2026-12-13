@@ -19,20 +19,82 @@ Komt de eerste fout uit een eigen validator (een ValueError met een Nederlandse 
 "Kleur moet leeg zijn of zoals #1d5fd1"), dan is die tekst de message; de code blijft
 invalid_input, zodat een andere taal terugvalt op "Invalid input".
 
+Vraagt de client Engels (Accept-Language begint met en; de web-app stuurt zijn eigen taal mee),
+dan is de message de Engelse tekst van die code uit app/errors_en.json, een kopie van de
+catalogi van de web-app (scripts/errors_en.py; online-test 13/12: curl en andere clients kregen
+altijd Nederlands). De code en de params blijven gelijk.
+
 Bulkacties geven per item een ItemResult: gelukt (ok, met het resultaat in node) of mislukt,
 met dezelfde codes als de losse endpoints, en params als de tekst iets invult.
 """
 
+import json
+import re
 import uuid
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, Request
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 INVALID_INPUT = "Ongeldige invoer"
+EN_FILE = Path(__file__).with_name("errors_en.json")
+
+
+@cache
+def english_texts() -> dict[str, str]:
+    try:
+        return json.loads(EN_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def wants_english(request: Request) -> bool:
+    """De eerste taal van Accept-Language (de hoogste q) is Engels."""
+    best, best_q = "", -1.0
+    for part in request.headers.get("accept-language", "").split(","):
+        tag, _, rest = part.strip().partition(";")
+        q = 1.0
+        if rest.strip().startswith("q="):
+            try:
+                q = float(rest.strip()[2:])
+            except ValueError:
+                q = 0.0
+        if tag and q > best_q:
+            best, best_q = tag.lower(), q
+    return best == "en" or best.startswith("en-")
+
+
+def _fill(text: str, params: dict[str, Any]) -> str:
+    def one(m: re.Match[str]) -> str:
+        value = params.get(m.group(1))
+        return m.group(0) if value is None else str(value)
+
+    return re.sub(r"\{(\w+)\}", one, text)
+
+
+def localized(request: Request, detail: Any) -> Any:
+    """detail met de Engelse message als de client Engels vraagt en de code die kent."""
+    if not isinstance(detail, dict) or not wants_english(request):
+        return detail
+    text = english_texts().get(str(detail.get("code") or ""))
+    if not text:
+        return detail
+    params = detail.get("params") if isinstance(detail.get("params"), dict) else {}
+    return {**detail, "message": _fill(text, params)}
+
+
+async def http_error(request: Request, exc: StarletteHTTPException):
+    """FastAPI's eigen afhandeling, met de message in de taal van de client."""
+    if isinstance(exc.detail, dict):
+        exc = HTTPException(exc.status_code, localized(request, exc.detail), headers=exc.headers)
+    return await http_exception_handler(request, exc)
 
 
 def fail(
@@ -89,7 +151,7 @@ def _own_message(raw: list) -> str | None:
     return str(error) if isinstance(error, ValueError) and str(error) else None
 
 
-async def invalid_input(_request: Request, exc: RequestValidationError) -> JSONResponse:
+async def invalid_input(request: Request, exc: RequestValidationError) -> JSONResponse:
     """422 voor een verzoek dat niet door de validatie komt, in de vorm van fail().
 
     Zonder `input`: pydantic zet de afgewezen waarde erin, en dat kan een wachtwoord of de
@@ -104,6 +166,9 @@ async def invalid_input(_request: Request, exc: RequestValidationError) -> JSONR
         "params": {"field": _field(first.get("loc"))},
         "errors": found,
     }
+    own = detail["message"] != INVALID_INPUT
+    if not own:
+        detail = localized(request, detail)
     return JSONResponse(status_code=422, content={"detail": detail})
 
 
@@ -135,5 +200,7 @@ async def database_down(request: Request, exc: Exception) -> JSONResponse:
     )
     error = fail(503, "db_unavailable", db.UNAVAILABLE, headers={"Retry-After": "5"})
     return JSONResponse(
-        status_code=error.status_code, content={"detail": error.detail}, headers=error.headers
+        status_code=error.status_code,
+        content={"detail": localized(request, error.detail)},
+        headers=error.headers,
     )

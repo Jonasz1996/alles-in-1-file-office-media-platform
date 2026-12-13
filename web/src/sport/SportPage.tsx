@@ -16,7 +16,7 @@ export default function SportPage(props: RouteProps): JSX.Element {
   const plugins = usePlugins();
   // Alleen Workouts aan: dan is dat Sport
   useEffect(() => {
-    if (plugins !== null && !plugins.has("sport") && plugins.has("workouts")) navigate("/sport/workouts", { replace: true });
+    if (plugins !== null && !plugins.has("sport") && (plugins.has("workouts") || plugins.has("voeding"))) navigate(plugins.has("workouts") ? "/sport/workouts" : "/sport/voeding", { replace: true });
   }, [plugins]);
   if (plugins !== null && !plugins.has("sport")) {
     return (

@@ -5,6 +5,16 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.8.0** — *Jarvis*: een nieuw tabblad voor de assistent met spraak (plugin Jarvis op het
+  platform). Zeg "Jarvis" en stel je vraag, of tik op de bol; Jarvis leest zijn antwoord voor en
+  vraagt een wijziging met "ja" of "nee" te bevestigen. De app vraagt alleen de microfoon, en alleen
+  voor de pagina's van je eigen platform. Ook als snelkoppeling (lang drukken op het icoon), als tegel
+  in *Media auto*, en via de assistent-knop of de spraakknop van een headset: kies de app daarvoor
+  in de instellingen van Android (Standaard-apps → Digitale assistent), waar je toestel dat toelaat.
+- **0.7.2** — *Speler*: de knoppen rechtsboven (ondertitels en audio, hoofdstukken, casten)
+  verdwijnen nu samen met de rest van de bediening na enkele seconden, en komen terug bij een tik
+  of een toets. Het menu Ondertitels en audio en het menu Hoofdstukken sluiten zichzelf na 8
+  seconden zonder aanraken of toets, zodat ze niet over de ondertitels blijven staan.
 - **0.7.1** — *Navigatie: foutjes uit de review van 0.6.0 en 0.7.0.* Navigeren zonder toestemming
   voor je plek laat de app niet meer crashen (eerst de vraag om toegang), en de plek komt ook als
   locatie pas later aangezet wordt. Koos je een bestemming voor er een plek was, dan komt de route

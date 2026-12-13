@@ -3,7 +3,7 @@
 // een telefoon. Jonas 8-12 (GUI-aanpassingen): Werkplaats en de kop "Maken" weg; Studio (de
 // editors per soort) en Tools (met Netwerk & systemen en Web) zijn eigen tabbladen, de Browser
 // ook; Gaming staat bij Media → Games, Inzichten in Beheer. Later die dag: Camera's een eigen
-// tabblad, Video weer Films en Series, Tools één link met tabbladen (HUBS). Eén lijst voor alles (ui/NavGroup.tsx, nav/Launcher.tsx, de onderbalk
+// tabblad (13-12: Jarvis ook), Video weer Films en Series, Tools één link met tabbladen (HUBS). Eén lijst voor alles (ui/NavGroup.tsx, nav/Launcher.tsx, de onderbalk
 // in App.tsx). Een app van een plugin staat in de categorie en onder de kop uit het manifest van
 // die plugin (`menu` en `subgroup` in api/app/plugins/catalog.py); api/tests/test_plugins.py
 // controleert dat deze lijst daarmee klopt. Eén regel per app: die test leest de regels.
@@ -12,7 +12,7 @@ import type { MessageKey } from "../i18n";
 import type { NavSection } from "../router";
 import type { IconName } from "../ui/Icon";
 
-export const CATEGORIES = ["start", "bestanden", "communicatie", "media", "camera", "thuis", "studio", "tools", "browser"] as const;
+export const CATEGORIES = ["start", "bestanden", "communicatie", "media", "camera", "thuis", "studio", "tools", "browser", "jarvis"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /** Een categorie die in de balk één link is naar haar eerste app, waar de rest als tabbladen
@@ -77,7 +77,8 @@ export const APPS: readonly AppDef[] = [
   { id: "games", to: "/games", label: "shell.nav.games", icon: "gamepad", cat: "media", section: "games", who: "all", media: true, plugins: ["games"] },
   { id: "gaming", to: "/gaming", label: "shell.nav.gaming", icon: "play", cat: "media", section: "games", who: "own", plugins: ["gaming"], insteadOf: "games" },
   { id: "camera", to: "/camera", label: "shell.nav.camera", icon: "camera", cat: "camera", section: "camera", who: "own", plugins: ["camera"] },
-  { id: "sport", to: "/sport", label: "shell.nav.sport", icon: "activity", cat: "media", section: "sport", who: "own", plugins: ["sport", "workouts"], fallback: "/sport/workouts" },
+  { id: "jarvis", to: "/jarvis", label: "shell.nav.jarvis", icon: "mic", cat: "jarvis", section: "jarvis", who: "own", plugins: ["jarvis"] },
+  { id: "sport", to: "/sport", label: "shell.nav.sport", icon: "activity", cat: "media", section: "sport", who: "own", plugins: ["sport", "workouts", "voeding"], fallback: "/sport/workouts" },
   { id: "home-assistant", to: "/home-assistant", label: "shell.nav.homeAssistant", icon: "smarthome", cat: "thuis", section: "homeassistant", who: "own", plugins: ["home-assistant"] },
   { id: "thuis", to: "/thuis", label: "shell.nav.thuis.home", icon: "home", cat: "thuis", sub: "huishouden", section: "home", who: "own", plugins: ["thuis"] },
   { id: "voertuigen", to: "/thuis/voertuigen", label: "shell.nav.thuis.vehicles", icon: "car", cat: "thuis", sub: "huishouden", section: "vehicles", who: "own", plugins: ["thuis-voertuigen"] },

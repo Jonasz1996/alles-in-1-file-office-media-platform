@@ -594,6 +594,24 @@ const TorrentBar = lazyWithAreas(() => import("./media/TorrentBar"), ["media"]);
  * staat. */
 const Assistent = lazyWithAreas(() => import("./assistent/Assistent"), ["assistent"]);
 
+/** Jarvis (plugin jarvis, docs/jarvis.md; Jonas 13-12): de microfoonknop links van de assistent
+ * (handsfree aan/uit). Alleen met de assistent erbij; chunk en woordenboek alleen als aan. */
+const Jarvis = lazyWithAreas(() => import("./jarvis/JarvisSlot"), ["jarvis"]);
+
+function JarvisSlot(): JSX.Element | null {
+  const plugins = usePlugins();
+  const { path } = useLocation();
+  // Een gast heeft geen assistent: dan toont de knop zelf niets (bridge.ts)
+  if (!plugins?.has("jarvis") || !plugins.has("assistent") || path.startsWith("/tv")) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <Jarvis />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
 function AssistentSlot(): JSX.Element | null {
   const plugins = usePlugins();
   const on = !!plugins?.has("assistent");
@@ -815,6 +833,7 @@ function TopBar({
           <Icon name="grid" size={20} />
         </button>
       )}
+      {!setupRequired && <JarvisSlot />}
       {!setupRequired && <AssistentSlot />}
       {!setupRequired && (
         <ChunkBoundary>

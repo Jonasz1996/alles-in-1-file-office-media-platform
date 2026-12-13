@@ -182,7 +182,7 @@ class Activity(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     name: Mapped[str] = mapped_column(String(255))
     kind: Mapped[str] = mapped_column(String(8))
-    action: Mapped[str] = mapped_column(String(8))
+    action: Mapped[str] = mapped_column(String(16))
     place: Mapped[str | None] = mapped_column(String(255), nullable=True)
     mpath: Mapped[str] = mapped_column(Text, default="")
     detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -2279,7 +2279,7 @@ class Transfer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Wanneer hij dicht ging (verlopen of op); None = open
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Migratie 0063 (13-12, Gokapi/transfer.sh aanvullen). e2e: de inhoud en de namen zijn in de
+    # Migratie 0065 (13-12, Gokapi/transfer.sh aanvullen). e2e: de inhoud en de namen zijn in de
     # browser versleuteld (AES-GCM); de sleutel staat alleen in het #-deel van de link. e2e_meta:
     # de versleutelde lijst met echte namen (base64), die alleen de browser kan lezen.
     e2e: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -2301,7 +2301,7 @@ class Transfer(Base):
 
 
 class TransferLink(Base):
-    """Een eigen link per ontvanger van een overdracht (migratie 0063): een naam ("Piet") en een
+    """Een eigen link per ontvanger van een overdracht (migratie 0065): een naam ("Piet") en een
     eigen maximum aantal downloads. Het maximum van de overdracht zelf telt ook."""
 
     __tablename__ = "transfer_link"
@@ -2333,7 +2333,7 @@ class TransferLog(Base):
     counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     ip: Mapped[str] = mapped_column(String(45), default="")
     user_agent: Mapped[str] = mapped_column(String(500), default="")
-    # Migratie 0063: via welke link per ontvanger (None = de gewone link) en welk protocol
+    # Migratie 0065: via welke link per ontvanger (None = de gewone link) en welk protocol
     # (web, direct, curl, sftp, smb, ftp, nfs)
     link_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     via: Mapped[str] = mapped_column(String(8), default="web", server_default="web")
@@ -2423,7 +2423,7 @@ class NetResult(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     target: Mapped[str] = mapped_column(String(500), default="")
     data: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -3222,6 +3222,11 @@ class WorkoutExercise(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Migratie 0063: de spieren (app/workouts/standard.py, MUSCLES), primair en secundair, en
+    # andere namen waarop je de oefening vindt
+    muscles: Mapped[list[str]] = mapped_column(JSON, default=list)
+    muscles2: Mapped[list[str]] = mapped_column(JSON, default=list)
+    aliases: Mapped[str] = mapped_column(String(300), default="")
 
 
 class WorkoutRoutine(Base):
@@ -3239,6 +3244,11 @@ class WorkoutRoutine(Base):
     wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Migratie 0063: van wanneer tot wanneer, en op welke weekdagen (0 = maandag) elke dag van
+    # het schema valt: {"Push": [0, 3]}; voor de kalender en iCal
+    start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    schedule: Mapped[dict[str, list[int]]] = mapped_column(JSON, default=dict)
 
 
 class WorkoutRoutineItem(Base):
@@ -3260,6 +3270,11 @@ class WorkoutRoutineItem(Base):
     weight: Mapped[float | None] = mapped_column(Float, nullable=True)
     rest_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
     note: Mapped[str] = mapped_column(String(300), default="")
+    # Migratie 0063: superset (dezelfde letter op dezelfde dag = na elkaar zonder rust), het
+    # doel voor herhalingen over (RIR) en de progressie (app/workouts/progress.py)
+    superset: Mapped[str] = mapped_column(String(4), default="")
+    rir: Mapped[float | None] = mapped_column(Float, nullable=True)
+    progression: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class WorkoutSession(Base):
@@ -3306,6 +3321,8 @@ class WorkoutSet(Base):
     rir: Mapped[float | None] = mapped_column(Float, nullable=True)
     done: Mapped[bool] = mapped_column(Boolean, default=True)
     note: Mapped[str] = mapped_column(String(200), default="")
+    # Migratie 0063: de rust na deze set (seconden, van de rusttimer)
+    rest_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class BodyWeight(Base):
@@ -3453,3 +3470,144 @@ class DlItem(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WorkoutMeasureCat(Base):
+    """Een soort lichaamsmaat van een gebruiker (vetpercentage %, taille cm, ...), zoals de
+    categorieën van metingen in wger (migratie 0063)."""
+
+    __tablename__ = "workout_measure_cat"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(60))
+    unit: Mapped[str] = mapped_column(String(12), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutMeasure(Base):
+    """Eén meting van een lichaamsmaat op een dag."""
+
+    __tablename__ = "workout_measure"
+    __table_args__ = (UniqueConstraint("cat_id", "day", name="uq_workout_measure_day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    cat_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workout_measure_cat.id", ondelete="CASCADE")
+    )
+    day: Mapped[date] = mapped_column(Date)
+    value: Mapped[float] = mapped_column(Float)
+    note: Mapped[str] = mapped_column(String(200), default="")
+
+
+class WorkoutPhoto(Base):
+    """Een voortgangsfoto: het bestand staat in Bestanden (Sport/Voortgangsfoto's), dit koppelt
+    het aan een dag (de galerij van wger)."""
+
+    __tablename__ = "workout_photo"
+    __table_args__ = (Index("ix_workout_photo_owner_day", "owner_id", "day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    note: Mapped[str] = mapped_column(String(300), default="")
+    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+# --- Voeding (plugin voeding, Jonas 13-12: het voedingsdeel van wger; docs/voeding.md) ---------
+
+
+class FoodItem(Base):
+    """Een voedingsmiddel met waarden per 100 g (of ml): eigen, van Open Food Facts of uit wger."""
+
+    __tablename__ = "food_item"
+    __table_args__ = (Index("ix_food_item_owner_barcode", "owner_id", "barcode"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    brand: Mapped[str] = mapped_column(String(120), default="")
+    barcode: Mapped[str] = mapped_column(String(32), default="")
+    kcal: Mapped[float] = mapped_column(Float, default=0.0)
+    protein: Mapped[float] = mapped_column(Float, default=0.0)
+    carbs: Mapped[float] = mapped_column(Float, default=0.0)
+    sugar: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fat: Mapped[float] = mapped_column(Float, default=0.0)
+    sat_fat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fiber: Mapped[float | None] = mapped_column(Float, nullable=True)
+    salt: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Een portie (bv. "1 snee" = 35 g); leeg = alleen gram
+    unit_name: Mapped[str] = mapped_column(String(40), default="")
+    unit_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(8), default="eigen")
+    source_id: Mapped[str] = mapped_column(String(64), default="")
+    favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+
+class FoodPlan(Base):
+    """Een voedingsplan: doelen per dag en vaste maaltijden (only_log: alleen bijhouden)."""
+
+    __tablename__ = "food_plan"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    goal_kcal: Mapped[float | None] = mapped_column(Float, nullable=True)
+    goal_protein: Mapped[float | None] = mapped_column(Float, nullable=True)
+    goal_carbs: Mapped[float | None] = mapped_column(Float, nullable=True)
+    goal_fat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    goal_fiber: Mapped[float | None] = mapped_column(Float, nullable=True)
+    only_log: Mapped[bool] = mapped_column(Boolean, default=False)
+    start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class FoodMeal(Base):
+    __tablename__ = "food_meal"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("food_plan.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(60), default="")
+    time: Mapped[str] = mapped_column(String(5), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class FoodMealItem(Base):
+    __tablename__ = "food_meal_item"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    meal_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("food_meal.id", ondelete="CASCADE"), index=True
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("food_item.id", ondelete="CASCADE"))
+    grams: Mapped[float] = mapped_column(Float, default=100.0)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class FoodLog(Base):
+    """Wat je at: een regel in het dagboek."""
+
+    __tablename__ = "food_log"
+    __table_args__ = (Index("ix_food_log_owner_day", "owner_id", "day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    time: Mapped[str] = mapped_column(String(5), default="")
+    meal: Mapped[str] = mapped_column(String(60), default="")
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("food_item.id", ondelete="CASCADE"))
+    grams: Mapped[float] = mapped_column(Float, default=100.0)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

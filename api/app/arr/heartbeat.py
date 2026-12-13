@@ -17,6 +17,8 @@ class Beat:
     seen_at: datetime | None = None
     note: str | None = None  # waarom er niets te doen was (uit, buiten venster, ...)
     bad_token_at: datetime | None = None
+    # Testronde 13/12: de upscaler vond geen bruikbare GPU (de reden; None = in orde)
+    gpu_error: str | None = None
 
 
 BEATS: dict[str, Beat] = {}

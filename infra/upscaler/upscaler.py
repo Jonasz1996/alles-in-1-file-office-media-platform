@@ -194,6 +194,9 @@ def run(cmd: list[str]) -> None:
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
         tail = (done.stderr or "").strip().splitlines()[-1:] or ["?"]
+        if gpu_problem(done.stderr or ""):
+            _gpu.update(at=time.monotonic(), error=tail[0][:150])
+            raise NoGpu(f"{Path(cmd[0]).name}: {tail[0][:150]}")
         raise RuntimeError(f"{Path(cmd[0]).name}: {tail[0][:150]}")
 
 
@@ -299,6 +302,59 @@ def finish(source: Path, folder: Path, total: int) -> Path:
     return result
 
 
+# --- de GPU (testronde 13/12) ------------------------------------------------------------------
+# "realesrgan-ncnn-vulkan: invalid gpu device": de helper claimde jobs zonder bruikbare Vulkan-GPU
+# en liet ze één voor één mislukken (Paris has Fallen S01E05-07). Nu: eerst een klein beeldje
+# proberen; geen GPU = niet claimen, de app één keer de reden geven, later opnieuw kijken.
+
+GPU_CHECK_S = 600
+GPU_ERRORS = ("invalid gpu device", "vkcreateinstance", "vkenumeratephysicaldevices",
+              "no vulkan", "failed to create gpu instance")  # fmt: skip
+_gpu: dict[str, object] = {"at": 0.0, "error": None}
+
+
+class NoGpu(RuntimeError):
+    """realesrgan-ncnn-vulkan vindt geen bruikbare Vulkan-GPU: geen fout van de job."""
+
+
+def gpu_problem(text: str) -> bool:
+    low = text.lower()
+    return any(e in low for e in GPU_ERRORS)
+
+
+def gpu_error(force: bool = False) -> str | None:
+    """None als realesrgan-ncnn-vulkan een klein beeldje kan vergroten op GPU, anders de reden.
+    Bewaard voor GPU_CHECK_S seconden."""
+    now = time.monotonic()
+    if not force and _gpu["at"] and now - float(_gpu["at"]) < GPU_CHECK_S:  # type: ignore[arg-type]
+        return _gpu["error"]  # type: ignore[return-value]
+    error: str | None = None
+    with tempfile.TemporaryDirectory(prefix="gpu-test-") as tmp:
+        small, big = Path(tmp) / "klein.png", Path(tmp) / "groot.png"
+        try:
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=16x16",
+                 "-frames:v", "1", str(small)],
+                capture_output=True, timeout=60, check=True,
+            )  # fmt: skip
+            done = subprocess.run(
+                ["realesrgan-ncnn-vulkan", "-i", str(small), "-o", str(big), "-n",
+                 "realesr-animevideov3", "-s", "2", "-g", GPU],
+                capture_output=True, text=True, timeout=120,
+            )  # fmt: skip
+            out = f"{done.stdout}\n{done.stderr}"
+            if done.returncode != 0 or gpu_problem(out) or not big.exists():
+                lines = [ln for ln in out.strip().splitlines() if ln.strip()]
+                pick = next((ln for ln in lines if gpu_problem(ln)), lines[-1] if lines else "")
+                error = (pick or f"exitcode {done.returncode}").strip()[:150]
+        except FileNotFoundError as exc:
+            error = f"{exc.filename or 'programma'} ontbreekt"
+        except (subprocess.SubprocessError, OSError) as exc:
+            error = f"{type(exc).__name__}: {exc}"[:150]
+    _gpu.update(at=now, error=error)
+    return error
+
+
 # --- de werkmap ---------------------------------------------------------------------------------
 
 
@@ -369,6 +425,9 @@ def attempt(claim: dict, errors: dict[str, int]) -> str:
         work(claim)
     except NETWORK as exc:
         return f"de app op {URL} is niet bereikbaar: {exc}"
+    except NoGpu as exc:
+        # De job blijft lopen en gaat verder zodra er weer een GPU is (claim hervat hem)
+        return f"geen bruikbare GPU, {claim.get('name', job)} wacht: {exc}"
     except Exception as exc:  # noqa: BLE001 - elke andere fout telt
         n = errors[job] = errors.get(job, 0) + 1
         reason = f"{type(exc).__name__}: {exc}"[:200]
@@ -418,6 +477,8 @@ def work(claim: dict) -> None:
             try:
                 do_segment(source, folder, n, info, int(claim["vram_mb"]), p, seg_s)
                 break
+            except NoGpu:
+                raise
             except RuntimeError as exc:
                 if attempt == TRIES - 1:
                     call("POST", f"/api/v1/upscaler/jobs/{job}/fail", {"reason": str(exc)[:200]})
@@ -448,6 +509,8 @@ def work_image(claim: dict, folder: Path, source: Path) -> None:
         return
     try:
         result = do_image(source, folder, claim)
+    except NoGpu:
+        raise
     except (RuntimeError, subprocess.CalledProcessError, KeyError, ValueError) as exc:
         call("POST", f"/api/v1/upscaler/jobs/{job}/fail", {"reason": str(exc)[:200]})
         shutil.rmtree(folder, ignore_errors=True)
@@ -477,8 +540,16 @@ def main() -> int:
     errors: dict[str, int] = {}
     while True:
         try:
-            status, claim = call("POST", "/api/v1/upscaler/claim")
-            if status == 200 and claim:
+            no_gpu = gpu_error()
+            if no_gpu:
+                # Niet claimen; de app hoort de reden (één melding voor de beheerder)
+                status, claim = call("POST", "/api/v1/upscaler/claim", {"gpu_error": no_gpu})
+                state = f"geen bruikbare GPU ({no_gpu}); over {GPU_CHECK_S // 60} min opnieuw"
+            else:
+                status, claim = call("POST", "/api/v1/upscaler/claim")
+            if no_gpu:
+                pass
+            elif status == 200 and claim:
                 state = attempt(claim, errors)
             elif status == 204:
                 why = (claim or {}).get("note") or "uit, buiten het venster of lege rij"

@@ -1,7 +1,7 @@
 """transfer: Overdracht aanvullen tegenover Gokapi en transfer.sh (plugin overdracht, 13-12)
 
-Revision ID: 0063
-Revises: 0062
+Revision ID: 0065
+Revises: 0064
 Create Date: 2026-12-13 19:00:00.000000
 
 Nieuwe kolommen in transfer (eind-tot-eind-versleuteling, toegelaten IP-adressen, beschikbaar
@@ -10,14 +10,14 @@ transfer_log (welke link, via welk protocol) en een nieuwe tabel transfer_link (
 ontvanger met een eigen maximum). Bestaande overdrachten blijven zoals ze waren. De downgrade
 haalt alles weer weg.
 
-Keten: ... -> 0058 (workouts) -> 0059 (meldingen) -> ... -> 0062 (downloader) -> 0063 (deze).
+Keten: ... -> 0058 (workouts) -> 0059 (meldingen) -> ... -> 0064 (voeding) -> 0065 (deze).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0063"
-down_revision = "0062"
+revision = "0065"
+down_revision = "0064"
 branch_labels = None
 depends_on = None
 

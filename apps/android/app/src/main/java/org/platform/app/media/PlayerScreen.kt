@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.view.View
 import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -45,6 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -284,6 +288,9 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     var showSkip by remember { mutableStateOf(false) }
     var showTracks by remember { mutableStateOf(false) }
     var showChapters by remember { mutableStateOf(false) }
+    // Of de bediening van de speler nu te zien is: de knoppen rechtsboven (ondertitels,
+    // hoofdstukken, casten) gaan mee weg, anders bleven ze altijd over het beeld staan
+    var controlsShown by remember { mutableStateOf(true) }
     // Wat er nu gekozen is: audio (index in het bestand), ingebrande ondertitel, losse ondertitel
     var audio by remember { mutableStateOf<Int?>(null) }
     var burned by remember { mutableStateOf<String?>(null) }
@@ -665,6 +672,9 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                         this.player = player
                         setShowSubtitleButton(false)
                         doubleTapSeek()
+                        setControllerVisibilityListener(
+                            PlayerView.ControllerVisibilityListener { v -> controlsShown = v == View.VISIBLE },
+                        )
                         // Android TV: de speler krijgt de focus, de afstandsbediening bedient hem
                         isFocusable = true
                         requestFocus()
@@ -696,7 +706,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                     modifier = Modifier.align(Alignment.Center).padding(bottom = 120.dp),
                 )
             }
-            Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (controlsShown || casting) Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (session()?.chapters.orEmpty().size > 1) {
                     IconButton(onClick = { showChapters = true }) {
                         Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.chapters_title), tint = Color.White)
@@ -839,11 +849,12 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
 @Composable
 private fun ChaptersDialog(chapters: List<Chapter>, position: Long, onClose: () -> Unit, onPick: (Chapter) -> Unit) {
     val now = chapterAt(chapters, position)
+    val idle = autoClose(onClose)
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.chapters_title)) },
         text = {
-            LazyColumn {
+            LazyColumn(idle) {
                 items(chapters.size) { i ->
                     val c = chapters[i]
                     ListItem(
@@ -883,11 +894,12 @@ private fun TracksDialog(
     subBox: Boolean = false,
     onStyle: ((Float, Boolean) -> Unit)? = null,
 ) {
+    val idle = autoClose(onClose)
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.tracks_title)) },
         text = {
-            LazyColumn {
+            LazyColumn(idle) {
                 if (audioTracks.size > 1) {
                     item { Text(stringResource(R.string.tracks_audio), style = MaterialTheme.typography.titleSmall) }
                     items(audioTracks, key = { "a${it.index}" }) { t ->
@@ -974,6 +986,33 @@ private fun TracksDialog(
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
     )
+}
+
+/** Hoe lang een menu van de speler zonder aanraken of toets open blijft. */
+private const val MENU_IDLE_MS = 8_000L
+
+/**
+ * Een menu van de speler sluit zichzelf na [MENU_IDLE_MS] zonder aanraken of toets, net als de
+ * bediening (anders bleef het over de ondertitels staan, zeker op de tv). Geeft de Modifier voor
+ * de inhoud van het menu: die ziet elke tik en elke toets en begint dan opnieuw te tellen.
+ */
+@Composable
+private fun autoClose(onClose: () -> Unit): Modifier {
+    var touched by remember { mutableIntStateOf(0) }
+    LaunchedEffect(touched) {
+        delay(MENU_IDLE_MS)
+        onClose()
+    }
+    return Modifier
+        .onPreviewKeyEvent { touched++; false }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                    touched++
+                }
+            }
+        }
 }
 
 /** Een netwerk met een limiet (mobiele data, hotspot): dan liever een lagere kwaliteit. */

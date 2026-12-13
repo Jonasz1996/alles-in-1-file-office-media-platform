@@ -43,4 +43,13 @@ export default {
   prio2: "2 · info",
   prio1: "1 · gelukt",
   error: "Ophalen mislukt voor: {topics}",
+  silent: "Al {n} uur niets ontvangen",
+  lastAt: "Laatste melding ontvangen {at}",
+  lastNever: "Nog geen melding ontvangen",
+  poll: {
+    auth: "Ophalen geweigerd: het leestoken klopt niet",
+    server: "Ophalen mislukt: fout van de ntfy-server",
+    unreachable: "Ophalen mislukt: ntfy niet bereikbaar",
+    stopped: "Ophalen staat stil: de ontvanger draait niet",
+  },
 };

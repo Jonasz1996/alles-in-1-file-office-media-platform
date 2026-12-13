@@ -249,6 +249,8 @@ def _geen_boekenronde(monkeypatch):
     )
     engine._last_scan.clear()
     engine._last_clean[0] = time.time()  # geen opruimronde tenzij een test het wil
+    engine._last_rss[0] = time.monotonic()  # geen RSS-beurt tenzij een test het wil
+    engine.status.clear()
 
 
 @pytest.fixture
@@ -334,7 +336,11 @@ async def add_pratchett(client, headers, lib: str, **extra) -> dict:
 def test_manifest_en_categorieen():
     p = catalog.by_id()["boeken"]
     assert p.builtin and p.default_on and p.migrations == ("0056",)
-    assert p.routers == ("app.routers.boeken:router", "app.routers.boeken:covers_router")
+    assert p.routers == (
+        "app.routers.boeken:router",
+        "app.routers.boeken:covers_router",
+        "app.routers.boeken_meer:router",
+    )
     assert torrents.CATEGORIES["book"] == (7000,) and torrents.CATEGORIES["audiobook"] == (3030,)
     assert tpb.CATS["book"] == "601,602" and tpb.CATS["audiobook"] == "102"
 
@@ -1014,7 +1020,7 @@ async def test_overnemen_uit_readarr(client, admin, settings, rt, monkeypatch):
     r = await client.post(f"{B}/overnemen/readarr", json=body, headers=headers)
     assert r.status_code == 200, r.text
     assert r.json() == {"version": "0.4.18.2805", "authors": 1, "new_authors": 1, "books": 2,
-                        "new_books": 2, "with_files": 1}  # fmt: skip
+                        "new_books": 2, "with_files": 1, "settings": []}  # fmt: skip
     view = (await client.get(f"{B}/bibliotheek/{lib}", headers=headers)).json()
     [author] = view["authors"]
     assert (author["name"], author["sort_name"], author["source"], author["monitor_new"]) == (

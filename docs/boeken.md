@@ -5,6 +5,11 @@ te stellen". Ingebouwd en standaard aan, vereist niets (zonder qBittorrent en Pr
 behalve vanzelf downloaden). Migratie 0056 (`book_author`, `book`, `book_grab`), achtergrondtaak
 `app.boeken.engine:loop` (elke minuut, in het cluster op één node).
 
+13-12-2026, Jonas: "top volgende om te decommen is readarr kan je checken wat ontbreekt + extras
+toevoegen?" Alles wat Readarr nog had en Boeken niet, staat hieronder bij **Alles van Readarr**
+(geen migratie: alles in `setting`-rijen en in `ids` van schrijvers en boeken). De vergelijking:
+`/mnt/project-files/boeken/vergelijking-readarr.md`.
+
 ## Gebruik
 
 1. **Bibliotheek maken.** Media → Nieuwe bibliotheek (of rechtsklik op een map) → soort **Boeken**.
@@ -13,14 +18,14 @@ behalve vanzelf downloaden). Migratie 0056 (`book_author`, `book`, `book_grab`),
    CD-mappen worden herkend. Elke 10 minuten (of met **Scannen**) wordt de map gelezen: nieuwe
    bestanden worden schrijvers en boeken (bron "op schijf", niet gevolgd), bekende boeken krijgen
    hun bestanden. `Titel.epub` en `Titel.mobi` zijn één boek.
-2. **Kopieën in het cluster.** Boeken → Meer → Instellingen → *Kopieën in het cluster* (of
+2. **Kopieën in het cluster.** Boeken → Instellingen → Bibliotheken (of
    /beheer → Media → Bibliotheken): 1, 2 of 3 per bibliotheek, dezelfde replicatie per bibliotheek
    als films en Games (`app/blobsplit.py`, alleen met `PLATFORM_BLOB_SPLIT=true`). Bij het maken
    via de API kan `copies` meteen mee.
 3. **Toevoegen.** Boeken → Toevoegen → een schrijver of een boek zoeken bij Open Library (naam,
    titel of ISBN). Een schrijver: volgen (alle boeken, alleen nieuwe, niets), formaat (e-book,
    luisterboek of allebei) en meteen zoeken. Welke boeken van een schrijver erbij komen, regelt het
-   profiel (minimum aantal edities, zonder jaar, verzamelingen) in Instellingen.
+   profiel (Instellingen → Welke boeken).
 4. **Vanzelf downloaden.** Een gevolgd boek van een gevolgde schrijver dat een formaat mist en al
    verschenen is, wordt eens per 12 uur gezocht (Nu zoeken zet het vooraan): bij Prowlarr in
    Torznab 7000 (boeken) of 3030 (luisterboeken) en bij de zoekbronnen van plugins (The Pirate Bay
@@ -48,6 +53,54 @@ boeken (niet) volgen, naam wijzigen; per boek bewerken (titel, andere titels, re
 taal, ISBN) en een editie van Open Library kiezen (hoes, ISBN, taal, de titel als andere titel:
 zo vindt het zoeken ook de Nederlandse uitgave).
 
+## Alles van Readarr (13-12)
+
+- **Instellingen** zijn een eigen pagina (Boeken → Instellingen, `/boeken/instellingen/<onderdeel>`):
+  - *Kwaliteit*: talen, formaten in volgorde, **verbeteren tot** per soort (cutoff) met
+    "een beter formaat zoeken" (upgrades: het slechtere bestand gaat na het importeren naar de
+    prullenbak), grootste e-book en luisterboek (MB), minimum seeders.
+  - *Welke boeken* (metadataprofiel): minimum edities en pagina's, zonder jaar of ISBN
+    overslaan, verzamelingen en tussendelen (1.5) overslaan, onbekende taal ja/nee, titels met
+    bepaalde woorden overslaan.
+  - *Releases* (releaseprofiel): moet bevatten, mag niet bevatten, voorkeur (één per regel,
+    `/regex/` mag); **RSS** (elk kwartier de nieuwste boeken en luisterboeken bij Prowlarr,
+    vergeleken met alles wat ontbreekt of beter kan); usenet voorrang geven.
+  - *Naamgeving*: sjablonen voor de map van een schrijver, van een boek en de bestandsnaam
+    (`{Schrijver}`, `{Titel}`, `{Jaar}`, `{Reeks}`, `{Deel}`, `{Taal}`, `{ISBN}`, ook in het
+    Engels) met voorbeeld, en **Hele bibliotheek ordenen** (eerst een voorbeeld, dan verplaatsen
+    en hernoemen; lege mappen gaan naar de prullenbak).
+  - *Usenet*: SABnzbd (API-sleutel) of NZBGet (gebruiker en wachtwoord), categorie en de map bij
+    de downloader; de sleutel en het wachtwoord worden versleuteld bewaard en nooit teruggegeven.
+    Prowlarr zoekt dan ook bij de Newznab-indexers; klare downloads leest het platform uit
+    `<data>/import/usenet` (deel die map met de downloader).
+  - *Lijsten* (Import lists): een Goodreads-plank (RSS-adres), een Open Library-leeslijst
+    (`gebruiker/want-to-read`) of -lijst, of een CSV-export van Goodreads of The StoryGraph.
+    Elke 12 uur bijgewerkt; nieuwe boeken komen erbij (volgen, formaat en meteen zoeken per
+    lijst).
+  - *Uitsluitingen*: schrijvers en boeken die niet terugkomen; Terugzetten kan hier.
+  - *Status* (Health): qBittorrent, usenet, Prowlarr, RSS, Open Library, lijsten en de mappen,
+    met het laatste resultaat; **RSS nu**.
+  - *Bibliotheken*: kopieën in het cluster.
+- **Weghalen** (schrijver of boek, ook een selectie): *ook de bestanden* (naar de prullenbak) en
+  *uitsluiten* (komt niet terug bij vernieuwen of door een lijst; zelf toevoegen haalt de
+  uitsluiting weg).
+- **Toevoegen** volgt zoals Readarr: alle, alleen nieuwe, wat ontbreekt, wat binnen is, het
+  eerste, het nieuwste of niets; en apart "nieuwe boeken volgen".
+- **Selecteren** (Mass Editor) bij Schrijvers en Boeken: volgen, niet volgen, formaat, zoeken,
+  vernieuwen, nieuwe boeken (niet) volgen, ordenen en weghalen in één keer.
+- **Samenvoegen** (op de pagina van een boek of schrijver): een ander boek of een andere
+  schrijver gaat erin op (titels, bestanden, downloads, de map; bv. "op schijf" + Open Library).
+- **Bestanden ordenen** per boek, schrijver, selectie of bibliotheek.
+- **Reeksen** (Bibliotheek → Reeksen) met volledig/onvolledig, boeken als **kaften**, extra
+  filters (niet gevolgd, kan beter, met e-book, met luisterboek, in een reeks, taal).
+- **Gewenst → Beter formaat** (cutoff unmet) met *Alles verbeteren*.
+- **Kalender → In je eigen agenda**: een iCal-link met geheime sleutel per gebruiker (nieuwe
+  link maakt de oude ongeldig; `&ongevolgd=1` voor ook niet-gevolgde boeken).
+- **Overnemen uit Readarr** neemt ook de instellingen over (metadata-, kwaliteits- en
+  releaseprofiel, naamgeving) en de titels van de edities als andere titels; **Vergelijken**
+  telt schrijvers, boeken, gevolgde boeken, boeken met bestanden en bestanden in Readarr en hier,
+  met de eerste 50 die ontbreken. Verandert niets: de stap vóór Readarr uitzetten.
+
 ## Hoe
 
 - Een bibliotheek Boeken is een `MediaLibrary` met `kind = "books"` (`NO_SCAN`: de mediascanner
@@ -58,18 +111,25 @@ zo vindt het zoeken ook de Nederlandse uitgave).
   persoonsgegevens), `covers.py` (hoezen als webp in de data-map, ondertekende adressen),
   `formats.py` (releases beoordelen), `engine.py` (de ronde), `readarr.py` (overnemen),
   `settings.py` (setting `boeken`). API: `app/routers/boeken.py` onder `/api/v1/boeken`.
-- Web: `web/src/boeken/` (BoekenPage, Lists, Detail, Activity, Dialogs), woordenboek
-  `boeken.nl/en.ts`, foutcodes `i18n/errors/boeken.ts`.
-- Tests: `api/tests/test_boeken.py` en `test_boeken_bibliotheek.py` (met nep-Open Library,
-  -Prowlarr, -qBittorrent en -Readarr), `web/src/boeken/model.test.ts`,
-  `e2e/test_boeken_web.py`.
+- 13-12: `manage.py` (weghalen, uitsluiten, samenvoegen, selecteren, ordenen), `lists.py`
+  (setting `boeken_lijsten`), `usenet.py` (setting `boeken_usenet`), `naming.py` (sjablonen);
+  de status van de ronde staat in setting `boeken_status` (zo ziet elke node hetzelfde), de
+  iCal-sleutels in `boeken_kalender` (sha256 + versleuteld). Uitsluitingen: `ids["skip"]` van
+  een schrijver en `skip_authors` in de lijsten; samengevoegde mappen: `ids["paths"]`. API erbij:
+  `app/routers/boeken_meer.py`. Een usenet-download heeft een guid die met `nzb:` begint.
+- Web: `web/src/boeken/` (BoekenPage, Lists, Detail, Activity, Dialogs, Settings, Manage),
+  woordenboek `boeken.nl/en.ts`, foutcodes `i18n/errors/boeken.ts`.
+- Tests: `api/tests/test_boeken.py`, `test_boeken_bibliotheek.py` en `test_boeken_meer.py` (met
+  nep-Open Library, -Prowlarr, -qBittorrent, -SABnzbd, -Goodreads en -Readarr),
+  `web/src/boeken/model.test.ts`, `e2e/test_boeken_web.py`.
 
 ## Niet getest tegen het echte
 
-Open Library, Prowlarr, qBittorrent en Readarr waren vanuit de bouwomgeving niet bereikbaar; de
-tests gebruiken nepdiensten die hun API nadoen. Eerste keer echt gebruiken: kijk bij Activiteit
-of een download klaargezet wordt, en vergelijk na het overnemen het aantal schrijvers en boeken
-met Readarr.
+Open Library, Prowlarr, qBittorrent, Readarr, SABnzbd, NZBGet en Goodreads waren vanuit de
+bouwomgeving niet bereikbaar; de tests gebruiken nepdiensten die hun API nadoen. Eerste keer echt
+gebruiken: kijk bij Activiteit of een download klaargezet wordt, bij Instellingen → Status of RSS
+werkt (Prowlarr geeft met een lege zoekvraag de nieuwste releases), en gebruik na het overnemen
+**Vergelijken**.
 
 ## Uit
 

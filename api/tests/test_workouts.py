@@ -21,8 +21,8 @@ API = "/api/v1/workouts"
 
 def test_manifest():
     p = catalog.by_id()["workouts"]
-    assert p.builtin and p.default_on and p.migrations == ("0058",)
-    assert p.routers == ("app.routers.workouts:router",)
+    assert p.builtin and p.default_on and p.migrations == ("0058", "0063")
+    assert p.routers == ("app.routers.workouts:router", "app.routers.workouts_meer:router")
 
 
 def test_e1rm_en_samenvatting():
@@ -194,6 +194,19 @@ async def test_gewicht(client, admin, rt):
     assert ov["last_weight"] == {"day": "2026-12-01", "weight": 81.5}
 
 
+def _jpeg() -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20), "blue").save(buf, "JPEG")
+    return buf.getvalue()
+
+
+_JPEG = _jpeg()
+
+
 def _wger_fake(calls: list[str]) -> httpx.MockTransport:
     def page(rows):
         return {"count": len(rows), "next": None, "previous": None, "results": rows}
@@ -223,9 +236,16 @@ def _wger_fake(calls: list[str]) -> httpx.MockTransport:
                                     "repetitions_configs": [{"iteration": 1, "value": "5"}],
                                     "weight_configs": [{"iteration": 1, "value": "60.00"}],
                                     "rest_configs": [{"iteration": 1, "value": "180"}],
+                                    "rir_configs": [{"iteration": 1, "value": "2"}],
                                 }
                             ]
-                        }
+                        },
+                        {
+                            "entries": [
+                                {"exercise": 999, "set_nr_configs": [{"iteration": 1, "value": 3}]},
+                                {"exercise": 73, "set_nr_configs": [{"iteration": 1, "value": 3}]},
+                            ]
+                        },
                     ],
                 },
                 {"name": "Rust", "is_rest": True, "slots": []},
@@ -240,6 +260,8 @@ def _wger_fake(calls: list[str]) -> httpx.MockTransport:
             "id": 999,
             "category": {"name": "Legs"},
             "equipment": [{"name": "Barbell"}],
+            "muscles": [{"name": "Quadriceps femoris", "name_en": "Quads"}],
+            "muscles_secondary": [{"name": "Gluteus maximus", "name_en": "Glutes"}],
             "translations": [
                 {"name": "Zercher squat", "language": 2},
                 {"name": "Zercher-squat", "language": 6},
@@ -281,12 +303,32 @@ def _wger_fake(calls: list[str]) -> httpx.MockTransport:
                 },
             ]
         ),  # fmt: skip
+        "/api/v2/measurement-category/": page([{"id": 3, "name": "Taille", "unit": "cm"}]),
+        "/api/v2/measurement/": page(
+            [
+                {"id": 1, "category": 3, "date": "2026-11-01", "value": "84.5", "notes": ""},
+                {"id": 2, "category": 3, "date": "2026-11-08", "value": "84.0", "notes": "ok"},
+            ]
+        ),
+        "/api/v2/gallery/": page(
+            [
+                {
+                    "id": 5,
+                    "date": "2026-11-01",
+                    "image": "https://wger.example.be/media/gallery/1/voor.jpg",
+                    "description": "Start",
+                },
+                {"id": 6, "date": "2026-11-02", "image": "https://elders.example/x.jpg"},
+            ]
+        ),
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request.url.path)
         assert request.headers["Authorization"] == "Token geheim"
         assert parse_qs(request.url.query.decode()).get("offset", ["0"]) == ["0"]
+        if request.url.path == "/media/gallery/1/voor.jpg":
+            return httpx.Response(200, content=_JPEG)
         if request.url.path not in data:
             return httpx.Response(404, json={"detail": "Not found."})
         return httpx.Response(200, content=json.dumps(data[request.url.path]))
@@ -304,17 +346,28 @@ async def test_overnemen_uit_wger(client, admin, rt, monkeypatch):
     out = r.json()
     assert out["weights"] == 1 and out["routines"] == 1 and out["sessions"] == 2
     assert out["sets"] == 2 and out["exercises"] == 1  # Bench Press = standaard Bankdrukken
+    assert out["measures"] == 2 and out["photos"] == 1 and out["skipped"] == 2  # x en elders
+    assert out["source"] == {
+        "weights": 2, "routines": 1, "sessions": 1, "sets": 2, "measures": 2, "photos": 2
+    }  # fmt: skip
 
     routine = (await client.get(f"{API}/routines", headers=headers)).json()[0]
     assert routine["name"] == "5x5" and routine["days"] == ["A"]
     item = routine["items"][0]
     assert (item["sets"], item["reps"], item["weight"], item["rest_s"]) == (5, "5", 60, 180)
+    assert item["rir"] == 2 and item["superset"] == ""
+    assert [i["superset"] for i in routine["items"][1:]] == ["A", "A"]
     ex = {e["id"]: e for e in (await client.get(f"{API}/exercises", headers=headers)).json()}
     assert ex[item["exercise_id"]]["name"] == "Bankdrukken"
     zercher = next(e for e in ex.values() if e["own"])
     assert (zercher["name"], zercher["category"], zercher["equipment"]) == (
         "Zercher-squat", "benen", "stang"
     )  # fmt: skip
+    assert zercher["muscles"] == ["quadriceps"] and zercher["muscles2"] == ["bilspieren"]
+    m = (await client.get(f"{API}/measures", headers=headers)).json()
+    assert m[0]["name"] == "Taille" and [v["value"] for v in m[0]["values"]] == [84.5, 84]
+    ph = (await client.get(f"{API}/photos", headers=headers)).json()
+    assert len(ph) == 1 and ph[0]["note"] == "Start" and ph[0]["day"] == "2026-11-01"
 
     lst = (await client.get(f"{API}/sessions", headers=headers)).json()["items"]
     assert len(lst) == 2
@@ -328,6 +381,11 @@ async def test_overnemen_uit_wger(client, admin, rt, monkeypatch):
     assert r.json()["sessions"] == 0 and r.json()["exercises"] == 0
     assert len((await client.get(f"{API}/sessions", headers=headers)).json()["items"]) == 2
     assert len((await client.get(f"{API}/routines", headers=headers)).json()) == 1
+    assert (
+        r.json()["photos"] == 1
+        and len((await client.get(f"{API}/photos", headers=headers)).json()) == 1
+    )
+    assert len((await client.get(f"{API}/measures", headers=headers)).json()[0]["values"]) == 2
 
 
 async def test_wger_fouten(client, admin, rt, monkeypatch):

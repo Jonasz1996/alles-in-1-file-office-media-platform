@@ -203,7 +203,7 @@ export default function DupesPage(_: RouteProps): JSX.Element {
   const viewIndex = viewItems.findIndex((n) => n.id === viewing);
 
   return (
-    <main className="dupes-page">
+    <main className="dupes-page wide">
       <PageTitle>{t("dupes.title")}</PageTitle>
       <p className="dupes-intro">{t("dupes.intro")}</p>
       <Tabs

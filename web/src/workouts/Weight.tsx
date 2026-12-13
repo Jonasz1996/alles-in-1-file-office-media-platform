@@ -9,6 +9,8 @@ import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import { fail, get, send, type Weight } from "./api";
 import { LineChart } from "./charts";
+import { shown, stored, useProfile } from "./meer";
+import { weightText } from "./Session";
 
 function today(): string {
   const d = new Date();
@@ -23,6 +25,7 @@ export function WeightView(): JSX.Element {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const profile = useProfile();
   const load = useCallback(() => {
     get<Weight[]>("/weight").then(setRows, fail);
   }, []);
@@ -30,7 +33,7 @@ export function WeightView(): JSX.Element {
 
   async function add(e: FormEvent): Promise<void> {
     e.preventDefault();
-    const w = Number(weight.replace(",", "."));
+    const w = stored(Number(weight.replace(",", ".")), profile.unit) ?? Number.NaN;
     if (!Number.isFinite(w) || w <= 0) return;
     setBusy(true);
     try {
@@ -56,14 +59,14 @@ export function WeightView(): JSX.Element {
   }
 
   if (!rows) return <Spinner />;
-  const kg = (v: number) => t("workouts.units.kg", { v: fmt.number(v) });
+  const kg = (v: number) => weightText(v, profile.unit);
   const first = rows[0];
   const last = rows[rows.length - 1];
   return (
     <div className="wo-stack">
       <form className="wo-card wo-grid" onSubmit={(e) => void add(e)}>
         <Field label={t("workouts.weight.day")}>{(c) => <input {...c} type="date" required value={day} onChange={(e) => setDay(e.target.value)} />}</Field>
-        <Field label={t("workouts.weight.weight")}>
+        <Field label={`${t("workouts.weight.weight")} (${profile.unit})`}>
           {(c) => <input {...c} inputMode="decimal" required data-autofocus value={weight} onChange={(e) => setWeight(e.target.value)} />}
         </Field>
         <Field label={t("workouts.weight.note")}>{(c) => <input {...c} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
@@ -94,14 +97,15 @@ export function WeightView(): JSX.Element {
           {first && last && first !== last && (
             <p className="muted">
               {t("workouts.weight.change", {
-                v: `${last.weight - first.weight >= 0 ? "+" : ""}${fmt.number(Math.round((last.weight - first.weight) * 10) / 10)}`,
+                v: `${last.weight - first.weight >= 0 ? "+" : ""}${fmt.number(shown(Math.round((last.weight - first.weight) * 10) / 10, profile.unit) ?? 0)}`,
+                unit: profile.unit,
                 since: fmt.date(`${first.day}T12:00:00`),
               })}
             </p>
           )}
           <LineChart
             title={t("workouts.weight.chart")}
-            points={rows.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: w.weight, label: fmt.date(`${w.day}T12:00:00`), text: kg(w.weight) }))}
+            points={rows.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: shown(w.weight, profile.unit) ?? 0, label: fmt.date(`${w.day}T12:00:00`), text: kg(w.weight) }))}
           />
           <section className="wo-card">
             <ul className="wo-list">
