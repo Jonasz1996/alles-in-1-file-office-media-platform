@@ -55,7 +55,7 @@ const en: Translation<typeof nl> = {
     title: "Take over from another calendar app",
     intro: "Paste the iCal address of your old calendar app. Everything comes over once as normal events you can edit here, in a calendar of your own. Doing it again creates no duplicates. Only an administrator can use an address in the local network.",
     url: "iCal address of the old app",
-    urlHint: "For example http://192.168.105.172:5269/ics",
+    urlHint: "For example http://192.168.1.40:5269/ics",
     name: "Calendar name (optional)",
     go: "Take over",
     done: "Taken over into {name}: {added} new, {updated} updated",

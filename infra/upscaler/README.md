@@ -10,7 +10,7 @@ alleen in het venster van /beheer → Media → AI-upscaling (standaard minuut 2
 uur). Zo gaan het AI-verslag (:00 tot :15) en de security-analyse (:45 tot :00) voor. Ontwerp:
 `docs/fase-11/ai-upscaling.md`.
 
-Alles hieronder gebeurt op **jbogaertmedia2** (192.168.10.147), op de Proxmox-host van die node.
+Alles hieronder gebeurt op de GPU-node (192.168.1.20), op de Proxmox-host van die node.
 Er komt **geen PCI-passthrough** aan te pas: de host krijgt de driver, en de LXC's krijgen alleen
 de apparaten `/dev/nvidia*`. Zo delen de LXC van het AI-verslag en de LXC van het platform de
 kaart.
@@ -81,7 +81,7 @@ docker run --rm --gpus all debian:bookworm-slim nvidia-smi   # moet de kaart ton
 
 1. Op /beheer → Media → AI-upscaling: **Token voor de upscaler maken** en het token kopiëren.
    Zet daar ook **Aan** en kijk of het venster 20 tot 35 is.
-2. In de LXC van het platform op jbogaertmedia2:
+2. In de LXC van het platform op de GPU-node:
 
 ```bash
 cd /opt/platform/src/infra/upscaler      # of waar de repo staat

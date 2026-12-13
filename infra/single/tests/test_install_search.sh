@@ -832,7 +832,7 @@ ALS_ROOT
   check "A: de regel van het runbook geeft DATA_ROOT uit .env ($DATA_ROOT)" eval '[ -n "$line" ] && [ "$got" = "$DATA_ROOT" ]'
   got=$(awk '/^```/ { code = !code; next } code && /\/tank/' "$runbook")
   check "A: geen commando in het runbook met /tank (${got:-geen})" test -z "$got"
-  check "A: de README's geven bij de reservekopie ook het pad zonder /tank" eval 'grep -qF "/opt/platform/data/platform/backup" "$top/README.md" &&
+  check "A: de README's geven bij de reservekopie ook het pad zonder /tank" eval 'grep -qF "/opt/platform/data/platform/backup" "$top/docs/archief/README-tot-0.8.md" &&
     grep -qF "/opt/platform/data/platform/backup/platform-0009-<tijd>.db" "$here/../README.md"'
 
   # B. Bijwerken vanaf 0.7.1: de database op 0009, de oude app en DS draaien

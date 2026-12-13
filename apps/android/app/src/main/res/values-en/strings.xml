@@ -100,7 +100,7 @@
     <string name="shortcut_offline">Offline</string>
     <string name="shortcut_live">Live TV</string>
     <string name="server_title">Your platform</string>
-    <string name="server_hint">Address, for example https://media.example.com or http://192.168.10.146</string>
+    <string name="server_hint">Address, for example https://media.example.com or http://192.168.1.10</string>
     <string name="server_connect">Connect</string>
     <string name="server_none">No platform found at this address.</string>
     <string name="login_title">Sign in</string>
@@ -346,6 +346,11 @@
     <string name="nav_pick_point">Chosen point</string>
     <string name="nav_search_none">Nothing found.</string>
     <string name="nav_closures_avoided">%1$d closures avoided</string>
+    <string name="nav_search_offline">Search is not possible right now: no connection to the platform.</string>
+    <string name="nav_dl_space">Not enough free space on this device: %1$s needed (including a 100 MB margin), %2$s free.</string>
+    <string name="nav_dl_gone">This map is no longer on the platform.</string>
+    <string name="nav_dl_login">Sign in again to download maps.</string>
+    <string name="nav_dl_failed">Download failed: %1$s</string>
     <!-- Media car and Android Auto (0.7.0, launcher/, auto/) -->
     <string name="auto_title">Media car</string>
     <string name="auto_where_to">Where to?</string>
@@ -356,4 +361,6 @@
     <string name="auto_all_apps">All apps</string>
     <string name="auto_as_home">Use Media car as home screen</string>
     <string name="auto_back">Back</string>
+    <string name="auto_no_map">No map yet: download one on your phone (Navigation → Maps).</string>
+    <string name="auto_retry">Try again</string>
 </resources>

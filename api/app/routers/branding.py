@@ -7,8 +7,10 @@ GET    /api/v1/branding/{soort}?v=<v>      (openbaar) de afbeelding; met de juis
 PUT    /api/v1/admin/branding/{soort}      (beheerder) de afbeelding als body: PNG, JPEG of WebP;
        logo hooguit 1 MB, achtergrond hooguit 5 MB -> zoals GET /api/v1/branding
 DELETE /api/v1/admin/branding/{soort}      (beheerder) terug naar de standaard
-PUT    /api/v1/admin/branding                {accent: "#rrggbb" | null} (beheerder): de
-       accentkleur van knoppen, links en de selectie; null is weer het standaardblauw
+PUT    /api/v1/admin/branding                {accent: "#rrggbb" | null, locale: "nl" | "en" | null}
+       (beheerder): de accentkleur van knoppen, links en de selectie (null is weer het
+       standaardblauw) en de standaardtaal van deze installatie (null: PLATFORM_DEFAULT_LOCALE,
+       anders de taal van de browser). Alleen de velden die meekomen, veranderen.
 
 soort: logo of background. In de database (setting "branding", base64), niet op schijf: zo
 zien alle nodes van een cluster dezelfde. Geen SVG (kan script bevatten).
@@ -27,6 +29,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from app import errors
+from app.config import get_settings
 from app.db import Session
 from app.models import Setting
 from app.security import AdminUser
@@ -52,14 +55,24 @@ def sniff(data: bytes) -> str | None:
     return None
 
 
+# De talen van de app (web/src/i18n/locale.ts, LOCALES); een taal erbij = een vertaalbestand erbij
+LOCALES = ("nl", "en")
+Locale = Literal["nl", "en"]
+
+
 class BrandingOut(BaseModel):
     logo: str | None = None
     background: str | None = None
     accent: str | None = None
+    # De standaardtaal van deze installatie (voor wie zelf nog niets koos); None = de browser
+    locale: str | None = None
+    # Of ze uit de instelling in Beheer komt (anders uit PLATFORM_DEFAULT_LOCALE of niets)
+    locale_set: bool = False
 
 
 class BrandingIn(BaseModel):
     accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    locale: Locale | None = None
 
 
 async def _value(session) -> dict[str, Any]:
@@ -69,7 +82,11 @@ async def _value(session) -> dict[str, Any]:
 
 def _out(value: dict[str, Any]) -> BrandingOut:
     accent = value.get("accent")
+    own = value.get("locale") if value.get("locale") in LOCALES else None
+    env = get_settings().default_locale
     return BrandingOut(
+        locale=own or (env if env in LOCALES else None),
+        locale_set=own is not None,
         logo=(value.get("logo") or {}).get("v"),
         background=(value.get("background") or {}).get("v"),
         accent=accent
@@ -107,10 +124,17 @@ async def get_image(kind: Kind, request: Request, session: Session) -> Response:
 @router.put("/api/v1/admin/branding")
 async def put_settings(body: BrandingIn, admin: AdminUser, session: Session) -> BrandingOut:
     value = await _value(session)
-    if body.accent:
-        value["accent"] = body.accent.lower()
-    else:
-        value.pop("accent", None)
+    fields = body.model_fields_set
+    if "accent" in fields or not fields:
+        if body.accent:
+            value["accent"] = body.accent.lower()
+        else:
+            value.pop("accent", None)
+    if "locale" in fields:
+        if body.locale:
+            value["locale"] = body.locale
+        else:
+            value.pop("locale", None)
     await _save(session, value)
     return _out(value)
 

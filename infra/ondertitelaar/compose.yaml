@@ -1,4 +1,4 @@
-# De ondertitelaar (automatische ondertitels met Whisper), alleen op jbogaertmedia2 (de node met
+# De ondertitelaar (automatische ondertitels met Whisper), alleen op de GPU-node (de node met
 # de RTX 3060 Ti), naast de upscaler. Vóór de eerste start: de stappen 1 tot 3 van
 # infra/upscaler/README.md (driver, de kaart naar deze LXC, NVIDIA container toolkit). Het token
 # maak je op /beheer → Media → Automatische ondertitels.

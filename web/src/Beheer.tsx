@@ -70,16 +70,25 @@ const SEARCH_TAB: TabInfo = { id: "search", path: "zoeken", label: "admin.search
 /** Inzichten (plugin inzichten), voor Plugins. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
 const INSIGHTS_TAB: TabInfo = { id: "insights", path: "inzichten", label: "admin.tabs.insights" };
 
+/** Over & updates (plugin updates, docs/updates.md), voor Plugins. Geen sneltoets. */
+const UPDATES_TAB: TabInfo = { id: "updates", path: "over-updates", label: "admin.tabs.updates" };
+
 /** Plugins (docs/plugins.md), altijd, als laatste. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
 const PLUGINS_TAB: TabInfo = { id: "plugins", path: "plugins", label: "admin.tabs.plugins" };
 
 /** De tabbladen bij deze status: zonder office en media (of als de server het niet zegt) die van
  * fase 3, en Zoeken en foto's; Inzichten als de plugin aan staat. */
-export function tabsFor(status: Pick<OfficeStatus, "state"> | null, media = false, insights = false): readonly TabInfo[] {
+export function tabsFor(
+  status: Pick<OfficeStatus, "state"> | null,
+  media = false,
+  insights = false,
+  updates = false,
+): readonly TabInfo[] {
   const tabs = status && status.state !== "off" ? [...TABS, OFFICE_TAB] : [...TABS];
   if (media) tabs.push(MEDIA_TAB, DOWNLOADS_TAB);
   tabs.push(SEARCH_TAB);
   if (insights) tabs.push(INSIGHTS_TAB);
+  if (updates) tabs.push(UPDATES_TAB);
   tabs.push(PLUGINS_TAB);
   return tabs;
 }
@@ -102,6 +111,7 @@ const NasBlock = lazy(() => import("./admin/NasBlock"));
 const DownloadsTab = lazy(() => import("./admin/DownloadsTab"));
 const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AREAS);
 const PluginsTab = lazy(() => import("./admin/PluginsTab"));
+const UpdatesTab = lazyWithAreas(() => import("./updates/UpdatesTab"), ["updates"]);
 const AdminInsights = lazyWithAreas<RouteProps>(
   () => import("./insights/InsightsPage").then((m) => ({ default: m.AdminInsights })),
   ["insights"],
@@ -120,7 +130,8 @@ export function tabOf(path: string | undefined, tabs: readonly TabInfo[] = TABS)
 export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
   const user = useCurrentUser();
   const media = useStatus(adminMediaStatus) !== null;
-  const tabs = tabsFor(useOfficeStatus(), media, usePlugins()?.has("inzichten") ?? false);
+  const on = usePlugins();
+  const tabs = tabsFor(useOfficeStatus(), media, on?.has("inzichten") ?? false, on?.has("updates") ?? false);
   const current = tabOf(params.tab, tabs);
   useScope("admin");
   useShortcuts(
@@ -176,6 +187,11 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
         {current.id === "insights" && (
           <Suspense fallback={<p>{t("common.loading")}</p>}>
             <AdminInsights params={params.id ? { id: params.id } : {}} />
+          </Suspense>
+        )}
+        {current.id === "updates" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <UpdatesTab />
           </Suspense>
         )}
         {current.id === "plugins" && (

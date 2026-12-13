@@ -1,4 +1,5 @@
-// De route /sport/:id? (één chunk): zonder id het overzicht, met id één activiteit.
+// De route /sport/:id? (één chunk): zonder id het overzicht, met id één activiteit, en
+// /sport/uitrusting de uitrusting.
 
 import { type JSX, useEffect } from "react";
 import { t } from "../i18n";
@@ -7,6 +8,7 @@ import { navigate, type RouteProps } from "../router";
 import { EmptyState } from "../ui/EmptyState";
 import { PageTitle } from "../ui/PageTitle";
 import ActivityPage from "./ActivityPage";
+import GearPage from "./GearPage";
 import SportHome from "./SportHome";
 
 export default function SportPage(props: RouteProps): JSX.Element {
@@ -24,5 +26,6 @@ export default function SportPage(props: RouteProps): JSX.Element {
       </main>
     );
   }
+  if (props.params.id === "uitrusting") return <GearPage />;
   return props.params.id ? <ActivityPage key={props.params.id} {...props} /> : <SportHome {...props} />;
 }

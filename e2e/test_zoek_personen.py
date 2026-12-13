@@ -631,12 +631,14 @@ def test_de_pagina_van_een_persoon_met_het_toetsenbord(server, fien, context_as)
     expect(raster.get_by_role("gridcell")).to_have_count(1)
 
     # --- de volgorde van Tab vanaf de kop (toetsenbord-z6.md) ---
+    # 7-12: eerst de knop "Hoe werkt dit?" naast elke paginakop (plugin uitleg, standaard aan)
     kop.focus()
     volgorde = []
-    for _ in range(7):
+    for _ in range(8):
         page.keyboard.press("Tab")
         volgorde.append(page.evaluate(ACTIEF))
-    assert volgorde[:6] == [
+    assert volgorde[:7] == [
+        "BUTTON Hoe werkt dit?",
         "BUTTON Hernoemen",
         "BUTTON Samenvoegen",
         "BUTTON Verbergen",

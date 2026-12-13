@@ -122,7 +122,7 @@ class Target:
     """Waar de browser staat: zijn eigen adres en de container, als origin (zonder pad)."""
 
     origin: str  # https://browser.voorbeeld.be, of "" (niet ingevuld)
-    upstream: str  # http://192.168.10.147:3000, of ""
+    upstream: str  # http://192.168.1.20:3000, of ""
     auth: str  # "Basic …", of "" (geen wachtwoord ingevuld)
 
     @property

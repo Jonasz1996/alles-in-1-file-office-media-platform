@@ -505,7 +505,7 @@ PY
   # van "een instelling erbij".
   echo
   echo "== MEDIA_SANDBOX=uit alleen bij de nooduitgang, met 'tijdelijk'"
-  out=$(python3 -I - "$top/README.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
+  out=$(python3 -I - "$top/docs/archief/README-tot-0.8.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
 import os
 import sys
 
@@ -525,7 +525,7 @@ PY
   # antwoord); de docs noemen het dus niet "uit te zetten" (review van de integratie, K5).
   echo
   echo "== MusicBrainz in de docs zoals de standaard van MediaConfig"
-  out=$(python3 -I - "$top/api/app/config.py" "$top/README.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
+  out=$(python3 -I - "$top/api/app/config.py" "$top/docs/archief/README-tot-0.8.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
 import os
 import re
 import sys

@@ -1137,8 +1137,8 @@ jobs:
           python-version: "3.12"
       - run: pip install ansible ansible-lint yamllint shellcheck-py
       - run: |
-          shellcheck infra/single/install.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
-            infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
+          shellcheck infra/single/install.sh infra/single/zelfupdate.sh deploy/quickstart.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
+            tools/demo/demo.sh infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
             infra/browser/init/*.sh infra/valhalla/start.sh infra/printserver/entrypoint.sh
       - run: yamllint -s .
       - name: Ansible lint
@@ -1226,6 +1226,8 @@ jobs:
           echo "$ds"; bestaat "$ds"
       - name: install.sh controleren (test_install_env.sh)
         run: bash infra/single/tests/test_install_env.sh
+      - name: Zelfupdate (back-up, bijwerken, terugrollen; nep-docker en nep-install.sh)
+        run: bash infra/single/tests/test_zelfupdate.sh
       # Media in install.sh (M10): de functies, en docker compose config -q voor alle 8
       # combinaties (office aan/uit × media aan/uit × grenzen ja/nee)
       - name: Media in install.sh controleren (test_install_media.sh)
@@ -1522,7 +1524,8 @@ jobs:
       # Fase 6, A0 (Keuze 57, K2-09, K2-15): de extra analyse staat in /opt/analyse (0750
       # root:analyse), nooit in /opt/venv. Voor platform (10001) en media (10002) bestaat numpy niet,
       # ook niet met /opt/analyse in sys.path; voor analyse (10003) en omzetten (10004) wel, precies
-      # de vijf versies van uv.lock, en ze kunnen er niets schrijven. /opt/analyse is hooguit 160 MB
+      # de versies van uv.lock (EXTRA; sinds pikepdf zit packaging al in /opt/venv), en ze kunnen er
+      # niets schrijven. /opt/analyse is hooguit 160 MB
       # (X2: het image ≤ +160 MB), zonder kopie van de wheels in de cache van uv. Zonder netwerk
       - name: analyse in het image, alleen voor 10003 en 10004 (A0)
         if: ${{ !cancelled() && matrix.name == 'platform' }}
@@ -1533,8 +1536,8 @@ jobs:
 
           WIE = sys.argv[1]
           MAP = "/opt/analyse"
-          VIJF = {"flatbuffers": "25.12.19", "google.protobuf": "7.36.2", "numpy": "2.5.4",
-                  "onnxruntime": "1.31.1", "packaging": "26.3"}
+          EXTRA = {"flatbuffers": "25.12.19", "google.protobuf": "7.36.2", "numpy": "2.5.4",
+                   "onnxruntime": "1.31.1"}
           POORT = 160 * 10**6  # bytes (X2: het image is hooguit 160 MB groter)
           UID = {"root": 0, "platform": 10001, "media": 10002, "analyse": 10003, "omzetten": 10004}
 
@@ -1554,7 +1557,7 @@ jobs:
           if os.getuid() != UID[WIE]:
               fout(f"draait als uid {os.getuid()}")
           if WIE == "root":
-              gevonden = [n for n in VIJF if spec(n) is not None]
+              gevonden = [n for n in EXTRA if spec(n) is not None]
               if gevonden:
                   fout(f"in /opt/venv: {gevonden}")
               analyse = grp.getgrnam("analyse").gr_gid
@@ -1589,13 +1592,13 @@ jobs:
                   fout(f"TE GROOT: {grootte} bytes")
           elif WIE in ("platform", "media"):
               sys.path.insert(0, MAP)
-              gevonden = [n for n in VIJF if spec(n) is not None]
+              gevonden = [n for n in EXTRA if spec(n) is not None]
               if gevonden:
                   fout(f"vindt {gevonden}")
           else:
               sys.path.insert(0, MAP)
-              versies = {n: importlib.import_module(n).__version__ for n in VIJF}
-              if versies != VIJF:
+              versies = {n: importlib.import_module(n).__version__ for n in EXTRA}
+              if versies != EXTRA:
                   fout(f"versies {versies}")
               import numpy, onnxruntime
 
