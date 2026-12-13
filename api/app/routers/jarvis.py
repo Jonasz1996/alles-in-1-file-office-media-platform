@@ -62,10 +62,10 @@ async def status(me: Me, session: Session) -> dict[str, Any]:
         out["model"] = h.get("model")
         out["voorlezen_server"] = cfg.server_tts and bool(h.get("tts"))
         if not out["stt"]:
-            out["error"] = {"code": "starting", "message": "De spraakdienst start nog."}
+            out["error"] = {"code": "jarvis_starting", "message": "De spraakdienst start nog."}
     except jarvis.SpeechError as e:
         out["voorlezen_server"] = False
-        out["error"] = {"code": e.code, "message": e.message}
+        out["error"] = {"code": f"jarvis_{e.code}", "message": e.message}
     return out
 
 
