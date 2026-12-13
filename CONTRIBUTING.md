@@ -1,0 +1,31 @@
+# Contributing
+
+Thank you for helping! / Bedankt voor je hulp!
+
+- **Bugs and ideas**: open an issue with one of the templates. Include the version from
+  *Admin → About & updates*.
+- **Security problems**: never in a public issue, see [SECURITY.md](SECURITY.md).
+- **Pull requests**: one topic per PR, with tests. New features are built as a plugin
+  (`docs/plugins.md`): switchable, and nothing in the core when off. All user-facing text goes
+  through the translation files (`web/src/i18n/areas/<area>.nl.ts` and `.en.ts`), never
+  hard-coded.
+
+## Development
+
+```bash
+# API
+cd api && uv sync && uv run pytest -q && uv run ruff check . && uv run ruff format --check .
+# Web app
+cd web && npm ci && npm run typecheck && npm test && npm run build && npm run budget
+# Documentation site
+pip install -r docs-site/requirements.txt && mkdocs serve -f docs-site/mkdocs.yml
+```
+
+Screenshots for the docs come from demo data only (`tools/screenshots/`), never from a real
+installation.
+
+## Releases
+
+Versions follow semver. Add the changes to `CHANGELOG.md` under a `## [X.Y.Z]` heading, bump
+`api/app/__init__.py`, and push a tag `vX.Y.Z`: the release workflow builds the image on GHCR and
+creates the GitHub release with those notes.
