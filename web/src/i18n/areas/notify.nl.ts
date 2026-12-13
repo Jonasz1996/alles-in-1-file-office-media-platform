@@ -49,6 +49,7 @@ export default {
   damagedStarted: "; opnieuw downloaden is gestart",
   damagedPaused: "; automatisch herstel staat op pauze (te veel tegelijk)",
   damagedResolved: "Geen beschadigde bestanden meer in media",
+  meldingenSilent: "Meldingscentrum: al {uren} uur niets ontvangen van {kanaal}",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
   // Plugin taken: iemand wees je een taak toe in een gedeelde lijst

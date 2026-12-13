@@ -46,6 +46,7 @@ const en: Translation<typeof nl> = {
   damagedStarted: "; downloading them again",
   damagedPaused: "; automatic repair is paused (too many at once)",
   damagedResolved: "No more damaged files in media",
+  meldingenSilent: "Notification center: nothing received from {kanaal} for {uren} hours",
   website: "Website changed: {title}",
   todo: "{by} assigned you a task: “{title}” ({list})",
   scrape: {

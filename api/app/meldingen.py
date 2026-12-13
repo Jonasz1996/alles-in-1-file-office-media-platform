@@ -54,7 +54,13 @@ DEFAULT_URL = "http://192.168.109.10"
 DEFAULT_KANALEN = "media=Media, clusterforge=ClusterForge"
 POLL_S = 60.0
 TIMEOUT = 10.0
-STATE_KEY = "meldingen_poll"  # setting: {kanaal: {"ok": bool, "at": iso, "error": code}}
+# Testronde 13/12: een ronde die hangt (bv. een databaseverbinding naar een primaire die na een
+# failover weg is) wordt na zoveel seconden afgebroken; de volgende ronde begint vers.
+ROUND_TIMEOUT = 120.0
+# Zo lang zonder één nieuw bericht op een kanaal = "lang stil" (optie stil_uren; 0 = nooit)
+STIL_UREN = 24
+# setting: {kanaal: {"ok": bool, "at": iso, "error": code, "received_at": iso, "stil_gemeld": iso}}
+STATE_KEY = "meldingen_poll"
 KEEP_BERICHTEN = 50  # per probleem
 TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 RESOLVED_TAGS = {"opgelost", "resolved", "white_check_mark", "heavy_check_mark"}
@@ -74,6 +80,7 @@ class Config:
     token: str
     kanalen: tuple[Kanaal, ...]
     iedereen: bool
+    stil_uren: int = STIL_UREN
 
     @property
     def on(self) -> bool:
@@ -109,7 +116,15 @@ def config(state: dict[str, dict[str, Any]]) -> Config:
         token=pick("token", "NTFY_READ_TOKEN"),
         kanalen=parse_kanalen(pick("kanalen", "NTFY_KANALEN", DEFAULT_KANALEN)),
         iedereen=bool(opts.get("iedereen")),
+        stil_uren=_int(opts.get("stil_uren"), STIL_UREN),
     )
+
+
+def _int(value: Any, default: int) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return default
 
 
 def current() -> Config:
@@ -148,33 +163,54 @@ def _prio(value: Any) -> int:
     return p if 1 <= p <= 5 else 3
 
 
+def _clean(value: Any, size: int | None = None) -> str:
+    """Tekst die de database zeker slikt: PostgreSQL weigert een NUL-teken in tekst, en één zo'n
+    bericht hield het ophalen van het hele kanaal tegen (testronde 13/12)."""
+    text = str(value or "").replace("\x00", "")
+    return text[:size] if size else text[:20000]
+
+
 def incoming(data: dict[str, Any]) -> Incoming | None:
     """Eén regel van /json als bericht, of None (open, keepalive, clear, ...)."""
     event = data.get("event")
     if event not in ("message", "message_delete") or not data.get("id"):
         return None
-    tags = [str(t)[:64] for t in (data.get("tags") or []) if isinstance(t, str)][:20]
-    title = str(data.get("title") or "")[:500]
-    message = str(data.get("message") or "")
+    tags = [_clean(t, 64) for t in (data.get("tags") or []) if isinstance(t, str)][:20]
+    title = _clean(data.get("title"), 500)
+    message = _clean(data.get("message"))
     resolved = bool(RESOLVED_TAGS & {t.lower() for t in tags}) or bool(RESOLVED_TITLE.match(title))
-    seq = str(data.get("sequence_id") or "").strip()
+    seq = _clean(data.get("sequence_id"), 200).strip()
     tag_id = next((t[3:].strip() for t in tags if t.lower().startswith("id:")), "")
     base = RESOLVED_TITLE.sub("", title).strip() or message.strip()[:120]
     sleutel = seq or tag_id or ("titel:" + re.sub(r"\s+", " ", base.lower()))
     if event == "message_delete" and not seq:
         return None
     return Incoming(
-        ntfy_id=str(data["id"])[:64],
+        ntfy_id=_clean(data["id"], 64),
         sleutel=sleutel[:200],
-        at=datetime.fromtimestamp(int(data.get("time") or 0) or datetime.now(UTC).timestamp(), UTC),
+        at=_time(data.get("time")),
         title=title,
         message=message,
         priority=_prio(data.get("priority")),
         tags=tags,
-        click=(str(data["click"])[:1000] if data.get("click") else None),
+        click=(_clean(data["click"], 1000) if data.get("click") else None),
         opgelost=resolved or event == "message_delete",
         delete=event == "message_delete",
     )
+
+
+def _time(value: Any) -> datetime:
+    try:
+        ts = int(value or 0)
+    except (TypeError, ValueError):
+        ts = 0
+    now = datetime.now(UTC)
+    if ts <= 0:
+        return now
+    try:
+        return datetime.fromtimestamp(ts, UTC)
+    except (OverflowError, OSError, ValueError):
+        return now
 
 
 def parse_lines(text: str) -> list[Incoming]:
@@ -323,15 +359,32 @@ async def viewers(session: AsyncSession, cfg: Config) -> list[uuid.UUID]:
     return list(rows)
 
 
+async def _store_safe(session: AsyncSession, kanaal: str, m: Incoming) -> MeldingProbleem | None:
+    """store(), maar één bericht dat niet lukt houdt de rest van het kanaal niet meer tegen: het
+    wordt gelogd en overgeslagen (testronde 13/12: niets meer ontvangen sinds 8/12)."""
+    try:
+        return await store(session, kanaal, m)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        await session.rollback()
+        log.exception("meldingen: bericht %s op %s overgeslagen", m.ntfy_id, kanaal)
+        return None
+
+
 async def refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
     """Alle kanalen ophalen. {new, errors: {kanaal: code}}."""
-    new: list[MeldingProbleem] = []
+    # (open, prioriteit, titel) meteen bewaren: een rollback bij een volgend bericht laat de
+    # objecten verlopen
+    new: list[tuple[bool, int, str]] = []
     errors: dict[str, str] = {}
+    old = await poll_status(session)
     status: dict[str, dict[str, Any]] = {}
-    now = datetime.now(UTC).isoformat()
+    now = datetime.now(UTC)
     for k in cfg.kanalen:
         since = await _since(session, k.topic)
         await session.commit()
+        got = 0
         try:
             found = await fetch(cfg, k.topic, since)
         except PollError as e:
@@ -340,19 +393,86 @@ async def refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
             errors[k.topic] = "unreachable"
         else:
             for m in found:
-                if (p := await store(session, k.topic, m)) is not None:
-                    new.append(p)
-        status[k.topic] = {"ok": k.topic not in errors, "at": now, "error": errors.get(k.topic)}
+                if (p := await _store_safe(session, k.topic, m)) is not None:
+                    new.append((bool(p.open), int(p.priority), p.title))
+                    got += 1
+        prev = old.get(k.topic) or {}
+        entry = {
+            "ok": k.topic not in errors,
+            "at": now.isoformat(),
+            "error": errors.get(k.topic),
+            # Wanneer dit kanaal voor het laatst iets nieuws gaf (of: sinds wanneer we kijken)
+            "received_at": now.isoformat() if got else prev.get("received_at"),
+            "since": prev.get("since") or now.isoformat(),
+            "stil_gemeld": None if got else prev.get("stil_gemeld"),
+        }
+        if not entry["ok"] and prev.get("ok", True):
+            entry["error_since"] = now.isoformat()
+        elif not entry["ok"]:
+            entry["error_since"] = prev.get("error_since") or now.isoformat()
+        status[k.topic] = entry
+    await _warn_silent(session, cfg, status, now)
     await _save_status(session, status)
     if new:
         ids = await viewers(session, cfg)
-        top = max(new, key=lambda p: (p.open, p.priority))
+        top = max(new, key=lambda p: (p[0], p[1]))
         events.publish(
             ids,
             "meldingen",
-            {"new": len(new), "priority": top.priority, "open": top.open, "title": top.title},
+            {"new": len(new), "priority": top[1], "open": top[0], "title": top[2]},
         )
     return {"new": len(new), "errors": errors}
+
+
+async def last_received(session: AsyncSession) -> dict[str, datetime]:
+    """Per kanaal de tijd van het laatste bericht dat we hebben (ntfy-tijd)."""
+    rows = await session.execute(
+        select(MeldingBericht.kanaal, func.max(MeldingBericht.at)).group_by(MeldingBericht.kanaal)
+    )
+    return {k: _aware(at) for k, at in rows.all() if at is not None}
+
+
+def silent_hours(entry: dict[str, Any], last: datetime | None, now: datetime) -> float:
+    """Uren sinds het kanaal iets gaf: het laatste bericht, anders sinds wanneer we kijken."""
+    marks = [last] if last else []
+    for key in ("received_at", "since"):
+        if entry.get(key):
+            try:
+                marks.append(_aware(datetime.fromisoformat(entry[key])))
+            except ValueError:
+                pass
+            break
+    if not marks:
+        return 0.0
+    return max(0.0, (now - max(marks)).total_seconds() / 3600)
+
+
+async def _warn_silent(
+    session: AsyncSession, cfg: Config, status: dict[str, dict[str, Any]], now: datetime
+) -> None:
+    """Een kanaal dat lang niets gaf of al lang niet op te halen is: één melding in het belletje
+    van de beheerders (per stilte één keer, tot er weer iets binnenkomt)."""
+    if not cfg.stil_uren:
+        return
+    last = await last_received(session)
+    names = {k.topic: k.name for k in cfg.kanalen}
+    for topic, entry in status.items():
+        hours = silent_hours(entry, last.get(topic), now)
+        if hours < cfg.stil_uren or entry.get("stil_gemeld"):
+            continue
+        entry["stil_gemeld"] = now.isoformat()
+        try:
+            from app import notify
+
+            admins = list(await session.scalars(select(User.id).where(User.role == "admin")))
+            await session.commit()
+            params = {"kanaal": names.get(topic, topic), "uren": int(hours)}
+            if entry.get("error"):
+                params["error"] = entry["error"]
+            await notify.add(session, admins, "meldingen_stil", params, "/meldingen")
+        except Exception:  # noqa: BLE001 - een waarschuwing mag het ophalen niet stoppen
+            await session.rollback()
+            log.exception("meldingen: waarschuwing stil kanaal mislukt")
 
 
 async def _save_status(session: AsyncSession, status: dict[str, dict[str, Any]]) -> None:
@@ -475,10 +595,14 @@ async def overview(session: AsyncSession, cfg: Config, user_id: uuid.UUID) -> di
     )
     unread = {k: int(n) for k, n in unread_rows.all()}
     polled = await poll_status(session)
+    last = await last_received(session)
+    now = datetime.now(UTC)
     kanalen = []
     for k in cfg.kanalen:
         top, n = opened.get(k.topic, (0, 0))
         p = polled.get(k.topic) or {}
+        stale = _stale(p.get("at"), now)
+        hours = silent_hours(p, last.get(k.topic), now) if p else 0.0
         if top >= 4:
             state = "down" if top == 5 else "problem"
         elif top == 3:
@@ -495,15 +619,35 @@ async def overview(session: AsyncSession, cfg: Config, user_id: uuid.UUID) -> di
                 "open": n,
                 "top": top,
                 "unread": unread.get(k.topic, 0),
-                "error": p.get("error"),
+                "error": p.get("error") or ("stopped" if stale else None),
+                "error_since": p.get("error_since") if p.get("error") else None,
                 "polled_at": p.get("at"),
+                # Testronde 13/12: "laatste melding ontvangen om" + waarschuwing als het stil is
+                "last_at": _iso(last.get(k.topic)),
+                "silent": bool(cfg.stil_uren and p and hours >= cfg.stil_uren),
+                "silent_hours": int(hours),
             }
         )
     return {
         "kanalen": kanalen,
         "unread": sum(unread.get(k.topic, 0) for k in cfg.kanalen),
         "server": cfg.url,
+        "stil_uren": cfg.stil_uren,
     }
+
+
+def _iso(at: datetime | None) -> str | None:
+    return _aware(at).isoformat() if at else None
+
+
+def _stale(at: str | None, now: datetime) -> bool:
+    """Is er al lang niet meer opgehaald (de achtergrondtaak staat stil)?"""
+    if not at:
+        return False
+    try:
+        return (now - _aware(datetime.fromisoformat(at))).total_seconds() > 10 * POLL_S
+    except ValueError:
+        return False
 
 
 # --- op de achtergrond ----------------------------------------------------------------------
@@ -517,10 +661,18 @@ async def loop(settings: Settings) -> None:
         try:
             cfg = current()
             if cfg.on:
-                async with maker() as session:
-                    await refresh(session, cfg)
+                await asyncio.wait_for(_round(maker, cfg), ROUND_TIMEOUT)
         except asyncio.CancelledError:
             raise
+        except TimeoutError:
+            # Testronde 13/12: na een herstart of failover bleef een ronde hangen en kwam er
+            # nooit meer iets binnen. Nu: afbreken, de verbindingen van deze ronde weg, opnieuw.
+            log.warning("meldingen: ronde hing langer dan %ss; opnieuw", ROUND_TIMEOUT)
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
             log.exception("meldingen: ophalen mislukt")
         await asyncio.sleep(POLL_S)
+
+
+async def _round(maker: async_sessionmaker, cfg: Config) -> None:
+    async with maker() as session:
+        await refresh(session, cfg)

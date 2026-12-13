@@ -124,13 +124,45 @@ async def run_once(settings: Settings, now: datetime | None = None) -> int:
         return await _run_once(settings, now or datetime.now(UTC))
 
 
+DEDUP = timedelta(hours=12)
+
+
+async def _already(session: AsyncSession, users: list[uuid.UUID], params: dict) -> set[uuid.UUID]:
+    """Wie dezelfde herinnering (titel + tijd) al kreeg. Testronde 13/12: de afvalkalender gaf
+    twee identieke pushmeldingen om 18:00 (dezelfde ophaling in twee agenda's of abonnementen)."""
+    from app.models import Notification
+
+    rows = await session.execute(
+        select(Notification.user_id, Notification.params).where(
+            Notification.kind == "reminder",
+            Notification.user_id.in_(users),
+            Notification.at > datetime.now(UTC) - DEDUP,
+        )
+    )
+    return {
+        uid
+        for uid, p in rows.all()
+        if isinstance(p, dict)
+        and p.get("title") == params["title"]
+        and (p.get("day") or p.get("at")) == (params.get("day") or params["at"])
+    }
+
+
 async def _send(session: AsyncSession, o: DavObject, c: DavCollection, at: datetime) -> None:
-    params = {
+    params: dict = {
         "title": o.summary or "",
         "at": aware(at).astimezone(UTC).isoformat(),
         "calendar": c.name,
     }
-    await notify.add(session, await recipients(session, c), "reminder", params, "/agenda")
+    if ALL_DAY.search(o.data or ""):
+        # Een afspraak voor de hele dag (bv. een ophaling): alleen de dag, geen uur. Vroeger
+        # stond er "10/12 00:00" in de push (UTC) en "10 dec 01:00" op het dashboard.
+        params["day"] = aware(at).astimezone(UTC).date().isoformat()
+    users = await recipients(session, c)
+    done = await _already(session, users, params)
+    users = [u for u in users if u not in done]
+    if users:
+        await notify.add(session, users, "reminder", params, "/agenda")
 
 
 async def _repeating(session: AsyncSession, settings: Settings, now: datetime) -> int:

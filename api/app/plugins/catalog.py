@@ -1580,6 +1580,17 @@ PLUGINS: tuple[Plugin, ...] = (
                 help="Uit: alleen de beheerder ziet het Meldingscentrum.",
                 help_en="Off: only the admin sees the notification center.",
             ),
+            Option(
+                key="stil_uren",
+                label="Waarschuwen als een kanaal zo lang stil is (uren)",
+                label_en="Warn when a channel is silent this long (hours)",
+                kind="number",
+                default=24,
+                help="Komt er zo lang niets binnen op een kanaal (of lukt ophalen niet), dan een "
+                "melding in het belletje. 0 = nooit.",
+                help_en="No message on a channel for this long (or fetching fails): a "
+                "notification in the bell. 0 = never.",
+            ),
         ),
         permissions=("netwerk", "achtergrond"),
     ),

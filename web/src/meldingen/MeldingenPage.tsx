@@ -20,6 +20,7 @@ import {
   type Filters,
   LEVELS,
   safeLink,
+  pollText,
   stateLabel,
 } from "./filters";
 import "./meldingen.css";
@@ -35,7 +36,12 @@ export interface Kanaal {
   top: number;
   unread: number;
   error: string | null;
+  error_since?: string | null;
   polled_at: string | null;
+  /** Testronde 13/12: het laatste bericht van dit kanaal, en of het al lang stil is */
+  last_at?: string | null;
+  silent?: boolean;
+  silent_hours?: number;
 }
 interface Board {
   kanalen: Kanaal[];
@@ -187,6 +193,20 @@ export default function MeldingenPage(_: RouteProps): JSX.Element {
                     {t("meldingen.unreadCount", { n: k.unread })}
                   </span>
                 )}
+                {/* Testronde 13/12: ook met open problemen zien of het ophalen nog werkt */}
+                {k.error && (
+                  <span className="meld-alert">{pollText(k)}</span>
+                )}
+                {!k.error && k.silent && (
+                  <span className="meld-alert">
+                    {t("meldingen.silent", { n: k.silent_hours ?? 0 })}
+                  </span>
+                )}
+                <small className="meld-last">
+                  {k.last_at
+                    ? t("meldingen.lastAt", { at: fmt.dateTime(k.last_at) })
+                    : t("meldingen.lastNever")}
+                </small>
               </button>
             ))}
           </section>
