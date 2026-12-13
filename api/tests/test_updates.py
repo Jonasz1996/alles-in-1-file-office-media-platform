@@ -87,6 +87,15 @@ async def test_overzicht_en_releases(client, admin, rt, nep, settings):
     assert body["self_update"] is False and body["coffee_url"] == ""
     assert body["docs_url"].startswith("https://github.com/")
 
+    # De commit en builddatum uit versie.json van install.sh (zonder PLATFORM_COMMIT)
+    if not settings.commit:
+        updates.updates_dir(settings).mkdir(parents=True, exist_ok=True)
+        (updates.updates_dir(settings) / "versie.json").write_text(
+            '{"commit": "abc123", "build_date": "2026-12-13T12:00:00Z"}', encoding="utf-8"
+        )
+        body = (await client.get(API, headers=headers)).json()
+        assert body["commit"] == "abc123" and body["build_date"] == "2026-12-13T12:00:00Z"
+
     r = await client.get(f"{API}/releases", headers=headers)
     data = r.json()
     tags = [x["tag"] for x in data["releases"]]

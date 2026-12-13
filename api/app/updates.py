@@ -104,6 +104,12 @@ def updater(settings: Settings) -> dict[str, Any] | None:
     return _read_json(updates_dir(settings) / "updater.json")
 
 
+def built_info(settings: Settings) -> dict[str, str]:
+    """De commit en builddatum die install.sh in `versie.json` zette (alleen tekst, kort)."""
+    raw = _read_json(updates_dir(settings) / "versie.json") or {}
+    return {k: str(raw.get(k) or "")[:64] for k in ("commit", "build_date")}
+
+
 def status(settings: Settings) -> dict[str, Any] | None:
     return _read_json(updates_dir(settings) / "status.json")
 
@@ -135,14 +141,15 @@ def overview(settings: Settings, state: dict[str, dict[str, Any]] | None = None)
     repo = repo_of(opts.get("releases"))
     managed = "clusterforge" if settings.mode == "cluster" else None
     up = updater(settings)
+    built = built_info(settings)
     origin_repo = repo_of((up or {}).get("origin"))
     docs = safe_url(opts.get("docs_url")) or (
         f"https://github.com/{repo}/tree/HEAD/docs" if repo else ""
     )
     return {
         "version": __version__,
-        "commit": settings.commit,
-        "build_date": settings.build_date,
+        "commit": settings.commit or built.get("commit", ""),
+        "build_date": settings.build_date or built.get("build_date", ""),
         "mode": settings.mode,
         "managed_by": managed,
         "clusterforge_url": safe_url(opts.get("clusterforge_url")) if managed else "",
