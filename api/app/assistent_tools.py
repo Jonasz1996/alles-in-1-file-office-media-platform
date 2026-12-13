@@ -577,6 +577,7 @@ APP_MODULE: dict[str, str | tuple[str, ...]] = {
     "gedeeldMetMij": "bestanden",
     "gedeeldDoorMij": "bestanden",
     "overdracht": "bestanden",
+    "downloader": "bestanden",
     "sync": "bestanden",
     "recent": "bestanden",
     "favorieten": "bestanden",

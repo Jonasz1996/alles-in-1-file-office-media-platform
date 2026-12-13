@@ -1,5 +1,5 @@
 # De ondertitelaar (automatische ondertitels met Whisper). Alleen voor de node met de RTX 3060 Ti
-# (jbogaertmedia2), naast de upscaler.
+# (de GPU-node), naast de upscaler.
 # - whisper.cpp (MIT) met CUDA, zelf gebouwd: whisper-cli
 # - ffmpeg van Debian/Ubuntu: de audio uit de video halen en in stukken knippen
 # - ondertitelaar.py: de lus, alleen de standaardbibliotheek van Python

@@ -428,6 +428,7 @@ export type NavSection =
   | "remote"
   | "vaultx"
   | "transfer"
+  | "downloader"
   | "qr"
   | "sign"
   | "boodschappen"
@@ -452,6 +453,8 @@ export type NavSection =
   | "opnsense"
   // Toestel zoeken (plugin toestel-zoeken)
   | "toestel"
+  // Printers (plugin printserver)
+  | "printers"
   // Browser (plugin chromium)
   | "browser"
   // Budget (plugin budget)

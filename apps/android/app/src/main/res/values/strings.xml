@@ -101,7 +101,7 @@
     <string name="shortcut_offline">Offline</string>
     <string name="shortcut_live">Live tv</string>
     <string name="server_title">Je platform</string>
-    <string name="server_hint">Adres, bijvoorbeeld https://media.voorbeeld.be of http://192.168.10.146</string>
+    <string name="server_hint">Adres, bijvoorbeeld https://media.voorbeeld.be of http://192.168.1.10</string>
     <string name="server_connect">Verbinden</string>
     <string name="server_none">Geen platform gevonden op dit adres.</string>
     <string name="login_title">Inloggen</string>
@@ -352,6 +352,11 @@
     <string name="nav_pick_point">Gekozen punt</string>
     <string name="nav_search_none">Niets gevonden.</string>
     <string name="nav_closures_avoided">%1$d afsluitingen vermeden</string>
+    <string name="nav_search_offline">Zoeken lukt nu niet: geen verbinding met het platform.</string>
+    <string name="nav_dl_space">Niet genoeg vrije ruimte op dit toestel: nodig %1$s (met 100 MB marge), vrij %2$s.</string>
+    <string name="nav_dl_gone">Deze kaart staat niet meer op het platform.</string>
+    <string name="nav_dl_login">Log opnieuw in om kaarten te downloaden.</string>
+    <string name="nav_dl_failed">Download mislukt: %1$s</string>
     <!-- Media auto en Android Auto (0.7.0, launcher/, auto/) -->
     <string name="auto_title">Media auto</string>
     <string name="auto_where_to">Waar naartoe?</string>
@@ -362,4 +367,6 @@
     <string name="auto_all_apps">Alle apps</string>
     <string name="auto_as_home">Media auto als startscherm gebruiken</string>
     <string name="auto_back">Terug</string>
+    <string name="auto_no_map">Nog geen kaart: download er een op je telefoon (Navigatie → Kaarten).</string>
+    <string name="auto_retry">Opnieuw</string>
 </resources>

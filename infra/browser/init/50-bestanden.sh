@@ -68,7 +68,7 @@ voeg_toe() {
 }
 voeg_toe "file:///config/Downloads" "Downloads"
 voeg_toe "file:///config/Extensies" "Extensies"
-# BROWSER_NAS: één of meer adressen, gescheiden door spaties, bv. smb://192.168.10.203/media.
+# BROWSER_NAS: één of meer adressen, gescheiden door spaties, bv. smb://192.168.1.5/media.
 # Geen wachtwoord in het adres: Thunar vraagt het bij het openen.
 read -r -a adressen <<< "${BROWSER_NAS:-}"
 for adres in "${adressen[@]}"; do

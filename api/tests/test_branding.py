@@ -26,6 +26,8 @@ async def test_logo_en_achtergrond(client, admin):
         "logo": None,
         "background": None,
         "accent": None,
+        "locale": None,
+        "locale_set": False,
     }
     assert (await client.get("/api/v1/branding/logo")).status_code == 404
 
@@ -34,7 +36,13 @@ async def test_logo_en_achtergrond(client, admin):
     v = r.json()["logo"]
     assert v and r.json()["background"] is None
     r = await client.put("/api/v1/admin/branding/background", headers=headers, content=WEBP)
-    assert r.json() == {"logo": v, "background": r.json()["background"], "accent": None}
+    assert r.json() == {
+        "logo": v,
+        "background": r.json()["background"],
+        "accent": None,
+        "locale": None,
+        "locale_set": False,
+    }
 
     # Openbaar (het inlogscherm), met de juiste v voor altijd in de cache
     assert (await client.get("/api/v1/branding")).json()["logo"] == v
@@ -94,3 +102,24 @@ async def test_accentkleur(client, admin):
     assert (
         await client.put("/api/v1/admin/branding", json={"accent": "#000000"})
     ).status_code == 401
+
+
+async def test_standaardtaal_van_de_installatie(client, admin, monkeypatch):
+    headers, _ = admin
+    r = await client.get("/api/v1/branding")
+    assert r.json()["locale"] is None and r.json()["locale_set"] is False
+    # Met PLATFORM_DEFAULT_LOCALE, zonder keuze in Beheer
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "default_locale", "en")
+    assert (await client.get("/api/v1/branding")).json()["locale"] == "en"
+    # Een keuze in Beheer wint, en raakt de accentkleur niet
+    await client.put("/api/v1/admin/branding", json={"accent": "#112233"}, headers=headers)
+    r = await client.put("/api/v1/admin/branding", json={"locale": "nl"}, headers=headers)
+    assert r.json()["locale"] == "nl" and r.json()["locale_set"] is True
+    assert r.json()["accent"] == "#112233"
+    r = await client.put("/api/v1/admin/branding", json={"locale": "fr"}, headers=headers)
+    assert r.status_code == 422
+    r = await client.put("/api/v1/admin/branding", json={"locale": None}, headers=headers)
+    assert r.json()["locale"] == "en" and r.json()["locale_set"] is False
+    assert r.json()["accent"] == "#112233"

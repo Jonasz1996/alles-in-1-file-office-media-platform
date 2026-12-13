@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     acme_ca_file: str = ""
     # Een reverse proxy ervoor (bijv. Nginx Proxy Manager die het certificaat doet): de adressen
     # of netwerken waarvan de app X-Forwarded-For en -Proto gelooft, komma-gescheiden
-    # (192.168.102.244,192.168.102.0/24). Leeg = geen proxy: die koppen nooit geloven. Geen "*"
+    # (192.168.1.2,192.168.1.0/24). Leeg = geen proxy: die koppen nooit geloven. Geen "*"
     # (dat zou elk adres vertrouwen). Geldt ook voor de tunnel van office (app/office/tunnel.py).
     trusted_proxies: str = ""
 
@@ -138,6 +138,13 @@ class Settings(BaseSettings):
     lan_address: str = ""
     # De commit van deze versie (ClusterForge zet hem), naast het versienummer op /beheer
     commit: str = ""
+    # Wanneer deze versie gebouwd is (install.sh zet hem: de eerste build van deze commit), voor
+    # Beheer → Over & updates. Leeg = onbekend.
+    build_date: str = ""
+    # De standaardtaal van deze installatie (nl of en) voor wie zelf nog niets koos, tot een
+    # beheerder ze in Beheer → Overzicht → Huisstijl kiest. Leeg = de taal van de browser, en
+    # zonder taal Engels (de standaard voor de publieke release).
+    default_locale: str = ""
 
     # Office (fase 4): de document server van OnlyOffice in een eigen container op het
     # interne netwerk. Leeg = geen office; de app is dan precies fase 3.
@@ -268,7 +275,7 @@ class Settings(BaseSettings):
         if "*" in self.trusted_proxy_list():
             raise ValueError(
                 "PLATFORM_TRUSTED_PROXIES: '*' vertrouwt elk adres; noem de adressen of netwerken "
-                "van de proxy (bijv. 192.168.102.244 of 192.168.102.0/24)"
+                "van de proxy (bijv. 192.168.1.2 of 192.168.1.0/24)"
             )
         return self
 

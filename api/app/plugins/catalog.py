@@ -100,6 +100,10 @@ HookPoint = Literal[
     # nooit naar de API of de web-app (main.OwnHosts), ook de WebSockets (app/office/tunnel.py).
     # De haak is een ASGI-app met upgrade/admit/still/forget_login/forget_user/idle_seconds
     "own_host",
+    # Printen via de eigen SMB-server (plugin printserver): de haak heeft printer(session,
+    # user_id, share), any_printer(session, user_id) en submit(session, user_id, printer, pad,
+    # titel, ip); zie app/printserver/smbprint.py
+    "smb_printer",
 ]
 
 
@@ -763,8 +767,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="clients",
                 label="Clients",
                 label_en="Clients",
-                help="Per regel: IP of subnet en e-mailadres, bv. 192.168.10.0/24 jo@voorbeeld.be",
-                help_en="One per line: IP or subnet and email, e.g. 192.168.10.0/24 jo@example.com",
+                help="Per regel: IP of subnet en e-mailadres, bv. 192.168.1.0/24 jo@voorbeeld.be",
+                help_en="One per line: IP or subnet and email, e.g. 192.168.1.0/24 jo@example.com",
             ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
@@ -796,6 +800,94 @@ PLUGINS: tuple[Plugin, ...] = (
         options=(Option(key="port", label="Poort", label_en="Port", kind="number", default=445),),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
+    ),
+    # Printserver (Jonas 13-12, docs/printserver.md): CUPS in een eigen container
+    # (infra/printserver) voor de drivers; de voordeur is eigen code in het API-proces: IPP en
+    # AirPrint (631, ook ipps), LPD (515), raw 9100-9109 per printer en print-shares via nas-smb.
+    # Standaard uit: hij opent poorten en vraagt de container (PRINTSERVER=aan in .env).
+    Plugin(
+        id="printserver",
+        category="functie",
+        menu="tools",
+        subgroup="netwerk",
+        name="Printserver",
+        name_en="Print server",
+        description=(
+            "Je printers delen in het netwerk: IPP en AirPrint (iPhone, Mac, Android, Windows), "
+            "LPD, raw 9100 en via SMB. Per printer een driver (zonder driver met IPP "
+            "Everywhere, uit de lijst, een eigen PPD of algemeen) en wie erop mag printen. "
+            "Vraagt de container printserver (CUPS, PRINTSERVER=aan in .env). Opent poorten."
+        ),
+        description_en=(
+            "Share your printers on the network: IPP and AirPrint (iPhone, Mac, Android, "
+            "Windows), LPD, raw 9100 and over SMB. Per printer a driver (driverless with IPP "
+            "Everywhere, from the list, your own PPD or generic) and who may print. Needs the "
+            "printserver container (CUPS, PRINTSERVER=aan in .env). Opens ports."
+        ),
+        routers=("app.routers.printserver:router", "app.routers.printserver:admin"),
+        tasks=("app.printserver.serve:serve",),
+        hooks=(("smb_printer", "app.printserver.smbprint:HOOK"),),
+        options=(
+            Option(
+                key="ipp_port",
+                label="Poort voor IPP en AirPrint",
+                label_en="IPP and AirPrint port",
+                kind="number",
+                default=631,
+                help="631 is de standaard (ook ipps); 0 = uit",
+                help_en="631 is the default (ipps too); 0 = off",
+            ),
+            Option(
+                key="lpd_port",
+                label="Poort voor LPD",
+                label_en="LPD port",
+                kind="number",
+                default=515,
+                help="0 = uit",
+                help_en="0 = off",
+            ),
+            Option(
+                key="address",
+                label="Extern adres",
+                label_en="External address",
+                help="Het IP waarop toestellen de printers bereiken (de VIP of het IP van de "
+                "server); leeg = automatisch",
+                help_en="The IP devices use to reach the printers (the VIP or the server IP); "
+                "empty = automatic",
+            ),
+            Option(
+                key="mdns_name",
+                label="Naam in het netwerk",
+                label_en="Network name",
+                default="printserver",
+                help="Zo heet de server in AirPrint en Bonjour (printserver.local)",
+                help_en="The server name in AirPrint and Bonjour (printserver.local)",
+            ),
+            Option(
+                key="clients",
+                label="Toestellen zonder login",
+                label_en="Devices without login",
+                help="LPD en raw kennen geen login, Windows vraagt bij IPP geen wachtwoord. Een "
+                "IP of subnet en een e-mailadres, gescheiden door ; bv. 192.168.10.20 "
+                "jo@voorbeeld.be; 192.168.10.0/24 an@voorbeeld.be: dat toestel print als die "
+                'gebruiker. Voor printers met toegang "iedereen in het LAN" niet nodig',
+                help_en="LPD and raw have no login, Windows asks no password for IPP. An IP or "
+                "subnet and an email, separated by ; e.g. 192.168.10.20 jo@example.com; "
+                "192.168.10.0/24 an@example.com: that device prints as that user. Not needed "
+                "for printers open to the whole LAN",
+            ),
+            Option(
+                key="socket_dir",
+                label="Map met de socket van CUPS",
+                label_en="CUPS socket folder",
+                default="/run/printserver",
+                help="Gedeeld met de container printserver (compose.printserver.yaml)",
+                help_en="Shared with the printserver container (compose.printserver.yaml)",
+            ),
+        ),
+        permissions=("bestanden-lezen", "netwerk", "achtergrond"),
+        off_by_default=True,
+        data_dirs=("printserver",),
     ),
     # Inzichten (docs/inzichten.md): dashboards en monitoring over de gegevens van het platform,
     # zoals Power BI maar eigen code (geen Grafana of Metabase). Ingebouwd en aan; uit = geen
@@ -937,14 +1029,19 @@ PLUGINS: tuple[Plugin, ...] = (
         menu="media",
         name="Sport",
         name_en="Sport",
-        description="Je eigen sportactiviteiten uit GPX- en TCX-bestanden (of een export van "
-        "Strava): afstand, tempo, hoogte en een kaart. Importeren via rechtsklik in Bestanden. "
-        "Uit: de pagina Sport verdwijnt; je activiteiten blijven bewaard.",
-        description_en="Your own sport activities from GPX and TCX files (or a Strava export): "
-        "distance, pace, elevation and a map. Import with right-click in Files. Off: the Sport "
-        "page goes away; your activities are kept.",
-        routers=("app.routers.sport:router",),
-        migrations=("0021",),
+        description="Je eigen sportactiviteiten uit GPX-, TCX- en FIT-bestanden (of een export "
+        "van Strava), of zelf ingevoerd: afstand, tempo, hoogte en een kaart. Importeren via "
+        "rechtsklik in Bestanden. Uit: de pagina Sport verdwijnt; je activiteiten blijven "
+        "bewaard.",
+        description_en="Your own sport activities from GPX, TCX and FIT files (or a Strava "
+        "export), or entered by hand: distance, pace, elevation and a map. Import with "
+        "right-click in Files. Off: the Sport page goes away; your activities are kept.",
+        routers=(
+            "app.routers.sport:router",
+            "app.routers.sport_gear:router",
+            "app.routers.sport_fittrackee:router",
+        ),
+        migrations=("0021", "0060", "0061"),
         permissions=("bestanden-lezen", "netwerk"),
     ),
     # Workouts (Jonas 8-12, vervangt wger; docs/workouts.md): het tabblad Workouts in Sport,
@@ -1365,8 +1462,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="ntfy-server",
                 label_en="ntfy server",
                 kind="url",
-                help="Leeg: NTFY_URL uit de omgeving, anders http://192.168.109.10 (Mailrelay).",
-                help_en="Empty: NTFY_URL from the environment, else http://192.168.109.10.",
+                help="Leeg: NTFY_URL uit de omgeving, anders uit.",
+                help_en="Empty: NTFY_URL from the environment, else off.",
             ),
             Option(
                 key="token",
@@ -1397,7 +1494,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van het platform",
                 label_en="Platform address",
                 kind="url",
-                help="Voor de link in een melding, bv. https://media.jbogaert.be.",
+                help="Voor de link in een melding, bv. https://media.example.com.",
                 help_en="For the link in a notification.",
             ),
         ),
@@ -1551,8 +1648,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="ntfy-server",
                 label_en="ntfy server",
                 kind="url",
-                help="Leeg: NTFY_URL uit de omgeving, anders http://192.168.109.10 (Mailrelay).",
-                help_en="Empty: NTFY_URL from the environment, else http://192.168.109.10.",
+                help="Leeg: NTFY_URL uit de omgeving, anders uit.",
+                help_en="Empty: NTFY_URL from the environment, else off.",
             ),
             Option(
                 key="token",
@@ -1625,8 +1722,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="ID-server (IP of naam)",
                 label_en="ID server (IP or name)",
                 kind="text",
-                help="De machine met hbbs/hbbr, bv. 192.168.10.147 of rustdesk.jbogaert.be.",
-                help_en="The machine running hbbs/hbbr, e.g. 192.168.10.147.",
+                help="De machine met hbbs/hbbr, bv. 192.168.1.20 of rustdesk.example.com.",
+                help_en="The machine running hbbs/hbbr, e.g. 192.168.1.20.",
             ),
             Option(
                 key="key",
@@ -1641,10 +1738,10 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van RustDesk in de browser (optioneel)",
                 label_en="RustDesk in the browser address (optional)",
                 kind="url",
-                help="De container uit infra/rustdesk-web, bv. https://192.168.10.147:3001; "
+                help="De container uit infra/rustdesk-web, bv. https://192.168.1.20:3001; "
                 "leeg = geen knop.",
                 help_en="The container from infra/rustdesk-web, e.g. "
-                "https://192.168.10.147:3001; empty = no button.",
+                "https://192.168.1.20:3001; empty = no button.",
             ),
         ),
         permissions=("netwerk",),
@@ -2023,8 +2120,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van de opnemer",
                 label_en="Recorder address",
                 kind="url",
-                help="Bv. http://192.168.10.50:8640 (de camera-opnemer, infra/camera).",
-                help_en="E.g. http://192.168.10.50:8640 (the camera recorder, infra/camera).",
+                help="Bv. http://192.168.1.50:8640 (de camera-opnemer, infra/camera).",
+                help_en="E.g. http://192.168.1.50:8640 (the camera recorder, infra/camera).",
             ),
             Option(
                 key="token",
@@ -2059,8 +2156,89 @@ PLUGINS: tuple[Plugin, ...] = (
         "account send files to you.",
         routers=("app.routers.overdracht:router",),
         tasks=("app.overdracht:loop",),
-        migrations=("0048", "0061"),
+        migrations=("0048", "0063"),
         permissions=("bestanden-schrijven", "achtergrond"),
+    ),
+    # Downloader (Jonas 13-12, vervangt pyLoad; docs/downloader.md): alles downloaden. Links
+    # plakken (of een linklijst), per pakket naar een map in Bestanden of naar je eigen pc (de
+    # browser haalt het op als het klaar is). http(s) en ftp(s) hervatbaar en in stukken tegelijk,
+    # video's van sites via de YouTube-helper (yt-dlp), torrents via Media → Torrents (mediabeheer,
+    # beheerder). Per pakket een vinkje voor ClamAV (plugin virusscan) en voor uitpakken (tools).
+    # Eigen tabellen (0062); uit = geen routes, geen taak, geen tab; de gegevens blijven.
+    Plugin(
+        id="downloader",
+        category="functie",
+        menu="bestanden",
+        name="Downloader",
+        name_en="Downloader",
+        description="Alles downloaden zoals met pyLoad: links of een linklijst plakken, en het "
+        "komt in een map in Bestanden of op je eigen pc. Hervat na een onderbreking, downloadt "
+        "in stukken tegelijk, ook ftp, video's van websites (yt-dlp) en torrents (via Media → "
+        "Torrents). Per download een vinkje om eerst met ClamAV te scannen en om archieven uit "
+        "te pakken.",
+        description_en="Download anything like with pyLoad: paste links or a link list, and it "
+        "lands in a folder in Files or on your own PC. Resumes after an interruption, downloads "
+        "in parallel chunks, also ftp, videos from websites (yt-dlp) and torrents (via Media → "
+        "Torrents). Per download a checkbox to scan with ClamAV first and to unpack archives.",
+        routers=("app.routers.downloader:router",),
+        tasks=("app.downloader.service:loop",),
+        migrations=("0062",),
+        data_dirs=("downloader",),
+        options=(
+            Option(
+                key="parallel",
+                label="Downloads tegelijk",
+                label_en="Downloads at once",
+                kind="number",
+                default=3,
+            ),
+            Option(
+                key="parts",
+                label="Stukken per download",
+                label_en="Chunks per download",
+                kind="number",
+                default=4,
+                help="Grote bestanden in zoveel stukken tegelijk (als de server het kan).",
+                help_en="Large files in this many chunks at once (if the server allows it).",
+            ),
+            Option(
+                key="speed_kb",
+                label="Snelheidsgrens (KB/s)",
+                label_en="Speed limit (KB/s)",
+                kind="number",
+                default=0,
+                help="Voor alle downloads samen; 0 = geen grens.",
+                help_en="For all downloads together; 0 = no limit.",
+            ),
+            Option(
+                key="max_gb",
+                label="Grootste download (GB)",
+                label_en="Largest download (GB)",
+                kind="number",
+                default=0,
+                help="0 = geen grens.",
+                help_en="0 = no limit.",
+            ),
+            Option(
+                key="keep_days",
+                label="Bestanden voor de pc bewaren (dagen)",
+                label_en="Keep files for the PC (days)",
+                kind="number",
+                default=7,
+                help="Daarna haalt de server ze weg.",
+                help_en="After that the server deletes them.",
+            ),
+            Option(
+                key="lan",
+                label="Ook adressen in het eigen netwerk",
+                label_en="Local network addresses too",
+                kind="bool",
+                default=False,
+                help="Uit: de server downloadt niets van 192.168.…, localhost en dergelijke.",
+                help_en="Off: the server downloads nothing from 192.168.…, localhost and such.",
+            ),
+        ),
+        permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
     ),
     # Thuis (Jonas 7-12, docs/thuis.md): een eigen hoofdcategorie in het menu. De basis (thuis)
     # heeft het overzicht, de herinneringen (melding via belletje/ntfy/mail en de agenda "Thuis")
@@ -2095,7 +2273,7 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
-    # Weer (Jonas 8-12, vervangt de losse app weer.jbogaert.be; docs/weer.md): Open-Meteo (gratis,
+    # Weer (Jonas 8-12, vervangt een losse weer-app; docs/weer.md): Open-Meteo (gratis,
     # zonder sleutel), radar van RainViewer, waarschuwingen van MeteoAlarm, alles server-side uit
     # een cache die de taak ververst. Start-tegel, meldingen met probleem-ID, adviezen voor Thuis.
     # Uit = geen routes, geen taak, geen tegel; de cache blijft in setting weer:*.
@@ -2106,12 +2284,13 @@ PLUGINS: tuple[Plugin, ...] = (
         subgroup="huishouden",
         name="Weer",
         name_en="Weather",
-        description="Het weer zoals weer.jbogaert.be, maar uitgebreid: nu, per uur, 14 dagen, "
+        description="Het weer zoals een losse weer-app, maar uitgebreid: nu, per uur, 14 dagen, "
         "regen binnen het uur, neerslagradar, waarschuwingen (geel/oranje/rood) per provincie, "
         "UV, luchtkwaliteit, pollen en maanfase. Meldingen bij waarschuwingen en eigen drempels "
         "(vorst, storm, regen, hitte), een tegel op Start en adviezen voor Thuis. Weerdata: "
         "Open-Meteo.com (CC BY 4.0), radar RainViewer, waarschuwingen MeteoAlarm.",
-        description_en="The weather like weer.jbogaert.be, but more: now, hourly, 14 days, rain "
+        description_en="The weather like a separate weather app, but more: now, hourly, 14 days, "
+        "rain "
         "within the hour, precipitation radar, warnings (yellow/orange/red) per province, UV, air "
         "quality, pollen and moon phase. Notifications for warnings and your own thresholds "
         "(frost, storm, rain, heat), a tile on Start and advice for Home. Weather data: "
@@ -2123,9 +2302,11 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="standaardlocatie",
                 label="Standaardlocatie",
                 label_en="Default location",
-                default="Schendelbeke, 50.799, 3.899",
-                help="Naam, breedtegraad, lengtegraad. Voor wie zelf nog niets koos.",
-                help_en="Name, latitude, longitude. For users who did not pick one yet.",
+                default="",
+                help="Naam, breedtegraad, lengtegraad, bv. Gent, 51.054, 3.717. Voor wie zelf nog "
+                "niets koos. Leeg: Brussel.",
+                help_en="Name, latitude, longitude, e.g. Ghent, 51.054, 3.717. For users who did "
+                "not pick one yet. Empty: Brussels.",
             ),
             Option(
                 key="meldingen",
@@ -2200,10 +2381,10 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van de routeserver (Valhalla)",
                 label_en="Routing server address (Valhalla)",
                 kind="url",
-                help="De container uit infra/valhalla in het LAN, bv. http://192.168.10.147:8002. "
+                help="De container uit infra/valhalla in het LAN, bv. http://192.168.1.20:8002. "
                 "Leeg: kaart zonder routes.",
                 help_en="The container from infra/valhalla on the LAN, e.g. "
-                "http://192.168.10.147:8002. Empty: map without routes.",
+                "http://192.168.1.20:8002. Empty: map without routes.",
             ),
             Option(
                 key="opslag",
@@ -2310,12 +2491,13 @@ PLUGINS: tuple[Plugin, ...] = (
         subgroup="huishouden",
         name="Planten",
         name_en="Plants",
-        description="Je planten met een dagboek (water, bemesten, verpotten, snoeien), foto's en "
-        "herinneringen om water te geven en te bemesten. Vervangt Plant-it (overnemen via zijn "
-        "API, met foto's).",
-        description_en="Your plants with a diary (watering, fertilizing, repotting, pruning), "
-        "photos and reminders to water and fertilize. Replaces Plant-it (import via its API, with "
-        "photos).",
+        description="Je planten met een dagboek, status, verzorging, foto's, groei en "
+        "herinneringen (water, bemesten, sproeien, verpotten, winterrust), een ingebouwde "
+        "plantengids en een overzicht. Vervangt Plant-it (overnemen via zijn API, met foto's en "
+        "herinneringen).",
+        description_en="Your plants with a diary, status, care, photos, growth and reminders "
+        "(watering, fertilizing, misting, repotting, winter rest), a built-in plant guide and an "
+        "overview. Replaces Plant-it (import via its API, with photos and reminders).",
         requires=("thuis",),
         routers=("app.routers.thuis_planten:router",),
     ),
@@ -2419,8 +2601,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van Home Assistant",
                 label_en="Home Assistant address",
                 kind="url",
-                help="Bv. http://192.168.10.20:8123",
-                help_en="E.g. http://192.168.10.20:8123",
+                help="Bv. http://192.168.1.30:8123",
+                help_en="E.g. http://192.168.1.30:8123",
             ),
             Option(
                 key="ha_token",
@@ -2532,9 +2714,11 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van Ollama",
                 label_en="Ollama address",
                 kind="url",
-                default="http://192.168.10.151:11434",
-                help="De Ollama-server (CT 151). Het platform past er niets aan.",
-                help_en="The Ollama server (CT 151). The platform changes nothing there.",
+                default="",
+                help="De Ollama-server, bv. http://192.168.1.60:11434. Het platform past er niets "
+                "aan.",
+                help_en="The Ollama server, e.g. http://192.168.1.60:11434. The platform changes "
+                "nothing there.",
             ),
             Option(
                 key="model",
@@ -2796,9 +2980,9 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="addresses",
                 label="Adres voor je apparaten",
                 label_en="Address for your devices",
-                help="Leeg = automatisch tcp://<VIP>:<poort>, bv. tcp://192.168.10.145:22000 "
+                help="Leeg = automatisch tcp://<VIP>:<poort>, bv. tcp://192.168.1.10:22000 "
                 "(meer adressen met een komma); de web-app toont het bij het apparaat-ID",
-                help_en="Empty = automatic tcp://<VIP>:<port>, e.g. tcp://192.168.10.145:22000 "
+                help_en="Empty = automatic tcp://<VIP>:<port>, e.g. tcp://192.168.1.10:22000 "
                 "(more with a comma); shown next to the device ID",
                 auto="app.sync.engine:auto_addresses",
             ),
@@ -3033,7 +3217,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="The browser's own address",
                 kind="url",
                 help="Een eigen (sub)domein dat in Nginx Proxy Manager naar het platform wijst, "
-                "met WebSockets aan, bv. https://browser.jbogaert.be. Niet het adres van het "
+                "met WebSockets aan, bv. https://browser.example.com. Niet het adres van het "
                 "platform zelf: alles op dit adres gaat naar de browser.",
                 help_en="A (sub)domain of its own that Nginx Proxy Manager points at the "
                 "platform, with WebSockets on, e.g. https://browser.example.com. Not the "
@@ -3044,9 +3228,9 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van de container",
                 label_en="Container address",
                 kind="url",
-                help="De container uit infra/browser in het LAN, bv. http://192.168.10.147:3000.",
+                help="De container uit infra/browser in het LAN, bv. http://192.168.1.20:3000.",
                 help_en="The container from infra/browser on the LAN, e.g. "
-                "http://192.168.10.147:3000.",
+                "http://192.168.1.20:3000.",
             ),
             Option(
                 key="user",
@@ -3069,6 +3253,79 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk",),
         off_by_default=True,
+    ),
+    # Over & updates (13/12, docs/updates.md): Beheer → Over & updates met de versie, nieuwe
+    # releases op GitHub (bron instelbaar: later een publieke organisatie) met hun notities, en een
+    # zelfupdate met back-up en terugrollen voor een installatie ZONDER ClusterForge. In het
+    # cluster werkt ClusterForge bij. Geen tabellen; uit = geen routes, geen JS.
+    Plugin(
+        id="updates",
+        category="functie",
+        menu="systeem",
+        name="Over & updates",
+        name_en="About & updates",
+        description="Beheer → Over & updates: de versie, commit en builddatum, nieuwe releases "
+        "met hun notities, en bijwerken met één klik (eerst een back-up, bij een fout automatisch "
+        "terug). Met ClusterForge werkt ClusterForge bij. Links naar de documentatie en, als je "
+        "wilt, een bescheiden 'Buy me a coffee'.",
+        description_en="Admin → About & updates: version, commit and build date, new releases "
+        "with their notes, and one-click updating (backup first, automatic rollback on failure). "
+        "With ClusterForge, ClusterForge updates. Links to the documentation and, if you like, a "
+        "modest 'Buy me a coffee'.",
+        routers=("app.routers.updates:router",),
+        options=(
+            Option(
+                key="releases",
+                label="Bron van de releases",
+                label_en="Release source",
+                default="Jonasz1996/alles-in-1-file-office-media-platform",
+                help="owner/repo op GitHub, of het adres van de repo. De zelfupdate haalt de "
+                "code bij de git-bron van de server; die moet dezelfde tags hebben.",
+                help_en="owner/repo on GitHub, or the repo address. Self-update fetches code "
+                "from the server's git remote; it must have the same tags.",
+            ),
+            Option(
+                key="api_url",
+                label="Adres van de GitHub-API",
+                label_en="GitHub API address",
+                kind="url",
+                default="https://api.github.com",
+                help="Alleen anders voor GitHub Enterprise.",
+                help_en="Only different for GitHub Enterprise.",
+            ),
+            Option(
+                key="voorversies",
+                label="Voorversies tonen",
+                label_en="Show pre-releases",
+                kind="bool",
+                default=False,
+            ),
+            Option(
+                key="docs_url",
+                label="Documentatie",
+                label_en="Documentation",
+                kind="url",
+                help="Leeg: de map docs van de bron op GitHub.",
+                help_en="Empty: the docs folder of the source on GitHub.",
+            ),
+            Option(
+                key="clusterforge_url",
+                label="Adres van ClusterForge",
+                label_en="ClusterForge address",
+                kind="url",
+                help="Alleen in het cluster: de link bij 'Beheerd door ClusterForge'.",
+                help_en="Cluster only: the link next to 'Managed by ClusterForge'.",
+            ),
+            Option(
+                key="koffie_url",
+                label="Buy me a coffee",
+                label_en="Buy me a coffee",
+                kind="url",
+                help="Leeg: geen link. Eén bescheiden link onderaan, nooit een pop-up.",
+                help_en="Empty: no link. One modest link at the bottom, never a pop-up.",
+            ),
+        ),
+        permissions=("netwerk", "beheer"),
     ),
 )
 

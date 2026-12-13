@@ -8,7 +8,7 @@ NFS (100003 v3) luisteren op dezelfde TCP-poort, dus zonder portmapper:
         <server>:/<e-mailadres> /mnt/platform
 
 NFS kent geen wachtwoorden. Toegang gaat per **client**: de instelling "Clients" van de plugin
-koppelt een IP-adres of subnet aan een platformgebruiker (`192.168.10.0/24 jonas@example.be`).
+koppelt een IP-adres of subnet aan een platformgebruiker (`192.168.1.0/24 jonas@example.be`).
 Die client mag dan de export `/<e-mailadres>` koppelen (of `/` als er voor dat adres maar één
 gebruiker is), met het recht uit NAS-toegang (lezen, of lezen en schrijven). Andere clients krijgen
 niets.

@@ -378,5 +378,7 @@ def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin
         "logo": None,
         "background": None,
         "accent": None,
+        "locale": None,
+        "locale_set": False,
     }
     assert page.evaluate(accent).strip() != "#a0144b"

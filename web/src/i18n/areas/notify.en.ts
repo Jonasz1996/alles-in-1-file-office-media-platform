@@ -47,6 +47,7 @@ const en: Translation<typeof nl> = {
   damagedPaused: "; automatic repair is paused (too many at once)",
   damagedResolved: "No more damaged files in media",
   website: "Website changed: {title}",
+  gear: "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
   todo: "{by} assigned you a task: “{title}” ({list})",
   scrape: {
     new: "Web scraper “{name}”: {new} new",

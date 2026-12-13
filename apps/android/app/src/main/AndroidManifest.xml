@@ -148,9 +148,10 @@
                 <data android:scheme="geo" />
             </intent-filter>
         </service>
+        <!-- 2: de knoppen op de kaart (verschuiven, zoomen) en vegen/knijpen bestaan pas vanaf 2 -->
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
+            android:value="2" />
 
         <!-- Media auto (0.7.0, launcher/AutoHome.kt): eigen startscherm voor in de wagen -->
         <activity

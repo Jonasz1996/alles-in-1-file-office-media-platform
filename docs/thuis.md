@@ -8,7 +8,7 @@ Alle onderdelen hebben de basisplugin `thuis` nodig.
 | --- | --- | --- | --- |
 | `thuis` | `/thuis` | – | Overzicht, herinneringen, agenda "Thuis", taak `app.thuis.herinneringen:loop` |
 | `thuis-voertuigen` | `/thuis/voertuigen` | LubeLogger | Tanken, onderhoud, herstellingen, keuring, verzekering, verbruik l/100 km, kosten per jaar |
-| `thuis-planten` | `/thuis/planten` | Plant-it | Water geven, bemesten, verpotten, foto's |
+| `thuis-planten` | `/thuis/planten` | Plant-it | Dagboek (12 soorten + meting), status, verzorging, plantengids, winterrust, foto's, tabbladen Dagboek en Overzicht, CSV-export |
 | `thuis-inventaris` | `/thuis/inventaris` | Homebox | Dingen met locatie, serienummer, bonnetje en garantie |
 | `thuis-onderhoud` | `/thuis/onderhoud` | – | Terugkerende klussen (om de N dagen/weken/maanden/jaar) |
 | `thuis-kosten` | `/thuis/kosten` | – | Abonnementen en vaste kosten, per maand/jaar, contracteinde met opzegtermijn |
@@ -42,9 +42,13 @@ Foto's en bestanden van een ding staan gewoon in **Bestanden → Thuis → <onde
 - **LubeLogger**: rechtstreeks via de API (adres + gebruiker/wachtwoord of API-sleutel; alleen
   beheerder): voertuigen, tankbeurten, onderhoud, herstellingen, upgrades, taksen, km-standen en
   herinneringen. Of een CSV-export per voertuig. Opnieuw overnemen maakt geen dubbels.
-- **Plant-it**: rechtstreeks via de API (adres + API-sleutel; alleen beheerder): planten,
-  dagboek (water/bemesten/…) en foto's. De waterfrequentie wordt geschat uit de laatste beurten.
-  Of een CSV.
+- **Plant-it** (server 0.x): rechtstreeks via de API (adres + API-sleutel; alleen beheerder):
+  planten met status en einddatum (dood/geschonken → archief), botanische info en verzorging,
+  het hele dagboek (alle 12 soorten), herinneringen (water/bemesten/sproeien/verpotten → het
+  vaste ritme van de plant, de rest eigen herinneringen), foto's met datum en beschrijving, en de
+  avatar als hoofdfoto. Zonder herinnering wordt de waterfrequentie geschat uit de laatste beurten;
+  daarna vult de plantengids aan wat nog leeg is. Of een CSV (ook onze eigen export).
+  Plant-it 1.0 is een losse Android-app zonder server en zonder export: niet over te nemen.
 - **Homebox**: een CSV-export (kolommen `HB.*`) of eigen kolommen.
 - **Recepten**: een adres van een receptensite (schema.org/Recipe in JSON-LD, anders
   microdata).
@@ -58,6 +62,26 @@ Foto's en bestanden van een ding staan gewoon in **Bestanden → Thuis → <onde
 - **Terug exporteren**: `GET /api/v1/thuis/recepten/export` geeft een zip in de vorm van Cookbook
   (`<naam>/recipe.json` + `full.jpg`), die Cookbook, Mealie en Tandoor kunnen inlezen; één recept:
   `GET /api/v1/thuis/recepten/{id}/recipe.json`.
+
+## Planten (Plant-it-vervanger)
+
+Vergelijking met Plant-it en wat erbij kwam: zie de PR "Planten: alles van Plant-it en meer".
+
+- **Status** (gekocht, geplant, levend, geschonken, dood) + einddatum. Dood of geschonken = geen
+  herinneringen meer.
+- **Verzorging**: licht, luchtvochtigheid, temperatuur min/max, pH min/max, giftig voor katten en
+  honden, familie, geslacht, synoniemen.
+- **Plantengids** (`app/thuis/plantgids.py`, `GET /api/v1/thuis/planten/gids?q=`): ~65 gewone
+  kamer-, balkon- en tuinplanten met richtwaarden en een tip (NL/EN), ingebouwd: geen internet en
+  geen API-sleutel (Plant-it gebruikt Trefle/FloraCodex). Vult alleen lege velden in.
+- **Ritmes**: water, bemesten en sproeien om de zoveel dagen, verpotten om de zoveel maanden,
+  vanaf de laatste keer. **Winterrust** (nov–feb): water en sproeien om de dubbele tijd, bemesten
+  schuift naar 1 maart.
+- **Dagboek** van alle planten (`GET .../dagboek?plant=&soort=&van=&tot=`), **Overzicht**
+  (`GET .../overzicht`: planten per status en locatie, gebeurtenissen per soort), **groei** (log
+  "meting" met de hoogte in cm), **CSV-export** (`GET .../export.csv`, opnieuw in te lezen).
+- Bulk: water geven of bemesten voor meerdere planten tegelijk (`POST .../water {ids, kind}`).
+- Weer (plugin `weer`): vorst, hitte en regen voor buitenplanten (locatie met "buiten", "tuin"…).
 
 ## Verbruik (Home Assistant)
 

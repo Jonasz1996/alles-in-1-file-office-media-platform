@@ -89,8 +89,10 @@ async def test_zip_en_gz_en_uit_bestanden(client, admin):
         zf.writestr("activities/2.gpx.gz", gzip.compress(gpx(line(60), name="Twee")))
         zf.writestr("activities/3.fit", b"binair")
         zf.writestr("activities/4.gpx", b"kapot")
+        zf.writestr("activities/5.jpg", b"geen activiteit")
     results = await _import(client, jonas, "export.zip", buf.getvalue())
-    assert [r["status"] for r in results] == ["new", "new", "error"]
+    # Een kapotte FIT is nu een fout (sinds FIT gelezen wordt); een foto wordt overgeslagen
+    assert [r["status"] for r in results] == ["new", "new", "error", "error"]
 
     folder = (await root(client, jonas))["folder"]["id"]
     r = await put(client, jonas, folder, "drie.gpx", gpx(line(70), name="Drie"))

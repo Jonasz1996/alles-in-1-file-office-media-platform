@@ -1,0 +1,62 @@
+# Release (docs-site: Updating → Releases). Runs only when a version tag is pushed (v1.2.3 or
+# v1.2.3-rc.1) or by hand: nothing is published by an ordinary push.
+#   1. checks that CHANGELOG.md has a section for the version (tools/release/notes.py)
+#   2. builds the image and pushes it to GHCR: ghcr.io/<owner>/<repo>:<version> (and :latest
+#      for a final release)
+#   3. creates the GitHub release with the notes from CHANGELOG.md (pre-release for -rc etc.)
+# Beheer → About & updates in every installation then shows the new version.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (e.g. v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: Release notes from CHANGELOG.md
+        run: python3 -I tools/release/notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
+      - name: Image name (lowercase)
+        id: img
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          case "$TAG" in *-*) echo "pre=true" >> "$GITHUB_OUTPUT" ;; *) echo "pre=false" >> "$GITHUB_OUTPUT" ;; esac
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.img.outputs.name }}:${{ env.TAG }}
+            ${{ steps.img.outputs.pre == 'false' && format('{0}:latest', steps.img.outputs.name) || '' }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.TAG }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pre=""
+          [ "${{ steps.img.outputs.pre }}" = true ] && pre="--prerelease"
+          gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $pre

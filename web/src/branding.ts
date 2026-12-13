@@ -2,6 +2,7 @@
 // /beheer. De API staat in api/app/routers/branding.py; GET /api/v1/branding is openbaar, want
 // het inlogscherm heeft het nodig. Eén verzoek per sessie; na een wijziging in /beheer opnieuw.
 import { useEffect, useState } from "react";
+import { applyInstallLocale } from "./i18n/locale";
 
 export type BrandingKind = "logo" | "background";
 
@@ -10,6 +11,10 @@ export interface Branding {
   background: string | null;
   /** "#rrggbb", of null voor het standaardblauw */
   accent?: string | null;
+  /** De standaardtaal van deze installatie (null: de taal van de browser) */
+  locale?: string | null;
+  /** Of die taal in Beheer gekozen is (anders PLATFORM_DEFAULT_LOCALE of niets) */
+  locale_set?: boolean;
 }
 
 const NONE: Branding = { logo: null, background: null, accent: null };
@@ -48,6 +53,8 @@ export function loadBranding(fetchFn: typeof fetch = fetch): Promise<Branding> {
     .catch(() => NONE)
     .then((b) => {
       setBranding(b);
+      // Alleen als de server het veld kent (een oudere server zegt niets: niets veranderen)
+      if ("locale" in b) applyInstallLocale(b.locale);
       return current;
     });
   return loading;

@@ -96,6 +96,9 @@ in het LAN.
   zonder share) werkt niet: gebruik het volledige pad.
 - Schrijven gaat naar een tijdelijk bestand en staat in Bestanden bij het sluiten; overschrijven
   houdt de oude inhoud als versie, verwijderen gaat naar de prullenbak.
+- **Printers** (plugin `printserver`, 13-12): een printer met SMB aan is ook een print-share
+  `\\<server>\<naam>` (haak `smb_printer`); wat erin geschreven wordt, gaat bij het sluiten als
+  opdracht naar CUPS. Wie mag printen, zegt de printer, niet NAS-toegang. Zie `docs/printserver.md`.
 - In Docker luistert de server als gewone gebruiker op 445: dat mag in een container met een
   eigen netwerk (Docker zet `ip_unprivileged_port_start=0`). Met `network_mode: host` niet; kies
   dan een andere poort in de plugin en zet 445 erop door.

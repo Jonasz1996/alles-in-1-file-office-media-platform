@@ -5,12 +5,12 @@ de plugin **Browser (Chromium)**; zie `docs/browser.md`.
 
 1. `cp .env.example .env` en invullen: `BROWSER_PASSWORD` (lang en willekeurig, je typt het nooit
    zelf: `openssl rand -base64 30`) en `BROWSER_ORIGIN` (het eigen adres, bv.
-   `https://browser.jbogaert.be`).
+   `https://browser.example.com`).
 2. `docker compose up -d`. De map `init/` gaat mee (een script dat bij elke start Thunar erbij zet,
    de mappen Downloads en Extensies maakt en je eigen extensies laadt); de eerste start van een
    nieuwe container heeft daarvoor internet nodig.
-3. Nginx Proxy Manager: een nieuwe Proxy Host voor `browser.jbogaert.be` naar **het platform**
-   (hetzelfde doel als `media.jbogaert.be`, niet naar deze container), **Websockets Support** aan,
+3. Nginx Proxy Manager: een nieuwe Proxy Host voor `browser.example.com` naar **het platform**
+   (hetzelfde doel als `media.example.com`, niet naar deze container), **Websockets Support** aan,
    een certificaat op het tabblad SSL. Het platform moet NPM vertrouwen
    (`PLATFORM_TRUSTED_PROXIES`, zie `docs/runbooks/office.md`); voor office is dat al zo.
 4. Beheer → Plugins → **Browser (Chromium)**: aanzetten, *Eigen adres* = `BROWSER_ORIGIN`,
@@ -25,9 +25,9 @@ de plugin **Browser (Chromium)**; zie `docs/browser.md`.
 | Image | `lscr.io/linuxserver/chromium:227704bc-ls67` (Chromium 156, amd64 en arm64) |
 | Poort | TCP 3000 (http), alleen in het LAN voor het platform; niet naar buiten doorsturen |
 | Token | `PASSWORD` (basic auth) met `CUSTOM_USER=platform`; hetzelfde in de plugin-opties |
-| Verplicht | `SELKIES_ALLOWED_ORIGINS` = het eigen adres (`https://browser.jbogaert.be`) |
+| Verplicht | `SELKIES_ALLOWED_ORIGINS` = het eigen adres (`https://browser.example.com`) |
 | Verder | `shm_size: 1gb`, `HARDEN_DESKTOP=true`, `SELKIES_FILE_TRANSFERS=upload,download`, `SELKIES_UI_SIDEBAR_SHOW_FILES=true`, `SELKIES_PRINTING_ENABLED=true`, `TZ`, `LC_ALL=nl_BE.UTF-8`, `PUID`/`PGID` |
-| Bestanden (8-12) | `SELKIES_FILE_MANAGER_PATH=/config/Downloads`, `SELKIES_DESKTOP=true`, `SELKIES_DESKTOP_TERMINALS=false`, `SELKIES_DESKTOP_RUN_COMMAND=false`, optioneel `BROWSER_NAS` (bv. `smb://192.168.10.203/media`, zonder wachtwoord) |
+| Bestanden (8-12) | `SELKIES_FILE_MANAGER_PATH=/config/Downloads`, `SELKIES_DESKTOP=true`, `SELKIES_DESKTOP_TERMINALS=false`, `SELKIES_DESKTOP_RUN_COMMAND=false`, optioneel `BROWSER_NAS` (bv. `smb://192.168.1.5/media`, zonder wachtwoord) |
 | Init-script | `init/50-bestanden.sh` uit deze map, alleen lezen gemount op `/custom-cont-init.d` (eigenaar root, uitvoerbaar: anders slaat het image het over) |
 | Internet | uitgaand naar de Debian-pakketbronnen bij de eerste start van een nieuwe container (Thunar); zonder start de browser gewoon, zonder Thunar |
 | Data | `/config` (het profiel: tabbladen, logins, extensies en hun instellingen, downloads, Thunar); één node, geen replica nodig |
