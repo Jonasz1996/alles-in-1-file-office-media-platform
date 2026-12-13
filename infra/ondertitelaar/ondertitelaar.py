@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """De ondertitelaar: maakt ondertitels met Whisper (whisper.cpp) op de RTX 3060 Ti.
 
-Draait als eigen container op de node met de kaart (jbogaertmedia2), naast de upscaler, en praat
+Draait als eigen container op de node met de kaart (de GPU-node), naast de upscaler, en praat
 met de app via /api/v1/whisper (token van /beheer → Media → Automatische ondertitels). Alleen de
 standaardbibliotheek van Python; ffmpeg, nvidia-smi en whisper-cli (met CUDA) staan in de image.
 

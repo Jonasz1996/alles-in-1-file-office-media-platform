@@ -1,0 +1,45 @@
+# Printserver (plugin printserver, docs/printserver.md): CUPS met de drivers in een eigen container,
+# zodat het image van de app niet groeit. install.sh neemt dit bestand mee met PRINTSERVER=aan in
+# /opt/platform/.env; daarna de plugin aanzetten in Beheer → Plugins. Uit (PRINTSERVER niet aan):
+# de container verdwijnt bij de volgende update (--remove-orphans).
+#
+# - CUPS luistert niet op het netwerk, alleen op /run/cups/cups.sock in het volume printserver-run
+#   (in de app: /run/printserver). De app is de voordeur: IPP/AirPrint 631, LPD 515, raw 9100-9109
+#   en SMB 445 (die poort heeft de app al), met de rechten per printer uit Beheer → Printers.
+# - network_mode host: de aankondiger (mDNS 5353/udp, multicast) moet in het LAN, en de backends
+#   van CUPS bereiken de printers rechtstreeks. CUPS zelf opent geen poort.
+# - /etc/cups en /var/spool/cups in eigen volumes: wachtrijen en opdrachten blijven bij een herstart.
+#   De app zet de wachtrijen er toch zelf weer in als ze ontbreken (Beheer is de bron).
+
+services:
+  platform:
+    ports:
+      # IPP en IPPS op dezelfde poort (AirPrint, Mopria, Windows, macOS, Linux)
+      - "${IPP_PORT:-631}:631"
+      # LPD/LPR (oude systemen, scanners met "scan to print")
+      - "${LPD_PORT:-515}:515"
+      # Raw (JetDirect/AppSocket): per printer een poort in Beheer → Printers
+      - "9100-9109:9100-9109"
+    volumes:
+      - printserver-run:/run/printserver
+
+  printserver:
+    build:
+      context: ../printserver
+    image: platform-printserver:local
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    environment:
+      PLATFORM_UID: "10001"
+      TZ: ${TZ:-Europe/Brussels}
+    volumes:
+      - printserver-run:/run/cups
+      - printserver-etc:/etc/cups
+      - printserver-spool:/var/spool/cups
+    mem_limit: 1g
+
+volumes:
+  printserver-run: {}
+  printserver-etc: {}
+  printserver-spool: {}

@@ -45,7 +45,8 @@ from app import plugins
 log = logging.getLogger("app.assistent")
 
 PLUGIN = "assistent"
-DEFAULT_URL = "http://192.168.10.151:11434"
+# Geen standaardadres (publieke release, 13/12): leeg = niet ingesteld (Beheer → Plugins)
+DEFAULT_URL = ""
 PS_TTL_S = 5.0
 SHOW_TTL_S = 600.0
 MIN_KEEP_S = 300  # zoals de standaard van Ollama: korter dan dit geven we nooit mee

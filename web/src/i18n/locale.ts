@@ -1,29 +1,61 @@
 // De taal van de app. Volgorde: het account (na het inloggen, zie applyAccountLocale), dan de
-// keuze op dit apparaat (localStorage platform-locale), dan de taal van de browser (nl* → nl,
-// anders en), en anders Nederlands. Losse module zonder imports, zodat i18n/index.ts en
+// keuze op dit apparaat (localStorage platform-locale), dan de standaardtaal van deze installatie
+// (Beheer → Huisstijl of PLATFORM_DEFAULT_LOCALE; onthouden in platform-locale-install, zie
+// applyInstallLocale), dan de taal van de browser, en anders Engels (de standaard voor de
+// publieke release, 13/12). Een taal erbij: LOCALES, Locale (types.ts) en de vertaalbestanden
+// <gebied>.<taal>.ts (docs/meertalig.md). Losse module zonder imports, zodat i18n/index.ts en
 // i18n/fmt.ts hem allebei kunnen gebruiken zonder kringverwijzing.
 
 import type { Locale } from "./types";
 
 export const LOCALE_KEY = "platform-locale";
+/** De standaardtaal van de installatie, zoals de server ze het laatst gaf */
+export const INSTALL_LOCALE_KEY = "platform-locale-install";
+
+/** De talen van de app; zonder passende taal Engels. */
+export const LOCALES: readonly Locale[] = ["nl", "en"];
 
 export function isLocale(value: unknown): value is Locale {
-  return value === "nl" || value === "en";
+  return LOCALES.includes(value as Locale);
 }
 
-/** De taal uit een bewaarde keuze en de talen van de browser. */
-export function detectLocale(stored: string | null | undefined, languages: readonly string[] | undefined): Locale {
+/** De taal uit een bewaarde keuze, de standaard van de installatie en de eerste taal van de browser. */
+export function detectLocale(
+  stored: string | null | undefined,
+  languages: readonly string[] | undefined,
+  install?: string | null,
+): Locale {
   if (isLocale(stored)) return stored;
-  const first = languages?.find((l) => typeof l === "string" && l.length > 0);
-  if (!first) return "nl";
-  return first.toLowerCase().startsWith("nl") ? "nl" : "en";
+  if (isLocale(install)) return install;
+  const base = languages?.find((l) => typeof l === "string" && l)?.toLowerCase().slice(0, 2);
+  return isLocale(base) ? base : "en";
 }
 
-function storedLocale(): string | null {
+function storedLocale(key = LOCALE_KEY): string | null {
   try {
-    return globalThis.localStorage?.getItem(LOCALE_KEY) ?? null;
+    return globalThis.localStorage?.getItem(key) ?? null;
   } catch {
     return null; // opslag uit
+  }
+}
+
+/**
+ * De standaardtaal van de installatie (GET /api/v1/branding, ook vóór het inloggen): onthouden, en
+ * geldt ze voor dit apparaat (geen eigen keuze) en is ze anders dan de taal van nu, één keer
+ * herladen. Zonder standaard: de taal van de browser.
+ */
+export function applyInstallLocale(l: unknown): void {
+  try {
+    const want = isLocale(l) ? l : null;
+    if (want) localStorage.setItem(INSTALL_LOCALE_KEY, want);
+    else localStorage.removeItem(INSTALL_LOCALE_KEY);
+    const next = detectLocale(localStorage.getItem(LOCALE_KEY), navigator.languages, want);
+    if (next !== current && sessionStorage.getItem(INSTALL_LOCALE_KEY) !== next) {
+      sessionStorage.setItem(INSTALL_LOCALE_KEY, next);
+      location.reload();
+    }
+  } catch {
+    /* opslag uit: niets */
   }
 }
 
@@ -35,7 +67,7 @@ function browserLanguages(): readonly string[] | undefined {
   return nav.languages?.length ? nav.languages : nav.language ? [nav.language] : undefined;
 }
 
-let current: Locale = detectLocale(storedLocale(), browserLanguages());
+let current: Locale = detectLocale(storedLocale(), browserLanguages(), storedLocale(INSTALL_LOCALE_KEY));
 
 export function currentLocale(): Locale {
   return current;

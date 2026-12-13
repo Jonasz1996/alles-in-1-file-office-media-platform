@@ -1,4 +1,4 @@
-# De upscaler (fase 11, stap 5c). Alleen voor de node met de RTX 3060 Ti (jbogaertmedia2).
+# De upscaler (fase 11, stap 5c). Alleen voor de node met de RTX 3060 Ti (de GPU-node).
 # - ffmpeg van Jellyfin (jellyfin-ffmpeg 7): met NVENC voor het coderen van het resultaat
 # - realesrgan-ncnn-vulkan (BSD-3, met de open modellen): het AI-vergroten via Vulkan
 # - upscaler.py: de lus, alleen de standaardbibliotheek van Python

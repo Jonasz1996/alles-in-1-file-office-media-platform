@@ -88,6 +88,7 @@ const AREAS: Area[] = [
   "muziekmappen",
   "vaultx",
   "overdracht",
+  "downloader",
   "qr",
   "ondertekenen",
   "opnsense",
@@ -116,6 +117,8 @@ const AREAS: Area[] = [
   // Tools (IT-Tools-achtig)
   "tools",
   "toolstabs",
+  // Printers (plugin printserver)
+  "printers",
   // Rondleiding
   "onboarding",
 ];
@@ -396,7 +399,12 @@ describe("detectLocale", () => {
     expect(detectLocale(null, ["en-US", "nl"])).toBe("en");
     expect(detectLocale(null, ["nl-BE"])).toBe("nl");
     expect(detectLocale("xx", ["fr-FR"])).toBe("en");
-    expect(detectLocale(null, undefined)).toBe("nl");
+    // Zonder taal: Engels (de standaard voor de publieke release, 13/12)
+    expect(detectLocale(null, undefined)).toBe("en");
+    // De standaard van de installatie wint van de browser, niet van een eigen keuze
+    expect(detectLocale(null, ["en-US"], "nl")).toBe("nl");
+    expect(detectLocale("en", ["nl-BE"], "nl")).toBe("en");
+    expect(detectLocale(null, ["nl-BE"], "xx")).toBe("nl");
   });
 });
 

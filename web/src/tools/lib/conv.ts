@@ -397,7 +397,7 @@ export function intToIp(n: number): string {
   return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join(".");
 }
 
-/** "192.168.10.0/24", "192.168.10.5 255.255.255.0" of alleen een adres (dan /32). */
+/** "192.168.1.0/24", "192.168.10.5 255.255.255.0" of alleen een adres (dan /32). */
 export function subnet(input: string): Subnet {
   const s = input.trim();
   let ipPart = s;

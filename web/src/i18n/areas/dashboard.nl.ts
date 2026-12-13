@@ -15,7 +15,7 @@ const nl = {
   size: "Grootte",
   sizes: { s: "Klein", m: "Middel", l: "Volle breedte" },
   linksLabel: "Snelkoppelingen (één per regel: Naam | adres)",
-  linksHint: "NAS | http://192.168.10.10\nMedia | /media",
+  linksHint: "NAS | http://192.168.1.5\nMedia | /media",
   textLabel: "Tekst",
   kinds: {
     clock: "Klok",

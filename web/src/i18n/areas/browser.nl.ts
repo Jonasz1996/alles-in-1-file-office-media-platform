@@ -135,6 +135,7 @@ export default {
     // Tools: de PDF-tools met de gekozen bestanden
     pdfTools: "PDF-tools…",
     sign: "Ondertekenen…",
+    print: "Afdrukken…",
     translate: "Vertalen…",
     insights: "Analyseren in Inzichten",
     editIn: {
