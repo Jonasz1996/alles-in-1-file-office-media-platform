@@ -347,9 +347,10 @@ async def test_0010_naar_0012_op_100000_nodes(tmp_path):
     print(f"\n0010 -> 0012 op 100.000 nodes: {took * 1000:.0f} ms, {frames} pagina's in de WAL; "
           f"de database heeft {pages} pagina's")  # fmt: skip
     assert pages > 5000
-    # ±80 pagina's: vooral sqlite_master (de tekst van alle triggers) en de nieuwe tabellen en
-    # indexen. Zou node herschreven worden, dan waren het er tienduizenden
-    assert 0 < frames < 300, frames
+    # Vooral sqlite_master (de tekst van alle triggers) en de nieuwe tabellen en indexen van alle
+    # migraties tot head: ±80 pagina's tot 0012, 387 met head 0059. Zou node herschreven worden,
+    # dan waren het er tienduizenden (de database heeft er >30.000)
+    assert 0 < frames < 1000, frames
     assert took < 2, took
     async with get_engine(settings).connect() as conn:
         assert (await conn.exec_driver_sql("SELECT count(*) FROM beeld_owner")).scalar() == 0
