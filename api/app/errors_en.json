@@ -9,6 +9,7 @@
 "agenda_read_only": "You can only read this",
 "agenda_repeats": "Change a repeating appointment or a task in your calendar app",
 "agenda_subscribe_failed": "Subscribing to that address did not work",
+"agenda_subscription_exists": "You already subscribe to this: {name}",
 "agenda_takeover_failed": "Taking over from that address did not work",
 "album": "This is not possible for an album",
 "album_read_only": "An album can only be shared for viewing",
