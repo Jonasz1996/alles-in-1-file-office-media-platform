@@ -13,6 +13,8 @@ const en: Translation<typeof nl> = {
     groups: "Groups",
     security: "Security",
     insights: "Insights",
+    // Over & updates (plugin updates, 13/12)
+    updates: "About & updates",
     plugins: "Plugins",
   },
   keys: {

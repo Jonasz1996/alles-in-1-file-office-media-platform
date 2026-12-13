@@ -94,6 +94,56 @@ NIEUW = {
     "insight_dashboard": 0,
     # Virusscan per bestand (0044): de wandeling scant niets
     "virus_result": 0,
+    # De plugins van 7 en 8/12 (0045 tot 0059): met alles uit maakt de wandeling er geen rijen in
+    "ntfy_message": 0,  # 0045 ntfy
+    "web_watch": 0,  # 0046 websites
+    "web_snapshot": 0,
+    "transfer": 0,  # 0048 overdracht
+    "transfer_log": 0,
+    "home_item": 0,  # 0049 thuis en netwerk testen
+    "home_log": 0,
+    "home_reminder": 0,
+    "net_result": 0,
+    "chat_room": 0,  # 0050 gesprekken
+    "chat_member": 0,
+    "chat_message": 0,
+    "budget_account": 0,  # 0051 budget
+    "budget_book": 0,
+    "budget_category": 0,
+    "budget_group": 0,
+    "budget_month": 0,
+    "budget_payee": 0,
+    "budget_rule": 0,
+    "budget_schedule": 0,
+    "budget_tx": 0,
+    "shop_list": 0,  # 0052 boodschappen
+    "shop_item": 0,
+    "shop_known": 0,
+    "shop_member": 0,
+    "sync_device": 0,  # 0053 sync
+    "sync_file": 0,
+    "sync_folder": 0,
+    "sync_remote": 0,
+    "scrape_job": 0,  # 0054 webscraper
+    "scrape_run": 0,
+    "scrape_item": 0,
+    "opnsense_backup": 0,  # 0055 opnsense
+    "book": 0,  # 0056 boeken
+    "book_author": 0,
+    "book_grab": 0,
+    "find_device": 0,  # 0057 toestel zoeken
+    "find_command": 0,
+    "find_location": 0,
+    "workout_exercise": 0,  # 0058 workouts
+    "workout_routine": 0,
+    "workout_routine_item": 0,
+    "workout_session": 0,
+    "workout_set": 0,
+    "body_weight": 0,
+    "melding_bericht": 0,  # 0059 meldingen
+    "melding_gelezen": 0,
+    "melding_lezer": 0,
+    "melding_probleem": 0,
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -175,6 +225,13 @@ FASE11 = (
     # Huisstijl (app/routers/branding.py): logo, achtergrond en accentkleur
     "/api/v1/branding",
     "/api/v1/admin/branding",
+    # Testronde en bugfixronde van 8/12 (kern, geen plugin): de tabbladbalk met menu en launcher
+    # (app/routers/menu.py), elke bibliotheek apart in Bestanden (admin.py), beschadigde bestanden
+    # in media (admin_media.py) en de ondertitelvoorkeuren per profiel (media_profiles.py)
+    "/api/v1/menu",
+    "/api/v1/admin/storage/libraries",
+    "/api/v1/admin/media/damaged",
+    "/api/v1/media/prefs",
 )
 
 

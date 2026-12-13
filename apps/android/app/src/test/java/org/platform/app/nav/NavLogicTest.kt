@@ -95,13 +95,16 @@ class NavLogicTest {
         assertEquals("belgie", NavLogic.regionFor(listOf(bnl, be, fr), 51.2, 4.4)?.id)
         assertEquals("benelux", NavLogic.regionFor(listOf(bnl, be, fr), 52.4, 4.9)?.id)
         assertEquals("frankrijk", NavLogic.regionFor(listOf(bnl, be, fr), 48.85, 2.35)?.id)
-        // Buiten alles of zonder plek: de grootste
-        assertEquals("frankrijk", NavLogic.regionFor(listOf(bnl, be, fr), 40.0, 20.0)?.id)
+        // Zonder plek: de grootste. Buiten alles: geen (de kaart van het platform; zonder netwerk de grootste)
         assertEquals("frankrijk", NavLogic.regionFor(listOf(be, fr), null, null)?.id)
+        assertNull(NavLogic.regionFor(listOf(bnl, be, fr), 40.0, 20.0))
+        assertEquals("frankrijk", NavLogic.largest(listOf(bnl, be, fr))?.id)
         val wereld = LocalRegion("wereld", "Wereld", 9, "a", null)
         assertEquals("belgie", NavLogic.regionFor(listOf(wereld, be), 51.2, 4.4)?.id)
         assertEquals("wereld", NavLogic.regionFor(listOf(wereld, be), 40.0, 20.0)?.id)
+        assertEquals("wereld", NavLogic.largest(listOf(be, wereld))?.id)
         assertNull(NavLogic.regionFor(emptyList(), 1.0, 1.0))
+        assertNull(NavLogic.largest(emptyList()))
         assertTrue(NavLogic.outdated(be, NavRegion("belgie", installed_at = "b")))
         assertFalse(NavLogic.outdated(be, NavRegion("belgie", installed_at = "a")))
         assertFalse(NavLogic.outdated(be, null))
@@ -110,11 +113,28 @@ class NavLogicTest {
     }
 
     @Test
+    fun halveDownload() {
+        // Versie en ETag naast de halve download; het oude formaat (alleen de versie) blijft leesbaar
+        assertEquals("2026-12-13" to "\"abc\"", NavLogic.partMeta(NavLogic.partMetaText("2026-12-13", "\"abc\"")))
+        assertEquals("2026-12-13" to null, NavLogic.partMeta(NavLogic.partMetaText("2026-12-13", null)))
+        assertEquals("2026-12-13" to null, NavLogic.partMeta("2026-12-13"))
+        assertNull(NavLogic.partMeta(null))
+        // Ruimte: de kaart plus 100 MB marge
+        val mb = 1024L * 1024
+        assertTrue(NavLogic.enoughSpace(1000 * mb, 800 * mb))
+        assertFalse(NavLogic.enoughSpace(850 * mb, 800 * mb))
+        assertTrue(NavLogic.enoughSpace(0, 0))
+    }
+
+    @Test
     fun geoAdressen() {
         assertEquals((51.2 to 4.4) to null, NavLogic.parseGeo("geo:51.2,4.4"))
         assertEquals(null to "Kerkstraat 1, Gent", NavLogic.parseGeo("geo:0,0?q=Kerkstraat+1%2C+Gent"))
         assertEquals((51.05 to 3.72) to null, NavLogic.parseGeo("geo:0,0?q=51.05,3.72(Thuis)"))
         assertEquals(null to null, NavLogic.parseGeo("https://x"))
+        // Een kapotte %-code van een andere app: geen crash, de tekst zoals hij is
+        assertEquals(null to "50%", NavLogic.parseGeo("geo:0,0?q=50%"))
+        assertEquals(null to "a%zz", NavLogic.parseGeo("geo:0,0?q=a%zz"))
     }
 
     @Test

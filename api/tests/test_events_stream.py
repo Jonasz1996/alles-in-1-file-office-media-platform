@@ -282,6 +282,11 @@ async def plain_uvicorn(tmp_path, monkeypatch):
         events.hub.close()  # ook als de test faalt: niet blijven hangen
         server.should_exit = True
         await asyncio.wait_for(task, 20)
+        # Stopte uvicorn al (het signaal), dan zette de lifespan al een nieuwe hub en sloot de
+        # regel hierboven die: zonder deze regel bleef app.events dicht voor de rest van het
+        # proces, en kregen latere tests zonder eigen hub (test_gesprekken) geen gebeurtenissen
+        if events.hub.closed:
+            events.hub = events.Hub()
         get_settings.cache_clear()
         for name in ("certs", "security"):
             with contextlib.suppress(AttributeError):

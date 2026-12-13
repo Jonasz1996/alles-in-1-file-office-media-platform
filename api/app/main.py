@@ -193,17 +193,26 @@ SECURITY_HEADERS = [
     (b"referrer-policy", b"same-origin"),
     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
 ]
-# Gesprekken (plugin gesprekken): bellen heeft de camera, de microfoon en (scherm delen) het
-# scherm nodig, alleen voor de eigen pagina's ('self'); geüploade HTML draait gesandboxt en is
-# dus geen 'self'. Plugin uit: alles dicht zoals altijd.
-CALLS_POLICY = (
-    b"permissions-policy",
-    b"camera=(self), microphone=(self), display-capture=(self), geolocation=()",
-)
 
 
-_CALLS_HEADERS = [*SECURITY_HEADERS[:3], CALLS_POLICY]
-_policy_for: list = [object(), False]  # [de stand waarvoor berekend, gesprekken aan]
+# Alleen voor de eigen pagina's ('self'); geüploade HTML draait gesandboxt en is dus geen 'self'.
+# Plugin uit: dicht zoals altijd.
+# - Gesprekken (plugin gesprekken): bellen heeft de camera, de microfoon en (scherm delen) het
+#   scherm nodig.
+# - Navigatie (plugin navigatie): "Mijn locatie" en rijden in de browser vragen de plek. Met
+#   geolocation=() faalde dat altijd, ook met toestemming (review 13-12).
+def _permissions_policy(calls: bool, location: bool) -> tuple[bytes, bytes]:
+    media = (
+        "camera=(self), microphone=(self), display-capture=(self)"
+        if calls
+        else "camera=(), microphone=()"
+    )
+    geo = "geolocation=(self)" if location else "geolocation=()"
+    return (b"permissions-policy", f"{media}, {geo}".encode())
+
+
+# [de stand waarvoor berekend, de koppen]
+_policy_for: list = [object(), SECURITY_HEADERS]
 
 
 def _security_headers() -> list[tuple[bytes, bytes]]:
@@ -211,8 +220,9 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
     from app import plugins
 
     if _policy_for[0] is not plugins._cache:
-        _policy_for[:] = [plugins._cache, plugins.on("gesprekken")]
-    return list(_CALLS_HEADERS if _policy_for[1] else SECURITY_HEADERS)
+        policy = _permissions_policy(plugins.on("gesprekken"), plugins.on("navigatie"))
+        _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy]]
+    return list(_policy_for[1])
 
 
 HSTS = (b"strict-transport-security", b"max-age=31536000")

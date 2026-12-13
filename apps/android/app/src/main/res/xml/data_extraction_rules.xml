@@ -8,6 +8,10 @@
         <exclude domain="sharedpref" path="update.xml" />
         <exclude domain="sharedpref" path="offline_pos.xml" />
         <exclude domain="sharedpref" path="offline_sync.xml" />
+        <!-- Navigatie (0.7.1): bestemmingen en route niet in de cloud; kaarten te groot (25 MB) -->
+        <exclude domain="sharedpref" path="navigatie.xml" />
+        <exclude domain="external" path="navigatie" />
+        <exclude domain="file" path="navigatie" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="platform.session.xml" />
@@ -15,5 +19,8 @@
         <exclude domain="sharedpref" path="update.xml" />
         <exclude domain="sharedpref" path="offline_pos.xml" />
         <exclude domain="sharedpref" path="offline_sync.xml" />
+        <!-- Navigatie: de kaarten opnieuw downloaden (halve downloads en GB's niet overzetten) -->
+        <exclude domain="external" path="navigatie" />
+        <exclude domain="file" path="navigatie" />
     </device-transfer>
 </data-extraction-rules>

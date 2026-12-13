@@ -1,6 +1,8 @@
 """Weer in de browser (plugin weer): de pagina /weer en de tegel op Start uit de cache van de
-server. De sandbox heeft geen internet: de test zet de cache zelf klaar in de database (zoals de
-taak hem zou vullen). De API-tests staan in api/tests/test_weer.py."""
+server. De test zet de cache zelf klaar in de database (zoals de taak hem zou vullen), met de
+server even uit: in CI heeft de server wel internet, en dan hield hij de echte data van Open-Meteo
+nog 20 s in zijn geheugen (cache.MEM_S) na een eerdere test met de tegel op Start. De API-tests
+staan in api/tests/test_weer.py."""
 
 from __future__ import annotations
 
@@ -10,6 +12,7 @@ import os
 import re
 import sqlite3
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -123,9 +126,9 @@ def _alarm() -> dict:
     }
 
 
-def _seed(server: Server) -> None:
+def _seed(data_dir: Path) -> None:
     rows = {"weer:c:50.80,3.90": _cache(datetime.now(Z)), "weer:alarm": _alarm()}
-    with contextlib.closing(sqlite3.connect(server.data_dir / "platform.db", timeout=10)) as db:
+    with contextlib.closing(sqlite3.connect(data_dir / "platform.db", timeout=10)) as db:
         for key, value in rows.items():
             db.execute(
                 "INSERT OR REPLACE INTO setting (key, value, updated_at) VALUES (?, ?, ?)",
@@ -135,7 +138,8 @@ def _seed(server: Server) -> None:
 
 
 def test_weer_pagina_en_tegel(browsers, server: Server, user_factory) -> None:
-    _seed(server)
+    # Vers (at = nu): de taak haalt na de herstart niets op, dus de echte bron overschrijft niets
+    server.seeded(_seed)
     wim = user_factory(name="Wim Weer")
     page = browsers.context_as(wim).new_page()
     page.goto("/weer")
