@@ -1365,8 +1365,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="ntfy-server",
                 label_en="ntfy server",
                 kind="url",
-                help="Leeg: NTFY_URL uit de omgeving, anders http://192.168.109.10 (Mailrelay).",
-                help_en="Empty: NTFY_URL from the environment, else http://192.168.109.10.",
+                help="Leeg: NTFY_URL uit de omgeving, anders uit.",
+                help_en="Empty: NTFY_URL from the environment, else off.",
             ),
             Option(
                 key="token",
@@ -1551,8 +1551,8 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="ntfy-server",
                 label_en="ntfy server",
                 kind="url",
-                help="Leeg: NTFY_URL uit de omgeving, anders http://192.168.109.10 (Mailrelay).",
-                help_en="Empty: NTFY_URL from the environment, else http://192.168.109.10.",
+                help="Leeg: NTFY_URL uit de omgeving, anders uit.",
+                help_en="Empty: NTFY_URL from the environment, else off.",
             ),
             Option(
                 key="token",
@@ -2124,9 +2124,11 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="standaardlocatie",
                 label="Standaardlocatie",
                 label_en="Default location",
-                default="Schendelbeke, 50.799, 3.899",
-                help="Naam, breedtegraad, lengtegraad. Voor wie zelf nog niets koos.",
-                help_en="Name, latitude, longitude. For users who did not pick one yet.",
+                default="",
+                help="Naam, breedtegraad, lengtegraad, bv. Gent, 51.054, 3.717. Voor wie zelf nog "
+                "niets koos. Leeg: Brussel.",
+                help_en="Name, latitude, longitude, e.g. Ghent, 51.054, 3.717. For users who did "
+                "not pick one yet. Empty: Brussels.",
             ),
             Option(
                 key="meldingen",
@@ -2533,9 +2535,11 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Adres van Ollama",
                 label_en="Ollama address",
                 kind="url",
-                default="http://192.168.10.151:11434",
-                help="De Ollama-server (CT 151). Het platform past er niets aan.",
-                help_en="The Ollama server (CT 151). The platform changes nothing there.",
+                default="",
+                help="De Ollama-server, bv. http://192.168.1.60:11434. Het platform past er niets "
+                "aan.",
+                help_en="The Ollama server, e.g. http://192.168.1.60:11434. The platform changes "
+                "nothing there.",
             ),
             Option(
                 key="model",
