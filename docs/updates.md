@@ -28,7 +28,7 @@ is "nieuwer" als zijn tag (`v1.2.3`, semver) hoger is dan de versie van de app.
 - Commit: `PLATFORM_COMMIT`. ClusterForge zet hem al (de Versie uit de Specificatie); install.sh
   zet hem nu ook (de commit van `/opt/platform/src`).
 - Builddatum: `PLATFORM_BUILD_DATE`, door install.sh: het moment van de eerste build van deze
-  commit (`/opt/platform/.versie`), zodat een tweede run met dezelfde code de app niet opnieuw opzet.
+  commit (`/opt/platform/.versie`, één regel per commit, ook na een mislukte run ertussen), zodat een tweede run met dezelfde code de app niet opnieuw opzet.
 
 ## Met ClusterForge
 
