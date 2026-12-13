@@ -346,4 +346,14 @@
     <string name="nav_pick_point">Chosen point</string>
     <string name="nav_search_none">Nothing found.</string>
     <string name="nav_closures_avoided">%1$d closures avoided</string>
+    <!-- Media car and Android Auto (0.7.0, launcher/, auto/) -->
+    <string name="auto_title">Media car</string>
+    <string name="auto_where_to">Where to?</string>
+    <string name="auto_search">Search</string>
+    <string name="auto_no_recent">No recent destinations yet. Search an address.</string>
+    <string name="auto_no_permission">Allow location access in the app on your phone (Media → Navigation).</string>
+    <string name="auto_assistant">Assistant</string>
+    <string name="auto_all_apps">All apps</string>
+    <string name="auto_as_home">Use Media car as home screen</string>
+    <string name="auto_back">Back</string>
 </resources>

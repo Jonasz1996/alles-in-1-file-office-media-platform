@@ -352,4 +352,14 @@
     <string name="nav_pick_point">Gekozen punt</string>
     <string name="nav_search_none">Niets gevonden.</string>
     <string name="nav_closures_avoided">%1$d afsluitingen vermeden</string>
+    <!-- Media auto en Android Auto (0.7.0, launcher/, auto/) -->
+    <string name="auto_title">Media auto</string>
+    <string name="auto_where_to">Waar naartoe?</string>
+    <string name="auto_search">Zoeken</string>
+    <string name="auto_no_recent">Nog geen recente bestemmingen. Zoek een adres.</string>
+    <string name="auto_no_permission">Geef de app op je telefoon toegang tot je locatie (Media → Navigatie).</string>
+    <string name="auto_assistant">Assistent</string>
+    <string name="auto_all_apps">Alle apps</string>
+    <string name="auto_as_home">Media auto als startscherm gebruiken</string>
+    <string name="auto_back">Terug</string>
 </resources>

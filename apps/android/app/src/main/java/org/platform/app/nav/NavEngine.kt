@@ -131,13 +131,17 @@ object NavEngine {
     fun plan(context: Context, destination: Place, profiel: String, from: Pair<Double, Double>? = null) {
         app = context.applicationContext
         val start = from ?: _state.value.fix?.let { it.lat to it.lon }
+        // Een nieuwe bestemming: de oude routes weg (tijdens het navigeren blijft de route tot er een nieuwe is)
+        val keep = _state.value.navigating
         if (start == null) {
-            _state.update { it.copy(destination = destination, profiel = profiel, error = "no_position") }
+            _state.update { it.copy(destination = destination, profiel = profiel, error = "no_position", trips = if (keep) it.trips else emptyList()) }
             return
         }
         NavStore.addRecent(context, destination)
         val p = planner ?: return
-        _state.update { it.copy(destination = destination, profiel = profiel, busy = true, error = null, arrived = false) }
+        _state.update {
+            it.copy(destination = destination, profiel = profiel, busy = true, error = null, arrived = false, trips = if (keep) it.trips else emptyList(), chosen = if (keep) it.chosen else 0)
+        }
         scope.launch {
             try {
                 val res = p(

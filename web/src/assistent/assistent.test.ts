@@ -505,3 +505,13 @@ describe("de pagina voor het model", () => {
     spy.mockRestore();
   });
 });
+
+describe("assistent meteen open (auto-launcher)", () => {
+  it("alleen met ?assistent=1", async () => {
+    const { openFromUrl } = await import("./Assistent");
+    expect(openFromUrl("?assistent=1")).toBe(true);
+    expect(openFromUrl("?x=2&assistent=1")).toBe(true);
+    expect(openFromUrl("")).toBe(false);
+    expect(openFromUrl("?assistent=0")).toBe(false);
+  });
+});

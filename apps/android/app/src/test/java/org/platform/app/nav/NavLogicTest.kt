@@ -126,4 +126,21 @@ class NavLogicTest {
             Json.parseToJsonElement(NavLogic.pointGeoJson(4.4, 51.2)).jsonObject["geometry"]!!.jsonObject["type"]!!.jsonPrimitive.content,
         )
     }
+
+    @Test
+    fun afslagen() {
+        assertEquals(Turn.DEPART, Turn.of(1))
+        assertEquals(Turn.LEFT, Turn.of(15))
+        assertEquals(Turn.SLIGHT_RIGHT, Turn.of(9))
+        assertEquals(Turn.ROUNDABOUT_ENTER, Turn.of(26))
+        assertEquals(Turn.DESTINATION, Turn.of(4))
+        assertEquals(Turn.UNKNOWN, Turn.of(99))
+        assertEquals("left", Turn.of(14).icon)
+        assertEquals("slight_right", Turn.of(20).icon)
+        assertEquals("destination", Turn.of(6).icon)
+        assertEquals("straight", Turn.of(8).icon)
+        // Elk icoon bestaat als ic_turn_<naam>.xml
+        val res = java.io.File("src/main/res/drawable").takeIf { it.isDirectory } ?: java.io.File("app/src/main/res/drawable")
+        Turn.values().map { it.icon }.toSet().forEach { assertTrue(it, java.io.File(res, "ic_turn_$it.xml").isFile) }
+    }
 }

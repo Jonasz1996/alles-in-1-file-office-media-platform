@@ -73,10 +73,31 @@ Zie de docstring van `api/app/routers/navigatie.py`.
   (een test faalt anders).
 - Niet offline: zoeken en een nieuwe route (Valhalla op het toestel is te zwaar voor nu).
 
-## Fase 3: in de auto
+## Fase 3: in de auto (0.7.0)
 
-Android Auto via de Car App Library (NavigationTemplate) gebruikt dezelfde `NavEngine` en
-`NavMap` als de telefoon. Eigen launcher: zie de sectie hieronder zodra fase 3 er is.
+- **Android Auto** (`apps/android/.../auto/`): een navigatie-app via de Car App Library
+  (`androidx.car.app:app` 1.4, categorie NAVIGATION). Ze tekent dezelfde `NavMap` op het scherm
+  van de auto (een virtueel scherm met een Presentation op de Surface van Android Auto) en volgt
+  dezelfde `NavEngine` als de telefoon. Een route die je op de telefoon start, staat dus ook in de
+  auto, en omgekeerd.
+  - Schermen: de kaart met de volgende stap (pijltje uit `Turn`, het manoeuvretype van Valhalla)
+    en de aankomsttijd; *Waar naartoe?* met de recente bestemmingen en *Zoeken* (toetsenbord of
+    stem van de auto); een routevoorbeeld met alternatief en *Start*.
+  - "Navigeer naar ..." van de Google-assistent of een andere app komt binnen als `geo:` en opent
+    het routevoorbeeld.
+  - Muziek blijft de bestaande media-app in Android Auto (MusicService).
+  - **Bijladen (sideload)**: Android Auto toont apps van buiten de Play Store pas na *Instellingen
+    → Android Auto → Versie* tien keer tikken (ontwikkelaar), dan in het menu met de drie puntjes
+    *Ontwikkelaarsinstellingen → Onbekende bronnen*. Een debug-APK aanvaardt elke host (ook de
+    Desktop Head Unit); een release-APK alleen de hosts van Google.
+- **Media auto** (`launcher/AutoHome.kt`): een eigen startscherm voor een tablet of een
+  Android-scherm in de wagen. Het heeft een klok, de volgende stap als je navigeert, en grote tegels
+  voor Navigatie, Muziek, Gesprekken, Assistent, Live tv en Media, plus *Alle apps*. Met de
+  schakelaar onderaan wordt het het standaard startscherm (een activity-alias met HOME, standaard
+  uit). De tegel *Assistent* opent de web-app met het paneel meteen open (`/?assistent=1`) via
+  dezelfde token-brug als Gesprekken.
+- Niet gebouwd: een eigen auto-besturingssysteem; Android Auto laat geen eigen launcher toe, dus
+  "media auto" is de launcher op het scherm zelf, en Android Auto krijgt de navigatie-app.
 
 ## ClusterForge
 

@@ -188,7 +188,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
         val start = open?.first
         when (start) {
             null -> {}
-            "music" -> go(nav, start)
+            "music", "chat" -> go(nav, start)
             else -> nav.navigate(start) { launchSingleTop = true }
         }
     }
@@ -308,12 +308,14 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             // Navigatie (0.6.0): kaart, route en navigeren, ook offline (nav/)
             composable("navigatie") { org.platform.app.nav.NavScreen(app, open = { nav.navigate(it) }) }
             composable("navigatie/kaarten") { org.platform.app.nav.NavMapsScreen(app) }
+            // De assistent (0.7.0, uit de auto-launcher): de web-app met het paneel meteen open
+            composable("assistent") { org.platform.app.ui.WebPage(app, "/?assistent=1") { nav.popBackStack() } }
         }
     }
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
-private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie")
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie", "chat", "assistent")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 

@@ -24,8 +24,8 @@ android {
         applicationId = "org.platform.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 64
-        versionName = "0.6.0"
+        versionCode = 65
+        versionName = "0.7.0"
         // MapLibre (Navigatie) brengt eigen code per processor mee: alleen wat telefoons, tv's
         // en de emulator gebruiken (scheelt een kleine 15 MB)
         ndk {
@@ -111,6 +111,8 @@ dependencies {
 
     // Navigatie (0.6.0): de kaart, ook offline uit een PMTiles-bestand (pmtiles://file://)
     implementation("org.maplibre.gl:android-sdk:12.3.0")
+    // Navigatie in Android Auto (0.7.0): Car App Library, NavigationTemplate
+    implementation("androidx.car.app:app:1.4.0")
 
     testImplementation("junit:junit:4.13.2")
 }

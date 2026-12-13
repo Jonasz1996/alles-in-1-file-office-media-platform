@@ -5,6 +5,13 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.7.0** — *Navigatie in Android Auto*: de app is ook een navigatie-app in de auto. Ze toont
+  de kaart (ook offline), de volgende stap met pijltje, de aankomsttijd, *Waar naartoe?* (recente
+  bestemmingen, zoeken met toetsenbord of stem) en een routevoorbeeld met *Start*. "Navigeer naar"
+  van de assistent werkt ook. Nieuw icoon *Media auto*: een startscherm voor in de wagen met klok,
+  de volgende stap, grote tegels (Navigatie, Muziek, Gesprekken, Assistent, Live tv, Media) en
+  alle apps. Het kan het standaard startscherm worden. Op de telefoon toont Navigatie nu ook het
+  pijltje van de volgende stap.
 - **0.6.0** — *Navigatie* (plugin navigatie van het platform), via de knop rechtsboven in Media:
   een kaart met je plek, adressen zoeken, een route plannen voor auto, fiets of te voet (met
   verkeer onderweg en een andere route om uit te kiezen) en navigeren met gesproken stappen.
