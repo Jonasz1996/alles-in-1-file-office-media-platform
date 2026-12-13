@@ -476,3 +476,27 @@
   gap: var(--space-1) var(--space-3);
   margin: var(--space-1) 0 var(--space-2);
 }
+
+/* Foto's bij een activiteit (overgenomen uit FitTrackee) */
+.sport-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.sport-photos img,
+.sport-photo-empty {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius, 6px);
+  background: var(--surface-2, rgba(127, 127, 127, 0.15));
+}
+.sport-errors {
+  max-height: 12rem;
+  overflow: auto;
+  font-size: 0.9em;
+}

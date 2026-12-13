@@ -111,6 +111,24 @@ Endurain (CT 133) is weg. Heb je nog een export of de GPX-bestanden: zet ze als 
 sleep de zip op `/sport`. Een bulk-export van Strava (`activities/*.gpx.gz`, `*.fit.gz`) werkt ook
 rechtstreeks, FIT-bestanden inbegrepen.
 
+## Van FitTrackee naar Sport (13-12)
+
+`/sport` → **Uit FitTrackee**: adres, e-mailadres en wachtwoord van je FitTrackee-account. Het
+overnemen loopt op de server (`app/sport/fittrackee.py`, routes in
+`app/routers/sport_fittrackee.py`: `POST`/`GET /api/v1/sport/fittrackee`); het venster toont de
+stand en mag dicht. Het wachtwoord gaat alleen naar FitTrackee en wordt nergens bewaard.
+
+- Workouts met een bestand: het originele GPX/TCX/FIT (KML/KMZ of kapot: de GPX van FitTrackee).
+  Stond hetzelfde bestand er al (een eerdere zip-import), dan wordt die activiteit aangevuld.
+- Workouts zonder bestand: een activiteit zonder kaart met de cijfers van FitTrackee.
+- Titel, sport, beschrijving + privénotitie (in de notities), calorieën, het weer (meta) en de
+  uitrusting (met standaard per sport). De km per uitrusting rekent Sport zelf.
+- Foto's: in Bestanden, `Sport/FitTrackee/<datum> <titel>`, en zichtbaar op de activiteit.
+- Nog eens overnemen maakt niets dubbel (ext_id `fittrackee:<id>`); wat je in Sport wijzigde blijft.
+- Niet: volgers, reacties, likes en de zichtbaarheid (Sport is alleen voor jezelf).
+
+Pas FitTrackee uitzetten als de aantallen in het venster kloppen met FitTrackee.
+
 ## Nog niet
 
 - KML/KMZ (FitTrackee kan dat; de FitTrackee-import neemt daarvoor de GPX die FitTrackee maakt).
