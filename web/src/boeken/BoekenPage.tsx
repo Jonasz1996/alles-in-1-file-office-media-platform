@@ -2,17 +2,19 @@
 // map met een map per schrijver en daarin een map per boek (zoals Readarr; losse bestanden mogen
 // ook). Bovenaan Bibliotheek (schrijvers en boeken), Gewenst (wat gevolgd wordt en ontbreekt),
 // Activiteit (downloads, beheerder), Kalender (wat net verscheen en wat komt, met een iCal-link) en
-// Instellingen (beheerder, Settings.tsx). Een schrijver of boek heeft een eigen pagina
-// (Detail.tsx). Toevoegen, zoeken, downloaden, selecteren (Mass Editor), samenvoegen, ordenen, de
+// Instellingen (beheerder, Settings.tsx), en voor iedereen Mijn boeken (Mine.tsx: wat je leest,
+// gelezen hebt of wilt lezen). Een schrijver of boek heeft een eigen pagina (Detail.tsx); een
+// EPUB lees je in de lezer (Reader.tsx, een eigen chunk). Toevoegen, zoeken, downloaden, selecteren (Mass Editor), samenvoegen, ordenen, de
 // instellingen en het aantal kopieën in het cluster zijn voor een beheerder; lezen en downloaden
 // naar je apparaat voor iedereen die de bibliotheek ziet (ook gedeeld).
 //
-// Adressen: /boeken, /boeken/gewenst, /boeken/activiteit, /boeken/kalender,
-// /boeken/instellingen/<onderdeel>, /boeken/schrijver/<id>, /boeken/boek/<id>; ?lijst=boeken of
+// Adressen: /boeken, /boeken/mijn, /boeken/gewenst, /boeken/activiteit, /boeken/kalender,
+// /boeken/instellingen/<onderdeel>, /boeken/schrijver/<id>, /boeken/boek/<id>,
+// /boeken/lezen/<id>?bestand=<bestand>; ?lijst=boeken of
 // ?lijst=reeksen voor de boeken of de reeksen, ?bibliotheek=<id> om een bibliotheek te kiezen
 // (anders de vorige keuze op dit apparaat).
 
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReloadOn } from "../events";
 import { errorText, t } from "../i18n";
 import { Link } from "../links";
@@ -30,6 +32,7 @@ import { AuthorView, BookView } from "./Detail";
 import { AddDialog, ReadarrDialog } from "./Dialogs";
 import { AuthorsGrid, authorMap, BooksCovers, BooksTable, CalendarView, SeriesList, WantedView } from "./Lists";
 import { BulkBar, type BulkRequest, OrganizeDialog, RemoveDialog, type Selection } from "./Manage";
+import { MyBooksView } from "./Mine";
 import {
   FILTERS,
   type Filter,
@@ -53,11 +56,13 @@ import "./boeken.css";
 
 const STORE = "boeken:bibliotheek";
 const DISPLAY_STORE = "boeken:weergave";
-const TABS = ["bibliotheek", "gewenst", "activiteit", "kalender", "instellingen"] as const satisfies readonly View[];
+const TABS = ["bibliotheek", "mijn", "gewenst", "activiteit", "kalender", "instellingen"] as const satisfies readonly View[];
 type Tab = (typeof TABS)[number];
 /** Alleen voor een beheerder */
 const ADMIN_TABS: readonly Tab[] = ["activiteit", "instellingen"];
 type Display = "table" | "covers";
+/** De lezer (EPUB uitpakken): pas laden als iemand leest */
+const Reader = lazy(() => import("./Reader"));
 
 function stored(key = STORE): string | null {
   try {
@@ -203,6 +208,17 @@ export default function BoekenPage({ params }: RouteProps): JSX.Element {
     </>
   );
 
+  // Een boek lezen: de hele pagina
+  if (id && view === "lezen") {
+    return (
+      <main className="wide boeken">
+        <Suspense fallback={<Skeleton lines={8} />}>
+          <Reader id={id} />
+        </Suspense>
+      </main>
+    );
+  }
+
   // De pagina van een schrijver of boek
   if (id && (view === "schrijver" || view === "boek")) {
     return (
@@ -232,7 +248,9 @@ export default function BoekenPage({ params }: RouteProps): JSX.Element {
   ];
 
   const tab: Tab =
-    view === "schrijver" || view === "boek" || (ADMIN_TABS.includes(view as Tab) && o && !admin) ? "bibliotheek" : (view as Tab);
+    view === "schrijver" || view === "boek" || view === "lezen" || (ADMIN_TABS.includes(view as Tab) && o && !admin)
+      ? "bibliotheek"
+      : (view as Tab);
   return (
     <main className="wide boeken">
       <PageTitle
@@ -278,10 +296,12 @@ export default function BoekenPage({ params }: RouteProps): JSX.Element {
               href: viewPath(v),
             }))}
           />
-          <LibraryLine overview={o} lib={ref} onChoose={chooseLibrary} />
+          {tab !== "mijn" && <LibraryLine overview={o} lib={ref} onChoose={chooseLibrary} />}
           {admin && !o.ready && <p className="muted boeken-note">{t("boeken.notReady")}</p>}
-          {libError && !current && <p role="alert">{libError}</p>}
-          {tab === "activiteit" && admin ? (
+          {libError && !current && tab !== "mijn" && <p role="alert">{libError}</p>}
+          {tab === "mijn" ? (
+            <MyBooksView />
+          ) : tab === "activiteit" && admin ? (
             <ActivityView />
           ) : tab === "instellingen" && admin && libId ? (
             <SettingsView overview={o} section={id} libraryId={libId} onChanged={changed} />

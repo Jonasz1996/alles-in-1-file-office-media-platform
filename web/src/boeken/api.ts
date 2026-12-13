@@ -2,7 +2,7 @@
 // api/app/routers/boeken.py. Lezen mag iedereen die de bibliotheek ziet (ook een gast met een
 // deling); toevoegen, zoeken, downloaden en de instellingen alleen een beheerder.
 
-import { api } from "../api";
+import { api, mediaProfileToken } from "../api";
 
 export const API = "/api/v1/boeken";
 
@@ -133,6 +133,8 @@ export interface BookFile {
   size: number;
   kind: Format;
   format: string;
+  /** De map waarin het staat (de viewer van Bestanden opent het daar) */
+  folder_id?: string | null;
 }
 
 export interface Entry {
@@ -178,6 +180,107 @@ export interface BookDetail extends Book {
   entries: Entry[];
   grabs: Grab[];
   can_edit: boolean;
+  /** Mijn boeken van wie kijkt (null: niets bijgehouden) */
+  mine: Mine | null;
+}
+
+/** Mijn boeken (deel 2, 13-12): wil lezen, aan het lezen, gelezen of gestopt. */
+export type ReadStatus = "want" | "reading" | "read" | "stopped";
+export const READ_STATUSES: readonly ReadStatus[] = ["reading", "want", "read", "stopped"];
+
+/** Waar je bent in een e-book: het bestand, het hoofdstuk (spine) en hoe ver daarin (0-1). */
+export interface Place {
+  node: string;
+  chapter: number;
+  fraction: number;
+}
+
+export interface Mine {
+  status: ReadStatus;
+  stars: number | null;
+  started_on: string | null;
+  finished_on: string | null;
+  percent: number;
+  note: string | null;
+  place: Place | null;
+  updated_at: string;
+}
+
+export interface MineIn {
+  status: ReadStatus | null;
+  stars?: number | null;
+  started_on?: string | null;
+  finished_on?: string | null;
+  percent?: number | null;
+  note?: string | null;
+}
+
+export interface MyBook {
+  book_id: string;
+  library_id: string;
+  title: string;
+  author: string;
+  author_id: string;
+  year: number | null;
+  series: string | null;
+  series_pos: string | null;
+  pages: number | null;
+  cover: string | null;
+  have: Format[];
+  mine: Mine;
+}
+
+export interface ReadYear {
+  year: number;
+  books: number;
+  pages: number;
+}
+
+export interface MyBooks {
+  books: MyBook[];
+  counts: Record<ReadStatus, number>;
+  years: ReadYear[];
+}
+
+export interface ImportResult {
+  rows: number;
+  matched: number;
+  updated: number;
+  unmatched: string[];
+}
+
+export interface Track {
+  node_id: string;
+  name: string;
+  size: number;
+  format: string;
+  position_ms: number;
+  duration_ms: number;
+  watched: boolean;
+}
+
+export interface Listen {
+  title: string;
+  author: string;
+  cover: string | null;
+  tracks: Track[];
+  /** Waar het verder gaat */
+  index: number;
+  position_ms: number;
+}
+
+export interface MailAccount {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface Ereader {
+  /** De plugin Mail staat aan */
+  mail: boolean;
+  address: string;
+  account: string | null;
+  accounts: MailAccount[];
 }
 
 export interface Lookup {
@@ -561,3 +664,24 @@ export const rssNow = (): Promise<{ releases: number; chosen: number }> =>
 export const feed = (): Promise<{ path: string | null }> => req<{ path: string | null }>("GET", `${API}/kalender`);
 export const newFeed = (): Promise<{ path: string | null }> => req<{ path: string | null }>("POST", `${API}/kalender`);
 export const stopFeed = (): Promise<void> => req<void>("DELETE", `${API}/kalender`);
+
+// --- lezen, luisteren en Mijn boeken (deel 2, 13-12) -----------------------------------------
+
+export const myBooks = (): Promise<MyBooks> => req<MyBooks>("GET", `${API}/mijn`);
+/** Status null: weg uit Mijn boeken (204, dan null). */
+export const setMine = (id: string, body: MineIn): Promise<Mine | null> =>
+  req<Mine | null>("PUT", `${API}/boeken/${seg(id)}/mijn`, body);
+/** keepalive: ook als de pagina net sluit (het tabblad dicht). */
+export const setPlace = (id: string, place: Place, percent: number, keepalive = false): Promise<Mine> =>
+  req<Mine>("PUT", `${API}/boeken/${seg(id)}/plek`, { ...place, percent }, keepalive ? { keepalive: true } : {});
+export const importReads = (csv: string): Promise<ImportResult> => req<ImportResult>("POST", `${API}/mijn/import`, { csv });
+/** Met het gekozen mediaprofiel: de voortgang is die van de muziekspeler (Media). */
+export function listen(id: string): Promise<Listen> {
+  const profile = mediaProfileToken();
+  return req<Listen>("GET", `${API}/boeken/${seg(id)}/luisteren`, undefined, profile ? { headers: { "X-Media-Profile": profile } } : {});
+}
+export const ereader = (): Promise<Ereader> => req<Ereader>("GET", `${API}/ereader`);
+export const saveEreader = (body: { address: string; account: string | null }): Promise<Ereader> =>
+  req<Ereader>("PUT", `${API}/ereader`, body);
+export const sendToEreader = (id: string, node: string): Promise<void> =>
+  req<void>("POST", `${API}/boeken/${seg(id)}/naar-ereader`, { node });

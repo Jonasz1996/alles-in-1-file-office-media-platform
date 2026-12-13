@@ -1992,10 +1992,12 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.boeken:router",
             "app.routers.boeken:covers_router",
             "app.routers.boeken_meer:router",
+            "app.routers.boeken_lezen:router",
+            "app.routers.boeken_opds:router",
         ),
         tasks=("app.boeken.engine:loop",),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
-        migrations=("0056",),
+        migrations=("0056", "0065"),
         data_dirs=("boeken",),
     ),
     # Muziek per map (Jonas 6-12, docs/muziekmappen.md): de submappen van een muziekbibliotheek

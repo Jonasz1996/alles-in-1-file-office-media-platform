@@ -694,3 +694,171 @@
 .boeken-excluded li {
   justify-content: space-between;
 }
+
+/* deel 2 (13-12): lezen, luisteren en naar je e-reader op de pagina van een boek */
+.boeken-read {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.boeken-read .btn svg {
+  vertical-align: -3px;
+}
+
+/* Mijn boeken: het kader op de pagina van een boek */
+.boeken-mine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+/* Mijn boeken: het tabblad */
+.boeken-mine-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+
+.boeken-mine-card {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.boeken-mine-cover {
+  flex: none;
+}
+
+.boeken-mine-info {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-width: 0;
+}
+
+.boeken-mine-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.boeken-mine-info progress {
+  width: 100%;
+}
+
+.boeken-mine-info .btn {
+  justify-self: start;
+}
+
+.boeken-stars {
+  color: var(--warn);
+  letter-spacing: 0.1em;
+}
+
+.boeken-years {
+  border-collapse: collapse;
+}
+
+.boeken-years th,
+.boeken-years td {
+  padding: var(--space-1) var(--space-4) var(--space-1) 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.boeken-unmatched {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.boeken-opds {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.boeken-opds h3 {
+  font-size: var(--text-m);
+  margin: 0 0 var(--space-2);
+}
+
+.boeken-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.boeken-copy code {
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+
+/* de lezer: een balk, het boek (iframe) en onderaan vorige/volgende */
+.boeken-reader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: calc(100dvh - 12rem);
+  min-height: 24rem;
+}
+
+.boeken-reader:fullscreen {
+  height: 100dvh;
+  padding: var(--space-2);
+  background: var(--bg);
+}
+
+.boeken-reader-bar {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.boeken-reader-toc select {
+  max-width: min(24rem, 70vw);
+}
+
+.boeken-reader-size {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.boeken-reader-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.boeken-reader-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.boeken-reader-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}

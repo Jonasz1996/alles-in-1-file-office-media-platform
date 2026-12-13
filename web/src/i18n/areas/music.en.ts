@@ -88,6 +88,8 @@ const en: Translation<typeof nl> = {
     next: "Next",
     seek: "Position in the track",
     volume: "Volume",
+    // Gesproken woord (een luisterboek uit Boeken): sneller of trager
+    speed: "Speed",
     mute: "Mute",
     unmute: "Unmute",
     queue: "Queue",
