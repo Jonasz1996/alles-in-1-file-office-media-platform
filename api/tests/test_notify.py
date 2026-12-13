@@ -149,9 +149,8 @@ async def test_backup_melding_voor_de_beheerders(client, admin, settings):
     await cli.tell_backup(settings, "done", "platform-0043.db")
     items = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
     backups = [(n["params"]["state"], n["link"]) for n in items if n["kind"] == "backup"]
-    assert sorted(backups, key=str) == sorted(
-        [("failed", "/beheer/opslag"), ("done", None)], key=str
-    )
+    # Testronde 13/12: een geslaagde reservekopie is stil (niet in het belletje)
+    assert backups == [("failed", "/beheer/opslag")]
 
 
 def test_backup_tekst_zonder_ruwe_bestandsnaam():

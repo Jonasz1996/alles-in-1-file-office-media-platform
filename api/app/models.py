@@ -182,7 +182,7 @@ class Activity(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     name: Mapped[str] = mapped_column(String(255))
     kind: Mapped[str] = mapped_column(String(8))
-    action: Mapped[str] = mapped_column(String(8))
+    action: Mapped[str] = mapped_column(String(16))
     place: Mapped[str | None] = mapped_column(String(255), nullable=True)
     mpath: Mapped[str] = mapped_column(Text, default="")
     detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -2382,7 +2382,7 @@ class NetResult(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     target: Mapped[str] = mapped_column(String(500), default="")
     data: Mapped[dict] = mapped_column(JSON, default=dict)

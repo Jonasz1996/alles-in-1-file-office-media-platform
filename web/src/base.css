@@ -515,6 +515,12 @@ td.down {
   color: var(--bad);
 }
 
+/* Testronde 13/12: de API op een passieve node (actief/passief) is geen storing */
+td.standby {
+  color: var(--muted, inherit);
+  opacity: 0.8;
+}
+
 .stack {
   display: grid;
   gap: 0.8rem;

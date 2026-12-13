@@ -93,7 +93,7 @@ export default function MailPage(_: RouteProps): JSX.Element {
 
   const account = accounts?.find((a) => a.id === current) ?? null;
   return (
-    <main className="mail-page">
+    <main className="mail-page wide">
       <MessagesTabs current="mail" />
       <PageTitle
         actions={

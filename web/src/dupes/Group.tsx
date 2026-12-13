@@ -2,7 +2,7 @@
 // map, een vinkje per bestand (nooit vooraf aangevinkt), "Naar de prullenbak" voor wat aangevinkt
 // is en "Niet gelijk". Alleen weergave: de pagina (DupesPage.tsx) doet de verzoeken.
 
-import { type JSX, type KeyboardEvent, useRef } from "react";
+import { type JSX, type KeyboardEvent, useRef, useState } from "react";
 import type { Preview } from "../api";
 import { previewCache } from "../browser/previews";
 import { fmt, t } from "../i18n";
@@ -25,6 +25,10 @@ export interface GroupProps {
   onView(id: string): void;
 }
 
+/** Zoveel bestanden van een groep staan er meteen; de rest na "Alle … tonen" (testronde 13/12:
+ * een groep met honderden kopieën maakte /dubbel traag). */
+export const FIRST_ITEMS = 8;
+
 /** Het id van de kop van een groep (voor de focus na een actie). */
 export function groupHeadingId(key: string): string {
   return `dubbel-groep-${key.replace(/[^A-Za-z0-9_-]/g, "_")}`;
@@ -32,6 +36,10 @@ export function groupHeadingId(key: string): string {
 
 export function Group({ group, picked, previews, busy = false, onPick, onTrash, onNotSame, onView }: GroupProps): JSX.Element {
   const list = useRef<HTMLUListElement>(null);
+  const [all, setAll] = useState(false);
+  // Een aangevinkt bestand blijft altijd zichtbaar
+  const items = all ? group.items : group.items.filter((it, i) => i < FIRST_ITEMS || picked.has(it.node.id));
+  const hidden = group.items.length - items.length;
   const level = levelOf(group);
   const headingId = groupHeadingId(group.key);
   const n = group.items.filter((it) => picked.has(it.node.id)).length;
@@ -44,7 +52,7 @@ export function Group({ group, picked, previews, busy = false, onPick, onTrash, 
     const role = target.dataset.dupe;
     const li = target.closest<HTMLElement>("li[data-index]");
     if (!role || !li) return;
-    const next = moveInGroup(e.key, Number(li.dataset.index), group.items.length);
+    const next = moveInGroup(e.key, Number(li.dataset.index), items.length);
     if (next === null) return;
     e.preventDefault();
     list.current?.querySelector<HTMLElement>(`li[data-index="${next}"] [data-dupe="${role}"]`)?.focus();
@@ -57,7 +65,7 @@ export function Group({ group, picked, previews, busy = false, onPick, onTrash, 
         <span className="muted">{t("dupes.group.files", { n: group.items.length })}</span>
       </h2>
       <ul ref={list} className="dupe-items" onKeyDown={onKeyDown}>
-        {group.items.map((it, i) => {
+        {items.map((it, i) => {
           const node = it.node;
           const on = picked.has(node.id);
           const folder = folderOf(it, t("dupes.myFiles"));
@@ -107,6 +115,11 @@ export function Group({ group, picked, previews, busy = false, onPick, onTrash, 
           );
         })}
       </ul>
+      {hidden > 0 && (
+        <p>
+          <Button onClick={() => setAll(true)}>{t("dupes.group.showAll", { n: group.items.length })}</Button>
+        </p>
+      )}
       <div className="dupe-actions">
         <Button
           variant="danger"

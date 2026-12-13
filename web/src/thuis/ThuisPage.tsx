@@ -56,7 +56,7 @@ export default function ThuisPage(): JSX.Element {
     data.plugins.includes(s.plugin),
   );
   return (
-    <main className="thuis-page">
+    <main className="thuis-page wide">
       <PageTitle actions={data.plugins.includes("thuis") ? <Button onClick={() => void syncAgenda()}>{t("thuis.reminders.agendaSync")}</Button> : undefined}>{t("thuis.title")}</PageTitle>
       <div className="thuis-cards">
         {sections.map((s) => (

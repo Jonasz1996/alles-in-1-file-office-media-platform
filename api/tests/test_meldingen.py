@@ -4,6 +4,7 @@ nagebootst met een httpx.MockTransport: twee kanalen, media en clusterforge."""
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -178,3 +179,80 @@ async def test_server_plat_en_rechten(client, admin, settings, rt, ntfy):
     assert (await client.get(API, headers=user)).status_code == 403
     await setup(settings, iedereen=True)
     assert (await client.get(API, headers=user)).status_code == 200
+
+
+async def test_een_kapot_bericht_houdt_het_kanaal_niet_tegen(
+    client, admin, settings, rt, ntfy, monkeypatch
+):
+    """Testronde 13/12: sinds 8/12 kwam er niets meer binnen. Eén bericht dat niet in de database
+    past (hier: een fout bij opslaan) mag de berichten erna niet tegenhouden; het bord toont het
+    laatste bericht en een kanaal dat lang stil is geeft één melding in het belletje."""
+    headers, _ = admin
+    await setup(settings, stil_uren=1)
+    media = ntfy["topics"]["media"]
+    media.append(msg(1, "media", "Gif\x00tig", 4, "nul"))  # NUL-teken: PostgreSQL weigert dat
+    media.append(msg(2, "media", "Kapot", 4, "kapot"))
+    media.append(msg(3, "media", "Daarna", 4, "daarna"))
+    real = ml.store
+
+    async def store(session, kanaal, m):
+        if m.sleutel == "kapot":
+            raise RuntimeError("database zegt nee")
+        return await real(session, kanaal, m)
+
+    monkeypatch.setattr(ml, "store", store)
+    r = await client.post(f"{API}/vernieuwen", headers=headers)
+    assert r.json() == {"new": 2, "errors": {}}, r.text
+    items = (await client.get(f"{API}/problemen", headers=headers)).json()["items"]
+    assert sorted(p["title"] for p in items) == ["Daarna", "Giftig"]
+    board = (await client.get(API, headers=headers)).json()
+    by = {k["topic"]: k for k in board["kanalen"]}
+    assert by["media"]["last_at"] and not by["media"]["silent"]
+    assert by["clusterforge"]["last_at"] is None
+
+    # Lang stil: het kanaal gaf nooit iets en we kijken al 2 uur → één waarschuwing
+    async with maker(settings)() as s:
+        status = await ml.poll_status(s)
+        old = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+        status["clusterforge"].update(since=old, received_at=None)
+        await ml._save_status(s, status)
+    await client.post(f"{API}/vernieuwen", headers=headers)
+    await client.post(f"{API}/vernieuwen", headers=headers)
+    by = {k["topic"]: k for k in (await client.get(API, headers=headers)).json()["kanalen"]}
+    assert by["clusterforge"]["silent"] and by["clusterforge"]["silent_hours"] >= 2
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    stil = [n for n in notes if n["kind"] == "meldingen_stil"]
+    assert len(stil) == 1 and stil[0]["params"]["kanaal"] == "ClusterForge"
+
+
+async def test_een_hangende_ronde_wordt_afgebroken(settings, monkeypatch):
+    """Na een herstart of failover bleef een ronde hangen (bv. een databaseverbinding naar een
+    primaire die weg is): de lus breekt ze af en gaat verder."""
+    import asyncio
+
+    rounds = []
+
+    async def hang(maker_, cfg):
+        rounds.append(1)
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(ml, "_round", hang)
+    monkeypatch.setattr(ml, "ROUND_TIMEOUT", 0.05)
+    monkeypatch.setattr(ml, "POLL_S", 0.01)
+    monkeypatch.setattr(
+        ml, "current", lambda: ml.Config("http://x", "", ml.parse_kanalen("a"), False)
+    )
+    real_sleep = asyncio.sleep
+
+    async def quick(s):
+        await real_sleep(min(s, 0.01))
+
+    monkeypatch.setattr(ml.asyncio, "sleep", quick)
+    task = asyncio.create_task(ml.loop(settings))
+    for _ in range(100):
+        await real_sleep(0.02)
+        if len(rounds) >= 3:
+            break
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert len(rounds) >= 3
