@@ -1977,15 +1977,21 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Books",
         description="Boeken zoals Readarr: maak van een map een bibliotheek Boeken (kies hoeveel "
         "kopieën het cluster bewaart), volg schrijvers en boeken (gegevens en hoezen van Open "
-        "Library), en laat ontbrekende e-books en luisterboeken vanzelf zoeken via Prowlarr en "
-        "downloaden met qBittorrent. Zelf een release kiezen, activiteit, kalender, boeken "
-        "downloaden, en overnemen uit Readarr.",
+        "Library), en laat ontbrekende e-books en luisterboeken vanzelf zoeken via Prowlarr "
+        "(ook RSS) en downloaden met qBittorrent of usenet (SABnzbd, NZBGet). Profielen voor "
+        "formaten, upgrades en releases, lijsten (Goodreads, Open Library, CSV), hernoemen, "
+        "samenvoegen, bulk, kalender met iCal, status, en overnemen uit Readarr.",
         description_en="Books like Readarr: turn a folder into a Books library (choose how many "
         "copies the cluster keeps), follow authors and books (data and covers from Open "
-        "Library), and have missing e-books and audiobooks searched with Prowlarr and "
-        "downloaded with qBittorrent. Pick a release yourself, activity, calendar, download "
-        "books, and take over from Readarr.",
-        routers=("app.routers.boeken:router", "app.routers.boeken:covers_router"),
+        "Library), and have missing e-books and audiobooks searched with Prowlarr (also RSS) "
+        "and downloaded with qBittorrent or usenet (SABnzbd, NZBGet). Profiles for formats, "
+        "upgrades and releases, lists (Goodreads, Open Library, CSV), renaming, merging, bulk "
+        "edits, calendar with iCal, status, and take over from Readarr.",
+        routers=(
+            "app.routers.boeken:router",
+            "app.routers.boeken:covers_router",
+            "app.routers.boeken_meer:router",
+        ),
         tasks=("app.boeken.engine:loop",),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
         migrations=("0056",),

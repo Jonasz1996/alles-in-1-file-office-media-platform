@@ -11,6 +11,16 @@ Wat er meekomt, in één bibliotheek Boeken:
 - **waar ze staan** (`/api/v1/bookfile?bookId=…`, per 100): de map van het boek onder die van de
   schrijver, zodat de bestanden herkend worden zodra ze in de bibliotheek staan.
 
+Met "ook de instellingen" (13-12) komen ook het metadataprofiel (pagina's, ISBN, datum, bundels,
+tussendelen, talen, woorden om te negeren), het kwaliteitsprofiel (welke formaten, de beste
+eerst, upgraden en "verbeteren tot"), de releaseprofielen (moet bevatten, mag niet bevatten,
+voorkeur) en de naamgeving mee (`settings_from`). De titels van de edities worden andere titels
+van het boek (om op te zoeken en te herkennen).
+
+**Vergelijken** (`compare`, schrijft niets): hoeveel schrijvers, boeken en boeken met bestanden
+Readarr heeft, hoeveel daarvan hier staan, en welke nog ontbreken. Zo zie je vóór het uitzetten
+van Readarr dat alles over is.
+
 Opnieuw overnemen maakt niets dubbel (de sleutels van Readarr staan in `ids`) en zet gevolgd en
 de map opnieuw. De bestanden zelf kopieer je naar de map van de bibliotheek (Bestanden, de NAS of
 de importmap); de ronde scant de bibliotheek en koppelt ze. Fouten zijn `ReadarrError` met een
@@ -21,6 +31,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
@@ -96,6 +107,25 @@ class Summary:
     with_files: int = 0
     version: str = ""
     roots: list[str] = field(default_factory=list)
+    settings: dict[str, Any] = field(default_factory=dict)  # wat uit de profielen van Readarr kwam
+
+
+@dataclass
+class Compare:
+    """Readarr naast deze bibliotheek (vergelijken; er verandert niets)."""
+
+    version: str = ""
+    authors: int = 0
+    books: int = 0
+    with_files: int = 0
+    files: int = 0
+    here_authors: int = 0
+    here_books: int = 0
+    here_with_files: int = 0
+    here_files: int = 0
+    missing_authors: list[str] = field(default_factory=list)
+    missing_books: list[str] = field(default_factory=list)
+    missing_files: list[str] = field(default_factory=list)
 
 
 def _str(value: Any, limit: int) -> str | None:
@@ -172,11 +202,42 @@ async def take_over(
     key: str,
     by: uuid.UUID | None,
     client: httpx.AsyncClient | None = None,
+    *,
+    with_settings: bool = False,
 ) -> Summary:
     own = client is None
     http = client or httpx.AsyncClient(transport=transport(), trust_env=False)
     try:
-        return await _take_over(session, lib, Readarr(http, base, key), by)
+        api = Readarr(http, base, key)
+        summary = await _take_over(session, lib, api, by)
+        if with_settings:
+            from app.boeken import settings as book_settings
+
+            raw_authors = await api.get("/api/v1/author")
+            changes = await settings_from(api, raw_authors if isinstance(raw_authors, list) else [])
+            if changes:
+                current = await book_settings.load(session)
+                await book_settings.store(
+                    session, book_settings.clean({**current.view(), **changes})
+                )
+            summary.settings = changes
+        return summary
+    finally:
+        if own:
+            await http.aclose()
+
+
+async def compare(
+    session: AsyncSession,
+    lib: MediaLibrary,
+    base: str,
+    key: str,
+    client: httpx.AsyncClient | None = None,
+) -> Compare:
+    own = client is None
+    http = client or httpx.AsyncClient(transport=transport(), trust_env=False)
+    try:
+        return await _compare(session, lib, Readarr(http, base, key))
     finally:
         if own:
             await http.aclose()
@@ -312,6 +373,18 @@ async def _take_over(
         if isinstance(edition, dict):
             book.isbn = book.isbn or _str(edition.get("isbn13"), 20)
             book.language = book.language or _marc(_str(edition.get("language"), 20))
+        # De titels van de edities (bv. de Nederlandse) als andere titels
+        main = formats.squash(book.title)
+        alts = [t for t in book.alt_titles or [] if isinstance(t, str)]
+        for e in editions:
+            t = _str(e.get("title"), 500)
+            if (
+                t
+                and formats.squash(t) != main
+                and formats.squash(t) not in map(formats.squash, alts)
+            ):
+                alts.append(t)
+        book.alt_titles = alts[:10]
         if book.cover is None:
             book.cover_url = book.cover_url or _cover(item.get("images"), item.get("remoteCover"))
         book.ids = {**(book.ids or {}), "readarr": str(item["id"]), "foreign": foreign}
@@ -342,6 +415,239 @@ async def _take_over(
     summary.with_files = len(placed)
     await session.commit()
     return summary
+
+
+# --- vergelijken -------------------------------------------------------------------------------
+
+SAMPLE = 50
+
+
+async def _compare(session: AsyncSession, lib: MediaLibrary, api: Readarr) -> Compare:
+    status = await api.get("/api/v1/system/status")
+    if not isinstance(status, dict) or str(status.get("appName", "")).lower() != "readarr":
+        raise ReadarrError("dit is geen Readarr")
+    out = Compare(version=str(status.get("version", ""))[:40])
+    raw_authors = await api.get("/api/v1/author")
+    raw_books = await api.get("/api/v1/book")
+    if not isinstance(raw_authors, list) or not isinstance(raw_books, list):
+        raise ReadarrError("Readarr geeft geen geldige lijst")
+    tree = await library.read_tree(session, lib)
+    authors = list(await session.scalars(select(BookAuthor).where(BookAuthor.library_id == lib.id)))
+    books = list(await session.scalars(select(Book).where(Book.library_id == lib.id)))
+    present = library.presence(library.match(tree, authors, books))
+    out.here_files = sum(len(p.files) for p in present.values())
+    a_foreign = {
+        str((a.ids or {}).get("foreign")): a for a in authors if (a.ids or {}).get("foreign")
+    }
+    a_name = {formats.squash(a.name): a for a in authors}
+    b_foreign = {
+        str((b.ids or {}).get("foreign")): b for b in books if (b.ids or {}).get("foreign")
+    }
+    b_title: dict[tuple[uuid.UUID, str], Book] = {}
+    for b in books:
+        for t in [b.title, *(b.alt_titles or [])]:
+            if isinstance(t, str):
+                b_title.setdefault((b.author_id, formats.squash(t)), b)
+    found_authors: dict[Any, BookAuthor] = {}
+    names: dict[Any, str] = {}
+    for item in raw_authors:
+        if not isinstance(item, dict) or item.get("id") is None:
+            continue
+        name = _str(item.get("authorName"), 300) or "?"
+        names[item["id"]] = name
+        out.authors += 1
+        foreign = _str(item.get("foreignAuthorId"), 100) or ""
+        here = (a_foreign.get(foreign) if foreign else None) or a_name.get(formats.squash(name))
+        if here is None:
+            if len(out.missing_authors) < SAMPLE:
+                out.missing_authors.append(name)
+            continue
+        found_authors[item["id"]] = here
+        out.here_authors += 1
+    for item in raw_books:
+        if not isinstance(item, dict) or item.get("id") is None:
+            continue
+        title = _str(item.get("title"), 500) or "?"
+        label = f"{names.get(item.get('authorId'), '?')} – {title}"
+        stats = item.get("statistics") if isinstance(item.get("statistics"), dict) else {}
+        n_files = int(stats.get("bookFileCount") or 0)
+        out.books += 1
+        out.files += n_files
+        if n_files:
+            out.with_files += 1
+        foreign = _str(item.get("foreignBookId"), 100) or ""
+        author = found_authors.get(item.get("authorId"))
+        here = (b_foreign.get(foreign) if foreign else None) or (
+            b_title.get((author.id, formats.squash(title))) if author is not None else None
+        )
+        if here is None:
+            if len(out.missing_books) < SAMPLE:
+                out.missing_books.append(label)
+            continue
+        out.here_books += 1
+        if n_files:
+            if present.get(here.id) is not None:
+                out.here_with_files += 1
+            elif len(out.missing_files) < SAMPLE:
+                out.missing_files.append(label)
+    return out
+
+
+# --- instellingen uit de profielen ---------------------------------------------------------------
+
+# De stukjes van de naamgeving van Readarr → de onze
+NAMING = {
+    "authorname": "Schrijver", "authorsortname": "Schrijver", "authorcleanname": "Schrijver",
+    "authornamethe": "Schrijver", "booktitle": "Titel", "bookcleantitle": "Titel",
+    "booktitlethe": "Titel", "releaseyear": "Jaar", "editionyear": "Jaar",
+    "bookseries": "Reeks", "bookseriestitle": "Reeks", "bookseriesposition": "Deel",
+}  # fmt: skip
+QUALITY = {"epub": "epub", "azw3": "azw3", "mobi": "mobi", "pdf": "pdf", "mp3": "mp3",
+           "m4b": "m4b", "flac": "flac"}  # fmt: skip
+META_FLAGS = (
+    ("skip_no_isbn", "skipMissingIsbn"),
+    ("skip_no_year", "skipMissingDate"),
+    ("skip_sets", "skipPartsAndSets"),
+    ("skip_secondary", "skipSeriesSecondary"),
+)
+LANG = {"dut": "nl", "nld": "nl", "eng": "en", "ger": "de", "deu": "de", "fre": "fr",
+        "fra": "fr", "spa": "es", "ita": "it"}  # fmt: skip
+
+
+def naming_template(text: Any) -> str | None:
+    """Een sjabloon van Readarr ("{Author Name}", "{Book Title} ({Release Year})") in onze
+    stukjes; wat we niet kennen ("{ (PartNumber)}", "{Quality Title}") valt weg."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+
+    def one(m: re.Match[str]) -> str:
+        ours = NAMING.get(re.sub(r"[^a-z]", "", m.group(1).lower()))
+        return "{" + ours + "}" if ours else ""
+
+    out = re.sub(r"\{([^{}]*)\}", one, text)
+    out = re.sub(r"\(\s*\)|\[\s*\]", "", out)
+    out = " ".join(out.split()).strip(" -")
+    return out or None
+
+
+def _terms(value: Any) -> list[str]:
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, list):
+        return []
+    return [v.strip() for v in value if isinstance(v, str) and v.strip()]
+
+
+def _flat(items: Any) -> list[dict]:
+    """De kwaliteiten van een profiel, groepen platgeslagen, in de volgorde van de API."""
+    out: list[dict] = []
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        if isinstance(it.get("items"), list) and it["items"]:
+            allowed = bool(it.get("allowed"))
+            out += [
+                {**sub, "allowed": allowed and sub.get("allowed", True)}
+                for sub in _flat(it["items"])
+            ]
+        elif isinstance(it.get("quality"), dict):
+            out.append(it)
+    return out
+
+
+def _most_used(raw_authors: list, field_name: str) -> Any:
+    counts = Counter(a.get(field_name) for a in raw_authors if isinstance(a, dict))
+    counts.pop(None, None)
+    return counts.most_common(1)[0][0] if counts else None
+
+
+async def settings_from(api: Readarr, raw_authors: list) -> dict[str, Any]:
+    """Wat Readarr ingesteld heeft, in onze instellingen (alleen wat er is)."""
+    changes: dict[str, Any] = {}
+    metas = [m for m in await api.get("/api/v1/metadataprofile") or [] if isinstance(m, dict)]
+    meta_id = _most_used(raw_authors, "metadataProfileId")
+    meta = next((m for m in metas if m.get("id") == meta_id), metas[0] if metas else None)
+    if meta is not None:
+        pages = meta.get("minPages")
+        if isinstance(pages, int) and pages >= 0:
+            changes["min_pages"] = pages
+        for ours, theirs in META_FLAGS:
+            if isinstance(meta.get(theirs), bool):
+                changes[ours] = meta[theirs]
+        langs = [x.lower() for x in _terms(meta.get("allowedLanguages"))]
+        mapped = list(dict.fromkeys(LANG[x] for x in langs if x in LANG))
+        if mapped:
+            changes["languages"] = mapped
+        if langs:
+            changes["unknown_language"] = "null" in langs
+        ignored = _terms(meta.get("ignored"))
+        if ignored:
+            changes["ignore_terms"] = ignored
+    profiles = [p for p in await api.get("/api/v1/qualityprofile") or [] if isinstance(p, dict)]
+    prof_id = _most_used(raw_authors, "qualityProfileId")
+    prof = next((p for p in profiles if p.get("id") == prof_id), profiles[0] if profiles else None)
+    if prof is not None:
+        flat = _flat(prof.get("items"))
+        # De API geeft de slechtste eerst; wij de beste eerst
+        best_first = [
+            QUALITY[str(q["quality"].get("name", "")).lower()]
+            for q in reversed(flat)
+            if q.get("allowed") and str(q["quality"].get("name", "")).lower() in QUALITY
+        ]
+        cutoff_name = next(
+            (str(q["quality"].get("name", "")).lower() for q in flat
+             if q["quality"].get("id") == prof.get("cutoff")),
+            None,
+        )  # fmt: skip
+        ebooks = [f for f in best_first if f in formats.EBOOK]
+        audio = [f for f in best_first if f in formats.AUDIO]
+        if ebooks:
+            changes["ebook_formats"] = ebooks
+            if cutoff_name in QUALITY and QUALITY[cutoff_name] in ebooks:
+                changes["ebook_cutoff"] = QUALITY[cutoff_name]
+        if audio:
+            changes["audio_formats"] = audio
+            if cutoff_name in QUALITY and QUALITY[cutoff_name] in audio:
+                changes["audio_cutoff"] = QUALITY[cutoff_name]
+        if isinstance(prof.get("upgradeAllowed"), bool):
+            changes["upgrade"] = prof["upgradeAllowed"]
+    must: list[str] = []
+    must_not: list[str] = []
+    preferred: list[tuple[int, str]] = []
+    for rp in await api.get("/api/v1/releaseprofile") or []:
+        if not isinstance(rp, dict) or rp.get("enabled") is False:
+            continue
+        must += _terms(rp.get("required"))
+        must_not += _terms(rp.get("ignored"))
+        for pref in rp.get("preferred") or []:
+            if isinstance(pref, dict) and isinstance(pref.get("key"), str):
+                score = pref.get("value") if isinstance(pref.get("value"), int) else 0
+                if score > 0:
+                    preferred.append((score, pref["key"].strip()))
+    if must:
+        changes["must_contain"] = list(dict.fromkeys(must))
+    if must_not:
+        changes["must_not_contain"] = list(dict.fromkeys(must_not))
+    if preferred:
+        changes["preferred"] = list(dict.fromkeys(t for _, t in sorted(preferred, reverse=True)))
+    naming = await api.get("/api/v1/config/naming")
+    if isinstance(naming, dict):
+        if isinstance(naming.get("renameBooks"), bool):
+            changes["rename"] = naming["renameBooks"]
+        folder = naming_template(naming.get("authorFolderFormat"))
+        if folder:
+            changes["author_folder"] = folder
+        standard = naming.get("standardBookFormat")
+        if isinstance(standard, str) and standard.strip():
+            parts = [p for p in re.split(r"[\\/]", standard) if p.strip()]
+            if len(parts) >= 2:
+                book_dir = naming_template(parts[0])
+                if book_dir:
+                    changes["book_folder"] = book_dir
+            name = naming_template(parts[-1]) if parts else None
+            if name:
+                changes["file_name"] = name
+    return changes
 
 
 def _marc(lang: str | None) -> str | None:

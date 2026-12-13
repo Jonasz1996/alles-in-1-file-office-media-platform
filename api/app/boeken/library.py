@@ -42,6 +42,8 @@ class BookFile:
     blob_id: str | None
     kind: str  # ebook | audiobook
     format: str  # de extensie (epub, m4b, …)
+    rel: str = ""  # het pad binnen de map van het boek ("CD1/01.mp3"); een los bestand: de naam
+    modified_at: datetime | None = None
 
 
 @dataclass
@@ -139,15 +141,15 @@ def build(root_id: uuid.UUID, rows: list[_Row]) -> Tree:
 
     def files_under(node: _Row) -> list[BookFile]:
         found: list[BookFile] = []
-        stack = [node]
+        stack: list[tuple[_Row, str]] = [(node, "")]
         while stack:
-            cur = stack.pop()
+            cur, prefix = stack.pop()
             for c in kids.get(cur.id, []):
                 if c.kind == "dir":
-                    stack.append(c)
+                    stack.append((c, f"{prefix}{c.name}/"))
                 elif (kind := formats.kind_of(c.name)) is not None:
-                    found.append(_file(c, kind))
-        found.sort(key=lambda f: f.name.casefold())
+                    found.append(_file(c, kind, f"{prefix}{c.name}"))
+        found.sort(key=lambda f: f.rel.casefold())
         return found
 
     def cover_in(node: _Row) -> str | None:
@@ -206,9 +208,9 @@ def build(root_id: uuid.UUID, rows: list[_Row]) -> Tree:
     return tree
 
 
-def _file(row: _Row, kind: str) -> BookFile:
+def _file(row: _Row, kind: str, rel: str = "") -> BookFile:
     return BookFile(row.id, row.name, int(row.size or 0), row.blob_id, kind,
-                    formats.ext_of(row.name))  # fmt: skip
+                    formats.ext_of(row.name), rel or row.name, row.modified_at)  # fmt: skip
 
 
 # --- koppelen ---------------------------------------------------------------------------------
@@ -266,10 +268,20 @@ class Matched:
 def match(tree: Tree, authors: list[BookAuthor], books: list[Book]) -> Matched:
     out = Matched()
     by_path = {b.path.casefold(): b for b in books if b.path}
+    # Na samenvoegen: de paden van het boek dat erin opging (ids["paths"])
+    for b in books:
+        for alias in (b.ids or {}).get("paths") or []:
+            if isinstance(alias, str) and alias:
+                by_path.setdefault(alias.casefold(), b)
     by_author: dict[uuid.UUID, list[Book]] = {}
     for b in books:
         by_author.setdefault(b.author_id, []).append(b)
     author_by_path = {a.path.casefold(): a for a in authors if a.path}
+    # Na samenvoegen: de mappen van de schrijver die erin opging (ids["paths"])
+    for a in authors:
+        for alias in (a.ids or {}).get("paths") or []:
+            if isinstance(alias, str) and alias:
+                author_by_path.setdefault(alias.casefold(), a)
     author_by_key: dict[str, BookAuthor] = {}
     for a in authors:
         for k in author_keys(a):
@@ -468,3 +480,26 @@ def missing(book: Book, present: Present | None) -> list[str]:
     want = ["ebook", "audiobook"] if book.want == "both" else [book.want]
     have = set(present.formats) if present else set()
     return [w for w in want if w not in have]
+
+
+def best_rank(present: Present | None, kind: str, order: tuple[str, ...]) -> int | None:
+    """De plek in de volgorde van het beste bestand van deze soort (0 = het beste formaat), of
+    None als er geen is. Een formaat dat niet in de lijst staat, telt als het slechtste."""
+    found = [f.format for f in (present.files if present else []) if f.kind == kind]
+    if not found:
+        return None
+    return min(formats.rank(f, order) for f in found)
+
+
+def upgrades(book: Book, present: Present | None, conf) -> dict[str, int]:
+    """De soorten die er zijn maar nog niet goed genoeg (de cutoff van Readarr): soort → de plek
+    van wat er nu staat (een upgrade moet beter zijn). Leeg als upgraden uit staat."""
+    if not getattr(conf, "upgrade", False):
+        return {}
+    want = ["ebook", "audiobook"] if book.want == "both" else [book.want]
+    out: dict[str, int] = {}
+    for kind in want:
+        best = best_rank(present, kind, conf.order(kind))
+        if best is not None and best > conf.cutoff(kind):
+            out[kind] = best
+    return out
