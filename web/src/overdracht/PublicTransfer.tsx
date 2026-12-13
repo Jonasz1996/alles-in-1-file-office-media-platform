@@ -9,7 +9,8 @@ import { markReady } from "../perf";
 import { type RouteProps, usePath } from "../router";
 import { Button } from "../ui/Button";
 import { Spinner } from "../ui/Spinner";
-import { API, type PublicInfo, TUS, tusClient, tusMeta, uploadAll } from "./common";
+import { API, type PublicInfo, TUS, type TransferFile, tusClient, tusMeta, uploadAll } from "./common";
+import { decryptStream, importKey, keyFromHash, type Manifest, openManifest, plainSize } from "./e2e";
 import "./overdracht.css";
 
 const PUB = `${API}/publiek`;
@@ -72,7 +73,7 @@ class Session {
   }
 }
 
-type Problem = "gone" | "expired" | "used_up" | "password" | "full" | null;
+type Problem = "gone" | "expired" | "used_up" | "password" | "full" | "not_yet" | "ip" | null;
 
 function problemOf(e: unknown): Problem {
   if (!(e instanceof ApiError)) return null;
@@ -80,6 +81,8 @@ function problemOf(e: unknown): Problem {
   if (e.code === "transfer_used_up") return "used_up";
   if (e.code === "transfer_expired") return "expired";
   if (e.code === "transfer_full") return "full";
+  if (e.code === "transfer_not_yet") return "not_yet";
+  if (e.code === "transfer_ip") return "ip";
   if (e.status === 404) return "gone";
   return null;
 }
@@ -138,6 +141,8 @@ function PublicTransfer({ token }: { token: string | null }): JSX.Element {
       {problem === "expired" && <p role="alert">{t("overdracht.public.expired")}</p>}
       {problem === "used_up" && <p role="alert">{t("overdracht.public.usedUp")}</p>}
       {problem === "full" && <p role="alert">{t("overdracht.public.full")}</p>}
+      {problem === "not_yet" && <p role="alert">{t("overdracht.public.notYet")}</p>}
+      {problem === "ip" && <p role="alert">{t("overdracht.public.ip")}</p>}
       {problem === "password" && (
         <form className="stack" onSubmit={submit}>
           <p>{t("overdracht.public.passwordAsk")}</p>
@@ -158,6 +163,7 @@ function PublicTransfer({ token }: { token: string | null }): JSX.Element {
         <>
           <p className="muted">
             {info.owner_name && t("overdracht.public.from", { name: info.owner_name })}
+            {info.recipient && ` · ${t("overdracht.public.forYou", { name: info.recipient })}`}
             {info.expires_at && ` · ${t("overdracht.public.expires", { when: fmt.dateTime(info.expires_at) })}`}
             {info.downloads_left != null && ` · ${t("overdracht.public.left", { n: info.downloads_left })}`}
           </p>
@@ -176,6 +182,7 @@ function PublicTransfer({ token }: { token: string | null }): JSX.Element {
 function Downloads({ info, session, onChange }: { info: PublicInfo; session: Session; onChange: () => void }): JSX.Element {
   // Na een download het aantal dat over is bijwerken (de download zelf loopt in de browser)
   const later = () => setTimeout(onChange, 1500);
+  if (info.e2e) return <SecureDownloads info={info} session={session} onChange={onChange} />;
   if (!info.files.length) return <p className="muted">{t("overdracht.public.empty")}</p>;
   return (
     <>
@@ -197,6 +204,124 @@ function Downloads({ info, session, onChange }: { info: PublicInfo; session: Ses
               </td>
             </tr>
           ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+type SaveTarget = { write: (part: Uint8Array) => Promise<void>; close: () => Promise<void> };
+
+/** Waar de klare bytes heen gaan: een bestand op schijf (Chromium) of een Blob in het geheugen. */
+async function saveTarget(name: string, type: string): Promise<SaveTarget> {
+  const picker = (window as unknown as { showSaveFilePicker?: (o: { suggestedName: string }) => Promise<FileSystemFileHandle> })
+    .showSaveFilePicker;
+  if (picker) {
+    try {
+      const handle = await picker({ suggestedName: name });
+      const writable = await handle.createWritable();
+      return { write: (p) => writable.write(p as Uint8Array<ArrayBuffer>), close: () => writable.close() };
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      /* geen toestemming: dan in het geheugen */
+    }
+  }
+  const parts: Uint8Array[] = [];
+  return {
+    write: async (p) => {
+      parts.push(p);
+    },
+    close: async () => {
+      const url = URL.createObjectURL(new Blob(parts as BlobPart[], { type: type || "application/octet-stream" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+  };
+}
+
+/** Eind-tot-eind: de sleutel uit het #-deel, namen en inhoud in de browser ontsleutelen. */
+function SecureDownloads({ info, session, onChange }: { info: PublicInfo; session: Session; onChange: () => void }): JSX.Element {
+  const keyText = useMemo(() => keyFromHash(window.location.hash), []);
+  const [key, setKey] = useState<CryptoKey | null>(null);
+  const [names, setNames] = useState<Manifest>({});
+  const [error, setError] = useState<string | null>(keyText ? null : t("overdracht.public.noKey"));
+  const [busy, setBusy] = useState<{ id: string; fraction: number } | null>(null);
+
+  useEffect(() => {
+    if (!keyText) return;
+    let alive = true;
+    importKey(keyText)
+      .then(async (k) => {
+        const m = await openManifest(k, info.e2e_meta);
+        if (alive) {
+          setKey(k);
+          setNames(m);
+        }
+      })
+      .catch(() => alive && setError(t("overdracht.public.badKey")));
+    return () => {
+      alive = false;
+    };
+  }, [keyText, info.e2e_meta]);
+
+  const entry = (f: TransferFile) => names[f.path.split("/").pop() ?? ""];
+
+  async function download(f: TransferFile) {
+    if (!key || busy) return;
+    const meta = entry(f);
+    const name = (meta?.path ?? f.path).split("/").pop() ?? "bestand";
+    setError(null);
+    try {
+      const target = await saveTarget(name, meta?.type ?? "");
+      setBusy({ id: f.id, fraction: 0 });
+      const res = await session.raw(`${PUB}/bestand/${f.id}`);
+      if (!res.body) throw new Error(t("overdracht.public.badFile"));
+      await decryptStream(key, res.body, f.size, target.write, (fraction) => setBusy({ id: f.id, fraction }));
+      await target.close();
+      onChange();
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) {
+        setError(e instanceof ApiError ? errorText(e) : t("overdracht.public.badFile"));
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!info.files.length) return <p className="muted">{t("overdracht.public.empty")}</p>;
+  return (
+    <>
+      <p className="muted">{t("overdracht.public.e2e")}</p>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <table className="table">
+        <tbody>
+          {info.files.map((f) => {
+            const meta = entry(f);
+            return (
+              <tr key={f.id}>
+                <td>{meta?.path ?? t("overdracht.public.lockedName")}</td>
+                <td>{fmt.bytes(meta?.size ?? plainSize(f.size))}</td>
+                <td>
+                  {busy?.id === f.id ? (
+                    <progress max={1} value={busy.fraction} />
+                  ) : (
+                    <button type="button" className="link" disabled={!key || !!busy} onClick={() => void download(f)}>
+                      {t("overdracht.public.download")}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </>

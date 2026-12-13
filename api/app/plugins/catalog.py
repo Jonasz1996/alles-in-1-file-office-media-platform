@@ -2059,7 +2059,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "account send files to you.",
         routers=("app.routers.overdracht:router",),
         tasks=("app.overdracht:loop",),
-        migrations=("0048",),
+        migrations=("0048", "0061"),
         permissions=("bestanden-schrijven", "achtergrond"),
     ),
     # Thuis (Jonas 7-12, docs/thuis.md): een eigen hoofdcategorie in het menu. De basis (thuis)

@@ -12,3 +12,6 @@
 .overdracht-agent { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .overdracht-message { white-space: pre-wrap; }
 .overdracht-public { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+.overdracht-qr { display: block; width: min(320px, 70vw); height: auto; margin: 0 auto; background: #fff; border-radius: 8px; }
+.overdracht-curl { margin: 1rem 0; }
+.overdracht-curl pre { white-space: pre-wrap; word-break: break-all; padding: 0.5rem; border-radius: 6px; background: var(--surface-1, rgba(127, 127, 127, 0.08)); }

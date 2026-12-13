@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events
+from app import events, notify
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, Share, Transfer
@@ -21,6 +21,7 @@ from app.routers import files as files_router
 
 log = logging.getLogger("platform.overdracht")
 EVERY_S = 60
+REMIND_BEFORE = timedelta(days=1)
 
 
 async def close_ended(session: AsyncSession, now: datetime | None = None) -> int:
@@ -56,7 +57,46 @@ async def close_ended(session: AsyncSession, now: datetime | None = None) -> int
         await files_router.notify(session, folder, "node.deleted")
     for t in rows:
         events.publish([t.owner_id], "overdracht", {"id": str(t.id)})
+        if t.notify:
+            await _notify(session, t, "ended")
     return len(rows)
+
+
+async def _notify(session: AsyncSession, t: Transfer, event: str) -> None:
+    await notify.add(
+        session,
+        [t.owner_id],
+        "transfer",
+        {"title": t.title, "event": event, "name": ""},
+        link=f"/overdracht/{t.id}",
+    )
+
+
+async def remind(session: AsyncSession, now: datetime | None = None) -> int:
+    """Een melding aan de eigenaar als een open overdracht binnen een dag verloopt (eenmalig, en
+    alleen als hij langer dan twee dagen liep: een link van één dag hoeft dat niet)."""
+    now = now or datetime.now(UTC)
+    rows = (
+        await session.scalars(
+            select(Transfer).where(
+                Transfer.ended_at.is_(None),
+                Transfer.reminded_at.is_(None),
+                Transfer.expires_at.is_not(None),
+                Transfer.expires_at > now,
+                Transfer.expires_at <= now + REMIND_BEFORE,
+            )
+        )
+    ).all()
+    told = 0
+    for t in rows:
+        t.reminded_at = now
+        created = t.created_at if t.created_at.tzinfo else t.created_at.replace(tzinfo=UTC)
+        expires = t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=UTC)  # type: ignore[union-attr]
+        if expires - created > 2 * REMIND_BEFORE:
+            await _notify(session, t, "expiring")
+            told += 1
+    await session.commit()
+    return told
 
 
 async def loop(settings: Settings) -> None:
@@ -66,6 +106,7 @@ async def loop(settings: Settings) -> None:
         try:
             async with maker() as session:
                 closed = await close_ended(session)
+                await remind(session)
                 if closed:
                     log.info("overdracht: %d dichtgezet", closed)
         except asyncio.CancelledError:

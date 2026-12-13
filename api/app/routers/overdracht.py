@@ -28,6 +28,16 @@ Publiek (de pagina /o/<token>, zonder account):
                                                     zonder wachtwoord; telt als download)
     POST/HEAD/PATCH/DELETE /api/v1/overdracht/publiek/tus[/{upload}]   ontvangen (tus)
 
+Aanvullingen 13-12 (Gokapi en transfer.sh, docs/overdracht.md):
+    POST   /api/v1/overdracht/{id}/links            {label, max_downloads?} → link per ontvanger
+    DELETE /api/v1/overdracht/{id}/links/{link_id}  → 204
+    DELETE /api/v1/overdracht/{id}/log?ouder_dan=7  → 204 (alleen ouder dan zoveel dagen)
+    PUT    /api/v1/overdracht/curl/{naam}           uploaden met curl (app-wachtwoord, Basic);
+                                                    koppen Max-Downloads, Max-Days, X-Password
+    DELETE /api/v1/overdracht/curl/{id}/{sleutel}   de verwijder-URL uit X-Url-Delete
+Eind-tot-eind (e2e): de browser versleutelt inhoud en namen; de server ziet alleen versleutelde
+bytes en e2e_meta (de versleutelde lijst met namen). Geen zip en geen directe link dan.
+
 Tellen: een download telt één keer, bij het begin (geen Range, of Range vanaf 0); een
 hervatte download (Range verder dan 0) en HEAD tellen niet. Het maximum wordt atomair
 gecontroleerd (UPDATE ... WHERE downloads < max), zodat twee tegelijk er nooit één te veel geven.
@@ -36,15 +46,20 @@ gecontroleerd (UPDATE ... WHERE downloads < max), zodat twee tegelijk er nooit �
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
+import ipaddress
 import logging
 import re
 import secrets
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Literal
 
+import anyio
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from fastapi.responses import StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
@@ -54,7 +69,7 @@ from app import errors, events, notify, photodate
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment
-from app.models import Node, Share, Transfer, TransferLog, Upload, User
+from app.models import Node, Share, Transfer, TransferLink, TransferLog, Upload, User
 from app.routers import archive, uploads
 from app.routers import files as files_router
 from app.routers.files import Gone, Store, Utc, clean_name, send_file
@@ -97,6 +112,17 @@ PASSWORD_REQUIRED = {
 WRONG_PASSWORD = {"message": "Wachtwoord klopt niet", "code": "wrong_password"}
 RATE_LIMITED = {"message": "Te veel pogingen; probeer het straks opnieuw", "code": "rate_limited"}
 WRONG_KIND = {"message": "Dat kan niet met deze overdracht", "code": "wrong_kind"}
+NOT_YET = {"message": "Deze overdracht is nog niet beschikbaar", "code": "transfer_not_yet"}
+IP_REFUSED = {
+    "message": "Deze overdracht is niet beschikbaar vanaf dit netwerk",
+    "code": "transfer_ip",
+}
+E2E_ONLY = {
+    "message": "Dat kan niet met een eind-tot-eind-versleutelde overdracht",
+    "code": "transfer_e2e",
+}
+MAX_LINKS = 100
+MAX_E2E_META = 2_000_000  # bytes (base64): ruim voor duizenden namen
 
 open_limiter = RateLimiter(30, 60, RATE_LIMITED)
 upload_limiter = RateLimiter(200, 3600, RATE_LIMITED)
@@ -129,6 +155,24 @@ class LogOut(BaseModel):
     counted: bool
     ip: str
     user_agent: str
+    via: str = "web"
+    link: str | None = None
+
+
+class LinkOut(BaseModel):
+    id: uuid.UUID
+    url: str
+    label: str
+    max_downloads: int | None
+    downloads: int
+    created_at: Utc
+
+
+class NasOut(BaseModel):
+    """De login voor SFTP, SMB en FTP (het wachtwoord zie je alleen bij het maken)."""
+
+    login: str
+    password: str | None = None
 
 
 class TransferOut(BaseModel):
@@ -148,7 +192,14 @@ class TransferOut(BaseModel):
     notify: bool
     created_at: Utc
     ended_at: Utc | None
-    state: Literal["open", "expired", "used_up", "ended"]
+    state: Literal["open", "expired", "used_up", "ended", "waiting"]
+    e2e: bool = False
+    e2e_meta: str | None = None
+    allowed_ips: str = ""
+    available_from: Utc | None = None
+    rate_kbps: int | None = None
+    nas: NasOut | None = None
+    links: list[LinkOut] | None = None
     file_count: int = 0
     total_bytes: int = 0
     last_event: Utc | None = None
@@ -170,6 +221,10 @@ class NewTransfer(BaseModel):
     max_bytes: int | None = Field(default=None, ge=1)
     delete_files: bool | None = None
     notify: bool = False
+    e2e: bool = False
+    allowed_ips: str = Field(default="", max_length=5000)
+    available_from: datetime | None = None
+    rate_kbps: int | None = Field(default=None, ge=8, le=10_000_000)
 
 
 class TransferChange(BaseModel):
@@ -186,6 +241,15 @@ class TransferChange(BaseModel):
     notify: bool | None = None
     # De teller terug op 0 (opnieuw openzetten na "op")
     reset_downloads: bool = False
+    e2e_meta: str | None = Field(default=None, max_length=MAX_E2E_META)
+    allowed_ips: str | None = Field(default=None, max_length=5000)
+    available_from: datetime | None = None
+    rate_kbps: int | None = Field(default=None, ge=8, le=10_000_000)
+
+
+class NewLink(BaseModel):
+    label: str = Field(min_length=1, max_length=100)
+    max_downloads: int | None = Field(default=None, ge=1, le=1_000_000)
 
 
 class PublicInfo(BaseModel):
@@ -200,6 +264,10 @@ class PublicInfo(BaseModel):
     # Ontvangen: hoeveel er nog bij mag (None = onbeperkt)
     files_left: int | None = None
     bytes_left: int | None = None
+    e2e: bool = False
+    e2e_meta: str | None = None
+    # Een link per ontvanger: voor wie
+    recipient: str | None = None
 
 
 class Opened(BaseModel):
@@ -230,15 +298,66 @@ def state_of(t: Transfer, now: datetime | None = None) -> str:
         return "expired"
     if t.kind == "send" and t.max_downloads is not None and t.downloads >= t.max_downloads:
         return "used_up"
+    if t.available_from is not None and _utc(t.available_from) > now:
+        return "waiting"
     return "open"
 
 
-def _closed(t: Transfer) -> None:
+def _closed(t: Transfer, link: TransferLink | None = None) -> None:
     state = state_of(t)
     if state == "used_up":
         raise errors.fail(410, **USED_UP)
+    if state == "waiting":
+        assert t.available_from is not None
+        raise errors.fail(403, **NOT_YET, available_from=_utc(t.available_from).isoformat())
     if state != "open":
         raise errors.fail(410, **EXPIRED)
+    if link is not None and link.max_downloads is not None and link.downloads >= link.max_downloads:
+        raise errors.fail(410, **USED_UP)
+
+
+def parse_networks(text: str) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    """De toegelaten adressen ("192.168.1.0/24, 10.0.0.5", één per regel of met komma's).
+    Ongeldige regels: 422."""
+    out = []
+    for part in re.split(r"[\s,;]+", text or ""):
+        if not part:
+            continue
+        try:
+            out.append(ipaddress.ip_network(part, strict=False))
+        except ValueError:
+            raise errors.fail(
+                422, "bad_network", f"Geen geldig IP-adres of subnet: {part}", value=part
+            ) from None
+    return out
+
+
+def ip_allowed(t: Transfer, ip: str) -> bool:
+    """Mag dit adres erbij? Geen lijst = iedereen. Een ongeldig opgeslagen regel telt niet."""
+    if not (t.allowed_ips or "").strip():
+        return True
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    for part in re.split(r"[\s,;]+", t.allowed_ips):
+        try:
+            if part and addr in ipaddress.ip_network(part, strict=False):
+                return True
+        except (ValueError, TypeError):
+            continue
+    return False
+
+
+def _check_ip(t: Transfer, request: Request) -> None:
+    if not ip_allowed(t, client_ip(request)):
+        raise errors.fail(403, **IP_REFUSED)
+
+
+def _clean_networks(text: str) -> str:
+    return "\n".join(str(n) for n in parse_networks(text))
 
 
 async def _password(body_password: str | None) -> str | None:
@@ -351,6 +470,12 @@ async def _out(
         created_at=t.created_at,
         ended_at=t.ended_at,
         state=state_of(t),  # type: ignore[arg-type]
+        e2e=t.e2e,
+        e2e_meta=t.e2e_meta,
+        allowed_ips=t.allowed_ips or "",
+        available_from=t.available_from,
+        rate_kbps=t.rate_kbps,
+        nas=NasOut(login=t.nas_login) if t.nas_login else None,
         file_count=len(files),
         total_bytes=sum(f.size for f in files),
         last_event=last,
@@ -358,6 +483,25 @@ async def _out(
     )
     if detail:
         out.files = files
+        links = (
+            await session.scalars(
+                select(TransferLink)
+                .where(TransferLink.transfer_id == t.id)
+                .order_by(TransferLink.created_at)
+            )
+        ).all()
+        out.links = [
+            LinkOut(
+                id=link.id,
+                url=f"/o/{link.token}",
+                label=link.label,
+                max_downloads=link.max_downloads,
+                downloads=link.downloads,
+                created_at=link.created_at,
+            )
+            for link in links
+        ]
+        labels = {link.id: link.label for link in links}
         rows = (
             await session.scalars(
                 select(TransferLog)
@@ -375,6 +519,8 @@ async def _out(
                 counted=r.counted,
                 ip=r.ip,
                 user_agent=r.user_agent,
+                via=r.via or "web",
+                link=labels.get(r.link_id) if r.link_id else None,
             )
             for r in rows
         ]
@@ -396,9 +542,23 @@ def _log(
     name: str | None = None,
     size: int | None = None,
     counted: bool = False,
+    *,
+    link: TransferLink | None = None,
+    via: str | None = None,
+    ip: str | None = None,
+    agent: str | None = None,
 ) -> None:
-    ip = client_ip(request) if request is not None else ""
-    agent = (request.headers.get("user-agent", "") if request is not None else "")[:500]
+    if ip is None:
+        ip = client_ip(request) if request is not None else ""
+    if agent is None:
+        agent = request.headers.get("user-agent", "") if request is not None else ""
+    if via is None:
+        via = "web"
+        if request is not None and getattr(request.state, "overdracht_via", None):
+            via = request.state.overdracht_via
+    if link is None and request is not None:
+        link = getattr(request.state, "overdracht_link", None)
+    agent = agent[:500]
     session.add(
         TransferLog(
             transfer_id=t.id,
@@ -409,6 +569,8 @@ def _log(
             counted=counted,
             ip=ip[:45],
             user_agent=agent,
+            link_id=link.id if link is not None else None,
+            via=via[:8],
         )
     )
 
@@ -456,6 +618,10 @@ async def list_transfers(
 async def create(body: NewTransfer, user: CurrentUser, session: Session) -> TransferOut:
     if user.role == "guest" or user.root_id is None:
         raise errors.fail(403, "guest", "Een gast kan geen overdracht maken")
+    if body.e2e and (body.kind != "send" or body.folder_id is not None):
+        # Een ontvangstlink en een bestaande map zijn niet in de browser versleuteld
+        raise errors.fail(422, **E2E_ONLY)
+    allowed = _clean_networks(body.allowed_ips)
     if body.folder_id is not None:
         found = await files_router.get_live_dir(session, user, body.folder_id, "owner")
         folder = found.node
@@ -481,6 +647,10 @@ async def create(body: NewTransfer, user: CurrentUser, session: Session) -> Tran
         delete_files=body.delete_files if body.delete_files is not None else not own_folder,
         notify=body.notify,
         created_at=datetime.now(UTC),
+        e2e=body.e2e,
+        allowed_ips=allowed,
+        available_from=body.available_from,
+        rate_kbps=body.rate_kbps,
     )
     if body.kind == "receive":
         # De uploadlink erachter (tus via een link, zoals /s/<token>); zijn token gaat nooit
@@ -534,6 +704,21 @@ async def change(
         t.notify = body.notify
     if body.reset_downloads:
         t.downloads = 0
+        await session.execute(
+            update(TransferLink).where(TransferLink.transfer_id == t.id).values(downloads=0)
+        )
+    if body.e2e_meta is not None:
+        if not t.e2e:
+            raise errors.fail(422, **E2E_ONLY)
+        t.e2e_meta = body.e2e_meta
+    if body.allowed_ips is not None:
+        t.allowed_ips = _clean_networks(body.allowed_ips)
+    if "available_from" in sent:
+        t.available_from = body.available_from
+    if "rate_kbps" in sent:
+        t.rate_kbps = body.rate_kbps
+    if "expires_at" in sent:
+        t.reminded_at = None
     # Opnieuw open als de nieuwe grenzen het toelaten (en de map er nog is)
     if t.ended_at is not None:
         folder = t.folder_id and await session.get(Node, t.folder_id)
@@ -575,10 +760,58 @@ async def remove(
 
 
 @router.delete("/{transfer_id:uuid}/log", status_code=204)
-async def clear_log(transfer_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
+async def clear_log(
+    transfer_id: uuid.UUID,
+    user: CurrentUser,
+    session: Session,
+    ouder_dan: Annotated[int | None, Query(ge=1, le=3650)] = None,
+) -> None:
+    """Het log wissen; met ?ouder_dan=7 alleen wat ouder is dan zoveel dagen (zoals Gokapi)."""
     t = await _own(session, user, transfer_id)
-    await session.execute(delete(TransferLog).where(TransferLog.transfer_id == t.id))
+    query = delete(TransferLog).where(TransferLog.transfer_id == t.id)
+    if ouder_dan is not None:
+        query = query.where(TransferLog.at < datetime.now(UTC) - timedelta(days=ouder_dan))
+    await session.execute(query)
     await session.commit()
+
+
+@router.post("/{transfer_id:uuid}/links", status_code=201)
+async def add_link(
+    transfer_id: uuid.UUID, body: NewLink, user: CurrentUser, session: Session
+) -> TransferOut:
+    """Een eigen link voor één ontvanger, met een naam en een eigen maximum."""
+    t = await _own(session, user, transfer_id)
+    if t.kind != "send":
+        raise errors.fail(422, **WRONG_KIND)
+    count = await session.scalar(
+        select(func.count()).select_from(TransferLink).where(TransferLink.transfer_id == t.id)
+    )
+    if (count or 0) >= MAX_LINKS:
+        raise errors.fail(422, "too_many_links", f"Hooguit {MAX_LINKS} links", max=MAX_LINKS)
+    session.add(
+        TransferLink(
+            transfer_id=t.id,
+            token=secrets.token_urlsafe(24),
+            label=body.label.strip(),
+            max_downloads=body.max_downloads,
+            created_at=datetime.now(UTC),
+        )
+    )
+    await session.commit()
+    events.publish([t.owner_id], "overdracht", {"id": str(t.id)})
+    return await _out(session, t, detail=True)
+
+
+@router.delete("/{transfer_id:uuid}/links/{link_id:uuid}", status_code=204)
+async def remove_link(
+    transfer_id: uuid.UUID, link_id: uuid.UUID, user: CurrentUser, session: Session
+) -> None:
+    t = await _own(session, user, transfer_id)
+    await session.execute(
+        delete(TransferLink).where(TransferLink.id == link_id, TransferLink.transfer_id == t.id)
+    )
+    await session.commit()
+    events.publish([t.owner_id], "overdracht", {"id": str(t.id)})
 
 
 async def _subdir(session: AsyncSession, owner: User, folder: Node, path: str) -> Node:
@@ -635,20 +868,27 @@ async def tus_create(
 # --- publiek ------------------------------------------------------------------------------
 
 
-async def _public_info(session: AsyncSession, t: Transfer) -> PublicInfo:
+async def _public_info(
+    session: AsyncSession, t: Transfer, link: TransferLink | None = None
+) -> PublicInfo:
     owner = await session.get(User, t.owner_id)
     files = await _files(session, t.folder_id) if t.kind == "send" else []
+    left = max(0, t.max_downloads - t.downloads) if t.max_downloads is not None else None
+    if link is not None and link.max_downloads is not None:
+        mine = max(0, link.max_downloads - link.downloads)
+        left = mine if left is None else min(left, mine)
     info = PublicInfo(
         kind=t.kind,  # type: ignore[arg-type]
         title=t.title,
         message=t.message,
         owner_name=owner.display_name if owner else "",
         expires_at=t.expires_at,
-        downloads_left=(
-            max(0, t.max_downloads - t.downloads) if t.max_downloads is not None else None
-        ),
+        downloads_left=left,
         files=files,
         total_bytes=sum(f.size for f in files),
+        e2e=t.e2e,
+        e2e_meta=t.e2e_meta,
+        recipient=link.label if link is not None else None,
     )
     if t.kind == "receive":
         count, size = await _received(session, t)
@@ -697,10 +937,11 @@ async def public_open(
     open_limiter.check(ip)
     if not body.token:
         raise errors.fail(404, **NOT_FOUND)
-    t = await _live(
-        session, await session.scalar(select(Transfer).where(Transfer.token == body.token))
-    )
-    _closed(t)
+    t, link = await by_token(session, body.token)
+    t = await _live(session, t)
+    request.state.overdracht_link = link
+    _check_ip(t, request)
+    _closed(t, link)
     if t.password_hash is not None:
         password_limiter.refuse(str(t.id))
         if not body.password:
@@ -713,13 +954,29 @@ async def public_open(
                 _log(session, t, request, "password")
                 await session.commit()
                 raise errors.fail(401, **WRONG_PASSWORD)
-    key, expires_in = link_key(settings, t.id, t.password_hash, t.expires_at)
+    # Met een link per ontvanger hoort de sleutel bij die link (zijn id), anders bij de overdracht
+    key_id = link.id if link is not None else t.id
+    key, expires_in = link_key(settings, key_id, t.password_hash, t.expires_at)
     _log(session, t, request, "open")
     await session.commit()
-    return Opened(key=key, expires_in=expires_in, info=await _public_info(session, t))
+    return Opened(key=key, expires_in=expires_in, info=await _public_info(session, t, link))
+
+
+async def by_token(
+    session: AsyncSession, token: str
+) -> tuple[Transfer | None, TransferLink | None]:
+    """De overdracht achter een token: dat van de overdracht zelf of van een link per ontvanger."""
+    t = await session.scalar(select(Transfer).where(Transfer.token == token))
+    if t is not None:
+        return t, None
+    link = await session.scalar(select(TransferLink).where(TransferLink.token == token))
+    if link is None:
+        return None, None
+    return await session.get(Transfer, link.transfer_id, populate_existing=True), link
 
 
 async def current_transfer(
+    request: Request,
     session: Session,
     settings: Annotated[Settings, Depends(get_settings)],
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
@@ -728,20 +985,33 @@ async def current_transfer(
     raw = creds.credentials if creds is not None else key
     if not raw:
         raise errors.fail(401, **KEY_EXPIRED)
-    transfer_id, fingerprint = read_link_key(settings, raw)
-    t = await _live(session, await session.get(Transfer, transfer_id, populate_existing=True))
+    key_id, fingerprint = read_link_key(settings, raw)
+    link = None
+    found = await session.get(Transfer, key_id, populate_existing=True)
+    if found is None:
+        link = await session.get(TransferLink, key_id, populate_existing=True)
+        if link is not None:
+            found = await session.get(Transfer, link.transfer_id, populate_existing=True)
+    t = await _live(session, found)
     if fingerprint != password_print(t.password_hash):
         raise errors.fail(401, **KEY_EXPIRED)
+    request.state.overdracht_link = link
+    _check_ip(t, request)
     return t
+
+
+def _link_of(request: Request) -> TransferLink | None:
+    return getattr(request.state, "overdracht_link", None)
 
 
 CurrentTransfer = Annotated[Transfer, Depends(current_transfer)]
 
 
 @router.get("/publiek/info")
-async def public_info(t: CurrentTransfer, session: Session) -> PublicInfo:
-    _closed(t)
-    return await _public_info(session, t)
+async def public_info(request: Request, t: CurrentTransfer, session: Session) -> PublicInfo:
+    link = _link_of(request)
+    _closed(t, link)
+    return await _public_info(session, t, link)
 
 
 def _counts(request: Request) -> bool:
@@ -752,8 +1022,23 @@ def _counts(request: Request) -> bool:
     return not rng or rng.startswith("bytes=0-")
 
 
-async def _take(session: AsyncSession, t: Transfer) -> None:
-    """Eén download afnemen, atomair: op = 410."""
+async def _take(session: AsyncSession, t: Transfer, link: TransferLink | None = None) -> None:
+    """Eén download afnemen, atomair: op = 410. Met een link per ontvanger telt ook die link
+    (met zijn eigen maximum), in dezelfde transactie."""
+    if link is not None:
+        result = await session.execute(
+            update(TransferLink)
+            .where(
+                TransferLink.id == link.id,
+                (TransferLink.max_downloads.is_(None))
+                | (TransferLink.downloads < TransferLink.max_downloads),
+            )
+            .values(downloads=TransferLink.downloads + 1)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 0:
+            await session.rollback()
+            raise errors.fail(410, **USED_UP)
     result = await session.execute(
         update(Transfer)
         .where(
@@ -796,23 +1081,75 @@ async def _download(
 ) -> Response:
     if t.kind != "send":
         raise errors.fail(403, **WRONG_KIND)
+    link = _link_of(request)
     counted = _counts(request)
     if counted:
-        _closed(t)
-    elif state_of(t) in ("expired", "ended"):
+        _closed(t, link)
+    elif state_of(t) in ("expired", "ended", "waiting"):
         # Een hervatting (of HEAD) mag ook nog na de laatste telbare download
         raise errors.fail(410, **EXPIRED)
     node = await _inside(session, t, node_id)
     if counted:
-        await _take(session, t)
+        await _take(session, t, link)
     if request.method == "GET":
         event = "download" if counted else "resume"
         _log(session, t, request, event, node.name, node.size, counted)
     await session.commit()
     if counted:
         await _tell(session, t, "download", node.name)
+    rate = t.rate_kbps
     await session.close()
-    return await send_file(node, settings, None, inline)
+    response = await send_file(node, settings, None, inline)
+    return throttled(response, rate)
+
+
+class _Throttled(Response):
+    """Een FileResponse, maar hooguit rate_kbps KB/s (de bandbreedtegrens van een overdracht).
+    Range en HEAD blijven werken: de koppen komen van de FileResponse, alleen het lezen gaat
+    trager."""
+
+    def __init__(self, inner: Response, rate_kbps: int) -> None:
+        self.inner = inner
+        self.rate = rate_kbps * 1024
+        self.status_code = inner.status_code
+        self.background = None
+        self.raw_headers = inner.raw_headers
+
+    async def __call__(self, scope, receive, send) -> None:  # type: ignore[no-untyped-def]
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        sent = 0
+        rate = self.rate
+
+        async def slow_send(message) -> None:  # type: ignore[no-untyped-def]
+            nonlocal sent
+            if message.get("type") == "http.response.body":
+                body = message.get("body", b"")
+                more = message.get("more_body", False)
+                # In stukjes van een tiende seconde, zodat het gelijkmatig loopt
+                step = max(1024, rate // 10)
+                for i in range(0, len(body), step):
+                    part = body[i : i + step]
+                    sent += len(part)
+                    wait = sent / rate - (loop.time() - start)
+                    if wait > 0:
+                        await asyncio.sleep(wait)
+                    last = i + step >= len(body)
+                    await send(
+                        {"type": "http.response.body", "body": part, "more_body": more or not last}
+                    )
+                if not body:
+                    await send(message)
+                return
+            await send(message)
+
+        await self.inner(scope, receive, slow_send)
+
+
+def throttled(response: Response, rate_kbps: int | None) -> Response:
+    if not rate_kbps or response.status_code >= 300:
+        return response
+    return _Throttled(response, rate_kbps)
 
 
 @router.get("/publiek/bestand/{node_id}")
@@ -839,9 +1176,15 @@ async def public_direct(
 ) -> Response:
     """Directe link naar één bestand (zoals een hotlink in Gokapi): alleen zonder wachtwoord.
     Telt als download; afbeeldingen en video openen in de browser."""
-    t = await _live(session, await session.scalar(select(Transfer).where(Transfer.token == token)))
+    found, link = await by_token(session, token)
+    t = await _live(session, found)
     if t.password_hash is not None:
         raise errors.fail(401, **PASSWORD_REQUIRED)
+    if t.e2e:
+        raise errors.fail(403, **E2E_ONLY)
+    request.state.overdracht_link = link
+    request.state.overdracht_via = "direct"
+    _check_ip(t, request)
     return await _download(request, t, node_id, session, settings, inline=True)
 
 
@@ -851,11 +1194,14 @@ async def public_zip(
     t: CurrentTransfer,
     session: Session,
     settings: Annotated[Settings, Depends(get_settings)],
-) -> StreamingResponse:
+) -> Response:
     """Alles in één zip (telt als één download)."""
     if t.kind != "send":
         raise errors.fail(403, **WRONG_KIND)
-    _closed(t)
+    if t.e2e:
+        raise errors.fail(403, **E2E_ONLY)
+    link = _link_of(request)
+    _closed(t, link)
     folder = await session.get(Node, t.folder_id)
     entries = await archive.entries_of(session, [folder], BlobStore(settings.blob_dir))
     # Zonder de map zelf: de bestanden staan bovenaan in de zip
@@ -865,13 +1211,14 @@ async def public_zip(
         for e in entries[1:]
         if e.path.startswith(prefix)
     ]
-    await _take(session, t)
+    await _take(session, t, link)
     total = sum(f.size for f in await _files(session, t.folder_id))
     _log(session, t, request, "zip", f"{t.title}.zip", total, True)
     await session.commit()
     await _tell(session, t, "download", f"{t.title}.zip")
+    rate = t.rate_kbps
     await session.close()
-    return StreamingResponse(
+    response = StreamingResponse(
         archive._stream(entries),
         media_type="application/zip",
         headers={
@@ -879,6 +1226,7 @@ async def public_zip(
             "Cache-Control": "no-store",
         },
     )
+    return throttled(response, rate)  # type: ignore[return-value]
 
 
 # --- ontvangen via een link (tus) ---------------------------------------------------------
@@ -1020,3 +1368,140 @@ async def public_tus_delete(
 ) -> Response:
     share = await _receiver(session, t)
     return await uploads.cancel(session, settings, Uploader(link=share), upload_id)
+
+
+# --- uploaden met curl (zoals transfer.sh) --------------------------------------------------
+
+CURL_HELP = (
+    "curl -u <e-mail>:<app-wachtwoord> -T bestand.zip {base}/api/v1/overdracht/curl/\n"
+    "Koppen: Max-Downloads: 1, Max-Days: 7, X-Password: geheim12, X-Title: Titel\n"
+)
+
+
+def delete_key(settings: Settings, transfer_id: uuid.UUID) -> str:
+    """De sleutel in de verwijder-URL (X-Url-Delete): afgeleid van het geheim van de server, dus
+    niets extra in de database en niet te raden."""
+    digest = hmac.new(
+        settings.secret().encode(), b"overdracht-curl-delete:" + transfer_id.bytes, hashlib.sha256
+    )
+    return digest.hexdigest()[:40]
+
+
+def _header_int(request: Request, name: str, top: int) -> int | None:
+    raw = request.headers.get(name, "").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or not 1 <= int(raw) <= top:
+        raise errors.fail(400, "bad_header", f"{name} moet een getal van 1 tot {top} zijn")
+    return int(raw)
+
+
+async def _body_to_temp(request: Request, blobs: BlobStore) -> tuple[Path, str, int]:
+    """Het hele verzoek naar een tijdelijk bestand naast de blobs, met de SHA-256 en de grootte."""
+    await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
+    tmp = Path(blobs.tmp) / f"curl-{uuid.uuid4().hex}"
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        async with await anyio.open_file(tmp, "wb") as f:
+            async for chunk in request.stream():
+                if chunk:
+                    digest.update(chunk)
+                    size += len(chunk)
+                    await f.write(chunk)
+    except BaseException:
+        await anyio.Path(tmp).unlink(missing_ok=True)
+        raise
+    return tmp, digest.hexdigest(), size
+
+
+@router.get("/curl", include_in_schema=False)
+@router.get("/curl/", include_in_schema=False)
+async def curl_help(request: Request) -> PlainTextResponse:
+    return PlainTextResponse(CURL_HELP.format(base=str(request.base_url).rstrip("/")))
+
+
+@router.put("/curl/{name}")
+@router.post("/curl/{name}", include_in_schema=False)
+async def curl_put(
+    name: str,
+    request: Request,
+    session: Session,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> PlainTextResponse:
+    """Uploaden zoals bij transfer.sh: `curl -u e-mail:app-wachtwoord -T foto.jpg
+    https://<server>/api/v1/overdracht/curl/`. Elke upload is een nieuwe overdracht. Antwoord:
+    de link (tekst); X-Url-Delete is de URL om hem weer weg te halen (DELETE)."""
+    from app.nc.auth import app_password_user  # Basic + app-wachtwoord, zoals WebDAV
+
+    user = await app_password_user(request, session)
+    if user.role == "guest" or user.root_id is None:
+        raise errors.fail(403, "guest", "Een gast kan geen overdracht maken")
+    filename = clean_name(name)
+    max_downloads = _header_int(request, "max-downloads", 1_000_000)
+    days = _header_int(request, "max-days", 3650)
+    password = request.headers.get("x-password") or None
+    title = (request.headers.get("x-title") or filename).strip()[:200] or filename
+    password_hash = await _password(password)
+    blobs = BlobStore(settings.blob_dir)
+    tmp, sha, size = await _body_to_temp(request, blobs)
+    try:
+        folder = await _new_folder(session, user, "send", title)
+        node = await files_router.place_file(
+            session, blobs, user, folder, filename, "rename", sha, size, tmp, actor=user,
+            tz=settings.timezone,
+        )  # fmt: skip
+        now = datetime.now(UTC)
+        t = Transfer(
+            id=uuid.uuid4(),
+            owner_id=user.id,
+            token=secrets.token_urlsafe(24),
+            kind="send",
+            title=title,
+            message="",
+            folder_id=folder.id,
+            password_hash=password_hash,
+            expires_at=now + timedelta(days=days) if days else None,
+            max_downloads=max_downloads,
+            delete_files=True,
+            notify=False,
+            created_at=now,
+        )
+        session.add(t)
+        _log(session, t, request, "upload", node.name, size, via="curl")
+        await session.commit()
+    finally:
+        await anyio.Path(tmp).unlink(missing_ok=True)
+    await files_router.notify(session, folder, "node.created")
+    events.publish([user.id], "overdracht", {"id": str(t.id)})
+    base = str(request.base_url).rstrip("/")
+    url = f"{base}{_url(t)}"
+    return PlainTextResponse(
+        url + "\n",
+        status_code=201,
+        headers={"X-Url-Delete": f"{base}{router.prefix}/curl/{t.id}/{delete_key(settings, t.id)}"},
+    )
+
+
+@router.delete("/curl/{transfer_id:uuid}/{key}", status_code=204)
+async def curl_delete(
+    transfer_id: uuid.UUID,
+    key: str,
+    session: Session,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """De verwijder-URL van een curl-upload: overdracht weg, bestanden naar de prullenbak."""
+    if not hmac.compare_digest(key, delete_key(settings, transfer_id)):
+        raise errors.fail(404, **NOT_FOUND)
+    t = await session.get(Transfer, transfer_id)
+    if t is None:
+        raise errors.fail(404, **NOT_FOUND)
+    folder = t.folder_id and await session.get(Node, t.folder_id)
+    await session.delete(t)
+    trashed = bool(folder and folder.deleted_at is None and folder.parent_id is not None)
+    if trashed:
+        folder.deleted_at = datetime.now(UTC)
+    await session.commit()
+    if trashed:
+        await files_router.notify(session, folder, "node.deleted")
+    events.publish([t.owner_id], "overdracht", {"id": str(t.id)})

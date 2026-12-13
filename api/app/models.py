@@ -2198,6 +2198,7 @@ class Transfer(Base):
     (share_id) die alleen deze plugin kent; het token van die link gaat nooit naar buiten."""
 
     __tablename__ = "transfer"
+    __table_args__ = (Index("ix_transfer_nas_login", "nas_login", unique=True),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID] = mapped_column(
@@ -2228,6 +2229,42 @@ class Transfer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Wanneer hij dicht ging (verlopen of op); None = open
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Migratie 0061 (13-12, Gokapi/transfer.sh aanvullen). e2e: de inhoud en de namen zijn in de
+    # browser versleuteld (AES-GCM); de sleutel staat alleen in het #-deel van de link. e2e_meta:
+    # de versleutelde lijst met echte namen (base64), die alleen de browser kan lezen.
+    e2e: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    e2e_meta: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Alleen vanaf deze IP-adressen of subnetten (één per regel of met komma's); "" = overal.
+    # Voor NFS (geen wachtwoord) zijn dit ook de clients die de overdracht mogen koppelen.
+    allowed_ips: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # De link werkt pas vanaf dit moment (embargo)
+    available_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Hooguit zoveel KB/s per download (None = geen grens)
+    rate_kbps: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Wanneer de eigenaar de melding "verloopt morgen" kreeg
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Login voor SFTP, SMB en FTP (app/overdracht_nas.py): de gebruikersnaam, de argon2-hash van
+    # het wachtwoord en de NT-hash voor SMB. None = niet via de NAS-protocollen.
+    nas_login: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    nas_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    nas_nt: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class TransferLink(Base):
+    """Een eigen link per ontvanger van een overdracht (migratie 0061): een naam ("Piet") en een
+    eigen maximum aantal downloads. Het maximum van de overdracht zelf telt ook."""
+
+    __tablename__ = "transfer_link"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    transfer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transfer.id", ondelete="CASCADE"), index=True
+    )
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    label: Mapped[str] = mapped_column(String(100))
+    max_downloads: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    downloads: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class TransferLog(Base):
@@ -2246,6 +2283,10 @@ class TransferLog(Base):
     counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     ip: Mapped[str] = mapped_column(String(45), default="")
     user_agent: Mapped[str] = mapped_column(String(500), default="")
+    # Migratie 0061: via welke link per ontvanger (None = de gewone link) en welk protocol
+    # (web, direct, curl, sftp, smb, ftp, nfs)
+    link_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    via: Mapped[str] = mapped_column(String(8), default="web", server_default="web")
 
 
 class HomeItem(Base):

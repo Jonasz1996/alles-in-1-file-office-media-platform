@@ -55,6 +55,8 @@ const en: Translation<typeof nl> = {
   transfer: {
     download: "Transfer “{title}”: {name} downloaded",
     upload: "Transfer “{title}”: {name} received",
+    expiring: "Transfer “{title}” expires within a day",
+    ended: "Transfer “{title}” has ended (used up or expired)",
   },
   weer: { open: "{title}: {text}", resolved: "Over: {title}" },
   thuis: { today: "Today: {title}", soon: "{title} on {due}", late: "Overdue: {title} (since {due})" },

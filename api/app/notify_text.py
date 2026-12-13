@@ -53,6 +53,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "todo": "{by} wees je een taak toe: “{title}” ({list})",
         "transfer.download": "Overdracht “{title}”: {name} gedownload",
         "transfer.upload": "Overdracht “{title}”: {name} ontvangen",
+        "transfer.expiring": "Overdracht “{title}” verloopt binnen een dag",
+        "transfer.ended": "Overdracht “{title}” is afgelopen (op of verlopen)",
         "thuis.today": "Vandaag: {title}",
         "thuis.soon": "{title} op {due}",
         "thuis.late": "Te laat: {title} (sinds {due})",
@@ -108,6 +110,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "todo": "{by} assigned you a task: “{title}” ({list})",
         "transfer.download": "Transfer “{title}”: {name} downloaded",
         "transfer.upload": "Transfer “{title}”: {name} received",
+        "transfer.expiring": "Transfer “{title}” expires within a day",
+        "transfer.ended": "Transfer “{title}” has ended (used up or expired)",
         "thuis.today": "Today: {title}",
         "thuis.soon": "{title} on {due}",
         "thuis.late": "Overdue: {title} (since {due})",
@@ -226,7 +230,8 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         key = "scrape.changed" if p["changed"] not in ("", "0") else "scrape"
         return key, words[key].format_map(p)
     if kind == "transfer":
-        key = f"transfer.{'upload' if p['event'] == 'upload' else 'download'}"
+        event = p["event"]
+        key = f"transfer.{event if event in ('upload', 'expiring', 'ended') else 'download'}"
         return key, words[key].format_map(p)
     if kind == "chat":
         key = "chat.group" if p["group"] else "chat"
