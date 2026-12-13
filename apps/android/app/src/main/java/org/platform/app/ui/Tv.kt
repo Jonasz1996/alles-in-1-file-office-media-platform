@@ -3,6 +3,7 @@ package org.platform.app.ui
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.view.KeyEvent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -36,4 +37,25 @@ fun Modifier.tvFocus(): Modifier = composed {
         .onFocusChanged { focused = it.hasFocus }
         .scale(if (focused) 1.05f else 1f)
         .border(3.dp, if (focused) color else Color.Transparent, RoundedCornerShape(10.dp))
+}
+
+/**
+ * Toetsen van de afstandsbediening voor heel de app (0.7.3): MainActivity geeft elke toets eerst
+ * hier. Zolang de speler open is, opent Menu of Ondertitels (CC) het menu Ondertitels en audio:
+ * de knoppen rechtsboven in de speler zijn op een tv met de pijltjes niet te bereiken.
+ */
+object TvKeys {
+    /** Gezet door de speler zolang ze open is. */
+    var onMenu: (() -> Unit)? = null
+
+    fun handle(event: KeyEvent): Boolean {
+        val menu = onMenu ?: return false
+        if (!opensMenu(event.keyCode)) return false
+        if (event.action == KeyEvent.ACTION_UP) menu()
+        return true
+    }
+
+    /** Welke toetsen het menu openen (puur, getest in PureTest). */
+    fun opensMenu(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_CAPTIONS
 }

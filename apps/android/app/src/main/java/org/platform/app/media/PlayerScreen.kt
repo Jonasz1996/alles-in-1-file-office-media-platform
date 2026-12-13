@@ -90,6 +90,8 @@ import org.platform.app.api.ShowSeason
 import org.platform.app.api.SubtitleTrack
 import org.platform.app.ui.Pip
 import org.platform.app.ui.PipVideo
+import org.platform.app.ui.TvKeys
+import org.platform.app.ui.isTv
 import org.platform.app.ui.errorText
 
 /** Wat de kijker laatst koos (taal van audio en ondertitels), voor de volgende film. */
@@ -291,6 +293,12 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     // Of de bediening van de speler nu te zien is: de knoppen rechtsboven (ondertitels,
     // hoofdstukken, casten) gaan mee weg, anders bleven ze altijd over het beeld staan
     var controlsShown by remember { mutableStateOf(true) }
+    // Android TV (0.7.3): Menu of CC op de afstandsbediening opent het menu Ondertitels en audio
+    val tv = remember { context.isTv() }
+    DisposableEffect(Unit) {
+        TvKeys.onMenu = { showTracks = true }
+        onDispose { TvKeys.onMenu = null }
+    }
     // Wat er nu gekozen is: audio (index in het bestand), ingebrande ondertitel, losse ondertitel
     var audio by remember { mutableStateOf<Int?>(null) }
     var burned by remember { mutableStateOf<String?>(null) }
@@ -675,6 +683,11 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                         setControllerVisibilityListener(
                             PlayerView.ControllerVisibilityListener { v -> controlsShown = v == View.VISIBLE },
                         )
+                        // Op de tv opent het tandwiel in de balk (met de pijltjes te bereiken) ons
+                        // menu Ondertitels en audio, in plaats van het menu van de speler zelf
+                        if (tv) {
+                            findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showTracks = true }
+                        }
                         // Android TV: de speler krijgt de focus, de afstandsbediening bedient hem
                         isFocusable = true
                         requestFocus()

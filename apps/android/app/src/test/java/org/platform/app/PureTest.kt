@@ -606,4 +606,13 @@ class PureTest {
         assertEquals(2, items[0].count)
         assertEquals("", org.platform.app.meldingen.meldTime("geen tijd"))
     }
+
+    @Test
+    fun tvMenuKeys() {
+        // Menu (82) en Ondertitels/CC (175) openen het spelermenu; OK (23) en Terug (4) niet
+        assertTrue(org.platform.app.ui.TvKeys.opensMenu(82))
+        assertTrue(org.platform.app.ui.TvKeys.opensMenu(175))
+        assertFalse(org.platform.app.ui.TvKeys.opensMenu(23))
+        assertFalse(org.platform.app.ui.TvKeys.opensMenu(4))
+    }
 }

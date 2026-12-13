@@ -5,6 +5,10 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.7.3** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
+  Synchroniseren) links in plaats van onderaan, met de pijltjes te bereiken, en de app is altijd
+  donker. In de speler opent het tandwiel in de balk, of de toets Menu of CC van de
+  afstandsbediening, het menu Ondertitels en audio. De app stond al in de tv-launcher sinds 0.2.10.
 - **0.7.2** — *Speler*: de knoppen rechtsboven (ondertitels en audio, hoofdstukken, casten)
   verdwijnen nu samen met de rest van de bediening na enkele seconden, en komen terug bij een tik
   of een toets. Het menu Ondertitels en audio en het menu Hoofdstukken sluiten zichzelf na 8
