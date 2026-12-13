@@ -357,7 +357,10 @@ class Worker:
             if exc.errno == errno.EIO:
                 return wire.error(Code.DAMAGED, "leesfout (EIO): het bestand mist stukken")
             log.exception("opdracht %s", ctx.op.value)
-            return wire.error(Code.INTERNAL, exc.__class__.__name__)
+            # Testronde 13/12: met de errno erbij (bv. ENOTCONN van een FUSE-mount die weg is),
+            # zodat de app een opslag die even weg is herkent en pauzeert i.p.v. te falen
+            name = errno.errorcode.get(exc.errno or 0, "")
+            return wire.error(Code.INTERNAL, f"{exc.__class__.__name__} {name}".strip())
         except Exception as exc:
             log.exception("opdracht %s", ctx.op.value)
             return wire.error(Code.INTERNAL, exc.__class__.__name__)

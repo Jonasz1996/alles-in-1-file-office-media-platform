@@ -154,6 +154,8 @@ export interface FailedJob {
   attempts: number;
   error: string | null;
   finished_at: string | null;
+  /** De bestandsnaam bij een taak op een inhoud (testronde 13/12) */
+  label?: string | null;
 }
 
 export interface RunningJob {
@@ -162,6 +164,7 @@ export interface RunningJob {
   key: string | null;
   attempts: number;
   started_at: string | null;
+  label?: string | null;
 }
 
 /** Foto's en video's naar de toestand van hun preview (/admin/jobs, previews.photo_counts). */
