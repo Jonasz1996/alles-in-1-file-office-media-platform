@@ -161,12 +161,13 @@ def test_opmerking_en_activiteit(browsers, server: Server, user_factory) -> None
     expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
     page.keyboard.press("Escape")
 
-    # Sneltoetsen (punt 57): C opent de opmerkingen van de gekozen map, A zijn activiteit
-    row.click()
+    # Sneltoetsen (punt 57): C opent de opmerkingen van de gekozen map, A zijn activiteit. Kiezen
+    # met een klik op de datum: één klik in de naamkolom opent de map (Jonas 8-12, rowEvents.ts)
+    row.locator(".cell-date").click()
     page.keyboard.press("c")
     expect(dialog.get_by_text("Paspoort mee")).to_be_visible()
     page.keyboard.press("Escape")
-    row.click()
+    row.locator(".cell-date").click()
     page.keyboard.press("a")
     expect(page.get_by_role("heading", name="Activiteit: Reis", exact=True)).to_be_visible()
     page.go_back()

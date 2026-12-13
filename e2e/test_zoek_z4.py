@@ -236,8 +236,9 @@ def test_van_een_woord_uit_de_tekst_naar_de_viewer_met_de_markering(
     expect(rij).to_have_count(1)
     expect(rij.locator(".snippet mark")).to_have_text(["paginawoord3"])
 
-    # Van de kop met Tab naar Filters: Zoekwoorden, Zoeken, Namen en tekst, Filters
-    for naam in ("Zoekwoorden", "Zoeken", "Namen en tekst"):
+    # Van de kop met Tab naar Filters: Hoe werkt dit? (plugin uitleg, 7-12), Zoekwoorden, Zoeken,
+    # Namen en tekst, Filters
+    for naam in ("Hoe werkt dit?", "Zoekwoorden", "Zoeken", "Namen en tekst"):
         page.keyboard.press("Tab")
         expect(page.locator(":focus")).to_have_accessible_name(naam)
     page.keyboard.press("Tab")

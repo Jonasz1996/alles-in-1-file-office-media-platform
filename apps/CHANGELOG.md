@@ -5,6 +5,18 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.7.1** — *Navigatie: foutjes uit de review van 0.6.0 en 0.7.0.* Navigeren zonder toestemming
+  voor je plek laat de app niet meer crashen (eerst de vraag om toegang), en de plek komt ook als
+  locatie pas later aangezet wordt. Koos je een bestemming voor er een plek was, dan komt de route
+  nu vanzelf. Aangekomen: na 20 seconden stopt navigeren vanzelf (GPS, melding en scherm uit). Een
+  route die nog gevraagd werd, overschrijft geen nieuwere meer. Kaarten: eerst nakijken of er
+  genoeg ruimte is, een mislukte download zegt waarom, halve downloads (gestopt of mislukt) worden
+  opgeruimd, en verder gaan na een onderbreking alleen als de kaart op het platform dezelfde is.
+  Buiten je offline kaarten toont de app de kaart van het platform in plaats van een leeg vlak.
+  Android Auto: geen crash meer op oudere versies door twee knoppen met tekst, *Opnieuw* als een
+  route niet lukte, en een melding als er geen kaart is. De melding tijdens het navigeren toont
+  geen straten op het vergrendelscherm, en bestemmingen en kaarten gaan niet meer in de Google-back-up.
+  Media auto als startscherm: *Terug* sluit eerst de lijst met apps.
 - **0.7.0** — *Navigatie in Android Auto*: de app is ook een navigatie-app in de auto. Ze toont
   de kaart (ook offline), de volgende stap met pijltje, de aankomsttijd, *Waar naartoe?* (recente
   bestemmingen, zoeken met toetsenbord of stem) en een routevoorbeeld met *Start*. "Navigeer naar"

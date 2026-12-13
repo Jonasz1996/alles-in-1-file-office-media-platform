@@ -26,6 +26,8 @@ object NavLogic {
     /** Zo ver van de route (m), zo veel keer na elkaar: opnieuw rekenen. */
     const val OFF_ROUTE_M = 60.0
     const val OFF_ROUTE_FIXES = 3
+    /** Zo lang (ms) blijft "Je bent aangekomen" staan voor navigeren vanzelf stopt. */
+    const val ARRIVED_END_MS = 20_000L
     const val SOURCE = "protomaps"
     private val NL = Locale.forLanguageTag("nl-BE")
 
@@ -151,16 +153,36 @@ object NavLogic {
 
     /**
      * Welke kaart op het toestel past bij deze plek: de kleinste die ze bevat (België voor Benelux,
-     * want gedetailleerder is ze niet maar wel kleiner om te openen); zonder plek of buiten alles
-     * de grootste (die toont het meest).
+     * want gedetailleerder is ze niet maar wel kleiner om te openen); zonder plek de grootste (die
+     * toont het meest). Buiten alle kaarten: geen (dan de kaart van het platform, en pas zonder
+     * netwerk de grootste, zie [largest]); anders bleef de kaart leeg terwijl er online een was.
      */
     fun regionFor(local: List<LocalRegion>, lat: Double?, lon: Double?): LocalRegion? {
         if (local.isEmpty()) return null
-        if (lat != null && lon != null) {
-            local.filter { contains(it.bbox, lat, lon) }.minByOrNull { area(it.bbox) }?.let { return it }
-        }
-        return local.maxByOrNull { if (it.bbox == null) Double.MAX_VALUE else area(it.bbox) }
+        if (lat == null || lon == null) return largest(local)
+        return local.filter { contains(it.bbox, lat, lon) }.minByOrNull { area(it.bbox) }
     }
+
+    /** De grootste kaart op het toestel (beter dan niets als het platform niet bereikbaar is). */
+    fun largest(local: List<LocalRegion>): LocalRegion? = local.maxByOrNull { area(it.bbox) }
+
+    /** Zoveel ruimte moet er na een download nog vrij blijven (het toestel loopt anders vol). */
+    const val SPACE_MARGIN = 100L * 1024 * 1024
+
+    /** Past een download van `need` bytes nog op het toestel? */
+    fun enoughSpace(free: Long, need: Long): Boolean = need <= 0 || free - need >= SPACE_MARGIN
+
+    /**
+     * Wat er naast een half gedownloade kaart staat (<id>.pmtiles.part.versie): de versie op het
+     * platform (installed_at) en de ETag van het bestand, één per regel. Oud formaat: alleen de versie.
+     */
+    fun partMeta(text: String?): Pair<String, String?>? {
+        if (text == null) return null
+        val lines = text.lines()
+        return lines[0] to lines.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun partMetaText(version: String, etag: String?): String = if (etag.isNullOrBlank()) version else "$version\n$etag"
 
     /** Staat er op het platform een nieuwere kaart van deze regio? */
     fun outdated(local: LocalRegion, server: NavRegion?): Boolean =
@@ -196,7 +218,9 @@ object NavLogic {
         val rest = uri.removePrefix("geo:")
         val coords = rest.substringBefore('?').substringBefore(';')
         val q = rest.substringAfter("?", "").split('&').firstOrNull { it.startsWith("q=") }
-            ?.removePrefix("q=")?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.trim()?.takeIf { it.isNotEmpty() }
+            // Een kapotte %-code (een andere app) mag de auto niet laten vastlopen: dan de tekst zoals hij is
+            ?.removePrefix("q=")?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+            ?.trim()?.takeIf { it.isNotEmpty() }
         val parts = coords.split(',')
         val lat = parts.getOrNull(0)?.toDoubleOrNull()
         val lon = parts.getOrNull(1)?.toDoubleOrNull()

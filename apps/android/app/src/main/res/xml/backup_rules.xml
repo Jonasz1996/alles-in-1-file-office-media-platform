@@ -8,4 +8,9 @@
     <exclude domain="sharedpref" path="update.xml" />
     <exclude domain="sharedpref" path="offline_pos.xml" />
     <exclude domain="sharedpref" path="offline_sync.xml" />
+    <!-- Navigatie (0.7.1): waar je naartoe reed blijft op het toestel; de kaarten zijn honderden MB
+         (boven de 25 MB van de back-up valt anders de hele back-up van de app weg) -->
+    <exclude domain="sharedpref" path="navigatie.xml" />
+    <exclude domain="external" path="navigatie" />
+    <exclude domain="file" path="navigatie" />
 </full-backup-content>

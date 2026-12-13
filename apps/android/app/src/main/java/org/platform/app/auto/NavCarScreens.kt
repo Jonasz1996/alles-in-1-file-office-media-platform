@@ -32,6 +32,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.platform.app.PlatformApp
 import org.platform.app.R
@@ -96,9 +97,19 @@ private fun maneuverType(t: Turn): Int = when (t) {
 
 internal fun carErrorText(context: Context, code: String): String = when (code) {
     "no_position" -> context.getString(R.string.nav_no_position)
+    "no_permission" -> context.getString(R.string.auto_no_permission)
     "navigatie_geen_route" -> context.getString(R.string.nav_no_route)
     "offline" -> context.getString(R.string.nav_offline_route)
-    else -> code
+    "off" -> context.getString(R.string.nav_plugin_off)
+    // MessageTemplate weigert een lege tekst (crash): dan "geen route"
+    else -> code.ifBlank { context.getString(R.string.nav_no_route) }
+}
+
+/** Navigeren beginnen; zonder toestemming voor de plek een melding in de auto (false). */
+internal fun carStart(carContext: CarContext): Boolean {
+    if (NavEngine.start(carContext)) return true
+    CarToast.makeText(carContext, R.string.auto_no_permission, CarToast.LENGTH_LONG).show()
+    return false
 }
 
 /**
@@ -153,8 +164,15 @@ class NavCarScreen(carContext: CarContext) : Screen(carContext) {
         })
         lifecycleScope.launch {
             val s = NavEngine.state.value
-            val region = NavLogic.regionFor(NavStore.local(carContext), s.fix?.lat, s.fix?.lon)
-            Nav.style(app, carContext, region, true, if (carContext.isDarkMode) "dark" else "light")?.let { m.setStyle(it) }
+            val local = NavStore.local(carContext)
+            val region = NavLogic.regionFor(local, s.fix?.lat, s.fix?.lon)
+            val style = Nav.style(app, carContext, region, true, if (carContext.isDarkMode) "dark" else "light", NavLogic.largest(local))
+            if (style != null) {
+                m.setStyle(style.json)
+            } else {
+                // Geen kaart op het toestel en het platform niet bereikbaar: zeg het, geen leeg scherm zonder uitleg
+                CarToast.makeText(carContext, R.string.auto_no_map, CarToast.LENGTH_LONG).show()
+            }
             fitted = null
             draw(m, NavEngine.state.value)
         }
@@ -205,16 +223,20 @@ class NavCarScreen(carContext: CarContext) : Screen(carContext) {
             strip.addAction(
                 Action.Builder().setTitle(carContext.getString(R.string.nav_stop)).setOnClickListener { NavEngine.stop(carContext) }.build(),
             )
+        } else if (s.trip != null) {
+            // Hooguit één knop met tekst (oudere Car App-versies weigeren er twee: crash); zoeken als icoon
+            strip.addAction(
+                Action.Builder().setTitle(carContext.getString(R.string.nav_start)).setOnClickListener { carStart(carContext) }.build(),
+            )
+            strip.addAction(
+                Action.Builder().setIcon(icon(carContext, R.drawable.ic_car_search))
+                    .setOnClickListener { screenManager.push(DestinationScreen(carContext)) }.build(),
+            )
         } else {
             strip.addAction(
                 Action.Builder().setTitle(carContext.getString(R.string.auto_where_to))
                     .setOnClickListener { screenManager.push(DestinationScreen(carContext)) }.build(),
             )
-            if (s.trip != null) {
-                strip.addAction(
-                    Action.Builder().setTitle(carContext.getString(R.string.nav_start)).setOnClickListener { NavEngine.start(carContext) }.build(),
-                )
-            }
         }
         b.setActionStrip(strip.build())
         b.setMapActionStrip(
@@ -303,9 +325,15 @@ class SearchScreen(carContext: CarContext, private val initial: String?) : Scree
         lifecycleScope.launch {
             try {
                 results = Nav.search(app, q.trim(), NavEngine.state.value.fix)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 results = emptyList()
-                error = carContext.getString(R.string.nav_offline_route)
+                error = when (val code = Nav.errorCode(e)) {
+                    "off" -> carContext.getString(R.string.nav_plugin_off)
+                    "offline" -> carContext.getString(R.string.nav_search_offline)
+                    else -> code
+                }
             }
             loading = false
             invalidate()
@@ -362,9 +390,15 @@ class RouteScreen(carContext: CarContext, private val place: Place) : Screen(car
         val s = NavEngine.state.value
         val err = s.error
         if (!s.busy && err != null && s.trips.isEmpty()) {
+            // Opnieuw proberen (geen netwerk, de routeserver even weg); zonder plek komt de route
+            // vanzelf zodra er een plek is (NavEngine)
             return MessageTemplate.Builder(carErrorText(carContext, err))
                 .setTitle(place.name)
                 .setHeaderAction(Action.BACK)
+                .addAction(
+                    Action.Builder().setTitle(carContext.getString(R.string.auto_retry))
+                        .setOnClickListener { NavEngine.plan(carContext, place, "auto") }.build(),
+                )
                 .build()
         }
         val b = RoutePreviewNavigationTemplate.Builder().setTitle(place.name).setHeaderAction(Action.BACK)
@@ -385,8 +419,7 @@ class RouteScreen(carContext: CarContext, private val place: Place) : Screen(car
         b.setItemList(items.build())
         b.setNavigateAction(
             Action.Builder().setTitle(carContext.getString(R.string.nav_start)).setOnClickListener {
-                NavEngine.start(carContext)
-                screenManager.popToRoot()
+                if (carStart(carContext)) screenManager.popToRoot()
             }.build(),
         )
         return b.build()
