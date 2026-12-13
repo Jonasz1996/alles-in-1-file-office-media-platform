@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Navigatie (0.6.0, nav/): je plek blijft komen tijdens het navigeren, ook met het scherm uit -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -172,6 +174,12 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Navigatie (0.6.0): op de voorgrond zolang je navigeert (nav/Nav.kt) -->
+        <service
+            android:name=".nav.NavService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

@@ -10,6 +10,7 @@ Voor iedereen die ingelogd is:
     GET  /api/v1/navigatie/verkeer?bbox=w,s,e,n      → verkeersmeldingen in een gebied
     GET  /api/v1/navigatie/regios/{id}/bestand       → de kaart van een regio (Range; fase 2:
                                                        offline in de Android-app)
+    GET  /api/v1/navigatie/stijl/{light|dark}.json   → de kaartstijl (MapLibre Native, de app)
 Beheerders:
     GET    /api/v1/navigatie/regios                  → regio's, groottes, opslag, routeserver
     POST   /api/v1/navigatie/regios/{id}/grootte     → exacte grootte berekenen
@@ -23,6 +24,9 @@ Zonder login (ClusterForge, de routeserver):
 from __future__ import annotations
 
 import gzip
+import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -58,8 +62,20 @@ async def info(settings: Config, user: CurrentUser) -> dict[str, Any]:
     if have:
         r = regios.by_id()[have[0]["id"]]
         center = list(r.center)
+    by_id = regios.by_id()
     return {
-        "regions": [{"id": i["id"], "name": names.get(i["id"], i["id"])} for i in have],
+        # bytes, installed_at (= versie), bbox: voor offline in de Android-app (fase 2)
+        "regions": [
+            {
+                "id": i["id"],
+                "name": names.get(i["id"], i["id"]),
+                "bytes": i.get("bytes") or 0,
+                "installed_at": i.get("installed_at") or "",
+                "bbox": _bbox(by_id[i["id"]]),
+                "center": list(by_id[i["id"]].center),
+            }
+            for i in have
+        ],
         "bounds": dienst.bounds(settings),
         "maxzoom": dienst.maxzoom(settings),
         "center": center,
@@ -71,6 +87,50 @@ async def info(settings: Config, user: CurrentUser) -> dict[str, Any]:
             *(b.vermelding for b in verkeer.bronnen(opts) if opts.get("verkeer", True)),
         ],
         "admin": user.role == "admin",
+        # Wat de app meeneemt voor offline: lettertypes (stapels x bereiken) en iconen
+        "offline": {
+            "fonts": list(dienst.FONT_STACKS),
+            "ranges": list(dienst.FONT_RANGES),
+            "sprites": list(dienst.SPRITES),
+        },
+    }
+
+
+def _bbox(r: regios.Regio) -> list[float] | None:
+    return None if r.heel or not r.bboxes else list(r.bbox)
+
+
+STIJL = Path(__file__).resolve().parent.parent / "navigatie" / "stijl"
+
+
+@lru_cache(maxsize=2)
+def _layers(flavor: str) -> list[Any]:
+    return json.loads((STIJL / f"{flavor}.json").read_text())
+
+
+@router.get("/stijl/{flavor}.json")
+async def stijl(
+    flavor: Literal["light", "dark"], settings: Config, user: CurrentUser
+) -> dict[str, Any]:
+    """De stijl met paden op dit platform (zonder host): de app zet er het adres voor, of voor
+    offline de eigen bestanden (pmtiles://file://..., file://...). De lagen komen uit
+    web/scripts/navigatie-stijl.mjs (dezelfde als de web-app)."""
+    base = "/api/v1/navigatie"
+    src: dict[str, Any] = {
+        "type": "vector",
+        "tiles": [f"{base}/tegels/{{z}}/{{x}}/{{y}}.mvt"],
+        "minzoom": 0,
+        "maxzoom": dienst.maxzoom(settings),
+        "attribution": "© OpenStreetMap-bijdragers (ODbL) · Kaart: Protomaps",
+    }
+    if b := dienst.bounds(settings):
+        src["bounds"] = b
+    return {
+        "version": 8,
+        "glyphs": f"{base}/fonts/{{fontstack}}/{{range}}.pbf",
+        "sprite": f"{base}/sprites/{flavor}",
+        "sources": {"protomaps": src},
+        "layers": _layers(flavor),
     }
 
 

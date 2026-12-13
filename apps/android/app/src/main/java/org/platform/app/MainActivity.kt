@@ -202,7 +202,8 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
     androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
     Scaffold(
         bottomBar = {
-            if (!route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/")) {
+            // Navigatie (0.6.0): de kaart over het hele scherm
+            if (!route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/") && route != "navigatie") {
               Column {
                 MusicBar()
                 NavigationBar {
@@ -304,12 +305,15 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("chat") { org.platform.app.ui.ChatScreen(app) { go(nav, "media") } }
             // Meldingscentrum (0.5.0): statusbord en problemen (meldingen/MeldingenScreen.kt)
             composable("meldingen") { org.platform.app.meldingen.MeldingenScreen(app) }
+            // Navigatie (0.6.0): kaart, route en navigeren, ook offline (nav/)
+            composable("navigatie") { org.platform.app.nav.NavScreen(app, open = { nav.navigate(it) }) }
+            composable("navigatie/kaarten") { org.platform.app.nav.NavMapsScreen(app) }
         }
     }
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
-private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen")
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 
