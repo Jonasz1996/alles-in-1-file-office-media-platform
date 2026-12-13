@@ -46,6 +46,7 @@ const en: Translation<typeof nl> = {
     sport: "Sport",
     sportActivities: "Activities",
     sportWorkouts: "Workouts",
+    sportNutrition: "Nutrition",
     insights: "Insights",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",

@@ -49,6 +49,7 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
     const app = (plugins: string[]) => visibleApps({ guest: false, admin: false, media: false, plugins: new Set(plugins) }).find((a) => a.id === "sport");
     expect(app(["sport", "workouts"])?.href).toBe("/sport");
     expect(app(["workouts"])?.href).toBe("/sport/workouts");
+    expect(app(["voeding"])?.href).toBe("/sport/workouts"); // die stuurt door naar Voeding
     expect(app([])).toBeUndefined();
   });
 

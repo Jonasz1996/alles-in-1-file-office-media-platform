@@ -23,6 +23,37 @@ export interface Exercise {
   kind: Kind;
   notes: string;
   own: boolean;
+  muscles: Muscle[];
+  muscles2: Muscle[];
+  aliases: string;
+}
+
+export const MUSCLES = [
+  "borst",
+  "voorste-schouder",
+  "zijschouder",
+  "achterste-schouder",
+  "biceps",
+  "triceps",
+  "onderarm",
+  "buik",
+  "schuine-buik",
+  "lats",
+  "trapezius",
+  "onderrug",
+  "bilspieren",
+  "quadriceps",
+  "hamstrings",
+  "kuiten",
+  "adductoren",
+] as const;
+export type Muscle = (typeof MUSCLES)[number];
+
+export interface Progression {
+  mode: "linear" | "double" | "week";
+  weight_step?: number;
+  reps_step?: number;
+  every?: number;
 }
 
 export interface RoutineItem {
@@ -34,6 +65,9 @@ export interface RoutineItem {
   weight: number | null;
   rest_s: number | null;
   note: string;
+  superset?: string;
+  rir?: number | null;
+  progression?: Progression | null;
 }
 
 export interface Routine {
@@ -43,6 +77,9 @@ export interface Routine {
   archived: boolean;
   days: string[];
   items: RoutineItem[];
+  start?: string | null;
+  end?: string | null;
+  schedule?: Record<string, number[]>;
 }
 
 export interface WSet {
@@ -55,6 +92,24 @@ export interface WSet {
   rir: number | null;
   done: boolean;
   note: string;
+  rest_s?: number | null;
+}
+
+export interface PlanLine {
+  exercise_id: string;
+  sets: number;
+  reps: string;
+  rest_s: number | null;
+  rir: number | null;
+  superset: string;
+  note: string;
+}
+
+export interface NewRecord {
+  exercise_id: string;
+  kind: "best_weight" | "best_e1rm" | "max_reps";
+  value: number;
+  before: number;
 }
 
 export interface SessionSummary {
@@ -82,6 +137,8 @@ export interface SessionDetail {
   impression: number | null;
   sets: WSet[];
   previous: Record<string, WSet[]>;
+  plan?: PlanLine[];
+  records?: NewRecord[];
 }
 
 export interface Overview {
@@ -131,6 +188,9 @@ export interface WgerResult {
   sets: number;
   skipped: number;
   no_routines: boolean;
+  measures: number;
+  photos: number;
+  source: Record<string, number>;
 }
 
 export const get = <T>(path: string): Promise<T> => api.request<T>("GET", `${W}${path}`);
@@ -188,3 +248,16 @@ export function fail(e: unknown): void {
 
 /** De indruk van een training (1 zwaar, 2 gewoon, 3 goed, zoals in wger) als sleutel. */
 export const IMPRESSION = { 1: "hard", 2: "normal", 3: "good" } as const;
+
+/** Een bestand van de server bewaren (met het token, dus niet met een gewone link). */
+export async function download(path: string, name: string): Promise<void> {
+  const res = await api.rawRequest(`${W}${path}`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

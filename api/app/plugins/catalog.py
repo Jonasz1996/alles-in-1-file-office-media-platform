@@ -1062,8 +1062,29 @@ PLUGINS: tuple[Plugin, ...] = (
         "routines per day, sessions with sets, reps and weight, your progress and records per "
         "exercise, and your body weight. Import from wger with your API key. Off: the tab goes "
         "away; your sessions are kept.",
-        routers=("app.routers.workouts:router",),
-        migrations=("0058",),
+        routers=("app.routers.workouts:router", "app.routers.workouts_meer:router"),
+        migrations=("0058", "0063"),
+        permissions=("netwerk",),
+    ),
+    # Voeding (Jonas 13-12, het voedingsdeel van wger; docs/voeding.md): het tabblad Voeding in
+    # Sport. Voedingsmiddelen (eigen, Open Food Facts, streepjescode), plannen met doelen en vaste
+    # maaltijden, en het dagboek met totalen. Los aan of uit; uit = geen routes, geen tabblad.
+    Plugin(
+        id="voeding",
+        category="functie",
+        menu="media",
+        name="Voeding",
+        name_en="Nutrition",
+        description="Bijhouden wat je eet in Sport → Voeding, zoals wger: voedingsmiddelen "
+        "zoeken in Open Food Facts of met de streepjescode, plannen met doelen (kcal, eiwit, "
+        "koolhydraten, vet) en vaste maaltijden, en een dagboek met je totalen. Overnemen uit "
+        "wger. Uit: het tabblad verdwijnt; je gegevens blijven.",
+        description_en="Track what you eat in Sport → Nutrition, like wger: find foods in Open "
+        "Food Facts or by barcode, plans with goals (kcal, protein, carbs, fat) and set meals, "
+        "and a diary with your totals. Import from wger. Off: the tab goes away; your data is "
+        "kept.",
+        routers=("app.routers.voeding:router",),
+        migrations=("0064",),
         permissions=("netwerk",),
     ),
     # YouTube (fixlijst 26-11, punt 7): zoeken, kijken en als mp3/mp4 bewaren in Muziek →
