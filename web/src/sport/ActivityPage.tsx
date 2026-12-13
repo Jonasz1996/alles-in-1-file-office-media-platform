@@ -25,6 +25,7 @@ import {
   sportConfig,
 } from "./api";
 import { duration, km, meters, pace, speedKmh, usesPace } from "./format";
+import { gearKindLabel, PickGearDialog } from "./GearPage";
 import { ManualDialog, SportOptions } from "./ManualDialog";
 import { Profile } from "./Profile";
 import { RouteMap } from "./RouteMap";
@@ -48,6 +49,7 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState("");
   const [editing, setEditing] = useState(false);
+  const [pickGear, setPickGear] = useState(false);
 
   useEffect(() => {
     setA(null);
@@ -164,6 +166,20 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
             <SportOptions />
           </select>
         </label>
+      </div>
+
+      <div className="sport-gear-line">
+        <span className="muted">{t("sport.gear.title")}:</span>
+        {a.gear.length ? (
+          a.gear.map((g) => (
+            <span key={g.id} className="sport-badge" title={gearKindLabel(g.kind)}>
+              {g.name}
+            </span>
+          ))
+        ) : (
+          <span className="muted">{t("sport.gear.noneHere")}</span>
+        )}
+        <Button onClick={() => setPickGear(true)}>{t("sport.gear.pick")}</Button>
       </div>
 
       <dl className="sport-stat-grid">
@@ -290,6 +306,16 @@ export default function ActivityPage({ params }: RouteProps): JSX.Element {
           </p>
         )}
       </section>
+      {pickGear && (
+        <PickGearDialog
+          current={a.gear}
+          onClose={() => setPickGear(false)}
+          onSave={async (ids) => {
+            await change({ gear: ids });
+            setPickGear(false);
+          }}
+        />
+      )}
       {editing && (
         <ManualDialog
           activity={a}

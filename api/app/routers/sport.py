@@ -4,12 +4,13 @@ heeft er geen (403 guest, zoals /photos).
 POST   /sport/import              ruwe body (GPX, TCX, FIT, .gz of zip), naam in X-File-Name
                                   (procent-gecodeerd) -> {results: [{name, status, id, reason}]}
 POST   /sport/import-files        {ids}: eigen GPX/TCX/zip uit Bestanden -> idem
-GET    /sport/activities          ?sport=&year=&q=&cursor=&limit= -> {items, cursor}
+GET    /sport/activities          ?sport=&year=&q=&gear=&cursor=&limit= -> {items, cursor}
 POST   /sport/activities          zelf invoeren, zonder bestand: {sport, start_at, elapsed,
                                   distance?, moving?, gain?, loss?, avg_hr?, max_hr?, calories?,
                                   name?, notes?}
 GET    /sport/activities/{id}     alles: cijfers, punten (hooguit 1500), splits, beste tijden
-PATCH  /sport/activities/{id}     {name?, sport?, notes?, ele_filter?}; zonder kaart ook de cijfers
+PATCH  /sport/activities/{id}     {name?, sport?, notes?, ele_filter?, gear?}; zonder kaart ook
+                                  de cijfers
                                   (start_at, elapsed, moving, distance, gain, loss, avg_hr, max_hr,
                                   calories)
 DELETE /sport/activities/{id}
@@ -39,14 +40,15 @@ from urllib.parse import quote, unquote
 import anyio.to_thread
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 
 from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
-from app.models import Node, Setting, SportActivity
+from app.models import Node, Setting, SportActivity, SportActivityGear
 from app.routers.photos import owner_only
 from app.security import AdminUser, CurrentUser
+from app.sport import gear as gear_mod
 from app.sport import service, tiles, track
 from app.sport.parse import MAX_BYTES
 from app.storage import BlobStore
@@ -125,6 +127,13 @@ class Series(BaseModel):
     speed: list[float | None] | None
 
 
+class GearRef(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    active: bool
+
+
 class Activity(BaseModel):
     id: uuid.UUID
     name: str
@@ -151,6 +160,7 @@ class Activity(BaseModel):
     efforts: dict[str, float]
     calories: float | None
     meta: dict
+    gear: list[GearRef]
     source_name: str
     source_fmt: str
     series: Series
@@ -162,6 +172,8 @@ class ActivityPatch(BaseModel):
     sport: Sport | None = None
     notes: str | None = Field(default=None, max_length=10000)
     ele_filter: bool | None = None
+    # De uitrusting (vervangt wat er was; alleen eigen stukken)
+    gear: list[uuid.UUID] | None = Field(default=None, max_length=20)
     # Alleen voor een activiteit zonder kaart (de cijfers komen niet uit punten)
     start_at: datetime | None = None
     elapsed: float | None = Field(default=None, gt=0, le=30 * 86400)
@@ -364,6 +376,7 @@ async def activities(
     sport: Sport | None = None,
     year: Annotated[int | None, Query(ge=1970, le=2200)] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
+    gear: uuid.UUID | None = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> ActivityPage:
@@ -380,6 +393,10 @@ async def activities(
         stmt = stmt.where(A.day >= date(year, 1, 1), A.day <= date(year, 12, 31))
     if q:
         stmt = stmt.where(func.lower(A.name).contains(q.lower()))
+    if gear:
+        stmt = stmt.where(
+            A.id.in_(select(SportActivityGear.activity_id).where(SportActivityGear.gear_id == gear))
+        )
     if cursor:
         when, ident = _uncursor(cursor)
         if when is None:
@@ -409,7 +426,14 @@ async def _own(session, user, activity_id: uuid.UUID) -> SportActivity:
     return row
 
 
-def _activity(row: SportActivity) -> Activity:
+async def _detail(session, row: SportActivity) -> Activity:
+    refs = (await gear_mod.of_activities(session, [row.id]))[row.id]
+    return _activity(
+        row, [GearRef(id=g.id, name=g.name, kind=g.kind, active=g.active) for g in refs]
+    )
+
+
+def _activity(row: SportActivity, refs: list[GearRef]) -> Activity:
     series, splits, fixed = service.detail_series(row)
     return Activity(
         id=row.id,
@@ -437,6 +461,7 @@ def _activity(row: SportActivity) -> Activity:
         efforts=row.efforts or {},
         calories=row.calories,
         meta=row.meta or {},
+        gear=refs,
         source_name=row.source_name,
         source_fmt=row.source_fmt,
         series=Series(**series),
@@ -476,8 +501,9 @@ async def add_activity(
     row = service.manual(user.id, m, _tz(settings))
     session.add(row)
     await session.commit()
+    await gear_mod.attach_defaults(session, row)
     await session.refresh(row, ["track"])
-    return _activity(row)
+    return await _detail(session, row)
 
 
 @router.get("/activities/{activity_id}")
@@ -485,7 +511,7 @@ async def activity(activity_id: uuid.UUID, user: CurrentUser, session: Session) 
     owner_only(user)
     row = await _own(session, user, activity_id)
     await session.refresh(row, ["track"])
-    return _activity(row)
+    return await _detail(session, row)
 
 
 @router.patch("/activities/{activity_id}")
@@ -540,9 +566,14 @@ async def patch_activity(
         again = True
     if again:
         service.reanalyse(row)
+    added: list[uuid.UUID] = []
+    if body.gear is not None:
+        added = await gear_mod.set_for(session, user.id, row.id, body.gear)
     await session.commit()
+    if added:
+        await gear_mod.check_alerts(session, user.id, added)
     await session.refresh(row, ["track"])
-    return _activity(row)
+    return await _detail(session, row)
 
 
 def _pick(values: dict, key: str, current):
@@ -554,6 +585,7 @@ def _pick(values: dict, key: str, current):
 async def delete_activity(activity_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
     owner_only(user)
     row = await _own(session, user, activity_id)
+    await session.execute(delete(SportActivityGear).where(SportActivityGear.activity_id == row.id))
     await session.delete(row)
     await session.commit()
 

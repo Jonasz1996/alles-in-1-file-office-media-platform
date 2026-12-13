@@ -36,6 +36,24 @@ zonder nieuwe afhankelijkheden: alleen de standaardbibliotheek van Python en de 
 - De sport komt uit het bestand (`<type>` in GPX, ook de getallen van Strava; `Sport` in TCX),
   anders uit de snelheid. De naam uit het bestand, anders zoals Strava: "Ochtendloop", "Avondrit".
 
+## Uitrusting (13-12)
+
+`/sport/uitrusting` (knop "Uitrusting" op Sport; `app/sport/gear.py`, `app/routers/sport_gear.py`,
+migratie `0061`): schoenen, fiets, fietstrainer, kajak, ski's, sneeuwschoenen, racket, board,
+peddel, schaatsen of anders (de soorten van FitTrackee). Per stuk:
+
+- een **kilometerteller**: wat er al op stond ("Al gedaan") plus de afstand van alle gekoppelde
+  activiteiten, met de tijd, het aantal en de laatste keer;
+- **standaard voor** sporten: een nieuwe activiteit (import of zelf ingevoerd) van die sport krijgt
+  de actieve stukken vanzelf;
+- een **grens** (bijvoorbeeld 700 km): één melding in het belletje (soort `gear`) als het totaal
+  erover gaat, en "Vervangen?" op de kaart; een andere grens geeft opnieuw een melding;
+- **uit dienst**: blijft bij oude activiteiten, niet meer standaard.
+
+Bij een activiteit: "Uitrusting kiezen" (meerdere kan, zoals FitTrackee 1.2). Op Sport filter je
+de lijst op een stuk (`?gear=<id>`). Een stuk verwijderen haalt het van de activiteiten; die
+blijven.
+
 ## Het hoogtefilter
 
 `api/app/sport/elevation.py` (uitleg bovenin het bestand). Kort:

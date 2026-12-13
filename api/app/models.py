@@ -1938,6 +1938,46 @@ class SportActivity(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
 
+class SportGear(Base):
+    """Uitrusting van Sport (migratie 0061): schoenen, een fiets, ... met een kilometerteller. De
+    totalen komen uit de gekoppelde activiteiten (sport_activity_gear); start_distance is wat er
+    al op stond vóór Sport (meter). alert_distance: een melding als het totaal erover gaat (één
+    keer; alerted_at). default_sports: nieuwe activiteiten van die sporten krijgen dit stuk
+    vanzelf. Uit dienst (active false): blijft bij oude activiteiten, niet meer standaard.
+    ext_id: het stuk in een andere app ("fittrackee:<id>")."""
+
+    __tablename__ = "sport_gear"
+    __table_args__ = (Index("ix_sport_gear_owner", "owner_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(16))
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    start_distance: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    alert_distance: Mapped[float | None] = mapped_column(Float, nullable=True)
+    alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    default_sports: Mapped[list] = mapped_column(JSON, default=list)
+    ext_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class SportActivityGear(Base):
+    """Welke uitrusting bij een activiteit hoorde (meerdere kan: schoenen en een fiets)."""
+
+    __tablename__ = "sport_activity_gear"
+    __table_args__ = (Index("ix_sport_activity_gear_gear", "gear_id"),)
+
+    activity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sport_activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    gear_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sport_gear.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
 class TorrentRequest(Base):
     """De pagina Torrents (migratie 0023): een gezinslid vraagt iets in eigen woorden (een film,
     serie, album of iets anders); een beheerder zoekt het en kiest een release. state: pending

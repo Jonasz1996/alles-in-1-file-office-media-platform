@@ -5,7 +5,7 @@
 import { type DragEvent, type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { errorText, fmt, locale, t } from "../i18n";
 import { Link } from "../links";
-import { navigate, type RouteProps } from "../router";
+import { navigate, type RouteProps, useQueryParam } from "../router";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Dialog } from "../ui/Dialog";
@@ -23,6 +23,8 @@ import {
   recordsFamily,
   type SportConfig,
   type SportKind,
+  type Gear,
+  gearList,
   type Stats,
   sportConfig,
   stats,
@@ -89,6 +91,8 @@ export default function SportHome(_: RouteProps): JSX.Element {
   const [sport, setSport] = useState<SportKind | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [q, setQ] = useState("");
+  const [gearId, setGearId] = useQueryParam("gear");
+  const [gear, setGear] = useState<Gear[]>([]);
   const [items, setItems] = useState<ActivityItem[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -108,7 +112,7 @@ export default function SportHome(_: RouteProps): JSX.Element {
     const mine = ++gen.current;
     setItems(null);
     setError(null);
-    activities({ sport, year, q: q.trim() || null }).then(
+    activities({ sport, year, q: q.trim() || null, gear: gearId }).then(
       (page) => {
         if (gen.current !== mine) return;
         setItems(page.items);
@@ -120,7 +124,7 @@ export default function SportHome(_: RouteProps): JSX.Element {
     const fam = recordsFamily(sport);
     if (fam) records(fam).then(setRec, () => setRec(null));
     else setRec(null);
-  }, [sport, year, q]);
+  }, [sport, year, q, gearId]);
 
   useEffect(() => {
     const id = setTimeout(load, q ? 250 : 0);
@@ -129,13 +133,14 @@ export default function SportHome(_: RouteProps): JSX.Element {
 
   useEffect(() => {
     sportConfig().then(setConfig, () => setConfig(null));
+    gearList().then(setGear, () => setGear([]));
   }, []);
 
   async function more(): Promise<void> {
     if (!cursor) return;
     setLoadingMore(true);
     try {
-      const page = await activities({ sport, year, q: q.trim() || null, cursor });
+      const page = await activities({ sport, year, q: q.trim() || null, gear: gearId, cursor });
       setItems((cur) => [...(cur ?? []), ...page.items]);
       setCursor(page.cursor);
     } catch (e) {
@@ -196,6 +201,9 @@ export default function SportHome(_: RouteProps): JSX.Element {
                 {t("sport.settings.button")}
               </Button>
             )}
+            <Button icon="activity" onClick={() => navigate("/sport/uitrusting")}>
+              {t("sport.gear.title")}
+            </Button>
             <Button icon="pen" onClick={() => setAdding(true)}>
               {t("sport.manual.button")}
             </Button>
@@ -247,6 +255,19 @@ export default function SportHome(_: RouteProps): JSX.Element {
             ))}
           </select>
         </label>
+        {(gear.length > 0 || gearId) && (
+          <label>
+            <span>{t("sport.gear.title")}</span>
+            <select value={gearId ?? ""} onChange={(e) => setGearId(e.target.value || null, { replace: true })}>
+              <option value="">{t("sport.gear.all")}</option>
+              {gear.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           <span>{t("sport.filter.search")}</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
