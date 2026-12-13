@@ -4,7 +4,7 @@ Eén self-hosted platform voor **bestanden, office en media**: de rol van Nextcl
 en Plex samen, plus foto's, agenda, notities, tools en meer als plugins. Het draait op één
 server of op een cluster van drie nodes.
 
-![Bestanden](assets/screenshots/files-nl.png)
+![Een korte rondleiding met demogegevens](assets/demo.gif)
 
 ## Wat het kan
 
@@ -28,6 +28,7 @@ server of op een cluster van drie nodes.
 |---|---|
 | ![Inloggen](assets/screenshots/login-nl.png) | ![Beheer](assets/screenshots/admin-nl.png) |
 | ![Plugins](assets/screenshots/plugins-nl.png) | ![Over & updates](assets/screenshots/updates-nl.png) |
+| ![Bestanden](assets/screenshots/files-nl.png) | ![Foto's](assets/screenshots/photos-nl.png) |
 
 ## Volgende stappen
 

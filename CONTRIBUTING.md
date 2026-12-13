@@ -21,7 +21,7 @@ cd web && npm ci && npm run typecheck && npm test && npm run build && npm run bu
 pip install -r docs-site/requirements.txt && mkdocs serve -f docs-site/mkdocs.yml
 ```
 
-Screenshots for the docs come from demo data only (`tools/screenshots/`), never from a real
+Screenshots for the docs come from demo data only (`tools/demo/`), never from a real
 installation.
 
 ## Releases

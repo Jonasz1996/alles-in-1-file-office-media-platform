@@ -4,7 +4,7 @@ One self-hosted platform for **files, office and media**: the role of Nextcloud,
 Plex together, plus photos, calendar, notes, tools and more as plugins. It runs on a single
 server or on a three-node cluster.
 
-![Files](assets/screenshots/files-en.png)
+![A short tour with demo data](assets/demo.gif)
 
 ## Highlights
 
@@ -27,6 +27,7 @@ server or on a three-node cluster.
 |---|---|
 | ![Sign in](assets/screenshots/login-en.png) | ![Admin](assets/screenshots/admin-en.png) |
 | ![Plugins](assets/screenshots/plugins-en.png) | ![About & updates](assets/screenshots/updates-en.png) |
+| ![Files](assets/screenshots/files-en.png) | ![Photos](assets/screenshots/photos-en.png) |
 
 ## Next steps
 

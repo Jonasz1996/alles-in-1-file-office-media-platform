@@ -8,7 +8,7 @@ Plex together, with photos, calendar, tools and more as plugins.
 [Documentation](docs-site/docs/index.md) · [Install](docs-site/docs/install.md) ·
 [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Nederlands](README.nl.md)
 
-![Files](docs-site/docs/assets/screenshots/files-en.png)
+![A short tour with demo data](docs-site/docs/assets/demo.gif)
 
 </div>
 
@@ -31,6 +31,7 @@ Plex together, with photos, calendar, tools and more as plugins.
 | | |
 |---|---|
 | ![Plugins](docs-site/docs/assets/screenshots/plugins-en.png) | ![About & updates](docs-site/docs/assets/screenshots/updates-en.png) |
+| ![Photos](docs-site/docs/assets/screenshots/photos-en.png) | ![Admin](docs-site/docs/assets/screenshots/admin-en.png) |
 
 ## Quick start
 
