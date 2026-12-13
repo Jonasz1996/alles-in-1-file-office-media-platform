@@ -251,6 +251,19 @@ async def test_installeren_via_http_en_tegels_via_de_api(client, admin, rt, tmp_
             f"{API}/regios/belgie/bestand", headers={**headers, "Range": "bytes=0-6"}
         )
         assert r.status_code == 206 and r.content == b"PMTiles"
+        # De versie (zoals /info) en de ETag: verder downloaden alleen op dezelfde kaart
+        assert r.headers["x-kaart-versie"] == be["installed_at"]
+        etag = r.headers["etag"]
+        r = await client.get(
+            f"{API}/regios/belgie/bestand",
+            headers={**headers, "Range": "bytes=7-", "If-Range": etag},
+        )
+        assert r.status_code == 206 and len(r.content) == be["bytes"] - 7
+        r = await client.get(
+            f"{API}/regios/belgie/bestand",
+            headers={**headers, "Range": "bytes=7-", "If-Range": '"een-andere-kaart"'},
+        )
+        assert r.status_code == 200 and len(r.content) == be["bytes"]
 
         # Routedata voor de routeserver, zonder login
         r = await client.get(f"{API}/routedata")
@@ -323,6 +336,49 @@ def test_datex_ii_meldingen():
     assert a.tekst == "Ongeval op E40 richting Brussel" and a.punten == [[4.1, 50.9]]
     assert a.ernst == "high" and a.begin == "2026-12-08T14:00:00+01:00"
     assert b.dicht and b.titel == "Weg afgesloten" and b.punten == [[4.5, 50.95], [4.52, 50.96]]
+
+
+def test_foutmeldingen_zonder_sleutels():
+    tomtom = "Client error '403' for url 'https://api.tomtom.com/x.json?key=GEHEIM&bbox=1'"
+    assert "GEHEIM" not in verkeer.safe_error(tomtom)
+    assert verkeer.safe_error(tomtom).endswith("x.json?…'")
+    assert "geheim" not in verkeer.safe_error("bron: token=geheim apikey=geheim")
+    assert verkeer.safe_error("Vlaams Verkeerscentrum: HTTP 503") == (
+        "Vlaams Verkeerscentrum: HTTP 503"
+    )
+
+
+async def test_zoeken_zonder_precieze_plek_en_nette_fouten():
+    seen: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        if req.url.path.endswith("/reverse") or req.url.params.get("q") == "kapot":
+            # Overbelast of geblokkeerd: een HTML-pagina met 200
+            return httpx.Response(200, text="<html>druk</html>")
+        row = {"lat": "51.2", "lon": "4.4", "name": "Kerk", "display_name": "Kerk, Antwerpen"}
+        return httpx.Response(200, json=[row])
+
+    net.TRANSPORT = httpx.MockTransport(handler)
+    route._search.clear()
+    try:
+        route._last_call = 0.0
+        out = await route.search("https://nominatim.example", "kerk", (4.40321, 51.21987))
+        assert out == [{"name": "Kerk", "label": "Kerk, Antwerpen", "lat": 51.2, "lon": 4.4}]
+        # Een vak van ±1° rond de plek op 0,1° afgerond: niet je precieze plek naar buiten
+        assert seen[-1].url.params["viewbox"] == "3.4,52.2,5.4,50.2"
+        route._last_call = 0.0
+        await route.search("https://nominatim.example", "pool", (179.95, 89.99))
+        assert seen[-1].url.params["viewbox"] == "178.9,90.0,180.0,89.0"
+        route._last_call = 0.0
+        with pytest.raises(route.RouteFout) as err:
+            await route.search("https://nominatim.example", "kapot", None)
+        assert err.value.code == "navigatie_zoeken"
+        route._last_call = 0.0
+        assert await route.reverse("https://nominatim.example", 51.2, 4.4) is None
+    finally:
+        net.TRANSPORT = None
+        route._search.clear()
 
 
 def test_meldingen_langs_de_route():
@@ -437,6 +493,8 @@ async def test_route_met_verkeer_en_afsluitingen(client, admin, rt):
 
         r = await client.get(f"{API}/gezondheid")
         assert r.json()["routeserver"]["ok"] and r.json()["status"] == "leeg"
+        # Zonder login geen foutteksten (adressen, sleutels)
+        assert set(r.json()["routeserver"]) == {"ok", "version"}
     finally:
         net.TRANSPORT = None
         verkeer.forget()

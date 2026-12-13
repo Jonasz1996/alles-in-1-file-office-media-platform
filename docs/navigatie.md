@@ -12,7 +12,11 @@ Een eigen gps in het platform, fase 1 van 3 (Jonas, 8/12/2026). Code: `api/app/n
   praat alleen met het platform, nooit met Protomaps, Valhalla, Nominatim of een verkeersbron.
 - **Online alleen voor**: verkeersinfo (elke 2 minuten, alleen als iemand de kaart of een route
   opvraagt), adressen zoeken (Nominatim, max. 1 per seconde, 24 u cache) en het installeren van een
-  regio.
+  regio. Zoeken in de buurt stuurt een vak van ±1° rond je plek, afgerond op 0,1° (niet je precieze
+  plek).
+- **Geen geheimen naar buiten**: `GET /gezondheid` (zonder login) geeft alleen of het werkt, geen
+  foutteksten; foutmeldingen van verkeersbronnen gaan zonder querystring of `key=`/`token=` naar
+  `/verkeer` en `/route` (klaar voor de sleutels van TomTom of HERE).
 - **Performance**: MapLibre is één eigen chunk (± 308 kB gzip, grens `mapLib` in
   `web/scripts/budget.mjs`), alleen op `/navigatie`. De pagina zelf is ± 3 kB. Een tegel opzoeken
   = de wortelmap en hooguit één bladmap uit het geheugen, één `pread`.
@@ -60,14 +64,25 @@ Zie de docstring van `api/app/routers/navigatie.py`.
   bereiken), dan `GET /regios/{id}/bestand` met Range: verder na een onderbreking, opnieuw als het
   platform intussen een nieuwere versie heeft. Standaard alleen via wifi. *Bijwerken* verschijnt
   als `installed_at` op het platform anders is.
+  - Verder gaan alleen op dezelfde kaart (0.7.1): de taak vraagt eerst `/info` opnieuw, stuurt
+    `If-Range` met de ETag, en het bestand zegt zijn versie in `X-Kaart-Versie`.
+  - Ruimte: eerst nakijken of de kaart past met 100 MB marge (anders meteen een melding op de
+    kaart). Een mislukte download zegt waarom (ruimte, niet meer op het platform, plugin uit,
+    opnieuw inloggen) en ruimt zijn halve bestand op; ook *Stoppen* en halve downloads zonder taak
+    worden opgeruimd.
 - **Offline**: de stijl wordt `pmtiles://file://<kaart>` + `file://` voor lettertypes en iconen
   (`NavLogic.offlineStyle`). De app kiest de kleinste kaart op het toestel die je plek bevat;
   zonder kaart de tegels van het platform (`NavLogic.onlineStyle`, met het token via de OkHttp
-  van MapLibre).
+  van MapLibre). Buiten al je kaarten ook die van het platform; pas zonder netwerk de grootste
+  kaart van het toestel.
+- **Back-up**: bestemmingen, de laatste route en de kaarten gaan niet mee in de Google-back-up
+  (privacy, en de 25 MB-grens).
 - **Navigeren**: zoeken en routes gaan via het platform (`/zoek`, `/route`); de laatste route
   wordt bewaard, zodat je zonder netwerk verder rijdt (afwijken rekent dan niet opnieuw). Je
   plek met de LocationManager (geen Google-diensten), stappen uitgesproken (nl-BE), tijdens het
-  navigeren een dienst op de voorgrond (type location) met de volgende stap in de melding.
+  navigeren een dienst op de voorgrond (type location) met de volgende stap in de melding (op het
+  vergrendelscherm alleen "Navigatie loopt"). Zonder toestemming voor de plek start navigeren
+  niet (eerst de vraag). Aangekomen: na 20 seconden stopt navigeren vanzelf.
 - **Stijl**: dezelfde lagen als de web-app. `web/scripts/navigatie-stijl.mjs` schrijft ze naar
   `api/app/navigatie/stijl/`; na een update van `@protomaps/basemaps`: `npm run navigatie:stijl`
   (een test faalt anders).
@@ -83,6 +98,8 @@ Zie de docstring van `api/app/routers/navigatie.py`.
   - Schermen: de kaart met de volgende stap (pijltje uit `Turn`, het manoeuvretype van Valhalla)
     en de aankomsttijd; *Waar naartoe?* met de recente bestemmingen en *Zoeken* (toetsenbord of
     stem van de auto); een routevoorbeeld met alternatief en *Start*.
+  - Sjabloonregels: hooguit één knop met tekst in de knoppenbalk (met een route: *Start* + zoeken
+    als icoon), minCarApiLevel 2 (knoppen op de kaart, vegen en knijpen).
   - "Navigeer naar ..." van de Google-assistent of een andere app komt binnen als `geo:` en opent
     het routevoorbeeld.
   - Muziek blijft de bestaande media-app in Android Auto (MusicService).

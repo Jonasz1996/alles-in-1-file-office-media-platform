@@ -9,9 +9,12 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -66,6 +69,11 @@ object NavEngine {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var lastGps = 0L
+    /** De route die nu gevraagd wordt; een nieuwere vraag maakt een oud antwoord ongeldig. */
+    private var planJob: Job? = null
+    private var planSeq = 0
+    /** Aangekomen: na even stopt navigeren vanzelf (GPS, melding en scherm uit). */
+    private var arriveJob: Job? = null
 
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) = onLocation(location)
@@ -85,20 +93,25 @@ object NavEngine {
         ensureLocation(context)
     }
 
+    /**
+     * De plek aanvragen (als dat nog niet gebeurde). Ook bij een uitgeschakelde aanbieder: Android
+     * levert plekken zodra locatie weer aan staat (anders bleef het stil tot je het scherm sloot).
+     * Alleen grove toestemming: GPS weigert, het netwerk werkt.
+     */
     @SuppressLint("MissingPermission")
     fun ensureLocation(context: Context) {
         app = context.applicationContext
         if (manager != null || !hasPermission(context)) return
-        val lm = context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        manager = lm
+        val lm = context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        var any = false
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             runCatching {
-                if (lm.isProviderEnabled(p)) {
-                    lm.requestLocationUpdates(p, if (p == LocationManager.GPS_PROVIDER) 1000L else 5000L, 0f, listener, Looper.getMainLooper())
-                    lm.getLastKnownLocation(p)?.let { if (_state.value.fix == null) onLocation(it) }
-                }
+                lm.requestLocationUpdates(p, if (p == LocationManager.GPS_PROVIDER) 1000L else 5000L, 0f, listener, Looper.getMainLooper())
+                any = true
+                lm.getLastKnownLocation(p)?.let { if (_state.value.fix == null) onLocation(it) }
             }
         }
+        if (any) manager = lm
     }
 
     fun stopLocation() {
@@ -124,25 +137,39 @@ object NavEngine {
             if (l.hasAccuracy()) l.accuracy else null,
         )
         _state.update { it.copy(fix = fix) }
-        if (_state.value.navigating) follow(fix)
+        val s = _state.value
+        if (s.navigating) {
+            follow(fix)
+        } else if (s.error == "no_position" && !s.busy) {
+            // Er was nog geen plek toen je een bestemming koos: nu wel, dus de route alsnog
+            val dest = s.destination
+            val ctx = app
+            if (dest != null && ctx != null) plan(ctx, dest, s.profiel)
+        }
     }
 
     /** Een route plannen van je plek (of `from`) naar de bestemming. */
     fun plan(context: Context, destination: Place, profiel: String, from: Pair<Double, Double>? = null) {
-        app = context.applicationContext
+        val ctx = context.applicationContext
+        app = ctx
         val start = from ?: _state.value.fix?.let { it.lat to it.lon }
+        // Een vorige vraag telt niet meer (een andere bestemming of vervoermiddel ondertussen)
+        planJob?.cancel()
+        val seq = ++planSeq
         // Een nieuwe bestemming: de oude routes weg (tijdens het navigeren blijft de route tot er een nieuwe is)
         val keep = _state.value.navigating
         if (start == null) {
-            _state.update { it.copy(destination = destination, profiel = profiel, error = "no_position", trips = if (keep) it.trips else emptyList()) }
+            _state.update {
+                it.copy(destination = destination, profiel = profiel, busy = false, error = "no_position", trips = if (keep) it.trips else emptyList())
+            }
             return
         }
-        NavStore.addRecent(context, destination)
+        NavStore.addRecent(ctx, destination)
         val p = planner ?: return
         _state.update {
             it.copy(destination = destination, profiel = profiel, busy = true, error = null, arrived = false, trips = if (keep) it.trips else emptyList(), chosen = if (keep) it.chosen else 0)
         }
-        scope.launch {
+        planJob = scope.launch {
             try {
                 val res = p(
                     RouteRequest(
@@ -151,16 +178,26 @@ object NavEngine {
                         alternatieven = if (_state.value.navigating) 0 else 1,
                     ),
                 )
+                if (seq != planSeq) return@launch
                 if (res.routes.isEmpty()) throw IllegalStateException("navigatie_geen_route")
                 spoken = -1
                 offCount = 0
                 _state.update { it.copy(trips = res.routes, chosen = 0, index = 0, busy = false) }
-                NavStore.saveRoute(context, SavedRoute(destination, profiel, res.routes[0], System.currentTimeMillis()))
+                NavStore.saveRoute(ctx, SavedRoute(destination, profiel, res.routes[0], System.currentTimeMillis()))
                 _state.value.fix?.let { if (_state.value.navigating) follow(it) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = e.message ?: e.toString()) }
+                if (seq == planSeq) _state.update { it.copy(busy = false, error = e.message?.takeIf { m -> m.isNotBlank() } ?: e.toString()) }
             }
         }
+    }
+
+    /** Een route die nog gevraagd wordt: het antwoord niet meer gebruiken. */
+    private fun cancelPlan() {
+        planJob?.cancel()
+        planJob = null
+        planSeq++
     }
 
     /** De bewaarde route terug (na een herstart, zonder netwerk). */
@@ -177,9 +214,18 @@ object NavEngine {
         app?.let { ctx -> s.destination?.let { NavStore.saveRoute(ctx, SavedRoute(it, s.profiel, s.trips[i], System.currentTimeMillis())) } }
     }
 
-    fun start(context: Context) {
-        val trip = _state.value.trip ?: return
+    /**
+     * Navigeren op de gekozen route. false zonder toestemming voor de plek (error = "no_permission"):
+     * zonder plek volgt er niets, en de dienst op de voorgrond mag dan niet starten.
+     */
+    fun start(context: Context): Boolean {
+        val trip = _state.value.trip ?: return false
         app = context.applicationContext
+        if (!hasPermission(context)) {
+            _state.update { it.copy(error = "no_permission") }
+            return false
+        }
+        arriveJob?.cancel()
         spoken = -1
         offCount = 0
         // Alleen de gekozen route blijft over
@@ -188,17 +234,20 @@ object NavEngine {
         onNavigating?.invoke(context.applicationContext, true)
         trip.stappen.firstOrNull()?.let { say(context, it.spraak.ifEmpty { it.tekst }) }
         _state.value.fix?.let { follow(it) }
+        return true
     }
 
     fun stop(context: Context) {
+        arriveJob?.cancel()
         _state.update { it.copy(navigating = false, next = null, arrived = false) }
         tts?.stop()
         onNavigating?.invoke(context.applicationContext, false)
         if (users == 0) release()
     }
 
-    /** Route en bestemming weg. */
+    /** Route en bestemming weg (ook een route die nog gevraagd wordt). */
     fun clear(context: Context) {
+        cancelPlan()
         if (_state.value.navigating) stop(context)
         _state.update { NavState(fix = it.fix, profiel = it.profiel) }
         NavStore.saveRoute(context, null)
@@ -208,14 +257,22 @@ object NavEngine {
         val s = _state.value
         val trip = s.trip ?: return
         if (trip.lijn.size < 2) return
+        // Aangekomen: niets meer opnieuw rekenen of uitspreken (rondlopen bij de bestemming)
+        if (s.arrived) return
         val (i, d) = NavLogic.nearestIndex(trip.lijn, fix.lon, fix.lat, s.index)
         val next = NavLogic.nextStep(trip, i)
         val (m, sec) = NavLogic.remaining(trip, i)
         val arrived = next.step == null && m < 30 || (i >= trip.lijn.size - 2 && d < 40)
-        _state.update { it.copy(index = i, next = next, remainingM = m, remainingS = sec, arrived = it.arrived || arrived) }
+        _state.update { it.copy(index = i, next = next, remainingM = m, remainingS = sec, arrived = arrived) }
         val ctx = app ?: return
-        if (arrived && !s.arrived) {
+        if (arrived) {
             trip.stappen.lastOrNull()?.let { say(ctx, it.spraak.ifEmpty { it.tekst }) }
+            // Even "Je bent aangekomen" tonen, dan stoppen: anders bleven GPS, de melding en het scherm aan
+            arriveJob?.cancel()
+            arriveJob = scope.launch {
+                delay(NavLogic.ARRIVED_END_MS)
+                if (_state.value.navigating && _state.value.arrived) clear(ctx)
+            }
             return
         }
         // Afgeweken: na een paar plekken na elkaar opnieuw rekenen (als er netwerk is)

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -139,6 +140,10 @@ private fun AutoHome() {
             delay(10_000)
         }
     }
+    // Terug: eerst de lijst met apps dicht; als startscherm blijft Media auto staan (een
+    // startscherm sluit niet: anders start Android het meteen opnieuw, en de lijst is weg)
+    BackHandler(enabled = showApps) { showApps = false }
+    BackHandler(enabled = !showApps && home) {}
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
