@@ -11,6 +11,12 @@ export default {
   boeken_qbit: { en: "qBittorrent refused the download or cannot be reached" },
   boeken_importing: { en: "This is being imported right now; please wait" },
   boeken_readarr: { en: "Readarr cannot be reached or refuses the API key" },
+  boeken_list: { en: "This list cannot be read (check the address, or the file)" },
+  boeken_list_full: { en: "There are already as many lists as allowed" },
+  boeken_bulk_action: { en: "This action is not possible here" },
+  boeken_merge: { en: "These cannot be merged" },
+  boeken_usenet: { en: "The usenet downloader cannot be reached or refuses the login" },
+  boeken_busy: { en: "The Books round is busy right now; try again in a moment" },
   // Een bibliotheek Boeken maken terwijl de plugin uit staat (app/media/errors.py)
   media_books_off: { en: "Turn on the plugin Books first" },
 } satisfies Record<string, { en: string }>;

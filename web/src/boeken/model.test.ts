@@ -5,18 +5,25 @@ import {
   authorsSorted,
   booksOf,
   calendar,
+  feedUrl,
   filtered,
   fromEdition,
+  languagesOf,
   matches,
   move,
   parseView,
   pickLibrary,
   released,
+  renderTemplate,
   seriesLabel,
+  seriesOf,
   sorted,
   status,
+  templateOk,
+  termsFrom,
   titlesFrom,
   todayIso,
+  upgradable,
   viewPath,
   wanted,
 } from "./model";
@@ -60,6 +67,7 @@ function book(id: string, title: string, extra: Partial<Book> = {}): Book {
     source: "openlibrary",
     added: "2026-12-01T10:00:00Z",
     grab: null,
+    upgrade: [],
     ...extra,
   };
 }
@@ -196,5 +204,69 @@ describe("boeken: bewerken", () => {
 
   it("vandaag in de tijdzone van de browser", () => {
     expect(todayIso(new Date("2026-12-07T12:00:00Z"))).toMatch(/^2026-12-0[678]$/);
+  });
+});
+
+describe("boeken: alles van Readarr (13-12)", () => {
+  const list = [
+    book("1", "Guards! Guards!", { series: "Discworld", series_pos: "8", have: ["ebook"], missing: [], upgrade: ["ebook"] }),
+    book("2", "Mort", { series: "discworld", series_pos: "4", language: "dut" }),
+    book("3", "Foundation", { author_id: "a2", have: ["audiobook"], missing: [], want: "audiobook", language: null }),
+    book("4", "Sourcery", { series: "Discworld", series_pos: "5", monitored: false, have: ["ebook"], missing: [] }),
+  ];
+
+  it("filtert op niet gevolgd, kan beter, soort, reeks en taal", () => {
+    expect(filtered(list, "unmonitored").map((b) => b.id)).toEqual(["4"]);
+    expect(filtered(list, "upgrade").map((b) => b.id)).toEqual(["1"]);
+    expect(filtered(list, "ebook").map((b) => b.id)).toEqual(["1", "4"]);
+    expect(filtered(list, "audiobook").map((b) => b.id)).toEqual(["3"]);
+    expect(filtered(list, "series").map((b) => b.id)).toEqual(["1", "2", "4"]);
+    expect(filtered(list, "all", "dut").map((b) => b.id)).toEqual(["2"]);
+    expect(filtered(list, "all", "").map((b) => b.id)).toEqual(["3"]);
+    expect(languagesOf(list)).toEqual(["eng", "", "dut"]);
+  });
+
+  it("Beter formaat: gevolgd, van een gevolgde schrijver, en kan beter", () => {
+    expect(upgradable(list, authors).map((b) => b.id)).toEqual(["1"]);
+  });
+
+  it("reeksen: per naam (zonder hoofdletters), op nummer, en of ze volledig zijn", () => {
+    const [discworld] = seriesOf(list);
+    expect(discworld.name).toBe("Discworld");
+    expect(discworld.books.map((b) => b.series_pos)).toEqual(["4", "5", "8"]);
+    expect([discworld.have, discworld.complete]).toEqual([2, false]);
+    expect(seriesOf(list, "foundation")).toEqual([]);
+  });
+
+  it("woorden: één per regel, zonder lege en dubbele", () => {
+    expect(termsFrom("retail\n\n  /\\bepub\\b/ \nRetail\nkepub")).toEqual(["retail", "/\\bepub\\b/", "kepub"]);
+  });
+
+  it("vult een sjabloon in zoals de server (lege stukjes en streepjes weg)", () => {
+    const v = { Schrijver: "Terry Pratchett", Titel: "Mort", Jaar: null, Reeks: "Discworld", Deel: "4" };
+    expect(renderTemplate("{Titel} ({Jaar})", v)).toBe("Mort");
+    expect(renderTemplate("{Reeks} {Deel} - {Title} - {Author}", v)).toBe("Discworld 4 - Mort - Terry Pratchett");
+    expect(renderTemplate("{Titel} - {Jaar}", v)).toBe("Mort");
+    expect(renderTemplate("[{Jaar}] {Titel}", v)).toBe("Mort");
+  });
+
+  it("neemt alleen sjablonen aan die de server aanneemt", () => {
+    expect(templateOk("{Schrijver}")).toBe(true);
+    expect(templateOk("{Author Name}")).toBe(false);
+    expect(templateOk("{Titel}/{Jaar}")).toBe(false);
+    expect(templateOk("..{Titel}")).toBe(false);
+    expect(templateOk("Boeken")).toBe(false);
+    expect(templateOk("{Onbekend}")).toBe(false);
+  });
+
+  it("de iCal-link met het adres van de server", () => {
+    const path = "/api/v1/boeken/kalender.ics?key=ab.cd";
+    expect(feedUrl("https://media.example", path, false)).toBe("https://media.example/api/v1/boeken/kalender.ics?key=ab.cd");
+    expect(feedUrl("https://media.example", path, true)).toBe("https://media.example/api/v1/boeken/kalender.ics?key=ab.cd&ongevolgd=1");
+  });
+
+  it("de instellingen hebben een eigen adres", () => {
+    expect(parseView("instellingen")).toBe("instellingen");
+    expect(viewPath("instellingen", "lijsten")).toBe("/boeken/instellingen/lijsten");
   });
 });

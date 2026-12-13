@@ -83,6 +83,8 @@ class Hit:
     magnet_url: str | None = None
     # Zelf toegevoegd (Torrents → Zelf toevoegen): de inhoud van een .torrent-bestand
     torrent_file: bytes | None = None
+    # "usenet": een NZB via Prowlarr (alleen Boeken vraagt die op; link is het NZB-adres)
+    protocol: str = "torrent"
 
 
 # token -> (verloopt op, id van wie zocht, resultaten)
@@ -104,8 +106,9 @@ def _quality(title: str, kind: str) -> str | None:
     return release.resolution if q == "unknown" else q
 
 
-def parse(raw: object, kind: str) -> list[Hit]:
-    """De resultaten van `/api/v1/search` (alleen torrents), de meeste seeders eerst."""
+def parse(raw: object, kind: str, protocols: tuple[str, ...] = ("torrent",)) -> list[Hit]:
+    """De resultaten van `/api/v1/search` (standaard alleen torrents; Boeken vraagt met usenet
+    aan ook NZB's), de meeste seeders eerst."""
     if not isinstance(raw, list):
         raise prowlarr.ProwlarrError("Prowlarr geeft geen geldige lijst")
     rows: list[dict[str, Any]] = []
@@ -113,7 +116,7 @@ def parse(raw: object, kind: str) -> list[Hit]:
     for item in raw:
         if not isinstance(item, dict):
             continue
-        if str(item.get("protocol", "torrent")).lower() != "torrent":
+        if str(item.get("protocol", "torrent")).lower() not in protocols:
             continue
         title = str(item.get("title") or "").strip()
         link = item.get("downloadUrl") if isinstance(item.get("downloadUrl"), str) else None
@@ -147,6 +150,7 @@ def parse(raw: object, kind: str) -> list[Hit]:
                 magnet=bool(item["_magnet"] and str(item["_magnet"]).startswith("magnet:")),
                 link=item["_link"],
                 magnet_url=item["_magnet"],
+                protocol=str(item.get("protocol", "torrent")).lower(),
             )
         )
     return out
@@ -221,9 +225,11 @@ async def search(
     kind: str,
     site_ids: list[int],
     extras: list[Extra] = (),  # type: ignore[assignment]
+    protocols: tuple[str, ...] = ("torrent",),
 ) -> list[Hit]:
     """Zoekt bij Prowlarr en bij de zoekbronnen van plugins tegelijk. Een bron van een plugin
-    die faalt, laat de rest niet vallen (richtlijn 8); faalt alles, dan de fout van Prowlarr."""
+    die faalt, laat de rest niet vallen (richtlijn 8); faalt alles, dan de fout van Prowlarr.
+    Een lege zoekterm geeft de nieuwste releases (RSS, Boeken)."""
     wanted = set(site_ids)
     prowlarr_ids = [i for i in site_ids if i > 0]
     jobs: list[Any] = []
@@ -252,7 +258,7 @@ async def search(
         if isinstance(err, prowlarr.ProwlarrError):
             raise err
         raise prowlarr.ProwlarrError(str(err))
-    return parse(raw, kind)
+    return parse(raw, kind, protocols)
 
 
 def tag_of(download_id: uuid.UUID) -> str:

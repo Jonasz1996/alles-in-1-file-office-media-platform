@@ -4,11 +4,54 @@
 import { collator, fold } from "../i18n";
 import type { Author, Book, Format, Grab, Want } from "./api";
 
-export type View = "bibliotheek" | "gewenst" | "activiteit" | "kalender" | "schrijver" | "boek";
-export const VIEWS: readonly View[] = ["bibliotheek", "gewenst", "activiteit", "kalender", "schrijver", "boek"];
-export type ListTab = "schrijvers" | "boeken";
-export type Filter = "all" | "have" | "missing" | "monitored" | "busy";
-export const FILTERS: readonly Filter[] = ["all", "have", "missing", "monitored", "busy"];
+export type View = "bibliotheek" | "gewenst" | "activiteit" | "kalender" | "instellingen" | "schrijver" | "boek";
+export const VIEWS: readonly View[] = ["bibliotheek", "gewenst", "activiteit", "kalender", "instellingen", "schrijver", "boek"];
+export type ListTab = "schrijvers" | "boeken" | "reeksen";
+export type Filter =
+  | "all"
+  | "have"
+  | "missing"
+  | "monitored"
+  | "unmonitored"
+  | "busy"
+  | "upgrade"
+  | "ebook"
+  | "audiobook"
+  | "series";
+export const FILTERS: readonly Filter[] = [
+  "all",
+  "have",
+  "missing",
+  "monitored",
+  "unmonitored",
+  "busy",
+  "upgrade",
+  "ebook",
+  "audiobook",
+  "series",
+];
+/** De onderdelen van Instellingen (/boeken/instellingen/<onderdeel>). */
+export type Section =
+  | "kwaliteit"
+  | "metadata"
+  | "releases"
+  | "naamgeving"
+  | "usenet"
+  | "lijsten"
+  | "uitsluitingen"
+  | "status"
+  | "bibliotheken";
+export const SECTIONS: readonly Section[] = [
+  "kwaliteit",
+  "metadata",
+  "releases",
+  "naamgeving",
+  "usenet",
+  "lijsten",
+  "uitsluitingen",
+  "status",
+  "bibliotheken",
+];
 export type Sort = "title" | "author" | "year" | "added";
 export const SORTS: readonly Sort[] = ["title", "author", "year", "added"];
 /** Hoe een boek erbij staat: binnen, deels (e-book wel, luisterboek niet), bezig, ontbreekt, of
@@ -63,15 +106,28 @@ export function matches(book: Book, author: Author | undefined, query: string): 
   return [book.title, book.series ?? "", author?.name ?? ""].some((s) => fold(s).includes(q));
 }
 
-export function filtered(books: readonly Book[], filter: Filter): Book[] {
+/** De boeken die bij een filter passen; met lang alleen die taal ("" = zonder taal). */
+export function filtered(books: readonly Book[], filter: Filter, lang: string | null = null): Book[] {
   return books.filter((b) => {
+    if (lang !== null && (b.language ?? "") !== lang) return false;
     const s = status(b);
     if (filter === "have") return s === "have" || s === "partial";
     if (filter === "missing") return s === "missing" || s === "partial";
     if (filter === "monitored") return b.monitored;
+    if (filter === "unmonitored") return !b.monitored;
     if (filter === "busy") return s === "busy";
+    if (filter === "upgrade") return (b.upgrade ?? []).length > 0;
+    if (filter === "ebook" || filter === "audiobook") return b.have.includes(filter);
+    if (filter === "series") return Boolean(b.series);
     return true;
   });
+}
+
+/** De talen in een bibliotheek (voor het filter), de meeste boeken eerst; "" = zonder taal. */
+export function languagesOf(books: readonly Book[]): string[] {
+  const n = new Map<string, number>();
+  for (const b of books) n.set(b.language ?? "", (n.get(b.language ?? "") ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([code]) => code);
 }
 
 export function sorted(books: readonly Book[], sort: Sort, authors: ReadonlyMap<string, Author>): Book[] {
@@ -107,6 +163,52 @@ export function authorsSorted(authors: readonly Author[], query: string): Author
   return authors
     .filter((a) => !q || fold(a.name).includes(q))
     .sort((a, b) => collator.compare(a.sort_name || a.name, b.sort_name || b.name));
+}
+
+/** Gewenst → Beter formaat: gevolgde boeken van gevolgde schrijvers die beter kunnen (Cutoff
+ * Unmet van Readarr). */
+export function upgradable(books: readonly Book[], authors: ReadonlyMap<string, Author>): Book[] {
+  return books
+    .filter((b) => b.monitored && authors.get(b.author_id)?.monitored && (b.upgrade ?? []).length > 0)
+    .sort((a, b) => collator.compare(a.title, b.title));
+}
+
+export interface Series {
+  /** De naam zoals bij het eerste boek */
+  name: string;
+  books: Book[];
+  authors: string[];
+  have: number;
+  /** Alle boeken zijn binnen */
+  complete: boolean;
+}
+
+/** De reeksen van een bibliotheek (Series van Readarr): per naam, de boeken op nummer. */
+export function seriesOf(books: readonly Book[], query = ""): Series[] {
+  const q = fold(query.trim());
+  const groups = new Map<string, Book[]>();
+  for (const b of books) {
+    if (!b.series) continue;
+    const key = fold(b.series);
+    groups.set(key, [...(groups.get(key) ?? []), b]);
+  }
+  const out: Series[] = [];
+  for (const list of groups.values()) {
+    const name = list[0].series ?? "";
+    if (q && !fold(name).includes(q)) continue;
+    // Op nummer (dezelfde reeks, ook als de hoofdletters verschillen), zonder nummer achteraan
+    const pos = (b: Book) => Number.parseFloat(b.series_pos ?? "") || Number.POSITIVE_INFINITY;
+    const sortedBooks = [...list].sort((a, b) => pos(a) - pos(b) || collator.compare(a.title, b.title));
+    const have = list.filter((b) => b.missing.length === 0).length;
+    out.push({
+      name,
+      books: sortedBooks,
+      authors: [...new Set(list.map((b) => b.author_id))],
+      have,
+      complete: have === list.length,
+    });
+  }
+  return out.sort((a, b) => collator.compare(a.name, b.name));
 }
 
 /** Gewenst: gevolgde boeken van gevolgde schrijvers die iets missen en al verschenen zijn. */
@@ -202,4 +304,50 @@ export function move<T>(list: readonly T[], i: number, by: -1 | 1): T[] {
 /** Een download in de rij: bezig of aan het importeren. */
 export function active(g: Pick<Grab, "state">): boolean {
   return g.state === "downloading" || g.state === "importing";
+}
+
+/** Woorden uit een tekstvak (releaseprofiel, negeren): één per regel, zonder lege en dubbele;
+ * een /regex/ mag. Hooguit 30 van hooguit 100 tekens (zoals de server). */
+export function termsFrom(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    const v = line.trim();
+    if (!v || v.length > 100 || out.some((x) => x.toLowerCase() === v.toLowerCase())) continue;
+    out.push(v);
+  }
+  return out.slice(0, 30);
+}
+
+/** De stukjes van een sjabloon, Nederlands en Engels (api/app/boeken/naming.py). */
+const ALIASES: Readonly<Record<string, string>> = {
+  Author: "Schrijver",
+  Title: "Titel",
+  Year: "Jaar",
+  Series: "Reeks",
+  Part: "Deel",
+  Language: "Taal",
+};
+export const TOKENS: readonly string[] = ["Schrijver", "Titel", "Jaar", "Reeks", "Deel", "Taal", "ISBN"];
+
+/** Een sjabloon ingevuld zoals de server het doet (het voorbeeld bij Naamgeving): lege groepjes
+ * en losse streepjes vallen weg. */
+export function renderTemplate(template: string, values: Readonly<Record<string, string | null>>): string {
+  let out = template.replace(/\{([A-Za-z]+)\}/g, (_m, name: string) => (values[ALIASES[name] ?? name] ?? "").trim());
+  for (let i = 0; i < 3; i++) out = out.replace(/[([{]\s*[)\]}]/g, "");
+  out = out.replace(/\s+/g, " ").trim();
+  out = out.replace(/(\s[-–]\s*)+$/, "").replace(/^([-–]\s*)+/, "").replace(/\s[-–]\s+[-–]\s/g, " - ");
+  return out.replace(/^[\s\-–.,]+|[\s\-–.,]+$/g, "");
+}
+
+/** Een sjabloon dat de server aanneemt: alleen bekende stukjes, geen / of \\ of "..". */
+export function templateOk(template: string): boolean {
+  const v = template.trim();
+  if (!v || v.length > 120 || /[\\/]|\.\./.test(v)) return false;
+  const names = [...v.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => ALIASES[m[1]] ?? m[1]);
+  return names.length > 0 && names.every((n) => TOKENS.includes(n));
+}
+
+/** De iCal-link met het adres van de server ervoor, en eventueel ook niet-gevolgde boeken. */
+export function feedUrl(origin: string, path: string, unmonitored: boolean): string {
+  return `${origin}${path}${unmonitored ? "&ongevolgd=1" : ""}`;
 }
