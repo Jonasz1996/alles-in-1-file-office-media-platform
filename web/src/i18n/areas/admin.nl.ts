@@ -12,6 +12,8 @@ export default {
     security: "Beveiliging",
     // Inzichten (plugin inzichten; Jonas 8-12: "inzichten naar beheer")
     insights: "Inzichten",
+    // Over & updates (plugin updates, 13/12)
+    updates: "Over & updates",
     plugins: "Plugins",
   },
   keys: {

@@ -1321,6 +1321,69 @@ broncode() {
     git clone -q --branch "$BRANCH" "$REPO" "$SRC"
   fi
   echo "Versie $(git -C "$SRC" log -1 --format='%h %s')"
+  versie_info
+}
+
+# De commit en de builddatum voor Beheer → Over & updates (PLATFORM_COMMIT en PLATFORM_BUILD_DATE
+# in compose.yaml). De datum is die van de eerste build van deze commit ($PLATFORM_ROOT/.versie):
+# zo zet een tweede run met dezelfde code de app niet opnieuw op.
+versie_info() {
+  local commit datum="" f=$PLATFORM_ROOT/.versie
+  commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null) || return 0
+  if [ -f "$f" ] && [ "$(sed -n 1p "$f")" = "$commit" ]; then datum=$(sed -n 2p "$f"); fi
+  if [ -z "$datum" ]; then
+    datum=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    printf '%s\n%s\n' "$commit" "$datum" >"$f" 2>/dev/null || true
+  fi
+  export PLATFORM_COMMIT=$commit PLATFORM_BUILD_DATE=$datum
+}
+
+# De zelfupdate (plugin updates, docs/updates.md): alleen met systemd en alleen voor deze single
+# installatie (nooit in het cluster: daar werkt ClusterForge bij). Het script komt buiten de
+# broncode te staan (een nieuw bestand via mv, zodat een lopende zelfupdate zijn eigen kopie
+# houdt), met een pad-eenheid op <data>/updates/aanvraag.json. ZELFUPDATE=uit: niets, en een
+# bestaande pad-eenheid gaat uit. Een fout hier stopt de installatie nooit.
+zelfupdate_setup() {
+  local unit=/etc/systemd/system/platform-zelfupdate origin
+  [ -f "$SRC/infra/single/zelfupdate.sh" ] || return 0
+  [ -d /run/systemd/system ] || { echo "Zelfupdate: geen systemd, overgeslagen."; return 0; }
+  if [ "${ZELFUPDATE:-aan}" = uit ]; then
+    systemctl disable --now platform-zelfupdate.path >/dev/null 2>&1 || true
+    rm -f "$DATA_ROOT/updates/updater.json"
+    echo "Zelfupdate: uit (ZELFUPDATE=uit)."
+    return 0
+  fi
+  app_dir 750 "$DATA_ROOT/updates" || return 1
+  cp "$SRC/infra/single/zelfupdate.sh" "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" &&
+    chmod 700 "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" &&
+    mv -f "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" "$PLATFORM_ROOT/zelfupdate.sh" || return 1
+  cat >"$unit.service" <<UNIT
+[Unit]
+Description=Platform: zelfupdate (Beheer → Over & updates)
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=PLATFORM_ROOT=$PLATFORM_ROOT
+ExecStart=/bin/bash $PLATFORM_ROOT/zelfupdate.sh
+TimeoutStartSec=3h
+UNIT
+  cat >"$unit.path" <<UNIT
+[Unit]
+Description=Platform: wacht op een aanvraag voor een zelfupdate
+
+[Path]
+PathExists=$DATA_ROOT/updates/aanvraag.json
+Unit=platform-zelfupdate.service
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload && systemctl enable --now platform-zelfupdate.path >/dev/null 2>&1 || return 1
+  origin=$(git -C "$SRC" remote get-url origin 2>/dev/null || true)
+  printf '{"versie":1,"origin":"%s"}\n' "${origin//\"/}" >"$DATA_ROOT/updates/updater.json" &&
+    chmod 644 "$DATA_ROOT/updates/updater.json"
+  echo "Zelfupdate: klaar (Beheer → Over & updates)."
 }
 
 instellingen() {
@@ -1536,6 +1599,8 @@ main() {
   # oude mediaworker en de oude analyse draaiden er tot media_start en analyse_start nog op, en
   # dan faalde het weghalen stil
   if [ -n "$old_app" ] && [ "$old_app" != "$new_app" ]; then docker image rm "$old_app" >/dev/null 2>&1 || true; fi
+
+  zelfupdate_setup || echo "Let op: de zelfupdate kon niet klaargezet worden; de rest werkt gewoon."
 
   slot
 }

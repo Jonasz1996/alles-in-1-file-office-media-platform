@@ -3070,6 +3070,79 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("netwerk",),
         off_by_default=True,
     ),
+    # Over & updates (13/12, docs/updates.md): Beheer → Over & updates met de versie, nieuwe
+    # releases op GitHub (bron instelbaar: later een publieke organisatie) met hun notities, en een
+    # zelfupdate met back-up en terugrollen voor een installatie ZONDER ClusterForge. In het
+    # cluster werkt ClusterForge bij. Geen tabellen; uit = geen routes, geen JS.
+    Plugin(
+        id="updates",
+        category="functie",
+        menu="systeem",
+        name="Over & updates",
+        name_en="About & updates",
+        description="Beheer → Over & updates: de versie, commit en builddatum, nieuwe releases "
+        "met hun notities, en bijwerken met één klik (eerst een back-up, bij een fout automatisch "
+        "terug). Met ClusterForge werkt ClusterForge bij. Links naar de documentatie en, als je "
+        "wilt, een bescheiden 'Buy me a coffee'.",
+        description_en="Admin → About & updates: version, commit and build date, new releases "
+        "with their notes, and one-click updating (backup first, automatic rollback on failure). "
+        "With ClusterForge, ClusterForge updates. Links to the documentation and, if you like, a "
+        "modest 'Buy me a coffee'.",
+        routers=("app.routers.updates:router",),
+        options=(
+            Option(
+                key="releases",
+                label="Bron van de releases",
+                label_en="Release source",
+                default="Jonasz1996/alles-in-1-file-office-media-platform",
+                help="owner/repo op GitHub, of het adres van de repo. De zelfupdate haalt de "
+                "code bij de git-bron van de server; die moet dezelfde tags hebben.",
+                help_en="owner/repo on GitHub, or the repo address. Self-update fetches code "
+                "from the server's git remote; it must have the same tags.",
+            ),
+            Option(
+                key="api_url",
+                label="Adres van de GitHub-API",
+                label_en="GitHub API address",
+                kind="url",
+                default="https://api.github.com",
+                help="Alleen anders voor GitHub Enterprise.",
+                help_en="Only different for GitHub Enterprise.",
+            ),
+            Option(
+                key="voorversies",
+                label="Voorversies tonen",
+                label_en="Show pre-releases",
+                kind="bool",
+                default=False,
+            ),
+            Option(
+                key="docs_url",
+                label="Documentatie",
+                label_en="Documentation",
+                kind="url",
+                help="Leeg: de map docs van de bron op GitHub.",
+                help_en="Empty: the docs folder of the source on GitHub.",
+            ),
+            Option(
+                key="clusterforge_url",
+                label="Adres van ClusterForge",
+                label_en="ClusterForge address",
+                kind="url",
+                help="Alleen in het cluster: de link bij 'Beheerd door ClusterForge'.",
+                help_en="Cluster only: the link next to 'Managed by ClusterForge'.",
+            ),
+            Option(
+                key="koffie_url",
+                label="Buy me a coffee",
+                label_en="Buy me a coffee",
+                kind="url",
+                help="Leeg: geen link. Eén bescheiden link onderaan, nooit een pop-up.",
+                help_en="Empty: no link. One modest link at the bottom, never a pop-up.",
+            ),
+        ),
+        permissions=("netwerk", "beheer"),
+    ),
 )
 
 

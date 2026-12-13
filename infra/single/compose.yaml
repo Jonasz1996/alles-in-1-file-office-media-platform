@@ -35,6 +35,9 @@ services:
       - "${SYNC_PORT:-22000}:22000"
     environment:
       PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
+      # De versie voor Beheer → Over & updates (install.sh zet ze; leeg = onbekend)
+      PLATFORM_COMMIT: ${PLATFORM_COMMIT:-}
+      PLATFORM_BUILD_DATE: ${PLATFORM_BUILD_DATE:-}
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
       # Achter een reverse proxy (bijv. NPM): zijn adres(sen), komma-gescheiden
       PLATFORM_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
