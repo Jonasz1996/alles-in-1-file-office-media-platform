@@ -29,3 +29,8 @@ installation.
 Versions follow semver. Add the changes to `CHANGELOG.md` under a `## [X.Y.Z]` heading, bump
 `api/app/__init__.py`, and push a tag `vX.Y.Z`: the release workflow builds the image on GHCR and
 creates the GitHub release with those notes.
+
+## Licence
+
+The project is licensed under the [AGPL-3.0](LICENSE). By sending a pull request you agree that
+your contribution is licensed under the same terms.

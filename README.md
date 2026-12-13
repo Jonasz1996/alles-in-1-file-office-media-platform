@@ -71,4 +71,6 @@ Security problems: please report them privately, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-To be decided before the public release.
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, change and
+share the platform freely. If you offer a changed version to others over a network, you must
+also offer them its source code.

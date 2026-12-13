@@ -29,3 +29,8 @@ erbij kwam (draai het één keer opnieuw).
 **Hoe meld ik een fout of een beveiligingsprobleem?**
 Fouten: een GitHub-issue met het sjabloon. Beveiligingsproblemen: privé, zie
 [SECURITY.md](https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/blob/main/SECURITY.md).
+
+**Wat is de licentie?**
+De [GNU Affero General Public License v3.0](https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/blob/HEAD/LICENSE).
+Gebruik, wijzig en deel het vrij; bied je een aangepaste versie via een netwerk aan anderen aan,
+bied hen dan ook de broncode daarvan aan.

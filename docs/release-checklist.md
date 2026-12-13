@@ -12,12 +12,12 @@ op Jonas' teken.
 - Documentatiesite EN + NL in `docs-site/` (MkDocs Material); `.github/workflows/docs.yml`
   bouwt hem bij elke PR en zet hem alleen live met *Run workflow* → `publish = true`.
 - Screenshots en demo-GIF uit demogegevens (`tools/demo/demo.sh`).
+- Licentie AGPL-3.0 (`LICENSE`).
 - README EN + NL, `SECURITY.md`, `CONTRIBUTING.md`, issue-templates, PR-template.
 
 ## Op Jonas' teken (in deze volgorde)
 
-1. **Licentie**: Jonas kiest. Daarna komt het bestand `LICENSE` erbij (voorstel: AGPL-3.0) en
-   de regel in beide README's.
+1. ~~Licentie~~: gekozen op 13/12, AGPL-3.0 (`LICENSE`, README's, `pyproject.toml`, `package.json`).
 2. **Datum** in `CHANGELOG.md` bij `[0.9.0]` op de dag van de tag zetten.
 3. **Interne notities** nalopen voor de publieke organisatie: `docs/` (ontwerpnotities in het
    Nederlands) en testgegevens. Eventueel een verse geschiedenis in de publieke repo.

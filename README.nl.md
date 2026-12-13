@@ -56,4 +56,6 @@ staat in [docs/archief](docs/archief/README-tot-0.8.md).
 
 ## Licentie
 
-Wordt gekozen vóór de publieke release.
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Je mag het platform vrij
+gebruiken, aanpassen en delen. Bied je een aangepaste versie via een netwerk aan anderen aan,
+dan moet je hen ook de broncode daarvan aanbieden.

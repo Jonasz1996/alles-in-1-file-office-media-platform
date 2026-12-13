@@ -36,6 +36,7 @@ or a three-node cluster, in English and Dutch.
   notifications, weather, navigation, assistant, cameras, chat and calls, and more).
 
 ### Changed
+- Licensed under the GNU Affero General Public License v3.0 (`LICENSE`).
 - No defaults from the developer's own network: the Ollama address, the ntfy address and the
   default weather location are empty until set under *Admin → Plugins* (weather falls back to
   Brussels).

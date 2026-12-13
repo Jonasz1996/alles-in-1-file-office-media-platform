@@ -3,6 +3,7 @@ name = "platform-api"
 version = "0.9.0"
 description = "Kern-API van het alles-in-één file/office/media-platform"
 requires-python = ">=3.12"
+license = "AGPL-3.0-only"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.54",
