@@ -37,6 +37,7 @@ function settings(over: Partial<PhotoSettings> = {}): PhotoSettings {
     faces: "uit",
     faces_forbidden: false,
     faces_available: false,
+    beeld_available: false,
     beeld: "uit",
     ...over,
   };
