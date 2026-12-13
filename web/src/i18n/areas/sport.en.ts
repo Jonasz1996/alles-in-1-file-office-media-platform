@@ -5,7 +5,8 @@ const en: Translation<typeof nl> = {
   title: "Sport",
   off: "Sport is off. An admin turns it on in Admin → Plugins; your activities are kept.",
   activity: "Activity",
-  intro: "Your own activities from GPX, TCX and FIT files, or entered by hand, with an elevation filter for when GPS drops out.",
+  intro:
+    "Your own activities from GPX, TCX and FIT files, or entered by hand, with an elevation filter for when GPS drops out.",
   import: {
     button: "Import",
     fromFiles: "Import into Sport",
@@ -13,7 +14,10 @@ const en: Translation<typeof nl> = {
     busy: "Importing {name}…",
     title: "Import",
     new: { one: "{n} new activity", other: "{n} new activities" },
-    duplicate: { one: "{n} was already there", other: "{n} were already there" },
+    duplicate: {
+      one: "{n} was already there",
+      other: "{n} were already there",
+    },
     error: { one: "{n} failed", other: "{n} failed" },
     statusNew: "New",
     statusDuplicate: "Already there",
@@ -72,7 +76,8 @@ const en: Translation<typeof nl> = {
   },
   gear: {
     title: "Gear",
-    intro: "Your shoes, bike, skis, ... with a distance counter. Choose for which sports each item is the default: a new activity then gets it automatically. With a limit (for example 700 km for running shoes) you get a notification when it is time to replace it.",
+    intro:
+      "Your shoes, bike, skis, ... with a distance counter. Choose for which sports each item is the default: a new activity then gets it automatically. With a limit (for example 700 km for running shoes) you get a notification when it is time to replace it.",
     add: "Add gear",
     edit: "Edit",
     empty: "No gear yet",
@@ -93,7 +98,8 @@ const en: Translation<typeof nl> = {
     last: "Last",
     of: "of {km} km",
     activities: "View activities",
-    deleteConfirm: "Delete “{name}”? It also disappears from your activities; they stay.",
+    deleteConfirm:
+      "Delete “{name}”? It also disappears from your activities; they stay.",
     pick: "Choose gear",
     none: "You have no gear in use yet.",
     noneHere: "none",
@@ -112,12 +118,54 @@ const en: Translation<typeof nl> = {
       misc: "Other",
     },
   },
+  fittrackee: {
+    button: "From FitTrackee",
+    title: "Take over from FitTrackee",
+    intro:
+      "Takes over all your workouts from FitTrackee: the original files (or the numbers when there is no file), titles, descriptions and notes, sports, equipment and photos. Doing it again creates no duplicates. Your password only goes to FitTrackee and is not stored.",
+    url: "FitTrackee address",
+    urlPlaceholder: "https://fittrackee.example.com",
+    email: "Email address",
+    password: "Password",
+    go: "Take over",
+    running: "Busy: {done} of {total} workouts…",
+    starting: "Signing in to FitTrackee…",
+    done: "Done. FitTrackee {version}",
+    failed: "Taking over failed: {message}",
+    new: {
+      one: "{n} new activity with a file",
+      other: "{n} new activities with a file",
+    },
+    manual: {
+      one: "{n} activity without a file",
+      other: "{n} activities without a file",
+    },
+    linked: {
+      one: "{n} was already there (completed)",
+      other: "{n} were already there (completed)",
+    },
+    updated: { one: "{n} taken over before", other: "{n} taken over before" },
+    gear: { one: "{n} piece of equipment", other: "{n} pieces of equipment" },
+    photos: {
+      one: "{n} photo in Files (Sport/FitTrackee)",
+      other: "{n} photos in Files (Sport/FitTrackee)",
+    },
+    errors: { one: "{n} failed:", other: "{n} failed:" },
+    check: "Check that the counts match FitTrackee before you turn it off.",
+    missing: "Fill in the address, your email address and your password.",
+    again: "Again",
+  },
+  photos: {
+    title: "Photos",
+    folder: "Open the folder",
+  },
   manual: {
     button: "Enter by hand",
     title: "Enter an activity",
     editTitle: "Edit figures",
     edit: "Edit figures",
-    intro: "For an activity without a file: a swim, a match, a ride on the trainer. There is no map then.",
+    intro:
+      "For an activity without a file: a swim, a match, a ride on the trainer. There is no map then.",
     name: "Name",
     nameHint: "Empty: like Strava, for example “Evening padel match”.",
     timeHint: "Hours:minutes:seconds, or just minutes.",
@@ -192,21 +240,25 @@ const en: Translation<typeof nl> = {
     notesSave: "Save notes",
     fixed: {
       one: "The elevation filter repaired {n} point (GPS dropout or a jump).",
-      other: "The elevation filter repaired {n} points (GPS dropouts or jumps).",
+      other:
+        "The elevation filter repaired {n} points (GPS dropouts or jumps).",
     },
     filterOn: "Elevation filter on",
-    filterHint: "Repairs GPS dropouts (elevation falls to 0 and jumps back) and smooths noise. Turn it off if your barometer already recorded good elevations.",
+    filterHint:
+      "Repairs GPS dropouts (elevation falls to 0 and jumps back) and smooths noise. Turn it off if your barometer already recorded good elevations.",
     rename: "Rename",
     renameLabel: "Name",
     sport: "Sport",
     download: "Download original",
     delete: "Delete",
-    deleteConfirm: "Delete “{name}”? The original file stored with the activity goes too.",
+    deleteConfirm:
+      "Delete “{name}”? The original file stored with the activity goes too.",
     deleted: "Activity deleted",
     saved: "Saved",
     noTime: "This file has no times: only distance and elevation.",
     manual: "Entered by hand, without a file and without a map.",
-    noTrack: "This file has no route (indoors or without GPS): the figures come from the device itself.",
+    noTrack:
+      "This file has no route (indoors or without GPS): the figures come from the device itself.",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     fit: "Whole route",
@@ -217,11 +269,14 @@ const en: Translation<typeof nl> = {
   settings: {
     button: "Map settings",
     title: "Map background",
-    intro: "Without a source the map shows only the route on a grid, and nothing goes to another server. With a source the server fetches the map tiles (once a month per tile) and passes them on: the tile source never sees who is looking.",
+    intro:
+      "Without a source the map shows only the route on a grid, and nothing goes to another server. With a source the server fetches the map tiles (once a month per tile) and passes them on: the tile source never sees who is looking.",
     url: "Tile address",
-    urlHint: "With {z}, {x} and {y}, for example https://tile.openstreetmap.org/{z}/{x}/{y}.png. Empty = no map.",
+    urlHint:
+      "With {z}, {x} and {y}, for example https://tile.openstreetmap.org/{z}/{x}/{y}.png. Empty = no map.",
     attribution: "Attribution",
-    attributionHint: "Shown below the map, for example © OpenStreetMap contributors.",
+    attributionHint:
+      "Shown below the map, for example © OpenStreetMap contributors.",
     save: "Save",
   },
 };
