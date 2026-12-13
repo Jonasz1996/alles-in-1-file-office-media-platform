@@ -28,6 +28,7 @@ import logging
 import os
 import socket
 import stat
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,6 +44,38 @@ log = logging.getLogger("platform.media.worker")
 # het bestand, niet de worker: Code.DAMAGED, en de app probeert het niet steeds opnieuw. ffmpeg
 # en ffprobe zeggen het met de strerror van EIO in hun laatste regels.
 READ_ERROR = os.strerror(errno.EIO)
+# Zo lang mag het nalezen duren; daarna telt het als beschadigd (de app leest het dan helemaal na,
+# app/media/integrity.py, en zet het terug als het toch leest)
+EIO_CHECK_S = 20.0
+EIO_BLOCK = 4 << 20
+
+
+def storage_eio(fds: list[int], budget: float = EIO_CHECK_S) -> bool:
+    """Geeft de opslag echt EIO bij het lezen van deze invoer? True ook als het niet na te gaan
+    is (geen gewoon bestand) of het nalezen te lang duurt."""
+    if not fds:
+        return True
+    deadline = time.monotonic() + budget
+    for fd in fds:
+        try:
+            st = os.fstat(fd)
+        except OSError as exc:
+            return exc.errno == errno.EIO
+        if not stat.S_ISREG(st.st_mode):
+            return True
+        offset = 0
+        while offset < st.st_size:
+            if time.monotonic() > deadline:
+                return True
+            try:
+                chunk = os.pread(fd, EIO_BLOCK, offset)
+            except OSError as exc:
+                return exc.errno == errno.EIO
+            if not chunk:
+                break
+            offset += len(chunk)
+    return False
+
 
 # Hoe lang een opdracht hooguit duurt (None: tot de app de verbinding sluit)
 TIMEOUT: dict[Op, float | None] = {
@@ -346,8 +379,10 @@ class Worker:
             return wire.error(Code.TIMEOUT, f"{ctx.op.value} duurde langer dan {limit:g} s")
         except OpError as exc:
             if exc.code == Code.UNREADABLE and READ_ERROR in (exc.detail or ""):
-                # ffmpeg of ffprobe kreeg EIO van de opslag: het bestand mist stukken
-                return wire.error(Code.DAMAGED, exc.detail)
+                # ffmpeg of ffprobe meldt EIO. Dat kan de opslag zijn (het bestand mist stukken)
+                # maar ook een demuxer die zo een kapot bestand meldt: het bestand zelf nalezen
+                if await asyncio.to_thread(storage_eio, ctx.inputs):
+                    return wire.error(Code.DAMAGED, exc.detail)
             return wire.error(exc.code, exc.detail)
         except FileNotFoundError:
             return wire.error(Code.FFMPEG_MISSING, "ffmpeg of ffprobe ontbreekt")
