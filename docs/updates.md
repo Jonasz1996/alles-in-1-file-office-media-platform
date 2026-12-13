@@ -25,10 +25,12 @@ is "nieuwer" als zijn tag (`v1.2.3`, semver) hoger is dan de versie van de app.
 ## Versie, commit en builddatum
 
 - Versie: `app.__version__`.
-- Commit: `PLATFORM_COMMIT`. ClusterForge zet hem al (de Versie uit de Specificatie); install.sh
-  zet hem nu ook (de commit van `/opt/platform/src`).
-- Builddatum: `PLATFORM_BUILD_DATE`, door install.sh: het moment van de eerste build van deze
-  commit (`/opt/platform/.versie`, één regel per commit, ook na een mislukte run ertussen), zodat een tweede run met dezelfde code de app niet opnieuw opzet.
+- Commit: `PLATFORM_COMMIT`. ClusterForge zet hem al (de Versie uit de Specificatie).
+- Builddatum: `PLATFORM_BUILD_DATE`.
+- Zonder die omgeving (de single) leest de app `<data>/updates/versie.json`, dat install.sh
+  schrijft: de commit van `/opt/platform/src` en het moment van de eerste build van die commit
+  (`/opt/platform/.versie`, één regel per commit). Niet via de omgeving van de app: dan zette een
+  losse `docker compose up -d` de app opnieuw op.
 
 ## Met ClusterForge
 
