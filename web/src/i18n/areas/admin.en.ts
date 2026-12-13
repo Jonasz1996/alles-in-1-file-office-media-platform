@@ -40,6 +40,7 @@ const en: Translation<typeof nl> = {
     api: "API",
     up: "ok",
     down: "down",
+    standby: "standby",
   },
   // BACKLOG item 55: who does the background work
   branding: {
@@ -139,6 +140,7 @@ const en: Translation<typeof nl> = {
     title: "HTTPS",
     state: {
       uit: "Off: http only",
+      proxy: "Via the proxy (https there)",
       bezig: "Requesting certificate…",
       actief: "Active",
       fout: "Request failed",

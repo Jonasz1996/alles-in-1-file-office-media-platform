@@ -35,7 +35,8 @@ from app.dupes import phash
 from app.models import BlobText, DupIgnore, DupPair, Node, User
 from app.search.live import own_live
 
-PAGE = 50
+# Testronde 13/12: /dubbel rendeerde ~295k tekens in één keer; 20 groepen per pagina
+PAGE = 20
 Kind = Literal["exact", "near"]
 _LEVELS = {"zeker": 0, "lijkt": 1}
 

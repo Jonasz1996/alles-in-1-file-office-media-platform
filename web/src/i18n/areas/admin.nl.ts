@@ -39,6 +39,7 @@ export default {
     api: "API",
     up: "ok",
     down: "uit",
+    standby: "stand-by",
   },
   // BACKLOG punt 55: wie het achtergrondwerk doet
   branding: {
@@ -139,6 +140,7 @@ export default {
     title: "HTTPS",
     state: {
       uit: "Uit: alleen http",
+      proxy: "Via de proxy (https daar)",
       bezig: "Certificaat wordt aangevraagd…",
       actief: "Actief",
       fout: "Aanvragen mislukt",

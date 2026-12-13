@@ -80,7 +80,7 @@ function Badges({ cam }: { cam: Camera }): JSX.Element {
     <span className="camera-badges">
       {cam.offline && (
         <span className="camera-badge offline">
-          {cam.offline_since ? t("camera.offlineSince", { when: fmt.time(cam.offline_since * 1000) }) : t("camera.offline")}
+          {cam.offline_since ? t("camera.offlineSince", { when: fmt.dateTime(cam.offline_since * 1000) }) : t("camera.offline")}
         </span>
       )}
       {cam.recording && <span className="camera-badge rec">{t("camera.rec")}</span>}

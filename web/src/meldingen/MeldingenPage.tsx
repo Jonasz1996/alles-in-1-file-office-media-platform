@@ -150,7 +150,7 @@ export default function MeldingenPage(_: RouteProps): JSX.Element {
     act(() => api.request("POST", `${API}/gelezen`, { ids, read: value }));
 
   return (
-    <main className="meld-page">
+    <main className="meld-page wide">
       <MessagesTabs current="alerts" />
       <PageTitle
         actions={

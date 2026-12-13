@@ -794,14 +794,14 @@ export default function AgendaPage(_props: RouteProps): JSX.Element {
   const plugins = usePlugins();
   if (plugins !== null && !plugins.has("agenda")) {
     return (
-      <main className="agenda-page">
+      <main className="agenda-page wide">
         <PageTitle>{t("agenda.title")}</PageTitle>
         <EmptyState icon="warning" title={t("agenda.off")} />
       </main>
     );
   }
   return (
-    <main className="agenda-page">
+    <main className="agenda-page wide">
       <PageTitle>{t("agenda.title")}</PageTitle>
       <p className="muted">{t("agenda.intro")}</p>
       {error && <EmptyState icon="warning" title={error} />}
