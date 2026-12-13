@@ -102,6 +102,8 @@ export const ICON_NAMES = [
   "grip",
   // Printers (plugin printserver)
   "printer",
+  // Jarvis (plugin jarvis): de microfoon
+  "mic",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

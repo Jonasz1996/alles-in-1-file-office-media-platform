@@ -341,17 +341,36 @@ async def fetch(cfg: Config, topic: str, since: str) -> list[Incoming]:
         r = await client.get(
             f"{cfg.url}/{topic}/json", params={"poll": "1", "since": since}, headers=headers
         )
-    if r.status_code in (401, 403):
-        raise PollError("auth")
     if r.status_code >= 400:
-        raise PollError("server")
+        detail = error_detail(r)
+        log.warning("meldingen: ophalen van %s geweigerd: %s", topic, detail)
+        raise PollError("auth" if r.status_code in (401, 403) else "server", detail)
     return parse_lines(r.text)
 
 
+def error_detail(r: httpx.Response) -> str:
+    """Wat de server zelf zegt, kort: "HTTP 404: page not found" (ntfy antwoordt met JSON
+    {code, http, error}; een proxy ervoor met HTML of tekst). Online-test 13/12: alleen "fout van
+    de ntfy-server" zei niet wat er mis was (adres, token, proxy of firewall)."""
+    text = ""
+    try:
+        data = r.json()
+        if isinstance(data, dict) and data.get("error"):
+            text = str(data["error"])
+            if data.get("code"):
+                text = f"{text} ({data['code']})"
+    except ValueError:
+        if "html" not in r.headers.get("content-type", ""):
+            text = r.text.strip().splitlines()[0] if r.text.strip() else ""
+    text = _clean(text, 160)
+    return f"HTTP {r.status_code}: {text}" if text else f"HTTP {r.status_code}"
+
+
 class PollError(Exception):
-    def __init__(self, code: str):
+    def __init__(self, code: str, detail: str = ""):
         super().__init__(code)
         self.code = code
+        self.detail = detail
 
 
 async def viewers(session: AsyncSession, cfg: Config) -> list[uuid.UUID]:
@@ -379,6 +398,7 @@ async def refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
     # objecten verlopen
     new: list[tuple[bool, int, str]] = []
     errors: dict[str, str] = {}
+    details: dict[str, str] = {}
     old = await poll_status(session)
     status: dict[str, dict[str, Any]] = {}
     now = datetime.now(UTC)
@@ -390,8 +410,10 @@ async def refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
             found = await fetch(cfg, k.topic, since)
         except PollError as e:
             errors[k.topic] = e.code
-        except httpx.HTTPError:
+            details[k.topic] = e.detail
+        except httpx.HTTPError as e:
             errors[k.topic] = "unreachable"
+            details[k.topic] = _clean(f"{type(e).__name__}: {e}".rstrip(": "), 160)
         else:
             for m in found:
                 if (p := await _store_safe(session, k.topic, m)) is not None:
@@ -402,6 +424,7 @@ async def refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
             "ok": k.topic not in errors,
             "at": now.isoformat(),
             "error": errors.get(k.topic),
+            "detail": details.get(k.topic),
             # Wanneer dit kanaal voor het laatst iets nieuws gaf (of: sinds wanneer we kijken)
             "received_at": now.isoformat() if got else prev.get("received_at"),
             "since": prev.get("since") or now.isoformat(),
@@ -622,6 +645,7 @@ async def overview(session: AsyncSession, cfg: Config, user_id: uuid.UUID) -> di
                 "unread": unread.get(k.topic, 0),
                 "error": p.get("error") or ("stopped" if stale else None),
                 "error_since": p.get("error_since") if p.get("error") else None,
+                "detail": p.get("detail") if p.get("error") else None,
                 "polled_at": p.get("at"),
                 # Testronde 13/12: "laatste melding ontvangen om" + waarschuwing als het stil is
                 "last_at": _iso(last.get(k.topic)),

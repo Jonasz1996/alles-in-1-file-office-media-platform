@@ -254,12 +254,24 @@ def do_chunk(wav: Path, folder: Path, n: int, model: Path, lang: str, task: str)
     if task == "translate":
         cmd.append("-tr")
     run(cmd)
-    srt = prefix.with_suffix(".srt")
-    found = language_of(prefix.with_suffix(".json").read_text(errors="replace"))
+    # whisper-cli plakt de extensie achter -of: chunk_0000.part.srt en .part.json. Niet
+    # with_suffix: dat vervangt ".part" (online-test 13/12: "No such file or directory:
+    # /work/<uuid>/chunk_0000.json")
+    srt, data = _output(prefix, ".srt"), _output(prefix, ".json")
+    found = language_of(data.read_text(errors="replace")) if data.exists() else None
     srt.rename(folder / f"chunk_{n:04d}.srt")
     piece.unlink(missing_ok=True)
-    prefix.with_suffix(".json").unlink(missing_ok=True)
+    data.unlink(missing_ok=True)
     return found
+
+
+def _output(prefix: Path, ext: str) -> Path:
+    """Waar whisper-cli het bestand neerzette: achter -of geplakt, of (oudere versies) met de
+    extensie in de plaats van de laatste."""
+    glued = Path(f"{prefix}{ext}")
+    return (
+        glued if glued.exists() or not prefix.with_suffix(ext).exists() else prefix.with_suffix(ext)
+    )
 
 
 # --- de werkmappen ------------------------------------------------------------------------------

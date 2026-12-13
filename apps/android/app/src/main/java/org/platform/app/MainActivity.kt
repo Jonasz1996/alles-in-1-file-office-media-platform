@@ -310,20 +310,30 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("navigatie/kaarten") { org.platform.app.nav.NavMapsScreen(app) }
             // De assistent (0.7.0, uit de auto-launcher): de web-app met het paneel meteen open
             composable("assistent") { org.platform.app.ui.WebPage(app, "/?assistent=1") { nav.popBackStack() } }
+            // Jarvis (0.8.0, plugin jarvis): de assistent met spraak. "jarvis_praat" komt van de
+            // assistent-knop of de spraakknop van een headset: meteen luisteren
+            composable("jarvis") { org.platform.app.ui.WebPage(app, "/jarvis", mic = true) { nav.popBackStack() } }
+            composable("jarvis_praat") { org.platform.app.ui.WebPage(app, "/jarvis?praat=1", mic = true) { nav.popBackStack() } }
         }
     }
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
-private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie", "chat", "assistent")
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 
 /** Een pagina die een intent van buiten mag openen (puur, getest in PureTest): de drie snelkoppelingen, of een film (widget). */
 fun allowedRoute(route: String?): String? = route?.takeIf { it in SHORTCUTS || PLAY.matches(it) }
 
+/** Jarvis (0.8.0): de assistent-knop (lang op Home drukken, als je de app als assistent koos) of
+ * de spraakknop van een headset opent Jarvis die meteen luistert. Puur, getest in PureTest. */
+fun assistRoute(action: String?): String? =
+    if (action == android.content.Intent.ACTION_ASSIST || action == android.content.Intent.ACTION_VOICE_COMMAND) "jarvis_praat" else null
+
 private fun shortcutRoute(intent: android.content.Intent?): String? =
-    allowedRoute(intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route"))
+    assistRoute(intent?.action)
+        ?: allowedRoute(intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("route"))
 
 private fun go(nav: NavHostController, tab: String) {
     nav.navigate(tab) {

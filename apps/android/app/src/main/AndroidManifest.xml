@@ -80,6 +80,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="platform" android:host="auth" />
             </intent-filter>
+            <!-- Jarvis (0.8.0): de assistent-knop en de spraakknop van een headset -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- Snelkoppelingen bij lang drukken op het icoon (0.2.17) -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>

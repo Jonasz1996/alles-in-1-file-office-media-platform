@@ -135,7 +135,7 @@ async def test_doorsturen_naar_https_en_hsts(client, certs, settings):
     async with AsyncClient(transport=ASGITransport(app=app), base_url=f"https://{DOMAIN}") as c:
         r = await c.get("/beheer")
         assert r.status_code == 200
-        assert r.headers["strict-transport-security"] == "max-age=31536000"
+        assert r.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
 
 
 @pytest.mark.anyio

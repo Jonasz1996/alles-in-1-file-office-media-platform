@@ -24,8 +24,8 @@ android {
         applicationId = "org.platform.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 67
-        versionName = "0.7.2"
+        versionCode = 69
+        versionName = "0.8.0"
         // MapLibre (Navigatie) brengt eigen code per processor mee: alleen wat telefoons, tv's
         // en de emulator gebruiken (scheelt een kleine 15 MB)
         ndk {

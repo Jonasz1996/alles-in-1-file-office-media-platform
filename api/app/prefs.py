@@ -61,6 +61,9 @@ class PhotoSettings(BaseModel):
     faces_forbidden: bool = False  # de beheerder verbiedt het (Keuze 64)
     faces_available: bool = False  # aanzetten kan: niet in de stand off (Keuze 59)
     beeld: OnOff = "uit"
+    # Online-test 13/12: of de server zoeken op beeld kent (de analyse staat aan). Zonder vraagt
+    # de web-app GET /photos/beeld niet (dat geeft dan 501, zoals in 0.8.0)
+    beeld_available: bool = False
 
 
 class PhotoSettingsPatch(BaseModel):
@@ -232,4 +235,5 @@ async def photo_settings(db: AsyncSession, user: User, *, analyse_enabled: bool)
         **await photo_prefs(db, user.id),
         faces_forbidden=state.forbidden,
         faces_available=state.available,
+        beeld_available=analyse_enabled,
     )

@@ -168,3 +168,20 @@ def test_backup_tekst_zonder_ruwe_bestandsnaam():
     assert done("TrueNAS") == "Reservekopie gelukt (TrueNAS)"
     assert done("") == "Reservekopie gelukt"
     assert notify_text.text("backup", {"state": "failed"})[1] == "Reservekopie mislukt"
+
+
+@pytest.mark.anyio
+async def test_oude_geslaagde_backups_weg_na_de_update(client, admin, settings, monkeypatch):
+    """Online-test 13/12: van vóór de update stonden er nog "Reservekopie … gelukt ×27": de eerste
+    keer dat de lijst gevraagd wordt, gaan ze weg (een mislukte blijft)."""
+    from app import notify
+
+    headers, _ = admin
+    async with maker(settings)() as s:
+        ids = list(await s.scalars(select(User.id).where(User.role == "admin")))
+        for _ in range(3):
+            await notify.add(s, ids, "backup", {"state": "done", "where": "x.db"})
+        await notify.add(s, ids, "backup", {"state": "failed", "where": ""})
+    monkeypatch.setattr(notifications_router, "_backups_forgotten", False)
+    items = (await client.get(URL, headers=headers)).json()["items"]
+    assert [n["params"]["state"] for n in items if n["kind"] == "backup"] == ["failed"]

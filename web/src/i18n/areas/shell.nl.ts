@@ -36,6 +36,7 @@ export default {
     opnsense: "OPNsense",
     findDevice: "Toestel zoeken",
     printers: "Printers",
+    jarvis: "Jarvis",
     browser: "Browser",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
@@ -88,6 +89,7 @@ export default {
       studio: "Studio",
       tools: "Tools",
       browser: "Browser",
+      jarvis: "Jarvis",
     },
     sub: {
       huishouden: "Huishouden",

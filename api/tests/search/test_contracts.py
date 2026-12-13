@@ -379,6 +379,7 @@ async def test_foto_instellingen_met_standaarden(settings):
         "faces_forbidden",
         "faces_available",
         "beeld",
+        "beeld_available",  # online-test 13/12: de web-app vraagt /photos/beeld alleen dan
     }
     assert set(prefs.PhotoSettingsPatch.model_fields) == {
         "location",
@@ -504,7 +505,8 @@ async def test_de_foto_instellingen_met_de_stand_van_x2(settings):
     eva = _gebruiker()
     async with sessions(settings)() as db:
         got = await prefs.photo_settings(db, eva, analyse_enabled=True)
-    assert got == prefs.PhotoSettings(**prefs.PHOTO_PREFS)
+    # beeld_available volgt de analyse (online-test 13/12)
+    assert got == prefs.PhotoSettings(**prefs.PHOTO_PREFS, beeld_available=True)
     assert (got.faces_forbidden, got.faces_available) == (False, False)
 
     async def state(db, user):
@@ -658,6 +660,7 @@ def test_een_oude_vraag_en_een_oud_antwoord_blijven_gelijk():
         "faces_forbidden": False,
         "faces_available": False,
         "beeld": "uit",
+        "beeld_available": False,
     }
     assert t.Hit.model_fields["match"].default == "name"
 

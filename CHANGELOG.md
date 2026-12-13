@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Added
+- **Jarvis** (plugin `jarvis`, on top of the AI assistant): talk to the assistant hands free.
+  Say "Jarvis" and ask; it understands Dutch and English, reads the answer aloud sentence by
+  sentence and confirms changes with "yes" or "no". Own main tab, a microphone button in the top
+  bar, and Android app 0.8.0 (tab, shortcut, *Media auto* tile, assist button). Speech runs on
+  the new CPU-only speech service `infra/spraak` (whisper.cpp + Piper); nothing is stored.
 - **Workouts**: muscles per exercise with a muscle map, supersets, RIR, progression rules,
   routine templates, weekly schedule with iCal, gym mode with rest timer and plate calculator,
   personal-record alerts, calendar, statistics, trophies, body measurements, progress photos,
