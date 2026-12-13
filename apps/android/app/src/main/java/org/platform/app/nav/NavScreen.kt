@@ -70,7 +70,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import org.platform.app.PlatformApp
 import org.platform.app.R
-import org.platform.app.ui.errorText
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -218,7 +217,7 @@ fun NavScreen(app: PlatformApp, open: (String) -> Unit) {
             try {
                 results = Nav.search(app, q, NavEngine.state.value.fix)
             } catch (e: Exception) {
-                searchError = errorText(e)
+                searchError = e.message ?: e.toString()
             } finally {
                 searching = false
             }
