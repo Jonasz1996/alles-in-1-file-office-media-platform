@@ -8,6 +8,8 @@
 // - Een nieuwe versie wacht tot de gebruiker "Vernieuwen" kiest (applyUpdate), of tot er een
 //   goed moment is: een andere pagina of even niets doen, en niets dat openstaat (autoUpdate.ts,
 //   Jonas 8-12). Nam een ander tabblad de nieuwe versie al, dan herlaadt "Vernieuwen" gewoon.
+//   Wisselt de browser niet meteen naar de nieuwe worker, dan nooit herladen terwijl hij nog
+//   wisselt: eerst uitschrijven (switchVersion in autoUpdate.ts).
 // - Een build met VITE_SW=off schrijft elke worker uit en gooit de caches weg (de noodknop).
 
 const SW_URL = "/sw.js";
@@ -45,8 +47,7 @@ export function subscribeUpdate(cb: () => void): () => void {
 }
 
 let reloading = false;
-/** Zo lang wachten op de nieuwe worker; daarna toch herladen. */
-const SWITCH_MS = 3000;
+let switching = false;
 
 function reload(): void {
   if (reloading) return;
@@ -54,9 +55,10 @@ function reload(): void {
   window.location.reload();
 }
 
-/** De nieuwe versie nemen: de wachtende worker activeren en de pagina herladen zodra hij de
- * pagina bedient. Bedient hij hem al (een ander tabblad koos "Vernieuwen"), dan meteen herladen:
- * anders komt er nooit meer een controllerchange en bleef de melding staan. */
+/** De nieuwe versie nemen: naar de wachtende worker wisselen en herladen (switchVersion in
+ * autoUpdate.ts, dat chunk is er al zodra er een versie wacht). Bedient hij de pagina al (een
+ * ander tabblad koos "Vernieuwen"), dan meteen herladen: anders komt er nooit meer een
+ * controllerchange en bleef de melding staan. */
 export function applyUpdate(): void {
   const w = waiting;
   const sw = "serviceWorker" in navigator ? navigator.serviceWorker : null;
@@ -64,9 +66,9 @@ export function applyUpdate(): void {
     reload();
     return;
   }
-  sw.addEventListener("controllerchange", reload);
-  w.postMessage({ type: "skip-waiting" });
-  setTimeout(reload, SWITCH_MS);
+  if (switching) return;
+  switching = true;
+  void import("./autoUpdate").then((m) => m.takeUpdate(w, reload)).catch(reload);
 }
 
 function afterLoad(): Promise<void> {
