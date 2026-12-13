@@ -218,6 +218,8 @@ export const routes: readonly RouteDef[] = [
   // (één route met één chunk: het budget van de eerste lading)
   // Workouts (plugin workouts, vervangt wger): het tabblad Workouts in Sport; vóór /sport/:id
   route("/sport/workouts/:view?/:id?", () => import("./workouts/WorkoutsPage"), ["workouts"], "workouts.title", "sport", own),
+  // Voeding (plugin voeding, het voedingsdeel van wger): het tabblad Voeding in Sport; vóór /sport/:id
+  route("/sport/voeding/:view?/:id?", () => import("./voeding/VoedingPage"), ["voeding"], "voeding.title", "sport", own),
   route("/sport/:id?", () => import("./sport/SportPage"), ["sport"], "sport.title", "sport", own),
   // Inzichten (plugin inzichten, docs/inzichten.md): dashboards en monitoring, een eigen chunk
   route("/inzichten/:id?", () => import("./insights/InsightsPage"), ["insights"], "insights.title", "insights", own),

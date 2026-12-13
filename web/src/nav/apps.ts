@@ -77,7 +77,7 @@ export const APPS: readonly AppDef[] = [
   { id: "games", to: "/games", label: "shell.nav.games", icon: "gamepad", cat: "media", section: "games", who: "all", media: true, plugins: ["games"] },
   { id: "gaming", to: "/gaming", label: "shell.nav.gaming", icon: "play", cat: "media", section: "games", who: "own", plugins: ["gaming"], insteadOf: "games" },
   { id: "camera", to: "/camera", label: "shell.nav.camera", icon: "camera", cat: "camera", section: "camera", who: "own", plugins: ["camera"] },
-  { id: "sport", to: "/sport", label: "shell.nav.sport", icon: "activity", cat: "media", section: "sport", who: "own", plugins: ["sport", "workouts"], fallback: "/sport/workouts" },
+  { id: "sport", to: "/sport", label: "shell.nav.sport", icon: "activity", cat: "media", section: "sport", who: "own", plugins: ["sport", "workouts", "voeding"], fallback: "/sport/workouts" },
   { id: "home-assistant", to: "/home-assistant", label: "shell.nav.homeAssistant", icon: "smarthome", cat: "thuis", section: "homeassistant", who: "own", plugins: ["home-assistant"] },
   { id: "thuis", to: "/thuis", label: "shell.nav.thuis.home", icon: "home", cat: "thuis", sub: "huishouden", section: "home", who: "own", plugins: ["thuis"] },
   { id: "voertuigen", to: "/thuis/voertuigen", label: "shell.nav.thuis.vehicles", icon: "car", cat: "thuis", sub: "huishouden", section: "vehicles", who: "own", plugins: ["thuis-voertuigen"] },

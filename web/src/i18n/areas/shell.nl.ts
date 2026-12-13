@@ -50,6 +50,7 @@ export default {
     sport: "Sport",
     sportActivities: "Activiteiten",
     sportWorkouts: "Workouts",
+    sportNutrition: "Voeding",
     insights: "Inzichten",
     // Tools (IT-Tools-achtig), ook voor een gast
     tools: "Tools",

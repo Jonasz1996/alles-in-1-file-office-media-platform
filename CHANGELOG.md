@@ -9,6 +9,15 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **Workouts**: muscles per exercise with a muscle map, supersets, RIR, progression rules,
+  routine templates, weekly schedule with iCal, gym mode with rest timer and plate calculator,
+  personal-record alerts, calendar, statistics, trophies, body measurements, progress photos,
+  kg/lb and export. The wger import now also brings muscles, supersets, measurements and the
+  photo gallery, and shows wger's counts next to the imported ones.
+- **Nutrition** (plugin `voeding`): food diary with daily goals, foods from Open Food Facts or
+  by barcode, nutrition plans with meals, overview, and import from wger.
+
 ## [0.9.0] - 2026-12-13
 
 First public release. Self-hosted files, office and media in one platform, on a single server
