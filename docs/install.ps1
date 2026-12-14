@@ -19,9 +19,11 @@ function Install-Platform {
     $raw = if ($env:PLATFORM_RAW) { $env:PLATFORM_RAW } else { "https://raw.githubusercontent.com/$org/$repo/main" }
     $dir = if ($env:PLATFORM_DIR) { $env:PLATFORM_DIR } else { Join-Path $env:USERPROFILE $repo }
 
-    # Minimum and recommended (the same values as in the README and docs/install.md)
+    # Minimum and recommended (the same values as in the README and docs/install.md). The platform
+    # itself needs about 400 MB RAM and 2.5 GB disk at rest; Windows and Docker Desktop (WSL 2)
+    # need the rest of the RAM.
     $minRamGB = 4; $recRamGB = 8
-    $minDiskGB = 20; $recDiskGB = 100
+    $minDiskGB = 10; $recDiskGB = 20
 
     # RAM and disk space
     $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
@@ -31,7 +33,7 @@ function Install-Platform {
     if ($ramGB -lt $minRamGB) { Write-Host "Error: at least $minRamGB GB RAM needed (found $ramGB GB)." -ForegroundColor Red; return }
     if ($diskGB -lt $minDiskGB) { Write-Host "Error: at least $minDiskGB GB free disk space needed (found $diskGB GB)." -ForegroundColor Red; return }
     if ($ramGB -lt $recRamGB) { Write-Host "   Note: $recRamGB GB RAM is recommended." }
-    if ($diskGB -lt $recDiskGB) { Write-Host "   Note: $recDiskGB GB free disk space or more is recommended for your files." }
+    if ($diskGB -lt $recDiskGB) { Write-Host "   Note: $recDiskGB GB free disk space plus room for your files is recommended." }
 
     # Docker Desktop
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {

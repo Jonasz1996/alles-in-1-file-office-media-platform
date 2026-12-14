@@ -24,6 +24,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - Validation errors name the field and the reason (for example a reserved `.test` e-mail domain).
 - A fresh installation starts in English unless the browser asks for Dutch.
 - *Admin → Downloads* without Prowlarr shows an empty list of sites instead of a failed call.
+- Requirements are based on measurements (about 400 MB RAM and 2.5 GB disk at rest) and split
+  into "without optional parts" and "with everything"; the one-line installer checks the same.
 
 ### Changed
 - Releases are published by hand in the GitHub web interface; the release workflow only builds

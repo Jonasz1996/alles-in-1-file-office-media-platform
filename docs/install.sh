@@ -21,10 +21,13 @@ DOCS="https://docs.jbogaert.be/$REPO/"
 RAW=${PLATFORM_RAW:-https://raw.githubusercontent.com/$ORG/$REPO/main}
 DIR=${PLATFORM_DIR:-/opt/$REPO}
 
-# Minimum and recommended (the same values as in the README and docs/install.md)
+# Minimum and recommended for this install (prebuilt image, without optional parts), the same
+# values as in the README and docs/install.md. Measured at rest: ±400 MB RAM, 2.5 GB disk.
+# RAM in MB: a "1 GB" machine shows a bit less in MemTotal (the kernel keeps some).
 MIN_CPU=2 REC_CPU=4
-MIN_RAM_GB=4 REC_RAM_GB=8
-MIN_DISK_GB=20 REC_DISK_GB=100
+MIN_RAM_MB=900 REC_RAM_MB=3600
+MIN_RAM_GB=1 REC_RAM_GB=4
+MIN_DISK_GB=10 REC_DISK_GB=20
 
 say() { printf '%s\n' "$*"; }
 fail() {
@@ -51,7 +54,7 @@ ask() {
 }
 
 check_machine() {
-  local arch cpus ram_kb ram_gb disk_dir disk_gb
+  local arch cpus ram_kb ram_mb ram_gb disk_dir disk_gb
   arch=$(uname -m)
   case $arch in
     x86_64 | amd64) ;;
@@ -62,6 +65,7 @@ check_machine() {
   esac
   cpus=$(nproc 2>/dev/null || echo 1)
   ram_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || echo 0)
+  ram_mb=$((ram_kb / 1024))
   ram_gb=$(((ram_kb + 524288) / 1048576))
   disk_dir=$DIR
   while [ ! -d "$disk_dir" ]; do disk_dir=$(dirname "$disk_dir"); done
@@ -71,11 +75,11 @@ check_machine() {
 
   say "== Machine: $arch, $cpus CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free on $disk_dir"
   [ "$cpus" -ge "$MIN_CPU" ] || fail "at least $MIN_CPU CPU cores needed (found $cpus)."
-  [ "$ram_gb" -ge "$MIN_RAM_GB" ] || fail "at least $MIN_RAM_GB GB RAM needed (found $ram_gb GB)."
+  [ "$ram_mb" -ge "$MIN_RAM_MB" ] || fail "at least $MIN_RAM_GB GB RAM needed (found $ram_mb MB)."
   [ "$disk_gb" -ge "$MIN_DISK_GB" ] || fail "at least $MIN_DISK_GB GB free disk space needed (found $disk_gb GB)."
   [ "$cpus" -ge "$REC_CPU" ] || say "   Note: $REC_CPU CPU cores are recommended."
-  [ "$ram_gb" -ge "$REC_RAM_GB" ] || say "   Note: $REC_RAM_GB GB RAM is recommended."
-  [ "$disk_gb" -ge "$REC_DISK_GB" ] || say "   Note: $REC_DISK_GB GB free disk space or more is recommended for your files."
+  [ "$ram_mb" -ge "$REC_RAM_MB" ] || say "   Note: $REC_RAM_GB GB RAM is recommended (8 GB with office, media worker and faces: full install)."
+  [ "$disk_gb" -ge "$REC_DISK_GB" ] || say "   Note: $REC_DISK_GB GB free disk space plus room for your files is recommended."
 }
 
 check_docker() {

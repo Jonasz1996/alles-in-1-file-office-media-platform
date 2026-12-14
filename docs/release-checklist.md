@@ -14,7 +14,9 @@ op Jonas' teken.
   (Windows), via de docs-site op `https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh`
   en `.../install.ps1`. Ze halen `deploy/compose.yaml` uit jbogaert-labs (main) en het image
   `ghcr.io/jbogaert-labs/alles-in-1-file-office-media-platform:latest`. Vereisten-tabel in README en
-  docs/install(.nl).md, met dezelfde waarden als de scripts (2/4 cores, 4/8 GB RAM, 20/100 GB).
+  docs/install(.nl).md, op metingen (14/12), met dezelfde waarden als de scripts: zonder optionele
+  onderdelen 2/4 cores, 1/4 GB RAM, 10/20 GB + bestanden (install.ps1: 4/8 GB RAM voor Windows zelf);
+  met alles 2/4 cores, 4/8 GB, 30/50 GB.
 - README in de afgesproken volgorde, met onderaan "About this project".
 - Documentatiesite EN + NL volgens de vaste regel (Jonas 14/12): `docs/<pagina>.md` (EN) en
   `docs/<pagina>.nl.md` (NL), `mkdocs.yml` in de root (material + mkdocs-static-i18n, suffix,

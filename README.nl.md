@@ -29,13 +29,29 @@ installatie met office en de mediaworker, cluster): [installatie](docs/install.n
 
 ## Vereisten
 
-| | Minimum | Aanbevolen |
-|---|---|---|
-| CPU | 2 cores, amd64 (x86-64) | 4 cores |
-| RAM | 4 GB | 8 GB (16 GB met office en media) |
-| Schijf | 20 GB vrij | 100 GB of meer, voor je bestanden |
-| Software (Linux) | Docker 24+ met Compose v2 (het installatiescript biedt aan het te installeren) | Debian 12/13 of Ubuntu 22.04+ |
-| Software (Windows) | Windows 10/11 met Docker Desktop (WSL 2) | Windows 11 |
+Gemeten op verse installaties (Debian 13 LXC, december 2026): in rust gebruikt het platform zonder
+optionele onderdelen ongeveer **400 MB RAM** en **2,5 GB schijf**, plus je bestanden.
+
+| | Zonder optionele onderdelen | | Met alles | |
+|---|---|---|---|---|
+| | **Minimum** | **Aanbevolen** | **Minimum** | **Aanbevolen** |
+| CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
+| RAM | 1 GB | 4 GB | 4 GB | 8 GB |
+| Schijf | 10 GB + je bestanden | 20 GB + je bestanden | 30 GB + je bestanden | 50 GB + je bestanden |
+
+- *Zonder optionele onderdelen*: bestanden, foto's, agenda, media met direct afspelen, de plugins.
+  Dat start de installatie met één regel.
+- *Met alles*: ook office (OnlyOffice Docs), de mediaworker (omzetten) en gezichten / zoeken op
+  beeld (de volledige installatie, zie [installatie](docs/install.nl.md)).
+- De volledige installatie bouwt het platform uit de broncode: houd bij de eerste keer **2 GB RAM
+  vrij**.
+- Cluster (3 nodes): per node ongeveer hetzelfde, plus 150-250 MB voor PostgreSQL/Patroni.
+- Lokale AI (assistent): het model bepaalt het, bv. qwen3:0.6b ≈ 0,5 GB, 8B-modellen ≈ 5-6 GB RAM/VRAM.
+
+| Software | |
+|---|---|
+| Linux | Docker 24+ met Compose v2 (het installatiescript biedt aan het te installeren); Debian 12/13 of Ubuntu 22.04+ aanbevolen |
+| Windows | Windows 10/11 met Docker Desktop (WSL 2); Windows zelf heeft ook RAM nodig: minimum 4 GB, aanbevolen 8 GB |
 
 ![Een korte rondleiding met demogegevens](docs/assets/demo.gif)
 
