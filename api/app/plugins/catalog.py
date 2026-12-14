@@ -165,6 +165,12 @@ class Plugin:
     frame_option: str = ""
 
     @property
+    def experimental(self) -> bool:
+        """Nog niet stabiel (label 'Experimental' in Beheer → Plugins): alles wat niet in STABLE
+        staat, dus ook elke nieuwe plugin tot hij daar bewust bij komt."""
+        return self.id not in STABLE
+
+    @property
     def builtin(self) -> bool:
         """Zit de code helemaal in het image (geen download)?"""
         return self.asset is None
@@ -175,6 +181,17 @@ class Plugin:
         geïnstalleerd maar uit), met download = niet."""
         return self.builtin and not self.off_by_default
 
+
+# Stabiele plugins (Jonas 14/12, GitHub-startpagina): al langer in dagelijks gebruik en uitgerold.
+# De rest krijgt in de app het label 'Experimental' (kan nog veranderen of verdwijnen). Een plugin
+# komt hier pas bij als hij een tijd zonder grote wijzigingen draait.
+STABLE: frozenset[str] = frozenset({
+    "nas", "nas-shares", "nas-sftp",
+    "agenda", "dashboard", "inzichten", "uitleg", "apps",
+    "iptv", "sport", "youtube", "lidarr", "upscale", "mediabeheer", "tpb",
+    "filminfo", "muziekmappen", "whisper", "ondertitelbronnen", "statusadres", "gezichten",
+    "tools", "nextcloud", "blobinfo", "virusscan", "ntfy-media", "ntfy",
+})
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
 # regel toe (docs/plugins.md, "Volgorde van het werk").
@@ -869,12 +886,12 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Toestellen zonder login",
                 label_en="Devices without login",
                 help="LPD en raw kennen geen login, Windows vraagt bij IPP geen wachtwoord. Een "
-                "IP of subnet en een e-mailadres, gescheiden door ; bv. 192.168.10.20 "
-                "jo@voorbeeld.be; 192.168.10.0/24 an@voorbeeld.be: dat toestel print als die "
+                "IP of subnet en een e-mailadres, gescheiden door ; bv. 192.168.1.20 "
+                "jo@voorbeeld.be; 192.168.1.0/24 an@voorbeeld.be: dat toestel print als die "
                 'gebruiker. Voor printers met toegang "iedereen in het LAN" niet nodig',
                 help_en="LPD and raw have no login, Windows asks no password for IPP. An IP or "
-                "subnet and an email, separated by ; e.g. 192.168.10.20 jo@example.com; "
-                "192.168.10.0/24 an@example.com: that device prints as that user. Not needed "
+                "subnet and an email, separated by ; e.g. 192.168.1.20 jo@example.com; "
+                "192.168.1.0/24 an@example.com: that device prints as that user. Not needed "
                 "for printers open to the whole LAN",
             ),
             Option(
@@ -3416,19 +3433,19 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="About & updates",
         description="Beheer → Over & updates: de versie, commit en builddatum, nieuwe releases "
         "met hun notities, en bijwerken met één klik (eerst een back-up, bij een fout automatisch "
-        "terug). Met ClusterForge werkt ClusterForge bij. Links naar de documentatie en, als je "
-        "wilt, een bescheiden 'Buy me a coffee'.",
+        "terug). Met ClusterForge werkt ClusterForge bij. Links naar de documentatie, en knoppen "
+        "'Sponsor on GitHub' en 'Buy me a coffee'.",
         description_en="Admin → About & updates: version, commit and build date, new releases "
         "with their notes, and one-click updating (backup first, automatic rollback on failure). "
-        "With ClusterForge, ClusterForge updates. Links to the documentation and, if you like, a "
-        "modest 'Buy me a coffee'.",
+        "With ClusterForge, ClusterForge updates. Links to the documentation, and 'Sponsor on "
+        "GitHub' and 'Buy me a coffee' buttons.",
         routers=("app.routers.updates:router",),
         options=(
             Option(
                 key="releases",
                 label="Bron van de releases",
                 label_en="Release source",
-                default="Jonasz1996/alles-in-1-file-office-media-platform",
+                default="jbogaert-labs/media",
                 help="owner/repo op GitHub, of het adres van de repo. De zelfupdate haalt de "
                 "code bij de git-bron van de server; die moet dezelfde tags hebben.",
                 help_en="owner/repo on GitHub, or the repo address. Self-update fetches code "
@@ -3466,13 +3483,25 @@ PLUGINS: tuple[Plugin, ...] = (
                 help="Alleen in het cluster: de link bij 'Beheerd door ClusterForge'.",
                 help_en="Cluster only: the link next to 'Managed by ClusterForge'.",
             ),
+            # Jonas 14/12: twee knoppen onderaan (Sponsor on GitHub en Buy me a coffee), nooit
+            # een pop-up. Leegmaken haalt de knop weg.
+            Option(
+                key="sponsor_url",
+                label="Sponsor on GitHub",
+                label_en="Sponsor on GitHub",
+                kind="url",
+                default="https://github.com/sponsors/Jonasz1996",
+                help="Leeg: geen knop.",
+                help_en="Empty: no button.",
+            ),
             Option(
                 key="koffie_url",
                 label="Buy me a coffee",
                 label_en="Buy me a coffee",
                 kind="url",
-                help="Leeg: geen link. Eén bescheiden link onderaan, nooit een pop-up.",
-                help_en="Empty: no link. One modest link at the bottom, never a pop-up.",
+                default="https://buymeacoffee.com/jbogaertlabs",
+                help="Leeg: geen knop.",
+                help_en="Empty: no button.",
             ),
         ),
         permissions=("netwerk", "beheer"),

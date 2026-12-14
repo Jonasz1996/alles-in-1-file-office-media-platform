@@ -1,8 +1,8 @@
 # One-line install on Windows (PowerShell), also the update command:
-#   irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
+#   irm https://docs.jbogaert.be/media/install.ps1 | iex
 #
 # Checks RAM and disk space, offers Docker Desktop (winget) when it is missing, puts
-# compose.yaml in %USERPROFILE%\alles-in-1-file-office-media-platform, creates .env with random
+# compose.yaml in %USERPROFILE%\media, creates .env with random
 # secrets once (an existing .env is never overwritten), then pulls and starts the platform and
 # opens it in the browser. Running it again updates the platform; data stays in the Docker volume.
 #
@@ -13,9 +13,9 @@
 
 function Install-Platform {
     $ErrorActionPreference = 'Stop'
-    $repo = 'alles-in-1-file-office-media-platform'
+    $repo = 'media'
     $org = 'jbogaert-labs'
-    $docs = "https://docs.jbogaert.be/$repo/"
+    $docs = "https://docs.jbogaert.be/media/"
     $raw = if ($env:PLATFORM_RAW) { $env:PLATFORM_RAW } else { "https://raw.githubusercontent.com/$org/$repo/main" }
     $dir = if ($env:PLATFORM_DIR) { $env:PLATFORM_DIR } else { Join-Path $env:USERPROFILE $repo }
 

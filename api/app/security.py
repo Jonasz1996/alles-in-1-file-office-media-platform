@@ -54,7 +54,10 @@ async def new_password_hash(password: str) -> str:
 async def check_password(password_hash: str | None, password: str) -> bool:
     """Zonder hash (geen account) wordt tegen een nep-hash gerekend en is het antwoord nee."""
     ok = await anyio.to_thread.run_sync(
-        verify_password, password_hash or _DUMMY_HASH, password, limiter=_argon2_slots
+        verify_password,
+        password_hash or _DUMMY_HASH,
+        password,
+        limiter=_argon2_slots,
     )
     return ok and password_hash is not None
 

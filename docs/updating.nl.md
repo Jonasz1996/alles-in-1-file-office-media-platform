@@ -3,7 +3,7 @@
 ## Releases
 
 Versies volgen [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. Elke release heeft
-notities op GitHub en in [`CHANGELOG.md`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/CHANGELOG.md).
+notities op GitHub en in [`CHANGELOG.md`](https://github.com/jbogaert-labs/media/blob/main/CHANGELOG.md).
 *Beheer → Over & updates* toont je versie (met commit en builddatum), kijkt of er nieuwe releases
 zijn en toont hun notities.
 
@@ -30,10 +30,10 @@ versie met `curl … | PLATFORM_SRC_REF=v1.2.3 bash`.
 Draai hetzelfde commando opnieuw; je `.env` en data blijven:
 
 ```bash
-curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
-Op Windows: `irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex`. Met de hand: `docker compose pull && docker compose up -d`
+Op Windows: `irm https://docs.jbogaert.be/media/install.ps1 | iex`. Met de hand: `docker compose pull && docker compose up -d`
 in de map met `compose.yaml`.
 
 ## Met ClusterForge

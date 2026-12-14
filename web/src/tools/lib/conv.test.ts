@@ -83,8 +83,8 @@ describe("tools: de rekenkern", () => {
   });
 
   it("subnetten", () => {
-    const s = subnet("192.168.10.146/24");
-    expect(s).toMatchObject({ network: "192.168.10.0", broadcast: "192.168.10.255", hosts: 254, private: true });
+    const s = subnet("192.168.1.146/24");
+    expect(s).toMatchObject({ network: "192.168.1.0", broadcast: "192.168.1.255", hosts: 254, private: true });
     expect(subnet("10.0.0.1 255.255.255.252")).toMatchObject({ prefix: 30, first: "10.0.0.1", last: "10.0.0.2" });
     expect(() => subnet("300.1.1.1/24")).toThrow();
   });

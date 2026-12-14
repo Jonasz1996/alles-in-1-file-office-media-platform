@@ -4,8 +4,8 @@
 # Another language later: add a languages entry and <page>.<lang>.md files.
 site_name: All-in-one Platform
 site_description: Self-hosted files, office and media in one platform
-site_url: https://docs.jbogaert.be/alles-in-1-file-office-media-platform/
-repo_url: https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform
+site_url: https://docs.jbogaert.be/media/
+repo_url: https://github.com/jbogaert-labs/media
 edit_uri: edit/main/docs/
 docs_dir: docs
 # docs/ also holds the internal design notes and runbooks (Dutch); only the pages below are part

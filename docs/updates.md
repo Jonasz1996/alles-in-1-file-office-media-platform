@@ -3,7 +3,7 @@
 Stand: 13-12-2026. Vraag van Jonas: onder Beheer een pagina met de versie, een check op nieuwe
 releases (GitHub Releases, bron instelbaar voor de latere publieke organisatie) met hun notities,
 bijwerken met één klik voor installaties **zonder** ClusterForge, een link naar de documentatie en
-een bescheiden "Buy me a coffee".
+een bescheiden "Buy me a coffee". Sinds 14/12 twee knoppen: "💖 Sponsor on GitHub" en "☕ Buy me a coffee".
 
 ## Waar
 
@@ -12,12 +12,13 @@ aan staat (standaard aan). Instellingen: **Beheer → Plugins → Over & updates
 
 | Optie | Standaard | Wat |
 |---|---|---|
-| Bron van de releases | `Jonasz1996/alles-in-1-file-office-media-platform` | `owner/repo` of het adres van de repo op GitHub |
+| Bron van de releases | `jbogaert-labs/media` | `owner/repo` of het adres van de repo op GitHub |
 | Adres van de GitHub-API | `https://api.github.com` | alleen anders voor GitHub Enterprise |
 | Voorversies tonen | uit | releases met "pre-release" |
 | Documentatie | leeg | leeg = de map `docs` van de bron op GitHub |
 | Adres van ClusterForge | leeg | alleen in het cluster: link bij "Beheerd door ClusterForge" |
-| Buy me a coffee | leeg | leeg = geen link; nooit een pop-up |
+| Sponsor on GitHub | `https://github.com/sponsors/Jonasz1996` | knop onderaan (Jonas 14/12); leeg = geen knop, nooit een pop-up |
+| Buy me a coffee | `https://buymeacoffee.com/jbogaertlabs` | knop onderaan, met de zin "Buy me a coffee if you want to keep receiving updates, new features and projects." (NL: "Koop me een koffie als je updates, nieuwe features en projecten wil blijven ontvangen."); leeg = geen knop |
 
 Releases zonder versienummer (bv. `clients` met de apps) en drafts worden niet getoond. Een release
 is "nieuwer" als zijn tag (`v1.2.3`, semver) hoger is dan de versie van de app.

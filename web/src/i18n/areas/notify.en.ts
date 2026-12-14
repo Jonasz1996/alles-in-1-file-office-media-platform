@@ -9,6 +9,8 @@ const en: Translation<typeof nl> = {
   remove: "Remove",
   share: "{by} shared “{name}” with you",
   newDevice: "New sign-in to your account from {device}. Wasn't you? Change your password.",
+  deviceOn: "{browser} on {os}",
+  unknownDevice: "an unknown device",
   quota: "Your storage is {percent}% full",
   request: {
     approved: "Your request “{title}” was approved",

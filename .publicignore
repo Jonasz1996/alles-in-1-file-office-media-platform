@@ -1,0 +1,51 @@
+# Wat NIET naar de publieke repo jbogaert-labs/media gaat (publish-to-public.yml, rsync
+# --exclude-from). Regels met "+ " laten iets toe, de eerste regel die past wint.
+# Altijd weg (centraal): .git, .claude, CLAUDE.md, .env*, *.pem, *.key, .github/workflows/,
+# .github/public-workflows/, .publicignore, .release-allow.
+
+# Documentatie: alleen de pagina's van de docs-site (mkdocs.yml) en de installers. De rest van docs/
+# zijn interne ontwerpnotities en runbooks (Nederlands, met namen van het homelab).
++ /docs/
++ /docs/assets/***
++ /docs/index.md
++ /docs/index.nl.md
++ /docs/install.md
++ /docs/install.nl.md
++ /docs/install.sh
++ /docs/install.ps1
++ /docs/configuration.md
++ /docs/configuration.nl.md
++ /docs/backup.md
++ /docs/backup.nl.md
++ /docs/updating.md
++ /docs/updating.nl.md
++ /docs/security.md
++ /docs/security.nl.md
++ /docs/privacy.md
++ /docs/privacy.nl.md
++ /docs/faq.md
++ /docs/faq.nl.md
+- /docs/*
+
+# Homelab en ClusterForge: alleen voor de eigen cluster (Proxmox, Ansible, CF-template, inventaris)
+- /infra/cluster/
+- /infra/ansible/
+- /infra/inventaris/
+- /infra/scripts/
+
+# Interne werklijsten
+- /BACKLOG.md
+- /apps/BACKLOG.md
+
+# Testdata en tests met echte homelab-gegevens (fixtures, opnames, e2e tegen de eigen servers)
+- /api/tests/
+- /e2e/
+
+# De volledige installatie: het script gaat mee, de geschiedenis met interne branches en de tests
+# tegen een testcontainer niet
+- /infra/single/README.md
+- /infra/single/tests/
+
+# Het hulpmiddel voor de scan zelf (bevat het patroon)
+- /tools/release/publiek-scan.sh
+- /api/tests_analyse/

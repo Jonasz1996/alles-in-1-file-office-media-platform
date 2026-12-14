@@ -73,6 +73,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "test": "Testmelding: je meldingen komen aan",
         "weer.open": "{title}: {text}",
         "weer.resolved": "Voorbij: {title}",
+        "device.on": "{browser} op {os}",
+        "device.unknown": "een onbekend apparaat",
         "unknown": "Melding",
     },
     "en": {
@@ -138,6 +140,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "test": "Test notification: your notifications arrive",
         "weer.open": "{title}: {text}",
         "weer.resolved": "Over: {title}",
+        "device.on": "{browser} on {os}",
+        "device.unknown": "an unknown device",
         "unknown": "Notification",
     },
 }
@@ -240,6 +244,20 @@ def lang_of(locale: str | None) -> str:
     return "en" if (locale or "").lower().startswith("en") else "nl"
 
 
+def _device(p: dict[str, str], words: dict[str, str]) -> str:
+    """Het apparaat van new_device in deze taal ("Firefox on Windows", "an unknown device");
+    ook voor oude meldingen met alleen het Nederlandse label."""
+    from app.useragent import UNKNOWN, device_parts
+
+    device = p["device"].strip()
+    browser, os_ = (p["browser"], p["os"]) if (p["browser"] or p["os"]) else device_parts(device)
+    if browser and os_:
+        return words["device.on"].format(browser=browser, os=os_)
+    if p["unknown"] or device in ("", "setup", UNKNOWN):
+        return words["device.unknown"]
+    return browser or os_ or device
+
+
 def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[str, str]:
     """(sleutel, zin) van een melding in deze taal; dezelfde zinnen als de web-app."""
     words = _TEXT[lang if lang in _TEXT else "nl"]
@@ -310,6 +328,8 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         auto = p["auto"] if p["auto"] in ("started", "paused") else ""
         tail = words[f"media_damaged.{auto}"] if auto else ""
         return kind, words[kind].format_map(p) + tail
+    if kind == "new_device":
+        return kind, words[kind].format_map(_Safe({**p, "device": _device(p, words)}))
     if kind == "weer":
         # Plugin weer: titel en tekst van de server, in beide talen (title_en, text_en)
         if lang == "en" and (p["title_en"] or p["text_en"]):

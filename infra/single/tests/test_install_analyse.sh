@@ -698,7 +698,7 @@ check "daarna de container: --no-deps, --force-recreate (nieuwe modellen)" logge
 check "daarna analyse-status --wait 20" logged "$dc_files exec -T platform python -m app.cli analyse-status --wait 20"
 check "de volgorde: app, container, stand" eval '[ "$(grep -n "" "$LOG" | grep -E "up -d --build|up -d --no-deps|analyse-status" | cut -d: -f2- | sed -E "s/.* (up -d --build|up -d --no-deps|analyse-status).*/\1/" | tr "\n" ,)" = "up -d --build,up -d --no-deps,analyse-status," ]'
 check "de stand in de uitvoer" said "Analyse: ok"
-check "de eindtekst" eval 'said "$eindtekst_aan" && said_part "  Uit: curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh | ANALYSE=uit bash"'
+check "de eindtekst" eval 'said "$eindtekst_aan" && said_part "  Uit: curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | ANALYSE=uit bash"'
 check "geen Let op" not said_part "Let op: "
 models_sum "$PLATFORM_ROOT/modellen" >"$work/modellen.voor"
 setpriv --reuid=10001 --regid=10001 --clear-groups -- sh -c 'umask 077 && printf geheim >"$1/eigenaar-1.key"' sh "$PLATFORM_ROOT/sleutels/gezichten"

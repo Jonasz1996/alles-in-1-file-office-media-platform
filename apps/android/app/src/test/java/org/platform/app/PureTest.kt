@@ -117,11 +117,11 @@ class PureTest {
 
     @Test
     fun httpNaarEenPubliekAdresIsOnveilig() {
-        assertTrue(insecureServer("http://media.jbogaert.be"))
+        assertTrue(insecureServer("http://media.example.org"))
         assertTrue(insecureServer("http://81.82.83.84:8080"))
         assertTrue(insecureServer("http://172.32.0.1"))
-        assertFalse(insecureServer("https://media.jbogaert.be"))
-        assertFalse(insecureServer("http://192.168.10.146"))
+        assertFalse(insecureServer("https://media.example.org"))
+        assertFalse(insecureServer("http://192.168.1.146"))
         assertFalse(insecureServer("http://10.0.0.5:8080"))
         assertFalse(insecureServer("http://172.20.1.1"))
         assertFalse(insecureServer("http://100.101.102.103"))

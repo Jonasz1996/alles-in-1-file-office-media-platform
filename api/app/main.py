@@ -915,6 +915,8 @@ class Info(BaseModel):
 # security.txt (RFC 9116; pentest 13/12, info): waar een lek gemeld wordt. Expires is verplicht
 # en hoogstens een jaar vooruit; de app rekent hem bij elk verzoek uit, dus hij verloopt nooit.
 SECURITY_TXT_DAGEN = 180
+# De publieke repo (beveiligingsmeldingen, Jonas 14/12): niet de dev-repo van de clients
+PUBLIC_REPO = "jbogaert-labs/media"
 
 
 @app.get("/.well-known/security.txt", tags=["systeem"], include_in_schema=False)
@@ -923,7 +925,7 @@ async def security_txt() -> Response:
 
     s = get_settings()
     contact = s.security_contact.strip() or (
-        f"https://github.com/{s.clients_repo}/security/advisories/new"
+        f"https://github.com/{PUBLIC_REPO}/security/advisories/new"
     )
     if "@" in contact and not contact.startswith(("mailto:", "https://", "http://")):
         contact = f"mailto:{contact}"

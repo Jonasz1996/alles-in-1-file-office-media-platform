@@ -53,7 +53,7 @@ export function noticeText(n: Notice): string {
     case "share":
       return t("notify.share", { by: str(p.by), name: str(p.name) });
     case "new_device":
-      return t("notify.newDevice", { device: str(p.device) });
+      return t("notify.newDevice", { device: deviceText(p) });
     case "quota":
       return t("notify.quota", { percent: str(p.percent) });
     case "request": {
@@ -189,6 +189,21 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
+/** Het apparaat van new_device in de taal van de app (de server bewaart een Nederlands label,
+ * "Firefox op Windows" of "Onbekend apparaat"; nieuwere meldingen geven browser en os mee). */
+function deviceText(p: Record<string, unknown>): string {
+  const device = str(p.device).trim();
+  let browser = str(p.browser);
+  let os = str(p.os);
+  if (!browser && !os) {
+    const m = /^(.+) op (.+)$/.exec(device);
+    if (m) [browser, os] = [m[1], m[2]];
+  }
+  if (browser && os) return t("notify.deviceOn", { browser, os });
+  if (p.unknown || !device || device === "setup" || device === "Onbekend apparaat") return t("notify.unknownDevice");
+  return browser || os || device;
+}
+
 const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "meldingen_stil", "upscaler_gpu", "website", "scrape", "book", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";

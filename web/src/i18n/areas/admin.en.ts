@@ -1581,6 +1581,8 @@ const en: Translation<typeof nl> = {
       error: "Error",
       waiting: "On, but waiting for {names}",
     },
+    experimental: "Experimental",
+    experimentalHint: "Not stable yet: it may change or disappear in a later version.",
     builtin: "Built in",
     download: "Download {size}",
     version: "Version {version}",

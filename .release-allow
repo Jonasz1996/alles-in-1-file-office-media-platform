@@ -1,0 +1,8 @@
+docs\.jbogaert\.be/media
+github\.com/sponsors/Jonasz1996
+(^|[^0-9.])192\.168\.[01]\.[0-9]
+(^|[^0-9.])10\.0\.0\.[0-9]
+PINNED_VERSION = "10\.0\.0\.169"
+"172\.16\.0\.0/12"
+insecureServer\("http://172\.20\.1\.1"\)
+clients_repo: str = "Jonasz1996/alles-in-1-file-office-media-platform"

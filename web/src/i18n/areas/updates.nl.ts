@@ -69,5 +69,6 @@ export default {
   docs: "Documentatie",
   allReleases: "Alle releases",
   coffee: "Buy me a coffee",
-  coffeeText: "Wil je patches, nieuwe functies en nieuwe projecten blijven krijgen? Trakteer me dan op een koffie.",
+  coffeeText: "Koop me een koffie als je updates, nieuwe features en projecten wil blijven ontvangen.",
+  sponsor: "Sponsor op GitHub",
 };

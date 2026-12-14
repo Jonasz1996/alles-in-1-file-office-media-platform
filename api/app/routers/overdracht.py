@@ -1510,8 +1510,9 @@ async def curl_put(
     session: Session,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> PlainTextResponse:
-    """Uploaden zoals bij transfer.sh: `curl -u e-mail:app-wachtwoord -T foto.jpg
-    https://<server>/api/v1/overdracht/curl/`. Elke upload is een nieuwe overdracht. Antwoord:
+    """Uploaden zoals bij transfer.sh (het voorbeeld bevat geen geheim):
+    `curl -u e-mail:app-wachtwoord -T foto.jpg URL` (gitleaks:allow), met als URL
+    `https://<server>/api/v1/overdracht/curl/`. Elke upload is een nieuwe overdracht. Antwoord:
     de link (tekst); X-Url-Delete is de URL om hem weer weg te halen (DELETE)."""
     from app.nc.auth import app_password_user  # Basic + app-wachtwoord, zoals WebDAV
 
