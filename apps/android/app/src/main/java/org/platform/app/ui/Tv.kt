@@ -40,7 +40,7 @@ fun Modifier.tvFocus(): Modifier = composed {
 }
 
 /**
- * Toetsen van de afstandsbediening voor heel de app (0.8.4): MainActivity geeft elke toets eerst
+ * Toetsen van de afstandsbediening voor heel de app (0.8.5): MainActivity geeft elke toets eerst
  * hier. Zolang de speler open is, opent Menu of Ondertitels (CC) het menu Ondertitels en audio:
  * de knoppen rechtsboven in de speler zijn op een tv met de pijltjes niet te bereiken.
  */

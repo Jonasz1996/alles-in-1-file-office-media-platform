@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
         if (data.scheme == "platform" && data.host == "auth") org.platform.app.ui.Sso.incoming = data
     }
 
-    // Android TV (0.8.4): de toets Menu of Ondertitels van de afstandsbediening opent in de
+    // Android TV (0.8.5): de toets Menu of Ondertitels van de afstandsbediening opent in de
     // speler het menu Ondertitels en audio (ui/Tv.kt, TvKeys)
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (org.platform.app.ui.TvKeys.handle(event)) return true
@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun PlatformTheme(content: @Composable () -> Unit) {
     val blue = Color(0xFF2F6FDE)
-    // Op de tv altijd donker (0.8.4): een wit scherm in een donkere kamer verblindt
+    // Op de tv altijd donker (0.8.5): een wit scherm in een donkere kamer verblindt
     val dark = isSystemInDarkTheme() || androidx.compose.ui.platform.LocalContext.current.isTv()
     val scheme = if (dark) darkColorScheme(primary = blue) else lightColorScheme(primary = blue)
     MaterialTheme(colorScheme = scheme, content = content)
@@ -214,7 +214,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
     // Voortgang van offline kijken die nog niet op het platform staat
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
-    // Android TV (0.8.4): het menu staat links (NavigationRail), met de pijltjes te bereiken;
+    // Android TV (0.8.5): het menu staat links (NavigationRail), met de pijltjes te bereiken;
     // onderaan zou het onder de rand van de tv vallen en ver van de inhoud staan
     val tv = remember { context.isTv() }
     // Navigatie (0.6.0): de kaart over het hele scherm

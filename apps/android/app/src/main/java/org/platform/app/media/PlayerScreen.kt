@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,8 +50,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.cast.CastPlayer
@@ -65,6 +69,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
@@ -290,10 +295,15 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
     var showSkip by remember { mutableStateOf(false) }
     var showTracks by remember { mutableStateOf(false) }
     var showChapters by remember { mutableStateOf(false) }
+    // Afspeeldiagnose (i-knop, 0.8.4): wat ExoPlayer meldt, en wanneer de sessie begon (voor de
+    // tijd tot het eerste beeld)
+    var showDiag by remember { mutableStateOf(false) }
+    var exo by remember(node) { mutableStateOf(ExoDiag()) }
+    val loadAt = remember { java.util.concurrent.atomic.AtomicLong(0) }
     // Of de bediening van de speler nu te zien is: de knoppen rechtsboven (ondertitels,
     // hoofdstukken, casten) gaan mee weg, anders bleven ze altijd over het beeld staan
     var controlsShown by remember { mutableStateOf(true) }
-    // Android TV (0.8.4): Menu of CC op de afstandsbediening opent het menu Ondertitels en audio
+    // Android TV (0.8.5): Menu of CC op de afstandsbediening opent het menu Ondertitels en audio
     val tv = remember { context.isTv() }
     DisposableEffect(Unit) {
         TvKeys.onMenu = { showTracks = true }
@@ -430,6 +440,9 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
             else -> b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguage(s)
         }
         player.trackSelectionParameters = b.build()
+        // Een nieuwe sessie: de diagnose begint opnieuw (de laatste fout blijft staan)
+        exo = ExoDiag(error = exo.error)
+        loadAt.set(android.os.SystemClock.elapsedRealtime())
         play = out
         player.setMediaItem(item, at)
         player.prepare()
@@ -636,7 +649,42 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
             }
         }
         player.addListener(listener)
+        // De i-knop (0.8.4): decoders, verloren frames, tijd tot het eerste beeld, de laatste fout
+        val analytics = object : AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                exo = exo.copy(videoDecoder = decoderName)
+            }
+
+            override fun onAudioDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                exo = exo.copy(audioDecoder = decoderName)
+            }
+
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                exo = exo.copy(dropped = exo.dropped + droppedFrames)
+            }
+
+            override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                val t0 = loadAt.get()
+                if (t0 > 0 && exo.ttffMs == null) exo = exo.copy(ttffMs = android.os.SystemClock.elapsedRealtime() - t0)
+            }
+
+            override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+                exo = exo.copy(error = (error.errorCodeName + (error.message?.let { ": $it" } ?: "")).take(200))
+            }
+        }
+        player.addAnalyticsListener(analytics)
         onDispose {
+            player.removeAnalyticsListener(analytics)
             // Op de Chromecast loopt de film door als de speler hier dichtgaat
             if (!casting && player.playbackState != Player.STATE_ENDED) report("stop")
             player.removeListener(listener)
@@ -672,6 +720,8 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                         }.onFailure { error = it }
                     }
                 }) { Text(stringResource(R.string.retry)) }
+                // Afspeeldiagnose (0.8.4): ook na een mislukte start
+                TextButton(onClick = { showDiag = true }) { Text(stringResource(R.string.diag_open), color = Color.White) }
             }
             play == null && castPlay == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> AndroidView(
@@ -730,6 +780,11 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
                         Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.tracks_title), tint = Color.White)
                     }
                 }
+                if (play != null || castPlay != null) {
+                    IconButton(onClick = { showDiag = true }) {
+                        Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.diag_open), tint = Color.White)
+                    }
+                }
                 if (cast != null) {
                     AndroidView(factory = { ctx -> Cast.button(ctx) }, modifier = Modifier.size(48.dp))
                 }
@@ -762,6 +817,22 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
         }
     }
 
+    if (showDiag) {
+        val v = player.videoFormat
+        val a = player.audioFormat
+        val now = exo.copy(
+            videoMime = v?.sampleMimeType,
+            videoCodecs = v?.codecs,
+            width = v?.width?.takeIf { it > 0 } ?: 0,
+            height = v?.height?.takeIf { it > 0 } ?: 0,
+            bitrate = v?.bitrate?.takeIf { it > 0 } ?: 0,
+            audioMime = a?.sampleMimeType,
+            audioChannels = a?.channelCount?.takeIf { it > 0 } ?: 0,
+            error = exo.error ?: error?.let { (it.message ?: it.toString()).take(200) },
+        )
+        val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}, app ${org.platform.app.BuildConfig.VERSION_NAME}"
+        DiagDialog(playDiagRows(session(), casting, now, device), onClose = { showDiag = false })
+    }
     val p = session()
     if (showChapters && p != null) {
         ChaptersDialog(p.chapters, active().currentPosition, onClose = { showChapters = false }) { c ->
@@ -859,6 +930,52 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
 }
 
 /** De hoofdstukken (0.2.22): tik om ernaartoe te gaan; het huidige is gemarkeerd. */
+@Composable
+private fun DiagDialog(rows: List<Pair<DiagKey, String>>, onClose: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val labels = DiagKey.entries.associateWith { stringResource(diagLabel(it)) }
+    var copied by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.diag_title)) },
+        text = {
+            LazyColumn {
+                items(rows.size) { i ->
+                    val (k, v) = rows[i]
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text(labels.getValue(k), style = MaterialTheme.typography.labelMedium)
+                        Text(v, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(playDiagText(rows) { labels.getValue(it) }))
+                copied = true
+            }) { Text(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy)) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+private fun diagLabel(k: DiagKey): Int = when (k) {
+    DiagKey.ENGINE -> R.string.diag_engine
+    DiagKey.MODE -> R.string.diag_mode
+    DiagKey.REASONS -> R.string.diag_reasons
+    DiagKey.CONTAINER -> R.string.diag_container
+    DiagKey.VIDEO -> R.string.diag_video
+    DiagKey.AUDIO -> R.string.diag_audio
+    DiagKey.MIME -> R.string.diag_mime
+    DiagKey.DECODER_VIDEO -> R.string.diag_decoder_video
+    DiagKey.DECODER_AUDIO -> R.string.diag_decoder_audio
+    DiagKey.PICTURE -> R.string.diag_picture
+    DiagKey.DROPPED -> R.string.diag_dropped
+    DiagKey.ERROR -> R.string.diag_error
+    DiagKey.TTFF -> R.string.diag_ttff
+    DiagKey.DEVICE -> R.string.diag_device
+}
+
 @Composable
 private fun ChaptersDialog(chapters: List<Chapter>, position: Long, onClose: () -> Unit, onPick: (Chapter) -> Unit) {
     val now = chapterAt(chapters, position)
