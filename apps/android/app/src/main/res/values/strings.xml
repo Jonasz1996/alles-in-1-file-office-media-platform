@@ -258,6 +258,7 @@
     <string name="update_later">Later</string>
     <string name="update_started">De nieuwe versie wordt gedownload; tik op de melding om te installeren.</string>
     <string name="update_bad_sum">De download van de update klopt niet (beschadigd of onvolledig) en is verwijderd. Probeer het opnieuw.</string>
+    <string name="update_older">De download is geen nieuwere versie dan deze app en is verwijderd.</string>
     <!-- 0.4.0: Toestel zoeken (find/) -->
     <string name="find_section">Toestel zoeken</string>
     <string name="find_hint">Dit toestel meldt zijn plek aan het platform. Op de pagina Toestel zoeken zie je het dan op de kaart en laat je het rinkelen, ook als het op stil staat.</string>

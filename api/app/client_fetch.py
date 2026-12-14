@@ -100,6 +100,22 @@ def _version(label: object) -> str | None:
     return label
 
 
+def _key(version: str) -> tuple[tuple[int, ...], int | None]:
+    """ "0.8.0+69" → ((0, 8, 0), 69); zonder +code: None. Zelfde regel als
+    tools/release/clients_publish.py."""
+    main, _, build = version.removeprefix("v").partition("+")
+    parts = [int(p) if p.isdigit() else 0 for p in main.replace("-", ".").split(".")[:3]]
+    return tuple(parts + [0] * (3 - len(parts))), (int(build) if build.isdigit() else None)
+
+
+def older(new: str, old: str) -> bool:
+    """Is `new` ouder dan `old`? Met een code (Android) aan beide kanten telt de code."""
+    (nv, nc), (ov, oc) = _key(new), _key(old)
+    if nc is not None and oc is not None:
+        return nc < oc
+    return nv < ov
+
+
 async def fetch(settings: Settings) -> list[str]:
     """Eén ronde; geeft de namen die nieuw binnenkwamen."""
     repo = settings.clients_repo
@@ -124,9 +140,20 @@ async def fetch(settings: Settings) -> list[str]:
             if name not in NAMES or int(asset.get("size") or 0) > MAX_BYTES:
                 continue
             stamp = str(asset.get("updated_at") or "")
-            if (version := _version(asset.get("label"))) is not None:
-                known[name] = version
             target = folder / name
+            version = _version(asset.get("label"))
+            if (
+                version is not None
+                and (have := known.get(name))
+                and target.is_file()
+                and older(version, have)
+            ):
+                # Nooit een oudere app over een nieuwere (14/12: een werkbranch zette Android
+                # 0.7.2 in de release terwijl 0.8.0 er al was): de vorige blijft staan
+                log.warning("client-app %s %s overgeslagen: %s is nieuwer", name, version, have)
+                continue
+            if version is not None:
+                known[name] = version
             if seen.get(name) == stamp and target.is_file():
                 continue
             tmp = folder / f".{name}.part"
