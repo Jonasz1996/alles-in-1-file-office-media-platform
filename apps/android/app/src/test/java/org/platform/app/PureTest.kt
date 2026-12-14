@@ -11,6 +11,7 @@ import org.platform.app.api.Card
 import org.platform.app.api.CardProgress
 import org.platform.app.api.ShowSeason
 import org.platform.app.api.ClientProfile
+import org.platform.app.api.PlayOut
 import org.platform.app.api.PlayIn
 import org.platform.app.find.DeviceState
 import org.platform.app.find.FindApi
@@ -630,5 +631,39 @@ class PureTest {
         assertEquals(4, items[0].priority)
         assertEquals(2, items[0].count)
         assertEquals("", org.platform.app.meldingen.meldTime("geen tijd"))
+    }
+
+    @Test
+    fun afspeeldiagnoseVanDeApp() {
+        // 0.8.4: de i-knop van de Android-app, uit PlayOut (server) en ExoPlayer
+        val out = json.decodeFromString(
+            PlayOut.serializer(),
+            """{"sid":"x","mode":"remux","reasons":["container","audio_codec"],"urls":{"master":"master.m3u8"},
+               "mime":"video/mp4; codecs=\"avc1.640028, mp4a.40.2\"","duration_ms":1000,"started_at":"t",
+               "source":{"container":"matroska","video":"avc1.640028","audio":"ac-3","audio_channels":6}}""",
+        )
+        val exo = org.platform.app.media.ExoDiag(
+            videoMime = "video/avc", width = 1920, height = 1080, bitrate = 8_000_000,
+            audioMime = "audio/mp4a-latm", audioChannels = 2, videoDecoder = "c2.qti.avc.decoder", dropped = 3, ttffMs = 1234,
+        )
+        val rows = org.platform.app.media.playDiagRows(out, casting = false, exo = exo, device = "Pixel 8").toMap()
+        val k = org.platform.app.media.DiagKey
+        assertEquals("ExoPlayer", rows[k.ENGINE])
+        assertEquals("remux", rows[k.MODE])
+        assertEquals("container, audio_codec", rows[k.REASONS])
+        assertEquals("ac-3 (6 kan.)", rows[k.AUDIO])
+        assertEquals("c2.qti.avc.decoder (video/avc)", rows[k.DECODER_VIDEO])
+        assertEquals("1920×1080 · 8.0 Mbit/s", rows[k.PICTURE])
+        assertEquals("3", rows[k.DROPPED])
+        assertEquals("1.2 s", rows[k.TTFF])
+        assertEquals("-", rows[k.ERROR])
+        // Op de Chromecast: geen decoders van de telefoon; zonder sessie: streepjes
+        val cast = org.platform.app.media.playDiagRows(out, casting = true, exo = exo, device = "d").toMap()
+        assertEquals("Chromecast", cast[k.ENGINE])
+        assertNull(cast[k.DECODER_VIDEO])
+        val none = org.platform.app.media.playDiagRows(null, false, org.platform.app.media.ExoDiag(error = "ERROR_CODE_DECODING_FAILED"), "d").toMap()
+        assertEquals("-", none[k.MODE])
+        assertEquals("ERROR_CODE_DECODING_FAILED", none[k.ERROR])
+        assertTrue(org.platform.app.media.playDiagText(listOf(k.MODE to "remux")) { it.name } == "MODE: remux")
     }
 }

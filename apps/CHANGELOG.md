@@ -5,6 +5,11 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.8.4** — *Afspeeldiagnose*: in de speler een knop *Info* (i) rechtsboven, en op het
+  foutscherm *Info (diagnose)*. Die toont wat het platform besliste (direct, remux of transcode,
+  waarom, de container en codecs van de bron) en wat de telefoon ervan maakt (video- en
+  audiodecoder, beeld en bitrate, verloren frames, tijd tot het eerste beeld, de fout), met
+  *Kopiëren* om door te sturen. Hetzelfde als de i-knop van de website, desktop-app en tv.
 - **0.8.3** — *Meldingscentrum*: onderaan het Meldingscentrum kies je per kanaal (media,
   clusterforge, ...) of deze telefoon het volgt. Prioriteit 5 (plat of dataverlies) heeft een nieuw
   Android-kanaal met het alarmgeluid, dat ook klinkt als de telefoon op stil staat. Met de knop
