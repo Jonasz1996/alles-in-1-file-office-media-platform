@@ -5,10 +5,10 @@
 **Self-hosted bestanden, office en media in één platform**: de rol van Nextcloud, OnlyOffice en
 Plex samen, met foto's, agenda, tools en meer als plugins.
 
-[Documentatie](docs-site/docs/index.nl.md) · [Installeren](docs-site/docs/install.nl.md) ·
+**[Documentatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/)** · [Installeren](docs/install.nl.md) ·
 [Wijzigingen](CHANGELOG.md) · [Beveiliging](SECURITY.md) · [English](README.md)
 
-![Een korte rondleiding met demogegevens](docs-site/docs/assets/demo.gif)
+![Een korte rondleiding met demogegevens](docs/assets/demo.gif)
 
 </div>
 
@@ -26,12 +26,12 @@ Plex samen, met foto's, agenda, tools en meer als plugins.
 - **Eén server of cluster**: één machine met Docker, of drie nodes met PostgreSQL, SeaweedFS en
   een zwevend IP onder [ClusterForge](https://github.com/Jonasz1996/ClusterForge).
 - **Nederlands en Engels**, per gebruiker, met een standaard per installatie.
-- **Privé**: geen telemetrie, geen account bij ons ([Privacy](docs-site/docs/privacy.nl.md)).
+- **Privé**: geen telemetrie, geen account bij ons ([Privacy](docs/privacy.nl.md)).
 
 | | |
 |---|---|
-| ![Plugins](docs-site/docs/assets/screenshots/plugins-nl.png) | ![Over & updates](docs-site/docs/assets/screenshots/updates-nl.png) |
-| ![Foto's](docs-site/docs/assets/screenshots/photos-nl.png) | ![Beheer](docs-site/docs/assets/screenshots/admin-nl.png) |
+| ![Plugins](docs/assets/screenshots/plugins-nl.png) | ![Over & updates](docs/assets/screenshots/updates-nl.png) |
+| ![Foto's](docs/assets/screenshots/photos-nl.png) | ![Beheer](docs/assets/screenshots/admin-nl.png) |
 
 ## Snelle start
 
@@ -49,9 +49,9 @@ Alleen de kern proberen uit een kant-en-klaar image? Gebruik [`deploy/compose.ya
 curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/deploy/quickstart.sh | bash
 ```
 
-Meer: [installatie](docs-site/docs/install.nl.md), [configuratie](docs-site/docs/configuration.nl.md),
-[back-up](docs-site/docs/backup.nl.md), [bijwerken](docs-site/docs/updating.nl.md),
-[veelgestelde vragen](docs-site/docs/faq.nl.md). De oude README met de update-instructies tot 0.8
+Meer: [installatie](docs/install.nl.md), [configuratie](docs/configuration.nl.md),
+[back-up](docs/backup.nl.md), [bijwerken](docs/updating.nl.md),
+[veelgestelde vragen](docs/faq.nl.md). De oude README met de update-instructies tot 0.8
 staat in [docs/archief](docs/archief/README-tot-0.8.md).
 
 ## Licentie

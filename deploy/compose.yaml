@@ -1,4 +1,4 @@
-# Quick start (docs-site: Installation → Quick start): the platform from a prebuilt image on
+# Quick start (docs: Installation → Quick start): the platform from a prebuilt image on
 # GHCR, with its data in a Docker volume. For the full setup (office, media worker, faces,
 # self-update) use infra/single/install.sh instead.
 #
