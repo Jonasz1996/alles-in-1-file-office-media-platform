@@ -28,6 +28,44 @@ ingebouwd, standaard **aan**). Migratie 0048 (tabellen `transfer` en `transfer_l
   Bestanden.
 - Een beheerder ziet met *Van iedereen tonen* de overdrachten van alle gebruikers.
 
+## Aanvullingen 13-12 (Gokapi en transfer.sh)
+
+Vraag van Jonas (13-12): "heeft media ook alles wat transfer.sh / Gokapi heeft, en bedenk extra
+features". Verschillenlijst: `/mnt/project-files/overdracht/verschillen-gokapi-transfersh.md`.
+Migratie 0066 (kolommen in `transfer` en `transfer_log`, tabel `transfer_link`).
+
+- **QR-code** van elke link (eigen encoder in de browser, `web/src/overdracht/qrcode.ts`,
+  getest tegen python-qrcode): ook de link van een versleutelde overdracht gaat zo nooit naar de
+  server.
+- **Eind-tot-eind-versleuteling** (`web/src/overdracht/e2e.ts`): AES-256-GCM in de browser, in
+  stukken van 1 MiB (iv = 8 willekeurige bytes per bestand + volgnummer; het laatste stuk is
+  gemerkt, zodat afknippen opvalt). De sleutel staat alleen in het `#k=`-deel van de link en in
+  de browser van de eigenaar (localStorage). Bestanden heten op de server `<willekeur>.e2e`; de
+  echte namen staan versleuteld in `e2e_meta`. Geen zip, geen directe link, geen virusscan of
+  preview (de server ziet alleen versleutelde bytes). Ontsleutelen gebeurt tijdens het
+  downloaden: in Chromium rechtstreeks naar een bestand (showSaveFilePicker), elders in het
+  geheugen.
+- **Uploaden met curl** (zoals transfer.sh): `curl -u <e-mail>:<app-wachtwoord> -T foto.jpg
+  https://<server>/api/v1/overdracht/curl/`, koppen `Max-Downloads`, `Max-Days`, `X-Password`,
+  `X-Title`. Antwoord: de link; `X-Url-Delete` haalt hem weer weg (`curl -X DELETE`), met een
+  sleutel afgeleid van het servergeheim.
+- **Plakken** (Ctrl+V) in het formulier: afbeeldingen, bestanden of tekst (als tekstbestand).
+- **Log**: filteren op soort, wissen ouder dan 2/7/14/30 dagen; kolom via (web, directe link,
+  curl, SFTP, SMB, FTP, NFS) en welke link per ontvanger.
+- **Laatste keuzes onthouden** per browser (aantal downloads, vervaldatum, prullenbak, melding,
+  versleutelen).
+
+Extra's (niet in Gokapi):
+
+- **Link per ontvanger** (`transfer_link`): elk een naam en een eigen maximum; het maximum van de
+  overdracht telt ook. Beide tellers gaan in dezelfde transactie omhoog.
+- **Alleen vanaf deze IP-adressen of netwerken** (`allowed_ips`, CIDR, één per regel).
+- **Beschikbaar vanaf** (`available_from`): tot dan geeft de link "nog niet beschikbaar" (stand
+  "Wacht").
+- **Bandbreedtegrens** per download (`rate_kbps`), ook voor de zip; Range blijft werken.
+- **Meldingen**: een dag vóór het verlopen (alleen voor links die langer dan twee dagen lopen) en
+  als een overdracht afloopt, naast de bestaande melding bij elke download of upload.
+
 ## Hoe het gebouwd is
 
 De bestanden zijn gewone bestanden in Bestanden (`Overdrachten/<titel> (datum)`), zodat
@@ -48,7 +86,7 @@ overdracht verwijdert. Logregels van de toegang maskeren `/o/<token>` en de dire
 | Aantal downloads, dagen, onbeperkt | ja (vervaldatum vrij te kiezen) |
 | Wachtwoord | ja (argon2, met slot tegen raden) |
 | Hotlink | directe link per bestand |
-| Delen: kopiëren, mail, QR, deelmenu | kopiëren, mailen, deelmenu van de gsm |
+| Delen: kopiëren, mail, QR, deelmenu | kopiëren, mailen, QR, deelmenu van de gsm |
 | Map of meerdere bestanden, slepen | ja (submappen blijven) |
 | Ontdubbeling | ja (blobs) |
 | Bewerken, vervangen, verwijderen | ja; vervangen = in de map in Bestanden |
@@ -56,7 +94,13 @@ overdracht verwijdert. Logregels van de toegang maskeren `/o/<token>` en de dire
 | File Requests (titel, max bestanden/grootte, vervaldatum, notitie) | ontvangstlinks |
 | Log (download, upload, ...) | per overdracht, met IP en user-agent |
 | Gebruikers, rollen, API-sleutels, OIDC | die van het platform (app-wachtwoorden, SSO) |
-| S3, eind-tot-eind-versleuteling | niet: de opslag is die van het platform (SeaweedFS) |
+| QR-code | ja (in de browser) |
+| Eind-tot-eind-versleuteling | ja (13-12) |
+| Plakken uit het klembord | ja (13-12) |
+| Log opruimen ouder dan x dagen | ja (13-12) |
+| S3 | bewust niet: de bestanden zijn gewone bestanden van het platform (SeaweedFS met kopieën, quotum, virusscan); SeaweedFS spreekt zelf S3 |
+
+transfer.sh: uploaden met curl, Max-Downloads, Max-Days en de verwijder-URL zitten erin (13-12).
 
 ## Uit
 

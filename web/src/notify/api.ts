@@ -130,10 +130,19 @@ export function noticeText(n: Notice): string {
       return t(vars.changed ? "notify.scrape.changed" : "notify.scrape.new", vars);
     }
     case "transfer":
-      return t(str(p.event) === "upload" ? "notify.transfer.upload" : "notify.transfer.download", {
-        title: str(p.title),
-        name: str(p.name),
-      });
+      return t(
+        str(p.event) === "upload"
+          ? "notify.transfer.upload"
+          : str(p.event) === "expiring"
+            ? "notify.transfer.expiring"
+            : str(p.event) === "ended"
+              ? "notify.transfer.ended"
+              : "notify.transfer.download",
+        {
+          title: str(p.title),
+          name: str(p.name),
+        },
+      );
     case "chat":
       return t(str(p.group) ? "notify.chat.group" : "notify.chat.one", {
         from: str(p.from),

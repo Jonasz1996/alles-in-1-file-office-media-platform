@@ -2,7 +2,8 @@
 // docs/overdracht.md): de typen van de API, uploaden met tus en kleine hulpjes.
 
 import { ApiError } from "../api";
-import { type SendChunk, type TusApi, uploadFile, xhrSend } from "../upload";
+import { type SendChunk, type TusApi, type UploadStorage, uploadFile, xhrSend } from "../upload";
+import { EncryptedFile, type Manifest, RangeBlob, storedName } from "./e2e";
 
 export const API = "/api/v1/overdracht";
 const TUS = { "Tus-Resumable": "1.0.0" };
@@ -22,6 +23,17 @@ export interface LogEntry {
   counted: boolean;
   ip: string;
   user_agent: string;
+  via: "web" | "direct" | "curl" | "sftp" | "smb" | "ftp" | "nfs";
+  link: string | null;
+}
+
+export interface TransferLink {
+  id: string;
+  url: string;
+  label: string;
+  max_downloads: number | null;
+  downloads: number;
+  created_at: string;
 }
 
 export interface Transfer {
@@ -41,7 +53,14 @@ export interface Transfer {
   notify: boolean;
   created_at: string;
   ended_at: string | null;
-  state: "open" | "expired" | "used_up" | "ended";
+  state: "open" | "expired" | "used_up" | "ended" | "waiting";
+  e2e: boolean;
+  e2e_meta: string | null;
+  allowed_ips: string;
+  available_from: string | null;
+  rate_kbps: number | null;
+  nas: { login: string; password: string | null } | null;
+  links?: TransferLink[];
   file_count: number;
   total_bytes: number;
   last_event: string | null;
@@ -61,6 +80,9 @@ export interface PublicInfo {
   total_bytes: number;
   files_left: number | null;
   bytes_left: number | null;
+  e2e: boolean;
+  e2e_meta: string | null;
+  recipient: string | null;
 }
 
 export function tusMeta(values: Record<string, string>): string {
@@ -153,6 +175,45 @@ export async function uploadAll(
     done += file.size;
   }
   progress("", 1);
+}
+
+/** Geen hervatten na herladen: elke poging versleutelt met een nieuwe willekeurige kop. */
+const NO_STORAGE: UploadStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+/**
+ * Bestanden versleuteld uploaden (eind-tot-eind): elk krijgt een willekeurige opslagnaam; de
+ * echte naam, het pad en de grootte komen in de lijst die de aanroeper versleuteld bewaart.
+ */
+export async function uploadEncrypted(
+  client: TusApi & { send: SendChunk },
+  files: File[],
+  key: CryptoKey,
+  progress: (name: string, fraction: number) => void,
+  prefix: string,
+  signal?: AbortSignal,
+): Promise<Manifest> {
+  const total = files.reduce((n, f) => n + f.size, 0) || 1;
+  const manifest: Manifest = {};
+  let done = 0;
+  const send: SendChunk = async (url, offset, chunk, token, onProgress, sig) => {
+    const real = chunk instanceof RangeBlob ? await chunk.source.bytes(chunk.from, chunk.to) : chunk;
+    return client.send(url, offset, real, token, onProgress, sig);
+  };
+  for (const file of files) {
+    const name = storedName();
+    const enc = new EncryptedFile(file, key, name);
+    const dir = dirOf(file);
+    await uploadFile(client, `${prefix}/e2e`, enc as unknown as File, (f) => progress(file.name, (done + f * file.size) / total), {
+      send,
+      storage: NO_STORAGE,
+      meta: { lastmodified: String(file.lastModified) },
+      signal,
+    });
+    manifest[name] = { path: dir ? `${dir}/${file.name}` : file.name, size: file.size, type: file.type };
+    done += file.size;
+  }
+  progress("", 1);
+  return manifest;
 }
 
 export { TUS };

@@ -67,6 +67,8 @@ export default {
   transfer: {
     download: "Overdracht “{title}”: {name} gedownload",
     upload: "Overdracht “{title}”: {name} ontvangen",
+    expiring: "Overdracht “{title}” verloopt binnen een dag",
+    ended: "Overdracht “{title}” is afgelopen (op of verlopen)",
   },
   // Plugins thuis-*: een herinnering (onderhoud, water geven, garantie, betaling, …)
   // Plugin weer: waarschuwing, eigen drempel, ochtendsamenvatting of advies (tekst van de server)
