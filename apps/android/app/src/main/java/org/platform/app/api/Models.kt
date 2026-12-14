@@ -199,6 +199,8 @@ data class PlayTracks(val audio: List<AudioTrack> = emptyList(), val subtitles: 
 data class PlayOut(
     val sid: String,
     val mode: String,
+    /** Waarom geen direct afspelen (container, audio_codec, ...): voor de i-knop (0.8.4) */
+    val reasons: List<String> = emptyList(),
     val urls: PlayUrls,
     val mime: String = "",
     val duration_ms: Long = 0,
@@ -208,7 +210,18 @@ data class PlayOut(
     val tracks: PlayTracks = PlayTracks(),
     val quality: QualityInfo? = null,
     val chapters: List<Chapter> = emptyList(),
+    /** De bron (container, codecs, kanalen) voor de i-knop (0.8.4) */
+    val source: PlaySource? = null,
     val started_at: String,
+)
+
+/** De bron van een sessie, zoals de server ze ziet (afspeeldiagnose, 0.8.4). */
+@Serializable
+data class PlaySource(
+    val container: String? = null,
+    val video: String? = null,
+    val audio: String? = null,
+    val audio_channels: Int? = null,
 )
 
 @Serializable

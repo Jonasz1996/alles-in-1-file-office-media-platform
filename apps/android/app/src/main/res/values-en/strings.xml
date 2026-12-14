@@ -372,4 +372,23 @@
     <string name="auto_back">Back</string>
     <string name="auto_no_map">No map yet: download one on your phone (Navigation → Maps).</string>
     <string name="auto_retry">Try again</string>
+    <!-- Afspeeldiagnose, i-knop (0.8.4) -->
+    <string name="diag_open">Info (diagnostics)</string>
+    <string name="diag_title">Playback diagnostics</string>
+    <string name="diag_copy">Copy</string>
+    <string name="diag_copied">Copied</string>
+    <string name="diag_engine">Player</string>
+    <string name="diag_mode">Mode (server)</string>
+    <string name="diag_reasons">Why not direct</string>
+    <string name="diag_container">Container (source)</string>
+    <string name="diag_video">Video (source)</string>
+    <string name="diag_audio">Audio (source)</string>
+    <string name="diag_mime">Stream</string>
+    <string name="diag_decoder_video">Video decoder</string>
+    <string name="diag_decoder_audio">Audio decoder</string>
+    <string name="diag_picture">Picture</string>
+    <string name="diag_dropped">Dropped frames</string>
+    <string name="diag_error">Error</string>
+    <string name="diag_ttff">Time to first frame</string>
+    <string name="diag_device">Device</string>
 </resources>

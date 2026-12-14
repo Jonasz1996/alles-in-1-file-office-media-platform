@@ -73,6 +73,12 @@
     ]
   },
   "gapless": null,
+  "source": {
+    "container": "matroska",
+    "video": "avc1.640028",
+    "audio": "ac-3",
+    "audio_channels": 6
+  },
   "started_at": "2026-11-30T12:00:00Z",
   "expires_at": "2026-11-30T18:00:00Z"
 }

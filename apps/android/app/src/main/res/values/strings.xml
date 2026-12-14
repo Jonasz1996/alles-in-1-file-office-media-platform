@@ -378,4 +378,23 @@
     <string name="auto_back">Terug</string>
     <string name="auto_no_map">Nog geen kaart: download er een op je telefoon (Navigatie → Kaarten).</string>
     <string name="auto_retry">Opnieuw</string>
+    <!-- Afspeeldiagnose, i-knop (0.8.4) -->
+    <string name="diag_open">Info (diagnose)</string>
+    <string name="diag_title">Afspeeldiagnose</string>
+    <string name="diag_copy">Kopiëren</string>
+    <string name="diag_copied">Gekopieerd</string>
+    <string name="diag_engine">Speler</string>
+    <string name="diag_mode">Manier (server)</string>
+    <string name="diag_reasons">Waarom niet direct</string>
+    <string name="diag_container">Container (bron)</string>
+    <string name="diag_video">Video (bron)</string>
+    <string name="diag_audio">Audio (bron)</string>
+    <string name="diag_mime">Stroom</string>
+    <string name="diag_decoder_video">Videodecoder</string>
+    <string name="diag_decoder_audio">Audiodecoder</string>
+    <string name="diag_picture">Beeld</string>
+    <string name="diag_dropped">Verloren frames</string>
+    <string name="diag_error">Fout</string>
+    <string name="diag_ttff">Tijd tot eerste beeld</string>
+    <string name="diag_device">Toestel</string>
 </resources>
