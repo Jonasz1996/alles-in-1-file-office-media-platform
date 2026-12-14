@@ -1,7 +1,8 @@
 // Boeken: de pagina van een schrijver (/boeken/schrijver/<id>) en van een boek
 // (/boeken/boek/<id>). Lezen mag iedereen die de bibliotheek ziet; volgen, zoeken, bewerken,
 // samenvoegen, ordenen en weghalen alleen een beheerder. Downloaden naar je eigen apparaat kan
-// iedereen die het boek ziet.
+// iedereen die het boek ziet, net als (deel 2, 13-12) lezen in de browser (EPUB in de lezer, PDF
+// in de viewer), luisteren in de muziekspeler, naar je e-reader mailen en Mijn boeken.
 
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
@@ -10,8 +11,8 @@ import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { navigate } from "../router";
-import { Button } from "../ui/Button";
-import { prompt } from "../ui/dialogs";
+import { Button, IconButton } from "../ui/Button";
+import { confirm, prompt } from "../ui/dialogs";
 import { Icon } from "../ui/Icon";
 import { MenuButton, type MenuItem } from "../ui/Menu";
 import { PageTitle } from "../ui/PageTitle";
@@ -22,7 +23,8 @@ import * as A from "./api";
 import { EditBookDialog, EditionsDialog, ReleasesDialog } from "./Dialogs";
 import { BooksTable, UpgradeBadge } from "./Lists";
 import { MergeDialog, OrganizeDialog, RemoveDialog } from "./Manage";
-import { authorPath, bookPath, booksOf, HOME, seriesLabel, wanted } from "./model";
+import { EreaderDialog, MineBox } from "./Mine";
+import { authorPath, bookPath, booksOf, HOME, listenQueue, readable, readerPath, seriesLabel, wanted } from "./model";
 import { Cover, langName, StatusBadge, whenText } from "./parts";
 
 const WANTS: readonly A.Want[] = ["ebook", "audiobook", "both"];
@@ -329,7 +331,7 @@ function AuthorMissing({ text }: { text: string }): JSX.Element {
 
 // --- boek --------------------------------------------------------------------------------------
 
-type BookDialog = null | "edit" | "editions" | "releases" | "remove" | "merge" | "organize";
+type BookDialog = null | "edit" | "editions" | "releases" | "remove" | "merge" | "organize" | "ereader";
 
 export function BookView({
   id,
@@ -395,6 +397,40 @@ export function BookView({
   const when = whenText(b);
   const g = b.grab;
 
+  // Lezen, luisteren en naar je e-reader (deel 2)
+  const { epub, pdf } = readable(b.files);
+  const place = b.mine?.place && b.files.some((f) => f.id === b.mine?.place?.node) ? b.mine.place : null;
+  const reading = b.mine?.status === "reading" && place !== null;
+  const ebook = epub ?? pdf ?? b.files.find((f) => f.kind === "ebook") ?? null;
+  const audio = b.files.some((f) => f.kind === "audiobook");
+  const viewerPath = (f: A.BookFile) =>
+    f.folder_id ? `/map/${encodeURIComponent(f.folder_id)}?bestand=${encodeURIComponent(f.id)}` : null;
+
+  const listen = () =>
+    run("listen", async () => {
+      const l = await A.listen(b.id);
+      const { player } = await import("../music/player");
+      player.playItems(listenQueue(l), l.index, l.position_ms / 1000);
+      toast(t("boeken.listen.started"), { kind: "ok" });
+    });
+
+  const toEreader = (f: A.BookFile) =>
+    run(`ereader-${f.id}`, async () => {
+      const e = await A.ereader();
+      if (!e.mail || !e.address) {
+        setDialog("ereader");
+        return;
+      }
+      const ok = await confirm({
+        title: t("boeken.ereader.sendTitle"),
+        message: t("boeken.ereader.confirm", { name: f.name, address: e.address }),
+        confirm: t("boeken.ereader.send"),
+      });
+      if (!ok) return;
+      await A.sendToEreader(b.id, f.id);
+      toast(t("boeken.ereader.sent", { address: e.address }), { kind: "ok" });
+    });
+
   const menu = (): MenuItem[] => [
     { id: "edit", label: t("boeken.book.edit"), icon: "rename", onSelect: () => setDialog("edit") },
     ...(b.ol_key ? [{ id: "editions", label: t("boeken.editions.load"), icon: "list" as const, onSelect: () => setDialog("editions") }] : []),
@@ -457,6 +493,32 @@ export function BookView({
           <p>
             <StatusBadge book={b} /> <UpgradeBadge book={b} />
           </p>
+          {(ebook || audio) && (
+            <div className="boeken-read">
+              {epub && (
+                <Link to={readerPath(b.id, place?.node ?? epub.id)} className="btn primary">
+                  <Icon name="book" size={16} />{" "}
+                  {reading ? t("boeken.reader.continue", { n: fmt.number(Math.round(b.mine?.percent ?? 0)) }) : t("boeken.reader.read")}
+                </Link>
+              )}
+              {pdf && viewerPath(pdf) && (
+                <Link to={viewerPath(pdf) ?? ""} className="btn">
+                  <Icon name="pdf" size={16} /> {t("boeken.reader.open")}
+                </Link>
+              )}
+              {audio && (
+                <Button icon="play" busy={busy === "listen"} onClick={() => void listen()}>
+                  {t("boeken.listen.action")}
+                </Button>
+              )}
+              {ebook && (
+                <Button icon="send" busy={busy === `ereader-${ebook.id}`} onClick={() => void toEreader(ebook)}>
+                  {t("boeken.ereader.send")}
+                </Button>
+              )}
+            </div>
+          )}
+          <MineBox book={b} onSaved={(mine) => setItem({ ...b, mine })} />
           {g && (g.state === "downloading" || g.state === "importing") && (
             <progress
               max={100}
@@ -573,6 +635,24 @@ export function BookView({
                 <span className="muted">
                   {f.format.toUpperCase()} · {fmt.bytes(f.size)}
                 </span>
+                {f.kind === "ebook" && f.format.toLowerCase() === "epub" && (
+                  <Link to={readerPath(b.id, f.id)} className="btn ghost">
+                    {t("boeken.reader.read")}
+                  </Link>
+                )}
+                {f.kind === "ebook" && f.format.toLowerCase() === "pdf" && viewerPath(f) && (
+                  <Link to={viewerPath(f) ?? ""} className="btn ghost">
+                    {t("boeken.reader.open")}
+                  </Link>
+                )}
+                {f.kind === "ebook" && (
+                  <IconButton
+                    icon="send"
+                    label={t("boeken.ereader.send")}
+                    disabled={busy === `ereader-${f.id}`}
+                    onClick={() => void toEreader(f)}
+                  />
+                )}
                 <Button variant="ghost" icon="download" busy={busy === `file-${f.id}`} onClick={() => void download(f)}>
                   {t("boeken.book.download")}
                 </Button>
@@ -590,6 +670,7 @@ export function BookView({
         </section>
       )}
       {dialog === "edit" && <EditBookDialog book={b} onClose={() => setDialog(null)} onSaved={saved} />}
+      {dialog === "ereader" && <EreaderDialog onClose={() => setDialog(null)} />}
       {dialog === "editions" && <EditionsDialog book={b} onClose={() => setDialog(null)} onSaved={saved} />}
       {dialog === "releases" && (
         <ReleasesDialog

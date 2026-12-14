@@ -34,13 +34,36 @@ bestand (`fetch_data`) pas als iemand ze opent; de app haalt ze van het platform
 de filter keurt verwijderen en hernoemen niet goed. Uitzetten haalt de registratie bij Windows
 weg; de map zelf blijft (daarna mag je hem weggooien).
 
+## Updates ondertekend (0.4.2)
+
+Elke update is ondertekend met **minisign** (hetzelfde als de updater van Tauri). De workflow
+ondertekent de bestanden met de geheime sleutel uit de geheimen van het repo en zet `<bestand>.sig`
+in de release. De app heeft de publieke sleutel ingebouwd (`src-tauri/src/signature.rs`) en
+installeert een update alleen als de sha256 én de handtekening kloppen. Een build zonder sleutel
+kijkt alleen de sha256 na. De sleutel instellen: `docs/runbooks/client-apps.md`.
+
+## De waarschuwing van SmartScreen herkennen (Windows)
+
+Het installatieprogramma heeft geen code-signing-certificaat (dat kost elk jaar geld). Windows toont
+daarom de eerste keer een blauw venster **"Windows heeft uw pc beschermd"**. Zo herken je dat het
+de echte app is:
+
+1. Je hebt het bestand zelf gedownload van **/apps op je eigen platform** (of de app vroeg zelf om
+   bij te werken). Een bestand uit een mail, chat of andere site: niet openen.
+2. Klik op **Meer informatie**. De app heet `platform-windows.exe` en de uitgever is
+   **Onbekende uitgever**. Een andere naam of een andere uitgever: niet uitvoeren.
+3. Wie zeker wil zijn: vergelijk de sha256 (PowerShell: `Get-FileHash .\platform-windows.exe`)
+   met `windows` op `<platform>/api/v1/apps/sha256`.
+4. Dan **Toch uitvoeren**. Bijwerken vanuit de app zelf vraagt dit niet meer telkens: de app
+   controleert de handtekening zelf voor ze installeert.
+
 ## Bouwen
 
 GitHub bouwt bij elke push naar `apps/desktop` (workflow **Desktop-app**):
 
 - `platform-windows.exe`: installatieprogramma voor Windows 10 en 11 (per gebruiker, zonder
-  beheerdersrechten). Niet ondertekend: Windows SmartScreen vraagt de eerste keer "Toch
-  uitvoeren".
+  beheerdersrechten). Niet ondertekend met een code-signing-certificaat: Windows SmartScreen
+  vraagt de eerste keer "Toch uitvoeren" (zie hieronder hoe je herkent dat het de echte is).
 - `platform-linux.deb`: voor Debian 12+, Ubuntu 22.04+ (`sudo apt install ./platform-linux.deb`).
 - `platform-linux-arm64.deb` (stap 12): dezelfde app voor arm64, gebouwd op een arm-runner van
   GitHub. Voor telefoons met Droidian of postmarketOS (Phosh, Plasma Mobile) en bv. een

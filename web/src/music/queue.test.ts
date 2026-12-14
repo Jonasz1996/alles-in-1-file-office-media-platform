@@ -197,3 +197,21 @@ describe("de opslag", () => {
     expect(s.snapshot()).toBe(EMPTY);
   });
 });
+
+describe("gesproken woord (luisterboek, Boeken 13-12)", () => {
+  it("houdt spoken bij in de opslag, en alleen als het waar is", () => {
+    const state = replaceQueue([
+      { node_id: "n1", title: "Deel 1", artist: "Stephen Fry", album: "Mythos", album_id: null, duration_ms: null, spoken: true },
+      { node_id: "n2", title: "Liedje", artist: null, album: null, album_id: null, duration_ms: 1000 },
+    ]);
+    const raw = serializeQueue(state, "me");
+    expect(raw).toContain('"spoken":true');
+    expect(raw.match(/spoken/g)).toHaveLength(1);
+    const back = parseQueue(raw, "me");
+    expect(back.items[0].spoken).toBe(true);
+    expect("spoken" in back.items[1]).toBe(false);
+    // Iets anders dan true telt niet
+    const odd = parseQueue(raw.replace('"spoken":true', '"spoken":"ja"'), "me");
+    expect(odd.items[0].spoken).toBeUndefined();
+  });
+});

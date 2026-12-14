@@ -73,6 +73,7 @@ from app.boeken import (
     manage,
     openlibrary,
     readarr,
+    reading,
     usenet,
 )
 from app.boeken import settings as book_settings
@@ -80,7 +81,7 @@ from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
 from app.media import library as media_library
-from app.models import Blob, Book, BookAuthor, BookGrab, MediaLibrary, User
+from app.models import Blob, Book, BookAuthor, BookGrab, BookRead, MediaLibrary, User
 from app.security import AdminUser, CurrentUser
 
 router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"])
@@ -186,6 +187,7 @@ class FileOut(BaseModel):
     size: int
     kind: str
     format: str
+    folder_id: uuid.UUID | None = None
 
 
 class EntryOut(BaseModel):
@@ -218,6 +220,34 @@ class GrabOut(BaseModel):
     seeds: int | None = None
 
 
+class MineOut(BaseModel):
+    """Mijn boeken (routers/boeken_lezen.py): wat de vrager zelf met het boek doet."""
+
+    status: Literal["want", "reading", "read", "stopped"]
+    stars: int | None
+    started_on: dt.date | None
+    finished_on: dt.date | None
+    percent: float
+    note: str | None
+    place: dict | None
+    updated_at: dt.datetime
+
+
+def mine_out(row: BookRead | None) -> MineOut | None:
+    if row is None:
+        return None
+    return MineOut(
+        status=row.status if row.status in reading.STATUSES else "want",
+        stars=row.stars,
+        started_on=row.started_on,
+        finished_on=row.finished_on,
+        percent=round(row.percent or 0.0, 1),
+        note=row.note,
+        place=reading.clean_place(row.place),
+        updated_at=row.updated_at,
+    )
+
+
 class BookDetail(BookOut):
     library_id: uuid.UUID
     author: str
@@ -231,6 +261,8 @@ class BookDetail(BookOut):
     entries: list[EntryOut]
     grabs: list[GrabOut]
     can_edit: bool
+    # Mijn boeken van de vrager (null: niets bijgehouden)
+    mine: MineOut | None = None
 
 
 class Lookup(BaseModel):
@@ -739,7 +771,12 @@ async def author_view(author_id: uuid.UUID, user: CurrentUser, session: Session,
 
 
 async def _book_detail(
-    session, book: Book, settings: Settings, can_edit: bool, live: bool = True
+    session,
+    book: Book,
+    settings: Settings,
+    can_edit: bool,
+    live: bool = True,
+    user_id: uuid.UUID | None = None,
 ) -> BookDetail:
     lib = await session.get(MediaLibrary, book.library_id)
     _tree, _authors, _books, _m, present = await _state(session, lib)
@@ -771,7 +808,14 @@ async def _book_detail(
         ol_key=book.ol_key,
         path=book.path,
         files=[
-            FileOut(id=f.id, name=f.name, size=f.size, kind=f.kind, format=f.format)
+            FileOut(
+                id=f.id,
+                name=f.name,
+                size=f.size,
+                kind=f.kind,
+                format=f.format,
+                folder_id=f.folder_id,
+            )
             for f in (here.files if here else [])
         ],
         entries=[
@@ -780,6 +824,7 @@ async def _book_detail(
         ],
         grabs=[_grab_out(g, book, author, states.get(g.id)) for g in grabs[:50]],
         can_edit=can_edit,
+        mine=mine_out(await reading.get(session, user_id, book.id)) if user_id else None,
     )
 
 
@@ -787,7 +832,9 @@ async def _book_detail(
 async def book_view(book_id: uuid.UUID, user: CurrentUser, session: Session, settings: Config):
     book = await _book(session, book_id)
     seen = await _seen(session, user, book.library_id)
-    return await _book_detail(session, book, settings, seen.can_edit, live=user.role == "admin")
+    return await _book_detail(
+        session, book, settings, seen.can_edit, live=user.role == "admin", user_id=user.id
+    )
 
 
 # --- zoeken en toevoegen (beheerder) -------------------------------------------------------------
@@ -1018,7 +1065,7 @@ async def add_book(body: BookIn, admin: AdminUser, session: Session, settings: C
     if book is None:
         raise _not_found()
     await engine.tell(session, [book.id])
-    return await _book_detail(session, book, settings, True)
+    return await _book_detail(session, book, settings, True, user_id=admin.id)
 
 
 @router.patch("/boeken/{book_id}", response_model=BookDetail)
@@ -1048,7 +1095,7 @@ async def change_book(
         book.cover = None
     await session.commit()
     await engine.tell(session, [book.id])
-    return await _book_detail(session, book, settings, True)
+    return await _book_detail(session, book, settings, True, user_id=admin.id)
 
 
 async def _stop_grabs(session, settings: Settings, book_ids: list[uuid.UUID]) -> None:

@@ -1002,6 +1002,24 @@ def _out(c: DavCollection, items: int) -> CollectionOut:
     )
 
 
+async def refuse_twice(session, user, url: str, field: str = "url") -> None:
+    """Hetzelfde adres nog eens abonneren gaf elke afspraak dubbel (webcheck 14/12: de
+    afvalkalender stond twee keer in de agenda): 409 agenda_subscription_exists."""
+    name = await session.scalar(
+        select(DavCollection.name).where(
+            DavCollection.owner_id == user.id, DavCollection.source_url == url
+        )
+    )
+    if name is not None:
+        raise fail(
+            409,
+            "agenda_subscription_exists",
+            f"Je hebt dit al als abonnement: {name}",
+            name=name,
+            field=field,
+        )
+
+
 def _subscribe_fail(exc: subscriptions.SubscribeError):
     return fail(422, "agenda_subscribe_failed", str(exc), field="url")
 
@@ -1023,6 +1041,7 @@ async def subscribe(
         raise fail(422, "too_many", f"Hooguit {limit} abonnementen", max=limit, field="url")
     try:
         url = subscriptions.clean_url(body.url)
+        await refuse_twice(session, user, url)
         # Eerst kijken of er een agenda staat, voor er iets bewaard wordt
         text = await subscriptions.fetch(url, allow_lan=user.role == "admin")
     except subscriptions.SubscribeError as exc:

@@ -465,6 +465,25 @@ async def _gpu_back(session) -> None:
             changed = True
     if changed:
         await session.commit()
+    # De melding "geen bruikbare GPU" klopt niet meer: weg uit het belletje en het dashboard
+    # (webcheck 14/12: het dashboard toonde hem nog toen de GPU al werkte)
+    global _gpu_notes_checked
+    note = await session.get(Setting, GPU_NOTE)
+    if note is not None or not _gpu_notes_checked:
+        _gpu_notes_checked = True
+        if note is not None:
+            await session.delete(note)
+        await session.commit()
+        await notify.forget_kind(session, "upscaler_gpu", lambda p: True)
+        await notify.forget_kind(session, "task", _old_gpu_note)
+
+
+_gpu_notes_checked = False  # één keer per proces ook de meldingen van vóór de setting
+
+
+def _old_gpu_note(p: dict) -> bool:
+    """De GPU-melding van vóór 565fad32: een taak "upscale" met titel "geen bruikbare GPU"."""
+    return p.get("task") == "upscale" and "geen bruikbare gpu" in str(p.get("title", "")).lower()
 
 
 @worker_router.post("/claim", response_model=Claim)

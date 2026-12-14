@@ -32,7 +32,7 @@ ingebouwd, standaard **aan**). Migratie 0048 (tabellen `transfer` en `transfer_l
 
 Vraag van Jonas (13-12): "heeft media ook alles wat transfer.sh / Gokapi heeft, en bedenk extra
 features". Verschillenlijst: `/mnt/project-files/overdracht/verschillen-gokapi-transfersh.md`.
-Migratie 0065 (kolommen in `transfer` en `transfer_log`, tabel `transfer_link`).
+Migratie 0066 (kolommen in `transfer` en `transfer_log`, tabel `transfer_link`).
 
 - **QR-code** van elke link (eigen encoder in de browser, `web/src/overdracht/qrcode.ts`,
   getest tegen python-qrcode): ook de link van een versleutelde overdracht gaat zo nooit naar de

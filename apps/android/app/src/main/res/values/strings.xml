@@ -258,6 +258,10 @@
     <string name="update_later">Later</string>
     <string name="update_started">De nieuwe versie wordt gedownload; tik op de melding om te installeren.</string>
     <string name="update_bad_sum">De download van de update klopt niet (beschadigd of onvolledig) en is verwijderd. Probeer het opnieuw.</string>
+    <string name="update_older">De download is geen nieuwere versie dan deze app en is verwijderd.</string>
+    <string name="update_section">Updates</string>
+    <string name="update_channel_test">Testversies ontvangen</string>
+    <string name="update_channel_hint">Uit: alleen stabiele versies. Aan: elke nieuwe build, om nieuwe dingen eerst te proberen. Terug naar stabiel zet de app niet terug; de volgende stabiele versie die nieuwer is, komt vanzelf.</string>
     <!-- 0.4.0: Toestel zoeken (find/) -->
     <string name="find_section">Toestel zoeken</string>
     <string name="find_hint">Dit toestel meldt zijn plek aan het platform. Op de pagina Toestel zoeken zie je het dan op de kaart en laat je het rinkelen, ook als het op stil staat.</string>
@@ -306,6 +310,10 @@
     <string name="meld_channel_urgent">Meldingen: plat of dataverlies (5)</string>
     <string name="meld_channel_high">Meldingen: verstoord (4)</string>
     <string name="meld_channel_low">Meldingen: waarschuwing en info (3, 2)</string>
+    <string name="meld_follow_title">Op deze telefoon melden</string>
+    <string name="meld_dnd_on">Prioriteit 5 (plat of dataverlies) klinkt met het alarmgeluid, ook op stil, en mag \"Niet storen\" doorbreken.</string>
+    <string name="meld_dnd_off">Prioriteit 5 klinkt met het alarmgeluid, ook op stil. Bij \"Niet storen\" blijft hij nog stil: zet in de instellingen van het kanaal \"Niet storen negeren\" aan.</string>
+    <string name="meld_dnd_button">Instellingen voor prioriteit 5</string>
     <!-- Navigatie (0.6.0, nav/) -->
     <string name="nav_title">Navigatie</string>
     <string name="nav_search">Zoek een adres of plaats</string>
@@ -370,4 +378,23 @@
     <string name="auto_back">Terug</string>
     <string name="auto_no_map">Nog geen kaart: download er een op je telefoon (Navigatie → Kaarten).</string>
     <string name="auto_retry">Opnieuw</string>
+    <!-- Afspeeldiagnose, i-knop (0.8.4) -->
+    <string name="diag_open">Info (diagnose)</string>
+    <string name="diag_title">Afspeeldiagnose</string>
+    <string name="diag_copy">Kopiëren</string>
+    <string name="diag_copied">Gekopieerd</string>
+    <string name="diag_engine">Speler</string>
+    <string name="diag_mode">Manier (server)</string>
+    <string name="diag_reasons">Waarom niet direct</string>
+    <string name="diag_container">Container (bron)</string>
+    <string name="diag_video">Video (bron)</string>
+    <string name="diag_audio">Audio (bron)</string>
+    <string name="diag_mime">Stroom</string>
+    <string name="diag_decoder_video">Videodecoder</string>
+    <string name="diag_decoder_audio">Audiodecoder</string>
+    <string name="diag_picture">Beeld</string>
+    <string name="diag_dropped">Verloren frames</string>
+    <string name="diag_error">Fout</string>
+    <string name="diag_ttff">Tijd tot eerste beeld</string>
+    <string name="diag_device">Toestel</string>
 </resources>

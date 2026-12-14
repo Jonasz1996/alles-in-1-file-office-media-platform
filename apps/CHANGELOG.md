@@ -5,6 +5,23 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.8.4** — *Afspeeldiagnose*: in de speler een knop *Info* (i) rechtsboven, en op het
+  foutscherm *Info (diagnose)*. Die toont wat het platform besliste (direct, remux of transcode,
+  waarom, de container en codecs van de bron) en wat de telefoon ervan maakt (video- en
+  audiodecoder, beeld en bitrate, verloren frames, tijd tot het eerste beeld, de fout), met
+  *Kopiëren* om door te sturen. Hetzelfde als de i-knop van de website, desktop-app en tv.
+- **0.8.3** — *Meldingscentrum*: onderaan het Meldingscentrum kies je per kanaal (media,
+  clusterforge, ...) of deze telefoon het volgt. Prioriteit 5 (plat of dataverlies) heeft een nieuw
+  Android-kanaal met het alarmgeluid, dat ook klinkt als de telefoon op stil staat. Met de knop
+  *Instellingen voor prioriteit 5* zet je *Niet storen negeren* aan. Prioriteit 4 klinkt gewoon,
+  3 en 2 zijn stil, en 1 geeft geen melding.
+- **0.8.2** — *Updatekanaal per toestel*: op het tabblad Synchroniseren, onder Updates, kies je
+  *Testversies ontvangen*. Uit (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke
+  nieuwe build van de hoofdlijn. Zolang er geen stabiele versie is, krijg je die van test.
+- **0.8.1** — *Updates*: de app biedt alleen nog een update aan met een hogere build (versionCode)
+  dan de geïnstalleerde, en gooit een gedownloade APK weg (met een melding) als die geen nieuwere is.
+  Zo kan een oudere build op het platform je app niet terugzetten. Op /apps en in de release
+  komen alleen nog builds van de hoofdlijn of een tag `clients-v*`.
 - **0.8.0** — *Jarvis*: een nieuw tabblad voor de assistent met spraak (plugin Jarvis op het
   platform). Zeg "Jarvis" en stel je vraag, of tik op de bol; Jarvis leest zijn antwoord voor en
   vraagt een wijziging met "ja" of "nee" te bevestigen. De app vraagt alleen de microfoon, en alleen
@@ -177,6 +194,12 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.4.2** — *Ondertekende updates*: de app installeert een update alleen nog als de
+  minisign-handtekening klopt met de sleutel in de app (en de sha256). In de README staat hoe je de
+  waarschuwing van Windows SmartScreen herkent.
+- **0.4.1** — *Updatekanaal*: in Instellingen → Over deze app het vinkje *Testversies ontvangen*. Uit
+  (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke nieuwe build van de hoofdlijn.
+  Zolang er geen stabiele versie is, krijg je die van test.
 - **0.4.0** — Sync-client, deel 2 (Jonas 6-12/7-12): **virtuele bestanden op Windows**, een aparte
   keuze in Instellingen. De map `%USERPROFILE%\Platform` toont alles van het platform met een
   wolkje in Verkenner; openen downloadt het bestand (vinkje), *Altijd op dit apparaat houden* en

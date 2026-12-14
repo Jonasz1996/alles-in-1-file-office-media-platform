@@ -47,6 +47,8 @@ export interface PlayerState {
   muted: boolean;
   /** De fout als tekst (status error) */
   error: string | null;
+  /** De snelheid: 1, behalve bij gesproken woord (een luisterboek) */
+  rate: number;
 }
 
 /** Terug naar het begin van het nummer in plaats van het vorige, na zoveel seconden. */
@@ -54,6 +56,39 @@ export const RESTART_S = 3;
 /** Zoveel seconden per stap (pijltjes op de tijdlijn, en de mediatoetsen). */
 export const STEP_S = 10;
 const VOLUME_KEY = "music.volume";
+const RATE_KEY = "music.spokenRate";
+/** De snelheden voor gesproken woord (Boeken 13-12: een luisterboek sneller of trager). */
+export const RATES: readonly number[] = [0.75, 1, 1.25, 1.5, 1.75, 2];
+/** Zo vaak (ms) meldt de speler waar je bent in een luisterboek (zoals de videospeler). */
+export const TICK_MS = 15_000;
+
+type Spoken = typeof import("../media/spoken");
+/** De voortgang van gesproken woord: lazy, pas bij het eerste luisterboek (budget muziek). */
+let spokenMod: Spoken | null = null;
+let spokenLoad: Promise<Spoken> | null = null;
+
+function loadSpoken(): Promise<Spoken> {
+  spokenLoad ??= import("../media/spoken").then(
+    (m) => {
+      spokenMod = m;
+      return m;
+    },
+    (e: unknown) => {
+      spokenLoad = null; // offline: de volgende keer opnieuw
+      throw e;
+    },
+  );
+  return spokenLoad;
+}
+
+function readRate(): number {
+  try {
+    const v = Number(window.localStorage.getItem(RATE_KEY));
+    return RATES.includes(v) ? v : 1;
+  } catch {
+    return 1;
+  }
+}
 
 /** Hoe een nummer via MSE gaat, of null (dan <audio src>). */
 export function runKind(
@@ -124,8 +159,15 @@ export class MusicPlayer {
     volume: 1,
     muted: false,
     error: null,
+    rate: 1,
   };
   private readonly listeners = new Set<() => void>();
+  /** Gesproken woord: de snelheid, en per nummer (uid) de started_at van zijn sessie */
+  private spokenRate = 1;
+  private readonly started = new Map<string, string>();
+  /** Het gesproken nummer dat nu speelt (voor de voortgang), en wanneer het laatst meldde */
+  private spoken: QueueItem | null = null;
+  private lastTick = 0;
 
   constructor() {
     // De balk weg terwijl er iets is (uitloggen: resetMedia): stoppen en de rij wissen. stop()
@@ -133,6 +175,13 @@ export class MusicPlayer {
     musicBar.subscribe(() => {
       if (!musicBar.visible() && (this.state.status !== "idle" || queue.snapshot().items.length)) this.stop();
     });
+    this.spokenRate = typeof window === "undefined" ? 1 : readRate();
+    // Het tabblad gaat naar de achtergrond (of dicht): de plek in het luisterboek bewaren
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden" && this.state.status === "playing") this.report("pause", true);
+      });
+    }
   }
 
   snapshot = (): PlayerState => this.state;
@@ -181,11 +230,11 @@ export class MusicPlayer {
 
   // --- de rij ---
 
-  /** Een nieuwe rij, en spelen vanaf start. */
-  playItems(items: readonly QueueInput[], start = 0): void {
+  /** Een nieuwe rij, en spelen vanaf start (op startS seconden: verder luisteren). */
+  playItems(items: readonly QueueInput[], start = 0, startS = 0): void {
     if (!items.length) return;
     queue.set(replaceQueue(items, start));
-    void this.playAt(Math.max(0, Math.min(items.length - 1, start)));
+    void this.playAt(Math.max(0, Math.min(items.length - 1, start)), Math.max(0, startS));
   }
 
   /** Achteraan in de rij; geeft hoeveel er bij kwamen. Speelt er niets, dan staat de balk klaar. */
@@ -232,6 +281,8 @@ export class MusicPlayer {
     const q = queue.snapshot();
     const item = q.items[index];
     if (!item) return;
+    // Een luisterboek dat speelde: zijn plek bewaren voor het iets anders wordt
+    if (this.spoken && this.isLoaded()) this.report("pause");
     const g = ++this.gen;
     this.teardown();
     // Het vorige nummer stil, nu al: de sessie van het nieuwe kan even duren (review golf 4,
@@ -339,8 +390,23 @@ export class MusicPlayer {
     a.muted = !a.muted;
   }
 
+  /** De snelheid van gesproken woord (een luisterboek); muziek speelt altijd op 1. */
+  setRate(rate: number): void {
+    if (!RATES.includes(rate)) return;
+    this.spokenRate = rate;
+    try {
+      window.localStorage.setItem(RATE_KEY, String(rate));
+    } catch {
+      // geen opslag: dan alleen nu
+    }
+    const q = queue.snapshot();
+    this.applyRate(q.items[q.index] ?? null);
+  }
+
   /** Stoppen en de rij wissen (sluiten, uitloggen). */
   stop(): void {
+    if (this.state.status === "playing" || this.state.status === "paused") this.report("stop");
+    this.spoken = null;
     this.gen++;
     this.teardown();
     const a = this.el;
@@ -387,11 +453,53 @@ export class MusicPlayer {
       this.profiles.set(key, profile);
       profile.catch(() => this.profiles.delete(key));
     }
-    return play(item.node_id, playBody(await profile, {}, 0));
+    const out = await play(item.node_id, playBody(await profile, {}, 0));
+    if (item.spoken) this.started.set(item.uid, out.started_at);
+    return out;
+  }
+
+  /** De snelheid voor dit nummer: die van gesproken woord, anders 1. */
+  private applyRate(item: QueueItem | null): void {
+    const rate = item?.spoken ? this.spokenRate : 1;
+    const a = this.el;
+    if (a) {
+      a.defaultPlaybackRate = rate;
+      a.playbackRate = rate;
+    }
+    this.update({ rate });
+  }
+
+  /** Dit nummer begint (of de run schoof door): voor een luisterboek de voortgang bijhouden. */
+  private startSpoken(item: QueueItem): void {
+    this.spoken = item.spoken ? item : null;
+    if (item.spoken) void loadSpoken().catch(() => undefined);
+    this.lastTick = Date.now();
+    this.applyRate(item);
+  }
+
+  /** Waar je bent in het luisterboek naar de server (de kijkvoortgang van Media, per bestand),
+   * zodat Boeken weet waar het verder gaat. Een fout laat de speler met rust. */
+  private report(event: "tick" | "pause" | "end" | "stop", keepalive = false): void {
+    const item = this.spoken;
+    const started = item ? this.started.get(item.uid) : undefined;
+    const duration = this.state.duration;
+    if (!item || !started || duration === null || !Number.isFinite(duration) || duration <= 0) return;
+    const position = event === "end" ? duration : Math.min(this.state.position, duration);
+    this.lastTick = Date.now();
+    const body = {
+      position_ms: Math.round(position * 1000),
+      duration_ms: Math.round(duration * 1000),
+      event,
+      started_at: started,
+    };
+    const node = item.node_id;
+    if (spokenMod) spokenMod.sendSpoken(node, body, keepalive);
+    else void loadSpoken().then((m) => m.sendSpoken(node, body, keepalive), () => undefined);
   }
 
   private begin(item: QueueItem, out: PlayOut, startS: number, autoplay: boolean): void {
     const a = this.audio;
+    this.startSpoken(item);
     const kind = runKind(out, mseSupported);
     const ms = mediaSourceClass();
     if (kind && ms) {
@@ -423,6 +531,7 @@ export class MusicPlayer {
       this.fileSid = out.sid;
       this.update({ gapless: false, duration: trackSeconds(null, out.duration_ms) });
       a.src = url;
+      this.applyRate(item);
       if (startS > 0) {
         const at = startS;
         a.addEventListener(
@@ -490,9 +599,12 @@ export class MusicPlayer {
     if (i < 0) return;
     const entry = this.run?.entry(uid);
     const len = entry && Number.isFinite(entry.end) ? entry.end - entry.start : trackSeconds(null, q.items[i].duration_ms);
+    // Het vorige luisterboekdeel is uit (de run schoof door)
+    if (this.spoken && this.spoken.uid !== uid) this.report("end");
     if (i !== q.index) queue.set({ ...q, index: i, position: 0 });
     this.update({ duration: len });
     this.setMetadata(q.items[i]);
+    if (this.spoken?.uid !== uid) this.startSpoken(q.items[i]);
   }
 
   /** De rij veranderde. Staat er al een volgend nummer in de buffer of klaar dat niet meer
@@ -559,6 +671,7 @@ export class MusicPlayer {
     queue.setPosition(position);
     this.update({ position, duration });
     this.positionState(position, duration);
+    if (this.spoken && !a.paused && Date.now() - this.lastTick >= TICK_MS) this.report("tick");
     if (!this.run && this.fileSid && duration !== null && duration - position <= PREFETCH_S) void this.prefetch();
   };
 
@@ -587,6 +700,7 @@ export class MusicPlayer {
     const a = this.el;
     if (!a || this.state.status === "error") return;
     const status: PlayerStatus = a.paused ? (this.isLoaded() ? "paused" : this.state.status) : "playing";
+    if (status === "paused" && this.state.status === "playing" && this.spoken) this.report("pause");
     this.update({ status });
     const ms = mediaSession();
     if (ms) ms.playbackState = a.paused ? "paused" : "playing";
@@ -594,6 +708,7 @@ export class MusicPlayer {
 
   private readonly onEnded = (): void => {
     if (!this.isLoaded()) return; // het eind van het vorige nummer, terwijl het nieuwe laadt (C5)
+    if (this.spoken) this.report("end");
     const q = queue.snapshot();
     const i = q.index + 1;
     if (i >= q.items.length) {

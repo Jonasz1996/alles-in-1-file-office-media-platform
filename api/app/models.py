@@ -2279,7 +2279,7 @@ class Transfer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Wanneer hij dicht ging (verlopen of op); None = open
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Migratie 0065 (13-12, Gokapi/transfer.sh aanvullen). e2e: de inhoud en de namen zijn in de
+    # Migratie 0066 (13-12, Gokapi/transfer.sh aanvullen). e2e: de inhoud en de namen zijn in de
     # browser versleuteld (AES-GCM); de sleutel staat alleen in het #-deel van de link. e2e_meta:
     # de versleutelde lijst met echte namen (base64), die alleen de browser kan lezen.
     e2e: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -2301,7 +2301,7 @@ class Transfer(Base):
 
 
 class TransferLink(Base):
-    """Een eigen link per ontvanger van een overdracht (migratie 0065): een naam ("Piet") en een
+    """Een eigen link per ontvanger van een overdracht (migratie 0066): een naam ("Piet") en een
     eigen maximum aantal downloads. Het maximum van de overdracht zelf telt ook."""
 
     __tablename__ = "transfer_link"
@@ -2333,7 +2333,7 @@ class TransferLog(Base):
     counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     ip: Mapped[str] = mapped_column(String(45), default="")
     user_agent: Mapped[str] = mapped_column(String(500), default="")
-    # Migratie 0065: via welke link per ontvanger (None = de gewone link) en welk protocol
+    # Migratie 0066: via welke link per ontvanger (None = de gewone link) en welk protocol
     # (web, direct, curl, sftp, smb, ftp, nfs)
     link_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     via: Mapped[str] = mapped_column(String(8), default="web", server_default="web")
@@ -3117,6 +3117,34 @@ class BookGrab(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class BookRead(Base):
+    """Mijn boeken (plugin boeken, migratie 0065): wat één gebruiker met een boek doet. status:
+    want (wil ik lezen), reading (aan het lezen), read (gelezen) of stopped (gestopt). stars 1-5.
+    percent: hoe ver (0-100), uit de lezer of met de hand. place: zijn plek in het e-book
+    ({"node": id, "chapter": n, "fraction": 0-1}) zodat de lezer daar verder gaat."""
+
+    __tablename__ = "book_read"
+    __table_args__ = (
+        Index("ix_book_read_user_status", "user_id", "status"),
+        Index("ix_book_read_book_id", "book_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    book_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("book.id", ondelete="CASCADE"), primary_key=True
+    )
+    status: Mapped[str] = mapped_column(String(8), default="want")
+    stars: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    finished_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    percent: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    place: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class FindDevice(Base):

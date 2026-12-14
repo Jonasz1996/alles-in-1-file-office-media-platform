@@ -65,7 +65,7 @@ from app.boeken import covers, formats, library, naming, openlibrary, usenet
 from app.boeken import settings as book_settings
 from app.config import Settings
 from app.db import get_engine
-from app.models import Book, BookAuthor, BookGrab, MediaLibrary, Setting, User
+from app.models import Book, BookAuthor, BookGrab, BookRead, MediaLibrary, Setting, User
 
 log = logging.getLogger("platform.boeken")
 
@@ -88,6 +88,8 @@ ACTIVE = ("downloading", "importing")
 MAX_NEW_BOOKS = 500  # per schrijver
 MAX_SKIP = 2000  # uitgesloten boeken per schrijver
 IMPORTED_DAYS = 7  # zo lang telt een import als "binnen", ook als de scan het boek niet ziet
+NEWS_YEARS = 1  # een nieuw boek voor een melding: van dit of vorig jaar (of nog zonder jaar)
+NEWS_READERS = 20  # hooguit zoveel lezers (Mijn boeken) krijgen die melding
 UPGRADE = "upgrade"  # reason van een grab die een slechter formaat vervangt
 REPLACED = "replaced"  # … en waarvan de oude bestanden weg zijn
 # Geen echte schrijver: niet aan Open Library koppelen (anders honderden boeken erbij)
@@ -1238,6 +1240,42 @@ async def refresh_author(
     return added
 
 
+async def announce(session: AsyncSession, author: BookAuthor, added: list[Book]) -> None:
+    """Een melding als een gevolgde schrijver een nieuw boek heeft (deel 2, 13-12): voor de
+    eigenaar van de bibliotheek, wie de schrijver toevoegde en wie een boek van hem in Mijn
+    boeken heeft (en de bibliotheek nog ziet). Alleen boeken van dit of vorig jaar, of nog zonder
+    jaar: Open Library vult ook oude werken aan, en dat is geen nieuws."""
+    if not author.monitored or not added:
+        return
+    year = _now().year
+    fresh = [b for b in added if b.year is None or b.year >= year - NEWS_YEARS]
+    if not fresh:
+        return
+    lib = await session.get(MediaLibrary, author.library_id)
+    if lib is None:
+        return
+    from app.media import library as media_library
+
+    who = [u for u in (lib.owner_id, author.added_by) if u is not None]
+    readers = await session.scalars(
+        select(BookRead.user_id)
+        .join(Book, Book.id == BookRead.book_id)
+        .where(Book.author_id == author.id)
+        .distinct()
+        .limit(NEWS_READERS)
+    )
+    for user_id in readers:
+        user = await session.get(User, user_id)
+        if user is None or user_id in who or user.disabled_at is not None:
+            continue
+        if any(s.library.id == lib.id for s in await media_library.seen(session, user)):
+            who.append(user_id)
+    first = sorted(fresh, key=lambda b: (b.year or 9999, b.title))[-1]
+    params = {"author": author.name, "title": first.title, "count": len(fresh), "where": lib.name}
+    link = f"/boeken/boek/{first.id}" if len(fresh) == 1 else f"/boeken/schrijver/{author.id}"
+    await notify.add(session, who, "book", params, link)
+
+
 async def enrich(session: AsyncSession, http: httpx.AsyncClient, book: Book) -> None:
     """Een boek zonder gegevens van Open Library: zoeken op titel en schrijver, of (met een
     sleutel) de beschrijving en de reeks ophalen. Wat er al staat, blijft."""
@@ -1330,8 +1368,12 @@ async def metadata_round(session: AsyncSession) -> None:
     async with openlibrary.client() as http:
         for author in authors:
             try:
+                # De eerste keer (net toegevoegd of overgenomen) is alles "nieuw": geen melding
+                known = author.refreshed_at is not None
                 added = await refresh_author(session, http, author)
                 changed += [b.id for b in added]
+                if known:
+                    await announce(session, author, added)
             except openlibrary.OpenLibraryError as exc:
                 log.info("boeken: %s vernieuwen: %s", author.name, exc)
                 note("openlibrary", False, reason=str(exc)[:120])

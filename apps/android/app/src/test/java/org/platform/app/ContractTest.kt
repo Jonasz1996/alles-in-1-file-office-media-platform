@@ -68,6 +68,10 @@ class ContractTest {
         assertEquals("Begin", out.chapters[0].title)
         assertEquals(1, chapterAt(out.chapters, 700_000))
         assertEquals("1080p", qualityName(out.quality!!.options[1]))
+        // De i-knop (0.8.4): redenen en de bron
+        assertEquals(listOf("container"), out.reasons)
+        assertEquals("ac-3", out.source?.audio)
+        assertEquals(6, out.source?.audio_channels)
     }
 
     @Test

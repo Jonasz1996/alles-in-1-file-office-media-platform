@@ -8,17 +8,55 @@ iets niet lukt.
 ## Hoe een app op /apps komt
 
 1. Een push naar `apps/android/**` of `apps/desktop/**` start de workflow **Android-app** of
-   **Desktop-app** op GitHub.
-2. De workflow bouwt de app en zet ze in de release `clients` van het repo
-   (`gh release upload … --clobber`). Het label van de asset is de versie (`versionName` in
-   `apps/android/app/build.gradle.kts`, `version` in `apps/desktop/src-tauri/tauri.conf.json`).
+   **Desktop-app** op GitHub. Elke branch en PR bouwt, maar alleen als **artifact** onder
+   Actions (downloaden om te testen).
+2. Alleen een build van `main`, de integratiebranch (`claude/stappenplan-uitwerken-lu4uv3`) of een
+   tag `clients-v*` komt in de release `clients` van het repo (14/12; daarvoor won de nieuwste
+   build van elke branch, en stond Android 0.7.2 van een werkbranch op /apps). Het label van de
+   asset is de versie: `version` in `apps/desktop/src-tauri/tauri.conf.json`, voor Android
+   `versionName+versionCode` uit `apps/android/app/build.gradle.kts` (bv. `0.8.1+70`).
+   `tools/release/clients_publish.py` zet nooit een oudere versie over een nieuwere (Android:
+   lagere versionCode); dan staat er een waarschuwing in de log van de run.
 3. Het platform haalt de release bij de start en elke 6 uur op (`app/client_fetch.py`, alleen in
-   productie) naar `<DATA_ROOT>/apps/`. De versies staan daar in `versions.json`.
+   productie) naar `<DATA_ROOT>/apps/`. De versies staan daar in `versions.json`. Ook hier: een
+   oudere versie dan wat er al staat, wordt overgeslagen (waarschuwing in de log).
 4. `/apps` toont ze met hun versie; `GET /api/v1/apps/versions` (zonder login) geeft
-   `{"android": "0.2.1", "windows": "0.2.0", …}` voor de update-check.
+   `{"android": "0.8.1+70", "windows": "0.4.0", …}` voor de update-check. De Android-app ziet
+   alleen een hogere versionCode als update, en gooit een gedownloade APK weg als die geen
+   hogere code heeft dan de geïnstalleerde app.
 
-Let op: elke push op **elke** branch zet de build in de release, ook als de PR nog niet
-gemerged is. De nieuwste gelukte build wint.
+## Handtekening van de desktop-updates (minisign, 14/12)
+
+Eenmalig, op je eigen computer (niet in het repo):
+
+1. `npx @tauri-apps/cli signer generate -w ~/.tauri/platform-updates.key` en kies een wachtwoord.
+   Bewaar de sleutel en het wachtwoord in je wachtwoordbeheer: zonder kun je geen updates meer
+   ondertekenen die de apps aannemen.
+2. GitHub → repo → Settings → Secrets and variables → Actions:
+   - **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` = de inhoud van `platform-updates.key`,
+     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` = het wachtwoord.
+   - **Variables**: `PLATFORM_UPDATE_PUBKEY` = de inhoud van `platform-updates.key.pub`.
+3. Een nieuwe build (push of tag) bouwt de sleutel in de app en zet `<bestand>.sig` in de release.
+
+Vanaf dan weigert een desktop-app met sleutel elke update zonder geldige handtekening (melding
+"de update is niet geïnstalleerd", regel in het logboek). Apps zonder sleutel (van voor de eerste
+build met sleutel) kijken alleen de sha256 na; ze krijgen de sleutel bij hun volgende update.
+Sleutel kwijt: nieuwe sleutel maken, en iedereen installeert de app één keer met de hand van /apps.
+
+## Kanalen: stabiel en test (14/12)
+
+- **test** = de release `clients`: elke build van `main` en de integratiebranch. Op het platform in
+  `<DATA_ROOT>/apps/`.
+- **stabiel** = de release `clients-stabiel`: alleen tags `clients-v*` (die gaan ook naar test).
+  Op het platform in `<DATA_ROOT>/apps/stabiel/`.
+- Elk toestel kiest: Android op het tabblad Synchroniseren → *Updates* → *Testversies ontvangen*,
+  desktop in Instellingen → Over deze app. Standaard: stabiel.
+- `versions`, `sha256` en `file` op `/api/v1/apps` nemen `?kanaal=stabiel|test` (zonder: test, zoals
+  apps van voor 14/12). Heeft stabiel een app niet, dan geeft het platform die van test.
+- /apps toont *Stabiele versie downloaden* naast *Testversie downloaden* zodra er een stabiele is.
+
+Een stabiele versie uitbrengen: `git tag clients-v0.8.2 <commit> && git push origin clients-v0.8.2`.
+De tag bouwt altijd (ook zonder wijziging in apps/) en publiceert naar beide releases.
 
 Meteen ophalen in plaats van wachten op de ronde van 6 uur: **/apps → Nieuwste apps ophalen** (beheerder),
 of `POST /api/v1/apps/refresh`.

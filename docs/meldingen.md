@@ -75,6 +75,12 @@ prioriteit, *verstoord (4)* met geluid, *waarschuwing en info (3, 2)* stil; 1 ge
 opgelost probleem haalt zijn melding weg. Wie het meteen wil, volgt dezelfde kanalen ook in de
 ntfy-app (die vervangt een melding met dezelfde sequence_id).
 
+Sinds 0.8.3: onderaan het Meldingscentrum per kanaal *Op deze telefoon melden* aan of uit (een
+opgelost probleem haalt zijn melding ook weg als je het kanaal niet volgt). Prioriteit 5 heeft een
+eigen Android-kanaal (`meldingen_plat`) met het alarmgeluid op de alarmstroom: klinkt ook als de
+telefoon op stil staat. *Niet storen* doorbreken zet je aan met *Instellingen voor prioriteit 5*
+(Android laat een app dat niet zelf aanzetten zonder toegang tot Niet storen).
+
 ## Ontvanger bewaken (testronde 13/12)
 
 Na 8/12 kwam er niets meer binnen in het Meldingscentrum, terwijl ClusterForge wel meldde. Nu:

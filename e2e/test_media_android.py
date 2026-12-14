@@ -203,3 +203,57 @@ def test_android_snelheid_dubbeltik_en_een_tik(media, media_browsers, ffmpeg_cou
     menu.get_by_role("menuitemradio", name=re.compile(r"^1[,.]5×$")).dispatch_event("click")
     page.wait_for_function("() => document.querySelector('.player-video').playbackRate === 1.5")
     expect(page.locator(f"{PLAYER} [data-player=speed]")).to_have_text(re.compile(r"^1[,.]5×$"))
+
+
+# Het profiel dat de Android-app (ExoPlayer) zelf stuurt: alleen de basis android-exo, zoals
+# PlayIn() in apps/android (api/Models.kt); de server kent de rest van die basis
+ANDROID_APP_PROFILE = {
+    "v": 1,
+    "base": "android-exo",
+    "client": {"kind": "android", "name": "", "app": "platform-android"},
+}
+# De Chromecast vanuit de app (ClientProfile.chromecast()): HLS, H.264 + AAC stereo, tot 1080p
+CHROMECAST_PROFILE = {
+    "v": 1,
+    "base": "android-exo",
+    "client": {"kind": "tv", "name": "chromecast", "app": "platform-android"},
+    "engines": {"mse": False, "mms": False, "native_hls": True},
+    "file": [],
+    "codecs": {"avc1.640028": {}, "mp4a.40.2": {}},
+    "max": {"height": 1080},
+    "audio": {"channels": 2, "track_switch": False},
+}
+
+
+@pytest.mark.media
+def test_android_app_profiel_geeft_de_diagnose_van_de_i_knop(media, ffmpeg_count):
+    """Client-apps 14/12: de i-knop van de Android-app (0.8.4) toont mode, redenen en de bron uit
+    PlayOut. Met het codecprofiel van de app (basis android-exo): een MKV met H.264 en AC-3 5.1 gaat
+    als remux (redenen container en audio_codec: AC-3 hoort niet bij de basis); voor de Chromecast
+    ook, met AAC stereo. De bron (container, codecs, kanalen) staat er altijd bij."""
+    from test_media_m3 import play
+
+    owner = media.user()
+    folder = media.folder(owner, "Android-app diagnose")
+    up = media.upload(owner, "h264_ac3_51.mkv", folder)
+    media.analyse(up.sha)
+    media.wait_probe(up.sha)
+    token = media.server.token(owner)
+
+    out = play(media, token, up.id, {"profile": ANDROID_APP_PROFILE})
+    assert out["source"] == {
+        "container": "matroska",
+        "video": out["source"]["video"],
+        "audio": "ac-3",
+        "audio_channels": 6,
+    }, out["source"]
+    assert out["source"]["video"].startswith("avc1"), out["source"]
+    assert out["mode"] == "remux", out
+    assert set(out["reasons"]) == {"container", "audio_codec"}, out["reasons"]
+    assert "mp4a.40.2" in out["mime"], out["mime"]
+
+    cast = play(media, token, up.id, {"profile": CHROMECAST_PROFILE, "replace": out["sid"]})
+    assert cast["mode"] in ("remux", "transcode"), cast
+    assert "audio_codec" in cast["reasons"] or "audio_channels" in cast["reasons"], cast["reasons"]
+    assert "mp4a.40.2" in cast["mime"] and "ac-3" not in cast["mime"], cast["mime"]
+    assert cast["source"]["audio"] == "ac-3", cast["source"]
