@@ -14,7 +14,7 @@ probeert eerst de testomgeving van Let's Encrypt.
 **Achter een reverse proxy** (bv. Nginx Proxy Manager): laat HTTPS leeg in Beheer en zet
 
 ```ini
-TRUSTED_PROXIES=192.168.1.2      # adres(sen) of subnet van de proxy, met komma's
+TRUSTED_PROXIES=192.0.2.10       # adres(sen) of subnet van de proxy, met komma's
 ```
 
 Maak een proxy host naar `http://<server>:<PORT>` met **WebSockets** aan (de editor van office

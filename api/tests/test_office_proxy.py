@@ -344,6 +344,7 @@ async def test_koppen_terug_als_vaste_verwachting(world, ds):
         "permissions-policy": (
             "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
         ),
+        "cross-origin-opener-policy": "same-origin-allow-popups",  # webcheck 14/12
     }
     # De editorpagina: de CSP van Keuze 9 en geen CORP; HTML zonder sandbox
     ds.reply = lambda request: respond(

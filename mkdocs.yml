@@ -1,15 +1,38 @@
-# Documentation site (English first, Dutch next to it as <page>.nl.md). Build:
-#   pip install -r docs-site/requirements.txt && mkdocs serve -f docs-site/mkdocs.yml
+# Documentation site: docs/<page>.md (English) and docs/<page>.nl.md (Dutch). Build:
+#   pip install -r requirements-docs.txt && mkdocs build --strict
+# Published centrally by the organisation's workflow (no Pages workflow in this repo).
 # Another language later: add a languages entry and <page>.<lang>.md files.
 site_name: All-in-one Platform
 site_description: Self-hosted files, office and media in one platform
-repo_url: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform
-edit_uri: edit/main/docs-site/docs/
+site_url: https://docs.jbogaert.be/alles-in-1-file-office-media-platform/
+repo_url: https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform
+edit_uri: edit/main/docs/
+docs_dir: docs
+# docs/ also holds the internal design notes and runbooks (Dutch); only the pages below are part
+# of the site. Everything else is left out of the build.
+exclude_docs: |
+  /*
+  !/assets/
+  !/index.md
+  !/index.nl.md
+  !/install.md
+  !/install.nl.md
+  !/configuration.md
+  !/configuration.nl.md
+  !/backup.md
+  !/backup.nl.md
+  !/updating.md
+  !/updating.nl.md
+  !/security.md
+  !/security.nl.md
+  !/privacy.md
+  !/privacy.nl.md
+  !/faq.md
+  !/faq.nl.md
 theme:
   name: material
   features:
     - navigation.sections
-    - navigation.top
     - content.code.copy
     - search.suggest
   palette:
@@ -46,6 +69,7 @@ plugins:
             Configuration: Configuratie
             Backup: Back-up
             Updating: Bijwerken
+            Security: Beveiliging
             Privacy: Privacy
             FAQ: Veelgestelde vragen
 nav:
@@ -54,5 +78,6 @@ nav:
   - Configuration: configuration.md
   - Backup: backup.md
   - Updating: updating.md
+  - Security: security.md
   - Privacy: privacy.md
   - FAQ: faq.md

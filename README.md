@@ -5,10 +5,10 @@
 **Self-hosted files, office and media in one platform** — the role of Nextcloud, OnlyOffice and
 Plex together, with photos, calendar, tools and more as plugins.
 
-[Documentation](docs-site/docs/index.md) · [Install](docs-site/docs/install.md) ·
+**[Documentation](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/)** · [Install](docs/install.md) ·
 [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Nederlands](README.nl.md)
 
-![A short tour with demo data](docs-site/docs/assets/demo.gif)
+![A short tour with demo data](docs/assets/demo.gif)
 
 </div>
 
@@ -26,12 +26,12 @@ Plex together, with photos, calendar, tools and more as plugins.
 - **Single server or cluster** — one machine with Docker, or three nodes with PostgreSQL,
   SeaweedFS and a floating IP under [ClusterForge](https://github.com/Jonasz1996/ClusterForge).
 - **English and Dutch**, per user, with a default per installation.
-- **Private by design** — no telemetry, no account with us ([Privacy](docs-site/docs/privacy.md)).
+- **Private by design** — no telemetry, no account with us ([Privacy](docs/privacy.md)).
 
 | | |
 |---|---|
-| ![Plugins](docs-site/docs/assets/screenshots/plugins-en.png) | ![About & updates](docs-site/docs/assets/screenshots/updates-en.png) |
-| ![Photos](docs-site/docs/assets/screenshots/photos-en.png) | ![Admin](docs-site/docs/assets/screenshots/admin-en.png) |
+| ![Plugins](docs/assets/screenshots/plugins-en.png) | ![About & updates](docs/assets/screenshots/updates-en.png) |
+| ![Photos](docs/assets/screenshots/photos-en.png) | ![Admin](docs/assets/screenshots/admin-en.png) |
 
 ## Quick start
 
@@ -49,8 +49,8 @@ Just want to try the core from a prebuilt image? Use [`deploy/compose.yaml`](dep
 curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/deploy/quickstart.sh | bash
 ```
 
-More: [installation](docs-site/docs/install.md), [configuration](docs-site/docs/configuration.md),
-[backup](docs-site/docs/backup.md), [updating](docs-site/docs/updating.md), [FAQ](docs-site/docs/faq.md).
+More: [installation](docs/install.md), [configuration](docs/configuration.md),
+[backup](docs/backup.md), [updating](docs/updating.md), [FAQ](docs/faq.md).
 
 ## Project layout
 
@@ -61,8 +61,7 @@ More: [installation](docs-site/docs/install.md), [configuration](docs-site/docs/
 | `apps/` | Android, desktop (Windows/Linux/macOS) and LG webOS apps |
 | `infra/` | Single-server installer, cluster scripts, helper containers |
 | `deploy/` | Docker Compose quick start |
-| `docs-site/` | Documentation site (English and Dutch) |
-| `docs/` | Design notes and runbooks (Dutch) |
+| `docs/` | Documentation site (`<page>.md` English, `<page>.nl.md` Dutch, built with `mkdocs.yml`) and the internal design notes and runbooks (Dutch, not part of the site) |
 
 ## Contributing
 

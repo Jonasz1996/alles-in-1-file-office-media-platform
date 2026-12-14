@@ -36,3 +36,4 @@ server of op een cluster van drie nodes.
 2. [Stel in](configuration.md): HTTPS, een reverse proxy en de standaardtaal.
 3. Regel een [back-up](backup.md).
 4. Werk bij met één klik in *Beheer → Over & updates* ([Bijwerken](updating.md)).
+5. Lees de [beveiligingslijst](security.md).

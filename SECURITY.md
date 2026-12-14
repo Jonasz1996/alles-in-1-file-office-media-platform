@@ -11,13 +11,13 @@ possible and credited to you if you want.
 ## Supported versions
 
 Only the latest release gets security fixes. Update with one click under *Admin → About &
-updates*, or see the [update guide](docs-site/docs/updating.md).
+updates*, or see the [update guide](docs/updating.md).
 
 ## Good to know
 
 - Local login (password + two-factor authentication) always keeps working, also when single
   sign-on is configured.
 - The platform has no telemetry and makes outgoing connections only for features you use
-  ([Privacy](docs-site/docs/privacy.md)).
+  ([Privacy](docs/privacy.md)).
 - Plugins come only from the catalogue in the code (`api/app/plugins/catalog.py`); downloads are
   pinned to a version and checked with sha256.
