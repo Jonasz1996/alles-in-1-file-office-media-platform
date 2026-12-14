@@ -18,7 +18,7 @@ cd api && uv sync && uv run pytest -q && uv run ruff check . && uv run ruff form
 # Web app
 cd web && npm ci && npm run typecheck && npm test && npm run build && npm run budget
 # Documentation site
-pip install -r docs-site/requirements.txt && mkdocs serve -f docs-site/mkdocs.yml
+pip install -r requirements-docs.txt && mkdocs serve
 ```
 
 Screenshots for the docs come from demo data only (`tools/demo/`), never from a real

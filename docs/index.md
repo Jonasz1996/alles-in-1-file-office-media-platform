@@ -35,3 +35,4 @@ server or on a three-node cluster.
 2. [Configure](configuration.md) HTTPS, a reverse proxy and the default language.
 3. Set up a [backup](backup.md).
 4. Keep it current with one click under *Admin → About & updates* ([Updating](updating.md)).
+5. Read the [security](security.md) checklist.

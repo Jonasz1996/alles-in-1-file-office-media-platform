@@ -29,6 +29,6 @@ de API krijgen hun Engelse tekst in `web/src/i18n/errors/<gebied>.ts`.
 2. per gebied een `<gebied>.fr.ts` (kopie van `.en.ts`, vertaald), en `shell.language.fr`;
 3. de API: `Literal` van `locale` in `api/app/routers/auth.py` en `LOCALES` in
    `api/app/routers/branding.py`;
-4. de documentatie: een `languages`-regel in `docs-site/mkdocs.yml` en `<pagina>.fr.md`.
+4. de documentatie: een `languages`-regel in `mkdocs.yml` en `<pagina>.fr.md`.
 
 De Android-app gebruikt de gewone `values-<taal>/strings.xml`.
