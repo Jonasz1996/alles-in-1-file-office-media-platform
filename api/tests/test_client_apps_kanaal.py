@@ -100,3 +100,22 @@ async def test_fetch_haalt_beide_kanalen(settings, monkeypatch):
     assert (test / "platform-android.apk").read_bytes() == b"T1"
     assert (stable / "platform-android.apk").read_bytes() == b"S1"
     assert client_fetch.versions(stable) == {"platform-android.apk": "0.8.1+70"}
+
+
+@pytest.mark.anyio
+async def test_handtekening_van_de_desktop_app(client, admin, settings):
+    """De desktop-app 0.4.2 haalt <naam>.sig (minisign) naast het installatiebestand."""
+    headers, _ = admin
+    test = client_fetch.apps_dir(settings)
+    _put(test, "platform-windows.exe", b"W1", "0.4.2")
+    _put(test, "platform-windows.exe.sig", b"c2ln", "0.4.2")
+    assert "platform-windows.exe.sig" in client_fetch.NAMES
+    assert "platform-android.apk.sig" not in client_fetch.NAMES
+    r = await client.get(
+        "/api/v1/apps/file/platform-windows.exe.sig?kanaal=stabiel", headers=headers
+    )
+    assert r.status_code == 200 and r.content == b"c2ln"
+    r = await client.get("/api/v1/apps/file/iets.sig", headers=headers)
+    assert r.status_code == 404
+    # De lijst en de versies tonen alleen de apps zelf
+    assert "windows.exe.sig" not in json.dumps((await client.get("/api/v1/apps/versions")).json())

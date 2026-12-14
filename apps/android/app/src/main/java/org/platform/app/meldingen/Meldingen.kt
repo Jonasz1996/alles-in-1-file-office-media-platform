@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -28,6 +30,10 @@ import java.util.concurrent.TimeUnit
 // het centrale meldingsysteem als meldingen op de telefoon. Urgent (5) en verstoord (4) met geluid,
 // waarschuwing en info (3, 2) stil, gelukt (1) geen melding. Een probleem dat opgelost is, haalt
 // zijn melding weg. Eén melding per probleem (herhalingen vervangen ze).
+//
+// 0.8.3 (testronde 14/12): per kanaal (topic) kies je of deze telefoon het volgt; urgent (5) gaat
+// naar een nieuw Android-kanaal met het alarmgeluid dat de stille modus doorbreekt en "Niet storen"
+// mag negeren (dat laatste zet je zelf aan: knop in het Meldingscentrum).
 
 @Serializable
 data class MKanaal(
@@ -70,11 +76,39 @@ sealed class Actie {
 
 object Meldingen {
     const val BASE = "/api/v1/meldingen"
-    const val URGENT = "meldingen_urgent"
+    // Nieuw id in 0.8.3: geluid en "Niet storen" van een bestaand kanaal kan een app niet meer wijzigen
+    const val URGENT = "meldingen_plat"
+    private const val URGENT_OLD = "meldingen_urgent"
+    private val OURS = setOf(URGENT, URGENT_OLD, HOOG, LAAG)
     const val HOOG = "meldingen_hoog"
     const val LAAG = "meldingen_laag"
     private const val PREFS = "platform.meldingen"
     private const val AFTER = "after"
+    private const val MUTED = "niet_volgen"
+
+    /** Volgt deze telefoon dit kanaal (topic)? Standaard ja. */
+    fun follows(context: Context, topic: String): Boolean =
+        topic !in context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(MUTED, emptySet()).orEmpty()
+
+    fun setFollow(context: Context, topic: String, on: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val muted = prefs.getStringSet(MUTED, emptySet()).orEmpty().toMutableSet()
+        if (on) muted.remove(topic) else muted.add(topic)
+        prefs.edit().putStringSet(MUTED, muted).apply()
+    }
+
+    /** Mag een melding van prioriteit 5 "Niet storen" negeren (instelling van het Android-kanaal)? */
+    fun bypassesDnd(context: Context): Boolean =
+        context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(URGENT)?.canBypassDnd() == true
+
+    /** De instellingen van het Android-kanaal voor prioriteit 5 (daar zet je "Niet storen negeren" aan). */
+    fun urgentSettings(context: Context): Intent {
+        context.getSystemService(NotificationManager::class.java)?.let { channels(context, it) }
+        return Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, URGENT)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 
     /** Het kanaal van Android voor deze prioriteit, of null (1 = gelukt/ruis: geen melding). */
     fun channelFor(priority: Int): String? = when {
@@ -84,9 +118,10 @@ object Meldingen {
         else -> null
     }
 
-    fun actie(p: MProbleem): Actie = when {
+    /** `followed`: volgt deze telefoon het kanaal van het probleem? Zo niet: geen nieuwe melding. */
+    fun actie(p: MProbleem, followed: Boolean = true): Actie = when {
         !p.open && p.priority >= 3 -> Actie.Weghalen
-        !p.unread -> Actie.Niets
+        !p.unread || !followed -> Actie.Niets
         else -> channelFor(p.priority)?.let { Actie.Melden(it) } ?: Actie.Niets
     }
 
@@ -124,7 +159,7 @@ object Meldingen {
     suspend fun markAll(app: PlatformApp) {
         app.api.send<MGelezen, Unit>("POST", "$BASE/gelezen", MGelezen.serializer(), MGelezen(all = true), null)
         app.getSystemService(NotificationManager::class.java)?.let { nm ->
-            nm.activeNotifications.filter { it.notification.channelId in setOf(URGENT, HOOG, LAAG) }.forEach { nm.cancel(it.id) }
+            nm.activeNotifications.filter { it.notification.channelId in OURS }.forEach { nm.cancel(it.id) }
         }
     }
 
@@ -136,13 +171,13 @@ object Meldingen {
     fun reset(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
         context.getSystemService(NotificationManager::class.java)?.let { nm ->
-            nm.activeNotifications.filter { it.notification.channelId in setOf(URGENT, HOOG, LAAG) }.forEach { nm.cancel(it.id) }
+            nm.activeNotifications.filter { it.notification.channelId in OURS }.forEach { nm.cancel(it.id) }
         }
     }
 
     private fun show(context: Context, p: MProbleem) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        when (val a = actie(p)) {
+        when (val a = actie(p, follows(context, p.kanaal))) {
             Actie.Weghalen -> nm.cancel(noteId(p.id))
             Actie.Niets -> {}
             is Actie.Melden -> {
@@ -166,7 +201,14 @@ object Meldingen {
                     .setStyle(Notification.BigTextStyle().bigText(text))
                     .setAutoCancel(true)
                     .setContentIntent(open)
-                    .setCategory(if (p.priority >= 4) Notification.CATEGORY_ERROR else Notification.CATEGORY_STATUS)
+                    .setCategory(
+                        when {
+                            // Alarm: telt in "Niet storen" als alarm als de gebruiker dat toelaat
+                            p.priority >= 5 -> Notification.CATEGORY_ALARM
+                            p.priority == 4 -> Notification.CATEGORY_ERROR
+                            else -> Notification.CATEGORY_STATUS
+                        },
+                    )
                     .build()
                 runCatching { nm.notify(noteId(p.id), n) }
             }
@@ -175,9 +217,24 @@ object Meldingen {
 
     private fun channels(context: Context, nm: NotificationManager) {
         if (nm.getNotificationChannel(URGENT) != null) return
+        // Het kanaal van voor 0.8.3 (gewoon geluid, kon de stille modus niet doorbreken) weg
+        nm.deleteNotificationChannel(URGENT_OLD)
         nm.createNotificationChannel(
             NotificationChannel(URGENT, context.getString(R.string.meld_channel_urgent), NotificationManager.IMPORTANCE_HIGH)
-                .apply { enableVibration(true) },
+                .apply {
+                    enableVibration(true)
+                    // Het alarmgeluid op de alarmstroom: klinkt ook als de telefoon op stil staat
+                    setSound(
+                        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                    // Telt alleen als de app toegang tot "Niet storen" heeft; anders zet de
+                    // gebruiker het zelf aan in de instellingen van dit kanaal (knop in de app)
+                    setBypassDnd(true)
+                },
         )
         nm.createNotificationChannel(
             NotificationChannel(HOOG, context.getString(R.string.meld_channel_high), NotificationManager.IMPORTANCE_DEFAULT),

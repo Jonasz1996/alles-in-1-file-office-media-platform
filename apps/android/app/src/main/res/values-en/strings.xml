@@ -304,6 +304,10 @@
     <string name="meld_channel_urgent">Notifications: down or data loss (5)</string>
     <string name="meld_channel_high">Notifications: degraded (4)</string>
     <string name="meld_channel_low">Notifications: warning and info (3, 2)</string>
+    <string name="meld_follow_title">Notify on this phone</string>
+    <string name="meld_dnd_on">Priority 5 (down or data loss) uses the alarm sound, also on silent, and may override Do Not Disturb.</string>
+    <string name="meld_dnd_off">Priority 5 uses the alarm sound, also on silent. In Do Not Disturb it stays quiet: turn on \"Override Do Not Disturb\" in the channel settings.</string>
+    <string name="meld_dnd_button">Settings for priority 5</string>
     <!-- Navigation (0.6.0, nav/) -->
     <string name="nav_title">Navigation</string>
     <string name="nav_search">Search an address or place</string>

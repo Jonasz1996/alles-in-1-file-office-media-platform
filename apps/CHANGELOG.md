@@ -5,10 +5,15 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
-- **0.8.3** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
+- **0.8.4** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
   Synchroniseren) links in plaats van onderaan, met de pijltjes te bereiken, en de app is altijd
   donker. In de speler opent het tandwiel in de balk, of de toets Menu of CC van de
   afstandsbediening, het menu Ondertitels en audio. De app stond al in de tv-launcher sinds 0.2.10.
+- **0.8.3** — *Meldingscentrum*: onderaan het Meldingscentrum kies je per kanaal (media,
+  clusterforge, ...) of deze telefoon het volgt. Prioriteit 5 (plat of dataverlies) heeft een nieuw
+  Android-kanaal met het alarmgeluid, dat ook klinkt als de telefoon op stil staat. Met de knop
+  *Instellingen voor prioriteit 5* zet je *Niet storen negeren* aan. Prioriteit 4 klinkt gewoon,
+  3 en 2 zijn stil, en 1 geeft geen melding.
 - **0.8.2** — *Updatekanaal per toestel*: op het tabblad Synchroniseren, onder Updates, kies je
   *Testversies ontvangen*. Uit (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke
   nieuwe build van de hoofdlijn. Zolang er geen stabiele versie is, krijg je die van test.
@@ -188,6 +193,9 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.4.2** — *Ondertekende updates*: de app installeert een update alleen nog als de
+  minisign-handtekening klopt met de sleutel in de app (en de sha256). In de README staat hoe je de
+  waarschuwing van Windows SmartScreen herkent.
 - **0.4.1** — *Updatekanaal*: in Instellingen → Over deze app het vinkje *Testversies ontvangen*. Uit
   (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke nieuwe build van de hoofdlijn.
   Zolang er geen stabiele versie is, krijg je die van test.

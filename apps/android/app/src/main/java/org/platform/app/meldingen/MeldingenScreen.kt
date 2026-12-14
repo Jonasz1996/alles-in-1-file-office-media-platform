@@ -24,6 +24,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -166,6 +168,35 @@ fun MeldingenScreen(app: PlatformApp) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+            // Op deze telefoon (0.8.3): welke kanalen hier een melding geven, en prioriteit 5
+            // door "Niet storen" laten
+            item {
+                Text(
+                    stringResource(R.string.meld_follow_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+                )
+            }
+            items(board.kanalen, key = { "volg-" + it.topic }) { k ->
+                var on by remember(k.topic) { mutableStateOf(Meldingen.follows(context, k.topic)) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(k.name.ifBlank { k.topic }, modifier = Modifier.weight(1f))
+                    Switch(checked = on, onCheckedChange = { Meldingen.setFollow(context, k.topic, it); on = it })
+                }
+            }
+            item {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(
+                            if (Meldingen.bypassesDnd(context)) R.string.meld_dnd_on else R.string.meld_dnd_off,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedButton(onClick = { runCatching { context.startActivity(Meldingen.urgentSettings(context)) } }) {
+                        Text(stringResource(R.string.meld_dnd_button))
                     }
                 }
             }

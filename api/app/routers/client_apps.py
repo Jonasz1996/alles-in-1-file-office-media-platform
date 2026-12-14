@@ -313,7 +313,7 @@ async def built_file(
     kanaal: Channel = "test",
     settings: Settings = Depends(get_settings),  # noqa: B008
 ):
-    allowed = {n for _, _, n in BUILT}
+    allowed = set(client_fetch.NAMES)  # de apps en de .sig van de desktop-apps
     hit = _pick(settings, kanaal, name) if name in allowed else None
     if hit is None:
         raise fail(404, "not_found", "Niet gevonden")

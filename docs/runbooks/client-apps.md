@@ -25,6 +25,24 @@ iets niet lukt.
    alleen een hogere versionCode als update, en gooit een gedownloade APK weg als die geen
    hogere code heeft dan de geïnstalleerde app.
 
+## Handtekening van de desktop-updates (minisign, 14/12)
+
+Eenmalig, op je eigen computer (niet in het repo):
+
+1. `npx @tauri-apps/cli signer generate -w ~/.tauri/platform-updates.key` en kies een wachtwoord.
+   Bewaar de sleutel en het wachtwoord in je wachtwoordbeheer: zonder kun je geen updates meer
+   ondertekenen die de apps aannemen.
+2. GitHub → repo → Settings → Secrets and variables → Actions:
+   - **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` = de inhoud van `platform-updates.key`,
+     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` = het wachtwoord.
+   - **Variables**: `PLATFORM_UPDATE_PUBKEY` = de inhoud van `platform-updates.key.pub`.
+3. Een nieuwe build (push of tag) bouwt de sleutel in de app en zet `<bestand>.sig` in de release.
+
+Vanaf dan weigert een desktop-app met sleutel elke update zonder geldige handtekening (melding
+"de update is niet geïnstalleerd", regel in het logboek). Apps zonder sleutel (van voor de eerste
+build met sleutel) kijken alleen de sha256 na; ze krijgen de sleutel bij hun volgende update.
+Sleutel kwijt: nieuwe sleutel maken, en iedereen installeert de app één keer met de hand van /apps.
+
 ## Kanalen: stabiel en test (14/12)
 
 - **test** = de release `clients`: elke build van `main` en de integratiebranch. Op het platform in
