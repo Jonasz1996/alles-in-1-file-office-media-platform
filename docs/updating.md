@@ -3,7 +3,7 @@
 ## Releases
 
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. Every release has
-notes on GitHub and in [`CHANGELOG.md`](https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/blob/main/CHANGELOG.md).
+notes on GitHub and in [`CHANGELOG.md`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/CHANGELOG.md).
 *Admin → About & updates* shows your version (with commit and build date), checks for new
 releases and shows their notes.
 
@@ -25,11 +25,16 @@ source of your server.
 By hand, the same as before: run the install script again (newest version), or pin a version with
 `curl … | PLATFORM_SRC_REF=v1.2.3 bash`.
 
-## Quick start (Docker Compose)
+## One-line install
+
+Run the same command again; your `.env` and data are kept:
 
 ```bash
-cd /opt/platform-quick && docker compose pull && docker compose up -d
+curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
 ```
+
+On Windows: `irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex`. By hand: `docker compose pull && docker compose up -d`
+in the folder with `compose.yaml`.
 
 ## With ClusterForge
 

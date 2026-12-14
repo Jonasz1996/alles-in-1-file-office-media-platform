@@ -27,9 +27,9 @@ Either the installation is managed by ClusterForge (update there), the quick sta
 
 **How do I report a bug or a security problem?**
 Bugs: a GitHub issue with the template. Security problems: privately, see
-[SECURITY.md](https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/SECURITY.md).
 
 **What is the licence?**
-The [GNU Affero General Public License v3.0](https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/blob/HEAD/LICENSE).
+The [GNU Affero General Public License v3.0](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/HEAD/LICENSE).
 Use it, change it and share it freely; if you offer a changed version to others over a network,
 offer them its source code too.

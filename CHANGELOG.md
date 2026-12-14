@@ -9,7 +9,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- One-line install for Linux (`install.sh`) and Windows (`install.ps1`) from the documentation
+  site, with a requirements check; the same command updates.
+
 ### Changed
+- Releases are published by hand in the GitHub web interface; the release workflow only builds
+  the image (`release: published`).
 - Documentation site moved to `docs/` with `mkdocs.yml` in the root, a new Security page, and
   publication through the organisation's documentation site.
 

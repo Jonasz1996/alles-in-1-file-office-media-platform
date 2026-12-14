@@ -13,6 +13,8 @@ docs_dir: docs
 exclude_docs: |
   /*
   !/assets/
+  !/install.sh
+  !/install.ps1
   !/index.md
   !/index.nl.md
   !/install.md
