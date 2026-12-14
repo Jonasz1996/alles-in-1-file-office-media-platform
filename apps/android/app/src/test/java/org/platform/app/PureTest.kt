@@ -647,24 +647,23 @@ class PureTest {
             audioMime = "audio/mp4a-latm", audioChannels = 2, videoDecoder = "c2.qti.avc.decoder", dropped = 3, ttffMs = 1234,
         )
         val rows = org.platform.app.media.playDiagRows(out, casting = false, exo = exo, device = "Pixel 8").toMap()
-        val k = org.platform.app.media.DiagKey
-        assertEquals("ExoPlayer", rows[k.ENGINE])
-        assertEquals("remux", rows[k.MODE])
-        assertEquals("container, audio_codec", rows[k.REASONS])
-        assertEquals("ac-3 (6 kan.)", rows[k.AUDIO])
-        assertEquals("c2.qti.avc.decoder (video/avc)", rows[k.DECODER_VIDEO])
-        assertEquals("1920×1080 · 8.0 Mbit/s", rows[k.PICTURE])
-        assertEquals("3", rows[k.DROPPED])
-        assertEquals("1.2 s", rows[k.TTFF])
-        assertEquals("-", rows[k.ERROR])
+        assertEquals("ExoPlayer", rows[org.platform.app.media.DiagKey.ENGINE])
+        assertEquals("remux", rows[org.platform.app.media.DiagKey.MODE])
+        assertEquals("container, audio_codec", rows[org.platform.app.media.DiagKey.REASONS])
+        assertEquals("ac-3 (6 kan.)", rows[org.platform.app.media.DiagKey.AUDIO])
+        assertEquals("c2.qti.avc.decoder (video/avc)", rows[org.platform.app.media.DiagKey.DECODER_VIDEO])
+        assertEquals("1920×1080 · 8.0 Mbit/s", rows[org.platform.app.media.DiagKey.PICTURE])
+        assertEquals("3", rows[org.platform.app.media.DiagKey.DROPPED])
+        assertEquals("1.2 s", rows[org.platform.app.media.DiagKey.TTFF])
+        assertEquals("-", rows[org.platform.app.media.DiagKey.ERROR])
         // Op de Chromecast: geen decoders van de telefoon; zonder sessie: streepjes
         val cast = org.platform.app.media.playDiagRows(out, casting = true, exo = exo, device = "d").toMap()
-        assertEquals("Chromecast", cast[k.ENGINE])
-        assertNull(cast[k.DECODER_VIDEO])
+        assertEquals("Chromecast", cast[org.platform.app.media.DiagKey.ENGINE])
+        assertNull(cast[org.platform.app.media.DiagKey.DECODER_VIDEO])
         val none = org.platform.app.media.playDiagRows(null, false, org.platform.app.media.ExoDiag(error = "ERROR_CODE_DECODING_FAILED"), "d").toMap()
-        assertEquals("-", none[k.MODE])
-        assertEquals("ERROR_CODE_DECODING_FAILED", none[k.ERROR])
-        assertTrue(org.platform.app.media.playDiagText(listOf(k.MODE to "remux")) { it.name } == "MODE: remux")
+        assertEquals("-", none[org.platform.app.media.DiagKey.MODE])
+        assertEquals("ERROR_CODE_DECODING_FAILED", none[org.platform.app.media.DiagKey.ERROR])
+        assertTrue(org.platform.app.media.playDiagText(listOf(org.platform.app.media.DiagKey.MODE to "remux")) { it.name } == "MODE: remux")
     }
 
     @Test
