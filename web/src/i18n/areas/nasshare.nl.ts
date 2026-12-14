@@ -21,4 +21,15 @@ export default {
   copyFailed: "Kopiëren lukte niet",
   remove: "Share weghalen",
   removed: "Share {name} weggehaald (de map blijft)",
+  // Geavanceerd (13-12)
+  advanced: "Geavanceerd: vervaldatum, alleen lezen, IP-adressen",
+  expires: "Werkt tot",
+  expiresHint: "Leeg = altijd. Daarna geven SMB en NFS de share niet meer (een NFS-koppeling die al bestaat, blijft tot ze opnieuw koppelt).",
+  readOnly: "Alleen lezen (ook voor wie schrijfrecht heeft; via NFS alleen voor wie daar alleen leesrecht heeft)",
+  ips: "Alleen vanaf deze IP-adressen of netwerken",
+  ipsHint: "Bijvoorbeeld 192.168.1.0/24, één per regel. Leeg = elk adres in het LAN.",
+  downloadsHint: "Een maximum aantal downloads via SFTP, SMB, FTP of NFS? Maak een Bestandsoverdracht en zet daar \"Ook via SFTP, SMB, FTP en NFS\" aan.",
+  save: "Bewaren",
+  saved: "Bewaard",
+  expired: "Deze share is verlopen: SMB en NFS bieden hem niet meer aan.",
 };

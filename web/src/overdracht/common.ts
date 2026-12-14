@@ -59,7 +59,7 @@ export interface Transfer {
   allowed_ips: string;
   available_from: string | null;
   rate_kbps: number | null;
-  nas: { login: string; password: string | null } | null;
+  nas: { login: string; password: string | null; paths: Record<string, string> } | null;
   links?: TransferLink[];
   file_count: number;
   total_bytes: number;

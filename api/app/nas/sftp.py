@@ -131,8 +131,16 @@ class _Handle:
 
 class _Files(asyncssh.SFTPServer):
     def __init__(self, chan: asyncssh.SSHServerChannel, settings: Settings) -> None:
-        user_id, level = chan.get_connection().get_extra_info("nas_user")
-        self.vfs = Vfs(settings, user_id, level == "write")
+        conn = chan.get_connection()
+        user_id, level = conn.get_extra_info("nas_user")
+        transfer = conn.get_extra_info("nas_transfer")
+        if transfer is not None:  # een overdracht (app/overdracht_nas.py): alleen die map
+            from app.overdracht_nas import TransferVfs
+
+            peer = conn.get_extra_info("peername") or ("?",)
+            self.vfs: Vfs = TransferVfs(settings, transfer, str(peer[0]), "sftp")
+        else:
+            self.vfs = Vfs(settings, user_id, level == "write")
         super().__init__(chan)
 
     async def _do(self, coro):
@@ -277,6 +285,17 @@ class _Server(asyncssh.SSHServer):
         assert self.conn is not None
         peer = self.conn.get_extra_info("peername") or ("?",)
         maker = async_sessionmaker(get_engine(self.settings), expire_on_commit=False)
+        from app import overdracht_nas
+
+        if overdracht_nas.is_login(username):
+            async with maker() as session:
+                t = await overdracht_nas.login(session, username, password, str(peer[0]))
+            if t is None:
+                log.info("sftp: overdracht %s geweigerd vanaf %s", username, peer[0])
+                return False
+            self.conn.set_extra_info(nas_user=(t.owner_id, "read"), nas_transfer=t)
+            log.info("sftp: overdracht %s ingelogd vanaf %s", username, peer[0])
+            return True
         async with maker() as session:
             got = await access.login(session, username, password, str(peer[0]), "sftp")
         if got is None:

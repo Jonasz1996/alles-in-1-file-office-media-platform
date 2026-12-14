@@ -657,6 +657,7 @@ function Detail({ id }: { id: string }): JSX.Element {
       )}
 
       {x.kind === "send" && <Links x={x} withKey={withKey} onSaved={setX} />}
+      {x.kind === "send" && !x.e2e && <NasAccess x={x} onSaved={setX} />}
 
       <Settings x={x} onSaved={setX} />
 
@@ -834,6 +835,74 @@ function Settings({ x, onSaved }: { x: Transfer; onSaved: (x: Transfer) => void 
         </p>
       </form>
     </details>
+  );
+}
+
+/** Ook via SFTP, SMB, FTP en NFS (app/overdracht_nas.py): een eigen login, alleen deze map. */
+function NasAccess({ x, onSaved }: { x: Transfer; onSaved: (x: Transfer) => void }): JSX.Element {
+  const [password, setPassword] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function on() {
+    if (x.nas && !(await confirm({ title: t("overdracht.nasNew"), message: t("overdracht.nasNewConfirm"), confirm: t("overdracht.nasNew") })))
+      return;
+    try {
+      const out = await api.request<Transfer>("POST", `${API}/${x.id}/nas`);
+      setPassword(out.nas?.password ?? null);
+      onSaved(out);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  async function off() {
+    await api.request("DELETE", `${API}/${x.id}/nas`).catch(() => {});
+    setPassword(null);
+    onSaved(await api.request<Transfer>("GET", `${API}/${x.id}`));
+  }
+
+  const paths = Object.entries(x.nas?.paths ?? {});
+  return (
+    <section>
+      <h2>{t("overdracht.nas")}</h2>
+      <p className="muted">{t("overdracht.nasHint")}</p>
+      {x.nas ? (
+        <>
+          <p>
+            {t("overdracht.nasLogin")}: <code>{x.nas.login}</code>
+            {password && (
+              <>
+                {" · "}
+                {t("overdracht.nasPassword")}: <code>{password}</code> <Button onClick={() => void copy(password)}>{t("overdracht.copy")}</Button>
+              </>
+            )}
+          </p>
+          {password && <p className="muted">{t("overdracht.nasPasswordOnce")}</p>}
+          {paths.length ? (
+            <ul>
+              {paths.map(([proto, path]) => (
+                <li key={proto}>
+                  <strong>{t(`overdracht.via.${proto}` as "overdracht.via.smb")}</strong>: <code>{path}</code>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">{t("overdracht.nasNoProtocols")}</p>
+          )}
+          {!x.allowed_ips && <p className="muted">{t("overdracht.nasNfsHint")}</p>}
+          <p className="row">
+            <Button onClick={() => void on()}>{t("overdracht.nasNew")}</Button>{" "}
+            <Button variant="danger" onClick={() => void off()}>
+              {t("overdracht.nasOff")}
+            </Button>
+          </p>
+        </>
+      ) : (
+        <Button onClick={() => void on()}>{t("overdracht.nasOn")}</Button>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </section>
   );
 }
 

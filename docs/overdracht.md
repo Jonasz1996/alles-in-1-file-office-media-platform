@@ -66,6 +66,25 @@ Extra's (niet in Gokapi):
 - **Meldingen**: een dag vóór het verlopen (alleen voor links die langer dan twee dagen lopen) en
   als een overdracht afloopt, naast de bestaande melding bij elke download of upload.
 
+### Via de NAS-protocollen (SFTP, SMB, FTP, NFS)
+
+*Ook via SFTP, SMB, FTP en NFS* in een overdracht maakt een eigen login `o-xxxxxx` met een
+wachtwoord van 20 tekens (één keer getoond; argon2 in `nas_secret`, NT-hash voor SMB in
+`nas_nt`). Die login ziet alleen de map van de overdracht, als wortel en alleen lezen
+(`app/overdracht_nas.py`: `TransferVfs` voor SFTP/FTP, `TransferIdVfs` voor SMB/NFS).
+
+- Elke keer dat de inhoud van een bestand geopend wordt, telt dat als download (zelfde atomaire
+  UPDATE als op het web, log met via SFTP/SMB/FTP/NFS en melding). Opnieuw lezen van hetzelfde
+  bestand vanaf hetzelfde IP binnen 10 minuten telt niet opnieuw (clients lezen in stukken).
+- Vervaldatum, *beschikbaar vanaf*, IP-adressen en het maximum gelden ook. Na het laatste
+  toegelaten bestand mag een lopende sessie dat bestand nog afmaken, nieuwe niet.
+- SMB: `\\<host>\overdracht` (elke share-naam geeft dezelfde map) met de login. NFS kent geen
+  wachtwoord: `mount <host>:/o-xxxxxx` werkt alleen als de overdracht IP-adressen heeft, en
+  alleen vanaf die adressen.
+- Niet voor ontvangstlinks en niet voor versleutelde overdrachten (422). *Nieuw wachtwoord*
+  maakt een nieuwe login; *Uitzetten* wist ze.
+- Alleen in het LAN: de NAS-poorten staan niet open naar buiten (docs/nas-protocollen.md).
+
 ## Hoe het gebouwd is
 
 De bestanden zijn gewone bestanden in Bestanden (`Overdrachten/<titel> (datum)`), zodat
@@ -98,6 +117,7 @@ overdracht verwijdert. Logregels van de toegang maskeren `/o/<token>` en de dire
 | Eind-tot-eind-versleuteling | ja (13-12) |
 | Plakken uit het klembord | ja (13-12) |
 | Log opruimen ouder dan x dagen | ja (13-12) |
+| Downloadlimiet via SFTP/SMB/FTP/NFS | ja (13-12, eigen login per overdracht) |
 | S3 | bewust niet: de bestanden zijn gewone bestanden van het platform (SeaweedFS met kopieën, quotum, virusscan); SeaweedFS spreekt zelf S3 |
 
 transfer.sh: uploaden met curl, Max-Downloads, Max-Days en de verwijder-URL zitten erin (13-12).

@@ -23,6 +23,17 @@ const en: Translation<typeof nl> = {
   copyFailed: "Could not copy",
   remove: "Remove share",
   removed: "Share {name} removed (the folder stays)",
+  // Advanced (13-12)
+  advanced: "Advanced: expiry, read-only, IP addresses",
+  expires: "Works until",
+  expiresHint: "Empty = always. After that SMB and NFS no longer offer the share (an existing NFS mount keeps working until it remounts).",
+  readOnly: "Read-only (also for users with write access; over NFS only for users who only have read access there)",
+  ips: "Only from these IP addresses or networks",
+  ipsHint: "For example 192.168.1.0/24, one per line. Empty = any address in the LAN.",
+  downloadsHint: "A maximum number of downloads over SFTP, SMB, FTP or NFS? Create a File transfer and turn on \"Also over SFTP, SMB, FTP and NFS\" there.",
+  save: "Save",
+  saved: "Saved",
+  expired: "This share has expired: SMB and NFS no longer offer it.",
 };
 
 export default en;

@@ -249,6 +249,20 @@ class _Session:
             await self.reply(503, "Eerst USER")
             return
         maker = async_sessionmaker(get_engine(self.server.settings), expire_on_commit=False)
+        from app import overdracht_nas
+
+        if overdracht_nas.is_login(self.login):
+            async with maker() as session:
+                t = await overdracht_nas.login(session, self.login, arg, self.peer)
+            if t is None:
+                log.info("ftp: overdracht %s geweigerd vanaf %s", self.login, self.peer)
+                await asyncio.sleep(1)
+                await self.reply(530, "Inloggen mislukt")
+                return
+            self.vfs = overdracht_nas.TransferVfs(self.server.settings, t, self.peer, "ftp")
+            log.info("ftp: overdracht %s ingelogd vanaf %s", self.login, self.peer)
+            await self.reply(230, "Ingelogd")
+            return
         async with maker() as session:
             got = await access.login(session, self.login, arg, self.peer, "ftp")
         if got is None:

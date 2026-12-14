@@ -169,10 +169,12 @@ class LinkOut(BaseModel):
 
 
 class NasOut(BaseModel):
-    """De login voor SFTP, SMB en FTP (het wachtwoord zie je alleen bij het maken)."""
+    """De login voor SFTP, SMB en FTP (het wachtwoord zie je alleen bij het maken), met per
+    protocol dat aan staat het adres om te verbinden."""
 
     login: str
     password: str | None = None
+    paths: dict[str, str] = {}
 
 
 class TransferOut(BaseModel):
@@ -444,7 +446,11 @@ def _url(t: Transfer) -> str:
 
 
 async def _out(
-    session: AsyncSession, t: Transfer, detail: bool = False, owner_name: str | None = None
+    session: AsyncSession,
+    t: Transfer,
+    detail: bool = False,
+    owner_name: str | None = None,
+    request: Request | None = None,
 ) -> TransferOut:
     files = await _files(session, t.folder_id)
     last = await session.scalar(
@@ -475,12 +481,19 @@ async def _out(
         allowed_ips=t.allowed_ips or "",
         available_from=t.available_from,
         rate_kbps=t.rate_kbps,
-        nas=NasOut(login=t.nas_login) if t.nas_login else None,
+        nas=None,
         file_count=len(files),
         total_bytes=sum(f.size for f in files),
         last_event=last,
         owner_name=owner_name,
     )
+    if t.nas_login:
+        paths: dict[str, str] = {}
+        if detail:
+            from app import plugins
+
+            paths = nas_paths(request, await plugins.read(session), t)
+        out.nas = NasOut(login=t.nas_login, paths=paths)
     if detail:
         out.files = files
         links = (
@@ -524,6 +537,38 @@ async def _out(
             )
             for r in rows
         ]
+    return out
+
+
+NAS_PLUGINS = {"smb": "nas-smb", "sftp": "nas-sftp", "ftp": "nas-ftp", "nfs": "nas-nfs"}
+
+
+def nas_paths(request: Request | None, state: dict, t: Transfer) -> dict[str, str]:
+    """Waar een ontvanger de overdracht via de NAS-protocollen vindt (alleen wat aan staat)."""
+    from app import plugins
+
+    if not t.nas_login:
+        return {}
+    seen = request.url.hostname if request is not None else None
+    host = plugins.lan_host(get_settings(), state, seen) or seen or "server"
+    login = t.nas_login
+
+    def port(pid: str, default: int) -> int:
+        try:
+            return int(plugins.options_of(state, pid).get("port") or default)
+        except (TypeError, ValueError):
+            return default
+
+    out: dict[str, str] = {}
+    if plugins.is_on(state, "nas-smb"):
+        out["smb"] = f"\\\\{host}\\overdracht"
+    if plugins.is_on(state, "nas-sftp"):
+        out["sftp"] = f"sftp://{login}@{host}:{port('nas-sftp', 2222)}/"
+    if plugins.is_on(state, "nas-ftp"):
+        out["ftp"] = f"ftp://{login}@{host}:{port('nas-ftp', 2121)}/"
+    if plugins.is_on(state, "nas-nfs") and (t.allowed_ips or "").strip():
+        nfs = port("nas-nfs", 2049)
+        out["nfs"] = f"{host}:/{login}" + (f" (port={nfs})" if nfs != 2049 else "")
     return out
 
 
@@ -674,8 +719,10 @@ async def create(body: NewTransfer, user: CurrentUser, session: Session) -> Tran
 
 
 @router.get("/{transfer_id:uuid}")
-async def get_transfer(transfer_id: uuid.UUID, user: CurrentUser, session: Session) -> TransferOut:
-    return await _out(session, await _own(session, user, transfer_id), detail=True)
+async def get_transfer(
+    transfer_id: uuid.UUID, request: Request, user: CurrentUser, session: Session
+) -> TransferOut:
+    return await _out(session, await _own(session, user, transfer_id), detail=True, request=request)
 
 
 @router.patch("/{transfer_id:uuid}")
@@ -773,6 +820,38 @@ async def clear_log(
         query = query.where(TransferLog.at < datetime.now(UTC) - timedelta(days=ouder_dan))
     await session.execute(query)
     await session.commit()
+
+
+@router.post("/{transfer_id:uuid}/nas", status_code=201)
+async def nas_on(
+    transfer_id: uuid.UUID, request: Request, user: CurrentUser, session: Session
+) -> TransferOut:
+    """Een (nieuwe) login voor SFTP, SMB, FTP en NFS: alleen deze map, alleen lezen, met de
+    grenzen van de overdracht (app/overdracht_nas.py). Het wachtwoord staat alleen in dit
+    antwoord; opnieuw aanroepen maakt een nieuw (de oude login werkt dan niet meer)."""
+    from app import overdracht_nas, plugins
+
+    t = await _own(session, user, transfer_id)
+    if t.kind != "send" or t.e2e:
+        raise errors.fail(422, **WRONG_KIND)
+    password = await overdracht_nas.set_login(t)
+    await session.commit()
+    events.publish([t.owner_id], "overdracht", {"id": str(t.id)})
+    out = await _out(session, t, detail=True, request=request)
+    out.nas = NasOut(
+        login=t.nas_login or "",
+        password=password,
+        paths=nas_paths(request, await plugins.read(session), t),
+    )
+    return out
+
+
+@router.delete("/{transfer_id:uuid}/nas", status_code=204)
+async def nas_off(transfer_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
+    t = await _own(session, user, transfer_id)
+    t.nas_login = t.nas_secret = t.nas_nt = None
+    await session.commit()
+    events.publish([t.owner_id], "overdracht", {"id": str(t.id)})
 
 
 @router.post("/{transfer_id:uuid}/links", status_code=201)
