@@ -9,6 +9,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Changed
+- Documentation site moved to `docs/` with `mkdocs.yml` in the root, a new Security page, and
+  publication through the organisation's documentation site.
+
 ### Added
 - **Jarvis** (plugin `jarvis`, on top of the AI assistant): talk to the assistant hands free.
   Say "Jarvis" and ask; it understands Dutch and English, reads the answer aloud sentence by
@@ -57,7 +61,7 @@ or a three-node cluster, in English and Dutch.
 - Default language per installation (*Admin → Overview → Branding* or `PLATFORM_DEFAULT_LOCALE`);
   English when no language is known.
 - Quick start with Docker Compose and a prebuilt image on GHCR (`deploy/`), release workflow,
-  documentation site in English and Dutch (`docs-site/`), `SECURITY.md`, issue templates.
+  documentation site in English and Dutch (`docs/`, `mkdocs.yml`), `SECURITY.md`, issue templates.
 - Demo data, screenshots and a short demo GIF made from an empty demo server (`tools/demo/`).
 - Plugin system: almost every feature beyond files and office is a plugin that can be switched
   off (calendar, sport, live TV, YouTube, downloads, upscaling, subtitles, NAS protocols, insights,

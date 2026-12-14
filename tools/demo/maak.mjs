@@ -1,6 +1,6 @@
 // Screenshots en een korte demo-opname voor de README en de documentatiesite, met verzonnen
 // demo-gegevens (nooit echte data). Normaal via tools/demo/demo.sh, dat een lege server start.
-//   node tools/demo/maak.mjs http://127.0.0.1:18080 docs-site/docs/assets/screenshots
+//   node tools/demo/maak.mjs http://127.0.0.1:18080 docs/assets/screenshots
 //   node tools/demo/maak.mjs http://127.0.0.1:18080 /tmp/video --video
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -10,7 +10,7 @@ import { deflateSync } from "node:zlib";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const base = process.argv[2] ?? "http://127.0.0.1:18080";
-const out = process.argv[3] ?? "docs-site/docs/assets/screenshots";
+const out = process.argv[3] ?? "docs/assets/screenshots";
 const video = process.argv.includes("--video");
 const EMAIL = "admin@example.com";
 const PASSWORD = "demo-wachtwoord-123";

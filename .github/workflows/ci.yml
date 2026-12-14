@@ -1120,6 +1120,18 @@ jobs:
             echo "zoek_backfill: liep niet tot het eind (zie de stap hierboven)"
           fi
 
+  docs:
+    name: Docs (mkdocs build --strict)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Alleen bouwen: publiceren naar Pages gebeurt centraal via de org-workflow
+      - run: pip install -r requirements-docs.txt && mkdocs build --strict
+
   infra:
     name: Infra (lint, templates en images)
     runs-on: ubuntu-latest

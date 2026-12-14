@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/security/advisories/new
     about: Report vulnerabilities privately, never in a public issue.
   - name: Documentation
-    url: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/tree/main/docs-site/docs
+    url: https://docs.jbogaert.be/alles-in-1-file-office-media-platform/
     about: Installation, configuration, backup, updating and FAQ.
