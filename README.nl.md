@@ -2,15 +2,41 @@
 
 # Alles-in-één platform
 
-**Self-hosted bestanden, office en media in één platform**: de rol van Nextcloud, OnlyOffice en
-Plex samen, met foto's, agenda, tools en meer als plugins.
+Self-hosted bestanden, office en media in één platform, met foto's, agenda, tools en meer als plugins.
 
-**[Documentatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/)** · [Installeren](docs/install.nl.md) ·
-[Wijzigingen](CHANGELOG.md) · [Beveiliging](SECURITY.md) · [English](README.md)
-
-![Een korte rondleiding met demogegevens](docs/assets/demo.gif)
+**[Documentatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/)** · [💬 Vragen & ideeën](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Trakteer me op een koffie](BMC_LINK)
 
 </div>
+
+## Installeren
+
+Linux (als root, of een gebruiker met sudo):
+
+```bash
+curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
+```
+
+Hetzelfde commando opnieuw draaien werkt het platform bij. Open daarna het adres dat het toont,
+maak het beheerdersaccount aan en zet tweestapsverificatie aan. Andere manieren (volledige
+installatie met office en de mediaworker, cluster): [installatie](docs/install.nl.md).
+
+## Vereisten
+
+| | Minimum | Aanbevolen |
+|---|---|---|
+| CPU | 2 cores, amd64 (x86-64) | 4 cores |
+| RAM | 4 GB | 8 GB (16 GB met office en media) |
+| Schijf | 20 GB vrij | 100 GB of meer, voor je bestanden |
+| Software (Linux) | Docker 24+ met Compose v2 (het installatiescript biedt aan het te installeren) | Debian 12/13 of Ubuntu 22.04+ |
+| Software (Windows) | Windows 10/11 met Docker Desktop (WSL 2) | Windows 11 |
+
+![Een korte rondleiding met demogegevens](docs/assets/demo.gif)
 
 ## Wat het kan
 
@@ -33,29 +59,17 @@ Plex samen, met foto's, agenda, tools en meer als plugins.
 | ![Plugins](docs/assets/screenshots/plugins-nl.png) | ![Over & updates](docs/assets/screenshots/updates-nl.png) |
 | ![Foto's](docs/assets/screenshots/photos-nl.png) | ![Beheer](docs/assets/screenshots/admin-nl.png) |
 
-## Snelle start
-
-Op Debian of Ubuntu, als root:
-
-```bash
-apt update && apt install -y curl
-curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh | bash
-```
-
-Open `http://<ip-van-de-server>`, maak het beheerdersaccount aan en zet tweestapsverificatie aan.
-Alleen de kern proberen uit een kant-en-klaar image? Gebruik [`deploy/compose.yaml`](deploy/compose.yaml):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/deploy/quickstart.sh | bash
-```
-
 Meer: [installatie](docs/install.nl.md), [configuratie](docs/configuration.nl.md),
-[back-up](docs/backup.nl.md), [bijwerken](docs/updating.nl.md),
-[veelgestelde vragen](docs/faq.nl.md). De oude README met de update-instructies tot 0.8
-staat in [docs/archief](docs/archief/README-tot-0.8.md).
+[back-up](docs/backup.nl.md), [bijwerken](docs/updating.nl.md), [beveiliging](docs/security.nl.md),
+[vragen](docs/faq.nl.md) · [Wijzigingen](CHANGELOG.md) · [English](README.md)
 
 ## Licentie
 
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Je mag het platform vrij
 gebruiken, aanpassen en delen. Bied je een aangepaste versie via een netwerk aan anderen aan,
 dan moet je hen ook de broncode daarvan aanbieden.
+
+## Over dit project
+
+Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.
+(Gebouwd door een systeembeheerder als homelab-hobby, ontwikkeld met hulp van AI (Claude) en dagelijks getest op een Proxmox-cluster met meerdere nodes.)

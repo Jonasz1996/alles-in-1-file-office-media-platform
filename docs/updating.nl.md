@@ -3,7 +3,7 @@
 ## Releases
 
 Versies volgen [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. Elke release heeft
-notities op GitHub en in [`CHANGELOG.md`](https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/blob/main/CHANGELOG.md).
+notities op GitHub en in [`CHANGELOG.md`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/CHANGELOG.md).
 *Beheer → Over & updates* toont je versie (met commit en builddatum), kijkt of er nieuwe releases
 zijn en toont hun notities.
 
@@ -25,11 +25,16 @@ git-bron van je server.
 Met de hand, zoals vroeger: het installatiescript opnieuw draaien (nieuwste versie), of een vaste
 versie met `curl … | PLATFORM_SRC_REF=v1.2.3 bash`.
 
-## Snelle start (Docker Compose)
+## Installatie met één regel
+
+Draai hetzelfde commando opnieuw; je `.env` en data blijven:
 
 ```bash
-cd /opt/platform-quick && docker compose pull && docker compose up -d
+curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
 ```
+
+Op Windows: `irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex`. Met de hand: `docker compose pull && docker compose up -d`
+in de map met `compose.yaml`.
 
 ## Met ClusterForge
 

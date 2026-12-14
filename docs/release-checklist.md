@@ -7,8 +7,15 @@ op Jonas' teken.
 
 - Versie 0.9.0 in `api/app/__init__.py`, `api/pyproject.toml` en `web/package.json`.
 - `CHANGELOG.md` met de sectie `[0.9.0]`; `tools/release/notes.py v0.9.0` geeft de releasenotes.
-- `.github/workflows/release.yml`: draait alleen bij een tag `v*.*.*` (image naar GHCR,
-  GitHub-release met de notes uit de changelog).
+- `.github/workflows/release.yml`: draait alleen op `release: types: [published]` (Jonas
+  publiceert de release zelf in de webinterface); bouwt dan het image naar GHCR. Maakt zelf nooit
+  een release aan.
+- 1-regel-installatie (vaste regel Jonas 14/12): `docs/install.sh` (Linux) en `docs/install.ps1`
+  (Windows), via de docs-site op `https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh`
+  en `.../install.ps1`. Ze halen `deploy/compose.yaml` uit jbogaert-labs (main) en het image
+  `ghcr.io/jbogaert-labs/alles-in-1-file-office-media-platform:latest`. Vereisten-tabel in README en
+  docs/install(.nl).md, met dezelfde waarden als de scripts (2/4 cores, 4/8 GB RAM, 20/100 GB).
+- README in de afgesproken volgorde, met onderaan "About this project".
 - Documentatiesite EN + NL volgens de vaste regel (Jonas 14/12): `docs/<pagina>.md` (EN) en
   `docs/<pagina>.nl.md` (NL), `mkdocs.yml` in de root (material + mkdocs-static-i18n, suffix,
   geen navigation.instant), site_url `https://docs.jbogaert.be/alles-in-1-file-office-media-platform/`,
@@ -28,7 +35,10 @@ op Jonas' teken.
 3. **Interne notities** nalopen voor de publieke organisatie: `docs/` (ontwerpnotities in het
    Nederlands, ±49 bestanden noemen nog interne IP's of hostnamen; ze staan niet op de docs-site,
    maar de releaseworkflow kan ze toch blokkeren) en testgegevens. Eventueel een verse geschiedenis in de publieke repo.
-4. **Tag**: `git tag -a v0.9.0 -m "v0.9.0" && git push origin v0.9.0` (de workflow doet de rest).
+4. **Release**: Jonas publiceert v0.9.0 zelf in de webinterface (tag v0.9.0, notes uit
+   `CHANGELOG.md`); de workflow bouwt dan het image. Pas daarna werken de 1-regel-installaties
+   (ze hebben `:latest` op GHCR nodig).
+   **Nog in te vullen**: de koffie-link `BMC_LINK` in beide README's.
 5. **Documentatie**: wordt centraal gepubliceerd via de org-workflow (docs.jbogaert.be). Hier niets te doen.
 6. **Discussions**: *Settings → General → Features → Discussions* aanzetten; het issue-template
    `config.yml` kan dan naar Discussions verwijzen.

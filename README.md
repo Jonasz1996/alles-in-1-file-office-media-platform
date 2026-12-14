@@ -2,15 +2,41 @@
 
 # All-in-one Platform
 
-**Self-hosted files, office and media in one platform** — the role of Nextcloud, OnlyOffice and
-Plex together, with photos, calendar, tools and more as plugins.
+Self-hosted files, office and media in one platform, with photos, calendar, tools and more as plugins.
 
-**[Documentation](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/)** · [Install](docs/install.md) ·
-[Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Nederlands](README.nl.md)
-
-![A short tour with demo data](docs/assets/demo.gif)
+**[Documentation](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/)** · [💬 Questions & ideas](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](BMC_LINK)
 
 </div>
+
+## Install
+
+Linux (as root, or a user with sudo):
+
+```bash
+curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
+```
+
+Run the same command again to update. Then open the address it shows, create the admin account
+and turn on two-factor authentication. Other ways (full install with office and the media
+worker, cluster): [installation](docs/install.md).
+
+## Requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| CPU | 2 cores, amd64 (x86-64) | 4 cores |
+| RAM | 4 GB | 8 GB (16 GB with office and media) |
+| Disk | 20 GB free | 100 GB or more, for your files |
+| Software (Linux) | Docker 24+ with Compose v2 (the installer offers to install it) | Debian 12/13 or Ubuntu 22.04+ |
+| Software (Windows) | Windows 10/11 with Docker Desktop (WSL 2) | Windows 11 |
+
+![A short tour with demo data](docs/assets/demo.gif)
 
 ## Features
 
@@ -33,24 +59,9 @@ Plex together, with photos, calendar, tools and more as plugins.
 | ![Plugins](docs/assets/screenshots/plugins-en.png) | ![About & updates](docs/assets/screenshots/updates-en.png) |
 | ![Photos](docs/assets/screenshots/photos-en.png) | ![Admin](docs/assets/screenshots/admin-en.png) |
 
-## Quick start
-
-On Debian or Ubuntu, as root:
-
-```bash
-apt update && apt install -y curl
-curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh | bash
-```
-
-Open `http://<server-ip>`, create the admin account and turn on two-factor authentication.
-Just want to try the core from a prebuilt image? Use [`deploy/compose.yaml`](deploy/compose.yaml):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/deploy/quickstart.sh | bash
-```
-
 More: [installation](docs/install.md), [configuration](docs/configuration.md),
-[backup](docs/backup.md), [updating](docs/updating.md), [FAQ](docs/faq.md).
+[backup](docs/backup.md), [updating](docs/updating.md), [security](docs/security.md),
+[FAQ](docs/faq.md) · [Changelog](CHANGELOG.md) · [Nederlands](README.nl.md)
 
 ## Project layout
 
@@ -73,3 +84,7 @@ Security problems: please report them privately, see [SECURITY.md](SECURITY.md).
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, change and
 share the platform freely. If you offer a changed version to others over a network, you must
 also offer them its source code.
+
+## About this project
+
+Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.

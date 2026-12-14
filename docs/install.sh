@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# One-line install (Linux, amd64), also the update command:
+#   curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+#
+# Checks the machine against the minimum requirements, installs Docker if you agree (or with
+# NONINTERACTIVE=1), puts compose.yaml in /opt/alles-in-1-file-office-media-platform, creates .env
+# with random secrets once (an existing .env is never overwritten), then pulls and starts the
+# platform from the prebuilt image. Running it again updates the platform; data stays in the
+# Docker volume.
+#
+# Options (put them before bash, e.g. `curl … | PORT=8080 bash`):
+#   PORT=80  HTTPS_PORT=443          ports on this machine (only used when .env is created)
+#   PLATFORM_DIR=/opt/<repo>         where compose.yaml and .env live
+#   NONINTERACTIVE=1                 install Docker without asking
+#   PLATFORM_RAW=<raw base URL>      another source for compose.yaml (testing)
+set -euo pipefail
+
+REPO=alles-in-1-file-office-media-platform
+ORG=jbogaert-labs
+DOCS="https://docs.jbogaert.be/$REPO/"
+RAW=${PLATFORM_RAW:-https://raw.githubusercontent.com/$ORG/$REPO/main}
+DIR=${PLATFORM_DIR:-/opt/$REPO}
+
+# Minimum and recommended (the same values as in the README and docs/install.md)
+MIN_CPU=2 REC_CPU=4
+MIN_RAM_GB=4 REC_RAM_GB=8
+MIN_DISK_GB=20 REC_DISK_GB=100
+
+say() { printf '%s\n' "$*"; }
+fail() {
+  printf 'Error: %s\n' "$*" >&2
+  exit 1
+}
+
+SUDO=""
+if [ "$(id -u)" != 0 ]; then
+  command -v sudo >/dev/null 2>&1 || fail "run this as root (or install sudo)."
+  SUDO=sudo
+fi
+
+# Answer yes/no on the terminal, also when the script comes from curl | bash
+ask() {
+  local answer=""
+  if [ "${NONINTERACTIVE:-0}" = 1 ]; then return 0; fi
+  if ! { : </dev/tty; } 2>/dev/null; then
+    fail "$1 No terminal to ask on: run again with NONINTERACTIVE=1 to agree."
+  fi
+  printf '%s [y/N] ' "$1" >/dev/tty
+  read -r answer </dev/tty || true
+  case $answer in y | Y | yes | Yes | j | J | ja | Ja) return 0 ;; *) return 1 ;; esac
+}
+
+check_machine() {
+  local arch cpus ram_kb ram_gb disk_dir disk_gb
+  arch=$(uname -m)
+  case $arch in
+    x86_64 | amd64) ;;
+    aarch64 | arm64)
+      fail "arm64 is not supported by the prebuilt image yet (amd64 only). See ${DOCS}install/ for building from source."
+      ;;
+    *) fail "unsupported CPU architecture $arch (amd64 needed)." ;;
+  esac
+  cpus=$(nproc 2>/dev/null || echo 1)
+  ram_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || echo 0)
+  ram_gb=$(((ram_kb + 524288) / 1048576))
+  disk_dir=$DIR
+  while [ ! -d "$disk_dir" ]; do disk_dir=$(dirname "$disk_dir"); done
+  # Docker keeps images and the data volume under /var/lib/docker
+  [ -d /var/lib/docker ] && disk_dir=/var/lib/docker
+  disk_gb=$(df -Pk "$disk_dir" | awk 'NR == 2 { print int($4 / 1048576) }')
+
+  say "== Machine: $arch, $cpus CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free on $disk_dir"
+  [ "$cpus" -ge "$MIN_CPU" ] || fail "at least $MIN_CPU CPU cores needed (found $cpus)."
+  [ "$ram_gb" -ge "$MIN_RAM_GB" ] || fail "at least $MIN_RAM_GB GB RAM needed (found $ram_gb GB)."
+  [ "$disk_gb" -ge "$MIN_DISK_GB" ] || fail "at least $MIN_DISK_GB GB free disk space needed (found $disk_gb GB)."
+  [ "$cpus" -ge "$REC_CPU" ] || say "   Note: $REC_CPU CPU cores are recommended."
+  [ "$ram_gb" -ge "$REC_RAM_GB" ] || say "   Note: $REC_RAM_GB GB RAM is recommended."
+  [ "$disk_gb" -ge "$REC_DISK_GB" ] || say "   Note: $REC_DISK_GB GB free disk space or more is recommended for your files."
+}
+
+check_docker() {
+  if ! command -v docker >/dev/null 2>&1; then
+    say "== Docker is not installed."
+    ask "Install Docker now with the official script from get.docker.com?" ||
+      fail "Docker is needed. Install it (https://docs.docker.com/engine/install/) and run this again."
+    command -v curl >/dev/null 2>&1 || fail "curl is needed."
+    curl -fsSL https://get.docker.com | $SUDO sh
+  fi
+  $SUDO docker info >/dev/null 2>&1 || fail "Docker is installed but not running (try: ${SUDO:+sudo }systemctl start docker)."
+  $SUDO docker compose version >/dev/null 2>&1 ||
+    fail "Docker Compose v2 is missing (the docker-compose-plugin package; 'docker compose version' must work)."
+}
+
+random_secret() {
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex 32
+  else
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'
+  fi
+}
+
+setup_files() {
+  local tmp
+  say "== Files in $DIR"
+  $SUDO mkdir -p "$DIR"
+  tmp=$(mktemp)
+  curl -fsSL "$RAW/deploy/compose.yaml" -o "$tmp" || {
+    rm -f "$tmp"
+    fail "could not download compose.yaml from $RAW."
+  }
+  $SUDO install -m 644 "$tmp" "$DIR/compose.yaml"
+  rm -f "$tmp"
+  if $SUDO test -e "$DIR/.env"; then
+    say "   .env exists: kept as it is (update)."
+  else
+    tmp=$(mktemp)
+    chmod 600 "$tmp"
+    {
+      echo "# Created by install.sh on $(date -u +%Y-%m-%d). Keep this file private; it is never overwritten."
+      echo "PORT=${PORT:-80}"
+      echo "HTTPS_PORT=${HTTPS_PORT:-443}"
+      echo "JWT_SECRET=$(random_secret)"
+      echo "# Behind a reverse proxy: its address(es), comma separated"
+      echo "# TRUSTED_PROXIES="
+      echo "# SECURE_COOKIES=true"
+      echo "# DEFAULT_LOCALE=en"
+    } >"$tmp"
+    $SUDO install -m 600 "$tmp" "$DIR/.env"
+    rm -f "$tmp"
+    say "   .env created with a random secret (chmod 600)."
+  fi
+}
+
+start_platform() {
+  say "== Starting"
+  (cd "$DIR" && $SUDO docker compose pull && $SUDO docker compose up -d)
+}
+
+show_result() {
+  local ip port url
+  ip=$(hostname -I 2>/dev/null | awk '{ print $1 }')
+  port=$($SUDO sed -n 's/^PORT=//p' "$DIR/.env" | tail -n 1)
+  url="http://${ip:-localhost}"
+  [ -z "$port" ] || [ "$port" = 80 ] || url="$url:$port"
+  say
+  say "Done. Open $url and create the admin account (keep an authenticator app at hand)."
+  say "Documentation: $DOCS"
+  say "Update later with the same command."
+}
+
+main() {
+  command -v curl >/dev/null 2>&1 || fail "curl is needed (apt install -y curl)."
+  check_machine
+  check_docker
+  setup_files
+  start_platform
+  show_result
+}
+
+main "$@"

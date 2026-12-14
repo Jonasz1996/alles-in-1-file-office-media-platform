@@ -27,8 +27,9 @@ installation.
 ## Releases
 
 Versions follow semver. Add the changes to `CHANGELOG.md` under a `## [X.Y.Z]` heading, bump
-`api/app/__init__.py`, and push a tag `vX.Y.Z`: the release workflow builds the image on GHCR and
-creates the GitHub release with those notes.
+`api/app/__init__.py`. The maintainer publishes the release `vX.Y.Z` in the GitHub web interface
+with those notes; the release workflow then builds the image on GHCR. Never create releases from
+a workflow or a script.
 
 ## Licence
 

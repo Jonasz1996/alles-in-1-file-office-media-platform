@@ -1,17 +1,46 @@
 # Installatie
 
-Er zijn twee manieren. Beide starten het platform op poort 80; bij het eerste bezoek maak je het
+Er zijn drie manieren: met één regel, de volledige installatie en met de hand. Ze starten het
+platform op poort 80 (Windows: 8080); bij het eerste bezoek maak je het
 beheerdersaccount aan en zet je tweestapsverificatie aan (verplicht: houd een authenticator-app
 zoals Aegis of Google Authenticator bij de hand). Doe dat **voordat** je de poort in je router
 openzet.
 
 ## Wat je nodig hebt
 
-- Debian 12/13 of Ubuntu 22.04+ (een VM, een server, of een unprivileged Proxmox-LXC met
-  *nesting* en *keyctl* aan)
-- Aanbevolen 4 cores en 8–16 GB RAM (office en media gebruiken het meest)
-- Schijfruimte voor je bestanden; de data staat in `/tank/platform` als `/tank` gekoppeld is,
-  anders in `/opt/platform/data/platform`
+| | Minimum | Aanbevolen |
+|---|---|---|
+| CPU | 2 cores, amd64 (x86-64) | 4 cores |
+| RAM | 4 GB | 8 GB (16 GB met office en media) |
+| Schijf | 20 GB vrij | 100 GB of meer, voor je bestanden |
+| Software (Linux) | Docker 24+ met Compose v2 (het installatiescript biedt aan het te installeren) | Debian 12/13 of Ubuntu 22.04+ |
+| Software (Windows) | Windows 10/11 met Docker Desktop (WSL 2) | Windows 11 |
+
+## Installeren met één regel (Linux en Windows)
+
+Linux (amd64, als root of een gebruiker met sudo):
+
+```bash
+curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+```
+
+Windows (PowerShell, met Docker Desktop):
+
+```powershell
+irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
+```
+
+Het script toetst de machine aan de vereisten hierboven, biedt aan Docker te installeren (Linux:
+het officiële script van get.docker.com, `NONINTERACTIVE=1` zegt ja zonder te vragen; Windows:
+Docker Desktop via winget), zet `compose.yaml` en een `.env` met willekeurige geheimen in
+`/opt/alles-in-1-file-office-media-platform` (Windows: `%USERPROFILE%\alles-in-1-file-office-media-platform`)
+en start het platform uit het kant-en-klare image. Een bestaande `.env` wordt nooit
+overschreven, dus hetzelfde commando werkt het platform ook bij. Zo krijg je de kern
+(bestanden, plugins); voor office en de mediaworker gebruik je de volledige installatie hieronder.
+
+Voor een volledige server: Debian 12/13 of Ubuntu 22.04+ (een VM, een server, of een
+unprivileged Proxmox-LXC met *nesting* en *keyctl* aan). De data van de volledige installatie
+staat in `/tank/platform` als `/tank` gekoppeld is, anders in `/opt/platform/data/platform`.
 
 ## Volledige installatie (aanbevolen)
 
@@ -19,7 +48,7 @@ Als root, in de console van de machine:
 
 ```bash
 apt update && apt install -y curl
-curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/alles-in-1-file-office-media-platform/main/infra/single/install.sh | bash
 ```
 
 Het script installeert Docker, bouwt het platform uit de broncode en start het, met OnlyOffice
@@ -37,19 +66,15 @@ Opties, vóór `bash` (bv. `curl … | PORT=8080 bash`):
 | `PLAATSEN=uit` | geen plaatsnamen bij foto's |
 | `ZELFUPDATE=uit` | geen zelfupdate met één klik |
 
-## Snelle start (Docker Compose, kant-en-klaar image)
+## Met de hand (Docker Compose, kant-en-klaar image)
 
-Om te proberen, of als je alleen de kern (bestanden, plugins) wil uit een image op GHCR:
+Met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/deploy/compose.yaml):
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/deploy/quickstart.sh | bash
-```
-
-Of met de hand, met [`deploy/compose.yaml`](https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/blob/main/deploy/compose.yaml):
+Of met de hand, met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/deploy/compose.yaml):
 
 ```bash
 mkdir platform && cd platform
-curl -fsSLO https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/alles-in-1-file-office-media-platform/main/deploy/compose.yaml
 docker compose up -d
 ```
 
