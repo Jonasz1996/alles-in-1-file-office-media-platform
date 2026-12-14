@@ -79,12 +79,30 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked
       - name: Bouwen
+        env:
+          # De publieke sleutel voor de handtekening van updates (0.4.2), een variabele van het
+          # repo; leeg: de app kijkt alleen de sha256 na (zie docs/runbooks/client-apps.md)
+          PLATFORM_UPDATE_PUBKEY: ${{ vars.PLATFORM_UPDATE_PUBKEY }}
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles ${{ matrix.bundle }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
       - name: Namen voor de downloadpagina
         run: |
           mkdir -p out
           dir=src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle/${{ matrix.bundle }}
           cp "$dir"/*.${{ matrix.bundle == 'nsis' && 'exe' || matrix.bundle }} out/${{ matrix.out }}
+      - name: Ondertekenen (minisign, alleen met de sleutel in de geheimen van het repo)
+        if: env.PUBLISH == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::Geen TAURI_SIGNING_PRIVATE_KEY: geen handtekening (apps met een sleutel weigeren deze update)"
+            exit 0
+          fi
+          for f in out/*; do
+            # Schrijft <bestand>.sig ernaast (base64 van de minisign-handtekening, zoals Tauri)
+            npx --yes @tauri-apps/cli@2.12.6 signer sign "$f"
+          done
       - name: In de release "clients" zetten (het platform haalt ze daar op)
         # Alleen main, de integratiebranch en tags clients-v* (zie PUBLISH bovenaan)
         if: env.PUBLISH == 'true'

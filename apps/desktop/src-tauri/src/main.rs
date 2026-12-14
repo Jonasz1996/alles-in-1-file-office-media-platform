@@ -20,6 +20,7 @@ mod ignore;
 mod index;
 mod log;
 mod popup;
+mod signature;
 mod sso;
 mod sync;
 mod update;
