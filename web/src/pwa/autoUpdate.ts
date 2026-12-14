@@ -48,7 +48,18 @@ let started = false;
  * Start het wachten op een goed moment. pending(): staat er nog een nieuwe versie klaar; apply():
  * de nieuwe versie nemen (herladen).
  */
-export function startAutoUpdate(pending: () => boolean, apply: () => void): void {
+export function startAutoUpdate(
+  pending: () => boolean,
+  apply: () => void,
+  fresh?: (take: boolean) => void,
+): void {
+  // fresh: de versie kwam bij het openen van de pagina (webcheck 14/12): meteen nemen als er
+  // niets openstaat, anders de melding en verder zoals altijd
+  if (fresh) {
+    const take = !somethingOpen();
+    fresh(take);
+    if (take) return;
+  }
   if (started || typeof window === "undefined") return;
   started = true;
   let lastInput = Date.now();

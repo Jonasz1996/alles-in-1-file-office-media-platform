@@ -21,46 +21,32 @@ const UPDATE_EVERY_MS = 60 * 60 * 1000;
 let waiting: ServiceWorker | null = null;
 const listeners = new Set<() => void>();
 
-/** De workers die de controle bij het openen van de pagina vond: een uitrol terwijl de pagina
- * dicht was. Die neemt de app meteen en zonder melding, als er niets openstaat (webcheck 14/12:
- * "Nieuwe versie beschikbaar" direct na het openen, en even later herlaadde de pagina vanzelf).
- * Een versie die later komt (de pagina stond open), krijgt de melding zoals altijd. */
-const atStart = new WeakSet<ServiceWorker>();
-let starting = false;
-/** De stille wissel loopt: geen melding tonen. */
-let silent = false;
+/** De nieuwe versie die de eerste controle bij het openen vond: uitgerold terwijl de pagina dicht
+ * was. Die neemt de app meteen en zonder melding als er niets openstaat (webcheck 14/12:
+ * "Nieuwe versie beschikbaar" direct na het openen). Een latere versie: de melding zoals altijd. */
+let fresh: ServiceWorker | null = null;
+
+const notify = () => {
+  for (const l of listeners) l();
+};
 
 function setWaiting(w: ServiceWorker | null): void {
   if (waiting === w) return;
   waiting = w;
-  if (w && atStart.has(w)) {
-    void import("./autoUpdate").then(
-      (m) => {
-        if (!m.somethingOpen()) {
-          silent = true;
-          applyUpdate();
-        }
-        else for (const l of listeners) l();
-        m.startAutoUpdate(updateReady, applyUpdate);
-      },
-      () => {
-        for (const l of listeners) l();
-      },
-    );
-    return;
-  }
-  for (const l of listeners) l();
-  // Vanzelf laden zodra er niets openstaat (eigen chunk, pas nu nodig)
+  const quiet = w !== null && w === fresh;
+  if (!quiet) notify();
+  // Vanzelf laden zodra er niets openstaat (eigen chunk, pas nu nodig); bij het openen meteen
   if (w)
     void import("./autoUpdate").then(
-      (m) => m.startAutoUpdate(updateReady, applyUpdate),
-      () => undefined,
+      (m) =>
+        m.startAutoUpdate(updateReady, applyUpdate, quiet ? (take) => (take ? applyUpdate() : notify()) : undefined),
+      notify,
     );
 }
 
 /** Staat er een nieuwe versie klaar? */
 export function updateReady(): boolean {
-  return waiting !== null && !silent;
+  return waiting !== null;
 }
 
 /** Melding als updateReady() verandert (voor useSyncExternalStore). */
@@ -142,7 +128,6 @@ function watch(reg: ServiceWorkerRegistration): void {
   const sw = navigator.serviceWorker;
   const track = (w: ServiceWorker | null) => {
     if (!w) return;
-    if (starting) atStart.add(w);
     const check = () => {
       // Alleen een update als er al een worker de pagina bedient; de eerste installatie niet
       if (w.state === "installed" && sw.controller) setWaiting(w);
@@ -194,10 +179,9 @@ export function registerServiceWorker(): void {
     await afterPageReady();
     await idle();
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
-    // De eerste controle: wat die vindt, kwam terwijl de pagina dicht was (atStart)
-    starting = true;
-    watch(reg);
+    // De eerste controle vóór het volgen: wat die vindt, kwam terwijl de pagina dicht was
     await reg.update().catch(() => undefined);
-    starting = false;
+    fresh = reg.installing ?? reg.waiting;
+    watch(reg);
   })().catch(() => undefined); // geen worker: de app werkt gewoon, alleen niet offline
 }
