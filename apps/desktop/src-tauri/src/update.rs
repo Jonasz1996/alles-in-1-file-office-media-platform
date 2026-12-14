@@ -169,7 +169,13 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
     // De som vóór de download vragen: zo hoort ze bij dezelfde versie als het bestand
     let expected = app.api.sums().await.ok().and_then(|s| s.get(id).cloned());
     app.api
-        .download_path(&format!("/api/v1/apps/file/{name}"), &target)
+        .download_path(
+            &format!(
+                "/api/v1/apps/file/{name}?kanaal={}",
+                config::load().channel()
+            ),
+            &target,
+        )
         .await?;
     if let Some(want) = expected {
         let got = sha256_file(&target).await?;

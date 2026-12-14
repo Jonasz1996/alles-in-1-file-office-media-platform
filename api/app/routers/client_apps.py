@@ -11,6 +11,11 @@ GET /api/v1/apps/sha256         → {id: sha256} van dezelfde bestanden, ook zon
                                   update-check van Android en desktop controleert de download
                                   ermee voor hij installeert (een halve of beschadigde download)
 
+Kanalen (14/12): versions, sha256 en file nemen `?kanaal=stabiel` of `?kanaal=test` (standaard
+test, zoals de apps van voor 14/12 vragen). Stabiel = de release `clients-stabiel` (tags
+clients-v*); heeft die een app niet, dan krijg je die van test, zodat een toestel op stabiel ook
+vóór de eerste tag updates krijgt.
+
 De webOS-app is klein (apps/webos): ze opent de tv-stand van het platform. Het .ipk maakt de app
 hier zelf (ar met debian-binary, control.tar.gz en data.tar.gz, zoals ares-package), met in
 config.js het adres waarop de pagina gevraagd werd. De andere apps (Android, Windows, Linux)
@@ -53,6 +58,12 @@ class ClientApp(BaseModel):
     file: str | None = None  # het adres om te downloaden
     size: int | None = None
     fetched_at: str | None = None  # wanneer het bestand op het platform kwam (UTC)
+    # Het kanaal stabiel (14/12), als er een stabiele build van deze app is
+    stable_version: str | None = None
+    stable_file: str | None = None
+
+
+Channel = Literal["test", "stabiel"]
 
 
 # De apps die een beheerder zelf in data_dir/apps legt: (id, platform, bestandsnaam)
@@ -73,8 +84,17 @@ def _webos_dir(settings: Settings) -> Path | None:
     return None
 
 
-def _built_dir(settings: Settings) -> Path:
-    return settings.data_dir / "apps"
+def _built_dir(settings: Settings, channel: str = "test") -> Path:
+    return client_fetch.apps_dir(settings, channel)
+
+
+def _pick(settings: Settings, channel: str, name: str) -> tuple[Path, str | None] | None:
+    """(pad, versie) van een gebouwde app in dit kanaal; stabiel zonder die app: die van test."""
+    for ch in (channel, "test") if channel != "test" else ("test",):
+        folder = _built_dir(settings, ch)
+        if (folder / name).is_file():
+            return folder / name, client_fetch.versions(folder).get(name)
+    return None
 
 
 def _ar(members: list[tuple[str, bytes]]) -> bytes:
@@ -168,9 +188,12 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
         out.append(ClientApp(id="webos", platform="webos", state="later"))
     built = _built_dir(settings)
     known = client_fetch.versions(built)
+    stable_dir = _built_dir(settings, "stabiel")
+    stable = client_fetch.versions(stable_dir)
     for app_id, platform, name in BUILT:
         path = built / name
         if path.is_file():
+            has_stable = (stable_dir / name).is_file()
             out.append(
                 ClientApp(
                     id=app_id,
@@ -182,6 +205,8 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
                     fetched_at=time.strftime(
                         "%Y-%m-%dT%H:%M:%SZ", time.gmtime(path.stat().st_mtime)
                     ),
+                    stable_version=stable.get(name) if has_stable else None,
+                    stable_file=f"/api/v1/apps/file/{name}?kanaal=stabiel" if has_stable else None,
                 )
             )
         else:
@@ -204,16 +229,14 @@ async def fetch_status(admin: AdminUser, settings: Settings = Depends(get_settin
 
 
 @router.get("/versions", response_model=dict[str, str])
-async def app_versions(settings: Settings = Depends(get_settings)):  # noqa: B008
+async def app_versions(kanaal: Channel = "test", settings: Settings = Depends(get_settings)):  # noqa: B008
     """De versie van elke gebouwde app die er is, zonder login: {"windows": "0.2.0", …}. Ook
     "webos" (uit appinfo.json): de tv-app zegt het dan als er een nieuwere .ipk is."""
-    built = _built_dir(settings)
-    known = client_fetch.versions(built)
-    out = {
-        app_id: known[name]
-        for app_id, _, name in BUILT
-        if name in known and (built / name).is_file()
-    }
+    out: dict[str, str] = {}
+    for app_id, _, name in BUILT:
+        hit = _pick(settings, kanaal, name)
+        if hit is not None and hit[1] is not None:
+            out[app_id] = hit[1]
     folder = _webos_dir(settings)
     if folder is not None:
         try:
@@ -242,14 +265,12 @@ def _sha256(path: Path) -> str:
 
 
 @router.get("/sha256", response_model=dict[str, str])
-async def app_sums(settings: Settings = Depends(get_settings)):  # noqa: B008
+async def app_sums(kanaal: Channel = "test", settings: Settings = Depends(get_settings)):  # noqa: B008
     """De sha256 van elk gebouwd bestand dat er is, zonder login: {"android": "ab12…", …}."""
-    built = _built_dir(settings)
     out: dict[str, str] = {}
     for app_id, _, name in BUILT:
-        path = built / name
-        if path.is_file():
-            out[app_id] = await asyncio.to_thread(_sha256, path)
+        if (hit := _pick(settings, kanaal, name)) is not None:
+            out[app_id] = await asyncio.to_thread(_sha256, hit[0])
     return out
 
 
@@ -286,12 +307,17 @@ async def refresh(admin: AdminUser, settings: Settings = Depends(get_settings)):
 
 
 @router.get("/file/{name}")
-async def built_file(name: str, user: CurrentUser, settings: Settings = Depends(get_settings)):  # noqa: B008
+async def built_file(
+    name: str,
+    user: CurrentUser,
+    kanaal: Channel = "test",
+    settings: Settings = Depends(get_settings),  # noqa: B008
+):
     allowed = {n for _, _, n in BUILT}
-    path = _built_dir(settings) / name
-    if name not in allowed or not path.is_file():
+    hit = _pick(settings, kanaal, name) if name in allowed else None
+    if hit is None:
         raise fail(404, "not_found", "Niet gevonden")
-    return FileResponse(path, filename=name, media_type="application/octet-stream")
+    return FileResponse(hit[0], filename=name, media_type="application/octet-stream")
 
 
 async def fetch_loop(settings: Settings) -> None:

@@ -94,8 +94,12 @@ jobs:
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
           # Windows heeft geen python3, wel python
           py=$(command -v python3 || command -v python)
-          "$py" -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag clients \
-            --version "$version" out/*
+          # Kanalen (14/12): een tag clients-v* gaat naar stabiel (clients-stabiel) en test
+          # (clients), main en de integratiebranch alleen naar test
+          for tag in $([[ "$GITHUB_REF" == refs/tags/clients-v* ]] && echo clients-stabiel) clients; do
+            "$py" -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag "$tag" \
+              --version "$version" out/*
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.out }}

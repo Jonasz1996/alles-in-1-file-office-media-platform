@@ -34,6 +34,8 @@ const en: Translation<typeof nl> = {
     link: "Apps for your TV and phone",
     intro: "Apps to use the platform on your TV and other devices. You sign in with the same account.",
     download: "Download",
+    downloadStable: "Download stable version",
+    downloadTest: "Download test version",
     version: "Version {version}",
     refresh: "Fetch latest apps",
     refreshHint: "The platform also fetches the apps GitHub builds by itself, every 6 hours.",

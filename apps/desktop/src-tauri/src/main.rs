@@ -75,6 +75,8 @@ struct Status {
     /// Virtuele bestanden (0.4.0): de map als die aan staat, en of dit systeem het kan
     virtual_folder: Option<String>,
     virtual_supported: bool,
+    /// Updatekanaal (0.4.1): ook testversies
+    test_channel: bool,
 }
 
 /// Bestanden en bytes in de index, over de hoofdmap en de extra mappen (0.3.0).
@@ -125,6 +127,7 @@ async fn status(app: State<'_, Shared>) -> Result<Status, String> {
         indexed_bytes: indexed.1,
         virtual_folder: cfg.virtual_folder.map(|p| p.display().to_string()),
         virtual_supported: cfg!(windows),
+        test_channel: cfg.test_channel,
     })
 }
 
@@ -284,6 +287,16 @@ async fn set_limit(kbps: u64) -> Result<(), String> {
     config::update(|cfg| cfg.limit_kbps = kbps.min(1_000_000))
         .map(|_| ())
         .map_err(err)
+}
+
+/// Updatekanaal (0.4.1): ook testversies of alleen stabiele. Terug naar stabiel zet niets terug:
+/// een lagere versie is nooit een update (update::newer).
+#[tauri::command]
+async fn set_test_channel(app: State<'_, Shared>, on: bool) -> Result<(), String> {
+    config::update(|cfg| cfg.test_channel = on).map_err(err)?;
+    // In het andere kanaal opnieuw mogen vragen
+    *app.update_asked.lock().await = None;
+    Ok(())
 }
 
 /// Virtuele bestanden aan of uit (0.4.0, alleen Windows): een eigen map (standaard
@@ -735,6 +748,7 @@ fn main() {
             remove_folder,
             set_interval,
             set_limit,
+            set_test_channel,
             sync_now,
             open_platform,
             check_update,

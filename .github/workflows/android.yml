@@ -77,8 +77,12 @@ jobs:
           # versie over een nieuwere
           name=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
           code=$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts | head -1)
-          python3 -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag clients \
-            --version "${name}+${code}" out/platform-android.apk
+          # Kanalen (14/12): een tag clients-v* gaat naar stabiel (clients-stabiel) en test
+          # (clients), main en de integratiebranch alleen naar test
+          for tag in $([[ "$GITHUB_REF" == refs/tags/clients-v* ]] && echo clients-stabiel) clients; do
+            python3 -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag "$tag" \
+              --version "${name}+${code}" out/platform-android.apk
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: platform-android
