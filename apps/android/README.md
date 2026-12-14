@@ -122,7 +122,8 @@ Zelf bouwen kan ook: `./gradlew assembleDebug` (JDK 17 en de Android SDK nodig).
 
 ## Op de downloadpagina
 
-Vanzelf: de workflow zet elke build in de release `clients` van het repo, en het platform haalt
+Vanzelf: de workflow zet elke build van `main`, de integratiebranch of een tag `clients-v*` in de
+release `clients` van het repo (andere branches: alleen als artifact; zie `docs/runbooks/client-apps.md`), en het platform haalt
 de nieuwste daar zelf op (bij de start en elke 6 uur; `app/client_fetch.py`) naar de map `apps`
 van zijn data. De pagina `/apps` geeft ze dan van de eigen server. Meteen ophalen: een beheerder
 doet `POST /api/v1/apps/refresh`.

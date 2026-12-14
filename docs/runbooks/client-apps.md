@@ -8,17 +8,25 @@ iets niet lukt.
 ## Hoe een app op /apps komt
 
 1. Een push naar `apps/android/**` of `apps/desktop/**` start de workflow **Android-app** of
-   **Desktop-app** op GitHub.
-2. De workflow bouwt de app en zet ze in de release `clients` van het repo
-   (`gh release upload … --clobber`). Het label van de asset is de versie (`versionName` in
-   `apps/android/app/build.gradle.kts`, `version` in `apps/desktop/src-tauri/tauri.conf.json`).
+   **Desktop-app** op GitHub. Elke branch en PR bouwt, maar alleen als **artifact** onder
+   Actions (downloaden om te testen).
+2. Alleen een build van `main`, de integratiebranch (`claude/stappenplan-uitwerken-lu4uv3`) of een
+   tag `clients-v*` komt in de release `clients` van het repo (14/12; daarvoor won de nieuwste
+   build van elke branch, en stond Android 0.7.2 van een werkbranch op /apps). Het label van de
+   asset is de versie: `version` in `apps/desktop/src-tauri/tauri.conf.json`, voor Android
+   `versionName+versionCode` uit `apps/android/app/build.gradle.kts` (bv. `0.8.1+70`).
+   `tools/release/clients_publish.py` zet nooit een oudere versie over een nieuwere (Android:
+   lagere versionCode); dan staat er een waarschuwing in de log van de run.
 3. Het platform haalt de release bij de start en elke 6 uur op (`app/client_fetch.py`, alleen in
-   productie) naar `<DATA_ROOT>/apps/`. De versies staan daar in `versions.json`.
+   productie) naar `<DATA_ROOT>/apps/`. De versies staan daar in `versions.json`. Ook hier: een
+   oudere versie dan wat er al staat, wordt overgeslagen (waarschuwing in de log).
 4. `/apps` toont ze met hun versie; `GET /api/v1/apps/versions` (zonder login) geeft
-   `{"android": "0.2.1", "windows": "0.2.0", …}` voor de update-check.
+   `{"android": "0.8.1+70", "windows": "0.4.0", …}` voor de update-check. De Android-app ziet
+   alleen een hogere versionCode als update, en gooit een gedownloade APK weg als die geen
+   hogere code heeft dan de geïnstalleerde app.
 
-Let op: elke push op **elke** branch zet de build in de release, ook als de PR nog niet
-gemerged is. De nieuwste gelukte build wint.
+Een versie uitbrengen zonder iets te mergen: een tag `clients-v<versie>` op de commit zetten en
+pushen; die bouwt altijd en publiceert.
 
 Meteen ophalen in plaats van wachten op de ronde van 6 uur: **/apps → Nieuwste apps ophalen** (beheerder),
 of `POST /api/v1/apps/refresh`.

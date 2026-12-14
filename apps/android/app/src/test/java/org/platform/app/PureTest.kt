@@ -49,6 +49,7 @@ import org.platform.app.ui.playbackError
 import org.platform.app.ui.randomToken
 import org.platform.app.ui.startUrl
 import org.platform.app.ui.insecureServer
+import org.platform.app.ui.isUpdate
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
 
@@ -64,6 +65,18 @@ class PureTest {
         assertFalse(newer("0.2.0", "0.2.0"))
         assertFalse(newer("0.1.9", "0.2.0"))
         assertFalse(newer("0.2.0-rc1", "0.2.0"))
+    }
+
+    @Test
+    fun updateAlleenMetEenHogereVersionCode() {
+        // 14/12: het label heeft de code erachter; een oudere build is nooit een update
+        assertFalse(isUpdate("0.7.2+67", "0.8.0", 69))
+        assertFalse(isUpdate("0.8.0+69", "0.8.0", 69))
+        assertTrue(isUpdate("0.8.0+70", "0.8.0", 69))
+        assertTrue(isUpdate("0.8.1+70", "0.8.0", 69))
+        // Een label zonder code (ouder platform): de versie zoals vroeger
+        assertTrue(isUpdate("0.8.1", "0.8.0", 69))
+        assertFalse(isUpdate("0.7.2", "0.8.0", 69))
     }
 
     @Test

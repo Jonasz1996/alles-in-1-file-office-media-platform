@@ -6,6 +6,9 @@ name: Desktop-app
 # "clients"; het platform haalt ze daar zelf op voor de downloadpagina /apps.
 on:
   push:
+    # Een tag clients-v* bouwt altijd (paden tellen niet voor tags) en publiceert (14/12)
+    tags: ["clients-v*"]
+    branches: ["**"]
     paths:
       - "apps/desktop/**"
       - ".github/workflows/desktop.yml"
@@ -16,6 +19,12 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+# Alleen deze builds komen in de release "clients" (en zo op /apps en in de update-check):
+# main, de integratiebranch en tags clients-v*. Elke andere branch of PR alleen als artifact
+# onder Actions (14/12: /apps toonde Android 0.7.2 van een werkbranch).
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/stappenplan-uitwerken-lu4uv3' || startsWith(github.ref, 'refs/tags/clients-v')) }}
 
 jobs:
   build:
@@ -77,17 +86,16 @@ jobs:
           dir=src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle/${{ matrix.bundle }}
           cp "$dir"/*.${{ matrix.bundle == 'nsis' && 'exe' || matrix.bundle }} out/${{ matrix.out }}
       - name: In de release "clients" zetten (het platform haalt ze daar op)
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        # Alleen main, de integratiebranch en tags clients-v* (zie PUBLISH bovenaan)
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view clients >/dev/null 2>&1 || gh release create clients --prerelease \
-            --title "Client-apps" --notes "De gebouwde apps; het platform haalt ze zelf op voor /apps." \
-            --target "${{ github.sha }}" || true
-          # Het label is de versie (tauri.conf.json): /apps toont ze en de app zelf kijkt ermee
-          # of er een nieuwere is (update-check)
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          for f in out/*; do gh release upload clients "${f}#${version}" --clobber; done
+          # Windows heeft geen python3, wel python
+          py=$(command -v python3 || command -v python)
+          "$py" -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag clients \
+            --version "$version" out/*
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.out }}
