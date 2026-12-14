@@ -41,6 +41,13 @@ async def test_inlogflow_v2(client, admin):
     assert page.status_code == 200 and "Nextcloud desktop" in page.text
     bad = await client.post(login_path, data={"email": "jonas@example.nl", "password": "fout"})
     assert "klopt niet" in bad.text
+    # In de taal van de browser (webcheck 14/12 ronde 2)
+    en = {"Accept-Language": "en-GB,en;q=0.9"}
+    assert "Connect a device" in (await client.get(login_path, headers=en)).text
+    bad = await client.post(
+        login_path, data={"email": "jonas@example.nl", "password": "fout"}, headers=en
+    )
+    assert "is incorrect" in bad.text and "<html lang=en>" in bad.text
     ok = await client.post(
         login_path, data={"email": "jonas@example.nl", "password": "lang-genoeg-123"}
     )

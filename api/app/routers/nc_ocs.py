@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from sqlalchemy import delete, func, select
 
 from app.db import Session
+from app.errors import wants_english
 from app.models import AppPassword, NcLoginFlow, User
 from app.nc.auth import DavUser, new_app_password
 from app.routers.auth import locked_until, second_factor, used_bytes
@@ -129,9 +130,61 @@ async def flow_style() -> Response:
     return Response(STYLE, media_type="text/css", headers={"Cache-Control": "max-age=3600"})
 
 
-def page(title: str, body: str, status: int = 200) -> HTMLResponse:
+# De koppelpagina's in de taal van de browser (tweetaligheid, webcheck 14/12 ronde 2)
+TEXT: dict[str, dict[str, str]] = {
+    "nl": {
+        "title": "Apparaat koppelen",
+        "wants": "wil toegang tot je bestanden. Log in om dat toe te staan.",
+        "email": "E-mailadres",
+        "password": "Wachtwoord",
+        "code": "Code uit je authenticator-app (als 2FA aan staat)",
+        "grant": "Toegang geven",
+        "own": "Je krijgt een eigen app-wachtwoord voor dit apparaat. Intrekken kan later via je "
+        "account.",
+        "gone_title": "Verlopen",
+        "gone": "Deze koppeling is verlopen of al gebruikt. Begin opnieuw in de app.",
+        "done_title": "Gekoppeld",
+        "done": "heeft nu toegang. Je kunt dit venster sluiten en teruggaan naar de app.",
+        "too_many": "Te veel pogingen; probeer het over een paar minuten opnieuw.",
+        "wrong": "E-mailadres of wachtwoord klopt niet.",
+        "locked": "Te veel foute codes; probeer het later opnieuw.",
+        "need_code": "Vul ook de code uit je authenticator-app in.",
+        "bad_code": "De code klopt niet.",
+        "disabled": "Je account is geblokkeerd; vraag je beheerder.",
+        "guest": "Een gastaccount heeft geen eigen bestanden om te synchroniseren.",
+    },
+    "en": {
+        "title": "Connect a device",
+        "wants": "wants access to your files. Sign in to allow it.",
+        "email": "Email address",
+        "password": "Password",
+        "code": "Code from your authenticator app (if 2FA is on)",
+        "grant": "Grant access",
+        "own": "You get a separate app password for this device. You can revoke it later in your "
+        "account.",
+        "gone_title": "Expired",
+        "gone": "This link has expired or was already used. Start again in the app.",
+        "done_title": "Connected",
+        "done": "now has access. You can close this window and go back to the app.",
+        "too_many": "Too many attempts; try again in a few minutes.",
+        "wrong": "Email address or password is incorrect.",
+        "locked": "Too many wrong codes; try again later.",
+        "need_code": "Also enter the code from your authenticator app.",
+        "bad_code": "The code is incorrect.",
+        "disabled": "Your account is blocked; ask your administrator.",
+        "guest": "A guest account has no files of its own to sync.",
+    },
+}
+
+
+def lang_of(request: Request) -> dict[str, str]:
+    return TEXT["en" if wants_english(request) else "nl"]
+
+
+def page(title: str, body: str, status: int = 200, w: dict[str, str] | None = None) -> HTMLResponse:
+    lang = "en" if w is TEXT["en"] else "nl"
     return HTMLResponse(
-        f"<!doctype html><html lang=nl><head><meta charset=utf-8>"
+        f"<!doctype html><html lang={lang}><head><meta charset=utf-8>"
         f'<meta name=viewport content="width=device-width,initial-scale=1">'
         f"<title>{html.escape(title)}</title>"
         f'<link rel=stylesheet href="/index.php/login/v2/style.css"></head>'
@@ -144,23 +197,22 @@ def page(title: str, body: str, status: int = 200) -> HTMLResponse:
     )
 
 
-def form(flow: NcLoginFlow, error: str = "", email: str = "") -> HTMLResponse:
-    fout = f"<p class=fout role=alert>{html.escape(error)}</p>" if error else ""
+def form(flow: NcLoginFlow, w: dict[str, str], error: str = "", email: str = "") -> HTMLResponse:
+    fout = f"<p class=fout role=alert>{html.escape(w[error])}</p>" if error else ""
     return page(
-        "Apparaat koppelen",
-        f"<h1>Apparaat koppelen</h1>"
-        f"<p><b>{html.escape(flow.client)}</b> wil toegang tot je bestanden. Log in om dat "
-        f"toe te staan.</p>{fout}"
-        f"<form method=post><label for=e>E-mailadres</label>"
+        w["title"],
+        f"<h1>{w['title']}</h1>"
+        f"<p><b>{html.escape(flow.client)}</b> {w['wants']}</p>{fout}"
+        f"<form method=post><label for=e>{w['email']}</label>"
         f"<input id=e name=email type=email autocomplete=username required "
         f'value="{html.escape(email)}">'
-        f"<label for=p>Wachtwoord</label>"
+        f"<label for=p>{w['password']}</label>"
         f"<input id=p name=password type=password autocomplete=current-password required>"
-        f"<label for=c>Code uit je authenticator-app (als 2FA aan staat)</label>"
+        f"<label for=c>{w['code']}</label>"
         f"<input id=c name=code inputmode=numeric autocomplete=one-time-code>"
-        f"<button type=submit>Toegang geven</button></form>"
-        f"<p class=klein>Je krijgt een eigen app-wachtwoord voor dit apparaat. Intrekken kan "
-        f"later via je account.</p>",
+        f"<button type=submit>{w['grant']}</button></form>"
+        f"<p class=klein>{w['own']}</p>",
+        w=w,
     )
 
 
@@ -173,16 +225,18 @@ async def live_flow(session, login_token: str) -> NcLoginFlow | None:
     return flow
 
 
-GONE = "<h1>Verlopen</h1><p>Deze koppeling is verlopen of al gebruikt. Begin opnieuw in de app.</p>"
+def gone(w: dict[str, str]) -> HTMLResponse:
+    return page(w["gone_title"], f"<h1>{w['gone_title']}</h1><p>{w['gone']}</p>", 404, w)
 
 
 @router.get("/index.php/login/v2/flow/{login_token}")
 @router.get("/login/v2/flow/{login_token}")
-async def flow_page(login_token: str, session: Session) -> HTMLResponse:
+async def flow_page(login_token: str, request: Request, session: Session) -> HTMLResponse:
+    w = lang_of(request)
     flow = await live_flow(session, login_token)
     if flow is None or flow.secret is not None:
-        return page("Verlopen", GONE, 404)
-    return form(flow)
+        return gone(w)
+    return form(flow, w)
 
 
 @router.post("/index.php/login/v2/flow/{login_token}")
@@ -195,39 +249,40 @@ async def flow_grant(
     password: Annotated[str, Form(max_length=1024)],
     code: Annotated[str, Form(max_length=32)] = "",
 ) -> HTMLResponse:
+    w = lang_of(request)
     flow = await live_flow(session, login_token)
     if flow is None or flow.secret is not None:
-        return page("Verlopen", GONE, 404)
+        return gone(w)
     try:
         login_limiter.check(client_ip(request))
     except Exception:
-        return form(flow, "Te veel pogingen; probeer het over een paar minuten opnieuw.", email)
+        return form(flow, w, "too_many", email)
     user = await session.scalar(select(User).where(func.lower(User.email) == email.lower()))
     ok = await check_password(user.password_hash if user else None, password)
     if user is None or not ok:
-        return form(flow, "E-mailadres of wachtwoord klopt niet.", email)
+        return form(flow, w, "wrong", email)
     if user.totp_secret is not None:
         if locked_until(user):
-            return form(flow, "Te veel foute codes; probeer het later opnieuw.", email)
+            return form(flow, w, "locked", email)
         if not code.strip():
-            return form(flow, "Vul ook de code uit je authenticator-app in.", email)
+            return form(flow, w, "need_code", email)
         if not await second_factor(session, user, request, code.strip()):
-            return form(flow, "De code klopt niet.", email)
+            return form(flow, w, "bad_code", email)
     if user.disabled_at is not None:
-        return form(flow, "Je account is geblokkeerd; vraag je beheerder.", email)
+        return form(flow, w, "disabled", email)
     if user.role == "guest":
-        return form(flow, "Een gastaccount heeft geen eigen bestanden om te synchroniseren.")
+        return form(flow, w, "guest")
     flow = await live_flow(session, login_token)  # vers, na de commit van second_factor
     if flow is None or flow.secret is not None:
-        return page("Verlopen", GONE, 404)
+        return gone(w)
     secret = new_app_password()
     session.add(AppPassword(user_id=user.id, name=flow.client, token_hash=hash_token(secret)))
     flow.login_name, flow.secret = user.email, secret
     await session.commit()
     return page(
-        "Gekoppeld",
-        f"<h1>Gekoppeld</h1><p><b>{html.escape(flow.client)}</b> heeft nu toegang. Je kunt dit "
-        f"venster sluiten en teruggaan naar de app.</p>",
+        w["done_title"],
+        f"<h1>{w['done_title']}</h1><p><b>{html.escape(flow.client)}</b> {w['done']}</p>",
+        w=w,
     )
 
 

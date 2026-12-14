@@ -45,7 +45,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
+from app.config import Settings, get_settings
 
 log = logging.getLogger("platform.ntfy_media")
 
@@ -113,6 +113,28 @@ def config(state: dict[str, dict[str, Any]]) -> Config:
     )
 
 
+# --- taal (tweetaligheid, webcheck 14/12 ronde 2) ---
+# De berichten gaan naar het kanaal van de beheerder, niet naar één gebruiker: in de standaardtaal
+# van de installatie (Beheer → Huisstijl → Standaardtaal, anders PLATFORM_DEFAULT_LOCALE). De taak
+# van de plugin leest die elke minuut (refresh_lang); message_of is zonder database.
+_LANG = ["nl"]
+
+
+def _t(nl: str, en: str) -> str:
+    return en if _LANG[0] == "en" else nl
+
+
+async def refresh_lang(bind) -> str:
+    from app.models import Setting
+
+    env = (get_settings().default_locale or "").lower()
+    async with AsyncSession(bind) as session:
+        row = await session.get(Setting, "branding")
+    own = row.value.get("locale") if row is not None and isinstance(row.value, dict) else None
+    _LANG[0] = "en" if (own or env) == "en" else "nl"
+    return _LANG[0]
+
+
 # --- van een melding (app/notify.py) naar een bericht ---
 
 
@@ -120,10 +142,14 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
     """Het bericht voor deze melding, of None (persoonlijk of niet voor de beheerder)."""
     if kind == "disk":
         node = str(params.get("node") or "")
+        pct = params.get("percent", "?")
         return Message(
-            "Media: datadisk bijna vol",
-            f"De datadisk van {node or 'een node'} staat op {params.get('percent', '?')} %. "
-            "Opruimen of extra schijf nodig.",
+            _t("Media: datadisk bijna vol", "Media: data disk almost full"),
+            _t(
+                f"De datadisk van {node or 'een node'} staat op {pct} %. "
+                "Opruimen of extra schijf nodig.",
+                f"The data disk of {node or 'a node'} is at {pct} %. Clean up or add a disk.",
+            ),
             4,
             ["warning", "floppy_disk"],
             link or "/beheer/opslag",
@@ -132,31 +158,37 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
     if kind == "backup":
         if params.get("state") == "failed":
             return Message(
-                "Media: reservekopie mislukt",
-                "De reservekopie van het platform is mislukt. Bekijk Beheer → Opslag.",
+                _t("Media: reservekopie mislukt", "Media: backup failed"),
+                _t(
+                    "De reservekopie van het platform is mislukt. Bekijk Beheer → Opslag.",
+                    "The platform backup failed. See Admin → Storage.",
+                ),
                 4,
                 ["warning", "package"],
                 link or "/beheer/opslag",
                 "backup",
             )
         return Message(
-            "Media: reservekopie weer gelukt",
-            "De reservekopie is weer gelukt.",
+            _t("Media: reservekopie weer gelukt", "Media: backup works again"),
+            _t("De reservekopie is weer gelukt.", "The backup succeeded again."),
             3,
             ["white_check_mark", "package"],
             "/beheer/opslag",
             "backup",
         )
     if kind == "insight":
-        name = str(params.get("name") or "drempel")
+        name = str(params.get("name") or _t("drempel", "threshold"))
         node = str(params.get("node") or "")
-        where = f" op {node}" if node else ""
+        where = _t(f" op {node}", f" on {node}") if node else ""
         value = str(params.get("value") or "")
         key = f"insight:{name}:{node}"
         if params.get("state") == "resolved":
             return Message(
-                f"Media: {name} weer normaal",
-                f"{name}{where} is weer normaal ({value}).",
+                _t(f"Media: {name} weer normaal", f"Media: {name} back to normal"),
+                _t(
+                    f"{name}{where} is weer normaal ({value}).",
+                    f"{name}{where} is back to normal ({value}).",
+                ),
                 3,
                 ["white_check_mark"],
                 link or "/inzichten",
@@ -164,7 +196,10 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
             )
         return Message(
             f"Media: {name}",
-            f"Drempel overschreden: {name}{where} ({value}).",
+            _t(
+                f"Drempel overschreden: {name}{where} ({value}).",
+                f"Threshold exceeded: {name}{where} ({value}).",
+            ),
             3,
             ["warning", "chart_with_upwards_trend"],
             link or "/inzichten",
@@ -172,12 +207,16 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
         )
     if kind == "camera_offline":
         recorder = bool(params.get("recorder"))
-        what = "de camera-opnemer" if recorder else f"camera {params.get('camera') or '?'}"
+        cam = f"camera {params.get('camera') or '?'}"
+        what = _t("de camera-opnemer", "the camera recorder") if recorder else cam
         key = "camera:" + ("opnemer" if recorder else str(params.get("id") or params.get("camera")))
         if params.get("state") == "resolved":
             return Message(
-                f"Media: {what} weer bereikbaar",
-                f"{what[0].upper()}{what[1:]} is weer bereikbaar.",
+                _t(f"Media: {what} weer bereikbaar", f"Media: {what} reachable again"),
+                _t(
+                    f"{what[0].upper()}{what[1:]} is weer bereikbaar.",
+                    f"{what[0].upper()}{what[1:]} is reachable again.",
+                ),
                 3,
                 ["white_check_mark", "video_camera"],
                 link or "/camera",
@@ -188,18 +227,24 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
             since = datetime.fromisoformat(since).strftime("%d/%m %H:%M")
         reason = f" ({params['reason']})" if params.get("reason") else ""
         return Message(
-            f"Media: {what} onbereikbaar",
-            f"Geen verbinding met {what} sinds {since}{reason}.",
+            _t(f"Media: {what} onbereikbaar", f"Media: {what} unreachable"),
+            _t(
+                f"Geen verbinding met {what} sinds {since}{reason}.",
+                f"No connection with {what} since {since}{reason}.",
+            ),
             4,
             ["warning", "video_camera"],
             link or "/camera",
             key,
         )
     if kind == "virus":
-        virus = str(params.get("virus") or "een virus")[:80]
+        virus = str(params.get("virus") or _t("een virus", "a virus"))[:80]
         return Message(
-            "Media: virus gevonden",
-            f"De virusscan vond {virus} in een geüpload bestand.",
+            _t("Media: virus gevonden", "Media: virus found"),
+            _t(
+                f"De virusscan vond {virus} in een geüpload bestand.",
+                f"The virus scan found {virus} in an uploaded file.",
+            ),
             4,
             ["rotating_light"],
             "/beheer/plugins",
@@ -210,8 +255,11 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
         key = "beschadigd"
         if params.get("state") == "resolved":
             return Message(
-                "Media: geen beschadigde bestanden meer",
-                "Er zijn geen beschadigde bestanden meer in media.",
+                _t("Media: geen beschadigde bestanden meer", "Media: no more damaged files"),
+                _t(
+                    "Er zijn geen beschadigde bestanden meer in media.",
+                    "There are no more damaged files in media.",
+                ),
                 3,
                 ["white_check_mark", "floppy_disk"],
                 link or "/beheer/media",
@@ -219,13 +267,20 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
             )
         count = int(params.get("count") or 0)
         tail = {
-            "started": " Opnieuw downloaden is gestart.",
-            "paused": " Automatisch herstel staat op pauze (te veel tegelijk): kijk of de opslag"
-            " in orde is en herstel ze in Beheer → Media.",
+            "started": _t(" Opnieuw downloaden is gestart.", " Downloading again has started."),
+            "paused": _t(
+                " Automatisch herstel staat op pauze (te veel tegelijk): kijk of de opslag"
+                " in orde is en herstel ze in Beheer → Media.",
+                " Automatic repair is paused (too many at once): check that the storage is"
+                " fine and repair them in Admin → Media.",
+            ),
         }.get(str(params.get("auto") or ""), "")
         return Message(
-            "Media: beschadigde bestanden",
-            f"{count} bestand(en) in media missen stukken in de opslag.{tail}",
+            _t("Media: beschadigde bestanden", "Media: damaged files"),
+            _t(
+                f"{count} bestand(en) in media missen stukken in de opslag.{tail}",
+                f"{count} file(s) in media are missing parts in storage.{tail}",
+            ),
             4,
             ["warning", "floppy_disk"],
             link or "/beheer/media",
@@ -247,16 +302,26 @@ def _weer(params: dict[str, Any], link: str | None) -> Message | None:
     pid = str(params.get("id") or "")
     if state not in ("open", "update", "resolved") or not pid:
         return None
-    title = str(params.get("title") or "Weer")[:120]
+    en = _LANG[0] == "en" and bool(params.get("title_en"))
+    title = str((params.get("title_en") if en else params.get("title")) or _t("Weer", "Weather"))
+    title = title[:120]
     try:
         prio = min(5, max(1, int(params.get("prio") or 3)))
     except (TypeError, ValueError):
         prio = 3
     if state == "resolved":
-        return Message(f"Opgelost: {title}", "Voorbij.", 1, ["opgelost"], link or "/weer", pid)
+        # De tag "opgelost" is de afspraak (docs/meldingen.md); de titel mag in het Engels
+        return Message(
+            _t(f"Opgelost: {title}", f"Resolved: {title}"),
+            _t("Voorbij.", "Over."),
+            1,
+            ["opgelost"],
+            link or "/weer",
+            pid,
+        )
     return Message(
         title,
-        str(params.get("text") or title)[:500],
+        str((params.get("text_en") if en else params.get("text")) or title)[:500],
         prio,
         [*WEER_TAGS.get(prio, ["warning"]), "cloud"],
         link or "/weer",
@@ -419,8 +484,11 @@ async def announce_update(settings: Settings, cfg: Config, bind) -> bool:
     if first:
         return False  # de eerste keer met deze plugin: niets te melden
     msg = Message(
-        "Media: platform bijgewerkt",
-        f"Het platform draait nu commit {commit[:12]}.",
+        _t("Media: platform bijgewerkt", "Media: platform updated"),
+        _t(
+            f"Het platform draait nu commit {commit[:12]}.",
+            f"The platform now runs commit {commit[:12]}.",
+        ),
         2,
         ["arrows_counterclockwise"],
         "/beheer",
@@ -434,12 +502,16 @@ async def loop(settings: Settings) -> None:
     from app.db import get_engine
 
     bind = get_engine(settings)
+    with contextlib.suppress(Exception):
+        await refresh_lang(bind)
     try:
         await announce_update(settings, config(plugins.current()), bind)
     except Exception:  # noqa: BLE001
         log.exception("ntfy: update melden mislukt")
     while True:
         await asyncio.sleep(RETRY_S)
+        with contextlib.suppress(Exception):
+            await refresh_lang(bind)
         try:
             await retry()
         except Exception:  # noqa: BLE001
@@ -448,8 +520,11 @@ async def loop(settings: Settings) -> None:
 
 def test_message() -> Message:
     return Message(
-        "Media: testmelding",
-        "Dit is een testmelding van het media-platform. Komt ze aan, dan werkt ntfy.",
+        _t("Media: testmelding", "Media: test notification"),
+        _t(
+            "Dit is een testmelding van het media-platform. Komt ze aan, dan werkt ntfy.",
+            "This is a test notification from the media platform. If it arrives, ntfy works.",
+        ),
         3,
         ["white_check_mark"],
         "/beheer/plugins",

@@ -199,3 +199,25 @@ async def test_probleem_id_in_het_bericht(monkeypatch):
     assert seen[-1]["sequence_id"] == "media-backup" and seen[-1]["priority"] == 4
     assert (await ntfy_media.post(cfg, ntfy_media.test_message()))[0]
     assert "sequence_id" not in seen[-1]
+
+
+async def test_taal_van_de_installatie(settings, monkeypatch):
+    """Webcheck 14/12 ronde 2: de berichten in de standaardtaal van de installatie."""
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.models import Setting
+
+    eng = get_engine(settings)
+    assert await ntfy_media.refresh_lang(eng) == "nl"
+    assert ntfy_media.message_of("virus", {"virus": "Eicar"}, None).title == "Media: virus gevonden"
+    async with AsyncSession(eng) as s:
+        s.add(Setting(key="branding", value={"locale": "en"}))
+        await s.commit()
+    try:
+        assert await ntfy_media.refresh_lang(eng) == "en"
+        msg = ntfy_media.message_of("virus", {"virus": "Eicar"}, None)
+        assert msg.title == "Media: virus found" and "Eicar" in msg.body
+        weer = {"state": "open", "id": "weer:x", "title": "Code oranje", "title_en": "Code orange"}
+        assert ntfy_media.message_of("weer", weer, None).title == "Code orange"
+    finally:
+        ntfy_media._LANG[0] = "nl"
