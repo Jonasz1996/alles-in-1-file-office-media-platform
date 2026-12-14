@@ -1,7 +1,7 @@
 // Meldingen (api/app/routers/notifications.py): het belletje bovenaan (BACKLOG punt 7).
 
 import { api } from "../api";
-import { fmt, type MessageKey, t } from "../i18n";
+import { fmt, locale, type MessageKey, t } from "../i18n";
 
 const API = "/api/v1/notifications";
 
@@ -146,8 +146,12 @@ export function noticeText(n: Notice): string {
       if (str(p.group)) return t("notify.call.group", vars);
       return t(str(p.media) === "video" ? "notify.call.video" : "notify.call.audio", vars);
     }
-    case "weer":
-      return t(str(p.state) === "resolved" ? "notify.weer.resolved" : "notify.weer.open", { title: str(p.title), text: str(p.text) });
+    case "weer": {
+      // Titel en tekst van de server, ook in het Engels (title_en, text_en; webcheck 14/12)
+      const en = locale() === "en" && Boolean(p.title_en ?? p.text_en);
+      const vars = { title: str(en ? p.title_en : p.title), text: str(en ? p.text_en : p.text) };
+      return t(str(p.state) === "resolved" ? "notify.weer.resolved" : "notify.weer.open", vars);
+    }
     case "thuis": {
       const stage = str(p.stage);
       const due = str(p.due) ? new Date(`${str(p.due)}T12:00:00`).toLocaleDateString() : "";

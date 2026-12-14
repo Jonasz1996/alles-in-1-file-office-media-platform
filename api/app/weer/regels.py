@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.weer import cache, codes
+from app.weer import cache, codes, taal
 
 ZONE = ZoneInfo("Europe/Brussels")
 DRY_MM = 0.1  # per kwartier: minder is droog
@@ -53,10 +53,10 @@ def num(v: object) -> float | None:
 def _intensity(mm_per_15: float) -> str:
     per_hour = mm_per_15 * 4
     if per_hour < 2.5:
-        return "lichte regen"
+        return taal.tr("lichte regen", "light rain")
     if per_hour < 8:
-        return "regen"
-    return "zware regen"
+        return taal.tr("regen", "rain")
+    return taal.tr("zware regen", "heavy rain")
 
 
 def rain_sentence(minutely: list[dict[str, Any]], now: datetime | None = None) -> str:
@@ -78,12 +78,15 @@ def rain_sentence(minutely: list[dict[str, Any]], now: datetime | None = None) -
             hhmm = t.strftime("%H:%M")
             if wet_now:
                 what = _intensity(max(m for _, m in rows if _ <= t))
-                return f"{what[0].upper()}{what[1:]} tot {hhmm}, daarna droog"
-            return f"Droog tot {hhmm}, daarna {_intensity(mm)}"
+                what = f"{what[0].upper()}{what[1:]}"
+                return taal.tr(f"{what} tot {hhmm}, daarna droog", f"{what} until {hhmm}, then dry")
+            what = _intensity(mm)
+            return taal.tr(f"Droog tot {hhmm}, daarna {what}", f"Dry until {hhmm}, then {what}")
     if wet_now:
         what = _intensity(max(m for _, m in rows))
-        return f"{what[0].upper()}{what[1:]} de komende {hours} uur"
-    return f"Droog de komende {hours} uur"
+        what = f"{what[0].upper()}{what[1:]}"
+        return taal.tr(f"{what} de komende {hours} uur", f"{what} for the next {hours} h")
+    return taal.tr(f"Droog de komende {hours} uur", f"Dry for the next {hours} h")
 
 
 def _block(entry: Any, name: str) -> dict[str, Any] | None:
@@ -106,11 +109,22 @@ def current_visibility(hourly: list[dict[str, Any]], now: datetime) -> float | N
 def top_warning(warnings: list[dict[str, Any]]) -> dict[str, Any] | None:
     if not warnings:
         return None
-    w = max(warnings, key=lambda x: LEVEL_RANK.get(x.get("level"), 0))
+    w = _lang(max(warnings, key=lambda x: LEVEL_RANK.get(x.get("level"), 0)))
     return {
         "level": w["level"],
         "kind": w.get("kind"),
         "headline": w.get("headline") or w.get("event"),
+    }
+
+
+def _lang(w: dict[str, Any]) -> dict[str, Any]:
+    """Een waarschuwing met event en headline in de huidige taal (de Engelse uit de feed)."""
+    if not taal.en():
+        return w
+    return {
+        **w,
+        "event": w.get("event_en") or w.get("event"),
+        "headline": w.get("headline_en") or w.get("headline"),
     }
 
 
@@ -255,7 +269,9 @@ def forecast(
         a = lucht["data"].get("air") or {}
         out["air"] = {k: num(v) for k, v in a.items() if k != "time"}
         out["updated_air"] = lucht.get("at")
-    out["warnings"] = active_warnings(alarm, str(loc.get("province") or ""), now)
+    out["warnings"] = [
+        _lang(w) for w in active_warnings(alarm, str(loc.get("province") or ""), now)
+    ]
     out["updated_warnings"] = (alarm or {}).get("at") if isinstance(alarm, dict) else None
     out["moon"] = codes.moon(now)
     return out
@@ -265,16 +281,16 @@ def aqi_text(aqi: object) -> str:
     v = num(aqi)
     if v is None:
         return ""
-    for limit, name in (
-        (20, "goed"),
-        (40, "redelijk"),
-        (60, "matig"),
-        (80, "slecht"),
-        (100, "zeer slecht"),
+    for limit, name, name_en in (
+        (20, "goed", "good"),
+        (40, "redelijk", "fair"),
+        (60, "matig", "moderate"),
+        (80, "slecht", "poor"),
+        (100, "zeer slecht", "very poor"),
     ):
         if v <= limit:
-            return name
-    return "extreem slecht"
+            return taal.tr(name, name_en)
+    return taal.tr("extreem slecht", "extremely poor")
 
 
 # --- eigen drempels (§3) ---
@@ -327,8 +343,12 @@ def thresholds(
                         "datum": night_end.date().isoformat(),
                         "until": night_end.isoformat(),
                         "value": v_min,
-                        "text": f"Vorst verwacht: tot {v_min:.0f} °C rond {t_min:%H:%M}. Ruiten "
-                        "krabben en gevoelige planten binnen halen.",
+                        "text": taal.tr(
+                            f"Vorst verwacht: tot {v_min:.0f} °C rond {t_min:%H:%M}. Ruiten "
+                            "krabben en gevoelige planten binnen halen.",
+                            f"Frost expected: down to {v_min:.0f} °C around {t_min:%H:%M}. "
+                            "Scrape the windows and bring tender plants inside.",
+                        ),
                     }
                 )
     if drempels.get("wind") and hours:
@@ -346,7 +366,10 @@ def thresholds(
                     "datum": first.date().isoformat(),
                     "until": (gusty[-1][0] + timedelta(hours=1)).isoformat(),
                     "value": top,
-                    "text": f"Windstoten tot {top:.0f} km/h vanaf {first:%H:%M}.",
+                    "text": taal.tr(
+                        f"Windstoten tot {top:.0f} km/h vanaf {first:%H:%M}.",
+                        f"Gusts up to {top:.0f} km/h from {first:%H:%M}.",
+                    ),
                 }
             )
     if drempels.get("regen") and hours:
@@ -365,7 +388,10 @@ def thresholds(
                         "datum": mm[i][0].date().isoformat(),
                         "until": (mm[min(i + 2, len(mm) - 1)][0] + timedelta(hours=1)).isoformat(),
                         "value": round(total, 1),
-                        "text": f"Hevige regen: {total:.0f} mm in 3 uur vanaf {mm[i][0]:%H:%M}.",
+                        "text": taal.tr(
+                            f"Hevige regen: {total:.0f} mm in 3 uur vanaf {mm[i][0]:%H:%M}.",
+                            f"Heavy rain: {total:.0f} mm in 3 hours from {mm[i][0]:%H:%M}.",
+                        ),
                     }
                 )
                 break
@@ -383,8 +409,12 @@ def thresholds(
                         "datum": day,
                         "until": end.isoformat(),
                         "value": v,
-                        "text": f"Hitte: tot {v:.0f} °C op {_day_name(day, now)}. "
-                        "Planten extra water geven.",
+                        "text": taal.tr(
+                            f"Hitte: tot {v:.0f} °C op {_day_name(day, now)}. "
+                            "Planten extra water geven.",
+                            f"Heat: up to {v:.0f} °C {_day_name(day, now)}. "
+                            "Give plants extra water.",
+                        ),
                     }
                 )
                 break
@@ -392,15 +422,16 @@ def thresholds(
 
 
 DAGEN = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag")
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
 def _day_name(day: str, now: datetime) -> str:
     d = date.fromisoformat(day)
     if d == now.date():
-        return "vandaag"
+        return taal.tr("vandaag", "today")
     if d == now.date() + timedelta(days=1):
-        return "morgen"
-    return DAGEN[d.weekday()]
+        return taal.tr("morgen", "tomorrow")
+    return (DAYS if taal.en() else DAGEN)[d.weekday()]
 
 
 def slug(text: str) -> str:
