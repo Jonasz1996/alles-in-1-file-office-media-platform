@@ -10,7 +10,8 @@ import { type JSX, memo, useCallback, useEffect, useRef, useState } from "react"
 import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
-import { type RouteProps, useQueryParam, useRestoreScroll } from "../router";
+import { pluginOn } from "../plugins";
+import { navigate, type RouteProps, useQueryParam, useRestoreScroll } from "../router";
 import NotFound from "../shellPages";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -34,7 +35,7 @@ import {
   RELOAD_MAX,
   wantsMore,
 } from "./grid";
-import { MEDIA_HOME, MUSIC_HOME, mediaStatus, useMediaStatus } from "./index";
+import { libraryHref, MEDIA_HOME, MUSIC_HOME, mediaStatus, useMediaStatus } from "./index";
 import {
   affectsLibrary,
   kindIcon,
@@ -48,6 +49,7 @@ import {
   typesFor,
 } from "./library";
 import { hasReview, ReviewList } from "./match/ReviewList";
+import { OnlineLookup } from "./OnlineLookup";
 import type { Card, Library } from "./types";
 import "./media.css";
 
@@ -120,6 +122,16 @@ interface ListState {
   /** De eerste pagina is er (of gaf een fout) */
   loaded: boolean;
   error: string | null;
+}
+
+/** Delen via NAS (plugin nas-shares): eigen chunk, pas geladen bij een klik. */
+async function nasShare(id: string, name: string): Promise<void> {
+  try {
+    const m = await import("../nasshare/NasShareDialog");
+    await m.openNasShare({ id, name });
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
 }
 
 function emptyList(key: string): ListState {
@@ -337,6 +349,11 @@ function LibraryView({ lib }: { lib: Library }): JSX.Element {
                 {t("media.scan.again")}
               </Button>
             )}
+            {lib.mine && pluginOn("nas-shares") && (
+              <Button icon="share" onClick={() => void nasShare(lib.root_id, lib.name)}>
+                {t("media.nasShare")}
+              </Button>
+            )}
           </>
         }
       >
@@ -351,6 +368,7 @@ function LibraryView({ lib }: { lib: Library }): JSX.Element {
           {lib.scan_state !== "idle" ? t(`media.scan.${lib.scan_state}`) : ""}
         </span>
       </p>
+      <OnlineLookup lib={lib} />
       {lib.kind === "music" && (
         <p className="media-note">
           {t("media.list.musicHint")} <Link to={MUSIC_HOME}>{t("media.list.toMusic")}</Link>
@@ -427,6 +445,12 @@ function LibraryPage({ params }: RouteProps): JSX.Element {
       live = false;
     };
   }, [id, missing]);
+  // Games (plugin games) en Boeken (plugin boeken): geen items; die staan op /games en /boeken
+  const elsewhere = lib?.kind === "games" || lib?.kind === "books";
+  useEffect(() => {
+    if (lib && elsewhere) navigate(libraryHref(lib), { replace: true });
+  }, [lib, elsewhere]);
+  if (elsewhere) return <main className="center">{t("common.loading")}</main>;
   if (lib) return <LibraryView key={lib.id} lib={lib} />;
   if (asked !== id) return <main className="center">{t("common.loading")}</main>;
   return <NotFound params={params} />;

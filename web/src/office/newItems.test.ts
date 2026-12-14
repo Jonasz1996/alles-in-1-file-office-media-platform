@@ -47,8 +47,8 @@ afterEach(() => {
 describe("welke items er in het menu Nieuw komen", () => {
   it("zonder office, bij een oudere server of met office uit: alleen Tekstbestand (dat kan altijd)", () => {
     const ids = (status: OfficeStatus | null) => newItems({ folder, status, added: () => {} }).map((i) => i.id);
-    expect(ids(null)).toEqual(["new-txt"]);
-    expect(ids({ ...on, enabled: false, editing: false, state: "off" })).toEqual(["new-txt"]);
+    expect(ids(null)).toEqual(["new-txt", "new-md"]);
+    expect(ids({ ...on, enabled: false, editing: false, state: "off" })).toEqual(["new-txt", "new-md"]);
     const [txt] = newItems({ folder, status: null, added: () => {} });
     expect(txt?.label).toBe("Tekstbestand");
     expect(txt?.icon).toBe("document");
@@ -58,22 +58,23 @@ describe("welke items er in het menu Nieuw komen", () => {
     for (const state of ["down", "starting", "misconfigured"] as const) {
       expect(newItems({ folder, status: { ...on, editing: false, state }, added: () => {} }).map((i) => i.id)).toEqual([
         "new-txt",
+        "new-md",
       ]);
     }
   });
 
   it("met bewerken aan: Document, Werkblad, Presentatie en Tekstbestand, in die volgorde", () => {
     const items = newItems({ folder, status: on, added: () => {} });
-    expect(items.map((i) => i.id)).toEqual(["new-docx", "new-xlsx", "new-pptx", "new-txt"]);
-    expect(items.map((i) => i.label)).toEqual(["Document", "Werkblad", "Presentatie", "Tekstbestand"]);
+    expect(items.map((i) => i.id)).toEqual(["new-docx", "new-xlsx", "new-pptx", "new-txt", "new-md"]);
+    expect(items.map((i) => i.label)).toEqual(["Document", "Werkblad", "Presentatie", "Tekstbestand", "Notitie"]);
     expect(items.every((i) => i.icon === "document" && !i.disabled)).toBe(true);
     expect(NEW_KINDS).toEqual(["docx", "xlsx", "pptx"]);
   });
 
   it("alleen de soorten die de server kan maken (new_kinds), in de vaste volgorde; Tekstbestand altijd", () => {
     const items = newItems({ folder, status: { ...on, new_kinds: ["pptx", "docx"] }, added: () => {} });
-    expect(items.map((i) => i.id)).toEqual(["new-docx", "new-pptx", "new-txt"]);
-    expect(newItems({ folder, status: { ...on, new_kinds: [] }, added: () => {} }).map((i) => i.id)).toEqual(["new-txt"]);
+    expect(items.map((i) => i.id)).toEqual(["new-docx", "new-pptx", "new-txt", "new-md"]);
+    expect(newItems({ folder, status: { ...on, new_kinds: [] }, added: () => {} }).map((i) => i.id)).toEqual(["new-txt", "new-md"]);
   });
 
   it("in het Engels", async () => {
@@ -81,7 +82,7 @@ describe("welke items er in het menu Nieuw komen", () => {
     await loadAreas(["common", "browser"]);
     try {
       const items = newItems({ folder, status: on, added: () => {} });
-      expect(items.map((i) => i.label)).toEqual(["Document", "Spreadsheet", "Presentation", "Text file"]);
+      expect(items.map((i) => i.label)).toEqual(["Document", "Spreadsheet", "Presentation", "Text file", "Note"]);
     } finally {
       resetI18nForTests("nl");
       await loadAreas(["common", "browser"]);
@@ -204,5 +205,19 @@ describe("Nieuw tekstbestand", () => {
     await createDocument({ folder, added: () => {}, openText }, "txt", { create: newDocument, open: vi.fn() });
     expect(request).toHaveBeenCalledWith("POST", "/api/v1/office/new", { parent_id: "map", kind: "txt" });
     expect(openText).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("de naam van een nieuw document", () => {
+  const folder = { id: "naam-map" } as FileNode;
+  it("vraagt de naam en geeft die door; Annuleren maakt niets", async () => {
+    const d = { ...deps(async (body) => made(body.name ?? "?")), ask: vi.fn(async () => "Offerte") };
+    const node = await createDocument({ folder, added: () => {} }, "docx", d);
+    expect(d.ask).toHaveBeenCalledWith("docx");
+    expect(d.create).toHaveBeenCalledWith({ parent_id: "naam-map", kind: "docx", name: "Offerte" });
+    expect(node?.name).toBe("Offerte");
+    const cancel = { ...deps(), ask: vi.fn(async () => null) };
+    expect(await createDocument({ folder, added: () => {} }, "txt", cancel)).toBeNull();
+    expect(cancel.create).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ export default {
   page: {
     close: "Sluiten",
     saveNow: "Nu opslaan",
+    translate: "Vertalen…",
     frameTitle: "Editor: {name}",
     opening: "De editor openen…",
     reload: "Opnieuw laden",

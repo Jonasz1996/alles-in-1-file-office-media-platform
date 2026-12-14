@@ -217,6 +217,20 @@ const seg = encodeURIComponent;
 export const MEDIA_HOME = "/media";
 export const MUSIC_HOME = "/muziek";
 
+/** De pagina Games (plugin games): daar staan de bibliotheken Games, niet in Media. */
+export const GAMES_HOME = "/games";
+
+/** De pagina Boeken (plugin boeken): daar staan de bibliotheken Boeken. */
+export const BOOKS_HOME = "/boeken";
+
+/** Waar een bibliotheek opent: Games op /games, Boeken op /boeken (die bibliotheek), de rest op
+ * haar eigen pagina. */
+export function libraryHref(lib: { id: string; kind: string }): string {
+  if (lib.kind === "games") return GAMES_HOME;
+  if (lib.kind === "books") return `${BOOKS_HOME}?bibliotheek=${seg(lib.id)}`;
+  return libraryPath(lib.id);
+}
+
 export function libraryPath(id: string): string {
   return `/media/bibliotheek/${seg(id)}`;
 }

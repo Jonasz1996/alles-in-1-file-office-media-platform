@@ -1,0 +1,4 @@
+/* Meldingen op je telefoon: de QR-code op wit (ook in het donkere thema scanbaar) met uitleg ernaast */
+.ntfy-qr { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.5rem 0; }
+.ntfy-qr img, .ntfy-qr-wait { display: block; box-sizing: content-box; width: 11rem; height: 11rem; padding: 0.4rem; border-radius: 8px; background: #fff; }
+.ntfy-qr figcaption { flex: 1 1 14rem; min-width: 0; }

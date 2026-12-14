@@ -16,6 +16,7 @@ export default {
     lijkt: "Lijkt erop",
   },
   group: {
+    showAll: "Alle {n} tonen",
     files: { one: "{n} bestand", other: "{n} bestanden" },
   },
   item: {

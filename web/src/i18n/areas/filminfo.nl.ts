@@ -1,0 +1,31 @@
+// Film- en serie-info (plugin filminfo)
+const nl = {
+  aboutMovie: "Over deze film",
+  aboutShow: "Over deze serie",
+  trailer: "Trailer bekijken",
+  directors: "Regie",
+  creators: "Bedacht door",
+  writers: "Scenario",
+  genres: "Genres",
+  released: "Uitgebracht",
+  firstAired: "Eerste uitzending",
+  lastAired: "Laatste uitzending",
+  runtime: "Duur",
+  minutes: "{n} min",
+  seasons: "Seizoenen",
+  seasonCount: "{n} seizoenen, {e} afleveringen",
+  networks: "Zender",
+  studios: "Studio",
+  countries: "Land",
+  language: "Originele taal",
+  status: "Status",
+  budget: "Budget",
+  revenue: "Opbrengst",
+  rating: "Score",
+  ratingValue: "{r}/10 ({n} stemmen)",
+  imdb: "IMDb",
+  cast: "Acteurs",
+  source: "Info en foto's: TMDB.",
+};
+
+export default nl;

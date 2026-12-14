@@ -1,0 +1,20 @@
+// Passkeys (BACKLOG punt 8): inloggen zonder wachtwoord (passkeys/).
+export default {
+  login: "Inloggen met een passkey",
+  or: "of",
+  title: "Passkeys",
+  help: "Inloggen zonder wachtwoord, met je vingerafdruk, gezicht of de pincode van je toestel. Een passkey telt als wachtwoord en tweede factor samen. Werkt alleen via https.",
+  none: "Nog geen passkeys.",
+  name: "Naam (bijv. Telefoon of Laptop)",
+  add: "Passkey toevoegen",
+  added: "Passkey “{name}” toegevoegd",
+  remove: "Weghalen",
+  removeLabel: "Passkey {name} weghalen",
+  removeTitle: "Passkey “{name}” weghalen?",
+  removeText: "Met deze passkey kun je daarna niet meer inloggen. Haal hem ook weg uit je toestel.",
+  removed: "Passkey “{name}” weggehaald",
+  created: "Toegevoegd",
+  lastUsed: "Laatst gebruikt",
+  never: "Nog niet",
+  unsupported: "Deze browser of dit adres ondersteunt geen passkeys (ze werken alleen via https).",
+};

@@ -1244,11 +1244,19 @@ def office(source: Path, out: Path, work: Path, max_pixels: int) -> dict:
     return {"state": "ready", "meta": meta, "sizes": []}
 
 
-def _open_pdf(source: Path, max_pixels: int):
+def _open_pdf(source: Path, max_pixels: int, forms: bool = False):
     import pypdfium2 as pdfium
 
     _pillow(max_pixels)
-    return pdfium.PdfDocument(str(source))
+    document = pdfium.PdfDocument(str(source))
+    if forms:
+        # Formuliervelden en zichtbare handtekeningen (widgets) tekent pdfium alleen na
+        # init_forms (plugin ondertekenen: anders zie je de eID-handtekening niet in de viewer)
+        try:
+            document.init_forms()
+        except Exception:  # noqa: BLE001 - zonder velden gaat het gewoon verder
+            pass
+    return document
 
 
 def docinfo(request: dict) -> dict:
@@ -1299,7 +1307,9 @@ def pages(request: dict) -> dict:
     words = bool(request.get("words")) or bool(request.get("only_words"))
     only_words = bool(request.get("only_words"))
     try:
-        document = _open_pdf(Path(request["source"]), request.get("max_pixels", 10**8))
+        document = _open_pdf(
+            Path(request["source"]), request.get("max_pixels", 10**8), forms=not only_words
+        )
     except Exception as e:
         if is_unreadable(e):
             return {"state": "none", "pages": []}

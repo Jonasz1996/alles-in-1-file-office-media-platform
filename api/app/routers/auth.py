@@ -15,7 +15,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 
-from app import errors, jobs, resetcode, totp, userdelete
+from app import (
+    errors,
+    jobs,
+    loginguard,
+    notify,
+    plugins,
+    resetcode,
+    securitylog,
+    setupcode,
+    totp,
+    userdelete,
+)
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media import sessions as media_sessions
@@ -26,6 +37,7 @@ from app.models import (
     RecoveryCode,
     RefreshToken,
     ResetRequest,
+    Setting,
     User,
     Version,
 )
@@ -55,6 +67,23 @@ from app.usage import UserUsage, user_usage
 from app.useragent import device_label, device_parts, shown_device
 
 log = logging.getLogger("platform.auth")
+
+
+async def password_verified(session, user: User, password: str) -> None:
+    """Haak password_verified van plugins (bv. nas-smb: de NT-hash zodat SMB met het gewone
+    wachtwoord werkt, bug 5 van 6/12). Een fout raakt alleen die plugin, nooit de login."""
+    try:
+        hooks = plugins.hooks(await plugins.read(session), "password_verified")
+    except Exception:
+        log.exception("plugins: haak password_verified niet te lezen")
+        return
+    for plugin_id, hook in hooks:
+        try:
+            await hook(session, user, password)
+        except Exception:
+            log.exception("plugin %s: haak password_verified faalt", plugin_id)
+
+
 router = APIRouter(prefix="/api/v1", tags=["login"])
 REFRESH_COOKIE = "platform_refresh"
 ISSUER = "Platform"  # naam in de authenticator-app; wordt de projectnaam zodra die er is
@@ -69,14 +98,14 @@ ISSUER = "Platform"  # naam in de authenticator-app; wordt de projectnaam zodra 
 # of op de server: python -m app.cli reset-2fa <e-mailadres>.
 FREE_ATTEMPTS = 5
 MAX_LOCK = timedelta(hours=24)
-# Tabbladen van één browser delen het refresh-cookie. Gaan ze tegelijk open (bijv. bij het
-# herstellen van de vorige sessie), dan verversen ze met hetzelfde token en wint er één.
-# Wie dat token binnen deze marge nog eens via het cookie aanbiedt, krijgt refresh_raced en
-# probeert het daarna opnieuw met het nieuwe cookie (zie renew() in web/src/api.ts); de
-# login blijft dan bestaan. Later, of via de body (een app houdt zijn eigen token bij), is
-# het hergebruik en eindigt de hele login. De web-app probeert het tot net na deze marge,
-# zodat ook een gestolen token dat eerder werd gebruikt de login alsnog laat intrekken.
-REFRESH_RACE = timedelta(seconds=5)
+# Tabbladen van één browser delen het refresh-cookie, en het antwoord van /auth/refresh kan
+# onderweg verloren gaan: een navigatie breekt het verzoek af terwijl de server het nieuwe
+# token al bewaarde, of de verbinding valt weg. Dan stuurt de browser het vorige cookie nog
+# eens. Binnen deze marge krijgt dat een eigen nieuw token in dezelfde login (testronde 8/12:
+# de sessie viel weg bij snel navigeren; vroeger was dat na 5 s hergebruik). Later is het
+# hergebruik en eindigt de hele login, zodat een gestolen token dat eerder werd gebruikt nog
+# altijd opvalt. Via de body (een app houdt zijn eigen token bij) is er geen marge.
+REFRESH_GRACE = timedelta(seconds=60)
 
 
 class UserOut(BaseModel):
@@ -134,13 +163,18 @@ class Tokens(BaseModel):
     user: UserOut
 
 
-class Setup(BaseModel):
+class NewUserBase(BaseModel):
     email: EmailStr
     display_name: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=10, max_length=200)
 
 
-class NewUser(Setup):
+class Setup(NewUserBase):
+    # De eenmalige code uit de console of het log (app/setupcode.py)
+    setup_code: str | None = Field(default=None, max_length=64)
+
+
+class NewUser(NewUserBase):
     role: str = Field(default="user", pattern="^(admin|user|guest)$")
     quota_bytes: int | None = Field(default=None, ge=0)
 
@@ -290,6 +324,9 @@ async def issue_tokens(
             ip=client_ip(request)[:45],
         )
     )
+    # Eerst het hele antwoord, dan pas bewaren: mislukt er onderweg iets (een 500), dan is het
+    # vorige token niet verbruikt en werkt het gewoon nog (testronde 8/12)
+    out = await user_out(session, user, await security_config(request, session))
     await session.commit()
     response.set_cookie(
         REFRESH_COOKIE,
@@ -304,7 +341,7 @@ async def issue_tokens(
         access_token=access_token(settings, user, family),
         refresh_token=refresh,
         expires_in=settings.access_token_minutes * 60,
-        user=await user_out(session, user, await security_config(request, session)),
+        user=out,
     )
 
 
@@ -554,10 +591,16 @@ async def new_recovery_codes(session: Session, user: User) -> list[str]:
 
 
 @router.get("/auth/status")
-async def status(session: Session) -> dict[str, bool]:
-    """Of er nog een eerste beheerder aangemaakt moet worden."""
+async def status(
+    session: Session, settings: Annotated[Settings, Depends(get_settings)]
+) -> dict[str, bool]:
+    """Of er nog een eerste beheerder aangemaakt moet worden, en of daar een setup-code bij
+    hoort (app/setupcode.py)."""
     count = await session.scalar(select(func.count()).select_from(User))
-    return {"setup_required": count == 0}
+    return {
+        "setup_required": count == 0,
+        "setup_code_required": count == 0 and not setupcode.disabled(settings),
+    }
 
 
 @router.post("/auth/setup", status_code=201)
@@ -568,10 +611,20 @@ async def setup(
     session: Session,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Tokens:
-    """Maakt de eerste gebruiker aan als beheerder. Werkt alleen zolang er nog niemand is."""
+    """Maakt de eerste gebruiker aan als beheerder. Werkt alleen zolang er nog niemand is, en
+    met de eenmalige setup-code uit de console (installatietest 14/12)."""
     login_limiter.check(client_ip(request))
     if await session.scalar(select(func.count()).select_from(User)):
         raise errors.fail(409, "setup_done", "Er is al een beheerder")
+    if not await setupcode.check(session, settings, body.setup_code):
+        log.warning("Eerste beheerder: verkeerde setup-code van %s", client_ip(request))
+        raise errors.fail(
+            403,
+            "setup_code_wrong",
+            "De setup-code klopt niet. Je vindt hem aan het eind van de installatie of in het log"
+            " van de app (docker compose logs platform).",
+        )
+    await setupcode.forget(session)
     user = await create_user(session, body.email, body.display_name, body.password, "admin", 0)
     device = device_label(request.headers.get("user-agent"))
     return await issue_tokens(session, settings, request, response, user, device)
@@ -589,14 +642,36 @@ async def login(
     user = await session.scalar(select(User).where(func.lower(User.email) == body.email.lower()))
     # Ook zonder account argon2 draaien: aan de tijd zie je dan niet of het adres bestaat
     password_ok = await check_password(user.password_hash if user else None, body.password)
-    if user is None or not password_ok:
+    # Teller per account (app/loginguard.py): op slot telt ook het juiste wachtwoord niet, maar
+    # dat hoort alleen wie het juiste wachtwoord gaf
+    ip = client_ip(request)
+    if user is not None and (until := await loginguard.locked_until(session, user)):
+        await session.commit()
+        await securitylog.record(session, "login_locked", user_id=user.id, email=body.email, ip=ip)
+        if password_ok:
+            raise loginguard.locked_error(until)
         raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+    if user is not None and not password_ok:
+        await loginguard.failed(session, user, ip)
+    if user is None or not password_ok:
+        await session.commit()
+        await securitylog.record(
+            session,
+            "login_failed",
+            user_id=user.id if user is not None else None,
+            email=body.email,
+            ip=ip,
+            detail=None if user is not None else "geen account met dit adres",
+        )
+        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+    await loginguard.succeeded(session, user)
     # Een tijdelijk wachtwoord (reset-account) werkt maar even. Pas na het juiste wachtwoord
     # gemeld, dus het verraadt niet of een account bestaat.
     if user.password_temp_until is not None:
         if aware(user.password_temp_until) <= datetime.now(UTC):
             raise errors.fail(401, "temp_password_expired", TEMP_PASSWORD_EXPIRED)
         await temp_password_used(session, user)
+    await password_verified(session, user, body.password)
     # Wat hier klopte, moet nog gelden als de tokens worden uitgegeven (zie issue_tokens):
     # een beheerder die intussen een nieuw wachtwoord instelde, logt deze login ook uit.
     verified = (user.password_hash, user.totp_secret)
@@ -615,7 +690,14 @@ async def login(
         raise errors.fail(403, "account_disabled", ACCOUNT_DISABLED)
     # Zonder naam van de app: een label als "Firefox op Windows" voor het sessie-overzicht
     device = body.device.strip() or device_label(request.headers.get("user-agent"))
-    return await issue_tokens(session, settings, request, response, user, device, verified=verified)
+    tokens = await issue_tokens(
+        session, settings, request, response, user, device, verified=verified
+    )
+    await notify.new_device(session, tokens.user.id, device, ip)
+    await securitylog.record(
+        session, "login_ok", user_id=tokens.user.id, email=body.email, ip=ip, detail=device
+    )
+    return tokens
 
 
 # "Wachtwoord vergeten of kan niet inloggen?": per IP 5 verzoeken per kwartier, en hoogstens
@@ -691,8 +773,8 @@ async def refresh(
     if row.revoked_at is not None or await family_revoked(session, row.family):
         raise await not_logged_in(session, "Ongeldig refresh-token")
     if row.used_at is not None:
-        if shared and now - aware(row.used_at) <= REFRESH_RACE:
-            raise refresh_raced()
+        if shared and now - aware(row.used_at) <= REFRESH_GRACE:
+            return await grace_tokens(session, settings, request, response, row)
         # Hergebruik: iemand anders heeft dit token mogelijk ook. Trek de hele login in.
         await revoke_family(session, row.family, now)
         await session.commit()
@@ -701,10 +783,9 @@ async def refresh(
         raise await not_logged_in(session, "Refresh-token is verlopen")
     # Voorwaardelijk: is de login intussen ingetrokken (bijv. omdat net 2FA aanging), dan
     # werkt het token niet meer, ook al leek het hierboven nog geldig. En is het intussen
-    # door een ander verzoek gebruikt, dan krijgt alleen dat een nieuw token: zonder deze
-    # voorwaarde kregen beide er een en liep de login in twee takken verder, waarvan je de
-    # tweede nooit meer als hergebruik zou zien. Via het cookie is dat een ander tabblad
-    # (refresh_raced, zie REFRESH_RACE); via de body is het hergebruik zoals hierboven.
+    # door een ander verzoek gebruikt, dan krijgt via de body alleen dat een nieuw token
+    # (hergebruik zoals hierboven). Via het cookie is het een ander tabblad van dezelfde
+    # browser: dat krijgt een eigen nieuw token in dezelfde login (REFRESH_GRACE).
     result = await session.execute(
         update(RefreshToken)
         .where(
@@ -720,8 +801,7 @@ async def refresh(
             select(RefreshToken.revoked_at).where(RefreshToken.id == row.id)
         )
         if shared and revoked is None:
-            await session.rollback()
-            raise refresh_raced()
+            return await grace_tokens(session, settings, request, response, row)
         await revoke_family(session, row.family, now)
         await session.commit()
         raise await not_logged_in(session, "Ongeldig refresh-token")
@@ -733,6 +813,29 @@ async def refresh(
         await revoke_family(session, row.family, now)
         await session.commit()
         raise errors.fail(403, "account_disabled", ACCOUNT_DISABLED)
+    return await issue_tokens(session, settings, request, response, user, row.device, row.family)
+
+
+async def grace_tokens(
+    session: AsyncSession,
+    settings: Settings,
+    request: Request,
+    response: Response,
+    row: RefreshToken,
+) -> Tokens:
+    """Een cookie dat binnen REFRESH_GRACE na zijn eerste gebruik terugkomt: een nieuw token in
+    dezelfde login. Het token van de eerste keer blijft ook geldig (dat andere tabblad, of het
+    antwoord dat de browser nooit kreeg)."""
+    if await family_revoked(session, row.family):
+        raise await not_logged_in(session, "Ongeldig refresh-token")
+    user = await session.get(User, row.user_id)
+    if user is None:
+        raise await not_logged_in(session, "Gebruiker bestaat niet meer")
+    if user.disabled_at is not None:
+        await revoke_family(session, row.family, datetime.now(UTC))
+        await session.commit()
+        raise errors.fail(403, "account_disabled", ACCOUNT_DISABLED)
+    log.info("refresh: hetzelfde cookie binnen de marge nog eens; nieuw token in dezelfde login")
     return await issue_tokens(session, settings, request, response, user, row.device, row.family)
 
 
@@ -768,14 +871,6 @@ async def not_logged_in(session: AsyncSession, message: str) -> HTTPException:
     account, zodat de web-app meteen het formulier voor de eerste beheerder kan tonen."""
     count = await session.scalar(select(func.count()).select_from(User))
     return errors.fail(401, "not_logged_in", message, setup_required=not count)
-
-
-def refresh_raced() -> HTTPException:
-    return errors.fail(
-        401,
-        "refresh_raced",
-        "Je sessie is net in een ander tabblad vernieuwd; probeer het opnieuw",
-    )
 
 
 @router.post("/auth/logout", status_code=204)
@@ -970,6 +1065,13 @@ async def change_user(
             raise email_taken() from None
     if blocked:
         log.warning("Beheerder %s heeft gebruiker %s geblokkeerd", admin_id, user_id)
+    changed = ", ".join(sorted(body.model_dump(exclude_unset=True)))
+    kind = "user_blocked" if blocked else "user_changed"
+    if body.disabled is False:
+        kind = "user_unblocked"
+    await securitylog.record(
+        session, kind, user_id=user_id, actor_id=admin_id, detail=changed or None
+    )
     return await user_out(session, user, policy)
 
 
@@ -997,22 +1099,32 @@ async def remove_user(user_id: uuid.UUID, admin: AdminUser, session: Session) ->
         job_id = await userdelete.start(session, user.id)
         await session.commit()
     log.warning("Beheerder %s verwijdert gebruiker %s (taak %s)", admin_id, user_id, job_id)
+    await securitylog.record(session, "user_deleted", user_id=user_id, actor_id=admin_id)
     return DeleteStarted(job_id=job_id)
 
 
 @router.post("/users", tags=["beheer"], status_code=201)
 async def add_user(
     body: NewUser,
-    _: AdminUser,
+    admin: AdminUser,
     session: Session,
     settings: Annotated[Settings, Depends(get_settings)],
     policy: Policy,
 ) -> UserOut:
     quota = settings.default_quota_bytes if body.quota_bytes is None else body.quota_bytes
+    admin_id = admin.id
     user = await create_user(
         session, body.email, body.display_name, body.password, body.role, quota
     )
     await session.commit()
+    await securitylog.record(
+        session,
+        "user_created",
+        user_id=user.id,
+        actor_id=admin_id,
+        email=body.email,
+        detail=f"rol {body.role}",
+    )
     return await user_out(session, user, policy)
 
 
@@ -1047,6 +1159,7 @@ async def totp_enable(
     codes = await new_recovery_codes(session, user)
     await revoke_other_logins(session, user.id, family)
     await session.commit()
+    await securitylog.record(session, "totp_on", user_id=user.id, ip=client_ip(request))
     return RecoveryCodes(recovery_codes=codes)
 
 
@@ -1079,6 +1192,7 @@ async def totp_disable(
     if not await second_factor(session, user, request, body.code, body.password):
         raise errors.fail(400, "bad_password_or_code", "Wachtwoord of code klopt niet")
     await reset_totp(session, user, family)
+    await securitylog.record(session, "totp_off", user_id=user.id, ip=client_ip(request))
 
 
 async def reset_totp(session: AsyncSession, user: User, keep: uuid.UUID | None) -> None:
@@ -1104,14 +1218,16 @@ async def reset_totp(session: AsyncSession, user: User, keep: uuid.UUID | None) 
 
 @router.delete("/users/{user_id}/2fa", tags=["beheer"], status_code=204)
 async def admin_reset_totp(
-    user_id: uuid.UUID, _: AdminUser, family: TokenFamily, session: Session
+    user_id: uuid.UUID, admin: AdminUser, family: TokenFamily, session: Session
 ) -> None:
     """Voor wie de telefoon en de herstelcodes kwijt is: de beheerder zet 2FA uit. Dat heft
     ook een blokkade op en trekt de logins van die gebruiker in."""
     user = await session.get(User, user_id)
     if user is None:
         raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
+    admin_id = admin.id
     await reset_totp(session, user, family)
+    await securitylog.record(session, "totp_reset_by_admin", user_id=user_id, actor_id=admin_id)
 
 
 # --- Account: wachtwoord wijzigen en sessies per apparaat ---
@@ -1228,6 +1344,35 @@ async def end_other_sessions(user: CurrentUser, family: TokenFamily, session: Se
     await session.commit()
 
 
+# Accounts die een eerste login via SSO aanmaakte, hebben een wachtwoord dat niemand kent. Hier
+# staat per account de hash van dat wachtwoord ({user_id: hash}, Setting, geen migratie): zolang
+# die nog geldt, mag de gebruiker zelf een wachtwoord instellen zonder het huidige te kennen.
+# Zo blijft gewoon inloggen (wachtwoord + 2FA) altijd mogelijk, ook als de provider plat ligt.
+NO_OWN_PASSWORD = "auth_oidc_nopass"
+
+
+async def has_own_password(session: AsyncSession, user: User) -> bool:
+    row = await session.get(Setting, NO_OWN_PASSWORD)
+    unset = row.value if row is not None and isinstance(row.value, dict) else {}
+    return unset.get(str(user.id)) != user.password_hash
+
+
+async def mark_no_own_password(session: AsyncSession, user: User, own: bool = False) -> None:
+    """Onthoud (own=False) of vergeet (own=True) dat dit account nog geen eigen wachtwoord heeft.
+    Commit niet."""
+    row = await session.get(Setting, NO_OWN_PASSWORD)
+    unset = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    if own:
+        if unset.pop(str(user.id), None) is None:
+            return
+    else:
+        unset[str(user.id)] = user.password_hash
+    if row is None:
+        session.add(Setting(key=NO_OWN_PASSWORD, value=unset))
+    else:
+        row.value = unset
+
+
 @router.post("/auth/password", tags=["account"], status_code=204)
 async def change_password(
     body: PasswordChange,
@@ -1244,10 +1389,13 @@ async def change_password(
     Na reset-account (tijdelijk wachtwoord) mag dit ook nog zonder 2FA: eerst een eigen
     wachtwoord, dan 2FA opnieuw. Anders vraagt verplichte 2FA eerst 2FA (zoals CurrentUser)."""
     temp = user.password_temp_until is not None
-    if not temp and policy.require_2fa and user.totp_secret is None:
+    # Een account van een SSO-login zonder eigen wachtwoord: het huidige is niet nodig (en 2FA
+    # aanzetten vraagt een wachtwoord, dus dat komt daarna)
+    own = await has_own_password(session, user)
+    if not temp and own and policy.require_2fa and user.totp_secret is None:
         raise errors.fail(403, "totp_setup_required", "Zet eerst 2FA aan voor je account.")
     check_new_password(body.new_password)
-    if body.new_password == body.current_password:
+    if own and body.new_password == body.current_password:
         raise errors.fail(422, "password_unchanged", "Kies een ander wachtwoord dan je huidige")
     totp_on = user.totp_secret is not None
     if totp_on and not body.code:
@@ -1255,7 +1403,7 @@ async def change_password(
         raise errors.fail(400, "totp_required", "Vul ook de code uit je authenticator-app in")
     old_hash = user.password_hash
     failures = await start_attempt(session, user, "codes" if totp_on else "pogingen")
-    ok = await check_password(old_hash, body.current_password)
+    ok = not own or await check_password(old_hash, body.current_password)
     if ok and totp_on:
         ok = await use_code(session, user, body.code or "")
     wrong = "Fout wachtwoord of foute code" if totp_on else "Fout wachtwoord"
@@ -1288,9 +1436,14 @@ async def change_password(
             .values(changed_at=datetime.now(UTC))
             .execution_options(synchronize_session=False)
         )
+    if not own:
+        await mark_no_own_password(session, user, own=True)
+    await session.refresh(user)
+    await password_verified(session, user, body.new_password)
     await revoke_other_logins(session, user.id, family)
     await session.commit()
     log.info("Gebruiker %s heeft het wachtwoord gewijzigd vanaf %s", user.id, client_ip(request))
+    await securitylog.record(session, "password_changed", user_id=user.id, ip=client_ip(request))
 
 
 @router.put("/users/{user_id}/password", tags=["beheer"], status_code=204)
@@ -1332,4 +1485,7 @@ async def admin_set_password(
         admin_id,
         user_id,
         client_ip(request),
+    )
+    await securitylog.record(
+        session, "password_set_by_admin", user_id=user_id, actor_id=admin_id, ip=client_ip(request)
     )

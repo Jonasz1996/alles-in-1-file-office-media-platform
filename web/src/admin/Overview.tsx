@@ -4,6 +4,8 @@
 import type { JSX } from "react";
 import { errorText, fmt, type MessageKey, t } from "../i18n";
 import { type AdminStatus, adminApi } from "./api";
+import BackgroundBlock from "./BackgroundBlock";
+import BrandingBlock from "./BrandingBlock";
 import { ago, noticeText } from "./format";
 import { usePolling } from "./usePolling";
 
@@ -23,6 +25,8 @@ export function Overview(): JSX.Element {
       {s && <Cards status={s} />}
       {s && <Notices status={s} />}
       {s && <Nodes status={s} />}
+      {s && <BrandingBlock />}
+      {s && <BackgroundBlock />}
     </section>
   );
 }
@@ -82,9 +86,14 @@ function Cards({ status }: { status: AdminStatus }): JSX.Element {
       {sys?.https.state && (
         <li className="admin-card">
           <h3>{t("admin.overview.https")}</h3>
-          <p className={`badge ${sys.https.state === "actief" ? "ok" : sys.https.state === "fout" ? "down" : "degraded"}`}>
-            {t(`admin.https.state.${sys.https.state}`)}
-          </p>
+          {sys.https.state === "uit" && sys.https.proxy ? (
+            // Testronde 13/12: achter NPM doet de proxy https; "Uit" was misleidend
+            <p className="badge ok">{t("admin.https.state.proxy")}</p>
+          ) : (
+            <p className={`badge ${sys.https.state === "actief" ? "ok" : sys.https.state === "fout" ? "down" : "degraded"}`}>
+              {t(`admin.https.state.${sys.https.state}`)}
+            </p>
+          )}
           {sys.https.days_left !== null && (
             <p className="muted">{t("admin.overview.httpsDays", { n: Math.max(0, sys.https.days_left) })}</p>
           )}
@@ -113,6 +122,14 @@ function Notices({ status }: { status: AdminStatus }): JSX.Element {
   );
 }
 
+/** ok, uit of stand-by: de API draait in het cluster actief/passief (op één node tegelijk); uit
+ * op een node terwijl een andere antwoordt, is dan stand-by en geen storing (testronde 13/12). */
+export function checkState(status: AdminStatus, key: string, up: boolean | undefined): "up" | "down" | "standby" {
+  if (up) return "up";
+  if (key === "api" && status.nodes.some((n) => n.checks.api)) return "standby";
+  return "down";
+}
+
 function Nodes({ status }: { status: AdminStatus }): JSX.Element {
   const keys = CHECKS.filter((k) => status.nodes.some((n) => k in n.checks));
   return (
@@ -134,11 +151,14 @@ function Nodes({ status }: { status: AdminStatus }): JSX.Element {
             {status.nodes.map((n) => (
               <tr key={n.name}>
                 <td>{n.name}</td>
-                {keys.map((k) => (
-                  <td key={k} className={n.checks[k] ? "up" : "down"}>
-                    {n.checks[k] ? t("admin.checks.up") : t("admin.checks.down")}
-                  </td>
-                ))}
+                {keys.map((k) => {
+                  const state = checkState(status, k, n.checks[k]);
+                  return (
+                    <td key={k} className={state}>
+                      {t(`admin.checks.${state}`)}
+                    </td>
+                  );
+                })}
                 <td>{n.db_role ?? "–"}</td>
                 <td>
                   {n.disk

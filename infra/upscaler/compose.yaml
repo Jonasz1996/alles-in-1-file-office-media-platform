@@ -1,4 +1,4 @@
-# De upscaler (fase 11, stap 5c), alleen op jbogaertmedia2 (de node met de RTX 3060 Ti).
+# De upscaler (fase 11, stap 5c), alleen op de GPU-node (de node met de RTX 3060 Ti).
 # Vóór de eerste start: de stappen in README.md (driver op de Proxmox-host, de kaart naar deze
 # LXC, NVIDIA container toolkit). Het token maak je op /beheer → Media → AI-upscaling.
 #
@@ -9,7 +9,7 @@ services:
     build: .
     image: platform-upscaler:local
     restart: unless-stopped
-    env_file: .env
+    env_file: ${UPSCALER_ENV_FILE:-.env}
     volumes:
       # Tijdelijke beelden: per stuk van 10 s ongeveer 4 GB; het origineel en de klare stukken
       # blijven tot de film klaar is

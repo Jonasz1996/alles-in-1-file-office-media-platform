@@ -22,6 +22,10 @@
 #      tot de app antwoordt
 # Het kiest nooit zelf een andere versie dan die in ClusterForge, en drukt
 # nooit wachtwoorden of sleutels af.
+# Zonder errexit: elke stap vangt zijn eigen fout op (fail), en hulpfuncties zoals lopend_id en
+# has_ip geven gewoon 1 terug als iets er niet is. De runner van ClusterForge draait commando's
+# sinds 37039f8 met set -e; daarmee brak lopend=$(lopend_id) het script stil af.
+set +e
 set -u
 LIB=/usr/local/lib/clusterforge
 CTL=$LIB/platform-ctl.sh
@@ -42,7 +46,9 @@ fail() { echo "GEWEIGERD/FOUT: $*" >&2; exit 1; }
 kort() { printf '%.12s' "${1:-onbekend}"; }
 env_get() { sed -n "s/^$1=//p" "$ENV" 2>/dev/null | tail -n 1; }
 ctl_get() { sed -n "s/^$1='\\(.*\\)'\$/\\1/p" "$CTL" | head -n 1; }
-has_ip() { ip -o addr show | grep -q " $1/"; }
+# grep zonder -q: onder pipefail (zo draait ClusterForge het) krijgt ip anders SIGPIPE als grep
+# vroeg stopt, en lijkt zelfs de VIP-node het VIP niet te hebben
+has_ip() { ip -o addr show | grep " $1/" >/dev/null; }
 img_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null; }
 # Het image van de draaiende app-container van het platform hier, of leeg.
 lopend_id() {
@@ -52,7 +58,10 @@ lopend_id() {
 }
 platform_hier() {
   systemctl is-active --quiet cf-platform && return 0
-  [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-platform --filter status=running)" ]
+  # Alleen de service platform: de gepauzeerde qBittorrent van een stand-by (qbit_standby in
+  # platform-ctl.sh van de CF-template) draait ook in het project cf-platform
+  [ -n "$(docker ps -q --filter label=com.docker.compose.project=cf-platform \
+    --filter label=com.docker.compose.service=platform --filter status=running)" ]
 }
 # De versie van de app op adres $1 (leeg als daar geen platform van dit cluster antwoordt).
 app_versie() {
@@ -109,7 +118,7 @@ meldingen() { for n in $1; do note "$n meldde: $(cat "$GEDEELD/node-$n" 2>/dev/n
 # de lijst daarmee leeg is: de node met het VIP van het platform wacht dan nog.
 gewacht() {
   f=$GEDEELD/$1
-  [ "$(head -n 1 "$f" 2>/dev/null)" = "$2" ] && sed 1d "$f" | grep -qxF "$NAAM" || return 1
+  [ "$(head -n 1 "$f" 2>/dev/null)" = "$2" ] && sed 1d "$f" | grep -xF "$NAAM" >/dev/null || return 1
   { echo "$2"; sed 1d "$f" | grep -vxF "$NAAM" || true; } >"$f.nieuw" && mv -f "$f.nieuw" "$f" || return 1
   [ "$(wc -l <"$f")" -le 1 ] || return 1
   rm -f "$f"
@@ -141,6 +150,28 @@ if ! systemctl is-active --quiet cf-platform-mount || ! mountpoint -q "$DATA"; t
   fail "$DATA is niet gemount (journalctl -u cf-platform-mount); eerst dat oplossen"
 fi
 [ -f "$ACTIVE" ] || note "let op: de overstap is nog niet gedaan; er wordt alleen gebouwd"
+# De mappen die het platform zelf vult: apps (de client-apps, api/app/client_fetch.py), plugins
+# (de editors en andere plugins met download, docs/plugins.md), import en cache (downloads,
+# YouTube, Lidarr; caches van IPTV en Sport), en de eigen mappen van plugins (`data_dirs` in
+# api/app/plugins/catalog.py; api/tests/test_plugins.py controleert deze lijst). De gedeelde
+# datamap is van root, en het platform (uid 10001) mag er zelf geen map in maken. Al goed: niets.
+# Kan het niet, dan wijkt het platform uit naar plugins/_data/<map> (app/plugins state_dir).
+for map in apps plugins import cache sync nas ondertekenen vaultx boeken tools navigatie downloader printserver; do
+  if [ ! -d "$DATA/$map" ] || [ "$(stat -c %u "$DATA/$map" 2>/dev/null)" != 10001 ]; then
+    if ! { mkdir -p "$DATA/$map" && chown 10001:10001 "$DATA/$map" 2>/dev/null; }; then
+      note "kon $DATA/$map niet klaarzetten (eigenaar 10001)"
+    fi
+  fi
+done
+# Ook wat erin staat (bugfixronde 1 van 8/12: een kopie of terugzetting als root geeft Permission
+# denied in de map zelf), maar alleen in de eigen mappen van plugins: die zijn klein (sleutels,
+# snapshots, hoezen). apps, plugins, import en cache niet: daar kan veel in staan.
+for map in sync nas ondertekenen vaultx boeken tools; do
+  [ -d "$DATA/$map" ] || continue
+  if ! find "$DATA/$map" \( ! -uid 10001 -o ! -gid 10001 \) -exec chown -h 10001:10001 {} + 2>/dev/null; then
+    note "kon niet alles in $DATA/$map op eigenaar 10001 zetten"
+  fi
+done
 
 # Draait het platform op meer dan één node? Hier zonder VIP is al fout; de
 # andere nodes vragen we via http (PLATFORM_CLUSTER_NODES, geen geheim).

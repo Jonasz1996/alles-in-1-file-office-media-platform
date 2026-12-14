@@ -424,7 +424,7 @@ def test_een_gewone_gebruiker_ziet_geen_tab_en_krijgt_403(
     page.on("request", lambda r: gevraagd.append(r.url) if ADMIN in r.url else None)
     page.goto("/")
     nav = page.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link", name="Bestanden", exact=True)).to_be_visible()
+    expect(nav.get_by_role("button", name="Bestanden", exact=True)).to_be_visible()
     expect(nav.get_by_role("link", name="Beheer", exact=True)).to_have_count(0)
 
     page.goto("/beheer/zoeken")

@@ -411,15 +411,72 @@ export function useRestoreScroll(ready: boolean): void {
 
 // Fase 5 (M0): media en music, de menu-items Media en Muziek
 export type NavSection =
+  | "today"
+  | "agenda"
   | "files"
   | "photos"
   | "media"
   | "music"
   | "sport"
+  | "insights"
+  | "tools"
+  | "studio"
+  | "messages"
+  | "games"
+  | "dashboard"
+  | "gaming"
+  | "remote"
+  | "vaultx"
+  | "transfer"
+  | "downloader"
+  | "qr"
+  | "sign"
+  | "boodschappen"
+  | "chat"
+  // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
+  | "home"
+  | "vehicles"
+  | "plants"
+  | "inventory"
+  | "chores"
+  | "costs"
+  | "recipes"
+  | "documents"
+  | "energy"
+  // Weer (plugin weer)
+  | "weather"
+  // Navigatie (plugin navigatie)
+  | "navigation"
+  | "speedtest"
+  | "sitecheck"
+  // OPNsense (plugin opnsense)
+  | "opnsense"
+  // Toestel zoeken (plugin toestel-zoeken)
+  | "toestel"
+  // Printers (plugin printserver)
+  | "printers"
+  // Jarvis (plugin jarvis)
+  | "jarvis"
+  // Browser (plugin chromium)
+  | "browser"
+  // Budget (plugin budget)
+  | "budget"
+  // Webscraper (plugin webscraper)
+  | "webscraper"
+  // Taken (plugin taken)
+  | "taken"
+  // Boeken (plugin boeken)
+  | "books"
+  // Ingebed: Home Assistant (plugin home-assistant) en je eigen homepage (plugin homepage)
+  | "homeassistant"
+  | "homepage"
+  | "camera"
+  | "websites"
   | "shared"
   | "trash"
   | "dupes"
   | "admin"
+  | "apps"
   | "account";
 
 const sectionListeners = new Set<() => void>();

@@ -1,0 +1,10 @@
+/* Mail (plugin mail): mappen, lijst en de mail naast elkaar; op een gsm onder elkaar. */
+.mail-box { display: grid; grid-template-columns: 12rem minmax(16rem, 1fr) 2fr; gap: 1rem; align-items: start; }
+.mail-folders ul, .mail-list ul { list-style: none; margin: 0.5rem 0; padding: 0; }
+.mail-folders button, .mail-list li > button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0.4rem 0.5rem; border-radius: 6px; color: inherit; cursor: pointer; }
+.mail-list li > button { display: flex; flex-direction: column; gap: 0.1rem; }
+.mail-folders button.current, .mail-list li > button.current { background: var(--surface-2, rgba(127, 127, 127, 0.15)); }
+.mail-list li > button:not(.unread) strong { font-weight: normal; }
+.mail-text { white-space: pre-wrap; word-break: break-word; font: inherit; }
+.mail-account { max-width: 32rem; }
+@media (max-width: 800px) { .mail-box { grid-template-columns: 1fr; } }

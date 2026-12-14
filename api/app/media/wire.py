@@ -91,6 +91,10 @@ class Op(StrEnum):
     FINGERPRINT = "fingerprint"
     # IPTV (live tv): MPEG-TS van een pipe (de app haalt de bron) naar fMP4 (ops/live.py)
     LIVE = "live"
+    # Tools → Converteren: audio en video omzetten naar een bestand van de app (ops/convert.py)
+    CONVERT = "convert"
+    # Tools → Converteren: JPEG XL lezen en schrijven (Pillow kan het niet; ops/image.py)
+    IMAGE = "image"
 
 
 class WorkClass(StrEnum):
@@ -117,6 +121,9 @@ class Code(StrEnum):
     FFMPEG_MISSING = "ffmpeg_missing"
     UNKNOWN_FORMAT = "unknown_format"  # geen demuxer uit de witte lijst past
     UNREADABLE = "unreadable"  # ffprobe of ffmpeg kon de bron niet lezen
+    # Een leesfout van de opslag zelf (EIO): het bestand mist stukken (SeaweedFS: ontbrekende
+    # chunks op alle kopieën). Blijvend: niet opnieuw proberen (app/media/integrity.py)
+    DAMAGED = "damaged"
     FAILED = "failed"  # ffmpeg stopte met een fout
     TIMEOUT = "timeout"
     INTERNAL = "internal"

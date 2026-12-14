@@ -460,6 +460,25 @@ async def test_albums_in_paginas(shelf, client, monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_albums_zoeken(shelf, client):
+    """?q= zoekt in de titel en de albumartiest (client-apps: muziek zoeken in Android)."""
+    headers, library_id = shelf["headers"], shelf["library"]
+
+    async def found(q: str) -> list[str]:
+        return sorted(a["title"] for a in (await albums(client, headers, library_id, q=q))["items"])
+
+    assert await found("gold") == ["Gold"]
+    assert await found("BEATLES") == ["Abbey Road"]  # de albumartiest
+    assert await found("o") == ["Abbey Road", "Gold", "Zomer"]
+    assert await found("%") == []
+    assert await found("  ") == ["Abbey Road", "Gold", "Zomer"]
+    r = await client.get(
+        f"/api/v1/media/libraries/{library_id}/albums", params={"q": "x" * 101}, headers=headers
+    )
+    assert r.status_code == 422
+
+
+@pytest.mark.anyio
 async def test_een_album_met_nummers_en_hoes(shelf, client):
     headers, settings = shelf["headers"], shelf["settings"]
     page = await albums(client, headers, shelf["library"])

@@ -382,6 +382,12 @@ async def test_zonder_tijdgrens_van_de_soort_geldt_job_timeout(settings, maker, 
 
 
 def test_de_bestaande_soorten_veranderen_niet():
+    # Soorten van ingebouwde plugins registreren pas als hun module geladen is (docs/plugins.md)
+    import app.arr.subfill  # noqa: F401
+    import app.camera_clip  # noqa: F401
+    import app.iptv.refresh  # noqa: F401
+    import app.youtube.service  # noqa: F401
+
     fase3_en_4 = {
         "preview",
         "preview.outdated",
@@ -421,10 +427,25 @@ def test_de_bestaande_soorten_veranderen_niet():
         "default",
         3700.0,
     )
+    # Een afspeellijst of artiest van YouTube uitlezen (7-12, #338): hooguit 5 minuten
+    assert (jobs._kinds["youtube.lijst"].lane, jobs._kinds["youtube.lijst"].timeout) == (
+        "default",
+        300.0,
+    )
     # Live tv: de kanaallijst en de gids ophalen gaat naar buiten, in de rij media_net
     assert (jobs._kinds["iptv.refresh"].lane, jobs._kinds["iptv.refresh"].timeout) == (
         "media_net",
         1800.0,
+    )
+    # Ondertitels aanvullen (bugfixronde 1 van 8/12): vertalen gaat naar buiten, in media_net
+    assert (
+        jobs._kinds["ondertitels.vertalen"].lane,
+        jobs._kinds["ondertitels.vertalen"].timeout,
+    ) == ("media_net", 30 * 60.0)
+    # Een camera-clip naar Bestanden (Jonas 8-12): een dag continu opnemen kan tientallen GB zijn
+    assert (jobs._kinds["camera.clip"].lane, jobs._kinds["camera.clip"].timeout) == (
+        "default",
+        3 * 3600.0,
     )
     eigen = {
         "preview",
@@ -432,7 +453,10 @@ def test_de_bestaande_soorten_veranderen_niet():
         "analysis.index",
         "analysis.backfill",
         "youtube.mp3",
+        "youtube.lijst",
         "iptv.refresh",
+        "ondertitels.vertalen",
+        "camera.clip",
         *ocr,
         *faces,
     }

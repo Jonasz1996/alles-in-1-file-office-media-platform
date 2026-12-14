@@ -421,6 +421,23 @@ async def test_een_leeg_tekstbestand_ook_zonder_office(client, settings, people)
 
 
 @pytest.mark.anyio
+async def test_een_notitie_in_markdown_ook_zonder_office(client, settings, people):
+    """BACKLOG punt 21: Nieuw → Notitie maakt een leeg .md (de viewer toont Markdown opgemaakt en
+    bewerkt hem zoals een tekstbestand), ook zonder office."""
+    anna = await people("anna@example.nl")
+    r = await new(client, anna, anna.root, "md")
+    assert r.status_code == 201, r.text
+    made = r.json()
+    assert made["name"] == "Nieuwe notitie.md" and made["size"] == 0
+    assert made["mime"].startswith("text/")
+    assert await content(settings, made["id"]) == b""
+    r = await new(client, anna, anna.root, "md", name="boodschappen")
+    assert r.status_code == 201 and r.json()["name"] == "boodschappen.md"
+    r = await new(client, anna, anna.root, "md", headers={"Accept-Language": "en"})
+    assert r.status_code == 201 and r.json()["name"] == "New note.md"
+
+
+@pytest.mark.anyio
 async def test_een_tekstbestand_met_office_uitgezet_en_de_rechten(client, settings, office, people):
     """Met office uitgezet op /beheer ook; de rechten blijven die van een upload."""
     office_policy(app).config = OfficeConfig(enabled=False)

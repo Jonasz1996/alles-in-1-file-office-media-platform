@@ -1,0 +1,64 @@
+# Browser (plugin chromium, docs/browser.md, Jonas 7-12): één Chromium die blijft draaien, van
+# overal te gebruiken in dezelfde sessie, via het platform op een eigen adres. Image van derden:
+# linuxserver/chromium (https://github.com/linuxserver/docker-chromium, GPL-3.0; Chromium
+# BSD-3-Clause; het streamen doet Selkies), vaste versie hieronder (Chromium 156, amd64 en arm64).
+#
+#   cp .env.example .env    # BROWSER_PASSWORD en BROWSER_ORIGIN invullen
+#   docker compose up -d
+#
+# Bestandsbeheer (Jonas 8-12): een bureaublad met taakbalk rond Chromium, en Thunar (NAS via
+# smb://, zip's uitpakken) uit init/50-bestanden.sh; eigen extensies via de map Extensies.
+#
+# Daarna in Beheer → Plugins → Browser (Chromium): eigen adres = BROWSER_ORIGIN, adres van de
+# container = http://<deze machine>:3000, gebruiker en wachtwoord = BROWSER_USER en
+# BROWSER_PASSWORD. In Nginx Proxy Manager: een Proxy Host voor BROWSER_ORIGIN naar het platform
+# (niet naar deze container), met Websockets Support aan.
+#
+# Poort: TCP 3000 (http), alleen voor het platform in het LAN; nooit naar buiten doorsturen. Het
+# platform zet alles op het eigen adres achter zijn login en logt hier in met basic auth.
+services:
+  browser:
+    image: lscr.io/linuxserver/chromium:${CHROMIUM_VERSION:-227704bc-ls67}
+    restart: unless-stopped
+    shm_size: 1gb
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Brussels}
+      # Chromium in het Nederlands (het startscript maakt de locale als die er nog niet is)
+      LC_ALL: ${LC_ALL:-nl_BE.UTF-8}
+      TITLE: Browser
+      # Basic auth: het platform logt hiermee in (opties gebruiker en wachtwoord); verplicht
+      CUSTOM_USER: ${BROWSER_USER:-platform}
+      PASSWORD: ${BROWSER_PASSWORD:?zet BROWSER_PASSWORD in .env}
+      # Alleen het eigen adres mag de WebSocket openen (het platform controleert dat ook)
+      SELKIES_ALLOWED_ORIGINS: ${BROWSER_ORIGIN:?zet BROWSER_ORIGIN in .env}
+      # Geen terminal, geen sudo, geen opdrachten via de WebSocket. Bestanden (downloads ophalen,
+      # uploaden) en afdrukken naar je eigen printer blijven aan
+      HARDEN_DESKTOP: "true"
+      SELKIES_FILE_TRANSFERS: ${BROWSER_FILE_TRANSFERS:-upload,download}
+      SELKIES_UI_SIDEBAR_SHOW_FILES: "true"
+      SELKIES_PRINTING_ENABLED: "true"
+      # Uploads, de downloads van Chromium en de bestanden in het zijpaneel: één map, Downloads
+      SELKIES_FILE_MANAGER_PATH: /config/Downloads
+      # Een bureaublad rond Chromium (Jonas 8-12): taakbalk, startmenu en bestandsbeheer, met
+      # Thunar uit init/50-bestanden.sh voor je NAS (smb://) en zip's uitpakken. "false": Chromium
+      # alleen, over het hele venster. Geen terminals en geen opdrachtregel in het startmenu
+      SELKIES_DESKTOP: ${BROWSER_DESKTOP:-true}
+      SELKIES_DESKTOP_TERMINALS: "false"
+      SELKIES_DESKTOP_RUN_COMMAND: "false"
+      # Bladwijzers in Thunar voor je NAS, gescheiden door spaties (smb://, sftp://, davs://),
+      # zonder wachtwoord: Thunar vraagt het bij het openen
+      BROWSER_NAS: ${BROWSER_NAS:-}
+      # Extra vlaggen voor Chromium (bv. --force-dark-mode)
+      CHROME_CLI: ${CHROME_CLI:-}
+    ports:
+      - "${BROWSER_PORT:-3000}:3000"
+    volumes:
+      # Het profiel: tabbladen, logins, cookies, extensies, downloads, de instellingen van Thunar
+      # en het bureaublad. Bewaarde wachtwoorden staan er zonder sleutelring in
+      # (--password-store=basic): houd deze map privé
+      - ${BROWSER_DATA:-./config}:/config
+      # Bij elke start, als root (linuxserver: /custom-cont-init.d): Thunar en uitpakken erbij,
+      # de mappen Downloads en Extensies, de bladwijzers uit BROWSER_NAS
+      - ./init:/custom-cont-init.d:ro

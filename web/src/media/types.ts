@@ -172,10 +172,14 @@ export interface MediaEventData {
 
 // --- M2: bibliotheken en items ---
 
-/** Het soort bibliotheek (Keuze 4). videos: eigen video's, zonder online metadata. */
-export type LibraryKind = "movies" | "shows" | "music" | "videos";
+/** Het soort bibliotheek (Keuze 4). videos: eigen video's, zonder online metadata. games
+ * (plugin games, 7-12): spellen, geen scan; die staan op /games, niet in Media. */
+export type LibraryKind = "movies" | "shows" | "music" | "videos" | "games" | "books";
 
 export const LIBRARY_KINDS: readonly LibraryKind[] = ["movies", "shows", "music", "videos"];
+
+/** De soorten die online opzoeken: films en series bij TMDB, muziek bij MusicBrainz */
+export const ONLINE_KINDS: readonly LibraryKind[] = ["movies", "shows", "music"];
 
 export type ScanState = "idle" | "queued" | "running" | "failed";
 
@@ -195,6 +199,9 @@ export interface Library {
   online: boolean;
   /** Kopieën in het cluster (0019): 1, 2 of 3; null is de standaard van het cluster */
   copies?: Copies | null;
+  /** Is er een bron om online op te zoeken: een werkende sleutel van TMDB (films, series) of
+   * MusicBrainz aan (muziek). Zonder bron doet online niets (8-12). */
+  provider_ready?: boolean;
 }
 
 /** Kopieën in het cluster per bibliotheek (replicatie per bibliotheek, 0019) */
@@ -529,6 +536,14 @@ export interface PlayUrls {
 }
 
 /** POST …/play → 200 */
+/** De bron zoals de server hem kent (afspeeldiagnose). */
+export interface SourceInfo {
+  container?: string | null;
+  video?: string | null;
+  audio?: string | null;
+  audio_channels?: number | null;
+}
+
 export interface PlayOut {
   /** <node_name>.<24 willekeurige bytes>: een sleutel in het pad. Nooit in localStorage of een log */
   sid: string;
@@ -553,6 +568,8 @@ export interface PlayOut {
   quality: { current: Quality; options: Quality[] };
   /** Mode audio (Keuze 38) */
   gapless?: Gapless | null;
+  /** De bron voor de i-knop (afspeeldiagnose) */
+  source?: SourceInfo | null;
   /** De servertijd van de start; gaat mee met elke PUT van de voortgang (Keuze 36) */
   started_at: string;
   expires_at: string;
@@ -860,7 +877,8 @@ export interface MediaAdmin {
     inside?: string | null;
     path?: string | null;
   })[];
-  cache: { parts: Record<"sessions" | "subs" | "trick" | "art" | "audio", number>; free_bytes: number };
+  /** measuring: het tellen loopt nog op de achtergrond (de cijfers zijn van de vorige meting) */
+  cache: { parts: Record<"sessions" | "subs" | "trick" | "art" | "audio", number>; free_bytes: number; measuring?: boolean };
   providers: {
     name: Provider | "caa";
     key_set: boolean;

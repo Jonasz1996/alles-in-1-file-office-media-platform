@@ -4,7 +4,9 @@
 // Fase 5 (M0): Media en Muziek in het menu en de plek van de muziekbalk, alleen als media aan
 // staat (media/index.ts). Zonder media is de schil die van fase 4.
 //
-// Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+K (search/AppBarSearch.tsx).
+// Fase 6 (Z0): het zoekveld in de balk bovenaan, met Ctrl/Cmd+F (search/AppBarSearch.tsx).
+// Testronde 8/12: de tabbladbalk, zes categorieën met een mega-menu, favorieten en de launcher
+// met alle apps (Ctrl/Cmd+K); welke apps waar staan: nav/apps.ts.
 // 0.8.2: Dubbel (/dubbel) in het menu, net als Prullenbak niet voor een gast.
 
 import {
@@ -23,25 +25,33 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ApiError, api, type User } from "./api";
+import { ApiError, api, type User, watchJson } from "./api";
+import { brandingUrl, useBranding } from "./branding";
 import { clipboard } from "./browser/clipboard";
 import { clearUndo } from "./browser/undo";
 import { CurrentUser, ShellActionsContext } from "./currentUser";
 import { liveEvents } from "./events";
 import {
+  type Area,
   applyAccountLocale,
+  areasLoaded,
   errorText,
   isNetworkError,
   type Locale,
   lazyWithAreas,
   loadAreas,
+  type MessageKey,
   locale,
   setLocale,
   t,
 } from "./i18n";
+import { LOCALES } from "./i18n/locale";
 import { Link } from "./links";
 import { Login } from "./Login";
-import { MEDIA_HOME, MUSIC_HOME, mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
+import { mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
+import { type App, appAt, CATEGORIES, currentApp, HUBS, sections, visibleApps } from "./nav/apps";
+import { noteRecent, resetFavorites, setLauncher, useFavorites, useLauncher } from "./nav/favorites";
+import { useFitFavorites } from "./nav/fit";
 import { officeListener } from "./office/listener";
 import { markReady } from "./perf";
 import { AppStatus } from "./pwa/AppStatus";
@@ -54,18 +64,25 @@ import {
   useNavSectionOverride,
   useRestoreScroll,
 } from "./router";
+import { startPage } from "./recent/start";
 import { allowed, isPublicPath, publicRoutes, type Resolved, resolve } from "./routes";
 import { AppBarSearch } from "./search/AppBarSearch";
 import { NoAccess } from "./shellPages";
 import { DialogHost } from "./ui/dialogs";
+import { formatCombo, useShortcuts } from "./ui/keys";
 import type { MenuItem } from "./ui/menu";
+import { Icon } from "./ui/Icon";
+import { NavGroup } from "./ui/NavGroup";
 import { MenuButton } from "./ui/Menu";
 import { focusPage, requestPageFocus } from "./ui/PageTitle";
 import { ShortcutHelp, openShortcutHelp } from "./ui/ShortcutHelp";
+import { closeTour, openTour, subscribeTour, tourOpen } from "./onboarding/tour";
+import { navKeys } from "./navKeys";
 import { OfflineScreen } from "./ui/OfflineScreen";
 import { setTheme, type Theme, useTheme } from "./ui/theme";
 import { announce, ToastRegion } from "./ui/toast";
 import { uploadStatus } from "./uploadStatus";
+import { usePlugins } from "./plugins";
 
 // --- pagina's laden ---
 
@@ -218,12 +235,41 @@ function Overlays(): JSX.Element {
       <DialogHost />
       <ToastRegion />
       <ShortcutHelp />
+      <TourHost />
       <AppStatus />
     </>
   );
 }
 
+/** De titel van het tabblad meteen bij een ander pad (testronde 8-12, bug 4). AfterNavigation
+ * zet hem pas als de pagina er staat, en een trage pagina liet zo de vorige titel staan (URL
+ * /sport, tabblad nog "VaultX"). Is het woordenboek van de titel er nog niet: eerst "Laden…", dan
+ * de titel zodra het woordenboek er is (dat komt vóór het chunk), tenzij de pagina er al een zette. */
+function useTitleAtOnce(titleKey: MessageKey, path: string): void {
+  useLayoutEffect(() => {
+    const area = titleKey.slice(0, titleKey.indexOf(".")) as Area;
+    const full = () => t("shell.pageTitle", { title: t(titleKey) });
+    if (areasLoaded([area])) {
+      document.title = full();
+      return;
+    }
+    const waiting = t("shell.pageTitle", { title: t("common.loading") });
+    document.title = waiting;
+    let live = true;
+    loadAreas([area]).then(
+      () => {
+        if (live && document.title === waiting) document.title = full();
+      },
+      () => undefined, // de pagina zelf toont de fout
+    );
+    return () => {
+      live = false;
+    };
+  }, [titleKey, path]);
+}
+
 function PageArea({ route, path }: { route: Resolved; path: string }): JSX.Element {
+  useTitleAtOnce(route.def.title, path);
   return (
     <div id="inhoud" tabIndex={-1}>
       <PageBoundary path={path}>
@@ -277,9 +323,10 @@ function prefetch(path: string): void {
 
 type Boot = { state: "checking" } | { state: "offline" } | { state: "done"; message: string | null };
 
-/** Geen verbinding (fetch gooit) of de server zelf is er niet (502/503/504 van de proxy). */
+/** Geen verbinding (fetch gooit) of de server zelf hapert (5xx, ook van de proxy): dan is de
+ * login niet weg, dus niet het inlogscherm (testronde 8/12: "Fout 500" en daarna uitgelogd). */
 function isOffline(e: unknown): boolean {
-  return isNetworkError(e) || (e instanceof ApiError && e.status >= 502 && e.status <= 504);
+  return isNetworkError(e) || (e instanceof ApiError && e.status >= 500);
 }
 
 function LoggedIn({ path }: { path: string }): JSX.Element {
@@ -301,6 +348,8 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   const login = useCallback((u: User) => {
     if (applyAccountLocale(u.locale)) return; // de pagina herlaadt in de taal van het account
     setUser(u);
+    // De eerste pagina na het inloggen (BACKLOG punt 46): Vandaag, als je dat koos
+    if (u.role !== "guest" && startPage() && window.location.pathname === "/") navigate(startPage() ?? "/", { replace: true });
   }, []);
 
   const check = useCallback(() => {
@@ -330,6 +379,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
       clipboard.clear();
       clearUndo();
       resetMedia();
+      resetFavorites();
       setCodes(null);
       setUser(null);
     };
@@ -338,13 +388,14 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
     check();
   }, [reloadUser, check]);
 
-  // Live gebeurtenissen zolang er iemand ingelogd is (en niet eerst 2FA moet aanzetten)
-  const live = user !== null && !accountUnfinished(user);
+  // Live gebeurtenissen zolang er iemand ingelogd is (en niet eerst 2FA moet aanzetten); één
+  // stroom voor alle tabbladen van die gebruiker (events.ts)
+  const live = user !== null && !accountUnfinished(user) ? user.id : null;
   useEffect(() => {
     if (!live) return;
     const stopOffice = liveEvents.subscribe(officeEvents);
     const stopMedia = liveEvents.subscribe(mediaEvents);
-    liveEvents.start();
+    liveEvents.start(live);
     return () => {
       liveEvents.stop();
       stopOffice();
@@ -393,6 +444,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
     clipboard.clear(); // zie api.onLoggedOut
     clearUndo();
     resetMedia();
+    resetFavorites();
     await api.logout();
     setCodes(null);
     setUser(null);
@@ -440,6 +492,14 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
         {page}
         <MusicBarSlot />
         <UploadSlot />
+        {user.role === "admin" && !setupRequired && (
+          <ChunkBoundary>
+            <Suspense fallback={null}>
+              <TorrentBar />
+            </Suspense>
+          </ChunkBoundary>
+        )}
+        <CallSlot setupRequired={setupRequired} guest={user.role === "guest"} />
         <Overlays />
       </ShellActionsContext.Provider>
     </CurrentUser.Provider>
@@ -470,9 +530,25 @@ function PlainRecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => 
   );
 }
 
+// De rondleiding (onboarding/): de kaarten zijn een eigen chunk, pas als hij opengaat
+const Tour = lazyWithAreas(() => import("./onboarding/Tour"), ["onboarding"]);
+
+function TourHost(): JSX.Element | null {
+  const isOpen = useSyncExternalStore(subscribeTour, tourOpen, tourOpen);
+  if (!isOpen) return null;
+  return (
+    <Suspense fallback={null}>
+      <Tour onClose={closeTour} />
+    </Suspense>
+  );
+}
+
 /** De uploadlade (upload/index.ts, P3), alleen als er iets in de wachtrij staat: anders hoeven
  * zijn chunk en dat van de wachtrij niet te laden. m.UploadTray is zelf al lazy (lazyWithAreas)
  * en React weigert een lazy die op een lazy uitkomt: daarom een gewone component eromheen. */
+// Het belletje met meldingen (notify/Bell.tsx): een eigen chunk, de eerste lading blijft klein
+const Bell = lazy(() => import("./notify/Bell"));
+
 const UploadTray = lazy(() =>
   import("./upload/index").then((m) => {
     const Tray = m.UploadTray;
@@ -509,6 +585,66 @@ function MusicBarSlot(): JSX.Element | null {
   );
 }
 
+/** De downloadbalk van Torrents rechtsonder (media/TorrentBar.tsx), voor een beheerder: zijn
+ * chunk kijkt zelf of media aan staat en toont niets zolang er geen torrent bezig is. */
+const TorrentBar = lazyWithAreas(() => import("./media/TorrentBar"), ["media"]);
+
+/** De AI-assistent: een knop in de balk bovenaan, links van het belletje (plugin assistent,
+ * docs/assistent.md; Jonas, 7-12). Zijn chunk en woordenboek laden alleen als de plugin aan
+ * staat. */
+const Assistent = lazyWithAreas(() => import("./assistent/Assistent"), ["assistent"]);
+
+/** Jarvis (plugin jarvis, docs/jarvis.md; Jonas 13-12): de microfoonknop links van de assistent
+ * (handsfree aan/uit). Alleen met de assistent erbij; chunk en woordenboek alleen als aan. */
+const Jarvis = lazyWithAreas(() => import("./jarvis/JarvisSlot"), ["jarvis"]);
+
+function JarvisSlot(): JSX.Element | null {
+  const plugins = usePlugins();
+  const { path } = useLocation();
+  // Een gast heeft geen assistent: dan toont de knop zelf niets (bridge.ts)
+  if (!plugins?.has("jarvis") || !plugins.has("assistent") || path.startsWith("/tv")) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <Jarvis />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
+function AssistentSlot(): JSX.Element | null {
+  const plugins = usePlugins();
+  const on = !!plugins?.has("assistent");
+  // Uit: ook niet meer meekijken bij het opstarten (api.ts, watchJson)
+  useEffect(() => {
+    if (plugins && !on) watchJson(null);
+  }, [plugins, on]);
+  if (!on) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <Assistent />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
+/** Het belscherm van Gesprekken (plugin gesprekken): een oproep komt op elke pagina binnen en
+ * loopt door als je verder klikt. Zijn chunk laadt alleen als de plugin aan staat. */
+const CallHost = lazyWithAreas(() => import("./gesprekken/CallHost"), ["gesprekken"]);
+
+function CallSlot({ setupRequired, guest }: { setupRequired: boolean; guest: boolean }): JSX.Element | null {
+  const plugins = usePlugins();
+  if (setupRequired || guest || !plugins?.has("gesprekken")) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <CallHost />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
 // --- de balk bovenaan ---
 
 function TopBar({
@@ -524,14 +660,54 @@ function TopBar({
 }): JSX.Element {
   const override = useNavSectionOverride();
   const theme = useTheme();
-  const current = override ?? section;
   const guest = user.role === "guest";
+  // Gedeeld met mij is een tabblad van Bestanden (Jonas 7-12); alleen gasten hebben het als tab
+  const raw = override ?? section;
+  const current = raw === "shared" && !guest ? "files" : raw;
+  // Welke apps (plugins, media, rol): nav/apps.ts, voor het menu, de launcher en de favorieten
+  const plugins = usePlugins();
   // Fase 5: Media en Muziek alleen als media aan staat (een gast: met een gedeelde bibliotheek)
   const media = showMediaNav(useMediaStatus(!setupRequired), guest);
+  const brand = useBranding();
+  const admin = user.role === "admin";
+  const apps = useMemo(() => visibleApps({ guest, admin, media, plugins }), [guest, admin, media, plugins]);
 
-  const link = (to: string, label: string, s: NavSection) => (
-    <Link to={to} aria-current={current === s ? "page" : undefined}>
-      {label}
+  // Op een telefoon zit het menu achter een knop (hamburger); na een klik op een link dicht
+  const [navOpen, setNavOpen] = useState(false);
+  const { path } = useLocation();
+  useEffect(() => setNavOpen(false), [path]);
+  const here = currentApp(apps, current, path);
+  const favorites = useFavorites();
+  const pinned = favorites.map((id) => apps.find((a) => a.id === id)).filter((a): a is App => !!a);
+  // Te smal: de favorieten eerst alleen als icoon, dan de laatste weg (nav/fit.ts)
+  const bar = useRef<HTMLElement>(null);
+  const fitKey = [pinned.map((a) => a.id).join(), apps.map((a) => a.id).join(), locale(), user.display_name].join("|");
+  useFitFavorites(bar, fitKey);
+  // Recent gebruikt (de launcher): na elke navigatie naar een app
+  useEffect(() => {
+    const app = appAt(apps, path);
+    if (app) noteRecent(user.id, app.id);
+  }, [apps, path, user.id]);
+
+  // Sneltoetsen overal (UX 1-12): Alt+Shift+letter naar een onderdeel; ? toont ze allemaal.
+  // Ctrl/Cmd+K opent de launcher met alle apps (tabbladbalk, testronde 8/12)
+  useShortcuts(
+    setupRequired
+      ? []
+      : [
+          ...navKeys({ guest, admin, media, plugins }).map((k) => ({
+            combo: k.combo,
+            label: t("shell.nav.go", { name: t(k.label) }),
+            run: () => navigate(k.to),
+          })),
+          { combo: "mod+k", label: t("shell.launcher.key"), allowInInput: true, run: () => setLauncher("toggle") },
+        ],
+  );
+
+  const link = (a: App, tip = false, current = here?.id === a.id) => (
+    <Link key={a.id} to={a.href} aria-current={current ? "page" : undefined} title={tip ? t(a.label) : undefined}>
+      <Icon name={a.icon} size={20} />
+      <span>{t(a.label)}</span>
     </Link>
   );
 
@@ -540,15 +716,15 @@ function TopBar({
     { value: "dark", label: t("shell.theme.dark") },
     { value: "system", label: t("shell.theme.system") },
   ];
-  const languages: { value: Locale; label: string }[] = [
-    { value: "nl", label: t("shell.language.nl") },
-    { value: "en", label: t("shell.language.en") },
-  ];
+  // Een taal erbij = LOCALES + vertaalbestanden (docs/meertalig.md)
+  const languages: { value: Locale; label: string }[] = LOCALES.map((l) => ({ value: l, label: t(`shell.language.${l}`) }));
 
   const items: MenuItem[] = [
     ...(setupRequired
       ? []
       : [{ id: "account", label: t("shell.account.account"), icon: "user" as const, onSelect: () => navigate("/account") }]),
+    // Agenda en contacten (CalDAV/CardDAV): alleen lezen, en hoe je een app verbindt
+    ...(setupRequired ? [] : [{ id: "agenda", label: t("shell.account.agenda"), icon: "list" as const, onSelect: () => navigate("/agenda") }]),
     {
       id: "theme",
       label: t("shell.account.theme"),
@@ -582,34 +758,126 @@ function TopBar({
       shortcut: "?",
       onSelect: openShortcutHelp,
     },
+    { id: "tour", label: t("shell.account.tour"), icon: "info", onSelect: openTour },
+    // Tabbladbalk (testronde 8/12): Beheer en de downloads van de apps uit de balk, naar hier
+    ...(admin && !setupRequired
+      ? [{ id: "admin", label: t("shell.nav.admin"), icon: "shield" as const, separatorBefore: true, onSelect: () => navigate("/beheer") }]
+      : []),
+    ...(!guest && !setupRequired && plugins?.has("apps")
+      ? [{ id: "apps", label: t("shell.nav.apps"), icon: "download" as const, separatorBefore: !admin, onSelect: () => navigate("/apps") }]
+      : []),
     { id: "logout", label: t("shell.account.logout"), icon: "logout", separatorBefore: true, onSelect: onLogout },
   ];
 
+  // Op een telefoon: een onderbalk met 4 favorieten (of de gewone startpunten) en Alles
+  const quick = (pinned.length > 0 ? pinned : QUICK.flatMap((id) => apps.filter((a) => a.id === id))).slice(0, 4);
+
   return (
-    <header className="topbar">
-      <strong className="brand">{t("shell.brand")}</strong>
+    <>
+    <header ref={bar} className={navOpen ? "topbar nav-open" : "topbar"}>
       {!setupRequired && (
-        <nav aria-label={t("shell.nav.label")}>
-          {!guest && link("/", t("shell.nav.files"), "files")}
-          {!guest && link("/fotos", t("shell.nav.photos"), "photos")}
-          {media && link(MEDIA_HOME, t("shell.nav.media"), "media")}
-          {media && link(MUSIC_HOME, t("shell.nav.music"), "music")}
-          {!guest && link("/sport", t("shell.nav.sport"), "sport")}
-          {link("/gedeeld", t("shell.nav.shared"), "shared")}
-          {!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}
-          {!guest && link("/dubbel", t("shell.nav.dupes"), "dupes")}
-          {user.role === "admin" && link("/beheer", t("shell.nav.admin"), "admin")}
+        <button
+          type="button"
+          className="icon-button nav-toggle"
+          aria-expanded={navOpen}
+          aria-controls="hoofdmenu"
+          aria-label={t("shell.nav.toggle")}
+          title={t("shell.nav.toggle")}
+          onClick={() => setNavOpen(!navOpen)}
+        >
+          <Icon name={navOpen ? "close" : "menu"} size={20} />
+        </button>
+      )}
+      <strong className="brand">
+        {brand.logo && <img className="brand-logo" src={brandingUrl("logo", brand.logo)} alt="" height="28" />}
+        {t("shell.brand")}
+      </strong>
+      {!setupRequired && (
+        <nav id="hoofdmenu" aria-label={t("shell.nav.label")}>
+          {/* Zes categorieën met een mega-menu (testronde 8/12, ui/NavGroup.tsx); één onderdeel
+              voor jou = gewoon een link, een lege categorie valt weg */}
+          {CATEGORIES.map((cat) => {
+            // Tools (Jonas 8-12): één link; de tools staan daar als tabbladen (HUBS)
+            const hub = apps.find((a) => a.id === HUBS[cat]);
+            if (hub) return link(hub, false, here?.cat === cat);
+            return (
+              <NavGroup
+                key={cat}
+                label={t(`shell.nav.cat.${cat}`)}
+                parts={sections(apps, cat).map((part) => ({
+                  key: part.sub ?? cat,
+                  title: part.sub ? t(`shell.nav.sub.${part.sub}` as MessageKey) : null,
+                  items: part.apps.map((a) => ({ key: a.id, node: link(a), current: here?.id === a.id })),
+                }))}
+              />
+            );
+          })}
+        </nav>
+      )}
+      {!setupRequired && pinned.length > 0 && (
+        <nav className="nav-favorites" aria-label={t("shell.nav.favorites")}>
+          {pinned.map((a) => link(a, true))}
         </nav>
       )}
       <span className="spacer" />
       {!setupRequired && <AppBarSearch />}
+      {!setupRequired && (
+        <button
+          type="button"
+          className="icon-button launcher-button"
+          aria-label={t("shell.launcher.open")}
+          title={t("shell.launcher.openKey", { keys: formatCombo("mod+k") })}
+          aria-haspopup="dialog"
+          onClick={() => setLauncher(true)}
+        >
+          <Icon name="grid" size={20} />
+        </button>
+      )}
+      {!setupRequired && <JarvisSlot />}
+      {!setupRequired && <AssistentSlot />}
+      {!setupRequired && (
+        <ChunkBoundary>
+          <Suspense fallback={null}>
+            <Bell />
+          </Suspense>
+        </ChunkBoundary>
+      )}
       <MenuButton
         items={items}
         label={t("shell.account.menu", { name: user.display_name })}
-        className={current === "account" ? "current" : undefined}
+        className={current === "account" || current === "admin" || current === "apps" ? "current" : undefined}
       >
         {user.display_name}
       </MenuButton>
     </header>
+    {!setupRequired && (
+      <nav className="bottom-bar" aria-label={t("shell.nav.quick")}>
+        {quick.map((a) => link(a))}
+        <button type="button" aria-haspopup="dialog" onClick={() => setLauncher(true)}>
+          <Icon name="grid" size={20} />
+          <span>{t("shell.launcher.all")}</span>
+        </button>
+      </nav>
+    )}
+    {!setupRequired && <LauncherSlot apps={apps} userId={user.id} />}
+    </>
+  );
+}
+
+/** Op een telefoon zonder favorieten: deze in de onderbalk (de eerste vier die je hebt). */
+const QUICK = ["bestanden", "fotos", "films", "vandaag", "gedeeld", "dashboard", "muziek", "tools"];
+
+const Launcher = lazy(() => import("./nav/Launcher"));
+
+/** De launcher met alle apps (nav/Launcher.tsx, een eigen chunk): pas bij het eerste openen. */
+function LauncherSlot({ apps, userId }: { apps: readonly App[]; userId: string }): JSX.Element | null {
+  const open = useLauncher();
+  if (!open) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <Launcher apps={apps} userId={userId} onClose={() => setLauncher(false)} />
+      </Suspense>
+    </ChunkBoundary>
   );
 }

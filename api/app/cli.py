@@ -41,6 +41,12 @@ is db-downgrade 0010, naar 0.7.1 db-downgrade 0009. Houdt een ander proces de da
 lukt dat laatste niet binnen 10 s: de downgrade is dan gedaan, maar het commando zegt het op
 stderr en eindigt met exitcode 3. Stop dan de app en draai `python -m app.cli db-checkpoint`.
 
+    docker exec <container> python -m app.cli backup-melding gelukt|mislukt [--waar …] [--reden …]
+
+backup-melding zet een melding in het belletje van elke beheerder (meldingencentrum, UX 1-12): voor
+een reservekopie die buiten de app gemaakt is (cluster: platform-ctl.sh db-backup met pg_dump).
+db-backup doet het zelf.
+
 db-backup maakt een reservekopie van de database met sqlite3.Connection.backup, terwijl de app
 draait (Keuze 52 van fase 6). Het bestand komt in /data/backup en heet naar de alembic-head en
 de tijd: platform-0012-<tijd>.db. Per head blijft de nieuwste; zo staat de kopie van vóór een
@@ -346,6 +352,27 @@ def _reset_account(settings: Settings, target: str, minutes: int) -> int:
     return 0
 
 
+def _setup_code(settings: Settings) -> int:
+    """De eenmalige setup-code voor de eerste beheerder (app/setupcode.py). Exitcode 0 en de
+    code op stdout; 3 en niets op stdout als er al een beheerder is (of de code uit staat)."""
+    from app import setupcode
+
+    async def run() -> str | None:
+        try:
+            maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+            async with maker() as session:
+                return await setupcode.current(session, settings)
+        finally:
+            await get_engine(settings).dispose()
+
+    code = asyncio.run(run())
+    if not code:
+        print("Geen setup-code nodig: er is al een beheerder.", file=sys.stderr)
+        return 3
+    print(code)
+    return 0
+
+
 def _reset_log(settings: Settings) -> int:
     async def run() -> list[AccountReset]:
         try:
@@ -471,6 +498,11 @@ COPIES_REVISION = "0019"
 IPTV_REVISION = "0022"
 # De pagina Torrents: verzoeken in eigen woorden en zelf gekozen downloads
 TORRENTS_REVISION = "0024"
+# Agenda's en adresboeken (CalDAV en CardDAV)
+DAV_REVISION = "0028"
+# Passkeys (WebAuthn)
+COMMENTS_REVISION = "0033"
+PASSKEY_REVISION = "0030"
 # De revisie van sport (de activiteiten uit GPX en TCX)
 SPORT_REVISION = "0021"
 # De zoekindex op PostgreSQL (0.8.2, P5): op SQLite doet hij niets
@@ -561,6 +593,17 @@ FACES_LOST = (
 
 # Wat een downgrade die 0019 weghaalt, kwijtmaakt. Een oudere versie kijkt niet in blobs-r1/ tot
 # blobs-r3/: wat daar staat, moet eerst terug naar blobs/ (docs/runbooks/replicatie.md)
+COMMENTS_LOST = (
+    "Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven."
+)
+PASSKEY_LOST = (
+    "Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere "
+    "versie vraagt om de passkeys opnieuw toe te voegen."
+)
+DAV_LOST = (
+    "Alle agenda's en adresboeken gaan weg (afspraken, taken en contacten). Exporteer ze eerst "
+    "in je agenda- of contacten-app als je ze wilt houden."
+)
 TORRENTS_LOST = (
     "De pagina Torrents gaat leeg: de verzoeken in eigen woorden en de lijst van zelf gekozen "
     "downloads. Wat al in een bibliotheek staat, blijft."
@@ -615,6 +658,12 @@ def lost_lines(removed: list[str], postgres: bool = False) -> list[str]:
     """Wat een downgrade die deze revisies weghaalt kwijtmaakt, de nieuwste eerst. postgres:
     de database is PostgreSQL (0013 en 0014 doen alleen daar iets)."""
     lines = []
+    if COMMENTS_REVISION in removed:
+        lines.append(COMMENTS_LOST)
+    if PASSKEY_REVISION in removed:
+        lines.append(PASSKEY_LOST)
+    if DAV_REVISION in removed:
+        lines.append(DAV_LOST)
     if TORRENTS_REVISION in removed:
         lines.append(TORRENTS_LOST)
     if IPTV_REVISION in removed:
@@ -792,7 +841,57 @@ PG_BACKUP = (
 )
 
 
+async def tell_backup(settings: Settings, state: str, where: str = "", reason: str = "") -> None:
+    """Een melding "backup" (done of failed) voor alle beheerders (meldingencentrum, UX 1-12)."""
+    from app import notify, plugins
+
+    async with AsyncSession(get_engine(settings)) as session:
+        admins = list(await session.scalars(select(User.id).where(User.role == "admin")))
+        params = {"state": state, "where": where[:200]}
+        if reason:
+            params["reason"] = reason[:200]
+        link = None if state == "done" else "/beheer/opslag"
+        await plugins.read(session)  # de stand van de plugins (ntfy-media, mail) in dit proces
+        if state == "failed":
+            await notify.add(session, admins, "backup", params, link)
+        else:
+            # Testronde 13/12: een geslaagde reservekopie is stil (het belletje en het dashboard
+            # toonden "Reservekopie van de database gelukt ×29"). Alleen de plugins horen het,
+            # zodat ntfy-media "weer gelukt" stuurt na een mislukte; oude meldingen gaan weg.
+            await notify.forget_kind(session, "backup", lambda p: p.get("state") != "failed")
+            notify.after_only(session, admins, "backup", params, link)
+    await notify.drain()
+
+
+def _tell_backup(settings: Settings, state: str, where: str = "", reason: str = "") -> None:
+    """tell_backup vanuit een commando; een fout breekt het commando niet."""
+
+    async def run() -> None:
+        try:
+            await tell_backup(settings, state, where, reason)
+        finally:
+            await get_engine(settings).dispose()
+
+    try:
+        asyncio.run(run())
+    except Exception as exc:  # noqa: BLE001 - de kopie zelf is wat telt
+        logging.getLogger("platform.cli").warning("backup-melding mislukt: %s", exc)
+
+
+def _backup_notice(settings: Settings, state: str, where: str, reason: str) -> int:
+    _tell_backup(settings, "failed" if state == "mislukt" else "done", where, reason)
+    print("De melding staat in het belletje van de beheerders.")
+    return 0
+
+
 def _backup(settings: Settings) -> int:
+    code = _backup_inner(settings)
+    if code == 1:
+        _tell_backup(settings, "failed", reason="db-backup")
+    return code
+
+
+def _backup_inner(settings: Settings) -> int:
     try:
         target = db_backup(settings)
     except NotSqlite:
@@ -815,6 +914,7 @@ def _backup(settings: Settings) -> int:
         return 1
     mb = target.stat().st_size / 1_000_000
     print(f"De reservekopie staat in {target} ({mb:.1f} MB).")
+    _tell_backup(settings, "done", target.name)
     return 0
 
 
@@ -990,6 +1090,29 @@ def _media_parsers(commands) -> None:
     )
 
 
+def _agenda_import(settings: Settings, email: str, url: str, name: str | None) -> int:
+    from app import agenda_takeover
+
+    async def run() -> tuple[str, agenda_takeover.Result]:
+        try:
+            return await agenda_takeover.takeover_cli(settings, email, url, name)
+        finally:
+            await get_engine(settings).dispose()
+
+    try:
+        calendar, result = asyncio.run(run())
+    except agenda_takeover.TakeoverError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(
+        f'Agenda "{calendar}" van {email}: {result.added} toegevoegd, '
+        f"{result.updated} bijgewerkt, {len(result.failed)} mislukt."
+    )
+    for uid in result.failed[:20]:
+        print(f"  mislukt: {uid}", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Geen __doc__: dat is None onder python -OO
     parser = argparse.ArgumentParser(
@@ -1015,6 +1138,7 @@ def main(argv: list[str] | None = None) -> int:
         help=f"zo lang werkt het tijdelijke wachtwoord (standaard {RESET_MINUTES})",
     )
     commands.add_parser("reset-log", help="de laatste 50 account-resets tonen")
+    commands.add_parser("setup-code", help="de eenmalige code om de eerste beheerder aan te maken")
     promote = commands.add_parser(
         "make-admin", help="een account beheerder maken (en een blokkade opheffen)"
     )
@@ -1036,6 +1160,12 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser(
         "db-backup", help="een reservekopie van de database maken, terwijl de app draait"
     )
+    melding = commands.add_parser(
+        "backup-melding", help="een melding over een reservekopie in het belletje van de beheerders"
+    )
+    melding.add_argument("state", choices=["gelukt", "mislukt"])
+    melding.add_argument("--waar", default="", help="waar de kopie staat (een naam, geen geheim)")
+    melding.add_argument("--reden", default="", help="waarom het mislukte")
     copy = commands.add_parser(
         "db-copy", help="de database (SQLite) overzetten naar PostgreSQL, voor het cluster"
     )
@@ -1080,6 +1210,15 @@ def main(argv: list[str] | None = None) -> int:
     for name, (package, what) in {**SEARCH_STUBS, **ANALYSE_STUBS}.items():
         commands.add_parser(name, help=f"{what} (nog niet gebouwd, {package})")
     _media_parsers(commands)
+    takeover = commands.add_parser(
+        "agenda-import",
+        help="een andere agenda-app overnemen via haar iCal-adres (bv. de losse Agenda-app)",
+    )
+    takeover.add_argument("email", help="e-mailadres van wie de agenda krijgt")
+    takeover.add_argument("adres", help="het iCal-adres, bv. http://192.168.1.40:5269/ics")
+    takeover.add_argument(
+        "--agenda", default=None, help="naam van de agenda (standaard de naam uit de bron)"
+    )
     args = parser.parse_args(argv)
     settings = get_settings()
     if args.command in ANALYSE_COMMANDS or args.command in beeld_cli.COMMANDS:
@@ -1099,16 +1238,22 @@ def main(argv: list[str] | None = None) -> int:
         return beeld_cli.run(settings, args)
     if args.command in SEARCH_STUBS or args.command in ANALYSE_STUBS:
         return _stub(args.command)
+    if args.command == "agenda-import":
+        return _agenda_import(settings, args.email, args.adres, args.agenda)
     if args.command == "reset-account":
         return _reset_account(settings, args.code, args.minuten)
     if args.command == "reset-log":
         return _reset_log(settings)
+    if args.command == "setup-code":
+        return _setup_code(settings)
     if args.command == keycheck.COMMAND:
         return keycheck.run(settings, args.opruimen)
     if args.command == keycheck.WIPE_COMMAND:
         return keycheck.wipe_tables()
     if args.command == "db-backup":
         return _backup(settings)
+    if args.command == "backup-melding":
+        return _backup_notice(settings, args.state, args.waar, args.reden)
     if args.command == "db-copy":
         return _db_copy(settings, args.doel, args.leegmaken)
     if args.command == "db-downgrade":

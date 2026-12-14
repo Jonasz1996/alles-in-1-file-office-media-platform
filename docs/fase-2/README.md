@@ -154,7 +154,37 @@ SeaweedFS (beslissingen B11, B15 en B16). Installeren op één node: zie
 
 - Virusscan van uploads als achtergrondtaak (het stappenplan noemt ClamAV; eerst kijken of
   dat past bij "zo weinig mogelijk bestaande tools")
-- Loadtest: 50 uploads tegelijk en 200 verzoeken per seconde op een maplijst
-- De OpenAPI-beschrijving gebruiken om de clients voor de apps te maken (TypeScript, Kotlin)
+- Loadtest: gebouwd (`e2e/perf/belasting.py`, [runbook](../runbooks/belasting.md)); de 200
+  lijsten per seconde haalt één app-proces niet (±130 op PostgreSQL, ±70 op SQLite)
+- De OpenAPI-beschrijving gebruiken om de clients voor de apps te maken: TypeScript is gebouwd
+  (zie hieronder), Kotlin nog niet
 - De hele testsuite ook tegen PostgreSQL draaien (nu alleen SQLite; de queries zijn wel
   dialect-neutraal geschreven)
+
+## TypeScript-client uit de OpenAPI-spec
+
+`api/app/openapi_ts.py` maakt uit de spec van de API (`/api/openapi.json`) één TypeScript-bestand:
+een type per schema, `Paths` met per pad en methode de parameters, de body en het antwoord, en
+`request()`, een kleine fetch daarrond. Eigen generator met alleen de standaardbibliotheek, geen
+openapi-generator.
+
+```sh
+cd api
+uv run python -m app.openapi_ts platform.ts                  # uit de app zelf
+uv run python -m app.openapi_ts platform.ts --spec openapi.json
+```
+
+```ts
+import { request } from "./platform";
+const lijst = await request(server, token, "get", "/api/v1/files/{node_id}/children", {
+  path: { node_id: map },
+  query: { limit: 100 },
+});
+lijst.children; // NodeOut[]
+```
+
+Een veld met een standaardwaarde is in de spec niet verplicht, maar Pydantic zet het wel in elk
+antwoord. Voor schema's die alleen in antwoorden voorkomen maakt de generator daarom elk veld
+verplicht. Het bestand staat niet in de repo: CI maakt het (job e2e) en controleert het met
+`tsc --strict` (`api/tests/test_openapi_ts.py`). De web-app gebruikt het nog niet; die heeft zijn
+eigen `web/src/api.ts`.

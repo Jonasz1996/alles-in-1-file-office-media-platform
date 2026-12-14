@@ -31,6 +31,7 @@ import asyncio
 import contextlib
 import logging
 import shutil
+import sys
 from collections.abc import Awaitable
 
 import anyio.to_thread
@@ -212,9 +213,11 @@ def begin_stop(app) -> int:
     from app.media import sessions
 
     try:
-        from app.iptv import tuner  # live tv: de tuners stoppen, de kijkers krijgen het einde
-
-        tuner.stop_all()
+        # Live tv (plugin iptv): alleen als die geladen is; de tuners stoppen, de kijkers
+        # krijgen het einde. Uit = nooit geïmporteerd (docs/plugins.md)
+        tuner = sys.modules.get("app.iptv.tuner")
+        if tuner is not None:
+            tuner.stop_all()
     except Exception:
         log.exception("live tv stoppen bij het stoppen")
     try:

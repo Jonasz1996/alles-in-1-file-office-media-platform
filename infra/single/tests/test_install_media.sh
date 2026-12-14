@@ -505,7 +505,7 @@ PY
   # van "een instelling erbij".
   echo
   echo "== MEDIA_SANDBOX=uit alleen bij de nooduitgang, met 'tijdelijk'"
-  out=$(python3 -I - "$top/README.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
+  out=$(python3 -I - "$top/docs/archief/README-tot-0.8.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
 import os
 import sys
 
@@ -525,7 +525,7 @@ PY
   # antwoord); de docs noemen het dus niet "uit te zetten" (review van de integratie, K5).
   echo
   echo "== MusicBrainz in de docs zoals de standaard van MediaConfig"
-  out=$(python3 -I - "$top/api/app/config.py" "$top/README.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
+  out=$(python3 -I - "$top/api/app/config.py" "$top/docs/archief/README-tot-0.8.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
 import os
 import re
 import sys
@@ -690,6 +690,9 @@ PY
     ) >"$work/main.out" 2>&1 || true
     sed -n 's/^STAAT //p' "$work/main.out"
   }
+  # Het einde met exitcode 3 (installatietest 14/12) zou de staat hieronder niet laten printen:
+  # hier alleen opschrijven wat niet startte
+  niet_gestart_slot() { [ "${#NIET_GESTART[@]}" = 0 ] || printf 'NIET_GESTART %s\n' "${NIET_GESTART[*]}"; }
   with_media
   reset_docker
   # De eerste installatie (nog geen app, niemand kijkt)
@@ -718,6 +721,7 @@ PY
   state=$(run_main)
   check "de worker start niet: main loopt door tot de eindtekst" grep -qF "Media: aan (afgeschermd), maar de mediaworker kon niet starten" "$work/main.out"
   check "(de nieuwe app draait)" test "${state%% *}" = "app=sha256:app-4"
+  check "(en het einde noemt de mediaworker: exitcode 3)" grep -qxF "NIET_GESTART mediaworker" "$work/main.out"
   UP_MEDIA_RC=0
   # MEDIA_SANDBOX=uit: geen container media meer (--remove-orphans), de lokale worker
   APP=sha256:app-4 MEDIA_USES=sha256:app-4 IMAGES=" sha256:app-4 " BUILDS=4

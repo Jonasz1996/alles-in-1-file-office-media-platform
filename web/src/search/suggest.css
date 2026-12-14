@@ -45,3 +45,13 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
+
+/* De eigenschappen naast een naam (Ctrl+K): klein en rustig */
+.suggest-meta {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.suggest-option[aria-selected="true"] .suggest-meta {
+  color: inherit;
+}

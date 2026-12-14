@@ -17,6 +17,7 @@ samenvoeging met Z3: zonder diens /photos/share-check is er geen zin.
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -161,6 +162,16 @@ def test_een_map_het_dialoog_wacht_niet_en_ook_bij_een_publieke_link(
     assert gemaakt.value.status == 201
     expect(dialog.get_by_role("button", name="Link kopiëren", exact=False).first).to_be_visible()
     expect(waarschuwing(dialog)).to_have_text(MAP_ZIN)
+    # De QR-code van de link (BACKLOG punt 26): van de server, en weer weg met dezelfde knop
+    qr = dialog.get_by_role("button", name="QR-code", exact=True)
+    with page.expect_response(lambda r: r.url.endswith("/api/v1/qr")) as code:
+        qr.click()
+    assert code.value.status == 200
+    plaatje = dialog.get_by_role("img", name=re.compile("^QR-code van "))
+    expect(plaatje).to_be_visible()
+    expect(qr).to_have_attribute("aria-expanded", "true")
+    qr.click()
+    expect(plaatje).to_have_count(0)
 
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()

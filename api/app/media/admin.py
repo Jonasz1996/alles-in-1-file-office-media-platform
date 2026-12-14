@@ -51,6 +51,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import access, errors, jobs
 from app.config import BenchResult, MediaConfig, Settings
 from app.media import errors as media_errors
+from app.media import integrity
 from app.media.state import MediaPolicy, MediaState, media_policy, media_state
 from app.media.types import (
     AdminLibrary,
@@ -358,8 +359,14 @@ async def retry_failed(session: AsyncSession, settings: Settings) -> int:
         .execution_options(synchronize_session=False)
     )
     count = result.rowcount or 0
-    shas = set((await session.scalars(select(MediaProbe.blob_sha).where(STUCK))).all()) | marked
-    await session.execute(delete(MediaProbe).where(MediaProbe.state == "failed"))
+    # Een beschadigd bestand (media.integrity) blijft staan: opnieuw lezen gaat via Controleren
+    # of Herstellen, anders verdwijnt het even uit de lijst en komt er een tweede melding
+    intact = or_(MediaProbe.error.is_(None), MediaProbe.error != integrity.DAMAGED)
+    shas = (
+        set((await session.scalars(select(MediaProbe.blob_sha).where(STUCK, intact))).all())
+        | marked
+    )
+    await session.execute(delete(MediaProbe).where(MediaProbe.state == "failed", intact))
     await session.execute(
         update(MediaProbe)
         .where(MediaProbe.trick_state == "failed")
@@ -376,8 +383,9 @@ async def retry_failed(session: AsyncSession, settings: Settings) -> int:
 
 
 async def library_views(session: AsyncSession) -> list[AdminLibrary]:
-    """Alle bibliotheken met eigenaar, aantal, fouten (de probe faalde) en "Weinig zeker"."""
-    from app.media import library
+    """Alle bibliotheken met eigenaar, aantal, fouten (de probe faalde) en "Weinig zeker".
+    provider_ready zoals de laatste secrets.load las (de aanroeper leest de sleutel eerst)."""
+    from app.media import library, lookup
 
     libs = list((await session.scalars(select(MediaLibrary).order_by(MediaLibrary.name))).all())
     if not libs:
@@ -419,7 +427,9 @@ async def library_views(session: AsyncSession) -> list[AdminLibrary]:
     where = await folders(session, libs)
     out = []
     for lib in libs:
-        base = library.view(library.Seen(lib, "owner"), counts.get(lib.id, 0))
+        base = library.view(
+            library.Seen(lib, "owner"), counts.get(lib.id, 0), ready=lookup.provider_ready(lib.kind)
+        )
         out.append(
             AdminLibrary(
                 **base.model_dump(),
@@ -476,6 +486,66 @@ async def inside(session: AsyncSession, libs: list[MediaLibrary]) -> dict[uuid.U
         if lib is not None and lib.id not in found:
             found[lib.id] = name  # de dichtstbijzijnde
     return found
+
+
+# Tellen hoe groot de cache is, loopt elk bestand af: op de mount van het cluster kan dat minuten
+# duren (8/12: Beheer bleef laden en het tabblad Media verscheen niet, de aanvraag hield een
+# verbinding van de browser vast). Het overzicht wacht er hooguit CACHE_WAIT_S op; anders geeft
+# het de vorige meting (measuring true) en telt het verder op de achtergrond, hooguit één keer
+# tegelijk per app en niet vaker dan eens per CACHE_FRESH_S.
+CACHE_FRESH_S = 300.0
+CACHE_WAIT_S = 2.0
+
+
+@dataclass
+class CacheMeter:
+    at: float = float("-inf")
+    view: CacheView | None = None
+    task: asyncio.Task | None = None
+
+
+def cache_meter(app, settings: Settings) -> CacheMeter:
+    """Eén meting per mediamap (tests delen de app, elk met een eigen map)."""
+    meters = getattr(app.state, "media_cache_meters", None)
+    if meters is None:
+        meters = app.state.media_cache_meters = {}
+    return meters.setdefault(settings.media_dir, CacheMeter())
+
+
+def cache_stale(app, settings: Settings) -> None:
+    """Na het leegmaken: de volgende keer opnieuw tellen."""
+    cache_meter(app, settings).at = float("-inf")
+
+
+async def _count_into(meter: CacheMeter, settings: Settings) -> None:
+    try:
+        meter.view = await cache_view(settings)
+    except Exception:  # noqa: BLE001 - dan de vorige meting, en later opnieuw
+        log.exception("de grootte van de cache tellen mislukt")
+        return
+    meter.at = asyncio.get_running_loop().time()
+
+
+async def cache_view_soon(app, settings: Settings) -> CacheView:
+    """De cache voor het overzicht, zonder lang te wachten (zie CACHE_FRESH_S)."""
+    from app.media import streams
+
+    meter = cache_meter(app, settings)
+    loop = asyncio.get_running_loop()
+    now = loop.time()
+    if meter.task is not None and meter.task.get_loop() is not loop:
+        meter.task, meter.at = None, float("-inf")  # van een vorige event loop (tests)
+    busy = meter.task is not None and not meter.task.done()
+    if not busy and (meter.view is None or now - meter.at > CACHE_FRESH_S):
+        meter.task = asyncio.create_task(_count_into(meter, settings), name="media cache tellen")
+        busy = True
+    if busy and meter.task is not None:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(asyncio.shield(meter.task), CACHE_WAIT_S)
+    view = (meter.view or CacheView()).model_copy(deep=True)
+    view.parts.sessions = streams.cached_bytes()  # dat is meteen bekend
+    view.measuring = meter.task is not None and not meter.task.done()
+    return view
 
 
 async def cache_view(settings: Settings) -> CacheView:
@@ -554,6 +624,7 @@ async def overview(app, session: AsyncSession, settings: Settings) -> MediaAdmin
         NoticeView(code=n.code, params=dict(n.params), text=n.text)
         for n in await monitor.notices(app, session)
     ]
+    tmdb = await tmdb_status(session, settings)  # vóór library_views: provider_ready
     out = MediaAdmin(
         worker=worker_view(state, settings),
         ffmpeg=ffmpeg_view(state.caps),
@@ -570,9 +641,8 @@ async def overview(app, session: AsyncSession, settings: Settings) -> MediaAdmin
         blob_split=settings.blob_split,
         blob_default_copies=settings.blob_default_copies,
     )
-    tmdb = await tmdb_status(session, settings)
     await session.close()  # klaar met de database vóór het tellen van de cache (regel 8)
-    out.cache = await cache_view(settings)
+    out.cache = await cache_view_soon(app, settings)
     out.providers = provider_views(tmdb)
     return out
 

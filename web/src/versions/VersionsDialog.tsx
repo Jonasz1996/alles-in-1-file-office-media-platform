@@ -3,7 +3,7 @@
 // Wie alleen mag kijken, kan alleen bekijken en downloaden; verwijderen kan alleen de eigenaar.
 // U: een nieuwe versie uploaden.
 
-import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, type FileNode, type FileVersion } from "../api";
 import { eventIds, useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
@@ -15,7 +15,11 @@ import { useScope, useShortcuts } from "../ui/keys";
 import { toast } from "../ui/toast";
 import type { VersionsProps } from "../Versions";
 import { Viewer, type ViewerItem } from "../viewer";
+import { isPlainText } from "../viewer/media";
 import { percentOf, replaceWithProgress } from "./upload";
+
+// Vergelijken (BACKLOG punt 44) in een eigen chunk
+const CompareDialog = lazy(() => import("./CompareDialog"));
 
 interface Upload {
   name: string;
@@ -43,6 +47,7 @@ export default function VersionsDialog({ node, onClose, onChanged }: VersionsPro
   const [busy, setBusy] = useState(false);
   const [upload, setUpload] = useState<Upload | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
+  const [comparing, setComparing] = useState<FileVersion | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // "Nieuwe versie uploaden" en "Upload annuleren" wisselen elkaar af: verdwijnt de knop met de
   // focus, dan de focus op de andere (anders valt hij naar <body>, midden in de dialoog)
@@ -175,6 +180,7 @@ export default function VersionsDialog({ node, onClose, onChanged }: VersionsPro
   }
 
   const viewItems = items ? items.map((v) => versionItem(current, v)) : [];
+  const text = isPlainText(current);
 
   return (
     <Dialog
@@ -250,6 +256,11 @@ export default function VersionsDialog({ node, onClose, onChanged }: VersionsPro
                   <Button aria-label={t("versions.viewLabel", { date })} onClick={() => setViewing(i)}>
                     {t("versions.view")}
                   </Button>
+                  {text && (
+                    <Button aria-label={t("versions.compare.label", { date })} onClick={() => setComparing(v)}>
+                      {t("versions.compare.button")}
+                    </Button>
+                  )}
                   <Button onClick={() => void download(v)}>{t("versions.download")}</Button>
                   {can.versionWrite && (
                     <Button disabled={busy || upload !== null} onClick={() => void restore(v)}>
@@ -266,6 +277,11 @@ export default function VersionsDialog({ node, onClose, onChanged }: VersionsPro
             );
           })}
         </ul>
+      )}
+      {comparing && (
+        <Suspense fallback={null}>
+          <CompareDialog node={current} version={comparing} onClose={() => setComparing(null)} />
+        </Suspense>
       )}
       {viewing !== null && viewItems[viewing] && (
         <Suspense fallback={null}>

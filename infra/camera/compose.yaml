@@ -1,0 +1,18 @@
+# De camera-opnemer (plugin camera, docs/camera.md), los van het platform. Bv. op de Raspberry Pi
+# met de SSD (arm64), of op dezelfde machine als het platform.
+#
+#   cp .env.example .env   # CAMERA_TOKEN invullen (hetzelfde token als in Beheer → Plugins → Camera's)
+#   docker compose up -d --build
+services:
+  camera:
+    build: .
+    image: platform-camera:local
+    restart: unless-stopped
+    env_file: ${CAMERA_ENV_FILE:-.env}
+    # Host-netwerk: ONVIF-camera's zoeken (WS-Discovery, multicast) werkt alleen zo. De API luistert
+    # op CAMERA_PORT (standaard 8640); zet hem alleen open in het LAN.
+    network_mode: host
+    volumes:
+      # De opnames: een lokale map (de SSD), NIET in SeaweedFS
+      - ${CAMERA_DATA_DIR:-./data}:/data
+    stop_grace_period: 20s

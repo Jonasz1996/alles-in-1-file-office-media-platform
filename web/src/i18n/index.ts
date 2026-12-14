@@ -42,6 +42,14 @@ function reset(l: Locale): void {
 }
 reset(currentLocale());
 
+/** Een gebied in een andere taal dan de huidige, los van de woordenboeken van de app (om
+ * bijvoorbeeld ook op de Engelse naam van een tool te zoeken). null als het er niet is. */
+export async function loadAreaIn(area: Area, l: Locale): Promise<Messages | null> {
+  const loader = areaLoaders[`./areas/${area}.${l}.ts`];
+  if (loader) return loader().catch(() => null);
+  return l === "nl" ? (STATIC[area] ?? null) : null;
+}
+
 export function locale(): Locale {
   return currentLocale();
 }
@@ -196,7 +204,6 @@ export async function setLocale(l: Locale, o?: { account?: boolean }): Promise<v
 }
 
 const RELOAD_FLAG = "platform-locale-reload";
-
 /**
  * Na het inloggen: heeft het account een andere taal dan de app nu gebruikt, dan die bewaren en
  * één keer herladen. Geeft true als de pagina herlaadt. Lukt bewaren niet (opslag uit), of kwam
@@ -253,7 +260,9 @@ export function errorText(e: unknown): string {
   };
   if (currentLocale() === "en" && typeof err.code === "string") {
     const entry = errorCatalog[err.code];
-    if (entry) return interpolate(entry.en, err.params);
+    // invalid_input: welk veld en waarom (installatietest 14/12), als de server dat meegaf
+    const explain = err.code === "invalid_input" ? err.params?.explain : undefined;
+    if (entry) return interpolate(entry.en, err.params) + (typeof explain === "string" ? explain : "");
   }
   if (typeof err.message === "string" && err.message) return err.message;
   return typeof e === "string" ? e : t("common.errors.unknown");

@@ -110,6 +110,17 @@ def provider_for(kind: str) -> MetadataProvider | None:
     return None
 
 
+def provider_ready(kind: str) -> bool:
+    """Is er een bron om online op te zoeken voor dit soort bibliotheek (zoals de laatste
+    `secrets.load` las): een werkende sleutel van TMDB voor films en series, MusicBrainz aan op
+    /beheer voor muziek. Zonder bron doet online opzoeken niets (alleen lokale metadata)."""
+    if kind in ("movies", "shows"):
+        return secrets.usable()
+    if kind == "music":
+        return musicbrainz.enabled()
+    return False
+
+
 def _free(column):
     """Niet vergrendeld met de verborgen `match_state` (na Ontkoppelen)."""
     return cast(column, String).not_like(f'%"{HIDDEN_LOCK}"%')

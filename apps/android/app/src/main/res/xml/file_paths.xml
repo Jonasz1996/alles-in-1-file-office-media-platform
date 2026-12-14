@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Openen met een andere app (ui/OpenWith.kt, 0.2.55): alleen deze map in de cache -->
+<paths>
+    <cache-path name="openen" path="openen/" />
+</paths>

@@ -1,0 +1,275 @@
+.dg {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 9rem);
+  min-height: 28rem;
+  background: var(--bg, #fff);
+}
+.tools-tool:fullscreen .dg {
+  height: 100vh;
+}
+.dg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0;
+}
+.dg-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border, #8884);
+  margin: 0 0.25rem;
+}
+.dg-zoom {
+  min-width: 4rem;
+}
+.dg-doc {
+  margin-left: auto;
+}
+.dg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.dg-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 15rem;
+  min-height: 0;
+  border: 1px solid var(--border, #8884);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+@media (max-width: 52rem) {
+  .dg-main {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .dg-props {
+    display: none;
+  }
+}
+.dg-palette {
+  overflow-y: auto;
+  border-right: 1px solid var(--border, #8884);
+  padding: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.dg-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  border-radius: 0.4rem;
+  padding: 0.25rem 0.1rem;
+  font-size: 0.7rem;
+  cursor: grab;
+}
+.dg-tool:hover,
+.dg-tool:focus-visible {
+  border-color: var(--border, #8886);
+  background: var(--panel, rgba(127, 127, 127, 0.08));
+}
+.dg-canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #fafbfc;
+  overflow: hidden;
+}
+.dg-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  color: #111827;
+}
+.dg-connecting {
+  cursor: crosshair;
+}
+.dg-shape {
+  cursor: move;
+}
+.dg-link {
+  cursor: pointer;
+}
+.dg-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+}
+.dg-selected .dg-hit {
+  stroke: rgba(37, 99, 235, 0.25);
+}
+.dg-sel {
+  fill: none;
+  stroke: #2563eb;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.dg-handle {
+  fill: #fff;
+  stroke: #2563eb;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.dg-h-nw,
+.dg-h-se {
+  cursor: nwse-resize;
+}
+.dg-h-ne,
+.dg-h-sw {
+  cursor: nesw-resize;
+}
+.dg-h-n,
+.dg-h-s {
+  cursor: ns-resize;
+}
+.dg-h-e,
+.dg-h-w {
+  cursor: ew-resize;
+}
+.dg-port {
+  fill: #2563eb;
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: crosshair;
+  opacity: 0.85;
+}
+.dg-end {
+  fill: #fff;
+  stroke: #2563eb;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+}
+.dg-preview {
+  fill: none;
+  stroke: #2563eb;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.dg-target {
+  fill: rgba(37, 99, 235, 0.08);
+  stroke: #2563eb;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.dg-band {
+  fill: rgba(37, 99, 235, 0.08);
+  stroke: #2563eb;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.dg-text {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #2563eb;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #111827;
+  resize: none;
+  padding: 4px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.25;
+}
+.dg-empty {
+  position: absolute;
+  inset: 40% 0 auto;
+  text-align: center;
+  pointer-events: none;
+}
+.dg-props {
+  overflow-y: auto;
+  border-left: 1px solid var(--border, #8884);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+}
+.dg-props h3 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+.dg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0 0 0.6rem;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.dg-field legend,
+.dg-field > span {
+  font-size: 0.8rem;
+  color: var(--muted, #777);
+}
+.dg-field input:not([type="checkbox"]):not([type="color"]),
+.dg-field select {
+  width: 100%;
+  min-width: 0;
+}
+.dg-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+}
+.dg-geo .dg-field {
+  flex: 1;
+}
+.dg-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+.dg-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid #8886;
+  padding: 0;
+  cursor: pointer;
+}
+.dg-swatch.dg-on {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+.dg-swatches input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+}
+.dg-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.6rem;
+}
+.dg-buttons .btn {
+  font-size: 0.8rem;
+  padding: 0.2rem 0.5rem;
+}
+.dg-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0;
+}
+.dg-pagehint {
+  font-size: 0.8rem;
+}

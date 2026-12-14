@@ -160,13 +160,13 @@ describe("de bronnen naast de repo", () => {
 
   it("de pakketten: de extra analyse van uv.lock zonder de app (wat de Dockerfile in /opt/analyse zet)", () => {
     // De extra analyse is numpy en onnxruntime; onnxruntime brengt flatbuffers, numpy, packaging en
-    // protobuf mee. De Dockerfile telt er precies vijf
+    // protobuf mee (packaging staat sinds pikepdf ook in /opt/venv; de Dockerfile telt niet meer)
     expect(uvLock).toMatch(/\nanalyse = \[\n {4}\{ name = "numpy" \},\n {4}\{ name = "onnxruntime" \},\n\]/);
     const ort = /\nname = "onnxruntime"\n[\s\S]*?\ndependencies = \[\n([\s\S]*?)\n\]/.exec(uvLock)?.[1] ?? "";
     const deps = [...ort.matchAll(/name = "([^"]+)"/g)].map((m) => m[1]).sort();
     expect(deps).toEqual(["flatbuffers", "numpy", "packaging", "protobuf"]);
     expect(PACKAGES.map((p) => p.name).sort()).toEqual(["onnxruntime", ...deps].sort());
-    expect(dockerfile).toContain('test "$(wc -l < /tmp/analyse.txt)" -eq 5');
+    expect(dockerfile).toContain("grep -q '^numpy==' /tmp/analyse.txt && grep -q '^onnxruntime==' /tmp/analyse.txt");
     for (const p of PACKAGES) expect(uvLock).toContain(`\nname = "${p.name}"\nversion = "${p.version}"\n`);
   });
 });

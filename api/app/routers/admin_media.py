@@ -7,8 +7,9 @@ POST   /api/v1/admin/media/bench              → 202 Accepted | 409 media_bench
 DELETE /api/v1/admin/media/sessions/{id}      → 204 | 404
 POST   /api/v1/admin/media/retry              → {retried}
 POST   /api/v1/admin/media/libraries/{id}/scan → 202 (M10: opnieuw scannen, ook van een ander)
-PATCH  /api/v1/admin/media/libraries/{id}      LibraryCopiesIn → AdminLibrary (kopieën in het
-                                              cluster, ook van een ander) | 404
+PATCH  /api/v1/admin/media/libraries/{id}      AdminLibraryPatch → AdminLibrary (kopieën in
+                                              het cluster en online opzoeken, ook van een
+                                              ander) | 404
 POST   /api/v1/admin/media/cache/clear        CacheClearIn → 204
 PUT    /api/v1/admin/media/tmdb               TmdbKeyIn → 204 | 422 media_provider_auth
 DELETE /api/v1/admin/media/tmdb               → 204
@@ -17,6 +18,14 @@ POST   /api/v1/admin/media/tmdb/test          → 204 | 422 media_provider_auth 
 GET    /api/v1/admin/media/import/sources     → [ImportSource]
 POST   /api/v1/admin/media/import             ImportIn → 202 Accepted | 409 media_import_busy
                                               | 422 media_import_path
+GET    /api/v1/admin/media/afspeellog         → [PlayLogLine] (de laatste regels `afspelen` en
+                                              `afspeelmelding`, nieuwste eerst, backlog 19)
+GET    /api/v1/admin/media/damaged            → DamagedView (beschadigde bestanden: de inhoud mist
+                                              stukken in de opslag, app/media/integrity.py)
+POST   /api/v1/admin/media/damaged/repair     DamagedRepairIn → {queued} (shas weg: alles)
+PUT    /api/v1/admin/media/damaged/auto       DamagedAutoIn → DamagedView
+POST   /api/v1/admin/media/libraries/{id}/check → 202 {queued} (Controleren: alles van de
+                                              bibliotheek lezen) | 404
 GET    /api/v1/admin/media/loadtest           → LoadtestView
 POST   /api/v1/admin/media/loadtest           LoadtestIn → 202 Accepted | 409 media_bench_busy
                                               | 404 not_found | 422 invalid_input (sources)
@@ -42,21 +51,22 @@ from app.config import MediaConfig, Settings, get_settings
 from app.db import Session
 from app.media import admin as media_admin
 from app.media import errors as media_errors
-from app.media import importer, loadtest, runtime
+from app.media import importer, integrity, loadtest, playlog, runtime
 from app.media.state import media_state
 from app.media.types import (
     Accepted,
     AdminLibrary,
+    AdminLibraryPatch,
     CacheClearIn,
     ImportIn,
     ImportSource,
-    LibraryCopiesIn,
     LoadtestIn,
     LoadtestView,
     MediaAdmin,
     MediaConfigIn,
     TmdbKeyIn,
 )
+from app.models import MediaLibrary
 from app.security import AdminUser, TokenFamily
 
 router = APIRouter(prefix="/api/v1/admin/media", tags=["beheer"])
@@ -118,23 +128,67 @@ async def rescan_library(
     return {"library_id": str(library_id)}
 
 
+@router.post("/libraries/{library_id}/check", status_code=202)
+async def check_library(
+    library_id: uuid.UUID, admin: AdminUser, request: Request, session: Session
+):
+    """Controleren: elk bestand van de bibliotheek helemaal lezen en de inhoud nakijken
+    (bugfixronde 1 van 8/12); wat beschadigd is, komt in Beschadigde bestanden."""
+    runtime.require(request)
+    if await session.get(MediaLibrary, library_id) is None:
+        raise errors.fail(404, "not_found", "Die bibliotheek is er niet (meer)")
+    queued = await integrity.check_library(session, library_id)
+    await session.commit()
+    return {"queued": queued}
+
+
+@router.get("/damaged", response_model=integrity.DamagedView)
+async def damaged(admin: AdminUser, request: Request, session: Session):
+    on(request)
+    return await integrity.view(session)
+
+
+@router.post("/damaged/repair")
+async def damaged_repair(
+    body: integrity.DamagedRepairIn, admin: AdminUser, request: Request, session: Session
+):
+    """Nu herstellen (de knop Herstellen of Alles herstellen): eerst opnieuw lezen, dan een
+    nieuwe kopie laten zoeken. Haalt een pauze van het automatisch herstel weg."""
+    runtime.require(request)
+    queued = await integrity.repair_now(session, body.shas)
+    await session.commit()
+    return {"queued": queued}
+
+
+@router.put("/damaged/auto", response_model=integrity.DamagedView)
+async def damaged_auto(
+    body: integrity.DamagedAutoIn, admin: AdminUser, request: Request, session: Session
+):
+    on(request)
+    await integrity.set_auto(session, body.auto)
+    await session.commit()
+    return await integrity.view(session)
+
+
 @router.patch("/libraries/{library_id}", response_model=AdminLibrary)
-async def library_copies(
+async def library_patch(
     library_id: uuid.UUID,
-    body: LibraryCopiesIn,
+    body: AdminLibraryPatch,
     admin: AdminUser,
     request: Request,
     session: Session,
+    settings: Config,
 ):
-    """Kopieën in het cluster van een bibliotheek, ook die van een ander (replicatie per
-    bibliotheek, app/blobsplit.py). Werkt pas met PLATFORM_BLOB_SPLIT; zonder bewaart het de
-    keuze alleen."""
+    """Een bibliotheek, ook die van een ander: de kopieën in het cluster (replicatie per
+    bibliotheek, app/blobsplit.py; werkt pas met PLATFORM_BLOB_SPLIT, zonder bewaart het de keuze
+    alleen) en online opzoeken (aanzetten zet meteen een ronde klaar)."""
     on(request)
     from app.media import library as media_library
 
-    lib = await media_library.set_copies(session, library_id, body.copies)
+    lib = await media_library.admin_update(session, library_id, body)
     if lib is None:
         raise errors.fail(404, "not_found", "Die bibliotheek is er niet (meer)")
+    await media_admin.tmdb_status(session, settings)  # de sleutel lezen: provider_ready
     views = await media_admin.library_views(session)
     return next(v for v in views if v.id == library_id)
 
@@ -143,6 +197,7 @@ async def library_copies(
 async def clear_cache(body: CacheClearIn, admin: AdminUser, request: Request, settings: Config):
     on(request)
     await media_admin.clear_cache(settings, body.what)
+    media_admin.cache_stale(request.app, settings)
     return Response(status_code=204)
 
 
@@ -186,6 +241,12 @@ async def start_import(body: ImportIn, admin: AdminUser, request: Request):
     runtime.require(request)
     job = await importer.start(body.source, body.target_id, body.owner_id, move=body.move)
     return Accepted(job=job)
+
+
+@router.get("/afspeellog", response_model=list[playlog.PlayLogLine])
+async def play_log(admin: AdminUser, request: Request):
+    on(request)
+    return playlog.recent()
 
 
 @router.get("/loadtest", response_model=LoadtestView)

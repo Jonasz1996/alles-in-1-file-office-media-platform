@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import jobs
 from app.config import Settings
 from app.db import get_engine
-from app.models import Node, Share, Upload, User
+from app.models import Node, Setting, Share, Upload, User
 
 log = logging.getLogger("platform.userdelete")
 
@@ -197,6 +197,12 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
         )
         if left:
             raise jobs.JobError(f"Er staan nog {left} bestanden of mappen; zo meteen opnieuw")
+        # Zijn vastgepinde apps (tabbladbalk, routers/menu.py): een rij per gebruiker
+        await session.execute(delete(Setting).where(Setting.key == f"menu:{user_id}"))
+        # Zijn voorkeuren voor media per profiel (routers/media_profiles.py)
+        await session.execute(delete(Setting).where(Setting.key == f"media_prefs:{user_id}"))
+        # De volgorde en dichtgeklapte blokken van zijn bibliotheken (routers/blobinfo.py)
+        await session.execute(delete(Setting).where(Setting.key == f"blobinfo_layout:{user_id}"))
         await session.execute(
             delete(User).where(User.id == user_id).execution_options(synchronize_session=False)
         )

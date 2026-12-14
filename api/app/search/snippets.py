@@ -32,7 +32,9 @@
   de SQL, het wachten op de thread en elk document tellen mee (de wandklok vanaf het begin van
   de stap), en RETURN_MS blijft over voor de weg terug naar de event loop. Een document begint
   alleen als het nog past, geschat op het duurste document tot nu toe in dit verzoek; een
-  document wordt nooit halverwege gestopt. Wat niet meer past, krijgt
+  document wordt nooit halverwege gestopt. Is het hele verzoek al bijna op (engine.TOTAL_MS: de
+  rondes en de tweede controle duurden lang), dan krijgt de stap alleen nog de rest daarvan, niet
+  de volle 40 ms. Wat niet meer past, krijgt
   snippet null en match "text" (de treffer en zijn naam blijven). De klok is CLOCK (de tests
   zetten een nepklok).
 - Het werk draait in een thread (anyio.to_thread) met een eigen limiter van 1, zodat de event
@@ -326,15 +328,19 @@ def _one(src: Source, rx: re.Pattern[str]) -> Snip:
     return Snip("text", None)
 
 
-def build(sources: Sequence[Source], parsed: Parsed, already: float = 0.0) -> dict[uuid.UUID, Snip]:
+def build(
+    sources: Sequence[Source], parsed: Parsed, already: float = 0.0, budget: float = REQUEST_MS
+) -> dict[uuid.UUID, Snip]:
     """match en snippet per node, binnen het budget van dit verzoek en van de app. already: de
-    ms die de stap al kostte (de SQL van make() en het wachten op de thread).
+    ms die de stap al kostte (de SQL van make() en het wachten op de thread). budget: de ms van
+    deze stap, hooguit REQUEST_MS (minder als het verzoek al bijna op is).
 
     Een document begint alleen als het nog past: wat de stap tot nu toe kostte (de wandklok),
-    plus het duurste document tot nu toe in dit verzoek, blijft onder REQUEST_MS - RETURN_MS; en
+    plus het duurste document tot nu toe in dit verzoek, blijft onder budget - RETURN_MS; en
     de app heeft in zijn venster nog meer over dan het duurste document daarin of in dit
     verzoek."""
     rx = pattern(parsed)
+    budget = min(budget, REQUEST_MS)
     begin = CLOCK()
     most = 0.0
     out: dict[uuid.UUID, Snip] = {}
@@ -345,7 +351,7 @@ def build(sources: Sequence[Source], parsed: Parsed, already: float = 0.0) -> di
         start = CLOCK()
         spent = already + (start - begin) * 1000
         left, largest = APP.left(start)
-        if spent + most >= REQUEST_MS - RETURN_MS or left <= max(most, largest):
+        if spent + most >= budget - RETURN_MS or left <= max(most, largest):
             out[src.id] = Snip("text", None)
             continue
         out[src.id] = _one(src, rx)
@@ -438,9 +444,14 @@ async def sources(db: AsyncSession, user: User, ids: Sequence[uuid.UUID]) -> lis
 
 
 async def make(
-    db: AsyncSession, user: User, ids: Sequence[uuid.UUID], parsed: Parsed
+    db: AsyncSession,
+    user: User,
+    ids: Sequence[uuid.UUID],
+    parsed: Parsed,
+    budget: float = REQUEST_MS,
 ) -> dict[uuid.UUID, Snip]:
-    """match en snippet voor de treffers van een pagina (na de tweede controle)."""
+    """match en snippet voor de treffers van een pagina (na de tweede controle). budget: zie
+    build(); de SQL hier telt mee."""
     start = CLOCK()
     found = await sources(db, user, ids)
     if not found:
@@ -448,6 +459,6 @@ async def make(
 
     def run() -> dict[uuid.UUID, Snip]:
         # In de thread: het wachten op de limiter telt mee
-        return build(found, parsed, (CLOCK() - start) * 1000)
+        return build(found, parsed, (CLOCK() - start) * 1000, budget)
 
     return await anyio.to_thread.run_sync(run, limiter=_thread())

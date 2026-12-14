@@ -28,6 +28,7 @@ import logging
 import os
 import socket
 import stat
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -39,6 +40,42 @@ from app.media.worker import args as A
 from app.media.worker import run as R
 
 log = logging.getLogger("platform.media.worker")
+# Bugfixronde 1 van 8/12: lezen gaf EIO (ontbrekende stukken in de opslag, SeaweedFS). Dat is
+# het bestand, niet de worker: Code.DAMAGED, en de app probeert het niet steeds opnieuw. ffmpeg
+# en ffprobe zeggen het met de strerror van EIO in hun laatste regels.
+READ_ERROR = os.strerror(errno.EIO)
+# Zo lang mag het nalezen duren; daarna telt het als beschadigd (de app leest het dan helemaal na,
+# app/media/integrity.py, en zet het terug als het toch leest)
+EIO_CHECK_S = 20.0
+EIO_BLOCK = 4 << 20
+
+
+def storage_eio(fds: list[int], budget: float = EIO_CHECK_S) -> bool:
+    """Geeft de opslag echt EIO bij het lezen van deze invoer? True ook als het niet na te gaan
+    is (geen gewoon bestand) of het nalezen te lang duurt."""
+    if not fds:
+        return True
+    deadline = time.monotonic() + budget
+    for fd in fds:
+        try:
+            st = os.fstat(fd)
+        except OSError as exc:
+            return exc.errno == errno.EIO
+        if not stat.S_ISREG(st.st_mode):
+            return True
+        offset = 0
+        while offset < st.st_size:
+            if time.monotonic() > deadline:
+                return True
+            try:
+                chunk = os.pread(fd, EIO_BLOCK, offset)
+            except OSError as exc:
+                return exc.errno == errno.EIO
+            if not chunk:
+                break
+            offset += len(chunk)
+    return False
+
 
 # Hoe lang een opdracht hooguit duurt (None: tot de app de verbinding sluit)
 TIMEOUT: dict[Op, float | None] = {
@@ -58,6 +95,8 @@ TIMEOUT: dict[Op, float | None] = {
     Op.TEXT: 900,  # fase 6, Z2: RLIMIT_CPU 60 s, maar met nice 19 kan de wandklok lang duren
     Op.FINGERPRINT: 300,
     Op.LIVE: None,  # live tv: tot de app de verbinding sluit  # fase 11: 10 minuten audio decoderen
+    Op.CONVERT: 6 * 3600,  # Tools → Converteren: een lange film op de achtergrond
+    Op.IMAGE: 300,  # één beeld naar of van JPEG XL
     Op.OCR: 600,  # fase 6, X1: kind 1 hooguit 300 s, dan twee keer de herkenning van 60 s en OSD
 }
 KEYFRAMES_FALLBACK_TIMEOUT = 3600.0
@@ -192,9 +231,9 @@ def _check_fds(op: Op, parsed: A._Args, fds: list[int]) -> None:
         elif i < layout.inputs:
             if not stat.S_ISREG(mode):
                 raise OpError(Code.BAD_FDS, f"invoer {i} is geen gewoon bestand")
-        elif op == Op.SYNTH:
+        elif op in (Op.SYNTH, Op.CONVERT, Op.IMAGE):
             if not stat.S_ISREG(mode):
-                raise OpError(Code.BAD_FDS, "de uitvoer van synth is geen gewoon bestand")
+                raise OpError(Code.BAD_FDS, f"de uitvoer van {op.value} is geen gewoon bestand")
         elif not stat.S_ISFIFO(mode):
             raise OpError(Code.BAD_FDS, f"uitvoer {i - layout.inputs} is geen pipe")
 
@@ -339,11 +378,24 @@ class Worker:
         except TimeoutError:
             return wire.error(Code.TIMEOUT, f"{ctx.op.value} duurde langer dan {limit:g} s")
         except OpError as exc:
+            if exc.code == Code.UNREADABLE and READ_ERROR in (exc.detail or ""):
+                # ffmpeg of ffprobe meldt EIO. Dat kan de opslag zijn (het bestand mist stukken)
+                # maar ook een demuxer die zo een kapot bestand meldt: het bestand zelf nalezen
+                if await asyncio.to_thread(storage_eio, ctx.inputs):
+                    return wire.error(Code.DAMAGED, exc.detail)
             return wire.error(exc.code, exc.detail)
         except FileNotFoundError:
             return wire.error(Code.FFMPEG_MISSING, "ffmpeg of ffprobe ontbreekt")
         except (ConnectionError, BrokenPipeError):
             raise asyncio.CancelledError from None
+        except OSError as exc:
+            if exc.errno == errno.EIO:
+                return wire.error(Code.DAMAGED, "leesfout (EIO): het bestand mist stukken")
+            log.exception("opdracht %s", ctx.op.value)
+            # Testronde 13/12: met de errno erbij (bv. ENOTCONN van een FUSE-mount die weg is),
+            # zodat de app een opslag die even weg is herkent en pauzeert i.p.v. te falen
+            name = errno.errorcode.get(exc.errno or 0, "")
+            return wire.error(Code.INTERNAL, f"{exc.__class__.__name__} {name}".strip())
         except Exception as exc:
             log.exception("opdracht %s", ctx.op.value)
             return wire.error(Code.INTERNAL, exc.__class__.__name__)

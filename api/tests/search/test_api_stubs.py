@@ -351,7 +351,8 @@ def fase6_routes() -> dict[tuple[str, str], object]:
     return found
 
 
-def test_elk_eindpunt_van_paragraaf_3_4_bestaat_met_zijn_vorm():
+async def test_elk_eindpunt_van_paragraaf_3_4_bestaat_met_zijn_vorm(client):
+    # client: de ingebouwde plugins gekoppeld (gezichten en zoeken op beeld zijn er een)
     routes = fase6_routes()
     assert set(routes) == {(m, path) for m, path, *_ in ENDPOINTS}
     for method, path, _body, _who, body_model, response_model, status, _pkg in ENDPOINTS:
@@ -363,7 +364,8 @@ def test_elk_eindpunt_van_paragraaf_3_4_bestaat_met_zijn_vorm():
         assert route.status_code == status, (method, path, route.status_code)
 
 
-def test_de_modellen_staan_in_de_openapi():
+async def test_de_modellen_staan_in_de_openapi(client):
+    # client: de ingebouwde plugins gekoppeld (gezichten en zoeken op beeld zijn er een)
     schema = app.openapi()
     for method, path, *_ in ENDPOINTS:
         assert method.lower() in schema["paths"][path], (method, path)
@@ -430,9 +432,12 @@ async def test_een_vast_getal_in_de_query_string_komt_bij_de_stub(client, admin)
                 )
                 assert r.status_code == 422, (method, path, fout, r.status_code)
                 detail = r.json()["detail"]
-                assert detail["message"] == "Ongeldige invoer", (path, fout, detail["message"])
+                name = param["name"]
+                assert detail["message"].startswith(
+                    f"Ongeldige invoer bij '{name}': moet een van deze zijn"
+                ), (path, fout, detail["message"])
                 assert detail["code"] == "invalid_input"
-                assert detail["params"] == {"field": f"query.{param['name']}"}
+                assert detail["params"]["field"] == f"query.{name}"
                 assert [e["type"] for e in detail["errors"]] == ["literal_error"], (path, fout)
                 assert all("input" not in e for e in detail["errors"])
             for fout in ("abc", "9" * 5000):
@@ -510,7 +515,7 @@ async def test_zoeken_werkt_via_likefallback(client, admin, settings, monkeypatc
     ):
         r = await client.get("/api/v1/search", params=params, headers=headers)
         assert r.status_code == 422, (params, r.text)
-        assert r.json()["detail"]["params"] == {"field": veld}, params
+        assert r.json()["detail"]["params"]["field"] == veld, params
     r = await client.get("/api/v1/search/suggest", params={"q": "jaar"}, headers=headers)
     assert r.status_code == 200
     assert r.json() == {"names": [], "people": [], "places": [], "tags": [], "albums": []}
@@ -545,7 +550,7 @@ async def test_zoeken_met_de_index_aan_via_ftsengine(client, admin, settings, mo
     ):
         r = await client.get("/api/v1/search", params=params, headers=headers)
         assert r.status_code == 422, (params, r.text)
-        assert r.json()["detail"]["params"] == {"field": veld}, params
+        assert r.json()["detail"]["params"]["field"] == veld, params
 
 
 async def test_zoeken_op_beeld_is_van_x3(client, admin):

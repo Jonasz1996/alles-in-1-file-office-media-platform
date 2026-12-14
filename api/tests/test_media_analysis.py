@@ -6,6 +6,7 @@ import hashlib
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import jobs
@@ -164,3 +165,69 @@ async def test_de_job_probeert_het_later_opnieuw_met_backoff(settings, maker, sh
     assert await jobs.run_pending(media, at=later, lane=analysis.LANE) == 1
     assert (await stored(maker, sha)).state == "ready"
     assert len(calls) == 2
+
+
+@pytest.fixture
+def unpaused(monkeypatch):
+    monkeypatch.setattr(analysis, "_paused_until", 0.0)
+    yield
+    analysis._paused_until = 0.0
+
+
+async def test_opslag_weg_pauzeert_zonder_poging(settings, maker, sha, worker, unpaused):
+    """Testronde 13/12: 718 analyses mislukten met "internal: OSError" (de opslag op node 2).
+    Dat is geen fout van het bestand: pauzeren (Defer) zonder dat een poging telt, en de taken
+    erna wachten meteen ook."""
+    answers, calls = worker
+    answers += [Code.INTERNAL.value]
+    worker_detail = WorkerFailed(Code.INTERNAL.value, "OSError ENOTCONN")
+
+    async def probe(source, *, limit_s=client.PROBE_TIMEOUT):
+        calls.append(source.name)
+        raise worker_detail
+
+    client.probe = probe  # monkeypatch van de fixture zet hem terug
+    with pytest.raises(jobs.Defer) as first:
+        await analysis.run(settings, {"sha": sha, "library_id": None})
+    assert first.value.seconds == analysis.STORAGE_PAUSE
+    assert analysis.paused() > 0
+    with pytest.raises(jobs.Defer):
+        await analysis.run(settings, {"sha": sha, "library_id": None})
+    assert len(calls) == 1  # de tweede vroeg de worker niets
+    assert analysis.storage_error(WorkerFailed(Code.INTERNAL.value, "OSError"))
+    # Een kale OSError (oudere worker) pauzeert alleen als het bestand ook hier niet leest
+    analysis._paused_until = 0.0
+    bare = WorkerFailed(Code.INTERNAL.value, "OSError")
+    assert not await analysis._storage_down(settings, {"sha": sha}, bare)
+    assert not analysis.storage_error(WorkerFailed(Code.INTERNAL.value, "ValueError"))
+    assert not analysis.storage_error(WorkerFailed(Code.INTERNAL.value, "OSError ENOENT"))
+
+
+async def test_mislukt_door_de_opslag_opnieuw_inplannen(settings, maker, sha, unpaused):
+    """De taken die op 8/12 zo mislukten, gaan terug in de rij zodra de opslag weer leest, elk
+    één keer; een andere fout blijft staan. Beheer → Taken toont de bestandsnaam."""
+    from app.models import Node
+    from app.routers import jobs_admin
+    from tests.factories import create_user
+
+    async with maker() as session:
+        bad = Job(type=analysis.JOB, key=f"{analysis.JOB}:{sha}", payload={"sha": sha},
+                  status="failed", attempts=3, max_attempts=3,
+                  error="WorkerFailed: internal: OSError")  # fmt: skip
+        other = Job(type=analysis.JOB, key=f"{analysis.JOB}:x", payload={"sha": "x"},
+                    status="failed", attempts=3, max_attempts=3,
+                    error="ValueError: kapot")  # fmt: skip
+        session.add_all([bad, other])
+        owner = await create_user(session, "eigenaar@example.nl")
+        session.add(Node(owner_id=owner.id, parent_id=owner.root_id, name="Film.mkv",
+                         kind="file", blob_id=sha, size=16))  # fmt: skip
+        await session.commit()
+        names = await jobs_admin.labels(session, [bad, other])
+        assert names == {bad.id: "Film.mkv"}
+    assert await analysis.replan(settings) == 1
+    assert await analysis.replan(settings) == 0
+    async with maker() as session:
+        by = {j.key: j for j in (await session.scalars(select(Job))).all()}
+    assert by[f"{analysis.JOB}:{sha}"].status == "queued"
+    assert by[f"{analysis.JOB}:{sha}"].payload["replanned"] is True
+    assert by[f"{analysis.JOB}:x"].status == "failed"

@@ -5,13 +5,16 @@ import { type JSX, useState } from "react";
 import { api } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
 
 export function UpscaleButton({ nodeId, kind }: { nodeId: string; kind: string }): JSX.Element | null {
   const me = useCurrentUser();
   const [busy, setBusy] = useState(false);
-  if (me?.role !== "admin" || !["movie", "episode", "video"].includes(kind)) return null;
+  // AI-upscaling is een plugin (docs/plugins.md): de knop alleen als hij aan staat
+  const plugins = usePlugins();
+  if (me?.role !== "admin" || !plugins?.has("upscale") || !["movie", "episode", "video"].includes(kind)) return null;
   return (
     <Button
       busy={busy}
@@ -26,6 +29,31 @@ export function UpscaleButton({ nodeId, kind }: { nodeId: string; kind: string }
       }}
     >
       {t("media.upscale.button")}
+    </Button>
+  );
+}
+
+/** Feature 6/12: een volledig seizoen (of alle afleveringen zonder seizoen) in één keer in de rij.
+ * Wat al in de rij staat, slaat de server over. Zelfde voorwaarden als de knop hierboven. */
+export function SeasonUpscaleButton({ nodeIds }: { nodeIds: readonly string[] }): JSX.Element | null {
+  const me = useCurrentUser();
+  const [busy, setBusy] = useState(false);
+  const plugins = usePlugins();
+  if (me?.role !== "admin" || !plugins?.has("upscale") || nodeIds.length === 0) return null;
+  return (
+    <Button
+      busy={busy}
+      data-upscale-season=""
+      onClick={() => {
+        setBusy(true);
+        api
+          .request<{ queued: number; skipped: number }>("POST", "/api/v1/arr/upscale/batch", { node_ids: nodeIds })
+          .then((r) => toast(t("media.upscale.seasonQueued", { n: r.queued, skipped: r.skipped }), { kind: "ok" }))
+          .catch((e) => toast(errorText(e), { kind: "error" }))
+          .finally(() => setBusy(false));
+      }}
+    >
+      {t("media.upscale.season")}
     </Button>
   );
 }

@@ -28,6 +28,8 @@ describe("import.meta.glob zonder typeargument (de module-cache van vitest)", ()
       "./i18n/i18n.test.ts",
       "./i18n/index.ts",
       "./player/playback.ts",
+      // docs/tools.md naast de lijst van tools (backlog-tools punt 129)
+      "./tools/docs.test.ts",
     ]);
   });
 

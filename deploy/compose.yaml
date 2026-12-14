@@ -1,0 +1,29 @@
+# Quick start (docs: Installation → Quick start): the platform from a prebuilt image on
+# GHCR, with its data in a Docker volume. For the full setup (office, media worker, faces,
+# self-update) use infra/single/install.sh instead.
+#
+#   curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+#   or by hand: docker compose up -d   # then open http://<this machine>
+#
+# Settings go in a .env file next to this one (see .env.example).
+services:
+  platform:
+    image: ${PLATFORM_IMAGE:-ghcr.io/jbogaert-labs/alles-in-1-file-office-media-platform:latest}
+    restart: unless-stopped
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    ports:
+      - "${PORT:-80}:8080"
+      - "${HTTPS_PORT:-443}:8443"
+    environment:
+      PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
+      # Made by docs/install.sh or install.ps1; empty = the platform makes one in /data
+      PLATFORM_JWT_SECRET: ${JWT_SECRET:-}
+      PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      PLATFORM_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      PLATFORM_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
+    volumes:
+      - platform-data:/data
+
+volumes:
+  platform-data:

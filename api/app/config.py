@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     # Leeg = SQLite in data_dir; anders bijv. postgresql+asyncpg://user:pw@host/db
     database_url: str = ""
+    # Plugins (docs/plugins.md): leeg = de stand uit /beheer; "uit" of "aan" = alle plugins uit of
+    # aan, ongeacht de stand (voor het perf-budget in CI, e2e/perf/plugins_budget.py)
+    plugins_force: str = ""
     # Gebouwde web-app die de API zelf serveert (leeg of niet aanwezig = alleen API)
     web_dist: Path = Path("web")
     # De client-apps die de downloadpagina aanbiedt (fase 11, stap 9): de bron van de webOS-app
@@ -56,6 +59,9 @@ class Settings(BaseSettings):
     # Hoeveel kopieën het cluster zelf geeft voor blobs/ (de replicatie van master en filer);
     # een bibliotheek zonder eigen keuze krijgt dit aantal
     blob_default_copies: int = Field(default=3, ge=1, le=3)
+    # NAS-sync (app/nassync.py, docs/runbooks/nas-sync.md): de map waar de share van de NAS in de
+    # container staat (bijv. /nas). Leeg: geen NAS, de sync bestaat dan niet (ook niet op /beheer)
+    nas_dir: Path | None = None
 
     # Poorten in de container. https start pas zodra er een certificaat is; het domein
     # stel je in op /beheer.
@@ -68,9 +74,13 @@ class Settings(BaseSettings):
     acme_ca_file: str = ""
     # Een reverse proxy ervoor (bijv. Nginx Proxy Manager die het certificaat doet): de adressen
     # of netwerken waarvan de app X-Forwarded-For en -Proto gelooft, komma-gescheiden
-    # (192.168.102.244,192.168.102.0/24). Leeg = geen proxy: die koppen nooit geloven. Geen "*"
+    # (192.168.1.2,192.168.1.0/24). Leeg = geen proxy: die koppen nooit geloven. Geen "*"
     # (dat zou elk adres vertrouwen). Geldt ook voor de tunnel van office (app/office/tunnel.py).
     trusted_proxies: str = ""
+    # HSTS (webcheck 14/12 ronde 2): standaard stuurt de reverse proxy hem (NPM/ClusterForge),
+    # niet de app; twee HSTS-headers zijn ongeldig. Alleen standalone zonder proxy, met het eigen
+    # certificaat uit /beheer → Beveiliging → HTTPS: true zet hem aan (alleen over https)
+    hsts: bool = False
 
     # Tokens
     jwt_secret: str = ""
@@ -119,6 +129,29 @@ class Settings(BaseSettings):
 
     # Cluster (later): "node1=192.168.50.11,node2=..."
     cluster_nodes: str = ""
+    # Systeemstatus van het cluster: de poort van de rand (Traefik, het ontwerp met Ansible; 0 =
+    # geen rand, niet nakijken) en van de app op elke node. ClusterForge heeft geen rand en zet de
+    # app op poort 80, op één node tegelijk (PLATFORM_CLUSTER_APP_ONE_NODE=true): een node zonder
+    # app is dan niet onbereikbaar.
+    cluster_edge_port: int = 8082
+    cluster_api_port: int = 8000
+    cluster_app_one_node: bool = False
+    # Waar toestellen in het LAN het platform rechtstreeks bereiken, zonder Nginx Proxy Manager:
+    # in het cluster het VIP (ClusterForge: PLATFORM_LAN_ADDRESS={{ .params.vip }}). Plugins met
+    # een eigen poort (Synchroniseren, NAS-shares) vullen er hun adres mee in (plugins.lan_host).
+    lan_address: str = ""
+    # De commit van deze versie (ClusterForge zet hem), naast het versienummer op /beheer
+    commit: str = ""
+    # Wanneer deze versie gebouwd is (install.sh zet hem: de eerste build van deze commit), voor
+    # Beheer → Over & updates. Leeg = onbekend.
+    build_date: str = ""
+    # De standaardtaal van deze installatie (nl of en) voor wie zelf nog niets koos, tot een
+    # beheerder ze in Beheer → Overzicht → Huisstijl kiest. Leeg = de taal van de browser, en
+    # zonder taal Engels (de standaard voor de publieke release).
+    default_locale: str = ""
+    # De eenmalige setup-code voor de eerste beheerder (app/setupcode.py). Leeg = de app maakt er
+    # zelf een (log en install.sh tonen hem); een waarde = die code; "uit" = geen code (tests).
+    setup_code: str = ""
 
     # Office (fase 4): de document server van OnlyOffice in een eigen container op het
     # interne netwerk. Leeg = geen office; de app is dan precies fase 3.
@@ -147,6 +180,21 @@ class Settings(BaseSettings):
     # Media (fase 5, bouwontwerp §3.2). Uit tenzij PLATFORM_MEDIA_ENABLED=true: zonder die
     # vlag start er geen worker, geeft elk media-eindpunt 503 media_off, en is de app precies
     # 0.6.0 (plus F1–F4). Aan, dan nog uit te zetten op /beheer (MediaConfig.enabled).
+    # /health/details en /metrics (ClusterForge, Zabbix): alleen met dit token als Bearer; leeg
+    # = die routes bestaan niet (404)
+    health_token: str = ""
+    # /.well-known/security.txt (RFC 9116, security 13/12): waar iemand een lek meldt. Een adres
+    # (mailto:...) of URL; leeg = de pagina voor beveiligingsmeldingen van de repository (geen
+    # privé-adres in de code: het repo is publiek)
+    security_contact: str = ""
+    # /api/docs, /redoc en /api/openapi.json (pentest 13/12: publiek leesbaar): leeg = aan buiten
+    # productie en uit in productie (PLATFORM_ENVIRONMENT=production, het image); "aan" of "uit"
+    # wint daarvan
+    api_docs: str = ""
+    # Zware tools op /tools (PDF, omzetten, archieven, OCR): hoeveel tegelijk op deze node, en per
+    # gebruiker. Meer kerntjes en geheugen: hoger zetten (elk werk mag tot 2 GB gebruiken)
+    tools_slots_total: int = 2
+    tools_slots_per_user: int = 1
     media_enabled: bool = False
     # De socket van de worker-container; leeg = de app start zelf een lokale worker (Keuze 13)
     media_worker: str = ""
@@ -210,6 +258,11 @@ class Settings(BaseSettings):
     # het geheim van de app of aan de sleutel van de mediaworker is down: key_reused
     analyse_worker: Path = Path("/run/analyse/worker.sock")
     analyse_worker_key: str = Field(default="", repr=False)
+    # De GPU-helpers in het cluster (bug 3 van 6/12): ClusterForge start de upscaler en de
+    # ondertitelaar zelf op de node met de kaart, met een sleutel die het van zijn eigen geheim
+    # afleidt. De app aanvaardt die naast het token van /beheer (dat blijft werken).
+    upscale_worker_key: str = Field(default="", repr=False)
+    whisper_worker_key: str = Field(default="", repr=False)
     # Gezichten (X2, §3.11): de map met de sleutels per eigenaar (/keys, Keuze 68; leeg is 409
     # faces_unavailable), foto's per job, het kleinste gezicht (korte kant in de preview, px),
     # het maximum per foto, en open gezichten per groepsronde (daarboven de nieuwste; K2-06)
@@ -237,7 +290,7 @@ class Settings(BaseSettings):
         if "*" in self.trusted_proxy_list():
             raise ValueError(
                 "PLATFORM_TRUSTED_PROXIES: '*' vertrouwt elk adres; noem de adressen of netwerken "
-                "van de proxy (bijv. 192.168.102.244 of 192.168.102.0/24)"
+                "van de proxy (bijv. 192.168.1.2 of 192.168.1.0/24)"
             )
         return self
 

@@ -155,7 +155,10 @@ Uit het stappenplan (§0.1 en Keuze 50 van het [bouwontwerp](bouwontwerp.md)):
    ([m1.md](m1.md), keuze 6).
 3. **Een sleutel van TMDB?** Gratis, voor niet-commercieel gebruik. Neem het API Read Access
    Token (de lange, die met `eyJ` begint) en zet het op `/beheer` → Media → Online metadata. Dan
-   komen er posters en beschrijvingen, en gaan de titels van je films naar TMDB.
+   komen er posters en beschrijvingen, en gaan de titels van je films naar TMDB. Online opzoeken
+   staat per bibliotheek: aan voor nieuwe bibliotheken met films of series, en voor een bestaande
+   aan te zetten op de pagina van de bibliotheek (de eigenaar) of in `/beheer` → Media →
+   Bibliotheken (elke bibliotheek). Aanzetten zet meteen een ronde opzoeken klaar (8-12).
 4. **De CPU en een GPU:** de uitvoer van `lscpu` en `ls -l /dev/dri` op de Proxmox-host. Dat
    zegt of een GPU later kan (het runbook, "Later: een GPU").
 5. **Voorstellen uit de metingen** (niet beslist, [metingen.md](metingen.md#bevindingen)):

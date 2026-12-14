@@ -10,6 +10,7 @@
 
 import { type FormEvent, type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, type User } from "./api";
+import { brandingUrl, useBranding } from "./branding";
 import { errorText, fmt, isNetworkError, lazyWithAreas, t } from "./i18n";
 import { markReady } from "./perf";
 import { Button } from "./ui/Button";
@@ -23,15 +24,18 @@ import "./login.css";
 // "Wachtwoord vergeten of kan niet inloggen?" in een eigen chunk (met het gebied reset): niet in de
 // eerste lading
 const CantLogIn = lazyWithAreas(() => import("./CantLogIn"), ["reset"]);
+// Inloggen met een passkey (passkeys/PasskeyLogin.tsx), ook in een eigen chunk
+const PasskeyLogin = lazyWithAreas(() => import("./passkeys/PasskeyLogin"), ["passkeys"]);
 
 const MIN_PASSWORD = 10;
 
 type Step = "login" | "code";
 
 
-/** Wanneer een blokkade (totp_locked) afloopt, als de server het zei. */
+/** Wanneer een blokkade (totp_locked, of login_locked: te veel foute wachtwoorden) afloopt, als de
+ * server het zei. */
 function lockedUntil(e: unknown): number | null {
-  if (!(e instanceof ApiError) || e.code !== "totp_locked") return null;
+  if (!(e instanceof ApiError) || (e.code !== "totp_locked" && e.code !== "login_locked")) return null;
   const until = e.params?.until;
   const at = typeof until === "string" ? Date.parse(until) : Number.NaN;
   if (!Number.isNaN(at)) return at;
@@ -54,9 +58,13 @@ function LockMessage({ until }: { until: number }): JSX.Element {
   );
 }
 
+const SSO_CODES = ["sso_failed", "sso_unknown", "sso_email", "sso_group", "sso_disabled", "sso_expired", "sso_off", "sso_not_linked"] as const;
+type SsoCode = (typeof SSO_CODES)[number];
+
 /** message: waarom je (weer) moet inloggen, bijv. "Dit account is geblokkeerd" uit de refresh. */
 export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; message?: string | null }) {
   const [setup, setSetup] = useState<boolean | null>(() => api.lastRefresh.setupRequired);
+  const brand = useBranding();
   const [offline, setOffline] = useState(false);
   const [step, setStep] = useState<Step>("login");
   const [email, setEmail] = useState("");
@@ -64,11 +72,35 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
+  // De eenmalige setup-code uit de console (installatietest 14/12); leeg mag als de server
+  // er geen vraagt
+  const [setupCode, setSetupCode] = useState("");
   const [error, setError] = useState<string | null>(message ?? null);
   const [lock, setLock] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const [sso, setSso] = useState<{ enabled: boolean; label: string } | null>(null);
+
+  // Inloggen via Authentik (OIDC): de knop als het aan staat, en de reden als het misliep
+  // (de server stuurt terug naar /?sso=<code>)
+  useEffect(() => {
+    let live = true;
+    api
+      .request<{ enabled: boolean; label: string }>("GET", "/api/v1/auth/oidc")
+      .then((s) => live && setSso(s))
+      .catch(() => undefined);
+    const code = new URLSearchParams(window.location.search).get("sso");
+    if (code && SSO_CODES.includes(code as SsoCode)) {
+      setError(t(`auth.sso.${code as SsoCode}`));
+      const url = new URL(window.location.href);
+      url.searchParams.delete("sso");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const checkStatus = useCallback(() => {
     setOffline(false);
@@ -117,7 +149,7 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
     setBusy(true);
     setError(null);
     try {
-      if (setup) onLoggedIn(await api.setup(email, name, password));
+      if (setup) onLoggedIn(await api.setup(email, name, password, setupCode.trim()));
       else onLoggedIn(await api.login(email, password, step === "code" ? code : undefined));
     } catch (err) {
       if (err instanceof ApiError && err.code === "totp_required" && step === "login") {
@@ -197,7 +229,13 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   return (
     <main className="center login">
       <form className="card login-card" onSubmit={submit}>
-        <img className="login-logo" src="/icons/icon.svg" alt="" width="48" height="48" />
+        <img
+          className={brand.logo ? "login-logo custom" : "login-logo"}
+          src={brand.logo ? brandingUrl("logo", brand.logo) : "/icons/icon.svg"}
+          alt=""
+          width="48"
+          height="48"
+        />
         <PageTitle>{title}</PageTitle>
         {setup && <p className="muted">{t("auth.setupIntro")}</p>}
         {step === "login" ? (
@@ -214,6 +252,20 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
                 />
               )}
             </Field>
+            {setup && (
+              <Field label={t("auth.setupCode")} hint={t("auth.setupCodeHint")}>
+                {(c) => (
+                  <input
+                    {...c}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="XXXX-XXXX-XXXX"
+                    value={setupCode}
+                    onChange={(e) => setSetupCode(e.target.value)}
+                  />
+                )}
+              </Field>
+            )}
             {setup && (
               <Field label={t("auth.name")}>
                 {(c) => <input {...c} required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
@@ -269,6 +321,19 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
             {setup ? t("auth.createAccount") : t("auth.submit")}
           </Button>
         </div>
+        {!setup && step === "login" && (
+          <Suspense>
+            <PasskeyLogin onLoggedIn={onLoggedIn} onError={setError} />
+          </Suspense>
+        )}
+        {!setup && step === "login" && sso?.enabled && (
+          <div className="login-sso">
+            <span className="muted">{t("auth.sso.or")}</span>
+            <a className="btn" href="/api/v1/auth/oidc/start">
+              {t("auth.sso.with", { label: sso.label })}
+            </a>
+          </div>
+        )}
         {!setup && (
           <p className="login-forgot">
             <button type="button" className="link" onClick={() => setHelp(true)}>

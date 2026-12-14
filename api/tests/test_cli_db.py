@@ -21,7 +21,7 @@ from app.migrate import upgrade
 from tests.conftest import database_env
 
 API_DIR = Path(__file__).resolve().parents[1]
-HEAD = "0024"
+HEAD = "0065"
 
 # db-backup maakt een kopie van het SQLite-bestand; op PostgreSQL weigert het en verwijst het
 # naar pg_dump (dat toetst tests/test_pg_dialect.py)
@@ -122,11 +122,72 @@ def test_welke_revisies_een_downgrade_weghaalt():
     """Alleen een downgrade die 0010 weghaalt, raakt zoeken en foto's (fase 6, §3.1); 0011 de
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
-    chain = ["0024", "0023", "0022", "0021", "0020", "0019", "0018", "0016", "0014", "0013"]
+    chain = [
+        "0065",
+        "0064",
+        "0063",
+        "0062",
+        "0061",
+        "0060",
+        "0059",
+        "0058",
+        "0057",
+        "0056",
+        "0055",
+        "0054",
+        "0053",
+        "0052",
+        "0051",
+        "0050",
+        "0049",
+        "0048",
+        "0047",
+        "0046",
+        "0045",
+        "0044",
+        "0043",
+        "0042",
+        "0041",
+        "0040",
+        "0039",
+        "0038",
+        "0037",
+        "0036",
+        "0035",
+        "0034",
+        "0033",
+        "0032",
+        "0031",
+        "0030",
+        "0029",
+        "0028",
+        "0027",
+        "0026",
+        "0025",
+        "0024",
+        "0023",
+        "0022",
+        "0021",
+        "0020",
+        "0019",
+        "0018",
+        "0016",
+        "0014",
+        "0013",
+    ]
     chain += ["0012", "0011", "0010", "0009", "0008"]
-    for target, n in [("0023", 1), ("0022", 2), ("0021", 3), ("0020", 4), ("0019", 5),
-                      ("0018", 6), ("0016", 7), ("0014", 8), ("0013", 9), ("0012", 10),
-                      ("0011", 11), ("0010", 12), ("0009", 13), ("0007", 15)]:  # fmt: skip
+    for target, n in [("0064", 1), ("0063", 2), ("0062", 3), ("0061", 4), ("0060", 5),
+                      ("0059", 6), ("0058", 7), ("0057", 8), ("0056", 9), ("0055", 10),
+                      ("0054", 11), ("0053", 12), ("0052", 13), ("0051", 14), ("0050", 15),
+                      ("0049", 16), ("0048", 17), ("0047", 18), ("0046", 19), ("0045", 20),
+                      ("0044", 21), ("0043", 22), ("0042", 23), ("0041", 24), ("0040", 25),
+                      ("0039", 26), ("0038", 27), ("0037", 28), ("0036", 29), ("0035", 30),
+                      ("0034", 31), ("0033", 32), ("0032", 33), ("0031", 34), ("0030", 35),
+                      ("0029", 36), ("0028", 37), ("0027", 38), ("0026", 39), ("0025", 40),
+                      ("0024", 41), ("0023", 42), ("0022", 43), ("0021", 44), ("0020", 45),
+                      ("0019", 46), ("0018", 47), ("0016", 48), ("0014", 49), ("0013", 50),
+                      ("0012", 51), ("0011", 52), ("0010", 53), ("0009", 54),
+                      ("0007", 56)]:  # fmt: skip
         assert cli.removed_revisions(HEAD, target) == chain[:n], target
     # 0020 (de rangvector van zoeken, alleen PostgreSQL) maakt niets kwijt: de rang is dan die
     # van 0014
@@ -143,6 +204,43 @@ def test_welke_revisies_een_downgrade_weghaalt():
     assert cli.lost_lines(["0022", "0021"]) == [cli.IPTV_LOST, cli.SPORT_LOST]
     assert cli.lost_lines(["0024", "0023", "0022"]) == [cli.TORRENTS_LOST, cli.IPTV_LOST]
     assert cli.TORRENTS_REVISION == "0024"
+    # 0025 (de rij van Whisper) maakt niets kwijt: de gemaakte ondertitels zijn gewone bestanden
+    assert cli.lost_lines(["0025"]) == []
+    # 0026 (de teller van foute wachtwoorden) ook niet: daarna staan alle tellers op nul
+    assert cli.lost_lines(["0026", "0025"]) == []
+    # 0027 (het beveiligingslog) ook niet: alleen het log gaat weg, de accounts blijven
+    assert cli.lost_lines(["0027", "0026"]) == []
+    # 0029 (meldingen) ook niet: alleen de meldingen zelf gaan weg
+    assert cli.lost_lines(["0029"]) == []
+    # 0031 (favorieten) ook niet: alleen de sterren gaan weg
+    assert cli.lost_lines(["0031"]) == []
+    # 0032 (activiteit) ook niet: alleen de geschiedenis van Activiteit gaat weg
+    assert cli.lost_lines(["0032", "0031"]) == []
+    # 0033 (opmerkingen): wel, alle opmerkingen
+    assert cli.lost_lines(["0033", "0032"]) == [cli.COMMENTS_LOST]
+    # 0034 (agenda-abonnementen) niet: een abonnement wordt een gewone agenda
+    assert cli.lost_lines(["0034"]) == []
+    # 0035 (agenda's delen) ook niet: alleen de delingen gaan weg
+    assert cli.lost_lines(["0035", "0034"]) == []
+    # 0036 (herinneringen) ook niet: alleen wat al herinnerd was, kan nog eens komen
+    assert cli.lost_lines(["0036", "0035"]) == []
+    # 0037 (abonnementen zuinig) ook niet: de volgende ophaling is gewoon weer volledig
+    assert cli.lost_lines(["0037", "0036"]) == []
+    # 0038 (upscaling van foto's) ook niet: alleen foto's in de rij gaan uit de rij
+    assert cli.lost_lines(["0038", "0037"]) == []
+    # 0039 (NAS-sync) ook niet: de bestanden staan aan beide kanten; de volgende sync vergelijkt
+    assert cli.lost_lines(["0039", "0038"]) == []
+    # 0040 (NAS-map) ook niet: de bibliotheek wordt verder van de NAS gelezen, alleen de sync stopt
+    assert cli.lost_lines(["0040", "0039"]) == []
+    # 0042 (iCal-adres van een agenda) ook niet: alleen de feed-adressen werken niet meer
+    assert cli.lost_lines(["0042", "0041"]) == []
+    # 0043 (torrent naar een gewone map) ook niet: zo'n lopende download vindt zijn map niet meer
+    assert cli.lost_lines(["0043", "0042"]) == []
+    # 0030 (passkeys): wel, alle passkeys
+    assert cli.lost_lines(["0030", "0029"]) == [cli.PASSKEY_LOST]
+    # 0028 (agenda's en adresboeken): wel, alle afspraken en contacten
+    assert cli.lost_lines(["0028", "0027", "0024"]) == [cli.DAV_LOST, cli.TORRENTS_LOST]
+    assert cli.DAV_REVISION == "0028"
     assert cli.SPORT_REVISION == "0021"
     assert cli.RESET_REVISION == "0018"
     assert cli.ARR_REVISION == "0016"
@@ -229,6 +327,9 @@ def test_de_downgrade_vraagt_met_de_regel_van_postgresql(tmp_path, monkeypatch, 
     assert cli._downgrade(settings, "0012", yes=False) == 1
     assert seen == [
         [
+            cli.COMMENTS_LOST,
+            cli.PASSKEY_LOST,
+            cli.DAV_LOST,
             cli.TORRENTS_LOST,
             cli.IPTV_LOST,
             cli.SPORT_LOST,
@@ -240,6 +341,9 @@ def test_de_downgrade_vraagt_met_de_regel_van_postgresql(tmp_path, monkeypatch, 
         ]
         if postgres
         else [
+            cli.COMMENTS_LOST,
+            cli.PASSKEY_LOST,
+            cli.DAV_LOST,
             cli.TORRENTS_LOST,
             cli.IPTV_LOST,
             cli.SPORT_LOST,

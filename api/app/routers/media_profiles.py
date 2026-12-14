@@ -9,6 +9,14 @@ POST   /api/v1/media/profiles/{id}/select   SelectIn → SelectOut {token} | 403
                                             | 429 rate_limited
 GET    /api/v1/admin/media/profiles         → [AccountLimit] (accounts met een grens)
 PUT    /api/v1/admin/media/profiles/{user_id}  AdminLimitIn → 204 (de grens op een account)
+GET    /api/v1/media/prefs                  → PrefsOut (voorkeuren van het profiel van nu)
+PUT    /api/v1/media/prefs                  PrefsIn → PrefsOut
+
+Voorkeuren per profiel (bugfixronde 1 van 8/12, punt 3: "nl subs default aan op iedere serie en
+film, instelling per profiel"): `subtitles` is de taal waarin de speler vanzelf een ondertitel
+aanzet als het geluid in een andere taal is (standaard nl), of "off". Eén rij per account in de
+tabel setting (`media_prefs:<user-id>`, per profiel een sleutel; geen migratie), weg met het
+account (app/userdelete.py) of het profiel.
 
 Beheren mag alleen vanuit een profiel zonder grens; de grens van het account zelf zet alleen een
 beheerder. Media uit: 503.
@@ -28,7 +36,7 @@ from app.db import Session
 from app.errors import fail
 from app.media import runtime
 from app.media import viewer as media_viewer
-from app.models import MediaProfile, PlaybackState, User
+from app.models import MediaProfile, PlaybackState, Setting, User
 from app.security import AdminUser, CurrentUser, check_password, new_password_hash
 
 router = APIRouter(
@@ -37,6 +45,13 @@ router = APIRouter(
     dependencies=[Depends(media_viewer.resolve)],
 )
 admin_router = APIRouter(prefix="/api/v1/admin/media/profiles", tags=["admin"])
+prefs_router = APIRouter(
+    prefix="/api/v1/media/prefs",
+    tags=["media"],
+    dependencies=[Depends(media_viewer.resolve)],
+)
+PREFS = "media_prefs:"
+DEFAULT_SUBTITLES = "nl"
 
 Config = Annotated[Settings, Depends(get_settings)]
 Viewer = Annotated[media_viewer.Viewer, Depends(media_viewer.resolve)]
@@ -71,6 +86,15 @@ class ProfilePatch(BaseModel):
     clear_age: bool = False  # true: geen grens meer
     pin: Pin | None = None
     clear_pin: bool = False
+
+
+class PrefsOut(BaseModel):
+    profile: str  # "self" of het id van het profiel
+    subtitles: str  # een taal (nl) of "off"
+
+
+class PrefsIn(BaseModel):
+    subtitles: Annotated[str, Field(pattern=r"^(off|[a-z]{2,3})$")]
 
 
 class SelectIn(BaseModel):
@@ -210,6 +234,9 @@ async def remove(pid: str, user: CurrentUser, request: Request, session: Session
         delete(PlaybackState).where(PlaybackState.user_id == user.id, PlaybackState.profile == pid)
     )
     await session.delete(row)
+    prefs = await session.get(Setting, f"{PREFS}{user.id}")
+    if prefs is not None and isinstance(prefs.value, dict) and _slot(pid) in prefs.value:
+        prefs.value = {k: v for k, v in prefs.value.items() if k != _slot(pid)}
     await session.commit()
     return Response(status_code=204)
 
@@ -267,3 +294,41 @@ async def admin_limit(
     row.max_age = body.max_age
     await session.commit()
     return Response(status_code=204)
+
+
+def _slot(pid: str) -> str:
+    """De sleutel van een profiel in de rij met voorkeuren ("" = het account zelf)."""
+    return pid or "_"
+
+
+async def subtitle_pref(session, user_id: uuid.UUID, pid: str) -> str:
+    row = await session.get(Setting, f"{PREFS}{user_id}")
+    mine = row.value.get(_slot(pid)) if row is not None and isinstance(row.value, dict) else None
+    value = mine.get("subtitles") if isinstance(mine, dict) else None
+    return value if isinstance(value, str) and value else DEFAULT_SUBTITLES
+
+
+@prefs_router.get("", response_model=PrefsOut)
+async def get_prefs(user: CurrentUser, request: Request, session: Session, viewer: Viewer):
+    runtime.require(request)
+    return PrefsOut(
+        profile=_api_id(viewer.profile),
+        subtitles=await subtitle_pref(session, user.id, viewer.profile),
+    )
+
+
+@prefs_router.put("", response_model=PrefsOut)
+async def put_prefs(
+    body: PrefsIn, user: CurrentUser, request: Request, session: Session, viewer: Viewer
+):
+    runtime.require(request)
+    key = f"{PREFS}{user.id}"
+    row = await session.get(Setting, key)
+    value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    value[_slot(viewer.profile)] = {"subtitles": body.subtitles}
+    if row is None:
+        session.add(Setting(key=key, value=value))
+    else:
+        row.value = value
+    await session.commit()
+    return PrefsOut(profile=_api_id(viewer.profile), subtitles=body.subtitles)

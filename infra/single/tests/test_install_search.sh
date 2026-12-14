@@ -832,7 +832,7 @@ ALS_ROOT
   check "A: de regel van het runbook geeft DATA_ROOT uit .env ($DATA_ROOT)" eval '[ -n "$line" ] && [ "$got" = "$DATA_ROOT" ]'
   got=$(awk '/^```/ { code = !code; next } code && /\/tank/' "$runbook")
   check "A: geen commando in het runbook met /tank (${got:-geen})" test -z "$got"
-  check "A: de README's geven bij de reservekopie ook het pad zonder /tank" eval 'grep -qF "/opt/platform/data/platform/backup" "$top/README.md" &&
+  check "A: de README's geven bij de reservekopie ook het pad zonder /tank" eval 'grep -qF "/opt/platform/data/platform/backup" "$top/docs/archief/README-tot-0.8.md" &&
     grep -qF "/opt/platform/data/platform/backup/platform-0009-<tijd>.db" "$here/../README.md"'
 
   # B. Bijwerken vanaf 0.7.1: de database op 0009, de oude app en DS draaien
@@ -1000,11 +1000,12 @@ WANT81 = want(SHA81, HEAD81, "0.8.1")
 consts = {}
 for node in ast.parse((top / "api/app/cli.py").read_text(encoding="utf-8")).body:
     if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-        if node.targets[0].id in ("TORRENTS_LOST", "IPTV_LOST", "SPORT_LOST", "COPIES_LOST", "RESET_LOST", "ARR_LOST", "BEELD_LOST", "FACES_LOST", "SEARCH_LOST"):
+        if node.targets[0].id in ("COMMENTS_LOST", "PASSKEY_LOST", "DAV_LOST", "TORRENTS_LOST", "IPTV_LOST", "SPORT_LOST", "COPIES_LOST", "RESET_LOST", "ARR_LOST", "BEELD_LOST", "FACES_LOST", "SEARCH_LOST"):
             consts[node.targets[0].id] = ast.literal_eval(node.value)
-# Terug naar 0.8.1 haalt 0013 tot en met 0024 weg. 0013, 0014 en 0020 doen op SQLite niets (PG_LOST en
-# PG_SEARCH_LOST gelden alleen op PostgreSQL); 0024 (Torrents), 0022 (live tv), 0021 (Sport), 0019, 0018 en 0016 wel
-LOST81 = [consts.get("TORRENTS_LOST"), consts.get("IPTV_LOST"), consts.get("SPORT_LOST"), consts.get("COPIES_LOST"), consts.get("RESET_LOST"), consts.get("ARR_LOST")]
+# Terug naar 0.8.1 haalt 0013 tot en met 0028 weg. 0013, 0014, 0020, 0025, 0026 en 0027 maken op SQLite
+# niets kwijt dat db-downgrade noemt; 0028 (agenda's en contacten), 0024 (Torrents), 0022 (live tv), 0021 (Sport),
+# 0019, 0018 en 0016 wel
+LOST81 = [consts.get("COMMENTS_LOST"), consts.get("PASSKEY_LOST"), consts.get("DAV_LOST"), consts.get("TORRENTS_LOST"), consts.get("IPTV_LOST"), consts.get("SPORT_LOST"), consts.get("COPIES_LOST"), consts.get("RESET_LOST"), consts.get("ARR_LOST")]
 LOST80 = LOST81 + [consts.get("BEELD_LOST"), consts.get("FACES_LOST")]
 LOST71 = LOST80 + [consts.get("SEARCH_LOST")]
 
@@ -2082,10 +2083,10 @@ stappen_081() {
     tail -n 20 "$WORK/logs/3-downgrade.log"
   fi
   # Op SQLite doen 0013 en 0014 niets (PG_LOST en PG_SEARCH_LOST alleen op PostgreSQL); wat 0.8.3
-  # bijbracht (0019, 0018, 0016), Sport (0021), live tv (0022) en Torrents (0024) wel: de vraag, precies die zes regels (de teksten van
+  # bijbracht (0019, 0018, 0016), Sport (0021), live tv (0022), Torrents (0024), agenda's (0028), passkeys (0030) en opmerkingen (0033) wel: de vraag, precies die regels (de teksten van
   # api/app/cli.py, de nieuwste eerst) en niets anders dat weggaat. Zonder terminal staat de
   # uitkomst op de regel van de vraag
-  lost081=$(lost_texts TORRENTS_LOST IPTV_LOST SPORT_LOST COPIES_LOST RESET_LOST ARR_LOST)
+  lost081=$(lost_texts COMMENTS_LOST PASSKEY_LOST DAV_LOST TORRENTS_LOST IPTV_LOST SPORT_LOST COPIES_LOST RESET_LOST ARR_LOST)
   check "3.4: het commando vraagt om \"ja\", noemt precies wat 0.8.3 bijbracht als wat weggaat, en zegt dat het schema op $from_head staat" eval \
     'grep -qxF "De database gaat van revisie $schema_head terug naar $from_head. Wat alleen in de nieuwere kolommen en tabellen staat, is daarna weg. Is de app gestopt?" "$WORK/logs/3-downgrade.log" &&
       grep -qxF "Typ \"ja\" om door te gaan: De database staat nu op revisie $from_head." "$WORK/logs/3-downgrade.log" &&

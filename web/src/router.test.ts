@@ -14,6 +14,8 @@ import {
 } from "./media";
 import { allowed, isPublicPath, publicRoutes, resolve, routes } from "./routes";
 import app from "./App.tsx?raw";
+import files from "./Files.tsx?raw";
+import { APPS } from "./nav/apps";
 
 describe("match", () => {
   it("vaste paden en parameters", () => {
@@ -131,8 +133,8 @@ describe("de routetabel", () => {
       ["/fotos/kaart", "/fotos/kaart", {}, ["photos_map"], "photos_map.title", "photos"],
       ["/fotos/personen", "/fotos/personen", {}, ["photos_people"], "photos_people.title", "photos"],
       ["/fotos/personen/p%201", "/fotos/personen/:id", { id: "p 1" }, ["photos_people"], "photos_people.person", "photos"],
-      // 0.8.2: /dubbel heeft een eigen link in het hoofdmenu (Dubbel), dus een eigen sectie
-      ["/dubbel", "/dubbel", {}, ["dupes"], "dupes.title", "dupes"],
+      // /dubbel: sinds 1-12 een knop in Bestanden (niet meer in het hoofdmenu), dus sectie files
+      ["/dubbel", "/dubbel", {}, ["dupes"], "dupes.title", "files"],
     ];
     for (const [href, pattern, params, areas, title, section] of cases) {
       const r = resolve(href);
@@ -156,13 +158,19 @@ describe("de routetabel", () => {
     expect(resolve("/dubbel/x").def.pattern).toBe("*");
   });
 
-  it("0.8.2: het hoofdmenu heeft Dubbel (/dubbel), direct na Prullenbak en net als die niet voor een gast", () => {
-    const nav = app.slice(app.indexOf('<nav aria-label={t("shell.nav.label")}>'), app.indexOf("</nav>"));
-    const regels = nav.split("\n").map((r) => r.trim());
-    const prullenbak = regels.indexOf('{!guest && link("/prullenbak", t("shell.nav.trash"), "trash")}');
-    expect(prullenbak).toBeGreaterThan(0);
-    expect(regels[prullenbak + 1]).toBe('{!guest && link("/dubbel", t("shell.nav.dupes"), "dupes")}');
-    expect(nav.match(/\/dubbel/g)).toHaveLength(1);
+  it("1-12: Dubbel en Prullenbak staan niet meer in het hoofdmenu maar in Bestanden; Agenda wel, na Vandaag", () => {
+    // 8-12 (tabbladbalk): het menu komt uit de lijst in nav/apps.ts, App.tsx tekent hem
+    const ids = APPS.map((a) => a.id);
+    expect(APPS.map((a) => a.to).filter((to) => to === "/dubbel" || to === "/prullenbak")).toEqual([]);
+    expect(app).toContain("CATEGORIES.map((cat) => {");
+    // Agenda in de categorie Start, meteen na Vandaag
+    expect(ids[ids.indexOf("vandaag") + 1]).toBe("agenda");
+    expect(APPS.find((a) => a.id === "agenda")?.cat).toBe("start");
+    expect(files).toContain('<Link to="/dubbel" className="btn">');
+    expect(files).toContain('<Link to="/prullenbak" className="btn">');
+    // 7-12: Gedeeld met mij is een tabblad van Bestanden; alleen gasten hebben het in het menu
+    expect(APPS.find((a) => a.id === "gedeeld")?.who).toBe("guest");
+    expect(files).toContain('<SharedTabs current="mine" />');
   });
 
   it("publieke links staan buiten de login", () => {

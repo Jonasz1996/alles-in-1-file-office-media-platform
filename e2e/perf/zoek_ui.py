@@ -227,7 +227,7 @@ def bestanden_open(page: Any) -> None:
     page.wait_for_function(
         "() => performance.getEntriesByName('app:ready:folder').length > 0", timeout=TIMEOUT_MS
     )
-    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+f")
     page.locator("#zoekveld:focus").wait_for(timeout=TIMEOUT_MS)
 
 

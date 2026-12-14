@@ -1,0 +1,236 @@
+/* OPNsense (plugin opnsense): de config van de firewall met versies. */
+.opn-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 64rem;
+}
+
+.opn-intro {
+  margin: 0;
+}
+
+.opn-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.opn-card h2,
+.opn-versions h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.opn-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem var(--space-4);
+  margin: 0;
+}
+
+.opn-facts dt {
+  opacity: 0.75;
+}
+
+.opn-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.opn-steps {
+  margin: 0;
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.opn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.opn-failed,
+.opn-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  border-left: 4px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+}
+
+.opn-warning {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+.opn-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.opn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.opn-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.opn-item-main {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 22rem;
+}
+
+.opn-item-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.opn-item-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.opn-desc {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.opn-note {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.opn-badge {
+  font-size: 0.78em;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+}
+
+.opn-badge.import {
+  border-color: var(--warn);
+}
+
+.opn-badge.pinned {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.opn-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.opn-form input:not([type="checkbox"], [type="radio"]) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.opn-methods {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.opn-methods label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.opn-methods label.disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.opn-methods label span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.opn-login {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.opn-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.opn-diff {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-2);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  white-space: pre;
+}
+
+.opn-line {
+  display: block;
+}
+
+.opn-line.add,
+.opn-add {
+  color: var(--ok);
+}
+
+.opn-line.add {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+.opn-line.del,
+.opn-del {
+  color: var(--bad);
+}
+
+.opn-line.del {
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+}
+
+.opn-line.hunk {
+  opacity: 0.7;
+}
+
+.opn-line.file {
+  font-weight: 600;
+}

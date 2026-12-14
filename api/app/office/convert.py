@@ -249,10 +249,11 @@ async def clean_tmp(settings: Settings) -> None:
     """Bij het starten, vóór de workers: de tussenbestanden van een vorige keer weg. Een kill
     (OOM, de stroom weg) midden in een conversie liet de PDF in office/.tmp staan, en midden in
     het ophalen van een opgeslagen document (saving, recovery) of een upload in blobs/.tmp. Zo
-    vroeg gebruikt niets ze nog."""
-    blobs = BlobStore(settings.blob_dir)
-    for tmp in (office_dir(blobs) / ".tmp", blobs.tmp):
-        await anyio.to_thread.run_sync(shutil.rmtree, tmp, True)
+    vroeg gebruikt deze node ze nog niet."""
+    from app import tmpclean
+
+    # In het cluster is de datamap gedeeld: daar alleen wat oud is (tmpclean)
+    await tmpclean.sweep(settings, at_start=True)
 
 
 async def office_pdf(settings: Settings, blob: Blob | None) -> tuple[Path, int] | None:

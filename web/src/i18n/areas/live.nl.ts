@@ -2,6 +2,7 @@
 export default {
   title: "Live tv",
   link: "Live tv",
+  off: "Live tv staat uit. Een beheerder zet het aan in Beheer → Plugins; je kanalen en instellingen zijn bewaard.",
   empty: "Er zijn nog geen kanalen.",
   emptyAdmin: "Stel een kanaallijst (m3u) en een gids in op Beheer → Media → Live tv.",
   emptyUser: "Een beheerder stelt live tv in.",

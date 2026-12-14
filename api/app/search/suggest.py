@@ -130,8 +130,42 @@ async def names(
     keep = [r.id for r in rows if r.id in checked.permissions]
     if not keep:
         return []
-    loaded = await db.execute(select(Node.id, Node.name, Node.kind).where(Node.id.in_(keep)))
-    by_id = {node_id: NameRef(id=node_id, name=name, kind=kind) for node_id, name, kind in loaded}
+    loaded = list(
+        await db.execute(
+            select(
+                Node.id,
+                Node.name,
+                Node.kind,
+                Node.mime,
+                Node.size,
+                Node.modified_at,
+                Node.parent_id,
+            ).where(Node.id.in_(keep))
+        )
+    )
+    # De naam van de map waar elk staat (één vraag voor alle mappen)
+    parents = {r.parent_id for r in loaded if r.parent_id is not None}
+    folders = (
+        dict(
+            (await db.execute(select(Node.id, Node.name).where(Node.id.in_(parents))))
+            .tuples()
+            .all()
+        )
+        if parents
+        else {}
+    )
+    by_id = {
+        r.id: NameRef(
+            id=r.id,
+            name=r.name,
+            kind=r.kind,
+            mime=r.mime,
+            size=r.size or 0,
+            modified_at=r.modified_at,
+            folder=folders.get(r.parent_id) or None,
+        )
+        for r in loaded
+    }
     return [by_id[i] for i in keep if i in by_id]
 
 

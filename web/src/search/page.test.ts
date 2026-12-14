@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAreas, resetI18nForTests, t } from "../i18n";
 import { AppBarSearch } from "./AppBarSearch";
 import appBarSource from "./AppBarSearch.tsx?raw";
@@ -286,7 +286,9 @@ describe("de beschrijving van het veld in de stand beeld, zolang de server het n
 
 describe("het veld bovenaan als combobox (Keuze 45 en 46)", () => {
   it("dicht: role=combobox, aria-expanded=false, zonder aria-controls of aria-activedescendant", () => {
+    vi.stubGlobal("window", { location: { pathname: "/fotos", search: "" } });
     const html = renderToStaticMarkup(createElement(AppBarSearch));
+    vi.unstubAllGlobals();
     expect(html).toContain('id="zoekveld"');
     expect(html).toContain('role="combobox"');
     expect(html).toContain('aria-autocomplete="list"');
@@ -312,7 +314,7 @@ describe("het veld bovenaan als combobox (Keuze 45 en 46)", () => {
   it("de lijst: een listbox met groepen, ids voor aria-activedescendant, de actieve optie gekozen", () => {
     const options = optionsOf(
       {
-        names: [{ id: "n1", name: "<b>verslag</b>.pdf", kind: "file" }],
+        names: [{ id: "n1", name: "<b>verslag</b>.pdf", kind: "file", mime: null, size: 0, modified_at: null, folder: null }],
         people: [],
         places: [],
         tags: [{ id: T1, name: "Vakantie", color: "" }],

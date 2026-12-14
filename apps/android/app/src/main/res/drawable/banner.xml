@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- De banner in de launcher van Android TV (320x180): het afspeelteken op blauw -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#2F6FDE" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#1F4FA8" android:pathData="M0,140h320v40h-320z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M160,30a50,50 0,1 1,0 100a50,50 0,1 1,0 -100z" />
+    <path android:fillColor="#2F6FDE" android:pathData="M148,58L180,80L148,102Z" />
+</vector>

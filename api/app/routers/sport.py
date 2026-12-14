@@ -1,21 +1,29 @@
 """Sport: een eigen Strava-alternatief (vervangt Endurain). Alleen eigen activiteiten; een gast
 heeft er geen (403 guest, zoals /photos).
 
-POST   /sport/import              ruwe body (GPX, TCX, .gz of zip), naam in X-File-Name
+POST   /sport/import              ruwe body (GPX, TCX, FIT, .gz of zip), naam in X-File-Name
                                   (procent-gecodeerd) -> {results: [{name, status, id, reason}]}
 POST   /sport/import-files        {ids}: eigen GPX/TCX/zip uit Bestanden -> idem
-GET    /sport/activities          ?sport=&year=&q=&cursor=&limit= -> {items, cursor}
+GET    /sport/activities          ?sport=&year=&q=&gear=&cursor=&limit= -> {items, cursor}
+POST   /sport/activities          zelf invoeren, zonder bestand: {sport, start_at, elapsed,
+                                  distance?, moving?, gain?, loss?, avg_hr?, max_hr?, calories?,
+                                  name?, notes?}
 GET    /sport/activities/{id}     alles: cijfers, punten (hooguit 1500), splits, beste tijden
-PATCH  /sport/activities/{id}     {name?, sport?, notes?, ele_filter?}
+PATCH  /sport/activities/{id}     {name?, sport?, notes?, ele_filter?, gear?}; zonder kaart ook
+                                  de cijfers
+                                  (start_at, elapsed, moving, distance, gain, loss, avg_hr, max_hr,
+                                  calories)
 DELETE /sport/activities/{id}
 GET    /sport/activities/{id}/file  het originele bestand
 GET    /sport/stats               ?year=&sport=: per maand, de laatste 12 weken, per jaar
-GET    /sport/records             ?sport=: de beste tijden per afstand (top 3)
+GET    /sport/records             ?sport=: de beste tijden per afstand (top 3), over de familie
+                                  van de sport (lopen = ook trail en loopband)
 GET    /sport/config              {tiles, attribution, can_edit}
 PUT    /sport/config              (beheerder) {tiles_url, attribution}
 GET    /sport/tiles/{z}/{x}/{y}   een kaarttegel via de server (404 sport_tiles_off zonder bron)
 
-Fouten: 403 guest; 404 not_found; 413 sport_too_large; 422 sport_bad_tiles; 502
+Fouten: 403 guest; 404 not_found; 404 sport_no_file (zelf ingevoerd); 413 sport_too_large;
+422 sport_bad_tiles; 422 sport_has_track (cijfers van een activiteit met kaart); 502
 sport_tiles_failed; 404 sport_tiles_off.
 """
 
@@ -32,14 +40,15 @@ from urllib.parse import quote, unquote
 import anyio.to_thread
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 
 from app import errors
 from app.config import Settings, get_settings
 from app.db import Session
-from app.models import Node, Setting, SportActivity
+from app.models import Node, Setting, SportActivity, SportActivityGear
 from app.routers.photos import owner_only
 from app.security import AdminUser, CurrentUser
+from app.sport import gear as gear_mod
 from app.sport import service, tiles, track
 from app.sport.parse import MAX_BYTES
 from app.storage import BlobStore
@@ -49,7 +58,18 @@ router = APIRouter(prefix="/api/v1/sport", tags=["sport"])
 # Eén upload (een zip met een hele export) hooguit zoveel
 UPLOAD_MAX = 1024 * 1024 * 1024
 NOT_FOUND = {"message": "Activiteit niet gevonden", "code": "not_found"}
-Sport = Literal["run", "ride", "walk", "hike", "swim", "ski", "row", "other"]
+MIMES = {
+    "gpx": "application/gpx+xml",
+    "tcx": "application/vnd.garmin.tcx+xml",
+    "fit": "application/vnd.ant.fit",
+}
+# Dezelfde als app/sport/track.SPORTS (een test kijkt dat na)
+Sport = Literal[
+    "run", "trail", "vrun", "ride", "gravel", "mtb", "ebike", "emtb", "vride", "walk", "hike",
+    "mountain", "snowshoe", "ski", "xcski", "skate", "swim", "oswim", "row", "kayak", "canoe",
+    "sup", "windsurf", "inline", "tri", "swimrun", "glide", "climb", "fitness", "yoga",
+    "football", "tennis", "padel", "golf", "other",
+]  # fmt: skip
 
 
 class Outcome(BaseModel):
@@ -107,6 +127,13 @@ class Series(BaseModel):
     speed: list[float | None] | None
 
 
+class GearRef(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    active: bool
+
+
 class Activity(BaseModel):
     id: uuid.UUID
     name: str
@@ -131,6 +158,9 @@ class Activity(BaseModel):
     ele_filter: bool
     bbox: tuple[float, float, float, float]
     efforts: dict[str, float]
+    calories: float | None
+    meta: dict
+    gear: list[GearRef]
     source_name: str
     source_fmt: str
     series: Series
@@ -142,6 +172,39 @@ class ActivityPatch(BaseModel):
     sport: Sport | None = None
     notes: str | None = Field(default=None, max_length=10000)
     ele_filter: bool | None = None
+    # De uitrusting (vervangt wat er was; alleen eigen stukken)
+    gear: list[uuid.UUID] | None = Field(default=None, max_length=20)
+    # Alleen voor een activiteit zonder kaart (de cijfers komen niet uit punten)
+    start_at: datetime | None = None
+    elapsed: float | None = Field(default=None, gt=0, le=30 * 86400)
+    moving: float | None = Field(default=None, ge=0, le=30 * 86400)
+    distance: float | None = Field(default=None, ge=0, le=10_000_000)
+    gain: float | None = Field(default=None, ge=0, le=100_000)
+    loss: float | None = Field(default=None, ge=0, le=100_000)
+    avg_hr: float | None = Field(default=None, ge=20, le=260)
+    max_hr: float | None = Field(default=None, ge=20, le=260)
+    calories: float | None = Field(default=None, ge=0, le=100_000)
+
+
+NUMBERS = ("start_at", "elapsed", "moving", "distance", "gain", "loss", "avg_hr", "max_hr",
+           "calories")  # fmt: skip
+
+
+class ManualIn(BaseModel):
+    """Een activiteit zonder bestand (een binnenrit zonder bestand, een zwembeurt, een match)."""
+
+    sport: Sport
+    start_at: datetime
+    elapsed: float = Field(gt=0, le=30 * 86400)
+    distance: float = Field(default=0.0, ge=0, le=10_000_000)
+    moving: float | None = Field(default=None, ge=0, le=30 * 86400)
+    gain: float = Field(default=0.0, ge=0, le=100_000)
+    loss: float = Field(default=0.0, ge=0, le=100_000)
+    avg_hr: float | None = Field(default=None, ge=20, le=260)
+    max_hr: float | None = Field(default=None, ge=20, le=260)
+    calories: float | None = Field(default=None, ge=0, le=100_000)
+    name: str | None = Field(default=None, max_length=255)
+    notes: str = Field(default="", max_length=10000)
 
 
 class Totals(BaseModel):
@@ -202,7 +265,7 @@ def _results(outs: list[service.Outcome]) -> ImportResult:
 
 
 async def _import_stream(session, user, name: str, fh, settings: Settings) -> list:
-    """Eén upload of bestand: een zip (elk bestand erin) of één GPX/TCX."""
+    """Eén upload of bestand: een zip (elk bestand erin) of één GPX/TCX/FIT."""
     tz = _tz(settings)
     fh.seek(0)
     head = fh.read(4)
@@ -218,7 +281,7 @@ async def _import_stream(session, user, name: str, fh, settings: Settings) -> li
         except (service.ParseError, OSError, ValueError) as e:
             outs.append(service.Outcome(name=name, status="error", reason=str(e) or "zip"))
         if not outs:
-            outs.append(service.Outcome(name=name, status="error", reason="geen GPX of TCX"))
+            outs.append(service.Outcome(name=name, status="error", reason="geen GPX, TCX of FIT"))
         return outs
     data = fh.read(MAX_BYTES * 8 + 1)
     outs.append(await service.import_one(session, user.id, name, data, tz))
@@ -313,6 +376,7 @@ async def activities(
     sport: Sport | None = None,
     year: Annotated[int | None, Query(ge=1970, le=2200)] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
+    gear: uuid.UUID | None = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> ActivityPage:
@@ -329,6 +393,10 @@ async def activities(
         stmt = stmt.where(A.day >= date(year, 1, 1), A.day <= date(year, 12, 31))
     if q:
         stmt = stmt.where(func.lower(A.name).contains(q.lower()))
+    if gear:
+        stmt = stmt.where(
+            A.id.in_(select(SportActivityGear.activity_id).where(SportActivityGear.gear_id == gear))
+        )
     if cursor:
         when, ident = _uncursor(cursor)
         if when is None:
@@ -358,7 +426,14 @@ async def _own(session, user, activity_id: uuid.UUID) -> SportActivity:
     return row
 
 
-def _activity(row: SportActivity) -> Activity:
+async def _detail(session, row: SportActivity) -> Activity:
+    refs = (await gear_mod.of_activities(session, [row.id]))[row.id]
+    return _activity(
+        row, [GearRef(id=g.id, name=g.name, kind=g.kind, active=g.active) for g in refs]
+    )
+
+
+def _activity(row: SportActivity, refs: list[GearRef]) -> Activity:
     series, splits, fixed = service.detail_series(row)
     return Activity(
         id=row.id,
@@ -384,6 +459,9 @@ def _activity(row: SportActivity) -> Activity:
         ele_filter=row.ele_filter,
         bbox=(row.lat_min, row.lon_min, row.lat_max, row.lon_max),
         efforts=row.efforts or {},
+        calories=row.calories,
+        meta=row.meta or {},
+        gear=refs,
         source_name=row.source_name,
         source_fmt=row.source_fmt,
         series=Series(**series),
@@ -391,23 +469,90 @@ def _activity(row: SportActivity) -> Activity:
     )
 
 
+def _aware(when: datetime, settings: Settings) -> datetime:
+    """Een tijd zonder zone (een datum-tijdveld van de browser) is in de tijdzone van het
+    platform."""
+    return when if when.tzinfo else when.replace(tzinfo=_tz(settings))
+
+
+@router.post("/activities", status_code=201)
+async def add_activity(
+    body: ManualIn,
+    user: CurrentUser,
+    session: Session,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Activity:
+    """Zelf invoeren, zonder bestand: geen kaart, de cijfers zoals ingevuld."""
+    owner_only(user)
+    m = service.Manual(
+        sport=body.sport,
+        start=_aware(body.start_at, settings),
+        elapsed=body.elapsed,
+        distance=body.distance,
+        moving=body.moving,
+        gain=body.gain,
+        loss=body.loss,
+        avg_hr=body.avg_hr,
+        max_hr=body.max_hr,
+        calories=body.calories,
+        name=body.name,
+        notes=body.notes,
+    )
+    row = service.manual(user.id, m, _tz(settings))
+    session.add(row)
+    await session.commit()
+    await gear_mod.attach_defaults(session, row)
+    await session.refresh(row, ["track"])
+    return await _detail(session, row)
+
+
 @router.get("/activities/{activity_id}")
 async def activity(activity_id: uuid.UUID, user: CurrentUser, session: Session) -> Activity:
     owner_only(user)
     row = await _own(session, user, activity_id)
     await session.refresh(row, ["track"])
-    return _activity(row)
+    return await _detail(session, row)
 
 
 @router.patch("/activities/{activity_id}")
 async def patch_activity(
-    activity_id: uuid.UUID, body: ActivityPatch, user: CurrentUser, session: Session
+    activity_id: uuid.UUID,
+    body: ActivityPatch,
+    user: CurrentUser,
+    session: Session,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> Activity:
     """Naam, sport, notities, of het hoogtefilter aan/uit. Bij een andere sport of filter
-    rekent de app alles opnieuw uit de ruwe punten."""
+    rekent de app alles opnieuw uit de ruwe punten. Een activiteit zonder kaart: ook de cijfers
+    (die van een activiteit met kaart komen uit de punten: 422 sport_has_track)."""
     owner_only(user)
     row = await _own(session, user, activity_id)
     await session.refresh(row, ["track"])
+    numbers = {k: getattr(body, k) for k in NUMBERS if k in body.model_fields_set}
+    if numbers:
+        if row.points >= 2:
+            raise errors.fail(
+                422,
+                "sport_has_track",
+                "De cijfers van een activiteit met een route komen uit de route",
+            )
+        start = numbers.get("start_at") or row.start_at or datetime.now(UTC)
+        m = service.Manual(
+            sport=body.sport or row.sport,
+            start=_aware(start, settings),
+            elapsed=numbers.get("elapsed") or row.elapsed or 1.0,
+            distance=_pick(numbers, "distance", row.distance) or 0.0,
+            moving=_pick(numbers, "moving", row.moving),
+            gain=_pick(numbers, "gain", row.gain) or 0.0,
+            loss=_pick(numbers, "loss", row.loss) or 0.0,
+            avg_hr=_pick(numbers, "avg_hr", row.avg_hr),
+            max_hr=_pick(numbers, "max_hr", row.max_hr),
+            calories=_pick(numbers, "calories", row.calories),
+        )
+        if "elapsed" in numbers and "moving" not in numbers and row.moving == row.elapsed:
+            # Zelf ingevoerd: bewegingstijd was gelijk aan de totale tijd, en blijft dat
+            m.moving = None
+        service.set_numbers(row, m, _tz(settings))
     again = False
     if body.name is not None:
         row.name = body.name.strip() or row.name
@@ -421,15 +566,26 @@ async def patch_activity(
         again = True
     if again:
         service.reanalyse(row)
+    added: list[uuid.UUID] = []
+    if body.gear is not None:
+        added = await gear_mod.set_for(session, user.id, row.id, body.gear)
     await session.commit()
+    if added:
+        await gear_mod.check_alerts(session, user.id, added)
     await session.refresh(row, ["track"])
-    return _activity(row)
+    return await _detail(session, row)
+
+
+def _pick(values: dict, key: str, current):
+    """De nieuwe waarde als die meegestuurd is (ook null), anders de huidige."""
+    return values[key] if key in values else current
 
 
 @router.delete("/activities/{activity_id}", status_code=204)
 async def delete_activity(activity_id: uuid.UUID, user: CurrentUser, session: Session) -> None:
     owner_only(user)
     row = await _own(session, user, activity_id)
+    await session.execute(delete(SportActivityGear).where(SportActivityGear.activity_id == row.id))
     await session.delete(row)
     await session.commit()
 
@@ -438,9 +594,11 @@ async def delete_activity(activity_id: uuid.UUID, user: CurrentUser, session: Se
 async def activity_file(activity_id: uuid.UUID, user: CurrentUser, session: Session) -> Response:
     owner_only(user)
     row = await _own(session, user, activity_id)
+    if row.source_fmt == "manual":
+        raise errors.fail(404, "sport_no_file", "Deze activiteit heeft geen bestand")
     await session.refresh(row, ["source"])
     data = zlib.decompress(row.source)
-    mime = "application/gpx+xml" if row.source_fmt == "gpx" else "application/vnd.garmin.tcx+xml"
+    mime = MIMES.get(row.source_fmt, "application/octet-stream")
     name = row.source_name.removesuffix(".gz") or f"activiteit.{row.source_fmt}"
     return Response(
         data,
@@ -511,16 +669,19 @@ async def stats(
 
 @router.get("/records")
 async def records(user: CurrentUser, session: Session, sport: Sport = "run") -> Records:
-    """De drie snelste tijden per afstand (EFFORTS van de sport)."""
+    """De drie snelste tijden per afstand (EFFORTS van de familie van de sport: bij lopen tellen
+    trail en loopband mee)."""
     owner_only(user)
     A = SportActivity
+    fam = track.family(sport)
+    kinds = track.members(fam) if fam else (sport,)
     rows = list(
         await session.execute(
-            select(A.id, A.name, A.day, A.efforts).where(A.owner_id == user.id, A.sport == sport)
+            select(A.id, A.name, A.day, A.efforts).where(A.owner_id == user.id, A.sport.in_(kinds))
         )
     )
     out = []
-    for target in track.EFFORTS.get(sport, ()):
+    for target in track.EFFORTS.get(fam or "", ()):
         key = f"{target:g}"
         best = sorted(
             (

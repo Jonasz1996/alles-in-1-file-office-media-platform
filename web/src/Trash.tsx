@@ -331,6 +331,7 @@ function Row({
       aria-rowindex={index + 2}
       aria-selected={selected}
       data-index={index}
+      data-id={n.id}
       tabIndex={tabbable ? 0 : -1}
       className={selected ? "trash-row selected" : "trash-row"}
       style={style}

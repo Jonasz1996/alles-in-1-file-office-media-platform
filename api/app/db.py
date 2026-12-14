@@ -1,15 +1,18 @@
 import asyncio
+import errno
+import logging
 import sqlite3
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends
 from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError, MissingGreenlet
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -17,9 +20,12 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.util import await_only
 
 from app import dbgate
 from app.config import Settings, get_settings
+
+log = logging.getLogger("platform.db")
 
 
 class Base(DeclarativeBase):
@@ -71,8 +77,115 @@ def _engine(url: str) -> AsyncEngine:
 
         # Eén schrijver tegelijk, op volgorde (de nacontrole van golf 4, app/dbgate.py)
         dbgate.install(engine)
+    else:
+        event.listen(engine.sync_engine, "do_connect", _connect_with_retry)
 
     return engine
+
+
+# --- Een korte hapering van de database (bugfixronde 8/12, punt 3) ----------------------------
+#
+# In het cluster wijst PLATFORM_DATABASE_URL naar het VIP van de database (Patroni). Verhuist
+# dat VIP of start PostgreSQL opnieuw, dan weigert het een paar seconden verbindingen (Jonas
+# 8-12: "Fout 500" bij Afvalkalender toevoegen, de DB-VIP weigerde even). Een nieuwe verbinding
+# probeert het daarom opnieuw: na 0,2 s, dan steeds het dubbele tot 2 s, samen hooguit
+# CONNECT_RETRY_S, elke poging hooguit CONNECT_TIMEOUT_S (asyncpg wacht anders 60 s op een VIP
+# dat niet antwoordt). Een verbinding uit de pool die weg is, vangt pool_pre_ping op: die maakt
+# dan een nieuwe, met dezelfde herkansing. Blijft de database weg, dan wordt de fout een 503
+# met een duidelijke melding (unavailable, app/main.py) in plaats van een kale 500.
+
+CONNECT_RETRY_S = 15.0
+CONNECT_TIMEOUT_S = 5.0
+_RETRY_FIRST = 0.2
+_RETRY_MAX = 2.0
+UNAVAILABLE = "De database is even niet bereikbaar. Probeer het zo opnieuw."
+# Netwerkfouten die vanzelf overgaan (een VIP dat verhuist, een node die herstart)
+_DOWN_ERRNOS = frozenset(
+    {
+        errno.ECONNREFUSED,
+        errno.ECONNRESET,
+        errno.ECONNABORTED,
+        errno.EHOSTUNREACH,
+        errno.ENETUNREACH,
+        errno.EHOSTDOWN,
+        errno.ENETDOWN,
+        errno.ETIMEDOUT,
+        errno.EPIPE,
+    }
+)
+# PostgreSQL: 08xxx = verbinding; 57P01-03 = stopt of start (nog) op; 53300 = te veel
+# verbindingen. Een verkeerd wachtwoord (28P01) of een ontbrekende database gaat niet over.
+_DOWN_STATES = ("57P01", "57P02", "57P03", "53300")
+_down_since: list[float] = []
+
+
+def transient(exc: BaseException | None) -> bool:
+    """Gaat deze fout bij het verbinden vanzelf over (de database even weg of vol)?"""
+    if exc is None:
+        return False
+    if isinstance(exc, ConnectionError | TimeoutError):
+        return True
+    if isinstance(exc, OSError):
+        return exc.errno in _DOWN_ERRNOS
+    state = str(getattr(exc, "sqlstate", "") or "")
+    return state.startswith("08") or state in _DOWN_STATES
+
+
+class DatabaseUnavailable(ConnectionError):
+    """De database bleef weg, ook na de herkansingen bij het verbinden. Een ConnectionError
+    (dus een OSError), zoals de fout van asyncpg die erachter zit: wie OSError opvangt (de
+    lussen van achtergrondtaken, plugins.read_or_none), vangt deze ook op."""
+
+
+def unavailable(exc: BaseException) -> bool:
+    """Kwam deze fout doordat de database even niet te bereiken was? Dan een 503 met
+    UNAVAILABLE in plaats van een kale 500 (errors.database_down): na de herkansingen bij het
+    verbinden, of een verbinding die midden in een verzoek wegviel."""
+    if isinstance(exc, DatabaseUnavailable):
+        return True
+    if isinstance(exc, DBAPIError):
+        return bool(exc.connection_invalidated) or transient(exc.orig)
+    return False
+
+
+def _pause(seconds: float) -> None:
+    try:
+        await_only(asyncio.sleep(seconds))
+    except MissingGreenlet:  # een synchrone engine buiten asyncio: gewoon wachten
+        time.sleep(seconds)
+
+
+def _connect_with_retry(dialect: Any, _record: Any, cargs: Any, cparams: dict[str, Any]) -> Any:
+    """Haak do_connect van SQLAlchemy: verbinden, bij een fout die vanzelf overgaat opnieuw
+    (zie boven). Draait in de greenlet van de async engine, dus wachten kan met await_only."""
+    if dialect.driver == "asyncpg":
+        cparams.setdefault("timeout", CONNECT_TIMEOUT_S)
+    start = time.monotonic()
+    wait = _RETRY_FIRST
+    while True:
+        try:
+            conn = dialect.connect(*cargs, **cparams)
+        except Exception as exc:
+            if not transient(exc):
+                raise
+            left = CONNECT_RETRY_S - (time.monotonic() - start)
+            if left <= 0:
+                raise DatabaseUnavailable(f"{type(exc).__name__}: {exc}") from exc
+            if not _down_since:
+                _down_since.append(start)
+                log.warning(
+                    "Database niet bereikbaar (%s: %s); opnieuw proberen, hooguit %.0f s",
+                    type(exc).__name__,
+                    exc,
+                    CONNECT_RETRY_S,
+                )
+            _pause(min(wait, left))
+            wait = min(wait * 2, _RETRY_MAX)
+            continue
+        if _down_since:
+            log.warning("Database weer bereikbaar na %.1f s", time.monotonic() - _down_since[0])
+            _down_since.clear()
+        return conn
 
 
 def get_engine(settings: Settings) -> AsyncEngine:

@@ -230,7 +230,10 @@ export async function buildProfile(codecs: CodecsOut, env: CapsEnv = browserEnv(
     engines: {
       mse: !!env.isTypeSupported && !env.managed,
       mms: !!env.isTypeSupported && env.managed,
-      native_hls: safe(() => env.canPlayType("application/vnd.apple.mpegurl") !== "", false),
+      // Native HLS alleen zonder MSE (Safari op iOS zonder MMS): Chrome op Android zegt
+      // "maybe" op HLS, maar de speler kiest daar MSE, en de server rekende dan op codecs die
+      // alleen het bestand kan (E-AC3 kopiëren in remux; Android-Chrome, 2026-11-29)
+      native_hls: !env.isTypeSupported && safe(() => env.canPlayType("application/vnd.apple.mpegurl") !== "", false),
     },
     file: [...file],
     codecs: measured,
@@ -247,6 +250,15 @@ export async function buildProfile(codecs: CodecsOut, env: CapsEnv = browserEnv(
     audio: { channels: 2, track_switch: env.audioTracks },
   };
   return fit(profile, codecs.item);
+}
+
+/** Na een fout van de browser met een bestand of native HLS (media_decode): hetzelfde profiel,
+ * maar zonder bestand en zonder native HLS, zodat de server remux of transcode voor MSE kiest.
+ * canPlayType zegt soms ja op wat de browser toch niet speelt (Android-Chrome). */
+export function withoutFile(p: ClientProfile): ClientProfile {
+  const codecs: Record<string, CodecSupport> = {};
+  for (const [s, c] of Object.entries(p.codecs)) codecs[s] = { ...c, file: false };
+  return { ...p, file: [], engines: { ...p.engines, native_hls: false }, codecs };
 }
 
 /** De meting van deze browser. */

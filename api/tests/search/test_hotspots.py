@@ -302,7 +302,11 @@ def test_alleen_gezichten_meldt_zich_aan_na_de_grote_preview():
     als gezichten draaien, zie tests/people/faces/test_faces_off.py). Precies één aanmelding als
     de hele app geladen is (een eigen proces: de fixture hierboven haalt de aanmeldingen in dit
     proces weg)."""
-    code = "import app.main; from app import previews; print(len(previews._large))"
+    # Gezichten is een plugin (7/12): aan = zijn routers geïmporteerd, zoals de runtime doet
+    code = (
+        "import app.main, app.routers.people_faces, app.routers.beeld; "
+        "from app import previews; print(len(previews._large))"
+    )
     done = subprocess.run(
         [sys.executable, "-c", code], cwd=API_DIR, capture_output=True, check=True, text=True
     )
@@ -318,7 +322,8 @@ def test_alleen_gezichten_als_schakelaar_en_ocr_als_deel_van_beheer():
     /beheer zo precies dat van 0.8.0. Beeld nog niet: daar weigert check_switch "aan" en geven
     admin_switch en admin_rebuild 501, tot X3 er is."""
     code = (
-        "import app.main; from app import prefs; from app.search import hooks; "
+        "import app.main, app.routers.people_faces, app.routers.beeld; "
+        "from app import prefs; from app.search import hooks; "
         "print(len(prefs._switches), sorted(hooks._admin))"
     )
     done = subprocess.run(

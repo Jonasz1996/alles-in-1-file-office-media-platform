@@ -18,15 +18,47 @@ services:
     ports:
       - "${PORT:-80}:8080"
       - "${HTTPS_PORT:-443}:8443"
+      # SFTP (plugin nas-sftp, docs/nas-protocollen.md): luistert pas als de plugin aan staat
+      - "${SFTP_PORT:-2222}:2222"
+      # FTP en FTPS (plugin nas-ftp): de controlepoort en de passieve poorten (zelfde nummers als
+      # in de instellingen van de plugin)
+      - "${FTP_PORT:-2121}:2121"
+      - "30000-30009:30000-30009"
+      # NFS (plugin nas-nfs): MOUNT en NFS op dezelfde poort, TCP
+      - "${NFS_PORT:-2049}:2049"
+      # De portmapper van NFS (bug 6 van 6/12: Proxmox, showmount, mount zonder extra opties)
+      - "${PORTMAP_PORT:-111}:111/tcp"
+      - "${PORTMAP_PORT:-111}:111/udp"
+      # SMB (plugin nas-smb): Windows-shares; Windows kan alleen poort 445
+      - "${SMB_PORT:-445}:445"
+      # Synchroniseren (plugin sync, docs/synchroniseren.md): het Syncthing-protocol, TCP
+      - "${SYNC_PORT:-22000}:22000"
     environment:
       PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
       # Achter een reverse proxy (bijv. NPM): zijn adres(sen), komma-gescheiden
       PLATFORM_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # HSTS door de app zelf: alleen zonder reverse proxy, met het eigen certificaat (HSTS=true)
+      PLATFORM_HSTS: ${HSTS:-false}
       # De grootste upload in bytes (fase 5, M10): standaard 50 GiB, voor een film
       PLATFORM_MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-53687091200}
       # Plaatsnamen en landen bij foto's (fase 6, Keuze 29): aan of uit. install.sh haalt de
       # bronnen naar DATA_ROOT/geo; de app bouwt er bij de start places.sqlite van
       PLATFORM_PLACES: ${PLAATSEN:-aan}
+      # /health/details en /metrics (ClusterForge, Zabbix): alleen met dit token; leeg = uit
+      PLATFORM_HEALTH_TOKEN: ${HEALTH_TOKEN:-}
+      # /.well-known/security.txt: waar een lek gemeld wordt (mailto: of URL); leeg = de pagina
+      # voor beveiligingsmeldingen van de repository
+      PLATFORM_SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+      # API-documentatie (/api/docs, /redoc, /api/openapi.json): leeg = uit in productie; "aan" zet ze aan
+      PLATFORM_API_DOCS: ${API_DOCS:-}
+      # Zware tools (PDF, omzetten, OCR): hoeveel tegelijk, en per gebruiker (elk tot 2 GB)
+      PLATFORM_TOOLS_SLOTS_TOTAL: ${TOOLS_SLOTS_TOTAL:-2}
+      PLATFORM_TOOLS_SLOTS_PER_USER: ${TOOLS_SLOTS_PER_USER:-1}
+      # Meldingen naar de centrale ntfy (plugin ntfy-media, docs/ntfy-media.md); leeg = uit.
+      # In het cluster zet ClusterForge ze (het token is geheim: nooit in git of chat)
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
     volumes:
       - ${DATA_ROOT:?}:/data

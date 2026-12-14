@@ -1,0 +1,97 @@
+/* Opslag per bestand: elke blob een eigen kleur (uit zijn hash), zodat dezelfde inhoud opvalt */
+.blob-chip {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border-left: 0.6rem solid hsl(var(--blob-hue) 70% 50%);
+  background: hsl(var(--blob-hue) 70% 50% / 0.14);
+}
+.blob-chip code {
+  background: none;
+  font-size: 0.85em;
+}
+.blobinfo-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.blobinfo-totals {
+  font-weight: 600;
+}
+
+/* Mijn bestanden per bibliotheek (LibrarySections, Jonas 8-12): elke sectie is de gewone lijst
+   onder één kopregel (geen kaart of blok), in- en uitklapbaar en te verslepen */
+.library-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.library-section.drop-before {
+  box-shadow: 0 -3px 0 0 var(--accent);
+}
+.library-section.drop-after {
+  box-shadow: 0 3px 0 0 var(--accent);
+}
+.library-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 2px solid var(--line-strong);
+}
+.library-section.is-closed .library-section-head {
+  border-bottom-color: var(--line);
+}
+.library-grip {
+  display: inline-flex;
+  cursor: grab;
+  color: var(--muted);
+  padding: var(--space-1);
+  touch-action: none;
+}
+.is-dragging .library-grip {
+  cursor: grabbing;
+}
+.library-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: var(--space-1) 0;
+  cursor: pointer;
+  text-align: start;
+}
+.library-name {
+  font-size: 1.05em;
+}
+.library-kind {
+  font-size: 0.875em;
+}
+.library-facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-size: 0.875em;
+  font-variant-numeric: tabular-nums;
+}
+.library-facts > span + span::before {
+  content: " · ";
+  white-space: pre;
+  color: var(--muted);
+}
+.library-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.library-section-body > .browser-section > .muted,
+.library-section-body > .muted {
+  margin: var(--space-2) 0;
+}
+.library-total {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

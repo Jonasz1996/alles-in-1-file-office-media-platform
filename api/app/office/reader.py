@@ -488,7 +488,11 @@ def _sheet_rows(cells: dict[int, dict[int, str]], last_row: int) -> list[list[st
     return rows
 
 
-def read_xlsx(pkg: Package, budget: Budget) -> dict[str, Any]:
+def read_xlsx(
+    pkg: Package, budget: Budget, max_rows: int = MAX_ROWS, max_sheets: int = MAX_SHEETS
+) -> dict[str, Any]:
+    """max_rows en max_sheets: Inzichten (app/insights/datasets.py) leest meer rijen van alleen
+    het eerste werkblad; de preview houdt de standaard."""
     book = pkg.xml("xl/workbook.xml")
     if book is None:
         raise Unreadable("xl/workbook.xml ontbreekt")
@@ -500,7 +504,7 @@ def read_xlsx(pkg: Package, budget: Budget) -> dict[str, Any]:
     sheets: list[dict[str, Any]] = []
     truncated = False
     for sheet in book.iter(f"{S}sheet"):
-        if len(sheets) >= MAX_SHEETS:
+        if len(sheets) >= max_sheets:
             truncated = True
             break
         rid = sheet.get(f"{R}id") or ""
@@ -508,7 +512,9 @@ def read_xlsx(pkg: Package, budget: Budget) -> dict[str, Any]:
         path = rels.get(rid, ("", ""))[1]
         if not path or not pkg.has(path):
             continue
-        sheets.append(_xlsx_sheet(pkg, path, name, shared, formats, date1904, budget))
+        sheets.append(
+            _xlsx_sheet(pkg, path, name, shared, formats, date1904, budget, max_rows=max_rows)
+        )
     return {
         "type": "sheet",
         "sheets": sheets,
@@ -594,6 +600,7 @@ def _xlsx_sheet(
     formats: list[str | None],
     date1904: bool,
     budget: Budget,
+    max_rows: int = MAX_ROWS,
 ) -> dict[str, Any]:
     cells: dict[int, dict[int, str]] = {}
     state: dict[str, Any] = {"row": -1, "col": -1, "cell": None, "value": None, "in": None}
@@ -604,7 +611,7 @@ def _xlsx_sheet(
             r = attrs.get("r", "")
             state["row"] = int(r) - 1 if r.isdigit() else state["row"] + 1
             state["col"] = -1
-            if state["row"] >= MAX_ROWS:
+            if state["row"] >= max_rows:
                 result["truncated"] = True
                 raise Stop
         elif tag == f"{S}c":

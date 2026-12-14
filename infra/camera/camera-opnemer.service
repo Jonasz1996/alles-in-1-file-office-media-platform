@@ -1,0 +1,23 @@
+# De camera-opnemer zonder Docker (docs/camera.md): apt install python3 ffmpeg, dan
+#   useradd -r -M camera && mkdir -p /srv/camera && chown camera: /srv/camera
+#   install -D -m 755 opnemer.py /opt/camera/opnemer.py
+#   install -m 600 /dev/null /etc/camera-opnemer.env   # CAMERA_TOKEN=... en CAMERA_DATA=/srv/camera
+#   cp camera-opnemer.service /etc/systemd/system/ && systemctl enable --now camera-opnemer
+[Unit]
+Description=Camera-opnemer (plugin camera van het platform)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/camera-opnemer.env
+ExecStart=/usr/bin/python3 -u /opt/camera/opnemer.py
+KillSignal=SIGTERM
+TimeoutStopSec=20
+Restart=always
+RestartSec=5
+DynamicUser=no
+User=camera
+Group=camera
+
+[Install]
+WantedBy=multi-user.target

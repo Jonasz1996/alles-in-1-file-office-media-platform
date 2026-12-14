@@ -243,3 +243,14 @@
 .share-skipped {
   color: var(--muted);
 }
+
+/* BACKLOG punt 26: de QR-code van een link, wit met marge zodat een telefoon hem ook in het
+   donkere thema leest */
+.share-qr {
+  display: block;
+  width: 180px;
+  height: 180px;
+  margin: 0.5rem 0;
+  background: #fff;
+  image-rendering: pixelated;
+}

@@ -249,7 +249,9 @@ async def _move(
     """Zet de inhoud in deze map en de andere kopieën opzij. True als er iets verhuisde."""
     dest = blobs.at(folder, sha)
     srcs = [p for p in blobs.everywhere(sha) if p != dest and p.is_file()]
-    if not srcs:
+    if not srcs or any(p.is_symlink() for p in blobs.everywhere(sha)):
+        # Ook niet als de inhoud een symlink naar de NAS is (een NAS-map, app/nassync.py):
+        # kopiëren zou ze weer in de blob-opslag zetten, en de NAS regelt zelf zijn kopieën
         return False
     tmp = None
     seen = None

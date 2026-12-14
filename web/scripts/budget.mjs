@@ -59,16 +59,146 @@ const KB = 1000;
 export const LIMITS = {
   // 101 KB: live tv (IPTV) voegt een route en een gebied toe aan de eerste lading (zat op de grens;
   // Sport, PR #13, verhoogde hem om dezelfde reden naar 101 KB)
-  initialJs: 101 * KB,
-  filesRoute: 46 * KB,
+  // 102 KB: de backlog van 30-11 (belletje, passkey-knop, knop Recent, Nieuw → Notitie) liet de
+  // eerste lading op 101,00 KB staan; alles daarvan laadt al lazy, wat overblijft zijn de routes,
+  // lader-items en een paar teksten in de schil
+  // 102,1 KB: het pluginsysteem (docs/plugins.md). Zijn ingang (src/plugins/index.ts, ±0,3 KB) is
+  // een eigen chunk die de route Bestanden, Tools en /beheer delen; in de eerste lading staat
+  // alleen zijn naam in de preload-lijst van de lazy routes (±40 B). Zijn code zit er niet in.
+  // 102,2 KB: NAS-toegang (Beheer → Plugins) voegt een lazy chunk toe; in de eerste lading
+  // verandert alleen de preload-lijst (de grens werd met 2 bytes overschreden)
+  // 102,5 KB: Inzichten (docs/inzichten.md) zet een menu-item in de balk, alleen als de plugin aan
+  // staat. Daarvoor zit de kleine ingang src/plugins/index.ts (±0,3 KB, usePlugins) nu in de
+  // eerste lading in plaats van in de route Bestanden (die werd 0,3 KB kleiner); de pagina zelf
+  // (src/insights/) is een eigen chunk en nooit in de eerste lading
+  // 102,6 KB: de downloadbalk van Torrents rechtsonder (media/TorrentBar.tsx) is een eigen chunk;
+  // in de eerste lading zit alleen de lazy() met zijn plek in de schil (±0,1 KB)
+  // 102,7 KB: het hamburgermenu op een telefoon (knop, icoon en de groepen in het menu, UX 1-12)
+  // 102,9 KB: het zoekveld zoekt in een map van Bestanden alleen daaronder (Ctrl+F, 1-12)
+  // 103,2 KB: sneltoetsen overal (Alt+Shift+letter naar elk onderdeel, UX 1-12)
+  // 103,5 KB: de rondleiding (accountmenu en de schakel; de kaarten zijn een eigen chunk, UX 1-12)
+  // 104,0 KB: eigen logo en achtergrond (huisstijl in /beheer; bovenbalk en inlogscherm, 1-12)
+  // 104,5 KB: de achtergrond op elke pagina en de accentkleur (huisstijl, 1-12)
+  // 104,7 KB: de tab "Mail & meldingen" in het hoofdmenu (mail en ntfy-client, 7-12)
+  // 104,9 KB: de tab Games in het hoofdmenu (plugin games, 7-12)
+  // 105,0 KB: de tab Camera's in het hoofdmenu (plugin camera, 7-12)
+  // 105,2 KB: de knop "Hoe werkt dit?" in elke paginakop (plugin uitleg, 7-12)
+  // 105,4 KB: de tab Dashboard in het hoofdmenu (plugin dashboard, 7-12)
+  // 105,6 KB: de tab Gaming in het hoofdmenu (plugin gaming, 7-12)
+  // 106,2 KB: het hoofdmenu per categorie (ui/NavGroup.tsx, uitklapgroepen, 7-12)
+  // 106,4 KB: de tab Websites in het hoofdmenu (plugin websites, 7-12)
+  // 106,7 KB: Overdracht (plugin overdracht, 7-12): menu-item, twee routes (/overdracht en de
+  // publieke /o/<token>) en de tekst van een melding; de pagina's zelf laden lazy
+  // 106,9 KB: de AI-assistent (plugin assistent, 7-12): alleen de lazy() en zijn plek in de schil
+  // (±0,15 KB); knop, paneel en woordenboek zijn een eigen chunk die alleen laadt als hij aan staat
+  // 107,8 KB: Thuis en Netwerk testen (plugins thuis-* en netwerk-*, 7-12): twee menugroepen met
+  // elf items, twaalf routes en de tekst van een herinnering; de pagina's zelf laden lazy
+  // 107,9 KB: de route Externe opslag (plugin extern, 7-12); de pagina laadt lazy
+  // 108,3 KB: Gesprekken (plugin gesprekken, 7-12): menu-item, route, de lazy() van het belscherm,
+  // de tekst van een melding en de token-brug van de Android-app in api.ts (±0,2 KB); pagina,
+  // belscherm en WebRTC zijn eigen chunks
+  // 108,5 KB: Budget (plugin budget, 7-12): route en menu-item; de pagina laadt lazy
+  // 108,7 KB: QR-codes (plugin qr-codes, 7-12): menu-item en route; de pagina is een eigen chunk
+  // 108,9 KB: Boodschappen (plugin boodschappen, 7-12): menu-item en route
+  // 109,1 KB: Webscraper (plugin webscraper, 7-12): route en menu-item; de pagina laadt lazy
+  // 109,3 KB: Ondertekenen (plugin ondertekenen, 7-12): route en menu-item; de pagina, het
+  // tekenvlak en de Web eID-koppeling zijn een eigen chunk
+  // 109,5 KB: Taken (plugin taken, 7-12): route en menu-item; de pagina laadt lazy
+  // 109,7 KB: OPNsense (plugin opnsense, 7-12): route en menu-item (alleen beheerders); de pagina
+  // laadt lazy
+  // 109,9 KB: Boeken (plugin boeken, 7-12): route, menu-item en de soort Boeken in Media (gemeten
+  // 109,8); de pagina laadt lazy
+  // 110 KB: Toestel zoeken (plugin toestel-zoeken, 7-12): route en menu-item (gemeten 109,93); de
+  // pagina laadt lazy
+  // 110,2 KB: Browser (plugin chromium, 7-12): route en menu-item, alleen beheerders (gemeten
+  // 110,08); de pagina laadt lazy
+  // 110,4 KB: Workouts (plugin workouts, 8-12, vervangt wger): route en het menu-item van Sport
+  // (gemeten 110,3); de pagina laadt lazy
+  // 110,6 KB: testronde 8/12, bug 1 (sessie weg bij navigeren): verversen over tabbladen heen
+  // één tegelijk, een fout van de server is geen uitloggen (gemeten 110,41)
+  // 113,5 KB: de tabbladbalk (testronde 8/12): de apps per categorie voor het mega-menu
+  // (nav/apps.ts), favorieten, de balk passend maken (nav/fit.ts), de onderbalk op een telefoon
+  // en typen opvangen tot de launcher er staat (gemeten 113,3); de launcher zelf laadt lazy
+  // 114,5 KB: Jonas 8-12, Werkplaats werd Studio en Tools: de vijftien editors staan per soort in
+  // het menu Studio (apps en namen), Games kreeg de tabbladen Bibliotheek en Streamen (gemeten
+  // 114,2); Inzichten in Beheer laadt lazy
+  // 115 KB: Home Assistant en Eigen homepage (plugins home-assistant en homepage, bugfixronde
+  // 8/12 punt 18): twee routes, twee menu-items en een icoon; samen met het Meldingscentrum
+  // gemeten 114,76 (wat ruimte voor het schommelen van de hashes); de pagina laadt lazy
+  // 115,5 KB: Jonas 8-12: Camera's een eigen tabblad, Video weer Films en Series (drie routes en
+  // twee menu-items), Tools één link met tabbladen (de rij staat op elke tool-pagina en laadt met
+  // die pagina; in de eerste lading de hub in de balk en het kleine gebied toolstabs in de routes),
+  // gemeten 115,2; de pagina's laden lazy
+  // 115,6 KB: Weer (plugin weer, 8-12): route, menu-item, Ctrl+K-regel en de tekst van een
+  // melding (gemeten 115,3); de pagina, de radar en de Start-tegel zijn eigen chunks
+  // 115,8 KB: de AI-assistent kijkt mee met wat een pagina van de server laadt (Jonas 8-12,
+  // "pagina meesturen via de API"): watchJson in api.ts en het uitzetten ervan in de schil
+  // (gemeten 115,59); de rest zit in het chunk van de assistent
+  // 116,0 KB: Navigatie (plugin navigatie, 8-12): route, menu-item en Ctrl+K-regel (gemeten
+  // 115,83); de pagina, het beheerblok en MapLibre zijn eigen chunks
+  // 116,3 KB: meertalig (13/12): de standaardtaal van de installatie moet vóór het inloggen
+  // gelden (applyInstallLocale in i18n/locale.ts, bij GET /api/v1/branding); gemeten 116,0 KB
+  // 116,5 KB: Downloader (plugin downloader, 13-12): route, menu-item en Ctrl+K-regel; de pagina
+  // laadt lazy
+  // Printers (plugin printserver, 13-12): route, menu-item, icoon en de actie Afdrukken in het
+  // register van Bestanden (+0,18 KB; samen met Downloader gemeten 116,3 KB); de pagina, het
+  // formulier en de dialoog Afdrukken zijn eigen chunks
+  // 116,7 KB: Voeding (plugin voeding, 13-12): de route en het derde tabblad van Sport (gemeten
+  // net boven 116,5 KB); de pagina zelf is een eigen chunk
+  // 116,9 KB: de basis stond al op 116,8 KB (13-12, na Jarvis en Voeding); Boeken deel 2 (13-12)
+  // zet alleen de zin van de melding "nieuw boek" in het belletje (+0,04 KB); de lezer, Mijn
+  // boeken en luisteren laden lazy. 117,0 KB: webcheck 14/12, een nieuwe versie bij het openen
+  // meteen nemen (pwa/register.ts, +0,08 KB; de rest staat in het lazy chunk autoUpdate)
+  initialJs: 117.0 * KB,
+  // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
+  // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
+  // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
+  // zelf laadt lazy
+  // 49 KB: "Uitpakken naar…" en "Inpakken als…" (7z, rar, tar) in het menu van Bestanden; de
+  // kiezer en de dialoog laden pas bij het kiezen (browser/archive.tsx)
+  // 49,1 KB: de andere editors als plugins (docs/plugins.md). Eén rechtsklik "Bewerken in …" met
+  // de bestandstypes per editor (src/tools/editors.ts, ±0,4 KB) vervangt die van video en tekenen;
+  // de editors zelf en hun brug laden pas bij het openen
+  // 49,4 KB: slepen van je pc op een map en tussen twee vensters van het platform (UX 1-12)
+  // 49,9 KB: het voorbeeldpaneel (knop, toets P en zijn teksten; het paneel zelf is een eigen chunk)
+  // 50,1 KB: het welkom in een lege hoofdmap (rondleiding en voorbeeldmappen, UX 1-12)
+  // 50,5 KB: de virusscan (actie, teksten; de dialoog en het paneel laden apart)
+  // 51,5 KB: bugs 6/12: naam vragen bij Nieuw (11), Shift en misklik in de selectie (12), een PDF
+  // meteen in een editor plus de actie Voorbeeld (13)
+  // 52,1 KB: de tabbladen Mijn bestanden / Gedeeld met mij / Gedeeld door mij (7-12)
+  // 52,2 KB: geen nieuwe code; de route stond op 52,09 KB en de namen van andere chunks in de
+  // imports (andere hashes na de AI-assistent, 7-12) schommelen een paar bytes
+  // 52,3 KB: geen nieuwe code in Bestanden; de route stond op 52,19 KB en de hashes van andere
+  // chunks in de imports (zoeken "Ga naar" als eigen chunk, 7-12) schommelen een paar bytes
+  // 52,3 KB: ook de actie "Ondertekenen…" op een PDF (plugin ondertekenen, 7-12) past erin: alleen
+  // de regel in het menu; de pagina laadt pas bij het kiezen
+  // 52,5 KB: bugfixronde 1 van 8/12 (punt 4): je bibliotheken met grootte en kopieën bovenaan
+  // Mijn bestanden; alleen de lazy import en de plek, het paneel is een eigen chunk (blobinfo)
+  // 54 KB: Jonas 8-12, elke bibliotheek een eigen sectie met de gewone lijst (gemeten 53,4 KB): de
+  // lijst van een bibliotheek als sectie en welke bibliotheken je hebt (blobinfo/sections.ts); de
+  // kopregels, in- en uitklappen en herschikken zijn een eigen chunk (LibrarySections)
+  filesRoute: 54 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,
-  sw: 8 * KB,
+  // 8,5 KB: bugfixronde 1 van 8/12: sw.js draagt de namen van alle assets (629, elk met een hash)
+  // en die lijst groeit met elke lazy chunk; de code van de service worker zelf veranderde niet
+  // 8,7 KB: de basis zat op 13-12 al net boven 8,5 KB; Boeken deel 2 voegt chunks toe (de lezer,
+  // de voortgang van luisterboeken, de speler als eigen chunk); de code zelf veranderde niet
+  sw: 8.7 * KB,
   // Fase 5 (Keuze 33)
   mediaRoute: 45 * KB,
-  player: 35 * KB,
-  music: 40 * KB,
+  // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
+  // 36,5 KB: bugfixronde 1 van 8/12: Nederlandse ondertitels standaard aan per profiel
+  // (media/prefs.ts, de keuze in tracks.ts en de knop in het menu)
+  player: 36.5 * KB,
+  // 40,5 KB: YouTube (8-12): de kanaalpagina met albums en afspeellijsten, een eigen lazy chunk
+  // (YouTubeArtists) die pas laadt als je een kanaal opent
+  // 42 KB: Boeken deel 2 (13-12, gemeten 41,7 KB): luisterboeken in de muziekspeler (snelheid,
+  // voortgang bij pauze en elke 15 s); de voortgang zelf (media/spoken.ts) laadt pas bij het
+  // eerste luisterboek. De speler is nu een eigen chunk (Boeken start hem lazy): ±0,2 KB extra
+  // aan imports tussen de chunks
+  music: 42 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
   search: 45 * KB,
@@ -82,6 +212,11 @@ export const LIMITS = {
   likeRow: 3 * KB,
   // Fase 6 (I2): /over, vaste tekst zonder aanroepen
   about: 8 * KB,
+  // MapLibre (plugin navigatie, 8-12): de kaartbibliotheek (BSD-3) in één eigen chunk
+  // (src/navigatie/kaart.ts), alleen geladen op /navigatie en nooit als de plugin uit staat. Eigen
+  // grens omdat een vectorkaart met WebGL niet in 50 kB past (gemeten 307,6 KB); de worker van
+  // MapLibre is een los bestand (?url) en geen chunk
+  mapLib: 320 * KB,
 };
 
 /** Woordenboeken die in de eerste lading mogen (statisch in i18n/index.ts). */
@@ -97,6 +232,12 @@ export const MEDIA_PAGES = {
   "src/media/ShowPage.tsx": ["media"],
   "src/player/WatchPage.tsx": ["player", "media"],
 };
+/** Plugins (docs/plugins.md, richtlijn 1 en 7): hun code zit nooit in de eerste lading en nooit in de
+ * route Bestanden, zodat een plugin die uit staat de web-app niets kost. Alleen de kleine ingang
+ * src/plugins/index.ts (pluginOn) mag erin. Elke plugin met eigen web-code zet hier zijn map bij. */
+export const PLUGIN_MODULE = /^src\/(admin\/(PluginsTab|NasAccess)\.tsx|tools\/(video|vector|photo|craft)\/|insights\/|navigatie\/)/;
+/** De chunk van MapLibre (plugin navigatie): eigen grens mapLib in plaats van lazyChunk. */
+const MAP_LIB = /(^|\/)node_modules\/maplibre-gl\//;
 /** Modules van fase 5 die nooit in de eerste lading horen (alleen media/index.ts wel). */
 const MEDIA_MODULE = /^src\/(media|player|music)\//;
 const MEDIA_ENTRY = "src/media/index.ts";
@@ -260,6 +401,13 @@ function main() {
     problems.push("geen chunk voor src/Files.tsx gevonden");
   }
 
+  // Plugins: niets in de eerste lading of in de route Bestanden
+  for (const f of new Set([...initial, ...filesGroup])) {
+    for (const m of chunks[f].modules) {
+      if (PLUGIN_MODULE.test(m)) problems.push(`plugin-module ${m} zit in de eerste lading of in Bestanden (${f})`);
+    }
+  }
+
   // 3. Fase 5: elke mediapagina, de speler en muziek (Keuze 33)
   for (const f of initial) {
     for (const m of chunks[f].modules) {
@@ -341,6 +489,10 @@ function main() {
     const heavy = HEAVY.test(chunks[f].facade ?? "") || chunks[f].modules.some((m) => HEAVY.test(m));
     const size = gz(f);
     lazyCount++;
+    if (chunks[f].modules.some((m) => MAP_LIB.test(m))) {
+      check(`mapLib ${f}`, size, LIMITS.mapLib, chunks[f].facade ?? "");
+      continue;
+    }
     if (size > largest.size) largest = { file: f, size };
     if (heavy) check(`highlighter/worker ${f}`, size, LIMITS.heavyChunk);
     else if (size > LIMITS.lazyChunk) check(`lazy chunk ${f}`, size, LIMITS.lazyChunk, chunks[f].facade ?? "");

@@ -126,7 +126,8 @@
 }
 
 .file-head {
-  color: var(--muted);
+  color: var(--fg);
+  font-weight: 600;
   font-size: var(--text-s);
   border-bottom-color: var(--line-strong);
 }
@@ -249,7 +250,8 @@
 
 .file-row .cell-size,
 .file-row .cell-date {
-  color: var(--muted);
+  /* Leesbaarder dan --muted (UX 1-12), nog wel rustiger dan de naam */
+  color: color-mix(in srgb, var(--fg) 80%, var(--bg));
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
 }
@@ -261,6 +263,11 @@
 
 .file-row .cell-size {
   text-align: right;
+}
+
+/* Een map heeft geen grootte: een streepje in plaats van niets (alleen te zien, niet voorgelezen) */
+.file-body .cell-size:empty::after {
+  content: "—" / "";
 }
 
 /* Grootte en datum passen altijd in hun kolom: geen eigen clip per cel (minder werk per rij bij
@@ -337,6 +344,26 @@
 
 .shared-mark {
   flex: none;
+}
+
+/* Opmerkingen bij de rij (BACKLOG punt 38): het ballonnetje met het aantal */
+.comment-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0 0.3rem;
+  border: none;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.comment-mark:hover {
+  color: var(--fg);
 }
 
 /* Smal scherm: alleen het vinkje, de naam en ⋯ */
@@ -440,4 +467,101 @@
   color: var(--accent-fg);
   font-size: var(--text-s);
   white-space: nowrap;
+}
+
+/* Het voorbeeldpaneel rechts (UX 1-12): naast de lijst op een breed scherm, op een smal scherm
+   niet (daar opent een tik het bestand gewoon) */
+.browser-body.with-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.browser-preview {
+  position: sticky;
+  top: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  grid-column: 2;
+}
+
+.browser-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.browser-preview-head h2 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.browser-preview-thumb {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+}
+
+.browser-preview-name {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.browser-preview-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.browser-preview-facts dt {
+  color: var(--muted);
+}
+
+.browser-preview-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 64rem) {
+  .browser-body.with-preview {
+    display: block;
+  }
+
+  .browser-preview,
+  .browser-preview-toggle {
+    display: none;
+  }
+}
+
+/* Het welkom in een lege eigen hoofdmap (UX 1-12, idee 6) */
+.browser-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}
+
+/* De virusscan in het voorbeeldpaneel (plugin virusscan) */
+.browser-virus-besmet {
+  color: var(--danger-bg);
+  font-weight: 600;
+}
+
+/* De naamkolom opent met één klik (rowEvents.ts, Jonas 8-12) */
+.file-row > .cell-name[data-open-area] {
+  cursor: pointer;
+}
+
+/* Een bibliotheek als sectie van Mijn bestanden (blobinfo/LibrarySections.tsx): bestanden van je
+   pc erop loslaten = uploaden in die bibliotheek */
+.browser-section.dropping {
+  outline: var(--focus-w) dashed var(--accent);
+  outline-offset: 2px;
 }

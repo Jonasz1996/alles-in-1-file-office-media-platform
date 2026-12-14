@@ -6,6 +6,7 @@ const en: Translation<typeof nl> = {
   page: {
     close: "Close",
     saveNow: "Save now",
+    translate: "Translate…",
     frameTitle: "Editor: {name}",
     opening: "Opening the editor…",
     reload: "Reload",

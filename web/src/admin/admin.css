@@ -249,3 +249,176 @@ td.admin-usage.bad {
   max-height: 24rem;
   overflow-y: auto;
 }
+
+/* Afspeellog (backlog 19): één regel per play of melding, lange regels breken af */
+.admin-playlog {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 24rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+}
+
+.admin-playlog li {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-playlog li[data-kind="report"] code {
+  color: var(--warn);
+}
+
+.admin-playlog code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 40rem) {
+  .admin-playlog li {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* /beheer/plugins (PluginsTab.tsx) */
+.plugin-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+}
+
+.plugin-card h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--fg);
+  font-size: var(--text-m);
+}
+
+.plugin-state {
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.plugin-state.on {
+  color: var(--ok, var(--accent));
+}
+
+.plugin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3) !important;
+}
+
+/* Huisstijl (BrandingBlock): een voorbeeld naast de knoppen */
+.branding-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.branding-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.branding-item p {
+  margin: var(--space-1) 0;
+}
+
+.branding-preview {
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 90px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.branding-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.branding-preview[data-kind="background"] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.branding-preview.branding-accent {
+  width: 160px;
+  height: 40px;
+}
+
+/* Gevonden via het zoekveld (Ga naar → Plugin …) */
+.plugin-card.plugin-found {
+  outline: 2px solid var(--accent, #1e6fd9);
+  outline-offset: 2px;
+}
+
+/* Beheer → Plugins: zoeken, filteren en sorteren (testronde 8/12) */
+.plugin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+}
+.plugin-toolbar input[type="search"] {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.plugin-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.plugin-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent, #1e6fd9) 12%, transparent);
+}
+.plugin-card.plugin-found {
+  outline-width: 3px;
+  background: color-mix(in srgb, var(--accent, #1e6fd9) 7%, var(--surface));
+}
+.plugin-card h3:focus {
+  outline: none;
+}
+
+/* Twee knoppen in de laatste kolom van een brede tabel (Bibliotheken: Opnieuw scannen en
+   Controleren, bugfixronde 1 van 8/12): onder elkaar, zodat de tabel niet breder wordt */
+td.admin-stack > * {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+}
+
+td.admin-stack > * + * {
+  margin-top: 0.3rem;
+}
+
+/* Agenda-abonnementen (Beveiliging): de regel met de knop om mislukte pogingen op te ruimen */
+.admin-subscriptions-stale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}

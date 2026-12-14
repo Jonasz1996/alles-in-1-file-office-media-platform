@@ -11,7 +11,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import __version__, errors, jobs, usage
+from app import __version__, errors, jobs, libstorage, usage
 from app.certs import CertManager, HttpsConfig, TooSoon, save_config
 from app.cluster import (
     ClusterStatus,
@@ -102,6 +102,9 @@ class HttpsSummary(BaseModel):
     state: str | None
     expires_at: datetime | None
     days_left: int | None
+    # Testronde 13/12: https staat hier uit, maar deze vraag kwam via https binnen (een reverse
+    # proxy zoals NPM doet https): dan is "Uit" misleidend
+    proxy: bool = False
 
 
 class SystemInfo(BaseModel):
@@ -116,11 +119,20 @@ class SystemInfo(BaseModel):
 
 
 class Counts(ClusterStatus):
+    # De app draait op één node tegelijk (actief/passief): "api" uit op de andere = stand-by
+    app_one_node: bool = False
     users: int = 0
     files: int = 0
     stored_bytes: int = 0
     logical_bytes: int = 0
     system: SystemInfo | None = None
+
+
+def via_https(request: Request) -> bool:
+    """Kwam deze vraag via https binnen bij een proxy ervoor (X-Forwarded-Proto, Forwarded)?"""
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    forwarded = request.headers.get("forwarded", "").lower()
+    return proto == "https" or "proto=https" in forwarded
 
 
 async def system_info(
@@ -146,11 +158,13 @@ async def system_info(
             )
         )
     certs: CertManager | None = getattr(request.app.state, "certs", None)
-    https = HttpsSummary(state=None, expires_at=None, days_left=None)
+    https = HttpsSummary(state=None, expires_at=None, days_left=None, proxy=via_https(request))
     if certs is not None:
         expires = certs.not_after
         days = int((expires - now).total_seconds() // 86400) if expires else None
-        https = HttpsSummary(state=certs.state, expires_at=expires, days_left=days)
+        https = HttpsSummary(
+            state=certs.state, expires_at=expires, days_left=days, proxy=via_https(request)
+        )
         # params: error is de code van de fout (zie HttpsStatus), plus zijn eigen params
         if certs.state == "fout" and certs.error:
             params = {**certs.error_params, "error": certs.error_code or "unexpected"}
@@ -178,7 +192,7 @@ async def system_info(
         log.exception("Meldingen van media konden niet worden opgehaald")
     sqlite = settings.db_url.startswith("sqlite")
     info = SystemInfo(
-        version=__version__,
+        version=f"{__version__} ({settings.commit[:7]})" if settings.commit else __version__,
         mode=settings.mode,
         started_at=started,
         uptime_s=int((now - started).total_seconds()) if started else None,
@@ -208,7 +222,13 @@ async def admin_status(
     (versie, uptime, database, wachtrij, https). notices zijn de meldingen met een code (de
     web-app vertaalt die); messages zijn dezelfde meldingen als Nederlandse tekst."""
     if settings.mode == "cluster":
-        base = await cluster_status(client, settings.nodes())
+        base = await cluster_status(
+            client,
+            settings.nodes(),
+            settings.cluster_edge_port,
+            settings.cluster_api_port,
+            settings.cluster_app_one_node,
+        )
     else:
         base = await standalone_status(session, settings)
     system, extra = await system_info(request, session, settings)
@@ -225,6 +245,7 @@ async def admin_status(
     )
     return Counts(
         **base.model_dump(),
+        app_one_node=settings.mode == "cluster" and settings.cluster_app_one_node,
         users=users or 0,
         files=files or 0,
         stored_bytes=int(stored or 0),
@@ -318,6 +339,52 @@ async def admin_storage(
         replicas=1 if settings.mode == "standalone" else len(settings.nodes()),
     )
     return StorageOverview(nodes=nodes, totals=totals, users=users)
+
+
+class StorageLibrary(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    owner: str
+    root_id: uuid.UUID
+    files: int
+    logical: int  # de bestanden samen
+    unique: int  # elke inhoud één keer
+    copies: int | None  # None: de opslag beslist (cluster zonder PLATFORM_BLOB_SPLIT)
+    source: str  # library | default | nas | single | storage (app/libstorage.py)
+    nas: bool
+    stored: int | None  # unique x copies
+    counted_at: datetime
+
+
+class StorageLibraries(BaseModel):
+    libraries: list[StorageLibrary]
+    outside_files: int
+    outside_bytes: int
+    split: bool
+    default_copies: int | None
+    counted_at: datetime
+
+
+@router.get("/storage/libraries")
+async def admin_storage_libraries(
+    _: AdminUser,
+    session: Session,
+    settings: Annotated[Settings, Depends(get_settings)],
+    fresh: bool = False,
+) -> StorageLibraries:
+    """Opslag per bibliotheek (bugfixronde 1 van 8/12, punt 4): bestanden, grootte, kopieën en
+    wat dat op de schijven inneemt, en wat er buiten de bibliotheken valt. Vijf minuten in het
+    geheugen; fresh telt opnieuw (app/libstorage.py)."""
+    found = await libstorage.overview(session, settings, fresh=fresh)
+    return StorageLibraries(
+        libraries=[StorageLibrary(**row) for row in found["libraries"]],
+        outside_files=found["outside_files"],
+        outside_bytes=found["outside_bytes"],
+        split=found["split"],
+        default_copies=found["default_copies"],
+        counted_at=found["counted_at"],
+    )
 
 
 # --- Prullenbak ---

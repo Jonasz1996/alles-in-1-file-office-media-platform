@@ -156,3 +156,13 @@
     display: none;
   }
 }
+
+/* Ga naar: pagina's, instellingen, apps en plugins die bij de vraag passen (Jonas 7-12) */
+.search-goto ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

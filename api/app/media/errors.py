@@ -114,6 +114,16 @@ def not_owner() -> HTTPException:
     )
 
 
+def games_off() -> HTTPException:
+    """Een bibliotheek Games maken kan alleen met plugin games aan (7-12)."""
+    return fail(409, "media_games_off", "Zet eerst de plugin Games aan")
+
+
+def books_off() -> HTTPException:
+    """Een bibliotheek Boeken maken kan alleen met plugin boeken aan (7-12)."""
+    return fail(409, "media_books_off", "Zet eerst de plugin Boeken aan")
+
+
 def library_nested(library_id: str) -> HTTPException:
     return fail(
         409,
@@ -186,7 +196,7 @@ def from_worker(exc: BaseException) -> HTTPException:
             return ffmpeg_missing()
         if exc.code == Code.TIMEOUT:
             return timeout()
-        if exc.code in (Code.UNREADABLE, Code.UNKNOWN_FORMAT):
+        if exc.code in (Code.UNREADABLE, Code.UNKNOWN_FORMAT, Code.DAMAGED):
             return unavailable("probe")
         if exc.code in (Code.FAILED, Code.INTERNAL):
             return transcode_failed()

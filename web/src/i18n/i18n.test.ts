@@ -62,6 +62,67 @@ const AREAS: Area[] = [
   "live",
   // Sport (de Strava-vervanger)
   "sport",
+  // Inzichten
+  "insights",
+  // Agenda en contacten
+  "agenda",
+  // Meldingen
+  "mail",
+  "notify",
+  "ntfy",
+  "ntfyc",
+  "meldingen",
+  "berichten",
+  "games",
+  "camera",
+  "websites",
+  "assistent",
+  "jarvis",
+  "nasshare",
+  "blobinfo",
+  "uitleg",
+  "filminfo",
+  "dashboard",
+  "gaming",
+  "inbedden",
+  "rustdesk",
+  "muziekmappen",
+  "vaultx",
+  "overdracht",
+  "downloader",
+  "qr",
+  "ondertekenen",
+  "opnsense",
+  "toestel",
+  "chromium",
+  "boodschappen",
+  "workouts",
+  "voeding",
+  "diagram",
+  "gesprekken",
+  "extern",
+  "sync",
+  "thuis",
+  "netwerk",
+  "weer",
+  "updates",
+  "navigatie",
+  "budget",
+  "webscraper",
+  "taken",
+  "boeken",
+  // Passkeys
+  "passkeys",
+  "recent",
+  // Opmerkingen
+  "comments",
+  // Tools (IT-Tools-achtig)
+  "tools",
+  "toolstabs",
+  // Printers (plugin printserver)
+  "printers",
+  // Rondleiding
+  "onboarding",
 ];
 
 /** Elke tekst met zijn pad; een meervoud ({one, other}) is één blad met al zijn vormen. */
@@ -340,7 +401,12 @@ describe("detectLocale", () => {
     expect(detectLocale(null, ["en-US", "nl"])).toBe("en");
     expect(detectLocale(null, ["nl-BE"])).toBe("nl");
     expect(detectLocale("xx", ["fr-FR"])).toBe("en");
-    expect(detectLocale(null, undefined)).toBe("nl");
+    // Zonder taal: Engels (de standaard voor de publieke release, 13/12)
+    expect(detectLocale(null, undefined)).toBe("en");
+    // De standaard van de installatie wint van de browser, niet van een eigen keuze
+    expect(detectLocale(null, ["en-US"], "nl")).toBe("nl");
+    expect(detectLocale("en", ["nl-BE"], "nl")).toBe("en");
+    expect(detectLocale(null, ["nl-BE"], "xx")).toBe("nl");
   });
 });
 

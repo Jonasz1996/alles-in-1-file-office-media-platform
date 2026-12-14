@@ -149,10 +149,12 @@ decide_arr() {
 arr_start() {
   if ! "${compose[@]}" exec -T platform python -m app.cli arr-koppel </dev/null; then
     echo "Let op: qBittorrent, Prowlarr en Lidarr koppelen lukte niet; het platform werkt verder."
+    niet_gestart "mediabeheer (qBittorrent, Prowlarr, Lidarr)"
     return 0
   fi
   if ! "${compose[@]}" up -d --no-deps qbittorrent prowlarr lidarr </dev/null; then
     echo "Let op: qBittorrent, Prowlarr of Lidarr kon niet starten (de melding van Docker staat hierboven)."
+    niet_gestart "mediabeheer (qBittorrent, Prowlarr, Lidarr)"
     return 0
   fi
   echo "Prowlarr: voeg je torrentsites toe op /beheer -> Film/serie downloaden -> Torrentsites"
@@ -1024,6 +1026,37 @@ office_running_image() {
   docker inspect --format '{{.Config.Image}}' "$id"
 }
 
+# Wat er gevraagd was maar niet startte (installatietest 14/12): het script loopt door, want de
+# app draait al, maar eindigt dan met exitcode 3 en een lijst. 1 blijft "de app zelf draait niet".
+NIET_GESTART=()
+niet_gestart() { NIET_GESTART+=("$1"); }
+
+# Het aantal cores dat Docker ziet (docker info NCPU), anders nproc. Een cpus:-grens boven dit
+# aantal weigert Docker ("range of CPUs is from 0.01 to 2.00"), dus de grenzen in de
+# compose.*-limits.yaml zijn min(cores, gewenst) (installatietest 14/12: mediaworker op 2 cores).
+cores() {
+  local n
+  n=$(docker info --format '{{.NCPU}}' 2>/dev/null || true)
+  case "$n" in '' | *[!0-9]* | 0) n=$(nproc 2>/dev/null || echo 1) ;; esac
+  echo "$n"
+}
+
+# min(cores, gewenst), als getal voor compose (gewenst is een geheel aantal cores)
+cpu_grens() {
+  local n
+  n=$(cores)
+  if [ "$n" -lt "$1" ]; then echo "$n"; else echo "$1"; fi
+}
+
+# Alleen als er een compose.*-limits.yaml meedoet (zonder Docker te vragen als dat niet zo is):
+# de cpu-grenzen naar de cores van deze machine, voor compose
+cpu_grenzen() {
+  [ -z "${CPU_GRENZEN_KLAAR-}" ] || return 0
+  MEDIA_CPUS=$(cpu_grens 3) OFFICE_CPUS=$(cpu_grens 2) ANALYSE_CPUS=$(cpu_grens 1)
+  export MEDIA_CPUS OFFICE_CPUS ANALYSE_CPUS
+  CPU_GRENZEN_KLAAR=1
+}
+
 # Kan de kernel geheugen- en cpu-grenzen aan? Anders start de container niet in een LXC zonder
 # die cgroup-controllers (Keuze 29).
 limits_supported() {
@@ -1082,10 +1115,12 @@ decide_youtube() {
 youtube_start() {
   if ! "${compose[@]}" exec -T platform mkdir -p /data/import/youtube </dev/null; then
     echo "Let op: de map voor YouTube maken lukte niet; het platform werkt verder."
+    niet_gestart "YouTube-helper"
     return 0
   fi
   if ! "${compose[@]}" up -d --no-deps youtube </dev/null; then
     echo "Let op: de YouTube-helper kon niet starten (de melding van Docker staat hierboven)."
+    niet_gestart "YouTube-helper"
   fi
 }
 
@@ -1099,20 +1134,85 @@ compose_files() {
   compose=(docker compose --project-directory "$dir" --env-file "$ENV_FILE" -f "$dir/compose.yaml")
   if [ "$1" = 1 ]; then
     compose+=(-f "$dir/compose.office.yaml")
-    if limits_supported; then compose+=(-f "$dir/compose.office-limits.yaml"); fi
+    if limits_supported; then cpu_grenzen && compose+=(-f "$dir/compose.office-limits.yaml"); fi
   fi
   if [ "${2:-0}" = 1 ]; then
     compose+=(-f "$dir/compose.media.yaml")
-    if limits_supported; then compose+=(-f "$dir/compose.media-limits.yaml"); fi
+    if limits_supported; then cpu_grenzen && compose+=(-f "$dir/compose.media-limits.yaml"); fi
   elif [ "${3:-0}" = 1 ]; then
     compose+=(-f "$dir/compose.media-local.yaml")
   fi
   if [ "${4:-0}" = 1 ]; then
     compose+=(-f "$dir/compose.analyse.yaml")
-    if limits_supported; then compose+=(-f "$dir/compose.analyse-limits.yaml"); fi
+    if limits_supported; then cpu_grenzen && compose+=(-f "$dir/compose.analyse-limits.yaml"); fi
   fi
   if [ "${5:-0}" = 1 ]; then compose+=(-f "$dir/compose.arr.yaml"); fi
   if [ "${6:-0}" = 1 ]; then compose+=(-f "$dir/compose.youtube.yaml"); fi
+  # NAS-sync: alleen als NAS_DIR in .env naar een bestaande map wijst (compose.nas.yaml)
+  local nas
+  nas=$(sed -n 's/^NAS_DIR=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)
+  if [ -n "$nas" ] && [ -d "$nas" ] && [ -f "$dir/compose.nas.yaml" ]; then
+    compose+=(-f "$dir/compose.nas.yaml")
+  fi
+  # Virusscan (plugin virusscan): ClamAV alleen met VIRUSSCAN=aan in .env (compose.virusscan.yaml)
+  if virusscan_on && [ -f "$dir/compose.virusscan.yaml" ]; then
+    compose+=(-f "$dir/compose.virusscan.yaml")
+  fi
+  # Printserver (plugin printserver): CUPS alleen met PRINTSERVER=aan in .env
+  if printserver_on && [ -f "$dir/compose.printserver.yaml" ]; then
+    compose+=(-f "$dir/compose.printserver.yaml")
+  fi
+}
+
+printserver_wanted() {
+  [ "$(sed -n 's/^PRINTSERVER=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" = aan ]
+}
+
+# De poorten van de printserver (IPP_PORT en LPD_PORT uit .env, raw 9100-9109) die op deze machine
+# al van een andere dienst zijn (CUPS van Debian op 631, node_exporter op 9100): de app publiceert
+# ze, en zou dan niet starten. docker-proxy (Docker zelf, voor de app die al draait) telt niet.
+printserver_busy() {
+  local ipp lpd
+  command -v ss >/dev/null 2>&1 || return 0
+  ipp=$(sed -n 's/^IPP_PORT=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)
+  lpd=$(sed -n 's/^LPD_PORT=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)
+  ss -Hltnp 2>/dev/null | grep -v docker-proxy |
+    awk -v ipp="${ipp:-631}" -v lpd="${lpd:-515}" '{ n = split($4, a, ":"); p = a[n] + 0
+      if (p == ipp || p == lpd || (p >= 9100 && p <= 9109)) print p }' | sort -un | paste -sd' ' -
+}
+
+printserver_on() {
+  printserver_wanted && [ -z "$(printserver_busy)" ]
+}
+
+# Na de app: CUPS bouwen en starten (plugin printserver). Breekt nooit af: de app draait al.
+printserver_start() {
+  local busy
+  printserver_wanted && [ -f "$SRC/infra/single/compose.printserver.yaml" ] || return 0
+  busy=$(printserver_busy)
+  if [ -n "$busy" ]; then
+    echo "Let op: poort $busy is al van een andere dienst op deze machine; de printserver start niet"
+    echo "(de app wel). Zet die dienst uit, of kies IPP_PORT en LPD_PORT in .env."
+    niet_gestart "printserver (poort $busy bezet)"
+    return 0
+  fi
+  if ! BUILDX_NO_DEFAULT_ATTESTATIONS=1 "${compose[@]}" up -d --build --no-deps printserver </dev/null; then
+    echo "Let op: de printserver kon niet starten (de melding van Docker staat hierboven); printen wacht."
+    niet_gestart "printserver"
+  fi
+}
+
+virusscan_on() {
+  [ "$(sed -n 's/^VIRUSSCAN=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" = aan ]
+}
+
+# Na de app: ClamAV starten (plugin virusscan). Breekt nooit af: de app draait al.
+virusscan_start() {
+  virusscan_on && [ -f "$SRC/infra/single/compose.virusscan.yaml" ] || return 0
+  if ! "${compose[@]}" up -d --no-deps clamav </dev/null; then
+    echo "Let op: ClamAV kon niet starten (de melding van Docker staat hierboven); de virusscan wacht."
+    niet_gestart "virusscan (ClamAV)"
+  fi
 }
 
 # Na de app (en vóór office): de worker in zijn container, en daarna de staat van media. Lukt
@@ -1124,6 +1224,7 @@ media_start() {
       MEDIA_REASON="de mediaworker kon niet starten (de melding van Docker staat hierboven)"
       echo "Let op: $MEDIA_REASON."
       echo "Afspelen werkt alleen direct. Nooduitgang: MEDIA_SANDBOX=uit (zonder afscherming)."
+      niet_gestart "mediaworker"
       return 0
     fi
   elif [ "$MEDIA_LOCAL" != 1 ]; then
@@ -1144,6 +1245,7 @@ analyse_start() {
   if ! "${compose[@]}" up -d --no-deps "${force[@]}" analyse </dev/null; then
     ANALYSE_REASON="de container analyse kon niet starten (de melding van Docker staat hierboven)"
     echo "Let op: $ANALYSE_REASON; het platform werkt verder zonder gezichten."
+    niet_gestart "analyse (gezichten)"
     return 0
   fi
   if out=$("${compose[@]}" exec -T platform python -m app.cli analyse-status --wait 20 </dev/null); then
@@ -1196,6 +1298,7 @@ office_start() {
     OFFICE_ON=0
     OFFICE_REASON="DS kon niet starten (de melding van Docker staat hierboven); het platform werkt zonder editor, draai het script later opnieuw"
   fi
+  niet_gestart "office (OnlyOffice DS)"
   echo "Let op: $OFFICE_REASON."
 }
 
@@ -1299,6 +1402,81 @@ broncode() {
     git clone -q --branch "$BRANCH" "$REPO" "$SRC"
   fi
   echo "Versie $(git -C "$SRC" log -1 --format='%h %s')"
+  versie_info
+}
+
+# De commit en de builddatum voor Beheer → Over & updates. De datum is die van de eerste build van
+# deze commit ($PLATFORM_ROOT/.versie, één regel per commit). versie_bestand zet ze in
+# <data>/updates/versie.json, dat de app bij elke vraag leest: niet in de omgeving van de app, want
+# dan zette een losse `docker compose up -d` (zonder deze waarden) de app opnieuw op.
+versie_info() {
+  local commit datum f=$PLATFORM_ROOT/.versie
+  commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null) || return 0
+  # Eén regel per commit ("<commit> <datum>"): terug naar een eerdere commit (een mislukte run
+  # ertussen) geeft dezelfde datum.
+  datum=$(awk -v c="$commit" '$1 == c { print $2; exit }' "$f" 2>/dev/null) || datum=""
+  if [ -z "$datum" ]; then
+    datum=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if { tail -n 19 "$f" 2>/dev/null | grep -E '^[0-9a-f]{40} ' || true; echo "$commit $datum"; } >"$f.nieuw"; then
+      mv -f "$f.nieuw" "$f" 2>/dev/null || rm -f "$f.nieuw"
+    fi
+  fi
+  VERSIE_COMMIT=$commit VERSIE_DATUM=$datum
+}
+
+versie_bestand() {
+  [ -n "${VERSIE_COMMIT:-}" ] || return 0
+  app_dir 750 "$DATA_ROOT/updates" || return 1
+  # shellcheck disable=SC2016 # $1 en $2 zijn voor de sh van de app
+  as_app_in "$DATA_ROOT/updates" sh -c 'printf "{\"commit\": \"%s\", \"build_date\": \"%s\"}\n" "$1" "$2" >versie.json.nieuw && mv -f versie.json.nieuw versie.json' sh "$VERSIE_COMMIT" "$VERSIE_DATUM"
+}
+
+# De zelfupdate (plugin updates, docs/updates.md): alleen met systemd en alleen voor deze single
+# installatie (nooit in het cluster: daar werkt ClusterForge bij). Het script komt buiten de
+# broncode te staan (een nieuw bestand via mv, zodat een lopende zelfupdate zijn eigen kopie
+# houdt), met een pad-eenheid op <data>/updates/aanvraag.json. ZELFUPDATE=uit: niets, en een
+# bestaande pad-eenheid gaat uit. Een fout hier stopt de installatie nooit.
+zelfupdate_setup() {
+  local unit=/etc/systemd/system/platform-zelfupdate origin
+  [ -f "$SRC/infra/single/zelfupdate.sh" ] || return 0
+  [ -d /run/systemd/system ] || { echo "Zelfupdate: geen systemd, overgeslagen."; return 0; }
+  if [ "${ZELFUPDATE:-aan}" = uit ]; then
+    systemctl disable --now platform-zelfupdate.path >/dev/null 2>&1 || true
+    rm -f "$DATA_ROOT/updates/updater.json"
+    echo "Zelfupdate: uit (ZELFUPDATE=uit)."
+    return 0
+  fi
+  app_dir 750 "$DATA_ROOT/updates" || return 1
+  cp "$SRC/infra/single/zelfupdate.sh" "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" &&
+    chmod 700 "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" &&
+    mv -f "$PLATFORM_ROOT/.zelfupdate.sh.nieuw" "$PLATFORM_ROOT/zelfupdate.sh" || return 1
+  cat >"$unit.service" <<UNIT
+[Unit]
+Description=Platform: zelfupdate (Beheer → Over & updates)
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=PLATFORM_ROOT=$PLATFORM_ROOT
+ExecStart=/bin/bash $PLATFORM_ROOT/zelfupdate.sh
+TimeoutStartSec=3h
+UNIT
+  cat >"$unit.path" <<UNIT
+[Unit]
+Description=Platform: wacht op een aanvraag voor een zelfupdate
+
+[Path]
+PathExists=$DATA_ROOT/updates/aanvraag.json
+Unit=platform-zelfupdate.service
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload && systemctl enable --now platform-zelfupdate.path >/dev/null 2>&1 || return 1
+  origin=$(git -C "$SRC" remote get-url origin 2>/dev/null || true)
+  printf '{"versie":1,"origin":"%s"}\n' "${origin//\"/}" >"$DATA_ROOT/updates/updater.json" &&
+    chmod 644 "$DATA_ROOT/updates/updater.json"
+  echo "Zelfupdate: klaar (Beheer → Over & updates)."
 }
 
 instellingen() {
@@ -1394,7 +1572,7 @@ main() {
   want_p=$(want_places) || exit 1
   want_a=$(want_analyse) || exit 1
   want_b=$(want_beeld) || exit 1
-  GEO_STATE="" BACKUP_FILE="" BEELD_STATE=""
+  GEO_STATE="" BACKUP_FILE="" BEELD_STATE="" VERSIE_COMMIT="" VERSIE_DATUM=""
   check_host
 
   stap "Pakketten"
@@ -1476,6 +1654,9 @@ main() {
   app_after=$(platform_container)
   geo_load_running "$app_before" "$app_after"
 
+  virusscan_start
+  printserver_start
+
   if [ "$MEDIA_ON" = 1 ] || [ "$MEDIA_LOCAL" = 1 ]; then
     stap "Media starten"
     media_start
@@ -1513,7 +1694,44 @@ main() {
   # dan faalde het weghalen stil
   if [ -n "$old_app" ] && [ "$old_app" != "$new_app" ]; then docker image rm "$old_app" >/dev/null 2>&1 || true; fi
 
+  versie_bestand || echo "Let op: de versie voor Over & updates kon niet weggeschreven worden."
+  zelfupdate_setup || echo "Let op: de zelfupdate kon niet klaargezet worden; de rest werkt gewoon."
+
   slot
+  niet_gestart_slot
+}
+
+# Het einde als er iets niet startte: de lijst, en exitcode 3 (installatietest 14/12: "Let op" met
+# exitcode 0 viel niet op). De app zelf draait; zelfupdate.sh telt 3 als gelukt met een waarschuwing.
+niet_gestart_slot() {
+  [ "${#NIET_GESTART[@]}" -gt 0 ] || return 0
+  local uniek
+  uniek=$(printf '%s\n' "${NIET_GESTART[@]}" | awk '!seen[$0]++' | paste -sd',' - | sed 's/,/, /g')
+  echo
+  echo "NIET GESTART / NOT STARTED: $uniek"
+  echo "Het platform zelf draait; de melding van Docker staat hierboven. Los het op en draai het"
+  echo "script opnieuw. / The platform itself is running; Docker's message is above. Fix it and"
+  echo "run the script again."
+  exit 3
+}
+
+# De eenmalige setup-code voor de eerste beheerder (installatietest 14/12): zolang er nog geen
+# beheerder is. Zet SETUP_CODE_TEKST (leeg als er al een beheerder is of de app hem niet kent).
+setup_code_tekst() {
+  local code=""
+  SETUP_CODE_TEKST=""
+  if [ -n "${compose+x}" ]; then
+    code=$("${compose[@]}" exec -T platform python -m app.cli setup-code </dev/null 2>/dev/null) || code=""
+  fi
+  [ -n "$code" ] || return 0
+  SETUP_CODE_TEKST="Setup-code voor het beheerdersaccount / setup code for the admin account:
+
+    $code
+
+Alleen eenmalig nodig; hij staat ook in het log: docker compose logs platform.
+Only needed once; it is also in the log: docker compose logs platform.
+
+"
 }
 
 slot() {
@@ -1527,6 +1745,7 @@ slot() {
   [ "$PORT" = 80 ] || url="$url:$PORT"
   # Een .env van een oudere versie heeft nog geen HTTPS_PORT; compose.yaml neemt dan 443
   https_port=${HTTPS_PORT:-443}
+  setup_code_tekst
   cat <<KLAAR
 
 Klaar. Het platform draait op $url
@@ -1534,7 +1753,7 @@ Klaar. Het platform draait op $url
 Open dat adres in je browser. Bij het eerste bezoek maak je het beheerdersaccount
 aan en zet je 2FA aan (verplicht); doe dat voordat je de poort in je router openzet.
 
-Van buiten bereikbaar maken:
+${SETUP_CODE_TEKST}Van buiten bereikbaar maken:
   1. Laat je domein naar je publieke IP-adres wijzen en stuur in je router door:
        poort 80  -> $ip:$PORT
        poort 443 -> $ip:$https_port

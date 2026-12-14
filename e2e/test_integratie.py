@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import expect
 
-from conftest import PASSWORD, cdp_profile, unique_email
+from conftest import PASSWORD, account_item, cdp_profile, unique_email
 from verhaal import (
     API,
     MOD,
@@ -105,8 +105,10 @@ def test_01_eerste_start_met_2fa_en_twee_accounts(verhaal: Verhaal) -> None:
     page.get_by_label("Wachtwoord", exact=True).fill(anna.password)
     page.get_by_role("button", name="Account aanmaken", exact=True).click()
     enable_2fa_in_ui(v, page, anna)
-    nav = page.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link", name="Beheer", exact=True)).to_be_visible()
+    expect(page.get_by_role("navigation", name="Hoofdmenu")).to_be_visible()
+    # Beheer staat sinds de tabbladbalk (testronde 8/12) in het accountmenu
+    expect(account_item(page, "Beheer")).to_be_visible()
+    page.keyboard.press("Escape")
     me = v.api(anna, "GET", f"{API}/auth/me", expect=200).json()
     assert me["role"] == "admin" and me["totp_enabled"] and not me["totp_setup_required"]
     # Een tweede /auth/setup kan niet meer
@@ -689,11 +691,11 @@ def test_04_fotos_tijdlijn_album_delen_en_publieke_link(verhaal: Verhaal, tmp_pa
     for name in ("Delen…", "Hernoemen", "Album verwijderen", "Kopiëren naar…"):
         expect(other.get_by_role("button", name=name, exact=True)).to_have_count(0)
 
-    # Gijs (gast): alleen Gedeeld met mij, met alleen het album; verder niets
+    # Gijs (gast): alleen Dashboard (plugin), Gedeeld met mij en Tools, met alleen het album
     guest = v.page(gijs, "/")
     expect(guest).to_have_url(re.compile("/gedeeld$"))
     nav = guest.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link")).to_have_text(["Gedeeld met mij"])
+    expect(nav.get_by_role("link")).to_have_text(["Dashboard", "Gedeeld met mij", "Tools"])
     expect(guest.get_by_text("Als gast heb je geen eigen bestanden", exact=False)).to_be_visible()
     rows = guest.get_by_role("row").filter(has_not=guest.get_by_role("columnheader"))
     expect(rows).to_have_count(1)
@@ -948,7 +950,7 @@ def test_06_selectie_met_een_groep_delen_en_gedeeld_door_mij(verhaal: Verhaal) -
 
     # Gedeeld door mij: het album (Bram, Gijs en een link) en de drie (de groep)
     page.goto("/gedeeld/door-mij")
-    tabs = page.get_by_role("navigation", name="Gedeeld")
+    tabs = page.get_by_role("navigation", name="Bestanden", exact=True)
     expect(tabs.get_by_role("link", name="Gedeeld door mij", exact=True)).to_have_attribute(
         "aria-current", "page"
     )

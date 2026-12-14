@@ -63,7 +63,8 @@ Allemaal standaard uit; aanzetten wanneer je wil:
 - **Mediabeheer:** qBittorrent en Prowlarr zijn gekoppeld door arr-koppel. Voeg torrentsites toe
   op `/beheer` → Film/serie downloaden → Torrentsites (via de API van Prowlarr; de pagina van
   Prowlarr op `http://<VIP>:9696` mag nog, maar is niet meer nodig) en kies de bibliotheken voor
-  films en series.
+  films en series. Zelf zoeken en downloaden gaat op Media → Torrents; wat elke melding daar
+  betekent: [runbooks/torrents.md](../runbooks/torrents.md).
 - **Ondertitels:** de sleutel van OpenSubtitles invullen.
 - **Verzoeken:** wie vanzelf goedkeuring krijgt (standaard niemand: Jonas keurt goed).
 - **AI-upscaling:** zie hieronder.

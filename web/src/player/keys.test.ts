@@ -79,6 +79,8 @@ describe("de tabel van Keuze 33", () => {
       ["End", "end"],
       ["n", "next"],
       ["i", "info"],
+      ["<", "slower"],
+      [">", "faster"],
       ["Escape", "escape"],
     ];
     for (const [k, action] of cases) {

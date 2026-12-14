@@ -1,3 +1,4 @@
+import dataclasses
 import logging
 import os
 import uuid
@@ -6,11 +7,18 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app import db
+# Tests maken hun eerste beheerder zonder de setup-code van de console (app/setupcode.py);
+# tests/test_setupcode.py zet hem zelf aan
+os.environ.setdefault("PLATFORM_SETUP_CODE", "uit")
+
+from app import db, plugins  # noqa: E402
 from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.main import app
 from app.migrate import upgrade
+from app.nc.auth import dav_limiter
+from app.plugins import catalog
+from app.plugins import runtime as plugin_runtime
 from app.security import SecurityConfig, SecurityPolicy, login_limiter
 
 # De eerste map-node per map (zie pytest_make_collect_report hieronder)
@@ -47,6 +55,10 @@ def _vrije_schijf(monkeypatch):
     from app.media import admission
 
     monkeypatch.setattr(admission, "disk_free", lambda path=None: admission.DISK_MIN * 4)
+    # Ook de melding "datadisk bijna vol" voor beheerders (BACKLOG punt 16) kijkt naar de host
+    from app.routers import notifications
+
+    monkeypatch.setattr(notifications, "disk_usage", lambda path: (10, 100))
 
 
 @pytest.fixture(autouse=True)
@@ -246,6 +258,65 @@ async def settings(tmp_path, database_url_head):
     db._engine.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def _plugins_cache_leeg():
+    """De stand van de plugins (app/plugins) is per proces gecachet; elke test heeft een eigen
+    database, dus elke test begint leeg."""
+    plugins.reset_cache()
+    yield
+    plugins.reset_cache()
+
+
+@pytest.fixture(autouse=True)
+def _routes_terug(request):
+    """De routes van de app zoals vóór de test. Een test die een plugin koppelt (Runtime._mount)
+    en hem niet ontkoppelt, liet zijn routes staan voor alle tests erna: dan gaven tests van
+    "plugin uit" ineens 200 in plaats van 404, afhankelijk van de volgorde (CI op PostgreSQL)."""
+    from app.main import app as main_app
+
+    before = list(main_app.router.routes)
+    yield
+    after = main_app.router.routes
+    if len(after) != len(before) or any(a is not b for a, b in zip(after, before, strict=False)):
+        old = {id(b) for b in before}
+        leaked = [getattr(r, "path", type(r).__name__) for r in after if id(r) not in old]
+        if leaked and os.environ.get("ROUTES_LEK"):
+            with open(os.environ["ROUTES_LEK"], "a", encoding="utf-8") as f:
+                f.write(f"{request.node.nodeid}: {leaked[:3]}\n")
+        main_app.router.routes[:] = before
+
+
+# Zie client: de ingebouwde plugins die vroeger kern waren
+ALTIJD_GEKOPPELD = (
+    "agenda",
+    "iptv",
+    "sport",
+    "youtube",
+    "upscale",
+    "whisper",
+    "mediabeheer",
+    "tools",
+    "nextcloud",
+    "apps",
+    "gezichten",
+)
+
+
+@pytest.fixture(autouse=True)
+def _geen_plugintaken(monkeypatch):
+    """De achtergrondtaken van die plugins (agenda: abonnementen en herinneringen) lopen in
+    tests niet vanzelf, zoals vroeger de taken uit de lifespan: tests roepen hun
+    ronde zelf aan (subscriptions.refresh_due, reminders.run_once)."""
+    monkeypatch.setattr(
+        catalog,
+        "PLUGINS",
+        tuple(
+            dataclasses.replace(p, tasks=()) if p.id in ALTIJD_GEKOPPELD else p
+            for p in catalog.PLUGINS
+        ),
+    )
+
+
 @pytest.fixture
 def certs(settings):
     """CertManager zonder achtergrondtaak; tests zetten zelf certificaten neer."""
@@ -259,8 +330,23 @@ async def client(settings, certs):
     # De meeste tests gaan niet over 2FA: die draaien zonder verplichte 2FA
     app.state.security = SecurityPolicy(SecurityConfig(require_2fa=False))
     login_limiter.reset()
+    # Net zo de teller van WebDAV, de NAS-protocollen en de printserver (per IP): alle tests komen
+    # van 127.0.0.1, dus mislukte aanmeldingen van eerdere tests blokkeren anders een latere
+    dav_limiter.reset()
+    # Vroegere kernfeatures die nu een ingebouwde plugin zijn (standaard aan): hun routes zoals
+    # de lifespan ze koppelt (die loopt in tests niet), zodat hun vele tests blijven zoals ze
+    # waren. Een test die "uit" nagaat, haalt ze weg (app.state.builtin_routes); tests van
+    # andere plugins starten zelf een Runtime
+    builtin = plugin_runtime.Runtime(app, settings)
+    for p in catalog.PLUGINS:
+        if p.id in ALTIJD_GEKOPPELD:
+            builtin._mount(p)
+    app.state.builtin_routes = builtin
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
+    for plugin_id in list(builtin.routes):
+        builtin._unmount(plugin_id)
+    del app.state.builtin_routes
     app.dependency_overrides.clear()
     del app.state.certs
     del app.state.security

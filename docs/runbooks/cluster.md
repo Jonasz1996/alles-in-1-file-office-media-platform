@@ -443,6 +443,22 @@ de melding zegt dan hoe je ze weer gelijk zet.
   keer. Zet hem eerst terug met `python -m app.cli db-downgrade 0013 --ja` (met het image van nu)
   en start dan opnieuw: de app draait 0014 dan opnieuw en bouwt de index.
 
+## Achtergrondwerk op één node
+
+Elke node draait dezelfde app, dus ook dezelfde lussen op de achtergrond. Werk met een job-rij
+(voorbeelden, indexeren, media) neemt één node per job. Voor de lussen zonder rij houdt een
+advisory lock van PostgreSQL het bij één node tegelijk (`app/singleton.py`, BACKLOG punt 45):
+
+- het verversen van agenda-abonnementen (elk kwartier, `agenda-abonnementen`);
+- de herinneringen bij afspraken (elke minuut, `agenda-herinneringen`);
+- mediabeheer (zoeken, downloads importeren, ondertitels; elke minuut, `mediabeheer`).
+
+Wie het slot niet krijgt, slaat die ronde over. Valt de node met het slot weg, dan sluit
+PostgreSQL zijn verbinding en neemt een andere node de volgende ronde. Wie nu bezig is:
+`SELECT pid, objid FROM pg_locks WHERE locktype = 'advisory';` op de primary. Nog op elke node:
+het ophalen van de client-apps (`data/apps`) en het opruimen van afgebroken uploads; die doen
+geen dubbel werk dat kwaad kan.
+
 ## Wat er op een node staat
 
 | Wat | Waar | Van wie |

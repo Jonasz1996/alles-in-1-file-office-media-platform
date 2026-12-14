@@ -1,0 +1,32 @@
+# Eigen TURN-server voor Gesprekken (plugin gesprekken, docs/gesprekken.md): bellen buiten het
+# eigen netwerk (4G, ergens anders). Eigen code (turn.py, alleen de standaardbibliotheek van
+# Python), geen coturn. Een losse container, NIET in het basisimage van het platform.
+#
+#   cp .env.example .env   # TURN_SECRET en TURN_RELAY_IP invullen
+#   docker compose up -d
+#
+# Daarna in het platform: Beheer → Plugins → Gesprekken → Instellingen:
+#   TURN-server(s): turn:<adres>:3478?transport=udp,turn:<adres>:3478?transport=tcp
+#   Geheim van de TURN-server: hetzelfde als TURN_SECRET
+#   STUN-server(s) (optioneel): stun:<adres>:3478
+#
+# Poorten (bij de router door te sturen voor bellen van buitenaf): 3478 UDP+TCP en de
+# relay-poorten 49160-49200 UDP. network_mode host: de relay-poorten zonder 41 aparte regels.
+services:
+  turn:
+    image: python:3.13-alpine
+    restart: unless-stopped
+    network_mode: host
+    command: ["python3", "-I", "/turn/turn.py"]
+    read_only: true
+    user: "65534:65534"
+    volumes:
+      - ./turn.py:/turn/turn.py:ro
+    environment:
+      TURN_SECRET: ${TURN_SECRET:?zet TURN_SECRET in .env}
+      TURN_RELAY_IP: ${TURN_RELAY_IP:?zet TURN_RELAY_IP in .env}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+      TURN_PORT: ${TURN_PORT:-3478}
+      TURN_MIN_PORT: ${TURN_MIN_PORT:-49160}
+      TURN_MAX_PORT: ${TURN_MAX_PORT:-49200}
+      TURN_REALM: ${TURN_REALM:-platform}

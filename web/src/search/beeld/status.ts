@@ -50,7 +50,8 @@ export function loadBeeld(who: string, now: number = Date.now()): Promise<Known>
     value: api.request<BeeldStatus>("GET", "/api/v1/photos/beeld").then(
       (s): Known => ({ state: s.state, done: s.done }),
       (e: unknown) => {
-        if (e instanceof ApiError && e.status === 501) {
+        // 404: de plugin gezichten (met zoeken op beeld) staat uit
+        if (e instanceof ApiError && (e.status === 501 || e.status === 404)) {
           entry.ttl = OFF_TTL_MS;
           return OFF;
         }

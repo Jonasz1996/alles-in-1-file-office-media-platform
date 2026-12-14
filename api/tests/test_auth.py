@@ -5,11 +5,11 @@ from tests.conftest import ADMIN
 
 @pytest.mark.anyio
 async def test_setup_alleen_eerste_keer(client):
-    assert (await client.get("/api/v1/auth/status")).json() == {"setup_required": True}
+    assert (await client.get("/api/v1/auth/status")).json()["setup_required"] is True
     r = await client.post("/api/v1/auth/setup", json=ADMIN)
     assert r.status_code == 201
     assert r.json()["user"]["role"] == "admin"
-    assert (await client.get("/api/v1/auth/status")).json() == {"setup_required": False}
+    assert (await client.get("/api/v1/auth/status")).json()["setup_required"] is False
     r = await client.post("/api/v1/auth/setup", json={**ADMIN, "email": "ander@example.nl"})
     assert r.status_code == 409
 

@@ -1,0 +1,142 @@
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.dash-widget {
+  background: var(--panel, rgba(127, 127, 127, 0.08));
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem 1rem;
+  min-width: 0;
+}
+.dash-m {
+  grid-column: span 2;
+}
+.dash-l {
+  grid-column: 1 / -1;
+}
+@media (max-width: 40rem) {
+  .dash-m {
+    grid-column: auto;
+  }
+}
+.dash-widget header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.dash-widget h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.dash-tools {
+  display: flex;
+  gap: 0.25rem;
+}
+.dash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dash-list li + li,
+.dash-links li + li {
+  margin-top: 0.35rem;
+}
+.dash-links {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+.dash-clock {
+  display: flex;
+  flex-direction: column;
+}
+.dash-time,
+.dash-big {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.dash-storage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.dash-bar {
+  display: block;
+  height: 0.4rem;
+  border-radius: 1rem;
+  background: rgba(127, 127, 127, 0.25);
+  overflow: hidden;
+}
+.dash-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent, #2b6cb0);
+  transform-origin: left;
+}
+.dash-cards {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.25rem;
+}
+.dash-cards li {
+  flex: 0 0 7rem;
+}
+.dash-cards a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+.dash-poster {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: rgba(127, 127, 127, 0.15);
+}
+.dash-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dash-card-title {
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-note {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.dash-status {
+  font-weight: 600;
+  margin: 0;
+}
+.dash-degraded {
+  color: var(--warning, #b7791f);
+}
+.dash-down {
+  color: var(--danger, #c53030);
+}
+.dash-add {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.dash-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}

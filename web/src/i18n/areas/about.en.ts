@@ -30,13 +30,19 @@ const en: Translation<typeof nl> = {
   // /apps (phase 11, step 9): the download page for the client apps
   apps: {
     title: "Apps",
+    off: "The apps are off. An admin turns them on in Admin → Plugins.",
     link: "Apps for your TV and phone",
     intro: "Apps to use the platform on your TV and other devices. You sign in with the same account.",
     download: "Download",
+    downloadStable: "Download stable version",
+    downloadTest: "Download test version",
     version: "Version {version}",
     refresh: "Fetch latest apps",
     refreshHint: "The platform also fetches the apps GitHub builds by itself, every 6 hours.",
     refreshed: "The latest apps are on the platform.",
+    lastRound: "Last fetch round: {date}.",
+    lastError: "It failed: {error}",
+    fetched: "· on the platform since {date}",
     later: "Coming later.",
     webos: {
       name: "LG webOS TV",

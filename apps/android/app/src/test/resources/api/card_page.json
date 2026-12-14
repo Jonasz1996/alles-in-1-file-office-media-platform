@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "node_id": "00000000-0000-0000-0000-000000000014",
+      "library_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Titel 20",
+      "year": null,
+      "kind": "movie",
+      "poster": "/api/v1/media/art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w512.webp?sig=x",
+      "progress": null,
+      "watched": false,
+      "show_id": null,
+      "season": null,
+      "episode": null
+    },
+    {
+      "node_id": "00000000-0000-0000-0000-000000000015",
+      "library_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Titel 21",
+      "year": null,
+      "kind": "movie",
+      "poster": "/api/v1/media/art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w512.webp?sig=x",
+      "progress": null,
+      "watched": true,
+      "show_id": null,
+      "season": null,
+      "episode": null
+    }
+  ],
+  "next": "abc"
+}

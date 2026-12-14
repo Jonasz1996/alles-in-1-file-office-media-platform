@@ -1,11 +1,12 @@
-"""GPX en TCX lezen naar een lijst punten.
+"""GPX, TCX en FIT lezen naar een lijst punten (FIT: app/sport/fit.py).
 
 Namespaces tellen niet: alleen de lokale naam van een element (trkpt, ele, time, hr, ...), zodat
 GPX 1.0, 1.1 en de extensies van Garmin, Suunto, Wahoo en Strava allemaal werken. ElementTree
 (expat) haalt geen externe entiteiten op en weert de "billion laughs" (expat 2.4+).
 
-Een bestand zonder één punt met een plek geeft ParseError (een binnenrit op de rollers zonder GPS
-kan het platform nog niet tonen).
+Een bestand zonder één punt met een plek geeft ParseError, tenzij het zelf zijn totalen geeft
+(``Summary``: de rondes van een TCX, de sessie van een FIT). Dan wordt het een activiteit zonder
+kaart, zoals een binnenrit op de rollers of een loopband.
 """
 
 from __future__ import annotations
@@ -39,6 +40,28 @@ class Point:
 
 
 @dataclass
+class Summary:
+    """De totalen die het bestand zelf geeft (TCX: de rondes; FIT: de sessie). Voor een activiteit
+    zonder punten met een plek, en de calorieën. Afstand in meter, tijden in seconden."""
+
+    start: datetime | None = None
+    elapsed: float | None = None
+    moving: float | None = None
+    distance: float | None = None
+    gain: float | None = None
+    loss: float | None = None
+    avg_hr: float | None = None
+    max_hr: float | None = None
+    avg_cad: float | None = None
+    avg_power: float | None = None
+    max_speed: float | None = None
+    calories: float | None = None
+
+    def useful(self) -> bool:
+        return bool(self.start) and bool(self.elapsed or self.moving or self.distance)
+
+
+@dataclass
 class Parsed:
     points: list[Point]
     name: str | None = None
@@ -47,6 +70,7 @@ class Parsed:
     fmt: str = "gpx"
     description: str | None = None
     extra: dict = field(default_factory=dict)
+    summary: Summary | None = None
 
 
 def _local(tag: str) -> str:
@@ -160,10 +184,44 @@ def _gpx_point(p: ET.Element) -> Point | None:
     return pt
 
 
+def _lap(lap: ET.Element, s: Summary, acc: dict[str, float]) -> None:
+    """De totalen van één ronde (Lap) optellen bij s; gemiddelden gewogen naar de tijd."""
+    start = parse_time(lap.get("StartTime"))
+    if start and (s.start is None or start < s.start):
+        s.start = start
+    secs = 0.0
+    for c in lap:
+        cn = _local(c.tag)
+        v = _num(c.text)
+        if cn == "totaltimeseconds" and v is not None:
+            secs = v
+            s.elapsed = (s.elapsed or 0.0) + v
+        elif cn == "distancemeters" and v is not None:
+            s.distance = (s.distance or 0.0) + v
+        elif cn == "calories" and v is not None:
+            s.calories = (s.calories or 0.0) + v
+        elif cn == "maximumspeed" and v is not None:
+            s.max_speed = max(s.max_speed or 0.0, v)
+        elif cn in ("averageheartratebpm", "maximumheartratebpm"):
+            hv = next((_num(q.text) for q in c if _local(q.tag) == "value"), None)
+            if hv is None:
+                continue
+            if cn == "maximumheartratebpm":
+                s.max_hr = max(s.max_hr or 0.0, hv)
+            else:
+                acc["hr"] = acc.get("hr", 0.0) + hv * secs
+                acc["hr_w"] = acc.get("hr_w", 0.0) + secs
+        elif cn == "cadence" and v is not None:
+            acc["cad"] = acc.get("cad", 0.0) + v * secs
+            acc["cad_w"] = acc.get("cad_w", 0.0) + secs
+
+
 def _tcx(root: ET.Element) -> Parsed:
     points: list[Point] = []
     hint = None
     name = None
+    summary = Summary()
+    acc: dict[str, float] = {}
     for act in root.iter():
         if _local(act.tag) != "activity":
             continue
@@ -172,6 +230,8 @@ def _tcx(root: ET.Element) -> Parsed:
             ln = _local(el.tag)
             if ln == "notes" and name is None:
                 name = _text(el)
+            if ln == "lap":
+                _lap(el, summary, acc)
             if ln == "track":
                 first = True
                 for tp in el:
@@ -185,7 +245,17 @@ def _tcx(root: ET.Element) -> Parsed:
                     points.append(pt)
                     if len(points) > MAX_POINTS:
                         raise ParseError("te veel punten")
-    return Parsed(points=points, name=name, sport_hint=hint, fmt="tcx")
+    if acc.get("hr_w"):
+        summary.avg_hr = acc["hr"] / acc["hr_w"]
+    if acc.get("cad_w"):
+        summary.avg_cad = acc["cad"] / acc["cad_w"]
+    return Parsed(
+        points=points,
+        name=name,
+        sport_hint=hint,
+        fmt="tcx",
+        summary=summary if summary.useful() else None,
+    )
 
 
 def _tcx_point(tp: ET.Element) -> Point | None:
@@ -223,9 +293,16 @@ def _tcx_point(tp: ET.Element) -> Point | None:
 
 
 def parse(data: bytes) -> Parsed:
-    """GPX of TCX (op het wortelelement, niet op de naam van het bestand)."""
+    """GPX, TCX of FIT (op de inhoud, niet op de naam van het bestand)."""
     if len(data) > MAX_BYTES:
         raise ParseError("te groot")
+    from app.sport import fit
+
+    if fit.is_fit(data):
+        out = fit.parse_fit(data)
+        if not out.points and not (out.summary and out.summary.useful()):
+            raise ParseError("geen punten met een plek")
+        return out
     if b"<!ENTITY" in data[:4096] or b"<!DOCTYPE" in data[:4096]:
         # Een GPX heeft nooit een DTD; zo kan er ook geen entiteit in
         raise ParseError("DTD in het bestand")
@@ -239,8 +316,8 @@ def parse(data: bytes) -> Parsed:
     elif kind == "trainingcenterdatabase":
         out = _tcx(root)
     else:
-        raise ParseError("geen GPX of TCX")
-    if not out.points:
+        raise ParseError("geen GPX, TCX of FIT")
+    if not out.points and not out.summary:
         raise ParseError("geen punten met een plek")
     # Punten zonder tijd tussen punten met tijd: de volgorde blijft, de tijd blijft leeg
     return out

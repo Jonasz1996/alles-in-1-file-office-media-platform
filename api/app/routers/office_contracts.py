@@ -20,9 +20,9 @@ from pydantic import BaseModel, Field
 OfficeHealth = Literal["off", "starting", "ok", "down", "misconfigured"]
 PdfState = Literal["pending", "ready", "failed", "none", "unsafe", "ask"]
 OfficeKind = Literal["docx", "xlsx", "pptx"]
-# Wat POST /office/new maakt: de kantoorsoorten, plus een leeg tekstbestand (dat werkt ook
-# zonder office: de web-app bewerkt tekst zelf)
-NewKind = Literal["docx", "xlsx", "pptx", "txt"]
+# Wat POST /office/new maakt: de kantoorsoorten, plus een leeg tekstbestand en een notitie in
+# Markdown (BACKLOG punt 21); die werken ook zonder office: de web-app bewerkt tekst zelf
+NewKind = Literal["docx", "xlsx", "pptx", "txt", "md"]
 # Waarnaar "Kopie opslaan als" en "Omzetten" mogen schrijven (wat DS kan maken)
 SAVE_AS_FORMATS: list[str] = [
     "docx", "odt", "rtf", "txt", "pdf", "xlsx", "ods", "csv", "pptx", "odp",

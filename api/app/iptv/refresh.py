@@ -280,7 +280,13 @@ async def enqueue(session: AsyncSession) -> bool:
 
 
 async def schedule(settings: Settings) -> None:
-    """Het opruimwerk: de taak klaarzetten als de laatste ronde te oud is."""
+    """Het opruimwerk: de taak klaarzetten als de laatste ronde te oud is. Niet als de plugin
+    iptv intussen uitgezet is (het opruimwerk blijft in dit proces geregistreerd tot een
+    herstart)."""
+    from app import plugins
+
+    if not plugins.on("iptv"):
+        return
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     async with maker() as session:
         value = await iptv_conf.raw(session)

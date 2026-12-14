@@ -171,8 +171,10 @@ def test_rondje_met_alleen_het_toetsenbord(
     page.keyboard.press("g")
     expect(page.locator("#inhoud [data-view=list]")).to_be_visible()
 
-    # Mod+F: het filter
+    # Mod+F: het zoekveld bovenaan (sinds 1-12: zoeken in deze map); het filter met een klik
     page.keyboard.press(f"{MOD}+f")
+    expect(page.locator("#zoekveld")).to_be_focused()
+    page.get_by_label("Filter in deze map").focus()
     expect(page.get_by_label("Filter in deze map")).to_be_focused()
     page.keyboard.type("su")
     expect(page.locator(ROWS)).to_have_count(1)

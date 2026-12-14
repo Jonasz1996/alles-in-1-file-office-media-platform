@@ -1,0 +1,33 @@
+# Virusscan (plugin virusscan, docs/virusscan.md): ClamAV in een eigen container, zodat het
+# image van de app niet groeit. install.sh neemt dit bestand mee met VIRUSSCAN=aan in
+# /opt/platform/.env; daarna de plugin aanzetten in Beheer → Plugins. Uit (VIRUSSCAN niet aan):
+# de container verdwijnt bij de volgende update (--remove-orphans).
+#
+# - clamd laadt de virusdefinities in het geheugen: reken op ±1 GB (de grens hieronder 1,5 GB).
+# - freshclam (in dezelfde container) haalt elke paar uur nieuwe definities; ze blijven bewaard
+#   in het volume clamav-db, zodat een herstart niet alles opnieuw downloadt.
+# - De app stuurt de inhoud via het netwerk naar clamd (poort 3310, alleen in het netwerk
+#   virusscan, niet gepubliceerd). clamd krijgt geen toegang tot /data.
+
+services:
+  platform:
+    networks: [default, virusscan]
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    environment:
+      # Even groot als de standaardgrens van de plugin (max_mb 100)
+      CLAMD_CONF_StreamMaxLength: 110M
+    volumes:
+      - clamav-db:/var/lib/clamav
+    mem_limit: 1536m
+    networks:
+      virusscan:
+        aliases: [clamav]
+
+networks:
+  virusscan: {}
+
+volumes:
+  clamav-db: {}

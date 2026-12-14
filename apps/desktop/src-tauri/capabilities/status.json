@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "status",
+  "description": "Het venster rechtsonder (0.3.0): alleen gebeurtenissen ontvangen, geen commando's.",
+  "windows": [
+    "status"
+  ],
+  "permissions": [
+    "core:event:default"
+  ]
+}

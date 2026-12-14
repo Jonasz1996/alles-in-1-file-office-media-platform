@@ -454,3 +454,12 @@ async def test_server_timing_alleen_met_search_timing(client, settings, monkeypa
         assert float(stap.split(";dur=")[1]) >= 0
     # De kop zegt nooit iets over de vraag
     assert W.TEKST_WOORD not in r.headers["server-timing"]
+
+
+def test_budget_van_het_verzoek_kleiner_dan_de_stap():
+    """Is het verzoek al bijna op (engine.total_ms), dan begint build() geen document meer."""
+    docs = [Source(uuid.uuid4(), "x", body="een zebra") for _ in range(3)]
+    assert all(s.snippet is None for s in build(docs, parse("zebra"), 0.0, 2.0).values())
+    assert all(s.match == "text" for s in build(docs, parse("zebra"), 0.0, -5.0).values())
+    # Meer dan REQUEST_MS geeft niet meer dan REQUEST_MS
+    assert build(docs, parse("zebra"), 0.0, 1000.0).keys() == {d.id for d in docs}

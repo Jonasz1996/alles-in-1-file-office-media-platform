@@ -909,9 +909,12 @@ def test_een_kind_stopt_als_de_worker_hard_stopt():
                 break
             time.sleep(0.02)
         assert not alive(pid), "het kind leeft nog als wees"
+        pid = 0  # weg: niet meer opruimen (de pid kan intussen van een ander proces zijn)
     finally:
         if pid and alive(pid):
-            os.kill(pid, signal.SIGKILL)  # opruimen op pid
+            # Het kind kan net tussen alive() en kill() verdwijnen (CI, 30-11-2026)
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)  # opruimen op pid
         if proc.poll() is None:
             proc.kill()
             proc.wait(timeout=10)

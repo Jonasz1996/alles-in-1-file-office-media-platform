@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAreas, resetI18nForTests } from "../i18n";
 import { type Library, mediaStatus } from "../media";
 import { officeStatus } from "../office/api";
@@ -12,6 +12,7 @@ import {
   type BrowserAction,
   browserActions,
   actionsVersion,
+  activityFolder,
   findAction,
   GROUPS,
   libraryHook,
@@ -19,7 +20,9 @@ import {
   registerAction,
   subscribeActions,
 } from "./actions";
+import { packFormat, packName } from "./archive";
 import { dirNode, fileNode } from "./testNodes";
+import { resetPlugins, setPlugins } from "../plugins";
 
 const anna = { id: "anna", display_name: "Anna" };
 const env: ActionEnv = { folder: dirNode({ id: "map", parent_id: "root" }), clip: null, me: "ik", guest: false };
@@ -113,7 +116,7 @@ describe("het register", () => {
     const groups = browserActions().map((a) => GROUPS.indexOf(a.group));
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
     // Omzetten heeft in fase 4 alleen "Downloaden als PDF" (de haak van office)
-    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["pdf", "sport"]);
+    expect(browserActions().filter((a) => a.group === "convert").map((a) => a.id)).toEqual(["convertDocs", "pdf", "upscale", "sport", "pdfTools", "sign", "print", "convertImages", "convertMedia", "ocrImage", "imageInfo", "collage", "favicon", "extract", "extractTo", "translate", "insights", "editIn"]);
   });
 
   it("labels: per selectie en pas bij het tonen vertaald", () => {
@@ -230,11 +233,14 @@ describe("de haken van office (fase 4)", () => {
 
   it("de PDF-haak (O3): één bestand dat de editor omzet, in de groep omzetten vlak voor de prullenbak", () => {
     officeStatus.set(on);
+    setPlugins(["tools"]);
     expect(availability(action("pdf"), [doc], env)).toEqual({ visible: true, enabled: true });
     expect(availability(action("pdf"), [fileNode({ id: "x", name: "notities.txt" })], env).visible).toBe(false);
     expect(availability(action("pdf"), [doc, fileNode({ id: "b", name: "b.docx" })], env).visible).toBe(false);
     const ids = actionMenuItems([doc], env, () => {}).map((i) => i.id);
-    expect(ids.indexOf("pdf")).toBe(ids.indexOf("trash") - 1);
+    // Daarna nog Vertalen (een docx), dan de prullenbak
+    expect(ids.slice(ids.indexOf("pdf"), ids.indexOf("trash"))).toEqual(["pdf", "translate"]);
+    resetPlugins();
   });
 
   it("een andere status: wie het register toont, hoort het", () => {
@@ -322,5 +328,96 @@ describe("de haak van media (fase 5): Als bibliotheek gebruiken", () => {
     await action("library").run([folder], { ...env, ui: undefined as never });
     const { areasLoaded } = await import("../i18n");
     expect(areasLoaded(["media"])).toBe(true);
+  });
+});
+
+describe("archieven: 7z en rar, uitpakken naar en inpakken als", () => {
+  // Uitpakken en inpakken horen bij de plugin tools (de server doet het werk)
+  beforeEach(() => setPlugins(["tools"]));
+  afterEach(() => resetPlugins());
+  it("verbergt archiefacties als de plugin tools uit staat", () => {
+    setPlugins([]);
+    expect(availability(action("extract"), [fileNode({ id: "z", name: "a.zip" })], env).visible).toBe(false);
+  });
+  it("toont Uitpakken en Uitpakken naar… bij zip, 7z, rar en tar", () => {
+    for (const name of ["a.zip", "a.7z", "a.RAR", "a.tar.gz", "a.tar.zst", "a.tzst"]) {
+      const f = fileNode({ id: name, name });
+      expect(availability(action("extract"), [f], env).visible).toBe(true);
+      expect(availability(action("extractTo"), [f], env).visible).toBe(true);
+    }
+    const txt = fileNode({ id: "t", name: "a.txt" });
+    expect(availability(action("extractTo"), [txt], env).visible).toBe(false);
+    expect(availability(action("extractTo"), [fileNode({ id: "z", name: "a.7z" })], { ...env, guest: true }).visible).toBe(false);
+  });
+
+  it("kiest het formaat uit de naam", () => {
+    expect(packFormat("foto's.7z")).toBe("7z");
+    expect(packFormat("x.TAR.GZ")).toBe("tar.gz");
+    expect(packFormat("x.tar")).toBe("tar");
+    expect(packFormat(" x.zip ")).toBe("zip");
+    expect(packFormat("x.rar")).toBeNull();
+    expect(packFormat("x")).toBeNull();
+  });
+
+  it("stelt een naam voor", () => {
+    expect(packName([dirNode({ id: "d", name: "Reis" })])).toBe("Reis.zip");
+    expect(packName([fileNode({ id: "o", name: "oud.rar" })])).toBe("oud.zip");
+    expect(packName([fileNode({ id: "a" }), fileNode({ id: "b" })])).toBe("archief.zip");
+  });
+});
+
+describe("sneltoetsen voor samenwerken (punt 57)", () => {
+  it("A: een gekozen map, anders de map die open staat", () => {
+    const open = dirNode({ id: "open" });
+    const sub = dirNode({ id: "sub" });
+    const file = fileNode({ id: "f" });
+    expect(activityFolder([sub], open)?.id).toBe("sub");
+    expect(activityFolder([file], open)?.id).toBe("open");
+    expect(activityFolder([], open)?.id).toBe("open");
+    expect(activityFolder([sub, file], open)).toBeNull();
+    expect(activityFolder([], null)).toBeNull();
+  });
+
+  it("C en A hangen aan opmerkingen en activiteit, en geen toets dubbel", () => {
+    expect(findAction("comments")?.shortcut).toBe("c");
+    expect(findAction("activity")?.shortcut).toBe("a");
+    const all = browserActions().flatMap((a) => (a.shortcut ? (typeof a.shortcut === "string" ? [a.shortcut] : [...a.shortcut]) : []));
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("AI-vergroten", () => {
+  afterEach(() => resetPlugins());
+  it("toont AI-vergroten bij één foto of video die je mag bewerken", () => {
+    setPlugins(["upscale"]);
+    for (const name of ["a.jpg", "a.PNG", "a.webp", "film.mkv", "clip.mp4"]) {
+      expect(availability(action("upscale"), [fileNode({ id: name, name })], env).visible).toBe(true);
+    }
+    expect(availability(action("upscale"), [fileNode({ id: "h", name: "a.heic" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" }), fileNode({ id: "b", name: "b.jpg" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "r", name: "a.jpg", owner: anna, permission: "read" })], env).visible).toBe(false);
+    expect(availability(action("upscale"), [fileNode({ id: "g", name: "a.jpg" })], { ...env, guest: true }).visible).toBe(false);
+  });
+  it("verbergt AI-vergroten als de plugin uit staat", () => {
+    setPlugins([]);
+    expect(availability(action("upscale"), [fileNode({ id: "a", name: "a.jpg" })], env).visible).toBe(false);
+  });
+});
+
+describe("editors zijn plugins (docs/plugins.md)", () => {
+  afterEach(() => resetPlugins());
+
+  it("Bewerken in een editor alleen als zijn plugin aan staat", () => {
+    const video = [fileNode({ id: "v", name: "clip.mp4" })];
+    const svg = [fileNode({ id: "s", name: "logo.svg" })];
+    const docx = [fileNode({ id: "d", name: "Brief.docx" })];
+    resetPlugins();
+    expect(availability(action("editIn"), video, env).visible).toBe(false);
+    expect(availability(action("editIn"), svg, env).visible).toBe(false);
+    setPlugins(["video-edit", "doc-edit"]);
+    expect(availability(action("editIn"), video, env).visible).toBe(true);
+    expect(actionLabel(action("editIn"), video)).toBe("Video monteren");
+    expect(availability(action("editIn"), svg, env).visible).toBe(false);
+    expect(actionLabel(action("editIn"), docx)).toBe("Tekstverwerker");
   });
 });

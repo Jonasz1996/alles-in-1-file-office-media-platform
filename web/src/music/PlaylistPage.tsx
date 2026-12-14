@@ -5,13 +5,14 @@
 // Een nummer dat je niet meer mag lezen, laat de server weg (niet weggegooid). De volgorde gaat
 // als de hele lijst van zichtbare regels naar de server (PUT …/order).
 
-import { type JSX, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { errorText, fmt, t } from "../i18n";
+import { type JSX, type KeyboardEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { errorText, fmt, lazyWithAreas, t } from "../i18n";
 import { Link } from "../links";
 import { MUSIC_HOME } from "../media";
 import { getPlaylist, removeFromPlaylist, reorderPlaylist } from "../media/api";
 import { MediaGate } from "../media/Gate";
 import type { PlaylistDetail } from "../media/types";
+import { usePlugins } from "../plugins";
 import type { RouteProps } from "../router";
 import { navigate } from "../router";
 import NotFound from "../shellPages";
@@ -33,6 +34,9 @@ import {
 import { player } from "./player";
 import { toQueue, totalMs } from "./tracks";
 
+// Downloaden en "Op mijn profiel": plugin muziekmappen, eigen chunk
+const PlaylistExtras = lazyWithAreas(() => import("../muziekmappen/PlaylistExtras"), ["muziekmappen"]);
+
 /** De lijst met regel from op plek to (puur; voor de volgorde naar de server). */
 export function moved<T>(items: readonly T[], from: number, to: number): T[] {
   if (from < 0 || from >= items.length || to < 0 || to >= items.length || from === to) return [...items];
@@ -44,6 +48,7 @@ export function moved<T>(items: readonly T[], from: number, to: number): T[] {
 
 function List({ id, params }: { id: string; params: Record<string, string> }): JSX.Element {
   useMusicOwner();
+  const extras = usePlugins()?.has("muziekmappen") === true;
   const [detail, setDetail] = useState<PlaylistDetail | null>(null);
   const [error, setError] = useState<{ status?: number; text: string } | null>(null);
   const gen = useRef(0);
@@ -192,6 +197,11 @@ function List({ id, params }: { id: string; params: Record<string, string> }): J
             >
               {t("music.actions.play")}
             </Button>
+            {extras && (
+              <Suspense>
+                <PlaylistExtras id={list.id} name={list.name} nodeIds={items.map((x) => x.node_id)} />
+              </Suspense>
+            )}
             <RowMenu
               label={t("music.playlists.more", { name: list.name })}
               items={() => playlistActions(list, load, () => navigate(`${MUSIC_HOME}?tab=lijsten`))}

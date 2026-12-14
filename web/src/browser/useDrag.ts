@@ -2,6 +2,11 @@
 // in het pad erboven. Wat er gesleept wordt staat in dragState; de dataTransfer krijgt alleen de
 // ids (NODE_TYPE) en een badge met het aantal. Een doel dat niet kan, krijgt dropEffect "none" en
 // de reden via de live region (één keer per reden, niet bij elke dragover).
+//
+// Bestanden van je pc (Verkenner, Finder) kun je ook op een map in de lijst of in het pad loslaten:
+// dan komen ze in die map, niet in de map die open staat (UX 1-12; deps.upload). En tussen twee
+// vensters (of tabbladen) van het platform: wat je in het ene oppakt, laat je in het andere los op
+// een map; dragState is er dan niet, de ids staan in de dataTransfer (deps.lookup).
 
 import { type DragEvent, useEffect, useMemo, useRef } from "react";
 import type { FileNode } from "../api";
@@ -21,6 +26,25 @@ export interface DragDeps {
   setDropId(id: string | null): void;
   /** Verplaatsen of kopiëren naar map target */
   transfer(nodes: readonly FileNode[], target: FileNode, mode: "cut" | "copy"): void;
+  /** Bestanden van buiten de app (je pc): mag het in map target, en uploaden (synchroon aanroepen) */
+  upload?: { can(target: FileNode): boolean; drop(dt: DataTransfer, target: FileNode): void };
+  /** De nodes bij ids uit een ander venster (zoals je ze nu ziet) */
+  lookup?: (ids: string[]) => Promise<FileNode[]>;
+}
+
+/** De ids uit de dataTransfer van een ander venster (NODE_TYPE), of [] als ze er niet in staan. */
+export function droppedIds(dt: DataTransfer): string[] {
+  try {
+    const ids: unknown = JSON.parse(dt.getData(NODE_TYPE) || "[]");
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, 1000) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Sleep je bestanden van buiten de browser (je pc)? */
+function external(dt: DataTransfer | null): boolean {
+  return !!dt && Array.from(dt.types ?? []).includes("Files");
 }
 
 export interface DragApi {
@@ -50,6 +74,33 @@ export function useDrag(deps: DragDeps): DragApi {
     /** Of loslaten op target kan; zet dropEffect en (bij nee) meldt de reden. */
     function over(target: FileNode | undefined, e: DragEvent<HTMLElement>): boolean {
       const drag = dragState.get();
+      if (!drag && external(e.dataTransfer)) {
+        // Van je pc: op een map waarin je mag schrijven in die map, anders doet de pagina het
+        const up = d().upload;
+        if (!target || target.kind !== "dir" || !up?.can(target)) {
+          d().setDropId(null);
+          return false;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = "copy";
+        d().setDropId(target.id);
+        return true;
+      }
+      if (!drag && hasNodes(e.dataTransfer)) {
+        // Uit een ander venster: op een map waarin je mag schrijven (de server kijkt de rest na)
+        if (!target || target.kind !== "dir" || !d().upload?.can(target) || !d().lookup) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "none";
+          d().setDropId(null);
+          return false;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = wantsCopy(e) ? "copy" : "move";
+        d().setDropId(target.id);
+        return true;
+      }
       if (!drag || !hasNodes(e.dataTransfer)) return false;
       // Binnen de app altijd zelf afhandelen: de pagina (upload) doet er niets mee
       e.preventDefault();
@@ -78,6 +129,33 @@ export function useDrag(deps: DragDeps): DragApi {
 
     function drop(target: FileNode | undefined, e: DragEvent<HTMLElement>): void {
       const drag = dragState.get();
+      if (!drag && external(e.dataTransfer)) {
+        const up = d().upload;
+        d().setDropId(null);
+        if (!target || target.kind !== "dir" || !up?.can(target)) return; // de pagina uploadt
+        e.preventDefault();
+        e.stopPropagation();
+        up.drop(e.dataTransfer, target);
+        return;
+      }
+      if (!drag && hasNodes(e.dataTransfer)) {
+        e.preventDefault();
+        e.stopPropagation();
+        d().setDropId(null);
+        const lookup = d().lookup;
+        if (!target || target.kind !== "dir" || !d().upload?.can(target) || !lookup) return;
+        const ids = droppedIds(e.dataTransfer).filter((id) => id !== target.id);
+        const mode = wantsCopy(e) ? "copy" : "cut";
+        if (ids.length)
+          void lookup(ids).then(
+            (nodes) => {
+              const moving = nodes.filter((n) => n.parent_id !== target.id || mode === "copy");
+              if (moving.length) d().transfer(moving, target, mode);
+            },
+            () => {},
+          );
+        return;
+      }
       if (!drag || !hasNodes(e.dataTransfer)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -106,6 +184,7 @@ export function useDrag(deps: DragDeps): DragApi {
       },
       onDragOver(i, e) {
         if (i === null) {
+          if (!dragState.get() && (external(e.dataTransfer) || hasNodes(e.dataTransfer))) d().setDropId(null);
           if (dragState.get() && hasNodes(e.dataTransfer)) over(undefined, e);
           return;
         }

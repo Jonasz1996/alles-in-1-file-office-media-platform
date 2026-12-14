@@ -46,6 +46,29 @@ export function clickSelect(
 }
 
 /**
+ * Een klik op een rij in Bestanden (bug 12, 6/12): zoals clickSelect, maar met meer dan één
+ * geselecteerd zet een gewone klik dat item erbij of eraf, in plaats van alles op één te zetten:
+ * een misklik gooit zo geen grote selectie weg (Esc of de knop Wissen maakt ze leeg).
+ */
+export function rowSelect(
+  s: SelectionState,
+  order: readonly string[],
+  id: string,
+  m: { shift: boolean; toggle: boolean },
+): SelectionState {
+  if (!m.shift && !m.toggle && s.selected.size > 1) return clickSelect(s, order, id, { shift: false, toggle: true });
+  return clickSelect(s, order, id, m);
+}
+
+/**
+ * Het vinkje van een rij: erbij of eraf; met Shift de hele reeks vanaf het anker erbij (wat al
+ * geselecteerd was, blijft).
+ */
+export function checkSelect(s: SelectionState, order: readonly string[], id: string, shift: boolean): SelectionState {
+  return clickSelect(s, order, id, { shift, toggle: true });
+}
+
+/**
  * Met de pijltjes naar toId. Zonder modifier: alleen dat item geselecteerd. toggle (Ctrl/Cmd):
  * alleen de focus gaat mee, de selectie blijft (Spatie selecteert dan). shift: de reeks vanaf het
  * anker. fromId: het item dat de focus had (kwam die er met Tab of een klik in de lijst, of is het

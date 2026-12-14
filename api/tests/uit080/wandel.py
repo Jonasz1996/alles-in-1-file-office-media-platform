@@ -57,6 +57,9 @@ NA_080 = (
     "/login/v2",
     "/ocs/",
     "/api/v1/account/app-passwords",
+    # Agenda en contacten (CalDAV/CardDAV, tests/test_caldav.py)
+    "/.well-known/caldav",
+    "/.well-known/carddav",
 )
 VOLGORDE = ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE")
 GROOT = 4096  # een grotere vorm (de openapi.json) bewaren we als zijn sha256
@@ -300,6 +303,29 @@ async def wandel(data_dir: Path) -> dict[str, Any]:
     app.state.certs = CertManager(settings)
     app.state.security = SecurityPolicy(SecurityConfig(require_2fa=False))
     login_limiter.reset()
+    # De ingebouwde plugins die vroeger kern waren (agenda, live tv, …: standaard aan): hun
+    # routes zoals de lifespan ze koppelt (docs/plugins.md); hun achtergrondtaken niet
+    from app.plugins import catalog, runtime
+
+    # Zelfde lijst als ALTIJD_GEKOPPELD in tests/conftest.py
+    ALTIJD_GEKOPPELD = (
+        "agenda",
+        "iptv",
+        "sport",
+        "youtube",
+        "upscale",
+        "whisper",
+        "mediabeheer",
+        "tools",
+        "nextcloud",
+        "apps",
+        "gezichten",
+    )
+
+    ingebouwd = runtime.Runtime(app, settings)
+    for p in catalog.PLUGINS:
+        if p.id in ALTIJD_GEKOPPELD:
+            ingebouwd._mount(p)
     antwoorden: dict[str, Any] = {}
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
@@ -310,6 +336,8 @@ async def wandel(data_dir: Path) -> dict[str, Any]:
                     sleutel = f"{method} {path} {wie}"
                     antwoorden[sleutel] = await _vraag(c, method, url, h[wie], body)
     finally:
+        for plugin_id in list(ingebouwd.routes):
+            ingebouwd._unmount(plugin_id)
         app.dependency_overrides.clear()
         del app.state.certs
         del app.state.security

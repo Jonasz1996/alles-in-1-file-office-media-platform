@@ -23,7 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
-from app import access, albums_rule, errors, events
+from app import access, activity, albums_rule, errors, events, notify, securitylog
 from app.db import Session
 from app.models import Group, GroupMember, Node, Share, User
 from app.people.types import RuleItemsPrivate
@@ -278,13 +278,15 @@ async def create_share(
     if body.user_id is not None:
         if body.user_id == user.id:
             raise errors.fail(422, "self", "Met jezelf delen hoeft niet: het is al van jou")
-        if await session.get(User, body.user_id) is None:
+        if (grantee := await session.get(User, body.user_id)) is None:
             raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
         taken = Share.grantee_id == body.user_id
+        with_whom = grantee.display_name
     else:
-        if await session.get(Group, body.group_id) is None:
+        if (group := await session.get(Group, body.group_id)) is None:
             raise errors.fail(404, "group_not_found", "Groep niet gevonden")
         taken = Share.group_id == body.group_id
+        with_whom = group.name
     if await session.scalar(select(Share.id).where(Share.node_id == node.id, taken)):
         raise errors.fail(409, "already_shared", "Al gedeeld met deze persoon of groep")
     share = Share(
@@ -309,7 +311,17 @@ async def create_share(
         if body.group_id is not None and await session.get(Group, body.group_id) is None:
             raise errors.fail(404, "group_not_found", "Groep niet gevonden") from None
         raise errors.fail(409, "already_shared", "Al gedeeld met deze persoon of groep") from None
-    announce(await grantees(session, share), "share.created", share.id, share.node_id)
+    receivers = await grantees(session, share)
+    announce(receivers, "share.created", share.id, share.node_id)
+    await notify.add(
+        session,
+        receivers,
+        "share",
+        {"name": node.name, "kind": node.kind, "by": user.display_name},
+        "/gedeeld",
+    )
+    if node.kind in ("file", "dir"):
+        await activity.record_nodes(session, [node], "shared", detail=with_whom)
     [out] = await shares_out(session, [share])
     if node.kind == "album":
         out.rule_items_private = await albums_rule.private_count(session, node.id)
@@ -344,9 +356,19 @@ async def create_link(
     except IntegrityError:
         await session.rollback()  # intussen definitief verwijderd
         raise errors.fail(404, "not_found", "Niet gevonden") from None
+    if node.kind in ("file", "dir"):
+        await activity.record_nodes(session, [node], "linked", detail=body.permission)
     [out] = await shares_out(session, [share])
     if node.kind == "album":
         out.rule_items_private = await albums_rule.private_count(session, node.id)
+    await securitylog.record(
+        session,
+        "link_created",
+        user_id=user.id,
+        detail=f"{body.permission}: {node.name}"
+        + (" (wachtwoord)" if password_hash else "")
+        + (f" tot {expires_at.date()}" if expires_at else ""),
+    )
     return out
 
 
@@ -426,8 +448,11 @@ async def delete_share(share_id: uuid.UUID, user: CurrentUser, session: Session)
     share = await own_share(session, user, share_id)
     receivers = await grantees(session, share)
     node_id, owner_id = share.node_id, share.owner_id
+    was_link = share.token is not None
     await session.delete(share)
     await session.commit()
+    if was_link:
+        await securitylog.record(session, "link_removed", user_id=owner_id, detail=str(node_id))
     announce(receivers, "share.deleted", share_id, node_id)
     await uploads.release(session, owner_id, receivers)
 

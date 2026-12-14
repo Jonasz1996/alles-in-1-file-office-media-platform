@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page, expect
 
-from conftest import create_user
+from conftest import account_item, create_user, menu_link
 from office_harness import Office, docx_text, fake_info, fixture, type_in_editor
 from test_office_o2 import (
     callback,
@@ -163,34 +163,40 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
     er meteen weer. De status van office in de app gold eerst nog tot een minuut na het opslaan.
     Uit met de knop Opslaan, weer aan met Enter in het formulier."""
     tab = office_tab(office, office_browsers)
-    nav = tab.get_by_role("navigation", name="Hoofdmenu")
     switch = tab.get_by_label("Bewerken en omzetten naar PDF aan", exact=True)
     limit = tab.get_by_label("Hooguit zoveel bewerkers op één document", exact=True)
     save = tab.get_by_role("button", name="Opslaan", exact=True)
     new = tab.get_by_role("button", name="Nieuw", exact=True)
     folder = tab.get_by_role("button", name="Nieuwe map", exact=True)
     items = tab.get_by_role("menu", name="Nieuw", exact=True).get_by_role("menuitem")
-    with_office = [re.compile(r"^MapN$"), "Document", "Werkblad", "Presentatie", "Tekstbestand"]
+    with_office = [
+        re.compile(r"^MapN$"),
+        "Document",
+        "Werkblad",
+        "Presentatie",
+        "Tekstbestand",
+        "Notitie",
+    ]
     try:
-        nav.get_by_role("link", name="Bestanden", exact=True).click()
+        menu_link(tab, "Bestanden").click()
         new.click()  # office aan: het menu Nieuw met alles
         expect(items).to_have_text(with_office)
         tab.keyboard.press("Escape")
-        nav.get_by_role("link", name="Beheer", exact=True).click()
+        account_item(tab, "Beheer").click()
         tab.get_by_role("navigation", name="Onderdelen van beheer").get_by_role(
             "link", name="Office", exact=True
         ).click()
         switch.uncheck()
         save.click()
         expect(toast(tab, "Instellingen opgeslagen.")).to_be_visible()
-        nav.get_by_role("link", name="Bestanden", exact=True).click()
+        menu_link(tab, "Bestanden").click()
         # Het menu Nieuw blijft (Tekstbestand kan altijd), maar zonder de soorten van de editor
         expect(folder).to_have_count(0)
         new.click()
-        expect(items).to_have_text([re.compile(r"^MapN$"), "Tekstbestand"])
+        expect(items).to_have_text([re.compile(r"^MapN$"), "Tekstbestand", "Notitie"])
         tab.keyboard.press("Escape")
 
-        nav.get_by_role("link", name="Beheer", exact=True).click()
+        account_item(tab, "Beheer").click()
         tab.get_by_role("navigation", name="Onderdelen van beheer").get_by_role(
             "link", name="Office", exact=True
         ).click()
@@ -198,7 +204,7 @@ def test_na_opslaan_ziet_de_eigen_app_het_meteen(office: Office, office_browsers
         # Wachten op de PUT zelf: de toast van de eerste keer opslaan kan nog staan (5 s)
         save_with_enter(tab, limit)
         expect(toast(tab, "Instellingen opgeslagen.").last).to_be_visible()
-        nav.get_by_role("link", name="Bestanden", exact=True).click()
+        menu_link(tab, "Bestanden").click()
         new.click()
         expect(items).to_have_text(with_office)
         tab.keyboard.press("Escape")

@@ -203,7 +203,7 @@ async def test_zoeken_op_soort(client, admin, settings, monkeypatch, motor):
     # Geen soort van §3.4: 422, ook archive (de soort van 0.7.0)
     for bad in ("foto", "archive"):
         r = await find(client, headers, expect=422, type=bad)
-        assert r["detail"]["params"] == {"field": "query.type.0"}, bad
+        assert r["detail"]["params"]["field"] == "query.type.0", bad
 
 
 @pytest.mark.anyio

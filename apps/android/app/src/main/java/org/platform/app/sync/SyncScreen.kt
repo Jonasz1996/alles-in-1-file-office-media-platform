@@ -30,6 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.platform.app.PlatformApp
 import org.platform.app.R
+import org.platform.app.find.FindSection
+import org.platform.app.ui.AppLock
+import org.platform.app.ui.UpdateChannel
 import java.text.DateFormat
 import java.util.Date
 
@@ -98,6 +101,32 @@ fun SyncScreen(app: PlatformApp) {
             style = MaterialTheme.typography.bodySmall,
         )
         prefs.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+
+        // Beveiliging (0.2.43): de app vergrendelen
+        Text(stringResource(R.string.lock_section), style = MaterialTheme.typography.titleMedium)
+        val canLock = remember { AppLock.available(context) }
+        var lock by remember { mutableStateOf(AppLock.enabled(context)) }
+        if (canLock) {
+            Setting(stringResource(R.string.lock_setting), lock) { on ->
+                (context as? android.app.Activity)?.let { AppLock.setEnabled(it, on) }
+                lock = on
+            }
+            Text(stringResource(R.string.lock_hint), style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(stringResource(R.string.lock_unavailable), style = MaterialTheme.typography.bodySmall)
+        }
+
+        // Toestel zoeken (0.4.0): de plek melden, laten rinkelen
+        FindSection(app)
+
+        // Updates (0.8.2): kanaal stabiel of test, per toestel
+        Text(stringResource(R.string.update_section), style = MaterialTheme.typography.titleMedium)
+        var test by remember { mutableStateOf(UpdateChannel.get(context) == UpdateChannel.TEST) }
+        Setting(stringResource(R.string.update_channel_test), test) { on ->
+            UpdateChannel.set(context, if (on) UpdateChannel.TEST else UpdateChannel.STABLE)
+            test = on
+        }
+        Text(stringResource(R.string.update_channel_hint), style = MaterialTheme.typography.bodySmall)
     }
 }
 

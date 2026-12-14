@@ -51,9 +51,8 @@ def test_rondje_door_de_app(new_context, user_factory, server):
     # Inloggen met het formulier (2FA staat uit: geen code)
     login_via_form(page, user)
     nav = page.get_by_role("navigation", name="Hoofdmenu")
-    expect(nav.get_by_role("link", name="Bestanden", exact=True)).to_have_attribute(
-        "aria-current", "page"
-    )
+    # Per categorie (7-12): de link zit in de groep Bestanden (dicht)
+    expect(nav.locator('a[href="/"]')).to_have_attribute("aria-current", "page")
     expect(page).to_have_title(re.compile("Bestanden"))
     expect(page.get_by_text("Deze map is leeg.", exact=True)).to_be_visible()
 
@@ -275,3 +274,28 @@ def test_uploadlade_tijdens_een_trage_upload(new_context, user_factory):
     expect(page.get_by_role("region", name="Uploads", exact=True)).to_be_visible()
     page.unroute("**/api/v1/tus**", hold)  # laat ook de opgehouden verzoeken verder gaan
     expect(page.locator("#inhoud").get_by_text("traag.txt", exact=True)).to_have_count(1)
+
+
+def test_welkom_rondleiding_en_voorbeeldmappen(new_context, user_factory, server):
+    """Onboarding (UX 1-12, idee 6): een lege eigen hoofdmap toont de rondleiding en de knop
+    voor voorbeeldmappen; de rondleiding staat ook in het accountmenu."""
+    user = user_factory(name="Nieuw Test")
+    page = new_context().new_page()
+    login_via_form(page, user)
+    expect(page.get_by_text("Deze map is leeg.", exact=True)).to_be_visible()
+
+    page.locator("#inhoud").get_by_role("button", name="Rondleiding", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Welkom")
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_text("Stap 1 van 6")).to_be_visible()
+    dialog.get_by_role("button", name="Volgende").click()
+    expect(page.get_by_role("dialog", name="Bestanden")).to_be_visible()
+    page.get_by_role("dialog").get_by_role("button", name="Overslaan").click()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+
+    page.get_by_role("button", name="Voorbeeldmappen maken").click()
+    inhoud = page.locator("#inhoud")
+    for naam in ("Documenten", "Foto's", "Muziek", "Video's"):
+        expect(inhoud.get_by_text(naam, exact=True)).to_be_visible()
+    # Niet meer leeg: het welkom is weg
+    expect(page.get_by_role("button", name="Voorbeeldmappen maken")).to_have_count(0)

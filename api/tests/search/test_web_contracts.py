@@ -717,7 +717,15 @@ def _routes(
     """(methode, pad met {}) → (alle namen, verplichte namen) van de querystring, voor de routes
     van welke (standaard die van Z3)."""
     uit = {}
-    for c in iter_route_contexts(app.routes):
+    # Ook de routes van ingebouwde plugins (gezichten en beeld sinds 7/12): die koppelt de runtime
+    # pas als ze aan staan, dus niet in app.routes zonder lifespan
+    from app.plugins import catalog
+    from app.plugins.runtime import load
+
+    alle = list(app.routes) + [
+        r for p in catalog.PLUGINS if p.builtin for ref in p.routers for r in load(ref).routes
+    ]
+    for c in iter_route_contexts(alle):
         for methode in c.methods or ():
             if (methode, c.path) in welke:
                 velden = _query(c.route.dependant)

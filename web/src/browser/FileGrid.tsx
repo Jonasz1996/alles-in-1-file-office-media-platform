@@ -49,6 +49,7 @@ const Cell = memo(function Cell({ node, index, selected, tabbable, cut, drop, pr
       role="gridcell"
       aria-selected={selected}
       data-index={index}
+      data-id={node.id}
       tabIndex={tabbable ? 0 : -1}
       className={classes}
       draggable

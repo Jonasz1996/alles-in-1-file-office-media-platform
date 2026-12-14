@@ -8,7 +8,11 @@ Debian- of Ubuntu-container. Het platform draait daarin als één Docker-contain
 ## Container in Proxmox
 
 - Debian 13-template, **Unprivileged** aan
-- 4 cores, 16 GB RAM, swap 0, rootdisk 64 GB
+- Zonder optionele onderdelen (`OFFICE=uit ANALYSE=uit`): minimum 2 cores, 2 GB RAM (het bouwen
+  bij de eerste installatie), rootdisk 10 GB + je bestanden; aanbevolen 4 cores, 4 GB, 20 GB +
+  je bestanden. Met alles (office, mediaworker, gezichten): minimum 2 cores, 4 GB, 30 GB;
+  aanbevolen 4 cores, 8 GB, 50 GB + je bestanden. Swap 0. Gemeten in rust: ±400 MB RAM en 2,5 GB
+  schijf zonder optionele onderdelen (zie de vereisten in `docs/install.nl.md`).
 - Mount point `/tank` van 700 GB op je ZFS-opslag (optioneel; zonder komt de data op de rootdisk,
   in `/opt/platform/data/platform`: lees dan dat pad waar hieronder `/tank/platform` staat. Het
   script zet de map als `DATA_ROOT` in `/opt/platform/.env`)
@@ -28,7 +32,8 @@ Het script installeert Docker, bouwt het platform en start het op poort 80, met 
 (OnlyOffice Docs, zie Office hieronder) als tweede container ernaast en de mediaworker (ffmpeg,
 zie Media hieronder) als derde. Open daarna
 `http://<ip-van-de-container>` in je browser: bij het eerste bezoek maak je het
-beheerdersaccount aan en zet je meteen 2FA aan (verplicht; houd een authenticator-app zoals
+beheerdersaccount aan met de eenmalige setup-code die het script aan het eind toont (ook in
+`docker compose logs platform`) en zet je meteen 2FA aan (verplicht; houd een authenticator-app zoals
 Aegis of Google Authenticator bij de hand). Doe dat voordat je de poort in je router
 openzet, anders kan iemand anders je voor zijn.
 
@@ -171,7 +176,7 @@ PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=ae163ac6947
 ```
 
 Zeggen de tweede en de derde regel niet allebei "goed", stop dan. `db-backup` maakt eerst een
-verse kopie (`platform-0024-<tijd>.db`). `db-downgrade` noemt wat er weggaat (de pagina Torrents, live tv, alle sportactiviteiten, de keuze voor
+verse kopie (`platform-0066-<tijd>.db`). `db-downgrade` noemt wat er weggaat (de opmerkingen, de passkeys, agenda's en adresboeken, de pagina Torrents, live tv, alle sportactiviteiten, de keuze voor
 kopieën per bibliotheek, het logboek van de account-resets en de gevolgde films en series van
 0.8.3; 0013 en 0014 doen op SQLite niets) en vraagt om "ja". Eindigt het met `De WAL is
 niet leeg` (exitcode 3), draai dan `dc run --rm --no-deps platform python -m app.cli db-checkpoint`
@@ -194,7 +199,7 @@ PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=59e0250ba63
 ```
 
 Zeggen de tweede en de derde regel niet allebei "goed", stop dan. `db-backup` maakt eerst een
-verse kopie (`platform-0024-<tijd>.db`). `db-downgrade` noemt wat er weggaat (de pagina Torrents, de app-wachtwoorden, live tv, Sport, wat 0.8.3 bijbracht,
+verse kopie (`platform-0066-<tijd>.db`). `db-downgrade` noemt wat er weggaat (de opmerkingen, de passkeys, agenda's en adresboeken, de pagina Torrents, de app-wachtwoorden, live tv, Sport, wat 0.8.3 bijbracht,
 de beeldindex, de gezichten en wie welk bestand uploadde; stond de analyse nooit aan, dan alleen dat laatste) en
 vraagt om "ja". Eindigt het met `De WAL is niet leeg` (exitcode 3), draai dan
 `dc run --rm --no-deps platform python -m app.cli db-checkpoint` tot het `De WAL is leeg.` zegt.
@@ -227,7 +232,7 @@ PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=80d5bb8ce9c
 Zeggen de tweede en de derde regel niet allebei "goed", stop dan: de rest pas als de commit en het
 script er zijn. Het script komt van de commit van 0.7.1 zelf, niet van de branch: zo draait het
 oude script met het oude image. `db-backup` maakt eerst een verse kopie van de database zoals hij
-nu is (`platform-0024-<tijd>.db`). `db-downgrade` noemt wat er weggaat (de pagina Torrents, de app-wachtwoorden, live tv, Sport, wat 0.8.3 bijbracht, de beeldindex, de
+nu is (`platform-0066-<tijd>.db`). `db-downgrade` noemt wat er weggaat (de opmerkingen, de passkeys, agenda's en adresboeken, de pagina Torrents, de app-wachtwoorden, live tv, Sport, wat 0.8.3 bijbracht, de beeldindex, de
 gezichten, wie welk bestand uploadde, de zoekindex, de plekken van foto's, de hashes voor
 duplicaten, de personen die je met de hand benoemde en de regels van slimme albums) en vraagt om
 "ja"; bestanden, delingen en albums blijven. Lukt de downgrade niet,
@@ -332,7 +337,7 @@ Doet een reverse proxy zoals Nginx Proxy Manager (NPM) het certificaat, dan laat
 HTTPS op `/beheer` leeg. Vanaf 0.8.2:
 
 1. Zet in `/opt/platform/.env` het adres van de proxy, bijvoorbeeld
-   `TRUSTED_PROXIES=192.168.102.244`. Een netwerk mag ook (`192.168.102.0/24`), meer adressen
+   `TRUSTED_PROXIES=192.168.1.2`. Een netwerk mag ook (`192.168.1.0/24`), meer adressen
    met komma's. Daarna `docker compose up -d` in `/opt/platform`.
 2. Maak in NPM een Proxy Host naar `http://<IP van de container>:<PORT>`. Zet **Websockets
    Support** aan: de editor van office gebruikt een WebSocket. Het certificaat zet je op het

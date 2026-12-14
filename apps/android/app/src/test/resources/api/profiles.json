@@ -1,0 +1,19 @@
+{
+  "current": "self",
+  "max_age": null,
+  "can_manage": true,
+  "profiles": [
+    {
+      "id": "self",
+      "name": "Jonas",
+      "max_age": null,
+      "has_pin": false
+    },
+    {
+      "id": "00000000000000000000000000000050",
+      "name": "Kids",
+      "max_age": 12,
+      "has_pin": true
+    }
+  ]
+}

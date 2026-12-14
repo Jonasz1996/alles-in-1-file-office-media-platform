@@ -33,13 +33,19 @@ export default {
   // /apps (fase 11, stap 9): de downloadpagina voor de client-apps
   apps: {
     title: "Apps",
+    off: "De apps staan uit. Een beheerder zet ze aan in Beheer → Plugins.",
     link: "Apps voor je tv en telefoon",
     intro: "Apps om het platform te gebruiken op je tv en andere toestellen. Je logt erin in met hetzelfde account.",
     download: "Downloaden",
+    downloadStable: "Stabiele versie downloaden",
+    downloadTest: "Testversie downloaden",
     version: "Versie {version}",
     refresh: "Nieuwste apps ophalen",
     refreshHint: "Het platform haalt de apps die GitHub bouwt ook vanzelf op, elke 6 uur.",
     refreshed: "De nieuwste apps staan op het platform.",
+    lastRound: "Laatste ronde van het ophalen: {date}.",
+    lastError: "Die mislukte: {error}",
+    fetched: "· op het platform sinds {date}",
     later: "Komt later.",
     webos: {
       name: "LG webOS-tv",

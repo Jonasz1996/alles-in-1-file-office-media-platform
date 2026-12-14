@@ -11,6 +11,9 @@
 // Z0b: in die tab ook de blokken "Gezichten" (X2) en "Zoeken op beeld" (X3); hun gebieden
 // photos_faces en beeld laden met de tab (SEARCH_TAB_AREAS).
 //
+// Jonas 8-12 ("inzichten naar beheer"): het tabblad Inzichten (plugin inzichten) voor Plugins, met
+// een dashboard in het adres: /beheer/inzichten/:id. De pagina is die van /inzichten.
+//
 // Fase 11 (fixlijst 26-11): het tabblad "Film/serie downloaden" (Alt+0) direct na Media, met
 // dezelfde voorwaarde als Media. Het volgen, de kalender, de downloads, de koppeling met Prowlarr en
 // qBittorrent en de verzoeken stonden onderaan Media; ze staan nu daar (admin/DownloadsTab.tsx).
@@ -29,6 +32,7 @@ import { useStatus } from "./media";
 import { adminMediaStatus } from "./media/api";
 import { useOfficeStatus } from "./office";
 import type { OfficeStatus } from "./office/types";
+import { usePlugins } from "./plugins";
 import { navigate, type RouteProps } from "./router";
 import { useScope, useShortcuts } from "./ui/keys";
 import { PageTitle } from "./ui/PageTitle";
@@ -60,15 +64,32 @@ const MEDIA_TAB: TabInfo = { id: "media", path: "media", label: "admin.media.tab
 /** Film/serie downloaden (fase 11), direct na Media en met dezelfde voorwaarde. */
 const DOWNLOADS_TAB: TabInfo = { id: "downloads", path: "downloaden", label: "admin.downloads.tab" };
 
-/** Het negende tabblad (fase 6), altijd, als laatste. */
+/** Het negende tabblad (fase 6), altijd. */
 const SEARCH_TAB: TabInfo = { id: "search", path: "zoeken", label: "admin.search.tab" };
 
+/** Inzichten (plugin inzichten), voor Plugins. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
+const INSIGHTS_TAB: TabInfo = { id: "insights", path: "inzichten", label: "admin.tabs.insights" };
+
+/** Over & updates (plugin updates, docs/updates.md), voor Plugins. Geen sneltoets. */
+const UPDATES_TAB: TabInfo = { id: "updates", path: "over-updates", label: "admin.tabs.updates" };
+
+/** Plugins (docs/plugins.md), altijd, als laatste. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
+const PLUGINS_TAB: TabInfo = { id: "plugins", path: "plugins", label: "admin.tabs.plugins" };
+
 /** De tabbladen bij deze status: zonder office en media (of als de server het niet zegt) die van
- * fase 3, en Zoeken en foto's. */
-export function tabsFor(status: Pick<OfficeStatus, "state"> | null, media = false): readonly TabInfo[] {
+ * fase 3, en Zoeken en foto's; Inzichten als de plugin aan staat. */
+export function tabsFor(
+  status: Pick<OfficeStatus, "state"> | null,
+  media = false,
+  insights = false,
+  updates = false,
+): readonly TabInfo[] {
   const tabs = status && status.state !== "off" ? [...TABS, OFFICE_TAB] : [...TABS];
   if (media) tabs.push(MEDIA_TAB, DOWNLOADS_TAB);
   tabs.push(SEARCH_TAB);
+  if (insights) tabs.push(INSIGHTS_TAB);
+  if (updates) tabs.push(UPDATES_TAB);
+  tabs.push(PLUGINS_TAB);
   return tabs;
 }
 
@@ -85,8 +106,16 @@ export function tabKeys(): readonly { combo: string; tab: TabInfo }[] {
 export const SEARCH_TAB_AREAS: readonly Area[] = ["photos_faces", "beeld"];
 
 const MediaTab = lazy(() => import("./admin/MediaTab"));
+// NAS-sync (alleen op /beheer/opslag; eigen chunk)
+const NasBlock = lazy(() => import("./admin/NasBlock"));
 const DownloadsTab = lazy(() => import("./admin/DownloadsTab"));
 const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AREAS);
+const PluginsTab = lazy(() => import("./admin/PluginsTab"));
+const UpdatesTab = lazyWithAreas(() => import("./updates/UpdatesTab"), ["updates"]);
+const AdminInsights = lazyWithAreas<RouteProps>(
+  () => import("./insights/InsightsPage").then((m) => ({ default: m.AdminInsights })),
+  ["insights"],
+);
 
 export function tabHref(path: string): string {
   return path ? `/beheer/${path}` : "/beheer";
@@ -97,11 +126,12 @@ export function tabOf(path: string | undefined, tabs: readonly TabInfo[] = TABS)
   return tabs.find((tab) => tab.path === (path ?? "")) ?? tabs[0];
 }
 
-/** De route /beheer/:tab? */
+/** De routes /beheer/:tab? en /beheer/:tab/:id (een dashboard van Inzichten) */
 export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
   const user = useCurrentUser();
   const media = useStatus(adminMediaStatus) !== null;
-  const tabs = tabsFor(useOfficeStatus(), media);
+  const on = usePlugins();
+  const tabs = tabsFor(useOfficeStatus(), media, on?.has("inzichten") ?? false, on?.has("updates") ?? false);
   const current = tabOf(params.tab, tabs);
   useScope("admin");
   useShortcuts(
@@ -127,7 +157,14 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
       <div className="admin-panel">
         {current.id === "overview" && <Overview />}
         {current.id === "users" && <Users currentUser={user} />}
-        {current.id === "storage" && <Storage />}
+        {current.id === "storage" && (
+          <>
+            <Storage />
+            <Suspense fallback={null}>
+              <NasBlock />
+            </Suspense>
+          </>
+        )}
         {current.id === "jobs" && <Jobs />}
         {current.id === "groups" && <BeheerGroups />}
         {current.id === "security" && <SecurityTab />}
@@ -145,6 +182,21 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
         {current.id === "search" && (
           <Suspense fallback={<p>{t("common.loading")}</p>}>
             <SearchTab />
+          </Suspense>
+        )}
+        {current.id === "insights" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <AdminInsights params={params.id ? { id: params.id } : {}} />
+          </Suspense>
+        )}
+        {current.id === "updates" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <UpdatesTab />
+          </Suspense>
+        )}
+        {current.id === "plugins" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <PluginsTab />
           </Suspense>
         )}
       </div>

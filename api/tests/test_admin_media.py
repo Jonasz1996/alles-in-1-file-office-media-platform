@@ -60,6 +60,10 @@ def routes() -> list[tuple[str, str, dict | None]]:
         ("DELETE", f"{BASE}/sessions/{uuid.uuid4()}", None),
         ("POST", f"{BASE}/retry", None),
         ("POST", f"{BASE}/libraries/{uuid.uuid4()}/scan", None),
+        ("POST", f"{BASE}/libraries/{uuid.uuid4()}/check", None),
+        ("GET", f"{BASE}/damaged", None),
+        ("POST", f"{BASE}/damaged/repair", {}),
+        ("PUT", f"{BASE}/damaged/auto", {"auto": False}),
         ("PATCH", f"{BASE}/libraries/{uuid.uuid4()}", {"copies": 2}),
         ("POST", f"{BASE}/cache/clear", {"what": "trick"}),
         ("PUT", f"{BASE}/tmdb", {"key": "geheim-sleutel-1234567890"}),
@@ -307,6 +311,39 @@ async def test_kopieen_van_elke_bibliotheek(media_app, client, admin, monkeypatc
             ).status_code == 422  # fmt: skip
     failed(await client.patch(f"{BASE}/libraries/{uuid.uuid4()}", json={"copies": 1},
                               headers=admin_headers), 404, "not_found")  # fmt: skip
+
+
+async def test_online_opzoeken_vanaf_beheer(media_app, client, admin):  # noqa: F811
+    """Jonas 8-12: de beheerder zet online opzoeken aan voor elke bibliotheek, ook die van Bert;
+    meteen een ronde opzoeken. De kopieën blijven als ze niet meekomen."""
+    from app.media import lookup
+
+    settings, _ = media_app
+    admin_headers, _ = admin
+    headers, _ = await person(client, admin_headers, "bert@example.nl")
+    top = (await root(client, headers))["folder"]["id"]
+    films = await mkdir(client, headers, top, "Films")
+    r = await client.post("/api/v1/media/libraries",
+                          json={"root_id": films, "kind": "movies", "online": False},
+                          headers=headers)  # fmt: skip
+    lib = r.json()["id"]
+    await client.patch(f"{BASE}/libraries/{lib}", json={"copies": 2}, headers=admin_headers)
+    r = await client.patch(f"{BASE}/libraries/{lib}", json={"online": True}, headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert (r.json()["online"], r.json()["copies"], r.json()["provider_ready"]) == (True, 2, False)
+    async with maker(settings)() as session:
+        keys = (await session.scalars(select(Job.key).where(Job.type == lookup.JOB))).all()
+    assert keys == [lookup.key(lib)]
+    [row] = [v for v in (await overview(client, admin_headers))["libraries"] if v["id"] == lib]
+    assert row["online"] is True
+    # Bert ziet het in Media
+    assert [
+        x["online"] for x in (await client.get("/api/v1/media/libraries", headers=headers)).json()
+    ] == [True]
+    r = await client.patch(f"{BASE}/libraries/{lib}", json={"online": False}, headers=admin_headers)
+    assert r.json()["online"] is False and r.json()["copies"] == 2
+    r = await client.patch(f"{BASE}/libraries/{lib}", json={"online": "ja"}, headers=admin_headers)
+    assert r.status_code == 422
 
 
 async def test_het_overzicht_als_media_op_beheer_uit_staat(media_app, client, admin):  # noqa: F811
@@ -595,6 +632,41 @@ async def test_audio_en_trick_leegmaken(media_app, client, admin, monkeypatch): 
     assert other.is_file()  # hoezen horen niet bij de cache
     r = await client.post(f"{BASE}/cache/clear", json={"what": "art"}, headers=headers)
     failed(r, 422, "invalid_input")
+
+
+async def test_trage_telling_houdt_het_overzicht_niet_op(media_app, client, admin, monkeypatch):  # noqa: F811
+    """8/12: de cache tellen liep op de clustermount minutenlang en hield Beheer (en een
+    verbinding van de browser) vast. Nu wacht het overzicht hooguit CACHE_WAIT_S, telt het verder
+    op de achtergrond (één telling tegelijk) en hergebruikt het een verse meting."""
+    from app.media.types import CacheParts, CacheView
+
+    headers, _ = admin
+    gate = asyncio.Event()
+    counted = []
+
+    async def slow(settings):
+        counted.append(1)
+        await gate.wait()
+        return CacheView(parts=CacheParts(audio=7), free_bytes=9)
+
+    monkeypatch.setattr(media_admin, "cache_view", slow)
+    monkeypatch.setattr(media_admin, "CACHE_WAIT_S", 0.05)
+    started = time.monotonic()
+    body = (await overview(client, headers))["cache"]
+    assert time.monotonic() - started < 5
+    assert body["measuring"] is True and body["parts"]["audio"] == 0
+    # nog een keer terwijl de telling loopt: geen tweede telling
+    assert (await overview(client, headers))["cache"]["measuring"] is True
+    assert len(counted) == 1
+    gate.set()
+    await until(lambda: media_admin.cache_meter(app, media_app[0]).task.done())
+    body = (await overview(client, headers))["cache"]
+    assert body["measuring"] is False and body["parts"]["audio"] == 7 and body["free_bytes"] == 9
+    assert len(counted) == 1  # vers: niet opnieuw tellen
+    r = await client.post(f"{BASE}/cache/clear", json={"what": "trick"}, headers=headers)
+    assert r.status_code == 204
+    await overview(client, headers)
+    assert len(counted) == 2  # na het leegmaken telt het opnieuw
 
 
 async def test_trick_leegmaken_maakt_de_sprites_opnieuw(world, client):  # noqa: F811

@@ -75,7 +75,7 @@ from app import errors, events, jobs
 from app.config import Settings
 from app.db import get_engine
 from app.media import errors as media_errors
-from app.media import runtime
+from app.media import integrity, runtime
 from app.media.types import EVENT_IMPORT, ImportEvent, ImportSource, ImportView, SkippedItem
 from app.models import Job, Node, User
 from app.storage import BlobStore
@@ -710,6 +710,13 @@ class Run:
                     tz=self.settings.timezone,
                 )
                 self.placed(parent_id, node.id)
+                if integrity.is_media(name):
+                    # Teruglezen na een uur, als het niet meer in de cache van de mount zit
+                    # (bugfixronde 1 van 8/12: bestanden die stukken misten na een storing)
+                    await integrity.check_later(
+                        session, sha, integrity.CHECK_AFTER_IMPORT, "import"
+                    )
+                    await session.commit()
             except HTTPException as exc:
                 code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
                 if code in ("no_room", "no_room_owner"):

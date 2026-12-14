@@ -1,8 +1,20 @@
-"""De tunnel voor de WebSocket van de editor (Keuze 6 en 7, §3.9 #6).
+"""De tunnel voor de WebSocket van de editor (Keuze 6 en 7, §3.9 #6), en voor die van een plugin
+met een eigen hostnaam (haakpunt own_host: de browser, docs/browser.md).
 
 Uvicorn krijgt ws=Tunnel op de publieke luisteraars (app/serve.py). Bij een upgrade geeft
 uvicorn de herbouwde request (request-regel en koppen) als bytes aan data_received [gemeten,
 M3]. De app zelf heeft verder geen WebSockets (B17): elke andere upgrade krijgt 404.
+
+Is de Host de eigen hostnaam van een plugin die aan staat (plugins.own_hosts()), dan beslist de
+haak van die plugin, en nooit office. In deze volgorde: alleen GET (anders 404); Origin bij Host
+en het schema (zoals hieronder, 403); poort 80 (403); waarheen (haak.upgrade: 503 als de plugin
+niet ingesteld is, 400 als de kop niet klopt); de toegang (haak.admit, 401); grenzen
+(OWN_MAX_TUNNELS_USER per gebruiker 429, OWN_MAX_TUNNELS in totaal 503); de container niet
+bereikbaar binnen CONNECT_SECONDS: 502. Daarna dezelfde pomp, zonder StreamGuard, met
+haak.idle_seconds als idle en haak.still elke RECHECK_SECONDS. Uitloggen sluit ook deze tunnels
+meteen (close_login, close_user), en de haak vergeet zijn cache (forget_login, forget_user).
+
+Voor office:
 
 Vóór er iets naar DS gaat, in deze volgorde (een kale HTTP-regel en dicht):
 - het pad: alleen een upgrade naar /office/<versie>/doc/<key>/c/ (Engine.classify met
@@ -53,6 +65,7 @@ from urllib.parse import urlsplit
 from starlette.datastructures import Headers
 from uvicorn.middleware.proxy_headers import _TrustedHosts
 
+from app import plugins
 from app.office import engine, gate, keys, proxy, runtime, sessions
 from app.office.engine import PathClass
 from app.office.state import OfficeConfig, OfficeState, office_policy
@@ -67,6 +80,9 @@ CONNECT_SECONDS = 10.0
 GUARD_SECONDS = 10.0  # tot de StreamGuard tevreden is, vanaf de verbinding met DS
 RECHECK_SECONDS = 15.0
 PENDING_LIMIT = 64 * 1024  # van de browser terwijl DS nog verbindt; daarna lezen pauzeren
+# Tunnels van plugins met een eigen hostnaam (de browser opent er een paar per venster)
+OWN_MAX_TUNNELS_USER = 16
+OWN_MAX_TUNNELS = 64
 PREFIX = b"/office"
 VERSION = r"\d+\.\d+\.\d+-[0-9a-f]{8,64}"
 SESSION_PATH = re.compile(rf"^/office/{VERSION}/doc/([0-9A-Za-z._=-]{{1,128}})/c/(?:\?.*)?$")
@@ -299,6 +315,8 @@ class Tunnel(asyncio.Protocol):
         self.key: str | None = None
         self.user: gate.GateUser | None = None
         self.office: OfficeState | None = None  # waar hij in het register staat
+        self.own = None  # de haak own_host van een plugin, of None (office)
+        self.idle_seconds = IDLE_SECONDS
         self.guard = None  # de StreamGuard, zolang de tunnel open is
         self.last = time.monotonic()
         self.idle: asyncio.TimerHandle | None = None
@@ -343,11 +361,30 @@ class Tunnel(asyncio.Protocol):
         self.head.clear()
         self.decide(head, rest)
 
+    def _app(self):
+        """De app waar deze tunnel bij hoort (die van uvicorn), anders die van office."""
+        return getattr(self.config, "app", None) or runtime.app()
+
+    def _where(self, headers: list[tuple[bytes, bytes]], settings) -> tuple[str, str, str | None]:
+        """(Origin, schema, client) van deze verbinding; achter een vertrouwde proxy (TLS bij de
+        proxy) het schema en de client van de browser."""
+        origin = next((v for k, v in headers if k == b"origin"), b"").decode("latin-1")
+        scheme = "https" if self.transport.get_extra_info("sslcontext") is not None else "http"
+        peer = self.transport.get_extra_info("peername")
+        client = peer[0] if isinstance(peer, tuple) else None
+        proxied_scheme, proxied_client = _forwarded(settings.trusted_proxy_list(), client, headers)
+        return origin, proxied_scheme or scheme, proxied_client or client
+
     def decide(self, head: bytes, rest: bytes) -> None:
         try:
             method, target, headers = parse_head(head)
         except ValueError:
             self.refuse(400)
+            return
+        host = next((v for k, v in headers if k == b"host"), b"").decode("latin-1")
+        own = plugins.own_hosts().get(_plain_host(host)) if host else None
+        if own is not None:
+            self._decide_own(own, head, rest, method, headers, host)
             return
         settings = runtime.settings()
         eng = engine.current() if settings.office_configured else None
@@ -366,15 +403,7 @@ class Tunnel(asyncio.Protocol):
                 proxy.refused("upgrade", method.decode("latin-1"), path.split("?", 1)[0])
             self.refuse(404)
             return
-        host = next((v for k, v in headers if k == b"host"), b"").decode("latin-1")
-        origin = next((v for k, v in headers if k == b"origin"), b"").decode("latin-1")
-        scheme = "https" if self.transport.get_extra_info("sslcontext") is not None else "http"
-        peer = self.transport.get_extra_info("peername")
-        client = peer[0] if isinstance(peer, tuple) else None
-        # Achter een vertrouwde proxy (TLS bij de proxy): het schema en de client van de browser
-        proxied_scheme, proxied_client = _forwarded(settings.trusted_proxy_list(), client, headers)
-        scheme = proxied_scheme or scheme
-        client = proxied_client or client
+        origin, scheme, client = self._where(headers, settings)
         if not same_origin(origin, host, scheme):
             self.refuse(403)
             return
@@ -423,6 +452,57 @@ class Tunnel(asyncio.Protocol):
         self.state = "connecting"
         await self._connect(office, request)
 
+    def _decide_own(self, own, head: bytes, rest: bytes, method: bytes, headers, host: str) -> None:
+        """Een upgrade op de eigen hostnaam van een plugin (zie boven)."""
+        settings = runtime.settings()
+        if method != b"GET":
+            self.refuse(404)
+            return
+        origin, scheme, client = self._where(headers, settings)
+        if not same_origin(origin, host, scheme):
+            self.refuse(403)
+            return
+        if scheme != "https" and _https_only(host):
+            self.refuse(403)
+            return
+        try:
+            plan = own.upgrade(head, host=host, scheme=scheme, client=client)
+        except ValueError:
+            self.refuse(400)
+            return
+        if plan is None:
+            self.refuse(503)
+            return
+        self.own = own
+        self.idle_seconds = float(getattr(own, "idle_seconds", IDLE_SECONDS))
+        if rest:
+            self._hold(rest)
+        self.state = "checking"
+        self.connecting = self.loop.create_task(
+            self._admit_own(Headers(raw=headers), plan.upstream, plan.request)
+        )
+
+    async def _admit_own(self, headers: Headers, upstream, request: bytes) -> None:
+        try:
+            user = await self.own.admit(headers, self._app())
+        except Exception:  # noqa: BLE001 - de database: liever dicht dan open
+            log.exception("tunnel: de toegangscontrole van een plugin mislukte")
+            self.refuse(503)
+            return
+        if self.state != "checking":  # intussen dicht
+            return
+        if user is None:
+            self.refuse(401)
+            return
+        status = _own_limits(user.user_id)
+        if status is not None:
+            log.info("tunnel van een plugin geweigerd (%d)", status)
+            self.refuse(status)
+            return
+        self.user = user
+        self.state = "connecting"
+        await self._connect(upstream, request)
+
     async def _connect(self, office, request: bytes) -> None:
         loop = asyncio.get_running_loop()
         port = office.port or (443 if office.scheme == "https" else 80)
@@ -435,27 +515,32 @@ class Tunnel(asyncio.Protocol):
                     ssl=office.scheme == "https" or None,
                 )
         except (OSError, TimeoutError):
-            log.warning("office: tunnel naar de document server lukt niet")
+            if self.own is None:
+                log.warning("office: tunnel naar de document server lukt niet")
+            else:
+                log.warning("tunnel naar de container van een plugin lukt niet")
             self.refuse(502)
             return
         if self.state != "connecting":  # intussen dicht
             upstream.transport.close()
             return
-        eng = engine.current()
-        if eng is None:
-            upstream.transport.close()
-            self.refuse(404)
-            return
+        if self.own is None:
+            eng = engine.current()
+            if eng is None:
+                upstream.transport.close()
+                self.refuse(404)
+                return
+            self.guard = eng.stream_guard(self.key)
         self.upstream = upstream
-        self.guard = eng.stream_guard(self.key)
         self.state = "open"
         if self.held_paused:
             # Eerst weer lezen, dan schrijven: zo kan pause_writing van DS het nog stoppen
             self.held_paused = False
             self.pause_browser(False)
         upstream.transport.write(request)
-        # Tot de opening goed is; _guarded zet hem af bij "ok"
-        self.guard_timer = self.loop.call_later(GUARD_SECONDS, self._guard_late)
+        if self.guard is not None:
+            # Tot de opening goed is; _guarded zet hem af bij "ok"
+            self.guard_timer = self.loop.call_later(GUARD_SECONDS, self._guard_late)
         held, self.pending, self.held = self.pending, [], 0
         for data in held:
             if self.guard is not None and not self._guarded(data):
@@ -553,16 +638,16 @@ class Tunnel(asyncio.Protocol):
     # --- tijd: idle en de controle elke 15 s ---
 
     def _arm_idle(self) -> None:
-        self.idle = self.loop.call_later(IDLE_SECONDS, self._check_idle)
+        self.idle = self.loop.call_later(self.idle_seconds, self._check_idle)
 
     def _check_idle(self) -> None:
         if self.state != "open":
             return
         quiet = time.monotonic() - self.last
-        if quiet >= IDLE_SECONDS:
+        if quiet >= self.idle_seconds:
             self.close()
         else:
-            self.idle = self.loop.call_later(IDLE_SECONDS - quiet, self._check_idle)
+            self.idle = self.loop.call_later(self.idle_seconds - quiet, self._check_idle)
 
     def _arm_recheck(self) -> None:
         if self.state == "open":
@@ -573,11 +658,15 @@ class Tunnel(asyncio.Protocol):
             self.checking = self.loop.create_task(self._recheck())
 
     async def _recheck(self) -> None:
-        assert self.user is not None and self.key is not None
+        assert self.user is not None
         try:
-            allowed = await gate.still(self.user, self.key)
+            if self.own is not None:
+                allowed = await self.own.still(self.user, self._app())
+            else:
+                assert self.key is not None
+                allowed = await gate.still(self.user, self.key)
         except Exception:  # noqa: BLE001 - liever dicht dan open; de editor verbindt opnieuw
-            log.exception("office: de controle van een tunnel mislukte")
+            log.exception("tunnel: de controle van een tunnel mislukte")
             allowed = False
         if self.state != "open":
             return
@@ -631,9 +720,27 @@ def _limits(key: str, user_id: uuid.UUID, max_editors: int) -> int | None:
     return None
 
 
+def _own_limits(user_id: uuid.UUID) -> int | None:
+    """429 of 503 als er geen tunnel van een plugin meer bij mag, anders None."""
+    admitted = [t for t in _open if t.own is not None and t.user is not None]
+    if len(admitted) >= OWN_MAX_TUNNELS:
+        return 503
+    if sum(1 for t in admitted if t.user.user_id == user_id) >= OWN_MAX_TUNNELS_USER:
+        return 429
+    return None
+
+
+def _forget_own(name: str, value) -> None:
+    """De caches van de haken own_host (forget_login, forget_user)."""
+    for hook in {id(h): h for h in plugins.own_hosts().values()}.values():
+        forget = getattr(hook, name, None)
+        if forget is not None:
+            forget(value)
+
+
 def counts() -> dict[str, int]:
-    """Het aantal open tunnels, en op hoeveel keys en van hoeveel gebruikers."""
-    tunnels = [t for t in _open if t.state == "open" and t.user is not None]
+    """Het aantal open tunnels naar office, en op hoeveel keys en van hoeveel gebruikers."""
+    tunnels = [t for t in _open if t.state == "open" and t.user is not None and t.own is None]
     return {
         "total": len(tunnels),
         "keys": len({t.key for t in tunnels}),
@@ -655,6 +762,7 @@ def close_login(family: uuid.UUID) -> int:
     routers/auth.py, na de commit daarvan): de poort vergeet hem, en zijn tunnels gaan meteen
     dicht, niet pas bij de volgende controle (15 s, plus de cache). Het aantal."""
     gate.forget_login(family)
+    _forget_own("forget_login", family)
     found = [t for t in _open if t.user is not None and t.user.family == family]
     for tunnel in found:
         tunnel.close()
@@ -667,6 +775,7 @@ def close_user(user: uuid.UUID, keep: uuid.UUID | None = None) -> int:
     (keep wordt dus opnieuw gecontroleerd), en de tunnels van de andere logins gaan meteen
     dicht. Het aantal."""
     gate.forget_user(user)
+    _forget_own("forget_user", user)
     found = [
         t
         for t in _open

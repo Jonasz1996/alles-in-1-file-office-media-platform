@@ -151,7 +151,13 @@ case "$1" in
     [ ! -e "$N/tag_faalt" ] || exit 1
     id=$(id_van "$2") || { echo "Error: No such image: $2" >&2; exit 1; }
     case "$3" in cf-platform:*) echo "$id" >"$N/images/${3#cf-platform:}" ;; *) exit 98 ;; esac ;;
-  ps) if [ -e "$N/active" ]; then echo "c0ffee$(basename "$N")"; fi ;;
+  ps)
+    if [ -e "$N/active" ]; then echo "c0ffee$(basename "$N")"
+    # De gepauzeerde qBittorrent van een stand-by (qbit_standby in platform-ctl.sh van de
+    # CF-template): wel in het project cf-platform, niet de service platform
+    elif [ -e "$N/qbit_standby" ]; then
+      case " $* " in *"com.docker.compose.service=platform "*) ;; *) echo "qb17$(basename "$N")" ;; esac
+    fi ;;
   inspect) cat "$N/running" ;;
   run)
     case " $* " in
@@ -704,6 +710,19 @@ check "bijwerken: platform zonder VIP geweigerd" \
 rm "$W/nodes/n1/active" "$W/nodes/n1/running"
 check "bijwerken: platform zonder VIP, niets veranderd" niets_veranderd
 
+# Bug 7/12: de gepauzeerde qBittorrent van een stand-by draait in het project cf-platform; die
+# telt niet als "het platform draait hier"
+nieuw_cluster
+zet_versie v082
+for n in $NODES; do touch "$W/nodes/$n/qbit_standby"; done
+rc=0; draai_cluster platform-bijwerken.sh || rc=$?
+check "bijwerken: gepauzeerde qBittorrent op de stand-by's weigert niet" \
+  bash -c '[ "$1" = 0 ] && ! grep -qF "zonder het VIP" "$2"' _ "$rc" "$LOG"
+# De runner van ClusterForge draait commando's met set -e (sinds 37039f8); de scripts vangen
+# hun fouten zelf op en zetten errexit uit, anders breekt lopend=$(lopend_id) stil af
+check "bijwerken en terug zetten errexit uit (set +e)" \
+  bash -c 'grep -qx "set +e" "$1" && grep -qx "set +e" "$2"' _ "$here/../platform-bijwerken.sh" "$here/../platform-terug.sh"
+
 nieuw_cluster
 zet_versie v082
 id_van_ref v081 >"$W/nodes/n2/running"
@@ -929,6 +948,12 @@ check "terug: platform zonder VIP geweigerd" \
   bash -c '[ "$1" != 0 ] && [ "$2" = " n1:1" ] && grep -qF "cf-platform draait op deze node zonder het VIP" "$3"' _ "$rc" "$GEDRAAID" "$LOG"
 rm "$W/nodes/n1/active" "$W/nodes/n1/running"
 check "terug: platform zonder VIP, niets veranderd" terug_niets_veranderd
+
+na_update
+for n in $NODES; do touch "$W/nodes/$n/qbit_standby"; done
+rc=0; draai_cluster platform-terug.sh MET_DATABASE=ja || rc=$?
+check "terug: gepauzeerde qBittorrent op de stand-by's weigert niet" \
+  bash -c '[ "$1" = 0 ] && ! grep -qF "zonder het VIP" "$2"' _ "$rc" "$LOG"
 
 na_update
 for n in n1 n2; do id_van_ref v082 >"$W/nodes/$n/running"; done

@@ -4,10 +4,11 @@
 // analyse. Een probe die mislukte, geeft de badge "Kan niet afspelen" met de reden (Keuze 46).
 // media.item en playback.progress van dit item laden de pagina opnieuw (de stand van kijken).
 
-import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { useReloadOn } from "../events";
-import { errorText, fmt, t } from "../i18n";
+import { errorText, fmt, lazyWithAreas, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Link } from "../links";
 import type { RouteProps } from "../router";
 import NotFound from "../shellPages";
@@ -22,12 +23,16 @@ import { affectsItem, analysisRows, extraKey, streamText } from "./library";
 import { ItemMatchActions } from "./match/Actions";
 import { CardRow } from "./rows/CardRow";
 import { UpscaleButton } from "./UpscaleButton";
+import { WhisperButton } from "./WhisperButton";
 import { TmdbAttribution } from "./match/Attribution";
 import { fromTmdb } from "./match/match";
 import type { Collection, Item } from "./types";
 import "./media.css";
 
 /** Fase 11, stap 7: "Ook in deze collectie" (de andere delen van een filmreeks, uit TMDB). */
+// Film- en serie-info (plugin filminfo): eigen chunk, alleen als de plugin aan staat
+const FilmInfo = lazyWithAreas(() => import("../filminfo/FilmInfo"), ["filminfo"]);
+
 function CollectionRow({ nodeId }: { nodeId: string }): JSX.Element | null {
   const [found, setFound] = useState<Collection | null>(null);
   useEffect(() => {
@@ -49,6 +54,7 @@ function CollectionRow({ nodeId }: { nodeId: string }): JSX.Element | null {
 }
 
 function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element {
+  const plugins = usePlugins();
   const at = resumeAt(item);
   const done = progressFraction(item.progress);
   const code = item.kind === "episode" ? episodeCode(item.season, item.episode) : "";
@@ -101,6 +107,8 @@ function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element
             <ItemMatchActions item={item} onChanged={reload} />
             {/* Fase 11, stap 5c: AI-upscaling (alleen beheerders) */}
             <UpscaleButton nodeId={item.node_id} kind={item.kind} />
+            {/* Automatische ondertitels met Whisper (alleen beheerders) */}
+            <WhisperButton nodeId={item.node_id} kind={item.kind} />
           </div>
           {done > 0 && (
             <span className="media-progress media-item-progress" aria-hidden="true">
@@ -110,6 +118,12 @@ function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element
           {item.overview && <p className="media-overview">{item.overview}</p>}
         </div>
       </div>
+
+      {item.kind === "movie" && !item.extra && plugins?.has("filminfo") && (
+        <Suspense>
+          <FilmInfo target="items" id={item.node_id} />
+        </Suspense>
+      )}
 
       {item.kind === "movie" && !item.extra && <CollectionRow nodeId={item.node_id} />}
 

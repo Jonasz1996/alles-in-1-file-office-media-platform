@@ -3,6 +3,18 @@
 GET /api/v1/apps                → [ClientApp] (welke apps er zijn, en of ze al te downloaden zijn)
 GET /api/v1/apps/webos.ipk      → het .ipk voor de LG webOS-tv, met het adres van dit platform
 GET /api/v1/apps/file/{name}    → een gebouwde app uit data_dir/apps (bijv. platform-android.apk)
+GET /api/v1/apps/versions       → {id: versie} van de gebouwde apps en de webOS-app, ZONDER login
+                                  (de update-check van de apps, ook als die niet ingelogd zijn;
+                                  versies zijn geen geheim)
+GET /api/v1/apps/status         → {at, error} van de laatste ronde van het ophalen (beheerder)
+GET /api/v1/apps/sha256         → {id: sha256} van dezelfde bestanden, ook zonder login: de
+                                  update-check van Android en desktop controleert de download
+                                  ermee voor hij installeert (een halve of beschadigde download)
+
+Kanalen (14/12): versions, sha256 en file nemen `?kanaal=stabiel` of `?kanaal=test` (standaard
+test, zoals de apps van voor 14/12 vragen). Stabiel = de release `clients-stabiel` (tags
+clients-v*); heeft die een app niet, dan krijg je die van test, zodat een toestel op stabiel ook
+vóór de eerste tag updates krijgt.
 
 De webOS-app is klein (apps/webos): ze opent de tv-stand van het platform. Het .ipk maakt de app
 hier zelf (ar met debian-binary, control.tar.gz en data.tar.gz, zoals ares-package), met in
@@ -14,6 +26,8 @@ Alleen voor wie is ingelogd.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import io
 import json
 import tarfile
@@ -25,6 +39,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from app import client_fetch
 from app.config import Settings, get_settings
 from app.errors import fail
 from app.security import AdminUser, CurrentUser
@@ -42,6 +57,13 @@ class ClientApp(BaseModel):
     version: str | None = None
     file: str | None = None  # het adres om te downloaden
     size: int | None = None
+    fetched_at: str | None = None  # wanneer het bestand op het platform kwam (UTC)
+    # Het kanaal stabiel (14/12), als er een stabiele build van deze app is
+    stable_version: str | None = None
+    stable_file: str | None = None
+
+
+Channel = Literal["test", "stabiel"]
 
 
 # De apps die een beheerder zelf in data_dir/apps legt: (id, platform, bestandsnaam)
@@ -62,8 +84,17 @@ def _webos_dir(settings: Settings) -> Path | None:
     return None
 
 
-def _built_dir(settings: Settings) -> Path:
-    return settings.data_dir / "apps"
+def _built_dir(settings: Settings, channel: str = "test") -> Path:
+    return client_fetch.apps_dir(settings, channel)
+
+
+def _pick(settings: Settings, channel: str, name: str) -> tuple[Path, str | None] | None:
+    """(pad, versie) van een gebouwde app in dit kanaal; stabiel zonder die app: die van test."""
+    for ch in (channel, "test") if channel != "test" else ("test",):
+        folder = _built_dir(settings, ch)
+        if (folder / name).is_file():
+            return folder / name, client_fetch.versions(folder).get(name)
+    return None
 
 
 def _ar(members: list[tuple[str, bytes]]) -> bytes:
@@ -156,16 +187,26 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
     else:
         out.append(ClientApp(id="webos", platform="webos", state="later"))
     built = _built_dir(settings)
+    known = client_fetch.versions(built)
+    stable_dir = _built_dir(settings, "stabiel")
+    stable = client_fetch.versions(stable_dir)
     for app_id, platform, name in BUILT:
         path = built / name
         if path.is_file():
+            has_stable = (stable_dir / name).is_file()
             out.append(
                 ClientApp(
                     id=app_id,
                     platform=platform,  # type: ignore[arg-type]
                     state="ready",
+                    version=known.get(name),
                     file=f"/api/v1/apps/file/{name}",
                     size=path.stat().st_size,
+                    fetched_at=time.strftime(
+                        "%Y-%m-%dT%H:%M:%SZ", time.gmtime(path.stat().st_mtime)
+                    ),
+                    stable_version=stable.get(name) if has_stable else None,
+                    stable_file=f"/api/v1/apps/file/{name}?kanaal=stabiel" if has_stable else None,
                 )
             )
         else:
@@ -173,6 +214,63 @@ async def list_apps(user: CurrentUser, settings: Settings = Depends(get_settings
     # iPhone en iPad: een eigen app in de App Store kost elk jaar geld; het platform zelf is een
     # web-app (manifest.webmanifest) die je met Safari op het beginscherm zet
     out.append(ClientApp(id="ios", platform="ios", state="web"))
+    return out
+
+
+class FetchStatus(BaseModel):
+    at: str | None = None
+    error: str | None = None
+
+
+@router.get("/status", response_model=FetchStatus)
+async def fetch_status(admin: AdminUser, settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De laatste ronde van het ophalen (beheerder): wanneer, en de fout als het mislukte."""
+    return FetchStatus(**client_fetch.status(settings))
+
+
+@router.get("/versions", response_model=dict[str, str])
+async def app_versions(kanaal: Channel = "test", settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De versie van elke gebouwde app die er is, zonder login: {"windows": "0.2.0", …}. Ook
+    "webos" (uit appinfo.json): de tv-app zegt het dan als er een nieuwere .ipk is."""
+    out: dict[str, str] = {}
+    for app_id, _, name in BUILT:
+        hit = _pick(settings, kanaal, name)
+        if hit is not None and hit[1] is not None:
+            out[app_id] = hit[1]
+    folder = _webos_dir(settings)
+    if folder is not None:
+        try:
+            info = json.loads((folder / "appinfo.json").read_text("utf-8"))
+            out["webos"] = str(info["version"])
+        except (OSError, ValueError, KeyError):
+            pass
+    return out
+
+
+# sha256 per bestand, onthouden zolang grootte en mtime gelijk blijven (een APK is ~30 MB)
+_SUMS: dict[str, tuple[int, int, str]] = {}
+
+
+def _sha256(path: Path) -> str:
+    st = path.stat()
+    hit = _SUMS.get(str(path))
+    if hit is not None and hit[0] == st.st_size and hit[1] == st.st_mtime_ns:
+        return hit[2]
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    _SUMS[str(path)] = (st.st_size, st.st_mtime_ns, digest.hexdigest())
+    return digest.hexdigest()
+
+
+@router.get("/sha256", response_model=dict[str, str])
+async def app_sums(kanaal: Channel = "test", settings: Settings = Depends(get_settings)):  # noqa: B008
+    """De sha256 van elk gebouwd bestand dat er is, zonder login: {"android": "ab12…", …}."""
+    out: dict[str, str] = {}
+    for app_id, _, name in BUILT:
+        if (hit := _pick(settings, kanaal, name)) is not None:
+            out[app_id] = await asyncio.to_thread(_sha256, hit[0])
     return out
 
 
@@ -196,19 +294,36 @@ async def webos(user: CurrentUser, request: Request, settings: Settings = Depend
 @router.post("/refresh", response_model=list[ClientApp])
 async def refresh(admin: AdminUser, settings: Settings = Depends(get_settings)):  # noqa: B008
     """Meteen de nieuwste apps van GitHub halen (anders elke 6 uur vanzelf)."""
-    from app import client_fetch
-
     try:
         await client_fetch.fetch(settings)
+        client_fetch.record(settings, None)
+    except client_fetch.NoAccess as exc:
+        client_fetch.record(settings, str(exc))
+        raise fail(500, "clients_dir", f"De apps kunnen niet bewaard worden: {exc}") from exc
     except Exception as exc:  # noqa: BLE001
+        client_fetch.record(settings, str(exc))
         raise fail(502, "clients_fetch", f"Ophalen bij GitHub mislukte: {exc}") from exc
     return await list_apps(admin, settings)
 
 
 @router.get("/file/{name}")
-async def built_file(name: str, user: CurrentUser, settings: Settings = Depends(get_settings)):  # noqa: B008
-    allowed = {n for _, _, n in BUILT}
-    path = _built_dir(settings) / name
-    if name not in allowed or not path.is_file():
+async def built_file(
+    name: str,
+    user: CurrentUser,
+    kanaal: Channel = "test",
+    settings: Settings = Depends(get_settings),  # noqa: B008
+):
+    allowed = set(client_fetch.NAMES)  # de apps en de .sig van de desktop-apps
+    hit = _pick(settings, kanaal, name) if name in allowed else None
+    if hit is None:
         raise fail(404, "not_found", "Niet gevonden")
-    return FileResponse(path, filename=name, media_type="application/octet-stream")
+    return FileResponse(hit[0], filename=name, media_type="application/octet-stream")
+
+
+async def fetch_loop(settings: Settings) -> None:
+    """De taak van de plugin apps: de client-apps van GitHub naar data/apps halen (fase 11, stap
+    9-11), alleen in productie."""
+    from app import client_fetch
+
+    if settings.environment == "production":
+        await client_fetch.loop(settings)

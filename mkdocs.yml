@@ -1,0 +1,85 @@
+# Documentation site: docs/<page>.md (English) and docs/<page>.nl.md (Dutch). Build:
+#   pip install -r requirements-docs.txt && mkdocs build --strict
+# Published centrally by the organisation's workflow (no Pages workflow in this repo).
+# Another language later: add a languages entry and <page>.<lang>.md files.
+site_name: All-in-one Platform
+site_description: Self-hosted files, office and media in one platform
+site_url: https://docs.jbogaert.be/alles-in-1-file-office-media-platform/
+repo_url: https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform
+edit_uri: edit/main/docs/
+docs_dir: docs
+# docs/ also holds the internal design notes and runbooks (Dutch); only the pages below are part
+# of the site. Everything else is left out of the build.
+exclude_docs: |
+  /*
+  !/assets/
+  !/install.sh
+  !/install.ps1
+  !/index.md
+  !/index.nl.md
+  !/install.md
+  !/install.nl.md
+  !/configuration.md
+  !/configuration.nl.md
+  !/backup.md
+  !/backup.nl.md
+  !/updating.md
+  !/updating.nl.md
+  !/security.md
+  !/security.nl.md
+  !/privacy.md
+  !/privacy.nl.md
+  !/faq.md
+  !/faq.nl.md
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue
+      toggle: { icon: material/weather-sunny, name: Light mode }
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.superfences
+  - pymdownx.details
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: nl
+          name: Nederlands
+          build: true
+          nav_translations:
+            Home: Start
+            Installation: Installatie
+            Configuration: Configuratie
+            Backup: Back-up
+            Updating: Bijwerken
+            Security: Beveiliging
+            Privacy: Privacy
+            FAQ: Veelgestelde vragen
+nav:
+  - Home: index.md
+  - Installation: install.md
+  - Configuration: configuration.md
+  - Backup: backup.md
+  - Updating: updating.md
+  - Security: security.md
+  - Privacy: privacy.md
+  - FAQ: faq.md

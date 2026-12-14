@@ -597,6 +597,9 @@ function LinkRow({ share, onChanged }: { share: Share; onChanged: () => Promise<
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  // BACKLOG punt 26: de QR-code van de link (van de server, POST /api/v1/qr), op verzoek
+  const [qr, setQr] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   useFocusOnReturn(!editing, editButton);
@@ -631,6 +634,19 @@ function LinkRow({ share, onChanged }: { share: Share; onChanged: () => Promise<
     }
   }
 
+  async function toggleQr() {
+    if (qr) {
+      setQr(null);
+      return;
+    }
+    try {
+      setQr((await api.request<{ svg: string }>("POST", "/api/v1/qr", { text: href })).svg);
+      setQrError(null);
+    } catch (e) {
+      setQrError(errorText(e));
+    }
+  }
+
   async function remove() {
     const yes = await confirm({
       title: t("sharing.links.removeTitle", { title }),
@@ -656,6 +672,9 @@ function LinkRow({ share, onChanged }: { share: Share; onChanged: () => Promise<
       />
       <div className="share-actions">
         <Button onClick={() => void copy()}>{copied ? t("sharing.links.copied") : t("sharing.links.copy")}</Button>
+        <Button aria-expanded={qr !== null} onClick={() => void toggleQr()}>
+          {t("sharing.links.qr")}
+        </Button>
         <Button ref={editButton} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
           {t("sharing.links.edit")}
         </Button>
@@ -668,6 +687,8 @@ function LinkRow({ share, onChanged }: { share: Share; onChanged: () => Promise<
           {hint}
         </p>
       )}
+      {qr && <img className="share-qr" src={qr} alt={t("sharing.links.qrAlt", { title })} />}
+      {qrError && <p role="alert">{qrError}</p>}
       {action.error && <p role="alert">{action.error}</p>}
       {editing && (
         <LinkFields

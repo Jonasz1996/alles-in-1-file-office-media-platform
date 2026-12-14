@@ -5,11 +5,19 @@
 
 import { SUGGEST_LIST_ID } from "./appBar";
 import { queryHref } from "./query";
-import type { Suggestions } from "./types";
+import type { NameRef, Suggestions } from "./types";
 
 /** De groepen in de lijst, in deze volgorde; image is de laatste regel (geen groep). */
 export const SUGGEST_GROUPS = ["names", "people", "places", "tags", "albums"] as const;
-export type SuggestGroup = (typeof SUGGEST_GROUPS)[number] | "image";
+/** goto: pagina's, instellingen en tools (goto.ts); agenda: afspraken en taken. Die staan bovenaan. */
+export type SuggestGroup = "goto" | "agenda" | (typeof SUGGEST_GROUPS)[number] | "everywhere" | "image";
+
+/** Een optie die de pagina zelf maakt (ga naar, agenda): een naam en een adres. */
+export interface Extra {
+  label: string;
+  href: string;
+  meta?: string;
+}
 
 /** Waar een keuze heen gaat: een adres, of een bestand (de map waar het in staat haalt
  * Suggest.tsx eerst op, met GET /files/{id}). */
@@ -21,6 +29,8 @@ export interface Option {
   group: SuggestGroup;
   label: string;
   target: Target;
+  /** Klein ernaast: de eigenschappen (map, grootte, datum; bij de agenda de datum) */
+  meta?: string;
 }
 
 /** Het id van optie i: uniek op de pagina, want de lijst is er maar één keer. */
@@ -33,14 +43,28 @@ const seg = encodeURIComponent;
 /** De opties van een antwoord van GET /search/suggest, plat, in de volgorde van het scherm. Zonder
  * antwoord (een fout, 429) alleen de laatste regel. withImage: zoeken op beeld mag (geen gast,
  * Keuze 81). */
-export function optionsOf(s: Suggestions | null, q: string, withImage: boolean): Option[] {
+export function optionsOf(
+  s: Suggestions | null,
+  q: string,
+  withImage: boolean,
+  goto: readonly Extra[] = [],
+  agenda: readonly Extra[] = [],
+  describe?: (n: NameRef) => string,
+  /** Je zoekt in een map (Enter blijft daaronder): een regel om overal te zoeken */
+  scoped = false,
+): Option[] {
   const text = q.trim();
   const out: Omit<Option, "id">[] = [];
+  if (text) {
+    for (const g of goto) out.push({ group: "goto", label: g.label, target: { href: g.href } });
+    for (const a of agenda) out.push({ group: "agenda", label: a.label, target: { href: a.href }, ...(a.meta ? { meta: a.meta } : {}) });
+  }
   if (s) {
     for (const n of s.names) {
       const target: Target =
         n.kind === "file" ? { file: n.id, name: n.name } : { href: n.kind === "album" ? `/album/${seg(n.id)}` : `/map/${seg(n.id)}` };
-      out.push({ group: "names", label: n.name, target });
+      const meta = describe?.(n);
+      out.push({ group: "names", label: n.name, target, ...(meta ? { meta } : {}) });
     }
     // Een persoon zet het filter person (Keuze 38), zoals een plaats en een tag hun filter zetten
     for (const p of s.people) out.push({ group: "people", label: p.name, target: { href: queryHref({ person: [p.id] }) } });
@@ -51,6 +75,7 @@ export function optionsOf(s: Suggestions | null, q: string, withImage: boolean):
     for (const tag of s.tags) out.push({ group: "tags", label: tag.name, target: { href: queryHref({ tag: [tag.id] }) } });
     for (const a of s.albums) out.push({ group: "albums", label: a.name, target: { href: `/album/${seg(a.id)}` } });
   }
+  if (scoped && text) out.push({ group: "everywhere", label: text, target: { href: queryHref({ q: text }) } });
   if (withImage && text) out.push({ group: "image", label: text, target: { href: queryHref({ q: text, mode: "image" }) } });
   return out.map((o, i) => ({ ...o, id: optionId(i) }));
 }

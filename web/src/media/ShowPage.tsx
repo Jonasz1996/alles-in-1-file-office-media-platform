@@ -4,10 +4,11 @@
 // seizoen (absolute nummering, Keuze 8) heet de groep "Afleveringen". media.item van de
 // bibliotheek van de serie laadt de pagina opnieuw.
 
-import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { useReloadOn } from "../events";
-import { errorText, fmt, t } from "../i18n";
+import { errorText, fmt, lazyWithAreas, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Link } from "../links";
 import { type RouteProps, useRestoreScroll } from "../router";
 import NotFound from "../shellPages";
@@ -22,7 +23,11 @@ import { libraryPath, watchPath } from "./index";
 import { affectsLibrary } from "./library";
 import { ShowMatchAction } from "./match/Actions";
 import type { Card, ShowDetail } from "./types";
+import { SeasonUpscaleButton } from "./UpscaleButton";
 import "./media.css";
+
+// Film- en serie-info (plugin filminfo): eigen chunk, alleen als de plugin aan staat
+const FilmInfo = lazyWithAreas(() => import("../filminfo/FilmInfo"), ["filminfo"]);
 
 function Episode({ card, show }: { card: Card; show: string }): JSX.Element {
   const href = cardHref(card);
@@ -48,6 +53,7 @@ function ShowView({ detail, reload }: { detail: ShowDetail; reload(): void }): J
   const nextCode = next ? episodeCode(next.card.season, next.card.episode) || next.card.title : "";
   const at = next?.resume ? resumeAt(next.card) : null;
   const total = seasons.reduce((n, s) => n + s.episodes.length, 0);
+  const plugins = usePlugins();
   return (
     <main className="wide media-page media-show">
       <PageTitle
@@ -80,12 +86,20 @@ function ShowView({ detail, reload }: { detail: ShowDetail; reload(): void }): J
           {show.overview && <p className="media-overview">{show.overview}</p>}
         </div>
       </div>
+      {plugins?.has("filminfo") && (
+        <Suspense>
+          <FilmInfo target="shows" id={show.id} />
+        </Suspense>
+      )}
       {total === 0 && <EmptyState icon="video" title={t("media.showPage.emptyTitle")} />}
       {seasons.map((s) => {
         const id = `media-season-${s.season ?? "x"}`;
         return (
           <section key={id} className="media-section" aria-labelledby={id}>
-            <h2 id={id}>{s.season === null ? t("media.showPage.episodes") : t("media.showPage.season", { n: s.season })}</h2>
+            <div className="media-season-head">
+              <h2 id={id}>{s.season === null ? t("media.showPage.episodes") : t("media.showPage.season", { n: s.season })}</h2>
+              <SeasonUpscaleButton nodeIds={s.episodes.flatMap((c) => (c.node_id ? [c.node_id] : []))} />
+            </div>
             <ol className="media-episodes">
               {s.episodes.map((c) => (
                 <Episode key={cardKey(c)} card={c} show={show.title} />

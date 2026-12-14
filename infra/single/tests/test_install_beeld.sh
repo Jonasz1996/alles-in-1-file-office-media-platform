@@ -336,6 +336,8 @@ run_main() {
     main
   ) >"$work/main.out" 2>&1 </dev/null
   MAIN_RC=$?
+  # De vraag naar de setup-code (installatietest 14/12) hoort niet bij zoeken op beeld
+  sed -i "/ exec -T platform python -m app.cli setup-code$/d" "$LOG"
 }
 said() { grep -qxF -- "$1" "$work/main.out"; }
 said_part() { grep -qF -- "$1" "$work/main.out"; }

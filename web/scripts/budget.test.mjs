@@ -29,15 +29,15 @@ function files(dir) {
 describe("de regels van het budget (fase 6)", () => {
   it("de grenzen: precies deze, met faces, beeld en likeRow van Z0b en about van I2", () => {
     expect(LIMITS).toEqual({
-      initialJs: 101 * KB,
-      filesRoute: 46 * KB,
+      initialJs: 117.0 * KB,
+      filesRoute: 54 * KB,
       lazyChunk: 50 * KB,
       heavyChunk: 60 * KB,
       initialCss: 12 * KB,
-      sw: 8 * KB,
+      sw: 8.7 * KB,
       mediaRoute: 45 * KB,
-      player: 35 * KB,
-      music: 40 * KB,
+      player: 36.5 * KB,
+      music: 42 * KB,
       search: 45 * KB,
       mapRoute: 30 * KB,
       mapData: 60 * KB,
@@ -47,6 +47,7 @@ describe("de regels van het budget (fase 6)", () => {
       beeld: 15 * KB,
       likeRow: 3 * KB,
       about: 8 * KB,
+      mapLib: 320 * KB,
     });
   });
 

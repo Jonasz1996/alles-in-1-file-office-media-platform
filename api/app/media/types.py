@@ -207,10 +207,20 @@ class CodecSupport(_Loose):
     power: bool | None = None
 
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
 class ProfileClient(_Loose):
     kind: Literal["web", "tv", "android", "windows", "other"] = "web"
     name: Annotated[str, Field(max_length=64)] = ""
     app: Annotated[str, Field(max_length=32)] = ""
+
+    @field_validator("name", "app", mode="after")
+    @classmethod
+    def _geen_stuurtekens(cls, value: str) -> str:
+        """Vrije tekst van de client komt in de logregel `afspelen …` en op /beheer: geen
+        regeleinden of andere stuurtekens (een valse logregel), backlog 23."""
+        return _CONTROL.sub(" ", value).strip()
 
 
 class ProfileEngines(_Loose):
@@ -439,9 +449,12 @@ class LoadtestFile(BaseModel):
 # en velden. M0 zet de routes met deze vormen neer (503 media_off tot het pakket hem vult);
 # fake_stream.py geeft precies deze vormen. Tijden in ms mediatijd, datums ISO 8601 in UTC.
 
-LibraryKind = Literal["movies", "shows", "music", "videos"]
+# games (7-12, plugin games): spellen; geen scan, geen items (app/games.py). books (7-12, plugin
+# boeken): e-books en luisterboeken; geen scan door media, wel door Boeken (app/boeken/library.py)
+LibraryKind = Literal["movies", "shows", "music", "videos", "games", "books"]
 Copies = Literal[1, 2, 3]  # kopieën in het cluster per bibliotheek (0019)
 LIBRARY_KINDS: tuple[str, ...] = LibraryKind.__args__  # type: ignore[attr-defined]
+NO_SCAN: tuple[str, ...] = ("games", "books")  # soorten zonder scan (geen media-items)
 ScanState = Literal["idle", "queued", "running", "failed"]
 ItemKind = Literal["movie", "episode", "track", "video", "extra"]
 CardKind = Literal["movie", "episode", "track", "video", "extra", "show"]
@@ -483,6 +496,10 @@ class Library(BaseModel):
     # Kopieën in het cluster (0019, app/blobsplit.py): 1, 2 of 3; None is de standaard van het
     # cluster (PLATFORM_BLOB_DEFAULT_COPIES)
     copies: Copies | None = None
+    # Is er een bron om online op te zoeken voor dit soort bibliotheek (Jonas 8-12): een werkende
+    # sleutel van TMDB voor films en series, MusicBrainz aan voor muziek. Zonder bron doet
+    # `online` niets; de web-app zegt dat dan.
+    provider_ready: bool = False
 
 
 class LibraryIn(BaseModel):
@@ -506,11 +523,20 @@ class LibraryPatch(BaseModel):
     copies: Copies | None = None
 
 
-class LibraryCopiesIn(BaseModel):
-    """PATCH /api/v1/admin/media/libraries/{id} → 200 AdminLibrary: de kopieën in het cluster van
-    elke bibliotheek, ook die van een ander. null: de standaard van het cluster."""
+class AdminLibraryPatch(BaseModel):
+    """PATCH /api/v1/admin/media/libraries/{id} → 200 AdminLibrary, voor elke bibliotheek, ook
+    die van een ander. Alleen wat meekomt verandert: copies (de kopieën in het cluster; null is de
+    standaard van het cluster) en online (online opzoeken, Jonas 8-12). Zonder een van de twee:
+    422."""
 
-    copies: Copies | None
+    copies: Copies | None = None
+    online: bool | None = None
+
+    @model_validator(mode="after")
+    def _iets(self) -> AdminLibraryPatch:
+        if not self.model_fields_set & {"copies", "online"}:
+            raise ValueError("copies of online")
+        return self
 
 
 class CardProgress(BaseModel):
@@ -743,6 +769,16 @@ class QualityInfo(BaseModel):
     options: list[Quality] = Field(default_factory=list)
 
 
+class SourceInfo(BaseModel):
+    """De bron voor de i-knop van de speler (afspeeldiagnose): container en de codecs van V en
+    het gekozen A, als RFC 6381-string (anders de naam van ffprobe)."""
+
+    container: str | None = None
+    video: str | None = None
+    audio: str | None = None
+    audio_channels: int | None = None
+
+
 class PlayOut(BaseModel):
     """POST …/play → 200. sid: <naam van de node>.<24 willekeurige bytes>, een sleutel in het
     pad; nooit in een log. offset: de timestampOffset van de speler (−1: tfdt = mediatijd + 1 s,
@@ -764,6 +800,7 @@ class PlayOut(BaseModel):
     forced_available: str | None = None
     quality: QualityInfo
     gapless: Gapless | None = None
+    source: SourceInfo | None = None  # afspeeldiagnose (i-knop)
     started_at: datetime
     expires_at: datetime
 
@@ -1070,6 +1107,8 @@ class CacheParts(BaseModel):
 class CacheView(BaseModel):
     parts: CacheParts = Field(default_factory=CacheParts)
     free_bytes: int = 0
+    # Het tellen loopt nog (op de achtergrond): de cijfers zijn die van de vorige meting, of 0
+    measuring: bool = False
 
 
 class ProviderView(BaseModel):

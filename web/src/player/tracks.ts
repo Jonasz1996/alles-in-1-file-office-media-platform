@@ -41,6 +41,35 @@ export function autoSubtitle(subs: readonly SubtitleTrack[], audioLang: string |
   return hit?.id ?? null;
 }
 
+/**
+ * Nederlands standaard aan (bugfixronde 1 van 8/12): is het geluid in een andere taal dan `pref`
+ * (de voorkeur van het profiel; "off" = uit), dan de bruikbare TEKSTondertitel in die taal: niet
+ * geforceerd, liefst niet voor slechthorenden. Een beeldspoor gaat nooit vanzelf aan (dat kost
+ * omzetten). Anders null.
+ */
+export function preferredSubtitle(
+  subs: readonly SubtitleTrack[],
+  audioLang: string | null | undefined,
+  pref: string | null | undefined,
+): string | null {
+  if (!pref || pref === "off") return null;
+  const want = langKey(pref);
+  if (!want || langKey(audioLang) === want) return null;
+  const usable = subs.filter(
+    (s) => !s.forced && s.state !== "burn" && s.state !== "failed" && langKey(s.lang) === want,
+  );
+  return (usable.find((s) => !s.sdh) ?? usable[0])?.id ?? null;
+}
+
+/** De ondertitel bij het begin: de voorkeur van het profiel, anders de regel voor geforceerd. */
+export function initialSubtitle(
+  subs: readonly SubtitleTrack[],
+  audioLang: string | null | undefined,
+  pref: string | null | undefined,
+): string | null {
+  return preferredSubtitle(subs, audioLang, pref) ?? autoSubtitle(subs, audioLang);
+}
+
 /** Het audiospoor dat speelt: het gekozen, anders het standaardspoor, anders het eerste. */
 export function currentAudio(tracks: readonly AudioTrack[], chosen: number | null | undefined): AudioTrack | null {
   return (

@@ -4,9 +4,10 @@
 // De API: GET /api/v1/apps. Downloaden gaat met het token (fetch), dus via een blob.
 
 import { type JSX, useEffect, useState } from "react";
-import { api, formatBytes } from "../api";
+import { api, formatBytes, formatDate } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { errorText, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import type { RouteProps } from "../router";
 import { Button } from "../ui/Button";
 import { PageTitle } from "../ui/PageTitle";
@@ -19,14 +20,30 @@ interface ClientApp {
   version: string | null;
   file: string | null;
   size: number | null;
+  fetched_at?: string | null;
+  // Kanaal stabiel (14/12): tags clients-v*; `file` en `version` zijn dan het kanaal test
+  stable_version?: string | null;
+  stable_file?: string | null;
 }
 
-async function download(app: ClientApp): Promise<void> {
-  if (!app.file) return;
-  const res = await api.rawRequest(app.file);
+// "0.8.1+70" (Android: versie + versionCode) → "0.8.1 (70)"
+function showVersion(v: string): string {
+  const [name, code] = v.split("+");
+  return code ? `${name} (${code})` : name;
+}
+
+// De laatste ronde van het ophalen (alleen voor een beheerder): GET /api/v1/apps/status
+interface FetchStatus {
+  at: string | null;
+  error: string | null;
+}
+
+async function download(file: string | null | undefined): Promise<void> {
+  if (!file) return;
+  const res = await api.rawRequest(file);
   const name =
     /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ??
-    app.file.split("/").pop() ??
+    file.split("?")[0].split("/").pop() ??
     "app";
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
@@ -53,11 +70,34 @@ function Steps({ platform }: { platform: ClientApp["platform"] }): JSX.Element |
   );
 }
 
-export default function AppsPage(_: RouteProps): JSX.Element {
+export default function AppsPage(props: RouteProps): JSX.Element {
+  // De client-apps zijn een plugin (standaard aan): uit = een uitleg
+  const plugins = usePlugins();
+  if (plugins !== null && !plugins.has("apps")) {
+    return (
+      <main className="wide">
+        <PageTitle>{t("about.apps.title")}</PageTitle>
+        <p className="muted">{t("about.apps.off")}</p>
+      </main>
+    );
+  }
+  return <Apps {...props} />;
+}
+
+function Apps(_: RouteProps): JSX.Element {
   const [apps, setApps] = useState<ClientApp[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const admin = useCurrentUser()?.role === "admin";
+  const [status, setStatus] = useState<FetchStatus | null>(null);
+
+  function loadStatus() {
+    if (!admin) return;
+    api
+      .request<FetchStatus>("GET", "/api/v1/apps/status")
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  }
 
   async function refresh() {
     setBusy("refresh");
@@ -68,6 +108,7 @@ export default function AppsPage(_: RouteProps): JSX.Element {
       toast(errorText(e), { kind: "error" });
     } finally {
       setBusy(null);
+      loadStatus();
     }
   }
 
@@ -76,12 +117,13 @@ export default function AppsPage(_: RouteProps): JSX.Element {
       .request<ClientApp[]>("GET", "/api/v1/apps")
       .then(setApps)
       .catch((e) => setError(errorText(e)));
-  }, []);
+    loadStatus();
+  }, [admin]);
 
-  async function get(app: ClientApp) {
-    setBusy(app.id);
+  async function get(file: string | null | undefined, key: string) {
+    setBusy(key);
     try {
-      await download(app);
+      await download(file);
     } catch (e) {
       toast(errorText(e), { kind: "error" });
     } finally {
@@ -101,6 +143,12 @@ export default function AppsPage(_: RouteProps): JSX.Element {
           <span className="muted">{t("about.apps.refreshHint")}</span>
         </p>
       )}
+      {admin && status?.at && (
+        <p className="muted" data-apps-status="">
+          {t("about.apps.lastRound", { date: formatDate(status.at) })}
+          {status.error ? ` ${t("about.apps.lastError", { error: status.error })}` : ""}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {apps?.map((app) => (
         <section key={app.id} aria-labelledby={`apps-${app.id}`} data-app={app.id}>
@@ -110,13 +158,32 @@ export default function AppsPage(_: RouteProps): JSX.Element {
             <Steps platform={app.platform} />
           ) : app.state === "ready" ? (
             <>
+              {app.stable_file && (
+                <p>
+                  <Button
+                    variant="primary"
+                    busy={busy === `${app.id}-stabiel`}
+                    onClick={() => void get(app.stable_file, `${app.id}-stabiel`)}
+                  >
+                    {t("about.apps.downloadStable")}
+                  </Button>{" "}
+                  <span className="muted">
+                    {app.stable_version ? t("about.apps.version", { version: showVersion(app.stable_version) }) : ""}
+                  </span>
+                </p>
+              )}
               <p>
-                <Button variant="primary" busy={busy === app.id} onClick={() => void get(app)}>
-                  {t("about.apps.download")}
+                <Button
+                  variant={app.stable_file ? "default" : "primary"}
+                  busy={busy === app.id}
+                  onClick={() => void get(app.file, app.id)}
+                >
+                  {app.stable_file ? t("about.apps.downloadTest") : t("about.apps.download")}
                 </Button>{" "}
                 <span className="muted">
-                  {app.version ? t("about.apps.version", { version: app.version }) : ""}
+                  {app.version ? t("about.apps.version", { version: showVersion(app.version) }) : ""}
                   {app.size ? ` ${formatBytes(app.size)}` : ""}
+                  {admin && app.fetched_at ? ` ${t("about.apps.fetched", { date: formatDate(app.fetched_at) })}` : ""}
                 </span>
               </p>
               <Steps platform={app.platform} />

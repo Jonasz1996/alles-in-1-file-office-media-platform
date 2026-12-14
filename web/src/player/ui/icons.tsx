@@ -18,6 +18,7 @@ const PATHS = {
   speech: ["M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 1-2z", "M8 9h8", "M8 12.5h5"],
   pip: ["M3 5h18v14H3z", "M12 12h7v5h-7z"],
   unfull: ["M9 4v5H4", "M15 4v5h5", "M9 20v-5H4", "M15 20v-5h5"],
+  cast: ["M3 8V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6", "M3 11a8 8 0 0 1 8 8", "M3 15a4 4 0 0 1 4 4", "M3 19h.01"],
 } as const;
 
 export type PlayerIconName = keyof typeof PATHS | IconName;

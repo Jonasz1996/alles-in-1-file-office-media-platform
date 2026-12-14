@@ -96,6 +96,8 @@ const en: Translation<typeof nl> = {
     link: "Link",
     address: "Address of {title}",
     copy: "Copy link",
+    qr: "QR code",
+    qrAlt: "QR code of {title}: scan with your phone to open the link",
     copied: "Copied",
     copyHint: "The link is selected; copy it with Ctrl+C (or a long press on a phone).",
     edit: "Change",

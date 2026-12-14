@@ -57,10 +57,18 @@ export interface SystemInfo {
     oldest_queued_at: string | null;
     runner_alive: boolean;
   };
-  https: { state: HttpsStatus["state"] | null; expires_at: string | null; days_left: number | null };
+  https: {
+    state: HttpsStatus["state"] | null;
+    expires_at: string | null;
+    days_left: number | null;
+    /** De vraag kwam via https bij een proxy (NPM) binnen (testronde 13/12) */
+    proxy?: boolean;
+  };
 }
 
 export interface AdminStatus extends SystemStatus {
+  /** De app draait op één node tegelijk (actief/passief, testronde 13/12) */
+  app_one_node?: boolean;
   notices?: Notice[];
   system?: SystemInfo | null;
 }
@@ -117,6 +125,36 @@ export interface StorageOverview {
   users: StorageUser[];
 }
 
+/** Opslag per bibliotheek (GET /api/v1/admin/storage/libraries, api/app/libstorage.py). */
+export interface StorageLibrary {
+  id: string;
+  name: string;
+  kind: string;
+  owner: string;
+  root_id: string;
+  files: number;
+  /** De bestanden samen */
+  logical: number;
+  /** Elke inhoud één keer */
+  unique: number;
+  /** null: de opslag beslist (cluster zonder PLATFORM_BLOB_SPLIT) */
+  copies: number | null;
+  source: "library" | "default" | "nas" | "single" | "storage";
+  nas: boolean;
+  /** unique x copies */
+  stored: number | null;
+  counted_at: string;
+}
+
+export interface StorageLibraries {
+  libraries: StorageLibrary[];
+  outside_files: number;
+  outside_bytes: number;
+  split: boolean;
+  default_copies: number | null;
+  counted_at: string;
+}
+
 export interface FailedJob {
   id: string;
   type: string;
@@ -124,6 +162,8 @@ export interface FailedJob {
   attempts: number;
   error: string | null;
   finished_at: string | null;
+  /** De bestandsnaam bij een taak op een inhoud (testronde 13/12) */
+  label?: string | null;
 }
 
 export interface RunningJob {
@@ -132,6 +172,7 @@ export interface RunningJob {
   key: string | null;
   attempts: number;
   started_at: string | null;
+  label?: string | null;
 }
 
 /** Foto's en video's naar de toestand van hun preview (/admin/jobs, previews.photo_counts). */
@@ -171,6 +212,10 @@ export const adminApi = {
   deleteUser: (id: string) => api.request<{ job_id: string }>("DELETE", `/api/v1/users/${id}`),
   https: () => api.request<HttpsDetails>("GET", "/api/v1/admin/https"),
   storage: () => api.request<StorageOverview>("GET", "/api/v1/admin/storage"),
+  storageLibraries: (signal?: AbortSignal, fresh = false) =>
+    api.request<StorageLibraries>("GET", `/api/v1/admin/storage/libraries${fresh ? "?fresh=true" : ""}`, undefined, {
+      signal,
+    }),
   jobs: (before?: string | null) =>
     api.request<JobsPage>("GET", `/api/v1/admin/jobs${before ? `?${new URLSearchParams({ before })}` : ""}`),
   deleteJob: (id: string) => api.request<void>("DELETE", `/api/v1/admin/jobs/${id}`),

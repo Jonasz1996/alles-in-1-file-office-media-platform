@@ -132,7 +132,7 @@ def test_service_worker_neemt_over_en_manifest(site: PwaSite):
     assert manifest["name"] == "Platform"
     assert manifest["start_url"] == "/" and manifest["scope"] == "/"
     assert manifest["display"] == "standalone"
-    assert manifest["lang"] == "nl"
+    assert manifest["lang"] == "en"  # standaard Engels (installatietest 14/12)
     assert {s["url"] for s in manifest["shortcuts"]} == {"/gedeeld", "/zoeken"}
     sizes = {(i["sizes"], i.get("purpose", "any")) for i in manifest["icons"]}
     assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= sizes
@@ -222,3 +222,49 @@ def test_nieuwe_versie_en_vernieuwen(site: PwaSite):
     expect(page.locator('meta[name="e2e-build"]')).to_have_attribute("content", "drie")
     page.wait_for_function(CONTROLLED_JS)
     assert page.evaluate(BUILD_JS) == third
+
+
+def test_nieuwe_versie_ander_tabblad_en_vanzelf(site: PwaSite):
+    """Jonas 8-12: "de toast Nieuwe versie beschikbaar — Vernieuwen blijft staan; herlaad bij een
+    nieuwe versie automatisch als er niets openstaat". Koos een ander tabblad al "Vernieuwen",
+    dan herlaadt de knop hier gewoon (eerst deed hij niets meer); en naar een andere pagina gaan
+    neemt de nieuwe versie vanzelf.
+
+    Ronde 2 is ook de val van 13/12: de nieuwe pagina laadt haar chunks via de oude worker, dus
+    de browser wisselt niet meteen. Herladen terwijl hij wisselt, bleef hangen (in de headless
+    shell van CI altijd); nu schrijft de app eerst uit en zet de nieuwe worker daarna opnieuw."""
+    user = site.user()
+    context = site.context(user)
+    a = context.new_page()
+    a.goto("/")
+    wait_controlled(a)
+    b = context.new_page()
+    b.goto("/recent")
+    wait_controlled(b)
+
+    # Ronde 1: beide tabbladen zien de nieuwe versie; A neemt hem, dan B met zijn eigen knop
+    site.rebuild("twee")
+    a.evaluate(UPDATE_JS)
+    expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)
+    expect(toasts(b).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)
+    with a.expect_event("load"):
+        toasts(a).get_by_role("button", name="Vernieuwen", exact=True).click()
+    expect(a.locator('meta[name="e2e-build"]')).to_have_attribute("content", "twee")
+    with b.expect_event("load"):
+        toasts(b).get_by_role("button", name="Vernieuwen", exact=True).click()
+    expect(b.locator('meta[name="e2e-build"]')).to_have_attribute("content", "twee")
+    b.close()
+
+    # Ronde 2: nog een build; zonder te klikken: naar een andere pagina gaan laadt hem vanzelf
+    a.wait_for_function(CONTROLLED_JS)
+    third = site.rebuild("drie")
+    a.evaluate(UPDATE_JS)
+    expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)
+    with a.expect_event("load"):
+        a.get_by_role("link", name="Recent", exact=True).click()
+    expect(a).to_have_url(re.compile(r"/recent$"))
+    expect(a.locator('meta[name="e2e-build"]')).to_have_attribute("content", "drie")
+    expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_have_count(0)
+    # En de nieuwe worker bedient de pagina weer (ook na de omweg via uitschrijven)
+    a.wait_for_function(CONTROLLED_JS, timeout=30_000)
+    assert a.evaluate(BUILD_JS) == third

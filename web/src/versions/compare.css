@@ -1,0 +1,49 @@
+/* Versies vergelijken (BACKLOG punt 44): twee kolommen tekst, regel naast regel */
+.version-diff {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+
+.version-diff th {
+  text-align: start;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font);
+}
+
+.version-diff td {
+  padding: 0 0.5rem;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.version-diff .diff-n {
+  width: 3.5rem;
+  color: var(--muted);
+  text-align: end;
+  user-select: none;
+}
+
+.version-diff .diff-del {
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+}
+
+.version-diff .diff-add {
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+}
+
+.version-diff .diff-empty {
+  background: var(--surface);
+}
+
+.version-diff .diff-hidden td {
+  color: var(--muted);
+  font-family: var(--font);
+  text-align: center;
+  padding: 0.25rem;
+  background: var(--surface);
+}

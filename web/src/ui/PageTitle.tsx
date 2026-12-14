@@ -2,7 +2,10 @@
 // toetsenbord bij de nieuwe pagina beginnen), en hij zet document.title.
 
 import { type JSX, type ReactNode, useEffect, useRef } from "react";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
+import { usePlugins } from "../plugins";
+import { IconButton } from "./Button";
+import { toast } from "./toast";
 
 let focusWanted = false;
 let wantedUntil = 0;
@@ -35,6 +38,7 @@ export function focusPage(): void {
 
 export function PageTitle({ children, actions }: { children: string; actions?: ReactNode }): JSX.Element {
   const ref = useRef<HTMLHeadingElement>(null);
+  const explain = usePlugins()?.has("uitleg") ?? false;
 
   useEffect(() => {
     document.title = t("shell.pageTitle", { title: children });
@@ -53,7 +57,20 @@ export function PageTitle({ children, actions }: { children: string; actions?: R
       <h1 ref={ref} tabIndex={-1} data-page-title="">
         {children}
       </h1>
+      {explain && (
+        <IconButton icon="info" label={t("shell.explain")} className="page-explain" onClick={() => void openExplain()} />
+      )}
       {actions && <div className="page-title-actions">{actions}</div>}
     </div>
   );
+}
+
+/** Technische uitleg (plugin uitleg): eigen chunk, pas geladen bij een klik. */
+async function openExplain(): Promise<void> {
+  try {
+    const m = await import("../uitleg/ExplainDialog");
+    await m.openExplain(location.pathname);
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
 }

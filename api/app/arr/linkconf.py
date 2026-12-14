@@ -37,6 +37,32 @@ def qbit_check(password: str, stored: str) -> bool:
     return qbit_hash(password, salt) == f"@ByteArray({match.group(1)}:{match.group(2)})"
 
 
+def _get(text: str, section: str, key: str) -> str | None:
+    """De waarde van een sleutel in een sectie van een ini-bestand van Qt (of None)."""
+    inside = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("["):
+            inside = stripped == f"[{section}]"
+            continue
+        if inside and "=" in line:
+            k, v = line.split("=", 1)
+            if k == key:
+                return v
+    return None
+
+
+def qbit_matches(text: str, username: str, password: str) -> bool:
+    """Staan precies deze gebruiker en dit wachtwoord als WebUI-login in qBittorrent.conf?"""
+    user = _get(text, "Preferences", "WebUI\\Username")
+    stored = _get(text, "Preferences", "WebUI\\Password_PBKDF2")
+    if stored is None:
+        return False
+    if (user or "admin") != username:
+        return False
+    return qbit_check(password, stored)
+
+
 def _set(text: str, section: str, values: dict[str, str]) -> str:
     """Zet sleutels in een sectie van een ini-bestand van Qt; de rest blijft zoals het was."""
     lines = text.splitlines()

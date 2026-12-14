@@ -365,3 +365,248 @@ async def test_leftovers_are_imported_again(client, admin, settings, world):
     assert world.imports == [(f"arr/{row_id}", lib)]
     await torrents.tick(settings)  # niet meteen nog eens
     assert len(world.imports) == 1
+
+
+def _torrent(download_id: uuid.UUID, name: str, hash_: str) -> dict:
+    return {
+        "hash": hash_,
+        "name": name,
+        "state": "uploading",
+        "progress": 1,
+        "tags": torrents.tag_of(download_id),
+        "category": "platform",
+        "content_path": f"/downloads/{name}",
+    }
+
+
+async def test_one_broken_download_does_not_stop_the_rest(
+    client, admin, settings, world, monkeypatch
+):
+    headers, _ = admin
+    lib = await make_library(client, headers, settings, "videos", "Video")
+    found = (await client.get(f"{BASE}/zoek", params={"q": "video"}, headers=headers)).json()
+    ids = []
+    for n in (0, 1):
+        take = {"token": found["token"], "n": n, "library_id": lib}
+        r = await client.post(f"{BASE}/downloads", headers=headers, json=take)
+        ids.append(uuid.UUID(r.json()["id"]))
+    for i, name in enumerate(("vol", "goed")):
+        folder = settings.data_dir / "import" / "torrents" / name
+        folder.mkdir(parents=True)
+        (folder / f"{name}.mkv").write_bytes(b"x")
+        world.qbit.torrents.append(_torrent(ids[i], name, str(i) * 40))
+
+    real = torrents.stage
+
+    def stage(settings_, download, library, source):
+        if source.name == "vol":
+            raise OSError(28, "No space left on device")
+        return real(settings_, download, library, source)
+
+    monkeypatch.setattr(torrents, "stage", stage)
+    await torrents.tick(settings)
+    async with maker(settings)() as session:
+        full = await session.get(TorrentDownload, ids[0])
+        good = await session.get(TorrentDownload, ids[1])
+    # De volle blijft staan (met de reden), zijn bestanden en torrent ook; de andere gaat door
+    assert full.state == "downloading"
+    assert full.reason == "klaarzetten mislukt: No space left on device"
+    assert (settings.data_dir / "import" / "torrents" / "vol" / "vol.mkv").exists()
+    assert [t["hash"] for t in world.qbit.torrents] == ["0" * 40]
+    assert good.state == "imported"
+
+    # Plaats vrij: de volgende ronde zet hem alsnog klaar
+    monkeypatch.setattr(torrents, "stage", real)
+    await torrents.tick(settings)
+    async with maker(settings)() as session:
+        full = await session.get(TorrentDownload, ids[0])
+    assert (full.state, full.reason) == ("imported", None)
+
+
+async def test_guests_and_other_family_members(client, admin, settings, world):
+    headers, _ = admin
+    guest, _ = await person(client, headers, "gast@example.nl", role="guest")
+    for method, path in (("GET", ""), ("GET", "/downloads"), ("GET", "/verzoeken")):
+        assert (await client.request(method, f"{BASE}{path}", headers=guest)).status_code == 403
+    r = await client.post(f"{BASE}/verzoeken", json={"kind": "movie", "text": "Film"},
+                          headers=guest)  # fmt: skip
+    assert r.status_code == 403
+
+    ines, _ = await person(client, headers, "ines@example.nl")
+    jarno, _ = await person(client, headers, "jarno@example.nl")
+    r = await client.post(f"{BASE}/verzoeken", json={"kind": "show", "text": "Serie van Ines"},
+                          headers=ines)  # fmt: skip
+    ask_id = r.json()["id"]
+    # Jarno ziet het verzoek van Ines niet en kan het niet intrekken of weigeren
+    assert (await client.get(f"{BASE}/verzoeken", headers=jarno)).json() == []
+    assert (await client.delete(f"{BASE}/verzoeken/{ask_id}", headers=jarno)).status_code == 404
+    r = await client.post(f"{BASE}/verzoeken/{ask_id}/decline", json={}, headers=jarno)
+    assert r.status_code == 403
+
+    # De beheerder weigert; daarna kan Ines het niet meer intrekken, wel nog zien
+    r = await client.post(f"{BASE}/verzoeken/{ask_id}/decline", json={"reason": "Niet te vinden"},
+                          headers=headers)  # fmt: skip
+    assert r.json()["state"] == "declined"
+    mine = (await client.get(f"{BASE}/verzoeken", headers=ines)).json()
+    assert [(a["state"], a["reason"]) for a in mine] == [("declined", "Niet te vinden")]
+    r = await client.delete(f"{BASE}/verzoeken/{ask_id}", headers=ines)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "arr_request_decided"
+
+
+async def test_a_failed_download_puts_the_request_back(client, admin, settings, world):
+    headers, _ = admin
+    lib = await make_library(client, headers, settings, "movies", "Films")
+    user, _ = await person(client, headers, "gezin@example.nl")
+    r = await client.post(f"{BASE}/verzoeken", json={"kind": "movie", "text": "Inception"},
+                          headers=user)  # fmt: skip
+    ask_id = r.json()["id"]
+    found = (await client.get(f"{BASE}/zoek", params={"q": "inception"}, headers=headers)).json()
+    r = await client.post(f"{BASE}/downloads", headers=headers,
+                          json={"token": found["token"], "n": 0, "library_id": lib,
+                                "request_id": ask_id})  # fmt: skip
+    download_id = uuid.UUID(r.json()["id"])
+    world.qbit.torrents.append(_torrent(download_id, "kapot", "e" * 40) | {"state": "error"})
+    await torrents.tick(settings)
+    async with maker(settings)() as session:
+        row = await session.get(TorrentDownload, download_id)
+    assert (row.state, row.reason) == ("failed", "qBittorrent meldt een fout")
+    assert world.qbit.torrents == []
+    mine = (await client.get(f"{BASE}/verzoeken", headers=user)).json()
+    assert mine[0]["state"] == "pending"  # de beheerder kan een andere release kiezen
+    # Het belletje van wie de download startte (meldingencentrum, UX 1-12)
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    [note] = [n for n in notes if n["kind"] == "download"]
+    assert note["params"]["state"] == "failed" and note["link"] == "/media/torrents"
+
+
+async def test_naar_een_gewone_map(client, admin, settings, world, monkeypatch):
+    """Niet alleen een bibliotheek: elke map van jou in Bestanden (de mappen van de torrent
+    blijven), en een map van iemand anders kan niet."""
+    from tests.test_files import mkdir, root
+
+    headers, _ = admin
+    home = (await root(client, headers))["folder"]["id"]
+    target = await mkdir(client, headers, home, "Downloads")
+    folder_imports: list[tuple[str, str]] = []
+
+    async def start_import_folder(source, folder_id, owner_id):
+        folder_imports.append((source, str(folder_id)))
+
+    monkeypatch.setattr(engine, "start_import_folder", start_import_folder)
+    found = (await client.get(f"{BASE}/zoek", params={"q": "album"}, headers=headers)).json()
+    r = await client.post(f"{BASE}/downloads", headers=headers,
+                          json={"token": found["token"], "n": 0, "folder_id": target})  # fmt: skip
+    assert r.status_code == 201, r.text
+    assert r.json()["library"] == "Downloads" and r.json()["target_id"] == target
+    first = uuid.UUID(r.json()["id"])
+
+    other, _ = await person(client, headers, "ander@example.com")
+    theirs = await mkdir(client, other, (await root(client, other))["folder"]["id"], "Van mij")
+    r = await client.post(f"{BASE}/downloads", headers=headers,
+                          json={"token": found["token"], "n": 0, "folder_id": theirs})  # fmt: skip
+    assert r.status_code == 422 and "folder_id" in r.text
+
+    name = "Iets (2020)"
+    src = settings.data_dir / "import" / "torrents" / name
+    (src / "sub").mkdir(parents=True)
+    (src / "sub" / "a.txt").write_bytes(b"x")
+    world.qbit.torrents.append(
+        {
+            "hash": "e" * 40,
+            "name": name,
+            "state": "uploading",
+            "progress": 1,
+            "tags": torrents.tag_of(first),
+            "category": "platform",
+            "content_path": f"/downloads/{name}",
+        }
+    )
+    await torrents.tick(settings)
+    top = settings.data_dir / "import" / "arr" / str(first) / name
+    assert [str(p.relative_to(top)) for p in top.rglob("*") if p.is_file()] == ["sub/a.txt"]
+    assert [f for _, f in folder_imports] == [target] and world.imports == []
+    async with maker(settings)() as session:
+        row = await session.get(TorrentDownload, first)
+    assert row is not None and row.state == "imported"
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    [note] = [n for n in notes if n["kind"] == "download"]
+    assert note["params"] | {"release": ""} == {
+        "release": "",
+        "state": "done",
+        "where": "Downloads",
+    }
+    assert note["link"] == f"/map/{target}"
+
+
+def _bencode(value) -> bytes:
+    if isinstance(value, int):
+        return b"i%de" % value
+    if isinstance(value, str):
+        value = value.encode()
+    if isinstance(value, bytes):
+        return b"%d:%s" % (len(value), value)
+    if isinstance(value, list):
+        return b"l" + b"".join(_bencode(v) for v in value) + b"e"
+    return b"d" + b"".join(_bencode(k) + _bencode(v) for k, v in sorted(value.items())) + b"e"
+
+
+async def test_zelf_toevoegen_magnet_adres_en_bestand(client, admin, settings, world):
+    """Torrents → Zelf toevoegen: een magnet, een torrent-adres of een .torrent-bestand geeft
+    een token met één resultaat, en dat gaat via dezelfde downloaddialoog naar qBittorrent."""
+    from app.arr import torrentfile
+
+    headers, _ = admin
+    library = await make_library(client, headers, settings, "movies", "Films")
+
+    def pick(token: str) -> dict:
+        return {"token": token, "n": 0, "library_id": library}
+
+    magnet = "magnet:?xt=urn:btih:" + "b" * 40 + "&dn=Mijn.Film.2020"
+    r = await client.post(f"{BASE}/handmatig", data={"url": magnet}, headers=headers)
+    assert r.status_code == 200, r.text
+    [hit] = r.json()["results"]
+    assert hit["title"] == "Mijn.Film.2020" and hit["magnet"] is True
+    r = await client.post(f"{BASE}/downloads", headers=headers, json=pick(r.json()["token"]))
+    assert r.status_code == 201, r.text
+    assert world.qbit.added[-1]["urls"] == magnet
+
+    r = await client.post(f"{BASE}/handmatig", data={"url": "https://site.example/x/Game.torrent"},
+                          headers=headers)  # fmt: skip
+    assert r.json()["results"][0]["title"] == "Game"
+
+    meta = {"announce": "http://t", "info": {"name": "Spel", "piece length": 16,
+            "pieces": b"x" * 20, "files": [{"length": 5, "path": ["a"]},
+                                           {"length": 7, "path": ["b"]}]}}  # fmt: skip
+    data = _bencode(meta)
+    assert torrentfile.read(data) == ("Spel", 12)
+    upload = {"file": ("spel.torrent", data, "application/x-bittorrent")}
+    r = await client.post(f"{BASE}/handmatig", headers=headers, files=upload)
+    assert r.status_code == 200, r.text
+    assert r.json()["results"][0]["title"] == "Spel" and r.json()["results"][0]["size"] == 12
+    r = await client.post(f"{BASE}/downloads", headers=headers, json=pick(r.json()["token"]))
+    assert r.status_code == 201, r.text
+    assert world.qbit.added[-1]["file"] is True and data in world.qbit.added[-1]["body"]
+
+    # Fout: niets, allebei, rommel als bestand, een ander soort adres; geen gezinslid
+    for kwargs in (
+        {"data": {}},
+        {"data": {"url": "javascript:alert(1)"}},
+        {"data": {"url": "magnet:?dn=zonder-hash"}},
+        {"files": {"file": ("x.torrent", b"geen torrent", "application/x-bittorrent")}},
+        {"data": {"url": magnet}, "files": {"file": ("x.torrent", data, "a/b")}},
+    ):
+        r = await client.post(f"{BASE}/handmatig", headers=headers, **kwargs)
+        assert r.status_code == 422, (kwargs, r.text)
+    user, _ = await person(client, headers, "gezin@example.com")
+    r = await client.post(f"{BASE}/handmatig", data={"url": magnet}, headers=user)
+    assert r.status_code == 403
+
+
+async def test_sites_zonder_prowlarr_is_een_lege_lijst(client, admin):
+    """Installatietest 14/12: een verse installatie zonder Prowlarr gaf op Beheer → Downloaden
+    een 409 voor de lijst. Nu een lege lijst; schrijven vraagt nog steeds eerst Prowlarr."""
+    headers, _ = admin
+    r = await client.get(ADMIN, headers=headers)
+    assert r.status_code == 200 and r.json() == []
+    r = await client.get(f"{ADMIN}/catalog", headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "arr_torrents_off"

@@ -313,6 +313,18 @@ export class GaplessRun {
     }
     await this.idle();
     const sb = this.buffer;
+    // Het vorige nummer kan midden in een mediasegment geëindigd zijn (een stream die stopte of
+    // een bestand dat zo eindigt): dan staat de parser op PARSING_MEDIA_SEGMENT en weigert de
+    // browser een nieuwe timestampOffset ("may not be set while the SourceBuffer's append state
+    // is 'PARSING_MEDIA_SEGMENT'"). abort() zet hem terug; het venster en de offset zetten we
+    // hieronder toch opnieuw.
+    if (source.readyState === "open") {
+      try {
+        sb.abort();
+      } catch {
+        /* al weg of gesloten: dan faalt het zetten hieronder met een echte reden */
+      }
+    }
     const mode: AppendMode = track.sequence ? "sequence" : "segments";
     if (sb.mode !== mode) sb.mode = mode;
     // Eerst het eind open, dan het begin, dan het eind: start < end blijft altijd waar
@@ -373,12 +385,23 @@ export class GaplessRun {
 
   /** Na het eerste stuk: naar de start (een plek in het eerste nummer). */
   private seekStart(): void {
-    if (this.startAt > 0) {
-      try {
-        this.audio.currentTime = this.startAt;
-      } catch {
-        // nog geen metadata: dan begint hij vooraan
+    if (this.startAt <= 0) return;
+    // De duur van de MediaSource is na het eerste stuk alleen wat er al in de buffer staat (een
+    // paar seconden). Een sprong verder klemt de browser op die duur: voortspoelen sprong terug
+    // naar het begin (Jonas, 1-12). Dus eerst de duur tot voorbij de start; de rest van het
+    // nummer komt erbij terwijl het element op de data wacht, en endOfStream zet de echte duur.
+    const source = this.source;
+    try {
+      if (source && source.readyState === "open" && !(source.duration >= this.startAt + 1)) {
+        source.duration = this.startAt + 1;
       }
+    } catch {
+      // de buffer is nog bezig: dan zoekt hij zo ver als het kan
+    }
+    try {
+      this.audio.currentTime = this.startAt;
+    } catch {
+      // nog geen metadata: dan begint hij vooraan
     }
   }
 

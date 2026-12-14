@@ -107,27 +107,40 @@ def _disk(volume: dict | None) -> Disk | None:
     )
 
 
-async def node_status(client: httpx.AsyncClient, name: str, ip: str) -> NodeStatus:
+async def _none() -> None:
+    return None
+
+
+async def node_status(
+    client: httpx.AsyncClient,
+    name: str,
+    ip: str,
+    edge_port: int = PORTS["traefik"],
+    api_port: int = PORTS["api"],
+) -> NodeStatus:
+    """De onderdelen van één node. edge_port 0: geen rand (ClusterForge), die kolom valt weg."""
     base = {k: f"http://{ip}:{p}" for k, p in PORTS.items()}
     etcd, patroni, master, volume, traefik, api = await asyncio.gather(
         _get_json(client, f"{base['etcd']}/health"),
         _get_json(client, f"{base['patroni']}/patroni"),
         _get_json(client, f"{base['seaweed_master']}/cluster/status"),
         _get_json(client, f"{base['seaweed_volume']}/status"),
-        _ok(client, f"{base['traefik']}/ping"),
-        _ok(client, f"{base['api']}/health"),
+        _ok(client, f"http://{ip}:{edge_port}/ping") if edge_port else _none(),
+        _ok(client, f"http://{ip}:{api_port}/health"),
     )
+    checks = {
+        "etcd": bool(etcd) and str(etcd.get("health")).lower() == "true",
+        "postgres": bool(patroni) and patroni.get("state") in ("running", "streaming"),
+        "seaweed_master": master is not None,
+        "seaweed_volume": volume is not None,
+    }
+    if edge_port:
+        checks["traefik"] = bool(traefik)
+    checks["api"] = api
     return NodeStatus(
         name=name,
         ip=ip,
-        checks={
-            "etcd": bool(etcd) and str(etcd.get("health")).lower() == "true",
-            "postgres": bool(patroni) and patroni.get("state") in ("running", "streaming"),
-            "seaweed_master": master is not None,
-            "seaweed_volume": volume is not None,
-            "traefik": traefik,
-            "api": api,
-        },
+        checks=checks,
         db_role=patroni.get("role") if patroni else None,
         seaweed_leader=bool(master and master.get("IsLeader")),
         disk=_disk(volume),
@@ -152,8 +165,12 @@ async def database_members(
     return []
 
 
-def summarize(nodes: list[NodeStatus], members: list[DbMember]) -> tuple[str, list[Notice]]:
-    """De status van het cluster en de meldingen erbij (code, params en tekst)."""
+def summarize(
+    nodes: list[NodeStatus], members: list[DbMember], app_one_node: bool = False
+) -> tuple[str, list[Notice]]:
+    """De status van het cluster en de meldingen erbij (code, params en tekst). app_one_node:
+    de app draait op één node tegelijk (ClusterForge); dan telt "api" alleen als hij nergens
+    antwoordt."""
     notices: list[Notice] = []
     leaders = [m for m in members if m.role == "leader"]
     sync = [m for m in members if m.role in ("sync_standby", "quorum_standby")]
@@ -171,8 +188,10 @@ def summarize(nodes: list[NodeStatus], members: list[DbMember]) -> tuple[str, li
         )
     if not any(n.seaweed_leader for n in nodes):
         notices.append(notice("storage_no_leader", "SeaweedFS heeft geen leidende master."))
+    if app_one_node and nodes and not any(n.checks.get("api") for n in nodes):
+        notices.append(notice("app_down", "De app antwoordt op geen enkele node."))
     for n in nodes:
-        down = [k for k, ok in n.checks.items() if not ok]
+        down = [k for k, ok in n.checks.items() if not ok and not (app_one_node and k == "api")]
         if down:
             parts = ", ".join(down)
             notices.append(
@@ -186,12 +205,18 @@ def summarize(nodes: list[NodeStatus], members: list[DbMember]) -> tuple[str, li
     return ("degraded" if notices else "ok"), notices
 
 
-async def cluster_status(client: httpx.AsyncClient, nodes: list[tuple[str, str]]) -> ClusterStatus:
+async def cluster_status(
+    client: httpx.AsyncClient,
+    nodes: list[tuple[str, str]],
+    edge_port: int = PORTS["traefik"],
+    api_port: int = PORTS["api"],
+    app_one_node: bool = False,
+) -> ClusterStatus:
     statuses, members = await asyncio.gather(
-        asyncio.gather(*(node_status(client, name, ip) for name, ip in nodes)),
+        asyncio.gather(*(node_status(client, name, ip, edge_port, api_port) for name, ip in nodes)),
         database_members(client, nodes),
     )
-    status, notices = summarize(list(statuses), members)
+    status, notices = summarize(list(statuses), members, app_one_node)
     return ClusterStatus(
         status=status,
         nodes=list(statuses),

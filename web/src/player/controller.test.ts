@@ -46,10 +46,18 @@ interface FakeEngine {
   ahead: () => number;
   destroy: ReturnType<typeof vi.fn>;
   stall?: () => void;
+  fail?: (e: unknown) => void;
 }
 
 function setup(
-  o: { mode?: PlayOut["mode"]; video?: ReturnType<typeof fakeVideo>; opts?: ControllerOptions; sizes?: unknown[] } = {},
+  o: {
+    mode?: PlayOut["mode"];
+    video?: ReturnType<typeof fakeVideo>;
+    opts?: ControllerOptions;
+    sizes?: unknown[];
+    profile?: ClientProfile;
+    reports?: unknown[];
+  } = {},
 ) {
   const bodies: PlayIn[] = [];
   const engines: FakeEngine[] = [];
@@ -60,7 +68,7 @@ function setup(
     codecs: async () => ({ candidates: [], item: [] }) as never,
     profile: async (_codecs, size) => {
       o.sizes?.push(size);
-      return PROFILE;
+      return o.profile ?? PROFILE;
     },
     play: async (_node, body) => {
       bodies.push(body);
@@ -77,11 +85,15 @@ function setup(
         ahead: () => 10,
         destroy: vi.fn(),
         stall: () => ev.stall?.(),
+        fail: (e) => ev.error(e),
       };
       engines.push(e);
       return e as unknown as AnyEngine;
     },
     recovery: { health: async () => true, sleep: async () => {}, now: () => 0 },
+    report: async (_node, body) => {
+      o.reports?.push(body);
+    },
   };
   const ev: ControllerEvents = {
     session: (s, why) => sessions.push([s.sid, why]),
@@ -183,6 +195,63 @@ describe("Controller", () => {
     engines[0].stall?.();
     engines[0].stall?.();
     await Promise.resolve();
+    expect(bodies).toHaveLength(1);
+  });
+
+  it("het bestand speelt toch niet (media_decode, Android-Chrome): één keer opnieuw zonder bestand", async () => {
+    const profile = {
+      v: 1,
+      base: "web",
+      engines: { mse: true, mms: false, native_hls: true },
+      file: ["video/mp4"],
+      codecs: { "ec-3": { mse: false, file: true } },
+    } as unknown as ClientProfile;
+    const reports: unknown[] = [];
+    const { c, bodies, engines } = setup({ profile, reports });
+    await c.open(0);
+    const decode = { status: 422, code: "media_decode" };
+    engines[0].fail?.(decode);
+    await vi.waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1].replace).toBe("film.1");
+    expect(bodies[1].profile.file).toEqual([]);
+    expect(bodies[1].profile.engines.native_hls).toBe(false);
+    expect(bodies[1].profile.codecs["ec-3"]).toEqual({ mse: false, file: false });
+    expect(c.fellBack).toBe(true);
+    expect(reports[0]).toMatchObject({ event: "fallback", engine: "file", mode: "direct", error: "media_decode", status: 422 });
+    // Een tweede keer niet opnieuw terugvallen
+    await vi.waitFor(() => expect(c.out?.sid).toBe("film.2"));
+    engines.at(-1)?.fail?.(decode);
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(bodies.filter((b) => b.profile.file?.length === 0)).toHaveLength(1);
+  });
+
+  it("direct maar stil (geen geluid gedecodeerd na 3 s): terugval op MSE", async () => {
+    const profile = {
+      v: 1,
+      base: "web",
+      engines: { mse: true, mms: false, native_hls: false },
+      file: ["video/mp4"],
+      codecs: {},
+    } as unknown as ClientProfile;
+    const video = fakeVideo() as ReturnType<typeof fakeVideo> & Record<string, unknown>;
+    const { c, bodies } = setup({ profile, video });
+    await c.open(0);
+    (c.out as PlayOut).source = { container: "mov", video: "avc1.64001f", audio: "ec-3" };
+    Object.assign(video, { paused: false, currentTime: 3.5, videoWidth: 1280, webkitAudioDecodedByteCount: 0 });
+    const calls = (video.addEventListener as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    const onTime = calls.find(([name]) => name === "timeupdate")?.[1] as () => void;
+    onTime();
+    await vi.waitFor(() => expect(bodies).toHaveLength(2));
+    expect(c.missing).toBe("audio");
+    expect(bodies[1].profile.file).toEqual([]);
+  });
+
+  it("zonder MSE geen terugval (er is niets anders)", async () => {
+    const { c, bodies, engines } = setup();
+    await c.open(0);
+    engines[0].fail?.({ status: 422, code: "media_decode" });
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(c.fellBack).toBe(false);
     expect(bodies).toHaveLength(1);
   });
 

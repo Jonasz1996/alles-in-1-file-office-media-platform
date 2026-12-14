@@ -171,14 +171,23 @@ class BlobStore:
         target = anyio.Path(self.main_path(sha256))
         for place in self.everywhere(sha256):
             if await anyio.Path(place).exists():
+                if await anyio.Path(place).is_symlink() and not await anyio.Path(path).is_symlink():
+                    # Een NAS-map (app/nassync.py) heeft deze inhoud maar één keer, op de NAS.
+                    # Komt dezelfde inhoud nu ook ergens anders binnen, dan wordt de blob weer
+                    # een gewoon bestand: wordt het bestand op de NAS later veranderd of gewist,
+                    # dan blijft dit bestand heel. (De NAS-map wijst er dan ook naar.)
+                    await anyio.Path(path).rename(place)
+                    return True
                 return False
         await target.parent.mkdir(parents=True, exist_ok=True)
         await anyio.Path(path).rename(target)
         return True
 
     async def give_back(self, path: Path, sha256: str) -> None:
-        """Draait een geslaagde adopt() terug, als de database daarna niet bijgewerkt kon worden."""
-        await anyio.Path(self.main_path(sha256)).rename(path)
+        """Draait een geslaagde adopt() terug, als de database daarna niet bijgewerkt kon worden.
+        (Verving adopt() een symlink van een NAS-map, dan zet die map hem bij haar volgende
+        ronde terug.)"""
+        await anyio.Path(self.path(sha256)).rename(path)
 
     async def delete(self, sha256: str) -> None:
         for place in self.everywhere(sha256):

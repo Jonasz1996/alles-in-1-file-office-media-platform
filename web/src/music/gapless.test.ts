@@ -206,7 +206,7 @@ interface Spec {
  * beurt (review golf 4, C7). */
 const SLEEPS_MAX = 200;
 
-function setup(specs: Spec[], opts: { fail?: Record<string, number> } = {}) {
+function setup(specs: Spec[], opts: { fail?: Record<string, number>; startAt?: number } = {}) {
   const audio = new FakeAudio();
   let sleeps = 0;
   const released: string[] = [];
@@ -253,7 +253,7 @@ function setup(specs: Spec[], opts: { fail?: Record<string, number> } = {}) {
       await new Promise((ok) => setTimeout(ok, 0));
     },
   };
-  const run = new GaplessRun(audio as unknown as HTMLMediaElement, make(specs[0]), 0, deps);
+  const run = new GaplessRun(audio as unknown as HTMLMediaElement, make(specs[0]), opts.startAt ?? 0, deps);
   return { run, audio, released, prepared, tracks, errors, deps, fetchFn, waits: () => sleeps };
 }
 
@@ -291,6 +291,26 @@ describe("de run", () => {
     audio.tick(2.0);
     audio.tick(4.2);
     expect(run.currentKey).toBe("c");
+  });
+
+  it("voortspoelen: eerst de duur van de MediaSource tot voorbij de start, dan de sprong", async () => {
+    const long: Gapless = { rate: 1000, delay: 0, samples: 300_000 };
+    const { run, audio } = setup([{ key: "a", gapless: long }], { startAt: 120 });
+    const seen: number[] = [];
+    let current = 0;
+    Object.defineProperty(audio, "currentTime", {
+      get: () => current,
+      set: (t: number) => {
+        // zoals een browser: niet verder dan de duur van de bron (zonder: wat er in de buffer staat)
+        const d = FakeMediaSource.last?.duration ?? Number.NaN;
+        current = Math.min(t, Number.isFinite(d) ? d : 2);
+        seen.push(current);
+      },
+    });
+    run.start();
+    await settle();
+    expect(FakeMediaSource.last!.duration).toBeGreaterThanOrEqual(120);
+    expect(seen[0]).toBe(120);
   });
 
   it("het volgende nummer pas als er PREFETCH_S over is", async () => {

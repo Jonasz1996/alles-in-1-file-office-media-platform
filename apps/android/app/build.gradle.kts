@@ -24,12 +24,25 @@ android {
         applicationId = "org.platform.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 74
+        versionName = "0.8.5"
+        // MapLibre (Navigatie) brengt eigen code per processor mee: alleen wat telefoons, tv's
+        // en de emulator gebruiken (scheelt een kleine 15 MB)
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     val store = secret("storeFile", "PLATFORM_KEYSTORE")
     signingConfigs {
+        // Een vaste debug-sleutel in het repo (geen geheim: alleen voor de debug-APK). Zonder
+        // maakt elke CI-run een eigen sleutel en installeert een nieuwe APK niet over de oude.
+        getByName("debug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (store != null) {
             create("release") {
                 storeFile = file(store)
@@ -76,14 +89,30 @@ dependencies {
     implementation("androidx.security:security-crypto:1.0.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Gesprekken (0.3.0): de token-brug alleen voor de origin van het platform (addWebMessageListener)
+    implementation("androidx.webkit:webkit:1.12.1")
 
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")
+    implementation("androidx.media3:media3-cast:1.5.1")
+    // Chromecast: de cast-knop en het kiezen van een toestel
+    implementation("com.google.android.gms:play-services-cast-framework:21.5.0")
+    implementation("androidx.mediarouter:mediarouter:1.7.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    // App-vergrendeling (0.2.43)
+    implementation("androidx.biometric:biometric:1.1.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Navigatie (0.6.0): de kaart, ook offline uit een PMTiles-bestand (pmtiles://file://)
+    implementation("org.maplibre.gl:android-sdk:12.3.0")
+    // Navigatie in Android Auto (0.7.0): Car App Library, NavigationTemplate
+    implementation("androidx.car.app:app:1.4.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

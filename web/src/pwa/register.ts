@@ -5,7 +5,11 @@
 // - Pas na load, nadat de pagina zichtbaar klaar is (een eigen meetpunt app:ready:<pagina>, of
 //   5 s na load) en in een rustig moment (requestIdleCallback, hooguit 2 s): de worker haalt
 //   bij het installeren de schil op en mag niet met de eerste weergave concurreren.
-// - Een nieuwe versie wacht tot de gebruiker "Vernieuwen" kiest (applyUpdate).
+// - Een nieuwe versie wacht tot de gebruiker "Vernieuwen" kiest (applyUpdate), of tot er een
+//   goed moment is: een andere pagina of even niets doen, en niets dat openstaat (autoUpdate.ts,
+//   Jonas 8-12). Nam een ander tabblad de nieuwe versie al, dan herlaadt "Vernieuwen" gewoon.
+//   Wisselt de browser niet meteen naar de nieuwe worker, dan nooit herladen terwijl hij nog
+//   wisselt: eerst uitschrijven (switchVersion in autoUpdate.ts).
 // - Een build met VITE_SW=off schrijft elke worker uit en gooit de caches weg (de noodknop).
 
 const SW_URL = "/sw.js";
@@ -17,10 +21,27 @@ const UPDATE_EVERY_MS = 60 * 60 * 1000;
 let waiting: ServiceWorker | null = null;
 const listeners = new Set<() => void>();
 
+/** De nieuwe versie die de eerste controle bij het openen vond: uitgerold terwijl de pagina dicht
+ * was. Die neemt de app meteen en zonder melding als er niets openstaat (webcheck 14/12:
+ * "Nieuwe versie beschikbaar" direct na het openen). Een latere versie: de melding zoals altijd. */
+let fresh: ServiceWorker | null = null;
+
+const notify = () => {
+  for (const l of listeners) l();
+};
+
 function setWaiting(w: ServiceWorker | null): void {
   if (waiting === w) return;
   waiting = w;
-  for (const l of listeners) l();
+  const quiet = w !== null && w === fresh;
+  if (!quiet) notify();
+  // Vanzelf laden zodra er niets openstaat (eigen chunk, pas nu nodig); bij het openen meteen
+  if (w)
+    void import("./autoUpdate").then(
+      (m) =>
+        m.startAutoUpdate(updateReady, applyUpdate, quiet ? (take) => (take ? applyUpdate() : notify()) : undefined),
+      notify,
+    );
 }
 
 /** Staat er een nieuwe versie klaar? */
@@ -37,21 +58,28 @@ export function subscribeUpdate(cb: () => void): () => void {
 }
 
 let reloading = false;
+let switching = false;
 
-/** De nieuwe versie nemen: de wachtende worker activeren en de pagina herladen zodra hij de
- * pagina bedient. */
+function reload(): void {
+  if (reloading) return;
+  reloading = true;
+  window.location.reload();
+}
+
+/** De nieuwe versie nemen: naar de wachtende worker wisselen en herladen (switchVersion in
+ * autoUpdate.ts, dat chunk is er al zodra er een versie wacht). Bedient hij de pagina al (een
+ * ander tabblad koos "Vernieuwen"), dan meteen herladen: anders komt er nooit meer een
+ * controllerchange en bleef de melding staan. */
 export function applyUpdate(): void {
   const w = waiting;
-  if (!w || !("serviceWorker" in navigator)) {
-    window.location.reload();
+  const sw = "serviceWorker" in navigator ? navigator.serviceWorker : null;
+  if (!w || !sw || sw.controller === w || w.state === "activated" || w.state === "redundant") {
+    reload();
     return;
   }
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloading) return;
-    reloading = true;
-    window.location.reload();
-  });
-  w.postMessage({ type: "skip-waiting" });
+  if (switching) return;
+  switching = true;
+  void import("./autoUpdate").then((m) => m.takeUpdate(w, reload)).catch(reload);
 }
 
 function afterLoad(): Promise<void> {
@@ -111,6 +139,14 @@ function watch(reg: ServiceWorkerRegistration): void {
   track(reg.waiting);
   track(reg.installing);
   reg.addEventListener("updatefound", () => track(reg.installing));
+  // Een ander tabblad nam de nieuwe versie (zijn "Vernieuwen"): deze pagina draait nog de oude
+  // code en mist straks chunks die er niet meer zijn. Dan ook hier: melden en vanzelf herladen.
+  // Zonder worker vooraf is het de eerste installatie (clients.claim), geen nieuwe versie.
+  const had = sw.controller !== null;
+  sw.addEventListener("controllerchange", () => {
+    if (!had || reloading) return;
+    setWaiting(sw.controller ?? waiting);
+  });
   const update = () => {
     reg.update().catch(() => undefined); // offline of de server is weg: later opnieuw
   };
@@ -133,7 +169,9 @@ export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || typeof window === "undefined") return;
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
   if (import.meta.env.VITE_SW === "off") {
-    void afterLoad().then(unregisterAll).catch(() => undefined);
+    void afterLoad()
+      .then(unregisterAll)
+      .catch(() => undefined);
     return;
   }
   void (async () => {
@@ -141,6 +179,9 @@ export function registerServiceWorker(): void {
     await afterPageReady();
     await idle();
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+    // De eerste controle vóór het volgen: wat die vindt, kwam terwijl de pagina dicht was
+    await reg.update().catch(() => undefined);
+    fresh = reg.installing ?? reg.waiting;
     watch(reg);
   })().catch(() => undefined); // geen worker: de app werkt gewoon, alleen niet offline
 }

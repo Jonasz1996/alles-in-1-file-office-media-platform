@@ -133,9 +133,13 @@ async def test_doorsturen_naar_https_en_hsts(client, certs, settings):
     assert (await client.get("/.well-known/acme-challenge/x")).status_code == 404
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url=f"https://{DOMAIN}") as c:
+        # Webcheck 14/12 ronde 2: standaard geen HSTS van de app (dat doet de proxy)
         r = await c.get("/beheer")
-        assert r.status_code == 200
-        assert r.headers["strict-transport-security"] == "max-age=31536000"
+        assert r.status_code == 200 and "strict-transport-security" not in r.headers
+        # Standalone zonder proxy: PLATFORM_HSTS=true
+        certs.settings.hsts = True
+        r = await c.get("/beheer")
+        assert r.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
 
 
 @pytest.mark.anyio

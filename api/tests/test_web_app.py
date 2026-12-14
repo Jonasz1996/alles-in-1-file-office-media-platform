@@ -45,6 +45,25 @@ async def test_ontbrekende_bestanden_geven_404(client, dist):
 
 
 @pytest.mark.anyio
+async def test_verborgen_bestanden_en_scannerpaden_geven_404(client, dist):
+    """Online-test 13/12: /.env en /.git/config gaven 200 met de web-app."""
+    for path in ("/.env", "/.git/config", "/.git/HEAD", "/a/.htaccess", "/wp-admin/install",
+                 "/phpmyadmin/", "/cgi-bin/x", "/vendor/phpunit/x"):  # fmt: skip
+        r = await client.get(path)
+        assert r.status_code == 404, path
+        assert r.json()["detail"]["code"] == "not_found"
+
+
+@pytest.mark.anyio
+async def test_geen_hsts_achter_een_https_proxy(client, dist):
+    """Webcheck 14/12 ronde 2: NPM/ClusterForge stuurt HSTS; een tweede van de app is ongeldig."""
+    r = await client.get("/fotos", headers={"X-Forwarded-Proto": "https"})
+    assert "strict-transport-security" not in r.headers
+    r = await client.get("/fotos", headers={"Forwarded": "for=1.2.3.4;proto=https"})
+    assert "strict-transport-security" not in r.headers
+
+
+@pytest.mark.anyio
 async def test_spa_terugval(client, dist):
     for path in (
         "/",
@@ -155,12 +174,18 @@ async def test_exacte_csp_en_beveiligingsheaders(client, dist):
         r = await client.get(path)
         assert r.headers["content-security-policy"] == EXACT_CSP, path
         assert "unsafe-inline" not in r.headers["content-security-policy"]
-        assert r.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+        assert (
+            r.headers["permissions-policy"]
+            == "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+        )
         assert r.headers["x-content-type-options"] == "nosniff"
     # De API krijgt de CSP van de web-app niet, wel de andere headers
     r = await client.get("/health")
     assert "content-security-policy" not in r.headers
-    assert r.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+    assert (
+        r.headers["permissions-policy"]
+        == "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+    )
 
 
 def test_accept_encoding_lezen():
@@ -176,17 +201,18 @@ def test_accept_encoding_lezen():
 
 def test_nginx_conf_heeft_dezelfde_headers():
     """De losse web-image (web/nginx.conf) zet dezelfde CSP en beveiligingsheaders als de API,
-    in elke location (add_header in een location vervangt die van daarboven)."""
+    in elke location (add_header in een location vervangt die van daarboven). Met de plugins zoals
+    standaard (Gesprekken aan: camera en microfoon voor de eigen pagina's)."""
     import re
     from pathlib import Path
 
-    from app.main import SECURITY_HEADERS
+    from app.main import _security_headers
 
     conf = (Path(__file__).resolve().parents[2] / "web" / "nginx.conf").read_text()
     locations = len(re.findall(r"^\s*location ", conf, re.M))
     assert locations >= 4
     assert conf.count(f'add_header Content-Security-Policy "{EXACT_CSP}" always;') == locations
-    for name, value in SECURITY_HEADERS:
+    for name, value in _security_headers():
         header = "-".join(p.capitalize() for p in name.decode().split("-"))
         line = f'add_header {header} "{value.decode()}" always;'
         assert conf.count(line) == locations, line

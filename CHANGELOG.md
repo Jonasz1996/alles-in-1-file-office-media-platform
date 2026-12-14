@@ -1,0 +1,146 @@
+# Changelog
+
+All notable changes are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[Semantic Versioning](https://semver.org/). The release workflow takes the notes of a version
+from this file (`tools/release/notes.py`), so every tag `vX.Y.Z` needs a `## [X.Y.Z]` section.
+Set the date of a version on the day it is tagged.
+Versions before 0.9 are summarised; the full history is in the git log and in `docs/`.
+
+## [Unreleased]
+
+### Added
+- One-line install for Linux (`install.sh`) and Windows (`install.ps1`) from the documentation
+  site, with a requirements check; the same command updates.
+
+### Security
+- The first admin account now needs a one-time setup code from the server console or log
+  (`python -m app.cli setup-code`); the first visitor no longer becomes admin.
+
+### Fixed
+- The CPU limits of the media worker, office and faces follow the number of cores, so the media
+  worker also starts on a 2-core machine; `install.sh` ends with exit code 3 and a list when a
+  requested service did not start.
+- Validation errors name the field and the reason (for example a reserved `.test` e-mail domain).
+- A fresh installation starts in English unless the browser asks for Dutch.
+- *Admin → Downloads* without Prowlarr shows an empty list of sites instead of a failed call.
+- Requirements are based on measurements (about 400 MB RAM and 2.5 GB disk at rest) and split
+  into "without optional parts" and "with everything"; the one-line installer checks the same.
+
+### Changed
+- Releases are published by hand in the GitHub web interface; the release workflow only builds
+  the image (`release: published`).
+- Documentation site moved to `docs/` with `mkdocs.yml` in the root, a new Security page, and
+  publication through the organisation's documentation site.
+
+### Added
+- **Jarvis** (plugin `jarvis`, on top of the AI assistant): talk to the assistant hands free.
+  Say "Jarvis" and ask; it understands Dutch and English, reads the answer aloud sentence by
+  sentence and confirms changes with "yes" or "no". Own main tab, a microphone button in the top
+  bar, and Android app 0.8.0 (tab, shortcut, *Media auto* tile, assist button). Speech runs on
+  the new CPU-only speech service `infra/spraak` (whisper.cpp + Piper); nothing is stored.
+- **Workouts**: muscles per exercise with a muscle map, supersets, RIR, progression rules,
+  routine templates, weekly schedule with iCal, gym mode with rest timer and plate calculator,
+  personal-record alerts, calendar, statistics, trophies, body measurements, progress photos,
+  kg/lb and export. The wger import now also brings muscles, supersets, measurements and the
+  photo gallery, and shows wger's counts next to the imported ones.
+- **Nutrition** (plugin `voeding`): food diary with daily goals, foods from Open Food Facts or
+  by barcode, nutrition plans with meals, overview, and import from wger.
+- **Books**: everything Readarr still had. A settings page (quality with upgrade-until cutoff,
+  sizes, metadata profile, release profile with required/ignored/preferred words, RSS sync,
+  naming templates with preview, usenet via SABnzbd or NZBGet, import lists from Goodreads,
+  Open Library and CSV exports, exclusions, status), remove with files and exclusion, more
+  monitor options when adding an author, mass editor, merge books or authors, organize files
+  with a preview, series view, cover view, extra filters, Wanted → better format, an iCal feed,
+  and taking over Readarr's settings plus a compare step before turning Readarr off.
+- **Books, reading and listening**: read EPUBs in the browser (contents, font size, light/sepia/
+  dark, your place synced across devices; scripts and remote content stay out), open PDFs in
+  the file viewer, listen to audiobooks in the music player (resume, 0.75×-2× speed), *My
+  books* per user (want to read, reading, read, stopped, stars, dates, notes, books per year,
+  import from Goodreads or The StoryGraph), an OPDS catalogue for e-reader apps (app password),
+  send to your e-reader through the Mail plugin, and a notification when a monitored author has
+  a new book.
+
+## [0.9.0] - 2026-12-13
+
+First public release. Self-hosted files, office and media in one platform, on a single server
+or a three-node cluster, in English and Dutch.
+
+### Highlights
+- **One-click updates** with backup and automatic rollback (*Admin → About & updates*).
+- **Plugins** for everything beyond files and office; a plugin that is off costs nothing.
+- **Quick start** with Docker Compose and a prebuilt image on GHCR, or the one-line installer.
+- **English and Dutch**, per user, with a default language per installation.
+- **No telemetry** and no defaults from the developer's own network.
+
+### Added
+- **About & updates** (plugin `updates`): version, commit and build date; new releases from a
+  configurable GitHub source with their notes; one-click self-update with backup, health check
+  and automatic rollback for installations without ClusterForge; exact ClusterForge steps when
+  managed by ClusterForge; documentation link and an optional, modest "Buy me a coffee" link.
+- Default language per installation (*Admin → Overview → Branding* or `PLATFORM_DEFAULT_LOCALE`);
+  English when no language is known.
+- Quick start with Docker Compose and a prebuilt image on GHCR (`deploy/`), release workflow,
+  documentation site in English and Dutch (`docs/`, `mkdocs.yml`), `SECURITY.md`, issue templates.
+- Demo data, screenshots and a short demo GIF made from an empty demo server (`tools/demo/`).
+- Plugin system: almost every feature beyond files and office is a plugin that can be switched
+  off (calendar, sport, live TV, YouTube, downloads, upscaling, subtitles, NAS protocols, insights,
+  notifications, weather, navigation, assistant, cameras, chat and calls, and more).
+
+### Changed
+- Licensed under the GNU Affero General Public License v3.0 (`LICENSE`).
+- No defaults from the developer's own network: the Ollama address, the ntfy address and the
+  default weather location are empty until set under *Admin → Plugins* (weather falls back to
+  Brussels).
+
+### Upgrading
+- From 0.8.x: back up first, then update as usual (*Admin → About & updates*, `install.sh`, or
+  the ClusterForge steps on that page). No manual migration steps.
+- After updating, fill in once under *Admin → Plugins* what used to have a default: the Ollama
+  address (Assistant), the ntfy address (Notifications, ntfy for media) and the default weather
+  location.
+
+## [0.8.3] - 2026-11-24
+
+### Added
+- Account recovery with a reset code and `app.cli reset-account`, and fixes.
+
+## [0.8.2] - 2026-11-24
+
+### Added
+- Cluster on PostgreSQL (Patroni) and SeaweedFS with faces and search by image; trusted reverse
+  proxies (`PLATFORM_TRUSTED_PROXIES`).
+
+## [0.8.1] - 2026-11-23
+
+### Added
+- Faces and search by image (the `analyse` container), on by default; models downloaded once.
+
+## [0.8.0] - 2026-11-16
+
+### Added
+- Full-text search with OCR, EXIF/GPS, map with place names, duplicates; database safety copy
+  before every update.
+
+## [0.7.1] - 2026-11-03
+
+### Added
+- Sharing improvements, photos and media fixes.
+
+## [0.7.0] - 2026-11-03
+
+### Added
+- Media: films, series and music with streaming, previews and the sandboxed media worker.
+
+## [0.6.0] - 2026-11-02
+
+### Added
+- Office: editing documents in the browser with OnlyOffice Docs.
+
+## [0.5.0] - 2026-10-28
+
+### Added
+- Files: folders, upload, sharing with people and links, versions, trash, WebDAV.
+
+[Unreleased]: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/compare/v0.8.3...v0.9.0

@@ -55,11 +55,32 @@ async def test_validatiefout_heeft_code_en_veld(client, admin):
     root_id = (await root(client, headers))["folder"]["id"]
     r = await client.post(f"/api/v1/files/{root_id}/folders", json={}, headers=headers)
     assert r.status_code == 422
-    assert message_of(r) == "Ongeldige invoer"
+    assert message_of(r) == "Ongeldige invoer bij 'name': dit veld is verplicht"
     assert code_of(r) == "invalid_input"
-    assert params_of(r) == {"field": "body.name"}
+    assert params_of(r) == {
+        "field": "body.name",
+        "explain": ' for "name": this field is required',
+    }
     found = r.json()["detail"]["errors"]
     assert found and found[0]["loc"] == ["body", "name"]
+
+
+@pytest.mark.anyio
+async def test_validatiefout_zegt_welk_veld_en_waarom(client):
+    """Installatietest 14/12: een e-mailadres op .test gaf alleen "Ongeldige invoer"."""
+    body = {"email": "beheer@voorbeeld.test", "display_name": "B", "password": "lang-genoeg-123"}
+    r = await client.post("/api/v1/auth/setup", json=body)
+    assert r.status_code == 422
+    assert message_of(r).startswith("Ongeldige invoer bij 'email': geen geldig e-mailadres")
+    assert ".test" in message_of(r)
+    en = await client.post("/api/v1/auth/setup", json=body, headers={"Accept-Language": "en"})
+    assert en.json()["detail"]["message"].startswith(
+        'Invalid input for "email": not a valid email address'
+    )
+    kort = await client.post(
+        "/api/v1/auth/setup", json={**body, "email": "a@example.com", "password": "kort"}
+    )
+    assert message_of(kort) == "Ongeldige invoer bij 'password': minstens 10 tekens"
 
 
 @pytest.mark.anyio
@@ -71,7 +92,7 @@ async def test_validatiefout_van_een_eigen_validator_houdt_de_tekst(client, admi
     assert r.status_code == 422
     assert message_of(r) == "Kleur moet leeg zijn of zoals #1d5fd1"
     assert code_of(r) == "invalid_input"
-    assert params_of(r) == {"field": "body.color"}
+    assert params_of(r) == {"field": "body.color", "explain": ' for "color"'}
     assert r.json()["detail"]["errors"][0]["type"] == "value_error"
 
     r = await client.put("/api/v1/admin/https", json={"domain": "1.2.3.4"}, headers=headers)
@@ -86,7 +107,7 @@ async def test_validatiefout_in_het_pad(client, admin):
     r = await client.get("/api/v1/files/geen-uuid", headers=headers)
     assert r.status_code == 422
     assert code_of(r) == "invalid_input"
-    assert params_of(r) == {"field": "path.node_id"}
+    assert params_of(r)["field"] == "path.node_id"
 
 
 @pytest.mark.anyio
@@ -107,7 +128,7 @@ async def test_validatiefout_geeft_de_invoer_niet_terug(client, admin):
     r = await client.put("/api/v1/admin/media/tmdb", json={"key": secret}, headers=headers)
     assert r.status_code == 422
     assert code_of(r) == "invalid_input"
-    assert params_of(r) == {"field": "body.key"}
+    assert params_of(r)["field"] == "body.key"
     found = r.json()["detail"]["errors"]
     assert found and found[0]["type"] == "string_too_long"
     assert all("input" not in e for e in found)
@@ -117,5 +138,5 @@ async def test_validatiefout_geeft_de_invoer_niet_terug(client, admin):
     body = {"code": "123456", "password": password}
     r = await client.post("/api/v1/auth/2fa/enable", json=body, headers=headers)
     assert r.status_code == 422 and code_of(r) == "invalid_input"
-    assert params_of(r) == {"field": "body.password"}
+    assert params_of(r)["field"] == "body.password"
     assert "wachtwoord-" not in r.text

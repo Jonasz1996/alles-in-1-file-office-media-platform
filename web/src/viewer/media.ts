@@ -57,6 +57,13 @@ const TEXT_EXT =
   /\.(txt|md|markdown|csv|tsv|log|json|xml|ya?ml|toml|ini|cfg|conf|py|js|mjs|cjs|ts|tsx|jsx|css|scss|html?|java|c|h|cc|cpp|hpp|cs|go|rs|rb|php|sh|bash|zsh|sql|kt|swift|lua|pl|r|tex|srt|vtt|env|gitignore|dockerfile)$/i;
 
 /** Hoe de viewer dit bestand toont. Wat de server in de inhoud vond, wint van het mime-type. */
+/** Is dit gewone tekst (voor Vergelijken bij Versies, BACKLOG punt 44)? Office telt niet. */
+export function isPlainText(item: { name: string; mime: string | null }): boolean {
+  const mime = (item.mime ?? "").toLowerCase();
+  if (OFFICE.some((m) => mime.startsWith(m))) return false;
+  return mime.startsWith("text/") || TEXT_MIMES.includes(mime) || TEXT_EXT.test(item.name);
+}
+
 export function viewKind(item: { name: string; mime: string | null }, meta: ViewerMeta): ViewKind {
   const mime = (item.mime ?? "").toLowerCase();
   const kind = category({ kind: "file", mime });

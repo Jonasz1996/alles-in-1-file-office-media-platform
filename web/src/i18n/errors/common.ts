@@ -4,6 +4,7 @@
 // de params van de fout.
 export default {
   not_found: { en: "Not found" },
+  db_unavailable: { en: "The database is briefly unreachable. Please try again in a moment." },
   read_only: { en: "You can only view this" },
   owner_only: { en: "Only the owner can do that" },
   share_root: {
@@ -43,6 +44,7 @@ export default {
   no_free_name: { en: "No free name could be found" },
   root: { en: "This is not possible for your home folder" },
   not_a_file: { en: "This only works for a file" },
+  not_a_folder: { en: "This only works for a folder" },
   wrong_token: { en: "This link belongs to another file" },
   user_not_found: { en: "User not found" },
   group_not_found: { en: "Group not found" },
@@ -56,4 +58,23 @@ export default {
   forbidden: { en: "You are not allowed to do this" },
   unauthorized: { en: "Not signed in or the token is not valid" },
   clients_fetch: { en: "Fetching the apps from GitHub failed" },
+  clients_dir: { en: "The apps cannot be stored: the server may not write to its apps folder" },
+  editor_missing: { en: "This editor is not part of this installation" },
+  // Agenda in de web-app (BACKLOG punt 17; api/app/routers/agenda.py). Hier en niet in een eigen
+  // catalogus: elk bestand is een extra lader in de eerste lading, en die zit aan het budget.
+  agenda_changed: { en: "The appointment was changed in the meantime. Reload and try again." },
+  agenda_repeats: { en: "Change a repeating appointment or a task in your calendar app" },
+  agenda_import_empty: { en: "There are no appointments or contacts in that file" },
+  agenda_read_only: { en: "You can only read this" },
+  agenda_subscribe_failed: { en: "Subscribing to that address did not work" },
+  agenda_subscription_exists: { en: "You already subscribe to this: {name}" },
+  agenda_not_subscription: { en: "Only a subscription is refreshed" },
+  afval_bron: { en: "recycleapp.be could not be reached" },
+  agenda_feed_subscription: { en: "A subscription already has its own address" },
+  agenda_takeover_failed: { en: "Taking over from that address did not work" },
+  comment_empty: { en: "A comment cannot be empty" },
+  via_group: { en: "This was shared with a group: ask the owner" },
+  not_yours: { en: "Only the author or the owner can remove this" },
+  // Statusadres in het LAN (plugin statusadres, docs/statusadres.md)
+  lan_only: { en: "This address only answers on your own network" },
 } satisfies Record<string, { en: string }>;

@@ -96,7 +96,7 @@ def test_vervaldatum_voor_een_persoon_en_gedeeld_door_mij(context_as, server, us
 
     page = context_as(owner).new_page()
     page.goto("/gedeeld/door-mij")
-    tabs = page.get_by_role("navigation", name="Gedeeld")
+    tabs = page.get_by_role("navigation", name="Bestanden", exact=True)
     expect(tabs.get_by_role("link", name="Gedeeld door mij", exact=True)).to_have_attribute(
         "aria-current", "page"
     )

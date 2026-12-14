@@ -41,20 +41,26 @@ import type {
   SessionView,
   WorkClass,
 } from "../media/types";
+import { ONLINE_KINDS } from "../media/types";
 import { TmdbAttribution } from "../media/match/Attribution";
 import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { Field } from "../ui/Field";
+import { usePlugins } from "../plugins";
 import { toast } from "../ui/toast";
 import { type AdminUser, adminApi, type Notice } from "./api";
 import { noticeText } from "./format";
 import CleanupBlock from "./CleanupBlock";
+import DamagedBlock from "./DamagedBlock";
 import IptvBlock from "./IptvBlock";
 import KidsLockBlock from "./KidsLockBlock";
 import { CopiesNote, CopiesSelect, copiesSaved, setLibraryCopies } from "./LibraryCopies";
+import PlayLogBlock from "./PlayLogBlock";
 import StatsBlock from "./StatsBlock";
 import SubsBlock from "./SubsBlock";
+import SubtitlesBlock from "./SubtitlesBlock";
 import UpscaleBlock from "./UpscaleBlock";
+import WhisperBlock from "./WhisperBlock";
 import { usePolling } from "./usePolling";
 
 // --- wat de tests los toetsen (admin/media.test.ts) ----------------------------------------------
@@ -231,6 +237,8 @@ export default function MediaTab(): JSX.Element {
 }
 
 function Body({ data, imported, reload }: { data: Data; imported: ImportView | null; reload: Reload }): JSX.Element {
+  // Live tv is een plugin (docs/plugins.md): het blok alleen als hij aan staat
+  const plugins = usePlugins();
   const a = data.admin;
   return (
     <>
@@ -251,6 +259,7 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
       <Sessions a={a} reload={reload} />
       <Reasons a={a} />
       <Jobs a={a} reload={reload} />
+      <DamagedBlock />
       <Libraries a={a} reload={reload} />
       <Cache a={a} reload={reload} />
       <Providers a={a} reload={reload} />
@@ -258,11 +267,14 @@ function Body({ data, imported, reload }: { data: Data; imported: ImportView | n
         {t("admin.downloads.fromMedia")} <Link to="/beheer/downloaden">{t("admin.downloads.tab")}</Link>
       </p>
       <SubsBlock />
-      <UpscaleBlock />
+      <SubtitlesBlock />
+      {plugins?.has("upscale") && <UpscaleBlock />}
+      {plugins?.has("whisper") && <WhisperBlock />}
       <KidsLockBlock />
       <StatsBlock />
+      <PlayLogBlock />
       <CleanupBlock />
-      <IptvBlock />
+      {plugins?.has("iptv") && <IptvBlock />}
       <Import imported={imported} reload={reload} />
       <Settings config={a.config} reload={reload} />
       <Loadtest view={data.loadtest} reload={reload} />
@@ -634,6 +646,18 @@ function rescan(id: string): Promise<unknown> {
   return api.request<unknown>("POST", `/api/v1/admin/media/libraries/${encodeURIComponent(id)}/scan`);
 }
 
+/** Controleren (bugfixronde 1 van 8/12): elk bestand helemaal lezen en de inhoud nakijken; wat
+ *  beschadigd is, komt in het blok Beschadigde bestanden. */
+function checkLibrary(id: string): Promise<{ queued: number }> {
+  return api.request<{ queued: number }>("POST", `/api/v1/admin/media/libraries/${encodeURIComponent(id)}/check`);
+}
+
+/** PATCH /api/v1/admin/media/libraries/{id}: online opzoeken aan of uit, ook van een ander;
+ *  aanzetten zet meteen een ronde opzoeken klaar (8-12). */
+function setLibraryOnline(id: string, online: boolean): Promise<unknown> {
+  return api.request<unknown>("PATCH", `/api/v1/admin/media/libraries/${encodeURIComponent(id)}`, { online });
+}
+
 /** Welke bron een bibliotheek met Online metadata aan mist (integratie, punt 6; open punt 3 van
  *  M8): films en series TMDB zonder sleutel, muziek MusicBrainz uit. Zonder die bron gebeurt er
  *  niets (alleen lokale gegevens); null als er niets ontbreekt. */
@@ -670,6 +694,7 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                 <th className="wide-only">{t("admin.media.libraries.scanned")}</th>
                 <th className="wide-only">{t("admin.media.libraries.errors")}</th>
                 <th className="wide-only">{t("admin.media.libraries.low")}</th>
+                <th>{t("admin.media.libraries.online")}</th>
                 <th>{t("admin.media.libraries.copies")}</th>
                 <th>
                   <span className="sr-only">{t("admin.media.libraries.rescan")}</span>
@@ -697,6 +722,29 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                   <td className="wide-only">{fmt.number(lib.errors)}</td>
                   <td className="wide-only">{fmt.number(lib.low_confidence)}</td>
                   <td>
+                    {ONLINE_KINDS.includes(lib.kind) ? (
+                      <input
+                        type="checkbox"
+                        checked={lib.online}
+                        disabled={act.busy !== null}
+                        aria-label={t("admin.media.libraries.onlineLabel", { name: lib.name })}
+                        data-media="online"
+                        onChange={(e) => {
+                          const online = e.target.checked;
+                          act.press();
+                          void act.run(`${lib.id}:online`, async () => {
+                            await setLibraryOnline(lib.id, online);
+                            return t(online ? "admin.media.libraries.onlineOn" : "admin.media.libraries.onlineOff", {
+                              name: lib.name,
+                            });
+                          });
+                        }}
+                      />
+                    ) : (
+                      <span className="muted">{t("admin.media.libraries.onlineNone")}</span>
+                    )}
+                  </td>
+                  <td>
                     <CopiesSelect
                       lib={lib}
                       defaultCopies={defaultCopies}
@@ -710,7 +758,7 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                       }}
                     />
                   </td>
-                  <td>
+                  <td className="admin-stack">
                     <Button
                       busy={act.busy === lib.id}
                       disabled={act.busy !== null && act.busy !== lib.id}
@@ -724,6 +772,27 @@ function Libraries({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Elemen
                       }}
                     >
                       {t("admin.media.libraries.rescan")}
+                    </Button>
+                    <Button
+                      busy={act.busy === `${lib.id}:check`}
+                      disabled={act.busy !== null && act.busy !== `${lib.id}:check`}
+                      aria-label={t("admin.media.libraries.checkLabel", { name: lib.name })}
+                      data-media="check"
+                      onClick={async () => {
+                        act.press();
+                        const yes = await confirm({
+                          title: t("admin.media.libraries.checkTitle", { name: lib.name }),
+                          message: t("admin.media.libraries.checkText"),
+                          confirm: t("admin.media.libraries.check"),
+                        });
+                        if (!yes) return;
+                        await act.run(`${lib.id}:check`, async () => {
+                          const done = await checkLibrary(lib.id);
+                          return t("admin.media.libraries.checking", { n: done.queued, name: lib.name });
+                        });
+                      }}
+                    >
+                      {t("admin.media.libraries.check")}
                     </Button>
                   </td>
                 </tr>
@@ -759,6 +828,7 @@ function Cache({ a, reload }: { a: MediaAdmin; reload: Reload }): JSX.Element {
     <section aria-labelledby="admin-media-cache">
       <Head id="admin-media-cache" title={t("admin.media.cache.title")} heading={heading} />
       <p>{t("admin.media.cache.free", { size: fmt.bytes(a.cache.free_bytes) })}</p>
+      {a.cache.measuring && <p className="muted">{t("admin.media.cache.measuring")}</p>}
       {act.error && <p role="alert">{act.error}</p>}
       <div className="table-wrap">
         <table data-media="cache">

@@ -1,0 +1,62 @@
+/* Opmerkingen (BACKLOG punt 33): de dialoog */
+.comments-list {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.comment {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border, #ddd);
+}
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.9em;
+}
+.comment-head .link {
+  margin-left: auto;
+}
+.comment-text {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comments-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+.comments-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* @vermelden (BACKLOG punt 49) */
+.comment-mention {
+  color: var(--accent);
+}
+.comment-people {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.comment-people li {
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+.comment-people li[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.comment-hint {
+  font-size: 0.85em;
+  margin: 0.25rem 0 0;
+}

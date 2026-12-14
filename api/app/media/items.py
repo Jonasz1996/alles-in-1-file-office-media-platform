@@ -633,12 +633,14 @@ async def page(
     sort: str,
     cursor: str | None,
     limit: int,
+    q: str | None = None,
 ) -> CardPage:
     """Eén pagina van de lijst van een bibliotheek, met een cursor (keyset): zonder extra's en
-    zonder wat in de prullenbak ligt."""
+    zonder wat in de prullenbak ligt. `q`: alleen titels die dat stuk tekst bevatten (zoeken in
+    de bibliotheek, hoofdletters maken niet uit)."""
     wanted = type or default_type(library.kind)
     if wanted == "show":
-        return await _show_page(reader, library, sort, cursor, limit)
+        return await _show_page(reader, library, sort, cursor, limit, q)
     kinds = LISTED.get(wanted, (wanted,))
     year_key = literal(0) - func.coalesce(MediaItem.year, 0)  # zonder jaar achteraan
     if sort == "added":
@@ -655,6 +657,8 @@ async def page(
         MediaItem.present.is_(True),
         MediaItem.kind.in_(kinds),
     )
+    if q:
+        query = query.where(MediaItem.title.ilike(title_pattern(q), escape="\\"))
     if cursor:
         query = query.where(after(columns, decode_cursor(cursor, types)))
     query = query.order_by(*(c.desc() if d else c.asc() for c, d in columns)).limit(limit + 1)
@@ -675,8 +679,19 @@ async def page(
     return CardPage(items=await reader.cards(await reader.visible(rows)), next=next_cursor)
 
 
+def title_pattern(q: str) -> str:
+    """Het LIKE-patroon voor een stuk van de titel; % en _ in de tekst tellen gewoon mee."""
+    text = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{text}%"
+
+
 async def _show_page(
-    reader: Reader, library: MediaLibrary, sort: str, cursor: str | None, limit: int
+    reader: Reader,
+    library: MediaLibrary,
+    sort: str,
+    cursor: str | None,
+    limit: int,
+    q: str | None = None,
 ) -> CardPage:
     latest = (
         select(MediaItem.show_id.label("show_id"), func.max(MediaItem.added_at).label("added"))
@@ -700,6 +715,8 @@ async def _show_page(
         .join(latest, latest.c.show_id == MediaShow.id)
         .where(MediaShow.library_id == library.id)
     )
+    if q:
+        query = query.where(MediaShow.title.ilike(title_pattern(q), escape="\\"))
     if cursor:
         query = query.where(after(columns, decode_cursor(cursor, types)))
     query = query.order_by(*(c.desc() if d else c.asc() for c, d in columns)).limit(limit + 1)

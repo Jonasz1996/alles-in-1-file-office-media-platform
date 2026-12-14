@@ -94,6 +94,8 @@ export default {
     link: "Link",
     address: "Adres van {title}",
     copy: "Link kopiëren",
+    qr: "QR-code",
+    qrAlt: "QR-code van {title}: scan met je telefoon om de link te openen",
     copied: "Gekopieerd",
     copyHint: "De link is geselecteerd; kopieer hem met Ctrl+C (of lang drukken op een telefoon).",
     edit: "Wijzigen",

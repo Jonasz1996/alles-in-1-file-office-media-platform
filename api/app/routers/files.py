@@ -25,6 +25,7 @@ from sqlalchemy import (
     delete,
     func,
     insert,
+    inspect,
     literal,
     or_,
     select,
@@ -34,15 +35,27 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.orm.util import identity_key
 
-from app import access, errors, events, origin, photodate, previews
+from app import access, activity, errors, events, origin, photodate, previews
 from app.access import Grant, Step
 from app.config import Settings, get_settings
 from app.db import Session
 from app.dbgate import BoostLock
 from app.media import hooks as media_hooks
 from app.mime import read_head, sniff
-from app.models import Blob, GroupMember, Node, NodeTag, Share, Tag, Upload, User, Version
+from app.models import (
+    Blob,
+    Comment,
+    GroupMember,
+    Node,
+    NodeTag,
+    Share,
+    Tag,
+    Upload,
+    User,
+    Version,
+)
 from app.routers.auth import used_bytes
 from app.search import hooks as search_hooks
 from app.security import CurrentUser, active_user, download_token, read_download_token
@@ -142,6 +155,8 @@ class NodeOut(BaseModel):
     owner: OwnerRef | None = None
     # Er staat een deling of link op; alleen de eigenaar ziet dat (voor de rest altijd false)
     shared: bool = False
+    # Hoeveel opmerkingen erbij staan (BACKLOG punt 38); 0 als er geen zijn
+    comments: int = 0
 
     model_config = {"from_attributes": True}
 
@@ -363,14 +378,41 @@ async def get_dir(
 
 
 async def ancestors(session: AsyncSession, node: Node) -> list[Node]:
-    """Van de root tot en met node."""
+    """Van de root tot en met node. Wat de sessie al geladen heeft, kost geen query; voor de rest
+    twee queries, hoe diep node ook ligt (BACKLOG punt 24): het pad van nummers (mpath,
+    '/1/7/42/', door triggers bijgehouden) en dan alle mappen erop in één keer. Wat daar (nog)
+    niet klopt, haalt de lus één voor één op, zoals vroeger."""
     chain = [node]
-    while chain[-1].parent_id is not None:
-        parent = await session.get(Node, chain[-1].parent_id)
+    found: dict[uuid.UUID, Node] | None = None
+    while (parent_id := chain[-1].parent_id) is not None:
+        parent = _loaded(session, parent_id)
+        if parent is None and found is None:
+            found = await _path_nodes(session, chain[-1].id)
+        if parent is None:
+            parent = found.get(parent_id) if found else None
+        if parent is None:
+            parent = await session.get(Node, parent_id)
         if parent is None:
             break
         chain.append(parent)
     return list(reversed(chain))
+
+
+def _loaded(session: AsyncSession, node_id: uuid.UUID) -> Node | None:
+    """De node als de sessie hem al heeft (niet verlopen), zonder query."""
+    node = session.sync_session.identity_map.get(identity_key(Node, node_id))
+    if node is None or inspect(node).expired_attributes & {"parent_id", "name"}:
+        return None
+    return node
+
+
+async def _path_nodes(session: AsyncSession, node_id: uuid.UUID) -> dict[uuid.UUID, Node]:
+    """De mappen boven node_id (op zijn mpath), op id; leeg als mpath er (nog) niet is."""
+    mpath = await session.scalar(select(Node.mpath).where(Node.id == node_id))
+    nums = [int(n) for n in (mpath or "").strip("/").split("/")[:-1] if n]
+    if not nums:
+        return {}
+    return {n.id: n for n in await session.scalars(select(Node).where(Node.num.in_(nums)))}
 
 
 async def is_trashed(session: AsyncSession, node: Node) -> bool:
@@ -526,6 +568,22 @@ async def shared_ids(
     return set(rows.all())
 
 
+async def comment_counts(
+    session: AsyncSession, node_ids: Iterable[uuid.UUID] | Select
+) -> dict[uuid.UUID, int]:
+    """Hoeveel opmerkingen er bij elk van deze nodes staan (alleen > 0), in één query."""
+    if not isinstance(node_ids, Select):
+        node_ids = list(node_ids)
+        if not node_ids:
+            return {}
+    rows = await session.execute(
+        select(Comment.node_id, func.count())
+        .where(Comment.node_id.in_(node_ids))
+        .group_by(Comment.node_id)
+    )
+    return {node_id: n for node_id, n in rows.all()}
+
+
 async def describe(
     session: AsyncSession,
     user: User,
@@ -549,6 +607,7 @@ async def describe(
     owners = await owner_refs(session, user, {n.owner_id for n in nodes})
     mine = any(n.owner_id == user.id for n in nodes)
     shared = await shared_ids(session, ids) if mine else set()
+    comments = await comment_counts(session, ids)
     result = []
     construct = NodeOut.model_construct
     for node in nodes:
@@ -573,6 +632,7 @@ async def describe(
                 permission=permission if isinstance(permission, str) else permission[node.id],
                 owner=owners.get(owner_id) or OwnerRef(id=owner_id, display_name=""),
                 shared=owner_id == user.id and node.id in shared,
+                comments=comments.get(node.id, 0),
             )
         )
     return result
@@ -629,6 +689,8 @@ async def notify(
     below: dict[uuid.UUID, set[uuid.UUID]] | None = None,
     *,
     media_type: str | None = None,
+    action: str | None = None,
+    detail: str | None = None,
 ) -> None:
     """Na de commit: open web-apps en apps laten weten dat de boom veranderde. Naar de
     eigenaar en naar iedereen die de node via een deling kan zien (bij verplaatsen ook wie de
@@ -639,7 +701,10 @@ async def notify(
     krijgt hem terug, en hoort dat over die gedeelde map zelf (zonder iets erboven).
 
     media_type: wat media hoort als het iets anders is dan type: "node.version" bij nieuwe
-    inhoud (het event blijft node.changed). Media sluit dan de afspeelsessies op die node."""
+    inhoud (het event blijft node.changed). Media sluit dan de afspeelsessies op die node.
+
+    action en detail: voor Activiteit (app.activity.action_of leidt het anders af; "" = niet
+    bewaren)."""
     # De haak van media (fase 5, §3.5): synchroon, zonder I/O; zonder media doet hij niets
     media_hooks.touched([node.id], media_type or type)
     moved = old_parent_id is not None and old_parent_id != node.parent_id
@@ -663,6 +728,15 @@ async def notify(
         if user_id not in told:
             for root_id in roots:
                 events.publish([user_id], type, {"id": str(root_id), "parent_id": None})
+    await activity.from_notify(
+        session,
+        [node],
+        type,
+        moved={node.id} if moved else None,
+        media_type=media_type,
+        action=action,
+        detail=detail,
+    )
 
 
 async def notify_many(
@@ -673,6 +747,7 @@ async def notify_many(
     old_parents: Mapping[uuid.UUID, uuid.UUID | None] | None = None,
     seen: dict[uuid.UUID, dict[uuid.UUID, int]] | None = None,
     below: Mapping[uuid.UUID, dict[uuid.UUID, set[uuid.UUID]]] | None = None,
+    action: str | None = None,
 ) -> None:
     """notify() voor veel nodes tegelijk (bulkacties), na de commit. Dezelfde ontvangers en
     dezelfde zichtbaarheid van parent_id als notify(), maar één event per (ontvanger, ouder,
@@ -719,6 +794,7 @@ async def notify_many(
             if old_parent_id is not None:
                 data["old_parent_id"] = str(old_parent_id)
             events.publish([user_id], type, data)
+    await activity.from_notify(session, nodes, type, moved=set(moved), action=action)
 
 
 MAX_PAGE = 5000
@@ -1393,9 +1469,18 @@ async def change(
         other = await sibling(session, parent_id, name)
         if other and other.id != node.id:
             raise errors.fail(409, "name_taken", "Er bestaat al iets met deze naam")
+        old_name = node.name
         node.name, node.parent_id = name, parent_id
         await session.commit()
-    await notify(session, node, "node.changed", old_parent_id)
+    await notify(
+        session,
+        node,
+        "node.changed",
+        old_parent_id,
+        # Niets veranderd (zelfde naam, zelfde map): geen activiteit
+        action="" if name == old_name and parent_id == old_parent_id else None,
+        detail=old_name if name != old_name else None,
+    )
     return await one_out(session, user, node)
 
 

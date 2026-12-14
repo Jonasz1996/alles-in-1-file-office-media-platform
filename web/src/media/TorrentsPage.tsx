@@ -3,11 +3,15 @@
 // vrij; een gezinslid doet een verzoek in eigen woorden, en een beheerder zoekt het dan op. De API
 // staat in api/app/routers/torrents.py; de gebeurtenis torrents.request zegt het aan wie het vroeg.
 import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { api } from "../api";
+import { api, ApiError, errorFromBody } from "../api";
 import { isGuest, useCurrentUser } from "../currentUser";
 import { useServerEvents } from "../events";
 import { errorText, fmt, t } from "../i18n";
+import { usePlugins } from "../plugins";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { FolderPicker } from "../FolderPicker";
+import { Link } from "../links";
 import { EmptyState } from "../ui/EmptyState";
 import { Field } from "../ui/Field";
 import { PageTitle } from "../ui/PageTitle";
@@ -21,7 +25,7 @@ import "./media.css";
 const BASE = "/api/v1/arr/torrents";
 const POLL_MS = 5000;
 
-type SearchKind = "all" | "movie" | "show" | "music";
+type SearchKind = "all" | "movie" | "show" | "music" | "game" | "book" | "audiobook";
 type AskKind = "movie" | "show" | "music" | "other";
 
 interface Status {
@@ -49,6 +53,7 @@ interface Download {
   indexer: string;
   size: number;
   library: string | null;
+  target_id: string | null;
   state: "downloading" | "importing" | "imported" | "failed" | "stopped";
   reason: string | null;
   progress: number;
@@ -75,9 +80,37 @@ interface Ask {
 
 type Stage = "wachten" | "metadata" | "downloaden" | "vastgelopen" | "klaar" | "gestopt" | "fout";
 const STAGES: readonly string[] = ["wachten", "metadata", "downloaden", "vastgelopen", "klaar", "gestopt", "fout"];
-const KIND_KEY = { all: "all", movie: "movie", show: "show", music: "music", other: "misc" } as const;
+const KIND_KEY = {
+  all: "all",
+  movie: "movie",
+  show: "show",
+  music: "music",
+  game: "game",
+  book: "book",
+  audiobook: "audiobook",
+  other: "misc",
+} as const;
 
-const LIB_KIND: Record<SearchKind, string | null> = { all: null, movie: "movies", show: "shows", music: "music" };
+/** De waarde in het keuzeveld voor "een andere map in Bestanden". */
+const FOLDER = "map";
+
+const LIB_KIND: Record<SearchKind, string | null> = {
+  all: null,
+  movie: "movies",
+  show: "shows",
+  music: "music",
+  game: "games",
+  book: "books",
+  audiobook: "books",
+};
+
+/** De zoekbronnen voor de intro: The Pirate Bay (en andere plugins) eerst, dan Prowlarr. */
+function sources(status: Status | null): string {
+  const sites = status?.sites ?? [];
+  const names = sites.filter((s) => s.id < 0).map((s) => s.name);
+  if (sites.some((s) => s.id > 0) || names.length === 0) names.push(t("media.torrents.prowlarrSites"));
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} ${t("media.torrents.and")} ${names[names.length - 1]}`;
+}
 
 function eta(s: number | null): string {
   if (s === null) return "";
@@ -104,18 +137,21 @@ function DownloadRow({ d, admin, busy, onStop }: { d: Download; admin: boolean; 
         {live && d.eta !== null ? ` · ${eta(d.eta)}` : ""}
         {live && d.seeds !== null ? ` · ${t("media.torrents.seedsNow", { n: d.seeds })}` : ""}
         {d.request_text ? ` · ${t("media.torrents.forRequest", { text: d.request_text })}` : ""}
-        {d.reason && (d.state === "failed" || d.state === "stopped") ? ` · ${d.reason}` : ""}
+        {d.reason && d.state !== "imported" ? ` · ${d.reason}` : ""}
       </div>
       {(live || d.state === "importing") && (
         <progress max={100} value={pct} aria-label={t("media.torrents.progress", { pct })}>
           {pct}%
         </progress>
       )}
-      {admin && d.state !== "importing" && (
+      {(d.target_id || (admin && d.state !== "importing")) && (
         <div className="toolbar">
-          <Button variant={live ? "danger" : undefined} busy={busy} onClick={onStop}>
-            {live ? t("media.torrents.stop") : t("media.torrents.forget")}
-          </Button>
+          {d.target_id && <Link to={`/map/${d.target_id}`}>{t("media.torrents.toFolder")}</Link>}
+          {admin && d.state !== "importing" && (
+            <Button variant={live ? "danger" : undefined} busy={busy} onClick={onStop}>
+              {live ? t("media.torrents.stop") : t("media.torrents.forget")}
+            </Button>
+          )}
         </div>
       )}
     </li>
@@ -124,6 +160,7 @@ function DownloadRow({ d, admin, busy, onStop }: { d: Download; admin: boolean; 
 
 function Torrents(): JSX.Element {
   const me = useCurrentUser();
+  const plugins = usePlugins();
   const [status, setStatus] = useState<Status | null>(null);
   const [libs, setLibs] = useState<Library[]>([]);
   const [downloads, setDownloads] = useState<Download[]>([]);
@@ -133,7 +170,20 @@ function Torrents(): JSX.Element {
   const [kind, setKind] = useState<SearchKind>("all");
   const [site, setSite] = useState<string>("");
   const [found, setFound] = useState<{ token: string; results: Hit[] } | null>(null);
+  // Zoeken, of zelf een torrent geven (magnet-/torrent-adres of .torrent-bestand)
+  const [mode, setMode] = useState<"search" | "manual">("search");
+  const [manualUrl, setManualUrl] = useState("");
+  const [manualFile, setManualFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
+  // Het token van de release in de dialoog (van de zoekopdracht of van "Zelf toevoegen")
+  const [pickToken, setPickToken] = useState<string | null>(null);
   const [target, setTarget] = useState<string>("");
+  // De release waarvoor de dialoog "Waar wil je dit downloaden?" open staat
+  const [picking, setPicking] = useState<Hit | null>(null);
+  // Of een gewone map in Bestanden (target === FOLDER), gekozen met de mapkiezer
+  const [folder, setFolder] = useState<{ id: string; name: string } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [forAsk, setForAsk] = useState<Ask | null>(null);
   // Verzoek doen (iedereen behalve gasten)
   const [askKind, setAskKind] = useState<AskKind>("movie");
@@ -186,7 +236,7 @@ function Torrents(): JSX.Element {
     return want ? libs.filter((l) => l.kind === want) : libs;
   }, [libs, kind]);
   useEffect(() => {
-    if (!fitting.some((l) => l.id === target)) setTarget(fitting[0]?.id ?? libs[0]?.id ?? "");
+    if (target !== FOLDER && !fitting.some((l) => l.id === target)) setTarget(fitting[0]?.id ?? libs[0]?.id ?? "");
   }, [fitting, libs, target]);
 
   async function run(key: string, fn: () => Promise<string | null>): Promise<void> {
@@ -202,27 +252,69 @@ function Torrents(): JSX.Element {
     }
   }
 
+  async function lookup(q: string, k: SearchKind): Promise<void> {
+    const params = new URLSearchParams({ q: q.trim(), kind: k });
+    if (site) params.append("site", site);
+    setFound(await api.request<{ token: string; results: Hit[] }>("GET", `${BASE}/zoek?${params}`));
+  }
+
   function search(e?: FormEvent, q = query, k = kind) {
     e?.preventDefault();
     if (q.trim().length < 2) return;
-    const params = new URLSearchParams({ q: q.trim(), kind: k });
-    if (site) params.append("site", site);
     void run("search", async () => {
-      setFound(await api.request<{ token: string; results: Hit[] }>("GET", `${BASE}/zoek?${params}`));
+      await lookup(q, k);
+      return null;
+    });
+  }
+
+  function addManual(e: FormEvent) {
+    e.preventDefault();
+    if (!manualFile && manualUrl.trim().length === 0) return;
+    void run("manual", async () => {
+      const form = new FormData();
+      if (manualFile) form.append("file", manualFile);
+      else form.append("url", manualUrl.trim());
+      const res = await api.rawRequest(`${BASE}/handmatig`, { method: "POST", body: form });
+      const body = (await res.json()) as { token: string; results: Hit[] };
+      if (!res.ok) throw errorFromBody(res.status, body);
+      setPickError(null);
+      setPickToken(body.token);
+      setPicking(body.results[0]);
       return null;
     });
   }
 
   function take(h: Hit) {
-    if (!found || !target) return;
+    if (!pickToken || !target || (target === FOLDER && !folder)) return;
+    const fromSearch = found?.token === pickToken;
+    setPickError(null);
     void run(`take-${h.n}`, async () => {
-      await api.request<Download>("POST", `${BASE}/downloads`, {
-        token: found.token,
-        n: h.n,
-        library_id: target,
-        request_id: forAsk?.id ?? null,
-      });
+      try {
+        await api.request<Download>("POST", `${BASE}/downloads`, {
+          token: pickToken,
+          n: h.n,
+          ...(target === FOLDER ? { folder_id: folder?.id } : { library_id: target }),
+          request_id: forAsk?.id ?? null,
+        });
+      } catch (e) {
+        // Te lang gewacht of de server herstart: meteen opnieuw zoeken, dan kies je opnieuw
+        if (!(e instanceof ApiError && e.code === "arr_torrent_expired") || !fromSearch || query.trim().length < 2) {
+          // In de dialoog tonen: onderaan de pagina (onder 100 resultaten) zie je het niet
+          setPickError(errorText(e));
+          return null;
+        }
+        setPicking(null);
+        await lookup(query, kind);
+        return t("media.torrents.searchedAgain");
+      }
+      setPicking(null);
       setForAsk(null);
+      if (!fromSearch) {
+        setManualUrl("");
+        setManualFile(null);
+        setFileKey((k) => k + 1);
+      }
+      window.dispatchEvent(new Event("torrents:changed"));
       await reload();
       return t("media.torrents.started", { title: h.title });
     });
@@ -231,6 +323,7 @@ function Torrents(): JSX.Element {
   function stop(d: Download) {
     void run(`stop-${d.id}`, async () => {
       await api.request<void>("DELETE", `${BASE}/downloads/${encodeURIComponent(d.id)}`);
+      window.dispatchEvent(new Event("torrents:changed"));
       await reload();
       return null;
     });
@@ -255,6 +348,7 @@ function Torrents(): JSX.Element {
   function handle(a: Ask) {
     const k: SearchKind = a.kind === "other" ? "all" : a.kind;
     setForAsk(a);
+    setMode("search");
     setQuery(a.text);
     setKind(k);
     search(undefined, a.text, k);
@@ -291,7 +385,7 @@ function Torrents(): JSX.Element {
   return (
     <main className="wide media-page" data-arr="torrents">
       <PageTitle>{t("media.torrents.title")}</PageTitle>
-      <p className="muted">{admin ? t("media.torrents.introAdmin") : t("media.torrents.intro")}</p>
+      <p className="muted">{admin ? t("media.torrents.introAdmin", { sources: sources(status) }) : t("media.torrents.intro")}</p>
       {status && !status.ready && <p role="status">{admin ? t("media.torrents.notReadyAdmin") : t("media.torrents.notReady")}</p>}
 
       {admin && status?.ready && (
@@ -303,57 +397,100 @@ function Torrents(): JSX.Element {
               <Button onClick={() => setForAsk(null)}>{t("media.torrents.notForRequest")}</Button>
             </p>
           )}
-          <form className="stack" onSubmit={search}>
+          <div className="toolbar" role="radiogroup" aria-label={t("media.torrents.how")}>
+            {(["search", "manual"] as const).map((m) => (
+              <label key={m}>
+                <input type="radio" name="torrent-mode" checked={mode === m} onChange={() => setMode(m)} /> {t(`media.torrents.mode.${m}`)}
+              </label>
+            ))}
+          </div>
+          <form className="stack" onSubmit={mode === "search" ? search : addManual}>
             <div className="toolbar" role="radiogroup" aria-label={t("media.torrents.kind")}>
-              {(["all", "movie", "show", "music"] as const).map((k) => (
+              {(
+                [
+                  "all",
+                  "movie",
+                  "show",
+                  "music",
+                  ...(plugins?.has("games") ? (["game"] as const) : []),
+                  ...(plugins?.has("boeken") ? (["book", "audiobook"] as const) : []),
+                ] as const
+              ).map((k) => (
                 <label key={k}>
                   <input type="radio" name="torrent-kind" checked={kind === k} onChange={() => setKind(k)} />{" "}
                   {t(`media.torrents.kinds.${KIND_KEY[k]}`)}
                 </label>
               ))}
             </div>
-            <Field label={t("media.torrents.query")}>
-              {(c) => (
-                <input {...c} type="search" name="torrent-q" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
-              )}
-            </Field>
-            {status.sites.length > 1 && (
-              <Field label={t("media.torrents.site")}>
-                {(c) => (
-                  <select {...c} name="torrent-site" value={site} onChange={(e) => setSite(e.target.value)}>
-                    <option value="">{t("media.torrents.allSites", { n: status.sites.length })}</option>
-                    {status.sites.map((s) => (
-                      <option key={s.id} value={String(s.id)}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            )}
-            <div className="toolbar">
-              <Button type="submit" variant="primary" busy={busy === "search"} disabled={query.trim().length < 2}>
-                {t("media.torrents.searchButton")}
-              </Button>
-            </div>
-          </form>
-
-          {found !== null &&
-            (found.results.length === 0 ? (
-              <p className="muted">{t("media.torrents.nothing")}</p>
+            {mode === "manual" ? (
+              <>
+                <Field label={t("media.torrents.manualUrl")} hint={t("media.torrents.manualUrlHint")}>
+                  {(c) => (
+                    <input
+                      {...c}
+                      type="text"
+                      name="torrent-url"
+                      value={manualUrl}
+                      maxLength={4000}
+                      disabled={manualFile !== null}
+                      onChange={(e) => setManualUrl(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={t("media.torrents.manualFile")} hint={t("media.torrents.manualFileHint")}>
+                  {(c) => (
+                    <input
+                      {...c}
+                      key={fileKey}
+                      type="file"
+                      name="torrent-file"
+                      accept=".torrent,application/x-bittorrent"
+                      onChange={(e) => setManualFile(e.target.files?.[0] ?? null)}
+                    />
+                  )}
+                </Field>
+                <div className="toolbar">
+                  <Button type="submit" variant="primary" busy={busy === "manual"} disabled={!manualFile && manualUrl.trim().length === 0}>
+                    {t("media.torrents.manualButton")}
+                  </Button>
+                </div>
+              </>
             ) : (
               <>
-                <Field label={t("media.torrents.target")} hint={t("media.torrents.targetHelp")}>
+              <Field label={t("media.torrents.query")}>
+                {(c) => (
+                  <input {...c} type="search" name="torrent-q" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
+                )}
+              </Field>
+              {status.sites.length > 1 && (
+                <Field label={t("media.torrents.site")}>
                   {(c) => (
-                    <select {...c} name="torrent-target" value={target} onChange={(e) => setTarget(e.target.value)}>
-                      {libs.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name} ({t(`media.kinds.${l.kind}`)})
+                    <select {...c} name="torrent-site" value={site} onChange={(e) => setSite(e.target.value)}>
+                      <option value="">{t("media.torrents.allSites", { n: status.sites.length })}</option>
+                      {status.sites.map((s) => (
+                        <option key={s.id} value={String(s.id)}>
+                          {s.name}
                         </option>
                       ))}
                     </select>
                   )}
                 </Field>
+              )}
+              <div className="toolbar">
+                <Button type="submit" variant="primary" busy={busy === "search"} disabled={query.trim().length < 2}>
+                  {t("media.torrents.searchButton")}
+                </Button>
+              </div>
+              </>
+            )}
+          </form>
+
+          {mode === "search" &&
+            found !== null &&
+            (found.results.length === 0 ? (
+              <p className="muted">{t("media.torrents.nothing")}</p>
+            ) : (
+              <>
                 <p className="muted">{t("media.torrents.found", { n: found.results.length })}</p>
                 <div className="torrent-scroll">
                   <table className="torrent-table" data-arr="torrent-results">
@@ -385,7 +522,13 @@ function Torrents(): JSX.Element {
                           <td>{h.indexer}</td>
                           <td>{h.published ? fmt.date(h.published) : ""}</td>
                           <td>
-                            <Button busy={busy === `take-${h.n}`} disabled={!target} onClick={() => take(h)}>
+                            <Button
+                              onClick={() => {
+                                setPickError(null);
+                                setPickToken(found.token);
+                                setPicking(h);
+                              }}
+                            >
                               {t("media.torrents.download")}
                             </Button>
                           </td>
@@ -397,6 +540,71 @@ function Torrents(): JSX.Element {
               </>
             ))}
         </section>
+      )}
+
+      {picking && (
+        <Dialog
+          title={t("media.torrents.where")}
+          onClose={() => setPicking(null)}
+          actions={
+            <>
+              <Button onClick={() => setPicking(null)}>{t("common.cancel")}</Button>
+              <Button variant="primary" busy={busy === `take-${picking.n}`} disabled={!target || (target === FOLDER && !folder)} onClick={() => take(picking)}>
+                {t("media.torrents.download")}
+              </Button>
+            </>
+          }
+        >
+          <div className="stack">
+            <p>
+              <strong>{picking.title}</strong>
+              {picking.size > 0 ? ` · ${fmt.bytes(picking.size)}` : ""}
+            </p>
+            <Field label={t("media.torrents.target")} hint={target === FOLDER ? t("media.torrents.folderHelp") : t("media.torrents.targetHelp")}>
+              {(c) => (
+                <select
+                  {...c}
+                  name="torrent-target"
+                  data-autofocus
+                  value={target}
+                  onChange={(e) => {
+                    setTarget(e.target.value);
+                    if (e.target.value === FOLDER && !folder) setChoosing(true);
+                  }}
+                >
+                  {[...fitting, ...libs.filter((l) => !fitting.includes(l))].map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} ({t(`media.kinds.${l.kind}`)})
+                    </option>
+                  ))}
+                  <option value={FOLDER}>{t("media.torrents.otherFolder")}</option>
+                </select>
+              )}
+            </Field>
+            {target === FOLDER && (
+              <p>
+                {folder ? t("media.torrents.inFolder", { name: folder.name }) : t("media.torrents.noFolder")}{" "}
+                <Button onClick={() => setChoosing(true)}>{t("media.torrents.chooseFolder")}</Button>
+              </p>
+            )}
+            {pickError && <p role="alert">{pickError}</p>}
+          </div>
+        </Dialog>
+      )}
+
+      {choosing && (
+        <FolderPicker
+          title={t("media.torrents.where")}
+          action={t("media.torrents.chooseHere")}
+          startId={folder?.id ?? null}
+          check={(f) => (f.owner && me && f.owner.id !== me.id ? t("media.torrents.notYours") : null)}
+          onPick={(id, f) => {
+            setFolder({ id, name: f.name });
+            setTarget(FOLDER);
+            setChoosing(false);
+          }}
+          onClose={() => setChoosing(false)}
+        />
       )}
 
       {admin && (
@@ -500,5 +708,15 @@ function Torrents(): JSX.Element {
 }
 
 export default function TorrentsPage({ params }: RouteProps): JSX.Element {
+  // Films en series downloaden is een plugin (standaard aan): uit = een uitleg
+  const plugins = usePlugins();
+  if (plugins !== null && !plugins.has("mediabeheer")) {
+    return (
+      <main className="wide">
+        <PageTitle>{t("media.torrents.title")}</PageTitle>
+        <EmptyState icon="warning" title={t("media.downloadsOff")} />
+      </main>
+    );
+  }
   return <MediaGate params={params}>{() => <Torrents />}</MediaGate>;
 }

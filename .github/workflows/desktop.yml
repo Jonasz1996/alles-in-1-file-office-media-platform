@@ -6,10 +6,25 @@ name: Desktop-app
 # "clients"; het platform haalt ze daar zelf op voor de downloadpagina /apps.
 on:
   push:
+    # Een tag clients-v* bouwt altijd (paden tellen niet voor tags) en publiceert (14/12)
+    tags: ["clients-v*"]
+    branches: ["**"]
     paths:
       - "apps/desktop/**"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
+
+
+# Een nieuwere push op dezelfde branch stopt de oude run (Actions zit vaak vol; Jonas, 30-11)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Alleen deze builds komen in de release "clients" (en zo op /apps en in de update-check):
+# main, de integratiebranch en tags clients-v*. Elke andere branch of PR alleen als artifact
+# onder Actions (14/12: /apps toonde Android 0.7.2 van een werkbranch).
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/stappenplan-uitwerken-lu4uv3' || startsWith(github.ref, 'refs/tags/clients-v')) }}
 
 jobs:
   build:
@@ -58,22 +73,51 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # De tests (update, autostart, systeemvak, contract met de server), alleen op Linux amd64
+      - name: Tests
+        if: matrix.name == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked
       - name: Bouwen
+        env:
+          # De publieke sleutel voor de handtekening van updates (0.4.2), een variabele van het
+          # repo; leeg: de app kijkt alleen de sha256 na (zie docs/runbooks/client-apps.md)
+          PLATFORM_UPDATE_PUBKEY: ${{ vars.PLATFORM_UPDATE_PUBKEY }}
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles ${{ matrix.bundle }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
       - name: Namen voor de downloadpagina
         run: |
           mkdir -p out
           dir=src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle/${{ matrix.bundle }}
           cp "$dir"/*.${{ matrix.bundle == 'nsis' && 'exe' || matrix.bundle }} out/${{ matrix.out }}
+      - name: Ondertekenen (minisign, alleen met de sleutel in de geheimen van het repo)
+        if: env.PUBLISH == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::Geen TAURI_SIGNING_PRIVATE_KEY: geen handtekening (apps met een sleutel weigeren deze update)"
+            exit 0
+          fi
+          for f in out/*; do
+            # Schrijft <bestand>.sig ernaast (base64 van de minisign-handtekening, zoals Tauri)
+            npx --yes @tauri-apps/cli@2.12.6 signer sign "$f"
+          done
       - name: In de release "clients" zetten (het platform haalt ze daar op)
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        # Alleen main, de integratiebranch en tags clients-v* (zie PUBLISH bovenaan)
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view clients >/dev/null 2>&1 || gh release create clients --prerelease \
-            --title "Client-apps" --notes "De gebouwde apps; het platform haalt ze zelf op voor /apps." \
-            --target "${{ github.sha }}" || true
-          gh release upload clients out/* --clobber
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          # Windows heeft geen python3, wel python
+          py=$(command -v python3 || command -v python)
+          # Kanalen (14/12): een tag clients-v* gaat naar stabiel (clients-stabiel) en test
+          # (clients), main en de integratiebranch alleen naar test
+          for tag in $([[ "$GITHUB_REF" == refs/tags/clients-v* ]] && echo clients-stabiel) clients; do
+            "$py" -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag "$tag" \
+              --version "$version" out/*
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.out }}

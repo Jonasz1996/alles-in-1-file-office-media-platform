@@ -34,3 +34,13 @@ objecten, en de service is binnen 2 minuten terug.
 | Datum | Promotietijd | VIP-overname | Verloren commits | Verloren objecten | Opmerking |
 |-------|--------------|--------------|------------------|-------------------|-----------|
 | | | | | | |
+
+## Wat de app doet tijdens een korte hapering (bugfixronde 8/12)
+
+Een nieuwe verbinding met de database probeert het opnieuw als PostgreSQL even weigert (het VIP
+dat verhuist, een herstart): na 0,2 s, dan steeds het dubbele tot 2 s, samen hooguit 15 s,
+elke poging hooguit 5 s (`app/db.py`, `CONNECT_RETRY_S`, `CONNECT_TIMEOUT_S`). Een verzoek
+wacht dan even in plaats van te falen. In het log: `Database niet bereikbaar (…); opnieuw
+proberen` en `Database weer bereikbaar na … s`. Blijft de database langer weg, of valt een
+verbinding midden in een verzoek weg, dan krijgt de web-app een 503 `db_unavailable` ("De
+database is even niet bereikbaar. Probeer het zo opnieuw.") in plaats van een kale 500.

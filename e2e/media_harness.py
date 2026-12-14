@@ -458,6 +458,13 @@ def start_media(base: Path, providers: Any | None = None) -> MediaApp:
     server.start()
     try:
         admin = make_admin(server)
+        # Geen echte ondertitelbronnen vanuit de tests (de ronde van mediabeheer zoekt op de
+        # achtergrond voor elke film zonder ondertitel): de plugin blijft aan, zoals na een verse
+        # installatie, maar zonder Podnapisi en Gestdown (OpenSubtitles heeft geen sleutel)
+        server.call(
+            admin, "PUT", "/api/v1/admin/plugins/ondertitelbronnen/options",
+            json={"values": {"podnapisi": False, "gestdown": False}}, expect=200,
+        )  # fmt: skip
         app = MediaApp(server=server, admin=admin, providers=providers)
         RUNNING.add(app)
         app.wait_worker()
@@ -708,7 +715,9 @@ def open_app(page: Any) -> None:
     from playwright.sync_api import expect
 
     page.goto("/")
-    expect(page.get_by_role("navigation", name="Hoofdmenu")).to_be_visible()
+    # Op een telefoon zit het menu achter de menuknop (UX 1-12): dan die knop
+    menu = page.locator('nav#hoofdmenu, button[aria-controls="hoofdmenu"]').filter(visible=True)
+    expect(menu.first).to_be_visible()
 
 
 def mark_start(page: Any) -> None:

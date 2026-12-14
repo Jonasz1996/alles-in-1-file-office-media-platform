@@ -1,6 +1,6 @@
 // /beheer/opslag: per node een gestapelde balk (bestanden, previews, uploads, database, media als
-// media aan staat, overig, vrij), de totalen, het gebruik per gebruiker en de bewaartermijn van
-// de prullenbak.
+// media aan staat, overig, vrij), de totalen, de bestanden per bibliotheek (grootte en kopieën,
+// bugfixronde 1 van 8/12), het gebruik per gebruiker en de bewaartermijn van de prullenbak.
 
 import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { errorText, fmt, type MessageKey, t } from "../i18n";
@@ -8,7 +8,13 @@ import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { toast } from "../ui/toast";
 import { usageLevel } from "../ui/UsageBar";
-import { adminApi, type NodeStorage, type StorageOverview, type StorageParts } from "./api";
+import {
+  adminApi,
+  type NodeStorage,
+  type StorageLibrary,
+  type StorageOverview,
+  type StorageParts,
+} from "./api";
 import { ago, type PartKey, segments } from "./format";
 import { usePolling } from "./usePolling";
 
@@ -41,6 +47,7 @@ export function Storage(): JSX.Element {
             <NodeBar key={n.name} node={n} />
           ))}
           <Totals overview={s} />
+          <PerLibrary />
           <PerUser overview={s} />
         </>
       )}
@@ -120,6 +127,102 @@ function Totals({ overview }: { overview: StorageOverview }): JSX.Element {
         ))}
       </dl>
       <p className="muted">{t("admin.storage.replicas", { n: x.replicas })}</p>
+    </section>
+  );
+}
+
+/** Hoeveel kopieën en waarom: eigen keuze, standaard van het cluster, op de NAS, één server,
+ *  of de opslag beslist (cluster zonder PLATFORM_BLOB_SPLIT). */
+export function libraryCopiesText(l: Pick<StorageLibrary, "copies" | "source">): string {
+  if (l.source === "storage" || l.copies === null) return t("admin.storage.libraries.copies.storage");
+  return t(`admin.storage.libraries.copies.${l.source}` as MessageKey, { n: l.copies });
+}
+
+function PerLibrary(): JSX.Element {
+  const polled = usePolling(adminApi.storageLibraries, 300_000, { timeoutMs: 60_000 });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const v = polled.data;
+
+  async function recount(): Promise<void> {
+    setBusy(true);
+    try {
+      await adminApi.storageLibraries(undefined, true);
+      await polled.reload();
+      setProblem(null);
+    } catch (e) {
+      setProblem(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="admin-storage-libraries" data-storage="libraries">
+      <div className="admin-head">
+        <h3 id="admin-storage-libraries">{t("admin.storage.libraries.title")}</h3>
+        {v && (
+          <div className="toolbar">
+            <Button busy={busy} onClick={() => void recount()}>
+              {t("admin.storage.libraries.recount")}
+            </Button>
+          </div>
+        )}
+      </div>
+      <p className="muted">{t("admin.storage.libraries.intro")}</p>
+      {polled.error !== null && !v && <p role="alert">{errorText(polled.error)}</p>}
+      {problem && <p role="alert">{problem}</p>}
+      {v && v.libraries.length === 0 && <p>{t("admin.storage.libraries.none")}</p>}
+      {v && v.libraries.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t("admin.storage.libraries.library")}</th>
+                <th>{t("admin.storage.libraries.owner")}</th>
+                <th>{t("admin.storage.libraries.files")}</th>
+                <th>{t("admin.storage.libraries.size")}</th>
+                <th>{t("admin.storage.libraries.copiesHead")}</th>
+                <th>{t("admin.storage.libraries.onDisk")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {v.libraries.map((l) => (
+                <tr key={l.id} data-library={l.id}>
+                  <td>
+                    <strong>{l.name}</strong>{" "}
+                    <span className="muted">{t(`admin.media.libraries.kinds.${l.kind}` as MessageKey)}</span>
+                  </td>
+                  <td>{l.owner}</td>
+                  <td>{fmt.number(l.files)}</td>
+                  <td>
+                    {fmt.bytes(l.logical)}
+                    {l.unique < l.logical && (
+                      <span className="muted"> {t("admin.storage.libraries.unique", { size: fmt.bytes(l.unique) })}</span>
+                    )}
+                  </td>
+                  <td data-copies={l.source}>{libraryCopiesText(l)}</td>
+                  <td>{l.stored === null ? t("admin.storage.libraries.unknown") : fmt.bytes(l.stored)}</td>
+                </tr>
+              ))}
+              <tr data-library="outside">
+                <td colSpan={2}>{t("admin.storage.libraries.outside")}</td>
+                <td>{fmt.number(v.outside_files)}</td>
+                <td>{fmt.bytes(v.outside_bytes)}</td>
+                <td>
+                  {v.split && v.default_copies !== null
+                    ? t("admin.storage.libraries.copies.default", { n: v.default_copies })
+                    : ""}
+                </td>
+                <td />
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+      {v && (
+        <p className="muted">{t("admin.storage.libraries.counted", { when: fmt.dateTime(v.counted_at) })}</p>
+      )}
     </section>
   );
 }

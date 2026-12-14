@@ -1,0 +1,37 @@
+# RustDesk in de browser (plugin rustdesk, docs/rustdesk.md, Jonas 7-12): de gratis
+# RustDesk-desktopclient in een container met een virtueel scherm, getoond in de browser. De
+# officiële webclient werkt met een eigen server alleen in Pro, en een WASM-build kan geen
+# TCP/UDP. Image van derden: linuxserver/rustdesk (https://github.com/linuxserver/docker-rustdesk,
+# GPL-3.0; RustDesk AGPL-3.0), vaste versie hieronder.
+#
+#   cp .env.example .env    # wachtwoord en de gegevens van je RustDesk-server invullen
+#   docker compose up -d
+#
+# Daarna in Beheer → Plugins → RustDesk: "Adres van RustDesk in de browser" =
+# https://<deze machine>:3001 (of http://…:3000 in het LAN).
+#
+# Poorten: TCP 3000 (http) en 3001 (https, zelfondertekend), alleen LAN. De client zelf praat
+# naar buiten met de ID-server (21116) en relay (21117), zoals een gewone RustDesk.
+services:
+  rustdesk-web:
+    image: lscr.io/linuxserver/rustdesk:${RUSTDESK_WEB_VERSION:-1.5.0-ls127}
+    restart: unless-stopped
+    shm_size: 1gb
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Brussels}
+      # Login op de webpagina (basic auth); verplicht, de pagina bedient je computers
+      CUSTOM_USER: ${WEB_USER:-rustdesk}
+      PASSWORD: ${WEB_PASSWORD:?zet WEB_PASSWORD in .env}
+      TITLE: RustDesk
+      # Gelezen door init/50-rustdesk-server.sh: de client staat meteen op je eigen server
+      RUSTDESK_ID_SERVER: ${RUSTDESK_ID_SERVER:-}
+      RUSTDESK_RELAY: ${RUSTDESK_RELAY:-}
+      RUSTDESK_KEY: ${RUSTDESK_KEY:-}
+    ports:
+      - "${WEB_HTTP_PORT:-3000}:3000"
+      - "${WEB_HTTPS_PORT:-3001}:3001"
+    volumes:
+      - ${RUSTDESK_WEB_DATA:-./config}:/config
+      - ./init:/custom-cont-init.d:ro

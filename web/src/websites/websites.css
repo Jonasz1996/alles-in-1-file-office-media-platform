@@ -1,0 +1,27 @@
+/* Websites volgen: lijst links, verschillen rechts; op een gsm onder elkaar. */
+.websites-box { display: grid; grid-template-columns: 18rem 1fr; gap: 1.5rem; align-items: start; }
+.websites-side ul { list-style: none; margin: 0.5rem 0; padding: 0; }
+.websites-side li > a { display: flex; flex-direction: column; padding: 0.4rem 0.6rem; border-radius: 6px; color: inherit; text-decoration: none; }
+.websites-side li > a.current, .websites-side li > a:hover { background: var(--surface-2, rgba(127, 127, 127, 0.15)); }
+.websites-name { display: flex; align-items: center; gap: 0.4rem; overflow-wrap: anywhere; }
+.websites-sub { font-size: 0.85em; }
+.websites-dot { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent, #2563eb); }
+.websites-title { margin: 0; overflow-wrap: anywhere; }
+.websites-url { margin: 0.2rem 0; overflow-wrap: anywhere; }
+.websites-pick { display: flex; flex-wrap: wrap; gap: 1rem; }
+.websites-count { font-size: 0.85em; font-weight: 600; }
+.websites-count.add { color: #15803d; }
+.websites-count.del { color: #b91c1c; }
+.websites-diff { list-style: none; margin: 0; padding: 0; font-family: ui-monospace, monospace; font-size: 0.9em; border-radius: 8px; overflow: hidden; background: var(--surface-1, rgba(127, 127, 127, 0.08)); }
+.websites-diff li { padding: 0.1rem 0.6rem 0.1rem 1.6rem; white-space: pre-wrap; overflow-wrap: anywhere; position: relative; }
+.websites-diff li.d-add { background: rgba(22, 163, 74, 0.18); }
+.websites-diff li.d-add::before { content: "+"; position: absolute; left: 0.5rem; }
+.websites-diff li.d-del { background: rgba(220, 38, 38, 0.16); text-decoration: line-through; text-decoration-color: rgba(220, 38, 38, 0.5); }
+.websites-diff li.d-del::before { content: "−"; position: absolute; left: 0.5rem; }
+.websites-diff li.d-skip { color: var(--muted, #6b7280); font-style: italic; font-family: inherit; }
+.websites-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; padding: 0.6rem; border-radius: 8px; background: var(--surface-1, rgba(127, 127, 127, 0.08)); }
+.websites-form { max-width: 38rem; }
+.websites-check { display: flex; gap: 0.5rem; align-items: center; }
+.websites-key { user-select: all; padding: 0.2rem 0.4rem; border-radius: 4px; background: var(--surface-2, rgba(127, 127, 127, 0.15)); }
+.websites-history ul { list-style: none; padding: 0; }
+@media (max-width: 800px) { .websites-box { grid-template-columns: 1fr; } }

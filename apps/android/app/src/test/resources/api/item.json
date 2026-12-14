@@ -1,0 +1,47 @@
+{
+  "node_id": "00000000-0000-0000-0000-000000000028",
+  "library_id": "00000000-0000-0000-0000-000000000001",
+  "title": "Titel 40",
+  "year": 2021,
+  "kind": "episode",
+  "poster": "/api/v1/media/art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w512.webp?sig=x",
+  "progress": {
+    "position_ms": 1000,
+    "duration_ms": 2000
+  },
+  "watched": false,
+  "show_id": "00000000-0000-0000-0000-000000000032",
+  "season": 2,
+  "episode": 3,
+  "overview": "Een aflevering.",
+  "backdrop": null,
+  "duration_ms": 2400000,
+  "streams": [
+    {
+      "index": 0,
+      "type": "video",
+      "codec": "hevc",
+      "lang": null,
+      "title": null
+    }
+  ],
+  "subtitles": [
+    {
+      "id": "e2",
+      "lang": "nld",
+      "label": "Nederlands",
+      "forced": false,
+      "sdh": false,
+      "kind": "text"
+    }
+  ],
+  "chapters": [],
+  "match_state": "local",
+  "can_edit": false,
+  "parts": [],
+  "analysis": {},
+  "extra": null,
+  "error": null,
+  "locked": [],
+  "sort_title": null
+}

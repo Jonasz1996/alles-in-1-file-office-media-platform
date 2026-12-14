@@ -57,6 +57,53 @@ export const ICON_NAMES = [
   "history",
   "new-folder",
   "photo",
+  "bell",
+  "star",
+  "shield",
+  "comment",
+  "menu",
+  // De apps in het menu en de launcher (tabbladbalk, testronde 8/12; nav/apps.ts)
+  "calendar",
+  "dashboard",
+  "send",
+  "sync",
+  "pen",
+  "lock",
+  "mail",
+  "tv",
+  "book",
+  "gamepad",
+  "camera",
+  "activity",
+  "home",
+  "car",
+  "plant",
+  "wrench",
+  "bolt",
+  "utensils",
+  "cart",
+  "wallet",
+  "receipt",
+  "palette",
+  "diagram",
+  "qr",
+  "toolbox",
+  "wifi",
+  "monitor",
+  "globe",
+  "location",
+  "eye",
+  "chart",
+  "code",
+  "safe",
+  // Home Assistant (plugin home-assistant): een huis met een punt erin
+  "smarthome",
+  // Een handvat om te slepen (de blokken van je opslag in Bestanden, 8-12)
+  "grip",
+  // Printers (plugin printserver)
+  "printer",
+  // Jarvis (plugin jarvis): de microfoon
+  "mic",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -65,6 +112,9 @@ export type IconName = (typeof ICON_NAMES)[number];
  * staan er meteen. De rest staat in iconPaths.ts, een eigen chunk. */
 export const SHELL_PATHS: Partial<Record<IconName, readonly string[]>> = {
   close: ["M6 6l12 12", "M18 6L6 18"],
+  menu: ["M4 6h16", "M4 12h16", "M4 18h16"],
+  // De knop van de launcher (tabbladbalk) en Alles in de onderbalk: meteen zichtbaar
+  grid: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
   check: ["M5 12.5l4.5 4.5L19 7"],
   "chevron-right": ["M9 6l6 6-6 6"],
   user: ["M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4z", "M4 21a8 8 0 0 1 16 0"],

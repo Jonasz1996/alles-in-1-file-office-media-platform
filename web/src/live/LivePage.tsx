@@ -12,6 +12,7 @@ import { isGuest, useCurrentUser } from "../currentUser";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { MediaGate } from "../media/Gate";
+import { usePlugins } from "../plugins";
 import { navigate, type RouteProps } from "../router";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -441,5 +442,15 @@ function Live({ params }: RouteProps): JSX.Element {
 }
 
 export default function LivePage(props: RouteProps): JSX.Element {
+  // Live tv is een plugin (standaard aan): uit = een uitleg in plaats van een fout
+  const plugins = usePlugins();
+  if (plugins !== null && !plugins.has("iptv")) {
+    return (
+      <main className="wide live-page">
+        <PageTitle>{t("live.title")}</PageTitle>
+        <EmptyState icon="warning" title={t("live.off")} />
+      </main>
+    );
+  }
   return <MediaGate params={props.params}>{() => <Live {...props} />}</MediaGate>;
 }

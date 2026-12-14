@@ -2,6 +2,7 @@
 // httpOnly-cookie, zodat JavaScript het niet kan lezen. Bij een 401 wordt één keer ververst.
 
 import { fmt } from "./i18n/fmt";
+import { currentLocale } from "./i18n/locale";
 import type { Locale } from "./i18n/types";
 import type { RuleItemsPrivate } from "./photos/people/types";
 
@@ -53,6 +54,8 @@ export interface FileNode {
   owner?: { id: string; display_name: string };
   /** Er staat minstens één deling of link op (alleen voor de eigenaar). */
   shared?: boolean;
+  /** Hoeveel opmerkingen erbij staan (BACKLOG punt 38) */
+  comments?: number;
 }
 
 export interface Listing {
@@ -209,10 +212,23 @@ export function errorFromBody(status: number, body: unknown): ApiError {
 const TUS = { "Tus-Resumable": "1.0.0" };
 
 /**
- * Wachttijden (ms) als een ander tabblad tegelijk met hetzelfde cookie ververste en won. Samen
- * net langer dan de marge van de server (REFRESH_RACE, 5 s): daarna is het hergebruik.
+ * Wachttijden (ms) als een ander tabblad tegelijk met hetzelfde cookie ververste en won, bij
+ * een server van vóór 8/12 (refresh_raced; tijdens het bijwerken van het cluster kan er nog een
+ * node zo zijn). Een nieuwere server geeft dan gewoon een nieuw token (REFRESH_GRACE).
  */
 const RACE_RETRIES = [500, 1500, 4000];
+/** Wachttijden (ms) na een fout van de server (5xx) bij verversen: het token is dan niet
+ * verbruikt, dus even later opnieuw (testronde 8/12: "Fout 500" en daarna uitgelogd). */
+const SERVER_RETRIES = [400, 1500];
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Eén refresh tegelijk over alle tabbladen van deze browser (Web Locks): een tweede tabblad
+ * stuurt dan het nieuwe cookie, niet hetzelfde nog eens. Zonder Web Locks meteen. */
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request("platform-refresh", work) : work();
+}
 
 async function raced(res: Response): Promise<boolean> {
   if (res.status !== 401) return false;
@@ -331,6 +347,29 @@ export interface PublicListing {
 
 // --- einde S ---
 
+/** De brug van de Android-app (apps/android ui/Chat.kt, addWebMessageListener): alleen op de
+ * pagina's van het eigen platform, in het hoofdframe. */
+export interface AppBridge {
+  postMessage(message: string): void;
+  onmessage: ((event: { data: string }) => void) | null;
+}
+
+export function appBridge(): AppBridge | null {
+  return (globalThis as { PlatformApp?: AppBridge }).PlatformApp ?? null;
+}
+
+/** Vraagt de app om een geldig access-token ("" = niet ingelogd); na 10 s null. */
+function appToken(bridge: AppBridge): Promise<string | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 10_000);
+    bridge.onmessage = (event) => {
+      clearTimeout(timer);
+      resolve(event.data || null);
+    };
+    bridge.postMessage("token");
+  });
+}
+
 /** Hoe de laatste /auth/refresh afliep (voor het inlogscherm en de schil). */
 export interface LastRefresh {
   /** Uit de 401 (code not_logged_in, params.setup_required): moet het eerste account nog
@@ -364,6 +403,38 @@ export function setMediaProfileToken(token: string | null): void {
   } catch {
     /* zonder opslag: alleen voor dit tabblad */
   }
+}
+
+/** Een JSON-antwoord op GET: adres, waarde, de pagina van de app en wanneer. */
+export type SeenJson = [path: string, value: unknown, page: string, at: number];
+// De AI-assistent (plugin assistent) kijkt mee met wat een pagina van de server laadt
+// (assistent/capture.ts). Niemand kijkt mee: dan kost het niets. Wie hem aan had, onthoudt bij
+// het opstarten even de eerste antwoorden: de eerste pagina (bv. de map) is er voor zijn chunk
+let watcher: ((path: string, value: unknown) => void) | null = null;
+let early: SeenJson[] | null = null;
+const WATCH_KEY = "assistent:meekijken";
+try {
+  if (localStorage.getItem(WATCH_KEY)) {
+    early = [];
+    setTimeout(() => (early = null), 20_000);
+  }
+} catch {
+  /* geen opslag */
+}
+
+/** Meekijken met de JSON-antwoorden op GET (null: niet meer, ook niet bij het opstarten).
+ * Geeft wat er bij het opstarten al binnenkwam. */
+export function watchJson(fn: typeof watcher): SeenJson[] {
+  watcher = fn;
+  const before = early ?? [];
+  early = null;
+  try {
+    if (fn) localStorage.setItem(WATCH_KEY, "1");
+    else localStorage.removeItem(WATCH_KEY);
+  } catch {
+    /* geen opslag */
+  }
+  return before;
 }
 
 export class Api {
@@ -408,6 +479,9 @@ export class Api {
     const headers = new Headers(init.headers);
     const hadToken = this.token !== null;
     if (this.token) headers.set("Authorization", `Bearer ${this.token}`);
+    // De taal van de app, niet die van de browser: de server geeft de foutmelding in die taal
+    // (online-test 13/12; in het Nederlands toont de app de tekst van de server)
+    if (!headers.has("Accept-Language")) headers.set("Accept-Language", currentLocale());
     if (path.startsWith("/api/v1/media")) {
       const profile = mediaProfileToken();
       if (profile) headers.set("X-Media-Profile", profile);
@@ -440,7 +514,12 @@ export class Api {
 
   private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
     const res = await this.raw(path, init);
-    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+    const value = res.status === 204 ? undefined : await res.json();
+    if ((watcher || early) && (init.method ?? "GET") === "GET") {
+      if (watcher) watcher(path, value);
+      else if (early && early.length < 30) early.push([path, value, location.pathname, Date.now()]);
+    }
+    return value as T;
   }
 
   private send<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -466,16 +545,34 @@ export class Api {
 
   private async renew(): Promise<User | null> {
     const wasLoggedIn = this.token !== null;
+    // In de Android-app (Gesprekken, apps/android ui/Chat.kt): het token komt van de app
+    const bridge = appBridge();
+    if (bridge) return this.renewFromApp(bridge, wasLoggedIn);
+    return oneAtATime(() => this.renewWithCookie(wasLoggedIn));
+  }
+
+  private async renewWithCookie(wasLoggedIn: boolean): Promise<User | null> {
     const post = () =>
       fetchOrNetworkError(this.fetchFn, "/api/v1/auth/refresh", { method: "POST", credentials: "same-origin" });
     let res = await post();
+    for (const wait of SERVER_RETRIES) {
+      if (res.status < 500) break;
+      await pause(wait);
+      res = await post();
+    }
     // Tabbladen delen het cookie; ververste een ander tabblad net, dan heeft de browser even
-    // later het nieuwe cookie uit dat antwoord. Was het geen eigen tabblad, dan valt de laatste
-    // poging na de marge van de server en trekt die de login in (een gestolen token).
+    // later het nieuwe cookie uit dat antwoord (alleen een oudere server, zie RACE_RETRIES)
     for (const wait of RACE_RETRIES) {
       if (!(await raced(res))) break;
-      await new Promise((resolve) => setTimeout(resolve, wait));
+      await pause(wait);
       res = await post();
+    }
+    if (res.status >= 500) {
+      // Geen uitloggen: de login bestaat nog. Wie ververste krijgt de fout (bij het opstarten
+      // het scherm Geen verbinding, dat het vanzelf opnieuw probeert)
+      const error = errorFromBody(res.status, await res.json().catch(() => null));
+      this.lastRefresh = { setupRequired: null, error };
+      throw error;
     }
     if (!res.ok) {
       this.token = null;
@@ -498,13 +595,38 @@ export class Api {
     return this.accept((await res.json()) as Tokens);
   }
 
+  private async renewFromApp(bridge: AppBridge, wasLoggedIn: boolean): Promise<User | null> {
+    const token = await appToken(bridge);
+    const res = token
+      ? await fetchOrNetworkError(this.fetchFn, "/api/v1/auth/me", { headers: { Authorization: `Bearer ${token}` } })
+      : null;
+    if (!token || !res?.ok) {
+      this.token = null;
+      this.lastRefresh = { setupRequired: false, error: null };
+      if (wasLoggedIn) this.onLoggedOut();
+      return null;
+    }
+    this.token = token;
+    this.lastRefresh = { setupRequired: false, error: null };
+    return (await res.json()) as User;
+  }
+
   setupRequired = async () =>
     (await this.json<{ setup_required: boolean }>("/api/v1/auth/status")).setup_required;
-  setup = async (email: string, display_name: string, password: string) =>
-    this.accept(await this.send<Tokens>("POST", "/api/v1/auth/setup", { email, display_name, password }));
+  setup = async (email: string, display_name: string, password: string, setup_code = "") =>
+    this.accept(
+      await this.send<Tokens>("POST", "/api/v1/auth/setup", {
+        email,
+        display_name,
+        password,
+        ...(setup_code ? { setup_code } : {}),
+      }),
+    );
   /** code: uit de authenticator-app of een herstelcode, als 2FA aan staat. */
   login = async (email: string, password: string, code?: string) =>
     this.accept(await this.send<Tokens>("POST", "/api/v1/auth/login", { email, password, code }));
+  /** Inloggen met een passkey (passkeys/PasskeyLogin.tsx): dezelfde tokens als login. */
+  passkeyLogin = async (body: unknown) => this.accept(await this.send<Tokens>("POST", "/api/v1/auth/passkey/login", body));
   async logout(): Promise<void> {
     await this.send("POST", "/api/v1/auth/logout").catch(() => {});
     this.token = null;
@@ -558,6 +680,12 @@ export class Api {
   /** code: uit de authenticator-app of een herstelcode, als 2FA aan staat. Andere sessies worden uitgelogd. */
   changePassword = (current_password: string, new_password: string, code?: string) =>
     this.send<void>("POST", "/api/v1/auth/password", { current_password, new_password, code });
+  /** Inloggen via de provider (Authentik): gekoppeld, en of je al een eigen wachtwoord hebt. */
+  ssoLink = () => this.json<SsoLink>("/api/v1/auth/oidc/link");
+  /** Koppelen bevestigen; de browser gaat daarna naar url (de provider). */
+  ssoLinkStart = (password: string, code?: string) =>
+    this.send<{ url: string }>("POST", "/api/v1/auth/oidc/link", { password, code });
+  ssoUnlink = () => this.send<void>("DELETE", "/api/v1/auth/oidc/link");
   /** Alleen voor beheerders, niet voor je eigen account; logt die gebruiker overal uit. */
   setUserPassword = (userId: string, new_password: string) =>
     this.send<void>("PUT", `/api/v1/users/${userId}/password`, { new_password });
@@ -584,6 +712,8 @@ export class Api {
   /** Nieuwe inhoud voor een bestaand bestand; de vorige blijft bewaard als versie. Via het
    * bestand zelf: zo kan het ook als alleen dit bestand met je gedeeld is (de map erboven zie
    * je dan niet). */
+  /** Een bestand als body (geen JSON), met een JSON-antwoord: zoals het logo in /beheer. */
+  putBlob = <T>(path: string, file: Blob) => this.json<T>(path, { method: "PUT", body: file });
   replaceContent = (id: string, file: Blob) =>
     this.json<FileNode>(`/api/v1/files/${id}/content`, { method: "PUT", body: file });
   versions = (id: string) => this.json<FileVersion[]>(`/api/v1/files/${id}/versions`);
@@ -755,6 +885,15 @@ export function formatBytes(bytes: number): string {
 export function formatDate(iso: string): string {
   return fmt.dateTime(iso);
 }
+
+/** GET /api/v1/auth/oidc/link */
+export type SsoLink = {
+  enabled: boolean;
+  label: string;
+  linked: boolean;
+  /** false: het account kwam van een SSO-login en heeft nog geen eigen wachtwoord */
+  own_password: boolean;
+};
 
 export type AppPassword = {
   id: string;

@@ -1,0 +1,59 @@
+/* De tegel Weer op Start (plugin weer) */
+.weer-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: inherit;
+  text-decoration: none;
+  border-left: 4px solid transparent;
+  padding-left: 0.5rem;
+}
+.weer-tile-now {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.weer-tile-temp {
+  font-size: 2rem;
+  font-weight: 600;
+}
+.weer-tile-rain {
+  font-size: 0.9rem;
+}
+.weer-tile-warn {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.weer-tile-yellow {
+  border-left-color: #e6b800;
+}
+.weer-tile-orange {
+  border-left-color: #f08c00;
+}
+.weer-tile-red {
+  border-left-color: #d6336c;
+}
+.weather-icon {
+  stroke: currentColor;
+  flex: none;
+}
+.weather-icon .wi-sun {
+  stroke: #f2a900;
+}
+.weather-icon .wi-moon {
+  stroke: #8a94c9;
+}
+.weather-icon .wi-rain,
+.weather-icon .wi-ice {
+  stroke: #2f7de1;
+}
+.weather-icon .wi-snow {
+  stroke: #5fa8d3;
+  stroke-width: 2.6;
+}
+.weather-icon .wi-bolt {
+  stroke: #f2a900;
+}
+.weather-icon .wi-fog {
+  stroke: #8a8f98;
+}

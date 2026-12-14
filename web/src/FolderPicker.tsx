@@ -23,7 +23,8 @@ const TYPEAHEAD_MS = 700;
  * andere eigenaar bij verplaatsen), of null als het mag; over de hele selectie. Behalve je
  * eigen bestanden staan ook de mappen die met je gedeeld zijn erbij ("Gedeeld met mij"); gasten
  * hebben alleen die. Alleen mappen (?kind=dir); "Nieuwe map" maakt er een in de map die open
- * staat; typen springt naar een map met die naam.
+ * staat; typen springt naar een map met die naam. Met onPickFile kies je een bestand in plaats
+ * van een map: de bestanden staan dan na de mappen, klikken op een bestand kiest het.
  */
 export function FolderPicker({
   title,
@@ -32,6 +33,7 @@ export function FolderPicker({
   exclude,
   check,
   onPick,
+  onPickFile,
   onClose,
 }: {
   title: string;
@@ -40,6 +42,8 @@ export function FolderPicker({
   exclude?: string | ReadonlySet<string>;
   check?: (folder: FileNode) => string | null;
   onPick: (folderId: string, folder: FileNode) => void;
+  /** Een bestand kiezen in plaats van een map */
+  onPickFile?: (file: FileNode) => void;
   onClose: () => void;
 }) {
   const guest = isGuest(useCurrentUser());
@@ -55,12 +59,13 @@ export function FolderPicker({
   const landed = useRef(false);
   const first = useRef(true);
   const typed = useRef({ text: "", at: 0 });
+  const kind = onPickFile ? undefined : ("dir" as const);
   const excluded = typeof exclude === "string" ? new Set([exclude]) : (exclude ?? new Set<string>());
 
   const open = useCallback(async (id: string | null) => {
     const seq = ++loads.current;
     try {
-      const result = await browserApi.page(id, { kind: "dir", limit: PAGE });
+      const result = await browserApi.page(id, { kind, limit: PAGE });
       if (seq !== loads.current) return; // intussen een andere map gekozen
       landed.current = true;
       setPage(result);
@@ -70,20 +75,20 @@ export function FolderPicker({
     } catch (e) {
       if (seq === loads.current) setError(errorText(e));
     }
-  }, []);
+  }, [kind]);
 
   const more = useCallback(async () => {
     if (!page?.next) return;
     const seq = loads.current;
     try {
-      const result = await browserApi.page(page.folder.id, { kind: "dir", limit: PAGE, after: page.next });
+      const result = await browserApi.page(page.folder.id, { kind, limit: PAGE, after: page.next });
       if (seq !== loads.current) return;
       setPage(result);
       setFolders((old) => [...old, ...result.children]);
     } catch (e) {
       setError(errorText(e));
     }
-  }, [page]);
+  }, [page, kind]);
 
   const openShared = useCallback(async () => {
     const seq = ++loads.current;
@@ -91,14 +96,14 @@ export function FolderPicker({
       const rows = await api.sharedWithMe();
       if (seq !== loads.current) return;
       landed.current = true;
-      setShared(rows.map((r) => r.node).filter((n) => n.kind === "dir"));
+      setShared(rows.map((r) => r.node).filter((n) => !kind || n.kind === "dir"));
       setPage(null);
       setFolders([]);
       setError(null);
     } catch (e) {
       if (seq === loads.current) setError(errorText(e));
     }
-  }, []);
+  }, [kind]);
 
   useEffect(() => {
     // Een gast heeft geen eigen hoofdmap
@@ -189,6 +194,7 @@ export function FolderPicker({
             </Button>
           )}
           <Button onClick={onClose}>{t("common.cancel")}</Button>
+          {!onPickFile && (
           <Button
             ref={confirm}
             variant="primary"
@@ -198,6 +204,7 @@ export function FolderPicker({
           >
             {action}
           </Button>
+          )}
         </>
       }
     >
@@ -232,13 +239,15 @@ export function FolderPicker({
       )}
       {error && <p role="alert">{error}</p>}
       {shared && visible.length === 0 && <p className="muted">{t("browser.picker.noShared")}</p>}
-      {page && visible.length === 0 && <p className="muted">{t("browser.picker.noFolders")}</p>}
+      {page && visible.length === 0 && (
+        <p className="muted">{t(onPickFile ? "browser.picker.empty" : "browser.picker.noFolders")}</p>
+      )}
       {visible.length > 0 && (
         <ul ref={list} className="picker-list" aria-label={t("browser.picker.folders")} onKeyDown={onKeyDown}>
           {visible.map((f) => (
             <li key={f.id}>
-              <button type="button" onClick={() => open(f.id)}>
-                <Icon name="folder" size={20} />
+              <button type="button" onClick={() => (f.kind === "dir" ? open(f.id) : onPickFile?.(f))}>
+                <Icon name={f.kind === "dir" ? "folder" : "file"} size={20} />
                 <span className="picker-name">{f.name}</span>
                 {shared && f.owner && (
                   <span className="muted"> · {t("browser.picker.owner", { name: f.owner.display_name })}</span>

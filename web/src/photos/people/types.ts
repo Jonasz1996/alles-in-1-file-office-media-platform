@@ -105,6 +105,8 @@ export interface PhotoSettings {
   faces: OnOff;
   faces_forbidden: boolean;
   faces_available: boolean;
+  /** Of de server zoeken op beeld kent (de analyse staat aan); anders geeft /photos/beeld 501. */
+  beeld_available: boolean;
   beeld: OnOff;
 }
 

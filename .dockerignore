@@ -14,4 +14,8 @@ api/tests_analyse
 apps
 !apps/webos
 docs
+!docs/*.md
+!docs/handleiding/*.md
+!docs/runbooks/*.md
+!docs/media/afspelen.md
 infra

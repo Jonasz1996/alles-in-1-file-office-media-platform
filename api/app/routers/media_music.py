@@ -62,13 +62,15 @@ async def albums(
     settings: Config,
     sort: Literal["title", "year", "added"] = "title",
     cursor: Annotated[str | None, Query(max_length=500)] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
 ):
     runtime.require(request)
     found = await media_library.get_seen(session, user, library_id)
     if found.library.kind == "music":
         await music.refresh(session, found.library)
     reader = media_items.Reader(session, settings, user)
-    return await music.album_page(reader, found.library, sort, cursor)
+    text = (q or "").strip() or None
+    return await music.album_page(reader, found.library, sort, cursor, text)
 
 
 @router.get("/albums/{album_id}", response_model=AlbumDetail)

@@ -6,6 +6,8 @@ import os
 import re
 import signal
 import threading
+import time
+import zlib
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,15 +25,29 @@ from fastapi.responses import (
     Response,
 )
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import __version__, client_fetch, errors, events, jobs, photometa, previews
+from app import (
+    __version__,
+    errors,
+    events,
+    jobs,
+    loopwatch,
+    photometa,
+    plugins,
+    previews,
+    tmpclean,
+    toolslots,
+)
 from app.analyse import monitor as analyse_monitor
 from app.analyse import pgcheck as analyse_pgcheck
 from app.arr import engine as arr_engine
+from app.bodylimit import ToolsBodyLimit
 from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.extract import step as extract_step  # noqa: F401 - registreert de stap text (Z2)
 from app.media import analysis as media_analysis  # noqa: F401 - registreert media.analyse
+from app.media import integrity as media_integrity  # noqa: F401 - media.controle en media.herstel
 from app.media import runtime as media_runtime
 from app.migrate import upgrade
 from app.ocr import step as ocr_step  # noqa: F401 - registreert de stap ocr (X1)
@@ -43,32 +59,35 @@ from app.office import runtime as office_runtime
 from app.office import sweep as office_sweep
 from app.office.proxy import OfficeProxy
 from app.office.state import OfficeState
+from app.plugins.runtime import Runtime as PluginRuntime
 from app.routers import (
+    activity,
     admin,
     admin_arr,
-    admin_indexers,
-    admin_iptv,
+    admin_background,
+    admin_links,
     admin_media,
+    admin_nas,
     admin_office,
     admin_search,
+    admin_securitylog,
     albums,
     albums_rule,
+    app_passwords,
     archive,
     arr_cleanup,
-    arr_requests,
-    arr_upscale,
-    arr_wanted,
     auth,
+    auth_oidc,
     batch,
-    beeld,
-    client_apps,
-    dav,
+    branding,
+    comments,
     duplicates,
+    favorites,
     files,
     folder_tree,
     geo,
     groups,
-    iptv,
+    health,
     jobs_admin,
     media_library,
     media_match,
@@ -80,8 +99,9 @@ from app.routers import (
     media_suboffset,
     media_subs,
     memories,
+    menu,
     myshares,
-    nc_ocs,
+    notifications,
     ocr,
     office,
     office_internal,
@@ -89,27 +109,28 @@ from app.routers import (
     office_pdf,
     office_saveas,
     pages_words,
+    passkeys,
     people,
-    people_faces,
     photo_prefs,
     photos,
     photos_map,
     public,
     public_media,
+    qr,
+    recent,
     search,
     shares,
-    sport,
     stream,
     stream_audio,
     stream_file,
-    torrents,
+    tools,
     trash,
     uploads,
     viewer,
 )
 from app.routers import events as live_events
+from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
-from app.routers import youtube as youtube_routes
 from app.search import hooks as search_hooks
 from app.security import RateLimiter
 
@@ -134,7 +155,9 @@ SECRET_PARAMS = re.compile(
 QUERY_PATHS = re.compile(
     r"((?:/api/v1/(?:search|photos|people)(?:/[^?\s\"]*)?|(?:^|(?<=[\s\"]))/zoeken/?)\?)[^\s\"]*"
 )
-LINK_PATH = re.compile(r"((?:^|[\s\"])/s/)[^/?#\s\"]+")
+LINK_PATH = re.compile(r"((?:^|[\s\"])/[so]/)[^/?#\s\"]+")
+# De directe link van een overdracht draagt het token in het pad
+TRANSFER_PATH = re.compile(r"(/api/v1/overdracht/publiek/direct/)[^/?\s\"]+")
 # Z6: een regel uit de herinneringen halen zet de dag of het id in het pad
 # (DELETE /photos/memories/hide/{kind}/{ref}); wat na hide/ komt, gaat weg
 MEMORY_HIDE_PATH = re.compile(r"(/api/v1/photos/memories/hide/)[^?\s\"]*")
@@ -148,6 +171,7 @@ STREAM_PATH = re.compile(r"(/api/v1/stream/+(?:[a-z0-9-]{1,63}\.)?)[^/?\s\"]+")
 def _hide(value: str) -> str:
     value = QUERY_PATHS.sub(r"\1***", value)
     value = MEMORY_HIDE_PATH.sub(r"\1***", value)
+    value = TRANSFER_PATH.sub(r"\1***", value)
     value = SECRET_PARAMS.sub(r"\1***", value)
     return STREAM_PATH.sub(r"\1***", LINK_PATH.sub(r"\1***", value))
 
@@ -170,7 +194,50 @@ SECURITY_HEADERS = [
     (b"referrer-policy", b"same-origin"),
     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
 ]
-HSTS = (b"strict-transport-security", b"max-age=31536000")
+# Webcheck 14/12: een venster dat deze pagina opent, krijgt er geen greep op (window.opener).
+# allow-popups: een venster dat de app zelf opent (inloggen bij Home Assistant) houdt zijn opener.
+COOP = (b"cross-origin-opener-policy", b"same-origin-allow-popups")
+
+
+# Alleen voor de eigen pagina's ('self'); geüploade HTML draait gesandboxt en is dus geen 'self'.
+# Plugin uit: dicht zoals altijd.
+# - Gesprekken (plugin gesprekken): bellen heeft de camera, de microfoon en (scherm delen) het
+#   scherm nodig.
+# - Navigatie (plugin navigatie): "Mijn locatie" en rijden in de browser vragen de plek. Met
+#   geolocation=() faalde dat altijd, ook met toestemming (review 13-12).
+# - Jarvis (plugin jarvis): alleen de microfoon (het wekwoord en de vragen).
+def _permissions_policy(calls: bool, location: bool, voice: bool = False) -> tuple[bytes, bytes]:
+    media = (
+        "camera=(self), microphone=(self), display-capture=(self)"
+        if calls
+        else "camera=(), microphone=(self)"
+        if voice
+        else "camera=(), microphone=()"
+    )
+    geo = "geolocation=(self)" if location else "geolocation=()"
+    return (b"permissions-policy", f"{media}, {geo}".encode())
+
+
+# [de stand waarvoor berekend, de koppen]
+_policy_for: list = [object(), SECURITY_HEADERS]
+
+
+def _security_headers() -> list[tuple[bytes, bytes]]:
+    """Eén vergelijking per verzoek: de stand van de plugins verandert hoogstens elke 5 s."""
+    from app import plugins
+
+    if _policy_for[0] is not plugins._cache:
+        policy = _permissions_policy(
+            plugins.on("gesprekken"), plugins.on("navigatie"), plugins.on("jarvis")
+        )
+        _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy, COOP]]
+    return list(_policy_for[1])
+
+
+# Webcheck 14/12 ronde 2: HSTS komt centraal van de reverse proxy (NPM/ClusterForge); twee
+# HSTS-headers keurt Observatory af. De app stuurt hem alleen nog zelf met PLATFORM_HSTS=true
+# en een eigen certificaat (standalone zonder proxy, docs/beheer.md)
+HSTS = (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
 ACME_PATH = "/.well-known/acme-challenge/"
 # Vangrail voor een body die stilvalt (headers binnen, daarna niets meer): zonder proxy
 # ervoor zou zo'n verbinding anders voor altijd openblijven. Uploads geven zelf al na 60 s
@@ -187,8 +254,22 @@ WEB_CSP = (
     "frame-src 'self' https://www.youtube-nocookie.com; "
     "manifest-src 'self'; worker-src 'self'"
 )
+_FRAME_SRC = "frame-src 'self' https://www.youtube-nocookie.com"
+
+
+def web_csp() -> str:
+    """WEB_CSP, met in frame-src ook de adressen die een plugin inbedt (Home Assistant, eigen
+    homepage: plugins.frame_sources, bugfixronde 8/12 punt 18). Zonder zo'n plugin precies
+    WEB_CSP (en dus gelijk aan web/nginx.conf)."""
+    from app import plugins
+
+    extra = plugins.frame_sources()
+    return WEB_CSP.replace(_FRAME_SRC, f"{_FRAME_SRC} {extra}") if extra else WEB_CSP
+
+
 # Bestanden van de web-app en hun media-type; de rest via mimetypes
 WEB_TYPES = {
+    ".wasm": "application/wasm",
     ".js": "text/javascript",
     ".mjs": "text/javascript",
     ".css": "text/css",
@@ -243,10 +324,38 @@ def _host(scope) -> str:
     return ""
 
 
+# Een GET die zo lang op zijn antwoord wacht, komt in de log (8/12: "alles blijft laden"; zonder
+# dit zag je op de server niets). Alleen het pad, met id's weggelaten; nooit de query.
+SLOW_S = 10.0
+_LOG_ID = re.compile(
+    r"/(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[^/]{41,})(?=/|$)"
+)
+
+
+def log_path(path: str) -> str:
+    """Het pad voor de log: onder /api/ zonder id's (en lange stukken), anders alleen het eerste
+    stuk (WebDAV en de web-app: daar staan bestandsnamen in)."""
+    if path.startswith("/api/"):
+        return _LOG_ID.sub("/{id}", path)[:160]
+    first = path.lstrip("/").split("/", 1)[0]
+    return f"/{first[:40]}"
+
+
+def _note_slow(scope, status: int, waited: float) -> None:
+    if waited >= SLOW_S and scope.get("method") in ("GET", "HEAD"):
+        log.warning(
+            "Traag antwoord: %s %s → %s na %.1f s",
+            scope["method"],
+            log_path(scope["path"]),
+            status,
+            waited,
+        )
+
+
 class Edge:
     """Wat voorheen Traefik deed: http doorsturen naar https zodra er een certificaat
-    is, HSTS over https, beveiligingsheaders op elk antwoord en een grens aan een body
-    die stilvalt."""
+    is, HSTS over https (alleen met PLATFORM_HSTS), beveiligingsheaders op elk antwoord en een
+    grens aan een body die stilvalt."""
 
     def __init__(self, app):
         self.app = app
@@ -271,9 +380,10 @@ class Edge:
                 url += "?" + query.decode("latin-1")
             return await RedirectResponse(url, status_code=308)(scope, receive, send)
 
-        extra = list(SECURITY_HEADERS)
-        if secure and certs is not None and certs.active:
+        extra = _security_headers()
+        if secure and certs is not None and certs.active and certs.settings.hsts:
             extra.append(HSTS)
+        started = time.monotonic()
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
@@ -282,20 +392,52 @@ class Edge:
                     *message.get("headers", []),
                     *((k, v) for k, v in extra if k not in present),
                 ]
+                _note_slow(scope, message.get("status", 0), time.monotonic() - started)
             await send(message)
 
         await self.app(scope, _bounded(receive), send_with_headers)
 
 
+class OwnHosts:
+    """Een plugin met een eigen hostnaam (haakpunt own_host, docs/plugins.md; de browser,
+    docs/browser.md): elk verzoek voor die naam gaat naar de plugin, nooit naar de API of de
+    web-app. Zo is die naam een andere origin: wat daar draait, kan niet bij de login van het
+    platform. Edge staat erbuiten (de beveiligingsheaders gelden ook daar). Zonder zo'n plugin aan
+    kost het één opzoeking in een leeg woordenboek."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            hosts = plugins.own_hosts()
+            if hosts:
+                hook = hosts.get(_host(scope))
+                if hook is not None:
+                    return await hook(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
 STREAM_PREFIX = "/api/v1/stream/"
 CORP = (b"cross-origin-resource-policy", b"same-origin")
 NO_STORE = (b"cache-control", b"no-store")
+# Chromecast (Android-app 0.2): de ontvanger op de tv haalt de HLS-stroom met fetch/XHR vanaf een
+# andere origin (die van Google). CORS-verzoeken vallen niet onder CORP, wel onder CORS: daarom
+# ACAO *. Zonder cookies of login (de sleutel staat in het pad, de sid), dus niets wat een andere
+# site zonder die sleutel kan lezen. Een <video src> van een andere site blijft door CORP geblokt.
+ACAO = (b"access-control-allow-origin", b"*")
+CAST_PREFLIGHT = {
+    "Access-Control-Allow-Methods": "GET, HEAD",
+    "Access-Control-Allow-Headers": "Range",
+    "Access-Control-Max-Age": "600",
+}
 
 
 class StreamHeaders:
     """De koppen van Keuze 35 op elk antwoord onder /api/v1/stream/, ook op een fout:
     Cross-Origin-Resource-Policy: same-origin, nooit Content-Disposition, en no-store als de
-    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen)."""
+    route zelf geen Cache-Control zet (de routes van M3, M4, M5 en M9 zetten hun eigen). Plus
+    Access-Control-Allow-Origin: * voor de Chromecast-ontvanger (zie ACAO)."""
 
     def __init__(self, app):
         self.app = app
@@ -314,14 +456,19 @@ class StreamHeaders:
                 {"detail": busy.detail}, status_code=busy.status_code, headers=busy.headers
             )
 
+        if scope["method"] == "OPTIONS":
+            # Preflight van de Chromecast-ontvanger (Range op een segment); geen login nodig
+            app = Response(status_code=204, headers=CAST_PREFLIGHT)
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = [
                     (k, v)
                     for k, v in message.get("headers", [])
-                    if k.lower() not in (b"content-disposition", CORP[0])
+                    if k.lower() not in (b"content-disposition", CORP[0], ACAO[0])
                 ]
                 headers.append(CORP)
+                headers.append(ACAO)
                 if not any(k.lower() == NO_STORE[0] for k, _ in headers):
                     headers.append(NO_STORE)
                 message["headers"] = headers
@@ -509,6 +656,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.started_at = datetime.now(UTC)
     RateLimiter.enabled = settings.rate_limits
+    toolslots.configure_slots(settings)
     if not settings.rate_limits:
         log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -520,8 +668,14 @@ async def lifespan(app: FastAPI):
         events.hub = events.Hub()
     certs = CertManager(settings)
     await certs.start()
+    # Plugins (docs/plugins.md): alleen wat aan staat, wordt geïmporteerd en gekoppeld
+    plugin_runtime = PluginRuntime(app, settings)
+    app.state.plugins = plugin_runtime
+    await plugin_runtime.start()
     app.state.certs = certs
     cleaner = asyncio.create_task(uploads.cleanup_loop(settings), name="uploads opruimen")
+    # Agenda-abonnementen en herinneringen: taken van de plugin "agenda" (app/plugins/catalog.py)
+    tmp_cleaner = asyncio.create_task(tmpclean.loop(settings), name="tijdelijke bestanden")
     # Eerst wat bij een crash bleef liggen terug in de rij (en weg, voor tussenbestanden) en
     # previews voor oudere inhoud, dan pas de workers
     try:
@@ -563,12 +717,8 @@ async def lifespan(app: FastAPI):
         if settings.media_enabled
         else None
     )
-    # De client-apps van GitHub naar data/apps (fase 11, stap 9-11); alleen in productie
-    clients_task = (
-        asyncio.create_task(client_fetch.loop(settings), name="client-apps")
-        if settings.environment == "production"
-        else None
-    )
+    # YouTube-abonnementen: een taak van de plugin "youtube" (app/plugins/catalog.py)
+    # De client-apps van GitHub naar data/apps: een taak van de plugin "apps"
     # Replicatie per bibliotheek (blobs-r1/ tot blobs-r3/ in het cluster); alleen met
     # PLATFORM_BLOB_SPLIT
     split_task = None
@@ -576,9 +726,25 @@ async def lifespan(app: FastAPI):
         from app import blobsplit
 
         split_task = asyncio.create_task(blobsplit.loop(settings), name="blobsplit")
+    # NAS-sync in twee richtingen (app/nassync.py); alleen met PLATFORM_NAS_DIR
+    nas_task = None
+    if settings.nas_dir is not None:
+        from app import nassync
+
+        nas_task = asyncio.create_task(nassync.loop(settings), name="nas-sync")
     log.info("Platform %s gestart (%s), data in %s", __version__, settings.mode, settings.data_dir)
+    # Nog geen beheerder: de eenmalige setup-code in het log (installatietest 14/12)
+    try:
+        from app import setupcode
+
+        await setupcode.announce(settings)
+    except Exception:  # noqa: BLE001 - zonder code in het log werkt install.sh / de CLI nog
+        log.exception("De setup-code klaarzetten mislukt")
+    # Staat de event loop stil, dan zegt de log waarom (app/loopwatch.py; 8/12)
+    watch = loopwatch.start()
     with _streams_end_on_signal(app):
         yield
+    watch.stop()
     media_runtime.begin_stop(app)  # na een signaal of serve.run al gebeurd
     events.hub.close()  # wat nog openstond afronden (na een signaal al gebeurd)
     events.hub = events.Hub()  # een volgende start in hetzelfde proces (tests) kan weer
@@ -589,21 +755,37 @@ async def lifespan(app: FastAPI):
     media_runtime.unbind()
     await analyse_monitor.stop()  # na de rijen: een taak van de rij analyse leest de stand
     cleaner.cancel()
+    tmp_cleaner.cancel()
     if arr_task is not None:
         arr_task.cancel()
-    if clients_task is not None:
-        clients_task.cancel()
+    if nas_task is not None:
+        nas_task.cancel()
     if split_task is not None:
         split_task.cancel()
+    await plugin_runtime.stop()
     await certs.stop()
     log.info("Platform %s gestopt", __version__)
 
 
+def api_docs_on(settings: Settings | None = None) -> bool:
+    """De API-documentatie (Swagger, ReDoc, openapi.json) publiek? Pentest 13/12: niet in
+    productie, tenzij PLATFORM_API_DOCS=aan. app.openapi() blijft altijd werken (openapi_ts)."""
+    s = settings or get_settings()
+    keuze = s.api_docs.strip().lower()
+    if keuze in ("aan", "on", "true", "1"):
+        return True
+    if keuze in ("uit", "off", "false", "0"):
+        return False
+    return s.environment != "production"
+
+
+_DOCS = api_docs_on()
 app = FastAPI(
     title="Platform API",
     version=__version__,
-    openapi_url="/api/openapi.json",
-    docs_url="/api/docs",
+    openapi_url="/api/openapi.json" if _DOCS else None,
+    docs_url="/api/docs" if _DOCS else None,
+    redoc_url="/redoc" if _DOCS else None,
     lifespan=lifespan,
 )
 # De binnenste: /office/ naar de document server (alleen als office aan staat), vóór de
@@ -611,9 +793,17 @@ app = FastAPI(
 app.add_middleware(OfficeProxy)
 app.add_middleware(JsonCompression)
 app.add_middleware(StreamHeaders)
+app.add_middleware(ToolsBodyLimit)  # vóór multipart: te grote uploads meteen weg
+app.add_middleware(OwnHosts)  # een plugin met een eigen hostnaam: daar geen API of web-app
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
+app.add_exception_handler(StarletteHTTPException, errors.http_error)
+for _kind in errors.database_down_types():
+    app.add_exception_handler(_kind, errors.database_down)
 app.include_router(auth.router)
+app.include_router(auth_oidc.router)
+app.include_router(health.router)
+app.include_router(branding.router)
 app.include_router(files.router)
 app.include_router(trash.router)
 app.include_router(batch.router)
@@ -646,13 +836,11 @@ app.include_router(photos_map.router)
 app.include_router(duplicates.router)
 # Gezichten (X2) vóór people: /people/faces/... komt zo nooit bij /people/{person_id}. De
 # stubs van X2 en X3 zijn van Z0b (501 not_built)
-app.include_router(people_faces.router)
 app.include_router(people.router)
 app.include_router(memories.router)
 app.include_router(photo_prefs.router)
 app.include_router(albums_rule.router)
 app.include_router(admin_search.router)
-app.include_router(beeld.router)
 # Media (fase 5, §2.0): stubs van M0 die 503 media_off geven tot hun pakket ze vult. Alles onder
 # /api/v1/stream/ gaat eerst langs sessions.guard (regel 6, de dependency van elke router)
 app.include_router(media_library.router)
@@ -663,32 +851,33 @@ app.include_router(media_match.router)
 app.include_router(media_music.router)
 app.include_router(admin_media.router)
 app.include_router(admin_arr.router)
-app.include_router(arr_wanted.router)
-app.include_router(arr_requests.router)
-app.include_router(arr_requests.admin_router)
 app.include_router(arr_cleanup.router)
-app.include_router(torrents.router)
-app.include_router(admin_indexers.router)
-app.include_router(client_apps.router)
-app.include_router(arr_upscale.router)
-app.include_router(arr_upscale.admin_router)
-app.include_router(arr_upscale.worker_router)
+app.include_router(admin_securitylog.router)
+app.include_router(admin_links.router)
+app.include_router(admin_background.router)
+app.include_router(admin_nas.router)
 app.include_router(media_suboffset.router)
 app.include_router(media_profiles.router)
 app.include_router(media_profiles.admin_router)
+app.include_router(media_profiles.prefs_router)
 app.include_router(media_stats.router)
 app.include_router(stream.router)
 app.include_router(media_subs.router)
-app.include_router(youtube_routes.router)
 app.include_router(stream_audio.router)
 app.include_router(stream_file.router)
 # Nextcloud-clients en WebDAV (app/nc/)
-app.include_router(nc_ocs.router)
-app.include_router(nc_ocs.api)
-app.include_router(dav.router)
-app.include_router(iptv.router)
-app.include_router(admin_iptv.router)
-app.include_router(sport.router)
+app.include_router(app_passwords.router)
+app.include_router(notifications.router)
+app.include_router(menu.router)
+app.include_router(recent.router)
+app.include_router(favorites.router)
+app.include_router(activity.router)
+app.include_router(comments.router)
+app.include_router(qr.router)
+app.include_router(passkeys.router)
+app.include_router(tools.router)
+app.include_router(plugin_routes.router)
+app.include_router(plugin_routes.admin_router)
 
 # Wat de document server aanroept, op een eigen luisteraar (Keuze 8, app/serve.py): de
 # publieke poorten kennen /internal/ niet. Deelt app.state (database, blob-opslag,
@@ -696,6 +885,9 @@ app.include_router(sport.router)
 internal_app = FastAPI(title="Platform intern", openapi_url=None, docs_url=None, redoc_url=None)
 internal_app.add_middleware(Edge)
 internal_app.add_exception_handler(RequestValidationError, errors.invalid_input)
+internal_app.add_exception_handler(StarletteHTTPException, errors.http_error)
+for _kind in errors.database_down_types():
+    internal_app.add_exception_handler(_kind, errors.database_down)
 internal_app.include_router(office_internal.router)
 internal_app.include_router(office_pdf.internal_router)
 internal_app.state = app.state
@@ -720,10 +912,103 @@ class Info(BaseModel):
     mode: str
 
 
+# security.txt (RFC 9116; pentest 13/12, info): waar een lek gemeld wordt. Expires is verplicht
+# en hoogstens een jaar vooruit; de app rekent hem bij elk verzoek uit, dus hij verloopt nooit.
+SECURITY_TXT_DAGEN = 180
+
+
+@app.get("/.well-known/security.txt", tags=["systeem"], include_in_schema=False)
+async def security_txt() -> Response:
+    from datetime import UTC, datetime, timedelta
+
+    s = get_settings()
+    contact = s.security_contact.strip() or (
+        f"https://github.com/{s.clients_repo}/security/advisories/new"
+    )
+    if "@" in contact and not contact.startswith(("mailto:", "https://", "http://")):
+        contact = f"mailto:{contact}"
+    expires = (datetime.now(UTC) + timedelta(days=SECURITY_TXT_DAGEN)).replace(microsecond=0)
+    body = (
+        f"Contact: {contact}\n"
+        f"Expires: {expires.isoformat().replace('+00:00', 'Z')}\n"
+        "Preferred-Languages: nl, en\n"
+    )
+    return Response(body, media_type="text/plain; charset=utf-8")
+
+
 @app.get("/health", tags=["systeem"])
 async def health() -> Status:
     """Liveness: het proces draait."""
     return Status(status="ok")
+
+
+class Ready(BaseModel):
+    status: str
+    checks: dict[str, str]
+
+
+_READY_CACHE: dict[str, tuple[float, Ready]] = {}
+_READY_LOCK = asyncio.Lock()
+READY_TIMEOUT = 3.0
+
+
+async def _ready_checks(settings: Settings) -> Ready:
+    """Database en datamap, elk hoogstens READY_TIMEOUT s (storing 6/12: /health bleef 200
+    terwijl de API faalde, zodat het cluster niets deed)."""
+    from sqlalchemy import text as sql_text
+
+    from app.db import get_engine
+
+    checks: dict[str, str] = {}
+
+    async def db() -> None:
+        async with get_engine(settings).connect() as conn:
+            await conn.execute(sql_text("SELECT 1"))
+
+    try:
+        await asyncio.wait_for(db(), READY_TIMEOUT)
+        checks["database"] = "ok"
+    except TimeoutError:
+        checks["database"] = "geen antwoord"
+    except Exception as exc:  # noqa: BLE001 - de reden in het antwoord, nooit een 500
+        checks["database"] = type(exc).__name__
+
+    def data() -> None:
+        os.stat(settings.data_dir)
+        os.listdir(settings.data_dir)
+
+    try:
+        await asyncio.wait_for(
+            anyio.to_thread.run_sync(data, abandon_on_cancel=True), READY_TIMEOUT
+        )
+        checks["data"] = "ok"
+    except TimeoutError:
+        checks["data"] = "geen antwoord"
+    except OSError as exc:
+        checks["data"] = f"fout {exc.errno}"
+    ok = all(v == "ok" for v in checks.values())
+    return Ready(status="ok" if ok else "fout", checks=checks)
+
+
+@app.get("/health/ready", tags=["systeem"])
+async def health_ready(
+    settings: Annotated[Settings, Depends(get_settings)], response: Response
+) -> Ready:
+    """Readiness: kan de app echt werken (database, datamap)? 503 als niet. Het cluster
+    (keepalived) kijkt hiernaar: eerst het platform op deze node herstarten, daarna het VIP
+    afgeven. Hoogstens één controle tegelijk, en een uitkomst geldt 2 s."""
+    now = asyncio.get_running_loop().time()
+    hit = _READY_CACHE.get("r")
+    if hit is None or now - hit[0] > 2:
+        async with _READY_LOCK:
+            hit = _READY_CACHE.get("r")
+            if hit is None or asyncio.get_running_loop().time() - hit[0] > 2:
+                result = await _ready_checks(settings)
+                hit = (asyncio.get_running_loop().time(), result)
+                _READY_CACHE["r"] = hit
+    if hit[1].status != "ok":
+        response.status_code = 503
+    return hit[1]
 
 
 @app.get("/api/v1/info", tags=["systeem"])
@@ -768,9 +1053,10 @@ def _web_file(request: Request, file: Path, rel: str) -> Response:
     """Eén bestand van de web-app: voorgecomprimeerd als dat kan, met ETag en 304."""
     media_type = WEB_TYPES.get(file.suffix.lower()) or mimetypes.guess_type(file.name)[0]
     immutable = Path(rel).parts[:1] == ("assets",) or IMMUTABLE_WEB.fullmatch(rel) is not None
+    csp = web_csp()
     headers = {
         "Cache-Control": IMMUTABLE if immutable else "no-cache",
-        "Content-Security-Policy": WEB_CSP,
+        "Content-Security-Policy": csp,
     }
     original = file.stat()
     chosen, stat_result = file, original
@@ -792,6 +1078,9 @@ def _web_file(request: Request, file: Path, rel: str) -> Response:
             chosen, stat_result = path, st
             headers["Content-Encoding"] = coding
     etag = _etag(stat_result)
+    if csp != WEB_CSP and file.suffix == ".html":
+        # Een andere CSP (een plugin bedt iets in) is een ander antwoord: geen 304 met de oude
+        etag = f'{etag[:-1]}-{zlib.crc32(csp.encode()):08x}"'
     headers["ETag"] = etag
     if _etag_matches(request.headers.get("if-none-match", ""), etag):
         return Response(status_code=304, headers=headers)
@@ -813,6 +1102,11 @@ async def office_closed(path: str = ""):
     raise errors.fail(404, "not_found", "Niet gevonden")
 
 
+# De editors in de browser (/editors/<soort>/) zijn plugins (docs/plugins.md): hun routes staan in
+# app/routers/editors.py en bestaan alleen als de plugin aan staat. De catch-all hieronder geeft
+# voor /editors/ nooit index.html.
+
+
 @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 async def web_app(
     path: str, request: Request, settings: Annotated[Settings, Depends(get_settings)]
@@ -820,7 +1114,9 @@ async def web_app(
     """Serveert de gebouwde web-app; onbekende paden krijgen index.html (client-side routing).
     Een ontbrekend bestand onder assets/ of met een extensie geeft 404: een oud chunk na een
     nieuwe versie moet hard falen (de app herlaadt dan), niet als index.html terugkomen."""
-    if path in ("api", "office", "internal") or path.startswith(("api/", "office/", "internal/")):
+    if path in ("api", "office", "internal", "editors") or path.startswith(
+        ("api/", "office/", "internal/", "editors/")
+    ):
         raise errors.fail(404, "not_found", "Niet gevonden")
     root = settings.web_dist.resolve()
     index = root / "index.html"
@@ -829,6 +1125,24 @@ async def web_app(
     candidate = (root / path).resolve()
     if path and candidate.is_relative_to(root) and candidate.is_file():
         return _web_file(request, candidate, path)
-    if Path(path).parts[:1] == ("assets",) or Path(path).suffix:
+    if Path(path).parts[:1] == ("assets",) or Path(path).suffix or _probe(path):
         raise errors.fail(404, "not_found", "Niet gevonden")
     return _web_file(request, index, "index.html")
+
+
+# Wat scanners proberen (online-test 13/12: /.env en /.git/config gaven 200 met de web-app). Er
+# lekte niets, maar een echte 404 is duidelijker en scant sneller af. Geen route van de web-app
+# begint zo (web/src/routes.tsx).
+SCANNER_DIRS = frozenset(
+    {"wp-admin", "wp-content", "wp-includes", "wordpress", "phpmyadmin", "pma", "cgi-bin",
+     "vendor", "actuator", "boaform", "owa", "autodiscover", "solr", "jenkins", "hnap1"}
+)  # fmt: skip
+
+
+def _probe(path: str) -> bool:
+    """Een verborgen bestand of map (/.env, /.git/config; /.well-known heeft eigen routes) of een
+    bekend scannerpad."""
+    parts = [p for p in path.split("/") if p]
+    if any(p.startswith(".") and p != ".well-known" for p in parts):
+        return True
+    return bool(parts) and parts[0].lower() in SCANNER_DIRS

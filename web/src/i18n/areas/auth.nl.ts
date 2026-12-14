@@ -4,6 +4,9 @@ export default {
   setupTitle: "Welkom",
   codeTitle: "Code invoeren",
   setupIntro: "Maak het eerste account aan; dat wordt de beheerder.",
+  setupCode: "Setup-code",
+  setupCodeHint:
+    "De eenmalige code die aan het eind van de installatie staat, of in het log van de app (docker compose logs platform).",
   codeIntro: "Tweestapsverificatie staat aan voor {email}.",
   email: "E-mailadres",
   name: "Naam",
@@ -18,6 +21,19 @@ export default {
   cantLogIn: "Wachtwoord vergeten of kan niet inloggen?",
   locked: "Te veel foute codes. Probeer het {when} opnieuw.",
   lockedOver: "Je kunt het nu opnieuw proberen.",
+  sso: {
+    or: "of",
+    with: "Inloggen met {label}",
+    sso_failed: "Inloggen via de provider lukte niet.",
+    sso_unknown: "Geen account bij dat account van de provider.",
+    sso_email: "De provider gaf geen geverifieerd e-mailadres.",
+    sso_group: "Je account bij de provider mag hier niet inloggen.",
+    sso_disabled: "Dit account is geblokkeerd.",
+    sso_expired: "Inloggen duurde te lang; probeer opnieuw.",
+    sso_off: "Inloggen via de provider staat uit.",
+    sso_not_linked:
+      "Er is al een account met dit e-mailadres. Log in met je wachtwoord en koppel de provider bij Account.",
+  },
   offlineTitle: "Geen verbinding met de server",
   offlineText: "Controleer je verbinding. Zodra je weer online bent, proberen we het opnieuw.",
 } as const;

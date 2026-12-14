@@ -13,19 +13,30 @@ export const SEARCH_INPUT_ID = "zoekveld";
 /** Het id van de lijst met suggesties (aria-controls van het veld; Suggest.tsx, lazy). */
 export const SUGGEST_LIST_ID = "zoek-suggesties";
 
-/** Ctrl+K, op een Mac Cmd+K: de focus naar het zoekveld. Nergens anders in gebruik (zie
- * docs/fase-6/toetsenbord-z0.md). */
-export const SEARCH_KEY = "mod+k";
+/** Ctrl+F, op een Mac Cmd+F: de focus naar het zoekveld (sinds 1-12 in plaats van Ctrl+K, op
+ * vraag van Jonas; het zoeken van de browser zelf blijft via het menu van de browser). */
+export const SEARCH_KEY = "mod+f";
 
-/** Waar Enter heen gaat: /zoeken?q=…, of null zonder woorden (dan gebeurt er niets). */
-export function searchTarget(text: string): string | null {
+/** De map waarin je zoekt: op Bestanden (/map/<id>) die map, anders null (overal). In de hoofdmap
+ * (/) is het al overal. */
+export function folderOf(path: string): string | null {
+  const m = /^\/map\/([^/]+)$/.exec(path);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/** Waar Enter heen gaat: /zoeken?q=… (in een map met &in=<map>: alleen wat daaronder zit), of null
+ * zonder woorden (dan gebeurt er niets). */
+export function searchTarget(text: string, folder: string | null = null): string | null {
   const q = text.trim();
-  return q ? `/zoeken?${new URLSearchParams({ q })}` : null;
+  if (!q) return null;
+  const params = new URLSearchParams({ q });
+  if (folder) params.set("in", folder);
+  return `/zoeken?${params}`;
 }
 
 /** Voor aria-keyshortcuts: zoals een schermlezer de toets noemt. */
 export function ariaKeys(isMac: boolean): string {
-  return isMac ? "Meta+K" : "Control+K";
+  return isMac ? "Meta+F" : "Control+F";
 }
 
 /** De sneltoets: ook als je in een ander veld typt (Ctrl/Cmd+K typt geen teken). Onder een
