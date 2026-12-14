@@ -37,19 +37,19 @@ parts uses about **400 MB RAM** and **2.5 GB disk**, plus your files.
 Linux (amd64, as root or a user with sudo):
 
 ```bash
-curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
 Windows (PowerShell, with Docker Desktop):
 
 ```powershell
-irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
+irm https://docs.jbogaert.be/media/install.ps1 | iex
 ```
 
 The script checks the machine against the requirements above, offers to install Docker (Linux:
 the official get.docker.com script, `NONINTERACTIVE=1` agrees without asking; Windows: Docker
 Desktop with winget), puts `compose.yaml` and a `.env` with random secrets in
-`/opt/alles-in-1-file-office-media-platform` (Windows: `%USERPROFILE%\alles-in-1-file-office-media-platform`)
+`/opt/media` (Windows: `%USERPROFILE%\media`)
 and starts the platform from the prebuilt image. An existing `.env` is never overwritten, so the
 same command updates the platform. This gives the core (files, plugins); for office and the
 media worker use the full install below.
@@ -64,7 +64,7 @@ As root, in the console of the machine:
 
 ```bash
 apt update && apt install -y curl
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/alles-in-1-file-office-media-platform/main/infra/single/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
 ```
 
 The script installs Docker, builds the platform from source and starts it with OnlyOffice (office)
@@ -84,13 +84,13 @@ Options, put before `bash` (e.g. `curl … | PORT=8080 bash`):
 
 ## By hand (Docker Compose, prebuilt image)
 
-With [`deploy/compose.yaml`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/deploy/compose.yaml):
+With [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
 
-Or by hand, with [`deploy/compose.yaml`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/deploy/compose.yaml):
+Or by hand, with [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
 
 ```bash
 mkdir platform && cd platform
-curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/alles-in-1-file-office-media-platform/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/compose.yaml
 docker compose up -d
 ```
 
@@ -100,5 +100,5 @@ Pin a version with `PLATFORM_IMAGE=ghcr.io/<owner>/<repo>:v1.2.3` in `.env`. Upd
 ## Cluster
 
 Three nodes with PostgreSQL (Patroni), SeaweedFS and a floating IP are managed by
-[ClusterForge](https://github.com/Jonasz1996/ClusterForge) (template *media-platform*). There you
+[ClusterForge](https://github.com/jbogaert-labs/clusterforge) (template *media-platform*). There you
 update through ClusterForge, not from the platform: see [Updating](updating.md#with-clusterforge).

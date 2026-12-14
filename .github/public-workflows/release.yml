@@ -1,0 +1,106 @@
+# Release van de PUBLIEKE repo jbogaert-labs/media. Dit bestand staat in de dev-repo onder
+# .github/public-workflows/ en wordt bij het publiceren (publiceer.yml → publish-to-public.yml)
+# .github/workflows/release.yml in de publieke repo. In de dev-repo zelf draait het niet.
+#
+# Draait alleen als Jonas in de webinterface van jbogaert-labs/media een release publiceert
+# (Releases → Draft a new release → tag vX.Y.Z → Publish). Deze workflow maakt nooit zelf een
+# release. Twee eigen jobs (niet public-release.yml van de org):
+#   image: controleert CHANGELOG.md (## [X.Y.Z]) en bouwt de Dockerfile in de root naar
+#          ghcr.io/jbogaert-labs/media:X.Y.Z (+ :X.Y en :latest bij een gewone release, niet bij
+#          een pre-release). Alleen linux/amd64: de zware onderdelen hebben (nog) geen arm64.
+#   docs:  bouwt docs/ met mkdocs.yml (vaste versies uit requirements-docs.txt) en zet de site op
+#          GitHub Pages: docs.jbogaert.be/media/ (Settings → Pages → Source: GitHub Actions).
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Release notes in CHANGELOG.md
+        run: python3 -I tools/release/notes.py "$TAG" > /dev/null
+      - name: Image name and tags
+        id: img
+        env:
+          PRE: ${{ github.event.release.prerelease }}
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY,,}"
+          v=${TAG#v}
+          tags="$name:$v"
+          if [ "$PRE" != true ]; then
+            tags="$tags,$name:${v%.*},$name:latest"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.img.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.TAG }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.img.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  docs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the documentation
+        run: |
+          pip install -r requirements-docs.txt
+          mkdocs build --strict -d site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,38 @@
+# Publiceren naar de publieke repo jbogaert-labs/media (Jonas, 14/12). Alleen met de hand:
+# Actions → "Publiceer naar jbogaert-labs/media" → Run workflow, met de versie (zonder v, er moet
+# een sectie ## [X.Y.Z] in CHANGELOG.md staan) en dry_run.
+#
+# De org-workflow maakt een schone export (zonder .publicignore en de dev-workflows; de bestanden
+# in .github/public-workflows/ worden de workflows van de publieke repo), scant op geheimen en
+# interne adressen (uitzonderingen: .release-allow) en:
+#   dry_run aan (standaard): niets gepusht, de export komt als artifact om na te kijken;
+#   dry_run uit: één commit "Release vX.Y.Z" + tag vX.Y.Z in jbogaert-labs/media. De GitHub
+#   Release publiceert Jonas daarna zelf in de webinterface; dan bouwt release.yml daar het image
+#   en de documentatie.
+# Lokaal dezelfde scan: tools/release/publiek-scan.sh
+name: Publiceer naar jbogaert-labs/media
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versie zonder v, bv. 0.9.0"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry-run: niets pushen, alleen de export en de scan"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publiceer:
+    uses: jbogaert-labs/.github/.github/workflows/publish-to-public.yml@main
+    with:
+      version: ${{ inputs.version }}
+      public_repo: jbogaert-labs/media
+      dry_run: ${{ inputs.dry_run }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

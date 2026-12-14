@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One-line install (Linux, amd64), also the update command:
-#   curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+#   curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 #
 # Checks the machine against the minimum requirements, installs Docker if you agree (or with
-# NONINTERACTIVE=1), puts compose.yaml in /opt/alles-in-1-file-office-media-platform, creates .env
+# NONINTERACTIVE=1), puts compose.yaml in /opt/media, creates .env
 # with random secrets once (an existing .env is never overwritten), then pulls and starts the
 # platform from the prebuilt image. Running it again updates the platform; data stays in the
 # Docker volume.
@@ -15,9 +15,9 @@
 #   PLATFORM_RAW=<raw base URL>      another source for compose.yaml (testing)
 set -euo pipefail
 
-REPO=alles-in-1-file-office-media-platform
+REPO=media
 ORG=jbogaert-labs
-DOCS="https://docs.jbogaert.be/$REPO/"
+DOCS="https://docs.jbogaert.be/media/"
 RAW=${PLATFORM_RAW:-https://raw.githubusercontent.com/$ORG/$REPO/main}
 DIR=${PLATFORM_DIR:-/opt/$REPO}
 

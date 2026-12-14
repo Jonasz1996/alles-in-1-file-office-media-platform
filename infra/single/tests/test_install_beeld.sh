@@ -747,7 +747,7 @@ check "de omzetter met dezelfde compose-bestanden als de app" logged "$dc --prof
 check "de volgorde: app, omzetter, container (--force-recreate), stand" eval '[ "$(grep -E "up -d --build|omzetten run|up -d --no-deps|analyse-status" "$LOG" | sed -E "s/.* (up -d --build|omzetten run|up -d --no-deps --force-recreate|up -d --no-deps|analyse-status).*/\1/" | tr "\n" ,)" = "up -d --build,omzetten run,up -d --no-deps --force-recreate,analyse-status," ]'
 check "de stap na Media en vóór Analyse starten" eval '[ "$(grep -E "^== (Platform bouwen|Zoeken op beeld|Analyse starten)" "$work/main.out" | cut -c4-12 | tr "\n" ,)" = "Platform ,Zoeken op,Analyse s," ]'
 check "de eindtekst" eval 'said "$eindtekst_beeld" && said "$eindtekst_gezichten" &&
-  said "  Uit (geen download meer; het model blijft staan): curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh | BEELD=uit bash"'
+  said "  Uit (geen download meer; het model blijft staan): curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | BEELD=uit bash"'
 check "geen Let op" not said_part "Let op: "
 check "de sleutel nergens in de uitvoer of de aanroepen, en niet in de omgeving van de omzetter" eval '! grep -qF "$(value ANALYSE_WORKER_KEY)" "$work/main.out" "$LOG" "$work/omzet.log" &&
   grep -q "^bron=" "$work/omzet.log" && ! grep -q "sleutel in de omgeving" "$work/omzet.log"'

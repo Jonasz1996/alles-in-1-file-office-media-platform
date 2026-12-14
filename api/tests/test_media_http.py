@@ -782,7 +782,7 @@ async def test_de_user_agent(tmp_path):
     assert re.match(r"^\S+/\S+ \( \S.* \)$", agent)
     assert agent.startswith("alles-in-1-platform/")
     assert "@" not in agent
-    assert "github.com/Jonasz1996/alles-in-1-file-office-media-platform" in agent
+    assert "github.com/jbogaert-labs/media" in agent
     await out.aclose()
 
 

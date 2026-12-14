@@ -18,7 +18,7 @@ describe("qrRows", () => {
   });
 
   it.each([
-    ["https://media.jbogaert.be/o/abcdefghijklmnopqrstuvwxyz012345#k=Zm9vYmFyYmF6cXV4cXV1eHh4eXl5enp6MTIzNDU2Nzg5MA", 7, "7591556b"],
+    ["https://media.example.org/o/abcdefghijklmnopqrstuvwxyz012345#k=Zm9vYmFyYmF6cXV4cXV1eHh4eXl5enp6MTIzNDU2Nzg5MA", 7, "726c1e63"],
     ["x".repeat(300), 13, "c2fa8c19"],
     ["é€漢字".repeat(40), 16, "375d3d2c"],
     ["y".repeat(1200), 29, "0002049b"],

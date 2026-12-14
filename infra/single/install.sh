@@ -4,7 +4,7 @@
 # container voor het bewerken van documenten. Draai als root in de console:
 #
 #   apt update && apt install -y curl
-#   curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
 #
 # Opnieuw draaien werkt het platform bij; instellingen en data blijven staan.
 # Andere poort dan 80: curl … | PORT=8080 bash (later aan te passen in /opt/platform/.env)
@@ -26,7 +26,10 @@
 # /opt/platform). Met INSTALL_LIB=1 laadt een test alleen de functies, zonder iets te doen.
 set -euo pipefail
 
-REPO=${PLATFORM_REPO:-https://github.com/Jonasz1996/alles-in-1-file-office-media-platform.git}
+# De bron: PLATFORM_REPO, anders de origin van een bestaande checkout (zo blijft een installatie bij
+# de repo waar ze vandaan komt), anders de publieke repo
+PUBLIC_REPO=https://github.com/jbogaert-labs/media.git
+REPO=${PLATFORM_REPO:-}
 BRANCH=${PLATFORM_BRANCH:-main}
 SRC_REF=${PLATFORM_SRC_REF:-}
 PLATFORM_ROOT=${PLATFORM_ROOT:-/opt/platform}
@@ -1387,7 +1390,11 @@ JSON
 
 broncode() {
   if [ -d "$SRC/.git" ]; then
-    [ "$(git -C "$SRC" remote get-url origin)" = "$REPO" ] || git -C "$SRC" remote set-url origin "$REPO"
+    if [ -z "$REPO" ]; then
+      REPO=$(git -C "$SRC" remote get-url origin)
+    elif [ "$(git -C "$SRC" remote get-url origin)" != "$REPO" ]; then
+      git -C "$SRC" remote set-url origin "$REPO"
+    fi
     if [ -n "$SRC_REF" ]; then
       git -C "$SRC" cat-file -e "$SRC_REF^{commit}" 2>/dev/null || git -C "$SRC" fetch -q --tags origin
       git -C "$SRC" checkout -q --detach "$SRC_REF"
@@ -1396,9 +1403,11 @@ broncode() {
       git -C "$SRC" checkout -q -B "$BRANCH" "origin/$BRANCH"
     fi
   elif [ -n "$SRC_REF" ]; then
+    REPO=${REPO:-$PUBLIC_REPO}
     git clone -q "$REPO" "$SRC"
     git -C "$SRC" checkout -q --detach "$SRC_REF"
   else
+    REPO=${REPO:-$PUBLIC_REPO}
     git clone -q --branch "$BRANCH" "$REPO" "$SRC"
   fi
   echo "Versie $(git -C "$SRC" log -1 --format='%h %s')"
@@ -1734,11 +1743,23 @@ Only needed once; it is also in the log: docker compose logs platform.
 "
 }
 
+raw_bron() {
+  # Het adres van de ruwe bestanden van de bron (voor het commando onderaan); een lokaal pad of een
+  # andere host: de publieke repo
+  local r=${REPO:-$PUBLIC_REPO}
+  case "$r" in
+    https://github.com/*) r=${r#https://github.com/} ;;
+    *) r=${PUBLIC_REPO#https://github.com/} ;;
+  esac
+  echo "https://raw.githubusercontent.com/${r%.git}"
+}
+
 slot() {
   # Zo draait Jonas het script (curl … | bash): dan staat er geen install.sh in de werkmap. Het
   # script en de code van de branch waar deze run van kwam: buiten main ook met PLATFORM_BRANCH,
   # anders haalt het volgende commando de code van main op
-  local ip url https_port pre="" script="curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/$BRANCH/infra/single/install.sh"
+  local ip url https_port pre="" script
+  script="curl -fsSL $(raw_bron)/$BRANCH/infra/single/install.sh"
   [ "$BRANCH" = main ] || pre="PLATFORM_BRANCH=$BRANCH "
   ip=$(hostname -I | awk '{print $1}')
   url="http://$ip"

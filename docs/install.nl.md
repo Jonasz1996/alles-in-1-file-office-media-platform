@@ -39,19 +39,19 @@ optionele onderdelen ongeveer **400 MB RAM** en **2,5 GB schijf**, plus je besta
 Linux (amd64, als root of een gebruiker met sudo):
 
 ```bash
-curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
 Windows (PowerShell, met Docker Desktop):
 
 ```powershell
-irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
+irm https://docs.jbogaert.be/media/install.ps1 | iex
 ```
 
 Het script toetst de machine aan de vereisten hierboven, biedt aan Docker te installeren (Linux:
 het officiële script van get.docker.com, `NONINTERACTIVE=1` zegt ja zonder te vragen; Windows:
 Docker Desktop via winget), zet `compose.yaml` en een `.env` met willekeurige geheimen in
-`/opt/alles-in-1-file-office-media-platform` (Windows: `%USERPROFILE%\alles-in-1-file-office-media-platform`)
+`/opt/media` (Windows: `%USERPROFILE%\media`)
 en start het platform uit het kant-en-klare image. Een bestaande `.env` wordt nooit
 overschreven, dus hetzelfde commando werkt het platform ook bij. Zo krijg je de kern
 (bestanden, plugins); voor office en de mediaworker gebruik je de volledige installatie hieronder.
@@ -66,7 +66,7 @@ Als root, in de console van de machine:
 
 ```bash
 apt update && apt install -y curl
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/alles-in-1-file-office-media-platform/main/infra/single/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
 ```
 
 Het script installeert Docker, bouwt het platform uit de broncode en start het, met OnlyOffice
@@ -86,13 +86,13 @@ Opties, vóór `bash` (bv. `curl … | PORT=8080 bash`):
 
 ## Met de hand (Docker Compose, kant-en-klaar image)
 
-Met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/deploy/compose.yaml):
+Met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
 
-Of met de hand, met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/blob/main/deploy/compose.yaml):
+Of met de hand, met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
 
 ```bash
 mkdir platform && cd platform
-curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/alles-in-1-file-office-media-platform/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/compose.yaml
 docker compose up -d
 ```
 
@@ -102,5 +102,5 @@ Een vaste versie: `PLATFORM_IMAGE=ghcr.io/<owner>/<repo>:v1.2.3` in `.env`. Bijw
 ## Cluster
 
 Drie nodes met PostgreSQL (Patroni), SeaweedFS en een zwevend IP beheert
-[ClusterForge](https://github.com/Jonasz1996/ClusterForge) (template *media-platform*). Daar werk
+[ClusterForge](https://github.com/jbogaert-labs/clusterforge) (template *media-platform*). Daar werk
 je bij via ClusterForge, niet vanuit het platform: zie [Bijwerken](updating.md#met-clusterforge).

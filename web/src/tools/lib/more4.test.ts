@@ -24,8 +24,8 @@ describe("more4", () => {
     expect(randomPort(() => 0, true)).toBe(49152);
   });
   it("ipv4", () => {
-    expect(ipv4Forms("192.168.10.146")).toMatchObject({ decimal: "3232238226", hex: "0xC0A80A92", ipv6: "::ffff:c0a8:0a92" });
-    expect(ipv4Forms("3232238226").dotted).toBe("192.168.10.146");
+    expect(ipv4Forms("192.168.1.146")).toMatchObject({ decimal: "3232235922", hex: "0xC0A80192", ipv6: "::ffff:c0a8:0192" });
+    expect(ipv4Forms("3232235922").dotted).toBe("192.168.1.146");
     expect(rangeToCidrs("192.168.0.0", "192.168.0.255")).toEqual(["192.168.0.0/24"]);
     expect(rangeToCidrs("10.0.0.1", "10.0.0.6")).toEqual(["10.0.0.1/32", "10.0.0.2/31", "10.0.0.4/31", "10.0.0.6/32"]);
   });

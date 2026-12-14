@@ -10,17 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/alles-in-1-file-office-media-platform?include_prereleases" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/alles-in-1-file-office-media-platform" alt="License"></a>
+  <a href="https://github.com/jbogaert-labs/media/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/media?include_prereleases" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/media" alt="License"></a>
   <!-- Aan na de securitytestronde:
-  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/alles-in-1-file-office-media-platform"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/alles-in-1-file-office-media-platform/badge" alt="OpenSSF Scorecard"></a>
-  <a href="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/actions/workflows/codeql.yml"><img src="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/media"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/media/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/jbogaert-labs/media/actions/workflows/codeql.yml"><img src="https://github.com/jbogaert-labs/media/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
   <a href="https://www.bestpractices.dev/projects/PROJECT_ID"><img src="https://www.bestpractices.dev/projects/PROJECT_ID/badge" alt="OpenSSF Best Practices"></a>
   -->
 </p>
 
 <p align="center">
-  <a href="https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/"><b>📖 Documentatie</b></a> ·
+  <a href="https://docs.jbogaert.be/media/nl/"><b>📖 Documentatie</b></a> ·
   <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Vragen &amp; ideeën</a> ·
   <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
   <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
@@ -58,12 +58,12 @@
 
 **Linux** (Debian, Ubuntu, Proxmox LXC, … met of zonder Docker):
 ```bash
-curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
 **Windows** (PowerShell, Docker Desktop):
 ```powershell
-irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
+irm https://docs.jbogaert.be/media/install.ps1 | iex
 ```
 
 Het script controleert je systeem, biedt aan Docker te installeren, maakt een `.env` met willekeurige geheimen en start Media platform.
@@ -83,21 +83,21 @@ Open daarna het adres dat het toont en maak het eerste beheerdersaccount aan met
 
 *Zonder optionele onderdelen* is wat de installatie met één regel start (bestanden, foto's, agenda, media met direct afspelen, de plugins).
 *Met alles* voegt office, de mediaworker (omzetten) en gezichten / zoeken op beeld toe.
-Gemeten op verse installaties; details in [Installatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/install/).
+Gemeten op verse installaties; details in [Installatie](https://docs.jbogaert.be/media/nl/install/).
 
 ## Andere manieren om te installeren
 
-- **Docker Compose met de hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), zet `JWT_SECRET` op een willekeurige waarde in een `.env` ernaast, `docker compose up -d`. Zie [Installatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/install/).
+- **Docker Compose met de hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), zet `JWT_SECRET` op een willekeurige waarde in een `.env` ernaast, `docker compose up -d`. Zie [Installatie](https://docs.jbogaert.be/media/nl/install/).
 - **Hoge beschikbaarheid met ClusterForge**: installeer het platform als app op een ClusterForge-cluster met 3 nodes (failover van de database, gedeeld VIP, back-ups vóór elke update). Zie [ClusterForge](https://github.com/jbogaert-labs/clusterforge).
 
 ## Documentatie
 
-[Installatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/install/) ·
-[Configuratie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/configuration/) ·
-[Back-up](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/backup/) ·
-[Bijwerken](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/updating/) ·
-[Beveiliging](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/security/) ·
-[FAQ](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/faq/)
+[Installatie](https://docs.jbogaert.be/media/nl/install/) ·
+[Configuratie](https://docs.jbogaert.be/media/nl/configuration/) ·
+[Back-up](https://docs.jbogaert.be/media/nl/backup/) ·
+[Bijwerken](https://docs.jbogaert.be/media/nl/updating/) ·
+[Beveiliging](https://docs.jbogaert.be/media/nl/security/) ·
+[FAQ](https://docs.jbogaert.be/media/nl/faq/)
 
 ## Beveiliging
 

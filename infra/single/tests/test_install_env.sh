@@ -477,7 +477,7 @@ check "alleen de twee oude namen" test "$removed" = "docker image rm mirror.gcr.
 
 echo "== de eindtekst noemt het commando zoals Jonas het draait: curl … | bash (uitrol-5)"
 # Na `curl … | bash` staat er geen install.sh in de werkmap
-script_url=https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh
+script_url=https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh
 PORT=80 HTTPS_PORT=443 DATA_ROOT=/tank/platform
 OFFICE_ON=1 OFFICE_REASON=""
 out=$(slot)
@@ -518,7 +518,7 @@ unset OFFICE
 echo "== de eindtekst noemt de branch waar de run van kwam, en buiten main ook PLATFORM_BRANCH"
 # Zolang 0.6.0 niet op main staat, werkt Jonas bij met het adres van de branch en
 # PLATFORM_BRANCH; een commando met main haalt dan niets of de verkeerde code op
-branch_url=https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/claude/proef/infra/single/install.sh
+branch_url=https://raw.githubusercontent.com/jbogaert-labs/media/claude/proef/infra/single/install.sh
 saved_branch=$BRANCH
 BRANCH=claude/proef
 OFFICE_ON=1 OFFICE_REASON=""

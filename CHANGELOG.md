@@ -9,6 +9,18 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-14
+
+First public release. Self-hosted files, office and media in one platform, on a single server
+or a three-node cluster, in English and Dutch.
+
+### Highlights
+- **One-click updates** with backup and automatic rollback (*Admin → About & updates*).
+- **Plugins** for everything beyond files and office; a plugin that is off costs nothing.
+- **Quick start** with Docker Compose and a prebuilt image on GHCR, or the one-line installer.
+- **English and Dutch**, per user, with a default language per installation.
+- **No telemetry** and no defaults from the developer's own network.
+
 ### Added
 - One-line install for Linux (`install.sh`) and Windows (`install.ps1`) from the documentation
   site, with a requirements check; the same command updates.
@@ -16,27 +28,6 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - Plugins that are not stable yet carry an *Experimental* label in *Admin → Plugins*.
 - New README (English and Dutch) with screenshots from demo data.
 
-### Security
-- The first admin account now needs a one-time setup code from the server console or log
-  (`python -m app.cli setup-code`); the first visitor no longer becomes admin.
-
-### Fixed
-- The CPU limits of the media worker, office and faces follow the number of cores, so the media
-  worker also starts on a 2-core machine; `install.sh` ends with exit code 3 and a list when a
-  requested service did not start.
-- Validation errors name the field and the reason (for example a reserved `.test` e-mail domain).
-- A fresh installation starts in English unless the browser asks for Dutch.
-- *Admin → Downloads* without Prowlarr shows an empty list of sites instead of a failed call.
-- Requirements are based on measurements (about 400 MB RAM and 2.5 GB disk at rest) and split
-  into "without optional parts" and "with everything"; the one-line installer checks the same.
-
-### Changed
-- Releases are published by hand in the GitHub web interface; the release workflow only builds
-  the image (`release: published`).
-- Documentation site moved to `docs/` with `mkdocs.yml` in the root, a new Security page, and
-  publication through the organisation's documentation site.
-
-### Added
 - **Jarvis** (plugin `jarvis`, on top of the AI assistant): talk to the assistant hands free.
   Say "Jarvis" and ask; it understands Dutch and English, reads the answer aloud sentence by
   sentence and confirms changes with "yes" or "no". Own main tab, a microphone button in the top
@@ -63,20 +54,6 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   import from Goodreads or The StoryGraph), an OPDS catalogue for e-reader apps (app password),
   send to your e-reader through the Mail plugin, and a notification when a monitored author has
   a new book.
-
-## [0.9.0] - 2026-12-13
-
-First public release. Self-hosted files, office and media in one platform, on a single server
-or a three-node cluster, in English and Dutch.
-
-### Highlights
-- **One-click updates** with backup and automatic rollback (*Admin → About & updates*).
-- **Plugins** for everything beyond files and office; a plugin that is off costs nothing.
-- **Quick start** with Docker Compose and a prebuilt image on GHCR, or the one-line installer.
-- **English and Dutch**, per user, with a default language per installation.
-- **No telemetry** and no defaults from the developer's own network.
-
-### Added
 - **About & updates** (plugin `updates`): version, commit and build date; new releases from a
   configurable GitHub source with their notes; one-click self-update with backup, health check
   and automatic rollback for installations without ClusterForge; exact ClusterForge steps when
@@ -91,10 +68,28 @@ or a three-node cluster, in English and Dutch.
   notifications, weather, navigation, assistant, cameras, chat and calls, and more).
 
 ### Changed
+- Releases are published by hand in the GitHub web interface; the release workflow only builds
+  the image (`release: published`).
+- Documentation site moved to `docs/` with `mkdocs.yml` in the root, a new Security page, and
+  publication through the organisation's documentation site.
 - Licensed under the GNU Affero General Public License v3.0 (`LICENSE`).
 - No defaults from the developer's own network: the Ollama address, the ntfy address and the
   default weather location are empty until set under *Admin → Plugins* (weather falls back to
   Brussels).
+
+### Security
+- The first admin account now needs a one-time setup code from the server console or log
+  (`python -m app.cli setup-code`); the first visitor no longer becomes admin.
+
+### Fixed
+- The CPU limits of the media worker, office and faces follow the number of cores, so the media
+  worker also starts on a 2-core machine; `install.sh` ends with exit code 3 and a list when a
+  requested service did not start.
+- Validation errors name the field and the reason (for example a reserved `.test` e-mail domain).
+- A fresh installation starts in English unless the browser asks for Dutch.
+- *Admin → Downloads* without Prowlarr shows an empty list of sites instead of a failed call.
+- Requirements are based on measurements (about 400 MB RAM and 2.5 GB disk at rest) and split
+  into "without optional parts" and "with everything"; the one-line installer checks the same.
 
 ### Upgrading
 - From 0.8.x: back up first, then update as usual (*Admin → About & updates*, `install.sh`, or
@@ -145,5 +140,5 @@ or a three-node cluster, in English and Dutch.
 ### Added
 - Files: folders, upload, sharing with people and links, versions, trash, WebDAV.
 
-[Unreleased]: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/compare/v0.9.0...HEAD
-[0.9.0]: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform/compare/v0.8.3...v0.9.0
+[Unreleased]: https://github.com/jbogaert-labs/media/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/jbogaert-labs/media/releases/tag/v0.9.0

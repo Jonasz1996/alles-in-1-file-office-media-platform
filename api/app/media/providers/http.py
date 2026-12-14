@@ -62,7 +62,7 @@ log = logging.getLogger("platform.media.providers")
 
 USER_AGENT = (
     f"alles-in-1-platform/{__version__} "
-    "( https://github.com/Jonasz1996/alles-in-1-file-office-media-platform )"
+    "( https://github.com/jbogaert-labs/media )"
 )
 MAX_JSON = 2 * 1024 * 1024
 MAX_IMAGE = 10 * 1024 * 1024
