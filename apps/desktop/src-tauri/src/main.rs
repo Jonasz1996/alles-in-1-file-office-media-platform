@@ -23,6 +23,7 @@ mod popup;
 mod signature;
 mod sso;
 mod sync;
+mod taal;
 mod update;
 mod virtueel;
 
@@ -160,7 +161,9 @@ async fn sso_status(app: State<'_, Shared>) -> Result<Option<String>, String> {
 /// Inloggen via Authentik in de standaardbrowser (sso.rs).
 #[tauri::command]
 async fn sso_login(app: State<'_, Shared>) -> Result<String, String> {
-    let server = config::load().server.ok_or("Geen platform gekozen")?;
+    let server = config::load()
+        .server
+        .ok_or(taal::t("Geen platform gekozen", "No platform chosen"))?;
     let (code, verifier) = sso::browser_login(&server)
         .await
         .map_err(|e| format!("{e:#}"))?;
@@ -238,7 +241,11 @@ async fn add_folder(handle: AppHandle, app: State<'_, Shared>) -> Result<Option<
         taken.push(main);
     }
     if config::overlaps(&path, &taken) {
-        return Err("Deze map (of een map erin of erboven) synchroniseert al.".into());
+        return Err(taal::t(
+            "Deze map (of een map erin of erboven) synchroniseert al.",
+            "This folder (or a folder in it or above it) is already syncing.",
+        )
+        .into());
     }
     let keep = path.clone();
     config::update(|c| {
@@ -315,7 +322,7 @@ async fn set_virtual(app: State<'_, Shared>, on: bool) -> Result<(), String> {
     }
     let cfg = config::load();
     if cfg.refresh_token.is_none() {
-        return Err("Eerst inloggen".into());
+        return Err(taal::t("Eerst inloggen", "Sign in first").into());
     }
     let folder = virtueel::default_folder();
     let mut synced: Vec<&std::path::Path> = cfg.extra.iter().map(|e| e.folder.as_path()).collect();
@@ -364,10 +371,17 @@ fn open_folder(folder: Option<String>) -> Result<(), String> {
     let roots = config::load().folders();
     let target = match folder {
         Some(f) => std::path::PathBuf::from(f),
-        None => roots.first().cloned().ok_or("Nog geen map gekozen")?,
+        None => roots
+            .first()
+            .cloned()
+            .ok_or(taal::t("Nog geen map gekozen", "No folder chosen yet"))?,
     };
     if !config::inside(&target, &roots) {
-        return Err("Deze map synchroniseert de app niet".into());
+        return Err(taal::t(
+            "Deze map synchroniseert de app niet",
+            "The app does not sync this folder",
+        )
+        .into());
     }
     let dir = if target.is_file() {
         target.parent().map(|p| p.to_path_buf()).unwrap_or(target)
@@ -411,7 +425,9 @@ async fn open_platform(window: WebviewWindow) -> Result<(), String> {
 }
 
 fn open_remote(window: &WebviewWindow) -> Result<(), String> {
-    let server = config::load().server.ok_or("Geen platform gekozen")?;
+    let server = config::load()
+        .server
+        .ok_or(taal::t("Geen platform gekozen", "No platform chosen"))?;
     let url = Url::parse(&server).map_err(err)?;
     window.navigate(url).map_err(err)
 }
@@ -612,6 +628,12 @@ fn failure_note(previous: Option<&str>, error: &str) -> Option<(String, String)>
         .chars()
         .take(200)
         .collect();
+    if taal::en() {
+        return Some((
+            "Platform: sync failed".to_owned(),
+            format!("{short}. The app tries again in the next round."),
+        ));
+    }
     Some((
         "Platform: synchroniseren mislukt".to_owned(),
         format!("{short}. De app probeert het bij de volgende ronde opnieuw."),
@@ -633,6 +655,28 @@ async fn clear_conflicts(app: State<'_, Shared>) -> Result<(), String> {
 }
 
 fn conflict_note(paths: &[String]) -> Option<(String, String)> {
+    if taal::en() {
+        return match paths {
+            [] => None,
+            [one] => Some((
+                "Platform: conflict".to_owned(),
+                format!(
+                    "{one} changed here and on the platform. Both versions are kept: the one from this computer is on the platform as a copy (conflict)."
+                ),
+            )),
+            many => {
+                let shown: Vec<&str> = many.iter().take(3).map(String::as_str).collect();
+                let more = if many.len() > 3 { ", …" } else { "" };
+                Some((
+                    format!("Platform: {} conflicts", many.len()),
+                    format!(
+                        "{}{more}: both versions were kept each time (copy with \"conflict\" on the platform).",
+                        shown.join(", ")
+                    ),
+                ))
+            }
+        };
+    }
     match paths {
         [] => None,
         [one] => Some((
@@ -665,6 +709,9 @@ enum Tray<'a> {
 }
 
 fn tray_text(state: Tray) -> String {
+    if taal::en() {
+        return tray_text_en(state);
+    }
     match state {
         Tray::Idle => "Platform".to_owned(),
         Tray::Paused => "Platform: synchroniseren gepauzeerd".to_owned(),
@@ -693,6 +740,38 @@ fn tray_text(state: Tray) -> String {
             // Een tooltip is kort: de eerste regel, hooguit 100 tekens
             let first: String = e.lines().next().unwrap_or("").chars().take(100).collect();
             format!("Platform: synchroniseren mislukt: {first}")
+        }
+    }
+}
+
+fn tray_text_en(state: Tray) -> String {
+    match state {
+        Tray::Idle => "Platform".to_owned(),
+        Tray::Paused => "Platform: sync paused".to_owned(),
+        Tray::Running => "Platform: syncing…".to_owned(),
+        Tray::Done(c) => {
+            let mut parts = Vec::new();
+            if c.up > 0 {
+                parts.push(format!("{} to the platform", c.up));
+            }
+            if c.down > 0 {
+                parts.push(format!("{} downloaded", c.down));
+            }
+            if c.removed > 0 {
+                parts.push(format!("{} removed", c.removed));
+            }
+            if c.conflicts > 0 {
+                parts.push(format!("{} conflict(s)", c.conflicts));
+            }
+            if parts.is_empty() {
+                "Platform: synced, nothing changed".to_owned()
+            } else {
+                format!("Platform: synced ({})", parts.join(", "))
+            }
+        }
+        Tray::Failed(e) => {
+            let first: String = e.lines().next().unwrap_or("").chars().take(100).collect();
+            format!("Platform: sync failed: {first}")
         }
     }
 }
@@ -772,18 +851,47 @@ fn main() {
                     }
                 });
             }
-            let open = MenuItem::with_id(app, "open", "Platform openen", true, None::<&str>)?;
-            let settings = MenuItem::with_id(app, "settings", "Instellingen", true, None::<&str>)?;
-            let now = MenuItem::with_id(app, "sync", "Nu synchroniseren", true, None::<&str>)?;
+            let open = MenuItem::with_id(
+                app,
+                "open",
+                taal::t("Platform openen", "Open Platform"),
+                true,
+                None::<&str>,
+            )?;
+            let settings = MenuItem::with_id(
+                app,
+                "settings",
+                taal::t("Instellingen", "Settings"),
+                true,
+                None::<&str>,
+            )?;
+            let now = MenuItem::with_id(
+                app,
+                "sync",
+                taal::t("Nu synchroniseren", "Sync now"),
+                true,
+                None::<&str>,
+            )?;
             // Map openen (0.2.9): de hoofdmap in Verkenner, Bestanden of Finder
-            let folder = MenuItem::with_id(app, "folder", "Map openen", true, None::<&str>)?;
-            let upd =
-                MenuItem::with_id(app, "update", "Op updates controleren", true, None::<&str>)?;
+            let folder = MenuItem::with_id(
+                app,
+                "folder",
+                taal::t("Map openen", "Open folder"),
+                true,
+                None::<&str>,
+            )?;
+            let upd = MenuItem::with_id(
+                app,
+                "update",
+                taal::t("Op updates controleren", "Check for updates"),
+                true,
+                None::<&str>,
+            )?;
             // Starten bij aanmelden (0.2.2): een vinkje, zelf gebouwd in autostart.rs
             let login = CheckMenuItem::with_id(
                 app,
                 "autostart",
-                "Starten bij aanmelden",
+                taal::t("Starten bij aanmelden", "Start at sign-in"),
                 true,
                 autostart::enabled(),
                 None::<&str>,
@@ -792,7 +900,7 @@ fn main() {
             let pause = CheckMenuItem::with_id(
                 app,
                 "pause",
-                "Synchronisatie pauzeren",
+                taal::t("Synchronisatie pauzeren", "Pause sync"),
                 true,
                 config::load().paused,
                 None::<&str>,
@@ -802,13 +910,19 @@ fn main() {
             let progress = CheckMenuItem::with_id(
                 app,
                 "progress",
-                "Voortgang tonen",
+                taal::t("Voortgang tonen", "Show progress"),
                 true,
                 !config::load().hide_progress,
                 None::<&str>,
             )?;
             let progress_item = progress.clone();
-            let quit = MenuItem::with_id(app, "quit", "Afsluiten", true, None::<&str>)?;
+            let quit = MenuItem::with_id(
+                app,
+                "quit",
+                taal::t("Afsluiten", "Quit"),
+                true,
+                None::<&str>,
+            )?;
             let menu = Menu::with_items(
                 app,
                 &[

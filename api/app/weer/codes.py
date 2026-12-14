@@ -6,6 +6,8 @@ from __future__ import annotations
 import math
 from datetime import UTC, date, datetime
 
+from app.weer import taal
+
 # Uit de specificatie van Jonas (referentie/weercodes-nl.json, 8/12)
 CODES: dict[int, tuple[str, str]] = {
     0: ("heldere lucht", "zon"),
@@ -38,6 +40,37 @@ CODES: dict[int, tuple[str, str]] = {
     99: ("onweer met zware hagel", "onweer"),
 }
 UNKNOWN = ("onbekend", "wolk")
+# Dezelfde codes in het Engels (tweetaligheid, webcheck 14/12 ronde 2)
+CODES_EN: dict[int, str] = {
+    0: "clear sky",
+    1: "mainly clear",
+    2: "partly cloudy",
+    3: "overcast",
+    45: "fog",
+    48: "rime fog",
+    51: "light drizzle",
+    53: "drizzle",
+    55: "dense drizzle",
+    56: "light freezing drizzle",
+    57: "freezing drizzle",
+    61: "light rain",
+    63: "rain",
+    65: "heavy rain",
+    66: "light freezing rain",
+    67: "freezing rain",
+    71: "light snow",
+    73: "snow",
+    75: "heavy snow",
+    77: "snow grains",
+    80: "light rain showers",
+    81: "rain showers",
+    82: "violent rain showers",
+    85: "light snow showers",
+    86: "heavy snow showers",
+    95: "thunderstorm",
+    96: "thunderstorm with light hail",
+    99: "thunderstorm with heavy hail",
+}
 # Iconen met een nachtversie (de web-app tekent maan in plaats van zon)
 NIGHT = {"zon": "maan", "zon-wolk": "maan-wolk"}
 
@@ -46,9 +79,12 @@ def describe(code: object, is_day: object = 1) -> tuple[str, str]:
     """(tekst, icoon) voor een weercode; 's nachts (is_day 0) een maan in plaats van de zon.
     Een ontbrekende of onbekende code geeft "onbekend" (nooit een fout)."""
     try:
-        text, icon = CODES.get(int(code), UNKNOWN)  # type: ignore[call-overload]
+        n = int(code)  # type: ignore[call-overload]
     except (TypeError, ValueError):
-        text, icon = UNKNOWN
+        n = -1
+    text, icon = CODES.get(n, UNKNOWN)
+    if taal.en():
+        text = CODES_EN.get(n, "unknown")
     if is_day in (0, False, "0"):
         icon = NIGHT.get(icon, icon)
     return text, icon
@@ -72,6 +108,24 @@ WINDROOS = (
     "NW",
     "NNW",
 )
+COMPASS = (
+    "N",
+    "NNE",
+    "NE",
+    "ENE",
+    "E",
+    "ESE",
+    "SE",
+    "SSE",
+    "S",
+    "SSW",
+    "SW",
+    "WSW",
+    "W",
+    "WNW",
+    "NW",
+    "NNW",
+)
 
 
 def wind_dir(degrees: object) -> str:
@@ -82,7 +136,7 @@ def wind_dir(degrees: object) -> str:
         return ""
     if not math.isfinite(d):
         return ""
-    return WINDROOS[int((d % 360) / 22.5 + 0.5) % 16]
+    return (COMPASS if taal.en() else WINDROOS)[int((d % 360) / 22.5 + 0.5) % 16]
 
 
 def beaufort(kmh: object) -> int | None:
@@ -110,6 +164,16 @@ FASES = (
     (27.68493, "afnemende sikkel"),
     (99.0, "nieuwe maan"),
 )
+FASES_EN = {
+    "nieuwe maan": "new moon",
+    "wassende sikkel": "waxing crescent",
+    "eerste kwartier": "first quarter",
+    "wassende maan": "waxing gibbous",
+    "volle maan": "full moon",
+    "afnemende maan": "waning gibbous",
+    "laatste kwartier": "last quarter",
+    "afnemende sikkel": "waning crescent",
+}
 
 
 def moon(when: datetime | None = None) -> dict[str, object]:
@@ -118,6 +182,8 @@ def moon(when: datetime | None = None) -> dict[str, object]:
     age = ((when - _NEW_MOON).total_seconds() / 86400.0) % _SYNODIC
     lit = (1 - math.cos(2 * math.pi * age / _SYNODIC)) / 2
     name = next(n for limit, n in FASES if age < limit)
+    if taal.en():
+        name = FASES_EN[name]
     return {"age": round(age, 1), "lit": round(lit, 2), "name": name}
 
 
@@ -141,18 +207,27 @@ def feels_like_text(temp: object, feels: object, wind: object, humidity: object)
         return ""
     diff = f - t
     if abs(diff) < 1.5:
-        return "Voelt ongeveer aan zoals de echte temperatuur."
+        return taal.tr(
+            "Voelt ongeveer aan zoals de echte temperatuur.",
+            "Feels about like the real temperature.",
+        )
     if diff < 0:
         try:
             windy = float(wind) >= 10  # type: ignore[arg-type]
         except (TypeError, ValueError):
             windy = False
+        if taal.en():
+            why = "because of the wind" if windy else "because of damp and little sun"
+            return f"Feels {abs(diff):.0f}° colder {why}."
         why = "door de wind" if windy else "door vocht en weinig zon"
         return f"Voelt {abs(diff):.0f}° kouder aan {why}."
     try:
         humid = float(humidity) >= 60  # type: ignore[arg-type]
     except (TypeError, ValueError):
         humid = False
+    if taal.en():
+        why = "because of the high humidity" if humid else "because of the sun and little wind"
+        return f"Feels {diff:.0f}° warmer {why}."
     why = "door de hoge luchtvochtigheid" if humid else "door de zon en weinig wind"
     return f"Voelt {diff:.0f}° warmer aan {why}."
 

@@ -120,7 +120,12 @@ impl Api {
         config::load()
             .server
             .map(|s| s.trim_end_matches('/').to_owned())
-            .ok_or_else(|| anyhow!("Geen platform gekozen"))
+            .ok_or_else(|| {
+                anyhow!(crate::taal::t(
+                    "Geen platform gekozen",
+                    "No platform chosen"
+                ))
+            })
     }
 
     pub async fn info(&self, base: &str) -> Result<()> {
@@ -131,7 +136,8 @@ impl Api {
             .await?;
         if !res.status().is_success() {
             bail!(
-                "Geen platform op dit adres (HTTP {})",
+                "{} (HTTP {})",
+                crate::taal::t("Geen platform op dit adres", "No platform at this address"),
                 res.status().as_u16()
             );
         }
@@ -273,7 +279,7 @@ impl Api {
         }
         let rt = config::load()
             .refresh_token
-            .ok_or_else(|| anyhow!("Niet ingelogd"))?;
+            .ok_or_else(|| anyhow!(crate::taal::t("Niet ingelogd", "Not signed in")))?;
         let res = self
             .http
             .post(format!("{}/api/v1/auth/refresh", Self::base()?))
@@ -321,7 +327,7 @@ impl Api {
             }
             return Ok(res);
         }
-        bail!("Niet ingelogd")
+        bail!(crate::taal::t("Niet ingelogd", "Not signed in"))
     }
 
     pub async fn root(&self) -> Result<Listing> {
@@ -404,7 +410,7 @@ impl Api {
             }
             return Ok(res);
         }
-        bail!("Niet ingelogd")
+        bail!(crate::taal::t("Niet ingelogd", "Not signed in"))
     }
 
     /// Een bestand van deze computer uploaden in map `folder` als `name`.

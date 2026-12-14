@@ -61,7 +61,9 @@ Op **/beheer → Beveiliging**:
 
 - **2FA verplicht voor iedereen**: wie nog geen 2FA heeft, moet het na het inloggen eerst aanzetten.
 - **HTTPS** met een eigen domein en Let's Encrypt, als het platform niet achter Nginx Proxy
-  Manager staat.
+  Manager staat. De HSTS-header stuurt normaal de reverse proxy (NPM/ClusterForge), niet de app.
+  Zonder proxy: zet `HSTS=true` in `/opt/platform/.env` (`PLATFORM_HSTS`), dan stuurt de app hem
+  zelf over https met dit certificaat.
 - **Openbare links**: alle links waarmee gebruikers iets met mensen zonder account delen, met
   eigenaar, wachtwoord en vervaldatum. **Intrekken** werkt meteen. Het adres zelf zie je niet.
 - **Beveiligingslog**: aanmeldingen (gelukt, mislukt, op slot), wachtwoorden en 2FA, accounts en

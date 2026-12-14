@@ -331,6 +331,7 @@ LEVELS = {
     "red": "red",
 }
 LEVEL_NL = {"yellow": "geel", "orange": "oranje", "red": "rood"}
+LEVEL_EN = {"yellow": "yellow", "orange": "orange", "red": "red"}
 TYPES = {
     "1": "wind",
     "2": "sneeuw-ijzel",
@@ -359,6 +360,20 @@ TYPE_NL = {
     "overstroming": "overstroming",
     "regen-overstroming": "regen en overstroming",
 }
+TYPE_EN = {
+    "wind": "wind",
+    "sneeuw-ijzel": "snow or ice",
+    "onweer": "thunderstorms",
+    "mist": "fog",
+    "hitte": "heat",
+    "koude": "cold",
+    "kust": "coastal events",
+    "bosbrand": "forest fire",
+    "lawine": "avalanches",
+    "regen": "rain",
+    "overstroming": "flooding",
+    "regen-overstroming": "rain and flooding",
+}
 
 
 def _param(info: dict[str, Any], name: str) -> str:
@@ -382,6 +397,10 @@ def parse_meteoalarm(data: Any) -> list[dict[str, Any]]:
         info = next(
             (i for i in infos if str(i.get("language") or "").lower().startswith("nl")), infos[0]
         )
+        # Tweetaligheid (webcheck 14/12 ronde 2): de Engelse tekst erbij, als de feed hem heeft
+        info_en = next(
+            (i for i in infos if str(i.get("language") or "").lower().startswith("en")), info
+        )
         level_raw = _param(info, "awareness_level")
         level = LEVELS.get(level_raw.split(";")[0].strip().lower(), "")
         if not level:
@@ -403,6 +422,8 @@ def parse_meteoalarm(data: Any) -> list[dict[str, Any]]:
                 "kind": kind or "weer",
                 "event": str(info.get("event") or "")[:200],
                 "headline": str(info.get("headline") or "")[:300],
+                "event_en": str(info_en.get("event") or "")[:200],
+                "headline_en": str(info_en.get("headline") or "")[:300],
                 "description": str(info.get("description") or "")[:2000],
                 "onset": info.get("onset") or info.get("effective"),
                 "expires": info.get("expires"),

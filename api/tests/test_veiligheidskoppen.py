@@ -158,12 +158,16 @@ async def test_elke_soort_antwoord(client, admin, web):
 
 
 async def test_hsts_alleen_over_https_met_certificaat(client, certs, settings, web):
-    """Over https met een actief certificaat staat HSTS op elk soort antwoord; via het
-    IP-adres in je LAN (http) nooit, ook niet als er een certificaat is."""
+    """Over https met een actief certificaat en PLATFORM_HSTS staat HSTS op elk soort antwoord;
+    via het IP-adres in je LAN (http) nooit, ook niet als er een certificaat is. Zonder
+    PLATFORM_HSTS nooit (webcheck 14/12 ronde 2: dat doet de reverse proxy)."""
     certs.config = HttpsConfig(domain=DOMAIN)
     write_cert(certs, DOMAIN)
     certs.load_files()
     certs.serving = True
+    async with AsyncClient(transport=ASGITransport(app=app), base_url=f"https://{DOMAIN}") as c:
+        assert "strict-transport-security" not in (await c.get("/health")).headers
+    certs.settings.hsts = True
 
     r = await client.get("/health", headers={"Host": "192.168.1.20"})
     assert r.status_code == 200 and "strict-transport-security" not in r.headers

@@ -79,6 +79,9 @@
     <script>
       // Het venster rechtsonder (src-tauri/src/popup.rs): de app stuurt "voortgang"
       const $ = (id) => document.getElementById(id);
+      // Nederlands of Engels (0.4.3): volgens de taal van het systeem
+      const EN = /^en/i.test(navigator.language || "");
+      if (EN) $("title").textContent = "Syncing…";
       const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
       if (listen) {
         listen("voortgang", (e) => {
@@ -86,14 +89,16 @@
           if (p.kind === "done") {
             $("m").className = "done";
             $("ico").textContent = "✓";
-            $("title").textContent = "Klaar";
+            $("title").textContent = EN ? "Done" : "Klaar";
             $("path").textContent = p.text;
             return;
           }
           $("m").className = "";
           $("ico").textContent = p.kind === "up" ? "↑" : "↓";
           $("title").textContent =
-            (p.kind === "up" ? "Uploaden" : "Downloaden") + " (" + p.moved + (p.moved === 1 ? " bestand)" : " bestanden)");
+            EN
+              ? (p.kind === "up" ? "Uploading" : "Downloading") + " (" + p.moved + (p.moved === 1 ? " file)" : " files)")
+              : (p.kind === "up" ? "Uploaden" : "Downloaden") + " (" + p.moved + (p.moved === 1 ? " bestand)" : " bestanden)");
           $("path").textContent = p.path;
         });
       }

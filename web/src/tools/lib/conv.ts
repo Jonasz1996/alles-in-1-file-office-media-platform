@@ -1,3 +1,4 @@
+import { say } from "./say";
 // De rekenkern van de tools in de browser: alles puur (geen DOM), zodat het te testen is
 // (conv.test.ts). Geen bibliotheken.
 
@@ -571,7 +572,7 @@ function diffSeq(x: string[], y: string[]): DiffLine[] {
   }
   const xs = x.slice(start, endX);
   const ys = y.slice(start, endY);
-  if (xs.length * ys.length > 4_000_000) throw new Error("te groot");
+  if (xs.length * ys.length > 4_000_000) throw new Error(say("te groot", "too large"));
   const n = xs.length,
     m = ys.length;
   const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));

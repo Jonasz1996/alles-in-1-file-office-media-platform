@@ -198,6 +198,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.4.3** — *Engels*: staat je computer in het Engels, dan zijn het venster, het systeemvak, de
+  meldingen en de updatevragen in het Engels; anders in het Nederlands.
 - **0.4.2** — *Ondertekende updates*: de app installeert een update alleen nog als de
   minisign-handtekening klopt met de sleutel in de app (en de sha256). In de README staat hoe je de
   waarschuwing van Windows SmartScreen herkent.
@@ -249,6 +251,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## webOS (LG-tv)
 
+- **1.0.2** — Het instelscherm en de updatemelding ook in het Engels, als de tv in het Engels
+  staat.
 - **1.0.1** — Zegt het één keer als er op het platform een nieuwere tv-app (.ipk) staat. Het
   instelscherm flitst niet meer even op bij het opstarten.
 - 1.0.0: de tv-app opent de tv-stand van het platform; die is altijd de nieuwste, dus de app zelf

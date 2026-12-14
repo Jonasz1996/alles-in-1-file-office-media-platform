@@ -55,13 +55,12 @@ async def test_verborgen_bestanden_en_scannerpaden_geven_404(client, dist):
 
 
 @pytest.mark.anyio
-async def test_hsts_achter_een_https_proxy(client, dist):
-    """Online-test 13/12: achter NPM (X-Forwarded-Proto: https) ontbrak HSTS."""
+async def test_geen_hsts_achter_een_https_proxy(client, dist):
+    """Webcheck 14/12 ronde 2: NPM/ClusterForge stuurt HSTS; een tweede van de app is ongeldig."""
     r = await client.get("/fotos", headers={"X-Forwarded-Proto": "https"})
-    assert r.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+    assert "strict-transport-security" not in r.headers
     r = await client.get("/fotos", headers={"Forwarded": "for=1.2.3.4;proto=https"})
-    assert "strict-transport-security" in r.headers
-    assert "strict-transport-security" not in (await client.get("/fotos")).headers
+    assert "strict-transport-security" not in r.headers
 
 
 @pytest.mark.anyio

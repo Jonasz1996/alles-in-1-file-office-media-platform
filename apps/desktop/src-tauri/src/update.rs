@@ -73,7 +73,12 @@ pub struct Check {
 }
 
 pub async fn check(app: &Shared) -> Result<Check> {
-    let (id, _) = this_app().ok_or_else(|| anyhow!("Geen update voor dit systeem"))?;
+    let (id, _) = this_app().ok_or_else(|| {
+        anyhow!(crate::taal::t(
+            "Geen update voor dit systeem",
+            "No update for this system"
+        ))
+    })?;
     let versions = app.api.versions().await?;
     let latest = versions.get(id).cloned();
     let newer = latest.as_deref().is_some_and(|l| newer(l, CURRENT));
@@ -93,7 +98,11 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
             if !quiet {
                 handle
                     .dialog()
-                    .message(format!("Kon niet nakijken of er een update is: {e}"))
+                    .message(if crate::taal::en() {
+                        format!("Could not check for an update: {e}")
+                    } else {
+                        format!("Kon niet nakijken of er een update is: {e}")
+                    })
                     .title("Platform")
                     .kind(MessageDialogKind::Warning)
                     .show(|_| {});
@@ -107,7 +116,11 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
             if !quiet {
                 handle
                     .dialog()
-                    .message(format!("Je hebt de nieuwste versie ({CURRENT})."))
+                    .message(if crate::taal::en() {
+                        format!("You have the latest version ({CURRENT}).")
+                    } else {
+                        format!("Je hebt de nieuwste versie ({CURRENT}).")
+                    })
                     .title("Platform")
                     .kind(MessageDialogKind::Info)
                     .show(|_| {});
@@ -125,14 +138,16 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
     let h = handle.clone();
     handle
         .dialog()
-        .message(format!(
-            "Versie {latest} van Platform is er (je hebt {CURRENT}). Nu bijwerken?"
-        ))
+        .message(if crate::taal::en() {
+            format!("Version {latest} of Platform is available (you have {CURRENT}). Update now?")
+        } else {
+            format!("Versie {latest} van Platform is er (je hebt {CURRENT}). Nu bijwerken?")
+        })
         .title("Update")
         .kind(MessageDialogKind::Info)
         .buttons(MessageDialogButtons::OkCancelCustom(
-            "Bijwerken".into(),
-            "Later".into(),
+            crate::taal::t("Bijwerken", "Update").into(),
+            crate::taal::t("Later", "Later").into(),
         ))
         .show(move |yes| {
             if yes {
@@ -140,7 +155,11 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
                     if let Err(e) = install(&h, &app).await {
                         crate::log::line(&format!("bijwerken mislukte: {e:#}"));
                         h.dialog()
-                            .message(format!("Bijwerken mislukte: {e}"))
+                            .message(if crate::taal::en() {
+                                format!("Updating failed: {e}")
+                            } else {
+                                format!("Bijwerken mislukte: {e}")
+                            })
                             .title("Update")
                             .kind(MessageDialogKind::Error)
                             .show(|_| {});
@@ -151,12 +170,20 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
 }
 
 async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
-    let (id, name) = this_app().ok_or_else(|| anyhow!("Geen update voor dit systeem"))?;
+    let (id, name) = this_app().ok_or_else(|| {
+        anyhow!(crate::taal::t(
+            "Geen update voor dit systeem",
+            "No update for this system"
+        ))
+    })?;
     if config::load().refresh_token.is_none() {
         // Zonder login voor het synchroniseren: de downloadpagina in het venster
-        let server = config::load()
-            .server
-            .ok_or_else(|| anyhow!("Geen platform gekozen"))?;
+        let server = config::load().server.ok_or_else(|| {
+            anyhow!(crate::taal::t(
+                "Geen platform gekozen",
+                "No platform chosen"
+            ))
+        })?;
         let url = Url::parse(&format!("{}/apps", server.trim_end_matches('/')))?;
         if let Some(w) = crate::show(handle) {
             w.navigate(url)?;

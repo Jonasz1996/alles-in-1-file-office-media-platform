@@ -21,7 +21,7 @@ from typing import Any
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.weer import regels
+from app.weer import regels, taal
 
 OUTDOOR = re.compile(r"buiten|tuin|terras|balkon|gevel|oprit|vijver|moestuin", re.I)
 OUTDOOR_WORK = re.compile(
@@ -162,8 +162,12 @@ async def advice(
                 out.append(
                     {
                         "soort": "planten-vorst",
-                        "text": f"Vorst vannacht (tot {night_min:.0f} °C): breng {len(outside)} "
-                        f"buitenplant{'en' if len(outside) > 1 else ''} binnen.",
+                        "text": taal.tr(
+                            f"Vorst vannacht (tot {night_min:.0f} °C): breng {len(outside)} "
+                            f"buitenplant{'en' if len(outside) > 1 else ''} binnen.",
+                            f"Frost tonight (down to {night_min:.0f} °C): bring {len(outside)} "
+                            f"outdoor plant{'s' if len(outside) > 1 else ''} inside.",
+                        ),
                         "link": "/thuis/planten",
                     }
                 )
@@ -181,8 +185,11 @@ async def advice(
                 out.append(
                     {
                         "soort": "planten-hitte",
-                        "text": f"Warm vandaag (tot {tmax:.0f} °C): geef de buitenplanten "
-                        "extra water.",
+                        "text": taal.tr(
+                            f"Warm vandaag (tot {tmax:.0f} °C): geef de buitenplanten extra water.",
+                            f"Warm today (up to {tmax:.0f} °C): give the outdoor plants "
+                            "extra water.",
+                        ),
                         "link": "/thuis/planten",
                     }
                 )
@@ -208,8 +215,11 @@ async def advice(
                     out.append(
                         {
                             "soort": "planten-regen",
-                            "text": f"Er viel {fallen:.0f} mm regen: water geven buiten mag je "
-                            "overslaan.",
+                            "text": taal.tr(
+                                f"Er viel {fallen:.0f} mm regen: water geven buiten mag je "
+                                "overslaan.",
+                                f"{fallen:.0f} mm of rain fell: you can skip watering outside.",
+                            ),
                             "link": "/thuis/planten",
                         }
                     )
@@ -237,7 +247,10 @@ async def advice(
                 out.append(
                     {
                         "soort": "buitenwerk",
-                        "text": f"Goede dag voor buitenwerk ({names}): {_nice_day(days[0], now)}.",
+                        "text": taal.tr(
+                            f"Goede dag voor buitenwerk ({names}): {_nice_day(days[0], now)}.",
+                            f"Good day for outdoor work ({names}): {_nice_day(days[0], now)}.",
+                        ),
                         "link": "/thuis/onderhoud",
                     }
                 )
@@ -258,11 +271,18 @@ async def advice(
             )
             m = min_temp(entry, morning, morning + timedelta(hours=4))
             if m is not None and m < frost_limit:
-                when = "morgenochtend" if morning.date() > now.date() else "vanochtend"
+                later = morning.date() > now.date()
+                when = taal.tr(
+                    "morgenochtend" if later else "vanochtend",
+                    "tomorrow morning" if later else "this morning",
+                )
                 out.append(
                     {
                         "soort": "ruiten",
-                        "text": f"Ruiten krabben {when} ({m:.0f} °C).",
+                        "text": taal.tr(
+                            f"Ruiten krabben {when} ({m:.0f} °C).",
+                            f"Scrape the windows {when} ({m:.0f} °C).",
+                        ),
                         "link": "/thuis/voertuigen",
                     }
                 )
@@ -290,9 +310,12 @@ async def advice(
                 out.append(
                     {
                         "soort": "afval-storm",
-                        "text": f"Morgen ophaling ({pickup or 'afval'}) en windstoten tot "
-                        f"{gust:.0f} km/h: "
-                        "zet de container vast.",
+                        "text": taal.tr(
+                            f"Morgen ophaling ({pickup or 'afval'}) en windstoten tot "
+                            f"{gust:.0f} km/h: zet de container vast.",
+                            f"Collection tomorrow ({pickup or 'waste'}) and gusts up to "
+                            f"{gust:.0f} km/h: secure the bin.",
+                        ),
                         "link": "/agenda",
                     }
                 )

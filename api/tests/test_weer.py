@@ -332,6 +332,18 @@ async def test_api_cache_en_pagina(client, admin, rt, nep):
     assert body["attribution"] == "Weerdata: Open-Meteo.com (CC BY 4.0)"
     n = len(calls)
 
+    # Tweetaligheid (webcheck 14/12 ronde 2): met Accept-Language en alles in het Engels
+    en = {**headers, "Accept-Language": "en"}
+    body = (await client.get(f"{API}/voorspelling", headers=en)).json()
+    assert body["current"]["wind_dir"] == "SW" and body["text"] == "light rain"
+    assert body["rain"].startswith("Dry until") and body["air_text"] == "fair"
+    assert body["current"]["feels_text"].startswith("Feels")
+    assert all(d["text"] and d["text"] in codes.CODES_EN.values() for d in body["daily"])
+    assert body["moon"]["name"] in codes.FASES_EN.values()
+    # en zonder taal weer Nederlands
+    body = (await client.get(f"{API}/voorspelling", headers=headers)).json()
+    assert body["text"] == "lichte regen" and body["current"]["wind_dir"] == "ZW"
+
     # Nog eens: alles uit de cache, geen nieuwe aanroep
     r = await client.get(f"{API}/voorspelling", headers=headers)
     assert r.json()["available"] and len(calls) == n
@@ -466,6 +478,13 @@ async def test_meldingen_probleem_id(client, admin, rt, nep, settings, monkeypat
     assert f"weer:schendelbeke:wind:{today}" in ids
     wind = next(r for r in opened if r.params["kind"] == "wind")
     assert wind.params["prio"] == 4 and wind.link == "/weer"
+    # Ook in het Engels (webcheck 14/12 ronde 2), voor notify_text en de web-app
+    assert wind.params["title"].startswith("Code oranje voor wind in")
+    assert wind.params["title_en"].startswith("Code orange for wind in")
+    from app.notify_text import text as notify_text
+
+    assert notify_text("weer", wind.params, "en")[1].startswith("Code orange for wind in")
+    assert notify_text("weer", wind.params, "nl")[1].startswith("Code oranje voor wind in")
     assert any(m.key == f"weer:schendelbeke:wind:{today}" and m.priority == 4 for m in sent)
 
     # Nog een ronde: niets nieuws

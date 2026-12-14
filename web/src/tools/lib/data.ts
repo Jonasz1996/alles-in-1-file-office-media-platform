@@ -4,6 +4,7 @@
 import { csvToJson, jsonToCsv } from "./conv";
 import { toYaml } from "./more";
 import { parseToml, toToml } from "./toml";
+import { say } from "./say";
 
 // --- YAML (blokstijl, de gangbare deelverzameling) ------------------------------------------
 
@@ -74,7 +75,7 @@ function flow(text: string): unknown {
         else if (text[i] === "]") {
           i++;
           return out;
-        } else throw new YamlError("flow: ] verwacht");
+        } else throw new YamlError(say("flow: ] verwacht", "flow: ] expected"));
       }
     }
     if (c === "{") {
@@ -99,7 +100,7 @@ function flow(text: string): unknown {
         else if (text[i] === "}") {
           i++;
           return out;
-        } else throw new YamlError("flow: } verwacht");
+        } else throw new YamlError(say("flow: } verwacht", "flow: } expected"));
       }
     }
     if (c === '"' || c === "'") {
@@ -117,7 +118,7 @@ function flow(text: string): unknown {
   }
   const v = item("");
   ws();
-  if (i < text.length) throw new YamlError("flow: tekst na het einde");
+  if (i < text.length) throw new YamlError(say("flow: tekst na het einde", "flow: text after the end"));
   return v;
 }
 
@@ -145,7 +146,7 @@ export function parseYaml(source: string): unknown {
     if (/^(---|\.\.\.)\s*$/.test(full) && lines.length) break;
     if (/^(---|%)/.test(full)) continue;
     const indent = full.length - full.trimStart().length;
-    if (full.slice(0, indent).includes("\t")) throw new YamlError(`regel ${n + 1}: tab als inspringing`);
+    if (full.slice(0, indent).includes("\t")) throw new YamlError(say(`regel ${n + 1}: tab als inspringing`, `line ${n + 1}: tab used for indentation`));
     const text = stripComment(full.trim());
     if (!text) continue;
     // Blokscalars (| en >) houden hun regels ruw: we bewaren die met een markering
@@ -216,20 +217,20 @@ export function parseYaml(source: string): unknown {
       const line = lines[pos];
       if (line.text.startsWith("- ")) break;
       const at = keyColon(line.text);
-      if (at < 0) throw new YamlError(`regel ${line.no + 1}: "sleutel: waarde" verwacht`);
+      if (at < 0) throw new YamlError(say(`regel ${line.no + 1}: "sleutel: waarde" verwacht`, `line ${line.no + 1}: "key: value" expected`));
       let key = line.text.slice(0, at).trim();
       if ((key.startsWith('"') || key.startsWith("'")) && key.length > 1) key = unquote(key);
       pos++;
       out[key] = value(line.text.slice(at + 1).trim(), indent);
     }
-    if (pos < lines.length && lines[pos].indent > indent) throw new YamlError(`regel ${lines[pos].no + 1}: onverwachte inspringing`);
+    if (pos < lines.length && lines[pos].indent > indent) throw new YamlError(say(`regel ${lines[pos].no + 1}: onverwachte inspringing`, `line ${lines[pos].no + 1}: unexpected indentation`));
     return out;
   }
 
   if (!lines.length) return null;
   if (lines.length === 1 && keyColon(lines[0].text) < 0 && !lines[0].text.startsWith("- ")) return scalar(lines[0].text);
   const result = block(lines[0].indent);
-  if (pos < lines.length) throw new YamlError(`regel ${lines[pos].no + 1}: onverwachte inspringing`);
+  if (pos < lines.length) throw new YamlError(say(`regel ${lines[pos].no + 1}: onverwachte inspringing`, `line ${lines[pos].no + 1}: unexpected indentation`));
   return result;
 }
 
@@ -260,14 +261,14 @@ export function xmlToJson(xml: string): unknown {
       else if (src.startsWith("<!--", i)) i = src.indexOf("-->", i) + 3;
       else if (src.startsWith("<!DOCTYPE", i) || src.startsWith("<!doctype", i)) i = src.indexOf(">", i) + 1;
       else return;
-      if (i <= 1) throw new Error("XML: niet afgesloten");
+      if (i <= 1) throw new Error(say("XML: niet afgesloten", "XML: not closed"));
     }
   }
   function element(): [string, unknown] {
-    if (src[i] !== "<") throw new Error(`XML: < verwacht op positie ${i}`);
+    if (src[i] !== "<") throw new Error(say(`XML: < verwacht op positie ${i}`, `XML: < expected at position ${i}`));
     i++;
     const nameMatch = /^[^\s/>]+/.exec(src.slice(i));
-    if (!nameMatch) throw new Error("XML: naam verwacht");
+    if (!nameMatch) throw new Error(say("XML: naam verwacht", "XML: name expected"));
     const name = nameMatch[0];
     i += name.length;
     const node: Record<string, unknown> = {};
@@ -283,16 +284,16 @@ export function xmlToJson(xml: string): unknown {
       i += 2;
       return [name, Object.keys(node).length ? node : null];
     }
-    if (src[i] !== ">") throw new Error(`XML: > verwacht bij <${name}>`);
+    if (src[i] !== ">") throw new Error(say(`XML: > verwacht bij <${name}>`, `XML: > expected at <${name}>`));
     i++;
     let text = "";
     let children = 0;
     for (;;) {
-      if (i >= src.length) throw new Error(`XML: </${name}> ontbreekt`);
+      if (i >= src.length) throw new Error(say(`XML: </${name}> ontbreekt`, `XML: </${name}> is missing`));
       if (src.startsWith("</", i)) {
         const end = src.indexOf(">", i);
         const closing = src.slice(i + 2, end).trim();
-        if (closing !== name) throw new Error(`XML: </${name}> verwacht, </${closing}> gevonden`);
+        if (closing !== name) throw new Error(say(`XML: </${name}> verwacht, </${closing}> gevonden`, `XML: </${name}> expected, </${closing}> found`));
         i = end + 1;
         break;
       }
@@ -332,7 +333,7 @@ export function xmlToJson(xml: string): unknown {
   skip();
   const [name, value] = element();
   skip();
-  if (i < src.length) throw new Error("XML: tekst na het hoofdelement");
+  if (i < src.length) throw new Error(say("XML: tekst na het hoofdelement", "XML: text after the root element"));
   return { [name]: value };
 }
 

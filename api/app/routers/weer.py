@@ -23,16 +23,22 @@ import asyncio
 import time
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
 
 from app.db import Session
-from app.errors import fail
+from app.errors import fail, wants_english
 from app.security import AdminUser, CurrentUser
 from app.weer import bron as B
-from app.weer import cache, dienst, radar, regels
+from app.weer import cache, dienst, radar, regels, taal
 
-router = APIRouter(prefix="/api/v1/weer", tags=["weer"])
+
+async def _taal(request: Request) -> None:
+    """De teksten van dit verzoek in de taal van de app (Accept-Language; webcheck 14/12)."""
+    taal.LANG.set("en" if wants_english(request) else "nl")
+
+
+router = APIRouter(prefix="/api/v1/weer", tags=["weer"], dependencies=[Depends(_taal)])
 Lat = Annotated[float | None, Query(ge=-90, le=90)]
 Lon = Annotated[float | None, Query(ge=-180, le=180)]
 SEARCH_S = 24 * 3600

@@ -71,6 +71,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "call.group": "{from} belt in {group}",
         "call.missed": "Gemiste oproep van {from}",
         "test": "Testmelding: je meldingen komen aan",
+        "weer.open": "{title}: {text}",
+        "weer.resolved": "Voorbij: {title}",
         "unknown": "Melding",
     },
     "en": {
@@ -134,6 +136,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "call.group": "{from} is calling in {group}",
         "call.missed": "Missed call from {from}",
         "test": "Test notification: your notifications arrive",
+        "weer.open": "{title}: {text}",
+        "weer.resolved": "Over: {title}",
         "unknown": "Notification",
     },
 }
@@ -306,6 +310,12 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         auto = p["auto"] if p["auto"] in ("started", "paused") else ""
         tail = words[f"media_damaged.{auto}"] if auto else ""
         return kind, words[kind].format_map(p) + tail
+    if kind == "weer":
+        # Plugin weer: titel en tekst van de server, in beide talen (title_en, text_en)
+        if lang == "en" and (p["title_en"] or p["text_en"]):
+            p = _Safe({**p, "title": p["title_en"], "text": p["text_en"]})
+        key = "weer.resolved" if state == "resolved" else "weer.open"
+        return key, words[key].format_map(p)
     if kind == "reminder":
         # Testronde 13/12: de tijd in de tijdzone van het platform (niet in UTC), en bij een
         # afspraak voor de hele dag alleen de dag

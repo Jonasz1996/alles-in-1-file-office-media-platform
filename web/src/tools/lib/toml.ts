@@ -1,6 +1,8 @@
 // TOML naar JSON en terug (TOML 1.0): een eigen kleine lezer en schrijver, geen bibliotheek.
 // Datums en tijden blijven tekst (JSON kent geen datum). Fouten geven het regelnummer.
 
+import { say } from "./say";
+
 type Value = string | number | boolean | Value[] | Table;
 interface Table {
   [key: string]: Value;
@@ -11,7 +13,7 @@ export class TomlError extends Error {
     message: string,
     readonly line: number,
   ) {
-    super(`${message} (regel ${line})`);
+    super(`${message} (${say("regel", "line")} ${line})`);
   }
 }
 
@@ -62,7 +64,7 @@ class Reader {
     this.spaces();
     if (this.peek() === "#") while (this.i < this.s.length && this.peek() !== "\n") this.i++;
     if (this.peek() === "\r") this.i++;
-    if (this.i < this.s.length && this.peek() !== "\n") this.fail("Verwacht het einde van de regel");
+    if (this.i < this.s.length && this.peek() !== "\n") this.fail(say("Verwacht het einde van de regel", "Expected the end of the line"));
     this.i++;
   }
 
@@ -78,14 +80,14 @@ class Reader {
         this.spaces();
         const path = this.key();
         this.spaces();
-        if (this.s.slice(this.i, this.i + (array ? 2 : 1)) !== (array ? "]]" : "]")) this.fail("Verwacht ]");
+        if (this.s.slice(this.i, this.i + (array ? 2 : 1)) !== (array ? "]]" : "]")) this.fail(say("Verwacht ]", "Expected ]"));
         this.i += array ? 2 : 1;
         this.endOfLine();
         current = array ? this.arrayTable(root, path) : this.table(root, path);
       } else {
         const path = this.key();
         this.spaces();
-        if (this.peek() !== "=") this.fail("Verwacht =");
+        if (this.peek() !== "=") this.fail(say("Verwacht =", "Expected ="));
         this.i++;
         this.spaces();
         const value = this.value();
@@ -103,14 +105,14 @@ class Reader {
       return fresh;
     }
     if (Array.isArray(v) && this.tableArrays.has(v)) return v[v.length - 1] as Table;
-    if (!isTable(v) || this.inline.has(v)) this.fail(`"${k}" bestaat al`);
+    if (!isTable(v) || this.inline.has(v)) this.fail(say(`"${k}" bestaat al`, `"${k}" already exists`));
     return v;
   }
 
   private table(root: Table, path: string[]): Table {
     let t = root;
     for (const k of path) t = this.descend(t, k);
-    if (this.defined.has(t)) this.fail(`Tabel [${path.join(".")}] staat er twee keer`);
+    if (this.defined.has(t)) this.fail(say(`Tabel [${path.join(".")}] staat er twee keer`, `Table [${path.join(".")}] is defined twice`));
     this.defined.add(t);
     return t;
   }
@@ -125,7 +127,7 @@ class Reader {
       t[last] = arr;
       this.tableArrays.add(arr);
     }
-    if (!Array.isArray(arr) || !this.tableArrays.has(arr)) this.fail(`"${last}" is geen array van tabellen`);
+    if (!Array.isArray(arr) || !this.tableArrays.has(arr)) this.fail(say(`"${last}" is geen array van tabellen`, `"${last}" is not an array of tables`));
     const fresh: Table = {};
     arr.push(fresh);
     return fresh;
@@ -138,7 +140,7 @@ class Reader {
       this.defined.add(cur);
     }
     const last = path[path.length - 1];
-    if (last in cur) this.fail(`"${path.join(".")}" staat er twee keer`);
+    if (last in cur) this.fail(say(`"${path.join(".")}" staat er twee keer`, `"${path.join(".")}" is defined twice`));
     cur[last] = value;
     if (isTable(value)) this.defined.add(value);
   }
@@ -153,7 +155,7 @@ class Reader {
       else {
         const start = this.i;
         while (/[A-Za-z0-9_-]/.test(this.peek())) this.i++;
-        if (start === this.i) this.fail("Verwacht een sleutel");
+        if (start === this.i) this.fail(say("Verwacht een sleutel", "Expected a key"));
         parts.push(this.s.slice(start, this.i));
       }
       this.spaces();
@@ -168,7 +170,7 @@ class Reader {
     let out = "";
     for (;;) {
       const c = this.peek();
-      if (c === "" || c === "\n") this.fail("Tekst zonder sluitend aanhalingsteken");
+      if (c === "" || c === "\n") this.fail(say("Tekst zonder sluitend aanhalingsteken", "String without a closing quote"));
       this.i++;
       if (c === '"') return out;
       out += c === "\\" ? this.escape() : c;
@@ -183,13 +185,13 @@ class Reader {
     if (c === "u" || c === "U") {
       const n = c === "u" ? 4 : 8;
       const hex = this.s.slice(this.i, this.i + n);
-      if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length !== n) this.fail("Ongeldige \\u-code");
+      if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length !== n) this.fail(say("Ongeldige \\u-code", "Invalid \\u code"));
       this.i += n;
       const code = Number.parseInt(hex, 16);
-      if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) this.fail("Ongeldige \\u-code");
+      if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) this.fail(say("Ongeldige \\u-code", "Invalid \\u code"));
       return String.fromCodePoint(code);
     }
-    return this.fail(`Ongeldige escape \\${c}`);
+    return this.fail(say(`Ongeldige escape \\${c}`, `Invalid escape \\${c}`));
   }
 
   private multiBasic(): string {
@@ -198,7 +200,7 @@ class Reader {
     else if (this.peek() === "\r" && this.peek(1) === "\n") this.i += 2;
     let out = "";
     for (;;) {
-      if (this.i >= this.s.length) this.fail('Tekst zonder sluitende """');
+      if (this.i >= this.s.length) this.fail(say('Tekst zonder sluitende """', 'String without closing """'));
       if (this.s.startsWith('"""', this.i)) {
         let extra = 0; // tot twee aanhalingstekens vlak voor het einde horen bij de tekst
         while (this.peek(3 + extra) === '"' && extra < 2) extra++;
@@ -230,7 +232,7 @@ class Reader {
       if (this.peek() === "\n") this.i++;
       else if (this.peek() === "\r" && this.peek(1) === "\n") this.i += 2;
       const end = this.s.indexOf("'''", this.i);
-      if (end < 0) this.fail("Tekst zonder sluitende '''");
+      if (end < 0) this.fail(say("Tekst zonder sluitende '''", "String without closing '''"));
       let stop = end;
       while (this.s[stop + 3] === "'" && stop - end < 2) stop++;
       const out = this.s.slice(this.i, stop);
@@ -240,7 +242,7 @@ class Reader {
     this.i++;
     const end = this.s.indexOf("'", this.i);
     const nl = this.s.indexOf("\n", this.i);
-    if (end < 0 || (nl >= 0 && nl < end)) this.fail("Tekst zonder sluitend aanhalingsteken");
+    if (end < 0 || (nl >= 0 && nl < end)) this.fail(say("Tekst zonder sluitend aanhalingsteken", "String without a closing quote"));
     const out = this.s.slice(this.i, end);
     this.i = end + 1;
     return out;
@@ -267,7 +269,7 @@ class Reader {
       return date[0];
     }
     const m = /^[+-]?[0-9A-Za-z_.+-]+/.exec(rest);
-    if (!m) this.fail("Verwacht een waarde");
+    if (!m) this.fail(say("Verwacht een waarde", "Expected a value"));
     this.i += m[0].length;
     return this.number(m[0]);
   }
@@ -279,14 +281,14 @@ class Reader {
     const based = /^0([xob])([0-9a-fA-F_]+)$/.exec(raw);
     if (based) {
       const digits = based[2];
-      if (/^_|_$|__/.test(digits)) this.fail(`Ongeldig getal ${raw}`);
+      if (/^_|_$|__/.test(digits)) this.fail(say(`Ongeldig getal ${raw}`, `Invalid number ${raw}`));
       const radix = { x: 16, o: 8, b: 2 }[based[1] as "x" | "o" | "b"];
       const clean = digits.replaceAll("_", "");
       const valid = { 16: /^[0-9a-fA-F]+$/, 8: /^[0-7]+$/, 2: /^[01]+$/ }[radix];
-      if (!valid?.test(clean)) this.fail(`Ongeldig getal ${raw}`);
+      if (!valid?.test(clean)) this.fail(say(`Ongeldig getal ${raw}`, `Invalid number ${raw}`));
       return Number.parseInt(clean, radix);
     }
-    if (!/^[+-]?(0|[1-9](_?\d)*)(\.\d(_?\d)*)?([eE][+-]?\d(_?\d)*)?$/.test(raw)) this.fail(`Ongeldige waarde ${raw}`);
+    if (!/^[+-]?(0|[1-9](_?\d)*)(\.\d(_?\d)*)?([eE][+-]?\d(_?\d)*)?$/.test(raw)) this.fail(say(`Ongeldige waarde ${raw}`, `Invalid value ${raw}`));
     return Number(raw.replaceAll("_", ""));
   }
 
@@ -302,7 +304,7 @@ class Reader {
       out.push(this.value());
       this.blank();
       if (this.peek() === ",") this.i++;
-      else if (this.peek() !== "]") this.fail("Verwacht , of ]");
+      else if (this.peek() !== "]") this.fail(say("Verwacht , of ]", "Expected , or ]"));
     }
   }
 
@@ -318,7 +320,7 @@ class Reader {
     for (;;) {
       const path = this.key();
       this.spaces();
-      if (this.peek() !== "=") this.fail("Verwacht =");
+      if (this.peek() !== "=") this.fail(say("Verwacht =", "Expected ="));
       this.i++;
       this.spaces();
       this.assign(t, path, this.value());
@@ -333,7 +335,7 @@ class Reader {
         this.inline.add(t);
         return t;
       }
-      this.fail("Verwacht , of }");
+      this.fail(say("Verwacht , of }", "Expected , or }"));
     }
   }
 }
@@ -356,7 +358,7 @@ function scalar(v: unknown, path: string): string {
   }
   if (Array.isArray(v)) return `[${v.map((x, i) => scalar(x, `${path}[${i}]`)).join(", ")}]`;
   if (isTable(v)) return `{ ${Object.entries(v).map(([k, x]) => `${quoteKey(k)} = ${scalar(x, `${path}.${k}`)}`).join(", ")} }`;
-  throw new TomlError(`TOML kent geen null (${path || "de hele invoer"})`, 0);
+  throw new TomlError(say(`TOML kent geen null (${path || "de hele invoer"})`, `TOML has no null (${path || "the whole input"})`), 0);
 }
 
 const tableArray = (v: unknown): v is Table[] => Array.isArray(v) && v.length > 0 && v.every(isTable);
@@ -383,7 +385,7 @@ function writeTable(t: Table, path: string[], out: string[]): void {
 }
 
 export function toToml(value: unknown): string {
-  if (!isTable(value)) throw new TomlError("TOML begint altijd met een object ({ … })", 0);
+  if (!isTable(value)) throw new TomlError(say("TOML begint altijd met een object ({ … })", "TOML always starts with an object ({ … })"), 0);
   const out: string[] = [];
   writeTable(value as Table, [], out);
   return `${out.join("\n").replace(/^\n+/, "")}\n`;

@@ -25,25 +25,46 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import notify
 from app.weer import bron as B
-from app.weer import cache, dienst, regels
+from app.weer import cache, dienst, regels, taal
 
 log = logging.getLogger("platform.weer")
 
 GONE_AFTER = timedelta(hours=1)
+SOORT_EN = {"vorst": "frost", "storm": "storm", "regen": "rain", "hitte": "heat"}
+
+
+def _soort(soort: str) -> str:
+    return taal.tr(soort, SOORT_EN.get(soort, soort))
+
+
 LINK = "/weer"
 
 
 def wanted(
     alarm: Any, entry: Any, loc: dict[str, Any], p: dict[str, Any], now: datetime
 ) -> dict[str, dict[str, Any]]:
-    """De problemen die nu open horen te zijn voor één gebruiker: id → beschrijving."""
+    """De problemen die nu open horen te zijn voor één gebruiker: id → beschrijving, met titel en
+    tekst in het Nederlands en het Engels (title_en, text_en: één melding gaat naar gebruikers van
+    beide talen; de web-app en notify_text kiezen)."""
+    nl, en = taal.both(lambda: _wanted(alarm, entry, loc, p, now))
+    for pid, item in nl.items():
+        other = en.get(pid) or {}
+        item["title_en"] = other.get("title") or item["title"]
+        item["text_en"] = other.get("text") or item["text"]
+    return nl
+
+
+def _wanted(
+    alarm: Any, entry: Any, loc: dict[str, Any], p: dict[str, Any], now: datetime
+) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     if p.get("waarschuwingen", True):
         for w in regels.active_warnings(alarm, str(loc.get("province") or ""), now):
             onset = regels.t_local(w.get("onset")) or now
             pid = regels.problem_id(loc, w.get("kind") or "weer", onset.date().isoformat())
-            kleur = B.LEVEL_NL.get(w["level"], w["level"])
-            soort = B.TYPE_NL.get(w.get("kind") or "", w.get("kind") or "weer")
+            kleur = (B.LEVEL_EN if taal.en() else B.LEVEL_NL).get(w["level"], w["level"])
+            types = B.TYPE_EN if taal.en() else B.TYPE_NL
+            soort = types.get(w.get("kind") or "", w.get("kind") or taal.tr("weer", "weather"))
             old = out.get(pid)
             if old and regels.LEVEL_RANK.get(old["level"], 0) >= regels.LEVEL_RANK.get(
                 w["level"], 0
@@ -53,8 +74,11 @@ def wanted(
                 "level": w["level"],
                 "prio": regels.LEVEL_PRIO.get(w["level"], 3),
                 "kind": w.get("kind") or "weer",
-                "title": f"Code {kleur} voor {soort} in {loc.get('province') or loc['name']}",
-                "text": (w.get("headline") or w.get("event") or "")[:300],
+                "title": taal.tr(
+                    f"Code {kleur} voor {soort} in {loc.get('province') or loc['name']}",
+                    f"Code {kleur} for {soort} in {loc.get('province') or loc['name']}",
+                ),
+                "text": ((lw := regels._lang(w)).get("headline") or lw.get("event") or "")[:300],
                 "until": w.get("expires"),
                 "location": loc["name"],
             }
@@ -66,7 +90,7 @@ def wanted(
                 "level": "drempel",
                 "prio": 3,
                 "kind": th["soort"],
-                "title": f"{th['soort'].capitalize()} in {loc['name']}",
+                "title": f"{_soort(th['soort']).capitalize()} in {loc['name']}",
                 "text": th["text"],
                 "until": th["until"],
                 "location": loc["name"],
@@ -105,6 +129,8 @@ def _params(state: str, pid: str, item: dict[str, Any]) -> dict[str, Any]:
         "kind": item.get("kind"),
         "title": item.get("title"),
         "text": item.get("text"),
+        "title_en": item.get("title_en"),
+        "text_en": item.get("text_en"),
         "location": item.get("location"),
     }
 
@@ -193,19 +219,26 @@ def morning_text(
     if forecast_day:
         lo, hi = forecast_day.get("min"), forecast_day.get("max")
         if lo is not None and hi is not None:
-            parts.append(f"Vandaag {lo:.0f} tot {hi:.0f} °C, {forecast_day.get('text')}")
-        if forecast_day.get("pop") is not None and forecast_day["pop"] >= 30:
             parts.append(
-                f"{forecast_day['pop']:.0f} % kans op neerslag "
-                f"({forecast_day.get('mm') or 0:.1f} mm)"
+                taal.tr(
+                    f"Vandaag {lo:.0f} tot {hi:.0f} °C, {forecast_day.get('text')}",
+                    f"Today {lo:.0f} to {hi:.0f} °C, {forecast_day.get('text')}",
+                )
+            )
+        if forecast_day.get("pop") is not None and forecast_day["pop"] >= 30:
+            mm = forecast_day.get("mm") or 0
+            parts.append(
+                taal.tr(
+                    f"{forecast_day['pop']:.0f} % kans op neerslag ({mm:.1f} mm)",
+                    f"{forecast_day['pop']:.0f} % chance of precipitation ({mm:.1f} mm)",
+                )
             )
     if summary.get("rain"):
         parts.append(summary["rain"])
     if summary.get("warning"):
         w = summary["warning"]
-        parts.append(
-            f"Code {B.LEVEL_NL.get(w['level'], w['level'])}: {w.get('headline') or ''}".strip()
-        )
+        level = (B.LEVEL_EN if taal.en() else B.LEVEL_NL).get(w["level"], w["level"])
+        parts.append(f"Code {level}: {w.get('headline') or ''}".strip())
     parts += [t["text"] for t in tips]
     return ". ".join(p.rstrip(".") for p in parts if p) + ("." if parts else "")
 
@@ -227,15 +260,23 @@ async def morning(
         entry = None
         if p.get("ochtend") and now.hour == p["ochtend_uur"] and mine.get("ochtend") != today:
             entry = await dienst.read_entry(session, loc)
-            fc = regels.forecast(loc, entry, alarm, "", now)
-            if fc.get("available"):
-                tips = (
-                    await thuis.advice(session, uid, entry, p["drempels"], now)
-                    if p.get("thuis")
-                    else []
-                )
-                day = next(iter(fc.get("daily") or []), None)
-                text = morning_text(fc, day, [t for t in tips if t["soort"] != "afval-storm"])
+            texts = []
+            for lang in ("nl", "en"):
+                with taal.use(lang):
+                    fc = regels.forecast(loc, entry, alarm, "", now)
+                    if not fc.get("available"):
+                        break
+                    tips = (
+                        await thuis.advice(session, uid, entry, p["drempels"], now)
+                        if p.get("thuis")
+                        else []
+                    )
+                    day = next(iter(fc.get("daily") or []), None)
+                    texts.append(
+                        morning_text(fc, day, [t for t in tips if t["soort"] != "afval-storm"])
+                    )
+            if len(texts) == 2:
+                text, text_en = texts
                 await notify.add(
                     session,
                     [uid],
@@ -246,6 +287,8 @@ async def morning(
                         "prio": 2,
                         "title": f"Weer in {loc['name']}",
                         "text": text[:600],
+                        "title_en": f"Weather in {loc['name']}",
+                        "text_en": text_en[:600],
                         "location": loc["name"],
                     },
                     LINK,
@@ -259,7 +302,13 @@ async def morning(
                 for t in await thuis.advice(session, uid, entry, p["drempels"], now)
                 if t["soort"] == "afval-storm"
             ]
-            for tip in tips:
+            with taal.use("en"):
+                tips_en = [
+                    t
+                    for t in await thuis.advice(session, uid, entry, p["drempels"], now)
+                    if t["soort"] == "afval-storm"
+                ]
+            for tip, tip_en in zip(tips, tips_en, strict=False):
                 await notify.add(
                     session,
                     [uid],
@@ -271,6 +320,8 @@ async def morning(
                         "kind": "afval",
                         "title": "Container vastzetten",
                         "text": tip["text"],
+                        "title_en": "Secure the bin",
+                        "text_en": tip_en["text"],
                         "location": loc["name"],
                     },
                     tip["link"],

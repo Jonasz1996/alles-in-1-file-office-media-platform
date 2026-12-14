@@ -1,3 +1,4 @@
+import { say } from "./say";
 // Een kleine zip-lezer en -schrijver (voor epub en docx), zonder bibliotheek: inpakken met
 // CompressionStream("deflate-raw"), uitpakken met DecompressionStream; de browser (en Node)
 // hebben die allebei. Geen zip64, geen versleuteling: dat hebben epub en docx niet nodig.
@@ -98,7 +99,7 @@ export async function readZip(bytes: Uint8Array, maxBytes = 200 * 1024 * 1024): 
       break;
     }
   }
-  if (end < 0) throw new Error("geen zip");
+  if (end < 0) throw new Error(say("geen zip", "not a zip"));
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const dec = new TextDecoder();
@@ -117,7 +118,7 @@ export async function readZip(bytes: Uint8Array, maxBytes = 200 * 1024 * 1024): 
     at += 46 + nameLen + extraLen + commentLen;
     if (name.endsWith("/")) continue;
     total += size;
-    if (total > maxBytes) throw new Error("te groot");
+    if (total > maxBytes) throw new Error(say("te groot", "too large"));
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     const packed = bytes.subarray(start, start + packedSize);
     if (method === 0) out.set(name, packed.slice());
