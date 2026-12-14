@@ -1,6 +1,6 @@
 [package]
 name = "platform-desktop"
-version = "0.4.2"
+version = "0.4.3"
 description = "Platform voor Windows en Linux: bestanden synchroniseren en media kijken"
 edition = "2021"
 publish = false
@@ -27,6 +27,8 @@ getrandom = "0.2"
 anyhow = "1"
 notify = "6"
 dirs = "5"
+# De taal van het systeem (0.4.3, tweetaligheid): Nederlands of Engels
+sys-locale = "0.3"
 urlencoding = "2"
 # De lokale index (0.3.0): SQLite, meegebouwd (geen systeembibliotheek nodig)
 rusqlite = { version = "0.32", features = ["bundled"] }

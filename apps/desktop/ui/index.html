@@ -89,6 +89,63 @@
 </main>
 <script>
 const { invoke } = window.__TAURI__.core;
+// Nederlands of Engels (0.4.3, tweetaligheid): volgens de taal van het systeem
+const EN = /^en/i.test(navigator.language || "");
+const T = (nl, en) => (EN ? en : nl);
+const STATIC_EN = {
+  "Je platform": "Your platform",
+  "Adres": "Address",
+  "Verbinden": "Connect",
+  "Inloggen": "Sign in",
+  "Om je bestanden op de achtergrond te synchroniseren. Het venster van het platform vraagt de eerste keer ook om in te loggen.":
+    "To sync your files in the background. The platform window also asks you to sign in the first time.",
+  "E-mailadres": "Email address",
+  "Wachtwoord": "Password",
+  "Code uit je authenticator-app": "Code from your authenticator app",
+  "Inloggen met Authentik": "Sign in with Authentik",
+  "Synchroniseren": "Sync",
+  "Map op deze computer:": "Folder on this computer:",
+  "geen": "none",
+  "Map kiezen": "Choose folder",
+  "Map openen": "Open folder",
+  "Niet meer synchroniseren": "Stop syncing",
+  "Nu synchroniseren": "Sync now",
+  "Iets overslaan: zet een bestand": "Skip something: put a file",
+  "in de map, één patroon per\n      regel (bv.": "in the folder, one pattern per line (e.g.",
+  "of": "or",
+  ").": ").",
+  "Meer mappen (elk met een eigen map op het platform):": "More folders (each with its own folder on the platform):",
+  "Nog een map": "Another folder",
+  "Elke zoveel minuten (en meteen na een wijziging)": "Every so many minutes (and right after a change)",
+  "Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)": "At most this many KB/s (0 = no limit, for a slow connection)",
+  "Virtuele bestanden (Windows): een map": "Virtual files (Windows): a folder",
+  "met alles van het platform, pas gedownload als je een bestand opent (wolkje → vinkje)":
+    "with everything on the platform, downloaded only when you open a file (cloud → check mark)",
+  "Alleen lezen: verwijderen, hernoemen en nieuwe bestanden gaan niet naar het platform; daarvoor is de gewone sync hierboven.":
+    "Read only: deleting, renaming and new files do not go to the platform; use the normal sync above for that.",
+  "Conflicten (beide versies zijn bewaard; die van deze computer heeft \"conflict\" in de naam):":
+    "Conflicts (both versions are kept; the one from this computer has \"conflict\" in its name):",
+  "Lijst wissen": "Clear list",
+  "Uitloggen": "Sign out",
+  "Logboek openen": "Open log",
+  "Over deze app": "About this app",
+  "Testversies ontvangen (elke nieuwe build; uit: alleen stabiele versies)":
+    "Receive test versions (every new build; off: stable versions only)",
+  "Op updates controleren": "Check for updates",
+  "Platform openen": "Open Platform",
+  "Het venster sluiten houdt de app actief in het systeemvak; daar vind je ook Instellingen en Afsluiten.":
+    "Closing the window keeps the app running in the system tray; there you also find Settings and Quit.",
+};
+if (EN) {
+  document.documentElement.lang = "en";
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const key = n.nodeValue.trim().replace(/\s+/g, " ");
+    const hit = STATIC_EN[key] ?? STATIC_EN[n.nodeValue.trim()];
+    if (hit !== undefined) n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), hit);
+  }
+  document.getElementById("server").placeholder = "https://media.example.com or http://192.168.1.10";
+}
 const $ = (id) => document.getElementById(id);
 function show(el, text) { el.hidden = !text; el.textContent = text || ""; }
 
@@ -98,8 +155,8 @@ async function refresh() {
   $("login-box").hidden = !s.server || s.logged_in;
   $("sync-box").hidden = !s.logged_in;
   $("open").hidden = !s.server;
-  $("who").textContent = s.user ? `Ingelogd als ${s.user}` : "";
-  $("folder").textContent = s.folder || "geen";
+  $("who").textContent = s.user ? T(`Ingelogd als ${s.user}`, `Signed in as ${s.user}`) : "";
+  $("folder").textContent = s.folder || T("geen", "none");
   $("unpick").hidden = !s.folder;
   $("reveal").hidden = !s.folder;
   const list = $("extra");
@@ -108,7 +165,7 @@ async function refresh() {
     const name = document.createElement("strong");
     name.textContent = f;
     const off = document.createElement("button");
-    off.textContent = "Niet meer";
+    off.textContent = T("Niet meer", "Stop");
     off.onclick = async () => { await invoke("remove_folder", { folder: f }); await refresh(); };
     li.append(name, " ", off);
     return li;
@@ -119,17 +176,23 @@ async function refresh() {
   // Virtuele bestanden (0.4.0): alleen op Windows
   $("virtual-box").hidden = !s.virtual_supported;
   $("virtual").checked = !!s.virtual_folder;
-  $("virtual-folder").textContent = s.virtual_folder ? `Map: ${s.virtual_folder}` : "";
+  $("virtual-folder").textContent = s.virtual_folder ? `${T("Map", "Folder")}: ${s.virtual_folder}` : "";
   // Voortgang van het huidige bestand (0.2.13)
-  const busy = s.running && s.percent != null ? ` (${s.percent}% van ${size(s.bytes_total)})` : "";
-  let state = s.running ? `Bezig: ${s.current || "…"}${busy}` :
-    s.last_run ? `Laatst: ${new Date(s.last_run * 1000).toLocaleString()}` : "Nog niet gesynchroniseerd";
+  const busy = s.running && s.percent != null ? ` (${s.percent}% ${T("van", "of")} ${size(s.bytes_total)})` : "";
+  let state = s.running ? `${T("Bezig", "Busy")}: ${s.current || "…"}${busy}` :
+    s.last_run ? `${T("Laatst", "Last")}: ${new Date(s.last_run * 1000).toLocaleString()}` : T("Nog niet gesynchroniseerd", "Not synced yet");
   if (s.counts && !s.running) {
     const c = s.counts;
-    state += ` (${c.up} geüpload, ${c.down} gedownload, ${c.conflicts} conflicten, ${c.removed} weggegooid)`;
+    state += T(
+      ` (${c.up} geüpload, ${c.down} gedownload, ${c.conflicts} conflicten, ${c.removed} weggegooid)`,
+      ` (${c.up} uploaded, ${c.down} downloaded, ${c.conflicts} conflicts, ${c.removed} removed)`,
+    );
   }
-  if (s.indexed_files) state += ` · ${s.indexed_files} bestanden (${size(s.indexed_bytes)}) gesynchroniseerd`;
-  if (s.paused) state = "Gepauzeerd (vinkje in het systeemvak). " + state;
+  if (s.indexed_files) state += T(
+    ` · ${s.indexed_files} bestanden (${size(s.indexed_bytes)}) gesynchroniseerd`,
+    ` · ${s.indexed_files} files (${size(s.indexed_bytes)}) synced`,
+  );
+  if (s.paused) state = T("Gepauzeerd (vinkje in het systeemvak). ", "Paused (check mark in the system tray). ") + state;
   $("state").textContent = state;
   show($("sync-error"), s.last_error);
   // Conflicten (0.2.11): wat er sinds de start (of het wissen) dubbel veranderd was
@@ -143,7 +206,7 @@ async function refresh() {
     when.className = "muted";
     when.textContent = ` ${new Date(c.at * 1000).toLocaleString()} `;
     const open = document.createElement("button");
-    open.textContent = "Map openen";
+    open.textContent = T("Map openen", "Open folder");
     open.onclick = () => invoke("open_folder", { folder: c.dir }).catch(() => {});
     li.append(name, when, open);
     return li;
@@ -152,7 +215,7 @@ async function refresh() {
   if (s.server && !s.logged_in) {
     invoke("sso_status").then((label) => {
       $("sso").hidden = !label;
-      if (label) $("sso").textContent = `Inloggen met ${label}`;
+      if (label) $("sso").textContent = T(`Inloggen met ${label}`, `Sign in with ${label}`);
     }).catch(() => { $("sso").hidden = true; });
   }
 }
@@ -160,7 +223,7 @@ async function refresh() {
 $("server-save").onclick = async () => {
   show($("server-error"), "");
   try { await invoke("set_server", { url: $("server").value }); await refresh(); }
-  catch (e) { show($("server-error"), "Geen platform gevonden op dit adres. " + e); }
+  catch (e) { show($("server-error"), T("Geen platform gevonden op dit adres. ", "No platform found at this address. ") + e); }
 };
 $("login").onclick = async () => {
   show($("login-error"), "");
@@ -174,7 +237,7 @@ $("login").onclick = async () => {
   }
 };
 $("sso").onclick = async () => {
-  show($("login-error"), "Log in in de browser die nu opengaat…");
+  show($("login-error"), T("Log in in de browser die nu opengaat…", "Sign in in the browser that opens now…"));
   $("sso").disabled = true;
   try { await invoke("sso_login"); show($("login-error"), ""); await refresh(); }
   catch (e) { show($("login-error"), String(e)); }
@@ -217,14 +280,14 @@ $("test-channel").onchange = async () => { await invoke("set_test_channel", { on
 $("limit").onchange = async () => { await invoke("set_limit", { kbps: Math.max(0, Number($("limit").value) || 0) }); };
 $("logout").onclick = async () => { await invoke("logout"); await refresh(); };
 $("open").onclick = () => invoke("open_platform");
-invoke("app_version").then((v) => { $("version").textContent = `Versie ${v}`; });
+invoke("app_version").then((v) => { $("version").textContent = `${T("Versie", "Version")} ${v}`; });
 $("update").onclick = async () => {
-  show($("update-state"), "Even kijken…");
+  show($("update-state"), T("Even kijken…", "Checking…"));
   try {
     const c = await invoke("check_update");
-    if (c.newer) { show($("update-state"), `Versie ${c.latest} is er.`); await invoke("update_now"); }
-    else show($("update-state"), c.latest ? `Je hebt de nieuwste versie (${c.current}).` : "Het platform heeft (nog) geen versie van deze app.");
-  } catch (e) { show($("update-state"), "Kon niet nakijken: " + e); }
+    if (c.newer) { show($("update-state"), T(`Versie ${c.latest} is er.`, `Version ${c.latest} is available.`)); await invoke("update_now"); }
+    else show($("update-state"), c.latest ? T(`Je hebt de nieuwste versie (${c.current}).`, `You have the latest version (${c.current}).`) : T("Het platform heeft (nog) geen versie van deze app.", "The platform has no version of this app (yet)."));
+  } catch (e) { show($("update-state"), T("Kon niet nakijken: ", "Could not check: ") + e); }
 };
 window.__TAURI__.event.listen("sync", () => refresh());
 refresh();

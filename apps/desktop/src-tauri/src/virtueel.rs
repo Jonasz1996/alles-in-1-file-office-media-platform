@@ -70,7 +70,10 @@ pub use win::{refresh, start, stop};
 /// Op andere systemen bestaat dit niet.
 #[cfg(not(windows))]
 pub fn start(_app: crate::Shared, _folder: PathBuf) -> anyhow::Result<()> {
-    anyhow::bail!("Virtuele bestanden kunnen alleen op Windows")
+    anyhow::bail!(crate::taal::t(
+        "Virtuele bestanden kunnen alleen op Windows",
+        "Virtual files only work on Windows"
+    ))
 }
 
 #[cfg(not(windows))]
@@ -220,7 +223,10 @@ mod win {
             return Ok(());
         }
         if !cloud_filter::root::is_supported().unwrap_or(false) {
-            anyhow::bail!("Deze versie van Windows kent geen virtuele bestanden");
+            anyhow::bail!(crate::taal::t(
+                "Deze versie van Windows kent geen virtuele bestanden",
+                "This version of Windows has no virtual files"
+            ));
         }
         std::fs::create_dir_all(&folder).context("map maken")?;
         let rt = tauri::async_runtime::handle().inner().clone();
