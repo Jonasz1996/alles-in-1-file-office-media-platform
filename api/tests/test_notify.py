@@ -75,6 +75,14 @@ async def test_nieuw_apparaat(client, admin, settings):
     h = await login(client, email, SAFARI)
     [n] = (await client.get(URL, headers=h)).json()["items"]
     assert n["kind"] == "new_device" and "Safari" in n["params"]["device"]
+    # Tweetaligheid 14/12: browser en os apart, zodat elke taal haar eigen zin maakt
+    from app.notify_text import text
+
+    assert n["params"]["browser"] == "Safari" and n["params"]["os"]
+    assert f"from Safari on {n['params']['os']}." in text("new_device", n["params"], "en")[1]
+    old = {"device": "Onbekend apparaat"}
+    assert "from an unknown device." in text("new_device", old, "en")[1]
+    assert "vanaf een onbekend apparaat." in text("new_device", old, "nl")[1]
     await login(client, email, SAFARI)
     assert len((await client.get(URL, headers=h)).json()["items"]) == 1
 

@@ -84,3 +84,17 @@ describe("het meldingencentrum (UX 1-12)", () => {
     expect(["share", "comment", "mention", "request", "reminder"].map(groupOf)).toEqual(Array(5).fill("people"));
   });
 });
+
+describe("nieuwe aanmelding in de taal van de app (tweetaligheid 14/12)", () => {
+  it("vertaalt het apparaat, ook in oude meldingen met alleen het Nederlandse label", async () => {
+    resetI18nForTests("en");
+    await loadAreas(["notify"]);
+    expect(noticeText(n("new_device", { device: "Onbekend apparaat" }))).toContain("from an unknown device.");
+    expect(noticeText(n("new_device", { device: "Firefox op Windows" }))).toContain("from Firefox on Windows.");
+    expect(noticeText(n("new_device", { device: "x", browser: "Safari", os: "iPhone" }))).toContain("from Safari on iPhone.");
+    expect(noticeText(n("new_device", { device: "PlatformApp" }))).toContain("from PlatformApp.");
+    resetI18nForTests("nl");
+    await loadAreas(["notify"]);
+    expect(noticeText(n("new_device", { device: "Onbekend apparaat", unknown: true }))).toContain("vanaf een onbekend apparaat.");
+  });
+});
