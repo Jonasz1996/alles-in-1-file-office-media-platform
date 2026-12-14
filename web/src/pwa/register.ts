@@ -21,15 +21,26 @@ const UPDATE_EVERY_MS = 60 * 60 * 1000;
 let waiting: ServiceWorker | null = null;
 const listeners = new Set<() => void>();
 
+/** De nieuwe versie die de eerste controle bij het openen vond: uitgerold terwijl de pagina dicht
+ * was. Die neemt de app meteen en zonder melding als er niets openstaat (webcheck 14/12:
+ * "Nieuwe versie beschikbaar" direct na het openen). Een latere versie: de melding zoals altijd. */
+let fresh: ServiceWorker | null = null;
+
+const notify = () => {
+  for (const l of listeners) l();
+};
+
 function setWaiting(w: ServiceWorker | null): void {
   if (waiting === w) return;
   waiting = w;
-  for (const l of listeners) l();
-  // Vanzelf laden zodra er niets openstaat (eigen chunk, pas nu nodig)
+  const quiet = w !== null && w === fresh;
+  if (!quiet) notify();
+  // Vanzelf laden zodra er niets openstaat (eigen chunk, pas nu nodig); bij het openen meteen
   if (w)
     void import("./autoUpdate").then(
-      (m) => m.startAutoUpdate(updateReady, applyUpdate),
-      () => undefined,
+      (m) =>
+        m.startAutoUpdate(updateReady, applyUpdate, quiet ? (take) => (take ? applyUpdate() : notify()) : undefined),
+      notify,
     );
 }
 
@@ -168,6 +179,9 @@ export function registerServiceWorker(): void {
     await afterPageReady();
     await idle();
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+    // De eerste controle vóór het volgen: wat die vindt, kwam terwijl de pagina dicht was
+    await reg.update().catch(() => undefined);
+    fresh = reg.installing ?? reg.waiting;
     watch(reg);
   })().catch(() => undefined); // geen worker: de app werkt gewoon, alleen niet offline
 }

@@ -213,3 +213,6 @@ async def test_geen_gpu_geen_claim(client, admin, settings, fake_os, open_window
     assert [n["kind"] for n in notes] == ["upscaler_gpu"]
     r = await client.post("/api/v1/upscaler/claim", headers=w)
     assert r.status_code == 200 and r.json()["id"] == job["id"]
+    # Webcheck 14/12: de GPU werkt weer, dus de melding erover is weg
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    assert [n["kind"] for n in notes] == []

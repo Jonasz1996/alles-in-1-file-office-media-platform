@@ -19,7 +19,7 @@ from app.db import Session
 from app.errors import fail
 from app.models import DavCollection
 from app.routers import caldav
-from app.routers.agenda import COLOR, CollectionOut, Minutes, _out
+from app.routers.agenda import COLOR, CollectionOut, Minutes, _out, refuse_twice
 from app.security import CurrentUser
 
 log = logging.getLogger("platform.agenda")
@@ -94,6 +94,8 @@ async def add(
         limit = subscriptions.PER_USER
         raise fail(422, "too_many", f"Hooguit {limit} abonnementen", max=limit)
     number = body.house_number.strip()
+    url = afval.make_url(body.zipcode_id.strip(), body.street_id.strip(), number)
+    await refuse_twice(session, user, url, "house_number")
     await caldav.collections(session, user, "calendar")
     c = DavCollection(
         owner_id=user.id,
@@ -103,7 +105,7 @@ async def add(
         color=body.color or DEFAULT_COLOR,
         components="VEVENT",
         seq=0,
-        source_url=afval.make_url(body.zipcode_id.strip(), body.street_id.strip(), number),
+        source_url=url,
         refresh_minutes=body.refresh_minutes or DEFAULT_MINUTES,
     )
     session.add(c)

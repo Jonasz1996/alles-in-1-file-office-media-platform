@@ -202,12 +202,15 @@ async def test_limieten_en_de_beheerder(client, admin, bron, monkeypatch):
     headers, _ = admin
     eva = await new_user(client, headers, "eva@example.nl")
     monkeypatch.setattr(subscriptions, "PER_USER", 2)
+    # Elk een eigen adres: hetzelfde adres twee keer kan niet meer (webcheck 14/12)
     for name in ("School", "Sport"):
         r = await client.post(
-            "/api/v1/agenda/subscriptions", json={"url": URL, "name": name}, headers=eva
+            "/api/v1/agenda/subscriptions",
+            json={"url": f"{URL}?{name.lower()}", "name": name},
+            headers=eva,
         )
         assert r.status_code == 201, r.text
-    r = await client.post("/api/v1/agenda/subscriptions", json={"url": URL}, headers=eva)
+    r = await client.post("/api/v1/agenda/subscriptions", json={"url": f"{URL}?derde"}, headers=eva)
     assert r.status_code == 422 and code_of(r) == "too_many"
     assert r.json()["detail"]["params"]["max"] == 2
 
@@ -347,3 +350,12 @@ async def test_naam_kleur_en_verversinterval(client, admin, settings, bron):
         f"/api/v1/agenda/collections/{eigen['id']}", json={"color": "#123456"}, headers=headers
     )
     assert r.status_code == 200 and r.json()["color"] == "#123456"
+
+
+async def test_hetzelfde_adres_niet_twee_keer(client, admin, bron):
+    """Webcheck 14/12: de afvalkalender stond dubbel in de agenda."""
+    headers, _ = admin
+    r = await client.post("/api/v1/agenda/subscriptions", json={"url": URL}, headers=headers)
+    assert r.status_code == 201, r.text
+    r = await client.post("/api/v1/agenda/subscriptions", json={"url": URL}, headers=headers)
+    assert r.status_code == 409 and code_of(r) == "agenda_subscription_exists"

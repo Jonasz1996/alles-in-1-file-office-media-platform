@@ -100,6 +100,13 @@ h1:focus-visible {
   outline: var(--focus-w) solid var(--focus);
 }
 
+/* De paginatitel krijgt na elke navigatie de focus (voor schermlezers), maar is geen
+   bedieningselement: geen kader dat op een invoerveld lijkt (webcheck 14/12). */
+h1[data-page-title]:focus,
+h1[data-page-title]:focus-visible {
+  outline: none;
+}
+
 .muted {
   color: var(--muted);
 }
