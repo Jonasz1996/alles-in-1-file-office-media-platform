@@ -184,6 +184,9 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.4.2** — *Ondertekende updates*: de app installeert een update alleen nog als de
+  minisign-handtekening klopt met de sleutel in de app (en de sha256). In de README staat hoe je de
+  waarschuwing van Windows SmartScreen herkent.
 - **0.4.1** — *Updatekanaal*: in Instellingen → Over deze app het vinkje *Testversies ontvangen*. Uit
   (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke nieuwe build van de hoofdlijn.
   Zolang er geen stabiele versie is, krijg je die van test.

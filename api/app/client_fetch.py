@@ -40,6 +40,9 @@ NAMES = (
     "platform-linux-arm64.deb",
     "platform-macos.dmg",
 )
+# De minisign-handtekeningen van de desktop-apps (14/12): de app installeert een update alleen als
+# die klopt met de sleutel in de app
+NAMES = NAMES + tuple(f"{n}.sig" for n in NAMES if not n.endswith(".apk"))
 MAX_BYTES = 500 * 1024 * 1024
 
 
