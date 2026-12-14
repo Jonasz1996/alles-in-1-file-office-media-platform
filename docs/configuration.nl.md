@@ -20,6 +20,15 @@ TRUSTED_PROXIES=192.0.2.10       # adres(sen) of subnet van de proxy, met komma'
 Maak een proxy host naar `http://<server>:<PORT>` met **WebSockets** aan (de editor van office
 gebruikt ze). Alleen van die adressen gelooft het platform `X-Forwarded-For`/`-Proto`.
 
+## Eerste beheerder (setup-code)
+
+Zolang er nog geen account is, vraagt het aanmaken van de eerste beheerder een eenmalige
+**setup-code**. De installatie toont hem aan het eind; hij staat ook in het log van de app
+(`docker compose logs platform`) en `python -m app.cli setup-code` in de container van de app
+toont hem opnieuw. Zodra de beheerder bestaat, is hij op. Met `PLATFORM_SETUP_CODE=<code>` kies je
+zelf een code. Lokaal inloggen (wachtwoord + 2FA) blijft altijd werken; SSO is alleen een
+aanvulling en maakt nooit de eerste beheerder.
+
 ## Taal
 
 Iedereen kiest zijn eigen taal in het accountmenu (rechtsboven). De **standaardtaal van de

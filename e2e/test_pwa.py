@@ -132,7 +132,7 @@ def test_service_worker_neemt_over_en_manifest(site: PwaSite):
     assert manifest["name"] == "Platform"
     assert manifest["start_url"] == "/" and manifest["scope"] == "/"
     assert manifest["display"] == "standalone"
-    assert manifest["lang"] == "nl"
+    assert manifest["lang"] == "en"  # standaard Engels (installatietest 14/12)
     assert {s["url"] for s in manifest["shortcuts"]} == {"/gedeeld", "/zoeken"}
     sizes = {(i["sizes"], i.get("purpose", "any")) for i in manifest["icons"]}
     assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= sizes

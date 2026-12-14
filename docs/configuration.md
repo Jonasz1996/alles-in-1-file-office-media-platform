@@ -20,6 +20,14 @@ TRUSTED_PROXIES=192.0.2.10       # address(es) or subnet of the proxy, comma sep
 Create a proxy host to `http://<server>:<PORT>` with **WebSockets** on (the office editor uses
 them). Only from these addresses does the platform trust `X-Forwarded-For`/`-Proto`.
 
+## First admin (setup code)
+
+As long as there is no account, creating the first admin needs a one-time **setup code**. The
+installer prints it at the end; it is also in the app log (`docker compose logs platform`) and
+`python -m app.cli setup-code` in the app container shows it again. It is used up once the admin
+exists. `PLATFORM_SETUP_CODE=<code>` sets your own code. Signing in locally (password + 2FA)
+always keeps working; SSO is only an addition and never creates the first admin.
+
 ## Language
 
 Everyone picks their own language in the account menu (top right). The **default language of the

@@ -613,8 +613,15 @@ export class Api {
 
   setupRequired = async () =>
     (await this.json<{ setup_required: boolean }>("/api/v1/auth/status")).setup_required;
-  setup = async (email: string, display_name: string, password: string) =>
-    this.accept(await this.send<Tokens>("POST", "/api/v1/auth/setup", { email, display_name, password }));
+  setup = async (email: string, display_name: string, password: string, setup_code = "") =>
+    this.accept(
+      await this.send<Tokens>("POST", "/api/v1/auth/setup", {
+        email,
+        display_name,
+        password,
+        ...(setup_code ? { setup_code } : {}),
+      }),
+    );
   /** code: uit de authenticator-app of een herstelcode, als 2FA aan staat. */
   login = async (email: string, password: string, code?: string) =>
     this.accept(await this.send<Tokens>("POST", "/api/v1/auth/login", { email, password, code }));

@@ -2,7 +2,9 @@
 
 There are three ways: the one-line install, the full install and by hand. They start the platform
 on port 80 (Windows: 8080); on the first visit you create the admin
-account and turn on two-factor authentication (required: keep an authenticator app such as Aegis
+account with the one-time **setup code** the installer prints at the end (it is also in the app
+log: `docker compose logs platform`; `python -m app.cli setup-code` in the container shows it
+again), and turn on two-factor authentication (required: keep an authenticator app such as Aegis
 or Google Authenticator at hand). Do that **before** you open the port in your router.
 
 ## Requirements

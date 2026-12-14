@@ -331,7 +331,7 @@ async def test_search_geeft_indexing(client, admin, settings, monkeypatch):
     async def oud() -> None:
         r = await client.get("/api/v1/search", params={"q": "jonas", "limit": 200}, headers=headers)
         assert r.status_code == 422, r.text
-        assert r.json()["detail"]["params"] == {"field": "query.limit"}
+        assert r.json()["detail"]["params"]["field"] == "query.limit"
 
     # De index aan: FtsEngine, op PostgreSQL tot golf 3 LikeFallback (motoren.DEFAULT)
     page = await zoek()

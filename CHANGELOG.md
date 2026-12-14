@@ -13,6 +13,18 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - One-line install for Linux (`install.sh`) and Windows (`install.ps1`) from the documentation
   site, with a requirements check; the same command updates.
 
+### Security
+- The first admin account now needs a one-time setup code from the server console or log
+  (`python -m app.cli setup-code`); the first visitor no longer becomes admin.
+
+### Fixed
+- The CPU limits of the media worker, office and faces follow the number of cores, so the media
+  worker also starts on a 2-core machine; `install.sh` ends with exit code 3 and a list when a
+  requested service did not start.
+- Validation errors name the field and the reason (for example a reserved `.test` e-mail domain).
+- A fresh installation starts in English unless the browser asks for Dutch.
+- *Admin → Downloads* without Prowlarr shows an empty list of sites instead of a failed call.
+
 ### Changed
 - Releases are published by hand in the GitHub web interface; the release workflow only builds
   the image (`release: published`).

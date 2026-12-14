@@ -258,6 +258,9 @@ run_main() {
     set -e
     main
   ) >"$work/main.out" 2>&1 || MAIN_RC=$?
+  # De vraag naar de setup-code (installatietest 14/12) is geen werk van de analyse: niet
+  # meetellen bij "dezelfde aanroepen van Docker als 0.8.0"
+  sed -i '/ exec -T platform python -m app.cli setup-code$/d' "$LOG"
 }
 said() { grep -qxF -- "$1" "$work/main.out"; }
 said_part() { grep -qF -- "$1" "$work/main.out"; }
@@ -710,7 +713,7 @@ check "zonder grenzen (geen cgroup-controllers): geen compose.analyse-limits.yam
 echo "== de container start niet, of de stand is niet ok: alleen een waarschuwing"
 UP_RC=1
 run_main "$install_sh"
-check "start faalt: exit 0, Let op, geen analyse-status" eval '[ "$MAIN_RC" = 0 ] && said "Let op: de container analyse kon niet starten (de melding van Docker staat hierboven); het platform werkt verder zonder gezichten." && ! logged analyse-status'
+check "start faalt: exit 3 (installatietest 14/12), Let op, geen analyse-status" eval '[ "$MAIN_RC" = 3 ] && said_part "NIET GESTART / NOT STARTED: analyse (gezichten)" && said "Let op: de container analyse kon niet starten (de melding van Docker staat hierboven); het platform werkt verder zonder gezichten." && ! logged analyse-status'
 check "start faalt: de eindtekst zegt het, met opnieuw proberen" eval 'said "Gezichten (de container analyse): aan, maar de container analyse kon niet starten (de melding van Docker staat hierboven)." && said_part "  Opnieuw proberen: "'
 UP_RC=0
 STATUS_OUT="Analyse: models_missing (map/b.onnx)"

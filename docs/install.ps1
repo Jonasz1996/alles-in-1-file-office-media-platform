@@ -106,14 +106,18 @@ function Install-Platform {
 
     $port = ((Get-Content $envFile | Where-Object { $_ -match '^PORT=' } | Select-Object -Last 1) -replace '^PORT=', '')
     $url = if ($port -and $port -ne '80') { "http://localhost:$port" } else { 'http://localhost' }
-    Write-Host ""
-    Write-Host "Done. Open $url and create the admin account (keep an authenticator app at hand)." -ForegroundColor Green
-    Write-Host "Documentation: $docs"
-    Write-Host "Update later with the same command."
-    # Wait (up to 2 minutes) until the platform answers, then open it
+    # Wait (up to 2 minutes) until the platform answers
     for ($i = 0; $i -lt 60; $i++) {
         try { Invoke-WebRequest -UseBasicParsing -Uri "$url/health" -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Seconds 2 }
     }
+    # The one-time setup code for the first admin account (none if an admin already exists)
+    Push-Location $dir
+    try { $code = (docker compose exec -T platform python -m app.cli setup-code 2>$null) } finally { Pop-Location }
+    Write-Host ""
+    Write-Host "Done. Open $url and create the admin account (keep an authenticator app at hand)." -ForegroundColor Green
+    if ($LASTEXITCODE -eq 0 -and $code) { Write-Host "Setup code (needed once, for the admin account): $code" -ForegroundColor Yellow }
+    Write-Host "Documentation: $docs"
+    Write-Host "Update later with the same command."
     Start-Process $url
 }
 

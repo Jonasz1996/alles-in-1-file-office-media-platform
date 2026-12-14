@@ -4,6 +4,9 @@ export default {
   setupTitle: "Welkom",
   codeTitle: "Code invoeren",
   setupIntro: "Maak het eerste account aan; dat wordt de beheerder.",
+  setupCode: "Setup-code",
+  setupCodeHint:
+    "De eenmalige code die aan het eind van de installatie staat, of in het log van de app (docker compose logs platform).",
   codeIntro: "Tweestapsverificatie staat aan voor {email}.",
   email: "E-mailadres",
   name: "Naam",

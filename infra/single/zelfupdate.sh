@@ -167,6 +167,12 @@ main() {
   status bezig bijwerken
   PLATFORM_REPO=$origin PLATFORM_SRC_REF=$new PLATFORM_ROOT=$PLATFORM_ROOT bash "$tmp_new" </dev/null || rc=$?
 
+  # 3: de app draait, maar een extra dienst (mediaworker, office, …) startte niet; install.sh
+  # zegt welke. Dat is geen reden om terug te rollen: de vorige versie had hetzelfde probleem.
+  if [ "$rc" = 3 ]; then
+    echo "Let op: install.sh van $TAG meldt een dienst die niet startte (zie hierboven)."
+    rc=0
+  fi
   if [ "$rc" = 0 ]; then
     stap "Controle"
     status bezig controle

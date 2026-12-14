@@ -335,6 +335,7 @@ class App:
             "PLATFORM_HTTP_PORT": str(self.port),
             "PLATFORM_HTTPS_PORT": str(self.https_port),
             "PLATFORM_RATE_LIMITS": "false",
+            "PLATFORM_SETUP_CODE": "uit",
             "PLATFORM_MEDIA_ENABLED": "true",
             "PLATFORM_MEDIA_MAX_PROCS": str(MAX_PROCS),
             "PLATFORM_MEDIA_MAX_TRANSCODES": "3",
