@@ -71,6 +71,8 @@ class PluginOut(BaseModel):
     description_en: str
     # ingebouwd: de code zit in het image; anders een download
     builtin: bool
+    # Nog niet stabiel: de web-app toont het label 'Experimental' (catalog.STABLE)
+    experimental: bool = False
     installed: bool
     enabled: bool
     # Echt in gebruik: geïnstalleerd, aan, en wat hij nodig heeft ook
@@ -139,6 +141,7 @@ def _out(
         name_en=plugin.name_en or plugin.name or plugin.id,
         description_en=plugin.description_en or plugin.description,
         builtin=plugin.builtin,
+        experimental=plugin.experimental,
         installed=bool(row.get("installed")),
         enabled=bool(row.get("enabled")),
         active=plugins.is_on(state, plugin.id),

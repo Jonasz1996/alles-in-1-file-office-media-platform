@@ -127,3 +127,7 @@ release `clients` van het repo (andere branches: alleen als artifact; zie `docs/
 de nieuwste daar zelf op (bij de start en elke 6 uur; `app/client_fetch.py`) naar de map `apps`
 van zijn data. De pagina `/apps` geeft ze dan van de eigen server. Meteen ophalen: een beheerder
 doet `POST /api/v1/apps/refresh`.
+
+## Licentie
+
+GNU AGPL-3.0, net als de rest van het platform: zie [LICENSE](../../LICENSE).

@@ -72,5 +72,6 @@ export default {
   docs: "Documentation",
   allReleases: "All releases",
   coffee: "Buy me a coffee",
-  coffeeText: "If you want to keep receiving patches, new features and new projects, consider buying me a coffee.",
+  coffeeText: "Buy me a coffee if you want to keep receiving updates, new features and projects.",
+  sponsor: "Sponsor on GitHub",
 } satisfies Translation<typeof nl>;

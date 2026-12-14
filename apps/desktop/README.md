@@ -90,3 +90,7 @@ Vanzelf: de workflow zet elke build in de release `clients` van het repo, en het
 de nieuwste daar zelf op (bij de start en elke 6 uur; `app/client_fetch.py`) naar de map `apps`
 van zijn data. De pagina `/apps` geeft ze dan van de eigen server. Meteen ophalen: een beheerder
 doet `POST /api/v1/apps/refresh`.
+
+## Licentie
+
+GNU AGPL-3.0, net als de rest van het platform: zie [LICENSE](../../LICENSE).

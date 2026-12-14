@@ -1,36 +1,76 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Media platform" width="96">
+</p>
 
-# Alles-in-één platform
+<h1 align="center">Media platform</h1>
 
-Self-hosted bestanden, office en media in één platform, met foto's, agenda, tools en meer als plugins.
+<p align="center">
+  <b>Een snelle self-hosted cloud voor je bestanden, foto's, films en muziek, met plugins voor je huis, studio en meer.</b><br>
+  <a href="README.md">English</a> · Nederlands
+</p>
 
-**[Documentatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/)** · [💬 Vragen & ideeën](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Trakteer me op een koffie](BMC_LINK)
+<p align="center">
+  <a href="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/alles-in-1-file-office-media-platform?include_prereleases" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/alles-in-1-file-office-media-platform" alt="License"></a>
+  <!-- Aan na de securitytestronde:
+  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/alles-in-1-file-office-media-platform"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/alles-in-1-file-office-media-platform/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/actions/workflows/codeql.yml"><img src="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <a href="https://www.bestpractices.dev/projects/PROJECT_ID"><img src="https://www.bestpractices.dev/projects/PROJECT_ID/badge" alt="OpenSSF Best Practices"></a>
+  -->
+</p>
 
-</div>
+<p align="center">
+  <a href="https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/"><b>📖 Documentatie</b></a> ·
+  <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Vragen &amp; ideeën</a> ·
+  <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
+  <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
+</p>
 
-## Installeren
+<p align="center">
+  <img src="docs/assets/screenshots/dashboard.png" alt="Dashboard van Media platform" width="900">
+</p>
 
-Linux (als root, of een gebruiker met sudo):
+<details>
+<summary>Meer screenshots</summary>
 
+| | |
+|---|---|
+| ![Bestanden](docs/assets/screenshots/files.png) | ![Foto's](docs/assets/screenshots/photos.png) |
+| ![Films](docs/assets/screenshots/films.png) | ![Thuis](docs/assets/screenshots/home.png) |
+
+</details>
+
+> [!WARNING]
+> **Vroege fase.** De kern (bestanden, foto's, media) draait elke dag bij mij thuis. Veel plugins zijn nog **experimenteel**: de app toont dat met het label *Experimental*, en ze kunnen nog veranderen of verdwijnen. Houd een back-up van je bestanden en verwacht wijzigingen die iets breken vóór v1.0.
+
+## Belangrijkste functies
+
+- **Bestanden** met delen, versies, zoeken in tekst, WebDAV en de Nextcloud-apps, en opslag per bibliotheek (ingebouwde opslag of een NAS-map).
+- **Foto's, films en muziek** met snel bladeren, streamen en optioneel upscalen met de GPU.
+- **Gemaakt voor snelheid**: het vervangt een trage Nextcloud-installatie, en snelheid blijft de eerste prioriteit.
+- **Plugins** voor *Thuis* (voertuigen, planten, inventaris, onderhoud), *Studio*, weer, agenda en meer, elk optioneel.
+- **Meldingscentrum** voor al je self-hosted apps (compatibel met ntfy), met prioriteiten 1-5.
+- **Apps** voor Android (telefoon, tv, Android Auto), desktop en webOS, plus een installeerbare web-app.
+- **Virusscan** van uploads (ClamAV, optioneel) en lokaal inloggen met MFA, SSO (OIDC) als optionele extra.
+- Interface in het Nederlands en Engels, ingebouwd **Over & updates**.
+
+## Snel starten
+
+**Linux** (Debian, Ubuntu, Proxmox LXC, … met of zonder Docker):
 ```bash
 curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
 ```
 
-Windows (PowerShell):
-
+**Windows** (PowerShell, Docker Desktop):
 ```powershell
 irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
 ```
 
-Hetzelfde commando opnieuw draaien werkt het platform bij. Open daarna het adres dat het toont,
-maak het beheerdersaccount aan met de eenmalige setup-code die de installatie toont (ook in
-`docker compose logs platform`) en zet tweestapsverificatie aan. Andere manieren (volledige
-installatie met office en de mediaworker, cluster): [installatie](docs/install.nl.md).
+Het script controleert je systeem, biedt aan Docker te installeren, maakt een `.env` met willekeurige geheimen en start Media platform.
+Hetzelfde commando opnieuw draaien werkt het bij; je `.env` wordt nooit overschreven.
+Open daarna het adres dat het toont en maak het eerste beheerdersaccount aan met de eenmalige setup-code die het toont.
 
 ## Vereisten
-
-Gemeten op verse installaties (Debian 13 LXC, december 2026): in rust gebruikt het platform zonder
-optionele onderdelen ongeveer **400 MB RAM** en **2,5 GB schijf**, plus je bestanden.
 
 | | Zonder optionele onderdelen | | Met alles | |
 |---|---|---|---|---|
@@ -38,55 +78,42 @@ optionele onderdelen ongeveer **400 MB RAM** en **2,5 GB schijf**, plus je besta
 | CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
 | RAM | 1 GB | 4 GB | 4 GB | 8 GB |
 | Schijf | 10 GB + je bestanden | 20 GB + je bestanden | 30 GB + je bestanden | 50 GB + je bestanden |
+| Software | Docker 24+ met Compose v2 | | | |
+| GPU | niet nodig | | | optioneel, voor upscalen en omzetten |
 
-- *Zonder optionele onderdelen*: bestanden, foto's, agenda, media met direct afspelen, de plugins.
-  Dat start de installatie met één regel.
-- *Met alles*: ook office (OnlyOffice Docs), de mediaworker (omzetten) en gezichten / zoeken op
-  beeld (de volledige installatie, zie [installatie](docs/install.nl.md)).
-- De volledige installatie bouwt het platform uit de broncode: houd bij de eerste keer **2 GB RAM
-  vrij**.
-- Cluster (3 nodes): per node ongeveer hetzelfde, plus 150-250 MB voor PostgreSQL/Patroni.
-- Lokale AI (assistent): het model bepaalt het, bv. qwen3:0.6b ≈ 0,5 GB, 8B-modellen ≈ 5-6 GB RAM/VRAM.
+*Zonder optionele onderdelen* is wat de installatie met één regel start (bestanden, foto's, agenda, media met direct afspelen, de plugins).
+*Met alles* voegt office, de mediaworker (omzetten) en gezichten / zoeken op beeld toe.
+Gemeten op verse installaties; details in [Installatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/install/).
 
-| Software | |
-|---|---|
-| Linux | Docker 24+ met Compose v2 (het installatiescript biedt aan het te installeren); Debian 12/13 of Ubuntu 22.04+ aanbevolen |
-| Windows | Windows 10/11 met Docker Desktop (WSL 2); Windows zelf heeft ook RAM nodig: minimum 4 GB, aanbevolen 8 GB |
+## Andere manieren om te installeren
 
-![Een korte rondleiding met demogegevens](docs/assets/demo.gif)
+- **Docker Compose met de hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), zet `JWT_SECRET` op een willekeurige waarde in een `.env` ernaast, `docker compose up -d`. Zie [Installatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/install/).
+- **Hoge beschikbaarheid met ClusterForge**: installeer het platform als app op een ClusterForge-cluster met 3 nodes (failover van de database, gedeeld VIP, back-ups vóór elke update). Zie [ClusterForge](https://github.com/jbogaert-labs/clusterforge).
 
-## Wat het kan
+## Documentatie
 
-- **Bestanden**: mappen, delen met mensen en links, versies, prullenbak, tags, zoeken in tekst
-  (ook OCR), WebDAV en de Nextcloud-apps.
-- **Office**: documenten, rekenbladen en presentaties in de browser (OnlyOffice).
-- **Foto's**: tijdlijn, albums, kaart, herinneringen, gezichten en zoeken op beeld, op je eigen server.
-- **Media**: films, series, muziek en live tv met profielen, kinderslot, ondertitels en AI-upscaling.
-- **Plugins**: alles buiten de kern zet je aan of uit in *Beheer → Plugins*; uit = geen code
-  geladen en geen achtergrondwerk.
-- **Apps**: Android, Windows, Linux, macOS en LG webOS; iPhone als PWA.
-- **Bijwerken met één klik**, met automatische back-up en terugrollen (*Beheer → Over & updates*).
-- **Eén server of cluster**: één machine met Docker, of drie nodes met PostgreSQL, SeaweedFS en
-  een zwevend IP onder [ClusterForge](https://github.com/Jonasz1996/ClusterForge).
-- **Nederlands en Engels**, per gebruiker, met een standaard per installatie.
-- **Privé**: geen telemetrie, geen account bij ons ([Privacy](docs/privacy.nl.md)).
+[Installatie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/install/) ·
+[Configuratie](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/configuration/) ·
+[Back-up](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/backup/) ·
+[Bijwerken](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/updating/) ·
+[Beveiliging](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/security/) ·
+[FAQ](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/nl/faq/)
 
-| | |
-|---|---|
-| ![Plugins](docs/assets/screenshots/plugins-nl.png) | ![Over & updates](docs/assets/screenshots/updates-nl.png) |
-| ![Foto's](docs/assets/screenshots/photos-nl.png) | ![Beheer](docs/assets/screenshots/admin-nl.png) |
+## Beveiliging
 
-Meer: [installatie](docs/install.nl.md), [configuratie](docs/configuration.nl.md),
-[back-up](docs/backup.nl.md), [bijwerken](docs/updating.nl.md), [beveiliging](docs/security.nl.md),
-[vragen](docs/faq.nl.md) · [Wijzigingen](CHANGELOG.md) · [English](README.md)
+Een kwetsbaarheid gevonden? Open **geen** publiek issue. Meld het privé zoals beschreven in [SECURITY.md](SECURITY.md).
 
-## Licentie
+## Het project steunen
 
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Je mag het platform vrij
-gebruiken, aanpassen en delen. Bied je een aangepaste versie via een netwerk aan anderen aan,
-dan moet je hen ook de broncode daarvan aanbieden.
+Media platform is gratis. Heb je er iets aan, dan kun je me [💖 sponsoren op GitHub](https://github.com/sponsors/Jonasz1996) of [☕ een koffie kopen](https://buymeacoffee.com/jbogaertlabs). Zo blijven de updates komen.
 
 ## Over dit project
 
 Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.
-(Gebouwd door een systeembeheerder als homelab-hobby, ontwikkeld met hulp van AI (Claude) en dagelijks getest op een Proxmox-cluster met meerdere nodes.)
+The code is largely "vibe-coded" with Claude: I design, test and run it, the AI writes most of the code. Review it like you would any young project before trusting it with important data.
+
+*Gebouwd door een sysadmin als homelabhobby, ontwikkeld met hulp van AI (Claude) en dagelijks getest op een Proxmox-cluster met meerdere nodes. De code is grotendeels met Claude "gevibecodet": ik ontwerp, test en draai het, de AI schrijft de meeste code. Bekijk het zoals elk jong project voor je er belangrijke gegevens aan toevertrouwt.*
+
+## Licentie
+
+[GNU AGPL-3.0](LICENSE). Je mag het gebruiken, aanpassen en delen; bied je een aangepaste versie aan als dienst, dan deel je je wijzigingen ook.

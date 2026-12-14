@@ -40,9 +40,16 @@ op Jonas' teken.
 4. **Release**: Jonas publiceert v0.9.0 zelf in de webinterface (tag v0.9.0, notes uit
    `CHANGELOG.md`); de workflow bouwt dan het image. Pas daarna werken de 1-regel-installaties
    (ze hebben `:latest` op GHCR nodig).
-   **Nog in te vullen**: de koffie-link `BMC_LINK` in beide README's.
 5. **Documentatie**: wordt centraal gepubliceerd via de org-workflow (docs.jbogaert.be). Hier niets te doen.
 6. **Discussions**: *Settings → General → Features → Discussions* aanzetten; het issue-template
    `config.yml` kan dan naar Discussions verwijzen.
-7. In de plugin `updates` de releasebron (en de docs-URL) naar de publieke repo zetten, als die
+7. **README** (14/12, ontwerp goedgekeurd door Jonas): `README.md` + `README.nl.md` volgen het
+   concept van de GitHub-startpagina (logo, badges, links, screenshots, waarschuwing vroege fase,
+   features, snel starten, vereisten, andere manieren, docs, security, steunen, About, licentie).
+   De security-badges (Scorecard, CodeQL, Best Practices) blijven HTML-commentaar tot na de
+   pentestronde. De About-zin niet aanpassen. Screenshots in `docs/assets/screenshots/`
+   (dashboard, files, photos, films, home) komen van een demo-server met verzonnen gegevens en de
+   nep-providers van de tests (nooit echte namen, mailadressen, domeinen of IP's).
+   Geen eigen `FUNDING.yml`: die van de organisatie geldt.
+8. In de plugin `updates` de releasebron (en de docs-URL) naar de publieke repo zetten, als die
    anders heet.

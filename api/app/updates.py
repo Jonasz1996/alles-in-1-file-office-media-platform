@@ -156,6 +156,7 @@ def overview(settings: Settings, state: dict[str, dict[str, Any]] | None = None)
         "releases_repo": repo,
         "releases_url": f"https://github.com/{repo}/releases" if repo else "",
         "docs_url": docs,
+        "sponsor_url": safe_url(opts.get("sponsor_url")),
         "coffee_url": safe_url(opts.get("koffie_url")),
         "self_update": up is not None,
         # De host haalt de code bij zijn eigen git-remote: een andere bron dan de releases die de

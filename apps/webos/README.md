@@ -55,3 +55,7 @@ aparte build voor een oudere Chromium nodig (Vite `build.target`, bv. `chrome87`
 - Toetsen: pijltjes, OK, Terug (venster dicht, pagina terug, op de start de app dicht),
   Afspelen/Pauze/Stop/Vooruit/Terugspoelen in de speler, groen = ondertitels, geel = scherper
   maken, blauw = info.
+
+## Licentie
+
+GNU AGPL-3.0, net als de rest van het platform: zie [LICENSE](../../LICENSE).
