@@ -3,7 +3,7 @@
 // HTML-editor en benchmarks. Het rekenwerk staat in lib/more4.ts.
 
 import { type JSX, useEffect, useMemo, useRef, useState } from "react";
-import { fmt, type MessageKey, t } from "../../i18n";
+import { fmt, locale, type MessageKey, t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { svgToPng } from "../lib/svgpng";
 import { asciiArt, benchmark, convertList, decodeSafelink, duration, eta, ipv4Forms, LIST_DEFAULTS, type ListOptions, metaTags, type MetaInput, normalizeEmail, PHONE_COUNTRIES, parsePhone, parseUrl, randomPort, rangeToCidrs, svgPlaceholder } from "../lib/more4";
@@ -296,7 +296,9 @@ export function Camera(): JSX.Element {
   );
 }
 
-function Cheatsheet({ sections }: { sections: [string, [string, string][]][] }): JSX.Element {
+type Section = [string, [string, string][]];
+
+function Cheatsheet({ sections }: { sections: Section[] }): JSX.Element {
   const [q, setQ] = useState("");
   const f = q.trim().toLowerCase();
   return (
@@ -327,7 +329,28 @@ function Cheatsheet({ sections }: { sections: [string, [string, string][]][] }):
   );
 }
 
+// Tweetaligheid (webcheck 14/12 ronde 2): de spiekbriefjes in het Engels
+const GIT_EN: Section[] = [
+  ["Start", [["git init", "New repository here"], ["git clone <url>", "Copy a repository"], ["git config --global user.name \"Name\"", "Set your name"], ["git config --global user.email \"mail@example.com\"", "Set your email"]]],
+  ["Daily", [["git status", "What changed"], ["git add -A", "Stage everything"], ["git commit -m \"message\"", "Commit"], ["git commit --amend", "Change the last commit"], ["git push", "To the server"], ["git pull --rebase", "Fetch and put your work on top"], ["git diff", "Difference with the last commit"], ["git diff --staged", "Difference of what is staged"]]],
+  ["Branches", [["git switch -c <branch>", "Create a branch and switch to it"], ["git switch <branch>", "Switch to a branch"], ["git branch -d <branch>", "Delete a branch"], ["git merge <branch>", "Merge a branch"], ["git rebase <branch>", "Put your commits on another branch"], ["git push -u origin <branch>", "Push a branch for the first time"]]],
+  ["History", [["git log --oneline --graph", "Compact history"], ["git log -p <file>", "Changes of one file"], ["git blame <file>", "Who wrote which line"], ["git show <commit>", "View one commit"], ["git reflog", "Everything HEAD did (to find things back)"]]],
+  ["Undo", [["git restore <file>", "Discard changes in a file"], ["git restore --staged <file>", "Unstage"], ["git revert <commit>", "Undo a commit with a new commit"], ["git reset --soft HEAD~1", "Undo the last commit, keep the changes"], ["git stash", "Put changes aside"], ["git stash pop", "Bring stashed changes back"]]],
+  ["Tags", [["git tag v1.0.0", "Create a tag"], ["git push --tags", "Push tags"]]],
+];
+
+const REGEX_EN: Section[] = [
+  ["Characters", [[".", "Any character except a newline"], ["\\d  \\D", "Digit / not a digit"], ["\\w  \\W", "Word character (a-z, 0-9, _) / not"], ["\\s  \\S", "Whitespace / not"], ["[abc]", "One of a, b, c"], ["[^abc]", "Anything except a, b, c"], ["[a-z]", "Range"], ["\\.", "A literal dot (escaped)"]]],
+  ["Anchors", [["^", "Start (of the line with m)"], ["$", "End"], ["\\b", "Word boundary"]]],
+  ["Repetition", [["*", "0 or more"], ["+", "1 or more"], ["?", "0 or 1"], ["{3}", "Exactly 3"], ["{2,5}", "2 to 5"], ["*?  +?", "As few as possible (lazy)"]]],
+  ["Groups", [["(abc)", "Group (captures)"], ["(?:abc)", "Group without capturing"], ["(?<name>abc)", "Named group"], ["a|b", "a or b"], ["\\1", "Back-reference to group 1"]]],
+  ["Lookahead and lookbehind", [["(?=abc)", "Followed by"], ["(?!abc)", "Not followed by"], ["(?<=abc)", "Preceded by"], ["(?<!abc)", "Not preceded by"]]],
+  ["Flags", [["g", "All matches"], ["i", "Ignore case"], ["m", "^ and $ per line"], ["s", "Dot also matches newlines"], ["u", "Unicode"]]],
+  ["Examples", [["^[\\w.+-]+@[\\w-]+\\.[\\w.]+$", "Email address (simple)"], ["^BE\\d{2}( ?\\d{4}){3}$", "Belgian IBAN"], ["^\\d{4}-\\d{2}-\\d{2}$", "Date YYYY-MM-DD"], ["\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b", "IPv4 address"]]],
+];
+
 export function GitCheat(): JSX.Element {
+  if (locale() === "en") return <Cheatsheet sections={GIT_EN} />;
   return (
     <Cheatsheet
       sections={[
@@ -343,6 +366,7 @@ export function GitCheat(): JSX.Element {
 }
 
 export function RegexCheat(): JSX.Element {
+  if (locale() === "en") return <Cheatsheet sections={REGEX_EN} />;
   return (
     <Cheatsheet
       sections={[

@@ -6,6 +6,7 @@ import { BIP39_WORDS } from "./bip39-words";
 import { BLOWFISH_PI } from "./blowfish-data";
 import { base64ToBytes, bytesToBase64 } from "./conv";
 import { digest, utf8 } from "./hash";
+import { say } from "./say";
 
 // --- bcrypt ---------------------------------------------------------------------------------
 
@@ -55,7 +56,7 @@ export function bcryptBase64Encode(bytes: Uint8Array, length: number): string {
 export function bcryptBase64Decode(text: string, length: number): Uint8Array {
   const value = (ch: string) => {
     const v = BCRYPT_ALPHABET.indexOf(ch);
-    if (v < 0) throw new Error("bcrypt: ongeldig teken");
+    if (v < 0) throw new Error(say("bcrypt: ongeldig teken", "bcrypt: invalid character"));
     return v;
   };
   const out: number[] = [];
