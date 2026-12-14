@@ -6,7 +6,7 @@ hostnames.
 
 ```bash
 cd web && npm ci && npm run build && cd ..
-tools/demo/demo.sh                 # screenshots + docs-site/docs/assets/demo.gif
+tools/demo/demo.sh                 # screenshots + docs/assets/demo.gif
 DEMO_GIF=uit tools/demo/demo.sh    # screenshots only
 ```
 
@@ -17,8 +17,8 @@ DEMO_GIF=uit tools/demo/demo.sh    # screenshots only
 - adds made-up folders and files (*Documents*, *Photos/Holiday 2026* with generated pictures,
   *Projects*, …);
 - takes screenshots in English and Dutch (1440×900 at 2× scale) into
-  `docs-site/docs/assets/screenshots/`;
-- with `--video`, records a short tour that `demo.sh` turns into `docs-site/docs/assets/demo.gif`
+  `docs/assets/screenshots/`;
+- with `--video`, records a short tour that `demo.sh` turns into `docs/assets/demo.gif`
   with ffmpeg (8 fps, 960 px wide).
 
 Needs: `uv`, `python3`, Node with Playwright, and `ffmpeg` for the GIF. The data folder is removed

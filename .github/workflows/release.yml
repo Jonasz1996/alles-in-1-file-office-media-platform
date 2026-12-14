@@ -1,4 +1,4 @@
-# Release (docs-site: Updating → Releases). Runs only when a version tag is pushed (v1.2.3 or
+# Release (docs: Updating → Releases). Runs only when a version tag is pushed (v1.2.3 or
 # v1.2.3-rc.1) or by hand: nothing is published by an ordinary push.
 #   1. checks that CHANGELOG.md has a section for the version (tools/release/notes.py)
 #   2. builds the image and pushes it to GHCR: ghcr.io/<owner>/<repo>:<version> (and :latest

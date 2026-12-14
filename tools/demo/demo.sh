@@ -2,7 +2,7 @@
 # Demo-server met verzonnen gegevens, dan de screenshots en de demo-GIF voor README en docs.
 # Nooit echte data: een lege datamap in /tmp, een verzonnen beheerder en verzonnen bestanden.
 #
-#   tools/demo/demo.sh            # screenshots + GIF in docs-site/docs/assets/
+#   tools/demo/demo.sh            # screenshots + GIF in docs/assets/
 #   DEMO_GIF=uit tools/demo/demo.sh
 #
 # Nodig: uv (api), python3, node met Playwright, ffmpeg (voor de GIF). web/dist moet gebouwd zijn
@@ -12,7 +12,7 @@ set -euo pipefail
 top=$(cd "$(dirname "$0")/../.." && pwd)
 port=${DEMO_PORT:-18080}
 data=$(mktemp -d /tmp/platform-demo.XXXXXX)
-out=$top/docs-site/docs/assets
+out=$top/docs/assets
 log=$data/server.log
 
 [ -f "$top/web/dist/index.html" ] || { echo "Bouw eerst de web-app: cd web && npm ci && npm run build" >&2; exit 1; }

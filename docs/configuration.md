@@ -14,7 +14,7 @@ Encrypt staging environment first.
 **Behind a reverse proxy** (e.g. Nginx Proxy Manager): leave HTTPS empty in Admin and set
 
 ```ini
-TRUSTED_PROXIES=192.168.1.2      # address(es) or subnet of the proxy, comma separated
+TRUSTED_PROXIES=192.0.2.10       # address(es) or subnet of the proxy, comma separated
 ```
 
 Create a proxy host to `http://<server>:<PORT>` with **WebSockets** on (the office editor uses
