@@ -5,10 +5,13 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
-- **0.8.2** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
+- **0.8.3** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
   Synchroniseren) links in plaats van onderaan, met de pijltjes te bereiken, en de app is altijd
   donker. In de speler opent het tandwiel in de balk, of de toets Menu of CC van de
   afstandsbediening, het menu Ondertitels en audio. De app stond al in de tv-launcher sinds 0.2.10.
+- **0.8.2** — *Updatekanaal per toestel*: op het tabblad Synchroniseren, onder Updates, kies je
+  *Testversies ontvangen*. Uit (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke
+  nieuwe build van de hoofdlijn. Zolang er geen stabiele versie is, krijg je die van test.
 - **0.8.1** — *Updates*: de app biedt alleen nog een update aan met een hogere build (versionCode)
   dan de geïnstalleerde, en gooit een gedownloade APK weg (met een melding) als die geen nieuwere is.
   Zo kan een oudere build op het platform je app niet terugzetten. Op /apps en in de release
@@ -185,6 +188,9 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.4.1** — *Updatekanaal*: in Instellingen → Over deze app het vinkje *Testversies ontvangen*. Uit
+  (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke nieuwe build van de hoofdlijn.
+  Zolang er geen stabiele versie is, krijg je die van test.
 - **0.4.0** — Sync-client, deel 2 (Jonas 6-12/7-12): **virtuele bestanden op Windows**, een aparte
   keuze in Instellingen. De map `%USERPROFILE%\Platform` toont alles van het platform met een
   wolkje in Verkenner; openen downloadt het bestand (vinkje), *Altijd op dit apparaat houden* en

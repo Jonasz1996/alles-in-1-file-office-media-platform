@@ -32,6 +32,7 @@ import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.find.FindSection
 import org.platform.app.ui.AppLock
+import org.platform.app.ui.UpdateChannel
 import java.text.DateFormat
 import java.util.Date
 
@@ -117,6 +118,15 @@ fun SyncScreen(app: PlatformApp) {
 
         // Toestel zoeken (0.4.0): de plek melden, laten rinkelen
         FindSection(app)
+
+        // Updates (0.8.2): kanaal stabiel of test, per toestel
+        Text(stringResource(R.string.update_section), style = MaterialTheme.typography.titleMedium)
+        var test by remember { mutableStateOf(UpdateChannel.get(context) == UpdateChannel.TEST) }
+        Setting(stringResource(R.string.update_channel_test), test) { on ->
+            UpdateChannel.set(context, if (on) UpdateChannel.TEST else UpdateChannel.STABLE)
+            test = on
+        }
+        Text(stringResource(R.string.update_channel_hint), style = MaterialTheme.typography.bodySmall)
     }
 }
 

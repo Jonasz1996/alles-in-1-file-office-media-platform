@@ -37,6 +37,21 @@ pub struct Config {
     /// een bestand komt pas binnen als je het opent (wolkje → vinkje). Leeg: uit
     #[serde(default)]
     pub virtual_folder: Option<PathBuf>,
+    /// Updatekanaal (0.4.1): ook testversies (elke build van de hoofdlijn) in plaats van alleen
+    /// stabiele (tags clients-v*). Standaard uit
+    #[serde(default)]
+    pub test_channel: bool,
+}
+
+impl Config {
+    /// "stabiel" of "test", voor `?kanaal=` op /api/v1/apps
+    pub fn channel(&self) -> &'static str {
+        if self.test_channel {
+            "test"
+        } else {
+            "stabiel"
+        }
+    }
 }
 
 /// Een extra map van deze computer en zijn map op het platform (id; leeg: nog te maken).
@@ -135,6 +150,17 @@ pub fn update(change: impl FnOnce(&mut Config)) -> anyhow::Result<Config> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kanaal_standaard_stabiel() {
+        // Een config van voor 0.4.1 (zonder test_channel): stabiel
+        let old: Config =
+            serde_json::from_str(r#"{"server":"https://x","interval_min":15}"#).unwrap();
+        assert_eq!(old.channel(), "stabiel");
+        let mut test = old.clone();
+        test.test_channel = true;
+        assert_eq!(test.channel(), "test");
+    }
 
     #[test]
     fn sleutel_en_overlap() {

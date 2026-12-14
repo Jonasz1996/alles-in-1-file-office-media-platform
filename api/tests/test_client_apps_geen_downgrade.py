@@ -57,6 +57,8 @@ async def test_fetch_zet_geen_oudere_apk_over_een_nieuwere(settings, monkeypatch
     state = {"release": _release("0.8.0+69", "2026-12-13T20:00:00Z"), "body": b"N8"}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/tags/clients-stabiel"):
+            return httpx.Response(404)  # nog geen stabiele release
         if request.url.path.endswith("/releases/tags/clients"):
             return httpx.Response(200, json=state["release"])
         return httpx.Response(200, content=state["body"])

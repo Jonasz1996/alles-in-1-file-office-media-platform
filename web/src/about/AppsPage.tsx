@@ -21,6 +21,15 @@ interface ClientApp {
   file: string | null;
   size: number | null;
   fetched_at?: string | null;
+  // Kanaal stabiel (14/12): tags clients-v*; `file` en `version` zijn dan het kanaal test
+  stable_version?: string | null;
+  stable_file?: string | null;
+}
+
+// "0.8.1+70" (Android: versie + versionCode) → "0.8.1 (70)"
+function showVersion(v: string): string {
+  const [name, code] = v.split("+");
+  return code ? `${name} (${code})` : name;
 }
 
 // De laatste ronde van het ophalen (alleen voor een beheerder): GET /api/v1/apps/status
@@ -29,12 +38,12 @@ interface FetchStatus {
   error: string | null;
 }
 
-async function download(app: ClientApp): Promise<void> {
-  if (!app.file) return;
-  const res = await api.rawRequest(app.file);
+async function download(file: string | null | undefined): Promise<void> {
+  if (!file) return;
+  const res = await api.rawRequest(file);
   const name =
     /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ??
-    app.file.split("/").pop() ??
+    file.split("?")[0].split("/").pop() ??
     "app";
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
@@ -111,10 +120,10 @@ function Apps(_: RouteProps): JSX.Element {
     loadStatus();
   }, [admin]);
 
-  async function get(app: ClientApp) {
-    setBusy(app.id);
+  async function get(app: ClientApp, file: string | null | undefined, key: string) {
+    setBusy(key);
     try {
-      await download(app);
+      await download(file);
     } catch (e) {
       toast(errorText(e), { kind: "error" });
     } finally {
@@ -149,12 +158,30 @@ function Apps(_: RouteProps): JSX.Element {
             <Steps platform={app.platform} />
           ) : app.state === "ready" ? (
             <>
+              {app.stable_file && (
+                <p>
+                  <Button
+                    variant="primary"
+                    busy={busy === `${app.id}-stabiel`}
+                    onClick={() => void get(app, app.stable_file, `${app.id}-stabiel`)}
+                  >
+                    {t("about.apps.downloadStable")}
+                  </Button>{" "}
+                  <span className="muted">
+                    {app.stable_version ? t("about.apps.version", { version: showVersion(app.stable_version) }) : ""}
+                  </span>
+                </p>
+              )}
               <p>
-                <Button variant="primary" busy={busy === app.id} onClick={() => void get(app)}>
-                  {t("about.apps.download")}
+                <Button
+                  variant={app.stable_file ? "default" : "primary"}
+                  busy={busy === app.id}
+                  onClick={() => void get(app, app.file, app.id)}
+                >
+                  {app.stable_file ? t("about.apps.downloadTest") : t("about.apps.download")}
                 </Button>{" "}
                 <span className="muted">
-                  {app.version ? t("about.apps.version", { version: app.version }) : ""}
+                  {app.version ? t("about.apps.version", { version: showVersion(app.version) }) : ""}
                   {app.size ? ` ${formatBytes(app.size)}` : ""}
                   {admin && app.fetched_at ? ` ${t("about.apps.fetched", { date: formatDate(app.fetched_at) })}` : ""}
                 </span>
