@@ -252,6 +252,10 @@
     <string name="update_later">Later</string>
     <string name="update_started">Downloading the new version; tap the notification to install.</string>
     <string name="update_bad_sum">The update download is damaged or incomplete and was removed. Please try again.</string>
+    <string name="update_older">The download is not newer than this app and was removed.</string>
+    <string name="update_section">Updates</string>
+    <string name="update_channel_test">Receive test versions</string>
+    <string name="update_channel_hint">Off: stable versions only. On: every new build, to try new things first. Switching back to stable does not downgrade the app; the next newer stable version arrives by itself.</string>
     <!-- 0.4.0: Find my device (find/) -->
     <string name="find_section">Find my device</string>
     <string name="find_hint">This device reports its location to the platform. On the Find my device page you then see it on the map and can make it ring, even when it is on silent.</string>
@@ -300,6 +304,10 @@
     <string name="meld_channel_urgent">Notifications: down or data loss (5)</string>
     <string name="meld_channel_high">Notifications: degraded (4)</string>
     <string name="meld_channel_low">Notifications: warning and info (3, 2)</string>
+    <string name="meld_follow_title">Notify on this phone</string>
+    <string name="meld_dnd_on">Priority 5 (down or data loss) uses the alarm sound, also on silent, and may override Do Not Disturb.</string>
+    <string name="meld_dnd_off">Priority 5 uses the alarm sound, also on silent. In Do Not Disturb it stays quiet: turn on \"Override Do Not Disturb\" in the channel settings.</string>
+    <string name="meld_dnd_button">Settings for priority 5</string>
     <!-- Navigation (0.6.0, nav/) -->
     <string name="nav_title">Navigation</string>
     <string name="nav_search">Search an address or place</string>
@@ -364,4 +372,23 @@
     <string name="auto_back">Back</string>
     <string name="auto_no_map">No map yet: download one on your phone (Navigation → Maps).</string>
     <string name="auto_retry">Try again</string>
+    <!-- Afspeeldiagnose, i-knop (0.8.4) -->
+    <string name="diag_open">Info (diagnostics)</string>
+    <string name="diag_title">Playback diagnostics</string>
+    <string name="diag_copy">Copy</string>
+    <string name="diag_copied">Copied</string>
+    <string name="diag_engine">Player</string>
+    <string name="diag_mode">Mode (server)</string>
+    <string name="diag_reasons">Why not direct</string>
+    <string name="diag_container">Container (source)</string>
+    <string name="diag_video">Video (source)</string>
+    <string name="diag_audio">Audio (source)</string>
+    <string name="diag_mime">Stream</string>
+    <string name="diag_decoder_video">Video decoder</string>
+    <string name="diag_decoder_audio">Audio decoder</string>
+    <string name="diag_picture">Picture</string>
+    <string name="diag_dropped">Dropped frames</string>
+    <string name="diag_error">Error</string>
+    <string name="diag_ttff">Time to first frame</string>
+    <string name="diag_device">Device</string>
 </resources>

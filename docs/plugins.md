@@ -271,7 +271,11 @@ Elk stuk is een eigen PR naar `claude/stappenplan-uitwerken-lu4uv3`:
    Open Library volgen, ontbrekende e-books en luisterboeken vanzelf zoeken (Prowlarr, The Pirate
    Bay) en downloaden (qBittorrent), zelf een release kiezen, Gewenst, Activiteit, Kalender,
    bestanden downloaden en overnemen uit Readarr. Migratie 0056, taak `app.boeken.engine:loop`.
-   Zie `docs/boeken.md`.
+   13-12 (migratie 0065, tabel `book_read`): EPUB lezen in de browser, luisteren in de
+   muziekspeler (verder waar je was, eigen snelheid), Mijn boeken (status, sterren, data,
+   overnemen uit Goodreads of StoryGraph), een OPDS-catalogus voor e-reader-apps
+   (app-wachtwoord), naar je e-reader mailen (plugin Mail) en een melding bij een nieuw boek van
+   een gevolgde schrijver. Zie `docs/boeken.md`.
 24. **Workouts** (`workouts`, ingebouwd, aan, 8-12): vervangt wger. Het tabblad Workouts in Sport
    (naast Activiteiten van de plugin `sport`; elk los aan of uit): oefeningen (56 standaard en
    eigen), schema's per dag, trainingen met sets, herhalingen, gewicht en RIR (vanzelf bewaard,

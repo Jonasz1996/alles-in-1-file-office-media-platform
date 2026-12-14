@@ -151,6 +151,15 @@ async def test_zoeken_toevoegen_en_verversen(client, admin, settings, api, rt):
     assert sub["name"] == "Afval thuis" and sub["items"] == 2
     assert sub["refresh_minutes"] == 24 * 60 and sub["color"] == "#2e7d32"
     assert sub["source_url"].startswith("afval:recycleapp?")
+    # Webcheck 14/12: hetzelfde adres nog eens gaf alles dubbel in de agenda
+    again = await client.post(
+        "/api/v1/afval",
+        json={"zipcode_id": ZIP, "street_id": STREET, "house_number": "12"},
+        headers=headers,
+    )
+    assert again.status_code == 409
+    assert again.json()["detail"]["code"] == "agenda_subscription_exists"
+    assert again.json()["detail"]["params"]["name"] == "Afval thuis"
     params = api["vragen"][-1][2]
     assert (params["zipcodeId"], params["streetId"], params["houseNumber"]) == (ZIP, STREET, "12")
     # Zoals de Home Assistant-bron: vanaf vandaag, zonder eigen paginagrootte

@@ -194,6 +194,9 @@ SECURITY_HEADERS = [
     (b"referrer-policy", b"same-origin"),
     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
 ]
+# Webcheck 14/12: een venster dat deze pagina opent, krijgt er geen greep op (window.opener).
+# allow-popups: een venster dat de app zelf opent (inloggen bij Home Assistant) houdt zijn opener.
+COOP = (b"cross-origin-opener-policy", b"same-origin-allow-popups")
 
 
 # Alleen voor de eigen pagina's ('self'); geüploade HTML draait gesandboxt en is dus geen 'self'.
@@ -227,7 +230,7 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
         policy = _permissions_policy(
             plugins.on("gesprekken"), plugins.on("navigatie"), plugins.on("jarvis")
         )
-        _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy]]
+        _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy, COOP]]
     return list(_policy_for[1])
 
 

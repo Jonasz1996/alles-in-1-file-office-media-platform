@@ -156,6 +156,7 @@ NIEUW = {
     "food_meal": 0,
     "food_meal_item": 0,
     "food_log": 0,
+    "book_read": 0,  # 0065 boeken: lezen (Mijn boeken)
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)

@@ -169,7 +169,13 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
     // De som vóór de download vragen: zo hoort ze bij dezelfde versie als het bestand
     let expected = app.api.sums().await.ok().and_then(|s| s.get(id).cloned());
     app.api
-        .download_path(&format!("/api/v1/apps/file/{name}"), &target)
+        .download_path(
+            &format!(
+                "/api/v1/apps/file/{name}?kanaal={}",
+                config::load().channel()
+            ),
+            &target,
+        )
         .await?;
     if let Some(want) = expected {
         let got = sha256_file(&target).await?;
@@ -180,6 +186,18 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
             ));
         }
     }
+    // De handtekening (0.4.2): met een sleutel in deze build moet ze er zijn en kloppen
+    if let Some(key) = crate::signature::pubkey() {
+        if let Err(e) = check_signature(app, key, name, &target).await {
+            let _ = tokio::fs::remove_file(&target).await;
+            crate::log::line(&format!("update geweigerd: {e:#}"));
+            return Err(anyhow!(
+                "de update is niet geïnstalleerd: {e}. Download de app zelf van /apps als dit blijft"
+            ));
+        }
+    } else {
+        crate::log::line("update zonder handtekeningcontrole: deze build heeft geen sleutel");
+    }
     open(&target)?;
     if cfg!(target_os = "windows") {
         // Het installatieprogramma vervangt de bestanden van de app: eerst weg
@@ -187,6 +205,31 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
         handle.exit(0);
     }
     Ok(())
+}
+
+/// `<naam>.sig` van het platform halen en de download ermee nakijken (minisign).
+async fn check_signature(
+    app: &Shared,
+    key: &str,
+    name: &str,
+    target: &std::path::Path,
+) -> Result<()> {
+    let sig_path = target.with_file_name(format!("{name}.sig"));
+    app.api
+        .download_path(
+            &format!(
+                "/api/v1/apps/file/{name}.sig?kanaal={}",
+                config::load().channel()
+            ),
+            &sig_path,
+        )
+        .await
+        .map_err(|e| anyhow!("geen handtekening op het platform ({e})"))?;
+    let sig = tokio::fs::read_to_string(&sig_path).await?;
+    let _ = tokio::fs::remove_file(&sig_path).await;
+    let data = tokio::fs::read(target).await?;
+    let key = key.to_owned();
+    tokio::task::spawn_blocking(move || crate::signature::verify(&key, &sig, &data)).await?
 }
 
 /// De sha256 van een bestand, als hex (klein).

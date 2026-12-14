@@ -29,10 +29,9 @@ pub fn windows_name_ok(name: &str) -> bool {
     if name.is_empty() || name == "." || name == ".." || name.ends_with(['.', ' ']) {
         return false;
     }
-    if name
-        .chars()
-        .any(|c| (c as u32) < 32 || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
-    {
+    if name.chars().any(|c| {
+        (c as u32) < 32 || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+    }) {
         return false;
     }
     let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
@@ -230,7 +229,9 @@ mod win {
             .context("hoofdmap van het platform")?
             .folder
             .id;
-        let account = crate::config::load().user.unwrap_or_else(|| "platform".into());
+        let account = crate::config::load()
+            .user
+            .unwrap_or_else(|| "platform".into());
         let id = SyncRootIdBuilder::new("Platform")
             .user_security_id(SecurityId::current_user().context("gebruiker")?)
             .account_name(crate::config::path_key(Path::new(&account)))
@@ -289,7 +290,9 @@ mod win {
         if let Ok(mut k) = known().lock() {
             k.clear();
         }
-        let account = crate::config::load().user.unwrap_or_else(|| "platform".into());
+        let account = crate::config::load()
+            .user
+            .unwrap_or_else(|| "platform".into());
         if let Ok(sid) = SecurityId::current_user() {
             let id = SyncRootIdBuilder::new("Platform")
                 .user_security_id(sid)
@@ -339,7 +342,9 @@ mod tests {
     fn namen_op_windows() {
         assert!(windows_name_ok("film.mkv"));
         assert!(windows_name_ok("Foto's 2024"));
-        for bad in ["", ".", "..", "a:b", "x?", "con", "CON.txt", "lpt1", "eind.", "eind "] {
+        for bad in [
+            "", ".", "..", "a:b", "x?", "con", "CON.txt", "lpt1", "eind.", "eind ",
+        ] {
             assert!(!windows_name_ok(bad), "{bad}");
         }
         assert!(windows_name_ok("COM10"));

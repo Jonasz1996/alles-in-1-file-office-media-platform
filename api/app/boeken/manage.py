@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.arr import qbit
 from app.arr import settings as arr_settings
-from app.boeken import engine, formats, library, naming, usenet
+from app.boeken import engine, formats, library, naming, reading, usenet
 from app.boeken import settings as book_settings
 from app.config import Settings
 from app.errors import fail
@@ -316,8 +316,8 @@ async def merge_books(session: AsyncSession, keep: Book, gone: Book) -> Book:
 
 
 async def _move_reading(session: AsyncSession, old: uuid.UUID, new: uuid.UUID) -> None:
-    """Haak voor Mijn boeken (deel 2): wat gebruikers van het oude boek bijhouden, gaat mee."""
-    return None
+    """Mijn boeken: wat gebruikers van het oude boek bijhouden, gaat mee (app/boeken/reading.py)."""
+    await reading.move(session, old, new)
 
 
 async def merge_authors(session: AsyncSession, keep: BookAuthor, gone: BookAuthor) -> BookAuthor:

@@ -67,6 +67,7 @@ export default {
   agenda_import_empty: { en: "There are no appointments or contacts in that file" },
   agenda_read_only: { en: "You can only read this" },
   agenda_subscribe_failed: { en: "Subscribing to that address did not work" },
+  agenda_subscription_exists: { en: "You already subscribe to this: {name}" },
   agenda_not_subscription: { en: "Only a subscription is refreshed" },
   afval_bron: { en: "recycleapp.be could not be reached" },
   agenda_feed_subscription: { en: "A subscription already has its own address" },

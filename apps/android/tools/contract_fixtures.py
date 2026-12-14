@@ -83,6 +83,7 @@ data = {
             "sid": "node1.abcdef",
             "mode": "remux",
             "reasons": ["container"],
+            "source": {"container": "matroska", "video": "avc1.640028", "audio": "ac-3", "audio_channels": 6},
             "urls": {"master": "master.m3u8", "map": "init.mp4"},
             "mime": "video/mp4",
             "duration_ms": 6000000,

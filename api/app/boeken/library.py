@@ -44,6 +44,7 @@ class BookFile:
     format: str  # de extensie (epub, m4b, …)
     rel: str = ""  # het pad binnen de map van het boek ("CD1/01.mp3"); een los bestand: de naam
     modified_at: datetime | None = None
+    folder_id: uuid.UUID | None = None  # de map waar het bestand in staat (de viewer, 13-12)
 
 
 @dataclass
@@ -220,7 +221,8 @@ def build(root_id: uuid.UUID, rows: list[_Row]) -> Tree:
 
 def _file(row: _Row, kind: str, rel: str = "") -> BookFile:
     return BookFile(row.id, row.name, int(row.size or 0), row.blob_id, kind,
-                    formats.ext_of(row.name), rel or row.name, row.modified_at)  # fmt: skip
+                    formats.ext_of(row.name), rel or row.name, row.modified_at,
+                    row.parent_id)  # fmt: skip
 
 
 # --- koppelen ---------------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import { Link } from "../links";
 import { albumPath } from "../media";
 import { Button, IconButton } from "../ui/Button";
 import { Cover, useMusicOwner } from "./parts";
-import { player } from "./player";
+import { player, RATES } from "./player";
 import { queue } from "./queue";
 import { artistName } from "./tracks";
 import "./music.css";
@@ -192,6 +192,18 @@ export default function MusicBar(): JSX.Element {
         )}
       </div>
       <div className="music-bar-side">
+        {item?.spoken && (
+          <label className="music-bar-rate">
+            <span className="sr-only">{t("music.bar.speed")}</span>
+            <select value={state.rate} onChange={(e) => player.setRate(Number(e.target.value))} data-music="rate">
+              {RATES.map((r) => (
+                <option key={r} value={r}>
+                  {`${fmt.number(r)}×`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <IconButton
           icon="audio"
           label={state.muted ? t("music.bar.unmute") : t("music.bar.mute")}

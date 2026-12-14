@@ -1,6 +1,6 @@
 [package]
 name = "platform-desktop"
-version = "0.4.0"
+version = "0.4.2"
 description = "Platform voor Windows en Linux: bestanden synchroniseren en media kijken"
 edition = "2021"
 publish = false
@@ -20,6 +20,9 @@ tokio-util = { version = "0.7", features = ["io"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
 futures-util = "0.3"
 sha2 = "0.10"
+# De handtekening van updates (0.4.2): minisign, zoals de updater van Tauri
+minisign-verify = "0.2"
+base64 = "0.22"
 getrandom = "0.2"
 anyhow = "1"
 notify = "6"
