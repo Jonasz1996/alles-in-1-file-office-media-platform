@@ -142,7 +142,11 @@ impl Api {
     pub async fn versions(&self) -> Result<std::collections::HashMap<String, String>> {
         let res = self
             .http
-            .get(format!("{}/api/v1/apps/versions", Self::base()?))
+            .get(format!(
+                "{}/api/v1/apps/versions?kanaal={}",
+                Self::base()?,
+                crate::config::load().channel()
+            ))
             .timeout(Duration::from_secs(30))
             .send()
             .await?;
@@ -156,7 +160,11 @@ impl Api {
     pub async fn sums(&self) -> Result<std::collections::HashMap<String, String>> {
         let res = self
             .http
-            .get(format!("{}/api/v1/apps/sha256", Self::base()?))
+            .get(format!(
+                "{}/api/v1/apps/sha256?kanaal={}",
+                Self::base()?,
+                crate::config::load().channel()
+            ))
             .timeout(Duration::from_secs(120))
             .send()
             .await?;

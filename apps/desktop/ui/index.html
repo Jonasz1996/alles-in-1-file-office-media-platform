@@ -79,6 +79,7 @@
   <section id="about-box">
     <h2>Over deze app</h2>
     <p class="muted" id="version"></p>
+    <label><input id="test-channel" type="checkbox"> Testversies ontvangen (elke nieuwe build; uit: alleen stabiele versies)</label>
     <div class="row"><button id="update">Op updates controleren</button></div>
     <p class="muted" id="update-state" hidden></p>
   </section>
@@ -114,6 +115,7 @@ async function refresh() {
   }));
   if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
   if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
+  $("test-channel").checked = !!s.test_channel;
   // Virtuele bestanden (0.4.0): alleen op Windows
   $("virtual-box").hidden = !s.virtual_supported;
   $("virtual").checked = !!s.virtual_folder;
@@ -211,6 +213,7 @@ $("virtual").onchange = async () => {
   $("virtual").disabled = false;
   await refresh();
 };
+$("test-channel").onchange = async () => { await invoke("set_test_channel", { on: $("test-channel").checked }); };
 $("limit").onchange = async () => { await invoke("set_limit", { kbps: Math.max(0, Number($("limit").value) || 0) }); };
 $("logout").onclick = async () => { await invoke("logout"); await refresh(); };
 $("open").onclick = () => invoke("open_platform");

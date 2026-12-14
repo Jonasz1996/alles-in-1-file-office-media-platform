@@ -25,8 +25,20 @@ iets niet lukt.
    alleen een hogere versionCode als update, en gooit een gedownloade APK weg als die geen
    hogere code heeft dan de geïnstalleerde app.
 
-Een versie uitbrengen zonder iets te mergen: een tag `clients-v<versie>` op de commit zetten en
-pushen; die bouwt altijd en publiceert.
+## Kanalen: stabiel en test (14/12)
+
+- **test** = de release `clients`: elke build van `main` en de integratiebranch. Op het platform in
+  `<DATA_ROOT>/apps/`.
+- **stabiel** = de release `clients-stabiel`: alleen tags `clients-v*` (die gaan ook naar test).
+  Op het platform in `<DATA_ROOT>/apps/stabiel/`.
+- Elk toestel kiest: Android op het tabblad Synchroniseren → *Updates* → *Testversies ontvangen*,
+  desktop in Instellingen → Over deze app. Standaard: stabiel.
+- `versions`, `sha256` en `file` op `/api/v1/apps` nemen `?kanaal=stabiel|test` (zonder: test, zoals
+  apps van voor 14/12). Heeft stabiel een app niet, dan geeft het platform die van test.
+- /apps toont *Stabiele versie downloaden* naast *Testversie downloaden* zodra er een stabiele is.
+
+Een stabiele versie uitbrengen: `git tag clients-v0.8.2 <commit> && git push origin clients-v0.8.2`.
+De tag bouwt altijd (ook zonder wijziging in apps/) en publiceert naar beide releases.
 
 Meteen ophalen in plaats van wachten op de ronde van 6 uur: **/apps → Nieuwste apps ophalen** (beheerder),
 of `POST /api/v1/apps/refresh`.

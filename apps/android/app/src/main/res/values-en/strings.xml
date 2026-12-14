@@ -253,6 +253,9 @@
     <string name="update_started">Downloading the new version; tap the notification to install.</string>
     <string name="update_bad_sum">The update download is damaged or incomplete and was removed. Please try again.</string>
     <string name="update_older">The download is not newer than this app and was removed.</string>
+    <string name="update_section">Updates</string>
+    <string name="update_channel_test">Receive test versions</string>
+    <string name="update_channel_hint">Off: stable versions only. On: every new build, to try new things first. Switching back to stable does not downgrade the app; the next newer stable version arrives by itself.</string>
     <!-- 0.4.0: Find my device (find/) -->
     <string name="find_section">Find my device</string>
     <string name="find_hint">This device reports its location to the platform. On the Find my device page you then see it on the map and can make it ring, even when it is on silent.</string>

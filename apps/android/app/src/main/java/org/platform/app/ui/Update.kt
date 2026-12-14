@@ -58,6 +58,26 @@ fun isUpdate(latest: String, currentName: String, currentCode: Long): Boolean {
     return if (code != null) code > currentCode else newer(latest, currentName)
 }
 
+/**
+ * Het updatekanaal van dit toestel (14/12): "stabiel" (standaard; tags clients-v* op GitHub) of
+ * "test" (elke build van de hoofdlijn). Het platform geeft voor stabiel de testbuild zolang er nog
+ * geen stabiele is. Terug naar stabiel zet niets terug: een lagere versie is nooit een update.
+ */
+object UpdateChannel {
+    const val STABLE = "stabiel"
+    const val TEST = "test"
+
+    fun get(context: Context): String =
+        context.getSharedPreferences("update", Context.MODE_PRIVATE).getString("kanaal", STABLE) ?: STABLE
+
+    fun set(context: Context, channel: String) {
+        context.getSharedPreferences("update", Context.MODE_PRIVATE).edit()
+            .putString("kanaal", if (channel == TEST) TEST else STABLE)
+            .remove("asked") // in het nieuwe kanaal opnieuw vragen
+            .apply()
+    }
+}
+
 /** De sha256 van een stroom, als hex (klein). */
 fun sha256(input: InputStream): String {
     val digest = MessageDigest.getInstance("SHA-256")
@@ -83,7 +103,8 @@ fun UpdateCheck(app: PlatformApp) {
     val prefs = remember { context.getSharedPreferences("update", Context.MODE_PRIVATE) }
     LaunchedEffect(Unit) {
         val versions = runCatching {
-            app.api.get("/api/v1/apps/versions", MapSerializer(String.serializer(), String.serializer()))
+            val kanaal = UpdateChannel.get(context)
+            app.api.get("/api/v1/apps/versions?kanaal=$kanaal", MapSerializer(String.serializer(), String.serializer()))
         }.getOrNull() ?: return@LaunchedEffect
         val v = versions["android"] ?: return@LaunchedEffect
         val update = isUpdate(v, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong())
@@ -115,10 +136,11 @@ private suspend fun download(app: PlatformApp, context: Context, version: String
         app.api.call("GET", "/api/v1/apps").close()
         val token = app.session.accessToken ?: return
         // De sha256 van de APK (0.2.4); een ouder platform heeft die route niet: dan geen controle
+        val kanaal = UpdateChannel.get(context)
         val want = runCatching {
-            app.api.get("/api/v1/apps/sha256", MapSerializer(String.serializer(), String.serializer()))["android"]
+            app.api.get("/api/v1/apps/sha256?kanaal=$kanaal", MapSerializer(String.serializer(), String.serializer()))["android"]
         }.getOrNull()
-        val request = DownloadManager.Request(Uri.parse(app.api.url("/api/v1/apps/file/platform-android.apk")))
+        val request = DownloadManager.Request(Uri.parse(app.api.url("/api/v1/apps/file/platform-android.apk?kanaal=$kanaal")))
             .addRequestHeader("Authorization", "Bearer $token")
             .setTitle("Platform $version")
             .setMimeType("application/vnd.android.package-archive")

@@ -37,6 +37,8 @@ export default {
     link: "Apps voor je tv en telefoon",
     intro: "Apps om het platform te gebruiken op je tv en andere toestellen. Je logt erin in met hetzelfde account.",
     download: "Downloaden",
+    downloadStable: "Stabiele versie downloaden",
+    downloadTest: "Testversie downloaden",
     version: "Versie {version}",
     refresh: "Nieuwste apps ophalen",
     refreshHint: "Het platform haalt de apps die GitHub bouwt ook vanzelf op, elke 6 uur.",

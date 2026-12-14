@@ -93,6 +93,8 @@ async def test_fetch_bewaart_de_versie(settings, monkeypatch, tmp_path):
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/tags/clients-stabiel"):
+            return httpx.Response(404)  # nog geen stabiele release
         if request.url.path.endswith("/releases/tags/clients"):
             return httpx.Response(200, json=release)
         return httpx.Response(200, content=b"MZ")
@@ -158,6 +160,8 @@ async def test_fetch_onthoudt_wat_lukte_als_de_ronde_wegvalt(settings, monkeypat
     broken = {"on": True}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/tags/clients-stabiel"):
+            return httpx.Response(404)  # nog geen stabiele release
         if request.url.path.endswith("/releases/tags/clients"):
             return httpx.Response(200, json={"assets": assets})
         calls.append(request.url.path)
