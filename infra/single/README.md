@@ -8,7 +8,11 @@ Debian- of Ubuntu-container. Het platform draait daarin als één Docker-contain
 ## Container in Proxmox
 
 - Debian 13-template, **Unprivileged** aan
-- 4 cores, 16 GB RAM, swap 0, rootdisk 64 GB
+- Zonder optionele onderdelen (`OFFICE=uit ANALYSE=uit`): minimum 2 cores, 2 GB RAM (het bouwen
+  bij de eerste installatie), rootdisk 10 GB + je bestanden; aanbevolen 4 cores, 4 GB, 20 GB +
+  je bestanden. Met alles (office, mediaworker, gezichten): minimum 2 cores, 4 GB, 30 GB;
+  aanbevolen 4 cores, 8 GB, 50 GB + je bestanden. Swap 0. Gemeten in rust: ±400 MB RAM en 2,5 GB
+  schijf zonder optionele onderdelen (zie de vereisten in `docs/install.nl.md`).
 - Mount point `/tank` van 700 GB op je ZFS-opslag (optioneel; zonder komt de data op de rootdisk,
   in `/opt/platform/data/platform`: lees dan dat pad waar hieronder `/tank/platform` staat. Het
   script zet de map als `DATA_ROOT` in `/opt/platform/.env`)

@@ -9,13 +9,28 @@ or Google Authenticator at hand). Do that **before** you open the port in your r
 
 ## Requirements
 
-| | Minimum | Recommended |
-|---|---|---|
-| CPU | 2 cores, amd64 (x86-64) | 4 cores |
-| RAM | 4 GB | 8 GB (16 GB with office and media) |
-| Disk | 20 GB free | 100 GB or more, for your files |
-| Software (Linux) | Docker 24+ with Compose v2 (the installer offers to install it) | Debian 12/13 or Ubuntu 22.04+ |
-| Software (Windows) | Windows 10/11 with Docker Desktop (WSL 2) | Windows 11 |
+Measured on fresh installs (Debian 13 LXC, December 2026): at rest the platform without optional
+parts uses about **400 MB RAM** and **2.5 GB disk**, plus your files.
+
+| | Without optional parts | | With everything | |
+|---|---|---|---|---|
+| | **Minimum** | **Recommended** | **Minimum** | **Recommended** |
+| CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
+| RAM | 1 GB | 4 GB | 4 GB | 8 GB |
+| Disk | 10 GB + your files | 20 GB + your files | 30 GB + your files | 50 GB + your files |
+
+- *Without optional parts*: files, photos, calendar, media with direct play, the plugins. This is
+  what the one-line install starts.
+- *With everything*: also office (OnlyOffice Docs), the media worker (transcoding) and faces /
+  search by image (the full install, see [installation](#full-install-recommended)).
+- The full install builds the platform from source: keep **2 GB RAM free** during the first run.
+- Cluster (3 nodes): per node about the same, plus 150-250 MB for PostgreSQL/Patroni.
+- Local AI (assistant): the model decides, e.g. qwen3:0.6b ≈ 0.5 GB, 8B models ≈ 5-6 GB RAM/VRAM.
+
+| Software | |
+|---|---|
+| Linux | Docker 24+ with Compose v2 (the installer offers to install it); Debian 12/13 or Ubuntu 22.04+ recommended |
+| Windows | Windows 10/11 with Docker Desktop (WSL 2); Windows itself needs RAM too: 4 GB minimum, 8 GB recommended |
 
 ## One-line install (Linux and Windows)
 
