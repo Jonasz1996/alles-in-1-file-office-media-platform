@@ -79,6 +79,11 @@ Migraties van een plugin staan in de gewone Alembic-keten (één head). Hun tabe
 als de plugin uit staat of verwijderd is: zo gaat er nooit data verloren, en aanzetten hoeft
 niets te migreren. Een lege tabel kost niets.
 
+**Stabiel of experimenteel** (Jonas 14/12): `catalog.STABLE` is de lijst van stabiele plugins
+(al een tijd in dagelijks gebruik en uitgerold). Elke andere plugin, dus ook elke nieuwe, krijgt
+in Beheer → Plugins het label *Experimental* (`experimental` in `GET /api/v1/admin/plugins`).
+Een plugin gaat pas naar `STABLE` als hij een tijd zonder grote wijzigingen draait.
+
 ## Wat "uit" betekent
 
 Een plugin die uit staat (of niet geïnstalleerd is):

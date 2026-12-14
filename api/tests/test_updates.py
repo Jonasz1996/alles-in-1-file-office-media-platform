@@ -21,9 +21,11 @@ def test_manifest():
     assert p.builtin and p.default_on and p.migrations == ()
     assert p.routers == ("app.routers.updates:router",) and p.menu == "systeem"
     keys = {o.key for o in p.options}
-    assert {"releases", "docs_url", "koffie_url", "clusterforge_url"} <= keys
-    # Niets hardcoded voor de koffie: standaard leeg
-    assert next(o for o in p.options if o.key == "koffie_url").default == ""
+    assert {"releases", "docs_url", "sponsor_url", "koffie_url", "clusterforge_url"} <= keys
+    # Jonas 14/12: de twee knoppen staan standaard ingevuld (leegmaken haalt ze weg)
+    defaults = {o.key: o.default for o in p.options}
+    assert defaults["sponsor_url"] == "https://github.com/sponsors/Jonasz1996"
+    assert defaults["koffie_url"] == "https://buymeacoffee.com/jbogaertlabs"
 
 
 def test_semver_en_bron():
@@ -84,7 +86,9 @@ async def test_overzicht_en_releases(client, admin, rt, nep, settings):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["version"] == __version__ and body["managed_by"] is None
-    assert body["self_update"] is False and body["coffee_url"] == ""
+    assert body["self_update"] is False
+    assert body["coffee_url"] == "https://buymeacoffee.com/jbogaertlabs"
+    assert body["sponsor_url"] == "https://github.com/sponsors/Jonasz1996"
     assert body["docs_url"].startswith("https://github.com/")
 
     # De commit en builddatum uit versie.json van install.sh (zonder PLATFORM_COMMIT)

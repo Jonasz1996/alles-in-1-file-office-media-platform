@@ -1,36 +1,76 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Media platform" width="96">
+</p>
 
-# All-in-one Platform
+<h1 align="center">Media platform</h1>
 
-Self-hosted files, office and media in one platform, with photos, calendar, tools and more as plugins.
+<p align="center">
+  <b>A fast self-hosted cloud for your files, photos, films and music, with plugins for your home, studio and more.</b><br>
+  English · <a href="README.nl.md">Nederlands</a>
+</p>
 
-**[Documentation](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/)** · [💬 Questions & ideas](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](BMC_LINK)
+<p align="center">
+  <a href="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/alles-in-1-file-office-media-platform?include_prereleases" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/alles-in-1-file-office-media-platform" alt="License"></a>
+  <!-- Activated after the security test round:
+  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/alles-in-1-file-office-media-platform"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/alles-in-1-file-office-media-platform/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/actions/workflows/codeql.yml"><img src="https://github.com/jbogaert-labs/alles-in-1-file-office-media-platform/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <a href="https://www.bestpractices.dev/projects/PROJECT_ID"><img src="https://www.bestpractices.dev/projects/PROJECT_ID/badge" alt="OpenSSF Best Practices"></a>
+  -->
+</p>
 
-</div>
+<p align="center">
+  <a href="https://docs.jbogaert.be/alles-in-1-file-office-media-platform/"><b>📖 Documentation</b></a> ·
+  <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Questions &amp; ideas</a> ·
+  <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
+  <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
+</p>
 
-## Install
+<p align="center">
+  <img src="docs/assets/screenshots/dashboard.png" alt="Media platform dashboard" width="900">
+</p>
 
-Linux (as root, or a user with sudo):
+<details>
+<summary>More screenshots</summary>
 
+| | |
+|---|---|
+| ![Files](docs/assets/screenshots/files.png) | ![Photos](docs/assets/screenshots/photos.png) |
+| ![Films](docs/assets/screenshots/films.png) | ![Home](docs/assets/screenshots/home.png) |
+
+</details>
+
+> [!WARNING]
+> **Early stage.** The core (files, photos, media) runs my own household every day. Many plugins are still **experimental**: they are marked as such in the app and may change or disappear. Keep a backup of your files and expect breaking changes before v1.0.
+
+## Key features
+
+- **Files** with sharing, versions, full-text search, WebDAV and the Nextcloud apps, and storage per library (built-in storage or a NAS folder).
+- **Photos, films and music** with fast browsing, streaming and optional GPU upscaling.
+- **Built for speed**: it was made to replace a slow Nextcloud setup, and performance stays the first priority.
+- **Plugins** for *Home* (vehicles, plants, inventory, maintenance), *Studio*, weather, calendar and more, each one optional.
+- **Notification centre** for all your self-hosted apps (ntfy-compatible), with priorities 1-5.
+- **Apps** for Android (phone, TV, Android Auto), desktop and webOS, plus an installable web app.
+- **Virus scan** of uploads (ClamAV, optional) and local login with MFA, SSO (OIDC) as an optional extra.
+- English and Dutch interface, built-in **About & updates**.
+
+## Quick start
+
+**Linux** (Debian, Ubuntu, Proxmox LXC, … with or without Docker installed):
 ```bash
 curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
 ```
 
-Windows (PowerShell):
-
+**Windows** (PowerShell, Docker Desktop):
 ```powershell
 irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 | iex
 ```
 
-Run the same command again to update. Then open the address it shows, create the admin account
-with the one-time setup code the installer prints (also in `docker compose logs platform`) and
-turn on two-factor authentication. Other ways (full install with office and the media
-worker, cluster): [installation](docs/install.md).
+The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts Media platform.
+Running the same command again updates it; your `.env` is never overwritten.
+Then open the URL it prints and create the first admin account with the one-time setup code it shows.
 
 ## Requirements
-
-Measured on fresh installs (Debian 13 LXC, December 2026): at rest the platform without optional
-parts uses about **400 MB RAM** and **2.5 GB disk**, plus your files.
 
 | | Without optional parts | | With everything | |
 |---|---|---|---|---|
@@ -38,69 +78,40 @@ parts uses about **400 MB RAM** and **2.5 GB disk**, plus your files.
 | CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
 | RAM | 1 GB | 4 GB | 4 GB | 8 GB |
 | Disk | 10 GB + your files | 20 GB + your files | 30 GB + your files | 50 GB + your files |
+| Software | Docker 24+ with Compose v2 | | | |
+| GPU | not needed | | | optional, for upscaling and transcoding |
 
-- *Without optional parts*: files, photos, calendar, media with direct play, the plugins. This is
-  what the one-line install starts.
-- *With everything*: also office (OnlyOffice Docs), the media worker (transcoding) and faces /
-  search by image (the full install, see [installation](docs/install.md)).
-- The full install builds the platform from source: keep **2 GB RAM free** during the first run.
-- Cluster (3 nodes): per node about the same, plus 150-250 MB for PostgreSQL/Patroni.
-- Local AI (assistant): the model decides, e.g. qwen3:0.6b ≈ 0.5 GB, 8B models ≈ 5-6 GB RAM/VRAM.
+*Without optional parts* is what the one-line install starts (files, photos, calendar, media with direct play, the plugins).
+*With everything* adds office, the media worker (transcoding) and faces / search by image.
+Measured on fresh installs; details in [Installation](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install/).
 
-| Software | |
-|---|---|
-| Linux | Docker 24+ with Compose v2 (the installer offers to install it); Debian 12/13 or Ubuntu 22.04+ recommended |
-| Windows | Windows 10/11 with Docker Desktop (WSL 2); Windows itself needs RAM too: 4 GB minimum, 8 GB recommended |
+## Other ways to install
 
-![A short tour with demo data](docs/assets/demo.gif)
+- **Docker Compose by hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), set `JWT_SECRET` to a random value in a `.env` next to it, `docker compose up -d`. See [Installation](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install/).
+- **High availability with ClusterForge**: install the platform as an app on a 3-node ClusterForge cluster (database failover, shared VIP, backups before every update). See [ClusterForge](https://github.com/jbogaert-labs/clusterforge).
 
-## Features
+## Documentation
 
-- **Files** — folders, sharing with people and links, versions, trash, tags, full-text search
-  (also OCR), WebDAV and the Nextcloud apps.
-- **Office** — documents, spreadsheets and presentations in the browser (OnlyOffice).
-- **Photos** — timeline, albums, map, memories, faces and search by image, all on your own server.
-- **Media** — films, series, music and live TV with profiles, parental lock, subtitles and AI upscaling.
-- **Plugins** — everything beyond the core can be switched on or off in *Admin → Plugins*; off
-  means no code loaded and no background work.
-- **Apps** — Android, Windows, Linux, macOS and LG webOS; iPhone as a PWA.
-- **One-click updates** with automatic backup and rollback (*Admin → About & updates*).
-- **Single server or cluster** — one machine with Docker, or three nodes with PostgreSQL,
-  SeaweedFS and a floating IP under [ClusterForge](https://github.com/Jonasz1996/ClusterForge).
-- **English and Dutch**, per user, with a default per installation.
-- **Private by design** — no telemetry, no account with us ([Privacy](docs/privacy.md)).
+[Installation](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install/) ·
+[Configuration](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/configuration/) ·
+[Backup](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/backup/) ·
+[Updating](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/updating/) ·
+[Security](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/security/) ·
+[FAQ](https://docs.jbogaert.be/alles-in-1-file-office-media-platform/faq/)
 
-| | |
-|---|---|
-| ![Plugins](docs/assets/screenshots/plugins-en.png) | ![About & updates](docs/assets/screenshots/updates-en.png) |
-| ![Photos](docs/assets/screenshots/photos-en.png) | ![Admin](docs/assets/screenshots/admin-en.png) |
+## Security
 
-More: [installation](docs/install.md), [configuration](docs/configuration.md),
-[backup](docs/backup.md), [updating](docs/updating.md), [security](docs/security.md),
-[FAQ](docs/faq.md) · [Changelog](CHANGELOG.md) · [Nederlands](README.nl.md)
+Found a vulnerability? Please **do not** open a public issue. Report it privately as described in [SECURITY.md](SECURITY.md).
 
-## Project layout
+## Support the project
 
-| Folder | Contents |
-|---|---|
-| `api/` | Core API (Python 3.12, FastAPI) |
-| `web/` | Web app (React, TypeScript, Vite) |
-| `apps/` | Android, desktop (Windows/Linux/macOS) and LG webOS apps |
-| `infra/` | Single-server installer, cluster scripts, helper containers |
-| `deploy/` | Docker Compose quick start |
-| `docs/` | Documentation site (`<page>.md` English, `<page>.nl.md` Dutch, built with `mkdocs.yml`) and the internal design notes and runbooks (Dutch, not part of the site) |
-
-## Contributing
-
-Bug reports and ideas are welcome through the issue templates; see [CONTRIBUTING.md](CONTRIBUTING.md).
-Security problems: please report them privately, see [SECURITY.md](SECURITY.md).
-
-## Licence
-
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, change and
-share the platform freely. If you offer a changed version to others over a network, you must
-also offer them its source code.
+Media platform is free. If it helps you, you can [💖 sponsor me on GitHub](https://github.com/sponsors/Jonasz1996) or [☕ buy me a coffee](https://buymeacoffee.com/jbogaertlabs). It keeps the updates coming.
 
 ## About this project
 
 Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.
+The code is largely "vibe-coded" with Claude: I design, test and run it, the AI writes most of the code. Review it like you would any young project before trusting it with important data.
+
+## License
+
+[GNU AGPL-3.0](LICENSE). You may use, change and share it; if you offer a modified version as a service, you must share your changes too.

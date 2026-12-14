@@ -307,6 +307,18 @@ td.admin-usage.bad {
   color: var(--ok, var(--accent));
 }
 
+/* Nog niet stabiel (catalog.STABLE, Jonas 14/12) */
+.plugin-experimental {
+  margin-left: var(--space-2);
+  padding: 0 0.45em;
+  border: 1px solid var(--warn, #b45309);
+  border-radius: 999px;
+  color: var(--warn, #b45309);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 500;
+  vertical-align: middle;
+}
+
 .plugin-actions {
   display: flex;
   flex-wrap: wrap;

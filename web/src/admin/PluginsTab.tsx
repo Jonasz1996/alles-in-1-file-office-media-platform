@@ -39,6 +39,8 @@ export interface AdminPlugin {
   name_en: string;
   description_en: string;
   builtin: boolean;
+  /** Nog niet stabiel: label 'Experimental' (een oude server stuurt het niet) */
+  experimental?: boolean;
   installed: boolean;
   enabled: boolean;
   active: boolean;
@@ -399,6 +401,11 @@ function PluginCard({ p, all, busy, found, onInstall, onEnable, onDisable, onRem
     <li className={`admin-card plugin-card${found ? " plugin-found" : ""}`} data-plugin={p.id} id={`plugin-${p.id}`}>
       <h3 tabIndex={-1}>
         {pluginName(p)} <span className={`plugin-state ${p.active ? "on" : "off"}`}>{stateText(p, all)}</span>
+        {p.experimental && (
+          <span className="plugin-experimental" title={t("admin.plugins.experimentalHint")}>
+            {t("admin.plugins.experimental")}
+          </span>
+        )}
       </h3>
       <p>{locale() === "en" ? p.description_en : p.description}</p>
       <p className="muted">{meta.join(" · ")}</p>

@@ -12,7 +12,8 @@
 .updates-notes pre, .updates-log { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0.25rem 0 0.75rem; }
 .updates-log { font-family: ui-monospace, monospace; font-size: 0.85em; max-height: 24rem; overflow: auto; padding: 0.5rem; background: rgba(127, 127, 127, 0.1); }
 .updates-links { padding-left: 1.2rem; }
-.updates-coffee { font-size: 0.9em; }
+.updates-support { margin-top: 0.75rem; }
+.updates-support-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .updates-warning { color: var(--danger, #b91c1c); }
 .updates-steps { padding-left: 1.4rem; }
 .updates-steps li { margin: 0.25rem 0; }

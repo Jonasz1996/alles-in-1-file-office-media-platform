@@ -1,7 +1,7 @@
 // Beheer → Over & updates (plugin updates, docs/updates.md): de versie van deze installatie,
 // releases van GitHub met hun notities, bijwerken met één klik (alleen zonder ClusterForge), links
-// naar de documentatie en een bescheiden "Buy me a coffee" (alleen als het adres is ingevuld; nooit
-// een pop-up). Eigen chunk: met de plugin uit laadt de browser hier niets van.
+// naar de documentatie en de knoppen "Sponsor on GitHub" en "Buy me a coffee" (Jonas 14/12; alleen
+// als het adres is ingevuld, nooit een pop-up). Eigen chunk: met de plugin uit laadt de browser hier niets van.
 
 import { type JSX, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
@@ -32,6 +32,8 @@ export interface Overview {
   releases_repo: string;
   releases_url: string;
   docs_url: string;
+  /** Een oude server stuurt hem niet */
+  sponsor_url?: string;
   coffee_url: string;
   self_update: boolean;
   origin_repo: string;
@@ -126,7 +128,7 @@ function ClusterForgeSteps({ o, target }: { o: Overview; target: Release | null 
 }
 
 function Links({ o }: { o: Overview }): JSX.Element | null {
-  if (!o.docs_url && !o.releases_url && !o.coffee_url) return null;
+  if (!o.docs_url && !o.releases_url && !o.coffee_url && !o.sponsor_url) return null;
   return (
     <section aria-labelledby="updates-links" data-admin="updates-links">
       <h2 id="updates-links">{t("updates.links")}</h2>
@@ -146,13 +148,22 @@ function Links({ o }: { o: Overview }): JSX.Element | null {
           </li>
         )}
       </ul>
-      {o.coffee_url && (
-        <p className="muted updates-coffee">
-          {t("updates.coffeeText")}{" "}
-          <a href={o.coffee_url} target="_blank" rel="noreferrer noopener">
-            ☕ {t("updates.coffee")}
-          </a>
-        </p>
+      {(o.sponsor_url || o.coffee_url) && (
+        <div className="updates-support">
+          <p className="muted">{t("updates.coffeeText")}</p>
+          <p className="updates-support-buttons">
+            {o.sponsor_url && (
+              <a className="btn" href={o.sponsor_url} target="_blank" rel="noreferrer noopener" data-support="sponsor">
+                💖 {t("updates.sponsor")}
+              </a>
+            )}
+            {o.coffee_url && (
+              <a className="btn" href={o.coffee_url} target="_blank" rel="noreferrer noopener" data-support="coffee">
+                ☕ {t("updates.coffee")}
+              </a>
+            )}
+          </p>
+        </div>
       )}
     </section>
   );

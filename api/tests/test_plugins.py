@@ -337,3 +337,13 @@ async def test_koppelen_wikkelt_de_lifespan_niet_steeds_opnieuw_in(rt):
         await rt.sync({"demo": {"installed": True, "enabled": True}})
     assert "demo" in rt.routes
     assert app.router.lifespan_context is voor
+
+
+def test_stable_ids_exist_and_new_plugins_are_experimental() -> None:
+    """Jonas 14/12: plugins die nog niet stabiel zijn, krijgen het label 'Experimental'."""
+    from app.plugins import catalog
+
+    ids = {p.id for p in catalog.PLUGINS}
+    assert catalog.STABLE <= ids
+    assert not catalog.by_id()["agenda"].experimental
+    assert catalog.by_id()["jarvis"].experimental

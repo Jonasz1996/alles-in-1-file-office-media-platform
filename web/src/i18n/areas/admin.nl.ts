@@ -1603,6 +1603,8 @@ export default {
       error: "Fout",
       waiting: "Aan, maar wacht op {names}",
     },
+    experimental: "Experimental",
+    experimentalHint: "Nog niet stabiel: kan in een latere versie veranderen of verdwijnen.",
     builtin: "Ingebouwd",
     download: "Download {size}",
     version: "Versie {version}",

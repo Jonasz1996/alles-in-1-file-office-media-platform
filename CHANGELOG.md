@@ -12,6 +12,9 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ### Added
 - One-line install for Linux (`install.sh`) and Windows (`install.ps1`) from the documentation
   site, with a requirements check; the same command updates.
+- *Admin → About & updates* has *Sponsor on GitHub* and *Buy me a coffee* buttons.
+- Plugins that are not stable yet carry an *Experimental* label in *Admin → Plugins*.
+- New README (English and Dutch) with screenshots from demo data.
 
 ### Security
 - The first admin account now needs a one-time setup code from the server console or log
