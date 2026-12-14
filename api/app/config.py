@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     # (192.168.1.2,192.168.1.0/24). Leeg = geen proxy: die koppen nooit geloven. Geen "*"
     # (dat zou elk adres vertrouwen). Geldt ook voor de tunnel van office (app/office/tunnel.py).
     trusted_proxies: str = ""
+    # HSTS (webcheck 14/12 ronde 2): standaard stuurt de reverse proxy hem (NPM/ClusterForge),
+    # niet de app; twee HSTS-headers zijn ongeldig. Alleen standalone zonder proxy, met het eigen
+    # certificaat uit /beheer → Beveiliging → HTTPS: true zet hem aan (alleen over https)
+    hsts: bool = False
 
     # Tokens
     jwt_secret: str = ""

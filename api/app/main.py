@@ -234,7 +234,9 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
     return list(_policy_for[1])
 
 
-# includeSubDomains: online-test 13/12 (vóór online gaan)
+# Webcheck 14/12 ronde 2: HSTS komt centraal van de reverse proxy (NPM/ClusterForge); twee
+# HSTS-headers keurt Observatory af. De app stuurt hem alleen nog zelf met PLATFORM_HSTS=true
+# en een eigen certificaat (standalone zonder proxy, docs/beheer.md)
 HSTS = (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
 ACME_PATH = "/.well-known/acme-challenge/"
 # Vangrail voor een body die stilvalt (headers binnen, daarna niets meer): zonder proxy
@@ -350,22 +352,9 @@ def _note_slow(scope, status: int, waited: float) -> None:
         )
 
 
-def _proxy_https(scope) -> bool:
-    """De vraag kwam via https binnen bij een proxy ervoor (NPM: X-Forwarded-Proto of
-    Forwarded). Dan hoort HSTS erbij (online-test 13/12: achter NPM ontbrak hij). Een vervalste
-    header over http doet niets: een browser negeert HSTS over http."""
-    for key, value in scope.get("headers", []):
-        if key == b"x-forwarded-proto":
-            if value.split(b",")[0].strip().lower() == b"https":
-                return True
-        elif key == b"forwarded" and b"proto=https" in value.lower():
-            return True
-    return False
-
-
 class Edge:
     """Wat voorheen Traefik deed: http doorsturen naar https zodra er een certificaat
-    is, HSTS over https, beveiligingsheaders op elk antwoord en een grens aan een body
+    is, HSTS over https (alleen met PLATFORM_HSTS), beveiligingsheaders op elk antwoord en een grens aan een body
     die stilvalt."""
 
     def __init__(self, app):
@@ -392,7 +381,7 @@ class Edge:
             return await RedirectResponse(url, status_code=308)(scope, receive, send)
 
         extra = _security_headers()
-        if (secure and certs is not None and certs.active) or _proxy_https(scope):
+        if secure and certs is not None and certs.active and certs.settings.hsts:
             extra.append(HSTS)
         started = time.monotonic()
 
