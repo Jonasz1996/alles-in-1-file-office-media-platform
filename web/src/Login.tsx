@@ -259,6 +259,7 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
                     {...c}
                     autoComplete="off"
                     spellCheck={false}
+                    // i18n-ignore: een opmaakvoorbeeld, geen tekst
                     placeholder="XXXX-XXXX-XXXX"
                     value={setupCode}
                     onChange={(e) => setSetupCode(e.target.value)}

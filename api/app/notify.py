@@ -279,7 +279,15 @@ async def new_device(
         log.exception("melding new_device: log niet gelezen")
         return
     if not seen:
-        await add(session, [user_id], "new_device", {"device": device[:300], "ip": ip}, "/account")
+        from app.useragent import UNKNOWN, device_parts
+
+        # browser/os/unknown: zodat web-app, mail en push het label in hun eigen taal zetten
+        # (tweetaligheid: "Onbekend apparaat" stond ook in de Engelse app)
+        browser, os_ = device_parts(device)
+        params = {"device": device[:300], "ip": ip, "browser": browser, "os": os_}
+        if device.strip() in ("", "setup", UNKNOWN):
+            params["unknown"] = True
+        await add(session, [user_id], "new_device", params, "/account")
 
 
 async def quota(session: AsyncSession, user_id: uuid.UUID, quota_bytes: int, left: int) -> None:

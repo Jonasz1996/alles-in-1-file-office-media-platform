@@ -7,6 +7,8 @@ export default {
   remove: "Weghalen",
   share: "{by} deelde “{name}” met je",
   newDevice: "Nieuwe aanmelding op je account vanaf {device}. Was jij dat niet? Wijzig je wachtwoord.",
+  deviceOn: "{browser} op {os}",
+  unknownDevice: "een onbekend apparaat",
   quota: "Je opslag is voor {percent}% vol",
   request: {
     approved: "Je verzoek “{title}” is goedgekeurd",
