@@ -120,7 +120,7 @@ function Apps(_: RouteProps): JSX.Element {
     loadStatus();
   }, [admin]);
 
-  async function get(app: ClientApp, file: string | null | undefined, key: string) {
+  async function get(file: string | null | undefined, key: string) {
     setBusy(key);
     try {
       await download(file);
@@ -163,7 +163,7 @@ function Apps(_: RouteProps): JSX.Element {
                   <Button
                     variant="primary"
                     busy={busy === `${app.id}-stabiel`}
-                    onClick={() => void get(app, app.stable_file, `${app.id}-stabiel`)}
+                    onClick={() => void get(app.stable_file, `${app.id}-stabiel`)}
                   >
                     {t("about.apps.downloadStable")}
                   </Button>{" "}
@@ -176,7 +176,7 @@ function Apps(_: RouteProps): JSX.Element {
                 <Button
                   variant={app.stable_file ? "default" : "primary"}
                   busy={busy === app.id}
-                  onClick={() => void get(app, app.file, app.id)}
+                  onClick={() => void get(app.file, app.id)}
                 >
                   {app.stable_file ? t("about.apps.downloadTest") : t("about.apps.download")}
                 </Button>{" "}
