@@ -6,6 +6,9 @@ const en: Translation<typeof nl> = {
   setupTitle: "Welcome",
   codeTitle: "Enter code",
   setupIntro: "Create the first account; it becomes the administrator.",
+  setupCode: "Setup code",
+  setupCodeHint:
+    "The one-time code shown at the end of the installation, or in the app log (docker compose logs platform).",
   codeIntro: "Two-factor authentication is on for {email}.",
   email: "Email address",
   name: "Name",

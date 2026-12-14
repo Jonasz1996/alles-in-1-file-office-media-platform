@@ -149,10 +149,12 @@ decide_arr() {
 arr_start() {
   if ! "${compose[@]}" exec -T platform python -m app.cli arr-koppel </dev/null; then
     echo "Let op: qBittorrent, Prowlarr en Lidarr koppelen lukte niet; het platform werkt verder."
+    niet_gestart "mediabeheer (qBittorrent, Prowlarr, Lidarr)"
     return 0
   fi
   if ! "${compose[@]}" up -d --no-deps qbittorrent prowlarr lidarr </dev/null; then
     echo "Let op: qBittorrent, Prowlarr of Lidarr kon niet starten (de melding van Docker staat hierboven)."
+    niet_gestart "mediabeheer (qBittorrent, Prowlarr, Lidarr)"
     return 0
   fi
   echo "Prowlarr: voeg je torrentsites toe op /beheer -> Film/serie downloaden -> Torrentsites"
@@ -1024,6 +1026,37 @@ office_running_image() {
   docker inspect --format '{{.Config.Image}}' "$id"
 }
 
+# Wat er gevraagd was maar niet startte (installatietest 14/12): het script loopt door, want de
+# app draait al, maar eindigt dan met exitcode 3 en een lijst. 1 blijft "de app zelf draait niet".
+NIET_GESTART=()
+niet_gestart() { NIET_GESTART+=("$1"); }
+
+# Het aantal cores dat Docker ziet (docker info NCPU), anders nproc. Een cpus:-grens boven dit
+# aantal weigert Docker ("range of CPUs is from 0.01 to 2.00"), dus de grenzen in de
+# compose.*-limits.yaml zijn min(cores, gewenst) (installatietest 14/12: mediaworker op 2 cores).
+cores() {
+  local n
+  n=$(docker info --format '{{.NCPU}}' 2>/dev/null || true)
+  case "$n" in '' | *[!0-9]* | 0) n=$(nproc 2>/dev/null || echo 1) ;; esac
+  echo "$n"
+}
+
+# min(cores, gewenst), als getal voor compose (gewenst is een geheel aantal cores)
+cpu_grens() {
+  local n
+  n=$(cores)
+  if [ "$n" -lt "$1" ]; then echo "$n"; else echo "$1"; fi
+}
+
+# Alleen als er een compose.*-limits.yaml meedoet (zonder Docker te vragen als dat niet zo is):
+# de cpu-grenzen naar de cores van deze machine, voor compose
+cpu_grenzen() {
+  [ -z "${CPU_GRENZEN_KLAAR-}" ] || return 0
+  MEDIA_CPUS=$(cpu_grens 3) OFFICE_CPUS=$(cpu_grens 2) ANALYSE_CPUS=$(cpu_grens 1)
+  export MEDIA_CPUS OFFICE_CPUS ANALYSE_CPUS
+  CPU_GRENZEN_KLAAR=1
+}
+
 # Kan de kernel geheugen- en cpu-grenzen aan? Anders start de container niet in een LXC zonder
 # die cgroup-controllers (Keuze 29).
 limits_supported() {
@@ -1082,10 +1115,12 @@ decide_youtube() {
 youtube_start() {
   if ! "${compose[@]}" exec -T platform mkdir -p /data/import/youtube </dev/null; then
     echo "Let op: de map voor YouTube maken lukte niet; het platform werkt verder."
+    niet_gestart "YouTube-helper"
     return 0
   fi
   if ! "${compose[@]}" up -d --no-deps youtube </dev/null; then
     echo "Let op: de YouTube-helper kon niet starten (de melding van Docker staat hierboven)."
+    niet_gestart "YouTube-helper"
   fi
 }
 
@@ -1099,17 +1134,17 @@ compose_files() {
   compose=(docker compose --project-directory "$dir" --env-file "$ENV_FILE" -f "$dir/compose.yaml")
   if [ "$1" = 1 ]; then
     compose+=(-f "$dir/compose.office.yaml")
-    if limits_supported; then compose+=(-f "$dir/compose.office-limits.yaml"); fi
+    if limits_supported; then cpu_grenzen && compose+=(-f "$dir/compose.office-limits.yaml"); fi
   fi
   if [ "${2:-0}" = 1 ]; then
     compose+=(-f "$dir/compose.media.yaml")
-    if limits_supported; then compose+=(-f "$dir/compose.media-limits.yaml"); fi
+    if limits_supported; then cpu_grenzen && compose+=(-f "$dir/compose.media-limits.yaml"); fi
   elif [ "${3:-0}" = 1 ]; then
     compose+=(-f "$dir/compose.media-local.yaml")
   fi
   if [ "${4:-0}" = 1 ]; then
     compose+=(-f "$dir/compose.analyse.yaml")
-    if limits_supported; then compose+=(-f "$dir/compose.analyse-limits.yaml"); fi
+    if limits_supported; then cpu_grenzen && compose+=(-f "$dir/compose.analyse-limits.yaml"); fi
   fi
   if [ "${5:-0}" = 1 ]; then compose+=(-f "$dir/compose.arr.yaml"); fi
   if [ "${6:-0}" = 1 ]; then compose+=(-f "$dir/compose.youtube.yaml"); fi
@@ -1158,10 +1193,12 @@ printserver_start() {
   if [ -n "$busy" ]; then
     echo "Let op: poort $busy is al van een andere dienst op deze machine; de printserver start niet"
     echo "(de app wel). Zet die dienst uit, of kies IPP_PORT en LPD_PORT in .env."
+    niet_gestart "printserver (poort $busy bezet)"
     return 0
   fi
   if ! BUILDX_NO_DEFAULT_ATTESTATIONS=1 "${compose[@]}" up -d --build --no-deps printserver </dev/null; then
     echo "Let op: de printserver kon niet starten (de melding van Docker staat hierboven); printen wacht."
+    niet_gestart "printserver"
   fi
 }
 
@@ -1174,6 +1211,7 @@ virusscan_start() {
   virusscan_on && [ -f "$SRC/infra/single/compose.virusscan.yaml" ] || return 0
   if ! "${compose[@]}" up -d --no-deps clamav </dev/null; then
     echo "Let op: ClamAV kon niet starten (de melding van Docker staat hierboven); de virusscan wacht."
+    niet_gestart "virusscan (ClamAV)"
   fi
 }
 
@@ -1186,6 +1224,7 @@ media_start() {
       MEDIA_REASON="de mediaworker kon niet starten (de melding van Docker staat hierboven)"
       echo "Let op: $MEDIA_REASON."
       echo "Afspelen werkt alleen direct. Nooduitgang: MEDIA_SANDBOX=uit (zonder afscherming)."
+      niet_gestart "mediaworker"
       return 0
     fi
   elif [ "$MEDIA_LOCAL" != 1 ]; then
@@ -1206,6 +1245,7 @@ analyse_start() {
   if ! "${compose[@]}" up -d --no-deps "${force[@]}" analyse </dev/null; then
     ANALYSE_REASON="de container analyse kon niet starten (de melding van Docker staat hierboven)"
     echo "Let op: $ANALYSE_REASON; het platform werkt verder zonder gezichten."
+    niet_gestart "analyse (gezichten)"
     return 0
   fi
   if out=$("${compose[@]}" exec -T platform python -m app.cli analyse-status --wait 20 </dev/null); then
@@ -1258,6 +1298,7 @@ office_start() {
     OFFICE_ON=0
     OFFICE_REASON="DS kon niet starten (de melding van Docker staat hierboven); het platform werkt zonder editor, draai het script later opnieuw"
   fi
+  niet_gestart "office (OnlyOffice DS)"
   echo "Let op: $OFFICE_REASON."
 }
 
@@ -1657,6 +1698,40 @@ main() {
   zelfupdate_setup || echo "Let op: de zelfupdate kon niet klaargezet worden; de rest werkt gewoon."
 
   slot
+  niet_gestart_slot
+}
+
+# Het einde als er iets niet startte: de lijst, en exitcode 3 (installatietest 14/12: "Let op" met
+# exitcode 0 viel niet op). De app zelf draait; zelfupdate.sh telt 3 als gelukt met een waarschuwing.
+niet_gestart_slot() {
+  [ "${#NIET_GESTART[@]}" -gt 0 ] || return 0
+  local uniek
+  uniek=$(printf '%s\n' "${NIET_GESTART[@]}" | awk '!seen[$0]++' | paste -sd',' - | sed 's/,/, /g')
+  echo
+  echo "NIET GESTART / NOT STARTED: $uniek"
+  echo "Het platform zelf draait; de melding van Docker staat hierboven. Los het op en draai het"
+  echo "script opnieuw. / The platform itself is running; Docker's message is above. Fix it and"
+  echo "run the script again."
+  exit 3
+}
+
+# De eenmalige setup-code voor de eerste beheerder (installatietest 14/12): zolang er nog geen
+# beheerder is. Zet SETUP_CODE_TEKST (leeg als er al een beheerder is of de app hem niet kent).
+setup_code_tekst() {
+  local code=""
+  SETUP_CODE_TEKST=""
+  if [ -n "${compose+x}" ]; then
+    code=$("${compose[@]}" exec -T platform python -m app.cli setup-code </dev/null 2>/dev/null) || code=""
+  fi
+  [ -n "$code" ] || return 0
+  SETUP_CODE_TEKST="Setup-code voor het beheerdersaccount / setup code for the admin account:
+
+    $code
+
+Alleen eenmalig nodig; hij staat ook in het log: docker compose logs platform.
+Only needed once; it is also in the log: docker compose logs platform.
+
+"
 }
 
 slot() {
@@ -1670,6 +1745,7 @@ slot() {
   [ "$PORT" = 80 ] || url="$url:$PORT"
   # Een .env van een oudere versie heeft nog geen HTTPS_PORT; compose.yaml neemt dan 443
   https_port=${HTTPS_PORT:-443}
+  setup_code_tekst
   cat <<KLAAR
 
 Klaar. Het platform draait op $url
@@ -1677,7 +1753,7 @@ Klaar. Het platform draait op $url
 Open dat adres in je browser. Bij het eerste bezoek maak je het beheerdersaccount
 aan en zet je 2FA aan (verplicht); doe dat voordat je de poort in je router openzet.
 
-Van buiten bereikbaar maken:
+${SETUP_CODE_TEKST}Van buiten bereikbaar maken:
   1. Laat je domein naar je publieke IP-adres wijzen en stuur in je router door:
        poort 80  -> $ip:$PORT
        poort 443 -> $ip:$https_port

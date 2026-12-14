@@ -26,4 +26,5 @@ async def test_inloggen_en_validatie_in_het_engels(client):
     assert r.status_code == 401
     assert r.json()["detail"]["message"] != "E-mailadres of wachtwoord klopt niet"
     r = await client.post("/api/v1/auth/login", json={}, headers=en)
-    assert r.status_code == 422 and r.json()["detail"]["message"] == "Invalid input"
+    assert r.status_code == 422
+    assert r.json()["detail"]["message"] == 'Invalid input for "email": this field is required'

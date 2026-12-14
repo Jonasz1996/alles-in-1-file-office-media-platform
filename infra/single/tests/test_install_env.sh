@@ -291,7 +291,7 @@ check "security_opt no-new-privileges" test "$(yaml_value security_opt "$compose
 check "--security-opt no-new-privileges:true" grep -qF -- "--security-opt no-new-privileges:true" "$office_ds"
 check "--pids-limit zoals compose" grep -qF -- "--pids-limit $(yaml_value pids_limit "$compose_office")" "$office_ds"
 check "--memory, --memory-swap en --cpus zoals compose.office-limits.yaml" grep -qF -- \
-  "--memory $(yaml_value mem_limit "$limits_yaml") --memory-swap $(yaml_value memswap_limit "$limits_yaml") --cpus $(yaml_value cpus "$limits_yaml")" "$office_ds"
+  "--memory $(yaml_value mem_limit "$limits_yaml") --memory-swap $(yaml_value memswap_limit "$limits_yaml") --cpus $(yaml_value cpus "$limits_yaml" | sed -E 's/^\$\{[A-Z_]+:-([0-9.]+)\}$/\1/')" "$office_ds"
 check "de grenzen alleen als de kernel ze kan (zoals install.sh)" grep -qF "{{.MemoryLimit}} {{.CPUCfsQuota}}" "$office_ds"
 # Het entrypoint: eerst een oud pid-bestand van supervisord weg, dan dat van het image
 # (metingen.md, deel 2, bevinding 7)

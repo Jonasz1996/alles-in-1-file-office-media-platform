@@ -352,6 +352,27 @@ def _reset_account(settings: Settings, target: str, minutes: int) -> int:
     return 0
 
 
+def _setup_code(settings: Settings) -> int:
+    """De eenmalige setup-code voor de eerste beheerder (app/setupcode.py). Exitcode 0 en de
+    code op stdout; 3 en niets op stdout als er al een beheerder is (of de code uit staat)."""
+    from app import setupcode
+
+    async def run() -> str | None:
+        try:
+            maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+            async with maker() as session:
+                return await setupcode.current(session, settings)
+        finally:
+            await get_engine(settings).dispose()
+
+    code = asyncio.run(run())
+    if not code:
+        print("Geen setup-code nodig: er is al een beheerder.", file=sys.stderr)
+        return 3
+    print(code)
+    return 0
+
+
 def _reset_log(settings: Settings) -> int:
     async def run() -> list[AccountReset]:
         try:
@@ -1117,6 +1138,7 @@ def main(argv: list[str] | None = None) -> int:
         help=f"zo lang werkt het tijdelijke wachtwoord (standaard {RESET_MINUTES})",
     )
     commands.add_parser("reset-log", help="de laatste 50 account-resets tonen")
+    commands.add_parser("setup-code", help="de eenmalige code om de eerste beheerder aan te maken")
     promote = commands.add_parser(
         "make-admin", help="een account beheerder maken (en een blokkade opheffen)"
     )
@@ -1222,6 +1244,8 @@ def main(argv: list[str] | None = None) -> int:
         return _reset_account(settings, args.code, args.minuten)
     if args.command == "reset-log":
         return _reset_log(settings)
+    if args.command == "setup-code":
+        return _setup_code(settings)
     if args.command == keycheck.COMMAND:
         return keycheck.run(settings, args.opruimen)
     if args.command == keycheck.WIPE_COMMAND:

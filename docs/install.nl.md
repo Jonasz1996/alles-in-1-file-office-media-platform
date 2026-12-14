@@ -2,7 +2,9 @@
 
 Er zijn drie manieren: met één regel, de volledige installatie en met de hand. Ze starten het
 platform op poort 80 (Windows: 8080); bij het eerste bezoek maak je het
-beheerdersaccount aan en zet je tweestapsverificatie aan (verplicht: houd een authenticator-app
+beheerdersaccount aan met de eenmalige **setup-code** die de installatie aan het eind toont (hij
+staat ook in het log van de app: `docker compose logs platform`; `python -m app.cli setup-code`
+in de container toont hem opnieuw), en zet je tweestapsverificatie aan (verplicht: houd een authenticator-app
 zoals Aegis of Google Authenticator bij de hand). Doe dat **voordat** je de poort in je router
 openzet.
 

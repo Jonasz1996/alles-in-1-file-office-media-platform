@@ -23,7 +23,8 @@ irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 |
 ```
 
 Run the same command again to update. Then open the address it shows, create the admin account
-and turn on two-factor authentication. Other ways (full install with office and the media
+with the one-time setup code the installer prints (also in `docker compose logs platform`) and
+turn on two-factor authentication. Other ways (full install with office and the media
 worker, cluster): [installation](docs/install.md).
 
 ## Requirements

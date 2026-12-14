@@ -1,3 +1,5 @@
+# cpus: install.sh zet *_CPUS op min(cores van de machine, gewenst); Docker weigert een grens
+# boven het aantal cores (installatietest 14/12: mediaworker op 2 cores). Zonder: de standaard.
 # Grenzen voor de mediaworker (Keuze 11). install.sh neemt dit bestand alleen mee als
 # `docker info --format '{{.MemoryLimit}} {{.CPUCfsQuota}}'` "true true" zegt, zoals bij office;
 # anders start de container niet in een LXC zonder die cgroup-controllers.
@@ -9,4 +11,4 @@ services:
   media:
     mem_limit: 3g
     memswap_limit: 3g
-    cpus: 3.0
+    cpus: ${MEDIA_CPUS:-3}

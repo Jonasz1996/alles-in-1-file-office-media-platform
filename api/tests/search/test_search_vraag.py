@@ -98,7 +98,7 @@ async def test_een_te_lange_vraag_is_400(client, admin, motor):
     r = await client.get("/api/v1/search", params={"q": "x" * 201, "limit": 200}, headers=headers)
     assert r.status_code == 422, r.text
     assert r.json()["detail"]["code"] == "invalid_input"
-    assert r.json()["detail"]["params"] == {"field": "query.limit"}
+    assert r.json()["detail"]["params"]["field"] == "query.limit"
 
 
 @pytest.mark.parametrize(
@@ -130,7 +130,7 @@ async def test_de_filters_van_z3_geven_niets_zonder_eigen_plek(client, admin, mo
         "/api/v1/search", params={param: waarde, "q": "foto", "limit": 200}, headers=headers
     )
     assert r.status_code == 422, r.text
-    assert r.json()["detail"]["params"] == {"field": "query.limit"}
+    assert r.json()["detail"]["params"]["field"] == "query.limit"
 
 
 async def test_het_filter_person_van_z6_geeft_niets_voor_een_onbekende(client, admin, motor):
@@ -145,7 +145,7 @@ async def test_het_filter_person_van_z6_geeft_niets_voor_een_onbekende(client, a
     params = {"person": str(uuid.UUID(int=7)), "q": "foto", "limit": 200}
     r = await client.get("/api/v1/search", params=params, headers=headers)
     assert r.status_code == 422, r.text
-    assert r.json()["detail"]["params"] == {"field": "query.limit"}
+    assert r.json()["detail"]["params"]["field"] == "query.limit"
 
 
 async def _bibliotheek(settings, owner: uuid.UUID, root_id: str) -> uuid.UUID:

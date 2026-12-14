@@ -23,7 +23,8 @@ irm https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.ps1 |
 ```
 
 Hetzelfde commando opnieuw draaien werkt het platform bij. Open daarna het adres dat het toont,
-maak het beheerdersaccount aan en zet tweestapsverificatie aan. Andere manieren (volledige
+maak het beheerdersaccount aan met de eenmalige setup-code die de installatie toont (ook in
+`docker compose logs platform`) en zet tweestapsverificatie aan. Andere manieren (volledige
 installatie met office en de mediaworker, cluster): [installatie](docs/install.nl.md).
 
 ## Vereisten

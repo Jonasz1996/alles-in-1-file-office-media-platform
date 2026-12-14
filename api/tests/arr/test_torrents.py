@@ -600,3 +600,13 @@ async def test_zelf_toevoegen_magnet_adres_en_bestand(client, admin, settings, w
     user, _ = await person(client, headers, "gezin@example.com")
     r = await client.post(f"{BASE}/handmatig", data={"url": magnet}, headers=user)
     assert r.status_code == 403
+
+
+async def test_sites_zonder_prowlarr_is_een_lege_lijst(client, admin):
+    """Installatietest 14/12: een verse installatie zonder Prowlarr gaf op Beheer → Downloaden
+    een 409 voor de lijst. Nu een lege lijst; schrijven vraagt nog steeds eerst Prowlarr."""
+    headers, _ = admin
+    r = await client.get(ADMIN, headers=headers)
+    assert r.status_code == 200 and r.json() == []
+    r = await client.get(f"{ADMIN}/catalog", headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "arr_torrents_off"

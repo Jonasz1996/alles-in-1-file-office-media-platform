@@ -21,5 +21,19 @@ docker compose pull
 docker compose up -d
 ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 port=$(sed -n 's/^PORT=//p' .env | tail -n 1)
+# The one-time setup code for the first admin account (once the app answers; up to 2 minutes)
+code=""
+for _ in $(seq 1 60); do
+  rc=0
+  code=$(docker compose exec -T platform python -m app.cli setup-code 2>/dev/null </dev/null) || rc=$?
+  { [ "$rc" = 0 ] || [ "$rc" = 3 ]; } && break  # 3: an admin already exists
+  code=""
+  sleep 2
+done
 echo
 echo "Done. Open http://${ip:-<this machine>}${port:+:$port} and create the admin account."
+if [ -n "$code" ]; then
+  echo "Setup code (needed once, for the admin account): $code"
+else
+  echo "Setup code: see docker compose logs platform | grep -i setup (none if an admin exists)."
+fi

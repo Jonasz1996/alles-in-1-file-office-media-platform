@@ -85,6 +85,7 @@ async def live(tmp_path, monkeypatch, *, https: bool = False, **env: str):
         "PLATFORM_HTTPS_PORT": str(https_port),
         "PLATFORM_JWT_SECRET": "test" * 8,
         "PLATFORM_RATE_LIMITS": "false",
+        "PLATFORM_SETUP_CODE": "uit",
         **env,
     }
     for key, value in values.items():

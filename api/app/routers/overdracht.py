@@ -1471,7 +1471,9 @@ def _header_int(request: Request, name: str, top: int) -> int | None:
     if not raw:
         return None
     if not raw.isdigit() or not 1 <= int(raw) <= top:
-        raise errors.fail(400, "bad_header", f"{name} moet een getal van 1 tot {top} zijn")
+        raise errors.fail(
+            400, "bad_header", f"{name} moet een getal van 1 tot {top} zijn", header=name, max=top
+        )
     return int(raw)
 
 

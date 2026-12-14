@@ -149,6 +149,9 @@ class Settings(BaseSettings):
     # beheerder ze in Beheer → Overzicht → Huisstijl kiest. Leeg = de taal van de browser, en
     # zonder taal Engels (de standaard voor de publieke release).
     default_locale: str = ""
+    # De eenmalige setup-code voor de eerste beheerder (app/setupcode.py). Leeg = de app maakt er
+    # zelf een (log en install.sh tonen hem); een waarde = die code; "uit" = geen code (tests).
+    setup_code: str = ""
 
     # Office (fase 4): de document server van OnlyOffice in een eigen container op het
     # interne netwerk. Leeg = geen office; de app is dan precies fase 3.

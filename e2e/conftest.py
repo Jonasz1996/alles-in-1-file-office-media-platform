@@ -195,6 +195,8 @@ class Server:
             "PLATFORM_HTTPS_PORT": str(self.https_port),
             "PLATFORM_RATE_LIMITS": "false",
             "PLATFORM_ENVIRONMENT": "e2e",
+            # De eerste beheerder zonder setup-code van de console (app/setupcode.py)
+            "PLATFORM_SETUP_CODE": "uit",
             **self.extra_env,
         }
 

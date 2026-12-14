@@ -11,8 +11,10 @@ POST   /api/v1/admin/arr/indexers/{id}/test           → TestOut (ok of de rede
 POST   /api/v1/admin/arr/indexers/test                → [TestOut] (alle sites die aan staan)
 DELETE /api/v1/admin/arr/indexers/{id}                → 204
 
-Alleen beheerders. Zonder Prowlarr: 409 arr_torrents_off. Een geheim veld (wachtwoord, sleutel,
-cookie) komt nooit terug in een antwoord, alleen `is_set`; leeg laten bij bewaren houdt het oude.
+Alleen beheerders. Zonder Prowlarr: 409 arr_torrents_off, behalve de lijst: die is dan leeg
+(installatietest 14/12: Beheer → Downloaden gaf op een verse installatie een mislukte call).
+Een geheim veld (wachtwoord, sleutel, cookie) komt nooit terug in een antwoord, alleen
+`is_set`; leeg laten bij bewaren houdt het oude.
 """
 
 from __future__ import annotations
@@ -106,7 +108,11 @@ def _site(s: indexers.Site) -> SiteOut:
 
 @router.get("", response_model=list[SiteOut])
 async def listing(admin: AdminUser, session: Session, settings: Config):
-    conf = await _conf(session, settings)
+    # Nog geen Prowlarr ingesteld: geen sites, geen fout (de rest van de pagina zegt al wat er
+    # nog moet gebeuren)
+    conf = await arr_settings.load_prowlarr(session, settings)
+    if conf is None:
+        return []
     try:
         async with arr_settings.http_client() as client:
             return [_site(s) for s in await indexers.listing(client, conf.url, conf.key)]

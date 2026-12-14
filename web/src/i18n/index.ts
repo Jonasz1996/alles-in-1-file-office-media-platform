@@ -260,7 +260,9 @@ export function errorText(e: unknown): string {
   };
   if (currentLocale() === "en" && typeof err.code === "string") {
     const entry = errorCatalog[err.code];
-    if (entry) return interpolate(entry.en, err.params);
+    // invalid_input: welk veld en waarom (installatietest 14/12), als de server dat meegaf
+    const explain = err.code === "invalid_input" ? err.params?.explain : undefined;
+    if (entry) return interpolate(entry.en, err.params) + (typeof explain === "string" ? explain : "");
   }
   if (typeof err.message === "string" && err.message) return err.message;
   return typeof e === "string" ? e : t("common.errors.unknown");

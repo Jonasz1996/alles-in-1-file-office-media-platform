@@ -1,3 +1,5 @@
+# cpus: install.sh zet *_CPUS op min(cores van de machine, gewenst); Docker weigert een grens
+# boven het aantal cores (installatietest 14/12: mediaworker op 2 cores). Zonder: de standaard.
 # Fase 6, Keuze 56 (K2-06, K2-07). 3g: alles tegelijk is ±1,9 GB (§3.11, het geheugen).
 # Met media (3g) en office (2g) is dat 8 van de 16 GB van de LXC.
 # cpu_shares 256 en niet 64: de container rekent ook de interactieve beeldvraag. Het kind werk
@@ -8,9 +10,9 @@ services:
   analyse:
     mem_limit: 3g
     memswap_limit: 3g
-    cpus: 1.0
+    cpus: ${ANALYSE_CPUS:-1}
     cpu_shares: 256
   analyse-omzetten:
     mem_limit: 3g
     memswap_limit: 3g
-    cpus: 1.0
+    cpus: ${ANALYSE_CPUS:-1}

@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app import db, plugins
+# Tests maken hun eerste beheerder zonder de setup-code van de console (app/setupcode.py);
+# tests/test_setupcode.py zet hem zelf aan
+os.environ.setdefault("PLATFORM_SETUP_CODE", "uit")
+
+from app import db, plugins  # noqa: E402
 from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.main import app

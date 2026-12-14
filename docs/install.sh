@@ -142,8 +142,20 @@ show_result() {
   port=$($SUDO sed -n 's/^PORT=//p' "$DIR/.env" | tail -n 1)
   url="http://${ip:-localhost}"
   [ -z "$port" ] || [ "$port" = 80 ] || url="$url:$port"
+  # The one-time setup code for the first admin account, once the app answers (up to 2
+  # minutes). Exit code 3: no code needed, an admin already exists.
+  local code="" rc i
+  for i in $(seq 1 60); do
+    rc=0
+    code=$(cd "$DIR" && $SUDO docker compose exec -T platform python -m app.cli setup-code 2>/dev/null </dev/null) || rc=$?
+    { [ "$rc" = 0 ] || [ "$rc" = 3 ]; } && break
+    code=""
+    [ "$i" = 60 ] || sleep 2
+  done
   say
   say "Done. Open $url and create the admin account (keep an authenticator app at hand)."
+  [ -z "$code" ] || say "Setup code (needed once, for the admin account): $code"
+  [ -n "$code" ] || [ "$rc" = 3 ] || say "No setup code shown? It is in the log: cd $DIR && docker compose logs platform | grep -i setup"
   say "Documentation: $DOCS"
   say "Update later with the same command."
 }

@@ -102,6 +102,9 @@ def aanmelden(args) -> str:
     k = Klant(args.url, onveilig=args.onveilig)
     if args.setup:
         body = {"email": args.email, "display_name": "Belasting", "password": args.wachtwoord}
+        # De setup-code van de console (python -m app.cli setup-code), als de server er een vraagt
+        if os.environ.get("SETUP_CODE"):
+            body["setup_code"] = os.environ["SETUP_CODE"]
         status, data, _ = k.json("POST", "/api/v1/auth/setup", body)
         if status != 201:
             raise SystemExit(f"setup lukte niet ({status}): {data}")

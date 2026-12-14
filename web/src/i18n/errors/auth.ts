@@ -27,6 +27,9 @@ export default {
     en: "The login provider cannot be reached or the issuer is wrong",
   },
   setup_done: { en: "There already is an administrator" },
+  setup_code_wrong: {
+    en: "The setup code is not correct. You find it at the end of the installation or in the app log (docker compose logs platform).",
+  },
   totp_already_on: { en: "Two-factor authentication is already on" },
   totp_off: { en: "Two-factor authentication is not on" },
   totp_setup_first: { en: "Start with setting up two-factor authentication first" },

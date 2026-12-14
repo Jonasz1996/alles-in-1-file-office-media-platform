@@ -72,6 +72,9 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
+  // De eenmalige setup-code uit de console (installatietest 14/12); leeg mag als de server
+  // er geen vraagt
+  const [setupCode, setSetupCode] = useState("");
   const [error, setError] = useState<string | null>(message ?? null);
   const [lock, setLock] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -146,7 +149,7 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
     setBusy(true);
     setError(null);
     try {
-      if (setup) onLoggedIn(await api.setup(email, name, password));
+      if (setup) onLoggedIn(await api.setup(email, name, password, setupCode.trim()));
       else onLoggedIn(await api.login(email, password, step === "code" ? code : undefined));
     } catch (err) {
       if (err instanceof ApiError && err.code === "totp_required" && step === "login") {
@@ -249,6 +252,20 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
                 />
               )}
             </Field>
+            {setup && (
+              <Field label={t("auth.setupCode")} hint={t("auth.setupCodeHint")}>
+                {(c) => (
+                  <input
+                    {...c}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="XXXX-XXXX-XXXX"
+                    value={setupCode}
+                    onChange={(e) => setSetupCode(e.target.value)}
+                  />
+                )}
+              </Field>
+            )}
             {setup && (
               <Field label={t("auth.name")}>
                 {(c) => <input {...c} required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}

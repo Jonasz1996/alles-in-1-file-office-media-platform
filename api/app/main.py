@@ -354,8 +354,8 @@ def _note_slow(scope, status: int, waited: float) -> None:
 
 class Edge:
     """Wat voorheen Traefik deed: http doorsturen naar https zodra er een certificaat
-    is, HSTS over https (alleen met PLATFORM_HSTS), beveiligingsheaders op elk antwoord en een grens aan een body
-    die stilvalt."""
+    is, HSTS over https (alleen met PLATFORM_HSTS), beveiligingsheaders op elk antwoord en een
+    grens aan een body die stilvalt."""
 
     def __init__(self, app):
         self.app = app
@@ -733,6 +733,13 @@ async def lifespan(app: FastAPI):
 
         nas_task = asyncio.create_task(nassync.loop(settings), name="nas-sync")
     log.info("Platform %s gestart (%s), data in %s", __version__, settings.mode, settings.data_dir)
+    # Nog geen beheerder: de eenmalige setup-code in het log (installatietest 14/12)
+    try:
+        from app import setupcode
+
+        await setupcode.announce(settings)
+    except Exception:  # noqa: BLE001 - zonder code in het log werkt install.sh / de CLI nog
+        log.exception("De setup-code klaarzetten mislukt")
     # Staat de event loop stil, dan zegt de log waarom (app/loopwatch.py; 8/12)
     watch = loopwatch.start()
     with _streams_end_on_signal(app):

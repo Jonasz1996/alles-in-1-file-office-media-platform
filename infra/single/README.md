@@ -28,7 +28,8 @@ Het script installeert Docker, bouwt het platform en start het op poort 80, met 
 (OnlyOffice Docs, zie Office hieronder) als tweede container ernaast en de mediaworker (ffmpeg,
 zie Media hieronder) als derde. Open daarna
 `http://<ip-van-de-container>` in je browser: bij het eerste bezoek maak je het
-beheerdersaccount aan en zet je meteen 2FA aan (verplicht; houd een authenticator-app zoals
+beheerdersaccount aan met de eenmalige setup-code die het script aan het eind toont (ook in
+`docker compose logs platform`) en zet je meteen 2FA aan (verplicht; houd een authenticator-app zoals
 Aegis of Google Authenticator bij de hand). Doe dat voordat je de poort in je router
 openzet, anders kan iemand anders je voor zijn.
 

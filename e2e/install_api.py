@@ -213,6 +213,10 @@ def show(value: Any) -> None:
 def setup() -> None:
     password = secrets.token_hex(16)
     body = {"email": EMAIL, "display_name": NAME, "password": password}
+    # De setup-code van de console (python -m app.cli setup-code), als de app er een vraagt;
+    # een oudere versie negeert het veld
+    if os.environ.get("INSTALL_API_SETUP_CODE"):
+        body["setup_code"] = os.environ["INSTALL_API_SETUP_CODE"]
     status, answer = request("POST", "/api/v1/auth/setup", body=body)
     if status != 201:
         raise StatusError("POST", "/api/v1/auth/setup", status, answer)

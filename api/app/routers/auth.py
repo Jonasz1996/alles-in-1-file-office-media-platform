@@ -23,6 +23,7 @@ from app import (
     plugins,
     resetcode,
     securitylog,
+    setupcode,
     totp,
     userdelete,
 )
@@ -162,13 +163,18 @@ class Tokens(BaseModel):
     user: UserOut
 
 
-class Setup(BaseModel):
+class NewUserBase(BaseModel):
     email: EmailStr
     display_name: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=10, max_length=200)
 
 
-class NewUser(Setup):
+class Setup(NewUserBase):
+    # De eenmalige code uit de console of het log (app/setupcode.py)
+    setup_code: str | None = Field(default=None, max_length=64)
+
+
+class NewUser(NewUserBase):
     role: str = Field(default="user", pattern="^(admin|user|guest)$")
     quota_bytes: int | None = Field(default=None, ge=0)
 
@@ -585,10 +591,16 @@ async def new_recovery_codes(session: Session, user: User) -> list[str]:
 
 
 @router.get("/auth/status")
-async def status(session: Session) -> dict[str, bool]:
-    """Of er nog een eerste beheerder aangemaakt moet worden."""
+async def status(
+    session: Session, settings: Annotated[Settings, Depends(get_settings)]
+) -> dict[str, bool]:
+    """Of er nog een eerste beheerder aangemaakt moet worden, en of daar een setup-code bij
+    hoort (app/setupcode.py)."""
     count = await session.scalar(select(func.count()).select_from(User))
-    return {"setup_required": count == 0}
+    return {
+        "setup_required": count == 0,
+        "setup_code_required": count == 0 and not setupcode.disabled(settings),
+    }
 
 
 @router.post("/auth/setup", status_code=201)
@@ -599,10 +611,20 @@ async def setup(
     session: Session,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Tokens:
-    """Maakt de eerste gebruiker aan als beheerder. Werkt alleen zolang er nog niemand is."""
+    """Maakt de eerste gebruiker aan als beheerder. Werkt alleen zolang er nog niemand is, en
+    met de eenmalige setup-code uit de console (installatietest 14/12)."""
     login_limiter.check(client_ip(request))
     if await session.scalar(select(func.count()).select_from(User)):
         raise errors.fail(409, "setup_done", "Er is al een beheerder")
+    if not await setupcode.check(session, settings, body.setup_code):
+        log.warning("Eerste beheerder: verkeerde setup-code van %s", client_ip(request))
+        raise errors.fail(
+            403,
+            "setup_code_wrong",
+            "De setup-code klopt niet. Je vindt hem aan het eind van de installatie of in het log"
+            " van de app (docker compose logs platform).",
+        )
+    await setupcode.forget(session)
     user = await create_user(session, body.email, body.display_name, body.password, "admin", 0)
     device = device_label(request.headers.get("user-agent"))
     return await issue_tokens(session, settings, request, response, user, device)
