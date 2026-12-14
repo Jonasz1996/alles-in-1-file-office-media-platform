@@ -1,6 +1,8 @@
 // Boeken: de pagina van een schrijver (/boeken/schrijver/<id>) en van een boek
-// (/boeken/boek/<id>). Lezen mag iedereen die de bibliotheek ziet; volgen, zoeken, bewerken en
-// weghalen alleen een beheerder. Downloaden naar je eigen apparaat kan iedereen die het boek ziet.
+// (/boeken/boek/<id>). Lezen mag iedereen die de bibliotheek ziet; volgen, zoeken, bewerken,
+// samenvoegen, ordenen en weghalen alleen een beheerder. Downloaden naar je eigen apparaat kan
+// iedereen die het boek ziet, net als (deel 2, 13-12) lezen in de browser (EPUB in de lezer, PDF
+// in de viewer), luisteren in de muziekspeler, naar je e-reader mailen en Mijn boeken.
 
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
@@ -9,7 +11,7 @@ import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { navigate } from "../router";
-import { Button } from "../ui/Button";
+import { Button, IconButton } from "../ui/Button";
 import { confirm, prompt } from "../ui/dialogs";
 import { Icon } from "../ui/Icon";
 import { MenuButton, type MenuItem } from "../ui/Menu";
@@ -19,8 +21,10 @@ import { toast } from "../ui/toast";
 import { GrabTable } from "./Activity";
 import * as A from "./api";
 import { EditBookDialog, EditionsDialog, ReleasesDialog } from "./Dialogs";
-import { BooksTable } from "./Lists";
-import { authorPath, booksOf, HOME, seriesLabel, wanted } from "./model";
+import { BooksTable, UpgradeBadge } from "./Lists";
+import { MergeDialog, OrganizeDialog, RemoveDialog } from "./Manage";
+import { EreaderDialog, MineBox } from "./Mine";
+import { authorPath, bookPath, booksOf, HOME, listenQueue, readable, readerPath, seriesLabel, wanted } from "./model";
 import { Cover, langName, StatusBadge, whenText } from "./parts";
 
 const WANTS: readonly A.Want[] = ["ebook", "audiobook", "both"];
@@ -84,8 +88,9 @@ export function AuthorView({
   onLibrary: (id: string) => void;
   onChanged: () => void;
 }): JSX.Element {
-  const { item: a, setItem, error } = useDetail(id, A.author);
+  const { item: a, setItem, error, load } = useDetail(id, A.author);
   const [busy, setBusy] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<null | "remove" | "merge" | "organize">(null);
 
   useEffect(() => {
     if (a && lib?.id !== a.library_id) onLibrary(a.library_id);
@@ -143,26 +148,21 @@ export function AuthorView({
     { id: "all", label: t("boeken.author.monitorAll"), icon: "check", onSelect: () => void change({ books_monitored: true }) },
     { id: "none", label: t("boeken.author.monitorNone"), onSelect: () => void change({ books_monitored: false }) },
     {
+      id: "merge",
+      label: t("boeken.merge.action"),
+      icon: "link",
+      separatorBefore: true,
+      disabled: lib?.id !== a.library_id,
+      onSelect: () => setDialog("merge"),
+    },
+    { id: "organize", label: t("boeken.organize.action"), icon: "move", onSelect: () => setDialog("organize") },
+    {
       id: "remove",
       label: t("boeken.author.remove"),
       icon: "trash",
       danger: true,
       separatorBefore: true,
-      onSelect: () =>
-        void confirm({
-          title: t("boeken.author.remove"),
-          message: t("boeken.author.removeConfirm", { name: a.name }),
-          confirm: t("boeken.author.remove"),
-          danger: true,
-        }).then((ok) => {
-          if (!ok) return;
-          void run("remove", async () => {
-            await A.removeAuthor(a.id);
-            toast(t("boeken.author.removed", { name: a.name }), { kind: "ok" });
-            onChanged();
-            navigate(HOME);
-          });
-        }),
+      onSelect: () => setDialog("remove"),
     },
   ];
 
@@ -283,6 +283,36 @@ export function AuthorView({
           />
         )}
       </section>
+      {dialog === "remove" && (
+        <RemoveDialog
+          title={t("boeken.remove.titleAuthor", { name: a.name })}
+          text={t("boeken.remove.textAuthors")}
+          onClose={() => setDialog(null)}
+          onRemove={async (o) => {
+            await A.removeAuthor(a.id, o);
+            toast(t("boeken.remove.done", { name: a.name }), { kind: "ok" });
+            onChanged();
+            navigate(HOME);
+          }}
+        />
+      )}
+      {dialog === "merge" && lib && (
+        <MergeDialog
+          kind="author"
+          keep={{ id: a.id, name: a.name }}
+          lib={lib}
+          onClose={() => setDialog(null)}
+          onMerged={(kept) => {
+            setDialog(null);
+            onChanged();
+            if (kept === a.id) void load();
+            else navigate(authorPath(kept));
+          }}
+        />
+      )}
+      {dialog === "organize" && (
+        <OrganizeDialog libraryId={a.library_id} authorIds={[a.id]} onClose={() => setDialog(null)} onDone={onChanged} />
+      )}
     </>
   );
 }
@@ -301,7 +331,7 @@ function AuthorMissing({ text }: { text: string }): JSX.Element {
 
 // --- boek --------------------------------------------------------------------------------------
 
-type BookDialog = null | "edit" | "editions" | "releases";
+type BookDialog = null | "edit" | "editions" | "releases" | "remove" | "merge" | "organize" | "ereader";
 
 export function BookView({
   id,
@@ -367,30 +397,59 @@ export function BookView({
   const when = whenText(b);
   const g = b.grab;
 
+  // Lezen, luisteren en naar je e-reader (deel 2)
+  const { epub, pdf } = readable(b.files);
+  const place = b.mine?.place && b.files.some((f) => f.id === b.mine?.place?.node) ? b.mine.place : null;
+  const reading = b.mine?.status === "reading" && place !== null;
+  const ebook = epub ?? pdf ?? b.files.find((f) => f.kind === "ebook") ?? null;
+  const audio = b.files.some((f) => f.kind === "audiobook");
+  const viewerPath = (f: A.BookFile) =>
+    f.folder_id ? `/map/${encodeURIComponent(f.folder_id)}?bestand=${encodeURIComponent(f.id)}` : null;
+
+  const listen = () =>
+    run("listen", async () => {
+      const l = await A.listen(b.id);
+      const { player } = await import("../music/player");
+      player.playItems(listenQueue(l), l.index, l.position_ms / 1000);
+      toast(t("boeken.listen.started"), { kind: "ok" });
+    });
+
+  const toEreader = (f: A.BookFile) =>
+    run(`ereader-${f.id}`, async () => {
+      const e = await A.ereader();
+      if (!e.mail || !e.address) {
+        setDialog("ereader");
+        return;
+      }
+      const ok = await confirm({
+        title: t("boeken.ereader.sendTitle"),
+        message: t("boeken.ereader.confirm", { name: f.name, address: e.address }),
+        confirm: t("boeken.ereader.send"),
+      });
+      if (!ok) return;
+      await A.sendToEreader(b.id, f.id);
+      toast(t("boeken.ereader.sent", { address: e.address }), { kind: "ok" });
+    });
+
   const menu = (): MenuItem[] => [
     { id: "edit", label: t("boeken.book.edit"), icon: "rename", onSelect: () => setDialog("edit") },
     ...(b.ol_key ? [{ id: "editions", label: t("boeken.editions.load"), icon: "list" as const, onSelect: () => setDialog("editions") }] : []),
+    {
+      id: "merge",
+      label: t("boeken.merge.action"),
+      icon: "link",
+      separatorBefore: true,
+      disabled: lib?.id !== b.library_id,
+      onSelect: () => setDialog("merge"),
+    },
+    { id: "organize", label: t("boeken.organize.action"), icon: "move", onSelect: () => setDialog("organize") },
     {
       id: "remove",
       label: t("boeken.book.remove"),
       icon: "trash",
       danger: true,
       separatorBefore: true,
-      onSelect: () =>
-        void confirm({
-          title: t("boeken.book.remove"),
-          message: t("boeken.book.removeConfirm", { title: b.title }),
-          confirm: t("boeken.book.remove"),
-          danger: true,
-        }).then((ok) => {
-          if (!ok) return;
-          void run("remove", async () => {
-            await A.removeBook(b.id);
-            toast(t("boeken.book.removed", { title: b.title }), { kind: "ok" });
-            onChanged();
-            navigate(authorPath(b.author_id));
-          });
-        }),
+      onSelect: () => setDialog("remove"),
     },
   ];
 
@@ -432,8 +491,34 @@ export function BookView({
             {series ? ` · ${series}` : ""}
           </p>
           <p>
-            <StatusBadge book={b} />
+            <StatusBadge book={b} /> <UpgradeBadge book={b} />
           </p>
+          {(ebook || audio) && (
+            <div className="boeken-read">
+              {epub && (
+                <Link to={readerPath(b.id, place?.node ?? epub.id)} className="btn primary">
+                  <Icon name="book" size={16} />{" "}
+                  {reading ? t("boeken.reader.continue", { n: fmt.number(Math.round(b.mine?.percent ?? 0)) }) : t("boeken.reader.read")}
+                </Link>
+              )}
+              {pdf && viewerPath(pdf) && (
+                <Link to={viewerPath(pdf) ?? ""} className="btn">
+                  <Icon name="pdf" size={16} /> {t("boeken.reader.open")}
+                </Link>
+              )}
+              {audio && (
+                <Button icon="play" busy={busy === "listen"} onClick={() => void listen()}>
+                  {t("boeken.listen.action")}
+                </Button>
+              )}
+              {ebook && (
+                <Button icon="send" busy={busy === `ereader-${ebook.id}`} onClick={() => void toEreader(ebook)}>
+                  {t("boeken.ereader.send")}
+                </Button>
+              )}
+            </div>
+          )}
+          <MineBox book={b} onSaved={(mine) => setItem({ ...b, mine })} />
           {g && (g.state === "downloading" || g.state === "importing") && (
             <progress
               max={100}
@@ -550,6 +635,24 @@ export function BookView({
                 <span className="muted">
                   {f.format.toUpperCase()} · {fmt.bytes(f.size)}
                 </span>
+                {f.kind === "ebook" && f.format.toLowerCase() === "epub" && (
+                  <Link to={readerPath(b.id, f.id)} className="btn ghost">
+                    {t("boeken.reader.read")}
+                  </Link>
+                )}
+                {f.kind === "ebook" && f.format.toLowerCase() === "pdf" && viewerPath(f) && (
+                  <Link to={viewerPath(f) ?? ""} className="btn ghost">
+                    {t("boeken.reader.open")}
+                  </Link>
+                )}
+                {f.kind === "ebook" && (
+                  <IconButton
+                    icon="send"
+                    label={t("boeken.ereader.send")}
+                    disabled={busy === `ereader-${f.id}`}
+                    onClick={() => void toEreader(f)}
+                  />
+                )}
                 <Button variant="ghost" icon="download" busy={busy === `file-${f.id}`} onClick={() => void download(f)}>
                   {t("boeken.book.download")}
                 </Button>
@@ -567,6 +670,7 @@ export function BookView({
         </section>
       )}
       {dialog === "edit" && <EditBookDialog book={b} onClose={() => setDialog(null)} onSaved={saved} />}
+      {dialog === "ereader" && <EreaderDialog onClose={() => setDialog(null)} />}
       {dialog === "editions" && <EditionsDialog book={b} onClose={() => setDialog(null)} onSaved={saved} />}
       {dialog === "releases" && (
         <ReleasesDialog
@@ -574,6 +678,44 @@ export function BookView({
           onClose={() => setDialog(null)}
           onGrabbed={() => {
             setDialog(null);
+            void load();
+            onChanged();
+          }}
+        />
+      )}
+      {dialog === "remove" && (
+        <RemoveDialog
+          title={t("boeken.remove.titleBook", { title: b.title })}
+          text={t("boeken.remove.textBooks")}
+          onClose={() => setDialog(null)}
+          onRemove={async (o) => {
+            await A.removeBook(b.id, o);
+            toast(t("boeken.remove.done", { name: b.title }), { kind: "ok" });
+            onChanged();
+            navigate(authorPath(b.author_id));
+          }}
+        />
+      )}
+      {dialog === "merge" && lib && (
+        <MergeDialog
+          kind="book"
+          keep={{ id: b.id, name: b.title }}
+          lib={lib}
+          onClose={() => setDialog(null)}
+          onMerged={(kept) => {
+            setDialog(null);
+            onChanged();
+            if (kept === b.id) void load();
+            else navigate(bookPath(kept));
+          }}
+        />
+      )}
+      {dialog === "organize" && (
+        <OrganizeDialog
+          libraryId={b.library_id}
+          bookIds={[b.id]}
+          onClose={() => setDialog(null)}
+          onDone={() => {
             void load();
             onChanged();
           }}

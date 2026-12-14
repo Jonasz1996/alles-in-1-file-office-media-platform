@@ -5,6 +5,9 @@ name: Android-app
 # (<data>/apps/platform-android.apk; de downloadpagina /apps biedt hem dan aan).
 on:
   push:
+    # Een tag clients-v* bouwt altijd (paden tellen niet voor tags) en publiceert (14/12)
+    tags: ["clients-v*"]
+    branches: ["**"]
     paths:
       - "apps/android/**"
       - ".github/workflows/android.yml"
@@ -15,6 +18,12 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+# Alleen deze builds komen in de release "clients" (en zo op /apps en in de update-check):
+# main, de integratiebranch en tags clients-v*. Elke andere branch of PR alleen als artifact
+# onder Actions (14/12: /apps toonde Android 0.7.2 van een werkbranch).
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/stappenplan-uitwerken-lu4uv3' || startsWith(github.ref, 'refs/tags/clients-v')) }}
 
 jobs:
   build:
@@ -58,16 +67,18 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk out/platform-android.apk
           fi
       - name: In de release "clients" zetten (het platform haalt ze daar op)
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        # Alleen main, de integratiebranch en tags clients-v* (zie PUBLISH bovenaan)
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view clients >/dev/null 2>&1 || gh release create clients --prerelease \
-            --title "Client-apps" --notes "De gebouwde apps; het platform haalt ze zelf op voor /apps." \
-            --target "${{ github.sha }}" || true
-          # Het label is de versie (versionName): het platform toont die op /apps
-          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
-          gh release upload clients "out/platform-android.apk#${version}" --clobber
+          # Het label is de versie met de versionCode (0.8.0+69): het platform toont het op /apps,
+          # de app weigert een update met een lagere code, en het script zet nooit een oudere
+          # versie over een nieuwere
+          name=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts | head -1)
+          python3 -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag clients \
+            --version "${name}+${code}" out/platform-android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: platform-android

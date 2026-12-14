@@ -11,6 +11,20 @@ export default {
   boeken_qbit: { en: "qBittorrent refused the download or cannot be reached" },
   boeken_importing: { en: "This is being imported right now; please wait" },
   boeken_readarr: { en: "Readarr cannot be reached or refuses the API key" },
+  boeken_list: { en: "This list cannot be read (check the address, or the file)" },
+  boeken_list_full: { en: "There are already as many lists as allowed" },
+  boeken_bulk_action: { en: "This action is not possible here" },
+  boeken_merge: { en: "These cannot be merged" },
+  boeken_usenet: { en: "The usenet downloader cannot be reached or refuses the login" },
+  boeken_busy: { en: "The Books round is busy right now; try again in a moment" },
+  // Lezen, luisteren en Mijn boeken (deel 2, 13-12; app/routers/boeken_lezen.py)
+  boeken_import: { en: "This is not an export from Goodreads or The StoryGraph" },
+  boeken_no_audio: { en: "There is no audiobook of this book" },
+  boeken_mail_off: { en: "Turn on the plugin Mail and add a mail account" },
+  boeken_ereader: { en: "Fill in the address of your e-reader first" },
+  boeken_not_ebook: { en: "Only an e-book of this book can go to your e-reader" },
+  boeken_too_big: { en: "This file is too big to mail (50 MB at most)" },
+  boeken_ereader_send: { en: "Sending failed: check your mail account (Mail)" },
   // Een bibliotheek Boeken maken terwijl de plugin uit staat (app/media/errors.py)
   media_books_off: { en: "Turn on the plugin Books first" },
 } satisfies Record<string, { en: string }>;

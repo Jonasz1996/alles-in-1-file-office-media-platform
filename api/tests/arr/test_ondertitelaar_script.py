@@ -46,3 +46,26 @@ def test_language_of() -> None:
     assert ot.language_of('{"result": {}}') is None
     assert ot.language_of("kapot") is None
     assert ot.language_of('{"result": {"language": "<script>"}}') is None
+
+
+def test_een_stuk_met_whisper_cli(tmp_path, monkeypatch) -> None:
+    """Online-test 13/12: whisper-cli schrijft <-of>.srt en <-of>.json (chunk_0000.part.json);
+    het script zocht chunk_0000.json en elke film mislukte met "No such file or directory"."""
+    calls = []
+
+    def run(cmd):
+        calls.append(cmd)
+        if cmd[0] == "whisper-cli":
+            prefix = cmd[cmd.index("-of") + 1]
+            Path(f"{prefix}.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHallo\n")
+            Path(f"{prefix}.json").write_text('{"result": {"language": "nl"}}')
+        else:
+            Path(cmd[-1]).write_bytes(b"wav")
+
+    monkeypatch.setattr(ot, "run", run)
+    found = ot.do_chunk(
+        tmp_path / "audio.wav", tmp_path, 0, tmp_path / "m.bin", "auto", "transcribe"
+    )
+    assert found == "nl"
+    assert (tmp_path / "chunk_0000.srt").read_text().endswith("Hallo\n")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["chunk_0000.srt"]

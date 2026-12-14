@@ -1,24 +1,22 @@
-// Boeken: de dialogen. Toevoegen (een schrijver of boek zoeken bij Open Library), Instellingen
-// (talen, formaten, profiel, kopieën per bibliotheek), Overnemen uit Readarr, een boek bewerken en
-// zelf een release kiezen (interactief zoeken, zoals in Readarr).
+// Boeken: de dialogen. Toevoegen (een schrijver of boek zoeken bij Open Library), Overnemen uit
+// Readarr (ook de instellingen, en Vergelijken vóór het uitzetten), een boek bewerken en zelf een
+// release kiezen (interactief zoeken, zoals in Readarr). De instellingen zijn een eigen pagina
+// (Settings.tsx).
 
 import { type FormEvent, type JSX, useEffect, useState } from "react";
-import { CopiesNote, CopiesSelect, copiesSaved, setLibraryCopies } from "../admin/LibraryCopies";
-import { errorText, fmt, t, useAreas } from "../i18n";
+import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
-import type { Copies } from "../media/types";
-import { Button, IconButton } from "../ui/Button";
+import { Button } from "../ui/Button";
 import { confirm } from "../ui/dialogs";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 import { Skeleton, Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import * as A from "./api";
-import { authorPath, bookPath, fromEdition, move, titlesFrom, wants } from "./model";
+import { authorPath, bookPath, fromEdition, titlesFrom, wants } from "./model";
 import { Cover, langName } from "./parts";
 
 const WANTS: readonly A.Want[] = ["ebook", "audiobook", "both"];
-const MONITORS = ["all", "future", "none"] as const;
 
 function isLang(code: string): code is A.Lang {
   return (A.LANGS as readonly string[]).includes(code);
@@ -70,7 +68,8 @@ export function AddDialog({
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<A.Lookup | null>(null);
   const [target, setTarget] = useState(libraryId);
-  const [monitor, setMonitor] = useState<(typeof MONITORS)[number]>("all");
+  const [monitor, setMonitor] = useState<A.Monitor>("all");
+  const [monitorNew, setMonitorNew] = useState(true);
   const [want, setWant] = useState<A.Want>("ebook");
   const [searchNow, setSearchNow] = useState(true);
 
@@ -96,7 +95,18 @@ export function AddDialog({
     try {
       const href =
         chosen.kind === "author"
-          ? authorPath((await A.addAuthor({ library_id: target, ol_key: chosen.key, monitor, want, search: searchNow })).id)
+          ? authorPath(
+              (
+                await A.addAuthor({
+                  library_id: target,
+                  ol_key: chosen.key,
+                  monitor,
+                  monitor_new: monitorNew ? "all" : "none",
+                  want,
+                  search: searchNow,
+                })
+              ).id,
+            )
           : bookPath((await A.addBook({ library_id: target, ol_key: chosen.key, want, search: searchNow })).id);
       toast(t("boeken.add.done", { name: chosen.title }), { kind: "ok" });
       onAdded(href);
@@ -116,17 +126,31 @@ export function AddDialog({
           </div>
           <LibrarySelect libraries={libraries} value={target} onChange={setTarget} />
           {chosen.kind === "author" && (
-            <Field label={t("boeken.add.monitor")}>
-              {(c) => (
-                <select {...c} value={monitor} onChange={(e) => setMonitor(e.target.value as (typeof MONITORS)[number])}>
-                  {MONITORS.map((m) => (
-                    <option key={m} value={m}>
-                      {t(`boeken.add.monitors.${m}`)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+            <>
+              <Field label={t("boeken.add.monitor")}>
+                {(c) => (
+                  <select
+                    {...c}
+                    value={monitor}
+                    onChange={(e) => {
+                      const next = e.target.value as A.Monitor;
+                      setMonitor(next);
+                      setMonitorNew(next !== "none");
+                    }}
+                  >
+                    {A.MONITORS.map((m) => (
+                      <option key={m} value={m}>
+                        {t(`boeken.add.monitors.${m}`)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <label className="check">
+                <input type="checkbox" checked={monitorNew} onChange={(e) => setMonitorNew(e.target.checked)} />
+                {t("boeken.add.monitorNew")}
+              </label>
+            </>
           )}
           <Field label={t("boeken.want")}>
             {(c) => (
@@ -264,240 +288,6 @@ function HitText({ hit }: { hit: A.Lookup }): JSX.Element {
   );
 }
 
-// --- Instellingen ------------------------------------------------------------------------------
-
-/** Een lijst om aan te vinken en te ordenen (talen, formaten): aangevinkt staat bovenaan, in de
- * volgorde van de voorkeur. De laatste kan niet uit. */
-function OrderedChecks<T extends string>({
-  legend,
-  hint,
-  all,
-  chosen,
-  label,
-  onChange,
-}: {
-  legend: string;
-  hint: string;
-  all: readonly T[];
-  chosen: readonly T[];
-  label: (v: T) => string;
-  onChange: (next: T[]) => void;
-}): JSX.Element {
-  const rest = all.filter((v) => !chosen.includes(v));
-  return (
-    <fieldset className="boeken-ordered">
-      <legend>{legend}</legend>
-      <p className="muted">{hint}</p>
-      <ol>
-        {[...chosen, ...rest].map((v) => {
-          const i = chosen.indexOf(v);
-          const on = i >= 0;
-          return (
-            <li key={v} className={on ? "is-on" : undefined}>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  disabled={on && chosen.length === 1}
-                  onChange={(e) => onChange(e.target.checked ? [...chosen, v] : chosen.filter((x) => x !== v))}
-                />
-                {label(v)}
-              </label>
-              {on && (
-                <span className="boeken-order">
-                  <IconButton
-                    icon="chevron-up"
-                    label={t("boeken.settings.up", { format: label(v) })}
-                    disabled={i === 0}
-                    onClick={() => onChange(move(chosen, i, -1))}
-                  />
-                  <IconButton
-                    icon="chevron-down"
-                    label={t("boeken.settings.down", { format: label(v) })}
-                    disabled={i === chosen.length - 1}
-                    onClick={() => onChange(move(chosen, i, 1))}
-                  />
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </fieldset>
-  );
-}
-
-export function SettingsDialog({
-  overview,
-  onClose,
-  onCopies,
-}: {
-  overview: A.Overview;
-  onClose: () => void;
-  onCopies: () => void;
-}): JSX.Element {
-  const [draft, setDraft] = useState<A.SettingsOut | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [savingCopies, setSavingCopies] = useState<string | null>(null);
-  const adminWords = useAreas(["admin"]);
-
-  useEffect(() => {
-    let live = true;
-    A.settings().then(
-      (s) => live && setDraft(s),
-      (e) => live && setError(errorText(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const set = (change: Partial<A.Settings>) => setDraft((d) => (d ? { ...d, ...change } : d));
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (!draft || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const { all_ebook_formats: _e, all_audio_formats: _a, ...body } = draft;
-      setDraft(await A.saveSettings(body));
-      toast(t("boeken.settings.saved"), { kind: "ok" });
-      onClose();
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  }
-
-  async function saveCopies(lib: A.LibraryRef, copies: Copies | null) {
-    setSavingCopies(lib.id);
-    try {
-      await setLibraryCopies(lib.id, copies);
-      toast(copiesSaved(lib.name, copies, overview.default_copies ?? 1, overview.split), { kind: "ok" });
-      onCopies();
-    } catch (err) {
-      toast(errorText(err), { kind: "error" });
-    } finally {
-      setSavingCopies(null);
-    }
-  }
-
-  const upper = (v: string) => v.toUpperCase();
-  return (
-    <Dialog title={t("boeken.settings.title")} size="m" onClose={onClose}>
-      {!draft && !error && <Skeleton lines={6} />}
-      {error && !draft && <p role="alert">{error}</p>}
-      {draft && (
-        <form className="boeken-form boeken-settings" onSubmit={(e) => void save(e)}>
-          <OrderedChecks
-            legend={t("boeken.settings.languages")}
-            hint={t("boeken.settings.languagesHint")}
-            all={A.LANGS}
-            chosen={draft.languages.filter(isLang)}
-            label={(l) => t(`boeken.langs.${l}`)}
-            onChange={(languages) => set({ languages })}
-          />
-          <OrderedChecks
-            legend={t("boeken.settings.ebook")}
-            hint={t("boeken.settings.formatsHint")}
-            all={draft.all_ebook_formats}
-            chosen={draft.ebook_formats}
-            label={upper}
-            onChange={(ebook_formats) => set({ ebook_formats })}
-          />
-          <OrderedChecks
-            legend={t("boeken.settings.audio")}
-            hint={t("boeken.settings.formatsHint")}
-            all={draft.all_audio_formats}
-            chosen={draft.audio_formats}
-            label={upper}
-            onChange={(audio_formats) => set({ audio_formats })}
-          />
-          <Field label={t("boeken.settings.minSeeders")}>
-            {(c) => (
-              <input
-                {...c}
-                type="number"
-                min={0}
-                max={1000}
-                value={draft.min_seeders}
-                onChange={(e) => set({ min_seeders: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })}
-              />
-            )}
-          </Field>
-          <fieldset className="boeken-profile">
-            <legend>{t("boeken.settings.profile")}</legend>
-            <Field label={t("boeken.settings.minEditions")}>
-              {(c) => (
-                <input
-                  {...c}
-                  type="number"
-                  min={0}
-                  max={1000}
-                  value={draft.min_editions}
-                  onChange={(e) => set({ min_editions: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })}
-                />
-              )}
-            </Field>
-            <label className="check">
-              <input type="checkbox" checked={draft.skip_no_year} onChange={(e) => set({ skip_no_year: e.target.checked })} />
-              {t("boeken.settings.skipNoYear")}
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={draft.skip_sets} onChange={(e) => set({ skip_sets: e.target.checked })} />
-              {t("boeken.settings.skipSets")}
-            </label>
-          </fieldset>
-          <label className="check">
-            <input type="checkbox" checked={draft.rename} onChange={(e) => set({ rename: e.target.checked })} />
-            {t("boeken.settings.rename")}
-          </label>
-          {overview.libraries.some((l) => l.can_edit) && (
-            <fieldset className="boeken-copies" data-boeken="copies">
-              <legend>{t("boeken.settings.copies")}</legend>
-              {!adminWords ? (
-                <Spinner inline />
-              ) : (
-                <>
-                  <ul>
-                    {overview.libraries.map((l) => (
-                      <li key={l.id}>
-                        <span>{l.name}</span>{" "}
-                        <CopiesSelect
-                          lib={l}
-                          defaultCopies={overview.default_copies ?? 1}
-                          disabled={savingCopies !== null}
-                          onSave={(copies) => void saveCopies(l, copies)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                  <CopiesNote split={overview.split} defaultCopies={overview.default_copies ?? 1} />
-                </>
-              )}
-            </fieldset>
-          )}
-          {error && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="dialog-actions">
-            <Button variant="ghost" onClick={onClose}>
-              {t("boeken.cancel")}
-            </Button>
-            <Button type="submit" variant="primary" busy={busy}>
-              {t("boeken.settings.save")}
-            </Button>
-          </div>
-        </form>
-      )}
-    </Dialog>
-  );
-}
-
 // --- Overnemen uit Readarr ---------------------------------------------------------------------
 
 export function ReadarrDialog({
@@ -516,16 +306,19 @@ export function ReadarrDialog({
   const [target, setTarget] = useState(libraryId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [withSettings, setWithSettings] = useState(true);
   const [result, setResult] = useState<A.ReadarrResult | null>(null);
+  const [compared, setCompared] = useState<A.Compare | null>(null);
+  const [comparing, setComparing] = useState(false);
 
   async function start(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
     setError(null);
+    setCompared(null);
     try {
-      setResult(await A.readarr({ library_id: target, url: url.trim(), key: key.trim() }));
-      setKey("");
+      setResult(await A.readarr({ library_id: target, url: url.trim(), key: key.trim(), settings: withSettings }));
       onDone();
     } catch (err) {
       setError(errorText(err));
@@ -534,8 +327,23 @@ export function ReadarrDialog({
     }
   }
 
+  /** Alleen tellen: wat er in Readarr is en wat hier staat (verandert niets). */
+  async function compare() {
+    if (comparing || url.trim().length < 8 || key.trim().length < 8) return;
+    setComparing(true);
+    setError(null);
+    try {
+      setCompared(await A.compareReadarr({ library_id: target, url: url.trim(), key: key.trim() }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setComparing(false);
+    }
+  }
+
+  const taken = (result?.settings ?? []).filter((k): k is A.SettingKey => (A.SETTING_KEYS as readonly string[]).includes(k));
   return (
-    <Dialog title={t("boeken.readarr.title")} size="s" onClose={onClose}>
+    <Dialog title={t("boeken.readarr.title")} size={compared ? "l" : "s"} onClose={onClose}>
       <form className="boeken-form" onSubmit={(e) => void start(e)}>
         <p className="muted">{t("boeken.readarr.intro")}</p>
         <Field label={t("boeken.readarr.url")} hint={t("boeken.readarr.urlHint")}>
@@ -568,11 +376,17 @@ export function ReadarrDialog({
           )}
         </Field>
         <LibrarySelect libraries={libraries} value={target} onChange={setTarget} />
+        <label className="check">
+          <input type="checkbox" checked={withSettings} onChange={(e) => setWithSettings(e.target.checked)} />
+          {t("boeken.readarr.withSettings")}
+        </label>
+        <p className="muted">{t("boeken.readarr.compareHint")}</p>
         {error && (
           <p className="field-error" role="alert">
             {error}
           </p>
         )}
+        {compared && <CompareTable c={compared} />}
         {result && (
           <div role="status" className="boeken-result">
             <p>
@@ -585,6 +399,14 @@ export function ReadarrDialog({
                 files: result.with_files,
               })}
             </p>
+            {taken.length > 0 && (
+              <p>
+                {t("boeken.readarr.settingsTaken", {
+                  n: taken.length,
+                  names: fmt.list(taken.map((k) => t(`boeken.settingNames.${k}`))),
+                })}
+              </p>
+            )}
             <p className="muted">{t("boeken.readarr.filesHint")}</p>
           </div>
         )}
@@ -592,12 +414,79 @@ export function ReadarrDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("boeken.close")}
           </Button>
-          <Button type="submit" variant="primary" busy={busy}>
+          <Button busy={comparing} disabled={busy} onClick={() => void compare()}>
+            {t("boeken.readarr.compare")}
+          </Button>
+          <Button type="submit" variant="primary" busy={busy} disabled={comparing}>
             {t("boeken.readarr.start")}
           </Button>
         </div>
       </form>
     </Dialog>
+  );
+}
+
+const COMPARE_ROWS = [
+  ["authors", "authors", "here_authors"],
+  ["books", "books", "here_books"],
+  ["monitored", "monitored", "here_monitored"],
+  ["with_files", "with_files", "here_with_files"],
+  ["files", "files", "here_files"],
+] as const;
+
+/** Readarr naast deze bibliotheek: de tellingen en wat hier nog ontbreekt. */
+function CompareTable({ c }: { c: A.Compare }): JSX.Element {
+  const missing = [
+    [t("boeken.readarr.missingAuthors"), c.missing_authors],
+    [t("boeken.readarr.missingBooks"), c.missing_books],
+    [t("boeken.readarr.missingFiles"), c.missing_files],
+  ] as const;
+  const all = missing.every(([, list]) => list.length === 0);
+  return (
+    <div role="status" className="boeken-result">
+      <p>
+        <strong>{t("boeken.readarr.compared", { version: c.version })}</strong>
+      </p>
+      <div className="table-wrap">
+        <table className="boeken-table boeken-compare">
+          <thead>
+            <tr>
+              <th>{t("boeken.readarr.what")}</th>
+              <th>{t("boeken.readarr.inReadarr")}</th>
+              <th>{t("boeken.readarr.here")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARE_ROWS.map(([key, theirs, ours]) => (
+              <tr key={key} className={c[ours] < c[theirs] ? "is-off" : "is-ok"}>
+                <td>{t(`boeken.readarr.rows.${key}`)}</td>
+                <td>{fmt.number(c[theirs])}</td>
+                <td>{fmt.number(c[ours])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {all ? (
+        <p>{t("boeken.readarr.allHere")}</p>
+      ) : (
+        missing
+          .filter(([, list]) => list.length > 0)
+          .map(([label, list]) => (
+            <details key={label} className="boeken-missing">
+              <summary>
+                {label} ({fmt.number(list.length)})
+              </summary>
+              <ul>
+                {list.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+              {list.length >= 50 && <p className="muted">{t("boeken.readarr.sample", { n: 50 })}</p>}
+            </details>
+          ))
+      )}
+    </div>
   );
 }
 
@@ -921,6 +810,7 @@ export function ReleasesDialog({
               <thead>
                 <tr>
                   <th>{t("boeken.releases.release")}</th>
+                  <th>{t("boeken.releases.protocol")}</th>
                   <th>{t("boeken.releases.size")}</th>
                   <th>{t("boeken.releases.peers")}</th>
                   <th>{t("boeken.releases.format")}</th>
@@ -941,8 +831,9 @@ export function ReleasesDialog({
                         {r.published ? ` · ${fmt.relative(r.published)}` : ""}
                       </div>
                     </td>
+                    <td>{t(`boeken.protocols.${r.protocol === "usenet" ? "usenet" : "torrent"}`)}</td>
                     <td>{fmt.bytes(r.size)}</td>
-                    <td>{r.seeders}</td>
+                    <td>{r.protocol === "usenet" ? "" : r.seeders}</td>
                     <td>{r.format ? r.format.toUpperCase() : ""}</td>
                     <td>{r.languages.filter(isLang).map((l) => t(`boeken.langs.${l}`)).join(", ")}</td>
                     <td className="wrap">

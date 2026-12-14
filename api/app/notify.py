@@ -27,6 +27,9 @@ Wat er een melding geeft:
   is al 5 minuten onbereikbaar (since, reason), of weer bereikbaar (state resolved).
 - gear: een stuk uitrusting van Sport ging over zijn grens (params name, km, limit;
   app/sport/gear.py), met een link naar /sport/uitrusting;
+- book: een gevolgde schrijver heeft een nieuw boek (plugin boeken; params author, title,
+  count, where), voor de eigenaar van de bibliotheek, wie de schrijver toevoegde en wie een boek
+  van hem in Mijn boeken heeft, met een link naar het boek of de schrijver;
 - website: een gevolgde website is veranderd (plugin websites; params title, url), voor wie hem
   volgt, met een link naar de verschillen.
 - scrape: de webscraper vond nieuwe (of gewijzigde) items (plugin webscraper; params name, new,
@@ -93,6 +96,7 @@ Kind = Literal[
     "camera_offline",
     "media_damaged",
     "meldingen_stil",
+    "upscaler_gpu",
     "website",
     "scrape",
     "todo",
@@ -102,6 +106,7 @@ Kind = Literal[
     "chat",
     "call",
     "gear",
+    "book",
     "test",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]

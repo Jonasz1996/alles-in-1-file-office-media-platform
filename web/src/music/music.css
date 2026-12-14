@@ -356,6 +356,12 @@ a.music-card:hover .music-card-title {
   width: 6rem;
 }
 
+/* Gesproken woord (een luisterboek): de snelheid */
+.music-bar-rate select {
+  font-size: var(--text-s);
+  padding: var(--space-1);
+}
+
 @media (max-width: 48rem) {
   .music-bar {
     grid-template-columns: minmax(0, 1fr) auto;

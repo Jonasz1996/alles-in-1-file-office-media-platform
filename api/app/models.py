@@ -3078,6 +3078,34 @@ class BookGrab(Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class BookRead(Base):
+    """Mijn boeken (plugin boeken, migratie 0065): wat één gebruiker met een boek doet. status:
+    want (wil ik lezen), reading (aan het lezen), read (gelezen) of stopped (gestopt). stars 1-5.
+    percent: hoe ver (0-100), uit de lezer of met de hand. place: zijn plek in het e-book
+    ({"node": id, "chapter": n, "fraction": 0-1}) zodat de lezer daar verder gaat."""
+
+    __tablename__ = "book_read"
+    __table_args__ = (
+        Index("ix_book_read_user_status", "user_id", "status"),
+        Index("ix_book_read_book_id", "book_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    book_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("book.id", ondelete="CASCADE"), primary_key=True
+    )
+    status: Mapped[str] = mapped_column(String(8), default="want")
+    stars: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    finished_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    percent: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    place: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class FindDevice(Base):
     """Een toestel van een gebruiker voor Toestel zoeken (plugin toestel-zoeken,
     docs/toestel-zoeken.md). De Android-app meldt zich aan met de login van de gebruiker en

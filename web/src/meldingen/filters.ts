@@ -43,11 +43,13 @@ export function safeLink(url: string | null): string | null {
 }
 
 /** Waarom het ophalen van een kanaal niet lukt, in gewone woorden (testronde 13/12). */
-export function pollText(k: Pick<Kanaal, "error" | "error_since">): string {
+export function pollText(k: Pick<Kanaal, "error" | "error_since" | "detail">): string {
   const code = k.error ?? "";
   const known = ["auth", "server", "unreachable", "stopped"].includes(code) ? code : "unreachable";
-  const text = t(`meldingen.poll.${known}` as "meldingen.poll.auth");
-  return k.error_since ? `${text} ${t("meldingen.since", { at: fmt.dateTime(k.error_since) })}` : text;
+  let text = t(`meldingen.poll.${known}` as "meldingen.poll.auth");
+  if (k.error_since) text = `${text} ${t("meldingen.since", { at: fmt.dateTime(k.error_since) })}`;
+  // Wat de server zelf zei (HTTP-status en foutmelding van ntfy of de proxy ervoor)
+  return k.detail ? `${text} (${k.detail})` : text;
 }
 
 export function stateLabel(k: Pick<Kanaal, "state" | "error">): string {

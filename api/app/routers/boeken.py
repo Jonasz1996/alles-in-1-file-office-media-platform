@@ -13,23 +13,32 @@ Beheren (alleen een beheerder, zoals films en series):
 GET    /api/v1/boeken/zoeken?q=&soort=schrijver|boek&library=  → [Lookup] van Open Library
 POST   /api/v1/boeken/schrijvers                 AuthorIn → 201 AuthorDetail (met zijn boeken)
 PATCH  /api/v1/boeken/schrijvers/{id}            AuthorPatch → AuthorDetail
-DELETE /api/v1/boeken/schrijvers/{id}            → 204 (de bestanden blijven)
+DELETE /api/v1/boeken/schrijvers/{id}?bestanden=&uitsluiten=  → 204 (13-12: met bestanden=1 ook
+                                                   de map naar de prullenbak; uitsluiten=1: niet
+                                                   terug via een lijst)
 POST   /api/v1/boeken/schrijvers/{id}/vernieuwen → AuthorDetail (nieuwe boeken van Open Library)
 POST   /api/v1/boeken/boeken                     BookIn → 201 BookDetail (de schrijver erbij)
 PATCH  /api/v1/boeken/boeken/{id}                BookPatch → BookDetail
-DELETE /api/v1/boeken/boeken/{id}                → 204 (de bestanden blijven)
+DELETE /api/v1/boeken/boeken/{id}?bestanden=&uitsluiten=  → 204 (bestanden=1: naar de prullenbak;
+                                                   uitsluiten=1: komt niet terug bij vernieuwen)
 GET    /api/v1/boeken/boeken/{id}/edities        → [EditionOut] van Open Library
 POST   /api/v1/boeken/boeken/{id}/zoeken         → 202 (de ronde zoekt binnen een minuut)
 GET    /api/v1/boeken/boeken/{id}/releases?format= → ReleasesOut (zelf kiezen)
 POST   /api/v1/boeken/boeken/{id}/releases       PickIn → 201 GrabOut
-POST   /api/v1/boeken/zoek-alles?library=        → {books}: alle ontbrekende gevolgde boeken
+POST   /api/v1/boeken/zoek-alles?library=&soort=ontbrekend|beter → {books}: alle ontbrekende
+                                                   gevolgde boeken, of alle die beter kunnen
 GET    /api/v1/boeken/activiteit                 → ActivityOut: wachtrij en geschiedenis
 DELETE /api/v1/boeken/activiteit/{id}            → 204: stoppen (en op de zwarte lijst), of uit
                                                    de geschiedenis (en van de zwarte lijst)
 GET    /api/v1/boeken/instellingen               → SettingsOut
 PUT    /api/v1/boeken/instellingen               SettingsIn → SettingsOut
 POST   /api/v1/boeken/scannen?library=           → ScanOut
-POST   /api/v1/boeken/overnemen/readarr          ReadarrIn → ReadarrOut
+POST   /api/v1/boeken/overnemen/readarr          ReadarrIn → ReadarrOut (settings=true: ook de
+                                                   profielen en de naamgeving)
+POST   /api/v1/boeken/overnemen/readarr/vergelijken  ReadarrIn → CompareOut (schrijft niets)
+
+Meer (13-12, routers/boeken_meer.py): lijsten, uitsluitingen, bulk, samenvoegen, ordenen, usenet,
+status, RSS nu, en het iCal-adres van de kalender.
 
 Plaatjes (zonder login, ondertekend: een <img> stuurt geen kop):
 
@@ -43,6 +52,7 @@ import datetime as dt
 import hashlib
 import hmac
 import uuid
+from types import SimpleNamespace
 from typing import Annotated, Literal
 
 import anyio
@@ -54,13 +64,24 @@ from sqlalchemy import select
 from app import previews
 from app.arr import prowlarr, qbit, torrents
 from app.arr import settings as arr_settings
-from app.boeken import covers, engine, formats, library, openlibrary, readarr
+from app.boeken import (
+    covers,
+    engine,
+    formats,
+    library,
+    lists,
+    manage,
+    openlibrary,
+    readarr,
+    reading,
+    usenet,
+)
 from app.boeken import settings as book_settings
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
 from app.media import library as media_library
-from app.models import Blob, Book, BookAuthor, BookGrab, MediaLibrary, User
+from app.models import Blob, Book, BookAuthor, BookGrab, BookRead, MediaLibrary, User
 from app.security import AdminUser, CurrentUser
 
 router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"])
@@ -68,7 +89,7 @@ covers_router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"])
 Config = Annotated[Settings, Depends(get_settings)]
 Format = Literal["ebook", "audiobook"]
 Want = Literal["ebook", "audiobook", "both"]
-Monitor = Literal["all", "future", "none"]
+Monitor = Literal["all", "future", "missing", "existing", "first", "latest", "none"]
 
 
 # --- vormen -----------------------------------------------------------------------------------
@@ -137,6 +158,8 @@ class BookOut(BaseModel):
     source: str
     added: dt.datetime
     grab: GrabState | None
+    # De soorten die er zijn maar beter kunnen (upgraden aan, onder "verbeteren tot")
+    upgrade: list[str] = []
 
 
 class LibraryOut(BaseModel):
@@ -164,6 +187,7 @@ class FileOut(BaseModel):
     size: int
     kind: str
     format: str
+    folder_id: uuid.UUID | None = None
 
 
 class EntryOut(BaseModel):
@@ -188,11 +212,40 @@ class GrabOut(BaseModel):
     reason: str | None
     created_at: dt.datetime
     done_at: dt.datetime | None
+    protocol: str = "torrent"  # torrent | usenet
     # Live uit qBittorrent (alleen tijdens het downloaden)
     stage: str | None = None
     speed: int | None = None
     eta: int | None = None
     seeds: int | None = None
+
+
+class MineOut(BaseModel):
+    """Mijn boeken (routers/boeken_lezen.py): wat de vrager zelf met het boek doet."""
+
+    status: Literal["want", "reading", "read", "stopped"]
+    stars: int | None
+    started_on: dt.date | None
+    finished_on: dt.date | None
+    percent: float
+    note: str | None
+    place: dict | None
+    updated_at: dt.datetime
+
+
+def mine_out(row: BookRead | None) -> MineOut | None:
+    if row is None:
+        return None
+    return MineOut(
+        status=row.status if row.status in reading.STATUSES else "want",
+        stars=row.stars,
+        started_on=row.started_on,
+        finished_on=row.finished_on,
+        percent=round(row.percent or 0.0, 1),
+        note=row.note,
+        place=reading.clean_place(row.place),
+        updated_at=row.updated_at,
+    )
 
 
 class BookDetail(BookOut):
@@ -208,6 +261,8 @@ class BookDetail(BookOut):
     entries: list[EntryOut]
     grabs: list[GrabOut]
     can_edit: bool
+    # Mijn boeken van de vrager (null: niets bijgehouden)
+    mine: MineOut | None = None
 
 
 class Lookup(BaseModel):
@@ -228,7 +283,10 @@ class Lookup(BaseModel):
 class AuthorIn(BaseModel):
     library_id: uuid.UUID
     ol_key: str = Field(pattern=r"^OL\d{1,12}A$")
+    # Welke boeken gevolgd worden (Monitor van Readarr)
     monitor: Monitor = "all"
+    # Wat er met nieuwe boeken gebeurt; zonder: "none" bij monitor none, anders "all"
+    monitor_new: Literal["all", "none"] | None = None
     want: Want = "ebook"
     search: bool = True
 
@@ -286,6 +344,7 @@ class ReleaseOut(BaseModel):
     seeders: int
     leechers: int
     published: str | None
+    protocol: str = "torrent"  # torrent | usenet
     format: str | None
     languages: list[str]
     score: int
@@ -309,6 +368,10 @@ class ActivityOut(BaseModel):
     history: list[GrabOut]
 
 
+Term = Annotated[str, Field(min_length=1, max_length=100)]
+Template = Annotated[str, Field(min_length=1, max_length=120)]
+
+
 class SettingsBody(BaseModel):
     languages: list[Literal["nl", "en", "de", "fr", "es", "it"]] = Field(max_length=6)
     ebook_formats: list[str] = Field(max_length=20)
@@ -318,6 +381,25 @@ class SettingsBody(BaseModel):
     skip_no_year: bool
     skip_sets: bool
     rename: bool
+    # 13-12: alles van Readarr (zonder: de standaard, zodat een oude web-app blijft werken)
+    upgrade: bool = False
+    ebook_cutoff: str = Field(default="epub", max_length=10)
+    audio_cutoff: str = Field(default="m4b", max_length=10)
+    min_pages: int = Field(default=0, ge=0, le=5000)
+    skip_no_isbn: bool = False
+    skip_secondary: bool = False
+    unknown_language: bool = True
+    ignore_terms: list[Term] = Field(default=[], max_length=30)
+    must_contain: list[Term] = Field(default=[], max_length=30)
+    must_not_contain: list[Term] = Field(default=[], max_length=30)
+    preferred: list[Term] = Field(default=[], max_length=30)
+    max_ebook_mb: int = Field(default=400, ge=1, le=10_000)
+    max_audio_mb: int = Field(default=12 * 1024, ge=10, le=100_000)
+    rss: bool = True
+    prefer_usenet: bool = False
+    author_folder: Template = "{Schrijver}"
+    book_folder: Template = "{Titel} ({Jaar})"
+    file_name: Template = "{Titel} - {Schrijver}"
 
 
 class SettingsOut(SettingsBody):
@@ -336,6 +418,8 @@ class ReadarrIn(BaseModel):
     library_id: uuid.UUID
     url: str = Field(min_length=8, max_length=500)
     key: str = Field(min_length=8, max_length=200)
+    # Ook de profielen (metadata, kwaliteit, release) en de naamgeving overnemen
+    settings: bool = False
 
 
 class ReadarrOut(BaseModel):
@@ -345,13 +429,34 @@ class ReadarrOut(BaseModel):
     books: int
     new_books: int
     with_files: int
+    # Welke instellingen uit Readarr kwamen (leeg zonder settings)
+    settings: list[str] = []
+
+
+class CompareOut(BaseModel):
+    version: str
+    authors: int
+    books: int
+    monitored: int
+    with_files: int
+    files: int
+    here_authors: int
+    here_books: int
+    here_monitored: int
+    here_with_files: int
+    here_files: int
+    missing_authors: list[str]
+    missing_books: list[str]
+    missing_files: list[str]
 
 
 # --- hulp -------------------------------------------------------------------------------------
 
 
 def _off() -> Exception:
-    return fail(409, "boeken_download_off", "Stel eerst qBittorrent en Prowlarr in (Beheer)")
+    return fail(
+        409, "boeken_download_off", "Stel eerst qBittorrent (of usenet) en Prowlarr in (Beheer)"
+    )
 
 
 def _not_found() -> Exception:
@@ -436,7 +541,11 @@ async def _grabs_of(session, book_ids: list[uuid.UUID]) -> dict[uuid.UUID, BookG
 
 
 def _book_out(
-    book: Book, present: library.Present | None, cover: str | None, grab: BookGrab | None
+    book: Book,
+    present: library.Present | None,
+    cover: str | None,
+    grab: BookGrab | None,
+    conf: book_settings.BookSettings | None = None,
 ) -> dict:
     return {
         "id": book.id,
@@ -458,6 +567,7 @@ def _book_out(
         "grab": GrabState(id=grab.id, format=grab.format, state=grab.state, progress=grab.progress)
         if grab is not None
         else None,
+        "upgrade": sorted(library.upgrades(book, present, conf)) if conf is not None else [],
     }
 
 
@@ -485,6 +595,7 @@ def _grab_out(g: BookGrab, book: Book | None, author: BookAuthor | None, live=No
         reason=g.reason,
         created_at=g.created_at,
         done_at=g.done_at,
+        protocol="usenet" if engine.is_usenet(g) else "torrent",
     )
     if live is not None and g.state == "downloading":
         out.stage, out.speed, out.eta, out.seeds = live.stage, live.speed, live.eta, live.seeds
@@ -492,21 +603,37 @@ def _grab_out(g: BookGrab, book: Book | None, author: BookAuthor | None, live=No
     return out
 
 
-async def _live(session, settings: Settings, ids: list[uuid.UUID]) -> dict:
-    """De stand in qBittorrent van deze downloads; leeg als hij niet antwoordt."""
-    if not ids:
-        return {}
-    conf = await arr_settings.load_qbit(session, settings)
-    if conf is None:
-        return {}
-    async with engine.http_client() as client:
-        q = qbit.QBit(client, conf.url, conf.username, conf.password)
-        try:
-            found = await q.torrents(category=conf.category)
-        except qbit.QBitError:
-            return {}
-    wanted = {engine.tag_of(i): i for i in ids}
-    return {wanted[tag]: t for t in found for tag in t.tags if tag in wanted}
+async def _live(session, settings: Settings, rows: list[BookGrab]) -> dict:
+    """De stand bij de downloader (qBittorrent, SABnzbd of NZBGet) van deze downloads; leeg als
+    hij niet antwoordt."""
+    out: dict = {}
+    torrent = [g.id for g in rows if not engine.is_usenet(g)]
+    nzb = [g.id for g in rows if engine.is_usenet(g)]
+    conf = await arr_settings.load_qbit(session, settings) if torrent else None
+    if conf is not None:
+        async with engine.http_client() as client:
+            q = qbit.QBit(client, conf.url, conf.username, conf.password)
+            try:
+                found = await q.torrents(category=conf.category)
+            except qbit.QBitError:
+                found = []
+        wanted = {engine.tag_of(i): i for i in torrent}
+        out.update({wanted[tag]: t for t in found for tag in t.tags if tag in wanted})
+    uconf = await usenet.load(session, settings) if nzb else None
+    if uconf is not None:
+        async with usenet.http_client() as http:
+            try:
+                jobs = {j.name: j for j in await usenet.downloader(http, uconf).jobs()}
+            except usenet.UsenetError:
+                jobs = {}
+        for i in nzb:
+            job = jobs.get(usenet.name_of(i))
+            if job is not None:
+                out[i] = SimpleNamespace(
+                    stage="downloaden" if job.state == "downloading" else "klaar",
+                    speed=job.speed, eta=job.eta, seeds=None, progress=job.progress,
+                )  # fmt: skip
+    return out
 
 
 # --- lezen ------------------------------------------------------------------------------------
@@ -541,8 +668,12 @@ async def overview(user: CurrentUser, session: Session, settings: Config):
     ready = False
     if admin:
         q = await arr_settings.load_qbit(session, settings)
+        u = await usenet.load(session, settings)
         p = await arr_settings.load_prowlarr(session, settings)
-        ready = q is not None and (p is not None or bool(await engine.extras(session)))
+        # De zoekbronnen van plugins geven alleen torrents
+        ready = (q is not None or u is not None) and (
+            p is not None or (q is not None and bool(await engine.extras(session)))
+        )
     return Overview(
         admin=admin,
         ready=ready,
@@ -562,6 +693,7 @@ async def library_view(
     pics = _Covers(settings)
     await pics.load(session, present)
     grabs = await _grabs_of(session, [b.id for b in books])
+    conf = await book_settings.load(session)
     per_author: dict[uuid.UUID, list[Book]] = {}
     for b in books:
         per_author.setdefault(b.author_id, []).append(b)
@@ -594,7 +726,9 @@ async def library_view(
         authors=author_out,
         books=[
             BookOut(
-                **_book_out(b, present.get(b.id), pics.book(b, present.get(b.id)), grabs.get(b.id))
+                **_book_out(
+                    b, present.get(b.id), pics.book(b, present.get(b.id)), grabs.get(b.id), conf
+                )
             )
             for b in books
         ],
@@ -637,7 +771,12 @@ async def author_view(author_id: uuid.UUID, user: CurrentUser, session: Session,
 
 
 async def _book_detail(
-    session, book: Book, settings: Settings, can_edit: bool, live: bool = True
+    session,
+    book: Book,
+    settings: Settings,
+    can_edit: bool,
+    live: bool = True,
+    user_id: uuid.UUID | None = None,
 ) -> BookDetail:
     lib = await session.get(MediaLibrary, book.library_id)
     _tree, _authors, _books, _m, present = await _state(session, lib)
@@ -652,11 +791,12 @@ async def _book_detail(
     )
     active = next((g for g in grabs if g.state in engine.ACTIVE), None)
     states = (
-        await _live(session, settings, [g.id for g in grabs if g.state == "downloading"])
+        await _live(session, settings, [g for g in grabs if g.state == "downloading"])
         if live
         else {}
     )
-    data = _book_out(book, here, pics.book(book, here, "w512"), active)
+    conf = await book_settings.load(session)
+    data = _book_out(book, here, pics.book(book, here, "w512"), active, conf)
     return BookDetail(
         **data,
         library_id=book.library_id,
@@ -668,7 +808,14 @@ async def _book_detail(
         ol_key=book.ol_key,
         path=book.path,
         files=[
-            FileOut(id=f.id, name=f.name, size=f.size, kind=f.kind, format=f.format)
+            FileOut(
+                id=f.id,
+                name=f.name,
+                size=f.size,
+                kind=f.kind,
+                format=f.format,
+                folder_id=f.folder_id,
+            )
             for f in (here.files if here else [])
         ],
         entries=[
@@ -677,6 +824,7 @@ async def _book_detail(
         ],
         grabs=[_grab_out(g, book, author, states.get(g.id)) for g in grabs[:50]],
         can_edit=can_edit,
+        mine=mine_out(await reading.get(session, user_id, book.id)) if user_id else None,
     )
 
 
@@ -684,7 +832,9 @@ async def _book_detail(
 async def book_view(book_id: uuid.UUID, user: CurrentUser, session: Session, settings: Config):
     book = await _book(session, book_id)
     seen = await _seen(session, user, book.library_id)
-    return await _book_detail(session, book, settings, seen.can_edit, live=user.role == "admin")
+    return await _book_detail(
+        session, book, settings, seen.can_edit, live=user.role == "admin", user_id=user.id
+    )
 
 
 # --- zoeken en toevoegen (beheerder) -------------------------------------------------------------
@@ -815,20 +965,27 @@ async def add_author(body: AuthorIn, admin: AdminUser, session: Session, setting
     author.bio = author.bio or info.bio
     author.photo_id = author.photo_id or info.photo_id
     author.monitored = body.monitor != "none"
-    author.monitor_new = "none" if body.monitor == "none" else "all"
+    author.monitor_new = body.monitor_new or ("none" if body.monitor == "none" else "all")
     author.want = body.want
     author.refreshed_at = engine._now()
     await session.flush()
     added = await engine.add_works(
         session, author, hits, conf, monitored=body.monitor == "all", by=admin.id
     )
-    if body.monitor == "all" and same is not None:
-        for b in await session.scalars(select(Book).where(Book.author_id == author.id)):
-            b.monitored = True
+    await session.flush()
+    # Wat er gevolgd wordt (Monitor van Readarr): alles, toekomstige, ontbrekende, bestaande,
+    # het eerste of het nieuwste boek, of niets
+    mine = list(await session.scalars(select(Book).where(Book.author_id == author.id)))
+    present: dict[uuid.UUID, library.Present] = {}
+    if body.monitor in ("missing", "existing"):
+        _tree, present = await manage.presence_of(session, lib)
+    if body.monitor != "all" or same is not None:
+        manage.apply_monitor(mine, body.monitor, present, dt.date.today())
     if not body.search:
         for b in added:
             b.searched_at = engine._now()  # niet meteen zoeken: pas bij de volgende beurt
     await session.commit()
+    await lists.include_author(session, lib.id, body.ol_key)  # zelf toegevoegd: niet uitgesloten
     await engine.tell(session, [b.id for b in added])
     return await _author_detail(session, author, settings)
 
@@ -862,12 +1019,16 @@ async def change_author(
 
 
 @router.delete("/schrijvers/{author_id}", status_code=204)
-async def remove_author(author_id: uuid.UUID, admin: AdminUser, session: Session, settings: Config):
+async def remove_author(
+    author_id: uuid.UUID,
+    admin: AdminUser,
+    session: Session,
+    settings: Config,
+    bestanden: bool = False,
+    uitsluiten: bool = False,
+):
     author = await _author(session, author_id)
-    books = list(await session.scalars(select(Book.id).where(Book.author_id == author.id)))
-    await _stop_grabs(session, settings, books)
-    await session.delete(author)
-    await session.commit()
+    await manage.remove_authors(session, settings, [author], files=bestanden, exclude=uitsluiten)
     await engine.tell(session)
     return Response(status_code=204)
 
@@ -891,75 +1052,20 @@ async def refresh_author(
 @router.post("/boeken", response_model=BookDetail, status_code=201)
 async def add_book(body: BookIn, admin: AdminUser, session: Session, settings: Config):
     lib = await _library(session, body.library_id)
-    exists = await session.scalar(
-        select(Book).where(Book.library_id == lib.id, Book.ol_key == body.ol_key)
-    )
-    if exists is not None:
-        raise fail(409, "boeken_book_exists", "Dit boek staat al in de bibliotheek")
     try:
         async with openlibrary.client() as http:
-            work = await openlibrary.work(http, body.ol_key)
-            if work is None:
-                raise _not_found()
-            found = await openlibrary.editions(http, body.ol_key)
-            author_key = work.author_keys[0] if work.author_keys else None
-            info = await openlibrary.author(http, author_key) if author_key else None
+            book = await manage.add_work(
+                session, http, lib, body.ol_key, want=body.want, monitored=True,
+                search=body.search, by=admin.id, manual=True,
+            )  # fmt: skip
     except openlibrary.OpenLibraryError as exc:
         raise _ol_error(exc) from None
-    name = info.name if info else "Onbekend"
-    author = None
-    if author_key:
-        author = await session.scalar(
-            select(BookAuthor).where(
-                BookAuthor.library_id == lib.id, BookAuthor.ol_key == author_key
-            )
-        )
-    if author is None:
-        author = next(
-            (
-                a
-                for a in await session.scalars(
-                    select(BookAuthor).where(BookAuthor.library_id == lib.id)
-                )
-                if formats.squash(a.name) == formats.squash(name)
-            ),
-            None,
-        )
-    if author is None:
-        # Een schrijver voor dit ene boek: niet zijn andere boeken volgen (zoals Readarr)
-        author = BookAuthor(
-            id=uuid.uuid4(),
-            library_id=lib.id,
-            name=name[:300],
-            sort_name=library.sort_name(name)[:300],
-            ol_key=author_key,
-            bio=info.bio if info else None,
-            photo_id=info.photo_id if info else None,
-            monitored=True,
-            monitor_new="none",
-            want=body.want,
-            source="openlibrary",
-            ids={},
-            added_by=admin.id,
-            refreshed_at=engine._now(),
-        )
-        session.add(author)
-        await session.flush()
-    elif not author.monitored:
-        author.monitored = True  # anders zoekt de ronde dit boek nooit
-    book = engine.book_from_hit(
-        openlibrary.work_hit(work, found), author, monitored=True, by=admin.id
-    )
-    book.want = body.want
-    book.description = work.description
-    book.series, book.series_pos = work.series, work.series_pos
-    book.enriched_at = engine._now()
-    if not body.search:
-        book.searched_at = engine._now()
-    session.add(book)
-    await session.commit()
+    except manage.ManageError:
+        raise fail(409, "boeken_book_exists", "Dit boek staat al in de bibliotheek") from None
+    if book is None:
+        raise _not_found()
     await engine.tell(session, [book.id])
-    return await _book_detail(session, book, settings, True)
+    return await _book_detail(session, book, settings, True, user_id=admin.id)
 
 
 @router.patch("/boeken/{book_id}", response_model=BookDetail)
@@ -989,39 +1095,24 @@ async def change_book(
         book.cover = None
     await session.commit()
     await engine.tell(session, [book.id])
-    return await _book_detail(session, book, settings, True)
+    return await _book_detail(session, book, settings, True, user_id=admin.id)
 
 
 async def _stop_grabs(session, settings: Settings, book_ids: list[uuid.UUID]) -> None:
-    """Lopende downloads van deze boeken stoppen in qBittorrent (zo goed als het gaat)."""
-    if not book_ids:
-        return
-    rows = list(
-        await session.scalars(
-            select(BookGrab).where(BookGrab.book_id.in_(book_ids), BookGrab.state == "downloading")
-        )
-    )
-    if not rows:
-        return
-    conf = await arr_settings.load_qbit(session, settings)
-    if conf is None:
-        return
-    async with engine.http_client() as client:
-        q = qbit.QBit(client, conf.url, conf.username, conf.password)
-        try:
-            for g in rows:
-                found = await q.torrents(category=conf.category, tag=engine.tag_of(g.id))
-                await q.delete([t.hash for t in found], files=True)
-        except qbit.QBitError:
-            pass
+    await manage.stop_grabs(session, settings, book_ids)
 
 
 @router.delete("/boeken/{book_id}", status_code=204)
-async def remove_book(book_id: uuid.UUID, admin: AdminUser, session: Session, settings: Config):
+async def remove_book(
+    book_id: uuid.UUID,
+    admin: AdminUser,
+    session: Session,
+    settings: Config,
+    bestanden: bool = False,
+    uitsluiten: bool = False,
+):
     book = await _book(session, book_id)
-    await _stop_grabs(session, settings, [book.id])
-    await session.delete(book)
-    await session.commit()
+    await manage.remove_books(session, settings, [book], files=bestanden, exclude=uitsluiten)
     await engine.tell(session)
     return Response(status_code=204)
 
@@ -1074,9 +1165,13 @@ async def search_all(
     admin: AdminUser,
     session: Session,
     library_id: Annotated[uuid.UUID, Query(alias="library")],
+    soort: Literal["ontbrekend", "beter"] = "ontbrekend",
 ) -> dict[str, int]:
+    """Alle ontbrekende gevolgde boeken (Search All Missing van Readarr), of alle die een beter
+    formaat kunnen krijgen (Search All Cutoff Unmet)."""
     lib = await _library(session, library_id)
     _tree, _authors, books, _m, present = await _state(session, lib)
+    conf = await book_settings.load(session)
     monitored_authors = set(
         await session.scalars(
             select(BookAuthor.id).where(
@@ -1086,11 +1181,11 @@ async def search_all(
     )
     n = 0
     for b in books:
-        if (
-            b.monitored
-            and b.author_id in monitored_authors
-            and library.missing(b, present.get(b.id))
-        ):
+        if not b.monitored or b.author_id not in monitored_authors:
+            continue
+        here = present.get(b.id)
+        gap = library.missing(b, here) if soort == "ontbrekend" else library.upgrades(b, here, conf)
+        if gap:
             b.searched_at = None
             n += 1
     await session.commit()
@@ -1111,13 +1206,19 @@ async def interactive(
     sources = await engine.extras(session)
     if pconf is None and not sources:
         raise _off()
-    prefs = (await book_settings.load(session)).prefs()
+    conf = await book_settings.load(session)
+    prefs = conf.prefs()
     blocked = await engine.blocked_of(session, book.id)
+    protocols = ("torrent",)
+    if await usenet.load(session, settings) is not None and pconf is not None:
+        has_q = await arr_settings.load_qbit(session, settings) is not None
+        protocols = ("torrent", "usenet") if has_q else ("usenet",)
     try:
         async with engine.http_client() as client:
             hits, verdicts = await engine.releases(
-                client, pconf, sources, book, author, format, prefs, blocked, all_queries=True
-            )
+                client, pconf, sources, book, author, format, prefs, blocked,
+                all_queries=True, protocols=protocols,
+            )  # fmt: skip
     except prowlarr.ProwlarrError as exc:
         raise fail(503, "boeken_search", f"Zoeken mislukt: {exc}") from None
     token = torrents.remember(admin.id, hits)
@@ -1132,6 +1233,7 @@ async def interactive(
                 seeders=h.seeders,
                 leechers=h.leechers,
                 published=h.published,
+                protocol=h.protocol,
                 format=v.release.format,
                 languages=sorted(v.release.languages),
                 score=v.score,
@@ -1152,21 +1254,28 @@ async def pick(
     hit = torrents.recall(admin.id, body.token, body.n)
     if hit is None:
         raise fail(410, "arr_torrent_expired", "Deze zoekopdracht is verlopen; zoek opnieuw")
-    conf = await arr_settings.load_qbit(session, settings)
-    if conf is None:
-        raise _off()
-    prefs = (await book_settings.load(session)).prefs()
+    conf = await book_settings.load(session)
     verdict = formats.judge(
-        engine.want_of(book, author, body.format),
-        formats.Candidate(engine.guid_of(hit), hit.title, hit.size, hit.seeders, hit.categories),
-        prefs,
+        engine.want_of(book, author, body.format), engine.candidate(hit), conf.prefs()
     )
+    present = (await manage.presence_of(session, await _library(session, book.library_id)))[1]
+    # Er staat al een bestand van deze soort: het nieuwe vervangt de slechtere (zoals Readarr)
+    better = library.best_rank(present.get(book.id), body.format, conf.order(body.format))
     try:
-        async with engine.http_client() as client:
-            q = qbit.QBit(client, conf.url, conf.username, conf.password)
-            row = await engine.grab(session, q, conf, book, body.format, hit, verdict, admin.id)
+        async with engine.http_client() as client, usenet.http_client() as nzb_http:
+            box = await engine.clients(session, settings, client, nzb_http)
+            if (hit.protocol == "usenet" and box.nzb is None) or (
+                hit.protocol != "usenet" and box.q is None
+            ):
+                raise _off()
+            row = await engine.grab(
+                session, box, None, book, body.format, hit, verdict, admin.id,
+                upgrade=better is not None,
+            )  # fmt: skip
     except qbit.QBitError as exc:
         raise fail(503, "boeken_qbit", f"qBittorrent: {exc}") from None
+    except usenet.UsenetError as exc:
+        raise fail(503, "boeken_usenet", f"Usenet: {exc}") from None
     await engine.tell(session, [book.id])
     return _grab_out(row, book, author)
 
@@ -1186,7 +1295,7 @@ async def activity(admin: AdminUser, session: Session, settings: Config):
             select(BookAuthor).where(BookAuthor.id.in_({b.author_id for b in books.values()}))
         )
     } if books else {}  # fmt: skip
-    live = await _live(session, settings, [g.id for g in rows if g.state == "downloading"])
+    live = await _live(session, settings, [g for g in rows if g.state == "downloading"])
 
     def out(g: BookGrab) -> GrabOut:
         book = books.get(g.book_id)
@@ -1260,7 +1369,9 @@ async def scan_now(
 async def take_over(body: ReadarrIn, admin: AdminUser, session: Session):
     lib = await _library(session, body.library_id)
     try:
-        summary = await readarr.take_over(session, lib, body.url, body.key.strip(), admin.id)
+        summary = await readarr.take_over(
+            session, lib, body.url, body.key.strip(), admin.id, with_settings=body.settings
+        )
     except readarr.ReadarrError as exc:
         await session.rollback()
         raise fail(422, "boeken_readarr", f"Readarr: {exc}") from None
@@ -1273,7 +1384,20 @@ async def take_over(body: ReadarrIn, admin: AdminUser, session: Session):
         books=summary.books,
         new_books=summary.new_books,
         with_files=summary.with_files,
+        settings=sorted(summary.settings),
     )
+
+
+@router.post("/overnemen/readarr/vergelijken", response_model=CompareOut)
+async def compare_readarr(body: ReadarrIn, admin: AdminUser, session: Session):
+    """Readarr naast deze bibliotheek: hoeveel er is, hoeveel hier staat en wat nog ontbreekt.
+    Verandert niets (de stap vóór Readarr uitzetten)."""
+    lib = await _library(session, body.library_id)
+    try:
+        out = await readarr.compare(session, lib, body.url, body.key.strip())
+    except readarr.ReadarrError as exc:
+        raise fail(422, "boeken_readarr", f"Readarr: {exc}") from None
+    return CompareOut(**out.__dict__)
 
 
 # --- plaatjes ---------------------------------------------------------------------------------

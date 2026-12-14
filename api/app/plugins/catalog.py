@@ -1978,18 +1978,31 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Books",
         description="Boeken zoals Readarr: maak van een map een bibliotheek Boeken (kies hoeveel "
         "kopieën het cluster bewaart), volg schrijvers en boeken (gegevens en hoezen van Open "
-        "Library), en laat ontbrekende e-books en luisterboeken vanzelf zoeken via Prowlarr en "
-        "downloaden met qBittorrent. Zelf een release kiezen, activiteit, kalender, boeken "
-        "downloaden, en overnemen uit Readarr.",
+        "Library), en laat ontbrekende e-books en luisterboeken vanzelf zoeken via Prowlarr "
+        "(ook RSS) en downloaden met qBittorrent of usenet (SABnzbd, NZBGet). Profielen voor "
+        "formaten, upgrades en releases, lijsten (Goodreads, Open Library, CSV), hernoemen, "
+        "samenvoegen, bulk, kalender met iCal, status, en overnemen uit Readarr. Lezen in de "
+        "browser (EPUB), luisteren in de muziekspeler, Mijn boeken (ook uit Goodreads of "
+        "StoryGraph), een OPDS-catalogus, naar je e-reader mailen en een melding bij een nieuw "
+        "boek.",
         description_en="Books like Readarr: turn a folder into a Books library (choose how many "
         "copies the cluster keeps), follow authors and books (data and covers from Open "
-        "Library), and have missing e-books and audiobooks searched with Prowlarr and "
-        "downloaded with qBittorrent. Pick a release yourself, activity, calendar, download "
-        "books, and take over from Readarr.",
-        routers=("app.routers.boeken:router", "app.routers.boeken:covers_router"),
+        "Library), and have missing e-books and audiobooks searched with Prowlarr (also RSS) "
+        "and downloaded with qBittorrent or usenet (SABnzbd, NZBGet). Profiles for formats, "
+        "upgrades and releases, lists (Goodreads, Open Library, CSV), renaming, merging, bulk "
+        "edits, calendar with iCal, status, and take over from Readarr. Read in the browser "
+        "(EPUB), listen in the music player, My books (also from Goodreads or StoryGraph), an "
+        "OPDS catalogue, mail to your e-reader and a notification for a new book.",
+        routers=(
+            "app.routers.boeken:router",
+            "app.routers.boeken:covers_router",
+            "app.routers.boeken_meer:router",
+            "app.routers.boeken_lezen:router",
+            "app.routers.boeken_opds:router",
+        ),
         tasks=("app.boeken.engine:loop",),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
-        migrations=("0056",),
+        migrations=("0056", "0065"),
         data_dirs=("boeken",),
     ),
     # Muziek per map (Jonas 6-12, docs/muziekmappen.md): de submappen van een muziekbibliotheek

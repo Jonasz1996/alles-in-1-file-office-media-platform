@@ -1,6 +1,7 @@
-// Boeken → Activiteit (beheerder): wat nu downloadt of importeert, en de geschiedenis. Stoppen zet
-// de release op de zwarte lijst van het boek (de ronde zoekt dan een andere); Vergeten haalt een
-// regel uit de geschiedenis (en van de zwarte lijst). Ververst vanzelf zolang er iets loopt.
+// Boeken → Activiteit (beheerder): wat nu downloadt of importeert (torrent of usenet), en de
+// geschiedenis. Stoppen zet de release op de zwarte lijst van het boek (de ronde zoekt dan een
+// andere); Vergeten haalt een regel uit de geschiedenis (en van de zwarte lijst). Ververst vanzelf
+// zolang er iets loopt.
 
 import { type JSX, useCallback, useEffect, useState } from "react";
 import { useReloadOn } from "../events";
@@ -113,6 +114,7 @@ function QueueRow({ g, busy, onStop }: { g: A.Grab; busy: boolean; onStop: () =>
       <div className="muted boeken-release">{g.release}</div>
       <div className="muted">
         {t(`boeken.activity.states.${g.state}`)} · {t(`boeken.formats.${g.format}`)} · {fmt.bytes(g.size)}
+        {g.protocol === "usenet" ? ` · ${t("boeken.protocols.usenet")}` : ""}
         {g.indexer ? ` · ${g.indexer}` : ""}
         {live && g.speed ? ` · ${t("boeken.activity.speed", { speed: fmt.bytes(g.speed) })}` : ""}
         {live && g.eta !== null && g.eta > 0 ? ` · ${etaText(g.eta)}` : ""}
@@ -173,6 +175,7 @@ export function GrabTable({
                 <span className="boeken-release">{g.release}</span>
                 <div className="muted">
                   {t(`boeken.formats.${g.format}`)} · {fmt.bytes(g.size)}
+                  {g.protocol === "usenet" ? ` · ${t("boeken.protocols.usenet")}` : ""}
                   {g.indexer ? ` · ${g.indexer}` : ""}
                 </div>
               </td>

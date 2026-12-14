@@ -30,6 +30,7 @@ STANDAARD = {
     "faces": "uit",
     "faces_forbidden": False,
     "faces_available": False,
+    "beeld_available": False,
     "beeld": "uit",
 }
 

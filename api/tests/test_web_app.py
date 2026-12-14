@@ -45,6 +45,26 @@ async def test_ontbrekende_bestanden_geven_404(client, dist):
 
 
 @pytest.mark.anyio
+async def test_verborgen_bestanden_en_scannerpaden_geven_404(client, dist):
+    """Online-test 13/12: /.env en /.git/config gaven 200 met de web-app."""
+    for path in ("/.env", "/.git/config", "/.git/HEAD", "/a/.htaccess", "/wp-admin/install",
+                 "/phpmyadmin/", "/cgi-bin/x", "/vendor/phpunit/x"):  # fmt: skip
+        r = await client.get(path)
+        assert r.status_code == 404, path
+        assert r.json()["detail"]["code"] == "not_found"
+
+
+@pytest.mark.anyio
+async def test_hsts_achter_een_https_proxy(client, dist):
+    """Online-test 13/12: achter NPM (X-Forwarded-Proto: https) ontbrak HSTS."""
+    r = await client.get("/fotos", headers={"X-Forwarded-Proto": "https"})
+    assert r.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+    r = await client.get("/fotos", headers={"Forwarded": "for=1.2.3.4;proto=https"})
+    assert "strict-transport-security" in r.headers
+    assert "strict-transport-security" not in (await client.get("/fotos")).headers
+
+
+@pytest.mark.anyio
 async def test_spa_terugval(client, dist):
     for path in (
         "/",

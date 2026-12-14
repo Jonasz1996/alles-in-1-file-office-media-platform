@@ -12,6 +12,7 @@ from app.certs import CertManager
 from app.config import Settings, get_settings
 from app.main import app
 from app.migrate import upgrade
+from app.nc.auth import dav_limiter
 from app.plugins import catalog
 from app.plugins import runtime as plugin_runtime
 from app.security import SecurityConfig, SecurityPolicy, login_limiter
@@ -325,6 +326,9 @@ async def client(settings, certs):
     # De meeste tests gaan niet over 2FA: die draaien zonder verplichte 2FA
     app.state.security = SecurityPolicy(SecurityConfig(require_2fa=False))
     login_limiter.reset()
+    # Net zo de teller van WebDAV, de NAS-protocollen en de printserver (per IP): alle tests komen
+    # van 127.0.0.1, dus mislukte aanmeldingen van eerdere tests blokkeren anders een latere
+    dav_limiter.reset()
     # Vroegere kernfeatures die nu een ingebouwde plugin zijn (standaard aan): hun routes zoals
     # de lifespan ze koppelt (die loopt in tests niet), zodat hun vele tests blijven zoals ze
     # waren. Een test die "uit" nagaat, haalt ze weg (app.state.builtin_routes); tests van

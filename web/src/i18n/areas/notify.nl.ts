@@ -49,12 +49,15 @@ export default {
   damagedStarted: "; opnieuw downloaden is gestart",
   damagedPaused: "; automatisch herstel staat op pauze (te veel tegelijk)",
   damagedResolved: "Geen beschadigde bestanden meer in media",
+  upscalerGpu: "AI-upscaling wacht: geen bruikbare GPU ({reason}). Er wordt niets opgepakt tot de GPU werkt.",
   meldingenSilent: "Meldingscentrum: al {uren} uur niets ontvangen van {kanaal}",
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
   gear: "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
   // Plugin taken: iemand wees je een taak toe in een gedeelde lijst
   todo: "{by} wees je een taak toe: “{title}” ({list})",
+  // Plugin boeken: een gevolgde schrijver heeft een nieuw boek (deel 2, 13-12)
+  book: { one: "Nieuw boek van {author}: “{title}”", more: "{count} nieuwe boeken van {author}, o.a. “{title}”" },
   // Plugin webscraper: nieuwe (of gewijzigde) items
   scrape: {
     new: "Webscraper “{name}”: {new} nieuw",

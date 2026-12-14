@@ -148,6 +148,15 @@ NIEUW = {
     "sport_activity_gear": 0,
     "dl_item": 0,  # 0062 downloader
     "dl_package": 0,
+    "workout_measure_cat": 0,  # 0063 workouts: meer
+    "workout_measure": 0,
+    "workout_photo": 0,
+    "food_item": 0,  # 0064 voeding
+    "food_plan": 0,
+    "food_meal": 0,
+    "food_meal_item": 0,
+    "food_log": 0,
+    "book_read": 0,  # 0065 boeken: lezen (Mijn boeken)
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -272,7 +281,7 @@ OPENAPI = "GET /api/openapi.json"
 # verandert: password_change_required (account resetten, 0018; hier altijd false) in elke
 # gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node;
 # app_one_node en https.proxy in /admin/status (testronde 13/12: API stand-by en HTTPS via NPM)
-NIEUWE_VELDEN = ("password_change_required", "comments", "app_one_node", "proxy")
+NIEUWE_VELDEN = ("password_change_required", "comments", "app_one_node", "proxy", "beeld_available")
 
 
 def zonder_reset(waarde):

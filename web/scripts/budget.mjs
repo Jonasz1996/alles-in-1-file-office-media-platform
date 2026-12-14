@@ -145,7 +145,10 @@ export const LIMITS = {
   // formulier en de dialoog Afdrukken zijn eigen chunks
   // 116,7 KB: Voeding (plugin voeding, 13-12): de route en het derde tabblad van Sport (gemeten
   // net boven 116,5 KB); de pagina zelf is een eigen chunk
-  initialJs: 116.7 * KB,
+  // 116,9 KB: de basis stond al op 116,8 KB (13-12, na Jarvis en Voeding); Boeken deel 2 (13-12)
+  // zet alleen de zin van de melding "nieuw boek" in het belletje (+0,04 KB); de lezer, Mijn
+  // boeken en luisteren laden lazy
+  initialJs: 116.9 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -179,7 +182,9 @@ export const LIMITS = {
   initialCss: 12 * KB,
   // 8,5 KB: bugfixronde 1 van 8/12: sw.js draagt de namen van alle assets (629, elk met een hash)
   // en die lijst groeit met elke lazy chunk; de code van de service worker zelf veranderde niet
-  sw: 8.5 * KB,
+  // 8,7 KB: de basis zat op 13-12 al net boven 8,5 KB; Boeken deel 2 voegt chunks toe (de lezer,
+  // de voortgang van luisterboeken, de speler als eigen chunk); de code zelf veranderde niet
+  sw: 8.7 * KB,
   // Fase 5 (Keuze 33)
   mediaRoute: 45 * KB,
   // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
@@ -188,7 +193,11 @@ export const LIMITS = {
   player: 36.5 * KB,
   // 40,5 KB: YouTube (8-12): de kanaalpagina met albums en afspeellijsten, een eigen lazy chunk
   // (YouTubeArtists) die pas laadt als je een kanaal opent
-  music: 40.5 * KB,
+  // 42 KB: Boeken deel 2 (13-12, gemeten 41,7 KB): luisterboeken in de muziekspeler (snelheid,
+  // voortgang bij pauze en elke 15 s); de voortgang zelf (media/spoken.ts) laadt pas bij het
+  // eerste luisterboek. De speler is nu een eigen chunk (Boeken start hem lazy): ±0,2 KB extra
+  // aan imports tussen de chunks
+  music: 42 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
   search: 45 * KB,

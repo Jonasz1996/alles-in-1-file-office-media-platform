@@ -111,12 +111,20 @@ export function noticeText(n: Notice): string {
     case "meldingen_stil":
       // Testronde 13/12: een kanaal van het Meldingscentrum is al lang stil
       return t("notify.meldingenSilent", { kanaal: str(p.kanaal), uren: str(p.uren) });
+    case "upscaler_gpu":
+      // Online-test 13/12: de upscaler pakt niets op zonder GPU; één melding per dag
+      return t("notify.upscalerGpu", { reason: str(p.reason) });
     case "website":
       return t("notify.website", { title: str(p.title) });
     case "gear":
       return t("notify.gear", { name: str(p.name), km: str(p.km), limit: str(p.limit) });
     case "todo":
       return t("notify.todo", { by: str(p.by), title: str(p.title), list: str(p.list) });
+    case "book": {
+      // Een gevolgde schrijver heeft een nieuw boek (Boeken, deel 2)
+      const count = Number(p.count) || 1;
+      return t(count > 1 ? "notify.book.more" : "notify.book.one", { author: str(p.author), title: str(p.title), count });
+    }
     case "scrape": {
       const vars = { name: str(p.name), new: Number(p.new) || 0, changed: Number(p.changed) || 0 };
       return t(vars.changed ? "notify.scrape.changed" : "notify.scrape.new", vars);
@@ -168,7 +176,7 @@ export function noticeText(n: Notice): string {
 /** Het meldingencentrum (UX 1-12): systeem (downloads, taken, virusscan, back-ups, drempels,
  * opslag, inloggen) of mensen (delen, opmerkingen, verzoeken, herinneringen). */
 export type NoticeGroup = "system" | "people";
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "meldingen_stil", "website", "scrape", "insight", "disk", "quota", "new_device", "test"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "meldingen_stil", "upscaler_gpu", "website", "scrape", "book", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

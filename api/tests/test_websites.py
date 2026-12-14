@@ -89,6 +89,11 @@ def web(monkeypatch):
     state = {"prijs": "10 euro", "uur": "12:00", "requests": 0}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        # ws.httpx is de httpx-module zelf: de nep vangt dus ook de clients van andere plugins die
+        # met de runtime meestarten (weer haalt zijn bronnen op). Die tellen niet mee, anders
+        # hangt de teller af van wanneer hun lus net draait.
+        if request.url.host != "shop.test":
+            return httpx.Response(404)
         state["requests"] += 1
         if request.url.path == "/winkel":
             body = PAGE.replace("{prijs}", state["prijs"]).replace("{uur}", state["uur"])

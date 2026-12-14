@@ -48,8 +48,12 @@ _TEXT: dict[str, dict[str, str]] = {
         "media_damaged.paused": "; automatisch herstel staat op pauze (te veel tegelijk)",
         "media_damaged.resolved": "Geen beschadigde bestanden meer in media",
         "meldingen_stil": "Meldingscentrum: al {uren} uur niets ontvangen van {kanaal}",
+        "upscaler_gpu": "AI-upscaling wacht: geen bruikbare GPU ({reason}). Er wordt niets "
+        "opgepakt tot de GPU werkt.",
         "website": "Website veranderd: {title}",
         "gear": "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
+        "book": "Nieuw boek van {author}: “{title}”",
+        "book.more": "{count} nieuwe boeken van {author}, o.a. “{title}”",
         "scrape": "Webscraper “{name}”: {new} nieuw",
         "scrape.changed": "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
         "todo": "{by} wees je een taak toe: “{title}” ({list})",
@@ -105,8 +109,12 @@ _TEXT: dict[str, dict[str, str]] = {
         "media_damaged.paused": "; automatic repair is paused (too many at once)",
         "media_damaged.resolved": "No more damaged files in media",
         "meldingen_stil": "Notification center: nothing received from {kanaal} for {uren} hours",
+        "upscaler_gpu": "AI upscaling is waiting: no usable GPU ({reason}). Nothing is picked up "
+        "until the GPU works.",
         "website": "Website changed: {title}",
         "gear": "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
+        "book": "New book by {author}: “{title}”",
+        "book.more": "{count} new books by {author}, including “{title}”",
         "scrape": "Web scraper “{name}”: {new} new",
         "scrape.changed": "Web scraper “{name}”: {new} new, {changed} changed",
         "todo": "{by} assigned you a task: “{title}” ({list})",
@@ -147,6 +155,7 @@ PRIORITY = {
     "media_damaged": 4,
     "media_damaged.resolved": 3,
     "meldingen_stil": 4,
+    "upscaler_gpu": 3,
 }
 TAGS = {
     "share": "link",
@@ -169,8 +178,11 @@ TAGS = {
     "media_damaged": "warning",
     "media_damaged.resolved": "white_check_mark",
     "meldingen_stil": "warning",
+    "upscaler_gpu": "warning",
     "website": "globe_with_meridians",
     "gear": "athletic_shoe",
+    "book": "books",
+    "book.more": "books",
     "scrape": "spider_web",
     "todo": "white_check_mark",
     "transfer": "outbox_tray",
@@ -261,6 +273,9 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
             key = "call.group"
         else:
             key = "call.video" if p["media"] == "video" else "call.audio"
+        return key, words[key].format_map(p)
+    if kind == "book":
+        key = "book.more" if p["count"] not in ("", "0", "1") else "book"
         return key, words[key].format_map(p)
     if kind == "thuis":
         key = f"thuis.{p['stage'] if p['stage'] in ('soon', 'late') else 'today'}"

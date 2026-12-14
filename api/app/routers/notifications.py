@@ -60,6 +60,21 @@ def disk_usage(path: Path) -> tuple[int, int]:
     return found.used, found.total
 
 
+_backups_forgotten = False
+
+
+async def _forget_backups_once(session) -> None:
+    """Geslaagde reservekopieën zijn stil sinds testronde 13/12 (cli.tell_backup), maar de oude
+    meldingen verdwenen pas bij de volgende geslaagde kopie: na de update toonde het dashboard nog
+    "Reservekopie van de database gelukt ×27" (online-test 13/12). Eén keer per proces opruimen."""
+    global _backups_forgotten
+    if _backups_forgotten:
+        return
+    _backups_forgotten = True
+    await session.commit()  # geen open leestransactie terwijl forget_kind schrijft
+    await notify.forget_kind(session, "backup", lambda p: p.get("state") != "failed")
+
+
 @router.get("", response_model=NotificationsOut)
 async def notifications(
     user: CurrentUser, session: Session, settings: Annotated[Settings, Depends(get_settings)]
@@ -78,6 +93,7 @@ async def notifications(
             await session.commit()
             used, total = found
             await notify.disk(session, user_id, settings.node_name, used, total, DISK_FULL)
+    await _forget_backups_once(session)
     rows = await session.scalars(
         select(Notification)
         .where(Notification.user_id == user_id)

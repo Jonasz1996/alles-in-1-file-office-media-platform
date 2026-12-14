@@ -214,7 +214,7 @@ async def test_uit_aan_en_status(client, admin, settings, rt, ollama, spraak):  
     )
     assert r.status_code == 200
     st = (await client.get(f"{API}/status", headers=headers)).json()
-    assert st["error"]["code"] == "token" and not st["voorlezen_server"]
+    assert st["error"]["code"] == "jarvis_token" and not st["voorlezen_server"]
 
 
 async def test_spraak_naar_tekst(client, admin, settings, rt, ollama, spraak):  # noqa: F811
@@ -281,7 +281,7 @@ async def test_niet_ingesteld_en_gast(client, admin, settings, rt, ollama):  # n
     r = await client.post(f"{PLUGINS}/jarvis/enable", headers=headers)
     assert r.status_code == 200, r.text
     st = (await client.get(f"{API}/status", headers=headers)).json()
-    assert st["error"]["code"] == "not_configured" and not st["stt"]
+    assert st["error"]["code"] == "jarvis_not_configured" and not st["stt"]
     r = await client.post(
         f"{API}/stt", content=wav(1), headers={**headers, "Content-Type": "audio/wav"}
     )
