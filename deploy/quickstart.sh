@@ -5,7 +5,7 @@
 # from the prebuilt image. Run it again to update (pulls the newest image). Data stays in the
 # Docker volume platform-data. Override the source with PLATFORM_RAW (raw base URL).
 set -euo pipefail
-RAW=${PLATFORM_RAW:-https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main}
+RAW=${PLATFORM_RAW:-https://raw.githubusercontent.com/jbogaert-labs/media/main}
 DIR=${PLATFORM_QUICK_DIR:-/opt/platform-quick}
 
 [ "$(id -u)" = 0 ] || { echo "Run this as root."; exit 1; }

@@ -2,13 +2,13 @@
 # GHCR, with its data in a Docker volume. For the full setup (office, media worker, faces,
 # self-update) use infra/single/install.sh instead.
 #
-#   curl -fsSL https://docs.jbogaert.be/alles-in-1-file-office-media-platform/install.sh | bash
+#   curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 #   or by hand: docker compose up -d   # then open http://<this machine>
 #
 # Settings go in a .env file next to this one (see .env.example).
 services:
   platform:
-    image: ${PLATFORM_IMAGE:-ghcr.io/jbogaert-labs/alles-in-1-file-office-media-platform:latest}
+    image: ${PLATFORM_IMAGE:-ghcr.io/jbogaert-labs/media:latest}
     restart: unless-stopped
     ulimits:
       nofile: { soft: 65536, hard: 65536 }

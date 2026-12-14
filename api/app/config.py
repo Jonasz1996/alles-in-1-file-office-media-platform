@@ -127,7 +127,7 @@ class Settings(BaseSettings):
     # (PLATFORM_RATE_LIMITS=false); bij het starten staat dan een waarschuwing in het log.
     rate_limits: bool = True
 
-    # Cluster (later): "node1=192.168.50.11,node2=..."
+    # Cluster (later): "node1=192.168.1.11,node2=..."
     cluster_nodes: str = ""
     # Systeemstatus van het cluster: de poort van de rand (Traefik, het ontwerp met Ansible; 0 =
     # geen rand, niet nakijken) en van de app op elke node. ClusterForge heeft geen rand en zet de

@@ -4,7 +4,7 @@ import { contrast, DEFAULT_STYLE, inEye, logoBox, toSvg } from "./render";
 
 describe("inhoud van een QR-code (plugin qr-codes)", () => {
   it("link: zonder schema komt er https:// voor", () => {
-    expect(normalizeUrl("media.jbogaert.be")).toBe("https://media.jbogaert.be");
+    expect(normalizeUrl("media.example.org")).toBe("https://media.example.org");
     expect(build("url", { url: "mailto:a@b.be" })).toBe("mailto:a@b.be");
     expect(build("url", { url: "  " })).toBe("");
   });

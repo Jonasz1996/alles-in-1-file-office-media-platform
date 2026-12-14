@@ -886,12 +886,12 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Toestellen zonder login",
                 label_en="Devices without login",
                 help="LPD en raw kennen geen login, Windows vraagt bij IPP geen wachtwoord. Een "
-                "IP of subnet en een e-mailadres, gescheiden door ; bv. 192.168.10.20 "
-                "jo@voorbeeld.be; 192.168.10.0/24 an@voorbeeld.be: dat toestel print als die "
+                "IP of subnet en een e-mailadres, gescheiden door ; bv. 192.168.1.20 "
+                "jo@voorbeeld.be; 192.168.1.0/24 an@voorbeeld.be: dat toestel print als die "
                 'gebruiker. Voor printers met toegang "iedereen in het LAN" niet nodig',
                 help_en="LPD and raw have no login, Windows asks no password for IPP. An IP or "
-                "subnet and an email, separated by ; e.g. 192.168.10.20 jo@example.com; "
-                "192.168.10.0/24 an@example.com: that device prints as that user. Not needed "
+                "subnet and an email, separated by ; e.g. 192.168.1.20 jo@example.com; "
+                "192.168.1.0/24 an@example.com: that device prints as that user. Not needed "
                 "for printers open to the whole LAN",
             ),
             Option(
@@ -3445,7 +3445,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="releases",
                 label="Bron van de releases",
                 label_en="Release source",
-                default="Jonasz1996/alles-in-1-file-office-media-platform",
+                default="jbogaert-labs/media",
                 help="owner/repo op GitHub, of het adres van de repo. De zelfupdate haalt de "
                 "code bij de git-bron van de server; die moet dezelfde tags hebben.",
                 help_en="owner/repo on GitHub, or the repo address. Self-update fetches code "

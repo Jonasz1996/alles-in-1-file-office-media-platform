@@ -39,7 +39,7 @@ import { usePolling } from "./usePolling";
 // van GitHub via curl, want op de server staat geen install.sh in de map waar je inlogt. Geen
 // tekst om te vertalen.
 const INSTALL =
-  "curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh";
+  "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh";
 const SERVER_OFF = `${INSTALL} | OFFICE=uit bash`;
 const SERVER_ON = `${INSTALL} | OFFICE=aan bash`;
 

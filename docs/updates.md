@@ -12,7 +12,7 @@ aan staat (standaard aan). Instellingen: **Beheer → Plugins → Over & updates
 
 | Optie | Standaard | Wat |
 |---|---|---|
-| Bron van de releases | `Jonasz1996/alles-in-1-file-office-media-platform` | `owner/repo` of het adres van de repo op GitHub |
+| Bron van de releases | `jbogaert-labs/media` | `owner/repo` of het adres van de repo op GitHub |
 | Adres van de GitHub-API | `https://api.github.com` | alleen anders voor GitHub Enterprise |
 | Voorversies tonen | uit | releases met "pre-release" |
 | Documentatie | leeg | leeg = de map `docs` van de bron op GitHub |

@@ -805,7 +805,7 @@ ALS_ROOT
   unset OFFICE MEDIA_SANDBOX PLAATSEN
   db=""
   backups() { find "$DATA_ROOT/backup" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//'; }
-  local script_main="curl -fsSL https://raw.githubusercontent.com/Jonasz1996/alles-in-1-file-office-media-platform/main/infra/single/install.sh"
+  local script_main="curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh"
 
   # A. De eerste installatie: nog geen .env, geen database, geen app
   rm -rf "$PLATFORM_ROOT/.env" "$work/data" "$PLATFORM_ROOT/data"
