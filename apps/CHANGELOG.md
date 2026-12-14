@@ -5,6 +5,11 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.8.3** — *Meldingscentrum*: onderaan het Meldingscentrum kies je per kanaal (media,
+  clusterforge, ...) of deze telefoon het volgt. Prioriteit 5 (plat of dataverlies) heeft een nieuw
+  Android-kanaal met het alarmgeluid, dat ook klinkt als de telefoon op stil staat. Met de knop
+  *Instellingen voor prioriteit 5* zet je *Niet storen negeren* aan. Prioriteit 4 klinkt gewoon,
+  3 en 2 zijn stil, en 1 geeft geen melding.
 - **0.8.2** — *Updatekanaal per toestel*: op het tabblad Synchroniseren, onder Updates, kies je
   *Testversies ontvangen*. Uit (standaard): alleen stabiele versies (een tag `clients-v*`). Aan: elke
   nieuwe build van de hoofdlijn. Zolang er geen stabiele versie is, krijg je die van test.

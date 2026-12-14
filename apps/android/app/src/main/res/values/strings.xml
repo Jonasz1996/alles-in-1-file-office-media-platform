@@ -310,6 +310,10 @@
     <string name="meld_channel_urgent">Meldingen: plat of dataverlies (5)</string>
     <string name="meld_channel_high">Meldingen: verstoord (4)</string>
     <string name="meld_channel_low">Meldingen: waarschuwing en info (3, 2)</string>
+    <string name="meld_follow_title">Op deze telefoon melden</string>
+    <string name="meld_dnd_on">Prioriteit 5 (plat of dataverlies) klinkt met het alarmgeluid, ook op stil, en mag \"Niet storen\" doorbreken.</string>
+    <string name="meld_dnd_off">Prioriteit 5 klinkt met het alarmgeluid, ook op stil. Bij \"Niet storen\" blijft hij nog stil: zet in de instellingen van het kanaal \"Niet storen negeren\" aan.</string>
+    <string name="meld_dnd_button">Instellingen voor prioriteit 5</string>
     <!-- Navigatie (0.6.0, nav/) -->
     <string name="nav_title">Navigatie</string>
     <string name="nav_search">Zoek een adres of plaats</string>

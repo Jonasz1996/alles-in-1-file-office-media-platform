@@ -616,6 +616,12 @@ class PureTest {
         assertEquals(org.platform.app.meldingen.Actie.Niets, m.actie(p.copy(unread = false)))
         assertEquals(org.platform.app.meldingen.Actie.Niets, m.actie(p.copy(priority = 1, open = false)))
         assertEquals(m.noteId("a"), m.noteId("a"))
+        // 0.8.3: een kanaal dat deze telefoon niet volgt, geeft geen nieuwe melding; opgelost
+        // haalt een oude wel weg. Prio 5 heeft een eigen Android-kanaal (alarmgeluid, Niet storen)
+        assertEquals(org.platform.app.meldingen.Actie.Niets, m.actie(p, followed = false))
+        assertEquals(org.platform.app.meldingen.Actie.Weghalen, m.actie(p.copy(open = false), followed = false))
+        assertEquals(org.platform.app.meldingen.Actie.Melden(m.LAAG), m.actie(p.copy(priority = 3)))
+        assertEquals("meldingen_plat", m.URGENT)
         val json = Json { ignoreUnknownKeys = true }
         val items = json.decodeFromString(
             org.platform.app.meldingen.MProblemen.serializer(),
