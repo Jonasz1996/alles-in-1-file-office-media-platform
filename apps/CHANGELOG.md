@@ -5,6 +5,10 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.8.5** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
+  Synchroniseren) links in plaats van onderaan, met de pijltjes te bereiken, en de app is altijd
+  donker. In de speler opent het tandwiel in de balk, of de toets Menu of CC van de
+  afstandsbediening, het menu Ondertitels en audio. De app stond al in de tv-launcher sinds 0.2.10.
 - **0.8.4** — *Afspeeldiagnose*: in de speler een knop *Info* (i) rechtsboven, en op het
   foutscherm *Info (diagnose)*. Die toont wat het platform besliste (direct, remux of transcode,
   waarom, de container en codecs van de bron) en wat de telefoon ervan maakt (video- en

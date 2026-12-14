@@ -666,4 +666,13 @@ class PureTest {
         assertEquals("ERROR_CODE_DECODING_FAILED", none[k.ERROR])
         assertTrue(org.platform.app.media.playDiagText(listOf(k.MODE to "remux")) { it.name } == "MODE: remux")
     }
+
+    @Test
+    fun tvMenuKeys() {
+        // Menu (82) en Ondertitels/CC (175) openen het spelermenu; OK (23) en Terug (4) niet
+        assertTrue(org.platform.app.ui.TvKeys.opensMenu(82))
+        assertTrue(org.platform.app.ui.TvKeys.opensMenu(175))
+        assertFalse(org.platform.app.ui.TvKeys.opensMenu(23))
+        assertFalse(org.platform.app.ui.TvKeys.opensMenu(4))
+    }
 }

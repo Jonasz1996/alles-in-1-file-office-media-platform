@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
@@ -18,6 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -30,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -56,6 +60,7 @@ import org.platform.app.ui.Pip
 import org.platform.app.ui.ServerScreen
 import org.platform.app.ui.UpdateCheck
 import org.platform.app.ui.ViewerScreen
+import org.platform.app.ui.isTv
 
 // AppCompatActivity (een FragmentActivity): de cast-knop opent zijn keuzevenster als fragment
 class MainActivity : AppCompatActivity() {
@@ -154,6 +159,13 @@ class MainActivity : AppCompatActivity() {
         if (data.scheme == "platform" && data.host == "auth") org.platform.app.ui.Sso.incoming = data
     }
 
+    // Android TV (0.8.5): de toets Menu of Ondertitels van de afstandsbediening opent in de
+    // speler het menu Ondertitels en audio (ui/Tv.kt, TvKeys)
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (org.platform.app.ui.TvKeys.handle(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     // Beeld-in-beeld (ui/Pip.kt): bij "home" tijdens een video naar een klein venster
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -170,7 +182,9 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun PlatformTheme(content: @Composable () -> Unit) {
     val blue = Color(0xFF2F6FDE)
-    val scheme = if (isSystemInDarkTheme()) darkColorScheme(primary = blue) else lightColorScheme(primary = blue)
+    // Op de tv altijd donker (0.8.5): een wit scherm in een donkere kamer verblindt
+    val dark = isSystemInDarkTheme() || androidx.compose.ui.platform.LocalContext.current.isTv()
+    val scheme = if (dark) darkColorScheme(primary = blue) else lightColorScheme(primary = blue)
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
@@ -200,42 +214,23 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
     // Voortgang van offline kijken die nog niet op het platform staat
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
+    // Android TV (0.8.5): het menu staat links (NavigationRail), met de pijltjes te bereiken;
+    // onderaan zou het onder de rand van de tv vallen en ver van de inhoud staan
+    val tv = remember { context.isTv() }
+    // Navigatie (0.6.0): de kaart over het hele scherm
+    val bars = !route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/") && route != "navigatie"
     Scaffold(
         bottomBar = {
-            // Navigatie (0.6.0): de kaart over het hele scherm
-            if (!route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/") && route != "navigatie") {
+            if (bars) {
               Column {
                 MusicBar()
-                NavigationBar {
+                if (!tv) NavigationBar {
                     TABS.forEach { tab ->
                         NavigationBarItem(
                             selected = route.startsWith(tab),
                             onClick = { go(nav, tab) },
-                            icon = {
-                                Icon(
-                                    when (tab) {
-                                        "media" -> Icons.Filled.Movie
-                                        "music" -> Icons.Filled.MusicNote
-                                        "files" -> Icons.Filled.Folder
-                                        "chat" -> Icons.Filled.Chat
-                                        else -> Icons.Filled.Sync
-                                    },
-                                    contentDescription = null,
-                                )
-                            },
-                            label = {
-                                Text(
-                                    stringResource(
-                                        when (tab) {
-                                            "media" -> R.string.media
-                                            "music" -> R.string.music
-                                            "files" -> R.string.files
-                                            "chat" -> R.string.chat
-                                            else -> R.string.sync
-                                        },
-                                    ),
-                                )
-                            },
+                            icon = { Icon(tabIcon(tab), contentDescription = null) },
+                            label = { Text(stringResource(tabLabel(tab))) },
                         )
                     }
                 }
@@ -243,7 +238,20 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "media", modifier = Modifier.padding(padding)) {
+      Row(Modifier.fillMaxSize().padding(padding)) {
+        if (tv && bars) {
+            NavigationRail {
+                TABS.forEach { tab ->
+                    NavigationRailItem(
+                        selected = route.startsWith(tab),
+                        onClick = { go(nav, tab) },
+                        icon = { Icon(tabIcon(tab), contentDescription = null) },
+                        label = { Text(stringResource(tabLabel(tab))) },
+                    )
+                }
+            }
+        }
+        NavHost(nav, startDestination = "media", modifier = Modifier.weight(1f)) {
             composable("media") {
                 MediaHomeScreen(
                     app,
@@ -315,7 +323,24 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("jarvis") { org.platform.app.ui.WebPage(app, "/jarvis", mic = true) { nav.popBackStack() } }
             composable("jarvis_praat") { org.platform.app.ui.WebPage(app, "/jarvis?praat=1", mic = true) { nav.popBackStack() } }
         }
+      }
     }
+}
+
+private fun tabIcon(tab: String): ImageVector = when (tab) {
+    "media" -> Icons.Filled.Movie
+    "music" -> Icons.Filled.MusicNote
+    "files" -> Icons.Filled.Folder
+    "chat" -> Icons.Filled.Chat
+    else -> Icons.Filled.Sync
+}
+
+private fun tabLabel(tab: String): Int = when (tab) {
+    "media" -> R.string.media
+    "music" -> R.string.music
+    "files" -> R.string.files
+    "chat" -> R.string.chat
+    else -> R.string.sync
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
