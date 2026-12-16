@@ -87,7 +87,7 @@ Options, put before `bash` (e.g. `curl … | PORT=8080 bash`); `aan`/`uit` may a
 | `PLAATSEN=uit` | no place names for photos |
 | `ZELFUPDATE=uit` | no one-click self-update |
 | `VIRUSSCAN=aan` | ClamAV for the plugin *Virus scan* (about 1 GB RAM) |
-| `INSTALL_LANG=nl` | Dutch output (default: `DEFAULT_LOCALE`, else the system language, else English) |
+| `INSTALL_LANG=en` | English output (default: `DEFAULT_LOCALE`, else English if the system language is English, else Dutch) |
 
 ## By hand (Docker Compose, prebuilt image)
 

@@ -311,7 +311,8 @@ def test_test_omzetter_echt_draait_beeld_model_van_install_sh():
     # compose.analyse-limits.yaml als docker ze kan geven, anders geen
     limits = ROOT / "infra" / "single" / "compose.analyse-limits.yaml"
     omzet_grenzen = yaml.safe_load(limits.read_text())["services"]["analyse-omzetten"]
-    assert (omzet_grenzen["mem_limit"], omzet_grenzen["cpus"]) == ("3g", 1.0)
+    # cpus: install.sh zet ANALYSE_CPUS op min(cores, gewenst) (88c5d70); zonder: 1
+    assert (omzet_grenzen["mem_limit"], omzet_grenzen["cpus"]) == ("3g", "${ANALYSE_CPUS:-1}")
     assert f'"{verwacht}"*)' not in script
     assert f'"{verwacht}$grenzen")' in script
     docker_kan = "if [ \"$(docker info --format '{{.MemoryLimit}} {{.CPUCfsQuota}}' 2>/dev/null)\""

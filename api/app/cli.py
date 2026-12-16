@@ -664,112 +664,136 @@ async def office_checkpoint(settings: Settings, wait: float) -> int:
 
 
 # Wat een downgrade die 0010 weghaalt, kwijtmaakt (fase 6, §3.1 en §3.10)
-SEARCH_LOST = _t(
+SEARCH_LOST = (
     "Weg zijn daarna: de zoekindex, de plekken van foto's, de hashes voor duplicaten, de "
     "personen die je met de hand benoemde en de regels van slimme albums. Bestanden, delingen "
-    "en albums blijven, en zoeken op naam werkt gewoon.",
+    "en albums blijven, en zoeken op naam werkt gewoon."
+)
+SEARCH_LOST_EN = (
     "Gone afterwards: the search index, the places of photos, the hashes for duplicates, the "
     "people you named by hand and the rules of smart albums. Files, shares "
-    "and albums stay, and search by name keeps working.",
+    "and albums stay, and search by name keeps working."
 )
 
 
 # Wat een downgrade die 0012 of 0011 weghaalt, kwijtmaakt (§3.1a, Keuze 76)
-BEELD_LOST = _t(
-    "De beeldindex gaat weg. Je foto's blijven.",
-    "The image index goes away. Your photos stay.",
-)
-FACES_LOST = _t(
+BEELD_LOST = "De beeldindex gaat weg. Je foto's blijven."
+BEELD_LOST_EN = "The image index goes away. Your photos stay."
+FACES_LOST = (
     "De gezichten gaan weg: wat de analyse vond, met de voorstellen en de groepen, en wie welk "
-    "bestand uploadde. Je foto's blijven.",
+    "bestand uploadde. Je foto's blijven."
+)
+FACES_LOST_EN = (
     "The faces go away: what the analysis found, with the suggestions and the groups, and who "
-    "uploaded which file. Your photos stay.",
+    "uploaded which file. Your photos stay."
 )
 
 
 # Wat een downgrade die 0019 weghaalt, kwijtmaakt. Een oudere versie kijkt niet in blobs-r1/ tot
 # blobs-r3/: wat daar staat, moet eerst terug naar blobs/ (docs/runbooks/replicatie.md)
-COMMENTS_LOST = _t(
-    "Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven.",
-    "All comments on folders and files go away. The folders and files themselves stay.",
+COMMENTS_LOST = (
+    "Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven."
 )
-PASSKEY_LOST = _t(
+COMMENTS_LOST_EN = (
+    "All comments on folders and files go away. The folders and files themselves stay."
+)
+PASSKEY_LOST = (
     "Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere "
-    "versie vraagt om de passkeys opnieuw toe te voegen.",
+    "versie vraagt om de passkeys opnieuw toe te voegen."
+)
+PASSKEY_LOST_EN = (
     "All passkeys go away. Afterwards you sign in with a password (and 2FA) again; a newer "
-    "version asks you to add the passkeys again.",
+    "version asks you to add the passkeys again."
 )
-DAV_LOST = _t(
+DAV_LOST = (
     "Alle agenda's en adresboeken gaan weg (afspraken, taken en contacten). Exporteer ze eerst "
-    "in je agenda- of contacten-app als je ze wilt houden.",
+    "in je agenda- of contacten-app als je ze wilt houden."
+)
+DAV_LOST_EN = (
     "All calendars and address books go away (events, tasks and contacts). Export them first "
-    "in your calendar or contacts app if you want to keep them.",
+    "in your calendar or contacts app if you want to keep them."
 )
-TORRENTS_LOST = _t(
+TORRENTS_LOST = (
     "De pagina Torrents gaat leeg: de verzoeken in eigen woorden en de lijst van zelf gekozen "
-    "downloads. Wat al in een bibliotheek staat, blijft.",
+    "downloads. Wat al in een bibliotheek staat, blijft."
+)
+TORRENTS_LOST_EN = (
     "The Torrents page is emptied: the requests in your own words and the list of downloads "
-    "you picked yourself. What is already in a library stays.",
+    "you picked yourself. What is already in a library stays."
 )
-IPTV_LOST = _t(
+IPTV_LOST = (
     "Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids) "
-    "blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.",
+    "blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw."
+)
+IPTV_LOST_EN = (
     "Live TV goes away: the channels, the guide and the favourites. The settings (m3u and "
-    "guide) stay in the table setting; a newer version reads them again.",
+    "guide) stay in the table setting; a newer version reads them again."
 )
-SPORT_LOST = _t(
+SPORT_LOST = (
     "Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze "
-    "eerst als je ze wilt houden; wat in Bestanden staat, blijft.",
-    "All sport activities go away (including the GPX and TCX files stored in them). Download "
-    "them first if you want to keep them; what is in Files stays.",
+    "eerst als je ze wilt houden; wat in Bestanden staat, blijft."
 )
-COPIES_LOST = _t(
+SPORT_LOST_EN = (
+    "All sport activities go away (including the GPX and TCX files stored in them). Download "
+    "them first if you want to keep them; what is in Files stays."
+)
+COPIES_LOST = (
     "De keuze voor kopieën in het cluster per bibliotheek gaat weg. Staat er inhoud in "
     "blobs-r1/, blobs-r2/ of blobs-r3/ (PLATFORM_BLOB_SPLIT), zet dan eerst elke bibliotheek op "
-    "Standaard en laat een ronde lopen: een oudere versie kijkt daar niet.",
+    "Standaard en laat een ronde lopen: een oudere versie kijkt daar niet."
+)
+COPIES_LOST_EN = (
     "The choice of copies in the cluster per library goes away. If there is content in "
     "blobs-r1/, blobs-r2/ or blobs-r3/ (PLATFORM_BLOB_SPLIT), first set every library to "
-    "Standard and let one round run: an older version does not look there.",
+    "Standard and let one round run: an older version does not look there."
 )
 
 
 # Wat een downgrade die 0018 weghaalt, kwijtmaakt
-RESET_LOST = _t(
+RESET_LOST = (
     "Het logboek van de account-resets en de openstaande reset-codes gaan weg. Een tijdelijk "
     "wachtwoord dat nog niet gewijzigd is, blijft werken als gewoon wachtwoord: reset dat "
-    "account daarna opnieuw.",
+    "account daarna opnieuw."
+)
+RESET_LOST_EN = (
     "The log of account resets and the open reset codes go away. A temporary password that "
     "has not been changed yet keeps working as a normal password: reset that "
-    "account again afterwards.",
+    "account again afterwards."
 )
 
 
 # Wat een downgrade die 0016 weghaalt, kwijtmaakt (fase 11)
-ARR_LOST = _t(
+ARR_LOST = (
     "De gevolgde films en series, de verzoeken en de geschiedenis van de downloads en "
-    "ondertitels gaan weg. Je bibliotheken en bestanden blijven.",
+    "ondertitels gaan weg. Je bibliotheken en bestanden blijven."
+)
+ARR_LOST_EN = (
     "The followed films and series, the requests and the history of downloads and "
-    "subtitles go away. Your libraries and files stay.",
+    "subtitles go away. Your libraries and files stay."
 )
 
 
 # Wat een downgrade die 0013 weghaalt op PostgreSQL kwijtmaakt (review PG13-2): place_id past
 # daarna niet meer (48 bits in int32) en wordt NULL; met 0.8.2 komt hij terug (0013 zet de job
 # geo.places dan opnieuw klaar)
-PG_LOST = _t(
+PG_LOST = (
     "De plaatsen van foto's gaan weg. Het land en de plek op de kaart blijven. Met een nieuwe "
-    "update naar 0.8.2 zoekt de app de plaatsen weer op.",
+    "update naar 0.8.2 zoekt de app de plaatsen weer op."
+)
+PG_LOST_EN = (
     "The places of photos go away. The country and the spot on the map stay. With a new "
-    "update to 0.8.2 the app looks up the places again.",
+    "update to 0.8.2 the app looks up the places again."
 )
 
 
 # Wat een downgrade die 0014 weghaalt op PostgreSQL kwijtmaakt: de index zelf; de bron blijft
-PG_SEARCH_LOST = _t(
+PG_SEARCH_LOST = (
     "De zoekindex gaat weg: zoeken vindt daarna alleen nog namen. Met een nieuwe update naar "
-    "0.8.2 bouwt de app hem opnieuw op.",
+    "0.8.2 bouwt de app hem opnieuw op."
+)
+PG_SEARCH_LOST_EN = (
     "The search index goes away: search then only finds names. With a new update to "
-    "0.8.2 the app builds it again.",
+    "0.8.2 the app builds it again."
 )
 
 
@@ -778,33 +802,33 @@ def lost_lines(removed: list[str], postgres: bool = False) -> list[str]:
     de database is PostgreSQL (0013 en 0014 doen alleen daar iets)."""
     lines = []
     if COMMENTS_REVISION in removed:
-        lines.append(COMMENTS_LOST)
+        lines.append(_t(COMMENTS_LOST, COMMENTS_LOST_EN))
     if PASSKEY_REVISION in removed:
-        lines.append(PASSKEY_LOST)
+        lines.append(_t(PASSKEY_LOST, PASSKEY_LOST_EN))
     if DAV_REVISION in removed:
-        lines.append(DAV_LOST)
+        lines.append(_t(DAV_LOST, DAV_LOST_EN))
     if TORRENTS_REVISION in removed:
-        lines.append(TORRENTS_LOST)
+        lines.append(_t(TORRENTS_LOST, TORRENTS_LOST_EN))
     if IPTV_REVISION in removed:
-        lines.append(IPTV_LOST)
+        lines.append(_t(IPTV_LOST, IPTV_LOST_EN))
     if SPORT_REVISION in removed:
-        lines.append(SPORT_LOST)
+        lines.append(_t(SPORT_LOST, SPORT_LOST_EN))
     if COPIES_REVISION in removed:
-        lines.append(COPIES_LOST)
+        lines.append(_t(COPIES_LOST, COPIES_LOST_EN))
     if RESET_REVISION in removed:
-        lines.append(RESET_LOST)
+        lines.append(_t(RESET_LOST, RESET_LOST_EN))
     if ARR_REVISION in removed:
-        lines.append(ARR_LOST)
+        lines.append(_t(ARR_LOST, ARR_LOST_EN))
     if postgres and PG_SEARCH_REVISION in removed:
-        lines.append(PG_SEARCH_LOST)
+        lines.append(_t(PG_SEARCH_LOST, PG_SEARCH_LOST_EN))
     if postgres and PG_REVISION in removed:
-        lines.append(PG_LOST)
+        lines.append(_t(PG_LOST, PG_LOST_EN))
     if BEELD_REVISION in removed:
-        lines.append(BEELD_LOST)
+        lines.append(_t(BEELD_LOST, BEELD_LOST_EN))
     if FACES_REVISION in removed:
-        lines.append(FACES_LOST)
+        lines.append(_t(FACES_LOST, FACES_LOST_EN))
     if SEARCH_REVISION in removed:
-        lines.append(SEARCH_LOST)
+        lines.append(_t(SEARCH_LOST, SEARCH_LOST_EN))
     return lines
 
 

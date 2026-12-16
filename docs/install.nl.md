@@ -89,7 +89,7 @@ Opties, vóór `bash` (bv. `curl … | PORT=8080 bash`); `aan`/`uit` mag ook `on
 | `PLAATSEN=uit` | geen plaatsnamen bij foto's |
 | `ZELFUPDATE=uit` | geen zelfupdate met één klik |
 | `VIRUSSCAN=aan` | ClamAV voor de plugin *Virusscan* (ongeveer 1 GB RAM) |
-| `INSTALL_LANG=en` | uitvoer in het Engels (standaard: `DEFAULT_LOCALE`, anders de taal van het systeem, anders Engels) |
+| `INSTALL_LANG=en` | uitvoer in het Engels (standaard: `DEFAULT_LOCALE`, anders Engels als het systeem Engels is, anders Nederlands) |
 
 ## Met de hand (Docker Compose, kant-en-klaar image)
 

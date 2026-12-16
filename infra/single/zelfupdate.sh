@@ -41,13 +41,16 @@ status() {
   mv -f "$U/.status.json.part" "$U/status.json"
 }
 
-# De taal van het log (Beheer → Over & updates): de standaardtaal van het platform (DEFAULT_LOCALE in
-# .env), anders Engels. install.sh krijgt dezelfde taal mee (INSTALL_LANG).
+# De taal van het log (Beheer → Over & updates): INSTALL_LANG, anders de standaardtaal van het
+# platform (DEFAULT_LOCALE in .env), anders Nederlands. install.sh krijgt dezelfde taal mee.
 taal() {
-  case "$(env_value DEFAULT_LOCALE 2>/dev/null || true)" in nl | nl[_-]*) TAAL=nl ;; *) TAAL=en ;; esac
+  case "${INSTALL_LANG:-$(env_value DEFAULT_LOCALE 2>/dev/null || true)}" in
+    en | en[_-]*) TAAL=en ;;
+    *) TAAL=nl ;;
+  esac
   export INSTALL_LANG=$TAAL
 }
-nl_en() { if [ "${TAAL:-en}" = nl ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+nl_en() { if [ "${TAAL:-nl}" = nl ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 zeg() { nl_en "$1" "$2"; printf '\n'; }
 stap() { printf '\n== %s (%s)\n' "$(nl_en "$1" "$2")" "$(now)"; }
 

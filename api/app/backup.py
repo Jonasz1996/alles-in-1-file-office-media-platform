@@ -166,7 +166,7 @@ def _stop(signum: int, frame: object) -> None:
 def _t(nl: str, en: str) -> str:
     """Zoals app.clitaal.t: dit bestand draait ook los (alleen de standaardbibliotheek)."""
     lang = os.environ.get("PLATFORM_CLI_LANG") or os.environ.get("PLATFORM_DEFAULT_LOCALE") or ""
-    return nl if lang.strip().lower().startswith("nl") else en
+    return en if lang.strip().lower().startswith("en") else nl
 
 
 def main(argv: list[str]) -> int:
