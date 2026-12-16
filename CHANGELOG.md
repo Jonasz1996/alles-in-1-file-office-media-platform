@@ -9,6 +9,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-16
+
 ### Fixed
 - **0.9.1 broke every page that shows a reason** (downloads, torrents, books, sport, OPNsense,
   navigation, notifications, Admin → Media, the translate tool): the routes answered 422
