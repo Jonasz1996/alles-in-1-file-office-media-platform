@@ -62,6 +62,8 @@ async def test_certificaat_aanvragen_en_https(tmp_path, monkeypatch):
         "PLATFORM_HTTPS_PORT": str(HTTPS_PORT),
         "PLATFORM_ACME_DIRECTORY": DIRECTORY,
         "PLATFORM_ACME_CA_FILE": CA,
+        # Standalone zonder proxy: dan stuurt de app zelf HSTS (sinds b3326a4 alleen hiermee)
+        "PLATFORM_HSTS": "true",
     }.items():
         monkeypatch.setenv(key, value)
     get_settings.cache_clear()

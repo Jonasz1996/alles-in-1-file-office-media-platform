@@ -9,6 +9,18 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Fixed
+- **0.9.1 broke every page that shows a reason** (downloads, torrents, books, sport, OPNsense,
+  navigation, notifications, Admin → Media, the translate tool): the routes answered 422
+  "Invalid input at 'request'". The language dependency now resolves its `Request` annotation.
+- Installer, self-update log and command line: without a language setting they stay **Dutch**,
+  as before 0.9.1 (0.9.1 switched to English, which broke scripts and tests that read the
+  output). English: `INSTALL_LANG=en`, `DEFAULT_LOCALE=en`, or (installer only) an English
+  system language; the command line follows `PLATFORM_CLI_LANG` or `PLATFORM_DEFAULT_LOCALE`.
+- CI: the Windows client publish step no longer fails on a non-ASCII arrow (cp1252); two stale
+  tests follow the current behaviour (HSTS only with `PLATFORM_HSTS`, `ANALYSE_CPUS` in
+  `compose.analyse-limits.yaml`); the first-load budget is 117.2 KB.
+
 ## [0.9.1] - 2026-12-16
 
 ### Fixed

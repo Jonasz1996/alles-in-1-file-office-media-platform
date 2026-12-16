@@ -92,7 +92,8 @@ def main(argv: list[str]) -> int:
             print(f"::warning::{name} {args.version} niet gepubliceerd: {args.tag} heeft {old}")
             continue
         gh("release", "upload", args.tag, f"{f}#{args.version}", "--clobber")
-        print(f"{name} {args.version} → {args.tag}")
+        # ASCII: de Windows-runner schrijft cp1252 en struikelde over de pijl
+        print(f"{name} {args.version} -> {args.tag}")
     return 0
 
 

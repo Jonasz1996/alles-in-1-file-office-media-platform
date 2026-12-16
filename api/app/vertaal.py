@@ -14,12 +14,11 @@ from __future__ import annotations
 
 import re
 from contextvars import ContextVar
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from fastapi import Request
-
-# Zonder fastapi bij het importeren: notify_text en ntfy_media gebruiken english() ook
+# Echt geïmporteerd, niet alleen voor de typecontrole: FastAPI leest de annotatie van de
+# dependency taal(request: Request); zonder de naam hier werd request een verplichte query-
+# parameter (422 "Ongeldige invoer bij 'request'" op elke route met vertaal.taal, 0.9.1).
+from fastapi import Request
 
 # (patroon in het Nederlands, Engels met \1 … voor de groepen)
 _RULES: list[tuple[str, str]] = [

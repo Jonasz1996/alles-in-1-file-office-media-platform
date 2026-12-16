@@ -149,7 +149,10 @@ export const LIMITS = {
   // zet alleen de zin van de melding "nieuw boek" in het belletje (+0,04 KB); de lezer, Mijn
   // boeken en luisteren laden lazy. 117,0 KB: webcheck 14/12, een nieuwe versie bij het openen
   // meteen nemen (pwa/register.ts, +0,08 KB; de rest staat in het lazy chunk autoUpdate)
-  initialJs: 117.0 * KB,
+  // 117,2 KB: 16-12 gemeten 117,1 KB op main (CI van fb133f9); de tweetalige teksten van 0.9.1
+  // zitten in lazy chunks (beheer, tools, diagram, taken, de foutcatalogi), dus dit is het
+  // schommelen van de hashes en de basis van 14/12, niet een nieuwe functie in de schil
+  initialJs: 117.2 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog

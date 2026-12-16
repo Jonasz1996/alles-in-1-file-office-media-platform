@@ -22,7 +22,7 @@
 # en zet het om. Zonder: curl … | BEELD=uit bash.
 #
 # Taal van de uitvoer: INSTALL_LANG=nl of INSTALL_LANG=en; zonder: DEFAULT_LOCALE (omgeving of .env),
-# dan de taal van het systeem, anders Engels. Opties mogen aan/uit of on/off zijn.
+# dan Engels als het systeem Engels is (LANG en_*), anders Nederlands. Opties mogen aan/uit of on/off zijn.
 #
 # Voor tests (Jonas heeft ze niet nodig): PLATFORM_REPO (ook een lokaal pad of file://),
 # PLATFORM_SRC_REF (een commit of tag in plaats van de branch) en PLATFORM_ROOT (in plaats van
@@ -57,13 +57,14 @@ PROJECT=platform
 ANALYSE_STANDAARD=aan
 
 # De taal van de uitvoer: nl of en. INSTALL_LANG, anders DEFAULT_LOCALE (omgeving, dan .env: de
-# standaardtaal van het platform), anders de taal van het systeem (LC_ALL, LC_MESSAGES, LANG nl*),
-# anders Engels. nl_en geeft de tekst in die taal, zeg drukt hem af (zoals echo).
+# standaardtaal van het platform), anders de taal van het systeem als die Engels is (LC_ALL,
+# LC_MESSAGES, LANG en*), anders Nederlands (zoals voor 0.9.1; C.UTF-8 in een container of CI
+# blijft dus Nederlands). nl_en geeft de tekst in die taal, zeg drukt hem af (zoals echo).
 kies_taal() {
   local l=${INSTALL_LANG:-${DEFAULT_LOCALE:-}}
   [ -n "$l" ] || l=$(sed -n 's/^DEFAULT_LOCALE=//p' "$ENV_FILE" 2>/dev/null | tail -n 1 || true)
   [ -n "$l" ] || l=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
-  case "$l" in nl | nl[_-]* | NL) TAAL=nl ;; *) TAAL=en ;; esac
+  case "$l" in en | en[_-]* | EN) TAAL=en ;; *) TAAL=nl ;; esac
 }
 kies_taal
 nl_en() { if [ "$TAAL" = nl ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
@@ -174,7 +175,7 @@ decide_arr() {
 # Na de app: qBittorrent, Prowlarr en Lidarr vooraf instellen en koppelen (app.cli arr-koppel), dan
 # starten. Breekt nooit af: de app draait al.
 arr_start() {
-  if ! "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli arr-koppel </dev/null; then
+  if ! "${compose[@]}" exec -T platform python -m app.cli arr-koppel </dev/null; then
     zeg "Let op: qBittorrent, Prowlarr en Lidarr koppelen lukte niet; het platform werkt verder." "Note: connecting qBittorrent, Prowlarr and Lidarr failed; the platform keeps running."
     niet_gestart "$(nl_en "mediabeheer (qBittorrent, Prowlarr, Lidarr)" "media management (qBittorrent, Prowlarr, Lidarr)")"
     return 0
@@ -445,7 +446,7 @@ reservekopie() {
   # In `reservekopie || exit 1` doet set -e niets: elke stap zegt dus zelf dat het stopt. De
   # laatste regel van de uitvoer is het pad van de kopie in de container
   if text=$(cat "$SRC/api/app/backup.py") && app_dir 700 "$DATA_ROOT/backup" &&
-    out=$("${compose[@]}" run --rm --no-deps -T -e PLATFORM_CLI_LANG="$TAAL" platform python -I -c "$text" /data/platform.db /data/backup </dev/null); then
+    out=$("${compose[@]}" run --rm --no-deps -T platform python -I -c "$text" /data/platform.db /data/backup </dev/null); then
     name=$(basename "${out##*$'\n'}")
     case "$name" in
       platform-*.db)
@@ -467,7 +468,7 @@ geo_load_running() {
   [ "${GEO_STATE-}" = nieuw ] || return 0
   [ -n "$1" ] && [ "$1" = "$2" ] || return 0
   zeg "Plaatsnamen laden (±1 minuut)…" "Loading place names (±1 minute)…"
-  "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli geo-load </dev/null ||
+  "${compose[@]}" exec -T platform python -m app.cli geo-load </dev/null ||
     zeg "Let op: plaatsnamen laden lukte niet (zie hierboven); het platform werkt verder." "Note: loading place names failed (see above); the platform keeps running."
 }
 
@@ -1270,7 +1271,7 @@ media_start() {
   elif [ "$MEDIA_LOCAL" != 1 ]; then
     return 0
   fi
-  "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli media-status --wait 20 </dev/null ||
+  "${compose[@]}" exec -T platform python -m app.cli media-status --wait 20 </dev/null ||
     zeg "Let op: media meldt een probleem (zie hierboven); het platform werkt verder." "Note: media reports a problem (see above); the platform keeps running."
 }
 
@@ -1288,7 +1289,7 @@ analyse_start() {
     niet_gestart "$(nl_en "analyse (gezichten)" "analysis (faces)")"
     return 0
   fi
-  if out=$("${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli analyse-status --wait 20 </dev/null); then
+  if out=$("${compose[@]}" exec -T platform python -m app.cli analyse-status --wait 20 </dev/null); then
     printf '%s\n' "$out"
     ANALYSE_STATUS=${out%%$'\n'*}
   fi
@@ -1305,7 +1306,7 @@ watchers() {
   local id out
   id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=platform | head -n 1)
   [ -n "$id" ] || return 0
-  out=$("${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli media-status --sessions </dev/null 2>/dev/null) || true
+  out=$("${compose[@]}" exec -T platform python -m app.cli media-status --sessions </dev/null 2>/dev/null) || true
   printf '%s\n' "$out" | grep -E '^(Let op: er |Note: [0-9]|  )' || true
 }
 
@@ -1596,7 +1597,7 @@ checkpoint() {
   local id
   id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=platform | head -n 1)
   [ -n "$id" ] || return 0
-  if "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli office-checkpoint --wait 30 </dev/null >/dev/null 2>&1; then
+  if "${compose[@]}" exec -T platform python -m app.cli office-checkpoint --wait 30 </dev/null >/dev/null 2>&1; then
     zeg "Open documenten zijn tussentijds opgeslagen." "Open documents have been saved in between."
   fi
 }
@@ -1768,7 +1769,7 @@ setup_code_tekst() {
   local code=""
   SETUP_CODE_TEKST=""
   if [ -n "${compose+x}" ]; then
-    code=$("${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli setup-code </dev/null 2>/dev/null) || code=""
+    code=$("${compose[@]}" exec -T platform python -m app.cli setup-code </dev/null 2>/dev/null) || code=""
   fi
   [ -n "$code" ] || return 0
   if [ "$TAAL" = nl ]; then
