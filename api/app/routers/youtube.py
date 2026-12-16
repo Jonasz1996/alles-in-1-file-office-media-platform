@@ -39,11 +39,12 @@ import re
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi import Path as PathParam
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app import vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -162,7 +163,7 @@ async def to_mp3(body: Mp3In, user: CurrentUser, session: Session, settings: Con
 
 
 @router.get("/mp3", response_model=list[Conversion])
-async def conversions(user: CurrentUser, session: Session) -> list[Conversion]:
+async def conversions(request: Request, user: CurrentUser, session: Session) -> list[Conversion]:
     _no_guest(user)
     rows = await session.scalars(
         select(Job).where(Job.type == service.TYPE).order_by(Job.created_at.desc()).limit(500)
@@ -179,7 +180,7 @@ async def conversions(user: CurrentUser, session: Session) -> list[Conversion]:
                 title=str(p.get("title", "")),
                 kind="mp4" if p.get("kind") == "mp4" else "mp3",
                 state=job.status,
-                error=job.error,
+                error=vertaal.for_request(request, job.error),
                 created_at=job.created_at.isoformat(),
             )
         )

@@ -313,7 +313,7 @@ class Runner:
         name = str(made.get("name", "")) if isinstance(made, dict) else ""
         source = yt.out_dir(self.settings) / job / name
         if not name or "/" in name or name.startswith(".") or not source.is_file():
-            raise fetch.FetchError("video", detail="geen bestand")
+            raise fetch.FetchError("video")
         out = work / "out"
         out.mkdir(parents=True, exist_ok=True)
         target = out / links.clean_name(name)

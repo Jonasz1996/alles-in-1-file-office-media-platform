@@ -4,6 +4,7 @@
 // link). Lezen kan zonder DOM (eigen tokenizer), zodat het ook in de tests werkt.
 
 import { escapeHtml, markdownToHtml } from "./markdown";
+import { say } from "./say";
 import { readZip, writeZip, type ZipEntry } from "./zip";
 
 export interface Run {
@@ -336,7 +337,7 @@ export async function readDoc(format: InFormat, bytes: Uint8Array, name = ""): P
     case "docx": {
       const files = await readZip(bytes);
       const xml = files.get("word/document.xml");
-      if (!xml) throw new Error("geen document.xml");
+      if (!xml) throw new Error(say("geen document.xml", "no document.xml"));
       const core = files.get("docProps/core.xml");
       const coreXml = core ? dec.decode(core) : "";
       return {

@@ -52,7 +52,7 @@ export default {
       text: "Kijk films, series en muziek van het platform op je LG-tv, met de afstandsbediening. Ondertitels en het scherper maken in de speler werken ook op de tv. Het .ipk kent het adres van dit platform al.",
       step1: "Maak een gratis account op webostv.developer.lge.com, installeer op de tv de app Developer Mode uit de LG Content Store, log daarin in en zet Dev Mode Status aan.",
       step2: "Download het .ipk hierboven op je computer.",
-      step3: "Installeer het met webOS Dev Manager of met ares-install (zie apps/webos/README.md), met het IP-adres en de Passphrase uit de Developer Mode-app.",
+      step3: "Installeer het met webOS Dev Manager of met ares-install (zie apps/webos/README.nl.md), met het IP-adres en de Passphrase uit de Developer Mode-app.",
       step4: "Start Platform op de tv en log in. Een ander adres kiezen: houd bij het starten de rode knop ingedrukt.",
     },
     android: {

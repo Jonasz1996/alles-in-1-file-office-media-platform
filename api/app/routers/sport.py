@@ -42,7 +42,7 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
-from app import errors
+from app import errors, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Node, Setting, SportActivity, SportActivityGear
@@ -53,7 +53,7 @@ from app.sport import service, tiles, track
 from app.sport.parse import MAX_BYTES
 from app.storage import BlobStore
 
-router = APIRouter(prefix="/api/v1/sport", tags=["sport"])
+router = APIRouter(prefix="/api/v1/sport", tags=["sport"], dependencies=[Depends(vertaal.taal)])
 
 # Eén upload (een zip met een hele export) hooguit zoveel
 UPLOAD_MAX = 1024 * 1024 * 1024
@@ -260,7 +260,10 @@ def _tz(settings: Settings):
 
 def _results(outs: list[service.Outcome]) -> ImportResult:
     return ImportResult(
-        results=[Outcome(name=o.name, status=o.status, id=o.id, reason=o.reason) for o in outs]
+        results=[
+            Outcome(name=o.name, status=o.status, id=o.id, reason=vertaal.here(o.reason))
+            for o in outs
+        ]
     )  # type: ignore[arg-type]
 
 

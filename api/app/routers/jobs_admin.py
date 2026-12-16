@@ -6,11 +6,11 @@ import re
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from app import errors, jobs, previews
+from app import errors, jobs, previews, vertaal
 from app.db import Session
 from app.models import Job, Node
 from app.security import AdminUser
@@ -130,7 +130,9 @@ async def labels(session, rows: list[Job]) -> dict[uuid.UUID, str]:
 
 
 @router.get("/admin/jobs", tags=["beheer"])
-async def admin_jobs(_: AdminUser, session: Session, before: str | None = None) -> JobsOverview:
+async def admin_jobs(
+    request: Request, _: AdminUser, session: Session, before: str | None = None
+) -> JobsOverview:
     """Hoeveel taken er klaarstaan, lopen, klaar en mislukt zijn (ook per soort), wat nu loopt,
     en de mislukte, de laatst mislukte eerst, per 100 (before: next_before van de vorige)."""
     page = parse_cursor(before) if before else None
@@ -149,7 +151,9 @@ async def admin_jobs(_: AdminUser, session: Session, before: str | None = None) 
         ],
         oldest_queued_at=await jobs.oldest_queued(session),
         failed=[
-            FailedJob.model_validate(j).model_copy(update={"label": names.get(j.id)})
+            FailedJob.model_validate(j).model_copy(
+                update={"label": names.get(j.id), "error": vertaal.for_request(request, j.error)}
+            )
             for j in failed
         ],
         next_before=cursor(failed[-1]) if len(failed) == PAGE else None,

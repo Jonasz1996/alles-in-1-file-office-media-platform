@@ -120,6 +120,8 @@ export interface MsState {
   progress: { lists?: number; tasks?: number; written?: number } | null;
   result: ImportResult | null;
   error: string | null;
+  /** De code van de fout (web/src/i18n/errors/taken.ts); error is de Nederlandse tekst */
+  error_code?: string | null;
 }
 
 export interface NewTask {

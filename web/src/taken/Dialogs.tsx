@@ -170,7 +170,9 @@ export function ImportDialog({ o, onClose, onDone }: { o: Overview; onClose: () 
         <p className="muted">{t("taken.import.msIntro")}</p>
         {(state === "idle" || state === "error" || state === "done") && (
           <>
-            {ms?.state === "error" && ms.error && <p className="field-error">{ms.error}</p>}
+            {ms?.state === "error" && ms.error && (
+              <p className="field-error">{errorText({ code: ms.error_code ?? undefined, message: ms.error })}</p>
+            )}
             {done && summary(done)}
             <Button variant="primary" busy={busy} onClick={() => void start()}>
               {state === "idle" ? t("taken.import.msStart") : t("taken.import.again")}

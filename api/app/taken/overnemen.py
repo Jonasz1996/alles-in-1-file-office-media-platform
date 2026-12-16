@@ -745,7 +745,7 @@ async def ms_clear(session: AsyncSession, user_id: uuid.UUID) -> None:
 
 def public(state: dict[str, Any]) -> dict[str, Any]:
     keep = ("state", "user_code", "verification_uri", "expires_at", "interval", "progress",
-            "result", "error")  # fmt: skip
+            "result", "error", "error_code")  # fmt: skip
     out = {k: state.get(k) for k in keep if state.get(k) is not None}
     out.setdefault("state", "idle")
     return out
@@ -793,17 +793,19 @@ async def ms_poll(session: AsyncSession, settings: Settings, user: User) -> dict
     state = await _load(session, user.id)
     if state.get("state") != "waiting":
         if state.get("state") == "running" and _stale(state):
-            state.update(state="error", error="Het overnemen stopte onderweg; begin opnieuw")
+            state.update(state="error", error="Het overnemen stopte onderweg; begin opnieuw",
+                         error_code="taken_ms_stopped")  # fmt: skip
             await _save(session, user.id, state)
         return public(state)
     expires = _when(state.get("expires_at"))
     if expires is not None and expires < datetime.now(UTC):
-        state.update(state="error", error="De code is verlopen; begin opnieuw")
+        state.update(state="error", error="De code is verlopen; begin opnieuw",
+                     error_code="taken_ms_expired")  # fmt: skip
         await _save(session, user.id, state)
         return public(state)
     device = unseal(settings, f"taken-ms:{user.id}", state.get("device"))
     if not device:
-        state.update(state="error", error="Begin opnieuw")
+        state.update(state="error", error="Begin opnieuw", error_code="taken_ms_restart")
         await _save(session, user.id, state)
         return public(state)
     data = {"grant_type": GRANT, "client_id": state.get("client") or DEFAULT_CLIENT,
@@ -817,12 +819,13 @@ async def ms_poll(session: AsyncSession, settings: Settings, user: User) -> dict
         code, text = _error(r)
         if code in ("authorization_pending", "slow_down"):
             return public(state)
-        message = {
-            "authorization_declined": "Je weigerde de toegang bij Microsoft",
-            "expired_token": "De code is verlopen; begin opnieuw",
-            "bad_verification_code": "Begin opnieuw",
-        }.get(code, f"Microsoft weigert: {text or code or r.status_code}")
-        state.update(state="error", error=message)
+        # (code voor de Engelse tekst in de web-app, Nederlandse tekst)
+        error_code, message = {
+            "authorization_declined": ("taken_ms_declined", "Je weigerde de toegang bij Microsoft"),
+            "expired_token": ("taken_ms_expired", "De code is verlopen; begin opnieuw"),
+            "bad_verification_code": ("taken_ms_restart", "Begin opnieuw"),
+        }.get(code, ("taken_ms_failed", f"Microsoft weigert: {text or code or r.status_code}"))
+        state.update(state="error", error=message, error_code=error_code)
         state.pop("device", None)
         await _save(session, user.id, state)
         return public(state)
@@ -980,12 +983,13 @@ async def _run_ms(settings: Settings, user_id: uuid.UUID, token: str) -> None:
 
                 result = await write_lists(session, settings, user, lists, None, fetch=fetch,
                                            progress=written)  # fmt: skip
-            state.update(state="done", result=result.as_dict(), error=None)
+            state.update(state="done", result=result.as_dict(), error=None, error_code=None)
         except Problem as exc:
-            state.update(state="error", error=exc.message)
+            state.update(state="error", error=exc.message, error_code=exc.code)
         except Exception:  # noqa: BLE001
             log.exception("overnemen uit Microsoft To Do mislukt")
-            state.update(state="error", error="Het overnemen liep mis; probeer het opnieuw")
+            state.update(state="error", error="Het overnemen liep mis; probeer het opnieuw",
+                         error_code="taken_ms_error")  # fmt: skip
         state.update(finished_at=datetime.now(UTC).isoformat())
         await _save(session, user_id, state)
     events.publish([user_id], "taken", {"lists": []})

@@ -23,13 +23,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
 from app.config import Settings, get_settings
 from app.db import Session
-from app.errors import fail
+from app.errors import fail, wants_english
 from app.insights import alerts, datasets, sources
 from app.insights import dashboards as dash
 from app.insights import query as iq
@@ -243,10 +243,12 @@ def _shared(body: DashboardIn, user: User) -> bool:
 
 
 @router.get("/dashboards", response_model=list[DashboardSummary])
-async def list_dashboards(user: CurrentUser, session: Session) -> list[DashboardSummary]:
+async def list_dashboards(
+    request: Request, user: CurrentUser, session: Session
+) -> list[DashboardSummary]:
     found = [
         DashboardSummary(id=s.id, name=s.name, standard=True, shared=True, mine=False)
-        for s in dash.standard_for(user.role == "admin")
+        for s in dash.standard_for(user.role == "admin", wants_english(request))
     ]
     rows = (
         await session.scalars(
@@ -265,15 +267,19 @@ async def list_dashboards(user: CurrentUser, session: Session) -> list[Dashboard
 
 
 @router.get("/dashboards/{dashboard_id}", response_model=DashboardOut)
-async def get_dashboard(dashboard_id: str, user: CurrentUser, session: Session) -> DashboardOut:
-    for item in dash.standard_for(user.role == "admin"):
+async def get_dashboard(
+    dashboard_id: str, request: Request, user: CurrentUser, session: Session
+) -> DashboardOut:
+    for item in dash.standard_for(user.role == "admin", wants_english(request)):
         if item.id == dashboard_id:
             return _std(item)
     return _out(await _visible(session, user, dashboard_id), user)
 
 
 @router.post("/dashboards", response_model=DashboardOut, status_code=201)
-async def create_dashboard(body: DashboardNew, user: CurrentUser, session: Session) -> DashboardOut:
+async def create_dashboard(
+    body: DashboardNew, request: Request, user: CurrentUser, session: Session
+) -> DashboardOut:
     count = await session.scalar(
         select(func.count())
         .select_from(InsightDashboard)
@@ -283,7 +289,7 @@ async def create_dashboard(body: DashboardNew, user: CurrentUser, session: Sessi
         raise fail(409, "insights_too_many", "Te veel dashboards", max=dash.MAX_DASHBOARDS)
     tiles, filters = body.tiles, body.filters
     if body.copy_of is not None:
-        source = await get_dashboard(body.copy_of, user, session)
+        source = await get_dashboard(body.copy_of, request, user, session)
         tiles = tiles or source.tiles
         if body.filters == dash.Filters():
             filters = source.filters
@@ -309,7 +315,7 @@ class FromFile(BaseModel):
 
 @router.post("/dashboards/from-file", response_model=DashboardOut, status_code=201)
 async def dashboard_from_file(
-    body: FromFile, user: CurrentUser, session: Session, settings: Conf
+    body: FromFile, request: Request, user: CurrentUser, session: Session, settings: Conf
 ) -> DashboardOut:
     """Een nieuw eigen dashboard voor een CSV- of Excel-bestand, met een eerste set tegels."""
     key = datasets.PREFIX + str(body.node_id)
@@ -317,7 +323,10 @@ async def dashboard_from_file(
     name = table.name.rsplit(".", 1)[0][:100] or table.name[:100]
     tiles = [dash.Tile.model_validate(t) for t in datasets.default_tiles(table, key)]
     return await create_dashboard(
-        DashboardNew(name=name, tiles=tiles, filters=dash.Filters(hours=None)), user, session
+        DashboardNew(name=name, tiles=tiles, filters=dash.Filters(hours=None)),
+        request,
+        user,
+        session,
     )
 
 

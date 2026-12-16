@@ -1,40 +1,42 @@
-# tools/geo: de bronnen voor plaatsnamen en landen
+# tools/geo: the sources for place names and countries
 
-Bouwontwerp fase 6, Keuze 29. Het platform zet bij een foto met GPS het land en de dichtstbijzijnde
-plaats, offline. Daarvoor zijn twee bestanden nodig, elk met een vaste sha256:
+English · [Nederlands](README.nl.md)
 
-| Bestand | Waar vandaan | Licentie | Bytes | sha256 |
+Build design phase 6, choice 29. For a photo with GPS the platform sets the country and the
+nearest place, offline. That needs two files, each with a fixed sha256:
+
+| File | Where from | Licence | Bytes | sha256 |
 |---|---|---|---|---|
-| `ne_10m_admin_0_countries.geojson` | Natural Earth 10m admin-0, tag v5.1.2 (`raw.githubusercontent.com/nvkelso/natural-earth-vector`) | publiek domein | 13.287.234 | `239eec57…f255` |
-| `reverse_geocoder-1.5.1.tar.gz` | de sdist van reverse_geocoder 1.5.1 op PyPI; alleen `rg_cities1000.csv` erin (GeoNames cities1000) | CC BY 4.0 (GeoNames) | 2.246.559 | `2a2e781b…c75c` |
+| `ne_10m_admin_0_countries.geojson` | Natural Earth 10m admin-0, tag v5.1.2 (`raw.githubusercontent.com/nvkelso/natural-earth-vector`) | public domain | 13,287,234 | `239eec57…f255` |
+| `reverse_geocoder-1.5.1.tar.gz` | the sdist of reverse_geocoder 1.5.1 on PyPI; only `rg_cities1000.csv` from it (GeoNames cities1000) | CC BY 4.0 (GeoNames) | 2,246,559 | `2a2e781b…c75c` |
 
-De volledige URL's en sha256 staan in `haal.py` en in `api/app/geo/load.py`; een test
-(`api/tests/geo/test_geo_load.py`) eist dat ze gelijk zijn.
+The full URLs and sha256 are in `haal.py` and in `api/app/geo/load.py`; a test
+(`api/tests/geo/test_geo_load.py`) requires them to be equal.
 
-- Het pakket `reverse_geocoder` is data, geen afhankelijkheid: het wordt nooit geïnstalleerd of
-  geïmporteerd. `geo-load` leest de CSV met `tarfile` uit het archief, zonder uitpakken.
-- De bestanden komen nooit in de repository.
+- The package `reverse_geocoder` is data, not a dependency: it is never installed or imported.
+  `geo-load` reads the CSV from the archive with `tarfile`, without unpacking.
+- The files never go into the repository.
 
-## Ophalen
+## Fetching
 
 ```sh
-python3 -I tools/geo/haal.py --naar /pad/naar/geo           # wat ontbreekt ophalen
-python3 -I tools/geo/haal.py --naar /pad/naar/geo --check   # alleen controleren
+python3 -I tools/geo/haal.py --naar /path/to/geo           # fetch what is missing
+python3 -I tools/geo/haal.py --naar /path/to/geo --check   # only check
 ```
 
-Op de server zet `install.sh` ze in `DATA_ROOT/geo/` (Z7; `PLAATSEN=uit` in `.env` slaat het
-over). Daarna bouwt de app bij de start `places.sqlite` (`python -m app.cli geo-load` doet
-hetzelfde met de hand). Klopt een sha256 niet of is een bestand kapot, dan zijn er geen
-plaatsnamen en start de app gewoon.
+On the server `install.sh` puts them in `DATA_ROOT/geo/` (Z7; `PLAATSEN=uit` in `.env` skips it).
+Then the app builds `places.sqlite` at start (`python -m app.cli geo-load` does the same by hand).
+If a sha256 does not match or a file is broken, there are no place names and the app starts as
+usual.
 
 ## Tests
 
-`api/tests/geo/test_places.py` (marker `geo`) gebruikt de echte bronnen uit de map in
-`PLATFORM_GEO_TEST_SRC`, standaard `~/.cache/platform-geo`. CI haalt ze daar eerst met dit script
-(job `api`). Zonder de bronnen faalt de test met de reden; hij slaat nooit stil over.
+`api/tests/geo/test_places.py` (marker `geo`) uses the real sources from the folder in
+`PLATFORM_GEO_TEST_SRC`, by default `~/.cache/platform-geo`. CI first fetches them there with this
+script (job `api`). Without the sources the test fails with the reason; it never silently skips.
 
-## Bronvermelding
+## Attribution
 
-Op de kaart en op `/over`: "Plaatsnamen: GeoNames, CC BY 4.0. Landen: Natural Earth (publiek
-domein)." Natural Earth 10m is bij een grens op ±1 km nauwkeurig en heeft de enclaves van
-Baarle-Hertog niet: daar zegt het platform Nederland. Provincienamen zijn Engels.
+On the map and on `/over`: "Place names: GeoNames, CC BY 4.0. Countries: Natural Earth (public
+domain)." Natural Earth 10m is accurate to ±1 km at a border and lacks the enclaves of
+Baarle-Hertog: there the platform says the Netherlands. Province names are in English.

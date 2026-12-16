@@ -46,6 +46,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
+from app.vertaal import english
 
 log = logging.getLogger("platform.ntfy_media")
 
@@ -225,7 +226,8 @@ def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message |
         since = str(params.get("since") or "")
         with contextlib.suppress(ValueError):
             since = datetime.fromisoformat(since).strftime("%d/%m %H:%M")
-        reason = f" ({params['reason']})" if params.get("reason") else ""
+        why = str(params.get("reason") or "")
+        reason = f" ({_t(why, english(why) or why)})" if why else ""
         return Message(
             _t(f"Media: {what} onbereikbaar", f"Media: {what} unreachable"),
             _t(

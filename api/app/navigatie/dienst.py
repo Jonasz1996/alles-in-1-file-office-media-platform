@@ -29,6 +29,7 @@ from typing import Any
 import anyio
 import httpx
 
+from app import vertaal
 from app.config import Settings
 from app.navigatie import pmtiles as P
 from app.navigatie import regios as R
@@ -150,7 +151,7 @@ class Job:
             "fase": self.fase,
             "done": self.done,
             "total": self.total,
-            "error": self.error,
+            "error": vertaal.here(self.error),  # in de taal van de app (router: vertaal.taal)
             "started": datetime.fromtimestamp(self.started, UTC).isoformat(),
         }
 

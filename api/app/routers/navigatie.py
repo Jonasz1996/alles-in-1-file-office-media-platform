@@ -33,13 +33,16 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
+from app import vertaal
 from app.config import Settings, get_settings
 from app.errors import fail
 from app.navigatie import dienst, regios, route, verkeer
 from app.navigatie import pmtiles as P
 from app.security import AdminUser, CurrentUser
 
-router = APIRouter(prefix="/api/v1/navigatie", tags=["navigatie"])
+router = APIRouter(
+    prefix="/api/v1/navigatie", tags=["navigatie"], dependencies=[Depends(vertaal.taal)]
+)
 Config = Annotated[Settings, Depends(get_settings)]
 CACHE = "private, max-age=86400"
 # 1x1 doorzichtig (de lege iconenset)

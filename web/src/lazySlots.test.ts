@@ -115,7 +115,8 @@ describe("de zinnen als de server gezichten of zoeken op beeld niet kent (review
   }
 
   it("de regel waar de zinnen naar wijzen, staat zo in de eindtekst van install.sh", () => {
-    expect(installSh).toContain('echo "Gezichten (de container analyse): uit (ANALYSE=uit)."');
-    expect(installSh).toContain('echo "Gezichten (de container analyse): uit, want $ANALYSE_REASON."');
+    // install.sh is tweetalig: zeg "<Nederlands>" "<Engels>"
+    expect(installSh).toContain('zeg "Gezichten (de container analyse): uit (ANALYSE=uit)."');
+    expect(installSh).toContain('zeg "Gezichten (de container analyse): uit, want $ANALYSE_REASON."');
   });
 });

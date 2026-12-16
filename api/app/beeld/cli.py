@@ -50,6 +50,7 @@ from app.beeld import admin as badmin
 from app.beeld import jobs as bjobs
 from app.beeld import types as vt
 from app.beeld import vecfile
+from app.clitaal import t as _t
 from app.config import Settings
 from app.db import get_engine
 from app.models import User
@@ -61,26 +62,91 @@ TOP = 5
 
 
 def parsers(commands: Any) -> None:
-    commands.add_parser("beeld-status", help="de stand van zoeken op beeld")
-    bench = commands.add_parser("beeld-bench", help="zoeken op beeld op deze CPU meten")
-    bench.add_argument("--fotos", type=int, default=100_000, help="zoveel vectoren in het bestand")
-    bench.add_argument("--vragen", type=int, default=40, help="zoveel vragen voor de p95")
-    bench.add_argument("--embed", type=int, default=64, help="zoveel previews door embed_image")
+    commands.add_parser(
+        "beeld-status",
+        help=_t(
+            "de stand van zoeken op beeld",
+            "the state of search by image",
+        ),
+    )
+    bench = commands.add_parser(
+        "beeld-bench",
+        help=_t(
+            "zoeken op beeld op deze CPU meten",
+            "measure search by image on this CPU",
+        ),
+    )
+    bench.add_argument(
+        "--fotos",
+        type=int,
+        default=100_000,
+        help=_t(
+            "zoveel vectoren in het bestand",
+            "this many vectors in the file",
+        ),
+    )
+    bench.add_argument(
+        "--vragen",
+        type=int,
+        default=40,
+        help=_t(
+            "zoveel vragen voor de p95",
+            "this many queries for the p95",
+        ),
+    )
+    bench.add_argument(
+        "--embed",
+        type=int,
+        default=64,
+        help=_t(
+            "zoveel previews door embed_image",
+            "this many previews through embed_image",
+        ),
+    )
     kwaliteit = commands.add_parser(
-        "beeld-kwaliteit", help="de kwaliteit van zoeken op beeld meten (alleen getallen)"
+        "beeld-kwaliteit",
+        help=_t(
+            "de kwaliteit van zoeken op beeld meten (alleen getallen)",
+            "measure the quality of search by image (numbers only)",
+        ),
     )
     kwaliteit.add_argument(
-        "--personen", action="store_true", help="met de bevestigde personen (BZ10)"
+        "--personen",
+        action="store_true",
+        help=_t(
+            "met de bevestigde personen (BZ10)",
+            "with the confirmed people (BZ10)",
+        ),
     )
-    kwaliteit.add_argument("--eigenaar", default=None, help="het e-mailadres van de eigenaar")
+    kwaliteit.add_argument(
+        "--eigenaar",
+        default=None,
+        help=_t(
+            "het e-mailadres van de eigenaar",
+            "the email address of the owner",
+        ),
+    )
 
 
 def run(settings: Settings, args: argparse.Namespace) -> int:
     if not settings.analyse_on:
         # Op PostgreSQL zonder ANALYSE_POSTGRES of de triggers: die reden (monitor.blocked)
         block = monitor.blocked(settings) if settings.analyse_enabled else None
-        why = "de analyse staat uit (ANALYSE)" if block is None else monitor.analyse_problem(block)
-        print(f"Zoeken op beeld staat uit: {why}.", file=sys.stderr)
+        why = (
+            _t(
+                "de analyse staat uit (ANALYSE)",
+                "the analysis is off (ANALYSE)",
+            )
+            if block is None
+            else monitor.analyse_problem(block)
+        )
+        print(
+            _t(
+                f"Zoeken op beeld staat uit: {why}.",
+                f"Search by image is off: {why}.",
+            ),
+            file=sys.stderr,
+        )
         return 1
 
     async def go() -> int:
@@ -136,23 +202,57 @@ async def status(settings: Settings) -> int:
     async with _maker(settings)() as db:
         block = await badmin.block(db)
     problem = monitor.analyse_problem(found)
-    print(f"analyse: {block.analyse}" + (f" ({problem})" if problem else ""))
-    print(f"model: {block.model}")
-    print(f"beheerder: {'aan' if block.on else 'uit'}")
-    print(f"foto's met een vector: {block.seen} van {block.photos}")
-    for item in block.failed_by_code:
-        print(f"mislukt ({item.code or 'onbekend'}): {item.n}")
     print(
-        f"ruimte: database {block.space.db_bytes} B, cache {block.space.cache_bytes} B, "
-        f"modellen {block.space.models_bytes} B"
+        _t(
+            f"analyse: {block.analyse}",
+            f"analysis: {block.analyse}",
+        )
+        + (f" ({problem})" if problem else "")
+    )
+    print(f"model: {block.model}")
+    print(
+        _t(
+            f"beheerder: {'aan' if block.on else 'uit'}",
+            f"admin: {'on' if block.on else 'off'}",
+        )
+    )
+    print(
+        _t(
+            f"foto's met een vector: {block.seen} van {block.photos}",
+            f"photos with a vector: {block.seen} of {block.photos}",
+        )
+    )
+    for item in block.failed_by_code:
+        print(
+            _t(
+                f"mislukt ({item.code or 'onbekend'}): {item.n}",
+                f"failed ({item.code or 'unknown'}): {item.n}",
+            )
+        )
+    print(
+        _t(
+            f"ruimte: database {block.space.db_bytes} B, cache {block.space.cache_bytes} B, "
+            f"modellen {block.space.models_bytes} B",
+            f"space: database {block.space.db_bytes} B, cache {block.space.cache_bytes} B, "
+            f"models {block.space.models_bytes} B",
+        )
     )
     if block.bench is not None:
         print(
-            f"bench ({block.bench.at}): p95 {block.bench.p95_ms:.0f} ms, "
-            f"{block.bench.photos_per_minute:.0f} foto's per minuut"
+            _t(
+                f"bench ({block.bench.at}): p95 {block.bench.p95_ms:.0f} ms, "
+                f"{block.bench.photos_per_minute:.0f} foto's per minuut",
+                f"bench ({block.bench.at}): p95 {block.bench.p95_ms:.0f} ms, "
+                f"{block.bench.photos_per_minute:.0f} photos per minute",
+            )
         )
     if block.quality is not None:
-        print(f"kwaliteit ({block.quality.at}): {'ok' if block.quality.ok else 'niet ok'}")
+        print(
+            _t(
+                f"kwaliteit ({block.quality.at}): {'ok' if block.quality.ok else 'niet ok'}",
+                f"quality ({block.quality.at}): {'ok' if block.quality.ok else 'not ok'}",
+            )
+        )
     return 0
 
 
@@ -161,7 +261,13 @@ async def status(settings: Settings) -> int:
 
 def _ready_or_say(found: monitor.AnalyseStatus) -> bool:
     if not bjobs.ready(found):
-        print(f"De container is niet klaar voor beeld ({found.state}).", file=sys.stderr)
+        print(
+            _t(
+                f"De container is niet klaar voor beeld ({found.state}).",
+                f"The container is not ready for images ({found.state}).",
+            ),
+            file=sys.stderr,
+        )
         return False
     return True
 
@@ -251,8 +357,12 @@ async def bench(settings: Settings, fotos: int, vragen: int, embed: int) -> int:
     result = {"at": _now(), "p95_ms": round(p95(times), 1), "photos_per_minute": round(per_minute)}
     write_result(settings, badmin.BENCH_FILE, result)
     print(
-        f"beeld-bench: p95 {result['p95_ms']} ms over {len(times)} vragen en {fotos} foto's; "
-        f"{result['photos_per_minute']} foto's per minuut"
+        _t(
+            f"beeld-bench: p95 {result['p95_ms']} ms over {len(times)} vragen en {fotos} foto's; "
+            f"{result['photos_per_minute']} foto's per minuut",
+            f"image bench: p95 {result['p95_ms']} ms over {len(times)} queries and {fotos} photos; "
+            f"{result['photos_per_minute']} photos per minute",
+        )
     )
     return 0
 
@@ -299,8 +409,12 @@ def same_person_rate(
 async def quality(settings: Settings, personen: bool, email: str | None) -> int:
     if not personen:
         print(
-            "De kwaliteitspoort van Keuze 83 (met de set) draait in de CI-job beeld-model. "
-            "Hier: beeld-kwaliteit --personen.",
+            _t(
+                "De kwaliteitspoort van Keuze 83 (met de set) draait in de CI-job beeld-model. "
+                "Hier: beeld-kwaliteit --personen.",
+                "The quality gate of Keuze 83 (with the set) runs in the CI job beeld-model. "
+                "Here: beeld-kwaliteit --personen.",
+            ),
             file=sys.stderr,
         )
         return 2
@@ -314,20 +428,38 @@ async def quality(settings: Settings, personen: bool, email: str | None) -> int:
             query = select(User.id).where(User.email == email.strip().lower())
         user_id = await db.scalar(query.limit(1))
         if user_id is None:
-            print("Die eigenaar bestaat niet.", file=sys.stderr)
+            print(
+                _t(
+                    "Die eigenaar bestaat niet.",
+                    "That owner does not exist.",
+                ),
+                file=sys.stderr,
+            )
             return 1
         groups: dict[str, set[int]] = {}
         for person, num in (await db.execute(_PEOPLE_SQL, {"me": user_id.hex})).all():
             groups.setdefault(str(person), set()).add(int(num))
         groups = {p: nums for p, nums in groups.items() if len(nums) >= 2}
     if not groups:
-        print("Geen bevestigde persoon met twee foto's of meer.", file=sys.stderr)
+        print(
+            _t(
+                "Geen bevestigde persoon met twee foto's of meer.",
+                "No confirmed person with two photos or more.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     built = await vecfile.build(maker, settings.beeld_dir, user_id)
     ranked: dict[int, list[int]] = {}
     fd = vecfile.open_for_worker(settings.beeld_dir, user_id)
     if fd is None:
-        print("Het bestand van zoeken op beeld is er niet.", file=sys.stderr)
+        print(
+            _t(
+                "Het bestand van zoeken op beeld is er niet.",
+                "The search-by-image file is not there.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     try:
         for num in sorted(set().union(*groups.values())):
@@ -343,8 +475,13 @@ async def quality(settings: Settings, personen: bool, email: str | None) -> int:
     ok = asked > 0 and rate > chance
     write_result(settings, badmin.QUALITY_FILE, {"at": _now(), "ok": ok})
     print(
-        f"beeld-kwaliteit --personen: {len(groups)} personen, {asked} vragen; dezelfde persoon in "
-        f"de top {TOP}: {rate:.3f}, bij toeval {chance:.3f} ({'boven' if ok else 'niet boven'} "
-        "toeval)"
+        _t(
+            f"beeld-kwaliteit --personen: {len(groups)} personen, {asked} vragen; dezelfde persoon "
+            f"in de top {TOP}: {rate:.3f}, bij toeval {chance:.3f} ("
+            f"{'boven' if ok else 'niet boven'} toeval)",
+            f"beeld-kwaliteit --personen: {len(groups)} people, {asked} queries; the same person "
+            f"in the top {TOP}: {rate:.3f}, by chance {chance:.3f} ("
+            f"{'above' if ok else 'not above'} chance)",
+        )
     )
     return 0

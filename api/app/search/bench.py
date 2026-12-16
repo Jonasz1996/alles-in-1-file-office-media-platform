@@ -47,6 +47,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from app.clitaal import t as _t
+
 if TYPE_CHECKING:  # alleen voor de typen: de app pas bij draaien (zie boven)
     from app.config import Settings
     from app.search.rebuild import Checked
@@ -1102,29 +1104,92 @@ def main(argv: list[str] | None = None) -> int:
 # verschil, of als er een herbouw loopt.
 
 COMMANDS = {
-    "search-bench": "de boom van 100.000 voor het meten maken, in een eigen map (§3.6)",
-    "search-rebuild": "de zoekindex in stukken herbouwen, terwijl de app draait",
-    "search-check": "willekeurige nodes in de zoekindex met de bron vergelijken",
-    "search-triggers": "de triggers van zoeken terugzetten, en daarna herbouwen",
+    "search-bench": _t(
+        "de boom van 100.000 voor het meten maken, in een eigen map (§3.6)",
+        "make the 100,000 tree for measuring, in a folder of its own (§3.6)",
+    ),
+    "search-rebuild": _t(
+        "de zoekindex in stukken herbouwen, terwijl de app draait",
+        "rebuild the search index in pieces, while the app runs",
+    ),
+    "search-check": _t(
+        "willekeurige nodes in de zoekindex met de bron vergelijken",
+        "compare random nodes in the search index with the source",
+    ),
+    "search-triggers": _t(
+        "de triggers van zoeken terugzetten, en daarna herbouwen",
+        "put back the search triggers, and then rebuild",
+    ),
 }
 
 
 def parsers(commands: argparse._SubParsersAction) -> None:
     bench = commands.add_parser("search-bench", help=COMMANDS["search-bench"])
-    bench.add_argument("--data", required=True, type=Path, help="een nieuwe, eigen datamap")
-    bench.add_argument("--n", type=int, default=100_000, help="aantal bestanden")
+    bench.add_argument(
+        "--data",
+        required=True,
+        type=Path,
+        help=_t(
+            "een nieuwe, eigen datamap",
+            "a new folder of its own for the data",
+        ),
+    )
+    bench.add_argument(
+        "--n",
+        type=int,
+        default=100_000,
+        help=_t(
+            "aantal bestanden",
+            "number of files",
+        ),
+    )
     bench.add_argument("--seed", type=int, default=6)
     bench.add_argument("--profiel", choices=PROFIELEN, default="basis")
-    bench.add_argument("--uitkomst", type=Path, help="schrijf de uitkomst als JSON hierheen")
+    bench.add_argument(
+        "--uitkomst",
+        type=Path,
+        help=_t(
+            "schrijf de uitkomst als JSON hierheen",
+            "write the result as JSON here",
+        ),
+    )
     rebuild = commands.add_parser("search-rebuild", help=COMMANDS["search-rebuild"])
-    rebuild.add_argument("--stuk", type=int, default=2000, help="nodes per stuk (standaard 2000)")
+    rebuild.add_argument(
+        "--stuk",
+        type=int,
+        default=2000,
+        help=_t(
+            "nodes per stuk (standaard 2000)",
+            "nodes per piece (default 2000)",
+        ),
+    )
     commands.add_parser("search-triggers", help=COMMANDS["search-triggers"])
     check = commands.add_parser("search-check", help=COMMANDS["search-check"])
-    check.add_argument("--n", type=int, default=1000, help="zoveel nodes (standaard 1000)")
     check.add_argument(
-        "--volledig", action="store_true", help="ook integrity-check van FTS5 (leest alles)"
+        "--n",
+        type=int,
+        default=1000,
+        help=_t(
+            "zoveel nodes (standaard 1000)",
+            "this many nodes (default 1000)",
+        ),
     )
-    check.add_argument("--seed", type=int, help="voor een vaste keuze van nodes")
+    check.add_argument(
+        "--volledig",
+        action="store_true",
+        help=_t(
+            "ook integrity-check van FTS5 (leest alles)",
+            "also FTS5 integrity-check (reads everything)",
+        ),
+    )
+    check.add_argument(
+        "--seed",
+        type=int,
+        help=_t(
+            "voor een vaste keuze van nodes",
+            "for a fixed choice of nodes",
+        ),
+    )
 
 
 def run(settings: Settings, args: argparse.Namespace) -> int:
@@ -1144,7 +1209,13 @@ def run(settings: Settings, args: argparse.Namespace) -> int:
         async def stuk(cursor: int) -> None:
             nu = await rebuild.progress(engine)
             if nu is not None:
-                print(f"tot num {cursor} van {nu[1]}", flush=True)
+                print(
+                    _t(
+                        f"tot num {cursor} van {nu[1]}",
+                        f"up to num {cursor} of {nu[1]}",
+                    ),
+                    flush=True,
+                )
 
         return await rebuild.rebuild(engine, chunk=args.stuk, after_chunk=stuk)
 
@@ -1157,18 +1228,32 @@ def run(settings: Settings, args: argparse.Namespace) -> int:
             if args.command == "search-triggers":
                 terug = await rebuild.restore_triggers(engine)
                 print(
-                    f"triggers weg: {len(terug.dropped)}, nieuw: {len(terug.created)}; "
-                    f"nodes met een nieuw num: {terug.numbered}, met een ander mpath of dead: "
-                    f"{terug.tree}; foto-rijen: {terug.photo_rows}"
+                    _t(
+                        f"triggers weg: {len(terug.dropped)}, nieuw: {len(terug.created)}; "
+                        f"nodes met een nieuw num: {terug.numbered}, met een ander mpath of dead: "
+                        f"{terug.tree}; foto-rijen: {terug.photo_rows}",
+                        f"triggers removed: {len(terug.dropped)}, new: {len(terug.created)}; "
+                        f"nodes with a new num: {terug.numbered}, with another mpath or dead: "
+                        f"{terug.tree}; photo rows: {terug.photo_rows}",
+                    )
                 )
                 args.stuk = rebuild.CHUNK
             tijden = await herbouw()
             if not tijden:
-                print("Deze database heeft geen FTS-index: niets te herbouwen.")
+                print(
+                    _t(
+                        "Deze database heeft geen FTS-index: niets te herbouwen.",
+                        "This database has no FTS index: nothing to rebuild.",
+                    )
+                )
                 return 0
             print(
-                f"De index is herbouwd in {len(tijden)} stuk(ken); het langste duurde "
-                f"{max(tijden):.0f} ms."
+                _t(
+                    f"De index is herbouwd in {len(tijden)} stuk(ken); het langste duurde "
+                    f"{max(tijden):.0f} ms.",
+                    f"The index has been rebuilt in {len(tijden)} piece(s); the longest took "
+                    f"{max(tijden):.0f} ms.",
+                )
             )
             return 0
         finally:
@@ -1179,18 +1264,39 @@ def run(settings: Settings, args: argparse.Namespace) -> int:
 
 def _checked(found: Checked) -> int:
     if found.rebuilding:
-        print("Er loopt een herbouw; controleer daarna.", file=sys.stderr)
+        print(
+            _t(
+                "Er loopt een herbouw; controleer daarna.",
+                "A rebuild is running; check afterwards.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     for num, wat in found.bad[:50]:
         print(f"num {num}: {wat}")
     if len(found.bad) > 50:
-        print(f"… en nog {len(found.bad) - 50}")
+        print(
+            _t(
+                f"… en nog {len(found.bad) - 50}",
+                f"… and {len(found.bad) - 50} more",
+            )
+        )
     for wat in found.integrity:
         print(f"integrity-check: {wat}")
-    print(f"{found.sampled} node(s) vergeleken, {len(found.bad)} verschil(len).")
+    print(
+        _t(
+            f"{found.sampled} node(s) vergeleken, {len(found.bad)} verschil(len).",
+            f"{found.sampled} node(s) compared, {len(found.bad)} difference(s).",
+        )
+    )
     if found.ok:
         return 0
-    print("Herstel: python -m app.cli search-triggers (zet de triggers terug en herbouwt).")
+    print(
+        _t(
+            "Herstel: python -m app.cli search-triggers (zet de triggers terug en herbouwt).",
+            "Repair: python -m app.cli search-triggers (puts back the triggers and rebuilds).",
+        )
+    )
     return 1
 
 
@@ -1198,7 +1304,10 @@ def _bench(settings: Settings, args: argparse.Namespace) -> int:
     data = args.data.resolve()
     if data == Path(settings.data_dir).resolve() or (data / "platform.db").exists():
         print(
-            f"{data} heeft al een database (of is die van de app): kies een nieuwe map.",
+            _t(
+                f"{data} heeft al een database (of is die van de app): kies een nieuwe map.",
+                f"{data} already has a database (or is the app's): choose a new folder.",
+            ),
             file=sys.stderr,
         )
         return 1

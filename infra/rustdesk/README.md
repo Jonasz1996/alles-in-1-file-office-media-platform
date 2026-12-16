@@ -1,14 +1,15 @@
-# RustDesk-server (plugin `rustdesk`)
+# RustDesk server (plugin `rustdesk`)
 
-Eigen ID- en relayserver voor [RustDesk](https://rustdesk.com) (OSS, AGPL-3.0), zodat
-verbindingen niet over de publieke servers van RustDesk gaan. Uitleg: [docs/rustdesk.md](../../docs/rustdesk.md).
+English · [Nederlands](README.nl.md)
 
-1. Op een machine in het LAN met Docker: `docker compose up -d` in deze map.
-2. `cat data/id_ed25519.pub`: dat is de sleutel.
-3. Platform: **Beheer → Plugins → RustDesk** aan, *ID-server* = IP of naam van deze machine,
-   *Sleutel* = de inhoud van `id_ed25519.pub`.
-4. Op elk toestel: RustDesk installeren, Instellingen → Netwerk → ID/relayserver: de waarden van
-   de tab **Op afstand** in het platform.
+Your own ID and relay server for [RustDesk](https://rustdesk.com) (OSS, AGPL-3.0), so
+connections do not go through RustDesk's public servers. Explanation: [docs/rustdesk.md](../../docs/rustdesk.md).
 
-Buiten huis: TCP 21115-21117 en UDP 21116 doorsturen naar deze machine (of alleen in het LAN
-gebruiken).
+1. On a machine in the LAN with Docker: `docker compose up -d` in this folder.
+2. `cat data/id_ed25519.pub`: that is the key.
+3. Platform: turn on **Admin → Plugins → RustDesk**, *ID server* = IP or name of this machine,
+   *Key* = the contents of `id_ed25519.pub`.
+4. On every device: install RustDesk, Settings → Network → ID/relay server: the values from the
+   **Remote** tab in the platform.
+
+Away from home: forward TCP 21115-21117 and UDP 21116 to this machine (or use it in the LAN only).

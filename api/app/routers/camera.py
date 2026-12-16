@@ -28,7 +28,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 
-from app import camera, camera_clip, disposition, errors, plugins
+from app import camera, camera_clip, disposition, errors, plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import User
@@ -345,8 +345,23 @@ async def put_config(body: dict[str, Any], admin: AdminUser, session: Session) -
 
 
 @admin_router.get("/status")
-async def status(admin: AdminUser, session: Session) -> dict[str, Any]:
-    return await camera.call(await _state(session), "GET", "/status")
+async def status(request: Request, admin: AdminUser, session: Session) -> dict[str, Any]:
+    found = await camera.call(await _state(session), "GET", "/status")
+    # De redenen van de opnemer (Nederlands) in de taal van de app
+    cams = found.get("cameras") if isinstance(found, dict) else None
+    for cam in (cams or {}).values():
+        if not isinstance(cam, dict):
+            continue
+        if isinstance(cam.get("reason"), str):
+            cam["reason"] = vertaal.for_request(request, cam["reason"])
+        if isinstance(cam.get("errors"), dict):
+            cam["errors"] = {
+                k: [vertaal.for_request(request, e) if isinstance(e, str) else e for e in v]
+                if isinstance(v, list)
+                else v
+                for k, v in cam["errors"].items()
+            }
+    return found
 
 
 @admin_router.post("/onvif/probe")

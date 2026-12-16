@@ -106,7 +106,7 @@ export async function readZip(bytes: Uint8Array, maxBytes = 200 * 1024 * 1024): 
   const out = new Map<string, Uint8Array>();
   let total = 0;
   for (let n = 0; n < count; n++) {
-    if (view.getUint32(at, true) !== 0x02014b50) throw new Error("kapotte zip");
+    if (view.getUint32(at, true) !== 0x02014b50) throw new Error(say("kapotte zip", "corrupt zip"));
     const method = view.getUint16(at + 10, true);
     const packedSize = view.getUint32(at + 20, true);
     const size = view.getUint32(at + 24, true);

@@ -1,59 +1,66 @@
-# Automatische ondertitels met Whisper op de RTX 3060 Ti
+# Automatic subtitles with Whisper on the RTX 3060 Ti
 
-De ondertitelaar luistert naar films en afleveringen en zet een ondertitel als
-`<naam>.<taal>.whisper.srt` naast de video. Hij draait **lokaal** op de kaart met
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT, met CUDA) en het open model
-`large-v3-turbo`. Er gaat niets naar buiten, behalve één keer het model ophalen.
+English · [Nederlands](README.nl.md)
 
-Hij gebruikt de kaart alleen in het venster van /beheer → Media → Automatische ondertitels
-(standaard minuut **20 tot 35** van elk uur) en **nooit tegelijk met de upscaler**: wie bezig is,
-gaat voor. Ontwerp en werking: `docs/whisper.md`.
+The subtitler listens to films and episodes and puts a subtitle as
+`<name>.<language>.whisper.srt` next to the video. It runs **locally** on the card with
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT, with CUDA) and the open model
+`large-v3-turbo`. Nothing leaves the network, except fetching the model once.
 
-Alles hieronder gebeurt op de GPU-node (192.168.1.20), in de LXC van het platform.
+It only uses the card in the window of /beheer → Media → Automatic subtitles (by default minute
+**20 to 35** of every hour) and **never at the same time as the upscaler**: whoever is busy goes
+first. Design and workings: `docs/whisper.md`.
 
-## 1. De kaart in de LXC
+Everything below happens on the GPU node (192.168.1.20), in the platform LXC.
 
-Doe eerst de stappen 1 tot 3 van `infra/upscaler/README.md` (driver op de host, de kaart naar de
-LXC, NVIDIA container toolkit). Heb je de upscaler al draaien, dan is dit al gebeurd.
+## 1. The card in the LXC
 
-## 2. De ondertitelaar starten
+First do steps 1 to 3 of `infra/upscaler/README.md` (driver on the host, the card to the LXC,
+NVIDIA container toolkit). If you already run the upscaler, this has been done.
 
-1. Op /beheer → Media → Automatische ondertitels: **Token voor de ondertitelaar maken** en het
-   token kopiëren. Zet daar ook **Aan** en kijk of het venster 20 tot 35 is.
-2. In de LXC van het platform op de GPU-node:
+## 2. Starting the subtitler
+
+1. On /beheer → Media → Automatic subtitles: **Create token for the subtitler** and copy the
+   token. Also turn it **On** there and check that the window is 20 to 35.
+2. In the platform LXC on the GPU node:
 
 ```bash
-cd /opt/platform/src/infra/ondertitelaar   # of waar de repo staat
-cp .env.example .env && nano .env          # PLATFORM_URL en WHISPER_TOKEN
-docker compose up -d --build               # de eerste keer ±10 min (whisper.cpp bouwen)
+cd /opt/platform/src/infra/ondertitelaar   # or wherever the repo is
+cp .env.example .env && nano .env          # PLATFORM_URL and WHISPER_TOKEN
+docker compose up -d --build               # the first time ±10 min (building whisper.cpp)
 docker compose logs -f
 ```
 
-3. Kies een film met de knop **Ondertitels maken** op zijn pagina. In het volgende venster haalt
-   hij eerst het model op (±1,6 GB, één keer), daarna zie je de job op /beheer lopen.
+3. Choose a film with the **Create subtitles** button on its page. In the next window it first
+   fetches the model (±1.6 GB, once), then you see the job running on /beheer.
 
-## Wat je kunt verwachten
+## What to expect
 
-- `large-v3-turbo` op een RTX 3060 Ti: een film van 2 uur in enkele minuten (schatting; nog te
-  meten op de kaart). Videogeheugen ±2-3 GB; de grens staat op /beheer (standaard 3072 MB).
-- Tijdelijke ruimte in `work/`: alleen de audio (mono 16 kHz, ±230 MB voor 2 uur).
-- De taal herkent hij zelf (op het eerste stuk van 5 minuten); kies op /beheer een vaste taal als
-  dat misgaat. "Vertalen naar het Engels" geeft altijd een Engelse ondertitel.
-- Een ondertitel van Whisper is niet perfect: namen en liedjes gaan soms mis. Vindt
-  OpenSubtitles later een betere, verwijder dan de `.whisper.srt`.
+- `large-v3-turbo` on an RTX 3060 Ti: a 2-hour film in a few minutes (estimate; still to be
+  measured on the card). Video memory ±2-3 GB; the limit is on /beheer (default 3072 MB).
+- Temporary space in `work/`: only the audio (mono 16 kHz, ±230 MB for 2 hours).
+- It recognises the language itself (on the first piece of 5 minutes); choose a fixed language on
+  /beheer if that goes wrong. "Translate to English" always gives an English subtitle.
+- A Whisper subtitle is not perfect: names and songs sometimes go wrong. If OpenSubtitles later
+  finds a better one, delete the `.whisper.srt`.
 
-## Problemen
+## Problems
 
-- `de app weigert het token`: maak een nieuw token op /beheer en zet het in `.env`.
-- `te weinig vrij videogeheugen`: het AI-verslag loopt uit; hij probeert het volgende venster.
-- `sha256 klopt niet`: `WHISPER_MODEL_SHA256` in `.env` past niet bij het model; leeg laten of
-  de juiste waarde zetten (de log toont de sha256 van een opgehaald model).
-- `Permission denied: '/work/…'` (voor 8/12): de map voor `work/` of `models/` op de host was van
-  root. Sinds bugfixronde 1 van 8/12 start de container als root, zet hij die mappen zelf op uid
-  10002 (`WHISPER_UID`) en werkt hij daarna als die gebruiker: de image opnieuw bouwen
-  (`docker compose up -d --build`, of de rol in ClusterForge) is genoeg. Start hij toch als een
-  andere gebruiker, dan werkt hij in /tmp van de container en zegt de log dat.
-- Een job die drie keer na elkaar op dezelfde fout stukloopt, geeft hij op (`mislukt: …` in de
-  log, met de reden op /beheer). Zo houdt hij de kaart niet bezet voor de upscaler.
-- `niets te doen (…)`: tussen haakjes staat waarom (uit, buiten het venster, niets in de rij, of
-  de kaart is van de upscaler).
+The log of this container is in Dutch; the messages are quoted as they appear.
+
+- `de app weigert het token` (the app refuses the token): create a new token on /beheer and put
+  it in `.env`.
+- `te weinig vrij videogeheugen` (too little free video memory): AI-verslag is overrunning; it
+  tries the next window.
+- `sha256 klopt niet` (sha256 does not match): `WHISPER_MODEL_SHA256` in `.env` does not fit the
+  model; leave it empty or set the right value (the log shows the sha256 of a fetched model).
+- `Permission denied: '/work/…'` (before 8/12): the folder for `work/` or `models/` on the host
+  was owned by root. Since bugfix round 1 of 8/12 the container starts as root, sets those
+  folders to uid 10002 (`WHISPER_UID`) itself and then works as that user: rebuilding the image
+  (`docker compose up -d --build`, or the role in ClusterForge) is enough. If it still starts as
+  another user, it works in the container's /tmp and the log says so.
+- A job that fails three times in a row on the same error is given up (`mislukt: …` (failed) in
+  the log, with the reason on /beheer). That way it does not keep the card busy for the
+  upscaler.
+- `niets te doen (…)` (nothing to do): the reason is in brackets (off, outside the window,
+  nothing in the queue, or the card belongs to the upscaler).

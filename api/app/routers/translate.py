@@ -34,7 +34,7 @@ import anyio
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from pydantic import BaseModel, Field
 
-from app import errors
+from app import errors, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment
@@ -45,7 +45,9 @@ from app.security import AdminUser, CurrentUser
 from app.translate import engine, files
 
 log = logging.getLogger("platform.translate")
-router = APIRouter(prefix="/api/v1/tools/translate", tags=["tools"])
+router = APIRouter(
+    prefix="/api/v1/tools/translate", tags=["tools"], dependencies=[Depends(vertaal.taal)]
+)
 Config = Annotated[Settings, Depends(get_settings)]
 
 MAX_TEXT = 20_000

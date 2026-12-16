@@ -185,13 +185,37 @@ class Plugin:
 # Stabiele plugins (Jonas 14/12, GitHub-startpagina): al langer in dagelijks gebruik en uitgerold.
 # De rest krijgt in de app het label 'Experimental' (kan nog veranderen of verdwijnen). Een plugin
 # komt hier pas bij als hij een tijd zonder grote wijzigingen draait.
-STABLE: frozenset[str] = frozenset({
-    "nas", "nas-shares", "nas-sftp",
-    "agenda", "dashboard", "inzichten", "uitleg", "apps",
-    "iptv", "sport", "youtube", "lidarr", "upscale", "mediabeheer", "tpb",
-    "filminfo", "muziekmappen", "whisper", "ondertitelbronnen", "statusadres", "gezichten",
-    "tools", "nextcloud", "blobinfo", "virusscan", "ntfy-media", "ntfy",
-})
+STABLE: frozenset[str] = frozenset(
+    {
+        "nas",
+        "nas-shares",
+        "nas-sftp",
+        "agenda",
+        "dashboard",
+        "inzichten",
+        "uitleg",
+        "apps",
+        "iptv",
+        "sport",
+        "youtube",
+        "lidarr",
+        "upscale",
+        "mediabeheer",
+        "tpb",
+        "filminfo",
+        "muziekmappen",
+        "whisper",
+        "ondertitelbronnen",
+        "statusadres",
+        "gezichten",
+        "tools",
+        "nextcloud",
+        "blobinfo",
+        "virusscan",
+        "ntfy-media",
+        "ntfy",
+    }
+)
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
 # regel toe (docs/plugins.md, "Volgorde van het werk").
@@ -1397,14 +1421,15 @@ PLUGINS: tuple[Plugin, ...] = (
         description=(
             "Kijkt nieuwe bestanden op de achtergrond na met ClamAV. Een besmet bestand gaat naar "
             "de prullenbak van de eigenaar, en de eigenaar en de beheerders krijgen een melding. "
-            "Uploaden wordt er niet trager van. Vraagt een eigen ClamAV-container (VIRUSSCAN=aan "
-            "in .env) met ongeveer 1 GB geheugen voor de virusdefinities."
+            "Uploaden wordt er niet trager van. Vraagt een eigen ClamAV-container met ongeveer "
+            "1 GB geheugen voor de virusdefinities: zet VIRUSSCAN=aan in .env en voer het "
+            "installatiecommando opnieuw uit."
         ),
         description_en=(
             "Scans new files in the background with ClamAV. An infected file goes to its owner's "
             "trash, and the owner and admins get a notification. Uploads do not get slower. "
-            "Needs its own ClamAV container (VIRUSSCAN=aan in .env) with about 1 GB of memory "
-            "for the virus definitions."
+            "Needs its own ClamAV container with about 1 GB of memory for the virus definitions: "
+            "put VIRUSSCAN=aan in .env and run the install command again."
         ),
         routers=("app.routers.virusscan:router", "app.routers.virusscan:files"),
         tasks=("app.virusscan:loop",),

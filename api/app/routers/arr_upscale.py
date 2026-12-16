@@ -55,7 +55,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app import errors, notify
+from app import errors, notify, vertaal
 from app.arr import heartbeat, upscale, whisper
 from app.config import Settings, get_settings
 from app.db import Session
@@ -64,9 +64,15 @@ from app.models import ArrUpscale, ArrWhisper, Node, Setting, User
 from app.security import AdminUser, CurrentUser
 from app.storage import BlobStore, TooLarge
 
-router = APIRouter(prefix="/api/v1/arr/upscale", tags=["mediabeheer"])
-user_router = APIRouter(prefix="/api/v1/upscale", tags=["bestanden"])
-admin_router = APIRouter(prefix="/api/v1/admin/arr/upscale", tags=["beheer"])
+router = APIRouter(
+    prefix="/api/v1/arr/upscale", tags=["mediabeheer"], dependencies=[Depends(vertaal.taal)]
+)
+user_router = APIRouter(
+    prefix="/api/v1/upscale", tags=["bestanden"], dependencies=[Depends(vertaal.taal)]
+)
+admin_router = APIRouter(
+    prefix="/api/v1/admin/arr/upscale", tags=["beheer"], dependencies=[Depends(vertaal.taal)]
+)
 worker_router = APIRouter(prefix="/api/v1/upscaler", tags=["upscaler"])
 Config = Annotated[Settings, Depends(get_settings)]
 State = Literal["queued", "running", "done", "failed", "cancelled"]
@@ -167,7 +173,7 @@ async def _out(session, row: ArrUpscale) -> UpscaleOut:
         state=row.state,  # type: ignore[arg-type]
         segments_done=row.segments_done,
         segments_total=row.segments_total,
-        reason=row.reason,
+        reason=vertaal.here(row.reason),
         result_node_id=row.result_node_id,
         created_at=row.created_at,
         updated_at=row.updated_at,

@@ -27,6 +27,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import errors
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, User
@@ -39,9 +40,11 @@ READ_CHUNK = 1024 * 1024
 class VfsError(Exception):
     """kind: not_found, exists, not_dir, is_dir, not_empty, denied, no_room, invalid."""
 
-    def __init__(self, kind: str, message: str = "") -> None:
+    def __init__(self, kind: str, message: str = "", english: str = "") -> None:
         super().__init__(message or kind)
         self.kind = kind
+        # De Engelse tekst als de fout van de API komt (op code, errors_en.json); anders leeg
+        self.english = english
 
 
 @dataclass(frozen=True)
@@ -70,15 +73,17 @@ def _from_http(e: HTTPException) -> VfsError:
     detail = e.detail if isinstance(e.detail, dict) else {}
     message = str(detail.get("message") or e.detail)
     code = str(detail.get("code") or "")
+    params = detail.get("params") if isinstance(detail.get("params"), dict) else {}
+    english = errors.fill(errors.english_texts().get(code, ""), params)
     if e.status_code == 404:
-        return VfsError("not_found", message)
+        return VfsError("not_found", message, english)
     if e.status_code == 409 or code == "name_taken":
-        return VfsError("exists", message)
+        return VfsError("exists", message, english)
     if e.status_code in (413, 507) or "quota" in code or code == "no_room":
-        return VfsError("no_room", message)
+        return VfsError("no_room", message, english)
     if e.status_code in (401, 403):
-        return VfsError("denied", message)
-    return VfsError("invalid", message)
+        return VfsError("denied", message, english)
+    return VfsError("invalid", message, english)
 
 
 def _from_dav(e: dav.DavError) -> VfsError:

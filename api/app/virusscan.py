@@ -76,7 +76,9 @@ async def _talk(host: str, port: int, command: bytes, path: Path | None = None) 
     try:
         reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 10)
     except (OSError, TimeoutError) as exc:
-        raise ClamdError(f"clamd op {host}:{port} niet bereikbaar ({exc})") from exc
+        # Zonder taal (de oorzaak komt in een Nederlandse én een Engelse zin): adres en fout.
+        # "Name or service not known" = er draait geen container clamav (VIRUSSCAN niet aan).
+        raise ClamdError(f"{host}:{port}: {exc or type(exc).__name__}") from exc
     try:
         writer.write(b"z" + command + b"\0")
         if path is not None:
@@ -88,7 +90,7 @@ async def _talk(host: str, port: int, command: bytes, path: Path | None = None) 
         await writer.drain()
         answer = await asyncio.wait_for(reader.readuntil(b"\0"), TIMEOUT_S)
     except (OSError, TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError) as e:
-        raise ClamdError(f"clamd antwoordde niet ({type(e).__name__})") from e
+        raise ClamdError(f"{host}:{port}: {type(e).__name__}") from e
     finally:
         writer.close()
     return answer.rstrip(b"\0").decode("utf-8", "replace").strip()

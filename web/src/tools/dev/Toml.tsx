@@ -1,17 +1,18 @@
 // TOML naar JSON en terug (lib/toml.ts), alles in de browser.
 
 import { type JSX, useMemo, useState } from "react";
-import { t } from "../../i18n";
+import { locale, t } from "../../i18n";
 import { parseToml, toToml } from "../lib/toml";
 import { OutBox, Pick, Row, TextBox } from "../parts";
 
 type Way = "toJson" | "toToml";
 
 const START = '[server]\nnaam = "platform"\npoorten = [80, 443]\n\n[[gebruiker]]\nnaam = "jonas"\nbeheerder = true\n';
+const START_EN = '[server]\nname = "platform"\nports = [80, 443]\n\n[[user]]\nname = "jonas"\nadmin = true\n';
 
 export function Toml(): JSX.Element {
   const [way, setWay] = useState<Way>("toJson");
-  const [input, setInput] = useState(START);
+  const [input, setInput] = useState(() => (locale() === "en" ? START_EN : START));
   const r = useMemo(() => {
     if (!input.trim()) return { out: "", error: null };
     try {

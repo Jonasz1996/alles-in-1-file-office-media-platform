@@ -60,11 +60,13 @@ type Drag =
   | { kind: "band"; start: Pt; at: Pt }
   | { kind: "pan"; start: Pt; orig: Pt };
 
+/** Een pagina zonder naam (een ouder bestand, draw.io) krijgt deze naam in de taal van de app. */
+const pageName = (n: number): string => t("diagram.page", { n });
 
 function loadDraft(): Diagram {
   try {
     const raw = localStorage.getItem(DRAFT);
-    return raw ? parseDiagram(raw) : emptyDiagram(t("diagram.page", { n: 1 }));
+    return raw ? parseDiagram(raw, pageName) : emptyDiagram(t("diagram.page", { n: 1 }));
   } catch {
     return emptyDiagram(t("diagram.page", { n: 1 }));
   }
@@ -151,7 +153,7 @@ export function DiagramEditor(): JSX.Element {
 
   const openText = useCallback(async (name: string, text: string): Promise<boolean> => {
     try {
-      const d = /\.diagram$/i.test(name) || text.trimStart().startsWith("{") ? parseDiagram(text) : await fromDrawio(text);
+      const d = /\.diagram$/i.test(name) || text.trimStart().startsWith("{") ? parseDiagram(text, pageName) : await fromDrawio(text, pageName);
       history.current.push(diagram);
       setDiagram(d);
       setPageIx(0);

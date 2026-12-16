@@ -62,6 +62,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from app.clitaal import t as _t
+
 if TYPE_CHECKING:
     from app.config import Settings
 
@@ -547,24 +549,56 @@ COMMANDS = ("geo-load",)
 
 
 def parsers(commands: Any) -> None:
-    p = commands.add_parser("geo-load", help="places.sqlite bouwen uit de bronnen in geo_src")
-    p.add_argument("--force", action="store_true", help="ook als hij al bij deze bronnen hoort")
+    p = commands.add_parser(
+        "geo-load",
+        help=_t(
+            "places.sqlite bouwen uit de bronnen in geo_src",
+            "build places.sqlite from the sources in geo_src",
+        ),
+    )
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help=_t(
+            "ook als hij al bij deze bronnen hoort",
+            "also when it already belongs to these sources",
+        ),
+    )
 
 
 def run(settings: Settings, args: argparse.Namespace) -> int:
     uitkomst = ensure(settings, force=args.force)
     if uitkomst == "gebouwd" and not _na_de_bouw_cli(settings):
         print(
-            "Let op: de plaatsen van foto's die al gelezen waren, zet de app klaar bij zijn "
-            "volgende start (zie het log).",
+            _t(
+                "Let op: de plaatsen van foto's die al gelezen waren, zet de app klaar bij zijn "
+                "volgende start (zie het log).",
+                "Note: the places of photos that were already read are queued by the app at its "
+                "next start (see the log).",
+            ),
             file=sys.stderr,
         )
     tekst = {
-        "uit": "Plaatsnamen staan uit (PLAATSEN=uit): niets gedaan.",
-        "klaar": f"{settings.places_db} hoort al bij deze bronnen.",
-        "gebouwd": f"{settings.places_db} gebouwd.",
-        "geen_bron": f"De bronnen staan niet in {settings.geo_src}: geen plaatsnamen.",
-        "fout": "Een bron klopt niet (zie het log): geen plaatsnamen.",
+        "uit": _t(
+            "Plaatsnamen staan uit (PLAATSEN=uit): niets gedaan.",
+            "Place names are off (PLAATSEN=uit): nothing done.",
+        ),
+        "klaar": _t(
+            f"{settings.places_db} hoort al bij deze bronnen.",
+            f"{settings.places_db} already belongs to these sources.",
+        ),
+        "gebouwd": _t(
+            f"{settings.places_db} gebouwd.",
+            f"{settings.places_db} built.",
+        ),
+        "geen_bron": _t(
+            f"De bronnen staan niet in {settings.geo_src}: geen plaatsnamen.",
+            f"The sources are not in {settings.geo_src}: no place names.",
+        ),
+        "fout": _t(
+            "Een bron klopt niet (zie het log): geen plaatsnamen.",
+            "A source is not right (see the log): no place names.",
+        ),
     }[uitkomst]
     print(tekst, file=sys.stdout if uitkomst in ("uit", "klaar", "gebouwd") else sys.stderr)
     return 0 if uitkomst in ("uit", "klaar", "gebouwd") else 1

@@ -46,7 +46,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from app import errors
+from app import errors, vertaal
 from app.config import MediaConfig, Settings, get_settings
 from app.db import Session
 from app.media import admin as media_admin
@@ -69,7 +69,9 @@ from app.media.types import (
 from app.models import MediaLibrary
 from app.security import AdminUser, TokenFamily
 
-router = APIRouter(prefix="/api/v1/admin/media", tags=["beheer"])
+router = APIRouter(
+    prefix="/api/v1/admin/media", tags=["beheer"], dependencies=[Depends(vertaal.taal)]
+)
 media_admin.install()  # de redenen per dag tellen vanaf de eerste sessie
 
 Config = Annotated[Settings, Depends(get_settings)]

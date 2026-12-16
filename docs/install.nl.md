@@ -56,6 +56,11 @@ en start het platform uit het kant-en-klare image. Een bestaande `.env` wordt no
 overschreven, dus hetzelfde commando werkt het platform ook bij. Zo krijg je de kern
 (bestanden, plugins); voor office en de mediaworker gebruik je de volledige installatie hieronder.
 
+Voor de plugin *Virusscan* komt ClamAV erbij (ongeveer 1 GB RAM extra): `curl … | VIRUSSCAN=aan bash`
+(Windows: `$env:VIRUSSCAN = "aan"` vóór het commando), of zet `VIRUSSCAN=aan` in `.env` en voer
+het commando opnieuw uit. ClamAV haalt eerst zijn virusdefinities op (enkele minuten); zet daarna
+de plugin aan in *Beheer → Plugins*. `VIRUSSCAN=uit` haalt de container weer weg.
+
 Voor een volledige server: Debian 12/13 of Ubuntu 22.04+ (een VM, een server, of een
 unprivileged Proxmox-LXC met *nesting* en *keyctl* aan). De data van de volledige installatie
 staat in `/tank/platform` als `/tank` gekoppeld is, anders in `/opt/platform/data/platform`.
@@ -74,7 +79,7 @@ Het script installeert Docker, bouwt het platform uit de broncode en start het, 
 [Bijwerken](updating.md)). Instellingen staan in `/opt/platform/.env`; het script opnieuw
 draaien werkt het platform bij en houdt instellingen en data.
 
-Opties, vóór `bash` (bv. `curl … | PORT=8080 bash`):
+Opties, vóór `bash` (bv. `curl … | PORT=8080 bash`); `aan`/`uit` mag ook `on`/`off` zijn:
 
 | Variabele | Betekenis |
 |---|---|
@@ -83,6 +88,8 @@ Opties, vóór `bash` (bv. `curl … | PORT=8080 bash`):
 | `ANALYSE=uit`, `BEELD=uit` | geen gezichten / geen zoeken op beeld (geen model ophalen) |
 | `PLAATSEN=uit` | geen plaatsnamen bij foto's |
 | `ZELFUPDATE=uit` | geen zelfupdate met één klik |
+| `VIRUSSCAN=aan` | ClamAV voor de plugin *Virusscan* (ongeveer 1 GB RAM) |
+| `INSTALL_LANG=en` | uitvoer in het Engels (standaard: `DEFAULT_LOCALE`, anders de taal van het systeem, anders Engels) |
 
 ## Met de hand (Docker Compose, kant-en-klaar image)
 

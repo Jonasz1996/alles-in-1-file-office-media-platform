@@ -60,10 +60,7 @@ from app.media.providers.base import ProviderAuth, ProviderRate, ProviderUnavail
 
 log = logging.getLogger("platform.media.providers")
 
-USER_AGENT = (
-    f"alles-in-1-platform/{__version__} "
-    "( https://github.com/jbogaert-labs/media )"
-)
+USER_AGENT = f"alles-in-1-platform/{__version__} ( https://github.com/jbogaert-labs/media )"
 MAX_JSON = 2 * 1024 * 1024
 MAX_IMAGE = 10 * 1024 * 1024
 CONNECT_TIMEOUT = 10.0

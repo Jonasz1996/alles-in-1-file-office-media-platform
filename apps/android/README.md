@@ -1,133 +1,134 @@
-# apps/android: de Android-app
+# apps/android: the Android app
 
-Fase 11, stap 10 (gebouwd vanaf 23-11-2026). Kotlin, Jetpack Compose, Media3/ExoPlayer en
-WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals de Nextcloud-app).
+English · [Nederlands](README.nl.md)
 
-## Wat ze kan (0.4.0)
+Phase 11, step 10 (built from 23-11-2026). Kotlin, Jetpack Compose, Media3/ExoPlayer and
+WorkManager. One app for media (like Plex or Jellyfin) and your files (like the Nextcloud app).
 
-Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw is, staat in
-[`apps/CHANGELOG.md`](../CHANGELOG.md); hoe je het test in
-[`docs/fase-11/testlijst-client-apps.md`](../../docs/fase-11/testlijst-client-apps.md).
+## What it can do (0.4.0)
 
-### Inloggen en account
+By topic; the version it arrived in is in brackets. What is new per version is in
+[`apps/CHANGELOG.md`](../CHANGELOG.md); how to test it is in
+`docs/fase-11/testlijst-client-apps.md` (development repo).
 
-- Adres van het platform, e-mail, wachtwoord en de code van 2FA. De tokens staan versleuteld
-  (Android Keystore); het refresh-token wordt bij elk gebruik vervangen.
-- **Via Authentik** (0.2.26): een knop op het inlogscherm als het platform SSO aan heeft. Je logt
-  in de browser in (2FA en passkeys van Authentik werken) en komt terug in de app.
-- Waarschuwing bij een http-adres buiten je eigen netwerk (0.2.7).
-- **Profielen:** "Wie kijkt er?" bij meer dan één profiel; profielen maken en aanpassen (naam,
-  kijkwijzer, pincode) vanuit een profiel zonder kinderslot.
-- De login gaat niet mee in de back-up van Android; een onleesbare login geeft geen crash maar
-  het inlogscherm (0.2.12). Uitloggen stopt de muziek en wist de posters (0.2.19).
+### Sign-in and account
 
-### Gesprekken (0.3.0)
+- Platform address, email, password and the 2FA code. The tokens are stored encrypted
+  (Android Keystore); the refresh token is replaced on every use.
+- **Via Authentik** (0.2.26): a button on the sign-in screen when the platform has SSO on. You
+  sign in in the browser (Authentik's 2FA and passkeys work) and come back to the app.
+- A warning for an http address outside your own network (0.2.7).
+- **Profiles:** "Who's watching?" with more than one profile; create and edit profiles (name,
+  age rating, PIN) from a profile without parental lock.
+- The login is not included in Android's backup; an unreadable login gives the sign-in screen
+  instead of a crash (0.2.12). Signing out stops the music and clears the posters (0.2.19).
 
-- Tabblad *Gesprekken*: de pagina /gesprekken van het platform (plugin gesprekken) in een WebView,
-  met het token van de app via een brug die alleen de eigen origin ziet (`ui/Chat.kt`). Chatten,
-  bestanden delen (uit Bestanden of van de telefoon), bellen met en zonder video. Een oproep loopt
-  door als je naar een ander tabblad gaat. Pushmeldingen: via de ntfy-app (plugin ntfy).
+### Conversations (0.3.0)
 
-### Toestel zoeken (0.4.0)
+- Tab *Conversations*: the platform's /gesprekken page (plugin Conversations) in a WebView, with
+  the app's token through a bridge that only sees its own origin (`ui/Chat.kt`). Chat, share
+  files (from Files or from the phone), calls with and without video. A call keeps going when
+  you switch to another tab. Push notifications: via the ntfy app (plugin ntfy).
 
-- Op het tabblad *Synchroniseren*: *Toestel zoeken aan* (plugin toestel-zoeken van het platform).
-  Het toestel meldt om de 15, 30 of 60 minuten zijn plek, batterij en netwerk (WorkManager, de
-  LocationManager van Android zelf: geen Google-diensten nodig). Vraagt toegang tot de locatie,
-  liefst *Altijd toestaan*.
-- Op de pagina Toestel zoeken van het platform: *Laten rinkelen* (alarmgeluid op vol volume, ook op
-  stil, met trillen en een melding met *Stoppen*; na 5 minuten vanzelf stil), *Nu zoeken* (meteen
-  een nieuwe plek) en een bericht op het scherm.
-- *Direct bereikbaar* (standaard aan): een stille melding houdt een verbinding open (SSE), zodat een
-  opdracht binnen enkele seconden binnenkomt. Zonder: bij de volgende melding.
-- Het toestel heeft een eigen sleutel (`tz_…`): het blijft te vinden als de login van de app
-  verloopt. Uitloggen of *uit* in de app zet het uit op het platform; verwijderd op de pagina zet het
-  in de app uit. Code: `find/`.
+### Find my device (0.4.0)
 
-### Films en series
+- On the *Sync* tab: *Find my device on* (the platform's plugin Find my device). The device
+  reports its location, battery and network every 15, 30 or 60 minutes (WorkManager, Android's
+  own LocationManager: no Google services needed). Asks for location access, preferably
+  *Allow all the time*.
+- On the platform's Find my device page: *Ring* (alarm sound at full volume, also when silent,
+  with vibration and a notification with *Stop*; silent by itself after 5 minutes), *Locate now*
+  (a new location right away) and a message on the screen.
+- *Reachable right away* (on by default): a silent notification keeps a connection open (SSE),
+  so a command arrives within seconds. Without it: at the next report.
+- The device has a key of its own (`tz_…`): it can still be found when the app's login
+  expires. Signing out or *off* in the app turns it off on the platform; removing it on the page
+  turns it off in the app. Code: `find/`.
 
-- De start met rijen (verder kijken, volgende aflevering, net toegevoegd, per bibliotheek),
-  bibliotheken en series met seizoenen.
-- Zoeken in een bibliotheek (0.2.6) en sorteren op titel, nieuw of jaar (0.2.29, per
-  bibliotheek onthouden).
-- Posters met een vaste cachesleutel en 250 MB schijfcache (0.2.11).
-- TalkBack: posters zeggen of je ze zag of hoever je bent (0.2.24).
+### Films and series
 
-### De speler
+- The home screen with rows (continue watching, next episode, recently added, per library),
+  libraries and series with seasons.
+- Search in a library (0.2.6) and sort by title, new or year (0.2.29, remembered per library).
+- Posters with a fixed cache key and a 250 MB disk cache (0.2.11).
+- TalkBack: posters say whether you watched them or how far you got (0.2.24).
 
-- ExoPlayer, direct of HLS (remux/transcode) met het profiel `android-exo`. Voortgang elke 10 s
-  en bij pauze, stop en einde.
-- Audio en ondertitels kiezen (knop rechtsboven), met stijl (grootte, donker vlak, 0.2.9) en
-  vertraging per 0,25 s die het platform per film onthoudt (0.2.27).
-- Kwaliteit kiezen; op mobiele data standaard 720p (0.2.20).
-- Intro overslaan; volgende aflevering met aftellen (0.2.15), vanaf de aftiteling (0.2.21).
-- Hoofdstukken in een lijst (0.2.22). Dubbeltik links of rechts spoelt 10 s (0.2.14);
-  afspeelsnelheid onder het tandwiel.
-- Beeld-in-beeld voor film, offline en live tv (0.2.4).
-- Herstelt zelf na een failover van het cluster, met een knop Opnieuw (0.2.13). Fouten in gewone
-  taal, met wat je kunt doen (0.2.30).
-- **Chromecast:** de cast-knop (Default Media Receiver). De Chromecast haalt de stroom zelf bij
-  het platform, dus moet hij het adres kunnen bereiken. Altijd HLS met H.264 en AAC stereo;
-  tekstondertitels gaan mee (0.2.2), beeldondertitels brandt de server in. Zonder Google
-  Play-services is er geen cast-knop.
+### The player
+
+- ExoPlayer, direct or HLS (remux/transcode) with the profile `android-exo`. Progress every 10 s
+  and on pause, stop and end.
+- Choose audio and subtitles (button top right), with style (size, dark box, 0.2.9) and a delay
+  in steps of 0.25 s that the platform remembers per film (0.2.27).
+- Choose the quality; 720p by default on mobile data (0.2.20).
+- Skip intro; next episode with a countdown (0.2.15), from the credits (0.2.21).
+- Chapters in a list (0.2.22). Double-tap left or right seeks 10 s (0.2.14); playback speed
+  under the gear.
+- Picture-in-picture for films, offline and live TV (0.2.4).
+- Recovers by itself after a cluster failover, with a Retry button (0.2.13). Errors in plain
+  language, with what you can do (0.2.30).
+- **Chromecast:** the cast button (Default Media Receiver). The Chromecast fetches the stream
+  from the platform itself, so it must be able to reach the address. Always HLS with H.264 and
+  AAC stereo; text subtitles come along (0.2.2), the server burns in image subtitles. Without
+  Google Play services there is no cast button.
 
 ### Offline
 
-- Een downloadknop per film en aflevering, of een heel seizoen in één keer (0.2.23). De
-  ondertitels gaan mee (.vtt); de lijst toont wat nog binnenkomt.
-- De voortgang gaat naar het platform zodra er weer verbinding is (0.2.1).
-- Alleen via wifi (standaard aan) en de vrije ruimte (0.2.3); hoeveel de films innemen en
-  "Alles wissen" (0.2.31).
+- A download button per film and episode, or a whole season at once (0.2.23). The subtitles
+  come along (.vtt); the list shows what is still coming in.
+- Progress goes to the platform as soon as there is a connection again (0.2.1).
+- Wi-Fi only (on by default) and the free space (0.2.3); how much the films take and
+  "Clear all" (0.2.31).
 
-### Muziek
+### Music
 
-- Een eigen tab met bibliotheken, albums en nummers; zoeken op album of artiest (0.2.33).
-- Speelt op de achtergrond door (melding, vergrendelscherm, koptelefoon), met een balk onderaan.
-- Wachtrij met herhalen en willekeurig (0.2.8); een album "Hierna afspelen" of "Achteraan
-  toevoegen" (0.2.28); slaaptimer (0.2.16).
+- A tab of its own with libraries, albums and tracks; search by album or artist (0.2.33).
+- Keeps playing in the background (notification, lock screen, headphones), with a bar at the
+  bottom.
+- Queue with repeat and shuffle (0.2.8); an album "Play next" or "Add to the end" (0.2.28);
+  sleep timer (0.2.16).
 
-### Live tv
+### Live TV
 
-- De zenders van het platform (IPTV) met favorieten, groepen en wat nu en straks komt (0.2.25).
+- The platform's channels (IPTV) with favourites, groups and what is on now and next (0.2.25).
 
-### Bestanden
+### Files
 
-- Mappen openen, downloaden (naar Downloads) en uploaden.
-- **Delen naar het platform** (0.2.32): in een andere app Delen → "Naar het platform"; het
-  bestand komt in de map "Gedeeld vanaf Android".
-- **Synchroniseren** op de achtergrond (elk uur, standaard alleen via wifi): camera-upload naar
-  "Camera-uploads", en één map van het toestel in twee richtingen gelijk met een map op het
-  platform, met conflictkopieën en de prullenbak (`sync/FolderSync.kt`).
+- Open folders, download (to Downloads) and upload.
+- **Share to the platform** (0.2.32): in another app Share → "To the platform"; the file lands
+  in the folder "Gedeeld vanaf Android" (Shared from Android).
+- **Sync** in the background (every hour, Wi-Fi only by default): camera upload to
+  "Camera-uploads", and one folder of the device kept equal in both directions with a folder on
+  the platform, with conflict copies and the trash (`sync/FolderSync.kt`).
 
-### Toestel
+### Device
 
-- **Android TV** (0.2.10): dezelfde APK, in de tv-launcher; bedienen met de afstandsbediening.
-- Snelkoppelingen op het icoon: muziek, offline, live tv (0.2.17).
-- **Updates:** bij de start vraagt de app het platform naar de nieuwste versie; na de download
-  kijkt ze de sha256 na (0.2.5).
-- **Vaste debug-sleutel** (`debug.keystore`): vanaf 0.2 installeert elke nieuwe APK over de
-  vorige. Van 0.1 naar 0.2 moet je de oude app één keer verwijderen.
+- **Android TV** (0.2.10): the same APK, in the TV launcher; control it with the remote.
+- Shortcuts on the icon: music, offline, live TV (0.2.17).
+- **Updates:** at start the app asks the platform for the latest version; after the download it
+  checks the sha256 (0.2.5).
+- **Fixed debug key** (`debug.keystore`): from 0.2 on every new APK installs over the previous
+  one. From 0.1 to 0.2 you have to remove the old app once.
 
-## Bouwen
+## Building
 
-Er is geen Android Studio nodig: GitHub bouwt de APK bij elke push naar `apps/android`
-(workflow **Android-app**). Download hem onder Actions → de laatste run → Artifacts →
-`platform-android`.
+No Android Studio needed: GitHub builds the APK on every push to `apps/android` (workflow
+**Android-app**). Download it under Actions → the latest run → Artifacts → `platform-android`.
 
-- `platform-android-debug.apk`: altijd; installeerbaar (sta "onbekende bronnen" toe).
-- `platform-android.apk`: alleen als de sleutel als geheim in het repo staat
+- `platform-android-debug.apk`: always; installable (allow "unknown sources").
+- `platform-android.apk`: only when the key is stored as a secret in the repo
   (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
-  Een vaste sleutel is nodig om later updates over de oude app heen te installeren.
+  A fixed key is needed to install later updates over the old app.
 
-Zelf bouwen kan ook: `./gradlew assembleDebug` (JDK 17 en de Android SDK nodig).
+Building it yourself also works: `./gradlew assembleDebug` (needs JDK 17 and the Android SDK).
 
-## Op de downloadpagina
+## On the download page
 
-Vanzelf: de workflow zet elke build van `main`, de integratiebranch of een tag `clients-v*` in de
-release `clients` van het repo (andere branches: alleen als artifact; zie `docs/runbooks/client-apps.md`), en het platform haalt
-de nieuwste daar zelf op (bij de start en elke 6 uur; `app/client_fetch.py`) naar de map `apps`
-van zijn data. De pagina `/apps` geeft ze dan van de eigen server. Meteen ophalen: een beheerder
-doet `POST /api/v1/apps/refresh`.
+Automatically: the workflow puts every build of `main`, the integration branch or a tag
+`clients-v*` in the repo's release `clients` (other branches: only as an artifact), and the
+platform fetches the latest from there by itself (at start and every 6 hours;
+`app/client_fetch.py`) into the folder `apps` of its data. The page `/apps` then serves them from
+its own server. To fetch right away: an admin calls `POST /api/v1/apps/refresh`.
 
-## Licentie
+## Licence
 
-GNU AGPL-3.0, net als de rest van het platform: zie [LICENSE](../../LICENSE).
+GNU AGPL-3.0, like the rest of the platform: see [LICENSE](../../LICENSE).

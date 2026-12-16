@@ -47,6 +47,8 @@ export interface AdminPlugin {
   requires: string[];
   state: "ok" | "installing" | "error";
   error: string | null;
+  /** Dezelfde fout in het Engels (leeg bij een oudere fout) */
+  error_en?: string | null;
   version: string | null;
   available_version: string | null;
   size: number | null;
@@ -418,7 +420,7 @@ function PluginCard({ p, all, busy, found, onInstall, onEnable, onDisable, onRem
       )}
       {p.state === "error" && p.error && (
         <p role="alert" className="error">
-          {p.error}
+          {(locale() === "en" && p.error_en) || p.error}
         </p>
       )}
       {p.failure && (

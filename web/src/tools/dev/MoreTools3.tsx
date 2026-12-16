@@ -2,7 +2,7 @@
 // toetscodes. Alles in de browser; het rekenwerk staat in lib/more2.ts.
 
 import { type JSX, type KeyboardEvent, useId, useMemo, useState } from "react";
-import { fmt, t } from "../../i18n";
+import { fmt, locale, t } from "../../i18n";
 import { checkIban, compareLists, formatSql, jsonDiff, parseUserAgent, passwordStrength, percentChange, percentOf, whatPercent } from "../lib/more2";
 import { Check, OutBox, OutLine, Pick, Row, TextBox } from "../parts";
 
@@ -68,7 +68,11 @@ export function JsonDiff(): JSX.Element {
 }
 
 export function SqlFormat(): JSX.Element {
-  const [input, setInput] = useState("select id, naam from gebruikers where actief = true and rol = 'admin' order by naam");
+  const [input, setInput] = useState(() =>
+    locale() === "en"
+      ? "select id, name from users where active = true and role = 'admin' order by name"
+      : "select id, naam from gebruikers where actief = true and rol = 'admin' order by naam",
+  );
   const [indent, setIndent] = useState<number>(2);
   const out = useMemo(() => (input.trim() ? formatSql(input, indent) : ""), [input, indent]);
   return (

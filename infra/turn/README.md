@@ -1,17 +1,19 @@
-# infra/turn: eigen TURN-server voor Gesprekken
+# infra/turn: your own TURN server for Conversations
 
-Zie `docs/gesprekken.md`, "Bellen buiten je eigen netwerk". Eén bestand (`turn.py`, alleen de
-standaardbibliotheek van Python): STUN Binding en TURN over UDP en TCP met tijdelijke gegevens
-(TURN REST API, zoals coturn's `use-auth-secret`). Getest met Chromium in
-`e2e/test_turn_relay.py` (relay over UDP en TCP, fout en verlopen wachtwoord geweigerd).
+English · [Nederlands](README.nl.md)
 
-| Instelling | Standaard | Wat |
+See `docs/gesprekken.md`, "Calling outside your own network". One file (`turn.py`, Python's
+standard library only): STUN Binding and TURN over UDP and TCP with temporary credentials (TURN
+REST API, like coturn's `use-auth-secret`). Tested with Chromium in `e2e/test_turn_relay.py`
+(relay over UDP and TCP, wrong and expired password refused).
+
+| Setting | Default | What |
 |---|---|---|
-| `TURN_SECRET` | (verplicht) | gedeeld geheim met de plugin-instelling |
-| `TURN_RELAY_IP` | (verplicht) | LAN-IP van deze machine |
-| `TURN_EXTERNAL_IP` | leeg | publiek IP achter NAT (wat de browsers als relay-adres krijgen) |
-| `TURN_PORT` | 3478 | UDP en TCP |
-| `TURN_MIN_PORT`–`TURN_MAX_PORT` | 49160–49200 | relay-poorten (UDP), ±20 oproepen tegelijk |
+| `TURN_SECRET` | (required) | shared secret with the plugin setting |
+| `TURN_RELAY_IP` | (required) | LAN IP of this machine |
+| `TURN_EXTERNAL_IP` | empty | public IP behind NAT (what browsers get as relay address) |
+| `TURN_PORT` | 3478 | UDP and TCP |
+| `TURN_MIN_PORT`–`TURN_MAX_PORT` | 49160–49200 | relay ports (UDP), ±20 calls at once |
 
-Doorgeven naar de eigen machine (loopback), multicast en link-local weigert hij, behalve naar zijn
-eigen relay-adres.
+It refuses relaying to its own machine (loopback), multicast and link-local, except to its own
+relay address.

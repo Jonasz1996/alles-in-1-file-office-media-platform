@@ -1,61 +1,63 @@
-# apps/webos: de app voor de LG webOS-tv
+# apps/webos: the app for LG webOS TVs
 
-Fase 11, stap 9. Een kleine webOS-web-app die de **tv-stand van het platform** opent
-(`<platform>/tv`). Alles wat je op de tv ziet, komt van het platform zelf: de rijen van media,
-de speler met upscaling in de speler en ondertitels, en bediening met de afstandsbediening
-(pijltjes, OK, Terug). Zo krijgt de tv elke update van het platform meteen, zonder de app
-opnieuw te installeren. Het is geen Jellyfin- of Plex-app; die werken niet met het platform.
+English · [Nederlands](README.nl.md)
 
-## Bestanden
+Phase 11, step 9. A small webOS web app that opens the **platform's TV mode**
+(`<platform>/tv`). Everything you see on the TV comes from the platform itself: the media rows,
+the player with in-player upscaling and subtitles, and control with the remote (arrows, OK,
+Back). That way the TV gets every platform update right away, without reinstalling the app. It
+is not a Jellyfin or Plex app; those do not work with the platform.
 
-- `appinfo.json`: de gegevens van de app (id `org.platform.tv`).
-- `index.html`: kiest en onthoudt het adres van het platform en opent daarna `/tv`.
-- `config.js`: het adres vooraf. De downloadpagina van het platform (`/apps`) maakt het `.ipk`
-  zelf en vult hier het adres van dat platform in.
-- `icon.png`, `largeIcon.png`: de iconen.
+## Files
 
-## Installeren op de tv
+- `appinfo.json`: the app's details (id `org.platform.tv`).
+- `index.html`: chooses and remembers the platform's address and then opens `/tv`.
+- `config.js`: the address in advance. The platform's download page (`/apps`) builds the `.ipk`
+  itself and fills in that platform's address here.
+- `icon.png`, `largeIcon.png`: the icons.
 
-1. Maak een (gratis) account op <https://webostv.developer.lge.com> en log met dat account in
-   op de tv in de app **Developer Mode** (uit de LG Content Store). Zet Dev Mode Status aan; de
-   tv herstart. Developer Mode blijft 50 uur aan; in de app verleng je dat.
-2. Download het `.ipk` op het platform: **Account → Apps** (of `/apps`), knop *LG webOS-tv*.
-3. Installeer het op de tv, met één van deze twee:
-   - **webOS Dev Manager** (een programma met vensters voor Windows, macOS en Linux): tv
-     toevoegen met het IP-adres en de Passphrase uit de Developer Mode-app, daarna
-     *Install* en het `.ipk` kiezen.
+## Installing on the TV
+
+1. Create a (free) account at <https://webostv.developer.lge.com> and sign in with that account
+   on the TV in the app **Developer Mode** (from the LG Content Store). Turn Dev Mode Status on;
+   the TV restarts. Developer Mode stays on for 50 hours; you extend it in the app.
+2. Download the `.ipk` on the platform: **Account → Apps** (or `/apps`), button *LG webOS TV*.
+3. Install it on the TV with one of these two:
+   - **webOS Dev Manager** (a windowed program for Windows, macOS and Linux): add the TV with the
+     IP address and the Passphrase from the Developer Mode app, then *Install* and choose the
+     `.ipk`.
    - **ares-cli** (`npm install -g @webos-tools/cli`):
      ```sh
-     ares-setup-device            # tv toevoegen: IP, poort 9922, gebruiker prisoner
-     ares-novacom --device tv --getkey   # de Passphrase uit de Developer Mode-app
+     ares-setup-device            # add the TV: IP, port 9922, user prisoner
+     ares-novacom --device tv --getkey   # the Passphrase from the Developer Mode app
      ares-install --device tv platform-webos.ipk
      ```
-4. Start **Platform** op de tv. De eerste keer: log in zoals in de browser.
+4. Start **Platform** on the TV. The first time: sign in as in the browser.
 
-Ander adres kiezen: houd bij het starten van de app de **rode knop** ingedrukt.
+Choosing another address: hold the **red button** while the app starts.
 
-## Zelf een .ipk maken (zonder het platform)
+## Building an .ipk yourself (without the platform)
 
 ```sh
-ares-package apps/webos      # geeft org.platform.tv_1.0.0_all.ipk
+ares-package apps/webos      # gives org.platform.tv_1.0.0_all.ipk
 ```
 
-## Welke tv's
+## Which TVs
 
-De tv-stand is de gewone web-app van het platform. Die is gebouwd voor recente browsers (de
-standaard van Vite 8, ongeveer Chromium 111 of nieuwer). Op LG-tv's is dat webOS 25 (modellen van
-2025) of nieuwer. Op een oudere tv kan het scherm na het verbinden leeg blijven; dan is een
-aparte build voor een oudere Chromium nodig (Vite `build.target`, bv. `chrome87` voor webOS 22).
+TV mode is the platform's normal web app. It is built for recent browsers (Vite 8's default,
+roughly Chromium 111 or newer). On LG TVs that is webOS 25 (2025 models) or newer. On an older TV
+the screen may stay empty after connecting; that needs a separate build for an older Chromium
+(Vite `build.target`, e.g. `chrome87` for webOS 22).
 
-## De tv-stand in het platform
+## TV mode in the platform
 
-- `/tv?app=webos` zet de tv-stand aan op dat toestel (onthouden), `/tv?uit=1` zet hem uit.
-- Code: `web/src/tv/` (tv.ts: de toetsen; spatial.ts: pijltjes naar het dichtstbijzijnde element;
-  tv.css: groter en een duidelijke focus).
-- Toetsen: pijltjes, OK, Terug (venster dicht, pagina terug, op de start de app dicht),
-  Afspelen/Pauze/Stop/Vooruit/Terugspoelen in de speler, groen = ondertitels, geel = scherper
-  maken, blauw = info.
+- `/tv?app=webos` turns TV mode on for that device (remembered), `/tv?uit=1` turns it off.
+- Code: `web/src/tv/` (tv.ts: the keys; spatial.ts: arrows to the nearest element; tv.css:
+  larger and a clear focus).
+- Keys: arrows, OK, Back (close dialog, page back, close the app on the home screen),
+  Play/Pause/Stop/Forward/Rewind in the player, green = subtitles, yellow = sharpen,
+  blue = info.
 
-## Licentie
+## Licence
 
-GNU AGPL-3.0, net als de rest van het platform: zie [LICENSE](../../LICENSE).
+GNU AGPL-3.0, like the rest of the platform: see [LICENSE](../../LICENSE).

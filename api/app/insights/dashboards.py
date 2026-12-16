@@ -852,5 +852,81 @@ STANDARD: tuple[Standard, ...] = (
 )
 
 
-def standard_for(admin: bool) -> list[Standard]:
-    return [s for s in STANDARD if admin or not s.admin]
+# De Engelse titels van de tegels hierboven (op de Nederlandse titel). Een nieuwe tegel krijgt hier
+# zijn regel; zonder regel blijft de titel Nederlands.
+TITLE_EN: dict[str, str] = {
+    "Processor": "Processor",
+    "Geheugen": "Memory",
+    "Schijf vol": "Disk used",
+    "Wachtrij": "Queue",
+    "Processor per node": "Processor per node",
+    "Geheugen per node": "Memory per node",
+    "Belasting": "Load",
+    "Taken in de wachtrij": "Queued jobs",
+    "Database": "Database",
+    "Schijf vrij": "Disk free",
+    "Taken": "Jobs",
+    "Mislukt": "Failed",
+    "Gemiddelde duur": "Average duration",
+    "Taken per dag": "Jobs per day",
+    "Per stand": "By status",
+    "Per soort": "By type",
+    "Mislukt per soort": "Failed by type",
+    "Bestanden": "Files",
+    "Grootte": "Size",
+    "Nieuw (30 dagen)": "New (30 days)",
+    "Grootte per soort": "Size by type",
+    "Grootte per gebruiker": "Size per user",
+    "Erbij per maand": "Added per month",
+    "In de prullenbak": "In the trash",
+    "Oude versies": "Old versions",
+    "Gedeeld": "Shared",
+    "Openbare links": "Public links",
+    "Bestanden per grootte": "Files by size",
+    "Gedeeld per soort": "Shared by type",
+    "Prullenbak per gebruiker": "Trash per user",
+    "Accounts": "Accounts",
+    "Opslag in gebruik": "Storage in use",
+    "Opslag per gebruiker": "Storage per user",
+    "Bestanden per gebruiker": "Files per user",
+    "Quotum per gebruiker": "Quota per user",
+    "Gedeeld per gebruiker": "Shared per user",
+    "Openbare links per gebruiker": "Public links per user",
+    "Per rol": "By role",
+    "Media per bibliotheek": "Media per library",
+    "Kijkuren": "Hours watched",
+    "Titels": "Titles",
+    "Helemaal gezien": "Watched to the end",
+    "Kijkuren per dag": "Hours watched per day",
+    "Meest bekeken": "Most watched",
+    "Per gebruiker": "Per user",
+    "Films en series": "Films and series",
+    "Torrents": "Torrents",
+    "Grootte torrents": "Torrent size",
+    "Films en series per dag": "Films and series per day",
+    "Torrents per dag": "Torrents per day",
+    "Per kwaliteit": "By quality",
+    "Per bron": "By source",
+    "Activiteiten": "Activities",
+    "Afstand": "Distance",
+    "Tijd": "Time",
+    "Hoogtemeters": "Elevation gain",
+    "Afstand per week": "Distance per week",
+    "Per sport": "By sport",
+    "Hartslag per maand": "Heart rate per month",
+    "Gebeurtenissen per dag": "Events per day",
+    "Per IP-adres": "By IP address",
+    "Activiteit per dag": "Activity per day",
+}
+
+
+def _english(item: Standard) -> Standard:
+    tiles = [t.model_copy(update={"title": TITLE_EN.get(t.title, t.title)}) for t in item.tiles]
+    return item.model_copy(update={"name": item.name_en, "tiles": tiles})
+
+
+def standard_for(admin: bool, en: bool = False) -> list[Standard]:
+    """De standaard dashboards voor deze gebruiker; met en de naam en de tegels in het Engels
+    (tot 0.9.0 bleven ze altijd Nederlands, ook in de Engelse app)."""
+    found = [s for s in STANDARD if admin or not s.admin]
+    return [_english(s) for s in found] if en else found

@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 
-from app import notify
+from app import notify, vertaal
 from app.cluster import DISK_FULL
 from app.config import Settings, get_settings
 from app.db import Session
@@ -31,7 +31,18 @@ from app.models import Notification
 from app.routers.auth import used_bytes
 from app.security import CurrentUser
 
-router = APIRouter(prefix="/api/v1/notifications", tags=["meldingen"])
+router = APIRouter(
+    prefix="/api/v1/notifications", tags=["meldingen"], dependencies=[Depends(vertaal.taal)]
+)
+
+
+def _params(params: dict[str, Any]) -> dict[str, Any]:
+    """De reden van een melding (een mislukte taak, download …) in de taal van de app."""
+    if isinstance(params.get("reason"), str):
+        return {**params, "reason": vertaal.here(params["reason"])}
+    return params
+
+
 PAGE = 50
 
 
@@ -111,7 +122,7 @@ async def notifications(
                 id=n.id,
                 at=n.at,
                 kind=n.kind,
-                params=n.params or {},
+                params=_params(n.params or {}),
                 link=n.link,
                 read=n.read_at is not None,
             )

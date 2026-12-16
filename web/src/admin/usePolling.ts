@@ -24,9 +24,14 @@ export interface PollOptions {
 
 /** De aanvraag kreeg geen antwoord binnen timeoutMs. */
 export class PollTimeout extends Error {
+  // errorText vertaalt op code (web/src/i18n/errors/common.ts); de message is het Nederlands
+  readonly code = "poll_timeout";
+  readonly params: { seconds: number };
+
   constructor(readonly ms: number) {
     super(`Geen antwoord binnen ${Math.round(ms / 1000)} s`);
     this.name = "PollTimeout";
+    this.params = { seconds: Math.round(ms / 1000) };
   }
 }
 

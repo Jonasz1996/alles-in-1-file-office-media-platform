@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.arr import linkconf
 from app.arr import settings as arr_settings
+from app.clitaal import t as _t
 from app.config import Settings
 from app.db import get_engine
 
@@ -40,12 +41,23 @@ USERNAME = "platform"
 
 def parsers(commands: argparse._SubParsersAction) -> None:
     koppel = commands.add_parser(
-        "arr-koppel", help="qBittorrent en Prowlarr vooraf instellen en aan de app koppelen"
+        "arr-koppel",
+        help=_t(
+            "qBittorrent en Prowlarr vooraf instellen en aan de app koppelen",
+            "set up qBittorrent and Prowlarr beforehand and connect them to the app",
+        ),
     )
     koppel.add_argument("--qbit-url", default="http://qbittorrent:8080")
     koppel.add_argument("--prowlarr-url", default="http://prowlarr:9696")
     koppel.add_argument("--lidarr-url", default="http://lidarr:8686")
-    koppel.add_argument("--downloads", default="/downloads", help="de map in qBittorrent")
+    koppel.add_argument(
+        "--downloads",
+        default="/downloads",
+        help=_t(
+            "de map in qBittorrent",
+            "the folder in qBittorrent",
+        ),
+    )
 
 
 def _write(path: Path, text: str) -> None:
@@ -90,9 +102,19 @@ async def koppel(
                     settings,
                     dataclasses.replace(old, url=qbit_url.rstrip("/"), save_path=downloads),
                 )
-                lines.append("qBittorrent: adres naar de qBittorrent van deze node gezet")
+                lines.append(
+                    _t(
+                        "qBittorrent: adres naar de qBittorrent van deze node gezet",
+                        "qBittorrent: address set to the qBittorrent of this node",
+                    )
+                )
             else:
-                lines.append("qBittorrent: al gekoppeld, niets veranderd")
+                lines.append(
+                    _t(
+                        "qBittorrent: al gekoppeld, niets veranderd",
+                        "qBittorrent: already connected, nothing changed",
+                    )
+                )
         else:
             # Geen login in qBittorrent.conf, of een andere dan in de app (de gebruiker en het
             # wachtwoord op /beheer winnen): qBittorrent.conf gelijk trekken vóór zijn start.
@@ -113,7 +135,12 @@ async def koppel(
                     save_path=downloads,
                 ),
             )
-            lines.append(f"qBittorrent: gekoppeld als gebruiker {username}")
+            lines.append(
+                _t(
+                    f"qBittorrent: gekoppeld als gebruiker {username}",
+                    f"qBittorrent: connected as user {username}",
+                )
+            )
 
         xml_file = prowlarr_dir / "config.xml"
         xml = xml_file.read_text() if xml_file.exists() else ""
@@ -121,15 +148,30 @@ async def koppel(
         if key is None:
             key = secrets.token_hex(16)
             _write(xml_file, linkconf.prowlarr_conf(xml, key))
-            lines.append("Prowlarr: nieuwe API-sleutel gezet")
+            lines.append(
+                _t(
+                    "Prowlarr: nieuwe API-sleutel gezet",
+                    "Prowlarr: new API key set",
+                )
+            )
         stored = await arr_settings.load_prowlarr(session, settings)
         if stored is None or stored.key != key or stored.url != prowlarr_url.rstrip("/"):
             await arr_settings.store_prowlarr(
                 session, settings, arr_settings.ProwlarrConf(prowlarr_url, key)
             )
-            lines.append("Prowlarr: gekoppeld")
+            lines.append(
+                _t(
+                    "Prowlarr: gekoppeld",
+                    "Prowlarr: connected",
+                )
+            )
         else:
-            lines.append("Prowlarr: al gekoppeld, niets veranderd")
+            lines.append(
+                _t(
+                    "Prowlarr: al gekoppeld, niets veranderd",
+                    "Prowlarr: already connected, nothing changed",
+                )
+            )
 
         lid_file = lidarr_dir / "config.xml"
         lid_xml = lid_file.read_text() if lid_file.exists() else ""
@@ -137,7 +179,12 @@ async def koppel(
         if lid_key is None:
             lid_key = secrets.token_hex(16)
             _write(lid_file, linkconf.prowlarr_conf(lid_xml, lid_key))
-            lines.append("Lidarr: nieuwe API-sleutel gezet")
+            lines.append(
+                _t(
+                    "Lidarr: nieuwe API-sleutel gezet",
+                    "Lidarr: new API key set",
+                )
+            )
         old_lid = await arr_settings.load_lidarr(session, settings)
         if old_lid is None or old_lid.key != lid_key or old_lid.url != lidarr_url.rstrip("/"):
             await arr_settings.store_lidarr(
@@ -147,9 +194,19 @@ async def koppel(
                     lidarr_url, lid_key, old_lid.library if old_lid is not None else None
                 ),
             )
-            lines.append("Lidarr: gekoppeld")
+            lines.append(
+                _t(
+                    "Lidarr: gekoppeld",
+                    "Lidarr: connected",
+                )
+            )
         else:
-            lines.append("Lidarr: al gekoppeld, niets veranderd")
+            lines.append(
+                _t(
+                    "Lidarr: al gekoppeld, niets veranderd",
+                    "Lidarr: already connected, nothing changed",
+                )
+            )
     await get_engine(settings).dispose()
     return lines
 

@@ -172,10 +172,12 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, make_url, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import backup, previews, resetcode
+from app import backup, errors, previews, resetcode
 from app.analyse import pgcheck
 from app.arr import cli as arr_cli
 from app.beeld import cli as beeld_cli
+from app.clitaal import english, yes
+from app.clitaal import t as _t
 from app.config import Settings, get_settings
 from app.db import get_engine
 from app.geo import load as geo_load
@@ -241,14 +243,22 @@ async def _login_from_code(session: AsyncSession, code: str) -> str:
     )
     if request is None or request.used_at is not None:
         raise ResetRefused(
-            f"De code {code} is onbekend of al gebruikt. Laat de gebruiker op de inlogpagina "
-            "een nieuwe code vragen."
+            _t(
+                f"De code {code} is onbekend of al gebruikt. Laat de gebruiker op de inlogpagina "
+                "een nieuwe code vragen.",
+                f"The code {code} is unknown or already used. Have the user ask for a new code "
+                "on the sign-in page.",
+            )
         )
     now = datetime.now(UTC)
     if aware(request.expires_at) <= now:
         raise ResetRefused(
-            f"De code {code} is verlopen (op {_when(request.expires_at)}). Laat de gebruiker "
-            "op de inlogpagina een nieuwe code vragen."
+            _t(
+                f"De code {code} is verlopen (op {_when(request.expires_at)}). Laat de gebruiker "
+                "op de inlogpagina een nieuwe code vragen.",
+                f"The code {code} has expired (at {_when(request.expires_at)}). Have the user ask "
+                "for a new code on the sign-in page.",
+            )
         )
     request.used_at = now
     return request.login
@@ -280,9 +290,14 @@ async def reset_account(
             # Het verzoek is gebruikt: dezelfde code nog eens geeft dan "al gebruikt"
             await session.commit()
             raise ResetRefused(
-                f"De code {code} hoort bij de login '{email}', maar daar is geen account "
-                "voor. Vraag de gebruiker met welk e-mailadres die inlogt, en laat daarmee een "
-                "nieuwe code vragen."
+                _t(
+                    f"De code {code} hoort bij de login '{email}', maar daar is geen account "
+                    "voor. Vraag de gebruiker met welk e-mailadres die inlogt, en laat daarmee een "
+                    "nieuwe code vragen.",
+                    f"The code {code} belongs to the login '{email}', but there is no account "
+                    "for it. Ask the user which email address they sign in with, and have them ask "
+                    "for a new code with it.",
+                )
             )
         expires_at = datetime.now(UTC) + timedelta(minutes=minutes)
         user.password_hash = password_hash
@@ -319,7 +334,13 @@ def _when(moment: datetime | None) -> str:
 
 def _reset_account(settings: Settings, target: str, minutes: int) -> int:
     if not 1 <= minutes <= RESET_MAX_MINUTES:
-        print(f"--minuten moet tussen 1 en {RESET_MAX_MINUTES} liggen.", file=sys.stderr)
+        print(
+            _t(
+                f"--minuten moet tussen 1 en {RESET_MAX_MINUTES} liggen.",
+                f"--minuten must be between 1 and {RESET_MAX_MINUTES}.",
+            ),
+            file=sys.stderr,
+        )
         return 2
 
     async def run() -> AccountResetDone | None:
@@ -334,21 +355,72 @@ def _reset_account(settings: Settings, target: str, minutes: int) -> int:
         print(str(refused), file=sys.stderr)
         return 1
     if done is None:
-        print(f"Er is geen account met e-mailadres {target}.", file=sys.stderr)
+        print(
+            _t(
+                f"Er is geen account met e-mailadres {target}.",
+                f"There is no account with email address {target}.",
+            ),
+            file=sys.stderr,
+        )
         return 1
-    print(f"Account {done.email} is gereset.")
+    print(
+        _t(
+            f"Account {done.email} is gereset.",
+            f"Account {done.email} has been reset.",
+        )
+    )
     print()
-    print(f"    Tijdelijk wachtwoord: {done.password}")
+    print(
+        _t(
+            f"    Tijdelijk wachtwoord: {done.password}",
+            f"    Temporary password: {done.password}",
+        )
+    )
     print()
-    print(f"Het werkt tot {_when(done.expires_at)} (over {minutes} minuten). Na het aanmelden")
-    print("moet de gebruiker meteen een eigen wachtwoord kiezen en daarna 2FA opnieuw")
-    print("aanzetten. 2FA, de herstelcodes en alle logins van dit account zijn ingetrokken.")
-    print("Bestanden, mappen, delingen en instellingen blijven zoals ze waren.")
-    print("Geef het wachtwoord persoonlijk door, niet via mail of chat.")
+    print(
+        _t(
+            f"Het werkt tot {_when(done.expires_at)} (over {minutes} minuten). Na het aanmelden",
+            f"It works until {_when(done.expires_at)} (in {minutes} minutes). After signing in",
+        )
+    )
+    print(
+        _t(
+            "moet de gebruiker meteen een eigen wachtwoord kiezen en daarna 2FA opnieuw",
+            "the user must choose a password of their own right away and then turn on 2FA",
+        )
+    )
+    print(
+        _t(
+            "aanzetten. 2FA, de herstelcodes en alle logins van dit account zijn ingetrokken.",
+            "again. 2FA, the recovery codes and all logins of this account have been revoked.",
+        )
+    )
+    print(
+        _t(
+            "Bestanden, mappen, delingen en instellingen blijven zoals ze waren.",
+            "Files, folders, shares and settings stay as they were.",
+        )
+    )
+    print(
+        _t(
+            "Geef het wachtwoord persoonlijk door, niet via mail of chat.",
+            "Hand over the password in person, not by mail or chat.",
+        )
+    )
     if done.disabled:
         print()
-        print("Let op: dit account is geblokkeerd door een beheerder. Zo kan het niet inloggen;")
-        print("hef de blokkade op op /beheer, of met: python -m app.cli make-admin <e-mail>.")
+        print(
+            _t(
+                "Let op: dit account is geblokkeerd door een beheerder. Zo kan het niet inloggen;",
+                "Note: this account is blocked by an admin. That way it cannot sign in;",
+            )
+        )
+        print(
+            _t(
+                "hef de blokkade op op /beheer, of met: python -m app.cli make-admin <e-mail>.",
+                "lift the block in /beheer, or with: python -m app.cli make-admin <email>.",
+            )
+        )
     return 0
 
 
@@ -367,7 +439,13 @@ def _setup_code(settings: Settings) -> int:
 
     code = asyncio.run(run())
     if not code:
-        print("Geen setup-code nodig: er is al een beheerder.", file=sys.stderr)
+        print(
+            _t(
+                "Geen setup-code nodig: er is al een beheerder.",
+                "No setup code needed: there already is an admin.",
+            ),
+            file=sys.stderr,
+        )
         return 3
     print(code)
     return 0
@@ -382,9 +460,19 @@ def _reset_log(settings: Settings) -> int:
 
     rows = asyncio.run(run())
     if not rows:
-        print("Nog geen resets.")
+        print(
+            _t(
+                "Nog geen resets.",
+                "No resets yet.",
+            )
+        )
         return 0
-    print(f"{'gereset':16}  {'verloopt':16}  {'aangemeld':16}  {'gewijzigd':16}  account")
+    print(
+        _t(
+            f"{'gereset':16}  {'verloopt':16}  {'aangemeld':16}  {'gewijzigd':16}  account",
+            f"{'reset':16}  {'expires':16}  {'signed in':16}  {'changed':16}  account",
+        )
+    )
     for row in rows:
         print(
             f"{_when(row.created_at):16}  {_when(row.expires_at):16}  {_when(row.used_at):16}  "
@@ -576,81 +664,112 @@ async def office_checkpoint(settings: Settings, wait: float) -> int:
 
 
 # Wat een downgrade die 0010 weghaalt, kwijtmaakt (fase 6, §3.1 en §3.10)
-SEARCH_LOST = (
+SEARCH_LOST = _t(
     "Weg zijn daarna: de zoekindex, de plekken van foto's, de hashes voor duplicaten, de "
     "personen die je met de hand benoemde en de regels van slimme albums. Bestanden, delingen "
-    "en albums blijven, en zoeken op naam werkt gewoon."
+    "en albums blijven, en zoeken op naam werkt gewoon.",
+    "Gone afterwards: the search index, the places of photos, the hashes for duplicates, the "
+    "people you named by hand and the rules of smart albums. Files, shares "
+    "and albums stay, and search by name keeps working.",
 )
 
 
 # Wat een downgrade die 0012 of 0011 weghaalt, kwijtmaakt (§3.1a, Keuze 76)
-BEELD_LOST = "De beeldindex gaat weg. Je foto's blijven."
-FACES_LOST = (
+BEELD_LOST = _t(
+    "De beeldindex gaat weg. Je foto's blijven.",
+    "The image index goes away. Your photos stay.",
+)
+FACES_LOST = _t(
     "De gezichten gaan weg: wat de analyse vond, met de voorstellen en de groepen, en wie welk "
-    "bestand uploadde. Je foto's blijven."
+    "bestand uploadde. Je foto's blijven.",
+    "The faces go away: what the analysis found, with the suggestions and the groups, and who "
+    "uploaded which file. Your photos stay.",
 )
 
 
 # Wat een downgrade die 0019 weghaalt, kwijtmaakt. Een oudere versie kijkt niet in blobs-r1/ tot
 # blobs-r3/: wat daar staat, moet eerst terug naar blobs/ (docs/runbooks/replicatie.md)
-COMMENTS_LOST = (
-    "Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven."
+COMMENTS_LOST = _t(
+    "Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven.",
+    "All comments on folders and files go away. The folders and files themselves stay.",
 )
-PASSKEY_LOST = (
+PASSKEY_LOST = _t(
     "Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere "
-    "versie vraagt om de passkeys opnieuw toe te voegen."
+    "versie vraagt om de passkeys opnieuw toe te voegen.",
+    "All passkeys go away. Afterwards you sign in with a password (and 2FA) again; a newer "
+    "version asks you to add the passkeys again.",
 )
-DAV_LOST = (
+DAV_LOST = _t(
     "Alle agenda's en adresboeken gaan weg (afspraken, taken en contacten). Exporteer ze eerst "
-    "in je agenda- of contacten-app als je ze wilt houden."
+    "in je agenda- of contacten-app als je ze wilt houden.",
+    "All calendars and address books go away (events, tasks and contacts). Export them first "
+    "in your calendar or contacts app if you want to keep them.",
 )
-TORRENTS_LOST = (
+TORRENTS_LOST = _t(
     "De pagina Torrents gaat leeg: de verzoeken in eigen woorden en de lijst van zelf gekozen "
-    "downloads. Wat al in een bibliotheek staat, blijft."
+    "downloads. Wat al in een bibliotheek staat, blijft.",
+    "The Torrents page is emptied: the requests in your own words and the list of downloads "
+    "you picked yourself. What is already in a library stays.",
 )
-IPTV_LOST = (
+IPTV_LOST = _t(
     "Live tv gaat weg: de kanalen, de gids en de favorieten. De instellingen (m3u en gids) "
-    "blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw."
+    "blijven in de tabel setting staan; een nieuwere versie leest ze opnieuw.",
+    "Live TV goes away: the channels, the guide and the favourites. The settings (m3u and "
+    "guide) stay in the table setting; a newer version reads them again.",
 )
-SPORT_LOST = (
+SPORT_LOST = _t(
     "Alle sportactiviteiten gaan weg (ook de bewaarde GPX- en TCX-bestanden erin). Download ze "
-    "eerst als je ze wilt houden; wat in Bestanden staat, blijft."
+    "eerst als je ze wilt houden; wat in Bestanden staat, blijft.",
+    "All sport activities go away (including the GPX and TCX files stored in them). Download "
+    "them first if you want to keep them; what is in Files stays.",
 )
-COPIES_LOST = (
+COPIES_LOST = _t(
     "De keuze voor kopieën in het cluster per bibliotheek gaat weg. Staat er inhoud in "
     "blobs-r1/, blobs-r2/ of blobs-r3/ (PLATFORM_BLOB_SPLIT), zet dan eerst elke bibliotheek op "
-    "Standaard en laat een ronde lopen: een oudere versie kijkt daar niet."
+    "Standaard en laat een ronde lopen: een oudere versie kijkt daar niet.",
+    "The choice of copies in the cluster per library goes away. If there is content in "
+    "blobs-r1/, blobs-r2/ or blobs-r3/ (PLATFORM_BLOB_SPLIT), first set every library to "
+    "Standard and let one round run: an older version does not look there.",
 )
 
 
 # Wat een downgrade die 0018 weghaalt, kwijtmaakt
-RESET_LOST = (
+RESET_LOST = _t(
     "Het logboek van de account-resets en de openstaande reset-codes gaan weg. Een tijdelijk "
     "wachtwoord dat nog niet gewijzigd is, blijft werken als gewoon wachtwoord: reset dat "
-    "account daarna opnieuw."
+    "account daarna opnieuw.",
+    "The log of account resets and the open reset codes go away. A temporary password that "
+    "has not been changed yet keeps working as a normal password: reset that "
+    "account again afterwards.",
 )
 
 
 # Wat een downgrade die 0016 weghaalt, kwijtmaakt (fase 11)
-ARR_LOST = (
+ARR_LOST = _t(
     "De gevolgde films en series, de verzoeken en de geschiedenis van de downloads en "
-    "ondertitels gaan weg. Je bibliotheken en bestanden blijven."
+    "ondertitels gaan weg. Je bibliotheken en bestanden blijven.",
+    "The followed films and series, the requests and the history of downloads and "
+    "subtitles go away. Your libraries and files stay.",
 )
 
 
 # Wat een downgrade die 0013 weghaalt op PostgreSQL kwijtmaakt (review PG13-2): place_id past
 # daarna niet meer (48 bits in int32) en wordt NULL; met 0.8.2 komt hij terug (0013 zet de job
 # geo.places dan opnieuw klaar)
-PG_LOST = (
+PG_LOST = _t(
     "De plaatsen van foto's gaan weg. Het land en de plek op de kaart blijven. Met een nieuwe "
-    "update naar 0.8.2 zoekt de app de plaatsen weer op."
+    "update naar 0.8.2 zoekt de app de plaatsen weer op.",
+    "The places of photos go away. The country and the spot on the map stay. With a new "
+    "update to 0.8.2 the app looks up the places again.",
 )
 
 
 # Wat een downgrade die 0014 weghaalt op PostgreSQL kwijtmaakt: de index zelf; de bron blijft
-PG_SEARCH_LOST = (
+PG_SEARCH_LOST = _t(
     "De zoekindex gaat weg: zoeken vindt daarna alleen nog namen. Met een nieuwe update naar "
-    "0.8.2 bouwt de app hem opnieuw op."
+    "0.8.2 bouwt de app hem opnieuw op.",
+    "The search index goes away: search then only finds names. With a new update to "
+    "0.8.2 the app builds it again.",
 )
 
 
@@ -691,30 +810,44 @@ def lost_lines(removed: list[str], postgres: bool = False) -> list[str]:
 
 def _confirm(current: str | None, revision: str, *, lost: list[str]) -> bool:
     print(
-        f"De database gaat van revisie {current} terug naar {revision}. Wat alleen in de "
-        "nieuwere kolommen en tabellen staat, is daarna weg. Is de app gestopt?"
+        _t(
+            f"De database gaat van revisie {current} terug naar {revision}. Wat alleen in de "
+            "nieuwere kolommen en tabellen staat, is daarna weg. Is de app gestopt?",
+            f"The database goes back from revision {current} to {revision}. What is only in the "
+            "newer columns and tables is gone afterwards. Has the app been stopped?",
+        )
     )
     for line in lost:
         print(line)
     try:
-        answer = input('Typ "ja" om door te gaan: ')
+        answer = input(_t('Typ "ja" om door te gaan: ', 'Type "yes" to go on: '))
     except EOFError:
         return False
-    return answer.strip().lower() == "ja"
+    return answer.strip().lower() in ("ja", "yes")
 
 
 def _ask_rule_items(count: int) -> bool:
     """De vraag van §3.1: standaard ja, dus leeg of "ja" is ja."""
     print(
-        f"{count} item(s) in een album komen van een regel en worden niet gedeeld. Na de "
-        "downgrade deelt een album elk item, zoals in 0.7.1: die items zijn dan ineens wél "
-        "gedeeld met iedereen die het album heeft."
+        _t(
+            f"{count} item(s) in een album komen van een regel en worden niet gedeeld. Na de "
+            "downgrade deelt een album elk item, zoals in 0.7.1: die items zijn dan ineens wél "
+            "gedeeld met iedereen die het album heeft.",
+            f"{count} item(s) in an album come from a rule and are not shared. After the "
+            "downgrade an album shares every item, as in 0.7.1: those items are then suddenly "
+            "shared with everyone who has the album.",
+        )
     )
     try:
-        answer = input("Die items eerst uit het album halen? [ja] ")
+        answer = input(
+            _t(
+                "Die items eerst uit het album halen? [ja] ",
+                "Take those items out of the album first? [yes] ",
+            )
+        )
     except EOFError:
         return True
-    return answer.strip().lower() in ("", "ja", "j")
+    return answer.strip() == "" or yes(answer)
 
 
 def _rule_items_answer(settings: Settings, yes: bool, search: bool) -> tuple[int, bool]:
@@ -748,7 +881,10 @@ def _downgrade(settings: Settings, revision: str, yes: bool) -> int:
         check_downgrade(now, revision)
     except UnknownRevision:
         print(
-            f"Revisie {revision} bestaat niet of ligt niet vóór de huidige ({now}).",
+            _t(
+                f"Revisie {revision} bestaat niet of ligt niet vóór de huidige ({now}).",
+                f"Revision {revision} does not exist or is not before the current one ({now}).",
+            ),
             file=sys.stderr,
         )
         return 1
@@ -759,7 +895,13 @@ def _downgrade(settings: Settings, revision: str, yes: bool) -> int:
     postgres = make_url(settings.db_url).get_backend_name() == "postgresql"
     lost = lost_lines(removed_revs, postgres=postgres)
     if not yes and not _confirm(now, revision, lost=lost):
-        print("Niets gedaan.", file=sys.stderr)
+        print(
+            _t(
+                "Niets gedaan.",
+                "Nothing done.",
+            ),
+            file=sys.stderr,
+        )
         return 1
 
     async def run() -> tuple[int, bool]:
@@ -770,10 +912,25 @@ def _downgrade(settings: Settings, revision: str, yes: bool) -> int:
 
     removed, emptied = asyncio.run(run())
     if drop:
-        print(f"{removed} item(s) zijn uit hun album gehaald.")
+        print(
+            _t(
+                f"{removed} item(s) zijn uit hun album gehaald.",
+                f"{removed} item(s) have been taken out of their album.",
+            )
+        )
     elif found:
-        print("Die items blijven in hun album staan.")
-    print(f"De database staat nu op revisie {revision}.")
+        print(
+            _t(
+                "Die items blijven in hun album staan.",
+                "Those items stay in their album.",
+            )
+        )
+    print(
+        _t(
+            f"De database staat nu op revisie {revision}.",
+            f"The database is now at revision {revision}.",
+        )
+    )
     if not emptied:
         print(WAL_BUSY, file=sys.stderr)
         return WAL_EXIT
@@ -783,10 +940,13 @@ def _downgrade(settings: Settings, revision: str, yes: bool) -> int:
 # Na db-downgrade: de downgrade is gedaan, maar een lezer hield het checkpoint tegen (review A0,
 # veilig F2). Een eigen exitcode, zodat een script het verschil ziet met "niets gedaan" (1)
 WAL_EXIT = 3
-WAL_BUSY = (
+WAL_BUSY = _t(
     "De WAL is niet leeg: de app of een ander proces heeft de database nog open. Wat net gewist "
     "is, staat dan nog in platform.db. Stop de app en draai daarna: python -m app.cli "
-    "db-checkpoint"
+    "db-checkpoint",
+    "The WAL is not empty: the app or another process still has the database open. What was "
+    "just erased is then still in platform.db. Stop the app and then run: python -m app.cli "
+    "db-checkpoint",
 )
 
 
@@ -796,15 +956,32 @@ def _db_checkpoint(settings: Settings) -> int:
     try:
         source = sqlite_file(settings)
     except NotSqlite:
-        print("Dit commando werkt alleen met SQLite.", file=sys.stderr)
+        print(
+            _t(
+                "Dit commando werkt alleen met SQLite.",
+                "This command only works with SQLite.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     if not source.exists():
-        print(f"Er is nog geen database ({source}).", file=sys.stderr)
+        print(
+            _t(
+                f"Er is nog geen database ({source}).",
+                f"There is no database yet ({source}).",
+            ),
+            file=sys.stderr,
+        )
         return 1
     if not asyncio.run(wal_checkpoint(settings)):
         print(WAL_BUSY, file=sys.stderr)
         return WAL_EXIT
-    print("De WAL is leeg.")
+    print(
+        _t(
+            "De WAL is leeg.",
+            "The WAL is empty.",
+        )
+    )
     return 0
 
 
@@ -816,7 +993,12 @@ def _checkpoint(settings: Settings, wait: float) -> int:
             await get_engine(settings).dispose()
 
     saved = asyncio.run(run())
-    print(f"Tussentijds opgeslagen: {saved} document(en).")
+    print(
+        _t(
+            f"Tussentijds opgeslagen: {saved} document(en).",
+            f"Saved in between: {saved} document(s).",
+        )
+    )
     return 0
 
 
@@ -828,16 +1010,28 @@ def _recheck(settings: Settings) -> int:
             await get_engine(settings).dispose()
 
     if asyncio.run(run()):
-        print("Alles nalopen staat klaar; de app begint er binnen enkele seconden aan.")
+        print(
+            _t(
+                "Alles nalopen staat klaar; de app begint er binnen enkele seconden aan.",
+                "Check everything is queued; the app starts on it within a few seconds.",
+            )
+        )
     else:
-        print("Alles nalopen liep al (of stond al klaar).")
+        print(
+            _t(
+                "Alles nalopen liep al (of stond al klaar).",
+                "Check everything was already running (or queued).",
+            )
+        )
     return 0
 
 
 # Op PostgreSQL (het cluster) maakt pg_dump de reservekopie, niet dit commando (0.8.2, P1)
-PG_BACKUP = (
+PG_BACKUP = _t(
     "Een reservekopie van PostgreSQL maakt dit commando niet: "
-    "gebruik pg_dump (cluster: platform-ctl.sh db-backup)."
+    "gebruik pg_dump (cluster: platform-ctl.sh db-backup).",
+    "This command does not make a PostgreSQL backup: "
+    "use pg_dump (cluster: platform-ctl.sh db-backup).",
 )
 
 
@@ -880,7 +1074,12 @@ def _tell_backup(settings: Settings, state: str, where: str = "", reason: str = 
 
 def _backup_notice(settings: Settings, state: str, where: str, reason: str) -> int:
     _tell_backup(settings, "failed" if state == "mislukt" else "done", where, reason)
-    print("De melding staat in het belletje van de beheerders.")
+    print(
+        _t(
+            "De melding staat in het belletje van de beheerders.",
+            "The notification is in the admins' bell.",
+        )
+    )
     return 0
 
 
@@ -898,22 +1097,48 @@ def _backup_inner(settings: Settings) -> int:
         if make_url(settings.db_url).get_backend_name() == "postgresql":
             print(PG_BACKUP, file=sys.stderr)
             return 2
-        print("Een reservekopie maakt dit commando alleen van SQLite.", file=sys.stderr)
+        print(
+            _t(
+                "Een reservekopie maakt dit commando alleen van SQLite.",
+                "This command only makes a backup of SQLite.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     except NoDatabase as exc:
-        print(f"Er is nog geen database ({exc.args[0]}).", file=sys.stderr)
+        print(
+            _t(
+                f"Er is nog geen database ({exc.args[0]}).",
+                f"There is no database yet ({exc.args[0]}).",
+            ),
+            file=sys.stderr,
+        )
         return 1
     except NoRevision:
         print(
-            "De database staat op geen enkele revisie; start eerst de app.",
+            _t(
+                "De database staat op geen enkele revisie; start eerst de app.",
+                "The database is at no revision at all; start the app first.",
+            ),
             file=sys.stderr,
         )
         return 1
     except (OSError, sqlite3.Error) as exc:
-        print(f"De reservekopie lukte niet: {exc}", file=sys.stderr)
+        print(
+            _t(
+                f"De reservekopie lukte niet: {exc}",
+                f"The backup failed: {exc}",
+            ),
+            file=sys.stderr,
+        )
         return 1
     mb = target.stat().st_size / 1_000_000
-    print(f"De reservekopie staat in {target} ({mb:.1f} MB).")
+    print(
+        _t(
+            f"De reservekopie staat in {target} ({mb:.1f} MB).",
+            f"The backup is in {target} ({mb:.1f} MB).",
+        )
+    )
     _tell_backup(settings, "done", target.name)
     return 0
 
@@ -934,14 +1159,26 @@ def _db_copy(settings: Settings, target: str, empty_first: bool) -> int:
     try:
         asyncio.run(db_copy(settings, target, empty_first=empty_first))
     except (CopyError, NotSqlite) as exc:
-        print(f"Overzetten mislukt: {exc}", file=sys.stderr)
+        print(
+            _t(
+                f"Overzetten mislukt: {exc}",
+                f"Copying failed: {exc}",
+            ),
+            file=sys.stderr,
+        )
         return 1
     return 0
 
 
 def _stub(name: str) -> int:
     package, what = {**SEARCH_STUBS, **ANALYSE_STUBS}[name]
-    print(f"{name} ({what}) is nog niet gebouwd ({package}).", file=sys.stderr)
+    print(
+        _t(
+            f"{name} ({what}) is nog niet gebouwd ({package}).",
+            f"{name} ({what}) has not been built yet ({package}).",
+        ),
+        file=sys.stderr,
+    )
     return 1
 
 
@@ -976,7 +1213,12 @@ def _analyse_status(settings: Settings, wait: float) -> int:
 def _media_failed(exc: HTTPException) -> int:
     detail = exc.detail if isinstance(exc.detail, dict) else {"message": str(exc.detail)}
     code = detail.get("code")
-    print(f"{detail.get('message')}" + (f" ({code})" if code else ""), file=sys.stderr)
+    message = detail.get("message")
+    if english() and code:
+        # De Engelse tekst op code (errors_en.json), zoals de web-app hem toont
+        params = detail.get("params") if isinstance(detail.get("params"), dict) else {}
+        message = errors.fill(errors.english_texts().get(str(code), ""), params) or message
+    print(f"{message}" + (f" ({code})" if code else ""), file=sys.stderr)
     return 1
 
 
@@ -1007,7 +1249,12 @@ def _media(settings: Settings, args: argparse.Namespace) -> int:
                     settings, args.source, args.naar, args.eigenaar, move=args.verplaats
                 ),
             )
-            print(f"De import staat klaar (taak {job}). Volg hem op /beheer → Media.")
+            print(
+                _t(
+                    f"De import staat klaar (taak {job}). Volg hem op /beheer → Media.",
+                    f"The import is queued (job {job}). Follow it in /beheer → Media.",
+                )
+            )
             return 0
         if args.command == "media-status":
             found = _media_run(
@@ -1038,7 +1285,12 @@ def _media(settings: Settings, args: argparse.Namespace) -> int:
         text = json.dumps(result, ensure_ascii=False, indent=2, default=str)
         if args.json:
             Path(args.json).write_text(text + "\n")
-            print(f"De uitkomst staat in {args.json}.")
+            print(
+                _t(
+                    f"De uitkomst staat in {args.json}.",
+                    f"The result is in {args.json}.",
+                )
+            )
         else:
             print(text)
         return 0 if result.get("passed", True) else 1
@@ -1056,37 +1308,142 @@ MEDIA_COMMANDS = (
 
 
 def _media_parsers(commands) -> None:
-    imp = commands.add_parser("media-import", help="een map uit /data/import importeren")
-    imp.add_argument("source", metavar="bron", help="bijvoorbeeld /data/import/Films")
-    imp.add_argument("--naar", required=True, help="de doelmap, bijvoorbeeld /Films")
-    imp.add_argument("--eigenaar", required=True, help="e-mailadres van de eigenaar")
-    imp.add_argument("--verplaats", action="store_true", help="verplaatsen in plaats van kopiëren")
-    parse = commands.add_parser("media-parse", help="laten zien wat de parser in een naam ziet")
-    parse.add_argument("paths", metavar="pad", nargs="+")
-    stat = commands.add_parser("media-status", help="de staat van media")
-    stat.add_argument(
-        "--wait", type=float, default=0.0, help="hooguit zoveel seconden op de worker wachten"
+    imp = commands.add_parser(
+        "media-import",
+        help=_t(
+            "een map uit /data/import importeren",
+            "import a folder from /data/import",
+        ),
     )
-    stat.add_argument("--sessions", action="store_true", help="ook wie er nu kijkt")
+    imp.add_argument(
+        "source",
+        metavar="bron",
+        help=_t(
+            "bijvoorbeeld /data/import/Films",
+            "for example /data/import/Films",
+        ),
+    )
+    imp.add_argument(
+        "--naar",
+        "--to",
+        required=True,
+        help=_t(
+            "de doelmap, bijvoorbeeld /Films",
+            "the target folder, for example /Films",
+        ),
+    )
+    imp.add_argument(
+        "--eigenaar",
+        "--owner",
+        required=True,
+        help=_t(
+            "e-mailadres van de eigenaar",
+            "email address of the owner",
+        ),
+    )
+    imp.add_argument(
+        "--verplaats",
+        "--move",
+        action="store_true",
+        help=_t(
+            "verplaatsen in plaats van kopiëren",
+            "move instead of copy",
+        ),
+    )
+    parse = commands.add_parser(
+        "media-parse",
+        help=_t(
+            "laten zien wat de parser in een naam ziet",
+            "show what the parser sees in a name",
+        ),
+    )
+    parse.add_argument("paths", metavar="pad", nargs="+")
+    stat = commands.add_parser(
+        "media-status",
+        help=_t(
+            "de staat van media",
+            "the state of media",
+        ),
+    )
+    stat.add_argument(
+        "--wait",
+        type=float,
+        default=0.0,
+        help=_t(
+            "hooguit zoveel seconden op de worker wachten",
+            "wait at most this many seconds for the worker",
+        ),
+    )
+    stat.add_argument(
+        "--sessions",
+        action="store_true",
+        help=_t(
+            "ook wie er nu kijkt",
+            "also who is watching now",
+        ),
+    )
     check = commands.add_parser(
-        "media-provider-check", help="de providers van metadata nakijken (TMDB, MusicBrainz)"
+        "media-provider-check",
+        help=_t(
+            "de providers van metadata nakijken (TMDB, MusicBrainz)",
+            "check the metadata providers (TMDB, MusicBrainz)",
+        ),
     )
     check.add_argument(
-        "--opnemen", action="store_true", help="de vorm van de antwoorden bewaren (§4.4)"
+        "--opnemen",
+        "--record",
+        action="store_true",
+        help=_t(
+            "de vorm van de antwoorden bewaren (§4.4)",
+            "keep the shape of the answers (§4.4)",
+        ),
     )
-    load = commands.add_parser("media-loadtest", help="de belastingtest van media (§4.6)")
-    load.add_argument("--sessies", type=int, default=3)
-    load.add_argument("--duur", type=int, default=300, help="seconden")
+    load = commands.add_parser(
+        "media-loadtest",
+        help=_t(
+            "de belastingtest van media (§4.6)",
+            "the media load test (§4.6)",
+        ),
+    )
+    load.add_argument("--sessies", "--sessions", type=int, default=3)
+    load.add_argument(
+        "--duur",
+        "--duration",
+        type=int,
+        default=300,
+        help=_t(
+            "seconden",
+            "seconds",
+        ),
+    )
     load.add_argument("--codec", choices=("h264", "vp9"), default="h264")
-    load.add_argument("--json", metavar="pad", help="de uitkomst naar dit bestand")
-    load.add_argument("--extern", metavar="adres", help="spelers buiten de app, tegen dit adres")
+    load.add_argument(
+        "--json",
+        metavar="pad",
+        help=_t(
+            "de uitkomst naar dit bestand",
+            "the result to this file",
+        ),
+    )
+    load.add_argument(
+        "--extern",
+        metavar="adres",
+        help=_t(
+            "spelers buiten de app, tegen dit adres",
+            "players outside the app, against this address",
+        ),
+    )
     load.add_argument(
         "--film",
         metavar="id",
         action="append",
         type=uuid.UUID,
-        help="een eigen film in plaats van de bronnen van de test (het id uit /kijken/<id>); "
-        "hooguit één per sessie, niet met --extern",
+        help=_t(
+            "een eigen film in plaats van de bronnen van de test (het id uit /kijken/<id>); "
+            "hooguit één per sessie, niet met --extern",
+            "a film of your own instead of the test's sources (the id from /kijken/<id>); "
+            "at most one per session, not with --extern",
+        ),
     )
 
 
@@ -1105,102 +1462,271 @@ def _agenda_import(settings: Settings, email: str, url: str, name: str | None) -
         print(str(exc), file=sys.stderr)
         return 1
     print(
-        f'Agenda "{calendar}" van {email}: {result.added} toegevoegd, '
-        f"{result.updated} bijgewerkt, {len(result.failed)} mislukt."
+        _t(
+            f'Agenda "{calendar}" van {email}: {result.added} toegevoegd, '
+            f"{result.updated} bijgewerkt, {len(result.failed)} mislukt.",
+            f'Calendar "{calendar}" of {email}: {result.added} added, '
+            f"{result.updated} updated, {len(result.failed)} failed.",
+        )
     )
     for uid in result.failed[:20]:
-        print(f"  mislukt: {uid}", file=sys.stderr)
+        print(
+            _t(
+                f"  mislukt: {uid}",
+                f"  failed: {uid}",
+            ),
+            file=sys.stderr,
+        )
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     # Geen __doc__: dat is None onder python -OO
     parser = argparse.ArgumentParser(
-        prog="python -m app.cli", description="Beheer vanaf de commandoregel"
+        prog="python -m app.cli",
+        description=_t(
+            "Beheer vanaf de commandoregel",
+            "Administration from the command line",
+        ),
     )
     commands = parser.add_subparsers(dest="command", required=True)
     reset = commands.add_parser(
-        "reset-2fa", help="2FA uitzetten voor een account waarvan de telefoon kwijt is"
+        "reset-2fa",
+        help=_t(
+            "2FA uitzetten voor een account waarvan de telefoon kwijt is",
+            "turn off 2FA for an account whose phone is lost",
+        ),
     )
-    reset.add_argument("email", help="e-mailadres van het account")
+    reset.add_argument(
+        "email",
+        help=_t(
+            "e-mailadres van het account",
+            "email address of the account",
+        ),
+    )
     account = commands.add_parser(
         "reset-account",
-        help="2FA uitzetten en een tijdelijk wachtwoord geven (voor wie niet meer binnenkan)",
+        help=_t(
+            "2FA uitzetten en een tijdelijk wachtwoord geven (voor wie niet meer binnenkan)",
+            "turn off 2FA and give a temporary password (for someone who cannot get in any more)",
+        ),
     )
     account.add_argument(
         "code",
-        help="de code van de inlogpagina (RESET-XXXX-XXXX-XXXX-XXXX), of een e-mailadres",
+        help=_t(
+            "de code van de inlogpagina (RESET-XXXX-XXXX-XXXX-XXXX), of een e-mailadres",
+            "the code from the sign-in page (RESET-XXXX-XXXX-XXXX-XXXX), or an email address",
+        ),
     )
     account.add_argument(
         "--minuten",
+        "--minutes",
         type=int,
         default=RESET_MINUTES,
-        help=f"zo lang werkt het tijdelijke wachtwoord (standaard {RESET_MINUTES})",
+        help=_t(
+            f"zo lang werkt het tijdelijke wachtwoord (standaard {RESET_MINUTES})",
+            f"how long the temporary password works (default {RESET_MINUTES})",
+        ),
     )
-    commands.add_parser("reset-log", help="de laatste 50 account-resets tonen")
-    commands.add_parser("setup-code", help="de eenmalige code om de eerste beheerder aan te maken")
+    commands.add_parser(
+        "reset-log",
+        help=_t(
+            "de laatste 50 account-resets tonen",
+            "show the last 50 account resets",
+        ),
+    )
+    commands.add_parser(
+        "setup-code",
+        help=_t(
+            "de eenmalige code om de eerste beheerder aan te maken",
+            "the one-time code to create the first admin",
+        ),
+    )
     promote = commands.add_parser(
-        "make-admin", help="een account beheerder maken (en een blokkade opheffen)"
+        "make-admin",
+        help=_t(
+            "een account beheerder maken (en een blokkade opheffen)",
+            "make an account admin (and lift a block)",
+        ),
     )
-    promote.add_argument("email", help="e-mailadres van het account")
+    promote.add_argument(
+        "email",
+        help=_t(
+            "e-mailadres van het account",
+            "email address of the account",
+        ),
+    )
     down = commands.add_parser(
-        "db-downgrade", help="het schema van de database terugzetten naar een eerdere revisie"
+        "db-downgrade",
+        help=_t(
+            "het schema van de database terugzetten naar een eerdere revisie",
+            "set the database schema back to an earlier revision",
+        ),
     )
-    down.add_argument("revision", metavar="revisie", help="bijvoorbeeld 0006")
-    down.add_argument("--ja", action="store_true", help="niet om bevestiging vragen")
+    down.add_argument(
+        "revision",
+        metavar="revisie",
+        help=_t(
+            "bijvoorbeeld 0006",
+            "for example 0006",
+        ),
+    )
+    down.add_argument(
+        "--ja",
+        "--yes",
+        action="store_true",
+        help=_t(
+            "niet om bevestiging vragen",
+            "do not ask for confirmation",
+        ),
+    )
     checkpoint = commands.add_parser(
-        "office-checkpoint", help="alle open documenten in office tussentijds opslaan"
+        "office-checkpoint",
+        help=_t(
+            "alle open documenten in office tussentijds opslaan",
+            "save all open documents in office in between",
+        ),
     )
     checkpoint.add_argument(
-        "--wait", type=float, default=30.0, help="hooguit zoveel seconden wachten (standaard 30)"
+        "--wait",
+        type=float,
+        default=30.0,
+        help=_t(
+            "hooguit zoveel seconden wachten (standaard 30)",
+            "wait at most this many seconds (default 30)",
+        ),
     )
     commands.add_parser(
-        "previews-recheck", help="alles nalopen: previews die ontbreken of mislukten opnieuw"
+        "previews-recheck",
+        help=_t(
+            "alles nalopen: previews die ontbreken of mislukten opnieuw",
+            "check everything: missing or failed previews again",
+        ),
     )
     commands.add_parser(
-        "db-backup", help="een reservekopie van de database maken, terwijl de app draait"
+        "db-backup",
+        help=_t(
+            "een reservekopie van de database maken, terwijl de app draait",
+            "make a backup of the database while the app runs",
+        ),
     )
     melding = commands.add_parser(
-        "backup-melding", help="een melding over een reservekopie in het belletje van de beheerders"
+        "backup-melding",
+        help=_t(
+            "een melding over een reservekopie in het belletje van de beheerders",
+            "a notification about a backup in the admins' bell",
+        ),
     )
     melding.add_argument("state", choices=["gelukt", "mislukt"])
-    melding.add_argument("--waar", default="", help="waar de kopie staat (een naam, geen geheim)")
-    melding.add_argument("--reden", default="", help="waarom het mislukte")
-    copy = commands.add_parser(
-        "db-copy", help="de database (SQLite) overzetten naar PostgreSQL, voor het cluster"
+    melding.add_argument(
+        "--waar",
+        "--where",
+        default="",
+        help=_t(
+            "waar de kopie staat (een naam, geen geheim)",
+            "where the copy is (a name, not a secret)",
+        ),
     )
-    copy.add_argument("doel", help="postgresql+asyncpg://gebruiker:wachtwoord@host:poort/database")
+    melding.add_argument(
+        "--reden",
+        "--reason",
+        default="",
+        help=_t(
+            "waarom het mislukte",
+            "why it failed",
+        ),
+    )
+    copy = commands.add_parser(
+        "db-copy",
+        help=_t(
+            "de database (SQLite) overzetten naar PostgreSQL, voor het cluster",
+            "copy the database (SQLite) to PostgreSQL, for the cluster",
+        ),
+    )
+    copy.add_argument(
+        "doel",
+        help=_t(
+            "postgresql+asyncpg://gebruiker:wachtwoord@host:poort/database",
+            "postgresql+asyncpg://user:password@host:port/database",
+        ),
+    )
     copy.add_argument(
         "--leegmaken",
+        "--empty-first",
         action="store_true",
-        help="de tabellen van het platform op het doel eerst weghalen",
+        help=_t(
+            "de tabellen van het platform op het doel eerst weghalen",
+            "first remove the platform's tables on the target",
+        ),
     )
     commands.add_parser(
-        "db-checkpoint", help="de WAL leegmaken (na een db-downgrade die dat niet kon)"
+        "db-checkpoint",
+        help=_t(
+            "de WAL leegmaken (na een db-downgrade die dat niet kon)",
+            "empty the WAL (after a db-downgrade that could not)",
+        ),
     )
-    analyse = commands.add_parser("analyse-status", help="de stand van de container analyse")
+    analyse = commands.add_parser(
+        "analyse-status",
+        help=_t(
+            "de stand van de container analyse",
+            "the state of the analysis container",
+        ),
+    )
     analyse.add_argument(
-        "--wait", type=float, default=0.0, help="hooguit zoveel seconden wachten tot hij ok is"
+        "--wait",
+        type=float,
+        default=0.0,
+        help=_t(
+            "hooguit zoveel seconden wachten tot hij ok is",
+            "wait at most this many seconds until it is ok",
+        ),
     )
     faces_bench = commands.add_parser(
-        "analyse-bench", help="gezichten vinden meten op deze CPU, met de uitkomst op /beheer"
+        "analyse-bench",
+        help=_t(
+            "gezichten vinden meten op deze CPU, met de uitkomst op /beheer",
+            "measure face detection on this CPU, with the result in /beheer",
+        ),
     )
     faces_bench.add_argument(
-        "--fotos", type=int, default=200, help="zoveel gemaakte foto's (standaard 200)"
+        "--fotos",
+        "--photos",
+        type=int,
+        default=200,
+        help=_t(
+            "zoveel gemaakte foto's (standaard 200)",
+            "this many generated photos (default 200)",
+        ),
     )
     commands.add_parser(
-        "analyse-kwaliteit", help="de kwaliteit van de voorstellen meten tegen de eigen ja en nee"
+        "analyse-kwaliteit",
+        help=_t(
+            "de kwaliteit van de voorstellen meten tegen de eigen ja en nee",
+            "measure the quality of the suggestions against your own yes and no",
+        ),
     )
     keys = commands.add_parser(
-        keycheck.COMMAND, help="de sleutels van gezichten nalopen (exitcode 1 als er een mist)"
+        keycheck.COMMAND,
+        help=_t(
+            "de sleutels van gezichten nalopen (exitcode 1 als er een mist)",
+            "check the face keys (exit code 1 if one is missing)",
+        ),
     )
     keys.add_argument(
         "--opruimen",
         action="store_true",
-        help="sleutels weghalen van wie geen gezichten meer heeft en ze niet aan heeft",
+        help=_t(
+            "sleutels weghalen van wie geen gezichten meer heeft en ze niet aan heeft",
+            "remove keys of people who no longer have faces and do not have them on",
+        ),
     )
     commands.add_parser(
-        keycheck.WIPE_COMMAND, help="de tabellen die een kopie van de database leeg moet maken"
+        keycheck.WIPE_COMMAND,
+        help=_t(
+            "de tabellen die een kopie van de database leeg moet maken",
+            "the tables a copy of the database has to empty",
+        ),
     )
     search_bench.parsers(commands)
     arr_cli.parsers(commands)
@@ -1208,16 +1734,42 @@ def main(argv: list[str] | None = None) -> int:
     geo_load.parsers(commands)
     beeld_cli.parsers(commands)
     for name, (package, what) in {**SEARCH_STUBS, **ANALYSE_STUBS}.items():
-        commands.add_parser(name, help=f"{what} (nog niet gebouwd, {package})")
+        commands.add_parser(
+            name,
+            help=_t(
+                f"{what} (nog niet gebouwd, {package})",
+                f"{what} (not built yet, {package})",
+            ),
+        )
     _media_parsers(commands)
     takeover = commands.add_parser(
         "agenda-import",
-        help="een andere agenda-app overnemen via haar iCal-adres (bv. de losse Agenda-app)",
+        help=_t(
+            "een andere agenda-app overnemen via haar iCal-adres (bv. de losse Agenda-app)",
+            "take over another calendar app via its iCal address (e.g. the separate Calendar app)",
+        ),
     )
-    takeover.add_argument("email", help="e-mailadres van wie de agenda krijgt")
-    takeover.add_argument("adres", help="het iCal-adres, bv. http://192.168.1.40:5269/ics")
     takeover.add_argument(
-        "--agenda", default=None, help="naam van de agenda (standaard de naam uit de bron)"
+        "email",
+        help=_t(
+            "e-mailadres van wie de agenda krijgt",
+            "email address of who gets the calendar",
+        ),
+    )
+    takeover.add_argument(
+        "adres",
+        help=_t(
+            "het iCal-adres, bv. http://192.168.1.40:5269/ics",
+            "the iCal address, e.g. http://192.168.1.40:5269/ics",
+        ),
+    )
+    takeover.add_argument(
+        "--agenda",
+        default=None,
+        help=_t(
+            "naam van de agenda (standaard de naam uit de bron)",
+            "name of the calendar (default the name from the source)",
+        ),
     )
     args = parser.parse_args(argv)
     settings = get_settings()
@@ -1280,20 +1832,39 @@ def main(argv: list[str] | None = None) -> int:
         found = asyncio.run(run())
     except BeingDeleted:
         print(
-            f"Het account {args.email} wordt al verwijderd en kan geen beheerder meer worden. "
-            "Kies een ander account.",
+            _t(
+                f"Het account {args.email} wordt al verwijderd en kan geen beheerder meer worden. "
+                "Kies een ander account.",
+                f"The account {args.email} is already being deleted and cannot become admin "
+                "any more. Choose another account.",
+            ),
             file=sys.stderr,
         )
         return 1
     if not found:
-        print(f"Er is geen account met e-mailadres {args.email}.", file=sys.stderr)
+        print(
+            _t(
+                f"Er is geen account met e-mailadres {args.email}.",
+                f"There is no account with email address {args.email}.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     if args.command == "make-admin":
-        print(f"{args.email} is nu beheerder (en niet geblokkeerd).")
+        print(
+            _t(
+                f"{args.email} is nu beheerder (en niet geblokkeerd).",
+                f"{args.email} is now admin (and not blocked).",
+            )
+        )
         return 0
     print(
-        f"2FA staat uit voor {args.email} en alle logins van dit account zijn ingetrokken. "
-        "Log in met het wachtwoord en zet 2FA opnieuw aan."
+        _t(
+            f"2FA staat uit voor {args.email} en alle logins van dit account zijn ingetrokken. "
+            "Log in met het wachtwoord en zet 2FA opnieuw aan.",
+            f"2FA is off for {args.email} and all logins of this account have been revoked. "
+            "Sign in with the password and turn on 2FA again.",
+        )
     )
     return 0
 

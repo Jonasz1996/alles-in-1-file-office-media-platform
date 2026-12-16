@@ -9,6 +9,8 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from app.vertaal import english
+
 _TEXT: dict[str, dict[str, str]] = {
     "nl": {
         "title": "Platform",
@@ -263,7 +265,8 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
     words = _TEXT[lang if lang in _TEXT else "nl"]
     p = _Safe({k: "" if v is None else str(v) for k, v in (params or {}).items()})
     state = p["state"]
-    reason = f" ({p['reason']})" if p["reason"] else ""
+    shown = p["reason"] if lang != "en" else english(p["reason"]) or ""
+    reason = f" ({shown})" if shown else ""
     if kind == "request":
         key = f"request.{state if state in ('available', 'declined') else 'approved'}"
         return key, words[key].format_map(p) + (reason if state == "declined" else "")
