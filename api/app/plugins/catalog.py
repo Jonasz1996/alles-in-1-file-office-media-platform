@@ -185,13 +185,37 @@ class Plugin:
 # Stabiele plugins (Jonas 14/12, GitHub-startpagina): al langer in dagelijks gebruik en uitgerold.
 # De rest krijgt in de app het label 'Experimental' (kan nog veranderen of verdwijnen). Een plugin
 # komt hier pas bij als hij een tijd zonder grote wijzigingen draait.
-STABLE: frozenset[str] = frozenset({
-    "nas", "nas-shares", "nas-sftp",
-    "agenda", "dashboard", "inzichten", "uitleg", "apps",
-    "iptv", "sport", "youtube", "lidarr", "upscale", "mediabeheer", "tpb",
-    "filminfo", "muziekmappen", "whisper", "ondertitelbronnen", "statusadres", "gezichten",
-    "tools", "nextcloud", "blobinfo", "virusscan", "ntfy-media", "ntfy",
-})
+STABLE: frozenset[str] = frozenset(
+    {
+        "nas",
+        "nas-shares",
+        "nas-sftp",
+        "agenda",
+        "dashboard",
+        "inzichten",
+        "uitleg",
+        "apps",
+        "iptv",
+        "sport",
+        "youtube",
+        "lidarr",
+        "upscale",
+        "mediabeheer",
+        "tpb",
+        "filminfo",
+        "muziekmappen",
+        "whisper",
+        "ondertitelbronnen",
+        "statusadres",
+        "gezichten",
+        "tools",
+        "nextcloud",
+        "blobinfo",
+        "virusscan",
+        "ntfy-media",
+        "ntfy",
+    }
+)
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
 # regel toe (docs/plugins.md, "Volgorde van het werk").
