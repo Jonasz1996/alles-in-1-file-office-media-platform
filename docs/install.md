@@ -54,6 +54,11 @@ and starts the platform from the prebuilt image. An existing `.env` is never ove
 same command updates the platform. This gives the core (files, plugins); for office and the
 media worker use the full install below.
 
+For the plugin *Virus scan* add ClamAV (about 1 GB RAM extra): `curl … | VIRUSSCAN=aan bash`
+(Windows: `$env:VIRUSSCAN = "aan"` before the command), or put `VIRUSSCAN=aan` in `.env` and run
+the command again. ClamAV first downloads its virus definitions (a few minutes); then turn on the
+plugin in *Admin → Plugins*. `VIRUSSCAN=uit` removes the container again.
+
 For a full server, Debian 12/13 or Ubuntu 22.04+ (a VM, a bare-metal server, or an unprivileged
 Proxmox LXC with *nesting* and *keyctl* enabled). Data of the full install lives in
 `/tank/platform` if `/tank` is mounted, otherwise in `/opt/platform/data/platform`.
@@ -72,7 +77,7 @@ and the media worker (ffmpeg) next to it. It also sets up **self-update** (see
 [Updating](updating.md)). Settings are kept in `/opt/platform/.env`; running the script again
 updates the platform and keeps settings and data.
 
-Options, put before `bash` (e.g. `curl … | PORT=8080 bash`):
+Options, put before `bash` (e.g. `curl … | PORT=8080 bash`); `aan`/`uit` may also be written `on`/`off`:
 
 | Variable | Meaning |
 |---|---|
@@ -81,6 +86,8 @@ Options, put before `bash` (e.g. `curl … | PORT=8080 bash`):
 | `ANALYSE=uit`, `BEELD=uit` | no faces / no search by image (no model download) |
 | `PLAATSEN=uit` | no place names for photos |
 | `ZELFUPDATE=uit` | no one-click self-update |
+| `VIRUSSCAN=aan` | ClamAV for the plugin *Virus scan* (about 1 GB RAM) |
+| `INSTALL_LANG=nl` | Dutch output (default: `DEFAULT_LOCALE`, else the system language, else English) |
 
 ## By hand (Docker Compose, prebuilt image)
 

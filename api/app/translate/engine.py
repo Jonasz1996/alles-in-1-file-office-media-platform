@@ -188,6 +188,7 @@ def local_info(settings: Settings) -> dict[str, Any] | None:
 
     if not plugins.on("vertalen-lokaal"):
         return None
+    from app import vertaal  # noqa: PLC0415
     from app.translate import local, local_fetch  # noqa: PLC0415
 
     status = local_fetch.read_status(settings)
@@ -195,7 +196,8 @@ def local_info(settings: Settings) -> dict[str, Any] | None:
         "ready": local.ready(settings),
         "pairs": sorted(f"{a}-{b}" for a, b in local.installed_pairs(settings)),
         "state": str(status.get("state") or "wacht"),
-        "error": str(status.get("error") or ""),
+        # In de taal van de app (de router zet vertaal.taal)
+        "error": vertaal.here(str(status.get("error") or "")) or "",
     }
 
 

@@ -71,7 +71,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import errors, events, jobs
+from app import errors, events, jobs, vertaal
 from app.config import Settings
 from app.db import get_engine
 from app.media import errors as media_errors
@@ -434,7 +434,11 @@ def view(job: Job) -> ImportView:
         total=int(p.get("total", 0)),
         skipped=int(p.get("skipped", 0)),
         bytes=int(p.get("bytes", 0)),
-        skipped_items=[SkippedItem(**i) for i in p.get("skipped_items", [])],
+        # De reden in de taal van de app (vertaal.taal op de router van Beheer → Media)
+        skipped_items=[
+            SkippedItem(**{**i, "reason": vertaal.here(i.get("reason")) or ""})
+            for i in p.get("skipped_items", [])
+        ],
     )
 
 

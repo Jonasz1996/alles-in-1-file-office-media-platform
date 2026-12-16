@@ -10,6 +10,8 @@
 #   $env:PORT = "8080"            port on this machine (only used when .env is created)
 #   $env:PLATFORM_DIR = "C:\..."  where compose.yaml and .env live
 #   $env:PLATFORM_RAW = "<url>"   another source for compose.yaml (testing)
+#   $env:VIRUSSCAN = "aan"        also run ClamAV for the plugin Virus scan (about 1 GB RAM extra);
+#                                 kept in .env, "uit" turns it off again
 
 function Install-Platform {
     $ErrorActionPreference = 'Stop'
@@ -94,6 +96,31 @@ function Install-Platform {
         Write-Host "   .env created with a random secret (readable only by you)."
     }
 
+    # Virus scan: ClamAV is the compose profile virusscan (deploy/compose.yaml). VIRUSSCAN from the
+    # environment wins and is kept in .env; VIRUSSCAN=aan in .env becomes COMPOSE_PROFILES=virusscan.
+    $envLines = [System.Collections.Generic.List[string]]@(Get-Content $envFile)
+    function Set-EnvKey([string]$key, [string]$value) {
+        $i = $envLines.FindLastIndex({ param($l) $l -match "^$key=" })
+        if ($i -ge 0) { $envLines[$i] = "$key=$value" } else { $envLines.Add("$key=$value") }
+    }
+    function Get-EnvKey([string]$key) {
+        $line = $envLines | Where-Object { $_ -match "^$key=" } | Select-Object -Last 1
+        if ($line) { return ($line -replace "^$key=", '') } else { return '' }
+    }
+    if ($env:VIRUSSCAN) {
+        if ($env:VIRUSSCAN -match '^(aan|on|1|yes|ja|true)$') { Set-EnvKey 'VIRUSSCAN' 'aan' }
+        elseif ($env:VIRUSSCAN -match '^(uit|off|0|no|nee|false)$') { Set-EnvKey 'VIRUSSCAN' 'uit' }
+        else { Write-Host "Error: VIRUSSCAN must be aan or uit (now: $($env:VIRUSSCAN))." -ForegroundColor Red; return }
+    }
+    $virusscan = (Get-EnvKey 'VIRUSSCAN') -match '^(aan|on|1|yes|ja|true)$'
+    $profiles = @((Get-EnvKey 'COMPOSE_PROFILES') -split ',' | Where-Object { $_ -and $_ -ne 'virusscan' })
+    if ($virusscan) { $profiles += 'virusscan' }
+    if ($profiles.Count -gt 0 -or ($envLines -match '^COMPOSE_PROFILES=')) { Set-EnvKey 'COMPOSE_PROFILES' ($profiles -join ',') }
+    [System.IO.File]::WriteAllLines($envFile, $envLines)
+    if ($virusscan) {
+        Write-Host "   Virus scan: ClamAV is started as well (COMPOSE_PROFILES=virusscan in .env)."
+    }
+
     # Start
     Write-Host "== Starting"
     Push-Location $dir
@@ -102,6 +129,8 @@ function Install-Platform {
         if ($LASTEXITCODE -ne 0) { Write-Host "Error: docker compose pull failed." -ForegroundColor Red; return }
         docker compose up -d
         if ($LASTEXITCODE -ne 0) { Write-Host "Error: docker compose up failed." -ForegroundColor Red; return }
+        # VIRUSSCAN=uit: stop a ClamAV container from before (naming it enables its profile once)
+        if (-not $virusscan) { docker compose rm -s -f clamav *> $null }
     } finally {
         Pop-Location
     }
@@ -118,6 +147,7 @@ function Install-Platform {
     Write-Host ""
     Write-Host "Done. Open $url and create the admin account (keep an authenticator app at hand)." -ForegroundColor Green
     if ($LASTEXITCODE -eq 0 -and $code) { Write-Host "Setup code (needed once, for the admin account): $code" -ForegroundColor Yellow }
+    if ($virusscan) { Write-Host "Virus scan: ClamAV first downloads its virus definitions (a few minutes); then turn on the plugin in Admin -> Plugins -> Virus scan." }
     Write-Host "Documentation: $docs"
     Write-Host "Update later with the same command."
     Start-Process $url

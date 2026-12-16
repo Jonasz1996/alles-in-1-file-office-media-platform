@@ -38,6 +38,9 @@ export default {
   too_large_or_quota: { en: "The file is too large or the quota is full" },
   body_timeout: { en: "Nothing arrived for too long; please try again" },
   rate_limited: { en: "Too many attempts; please try again later" },
+  // Geen code van de API: een aanvraag van een overzicht in Beheer of Weer die te lang duurde
+  // (admin/usePolling.ts, PollTimeout)
+  poll_timeout: { en: "No answer within {seconds} s" },
   moved: {
     en: "The file was renamed, moved or deleted in the meantime; please try again",
   },

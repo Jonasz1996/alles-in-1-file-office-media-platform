@@ -46,6 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import face_rows, render
 from app.analyse import client, wire
+from app.clitaal import t as _t
 from app.config import Settings
 from app.models import PhotoPref, Setting
 from app.people.faces import drempels, group, state
@@ -133,8 +134,12 @@ async def _faces(settings: Settings, batch: list[bytes]) -> int:
             except client.AnalyseBusy:
                 if waited >= BUSY_WAIT_S:
                     raise NotMeasured(
-                        "de worker is bezig (faces.scan): zet de analyse op pauze in /beheer"
-                        " en probeer het opnieuw"
+                        _t(
+                            "de worker is bezig (faces.scan): zet de analyse op pauze in /beheer"
+                            " en probeer het opnieuw",
+                            "the worker is busy (faces.scan): pause the analysis in /beheer"
+                            " and try again",
+                        )
                     ) from None
                 await asyncio.sleep(1.0)
                 waited += 1.0
@@ -142,13 +147,23 @@ async def _faces(settings: Settings, batch: list[bytes]) -> int:
         wire.close_all([*fds, out])
     data = wire.FacesData.model_validate(answer)
     if len(data.photos) != len(batch):
-        raise NotMeasured("de worker gaf een antwoord dat niet klopt (bad_output)")
+        raise NotMeasured(
+            _t(
+                "de worker gaf een antwoord dat niet klopt (bad_output)",
+                "the worker gave an answer that is not right (bad_output)",
+            )
+        )
     return sum(p.n for p in data.photos)
 
 
 async def bench(settings: Settings, photos: int = FOTOS) -> dict[str, Any]:
     if not state.running(settings):
-        raise NotMeasured("gezichten staan uit (ANALYSE=uit of geen PLATFORM_FACES_KEYS)")
+        raise NotMeasured(
+            _t(
+                "gezichten staan uit (ANALYSE=uit of geen PLATFORM_FACES_KEYS)",
+                "faces are off (ANALYSE=uit or no PLATFORM_FACES_KEYS)",
+            )
+        )
     size = max(1, settings.faces_batch)
     made = await asyncio.to_thread(_photos, photos + size)
     await _faces(settings, made[:size])  # opwarmen: het kind laadt de modellen
@@ -292,20 +307,37 @@ async def _measure_owner(settings: Settings, owner: uuid.UUID, q: Quality) -> No
 
 async def quality(settings: Settings) -> dict[str, Any]:
     if not state.running(settings):
-        raise NotMeasured("gezichten staan uit (ANALYSE=uit of geen PLATFORM_FACES_KEYS)")
+        raise NotMeasured(
+            _t(
+                "gezichten staan uit (ANALYSE=uit of geen PLATFORM_FACES_KEYS)",
+                "faces are off (ANALYSE=uit or no PLATFORM_FACES_KEYS)",
+            )
+        )
     q = Quality()
     try:
         for owner in await _owners(settings):
             await _measure_owner(settings, owner, q)
     except client.AnalyseBusy:
         raise NotMeasured(
-            "de worker is bezig: zet de analyse op pauze in /beheer en probeer het opnieuw"
+            _t(
+                "de worker is bezig: zet de analyse op pauze in /beheer en probeer het opnieuw",
+                "the worker is busy: pause the analysis in /beheer and try again",
+            )
         ) from None
     except group.BadOutput:
-        raise NotMeasured("de worker gaf een antwoord dat niet klopt (bad_output)") from None
+        raise NotMeasured(
+            _t(
+                "de worker gaf een antwoord dat niet klopt (bad_output)",
+                "the worker gave an answer that is not right (bad_output)",
+            )
+        ) from None
     if not q.owners:
         raise NotMeasured(
-            f"te weinig om te meten: niemand met gezichten aan heeft {MIN_JA} gezichten met een ja"
+            _t(
+                f"te weinig om te meten: niemand met gezichten aan heeft {MIN_JA} gezichten "
+                "met een ja",
+                f"too little to measure: nobody with faces on has {MIN_JA} faces with a yes",
+            )
         )
     result = q.summary()
     await _store(settings, QUALITY, result)
@@ -328,40 +360,92 @@ def _duration(seconds: int | None) -> str:
     if seconds is None:
         return "-"
     hours, rest = divmod(seconds, 3600)
-    return f"{hours} uur {rest // 60} min" if hours else f"{rest // 60} min {rest % 60} s"
+    return (
+        _t(
+            f"{hours} uur {rest // 60} min",
+            f"{hours} h {rest // 60} min",
+        )
+        if hours
+        else f"{rest // 60} min {rest % 60} s"
+    )
 
 
 async def _run_bench(settings: Settings, photos: int) -> int:
     found = await bench(settings, photos)
     left = await waiting(settings)
     print(
-        f"analyse-bench: {found['photos']} gemaakte foto's in batches van {found['batch']}:"
-        f" {found['ms_per_photo']} ms per foto, {found['photos_per_minute']} foto's per minuut"
+        _t(
+            f"analyse-bench: {found['photos']} gemaakte foto's in batches van {found['batch']}:"
+            f" {found['ms_per_photo']} ms per foto, {found['photos_per_minute']} foto's per minuut",
+            f"analyse-bench: {found['photos']} generated photos in batches of {found['batch']}:"
+            f" {found['ms_per_photo']} ms per photo,"
+            f" {found['photos_per_minute']} photos per minute",
+        )
     )
     if found["faces"]:
-        print(f"gevonden gezichten: {found['faces']} (gemaakte foto's horen er geen te hebben)")
+        print(
+            _t(
+                f"gevonden gezichten: {found['faces']} (gemaakte foto's horen er geen te hebben)",
+                f"faces found: {found['faces']} (generated photos should have none)",
+            )
+        )
     else:
-        print("per extra gezicht: niet gemeten (gemaakte foto's hebben geen gezicht)")
-    print(f"wacht nu: {left} foto's, geschat {_duration(eta_s(found, left))}")
+        print(
+            _t(
+                "per extra gezicht: niet gemeten (gemaakte foto's hebben geen gezicht)",
+                "per extra face: not measured (generated photos have no face)",
+            )
+        )
+    print(
+        _t(
+            f"wacht nu: {left} foto's, geschat {_duration(eta_s(found, left))}",
+            f"waiting now: {left} photos, estimated {_duration(eta_s(found, left))}",
+        )
+    )
     return 0
 
 
 async def _run_quality(settings: Settings) -> int:
     found = await quality(settings)
     print(
-        f"analyse-kwaliteit: {found['owners']} eigenaar(s), {found['tested']} gezichten met een ja"
-        f" om de beurt open ({VOUWEN} delen)"
+        _t(
+            f"analyse-kwaliteit: {found['owners']} eigenaar(s), {found['tested']} gezichten"
+            f" met een ja om de beurt open ({VOUWEN} delen)",
+            f"analyse-kwaliteit: {found['owners']} owner(s), {found['tested']} faces with a yes"
+            f" left out in turn ({VOUWEN} folds)",
+        )
     )
     print(
-        f"precisie {_pct(found['precision'])} (poort {POORT_PRECISIE * 100:.0f}%), dekking"
-        f" {_pct(found['coverage'])}; met een nee: {found['nee_wrong']} van"
-        f" {found['nee_tested']} opnieuw de afgewezen persoon"
+        _t(
+            f"precisie {_pct(found['precision'])} (poort {POORT_PRECISIE * 100:.0f}%), dekking"
+            f" {_pct(found['coverage'])}; met een nee: {found['nee_wrong']} van"
+            f" {found['nee_tested']} opnieuw de afgewezen persoon",
+            f"precision {_pct(found['precision'])} (gate {POORT_PRECISIE * 100:.0f}%), coverage"
+            f" {_pct(found['coverage'])}; with a no: {found['nee_wrong']} of"
+            f" {found['nee_tested']} the rejected person again",
+        )
     )
     print(
-        f"groepen: zuiverheid {_pct(found['purity'])} (poort {POORT_ZUIVER * 100:.0f}%),"
-        f" recall {_pct(found['recall'])} (poort {POORT_RECALL * 100:.0f}%)"
+        _t(
+            f"groepen: zuiverheid {_pct(found['purity'])} (poort {POORT_ZUIVER * 100:.0f}%),"
+            f" recall {_pct(found['recall'])} (poort {POORT_RECALL * 100:.0f}%)",
+            f"groups: purity {_pct(found['purity'])} (gate {POORT_ZUIVER * 100:.0f}%),"
+            f" recall {_pct(found['recall'])} (gate {POORT_RECALL * 100:.0f}%)",
+        )
     )
-    print("poorten: gehaald" if found["ok"] else "poorten: niet gehaald")
+    print(
+        _t(
+            "poorten: gehaald",
+            "gates: passed",
+        )
+        if found[
+            _t(
+                "ok",
+                "gates: not passed",
+            )
+        ]
+        else "poorten: niet gehaald"
+    )
     return 0 if found["ok"] else 3
 
 
@@ -373,9 +457,27 @@ def run(settings: Settings, command: str, photos: int = FOTOS) -> int:
     try:
         return asyncio.run(job)
     except NotMeasured as exc:
-        print(f"{command}: niets gemeten: {exc}", file=sys.stderr)
+        print(
+            _t(
+                f"{command}: niets gemeten: {exc}",
+                f"{command}: nothing measured: {exc}",
+            ),
+            file=sys.stderr,
+        )
     except client.AnalyseDown:
-        print(f"{command}: niets gemeten: de analyse is niet bereikbaar", file=sys.stderr)
+        print(
+            _t(
+                f"{command}: niets gemeten: de analyse is niet bereikbaar",
+                f"{command}: nothing measured: the analysis cannot be reached",
+            ),
+            file=sys.stderr,
+        )
     except client.AnalyseFailed:
-        print(f"{command}: niets gemeten: de opdracht mislukte in de worker", file=sys.stderr)
+        print(
+            _t(
+                f"{command}: niets gemeten: de opdracht mislukte in de worker",
+                f"{command}: nothing measured: the job failed in the worker",
+            ),
+            file=sys.stderr,
+        )
     return 1

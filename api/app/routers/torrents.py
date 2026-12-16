@@ -34,7 +34,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
-from app import events, plugins
+from app import events, plugins, vertaal
 from app.arr import prowlarr, qbit, torrentfile, torrents
 from app.arr import settings as arr_settings
 from app.config import Settings, get_settings
@@ -44,7 +44,9 @@ from app.models import MediaLibrary, Node, TorrentDownload, TorrentRequest, User
 from app.routers.admin_arr import _link_error
 from app.security import AdminUser, CurrentUser
 
-router = APIRouter(prefix="/api/v1/arr/torrents", tags=["mediabeheer"])
+router = APIRouter(
+    prefix="/api/v1/arr/torrents", tags=["mediabeheer"], dependencies=[Depends(vertaal.taal)]
+)
 Config = Annotated[Settings, Depends(get_settings)]
 AskKind = Literal["movie", "show", "music", "other"]
 SearchKind = Literal["all", "movie", "show", "music", "game", "book", "audiobook"]
@@ -290,7 +292,7 @@ async def _download_out(session, row: TorrentDownload, live=None) -> DownloadOut
         library=library.name if library is not None else folder.name if folder else None,
         target_id=library.root_id if library is not None else folder.id if folder else None,
         state=row.state,
-        reason=row.reason,
+        reason=vertaal.here(row.reason),
         progress=row.progress,
         request_id=row.request_id,
         request_text=request.text if request is not None else None,

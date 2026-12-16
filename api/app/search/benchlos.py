@@ -31,11 +31,16 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
+from app.clitaal import t as _t
+
 if TYPE_CHECKING:
     from app.config import Settings
 
 COMMAND = "bench"
-HELP = "zoeken meten op deze machine, met de uitkomst op /beheer (Keuze 54)"
+HELP = _t(
+    "zoeken meten op deze machine, met de uitkomst op /beheer (Keuze 54)",
+    "measure search on this machine, with the result in /beheer (Keuze 54)",
+)
 CACHE = Path("cache")  # onder data_dir, zoals in de bench zelf (/data/cache)
 RESULT = CACHE / "zoekbench.json"
 VERSION = 1
@@ -123,9 +128,22 @@ def write(path: Path, data: dict[str, Any]) -> None:
 def parsers(commands: argparse._SubParsersAction) -> None:
     bench = commands.add_parser(COMMAND, help=HELP)
     bench.add_argument(
-        "--los", action="store_true", help="in een tijdelijke map onder de data, en daarna weg"
+        "--los",
+        action="store_true",
+        help=_t(
+            "in een tijdelijke map onder de data, en daarna weg",
+            "in a temporary folder under the data, and removed afterwards",
+        ),
     )
-    bench.add_argument("--n", type=int, default=100_000, help="aantal bestanden")
+    bench.add_argument(
+        "--n",
+        type=int,
+        default=100_000,
+        help=_t(
+            "aantal bestanden",
+            "number of files",
+        ),
+    )
     bench.add_argument("--seed", type=int, default=6)
 
 

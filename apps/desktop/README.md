@@ -1,96 +1,98 @@
-# apps/desktop: de app voor Windows, Linux, Linux-telefoons en macOS
+# apps/desktop: the app for Windows, Linux, Linux phones and macOS
 
-Fase 11, stap 11 (gebouwd vanaf 23-11-2026). Tauri 2: een klein Rust-programma met het venster
-van het systeem (WebView2 op Windows, WebKitGTK op Linux). Dezelfde functies als de Android-app:
+English · [Nederlands](README.nl.md)
 
-- **Het platform in een eigen venster:** bestanden, foto's, media met de speler (upscaling in de
-  speler, ondertitels). Het venster toont de web-app van het platform zelf, dus elke update van
-  het platform is er meteen.
-- **Synchroniseren op de achtergrond** (`src-tauri/src/sync.rs`): één map van deze computer in
-  twee richtingen gelijk met een map op het platform (zelfde naam), zoals de Nextcloud-client.
-  Elke 15 minuten (instelbaar) en een paar seconden na een wijziging in de map. Conflicten
-  worden een kopie ("naam (conflict …)"), weggooien gaat naar de prullenbak van het platform.
-- **Updates** (0.2, `src-tauri/src/update.rs`): een minuut na de start en elke 6 uur vraagt de
-  app aan het platform welke versie het heeft (`GET /api/v1/apps/versions`). Is die nieuwer,
-  dan vraagt ze "Nu bijwerken?". Windows: het installatieprogramma downloaden en starten (de app
-  sluit en komt bijgewerkt terug). Linux en macOS: het pakket (.deb, .dmg) downloaden en openen.
-  Niet ingelogd voor het synchroniseren: het venster opent `/apps`. Met de hand: "Op updates
-  controleren" in het systeemvak of op de pagina Instellingen.
-- **Starten bij aanmelden (0.2.2):** vinkje in het menu van het systeemvak. De app start dan
-  zonder venster (`--verborgen`) en synchroniseert. Windows: register (Run), Linux:
+Phase 11, step 11 (built from 23-11-2026). Tauri 2: a small Rust program with the system's own
+window (WebView2 on Windows, WebKitGTK on Linux). The same features as the Android app:
+
+- **The platform in a window of its own:** files, photos, media with the player (upscaling in
+  the player, subtitles). The window shows the platform's own web app, so every platform update
+  is there right away.
+- **Sync in the background** (`src-tauri/src/sync.rs`): one folder of this computer kept equal
+  in both directions with a folder on the platform (same name), like the Nextcloud client. Every
+  15 minutes (adjustable) and a few seconds after a change in the folder. Conflicts become a copy
+  ("name (conflict …)"); deleting goes to the platform's trash.
+- **Updates** (0.2, `src-tauri/src/update.rs`): one minute after start and every 6 hours the app
+  asks the platform which version it has (`GET /api/v1/apps/versions`). If that is newer, it asks
+  "Update now?". Windows: download and start the installer (the app closes and comes back
+  updated). Linux and macOS: download and open the package (.deb, .dmg). Not signed in for
+  syncing: the window opens `/apps`. By hand: "Check for updates" in the system tray or on the
+  Settings page.
+- **Start at sign-in (0.2.2):** a checkbox in the system tray menu. The app then starts without a
+  window (`--verborgen`) and syncs. Windows: registry (Run), Linux:
   `~/.config/autostart/platform.desktop`, macOS: `~/Library/LaunchAgents/org.platform.desktop.plist`.
-- **Systeemvak:** het venster sluiten laat de app doorlopen; het menu daar heeft Platform openen,
-  Instellingen, Nu synchroniseren en Afsluiten.
+- **System tray:** closing the window keeps the app running; the menu there has Open platform,
+  Settings, Sync now and Quit.
 
-De instellingen (adres, het refresh-token, de map) staan in `%APPDATA%\org.platform.desktop`
-(Windows) of `~/.config/org.platform.desktop` (Linux), alleen leesbaar voor de gebruiker.
+The settings (address, the refresh token, the folder) are in `%APPDATA%\org.platform.desktop`
+(Windows) or `~/.config/org.platform.desktop` (Linux), readable only by the user.
 
-## Virtuele bestanden (Windows, 0.4.0)
+## Virtual files (Windows, 0.4.0)
 
-Een aparte keuze naast de gewone sync (Instellingen → *Virtuele bestanden*): de map
-`%USERPROFILE%\Platform` is een sync root van de Cloud Files API (`src-tauri/src/virtueel.rs`,
-crate `cloud-filter`). Windows vraagt de inhoud van een map (`fetch_placeholders`) en van een
-bestand (`fetch_data`) pas als iemand ze opent; de app haalt ze van het platform. Alleen lezen:
-de filter keurt verwijderen en hernoemen niet goed. Uitzetten haalt de registratie bij Windows
-weg; de map zelf blijft (daarna mag je hem weggooien).
+A separate choice next to the normal sync (Settings → *Virtual files*): the folder
+`%USERPROFILE%\Platform` is a sync root of the Cloud Files API (`src-tauri/src/virtueel.rs`,
+crate `cloud-filter`). Windows asks for the contents of a folder (`fetch_placeholders`) and of a
+file (`fetch_data`) only when someone opens them; the app fetches them from the platform. Read
+only: the filter does not allow deleting or renaming. Turning it off removes the registration
+with Windows; the folder itself stays (you may delete it afterwards).
 
-## Updates ondertekend (0.4.2)
+## Signed updates (0.4.2)
 
-Elke update is ondertekend met **minisign** (hetzelfde als de updater van Tauri). De workflow
-ondertekent de bestanden met de geheime sleutel uit de geheimen van het repo en zet `<bestand>.sig`
-in de release. De app heeft de publieke sleutel ingebouwd (`src-tauri/src/signature.rs`) en
-installeert een update alleen als de sha256 én de handtekening kloppen. Een build zonder sleutel
-kijkt alleen de sha256 na. De sleutel instellen: `docs/runbooks/client-apps.md`.
+Every update is signed with **minisign** (the same as Tauri's updater). The workflow signs the
+files with the secret key from the repo's secrets and puts `<file>.sig` in the release. The app
+has the public key built in (`src-tauri/src/signature.rs`) and installs an update only when both
+the sha256 and the signature match. A build without a key only checks the sha256. Setting up the
+key: `docs/runbooks/client-apps.md` (development repo).
 
-## De waarschuwing van SmartScreen herkennen (Windows)
+## Recognising the SmartScreen warning (Windows)
 
-Het installatieprogramma heeft geen code-signing-certificaat (dat kost elk jaar geld). Windows toont
-daarom de eerste keer een blauw venster **"Windows heeft uw pc beschermd"**. Zo herken je dat het
-de echte app is:
+The installer has no code-signing certificate (that costs money every year). So the first time
+Windows shows a blue window **"Windows protected your PC"**. This is how you recognise the real
+app:
 
-1. Je hebt het bestand zelf gedownload van **/apps op je eigen platform** (of de app vroeg zelf om
-   bij te werken). Een bestand uit een mail, chat of andere site: niet openen.
-2. Klik op **Meer informatie**. De app heet `platform-windows.exe` en de uitgever is
-   **Onbekende uitgever**. Een andere naam of een andere uitgever: niet uitvoeren.
-3. Wie zeker wil zijn: vergelijk de sha256 (PowerShell: `Get-FileHash .\platform-windows.exe`)
-   met `windows` op `<platform>/api/v1/apps/sha256`.
-4. Dan **Toch uitvoeren**. Bijwerken vanuit de app zelf vraagt dit niet meer telkens: de app
-   controleert de handtekening zelf voor ze installeert.
+1. You downloaded the file yourself from **/apps on your own platform** (or the app itself asked
+   to update). A file from an email, chat or another site: do not open it.
+2. Click **More info**. The app is called `platform-windows.exe` and the publisher is
+   **Unknown publisher**. Another name or another publisher: do not run it.
+3. To be sure: compare the sha256 (PowerShell: `Get-FileHash .\platform-windows.exe`) with
+   `windows` at `<platform>/api/v1/apps/sha256`.
+4. Then **Run anyway**. Updating from within the app no longer asks this every time: the app
+   checks the signature itself before it installs.
 
-## Bouwen
+## Building
 
-GitHub bouwt bij elke push naar `apps/desktop` (workflow **Desktop-app**):
+GitHub builds on every push to `apps/desktop` (workflow **Desktop-app**):
 
-- `platform-windows.exe`: installatieprogramma voor Windows 10 en 11 (per gebruiker, zonder
-  beheerdersrechten). Niet ondertekend met een code-signing-certificaat: Windows SmartScreen
-  vraagt de eerste keer "Toch uitvoeren" (zie hieronder hoe je herkent dat het de echte is).
-- `platform-linux.deb`: voor Debian 12+, Ubuntu 22.04+ (`sudo apt install ./platform-linux.deb`).
-- `platform-linux-arm64.deb` (stap 12): dezelfde app voor arm64, gebouwd op een arm-runner van
-  GitHub. Voor telefoons met Droidian of postmarketOS (Phosh, Plasma Mobile) en bv. een
-  Raspberry Pi. Op een telefoon (herkend aan `XDG_CURRENT_DESKTOP`, of met `PLATFORM_MOBIEL=1`)
-  is er geen systeemvak: sluiten stopt de app, en de snelkoppeling **Platform-instellingen**
-  (`platform-desktop --instellingen`) opent de instellingen. Het venster past vanaf 320 px
-  breed; de web-app van het platform is zelf al geschikt voor een telefoon.
-- `platform-macos.dmg` (stap 12): voor macOS 11+, Intel en Apple-chip in één app. Alleen
-  ad-hoc ondertekend: Apple-registratie (Developer Program) kost geld. De eerste keer opent
-  macOS hem pas na Systeeminstellingen → Privacy en beveiliging → Open toch; zegt macOS dat de
-  app beschadigd is, dan `xattr -cr /Applications/Platform.app`.
+- `platform-windows.exe`: installer for Windows 10 and 11 (per user, without admin rights). Not
+  signed with a code-signing certificate: Windows SmartScreen asks "Run anyway" the first time
+  (see above how to recognise the real one).
+- `platform-linux.deb`: for Debian 12+, Ubuntu 22.04+ (`sudo apt install ./platform-linux.deb`).
+- `platform-linux-arm64.deb` (step 12): the same app for arm64, built on a GitHub arm runner. For
+  phones with Droidian or postmarketOS (Phosh, Plasma Mobile) and e.g. a Raspberry Pi. On a phone
+  (recognised by `XDG_CURRENT_DESKTOP`, or with `PLATFORM_MOBIEL=1`) there is no system tray:
+  closing stops the app, and the shortcut **Platform settings** (`platform-desktop
+  --instellingen`) opens the settings. The window fits from 320 px wide; the platform's web app
+  is already suited to a phone.
+- `platform-macos.dmg` (step 12): for macOS 11+, Intel and Apple silicon in one app. Only ad-hoc
+  signed: Apple registration (Developer Program) costs money. The first time macOS only opens it
+  after System Settings → Privacy & Security → Open Anyway; if macOS says the app is damaged,
+  run `xattr -cr /Applications/Platform.app`.
 
-iPhone en iPad krijgen geen eigen app: een app in de App Store vraagt een betaald account
-(Apple Developer Program, 99 dollar per jaar), en met een gratis Apple ID werkt een eigen app
-maar 7 dagen en moet je hem met een Mac en Xcode opnieuw installeren. In de plaats: het platform
-zelf is een web-app; in Safari → Deel → Zet op beginscherm staat het als app op het beginscherm.
+iPhone and iPad get no app of their own: an app in the App Store needs a paid account (Apple
+Developer Program, 99 dollars a year), and with a free Apple ID an own app only works for 7 days
+and has to be reinstalled with a Mac and Xcode. Instead: the platform itself is a web app; in
+Safari → Share → Add to Home Screen it sits on the home screen as an app.
 
-Zelf bouwen: Rust, Node 22 en op Linux `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
-librsvg2-dev`, dan `npx @tauri-apps/cli@2 build` in deze map.
+Building it yourself: Rust, Node 22 and on Linux `libwebkit2gtk-4.1-dev
+libayatana-appindicator3-dev librsvg2-dev`, then `npx @tauri-apps/cli@2 build` in this folder.
 
-## Op de downloadpagina
+## On the download page
 
-Vanzelf: de workflow zet elke build in de release `clients` van het repo, en het platform haalt
-de nieuwste daar zelf op (bij de start en elke 6 uur; `app/client_fetch.py`) naar de map `apps`
-van zijn data. De pagina `/apps` geeft ze dan van de eigen server. Meteen ophalen: een beheerder
-doet `POST /api/v1/apps/refresh`.
+Automatically: the workflow puts every build in the repo's release `clients`, and the platform
+fetches the latest from there by itself (at start and every 6 hours; `app/client_fetch.py`) into
+the folder `apps` of its data. The page `/apps` then serves them from its own server. To fetch
+right away: an admin calls `POST /api/v1/apps/refresh`.
 
-## Licentie
+## Licence
 
-GNU AGPL-3.0, net als de rest van het platform: zie [LICENSE](../../LICENSE).
+GNU AGPL-3.0, like the rest of the platform: see [LICENSE](../../LICENSE).

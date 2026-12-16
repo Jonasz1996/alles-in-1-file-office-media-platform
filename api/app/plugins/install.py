@@ -38,7 +38,11 @@ _tasks: dict[str, asyncio.Task] = {}
 
 
 class InstallError(Exception):
-    """Een fout met een Nederlandse tekst voor /beheer."""
+    """Een fout voor /beheer: str() is de Nederlandse tekst, .en de Engelse."""
+
+    def __init__(self, nl: str, en: str) -> None:
+        super().__init__(nl)
+        self.en = en
 
 
 async def fetch(url: str) -> AsyncIterator[bytes]:
@@ -47,7 +51,10 @@ async def fetch(url: str) -> AsyncIterator[bytes]:
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as client:
         async with client.stream("GET", url) as response:
             if response.status_code != 200:
-                raise InstallError(f"Download mislukt: HTTP {response.status_code}")
+                raise InstallError(
+                    f"Download mislukt: HTTP {response.status_code}",
+                    f"Download failed: HTTP {response.status_code}",
+                )
             async for chunk in response.aiter_bytes(CHUNK):
                 yield chunk
 
@@ -61,7 +68,7 @@ def _tmp_dir(settings: Settings) -> Path:
     try:
         client_fetch.ready(plugins.plugins_dir(settings))
     except client_fetch.NoAccess as e:
-        raise InstallError(f"Installeren kan niet: {e}") from None
+        raise InstallError(f"Installeren kan niet: {e}", f"Cannot install: {e}") from None
     path = plugins.plugins_dir(settings) / ".tmp"
     path.mkdir(parents=True, exist_ok=True)
     return path
@@ -105,7 +112,10 @@ def unpack(zip_path: Path, asset: catalog.Asset, dest: Path) -> None:
             for info in archive.infolist():
                 name = _safe_name(info.filename)
                 if name is None:
-                    raise InstallError(f"Ongeldig pad in het zip-bestand: {info.filename}")
+                    raise InstallError(
+                        f"Ongeldig pad in het zip-bestand: {info.filename}",
+                        f"Invalid path in the zip file: {info.filename}",
+                    )
                 if root is not None:
                     if name.parts[: len(root.parts)] != root.parts:
                         continue
@@ -117,10 +127,13 @@ def unpack(zip_path: Path, asset: catalog.Asset, dest: Path) -> None:
                 with archive.open(info) as src, out.open("wb") as dst:
                     shutil.copyfileobj(src, dst, CHUNK)
     except zipfile.BadZipFile as e:
-        raise InstallError("Dit is geen geldig zip-bestand") from e
+        raise InstallError("Dit is geen geldig zip-bestand", "This is not a valid zip file") from e
     missing = [f for f in asset.required if not (dest / f).is_file()]
     if missing:
-        raise InstallError(f"Het zip-bestand mist {', '.join(missing)}")
+        raise InstallError(
+            f"Het zip-bestand mist {', '.join(missing)}",
+            f"The zip file lacks {', '.join(missing)}",
+        )
     for path in list(dest.rglob("*")):
         if path.is_file() and path.suffix in asset.gzip:
             with path.open("rb") as src, gzip.open(f"{path}.gz", "wb", 9) as dst:
@@ -133,7 +146,8 @@ async def install_zip(settings: Settings, plugin: catalog.Plugin, zip_path: Path
     assert asset is not None
     if sha != asset.sha256:
         raise InstallError(
-            f"Controlegetal klopt niet (sha256 {sha[:12]}…, verwacht {asset.sha256[:12]}…)"
+            f"Controlegetal klopt niet (sha256 {sha[:12]}…, verwacht {asset.sha256[:12]}…)",
+            f"Checksum does not match (sha256 {sha[:12]}…, expected {asset.sha256[:12]}…)",
         )
     work = _tmp_dir(settings) / f"{plugin.id}-{uuid.uuid4().hex}"
     try:
@@ -178,6 +192,7 @@ async def run(settings: Settings, plugin: catalog.Plugin, source: Path | Fetcher
             installed_at=plugins.now_iso(),
             state="ok",
             error=None,
+            error_en=None,
         )
         if old and old != asset.version:
             stale = plugins.plugins_dir(settings) / plugin.id / old
@@ -185,9 +200,12 @@ async def run(settings: Settings, plugin: catalog.Plugin, source: Path | Fetcher
         log.info("Plugin %s %s geïnstalleerd", plugin.id, asset.version)
     except Exception as e:  # noqa: BLE001 - alles naar /beheer, de app blijft draaien
         message = str(e) if isinstance(e, InstallError) else f"Installeren mislukt: {e}"
+        english = e.en if isinstance(e, InstallError) else f"Installing failed: {e}"
         log.warning("Plugin %s installeren mislukt: %s", plugin.id, message)
         try:
-            await _finish(settings, plugin.id, state="error", error=message[:500])
+            await _finish(
+                settings, plugin.id, state="error", error=message[:500], error_en=english[:500]
+            )
         except Exception:  # noqa: BLE001
             log.exception("Plugin %s: stand niet bewaard", plugin.id)
     finally:
@@ -238,7 +256,9 @@ async def upload_stream(
         async for chunk in chunks:
             total += len(chunk)
             if total > limit:
-                raise InstallError("Dit bestand is groter dan verwacht")
+                raise InstallError(
+                    "Dit bestand is groter dan verwacht", "This file is larger than expected"
+                )
             yield chunk
 
     path, _ = await receive(settings, plugin_id, capped(), limit)

@@ -492,14 +492,18 @@ export function pageSvg(p: Page, margin = 20, background = "#ffffff"): string {
 // --- inlezen -------------------------------------------------------------------------------
 
 /** Een .diagram-bestand (JSON) nakijken; gooit bij iets wat geen diagram is. */
-export function parseDiagram(text: string): Diagram {
+/** De naam van een pagina zonder naam; de editor geeft die in de taal van de app. */
+export type PageName = (n: number) => string;
+const PAGE_NL: PageName = (n) => `Pagina ${n}`;
+
+export function parseDiagram(text: string, pageName: PageName = PAGE_NL): Diagram {
   const d = JSON.parse(text) as Partial<Diagram>;
   if (d?.format !== "platform-diagram" || !Array.isArray(d.pages) || d.pages.length === 0) throw new Error("not-a-diagram");
   return {
     format: "platform-diagram",
     version: 1,
     pages: d.pages.map((p, i) => ({
-      name: typeof p.name === "string" ? p.name : `Pagina ${i + 1}`,
+      name: typeof p.name === "string" ? p.name : pageName(i + 1),
       shapes: Array.isArray(p.shapes) ? p.shapes.filter((s) => s && typeof s.id === "string" && SHAPE_TYPES.includes(s.type)) : [],
       links: Array.isArray(p.links) ? p.links.filter((l) => l && typeof l.id === "string" && l.from && l.to) : [],
     })),
@@ -577,7 +581,7 @@ async function diagramXml(inner: string): Promise<string> {
 }
 
 /** Een draw.io-bestand (.drawio of .xml) als diagram: vormen, verbindingen, tekst en kleuren. */
-export async function fromDrawio(xml: string): Promise<Diagram> {
+export async function fromDrawio(xml: string, pageName: PageName = PAGE_NL): Promise<Diagram> {
   const pages: Page[] = [];
   const blocks = [...xml.matchAll(/<diagram\b([^>]*)>([\s\S]*?)<\/diagram>/g)];
   const sources = blocks.length ? blocks.map((m) => ({ name: attrs(m[1]).name, body: m[2] })) : [{ name: undefined, body: xml }];
@@ -645,7 +649,7 @@ export async function fromDrawio(xml: string): Promise<Diagram> {
       l.start = !st.startArrow || st.startArrow === "none" ? "none" : st.startArrow === "open" ? "open" : st.startArrow === "diamond" ? "diamond" : st.startArrow === "oval" ? "circle" : "arrow";
       links.push(l);
     }
-    pages.push({ name: src.name || `Pagina ${i + 1}`, shapes, links });
+    pages.push({ name: src.name || pageName(i + 1), shapes, links });
   }
   if (!pages.length || pages.every((p) => !p.shapes.length && !p.links.length)) throw new Error("empty-drawio");
   return { format: "platform-diagram", version: 1, pages };

@@ -37,7 +37,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import errors, plugins
+from app import errors, plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Blob, Node, OpnsenseBackup, User
@@ -49,7 +49,9 @@ from app.storage import TooLarge
 
 log = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/opnsense", tags=["opnsense"])
+router = APIRouter(
+    prefix="/api/v1/opnsense", tags=["opnsense"], dependencies=[Depends(vertaal.taal)]
+)
 
 FOLDER = "OPNsense"
 MAX_UPLOAD = config.MAX_BYTES + 1024 * 1024
@@ -436,13 +438,13 @@ async def restore_options(
     try:
         found = _in_history(row, await client.history(t))
     except client.OpnError as e:
-        out["api"] = {"possible": False, "code": e.code, "reason": e.message}
+        out["api"] = {"possible": False, "code": e.code, "reason": vertaal.here(e.message)}
         return out
     if found is None:
         out["api"] = {
             "possible": False,
             "code": "opnsense_not_in_history",
-            "reason": "Deze versie staat niet meer in de geschiedenis van OPNsense",
+            "reason": vertaal.here("Deze versie staat niet meer in de geschiedenis van OPNsense"),
         }
     else:
         out["api"] = {"possible": True}

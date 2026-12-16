@@ -24,14 +24,24 @@ import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analyse import monitor, state
+from app.clitaal import t as _t
 from app.config import Settings
 from app.db import get_engine
 
 RETRY = 1.0  # seconden tussen twee pogingen zolang wait loopt
 MODEL_TEXT = {
-    "ok": "klopt",
-    "ontbreekt": "ontbreekt",
-    "anders": "klopt niet (een andere grootte of sha256, of geen gewoon bestand)",
+    "ok": _t(
+        "klopt",
+        "matches",
+    ),
+    "ontbreekt": _t(
+        "ontbreekt",
+        "missing",
+    ),
+    "anders": _t(
+        "klopt niet (een andere grootte of sha256, of geen gewoon bestand)",
+        "does not match (another size or sha256, or not a regular file)",
+    ),
 }
 
 
@@ -42,12 +52,33 @@ def lines(found: monitor.AnalyseStatus) -> list[str]:
         return out
     shown = state.view(found)
     for model, caps in zip(shown.models, found.caps.models, strict=True):
-        out.append(f"  model {model.name} (versie {model.version}): {MODEL_TEXT[caps.state]}")
+        out.append(
+            _t(
+                f"  model {model.name} (versie {model.version}): {MODEL_TEXT[caps.state]}",
+                f"  model {model.name} (version {model.version}): {MODEL_TEXT[caps.state]}",
+            )
+        )
     if shown.limits is None:
-        out.append("  grenzen: geen (de container heeft geen cgroup-grenzen)")
+        out.append(
+            _t(
+                "  grenzen: geen (de container heeft geen cgroup-grenzen)",
+                "  limits: none (the container has no cgroup limits)",
+            )
+        )
     else:
-        out.append(f"  grenzen: {shown.limits.cpus:g} cpus, {shown.limits.mem_mb} MB geheugen")
-    out.append("  opdrachten: " + ", ".join(found.caps.built))
+        out.append(
+            _t(
+                f"  grenzen: {shown.limits.cpus:g} cpus, {shown.limits.mem_mb} MB geheugen",
+                f"  limits: {shown.limits.cpus:g} cpus, {shown.limits.mem_mb} MB memory",
+            )
+        )
+    out.append(
+        _t(
+            "  opdrachten: ",
+            "  jobs: ",
+        )
+        + ", ".join(found.caps.built)
+    )
     return out
 
 
@@ -78,7 +109,10 @@ async def keys_missing(settings: Settings) -> int:
 
 
 def keys_line(missing: int) -> str:
-    return f"  gezichten: sleutel ontbreekt voor {missing} eigenaar(s) (app.cli sleutels-check)"
+    return _t(
+        f"  gezichten: sleutel ontbreekt voor {missing} eigenaar(s) (app.cli sleutels-check)",
+        f"  faces: key missing for {missing} owner(s) (app.cli sleutels-check)",
+    )
 
 
 async def collect(settings: Settings, wait: float = 0) -> tuple[list[str], int]:

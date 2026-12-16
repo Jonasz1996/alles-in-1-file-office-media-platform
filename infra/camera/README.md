@@ -1,13 +1,15 @@
-# Camera-opnemer (plugin camera)
+# Camera recorder (plugin camera)
 
-Neemt RTSP- en ONVIF-camera's op met bewegingsdetectie, naar een lokale map (niet in SeaweedFS).
-Draait los van het platform, ook op arm64 (Raspberry Pi). Alles over de werking, de omgeving, de
-poort en de API: [docs/camera.md](../../docs/camera.md).
+English · [Nederlands](README.nl.md)
+
+Records RTSP and ONVIF cameras with motion detection, to a local folder (not in SeaweedFS). Runs
+separately from the platform, also on arm64 (Raspberry Pi). Everything about how it works, the
+environment, the port and the API: [docs/camera.md](../../docs/camera.md).
 
 ```bash
-cp .env.example .env            # CAMERA_TOKEN en CAMERA_DATA_DIR invullen
+cp .env.example .env            # fill in CAMERA_TOKEN and CAMERA_DATA_DIR
 docker compose up -d --build
 ```
 
-Daarna in het platform: Beheer → Plugins → Camera's aanzetten, met het adres
-`http://<deze machine>:8640` en hetzelfde token.
+Then in the platform: Admin → Plugins → turn on Cameras, with the address
+`http://<this machine>:8640` and the same token.

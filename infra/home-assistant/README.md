@@ -1,21 +1,24 @@
-# Home Assistant: helper voor het inlogvenster van media (optioneel)
+# Home Assistant: helper for media's sign-in window (optional)
 
-Bij **Thuis → Home Assistant** (plugin `home-assistant`, `docs/inbedden.md`) opent de knop
-**Inloggen** de login van Home Assistant in een apart venster. Dat moet: Authentik weigert bewust
-ingebed te worden (`X-Frame-Options: DENY`), dus de SSO-knop werkt niet binnen het kader. Venster
-en kader zitten op hetzelfde domein en delen de login van Home Assistant.
+English · [Nederlands](README.nl.md)
 
-Zonder iets extra sluit je het venster zelf na het inloggen; media herlaadt dan het kader. Met deze
-helper sluit het venster vanzelf zodra je ingelogd bent. Laat Home Assistant je login onthouden:
-alleen dan bewaart de frontend ze in de browser en zien kader en helper ze.
+Under **Home → Home Assistant** (plugin `home-assistant`, `docs/inbedden.md`) the **Sign in**
+button opens Home Assistant's sign-in in a separate window. That is necessary: Authentik
+deliberately refuses to be embedded (`X-Frame-Options: DENY`), so the SSO button does not work
+inside the frame. Window and frame are on the same domain and share Home Assistant's login.
 
-`platform-popup.js` doet alleen iets in het venster dat media opende (naam `platform-ha-login`):
-het kijkt of Home Assistant ingelogd is (de frontend bewaart dan `hassTokens`), zegt "klaar" aan
-media (`postMessage`, zonder gegevens) en sluit het venster. Geen login, geen SSO, geen sleutels.
+Without anything extra you close the window yourself after signing in; media then reloads the
+frame. With this helper the window closes by itself as soon as you are signed in. Let Home
+Assistant remember your login: only then does the frontend store it in the browser, so frame and
+helper can see it.
 
-## Installeren
+`platform-popup.js` only acts in the window that media opened (name `platform-ha-login`): it
+checks whether Home Assistant is signed in (the frontend then stores `hassTokens`), tells media
+"done" (`postMessage`, without data) and closes the window. No login, no SSO, no keys.
 
-1. Zet `platform-popup.js` in `/config/www/` van Home Assistant (Samba- of File editor-add-on).
+## Installing
+
+1. Put `platform-popup.js` in Home Assistant's `/config/www/` (Samba or File editor add-on).
 2. In `configuration.yaml`:
 
    ```yaml
@@ -24,6 +27,6 @@ media (`postMessage`, zonder gegevens) en sluit het venster. Geen login, geen SS
        - /local/platform-popup.js
    ```
 
-3. Home Assistant herstarten. Een browser die Home Assistant al open had, moet één keer herladen.
+3. Restart Home Assistant. A browser that already had Home Assistant open must reload once.
 
-Weghalen: de regel uit `configuration.yaml` en het bestand weg, herstarten.
+Removing: delete the line from `configuration.yaml` and the file, then restart.

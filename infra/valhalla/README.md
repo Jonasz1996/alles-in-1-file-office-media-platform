@@ -1,47 +1,51 @@
-# Routeserver (infra/valhalla)
+# Route server (infra/valhalla)
 
-Valhalla rekent routes voor de plugin **Navigatie** (auto, fiets, te voet). Zie `docs/navigatie.md`.
+English · [Nederlands](README.nl.md)
 
-1. `cp .env.example .env` en `PLATFORM_URL` invullen (het platform in het LAN, de VIP in het
+Valhalla calculates routes for the plugin **Navigation** (car, bike, on foot). See
+`docs/navigatie.md`.
+
+1. `cp .env.example .env` and fill in `PLATFORM_URL` (the platform in the LAN, the VIP in the
    cluster).
-2. `docker compose up -d`. De eerste start wacht tot er in het platform een regio is
-   (Beheer → Plugins → Navigatie → Regio's), downloadt dan de OSM-extracten en bouwt het wegennet.
-3. Beheer → Plugins → Navigatie: *Adres van de routeserver* = `http://<deze machine>:8002`.
+2. `docker compose up -d`. The first start waits until the platform has a region
+   (Admin → Plugins → Navigation → Regions), then downloads the OSM extracts and builds the road
+   network.
+3. Admin → Plugins → Navigation: *Address of the route server* = `http://<this machine>:8002`.
 
-Een andere regio in het platform installeren of verwijderen: binnen `CHECK_MINUTES` (15) ziet de
-routeserver het, stopt, en bouwt bij de herstart opnieuw. Tijdens het bouwen zijn er geen routes.
+Installing or removing another region in the platform: within `CHECK_MINUTES` (15) the route
+server notices, stops, and rebuilds at the restart. While building there are no routes.
 
-## Voor ClusterForge
+## For ClusterForge
 
 | | |
 |---|---|
-| Image | `ghcr.io/valhalla/valhalla-scripted:3.9.3` (MIT, amd64 en arm64) |
-| Poort | TCP 8002 (http), alleen in het LAN voor het platform; niet naar buiten doorsturen |
-| Verplicht | `PLATFORM_URL` (bv. `http://<VIP>`); het script `start.sh` uit deze map alleen-lezen op `/platform/start.sh` |
-| Verder | `server_threads` (standaard 2; minder = minder RAM bij het bouwen), `CHECK_MINUTES` |
-| Data | `/custom_files` (wegennet, extracten, config). Eén node, geen replica nodig: alles is opnieuw te bouwen. Liefst lokale schijf, niet SeaweedFS |
-| Healthcheck | `curl -fsS http://127.0.0.1:8002/status` (start_period 3 u: het eerste bouwen) |
+| Image | `ghcr.io/valhalla/valhalla-scripted:3.9.3` (MIT, amd64 and arm64) |
+| Port | TCP 8002 (http), only in the LAN for the platform; do not forward it outside |
+| Required | `PLATFORM_URL` (e.g. `http://<VIP>`); the script `start.sh` from this folder read-only at `/platform/start.sh` |
+| Further | `server_threads` (default 2; fewer = less RAM while building), `CHECK_MINUTES` |
+| Data | `/custom_files` (road network, extracts, config). One node, no replica needed: everything can be rebuilt. Preferably a local disk, not SeaweedFS |
+| Healthcheck | `curl -fsS http://127.0.0.1:8002/status` (start_period 3 h: the first build) |
 
-## Middelen per regio (schatting)
+## Resources per region (estimate)
 
-| Regio | OSM-extract | Schijf (extract + wegennet) | RAM bouwen | RAM draaien | Bouwtijd (4 cores) |
+| Region | OSM extract | Disk (extract + road network) | RAM building | RAM running | Build time (4 cores) |
 |---|---|---|---|---|---|
-| België | 0,65 GB | ± 2 GB | 4 GB | ± 0,5 GB | ± 15 min |
-| Benelux | 2,1 GB | ± 6 GB | 8 GB | ± 1 GB | ± 45 min |
-| Frankrijk / Duitsland | 4,5-5 GB | ± 12 GB | 16 GB | ± 2 GB | 2-3 u |
-| Wereld | 85 GB | ± 250 GB | 96 GB+ | ± 8 GB | 1-2 dagen |
+| Belgium | 0.65 GB | ± 2 GB | 4 GB | ± 0.5 GB | ± 15 min |
+| Benelux | 2.1 GB | ± 6 GB | 8 GB | ± 1 GB | ± 45 min |
+| France / Germany | 4.5-5 GB | ± 12 GB | 16 GB | ± 2 GB | 2-3 h |
+| World | 85 GB | ± 250 GB | 96 GB+ | ± 8 GB | 1-2 days |
 
-Het platform zelf heeft voor de kaart: België ± 1 GB, Benelux ± 2,5 GB, wereld ± 125 GB (in de
-opslagmap van de plugin).
+The platform itself needs for the map: Belgium ± 1 GB, Benelux ± 2.5 GB, world ± 125 GB (in the
+plugin's storage folder).
 
-## Firewall (uitgaand 443)
+## Firewall (outgoing 443)
 
-Routeserver:
-- `download.geofabrik.de` (OSM-extracten), `planet.openstreetmap.org` (alleen voor Wereld)
-- `raw.githubusercontent.com` (standaardsnelheden van OpenStreetMapSpeeds) en `github.com` + `objects.githubusercontent.com` (tijdzonegrenzen), alleen bij het bouwen
+Route server:
+- `download.geofabrik.de` (OSM extracts), `planet.openstreetmap.org` (only for World)
+- `raw.githubusercontent.com` (default speeds of OpenStreetMapSpeeds) and `github.com` + `objects.githubusercontent.com` (time zone borders), only while building
 
 Platform:
-- `build.protomaps.com` (wereldkaart, alleen bij het installeren van een regio)
-- `protomaps.github.io` (lettertypes en iconen, één keer)
-- `www.verkeerscentrum.be` (verkeersinfo, elke 2 min als iemand de kaart gebruikt)
-- `nominatim.openstreetmap.org` (adressen zoeken)
+- `build.protomaps.com` (world map, only when installing a region)
+- `protomaps.github.io` (fonts and icons, once)
+- `www.verkeerscentrum.be` (traffic info, every 2 min while someone uses the map)
+- `nominatim.openstreetmap.org` (address search)

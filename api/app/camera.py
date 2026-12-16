@@ -34,7 +34,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import errors, notify, plugins
+from app import errors, notify, plugins, vertaal
 from app.config import Settings
 from app.db import get_engine
 from app.models import Setting, User
@@ -116,8 +116,12 @@ async def call(
                 "camera_old",
                 f"Werk de camera-opnemer bij (infra/camera, versie {NEEDS} of nieuwer)",
             )
+        # detail: de tekst van de opnemer in het Engels (voor de Engelse tekst op code)
         raise errors.fail(
-            status, f"camera_{code}" if not code.startswith("camera") else code, message
+            status,
+            f"camera_{code}" if not code.startswith("camera") else code,
+            message,
+            detail=vertaal.english(message) or message,
         )
     return r.json()
 

@@ -12,6 +12,8 @@
 #   PORT=80  HTTPS_PORT=443          ports on this machine (only used when .env is created)
 #   PLATFORM_DIR=/opt/<repo>         where compose.yaml and .env live
 #   NONINTERACTIVE=1                 install Docker without asking
+#   VIRUSSCAN=aan                    also run ClamAV for the plugin Virus scan (±1 GB RAM extra);
+#                                    kept in .env, VIRUSSCAN=uit turns it off again
 #   PLATFORM_RAW=<raw base URL>      another source for compose.yaml (testing)
 set -euo pipefail
 
@@ -133,11 +135,60 @@ setup_files() {
     rm -f "$tmp"
     say "   .env created with a random secret (chmod 600)."
   fi
+  setup_virusscan
+}
+
+# Virus scan: ClamAV is the compose profile virusscan (deploy/compose.yaml). VIRUSSCAN from the
+# environment wins and is kept in .env; VIRUSSCAN=aan in .env (the text of the plugin says so)
+# then becomes COMPOSE_PROFILES=virusscan, so a plain `docker compose up -d` starts it as well.
+VIRUSSCAN_ON=0
+env_get() { $SUDO sed -n "s/^$1=//p" "$DIR/.env" | tail -n 1; }
+env_put() {
+  # Replace the key, or add it at the end
+  if $SUDO grep -q "^$1=" "$DIR/.env"; then
+    $SUDO sed -i "s|^$1=.*|$1=$2|" "$DIR/.env"
+  else
+    # A last line without newline (edited by hand) stays a line of its own
+    [ -z "$($SUDO tail -c 1 "$DIR/.env")" ] || printf '\n' | $SUDO tee -a "$DIR/.env" >/dev/null
+    printf '%s=%s\n' "$1" "$2" | $SUDO tee -a "$DIR/.env" >/dev/null
+  fi
+}
+setup_virusscan() {
+  local want profiles
+  case "${VIRUSSCAN-}" in
+    "") ;;
+    aan | on | 1 | yes | ja | true) env_put VIRUSSCAN aan ;;
+    uit | off | 0 | no | nee | false) env_put VIRUSSCAN uit ;;
+    *) fail "VIRUSSCAN must be aan or uit (now: $VIRUSSCAN)." ;;
+  esac
+  want=$(env_get VIRUSSCAN)
+  profiles=$(env_get COMPOSE_PROFILES)
+  # The other profiles stay as they are
+  profiles=$(printf '%s' "$profiles" | tr ',' '\n' | grep -v -x -e virusscan -e '' | paste -sd, - || true)
+  case "$want" in
+    aan | on | 1 | yes | ja | true)
+      VIRUSSCAN_ON=1
+      profiles=${profiles:+$profiles,}virusscan
+      ;;
+  esac
+  if [ -n "$profiles" ] || $SUDO grep -q '^COMPOSE_PROFILES=' "$DIR/.env"; then
+    env_put COMPOSE_PROFILES "$profiles"
+  fi
+  if [ "$VIRUSSCAN_ON" = 1 ]; then
+    say "   Virus scan: ClamAV is started as well (COMPOSE_PROFILES=virusscan in .env)."
+    [ "$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null || echo 0)" -ge 2500 ] ||
+      say "   Note: ClamAV needs about 1 GB RAM on top of the platform; 3 GB or more is advised."
+  fi
 }
 
 start_platform() {
   say "== Starting"
   (cd "$DIR" && $SUDO docker compose pull && $SUDO docker compose up -d)
+  # VIRUSSCAN=uit: a ClamAV container from before keeps running otherwise (naming the service
+  # enables its profile for this one command)
+  if [ "$VIRUSSCAN_ON" = 0 ]; then
+    (cd "$DIR" && $SUDO docker compose rm -s -f clamav >/dev/null 2>&1) || true
+  fi
 }
 
 show_result() {
@@ -160,6 +211,10 @@ show_result() {
   say "Done. Open $url and create the admin account (keep an authenticator app at hand)."
   [ -z "$code" ] || say "Setup code (needed once, for the admin account): $code"
   [ -n "$code" ] || [ "$rc" = 3 ] || say "No setup code shown? It is in the log: cd $DIR && docker compose logs platform | grep -i setup"
+  if [ "$VIRUSSCAN_ON" = 1 ]; then
+    say "Virus scan: ClamAV first downloads its virus definitions (a few minutes); then turn on"
+    say "the plugin in Admin → Plugins → Virus scan."
+  fi
   say "Documentation: $DOCS"
   say "Update later with the same command."
 }

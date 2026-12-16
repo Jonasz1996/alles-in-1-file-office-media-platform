@@ -1,55 +1,57 @@
-# Spraakdienst voor Jarvis
+# Speech service for Jarvis
 
-De container `spraak` hoort bij de plugin **Jarvis** (docs/jarvis.md). Hij zet spraak om naar
-tekst (whisper.cpp, dezelfde motor als de ondertitelaar) en tekst naar spraak (Piper). Alles op
-de processor: **geen grafische kaart**. De RTX 3060 Ti blijft van de ondertitelaar, de upscaler
-en het AI-verslag; de UHD 630 en de RTX 3080 Ti worden nooit gebruikt.
+English · [Nederlands](README.nl.md)
 
-Het taalmodel zelf (de antwoorden) is de bestaande Ollama van de AI-assistent: Jarvis laadt
-daar nooit een ander model en verandert niets aan keep_alive.
+The container `spraak` belongs to the plugin **Jarvis** (docs/jarvis.md). It turns speech into
+text (whisper.cpp, the same engine as the subtitler) and text into speech (Piper). Everything on
+the processor: **no graphics card**. The RTX 3060 Ti stays with the subtitler, the upscaler and
+AI-verslag; the UHD 630 and the RTX 3080 Ti are never used.
 
-## Starten
+The language model itself (the answers) is the existing Ollama of the AI assistant: Jarvis never
+loads another model there and changes nothing about keep_alive.
 
-Op een gewone node (of op de LXC van het platform zelf), met ±1 GB vrij geheugen en 4 kernen:
+## Starting
+
+On an ordinary node (or on the platform's own LXC), with ±1 GB free memory and 4 cores:
 
 ```sh
 cd infra/spraak
-cp .env.example .env        # SPRAAK_TOKEN invullen: openssl rand -hex 32
+cp .env.example .env        # fill in SPRAAK_TOKEN: openssl rand -hex 32
 docker compose up -d --build
 ```
 
-Daarna in het platform: **Beheer → Plugins → Jarvis** aanzetten en invullen:
+Then in the platform: turn on **Admin → Plugins → Jarvis** and fill in:
 
-- *Adres van de spraakdienst*: `http://<ip van de node>:8089`
-- *Token van de spraakdienst*: hetzelfde als `SPRAAK_TOKEN`
+- *Address of the speech service*: `http://<ip of the node>:8089`
+- *Token of the speech service*: the same as `SPRAAK_TOKEN`
 
-De eerste start haalt het whisper-model (±190 MB) en de twee standaardstemmen (±60 MB elk) van
-Hugging Face. De firewall moet daarvoor `huggingface.co` en `cdn-lfs.huggingface.co` (en
-`cas-bridge.xethub.hf.co`) toelaten; daarna is er geen internet meer nodig. Zelf hosten kan met
-`SPRAAK_MODEL_URL` en `SPRAAK_VOICE_URL`.
+The first start fetches the whisper model (±190 MB) and the two default voices (±60 MB each)
+from Hugging Face. The firewall must allow `huggingface.co` and `cdn-lfs.huggingface.co` (and
+`cas-bridge.xethub.hf.co`) for that; after that no internet is needed. Self-hosting is possible
+with `SPRAAK_MODEL_URL` and `SPRAAK_VOICE_URL`.
 
-## Instellingen (.env)
+## Settings (.env)
 
-| Variabele | Standaard | Wat |
+| Variable | Default | What |
 |---|---|---|
-| `SPRAAK_TOKEN` | (verplicht) | Het geheim tussen platform en dienst |
-| `SPRAAK_MODEL` | `small-q5_1` | `base-q5_1` sneller, `medium-q5_0` beter maar ±3x trager |
-| `SPRAAK_MODEL_SHA256` | leeg | Het model controleren na het ophalen |
-| `SPRAAK_THREADS` | `4` | Kernen voor whisper |
-| `SPRAAK_VOICES` | `nl_BE-nathalie-medium,en_GB-alan-medium` | Stemmen die meteen klaarstaan |
-| `SPRAAK_CPUS` | `4` | Hoogstens zoveel kernen voor de container |
+| `SPRAAK_TOKEN` | (required) | The secret between platform and service |
+| `SPRAAK_MODEL` | `small-q5_1` | `base-q5_1` faster, `medium-q5_0` better but ±3x slower |
+| `SPRAAK_MODEL_SHA256` | empty | Check the model after fetching it |
+| `SPRAAK_THREADS` | `4` | Cores for whisper |
+| `SPRAAK_VOICES` | `nl_BE-nathalie-medium,en_GB-alan-medium` | Voices that are ready right away |
+| `SPRAAK_CPUS` | `4` | At most this many cores for the container |
 
-Andere stemmen: zie <https://rhasspy.github.io/piper-samples/> (bv. `nl_BE-rdh-medium`,
-`nl_NL-mls-medium`, `en_US-ryan-high`). Kies ze per taal in de plugin; ze komen bij het eerste
-gebruik vanzelf binnen.
+Other voices: see <https://rhasspy.github.io/piper-samples/> (e.g. `nl_BE-rdh-medium`,
+`nl_NL-mls-medium`, `en_US-ryan-high`). Choose them per language in the plugin; they arrive by
+themselves at first use.
 
 ## Privacy
 
-De dienst bewaart niets: de audio en de tekst blijven in het geheugen van één verzoek. De log
-noemt alleen hoe lang een stuk audio was en hoe lang het omzetten duurde. Alleen de app praat met
-de dienst (met het token); de browser nooit rechtstreeks.
+The service keeps nothing: the audio and the text stay in the memory of one request. The log
+only mentions how long a piece of audio was and how long the conversion took. Only the app talks
+to the service (with the token); the browser never directly.
 
 ## In ClusterForge
 
-Een stack `spraak` met deze map, één replica, poort 8089 alleen in het LAN, en een volume voor
-`/models`. Geen GPU-reservering.
+A stack `spraak` with this folder, one replica, port 8089 in the LAN only, and a volume for
+`/models`. No GPU reservation.

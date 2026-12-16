@@ -163,25 +163,49 @@ def _stop(signum: int, frame: object) -> None:
     raise SystemExit(128 + signum)
 
 
+def _t(nl: str, en: str) -> str:
+    """Zoals app.clitaal.t: dit bestand draait ook los (alleen de standaardbibliotheek)."""
+    lang = os.environ.get("PLATFORM_CLI_LANG") or os.environ.get("PLATFORM_DEFAULT_LOCALE") or ""
+    return nl if lang.strip().lower().startswith("nl") else en
+
+
 def main(argv: list[str]) -> int:
     """Voor install.sh: `<platform.db> <map>`. Print het pad van de kopie; exitcode 1 met een
     regel uitleg als het niet lukt."""
     for signum in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, _stop)
     if len(argv) != 2:
-        print("Gebruik: <platform.db> <map voor de kopie>", file=sys.stderr)
+        print(
+            _t(
+                "Gebruik: <platform.db> <map voor de kopie>",
+                "Usage: <platform.db> <folder for the copy>",
+            ),
+            file=sys.stderr,
+        )
         return 2
     source, folder = Path(argv[0]), Path(argv[1])
     if not source.is_file():
-        print(f"Reservekopie mislukt: er is geen database ({source}).", file=sys.stderr)
+        print(
+            _t(
+                f"Reservekopie mislukt: er is geen database ({source}).",
+                f"Backup failed: there is no database ({source}).",
+            ),
+            file=sys.stderr,
+        )
         return 1
     try:
         target = copy(source, folder)
     except NoHead:
-        print("Reservekopie mislukt: de database staat op geen enkele revisie.", file=sys.stderr)
+        print(
+            _t(
+                "Reservekopie mislukt: de database staat op geen enkele revisie.",
+                "Backup failed: the database is at no revision at all.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     except (OSError, sqlite3.Error) as exc:
-        print(f"Reservekopie mislukt: {exc}", file=sys.stderr)
+        print(_t(f"Reservekopie mislukt: {exc}", f"Backup failed: {exc}"), file=sys.stderr)
         return 1
     print(target)
     return 0

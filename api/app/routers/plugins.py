@@ -81,6 +81,8 @@ class PluginOut(BaseModel):
     # ok, installing of error
     state: Literal["ok", "installing", "error"]
     error: str | None = None
+    # Dezelfde fout in het Engels (de web-app kiest op taal); leeg bij een oudere fout
+    error_en: str | None = None
     version: str | None = None
     # De versie die deze versie van het platform meebrengt (bijwerken als die anders is)
     available_version: str | None = None
@@ -127,9 +129,10 @@ def _out(
 ) -> PluginOut:
     row = state[plugin.id]
     status = _state(row, plugin.id)
-    error = row.get("error")
+    error, error_en = row.get("error"), row.get("error_en")
     if status == "error" and row.get("state") == "installing":
         error = "Installeren is onderbroken (de app herstartte?). Probeer opnieuw."
+        error_en = "Installing was interrupted (did the app restart?). Try again."
     done = install.progress.get(plugin.id)
     return PluginOut(
         id=plugin.id,
@@ -148,6 +151,7 @@ def _out(
         requires=list(plugin.requires),
         state=status,  # type: ignore[arg-type]
         error=error if status == "error" else None,
+        error_en=error_en if status == "error" else None,
         version=row.get("version") if row.get("installed") else None,
         available_version=plugin.asset.version if plugin.asset else None,
         size=plugin.asset.size if plugin.asset else None,

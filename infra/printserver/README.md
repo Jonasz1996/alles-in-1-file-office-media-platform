@@ -1,36 +1,38 @@
-# infra/printserver: CUPS voor de plugin Printserver
+# infra/printserver: CUPS for the plugin Print server
 
-Zie `docs/printserver.md`. Deze container levert alleen de **drivers**: CUPS 2.4 met cups-filters,
-Ghostscript en ruim 18.000 PPD's (Gutenprint, HPLIP, Foomatic/OpenPrinting, brlaser, splix,
-foo2zjs, Epson ESC/P-R, P-touch...). Alles wat toestellen zien (IPP/IPPS, AirPrint, LPD, raw 9100,
-SMB, logins en rechten) is eigen code in het API-proces van het platform.
+English · [Nederlands](README.nl.md)
 
-- CUPS luistert **alleen op `/run/cups/cups.sock`**: geen netwerkpoort, geen webinterface, geen
-  browsing (`cupsd.conf`). Het platform deelt die map (volume `printserver-run`, in de app
-  `/run/printserver`) en stuurt CUPS bij via IPP over de socket.
-- `mdns.py` (alleen de standaardbibliotheek, geen avahi) kondigt de printers aan die het platform
-  in `/run/cups/platform/announce.json` zet (AirPrint, Mopria, IPP Everywhere) en zoekt printers in
-  het netwerk op vraag van Beheer (`browse.request` → `discovered.json`). Hij draait als de
-  gebruiker van het platform (`PLATFORM_UID`, standaard 10001) met `no_new_privs`.
-- `network_mode: host` is nodig voor mDNS (multicast 224.0.0.251:5353). Een andere responder op
-  dezelfde machine (Avahi) mag blijven: de poort is gedeeld (SO_REUSEPORT).
-- De drivers van cups-filters die avahi vragen (`driverless`), zijn weg: zonder driver werkt via
-  CUPS zelf (`-m everywhere` met een ipp://-adres).
+See `docs/printserver.md`. This container only supplies the **drivers**: CUPS 2.4 with
+cups-filters, Ghostscript and over 18,000 PPDs (Gutenprint, HPLIP, Foomatic/OpenPrinting,
+brlaser, splix, foo2zjs, Epson ESC/P-R, P-touch...). Everything devices see (IPP/IPPS, AirPrint,
+LPD, raw 9100, SMB, logins and permissions) is the platform's own code in its API process.
 
-| Instelling | Standaard | Wat |
+- CUPS listens **only on `/run/cups/cups.sock`**: no network port, no web interface, no browsing
+  (`cupsd.conf`). The platform shares that folder (volume `printserver-run`, in the app
+  `/run/printserver`) and steers CUPS via IPP over the socket.
+- `mdns.py` (standard library only, no avahi) announces the printers the platform puts in
+  `/run/cups/platform/announce.json` (AirPrint, Mopria, IPP Everywhere) and looks for printers in
+  the network when Admin asks (`browse.request` → `discovered.json`). It runs as the platform's
+  user (`PLATFORM_UID`, default 10001) with `no_new_privs`.
+- `network_mode: host` is needed for mDNS (multicast 224.0.0.251:5353). Another responder on the
+  same machine (Avahi) may stay: the port is shared (SO_REUSEPORT).
+- The cups-filters drivers that ask avahi (`driverless`) are removed: driverless printing works
+  through CUPS itself (`-m everywhere` with an ipp:// address).
+
+| Setting | Default | What |
 |---|---|---|
-| `PLATFORM_UID` | 10001 | eigenaar van `/run/cups/platform` en gebruiker van `mdns.py` |
-| `PLATFORM_DIR` | `/run/cups/platform` | de bestanden tussen het platform en `mdns.py` |
-| `TZ` | – | tijdzone van de opdrachten |
+| `PLATFORM_UID` | 10001 | owner of `/run/cups/platform` and user of `mdns.py` |
+| `PLATFORM_DIR` | `/run/cups/platform` | the files between the platform and `mdns.py` |
+| `TZ` | – | time zone of the jobs |
 
-Volumes: `/run/cups` (gedeeld met de app), `/etc/cups` (de wachtrijen; het platform zet ze er
-toch opnieuw in) en `/var/spool/cups` (opdrachten die nog wachten).
+Volumes: `/run/cups` (shared with the app), `/etc/cups` (the queues; the platform puts them back
+anyway) and `/var/spool/cups` (jobs still waiting).
 
-Bouwen en starten in de single: `PRINTSERVER=aan` in `.env` en `install.sh` (zie
-`infra/single/compose.printserver.yaml`). In het cluster bouwt en start ClusterForge hem op de node
-met de VIP.
+Building and starting in the single install: `PRINTSERVER=aan` in `.env` and `install.sh` (see
+`infra/single/compose.printserver.yaml`). In the cluster ClusterForge builds and starts it on the
+node with the VIP.
 
-Met de hand proberen (op een testmachine):
+Trying it by hand (on a test machine):
 
     docker build -t platform-printserver:local infra/printserver
     docker run -d --name ps --network host --init -v /tmp/psrun:/run/cups platform-printserver:local

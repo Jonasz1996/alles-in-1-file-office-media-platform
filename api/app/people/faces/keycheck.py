@@ -34,6 +34,7 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import backup, face_rows
+from app.clitaal import t as _t
 from app.config import Settings
 from app.db import get_engine
 from app.people.faces import crypto
@@ -46,18 +47,35 @@ NAME = re.compile(r"^([0-9a-f]{32})\.key$")
 
 # De fouten per sleutel, in de volgorde van de regels op het scherm
 PROBLEMS = {
-    "missing": "sleutel ontbreekt",
-    "not_file": "geen gewoon bestand (symlink of iets anders)",
-    "size": f"niet {crypto.KEY_BYTES} bytes",
-    "mode": "rechten niet 0600",
-    "uid": f"eigenaar niet {KEY_UID}",
-    "wrong": "sleutel opent de gezichten niet",
+    "missing": _t(
+        "sleutel ontbreekt",
+        "key missing",
+    ),
+    "not_file": _t(
+        "geen gewoon bestand (symlink of iets anders)",
+        "not a regular file (symlink or something else)",
+    ),
+    "size": _t(f"niet {crypto.KEY_BYTES} bytes", f"not {crypto.KEY_BYTES} bytes"),
+    "mode": _t(
+        "rechten niet 0600",
+        "permissions not 0600",
+    ),
+    "uid": _t(
+        f"eigenaar niet {KEY_UID}",
+        f"owner not {KEY_UID}",
+    ),
+    "wrong": _t(
+        "sleutel opent de gezichten niet",
+        "key does not open the faces",
+    ),
 }
 
 
 @dataclass
 class Report:
-    folder: str = "in orde"  # of wat er mis is met de sleutelmap
+    folder: str = field(
+        default_factory=lambda: _t("in orde", "fine")
+    )  # of wat er mis is met de sleutelmap
     folder_ok: bool = True
     needed: int = 0  # eigenaren die een sleutel nodig hebben
     problems: dict[str, int] = field(default_factory=lambda: dict.fromkeys(PROBLEMS, 0))
@@ -70,13 +88,37 @@ class Report:
         return self.folder_ok and not any(self.problems.values())
 
     def lines(self, cleanup: bool) -> list[str]:
-        out = [f"sleutelmap: {self.folder}", f"eigenaren met een sleutel nodig: {self.needed}"]
+        out = [
+            _t(
+                f"sleutelmap: {self.folder}",
+                f"key folder: {self.folder}",
+            ),
+            _t(
+                f"eigenaren met een sleutel nodig: {self.needed}",
+                f"owners that need a key: {self.needed}",
+            ),
+        ]
         out += [f"  {text}: {self.problems[key]}" for key, text in PROBLEMS.items()]
-        out.append(f"sleutels die niet nodig zijn: {self.spare}")
+        out.append(
+            _t(
+                f"sleutels die niet nodig zijn: {self.spare}",
+                f"keys that are not needed: {self.spare}",
+            )
+        )
         if self.other:
-            out.append(f"andere bestanden in de sleutelmap: {self.other}")
+            out.append(
+                _t(
+                    f"andere bestanden in de sleutelmap: {self.other}",
+                    f"other files in the key folder: {self.other}",
+                )
+            )
         if cleanup:
-            out.append(f"weggehaald (--opruimen): {self.removed}")
+            out.append(
+                _t(
+                    f"weggehaald (--opruimen): {self.removed}",
+                    f"removed (--opruimen): {self.removed}",
+                )
+            )
         return out
 
 
@@ -85,16 +127,25 @@ def _folder(settings: Settings) -> tuple[Path | None, str]:
     try:
         folder = crypto.keys_dir(settings)
     except crypto.NoKeys:
-        return None, "niet ingesteld (PLATFORM_FACES_KEYS)"
+        return None, _t(
+            "niet ingesteld (PLATFORM_FACES_KEYS)",
+            "not set (PLATFORM_FACES_KEYS)",
+        )
     try:
         found = os.lstat(folder)
     except FileNotFoundError:
-        return None, "ontbreekt"
+        return None, _t("ontbreekt", "missing")
     if stat.S_ISLNK(found.st_mode):
-        return None, "is een symlink"
+        return None, _t(
+            "is een symlink",
+            "is a symlink",
+        )
     if not stat.S_ISDIR(found.st_mode):
-        return None, "is geen map"
-    return folder, "in orde"
+        return None, _t(
+            "is geen map",
+            "is not a folder",
+        )
+    return folder, _t("in orde", "fine")
 
 
 def problem(path: Path) -> str | None:
@@ -141,7 +192,12 @@ async def _spare(db: AsyncSession, owner: uuid.UUID) -> bool:
 async def check(settings: Settings, cleanup: bool = False) -> Report:
     report = Report()
     folder, report.folder = _folder(settings)
-    report.folder_ok = folder is not None or report.folder.startswith("niet ingesteld")
+    report.folder_ok = folder is not None or report.folder.startswith(
+        _t(
+            "niet ingesteld",
+            "not set",
+        )
+    )
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     async with maker() as db:
         needed = await face_rows.key_owners(db)

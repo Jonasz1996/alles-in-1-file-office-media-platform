@@ -2,13 +2,15 @@
 // viewer van Bestanden (viewer/markdown.ts, React-elementen, nooit innerHTML).
 
 import { type JSX, useMemo, useState } from "react";
-import { t } from "../../i18n";
+import { locale, t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { markdown } from "../../viewer/markdown";
 import { markdownToHtml } from "../lib/markdown";
 import { downloadBlob, OutBox, Pick, Row, TextBox } from "../parts";
 
 const SAMPLE = "# Titel\n\nEen alinea met **vet**, *schuin* en `code`.\n\n- een\n- twee\n\n| Wat | Hoeveel |\n|-----|--------:|\n| appels | 3 |\n\n[Een link](https://example.be)";
+const SAMPLE_EN =
+  "# Title\n\nA paragraph with **bold**, *italic* and `code`.\n\n- one\n- two\n\n| What | How many |\n|------|---------:|\n| apples | 3 |\n\n[A link](https://example.com)";
 
 /** Een rustige opmaak voor de HTML-download en de PDF. */
 const PRINT_CSS =
@@ -18,7 +20,7 @@ const PRINT_CSS =
   "@page{margin:2cm}@media print{body{margin:0;max-width:none}}";
 
 export function Markdown(): JSX.Element {
-  const [input, setInput] = useState(SAMPLE);
+  const [input, setInput] = useState(() => (locale() === "en" ? SAMPLE_EN : SAMPLE));
   const [view, setView] = useState<"preview" | "html">("preview");
   const html = useMemo(() => (view === "html" ? markdownToHtml(input) : ""), [input, view]);
 

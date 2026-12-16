@@ -9,6 +9,39 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-16
+
+### Fixed
+- **Virus scan on a fresh install**: the one-line install had no ClamAV at all, so the plugin
+  *Virus scan* always said the scanner could not be reached. `deploy/compose.yaml` now has a
+  `clamav` service (compose profile `virusscan`); `install.sh`/`install.ps1` and the full install
+  take `VIRUSSCAN=aan` (option or `.env`), and `VIRUSSCAN=uit` removes the container again.
+- The error when ClamAV cannot be reached no longer has a Dutch cause in the English app.
+- English app: the standard dashboards in *Insights* (names and tile titles), plugin install
+  errors, errors when taking over tasks from Microsoft To Do, a slow overview in *Admin*
+  ("no answer within … s"), unnamed diagram pages and the sample input of the Markdown, TOML
+  and SQL tools were still in Dutch.
+- The FTP server answers in English when the platform's default language is English, or after
+  login when the user chose English.
+- English app: stored reasons and errors are shown in English: failed background jobs
+  (*Admin → Jobs*), YouTube conversions, downloads of films, series, torrents and books, skipped
+  items of a media import, sport imports, OPNsense restores, navigation regions, the local
+  translation engine, the camera recorder's status and errors, and the reason in notifications
+  (app, push and email). The texts stay stored in Dutch; `api/app/vertaal.py` translates the
+  known ones when the app asks in English.
+
+### Changed
+- **Installers in two languages**: `infra/single/install.sh` and the self-update log speak
+  English or Dutch: `INSTALL_LANG=nl|en`, otherwise `DEFAULT_LOCALE` (environment or `.env`),
+  otherwise the system language, otherwise English. Options also accept `on`/`off` next to
+  `aan`/`uit`.
+- **Command line in two languages**: `python -m app.cli` (and the status lines the installer
+  shows) follows `PLATFORM_CLI_LANG`, otherwise `PLATFORM_DEFAULT_LOCALE`, otherwise English. The
+  Dutch flags got English aliases (`--yes`, `--minutes`, `--to`, `--owner`, …) and a
+  confirmation accepts "yes" as well as "ja".
+- The READMEs of the apps, `infra/` and `tools/geo` and the client apps changelog are now in
+  English, with the Dutch version next to them (`README.nl.md`, `CHANGELOG.nl.md`).
+
 ## [0.9.0] - 2026-12-14
 
 First public release. Self-hosted files, office and media in one platform, on a single server

@@ -83,6 +83,10 @@ def _fill(text: str, params: dict[str, Any]) -> str:
     return re.sub(r"\{(\w+)\}", one, text)
 
 
+# Voor wie buiten een request een Engelse tekst op code vult (nas/vfs.py)
+fill = _fill
+
+
 def localized(request: Request, detail: Any) -> Any:
     """detail met de Engelse message als de client Engels vraagt en de code die kent."""
     if not isinstance(detail, dict) or not wants_english(request):

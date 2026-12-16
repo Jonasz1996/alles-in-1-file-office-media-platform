@@ -41,7 +41,15 @@ status() {
   mv -f "$U/.status.json.part" "$U/status.json"
 }
 
-stap() { printf '\n== %s (%s)\n' "$1" "$(now)"; }
+# De taal van het log (Beheer → Over & updates): de standaardtaal van het platform (DEFAULT_LOCALE in
+# .env), anders Engels. install.sh krijgt dezelfde taal mee (INSTALL_LANG).
+taal() {
+  case "$(env_value DEFAULT_LOCALE 2>/dev/null || true)" in nl | nl[_-]*) TAAL=nl ;; *) TAAL=en ;; esac
+  export INSTALL_LANG=$TAAL
+}
+nl_en() { if [ "${TAAL:-en}" = nl ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+zeg() { nl_en "$1" "$2"; printf '\n'; }
+stap() { printf '\n== %s (%s)\n' "$(nl_en "$1" "$2")" "$(now)"; }
 
 health() {
   local port i
@@ -67,7 +75,7 @@ app_container() {
 # sqlite3.backup (klopt ook terwijl er geschreven wordt), anders een gewone kopie.
 backup_db() {
   local dest=$1 cid
-  [ -f "$DATA_ROOT/platform.db" ] || { echo "Geen platform.db in $DATA_ROOT"; return 1; }
+  [ -f "$DATA_ROOT/platform.db" ] || { zeg "Geen platform.db in $DATA_ROOT" "No platform.db in $DATA_ROOT"; return 1; }
   cid=$(app_container)
   if [ -n "$cid" ]; then
     docker exec -i "$cid" python -I -c '
@@ -107,8 +115,9 @@ opruimen() {
 
 main() {
   local req origin new tmp_new tmp_old b rc=0
+  taal
   DATA_ROOT=$(env_value DATA_ROOT)
-  [ -n "$DATA_ROOT" ] || { echo "Geen DATA_ROOT in $ENV_FILE"; exit 1; }
+  [ -n "$DATA_ROOT" ] || { zeg "Geen DATA_ROOT in $ENV_FILE" "No DATA_ROOT in $ENV_FILE"; exit 1; }
   U=$DATA_ROOT/updates
   req=$U/aanvraag.json
   exec 9>"$PLATFORM_ROOT/.zelfupdate.lock"
@@ -121,24 +130,24 @@ main() {
   chmod 644 "$U/laatste.log"
   if ! [[ $TAG =~ $TAG_RE ]]; then
     TAG=""
-    echo "Ongeldige tag in de aanvraag."
+    zeg "Ongeldige tag in de aanvraag." "Invalid tag in the request."
     status afgebroken voorbereiden
     exit 1
   fi
 
-  stap "Voorbereiden: $TAG"
+  stap "Voorbereiden: $TAG" "Preparing: $TAG"
   status bezig voorbereiden
   OLD=$(git -C "$SRC" rev-parse HEAD)
   origin=$(git -C "$SRC" remote get-url origin)
-  echo "Nu: $OLD, bron: $origin"
+  zeg "Nu: $OLD, bron: $origin" "Now: $OLD, source: $origin"
   if ! git -C "$SRC" fetch -q --tags origin ||
     ! new=$(git -C "$SRC" rev-parse --verify -q "refs/tags/$TAG^{commit}"); then
-    echo "Tag $TAG niet gevonden bij $origin. Er is niets veranderd."
+    zeg "Tag $TAG niet gevonden bij $origin. Er is niets veranderd." "Tag $TAG not found at $origin. Nothing has changed."
     status afgebroken voorbereiden
     exit 1
   fi
   if [ "$new" = "$OLD" ]; then
-    echo "Deze installatie staat al op $TAG."
+    zeg "Deze installatie staat al op $TAG." "This installation is already on $TAG."
     status gelukt controle
     exit 0
   fi
@@ -147,7 +156,7 @@ main() {
   git -C "$SRC" show "$new:infra/single/install.sh" >"$tmp_new"
   git -C "$SRC" show "$OLD:infra/single/install.sh" >"$tmp_old"
 
-  stap "Back-up"
+  stap "Back-up" "Backup"
   status bezig backup
   b=$DATA_ROOT/backup/zelfupdate-$(date -u +%Y%m%dT%H%M%SZ)
   mkdir -p "$DATA_ROOT/backup"
@@ -156,46 +165,46 @@ main() {
   cp -p "$ENV_FILE" "$b/env"
   printf '%s\n' "$OLD" >"$b/commit"
   if ! backup_db "$b"; then
-    echo "De back-up van de database lukte niet. Er is niets veranderd."
+    zeg "De back-up van de database lukte niet. Er is niets veranderd." "The database backup failed. Nothing has changed."
     rm -rf -- "$b"
     status afgebroken backup
     exit 1
   fi
-  echo "Back-up in $b"
+  zeg "Back-up in $b" "Backup in $b"
 
-  stap "Bijwerken naar $TAG ($new)"
+  stap "Bijwerken naar $TAG ($new)" "Updating to $TAG ($new)"
   status bezig bijwerken
   PLATFORM_REPO=$origin PLATFORM_SRC_REF=$new PLATFORM_ROOT=$PLATFORM_ROOT bash "$tmp_new" </dev/null || rc=$?
 
   # 3: de app draait, maar een extra dienst (mediaworker, office, …) startte niet; install.sh
   # zegt welke. Dat is geen reden om terug te rollen: de vorige versie had hetzelfde probleem.
   if [ "$rc" = 3 ]; then
-    echo "Let op: install.sh van $TAG meldt een dienst die niet startte (zie hierboven)."
+    zeg "Let op: install.sh van $TAG meldt een dienst die niet startte (zie hierboven)." "Note: install.sh of $TAG reports a service that did not start (see above)."
     rc=0
   fi
   if [ "$rc" = 0 ]; then
-    stap "Controle"
+    stap "Controle" "Check"
     status bezig controle
     if health && [ "$(git -C "$SRC" rev-parse HEAD)" = "$new" ]; then
-      echo "Gelukt: $TAG draait."
+      zeg "Gelukt: $TAG draait." "Done: $TAG is running."
       status gelukt controle
       opruimen
       exit 0
     fi
-    echo "De controle na het bijwerken faalde."
+    zeg "De controle na het bijwerken faalde." "The check after updating failed."
   else
-    echo "install.sh van $TAG stopte met code $rc."
+    zeg "install.sh van $TAG stopte met code $rc." "install.sh of $TAG stopped with code $rc."
   fi
 
-  stap "Terugrollen naar $OLD"
+  stap "Terugrollen naar $OLD" "Rolling back to $OLD"
   status bezig terugrollen
   restore "$b"
   if PLATFORM_REPO=$origin PLATFORM_SRC_REF=$OLD PLATFORM_ROOT=$PLATFORM_ROOT bash "$tmp_old" </dev/null && health; then
-    echo "De vorige versie draait weer, met de database en .env van vóór de update."
+    zeg "De vorige versie draait weer, met de database en .env van vóór de update." "The previous version runs again, with the database and .env from before the update."
     status teruggerold terugrollen
     exit 1
   fi
-  echo "Terugrollen lukte niet. Back-up: $b (env, platform.db, commit)."
+  zeg "Terugrollen lukte niet. Back-up: $b (env, platform.db, commit)." "Rolling back failed. Backup: $b (env, platform.db, commit)."
   status mislukt terugrollen
   exit 1
 }

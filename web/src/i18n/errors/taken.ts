@@ -24,4 +24,10 @@ export default {
   taken_ms_unreachable: { en: "Microsoft cannot be reached from the server" },
   taken_ms_failed: { en: "Microsoft refused or did not answer; try again" },
   taken_ms_denied: { en: "Microsoft gives no access to your tasks" },
+  // Geen code van een fout-antwoord: de stand van het overnemen (error_code, Dialogs.tsx)
+  taken_ms_stopped: { en: "Taking over stopped midway; start again" },
+  taken_ms_expired: { en: "The code has expired; start again" },
+  taken_ms_restart: { en: "Start again" },
+  taken_ms_declined: { en: "You declined access at Microsoft" },
+  taken_ms_error: { en: "Taking over went wrong; try again" },
 } satisfies Record<string, { en: string }>;

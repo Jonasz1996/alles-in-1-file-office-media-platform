@@ -61,7 +61,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import previews
+from app import previews, vertaal
 from app.arr import prowlarr, qbit, torrents
 from app.arr import settings as arr_settings
 from app.boeken import (
@@ -84,7 +84,7 @@ from app.media import library as media_library
 from app.models import Blob, Book, BookAuthor, BookGrab, BookRead, MediaLibrary, User
 from app.security import AdminUser, CurrentUser
 
-router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"])
+router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"], dependencies=[Depends(vertaal.taal)])
 covers_router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"])
 Config = Annotated[Settings, Depends(get_settings)]
 Format = Literal["ebook", "audiobook"]
@@ -592,7 +592,7 @@ def _grab_out(g: BookGrab, book: Book | None, author: BookAuthor | None, live=No
         quality=g.quality,
         state=g.state,
         progress=g.progress,
-        reason=g.reason,
+        reason=vertaal.here(g.reason),
         created_at=g.created_at,
         done_at=g.done_at,
         protocol="usenet" if engine.is_usenet(g) else "torrent",

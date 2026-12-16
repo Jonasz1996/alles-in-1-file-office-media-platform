@@ -21,6 +21,9 @@
 # Met de analyse aan haalt het ook één keer het model voor zoeken op beeld op (SigLIP 2, ±1,55 GB)
 # en zet het om. Zonder: curl … | BEELD=uit bash.
 #
+# Taal van de uitvoer: INSTALL_LANG=nl of INSTALL_LANG=en; zonder: DEFAULT_LOCALE (omgeving of .env),
+# dan de taal van het systeem, anders Engels. Opties mogen aan/uit of on/off zijn.
+#
 # Voor tests (Jonas heeft ze niet nodig): PLATFORM_REPO (ook een lokaal pad of file://),
 # PLATFORM_SRC_REF (een commit of tag in plaats van de branch) en PLATFORM_ROOT (in plaats van
 # /opt/platform). Met INSTALL_LIB=1 laadt een test alleen de functies, zonder iets te doen.
@@ -53,7 +56,28 @@ PROJECT=platform
 # mappen, geen download), met ANALYSE=uit in .env en de regels over de analyse in de uitvoer.
 ANALYSE_STANDAARD=aan
 
-stap() { printf '\n== %s\n' "$1"; }
+# De taal van de uitvoer: nl of en. INSTALL_LANG, anders DEFAULT_LOCALE (omgeving, dan .env: de
+# standaardtaal van het platform), anders de taal van het systeem (LC_ALL, LC_MESSAGES, LANG nl*),
+# anders Engels. nl_en geeft de tekst in die taal, zeg drukt hem af (zoals echo).
+kies_taal() {
+  local l=${INSTALL_LANG:-${DEFAULT_LOCALE:-}}
+  [ -n "$l" ] || l=$(sed -n 's/^DEFAULT_LOCALE=//p' "$ENV_FILE" 2>/dev/null | tail -n 1 || true)
+  [ -n "$l" ] || l=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+  case "$l" in nl | nl[_-]* | NL) TAAL=nl ;; *) TAAL=en ;; esac
+}
+kies_taal
+nl_en() { if [ "$TAAL" = nl ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+zeg() { nl_en "$1" "$2"; printf '\n'; }
+stap() { printf '\n== %s\n' "$(nl_en "$1" "${2:-$1}")"; }
+
+# Opties mogen ook on/off zijn (Engels); verder gaat het script uit van aan/uit
+for _optie in OFFICE MEDIA_SANDBOX PLAATSEN ARR ANALYSE BEELD YOUTUBE VIRUSSCAN ZELFUPDATE; do
+  case "${!_optie-}" in
+    on | On | ON) printf -v "$_optie" aan ;;
+    off | Off | OFF) printf -v "$_optie" uit ;;
+  esac
+done
+unset _optie
 
 # 64 hex-tekens uit /dev/urandom: veilig om .env als shell te lezen (Keuze 10)
 hex() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -102,7 +126,7 @@ want_office() {
   case "${OFFICE-}" in
     "" | aan | uit) printf '%s' "${OFFICE-}" ;;
     *)
-      echo "OFFICE moet aan of uit zijn (nu: $OFFICE)." >&2
+      zeg "OFFICE moet aan of uit zijn (nu: $OFFICE)." "OFFICE must be aan or uit (on/off; now: $OFFICE)." >&2
       return 1
       ;;
   esac
@@ -113,7 +137,7 @@ want_media() {
   case "${MEDIA_SANDBOX-}" in
     "" | aan | uit) printf '%s' "${MEDIA_SANDBOX-}" ;;
     *)
-      echo "MEDIA_SANDBOX moet aan of uit zijn (nu: $MEDIA_SANDBOX)." >&2
+      zeg "MEDIA_SANDBOX moet aan of uit zijn (nu: $MEDIA_SANDBOX)." "MEDIA_SANDBOX must be aan or uit (on/off; now: $MEDIA_SANDBOX)." >&2
       return 1
       ;;
   esac
@@ -125,7 +149,7 @@ want_places() {
   case "${PLAATSEN-}" in
     "" | aan | uit) printf '%s' "${PLAATSEN-}" ;;
     *)
-      echo "PLAATSEN moet aan of uit zijn (nu: $PLAATSEN)." >&2
+      zeg "PLAATSEN moet aan of uit zijn (nu: $PLAATSEN)." "PLAATSEN must be aan or uit (on/off; now: $PLAATSEN)." >&2
       return 1
       ;;
   esac
@@ -140,7 +164,7 @@ decide_arr() {
     aan | uit) add_key ARR "$ARR" && set_key ARR "$ARR" ;;
     "") ;;
     *)
-      echo "ARR moet aan of uit zijn (nu: $ARR)." >&2
+      zeg "ARR moet aan of uit zijn (nu: $ARR)." "ARR must be aan or uit (on/off; now: $ARR)." >&2
       exit 1
       ;;
   esac
@@ -150,18 +174,18 @@ decide_arr() {
 # Na de app: qBittorrent, Prowlarr en Lidarr vooraf instellen en koppelen (app.cli arr-koppel), dan
 # starten. Breekt nooit af: de app draait al.
 arr_start() {
-  if ! "${compose[@]}" exec -T platform python -m app.cli arr-koppel </dev/null; then
-    echo "Let op: qBittorrent, Prowlarr en Lidarr koppelen lukte niet; het platform werkt verder."
-    niet_gestart "mediabeheer (qBittorrent, Prowlarr, Lidarr)"
+  if ! "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli arr-koppel </dev/null; then
+    zeg "Let op: qBittorrent, Prowlarr en Lidarr koppelen lukte niet; het platform werkt verder." "Note: connecting qBittorrent, Prowlarr and Lidarr failed; the platform keeps running."
+    niet_gestart "$(nl_en "mediabeheer (qBittorrent, Prowlarr, Lidarr)" "media management (qBittorrent, Prowlarr, Lidarr)")"
     return 0
   fi
   if ! "${compose[@]}" up -d --no-deps qbittorrent prowlarr lidarr </dev/null; then
-    echo "Let op: qBittorrent, Prowlarr of Lidarr kon niet starten (de melding van Docker staat hierboven)."
-    niet_gestart "mediabeheer (qBittorrent, Prowlarr, Lidarr)"
+    zeg "Let op: qBittorrent, Prowlarr of Lidarr kon niet starten (de melding van Docker staat hierboven)." "Note: qBittorrent, Prowlarr or Lidarr could not start (Docker's message is above)."
+    niet_gestart "$(nl_en "mediabeheer (qBittorrent, Prowlarr, Lidarr)" "media management (qBittorrent, Prowlarr, Lidarr)")"
     return 0
   fi
-  echo "Prowlarr: voeg je torrentsites toe op /beheer -> Film/serie downloaden -> Torrentsites"
-  echo "Lidarr: volg artiesten en albums op http://<ip-van-deze-container>:8686"
+  zeg "Prowlarr: voeg je torrentsites toe op /beheer -> Film/serie downloaden -> Torrentsites" "Prowlarr: add your torrent sites in /beheer -> Download films/series -> Torrent sites"
+  zeg "Lidarr: volg artiesten en albums op http://<ip-van-deze-container>:8686" "Lidarr: follow artists and albums at http://<ip-of-this-container>:8686"
 }
 
 # En voor de analyse (fase 6, Keuze 56): ANALYSE uit de omgeving wint van .env. Alleen aan of uit.
@@ -169,7 +193,7 @@ want_analyse() {
   case "${ANALYSE-}" in
     "" | aan | uit) printf '%s' "${ANALYSE-}" ;;
     *)
-      echo "ANALYSE moet aan of uit zijn (nu: $ANALYSE)." >&2
+      zeg "ANALYSE moet aan of uit zijn (nu: $ANALYSE)." "ANALYSE must be aan or uit (on/off; now: $ANALYSE)." >&2
       return 1
       ;;
   esac
@@ -254,13 +278,13 @@ merge_analyse_env() {
 decide_media() {
   MEDIA_ON=0 MEDIA_LOCAL=0 MEDIA_REASON=""
   if ! media_supported; then
-    MEDIA_REASON="deze versie van het platform heeft nog geen media"
+    MEDIA_REASON=$(nl_en "deze versie van het platform heeft nog geen media" "this version of the platform has no media yet")
   elif [ "${MEDIA_SANDBOX:-aan}" = uit ]; then
     MEDIA_LOCAL=1
-    MEDIA_REASON="MEDIA_SANDBOX=uit: ffmpeg draait zonder afscherming in de app"
+    MEDIA_REASON=$(nl_en "MEDIA_SANDBOX=uit: ffmpeg draait zonder afscherming in de app" "MEDIA_SANDBOX=uit: ffmpeg runs inside the app without isolation")
   elif [ "${MEDIA_SANDBOX:-aan}" != aan ]; then
     MEDIA_ON=1
-    MEDIA_REASON="MEDIA_SANDBOX in $ENV_FILE moet aan of uit zijn (nu: $MEDIA_SANDBOX); media blijft afgeschermd"
+    MEDIA_REASON=$(nl_en "MEDIA_SANDBOX in $ENV_FILE moet aan of uit zijn (nu: $MEDIA_SANDBOX); media blijft afgeschermd" "MEDIA_SANDBOX in $ENV_FILE must be aan or uit (now: $MEDIA_SANDBOX); media stays isolated")
   else
     MEDIA_ON=1
   fi
@@ -288,8 +312,8 @@ app_dir() {
   shift
   for dir in "$@"; do
     if [ -L "$dir" ] || { [ -e "$dir" ] && [ ! -d "$dir" ]; }; then
-      echo "$dir is geen gewone map maar een symlink of een bestand; dit script raakt hem niet aan."
-      echo "Maak er een gewone map van (of haal hem weg) en draai dit script opnieuw."
+      zeg "$dir is geen gewone map maar een symlink of een bestand; dit script raakt hem niet aan." "$dir is not a plain folder but a symlink or a file; this script leaves it alone."
+      zeg "Maak er een gewone map van (of haal hem weg) en draai dit script opnieuw." "Make it a plain folder (or remove it) and run this script again."
       return 1
     fi
     if [ ! -d "$dir" ]; then
@@ -311,8 +335,8 @@ check_places() {
   case "${PLAATSEN:-aan}" in
     aan | uit) return 0 ;;
   esac
-  echo "PLAATSEN in $ENV_FILE moet aan of uit zijn (nu: $PLAATSEN). Zet het goed en draai dit"
-  echo "script opnieuw; de app is niet aangeraakt."
+  zeg "PLAATSEN in $ENV_FILE moet aan of uit zijn (nu: $PLAATSEN). Zet het goed en draai dit" "PLAATSEN in $ENV_FILE must be aan or uit (now: $PLAATSEN). Fix it and run this"
+  zeg "script opnieuw; de app is niet aangeraakt." "script again; the app has not been touched."
   return 1
 }
 
@@ -361,17 +385,17 @@ geo_download() {
   places_supported || return 0
   if [ "${PLAATSEN:-aan}" = uit ]; then
     GEO_STATE=uit
-    echo "Plaatsnamen: uit (PLAATSEN=uit); er wordt niets opgehaald."
+    zeg "Plaatsnamen: uit (PLAATSEN=uit); er wordt niets opgehaald." "Place names: off (PLAATSEN=uit); nothing is downloaded."
     return 0
   fi
   if ! app_dir 750 "$dir"; then
     GEO_STATE=mislukt
-    echo "Plaatsnamen: niet geladen ($dir is geen gewone map). Het platform werkt verder zonder; de volgende run probeert het opnieuw."
+    zeg "Plaatsnamen: niet geladen ($dir is geen gewone map). Het platform werkt verder zonder; de volgende run probeert het opnieuw." "Place names: not loaded ($dir is not a plain folder). The platform works without them; the next run tries again."
     return 0
   fi
   if ! tmp=$(mktemp -d); then
     GEO_STATE=mislukt
-    echo "Plaatsnamen: niet geladen (geen tijdelijke map). Het platform werkt verder zonder; de volgende run probeert het opnieuw."
+    zeg "Plaatsnamen: niet geladen (geen tijdelijke map). Het platform werkt verder zonder; de volgende run probeert het opnieuw." "Place names: not loaded (no temporary folder). The platform works without them; the next run tries again."
     return 0
   fi
   while read -r name size sha url; do
@@ -383,20 +407,20 @@ geo_download() {
       new=1
     else
       failed=1
-      echo "Kon $name niet ophalen, of de sha256 klopt niet ($url)."
+      zeg "Kon $name niet ophalen, of de sha256 klopt niet ($url)." "Could not download $name, or its sha256 does not match ($url)."
     fi
     rm -f "$tmp/$name"
   done < <(geo_bronnen)
   rm -rf "$tmp"
   if [ "$failed" = 1 ]; then
     GEO_STATE=mislukt
-    echo "Plaatsnamen: niet geladen. Het platform werkt verder zonder; de volgende run probeert het opnieuw."
+    zeg "Plaatsnamen: niet geladen. Het platform werkt verder zonder; de volgende run probeert het opnieuw." "Place names: not loaded. The platform works without them; the next run tries again."
   elif [ "$new" = 1 ]; then
     GEO_STATE=nieuw
-    echo "Plaatsnamen: de bronnen staan klaar in $dir; de app laadt ze bij de start (±1 minuut)."
+    zeg "Plaatsnamen: de bronnen staan klaar in $dir; de app laadt ze bij de start (±1 minuut)." "Place names: the sources are ready in $dir; the app loads them when it starts (±1 minute)."
   else
     GEO_STATE=klaar
-    echo "Plaatsnamen: de bronnen staan er al ($dir)."
+    zeg "Plaatsnamen: de bronnen staan er al ($dir)." "Place names: the sources are already there ($dir)."
   fi
 }
 
@@ -411,28 +435,28 @@ reservekopie() {
   local text out="" name
   BACKUP_FILE=""
   if [ ! -f "$DATA_ROOT/platform.db" ]; then
-    echo "Reservekopie: nog geen database (eerste installatie)."
+    zeg "Reservekopie: nog geen database (eerste installatie)." "Backup: no database yet (first install)."
     return 0
   fi
   if [ ! -f "$SRC/api/app/backup.py" ]; then
-    echo "Reservekopie: deze versie van het platform kent hem nog niet; overgeslagen."
+    zeg "Reservekopie: deze versie van het platform kent hem nog niet; overgeslagen." "Backup: this version of the platform does not know it yet; skipped."
     return 0
   fi
   # In `reservekopie || exit 1` doet set -e niets: elke stap zegt dus zelf dat het stopt. De
   # laatste regel van de uitvoer is het pad van de kopie in de container
   if text=$(cat "$SRC/api/app/backup.py") && app_dir 700 "$DATA_ROOT/backup" &&
-    out=$("${compose[@]}" run --rm --no-deps -T platform python -I -c "$text" /data/platform.db /data/backup </dev/null); then
+    out=$("${compose[@]}" run --rm --no-deps -T -e PLATFORM_CLI_LANG="$TAAL" platform python -I -c "$text" /data/platform.db /data/backup </dev/null); then
     name=$(basename "${out##*$'\n'}")
     case "$name" in
       platform-*.db)
         BACKUP_FILE=$DATA_ROOT/backup/$name
-        echo "Reservekopie: $BACKUP_FILE"
+        zeg "Reservekopie: $BACKUP_FILE" "Backup: $BACKUP_FILE"
         return 0
         ;;
     esac
   fi
-  echo "De reservekopie van de database lukte niet (de melding staat hierboven). Er is nog niets"
-  echo "veranderd: de app draait zoals hij draaide. Los het op en draai dit script opnieuw."
+  zeg "De reservekopie van de database lukte niet (de melding staat hierboven). Er is nog niets" "The database backup failed (the message is above). Nothing has changed"
+  zeg "veranderd: de app draait zoals hij draaide. Los het op en draai dit script opnieuw." "yet: the app runs as it did. Fix it and run this script again."
   return 1
 }
 
@@ -442,9 +466,9 @@ reservekopie() {
 geo_load_running() {
   [ "${GEO_STATE-}" = nieuw ] || return 0
   [ -n "$1" ] && [ "$1" = "$2" ] || return 0
-  echo "Plaatsnamen laden (±1 minuut)…"
-  "${compose[@]}" exec -T platform python -m app.cli geo-load </dev/null ||
-    echo "Let op: plaatsnamen laden lukte niet (zie hierboven); het platform werkt verder."
+  zeg "Plaatsnamen laden (±1 minuut)…" "Loading place names (±1 minute)…"
+  "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli geo-load </dev/null ||
+    zeg "Let op: plaatsnamen laden lukte niet (zie hierboven); het platform werkt verder." "Note: loading place names failed (see above); the platform keeps running."
 }
 
 # --- de analyse (fase 6, Keuze 56–58; K1-06) --------------------------------------------------
@@ -466,26 +490,26 @@ analyse_path_ok() {
   case "$path/" in
     /*) ;;
     *)
-      echo "$path is geen absoluut pad."
+      zeg "$path is geen absoluut pad." "$path is not an absolute path."
       return 1
       ;;
   esac
   case "$path/" in
     // | *//* | */./* | */../*)
-      echo "$path hoort een pad zonder . of .. of // te zijn, en niet / zelf."
+      zeg "$path hoort een pad zonder . of .. of // te zijn, en niet / zelf." "$path must be a path without . or .. or //, and not / itself."
       return 1
       ;;
   esac
   data=$(realpath -m -- "$DATA_ROOT")
   case "$path/" in
     "$data/"*)
-      echo "$path ligt in DATA_ROOT ($DATA_ROOT), en dat is van de app; kies een map daarbuiten."
+      zeg "$path ligt in DATA_ROOT ($DATA_ROOT), en dat is van de app; kies een map daarbuiten." "$path is inside DATA_ROOT ($DATA_ROOT), which belongs to the app; choose a folder outside it."
       return 1
       ;;
   esac
   case "$data/" in
     "$path/"*)
-      echo "DATA_ROOT ($DATA_ROOT) ligt in $path; kies een eigen map voor de analyse."
+      zeg "DATA_ROOT ($DATA_ROOT) ligt in $path; kies een eigen map voor de analyse." "DATA_ROOT ($DATA_ROOT) is inside $path; choose a folder of its own for the analysis."
       return 1
       ;;
   esac
@@ -495,21 +519,21 @@ analyse_path_ok() {
     if [ "$part" = "$rest" ]; then rest=""; else rest=${rest#*/}; fi
     now=$now/$part
     if [ -L "$now" ]; then
-      echo "$now is een symlink; dit script raakt hem niet aan. Maak er een gewone map van."
+      zeg "$now is een symlink; dit script raakt hem niet aan. Maak er een gewone map van." "$now is a symlink; this script leaves it alone. Make it a plain folder."
       return 1
     fi
     [ -e "$now" ] || return 0
     if [ ! -d "$now" ]; then
-      echo "$now is geen map; dit script raakt het niet aan."
+      zeg "$now is geen map; dit script raakt het niet aan." "$now is not a folder; this script leaves it alone."
       return 1
     fi
     [ -z "$rest" ] && [ "$app_last" = 1 ] && return 0
     if [ "$(stat -c %u -- "$now")" != 0 ]; then
-      echo "$now is niet van root; dit script raakt het niet aan."
+      zeg "$now is niet van root; dit script raakt het niet aan." "$now is not owned by root; this script leaves it alone."
       return 1
     fi
     if [ -n "$(find "$now" -maxdepth 0 -perm /022 ! -perm -1000)" ]; then
-      echo "$now mag door anderen dan root beschreven worden; dit script raakt het niet aan."
+      zeg "$now mag door anderen dan root beschreven worden; dit script raakt het niet aan." "$now is writable by others than root; this script leaves it alone."
       return 1
     fi
   done
@@ -526,13 +550,13 @@ analyse_dirs() {
   analyse_path_ok "$s" 1 || return 1
   case "$m/" in
     "$s/"*)
-      echo "MODELLEN_ROOT ($m) ligt in SLEUTELS_ROOT ($s); kies twee aparte mappen."
+      zeg "MODELLEN_ROOT ($m) ligt in SLEUTELS_ROOT ($s); kies twee aparte mappen." "MODELLEN_ROOT ($m) is inside SLEUTELS_ROOT ($s); choose two separate folders."
       return 1
       ;;
   esac
   case "$s/" in
     "$m/"*)
-      echo "SLEUTELS_ROOT ($s) ligt in MODELLEN_ROOT ($m); kies twee aparte mappen."
+      zeg "SLEUTELS_ROOT ($s) ligt in MODELLEN_ROOT ($m); kies twee aparte mappen." "SLEUTELS_ROOT ($s) is inside MODELLEN_ROOT ($m); choose two separate folders."
       return 1
       ;;
   esac
@@ -569,12 +593,12 @@ model_dir() {
     rest=${rest#*/}
     now=$now/$part
     if [ -L "$now" ] || { [ -e "$now" ] && [ ! -d "$now" ]; }; then
-      echo "$now is een symlink of geen map; dit script raakt het niet aan."
+      zeg "$now is een symlink of geen map; dit script raakt het niet aan." "$now is a symlink or not a folder; this script leaves it alone."
       return 1
     fi
     [ -d "$now" ] || mkdir -m 0755 -- "$now" || return 1
     if [ "$(stat -c %u -- "$now")" != 0 ]; then
-      echo "$now is niet van root; dit script raakt het niet aan."
+      zeg "$now is niet van root; dit script raakt het niet aan." "$now is not owned by root; this script leaves it alone."
       return 1
     fi
   done
@@ -603,14 +627,14 @@ modellen_ophalen() {
   local sha size name url rest target tmp need=0 avail keep="" f rel line todo=()
   MODELS_CHANGED=0 MODELS_FAILED=""
   if [ ! -f "$lock" ]; then
-    echo "Let op: deze versie heeft geen models.lock; er wordt niets opgehaald."
+    zeg "Let op: deze versie heeft geen models.lock; er wordt niets opgehaald." "Note: this version has no models.lock; nothing is downloaded."
     return 0
   fi
   while read -r sha size name url rest; do
     case "$sha" in "" | "#"*) continue ;; esac
     if ! [[ $sha =~ ^[0123456789abcdef]{64}$ && $size =~ ^[123456789][0123456789]{0,11}$ ]] ||
       ! model_name_ok "$name" || [ -z "$url" ] || { [ -n "$rest" ] && [ "${rest#\#}" = "$rest" ]; }; then
-      echo "Let op: een regel van models.lock klopt niet (${name:-$sha}); overgeslagen."
+      zeg "Let op: een regel van models.lock klopt niet (${name:-$sha}); overgeslagen." "Note: a line of models.lock is not valid (${name:-$sha}); skipped."
       continue
     fi
     keep=$keep$name$'\n'
@@ -624,21 +648,21 @@ modellen_ophalen() {
   if [ "${#todo[@]}" -gt 0 ]; then
     avail=$(df --output=avail -B1 -- "$root" | tail -n 1 | tr -d ' ')
     if ! [[ $avail =~ ^[0-9]+$ ]] || [ "$avail" -lt $((need + 100000000)) ]; then
-      echo "Let op: te weinig ruimte in $root voor de modellen ($((need / 1000000)) MB nodig, plus 100 MB marge)."
+      zeg "Let op: te weinig ruimte in $root voor de modellen ($((need / 1000000)) MB nodig, plus 100 MB marge)." "Note: not enough space in $root for the models ($((need / 1000000)) MB needed, plus 100 MB margin)."
       for line in "${todo[@]}"; do
         read -r sha size name url <<<"$line"
         MODELS_FAILED="$MODELS_FAILED $name"
-        echo "Let op: $name kon niet geladen worden; gezichten wachten tot de volgende installatie."
+        zeg "Let op: $name kon niet geladen worden; gezichten wachten tot de volgende installatie." "Note: $name could not be loaded; faces wait until the next install."
       done
       todo=()
     fi
   fi
   if ! tmp=$(mktemp -d -- "$root/.ophalen.XXXXXX"); then
-    echo "Let op: geen tijdelijke map in $root; er wordt niets opgehaald."
+    zeg "Let op: geen tijdelijke map in $root; er wordt niets opgehaald." "Note: no temporary folder in $root; nothing is downloaded."
     for line in "${todo[@]}"; do
       read -r sha size name url <<<"$line"
       MODELS_FAILED="$MODELS_FAILED $name"
-      echo "Let op: $name kon niet geladen worden; gezichten wachten tot de volgende installatie."
+      zeg "Let op: $name kon niet geladen worden; gezichten wachten tot de volgende installatie." "Note: $name could not be loaded; faces wait until the next install."
     done
     MODELS_FAILED=${MODELS_FAILED# }
     return 0
@@ -649,32 +673,32 @@ modellen_ophalen() {
     if ! model_dir "$name"; then
       :
     elif [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
-      echo "$target is een symlink of geen gewoon bestand; dit script raakt het niet aan."
+      zeg "$target is een symlink of geen gewoon bestand; dit script raakt het niet aan." "$target is a symlink or not a regular file; this script leaves it alone."
     elif ophalen "$url" "$size" "$sha" "$tmp/model" && zet_neer "$tmp/model" "$tmp" "$target"; then
       MODELS_CHANGED=1
-      echo "Model geladen: $name"
+      zeg "Model geladen: $name" "Model loaded: $name"
       rm -f -- "$tmp/model"
       continue
     else
-      echo "Kon $name niet ophalen, of de grootte of de sha256 klopt niet ($url)."
+      zeg "Kon $name niet ophalen, of de grootte of de sha256 klopt niet ($url)." "Could not download $name, or its size or sha256 does not match ($url)."
     fi
     rm -f -- "$tmp/model" "$tmp/klaar"
     MODELS_FAILED="$MODELS_FAILED $name"
-    echo "Let op: $name kon niet geladen worden; gezichten wachten tot de volgende installatie."
+    zeg "Let op: $name kon niet geladen worden; gezichten wachten tot de volgende installatie." "Note: $name could not be loaded; faces wait until the next install."
   done
   while IFS= read -r -d '' f; do
     rel=${f#"$root"/}
     if ! grep -qxF -- "$rel" <<<"$keep"; then
-      rm -f -- "$f" && MODELS_CHANGED=1 && echo "Oud model weg: $rel"
+      rm -f -- "$f" && MODELS_CHANGED=1 && zeg "Oud model weg: $rel" "Old model removed: $rel"
     fi
   done < <(find "$root" -mindepth 1 -maxdepth 2 -path "$root/.ophalen.*" -prune -o -type f -name '*.onnx' -print0)
   for f in "$lic"/*.txt; do
     [ -f "$f" ] || continue
     target=$root/${f##*/}
     if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
-      echo "Let op: $target is een symlink of geen gewoon bestand; de licentie staat er niet naast."
+      zeg "Let op: $target is een symlink of geen gewoon bestand; de licentie staat er niet naast." "Note: $target is a symlink or not a regular file; the licence is not placed next to it."
     elif ! cmp -s -- "$f" "$target"; then
-      zet_neer "$f" "$tmp" "$target" || echo "Let op: de licentie ${f##*/} kon niet naast de modellen."
+      zet_neer "$f" "$tmp" "$target" || zeg "Let op: de licentie ${f##*/} kon niet naast de modellen." "Note: the licence ${f##*/} could not be placed next to the models."
     fi
   done
   rm -rf -- "$tmp"
@@ -695,25 +719,25 @@ decide_analyse() {
     aan) ;;
     uit)
       if grep -q '^ANALYSE=' "$ENV_FILE" 2>/dev/null; then
-        ANALYSE_REASON="ANALYSE=uit in $ENV_FILE"
+        ANALYSE_REASON=$(nl_en "ANALYSE=uit in $ENV_FILE" "ANALYSE=uit in $ENV_FILE")
       else
-        ANALYSE_REASON="ANALYSE=uit bij de aanroep; $ENV_FILE heeft geen regel ANALYSE"
+        ANALYSE_REASON=$(nl_en "ANALYSE=uit bij de aanroep; $ENV_FILE heeft geen regel ANALYSE" "ANALYSE=uit on the command line; $ENV_FILE has no ANALYSE line")
       fi
       return 0
       ;;
     *)
-      ANALYSE_REASON="ANALYSE in $ENV_FILE moet aan of uit zijn (nu: $ANALYSE); de analyse blijft uit"
+      ANALYSE_REASON=$(nl_en "ANALYSE in $ENV_FILE moet aan of uit zijn (nu: $ANALYSE); de analyse blijft uit" "ANALYSE in $ENV_FILE must be aan or uit (now: $ANALYSE); the analysis stays off")
       return 0
       ;;
   esac
   if ! analyse_dirs; then
-    ANALYSE_REASON="de mappen voor de analyse kloppen niet (zie hierboven); het platform draait deze keer zonder"
+    ANALYSE_REASON=$(nl_en "de mappen voor de analyse kloppen niet (zie hierboven); het platform draait deze keer zonder" "the folders for the analysis are not right (see above); the platform runs without it this time")
     return 0
   fi
   modellen_ophalen
   gezichten_ruimte
   ANALYSE_ON=1
-  [ -z "$MODELS_FAILED" ] || ANALYSE_REASON="niet alle modellen zijn er ($MODELS_FAILED); gezichten wachten tot de volgende installatie"
+  [ -z "$MODELS_FAILED" ] || ANALYSE_REASON=$(nl_en "niet alle modellen zijn er ($MODELS_FAILED); gezichten wachten tot de volgende installatie" "not all models are there ($MODELS_FAILED); faces wait until the next install")
 }
 
 # --- zoeken op beeld (fase 6, X3b; Keuze 73 en 84; K1-05, K1-06, K2-19) ------------------------
@@ -732,7 +756,7 @@ want_beeld() {
   case "${BEELD-}" in
     "" | aan | uit) printf '%s' "${BEELD-}" ;;
     *)
-      echo "BEELD moet aan of uit zijn (nu: $BEELD)." >&2
+      zeg "BEELD moet aan of uit zijn (nu: $BEELD)." "BEELD must be aan or uit (on/off; now: $BEELD)." >&2
       return 1
       ;;
   esac
@@ -742,7 +766,7 @@ want_beeld() {
 # (±205 + ±154 MB per 100.000 foto's, Keuze 84), met marge; en de marge op MODELLEN_ROOT
 BEELD_DATA=1000000000
 BEELD_MARGE=100000000
-BEELD_MISLUKT="Zoeken op beeld: het model is niet geladen. De volgende run probeert het opnieuw."
+BEELD_MISLUKT=$(nl_en "Zoeken op beeld: het model is niet geladen. De volgende run probeert het opnieuw." "Search by image: the model is not loaded. The next run tries again.")
 
 # De ruimte die DATA_ROOT vrij hoort te hebben voor de gezichten (K2-19; x2b.md, Open 7): de
 # bovenkant van bouwontwerp §3.1a "Ruimte", ±90 MB per 100.000 gezichten plus ±15 MB voor
@@ -756,7 +780,7 @@ gezichten_ruimte() {
   local avail
   avail=$(df --output=avail -B1 -- "$DATA_ROOT" 2>/dev/null | tail -n 1 | tr -d ' ') || avail=""
   if ! [[ $avail =~ ^[0-9]+$ ]] || [ "$avail" -lt "$GEZICHTEN_DATA" ]; then
-    echo "Let op: weinig ruimte in $DATA_ROOT voor de gezichten ($((GEZICHTEN_DATA / 1000000)) MB aangeraden; ±90 MB per 100.000 gezichten). De analyse gaat door."
+    zeg "Let op: weinig ruimte in $DATA_ROOT voor de gezichten ($((GEZICHTEN_DATA / 1000000)) MB aangeraden; ±90 MB per 100.000 gezichten). De analyse gaat door." "Note: little space in $DATA_ROOT for faces ($((GEZICHTEN_DATA / 1000000)) MB advised; ±90 MB per 100,000 faces). The analysis goes ahead."
   fi
   return 0
 }
@@ -774,7 +798,7 @@ beeld_regels() {
     base=${name##*/}
     if ! [[ $sha =~ ^[0123456789abcdef]{64}$ && $size =~ ^[123456789][0123456789]{0,11}$ ]] ||
       ! model_name_ok "$name" || [ -z "$url" ] || { [ -n "$rest" ] && [ "${rest#\#}" = "$rest" ]; }; then
-      echo "Let op: een regel van models.lock klopt niet ($name)."
+      zeg "Let op: een regel van models.lock klopt niet ($name)." "Note: a line of models.lock is not valid ($name)."
       return 1
     fi
     if [ "$name" = "$BEELD_MAP/bron/$base" ] && [ "$url" != - ]; then
@@ -784,12 +808,12 @@ beeld_regels() {
       BEELD_UIT+=("$sha $size $base")
       BEELD_NODIG=$((BEELD_NODIG + 2 * size))
     else
-      echo "Let op: een regel van models.lock klopt niet ($name)."
+      zeg "Let op: een regel van models.lock klopt niet ($name)." "Note: a line of models.lock is not valid ($name)."
       return 1
     fi
   done <"$lock"
   if [ "${#BEELD_BRON[@]}" = 0 ] || [ "${#BEELD_UIT[@]}" = 0 ]; then
-    echo "Let op: models.lock heeft niet alle regels van $BEELD_MAP (bronnen en uitkomst)."
+    zeg "Let op: models.lock heeft niet alle regels van $BEELD_MAP (bronnen en uitkomst)." "Note: models.lock lacks some lines of $BEELD_MAP (sources and result)."
     return 1
   fi
 }
@@ -801,12 +825,12 @@ beeld_ruimte() {
   local avail
   avail=$(df --output=avail -B1 -- "$MODELLEN_ROOT" | tail -n 1 | tr -d ' ')
   if ! [[ $avail =~ ^[0-9]+$ ]] || [ "$avail" -lt $((BEELD_NODIG + BEELD_MARGE)) ]; then
-    echo "Let op: te weinig ruimte in $MODELLEN_ROOT voor het model van zoeken op beeld ($(((BEELD_NODIG + BEELD_MARGE) / 1000000)) MB nodig, met de bron)."
+    zeg "Let op: te weinig ruimte in $MODELLEN_ROOT voor het model van zoeken op beeld ($(((BEELD_NODIG + BEELD_MARGE) / 1000000)) MB nodig, met de bron)." "Note: not enough space in $MODELLEN_ROOT for the search-by-image model ($(((BEELD_NODIG + BEELD_MARGE) / 1000000)) MB needed, with the source)."
     return 1
   fi
   avail=$(df --output=avail -B1 -- "$DATA_ROOT" | tail -n 1 | tr -d ' ')
   if ! [[ $avail =~ ^[0-9]+$ ]] || [ "$avail" -lt "$BEELD_DATA" ]; then
-    echo "Let op: te weinig ruimte in $DATA_ROOT voor de vectoren en de cache van zoeken op beeld ($((BEELD_DATA / 1000000)) MB nodig; ±360 MB per 100.000 foto's)."
+    zeg "Let op: te weinig ruimte in $DATA_ROOT voor de vectoren en de cache van zoeken op beeld ($((BEELD_DATA / 1000000)) MB nodig; ±360 MB per 100.000 foto's)." "Note: not enough space in $DATA_ROOT for the vectors and cache of search by image ($((BEELD_DATA / 1000000)) MB needed; ±360 MB per 100,000 photos)."
     return 1
   fi
 }
@@ -828,28 +852,28 @@ beeld_omzetten() {
     read -r sha size base url <<<"$line"
     if ophalen "$url" "$size" "$sha" "$tmp/bron/.deel" && chmod 0644 -- "$tmp/bron/.deel" &&
       mv -fT -- "$tmp/bron/.deel" "$tmp/bron/$base"; then
-      echo "Bron opgehaald: $BEELD_MAP/bron/$base"
+      zeg "Bron opgehaald: $BEELD_MAP/bron/$base" "Source downloaded: $BEELD_MAP/bron/$base"
     else
-      echo "Let op: kon $BEELD_MAP/bron/$base niet ophalen, of de grootte of de sha256 klopt niet ($url)."
+      zeg "Let op: kon $BEELD_MAP/bron/$base niet ophalen, of de grootte of de sha256 klopt niet ($url)." "Note: could not download $BEELD_MAP/bron/$base, or its size or sha256 does not match ($url)."
       return 1
     fi
   done
   mkdir -m 0700 -- "$tmp/uit" && chown 10004:10003 -- "$tmp/uit" || return 1
-  echo "Het model omzetten (een paar minuten, zonder netwerk)…"
+  zeg "Het model omzetten (een paar minuten, zonder netwerk)…" "Converting the model (a few minutes, no network)…"
   if ! OMZET_BRON=$tmp/bron OMZET_UIT=$tmp/uit "${compose[@]}" --profile omzetten run --rm --no-deps -T analyse-omzetten </dev/null; then
-    echo "Let op: de omzetting lukte niet (de melding staat hierboven)."
+    zeg "Let op: de omzetting lukte niet (de melding staat hierboven)." "Note: the conversion failed (the message is above)."
     return 1
   fi
   for line in "${BEELD_UIT[@]}"; do
     read -r sha size base <<<"$line"
     f=$tmp/uit/$base
     if [ -L "$f" ] || [ ! -f "$f" ]; then
-      echo "Let op: $base van de omzetter is geen gewoon bestand; niet overgenomen."
+      zeg "Let op: $base van de omzetter is geen gewoon bestand; niet overgenomen." "Note: $base from the converter is not a regular file; not used."
       return 1
     fi
     if ! (umask 022 && dd if="$f" of="$tmp/nieuw/$base" iflag=nofollow,nonblock,count_bytes count=$((size + 1)) bs=64K status=none 2>/dev/null) ||
       ! geo_ok "$tmp/nieuw/$base" "$size" "$sha"; then
-      echo "Let op: $base van de omzetter klopt niet met models.lock (grootte of sha256); niet overgenomen."
+      zeg "Let op: $base van de omzetter klopt niet met models.lock (grootte of sha256); niet overgenomen." "Note: $base from the converter does not match models.lock (size or sha256); not used."
       return 1
     fi
   done
@@ -883,7 +907,7 @@ beeld_model() {
       ;;
     *)
       BEELD_STATE=ongeldig
-      echo "Let op: BEELD in $ENV_FILE moet aan of uit zijn (nu: $BEELD); er wordt niets opgehaald."
+      zeg "Let op: BEELD in $ENV_FILE moet aan of uit zijn (nu: $BEELD); er wordt niets opgehaald." "Note: BEELD in $ENV_FILE must be aan or uit (now: $BEELD); nothing is downloaded."
       return 0
       ;;
   esac
@@ -893,7 +917,7 @@ beeld_model() {
     return 0
   fi
   if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
-    echo "$target is een symlink of geen map; dit script raakt het niet aan."
+    zeg "$target is een symlink of geen map; dit script raakt het niet aan." "$target is a symlink or not a folder; this script leaves it alone."
     echo "$BEELD_MISLUKT"
     return 0
   fi
@@ -901,7 +925,7 @@ beeld_model() {
     read -r sha size base <<<"$line"
     f=$target/$base
     if [ -L "$f" ] || { [ -e "$f" ] && [ ! -f "$f" ]; }; then
-      echo "$f is een symlink of geen gewoon bestand; dit script raakt het niet aan."
+      zeg "$f is een symlink of geen gewoon bestand; dit script raakt het niet aan." "$f is a symlink or not a regular file; this script leaves it alone."
       echo "$BEELD_MISLUKT"
       return 0
     fi
@@ -909,7 +933,7 @@ beeld_model() {
   done
   if [ "$alles" = 1 ]; then
     BEELD_STATE=klaar
-    echo "Zoeken op beeld: het model staat er al ($target)."
+    zeg "Zoeken op beeld: het model staat er al ($target)." "Search by image: the model is already there ($target)."
     return 0
   fi
   rm -rf -- "$MODELLEN_ROOT"/.beeld.* || true
@@ -918,7 +942,7 @@ beeld_model() {
     return 0
   fi
   if ! tmp=$(mktemp -d -- "$MODELLEN_ROOT/.beeld.XXXXXX"); then
-    echo "Let op: geen tijdelijke map in $MODELLEN_ROOT."
+    zeg "Let op: geen tijdelijke map in $MODELLEN_ROOT." "Note: no temporary folder in $MODELLEN_ROOT."
     echo "$BEELD_MISLUKT"
     return 0
   fi
@@ -932,7 +956,7 @@ beeld_model() {
   fi
   rm -rf -- "$tmp" || true
   if [ "$BEELD_STATE" = nieuw ]; then
-    echo "Zoeken op beeld: het model staat klaar ($target)."
+    zeg "Zoeken op beeld: het model staat klaar ($target)." "Search by image: the model is ready ($target)."
   else
     echo "$BEELD_MISLUKT"
   fi
@@ -976,16 +1000,16 @@ office_preflight() {
   local driver free
   driver=$(docker info --format '{{.Driver}}' 2>/dev/null || true)
   if ! driver_ok "$driver"; then
-    echo "De opslagdriver van Docker is '$driver'; office vraagt overlay2 of overlayfs. Met"
-    echo "'$driver' wordt het image van DS vele malen groter. Zet in Proxmox bij deze container"
-    echo "'nesting' aan en gebruik een rootdisk op ZFS of ext4."
+    zeg "De opslagdriver van Docker is '$driver'; office vraagt overlay2 of overlayfs. Met" "Docker's storage driver is '$driver'; office needs overlay2 or overlayfs. With"
+    zeg "'$driver' wordt het image van DS vele malen groter. Zet in Proxmox bij deze container" "'$driver' the DS image becomes many times larger. In Proxmox, turn on 'nesting' for"
+    zeg "'nesting' aan en gebruik een rootdisk op ZFS of ext4." "this container and use a root disk on ZFS or ext4."
     return 1
   fi
   if office_image_local; then return 0; fi
   free=$(free_gb)
   if [ "${free:-0}" -lt "$OFFICE_MIN_FREE_GB" ]; then
-    echo "Er is maar $free GB vrij voor Docker; office vraagt er $OFFICE_MIN_FREE_GB (het oude"
-    echo "en het nieuwe image van DS staan even naast elkaar). Maak ruimte en draai dit opnieuw."
+    zeg "Er is maar $free GB vrij voor Docker; office vraagt er $OFFICE_MIN_FREE_GB (het oude" "Only $free GB is free for Docker; office needs $OFFICE_MIN_FREE_GB (the old"
+    zeg "en het nieuwe image van DS staan even naast elkaar). Maak ruimte en draai dit opnieuw." "and the new DS image sit side by side for a while). Free up space and run this again."
     return 1
   fi
 }
@@ -1073,23 +1097,23 @@ decide_office() {
   OFFICE_ON=0 OFFICE_IMG="" OFFICE_REASON=""
   running=$(office_running_image || true)
   if ! office_supported; then
-    OFFICE_REASON="deze versie van het platform heeft nog geen office"
+    OFFICE_REASON=$(nl_en "deze versie van het platform heeft nog geen office" "this version of the platform has no office yet")
   elif [ "${OFFICE:-aan}" = uit ]; then
-    OFFICE_REASON="OFFICE=uit in $ENV_FILE"
+    OFFICE_REASON=$(nl_en "OFFICE=uit in $ENV_FILE" "OFFICE=uit in $ENV_FILE")
   elif [ "${OFFICE:-aan}" != aan ]; then
-    OFFICE_REASON="OFFICE in $ENV_FILE moet aan of uit zijn (nu: $OFFICE)"
-    [ -z "$running" ] || { OFFICE_ON=1 OFFICE_IMG=$running; OFFICE_REASON="$OFFICE_REASON; office blijft zoals het was"; }
+    OFFICE_REASON=$(nl_en "OFFICE in $ENV_FILE moet aan of uit zijn (nu: $OFFICE)" "OFFICE in $ENV_FILE must be aan or uit (now: $OFFICE)")
+    [ -z "$running" ] || { OFFICE_ON=1 OFFICE_IMG=$running; OFFICE_REASON=$(nl_en "$OFFICE_REASON; office blijft zoals het was" "$OFFICE_REASON; office stays as it was"); }
   elif ! office_preflight; then
-    OFFICE_REASON="de controle van Docker gaf een probleem (zie boven)"
-    [ -z "$running" ] || { OFFICE_ON=1 OFFICE_IMG=$running; OFFICE_REASON="$OFFICE_REASON; office blijft op de vorige versie"; }
+    OFFICE_REASON=$(nl_en "de controle van Docker gaf een probleem (zie boven)" "Docker's check reported a problem (see above)")
+    [ -z "$running" ] || { OFFICE_ON=1 OFFICE_IMG=$running; OFFICE_REASON=$(nl_en "$OFFICE_REASON; office blijft op de vorige versie" "$OFFICE_REASON; office stays on the previous version"); }
   elif OFFICE_IMG=$(office_image); then
     OFFICE_ON=1
   elif [ -n "$running" ]; then
     OFFICE_ON=1 OFFICE_IMG=$running
-    OFFICE_REASON="het image van DS was niet op te halen; office blijft op de vorige versie"
+    OFFICE_REASON=$(nl_en "het image van DS was niet op te halen; office blijft op de vorige versie" "the DS image could not be downloaded; office stays on the previous version")
   else
     OFFICE_IMG=""
-    OFFICE_REASON="het image van DS was niet op te halen (Docker Hub en mirror.gcr.io); het platform werkt zonder editor, draai het script later opnieuw"
+    OFFICE_REASON=$(nl_en "het image van DS was niet op te halen (Docker Hub en mirror.gcr.io); het platform werkt zonder editor, draai het script later opnieuw" "the DS image could not be downloaded (Docker Hub and mirror.gcr.io); the platform works without an editor, run the script again later")
   fi
 }
 # De YouTube-module (fixlijst 26-11, punt 7): de helper in compose.youtube.yaml. YOUTUBE uit de
@@ -1102,7 +1126,7 @@ decide_youtube() {
     aan | uit) add_key YOUTUBE "$YOUTUBE" && set_key YOUTUBE "$YOUTUBE" ;;
     "") ;;
     *)
-      echo "YOUTUBE moet aan of uit zijn (nu: $YOUTUBE)." >&2
+      zeg "YOUTUBE moet aan of uit zijn (nu: $YOUTUBE)." "YOUTUBE must be aan or uit (on/off; now: $YOUTUBE)." >&2
       exit 1
       ;;
   esac
@@ -1117,13 +1141,13 @@ decide_youtube() {
 # Na de app: de map voor de helper (als 10001, via de app) en de helper starten. Breekt nooit af.
 youtube_start() {
   if ! "${compose[@]}" exec -T platform mkdir -p /data/import/youtube </dev/null; then
-    echo "Let op: de map voor YouTube maken lukte niet; het platform werkt verder."
-    niet_gestart "YouTube-helper"
+    zeg "Let op: de map voor YouTube maken lukte niet; het platform werkt verder." "Note: creating the folder for YouTube failed; the platform keeps running."
+    niet_gestart "$(nl_en "YouTube-helper" "YouTube helper")"
     return 0
   fi
   if ! "${compose[@]}" up -d --no-deps youtube </dev/null; then
-    echo "Let op: de YouTube-helper kon niet starten (de melding van Docker staat hierboven)."
-    niet_gestart "YouTube-helper"
+    zeg "Let op: de YouTube-helper kon niet starten (de melding van Docker staat hierboven)." "Note: the YouTube helper could not start (Docker's message is above)."
+    niet_gestart "$(nl_en "YouTube-helper" "YouTube helper")"
   fi
 }
 
@@ -1194,14 +1218,14 @@ printserver_start() {
   printserver_wanted && [ -f "$SRC/infra/single/compose.printserver.yaml" ] || return 0
   busy=$(printserver_busy)
   if [ -n "$busy" ]; then
-    echo "Let op: poort $busy is al van een andere dienst op deze machine; de printserver start niet"
-    echo "(de app wel). Zet die dienst uit, of kies IPP_PORT en LPD_PORT in .env."
-    niet_gestart "printserver (poort $busy bezet)"
+    zeg "Let op: poort $busy is al van een andere dienst op deze machine; de printserver start niet" "Note: port $busy is already used by another service on this machine; the print server does not"
+    zeg "(de app wel). Zet die dienst uit, of kies IPP_PORT en LPD_PORT in .env." "start (the app does). Stop that service, or choose IPP_PORT and LPD_PORT in .env."
+    niet_gestart "$(nl_en "printserver (poort $busy bezet)" "print server (port $busy in use)")"
     return 0
   fi
   if ! BUILDX_NO_DEFAULT_ATTESTATIONS=1 "${compose[@]}" up -d --build --no-deps printserver </dev/null; then
-    echo "Let op: de printserver kon niet starten (de melding van Docker staat hierboven); printen wacht."
-    niet_gestart "printserver"
+    zeg "Let op: de printserver kon niet starten (de melding van Docker staat hierboven); printen wacht." "Note: the print server could not start (Docker's message is above); printing waits."
+    niet_gestart "$(nl_en "printserver" "print server")"
   fi
 }
 
@@ -1209,12 +1233,25 @@ virusscan_on() {
   [ "$(sed -n 's/^VIRUSSCAN=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" = aan ]
 }
 
+# VIRUSSCAN uit de omgeving (curl … | VIRUSSCAN=aan bash) wint van .env en wordt bewaard, zoals
+# YOUTUBE. Uit: de container verdwijnt bij deze run (--remove-orphans).
+decide_virusscan() {
+  case "${VIRUSSCAN-}" in
+    aan | uit) add_key VIRUSSCAN "$VIRUSSCAN" && set_key VIRUSSCAN "$VIRUSSCAN" ;;
+    "") ;;
+    *)
+      zeg "VIRUSSCAN moet aan of uit zijn (nu: $VIRUSSCAN)." "VIRUSSCAN must be aan or uit (on/off; now: $VIRUSSCAN)." >&2
+      exit 1
+      ;;
+  esac
+}
+
 # Na de app: ClamAV starten (plugin virusscan). Breekt nooit af: de app draait al.
 virusscan_start() {
   virusscan_on && [ -f "$SRC/infra/single/compose.virusscan.yaml" ] || return 0
   if ! "${compose[@]}" up -d --no-deps clamav </dev/null; then
-    echo "Let op: ClamAV kon niet starten (de melding van Docker staat hierboven); de virusscan wacht."
-    niet_gestart "virusscan (ClamAV)"
+    zeg "Let op: ClamAV kon niet starten (de melding van Docker staat hierboven); de virusscan wacht." "Note: ClamAV could not start (Docker's message is above); the virus scan waits."
+    niet_gestart "$(nl_en "virusscan (ClamAV)" "virus scan (ClamAV)")"
   fi
 }
 
@@ -1224,17 +1261,17 @@ virusscan_start() {
 media_start() {
   if [ "$MEDIA_ON" = 1 ]; then
     if ! "${compose[@]}" up -d --no-deps media </dev/null; then
-      MEDIA_REASON="de mediaworker kon niet starten (de melding van Docker staat hierboven)"
-      echo "Let op: $MEDIA_REASON."
-      echo "Afspelen werkt alleen direct. Nooduitgang: MEDIA_SANDBOX=uit (zonder afscherming)."
-      niet_gestart "mediaworker"
+      MEDIA_REASON=$(nl_en "de mediaworker kon niet starten (de melding van Docker staat hierboven)" "the media worker could not start (Docker's message is above)")
+      zeg "Let op: $MEDIA_REASON." "Note: $MEDIA_REASON."
+      zeg "Afspelen werkt alleen direct. Nooduitgang: MEDIA_SANDBOX=uit (zonder afscherming)." "Playback only works directly. Way out: MEDIA_SANDBOX=uit (without isolation)."
+      niet_gestart "$(nl_en "mediaworker" "media worker")"
       return 0
     fi
   elif [ "$MEDIA_LOCAL" != 1 ]; then
     return 0
   fi
-  "${compose[@]}" exec -T platform python -m app.cli media-status --wait 20 </dev/null ||
-    echo "Let op: media meldt een probleem (zie hierboven); het platform werkt verder."
+  "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli media-status --wait 20 </dev/null ||
+    zeg "Let op: media meldt een probleem (zie hierboven); het platform werkt verder." "Note: media reports a problem (see above); the platform keeps running."
 }
 
 # Na de app en media: de container analyse, en daarna zijn stand (app.cli analyse-status, de eerste
@@ -1246,18 +1283,18 @@ analyse_start() {
   ANALYSE_STATUS=""
   [ "${MODELS_CHANGED:-0}" != 1 ] || force=(--force-recreate)
   if ! "${compose[@]}" up -d --no-deps "${force[@]}" analyse </dev/null; then
-    ANALYSE_REASON="de container analyse kon niet starten (de melding van Docker staat hierboven)"
-    echo "Let op: $ANALYSE_REASON; het platform werkt verder zonder gezichten."
-    niet_gestart "analyse (gezichten)"
+    ANALYSE_REASON=$(nl_en "de container analyse kon niet starten (de melding van Docker staat hierboven)" "the analysis container could not start (Docker's message is above)")
+    zeg "Let op: $ANALYSE_REASON; het platform werkt verder zonder gezichten." "Note: $ANALYSE_REASON; the platform keeps running without faces."
+    niet_gestart "$(nl_en "analyse (gezichten)" "analysis (faces)")"
     return 0
   fi
-  if out=$("${compose[@]}" exec -T platform python -m app.cli analyse-status --wait 20 </dev/null); then
+  if out=$("${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli analyse-status --wait 20 </dev/null); then
     printf '%s\n' "$out"
     ANALYSE_STATUS=${out%%$'\n'*}
   fi
   if [ "$ANALYSE_STATUS" != "Analyse: ok" ]; then
-    [ -n "$ANALYSE_REASON" ] || ANALYSE_REASON="de analyse meldt een probleem (zie hierboven)"
-    echo "Let op: $ANALYSE_REASON; het platform werkt verder."
+    [ -n "$ANALYSE_REASON" ] || ANALYSE_REASON=$(nl_en "de analyse meldt een probleem (zie hierboven)" "the analysis reports a problem (see above)")
+    zeg "Let op: $ANALYSE_REASON; het platform werkt verder." "Note: $ANALYSE_REASON; the platform keeps running."
   fi
 }
 
@@ -1268,8 +1305,8 @@ watchers() {
   local id out
   id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=platform | head -n 1)
   [ -n "$id" ] || return 0
-  out=$("${compose[@]}" exec -T platform python -m app.cli media-status --sessions </dev/null 2>/dev/null) || true
-  printf '%s\n' "$out" | grep -E '^(Let op: er |  )' || true
+  out=$("${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli media-status --sessions </dev/null 2>/dev/null) || true
+  printf '%s\n' "$out" | grep -E '^(Let op: er |Note: [0-9]|  )' || true
 }
 
 # Het volledige id van een image, of niets
@@ -1296,13 +1333,13 @@ office_start() {
     return 0
   fi
   if [ -n "$(office_running_image || true)" ]; then
-    OFFICE_REASON="DS kon niet opnieuw starten (de melding van Docker staat hierboven); de vorige DS draait door, draai het script later opnieuw"
+    OFFICE_REASON=$(nl_en "DS kon niet opnieuw starten (de melding van Docker staat hierboven); de vorige DS draait door, draai het script later opnieuw" "DS could not restart (Docker's message is above); the previous DS keeps running, run the script again later")
   else
     OFFICE_ON=0
-    OFFICE_REASON="DS kon niet starten (de melding van Docker staat hierboven); het platform werkt zonder editor, draai het script later opnieuw"
+    OFFICE_REASON=$(nl_en "DS kon niet starten (de melding van Docker staat hierboven); het platform werkt zonder editor, draai het script later opnieuw" "DS could not start (Docker's message is above); the platform works without an editor, run the script again later")
   fi
-  niet_gestart "office (OnlyOffice DS)"
-  echo "Let op: $OFFICE_REASON."
+  niet_gestart "$(nl_en "office (OnlyOffice DS)" "office (OnlyOffice DS)")"
+  zeg "Let op: $OFFICE_REASON." "Note: $OFFICE_REASON."
 }
 
 # Oude images van DS weg die geen container meer gebruikt, behalve het huidige, het vorige
@@ -1320,27 +1357,27 @@ office_cleanup() {
       case " $current $previous $pin " in *" $id "*) continue ;; esac
       if printf '%s\n' "$used" | grep -qxF "$id"; then continue; fi
       if [ "$tag" = "<none>" ]; then ref="$repo@$digest"; else ref="$repo:$tag"; fi
-      if docker image rm "$ref" >/dev/null 2>&1; then echo "Oud image van DS weg: $ref"; fi
+      if docker image rm "$ref" >/dev/null 2>&1; then zeg "Oud image van DS weg: $ref" "Old DS image removed: $ref"; fi
     done
 }
 
 check_host() {
-  [ "$(id -u)" = 0 ] || { echo "Draai dit als root."; exit 1; }
+  [ "$(id -u)" = 0 ] || { zeg "Draai dit als root." "Run this as root."; exit 1; }
   if [ -d /etc/pve ] || command -v pveversion >/dev/null; then
-    echo "Dit is de Proxmox-host zelf. Draai het script in de Console van de container"
-    echo "(in Proxmox: container aanklikken, dan Console), niet in de Shell van de node."
+    zeg "Dit is de Proxmox-host zelf. Draai het script in de Console van de container" "This is the Proxmox host itself. Run the script in the Console of the container"
+    zeg "(in Proxmox: container aanklikken, dan Console), niet in de Shell van de node." "(in Proxmox: click the container, then Console), not in the Shell of the node."
     exit 1
   fi
   # shellcheck source=/dev/null
   . /etc/os-release
-  case "$ID" in debian | ubuntu) ;; *) echo "Alleen Debian en Ubuntu worden ondersteund (gevonden: $ID)."; exit 1 ;; esac
+  case "$ID" in debian | ubuntu) ;; *) zeg "Alleen Debian en Ubuntu worden ondersteund (gevonden: $ID)." "Only Debian and Ubuntu are supported (found: $ID)."; exit 1 ;; esac
 }
 
 pakketten() {
   local nodig=(ca-certificates curl git unattended-upgrades)
   # Al geïnstalleerd: niets te doen (unattended-upgrades houdt ze bij)
   if dpkg -s "${nodig[@]}" >/dev/null 2>&1; then
-    echo "Al geïnstalleerd: ${nodig[*]}"
+    zeg "Al geïnstalleerd: ${nodig[*]}" "Already installed: ${nodig[*]}"
     return 0
   fi
   export DEBIAN_FRONTEND=noninteractive
@@ -1375,17 +1412,17 @@ JSON
     img=""
   done
   if [ -z "$img" ]; then
-    echo "Docker kan geen image ophalen, ook hello-world niet (van mirror.gcr.io en Docker Hub)."
-    echo "Controleer het netwerk van deze container (DNS, internet). Geeft Docker Hub 429"
-    echo "(te veel verzoeken), wacht dan even en draai dit opnieuw."
+    zeg "Docker kan geen image ophalen, ook hello-world niet (van mirror.gcr.io en Docker Hub)." "Docker cannot pull any image, not even hello-world (from mirror.gcr.io and Docker Hub)."
+    zeg "Controleer het netwerk van deze container (DNS, internet). Geeft Docker Hub 429" "Check the network of this container (DNS, internet). If Docker Hub answers 429"
+    zeg "(te veel verzoeken), wacht dan even en draai dit opnieuw." "(too many requests), wait a while and run this again."
     exit 1
   fi
   if ! docker run --rm "$img" </dev/null >/dev/null 2>&1; then
-    echo "Docker kan geen containers starten. Zet in Proxmox bij deze container"
-    echo "Options -> Features 'nesting' en 'keyctl' aan, herstart de container en draai dit opnieuw."
+    zeg "Docker kan geen containers starten. Zet in Proxmox bij deze container" "Docker cannot start containers. In Proxmox, turn on Options -> Features"
+    zeg "Options -> Features 'nesting' en 'keyctl' aan, herstart de container en draai dit opnieuw." "'nesting' and 'keyctl' for this container, restart it and run this again."
     exit 1
   fi
-  echo "Docker $(docker version --format '{{.Server.Version}}'), opslagdriver $(docker info --format '{{.Driver}}')"
+  echo "Docker $(docker version --format '{{.Server.Version}}'), $(nl_en opslagdriver "storage driver") $(docker info --format '{{.Driver}}')"
 }
 
 broncode() {
@@ -1410,7 +1447,7 @@ broncode() {
     REPO=${REPO:-$PUBLIC_REPO}
     git clone -q --branch "$BRANCH" "$REPO" "$SRC"
   fi
-  echo "Versie $(git -C "$SRC" log -1 --format='%h %s')"
+  echo "$(nl_en Versie Version) $(git -C "$SRC" log -1 --format='%h %s')"
   versie_info
 }
 
@@ -1448,11 +1485,11 @@ versie_bestand() {
 zelfupdate_setup() {
   local unit=/etc/systemd/system/platform-zelfupdate origin
   [ -f "$SRC/infra/single/zelfupdate.sh" ] || return 0
-  [ -d /run/systemd/system ] || { echo "Zelfupdate: geen systemd, overgeslagen."; return 0; }
+  [ -d /run/systemd/system ] || { zeg "Zelfupdate: geen systemd, overgeslagen." "Self-update: no systemd, skipped."; return 0; }
   if [ "${ZELFUPDATE:-aan}" = uit ]; then
     systemctl disable --now platform-zelfupdate.path >/dev/null 2>&1 || true
     rm -f "$DATA_ROOT/updates/updater.json"
-    echo "Zelfupdate: uit (ZELFUPDATE=uit)."
+    zeg "Zelfupdate: uit (ZELFUPDATE=uit)." "Self-update: off (ZELFUPDATE=uit)."
     return 0
   fi
   app_dir 750 "$DATA_ROOT/updates" || return 1
@@ -1485,7 +1522,7 @@ UNIT
   origin=$(git -C "$SRC" remote get-url origin 2>/dev/null || true)
   printf '{"versie":1,"origin":"%s"}\n' "${origin//\"/}" >"$DATA_ROOT/updates/updater.json" &&
     chmod 644 "$DATA_ROOT/updates/updater.json"
-  echo "Zelfupdate: klaar (Beheer → Over & updates)."
+  zeg "Zelfupdate: klaar (Beheer → Over & updates)." "Self-update: ready (Admin → About & updates)."
 }
 
 instellingen() {
@@ -1494,15 +1531,15 @@ instellingen() {
   if [ -f "$ENV_FILE" ] && grep -q '^POSTGRES_PASSWORD=' "$ENV_FILE"; then
     # Instellingen van de eerste versie (met Traefik, PostgreSQL en SeaweedFS)
     mv "$ENV_FILE" "$ENV_FILE.oud"
-    echo "Oude instellingen bewaard als $ENV_FILE.oud."
+    zeg "Oude instellingen bewaard als $ENV_FILE.oud." "Old settings kept as $ENV_FILE.oud."
   fi
   if [ -f "$ENV_FILE" ]; then
-    echo "Bestaande instellingen gebruikt ($ENV_FILE)."
+    zeg "Bestaande instellingen gebruikt ($ENV_FILE)." "Existing settings used ($ENV_FILE)."
   else
     local datamap
     if mountpoint -q /tank; then datamap=/tank/platform; else
       datamap=$PLATFORM_ROOT/data/platform
-      echo "Let op: /tank is niet gekoppeld; data komt in $datamap op de rootdisk."
+      zeg "Let op: /tank is niet gekoppeld; data komt in $datamap op de rootdisk." "Note: /tank is not mounted; data goes to $datamap on the root disk."
     fi
     (umask 077 && cat >"$ENV_FILE" <<ENV
 DATA_ROOT=$datamap
@@ -1559,8 +1596,8 @@ checkpoint() {
   local id
   id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=platform | head -n 1)
   [ -n "$id" ] || return 0
-  if "${compose[@]}" exec -T platform python -m app.cli office-checkpoint --wait 30 </dev/null >/dev/null 2>&1; then
-    echo "Open documenten zijn tussentijds opgeslagen."
+  if "${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli office-checkpoint --wait 30 </dev/null >/dev/null 2>&1; then
+    zeg "Open documenten zijn tussentijds opgeslagen." "Open documents have been saved in between."
   fi
 }
 
@@ -1584,68 +1621,69 @@ main() {
   GEO_STATE="" BACKUP_FILE="" BEELD_STATE="" VERSIE_COMMIT="" VERSIE_DATUM=""
   check_host
 
-  stap "Pakketten"
+  stap "Pakketten" "Packages"
   pakketten
 
-  stap "Docker"
+  stap "Docker" "Docker"
   docker_setup
 
-  stap "Broncode (${SRC_REF:-$BRANCH})"
+  stap "Broncode (${SRC_REF:-$BRANCH})" "Source code (${SRC_REF:-$BRANCH})"
   broncode
 
-  stap "Instellingen"
+  stap "Instellingen" "Settings"
   instellingen "$want" "$want_m" "$want_p" "$want_a" "$want_b"
   check_places || exit 1
 
   if places_supported; then
-    stap "Plaatsnamen"
+    stap "Plaatsnamen" "Place names"
     geo_download
   fi
 
-  stap "Office"
+  stap "Office" "Office"
   decide_office
   if [ "$OFFICE_ON" = 1 ]; then
-    echo "Office: aan ($OFFICE_IMG)"
+    zeg "Office: aan ($OFFICE_IMG)" "Office: on ($OFFICE_IMG)"
   else
-    echo "Office: uit ($OFFICE_REASON)"
+    zeg "Office: uit ($OFFICE_REASON)" "Office: off ($OFFICE_REASON)"
   fi
-  [ -z "$OFFICE_REASON" ] || [ "$OFFICE_ON" = 0 ] || echo "Let op: $OFFICE_REASON."
+  [ -z "$OFFICE_REASON" ] || [ "$OFFICE_ON" = 0 ] || zeg "Let op: $OFFICE_REASON." "Note: $OFFICE_REASON."
 
-  stap "Media"
+  stap "Media" "Media"
   decide_media
   if [ "$MEDIA_ON" = 1 ]; then
-    echo "Media: aan (afgeschermd)"
-    [ -z "$MEDIA_REASON" ] || echo "Let op: $MEDIA_REASON."
+    zeg "Media: aan (afgeschermd)" "Media: on (isolated)"
+    [ -z "$MEDIA_REASON" ] || zeg "Let op: $MEDIA_REASON." "Note: $MEDIA_REASON."
   elif [ "$MEDIA_LOCAL" = 1 ]; then
-    echo "Media: aan, zonder afscherming ($MEDIA_REASON)"
+    zeg "Media: aan, zonder afscherming ($MEDIA_REASON)" "Media: on, without isolation ($MEDIA_REASON)"
   else
-    echo "Media: uit ($MEDIA_REASON)"
+    zeg "Media: uit ($MEDIA_REASON)" "Media: off ($MEDIA_REASON)"
   fi
 
   # De analyse (fase 6): alleen met ANALYSE_STANDAARD=uit en zonder ANALYSE (zo was het tot en met
   # 0.8.0) geen stap en geen regel uitvoer
-  if analyse_shown; then stap "Analyse (gezichten)"; fi
+  if analyse_shown; then stap "Analyse (gezichten)" "Analysis (faces)"; fi
   decide_analyse
   if [ "$ANALYSE_ON" = 1 ]; then
-    echo "Analyse: aan (modellen in $MODELLEN_ROOT)"
+    zeg "Analyse: aan (modellen in $MODELLEN_ROOT)" "Analysis: on (models in $MODELLEN_ROOT)"
   elif analyse_shown; then
-    echo "Analyse: uit ($ANALYSE_REASON)"
+    zeg "Analyse: uit ($ANALYSE_REASON)" "Analysis: off ($ANALYSE_REASON)"
   fi
   decide_arr
   decide_youtube
+  decide_virusscan
   compose_files "$OFFICE_ON" "$MEDIA_ON" "$MEDIA_LOCAL" "$ANALYSE_ON" "$ARR_ON" "$YOUTUBE_ON"
   container=$(office_container)
   if [ -n "$container" ]; then previous=$(docker inspect --format '{{.Image}}' "$container" 2>/dev/null || true); fi
   [ -z "${OFFICE_IMAGE:-}" ] || pin=$(image_id "$OFFICE_IMAGE")
 
-  stap "Platform bouwen en starten (de eerste keer duurt dit een paar minuten)"
+  stap "Platform bouwen en starten (de eerste keer duurt dit een paar minuten)" "Building and starting the platform (the first time takes a few minutes)"
   watchers
   checkpoint
   reservekopie || exit 1
   app_before=$(platform_container)
   if [ "$OFFICE_ON" = 0 ] && [ -n "$container" ]; then
     # Eerst DS netjes stoppen, terwijl de app er nog is: zo vindt zijn laatste opslag de app
-    echo "Office stoppen (slaat open documenten op)…"
+    zeg "Office stoppen (slaat open documenten op)…" "Stopping office (saves open documents)…"
     docker stop -t 60 "$container" >/dev/null || true
   fi
   old_app=$(image_id platform:local)
@@ -1656,7 +1694,7 @@ main() {
   new_app=$(image_id platform:local)
 
   if ! wait_health; then
-    echo "Het platform reageert niet. Laatste logregels:"
+    zeg "Het platform reageert niet. Laatste logregels:" "The platform does not respond. Last log lines:"
     "${compose[@]}" logs --tail 50 platform
     exit 1
   fi
@@ -1667,34 +1705,34 @@ main() {
   printserver_start
 
   if [ "$MEDIA_ON" = 1 ] || [ "$MEDIA_LOCAL" = 1 ]; then
-    stap "Media starten"
+    stap "Media starten" "Starting media"
     media_start
   fi
 
   # Zoeken op beeld (Keuze 84): na de app, want de omzetter draait in het image van deze versie;
   # vóór analyse_start, die de container met --force-recreate start als het model nieuw is
   if [ "$ANALYSE_ON" = 1 ] && beeld_supported; then
-    if [ "${BEELD:-aan}" != uit ]; then stap "Zoeken op beeld (het model)"; fi
+    if [ "${BEELD:-aan}" != uit ]; then stap "Zoeken op beeld (het model)" "Search by image (the model)"; fi
     beeld_model
   fi
 
   if [ "$ANALYSE_ON" = 1 ]; then
-    stap "Analyse starten"
+    stap "Analyse starten" "Starting the analysis"
     analyse_start
   fi
 
   if [ "$ARR_ON" = 1 ]; then
-    stap "Mediabeheer (qBittorrent, Prowlarr en Lidarr)"
+    stap "Mediabeheer (qBittorrent, Prowlarr en Lidarr)" "Media management (qBittorrent, Prowlarr and Lidarr)"
     arr_start
   fi
 
   if [ "$YOUTUBE_ON" = 1 ]; then
-    stap "YouTube-module"
+    stap "YouTube-module" "YouTube module"
     youtube_start
   fi
 
   if [ "$OFFICE_ON" = 1 ]; then
-    stap "Office starten"
+    stap "Office starten" "Starting office"
     office_start "$container" "$previous" "$pin"
   fi
 
@@ -1703,8 +1741,8 @@ main() {
   # dan faalde het weghalen stil
   if [ -n "$old_app" ] && [ "$old_app" != "$new_app" ]; then docker image rm "$old_app" >/dev/null 2>&1 || true; fi
 
-  versie_bestand || echo "Let op: de versie voor Over & updates kon niet weggeschreven worden."
-  zelfupdate_setup || echo "Let op: de zelfupdate kon niet klaargezet worden; de rest werkt gewoon."
+  versie_bestand || zeg "Let op: de versie voor Over & updates kon niet weggeschreven worden." "Note: the version for About & updates could not be written."
+  zelfupdate_setup || zeg "Let op: de zelfupdate kon niet klaargezet worden; de rest werkt gewoon." "Note: self-update could not be set up; everything else works."
 
   slot
   niet_gestart_slot
@@ -1717,10 +1755,10 @@ niet_gestart_slot() {
   local uniek
   uniek=$(printf '%s\n' "${NIET_GESTART[@]}" | awk '!seen[$0]++' | paste -sd',' - | sed 's/,/, /g')
   echo
-  echo "NIET GESTART / NOT STARTED: $uniek"
-  echo "Het platform zelf draait; de melding van Docker staat hierboven. Los het op en draai het"
-  echo "script opnieuw. / The platform itself is running; Docker's message is above. Fix it and"
-  echo "run the script again."
+  zeg "NIET GESTART: $uniek" "NOT STARTED: $uniek"
+  zeg "Het platform zelf draait; de melding van Docker staat hierboven. Los het op en draai het" \
+    "The platform itself is running; Docker's message is above. Fix it and run the script"
+  zeg "script opnieuw." "again."
   exit 3
 }
 
@@ -1730,17 +1768,26 @@ setup_code_tekst() {
   local code=""
   SETUP_CODE_TEKST=""
   if [ -n "${compose+x}" ]; then
-    code=$("${compose[@]}" exec -T platform python -m app.cli setup-code </dev/null 2>/dev/null) || code=""
+    code=$("${compose[@]}" exec -T -e PLATFORM_CLI_LANG="$TAAL" platform python -m app.cli setup-code </dev/null 2>/dev/null) || code=""
   fi
   [ -n "$code" ] || return 0
-  SETUP_CODE_TEKST="Setup-code voor het beheerdersaccount / setup code for the admin account:
+  if [ "$TAAL" = nl ]; then
+    SETUP_CODE_TEKST="Setup-code voor het beheerdersaccount:
 
     $code
 
 Alleen eenmalig nodig; hij staat ook in het log: docker compose logs platform.
+
+"
+  else
+    SETUP_CODE_TEKST="Setup code for the admin account:
+
+    $code
+
 Only needed once; it is also in the log: docker compose logs platform.
 
 "
+  fi
 }
 
 raw_bron() {
@@ -1767,7 +1814,8 @@ slot() {
   # Een .env van een oudere versie heeft nog geen HTTPS_PORT; compose.yaml neemt dan 443
   https_port=${HTTPS_PORT:-443}
   setup_code_tekst
-  cat <<KLAAR
+  if [ "$TAAL" = nl ]; then
+    cat <<KLAAR
 
 Klaar. Het platform draait op $url
 
@@ -1786,34 +1834,64 @@ ${SETUP_CODE_TEKST}Van buiten bereikbaar maken:
   cd $SRC/infra/single && docker compose --env-file $ENV_FILE exec platform python -m app.cli reset-2fa <e-mailadres>
 
 KLAAR
+  else
+    cat <<DONE
+
+Done. The platform runs at $url
+
+Open that address in your browser. On the first visit you create the admin account
+and turn on 2FA (required); do that before you open the port in your router.
+
+${SETUP_CODE_TEKST}Reachable from outside:
+  1. Point your domain to your public IP address and forward in your router:
+       port 80  -> $ip:$PORT
+       port 443 -> $ip:$https_port
+     Outside it really has to be 80 and 443: Let's Encrypt always checks via
+     port 80, and http redirects to https without a port number (so 443).
+  2. Enter your domain under HTTPS in /beheer (Admin); the certificate comes by itself.
+
+Lost 2FA and you are the only admin:
+  cd $SRC/infra/single && docker compose --env-file $ENV_FILE exec platform python -m app.cli reset-2fa <email-address>
+
+DONE
+  fi
   if [ "$OFFICE_ON" = 1 ]; then
-    echo "Office: aan. De editor start op de achtergrond; bewerken kan over 2 à 3 minuten"
-    echo "  (DS bouwt eerst zijn fonts en herstart zichzelf; /beheer zegt zolang 'Start op')."
-    [ -z "$OFFICE_REASON" ] || echo "  Let op: $OFFICE_REASON."
-    echo "  Uit: $script | ${pre}OFFICE=uit bash"
+    zeg "Office: aan. De editor start op de achtergrond; bewerken kan over 2 à 3 minuten" "Office: on. The editor starts in the background; editing works in 2 to 3 minutes"
+    zeg "  (DS bouwt eerst zijn fonts en herstart zichzelf; /beheer zegt zolang 'Start op')." "  (DS first builds its fonts and restarts itself; until then /beheer says 'Starting')."
+    [ -z "$OFFICE_REASON" ] || zeg "  Let op: $OFFICE_REASON." "  Note: $OFFICE_REASON."
+    zeg "  Uit: $script | ${pre}OFFICE=uit bash" "  Off: $script | ${pre}OFFICE=uit bash"
   elif office_supported && [ "${OFFICE:-aan}" = aan ]; then
     # Office staat al aan, maar DS kwam niet op (Docker, het image, de start): OFFICE=aan helpt
     # dan niet, opnieuw proberen wel
-    echo "Office: uit, want $OFFICE_REASON."
-    echo "  Opnieuw proberen: $script | ${pre}bash"
-    echo "  Uit: $script | ${pre}OFFICE=uit bash"
+    zeg "Office: uit, want $OFFICE_REASON." "Office: off, because $OFFICE_REASON."
+    zeg "  Opnieuw proberen: $script | ${pre}bash" "  Try again: $script | ${pre}bash"
+    zeg "  Uit: $script | ${pre}OFFICE=uit bash" "  Off: $script | ${pre}OFFICE=uit bash"
   else
-    echo "Office: uit, want $OFFICE_REASON."
-    office_supported && echo "  Aan: $script | ${pre}OFFICE=aan bash"
+    zeg "Office: uit, want $OFFICE_REASON." "Office: off, because $OFFICE_REASON."
+    office_supported && zeg "  Aan: $script | ${pre}OFFICE=aan bash" "  On: $script | ${pre}OFFICE=aan bash"
   fi
   slot_media "$script" "$pre"
   slot_analyse "$script" "$pre"
   slot_beeld "$script" "$pre"
   slot_search "$script" "$pre"
-  cat <<KLAAR
+  if [ "$TAAL" = nl ]; then
+    cat <<KLAAR
 
 Instellingen: $ENV_FILE
 Data:         $DATA_ROOT
 Bijwerken:    draai dit script opnieuw.
 KLAAR
+  else
+    cat <<DONE
+
+Settings: $ENV_FILE
+Data:     $DATA_ROOT
+Update:   run this script again.
+DONE
+  fi
   for oud in postgres seaweedfs traefik; do
     if [ -d "/tank/$oud" ] || [ -d "$PLATFORM_ROOT/data/$oud" ]; then
-      echo "Map '$oud' van de eerste versie wordt niet meer gebruikt; die mag weg."
+      zeg "Map '$oud' van de eerste versie wordt niet meer gebruikt; die mag weg." "Folder '$oud' from the first version is no longer used; it may be removed."
     fi
   done
 }
@@ -1823,22 +1901,22 @@ KLAAR
 slot_search() {
   local script=$1 pre=$2
   places_supported || return 0
-  echo "Zoeken op naam werkt meteen. De inhoud wordt nu op de achtergrond gelezen; volg het op /beheer → Zoeken en foto's."
+  zeg "Zoeken op naam werkt meteen. De inhoud wordt nu op de achtergrond gelezen; volg het op /beheer → Zoeken en foto's." "Search by name works right away. The contents are now read in the background; follow it in /beheer → Search and photos."
   case "${GEO_STATE-}" in
     uit)
-      echo "Plaatsnamen: uit (PLAATSEN=uit)."
-      echo "  Aan: $script | ${pre}PLAATSEN=aan bash"
+      zeg "Plaatsnamen: uit (PLAATSEN=uit)." "Place names: off (PLAATSEN=uit)."
+      zeg "  Aan: $script | ${pre}PLAATSEN=aan bash" "  On: $script | ${pre}PLAATSEN=aan bash"
       ;;
     mislukt)
-      echo "Plaatsnamen: niet geladen (de download lukte niet)."
-      echo "  Opnieuw proberen: $script | ${pre}bash"
+      zeg "Plaatsnamen: niet geladen (de download lukte niet)." "Place names: not loaded (the download failed)."
+      zeg "  Opnieuw proberen: $script | ${pre}bash" "  Try again: $script | ${pre}bash"
       ;;
     nieuw | klaar)
-      echo "Plaatsnamen: aan."
-      echo "  Uit: $script | ${pre}PLAATSEN=uit bash"
+      zeg "Plaatsnamen: aan." "Place names: on."
+      zeg "  Uit: $script | ${pre}PLAATSEN=uit bash" "  Off: $script | ${pre}PLAATSEN=uit bash"
       ;;
   esac
-  [ -z "${BACKUP_FILE-}" ] || echo "Reservekopie van vóór deze run: $BACKUP_FILE"
+  [ -z "${BACKUP_FILE-}" ] || zeg "Reservekopie van vóór deze run: $BACKUP_FILE" "Backup from before this run: $BACKUP_FILE"
 }
 
 # De regels over de analyse in de eindtekst: aan, of waarom niet, en hoe het verder kan. Met
@@ -1849,20 +1927,20 @@ slot_analyse() {
   local script=$1 pre=$2
   [ -n "${ANALYSE_ON+x}" ] && analyse_shown || return 0
   if [ "$ANALYSE_ON" = 1 ] && [ -z "$ANALYSE_REASON" ]; then
-    echo "Gezichten (de container analyse): aan; elke gebruiker zet het zelf aan (Account → Foto's)."
-    echo "  Uit: $script | ${pre}ANALYSE=uit bash"
+    zeg "Gezichten (de container analyse): aan; elke gebruiker zet het zelf aan (Account → Foto's)." "Faces (the analysis container): on; each user turns it on themselves (Account → Photos)."
+    zeg "  Uit: $script | ${pre}ANALYSE=uit bash" "  Off: $script | ${pre}ANALYSE=uit bash"
   elif [ "$ANALYSE_ON" = 1 ]; then
-    echo "Gezichten (de container analyse): aan, maar $ANALYSE_REASON."
-    echo "  Opnieuw proberen: $script | ${pre}bash"
-    echo "  Uit: $script | ${pre}ANALYSE=uit bash"
+    zeg "Gezichten (de container analyse): aan, maar $ANALYSE_REASON." "Faces (the analysis container): on, but $ANALYSE_REASON."
+    zeg "  Opnieuw proberen: $script | ${pre}bash" "  Try again: $script | ${pre}bash"
+    zeg "  Uit: $script | ${pre}ANALYSE=uit bash" "  Off: $script | ${pre}ANALYSE=uit bash"
   elif [ "${ANALYSE:-$ANALYSE_STANDAARD}" = uit ]; then
-    echo "Gezichten (de container analyse): uit (ANALYSE=uit)."
+    zeg "Gezichten (de container analyse): uit (ANALYSE=uit)." "Faces (the analysis container): off (ANALYSE=uit)."
     if [ -d "${MODELLEN_ROOT-}" ]; then
-      echo "  De modellen blijven in $MODELLEN_ROOT tot je die map weggooit."
+      zeg "  De modellen blijven in $MODELLEN_ROOT tot je die map weggooit." "  The models stay in $MODELLEN_ROOT until you delete that folder."
     fi
-    echo "  Aan: $script | ${pre}ANALYSE=aan bash"
+    zeg "  Aan: $script | ${pre}ANALYSE=aan bash" "  On: $script | ${pre}ANALYSE=aan bash"
   else
-    echo "Gezichten (de container analyse): uit, want $ANALYSE_REASON."
+    zeg "Gezichten (de container analyse): uit, want $ANALYSE_REASON." "Faces (the analysis container): off, because $ANALYSE_REASON."
   fi
 }
 
@@ -1872,20 +1950,20 @@ slot_beeld() {
   local script=$1 pre=$2
   case "${BEELD_STATE-}" in
     klaar | nieuw)
-      echo "Zoeken op beeld: het model staat klaar; elke gebruiker zet het zelf aan."
-      echo "  Uit (geen download meer; het model blijft staan): $script | ${pre}BEELD=uit bash"
+      zeg "Zoeken op beeld: het model staat klaar; elke gebruiker zet het zelf aan." "Search by image: the model is ready; each user turns it on themselves."
+      zeg "  Uit (geen download meer; het model blijft staan): $script | ${pre}BEELD=uit bash" "  Off (no more downloads; the model stays): $script | ${pre}BEELD=uit bash"
       ;;
     mislukt)
       echo "$BEELD_MISLUKT"
-      echo "  Opnieuw proberen: $script | ${pre}bash"
+      zeg "  Opnieuw proberen: $script | ${pre}bash" "  Try again: $script | ${pre}bash"
       ;;
     uit)
-      echo "Zoeken op beeld: uit (BEELD=uit); er wordt niets opgehaald of omgezet."
-      echo "  Aan: $script | ${pre}BEELD=aan bash"
+      zeg "Zoeken op beeld: uit (BEELD=uit); er wordt niets opgehaald of omgezet." "Search by image: off (BEELD=uit); nothing is downloaded or converted."
+      zeg "  Aan: $script | ${pre}BEELD=aan bash" "  On: $script | ${pre}BEELD=aan bash"
       ;;
     ongeldig)
-      echo "Zoeken op beeld: uit, want BEELD in $ENV_FILE moet aan of uit zijn (nu: $BEELD)."
-      echo "  Aan: $script | ${pre}BEELD=aan bash"
+      zeg "Zoeken op beeld: uit, want BEELD in $ENV_FILE moet aan of uit zijn (nu: $BEELD)." "Search by image: off, because BEELD in $ENV_FILE must be aan or uit (now: $BEELD)."
+      zeg "  Aan: $script | ${pre}BEELD=aan bash" "  On: $script | ${pre}BEELD=aan bash"
       ;;
   esac
 }
@@ -1896,17 +1974,17 @@ slot_media() {
   # Zonder decide_media (een test die alleen slot draait): niets over media
   [ -n "${MEDIA_ON+x}" ] || return 0
   if [ "$MEDIA_ON" = 1 ] && [ -z "$MEDIA_REASON" ]; then
-    echo "Media: aan (afgeschermd)."
-    echo "  Nooduitgang, zonder afscherming: $script | ${pre}MEDIA_SANDBOX=uit bash"
+    zeg "Media: aan (afgeschermd)." "Media: on (isolated)."
+    zeg "  Nooduitgang, zonder afscherming: $script | ${pre}MEDIA_SANDBOX=uit bash" "  Way out, without isolation: $script | ${pre}MEDIA_SANDBOX=uit bash"
   elif [ "$MEDIA_ON" = 1 ]; then
-    echo "Media: aan (afgeschermd), maar $MEDIA_REASON."
-    echo "  Opnieuw proberen: $script | ${pre}bash"
-    echo "  Nooduitgang, zonder afscherming: $script | ${pre}MEDIA_SANDBOX=uit bash"
+    zeg "Media: aan (afgeschermd), maar $MEDIA_REASON." "Media: on (isolated), but $MEDIA_REASON."
+    zeg "  Opnieuw proberen: $script | ${pre}bash" "  Try again: $script | ${pre}bash"
+    zeg "  Nooduitgang, zonder afscherming: $script | ${pre}MEDIA_SANDBOX=uit bash" "  Way out, without isolation: $script | ${pre}MEDIA_SANDBOX=uit bash"
   elif [ "$MEDIA_LOCAL" = 1 ]; then
-    echo "Media: aan, zonder afscherming ($MEDIA_REASON)."
-    echo "  Weer afgeschermd: $script | ${pre}MEDIA_SANDBOX=aan bash"
+    zeg "Media: aan, zonder afscherming ($MEDIA_REASON)." "Media: on, without isolation ($MEDIA_REASON)."
+    zeg "  Weer afgeschermd: $script | ${pre}MEDIA_SANDBOX=aan bash" "  Isolated again: $script | ${pre}MEDIA_SANDBOX=aan bash"
   else
-    echo "Media: uit, want $MEDIA_REASON."
+    zeg "Media: uit, want $MEDIA_REASON." "Media: off, because $MEDIA_REASON."
   fi
 }
 

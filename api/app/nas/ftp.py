@@ -140,6 +140,87 @@ def _facts(e: Entry, writable: bool) -> str:
     return f"type={kind};{size}modify={stamp};perm={perm}; {e.name}"
 
 
+# -- taal -------------------------------------------------------------------------------------
+
+# De antwoorden in het Engels (op de Nederlandse tekst). Engels als de standaardtaal van het
+# platform Engels is, of na het inloggen als de gebruiker Engels koos. Een tekst zonder regel
+# hier (bv. een fout van de API zonder code) blijft zoals hij is.
+_EN: dict[str, str] = {
+    "Platform FTP klaar": "Platform FTP ready",
+    "Te lang niets gedaan": "Idle too long",
+    "Te lang": "Too long",
+    "Niet ondersteund": "Not supported",
+    "Log eerst in": "Log in first",
+    "Alleen AUTH TLS": "Only AUTH TLS",
+    "Al versleuteld": "Already encrypted",
+    "TLS aan": "TLS on",
+    "Data versleuteld": "Data encrypted",
+    "Data onversleuteld": "Data not encrypted",
+    "Kan niet": "Not possible",
+    "Alleen met TLS (FTPS): zet versleuteling aan in je programma": (
+        "TLS (FTPS) only: turn on encryption in your FTP program"
+    ),
+    "Wachtwoord (een app-wachtwoord)": "Password (an app password)",
+    "Eerst USER": "USER first",
+    "Inloggen mislukt": "Login failed",
+    "Ingelogd": "Logged in",
+    "Tot ziens": "Goodbye",
+    "Type gezet": "Type set",
+    "Modus": "Mode",
+    "Structuur": "Structure",
+    "Geen map": "Not a folder",
+    "Naar de prullenbak": "Moved to the trash",
+    "Nu RNTO": "RNTO next",
+    "Eerst RNFR": "RNFR first",
+    "Hernoemd": "Renamed",
+    "Een map": "A folder",
+    "Geen vrije poort": "No free port",
+    "Gebruik EPSV": "Use EPSV",
+    "Alleen passief (PASV of EPSV)": "Passive only (PASV or EPSV)",
+    "Eerst PASV of EPSV": "PASV or EPSV first",
+    "Alleen versleuteld: eerst PROT P": "Encrypted only: PROT P first",
+    "Geen dataverbinding": "No data connection",
+    "Klaar": "Done",
+    "Verbinding verbroken": "Connection lost",
+    "Alleen lezen": "Read only",
+    "Opgeslagen": "Stored",
+    "Afgebroken": "Aborted",
+    "Extra:": "Extensions:",
+    "Lijst komt": "Here comes the listing",
+    "Bestand komt": "Here comes the file",
+    "Stuur maar": "Ready to receive",
+    "Gegevens": "Facts",
+    # Fouten van nas/vfs.py en overdracht_nas.py
+    "Dit account kan niet meer": "This account can no longer be used",
+    "De hoofdmap kan niet weg": "The top folder cannot be removed",
+    "De hoofdmap kan niet": "Not possible for the top folder",
+    "Deze overdracht kan niet meer": "This transfer can no longer be used",
+    "Deze overdracht is op of verlopen": "This transfer is used up or expired",
+    "Deze overdracht is al zo vaak gedownload als toegestaan": (
+        "This transfer has been downloaded as often as allowed"
+    ),
+}
+
+# Antwoorden met een pad of poort erin: alleen het vaste begin of einde (nooit in een bestandsnaam)
+_EN_START = (("Passief (", "Passive ("),)
+_EN_END = (('" is de huidige map', '" is the current folder'), ('" gemaakt', '" created'))
+
+
+def english(text: str) -> str:
+    """De tekst van een antwoord in het Engels, regel per regel."""
+    out = []
+    for line in text.split("\n"):
+        line = _EN.get(line, line)
+        for nl, en in _EN_START:
+            if line.startswith(nl):
+                line = en + line[len(nl) :]
+        for nl, en in _EN_END:
+            if line.endswith(nl):
+                line = line[: -len(nl)] + en
+        out.append(line)
+    return "\n".join(out)
+
+
 # -- de sessie --------------------------------------------------------------------------------
 
 
@@ -162,8 +243,12 @@ class _Session:
         self.rename_from: str | None = None
         self.passive: asyncio.Server | None = None
         self.data: asyncio.Future[tuple[asyncio.StreamReader, asyncio.StreamWriter]] | None = None
+        # De taal van de antwoorden: die van het platform, na het inloggen die van de gebruiker
+        self.en = server.settings.default_locale == "en"
 
     async def reply(self, code: int, text: str) -> None:
+        if self.en:
+            text = english(text)
         lines = text.split("\n")
         out = "".join(f"{code}-{line}\r\n" for line in lines[:-1]) + f"{code} {lines[-1]}\r\n"
         self.writer.write(out.encode("utf-8", "replace"))
@@ -202,7 +287,7 @@ class _Session:
                     if await handler(arg) is False:
                         return
                 except VfsError as e:
-                    await self.reply(*_vfs_reply(e))
+                    await self.reply(*_vfs_reply(e, self.en))
         except (ConnectionError, ssl.SSLError, asyncio.IncompleteReadError):
             return
         finally:
@@ -271,6 +356,8 @@ class _Session:
             await self.reply(530, "Inloggen mislukt")
             return
         user, level = got
+        if user.locale in ("nl", "en"):
+            self.en = user.locale == "en"
         self.vfs = Vfs(self.server.settings, user.id, level == "write")
         log.info("ftp: %s ingelogd vanaf %s (%s)", user.email, self.peer, level)
         await self.reply(230, "Ingelogd")
@@ -555,9 +642,10 @@ class _Session:
 _BEFORE_LOGIN = {"AUTH", "PBSZ", "PROT", "USER", "PASS", "QUIT", "NOOP", "SYST", "FEAT", "OPTS"}
 
 
-def _vfs_reply(e: VfsError) -> tuple[int, str]:
+def _vfs_reply(e: VfsError, en: bool = False) -> tuple[int, str]:
     codes = {"no_room": 552, "invalid": 553, "denied": 550}
-    return codes.get(e.kind, 550), str(e) or e.kind
+    # In het Engels: de tekst op code als de fout van de API kwam (de rest via english())
+    return codes.get(e.kind, 550), (e.english if en and e.english else str(e) or e.kind)
 
 
 class _Server:

@@ -5,7 +5,11 @@
 #   curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 #   or by hand: docker compose up -d   # then open http://<this machine>
 #
-# Settings go in a .env file next to this one (see .env.example).
+# Settings go in a .env file next to this one (docs: Configuration).
+#
+# Virus scan (plugin Virus scan): the clamav service below only runs with the compose profile
+# virusscan, i.e. COMPOSE_PROFILES=virusscan in .env. install.sh/install.ps1 write that line for
+# VIRUSSCAN=aan (option or .env). Without it the plugin finds no ClamAV ("cannot be reached").
 services:
   platform:
     image: ${PLATFORM_IMAGE:-ghcr.io/jbogaert-labs/media:latest}
@@ -25,5 +29,21 @@ services:
     volumes:
       - platform-data:/data
 
+  # ClamAV for the plugin Virus scan (its default address is "clamav"). clamd keeps the virus
+  # definitions in memory (±1 GB); freshclam in the same container updates them every few hours
+  # and keeps them in the volume clamav-db. The first start downloads ±300 MB of definitions:
+  # clamd answers only after that (a few minutes). Port 3310 stays inside this network.
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: [virusscan]
+    restart: unless-stopped
+    environment:
+      # As large as the plugin's default limit (max_mb 100)
+      CLAMD_CONF_StreamMaxLength: 110M
+    volumes:
+      - clamav-db:/var/lib/clamav
+    mem_limit: 1536m
+
 volumes:
   platform-data:
+  clamav-db:

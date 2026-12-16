@@ -26,6 +26,7 @@ import time
 import uuid
 from typing import Any
 
+from app.clitaal import t as _t
 from app.config import Settings
 
 RETRY = 0.5  # seconden tussen twee pogingen zolang wait loopt
@@ -36,9 +37,18 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 SESSIONS_TIMEOUT = 5.0
 # Alleen een geslaagde zelftest (M1) is afgeschermd; zonder is het geen bewijs (review S6)
 SANDBOX_TEXT = {
-    "on": "afgeschermd",
-    "off": "lokaal, zonder afscherming",
-    "unchecked": "afscherming niet gecontroleerd",
+    "on": _t(
+        "afgeschermd",
+        "isolated",
+    ),
+    "off": _t(
+        "lokaal, zonder afscherming",
+        "local, without isolation",
+    ),
+    "unchecked": _t(
+        "afscherming niet gecontroleerd",
+        "isolation not checked",
+    ),
 }
 
 
@@ -98,17 +108,29 @@ async def watching(settings: Settings, base: str | None = None) -> tuple[list[di
     try:
         token = await admin_token(settings)
     except Exception as exc:  # geen database (nog niet geïnstalleerd)
-        return None, f"geen database ({exc.__class__.__name__})"
+        return None, _t(
+            f"geen database ({exc.__class__.__name__})",
+            f"no database ({exc.__class__.__name__})",
+        )
     if token is None:
-        return None, "er is nog geen beheerder"
+        return None, _t(
+            "er is nog geen beheerder",
+            "there is no admin yet",
+        )
     url = (base or app_url(settings)) + "/api/v1/admin/media"
     try:
         async with httpx.AsyncClient(timeout=SESSIONS_TIMEOUT) as http:
             r = await http.get(url, headers={"Authorization": f"Bearer {token}"})
     except httpx.HTTPError as exc:
-        return None, f"de app antwoordt niet ({exc.__class__.__name__})"
+        return None, _t(
+            f"de app antwoordt niet ({exc.__class__.__name__})",
+            f"the app does not answer ({exc.__class__.__name__})",
+        )
     if r.status_code != 200:
-        return None, f"de app gaf {r.status_code}"
+        return None, _t(
+            f"de app gaf {r.status_code}",
+            f"the app returned {r.status_code}",
+        )
     return list(r.json().get("sessions") or []), ""
 
 
@@ -129,13 +151,37 @@ def session_line(s: dict) -> str:
 
 def sessions_lines(found: list[dict] | None, reason: str) -> list[str]:
     if found is None:
-        return [f"Kijkers: onbekend ({reason})"]
+        return [
+            _t(
+                f"Kijkers: onbekend ({reason})",
+                f"Viewers: unknown ({reason})",
+            )
+        ]
     if not found:
-        return ["Kijkers: niemand"]
-    who = "kijkt nu 1 persoon" if len(found) == 1 else f"kijken nu {len(found)} mensen"
+        return [
+            _t(
+                "Kijkers: niemand",
+                "Viewers: nobody",
+            )
+        ]
+    who = (
+        _t(
+            "kijkt nu 1 persoon",
+            "1 person is watching now",
+        )
+        if len(found) == 1
+        else _t(
+            f"kijken nu {len(found)} mensen",
+            f"{len(found)} people are watching now",
+        )
+    )
     lines = [
-        f"Let op: er {who}. Bij het bijwerken staat de stroom tot ±60 s stil; de speler"
-        " probeert het zelf opnieuw."
+        _t(
+            f"Let op: er {who}. Bij het bijwerken staat de stroom tot ±60 s stil; de speler"
+            " probeert het zelf opnieuw.",
+            f"Note: {who}. While updating, the stream stops for up to ±60 s; the player"
+            " tries again by itself.",
+        )
     ]
     return lines + [session_line(s) for s in found]
 
@@ -145,7 +191,18 @@ async def collect(settings: Settings, *, sessions: bool = False, wait: float = 0
     from app.media.admin import gpu_text
 
     if not settings.media_enabled:
-        return {"enabled": False, "worker": "off", "ok": True, "lines": ["Media: uit"], "exit": 0}
+        return {
+            "enabled": False,
+            "worker": "off",
+            "ok": True,
+            "lines": [
+                _t(
+                    "Media: uit",
+                    "Media: off",
+                )
+            ],
+            "exit": 0,
+        }
     caps, reason = await _caps(settings, wait)
     if caps is None:
         out: dict[str, Any] = {
@@ -153,17 +210,38 @@ async def collect(settings: Settings, *, sessions: bool = False, wait: float = 0
             "worker": "down",
             "ok": False,
             "caps": None,
-            "lines": [f"Media: aan, maar de worker is niet bereikbaar ({reason})"],
+            "lines": [
+                _t(
+                    f"Media: aan, maar de worker is niet bereikbaar ({reason})",
+                    f"Media: on, but the worker cannot be reached ({reason})",
+                )
+            ],
         }
     else:
         missing = list(caps.missing)
         where = SANDBOX_TEXT.get(caps.sandbox, SANDBOX_TEXT["unchecked"])
-        lines = [f"Media: aan ({where}, ffmpeg {caps.ffmpeg or 'ontbreekt'})"]
+        lines = [
+            _t(
+                f"Media: aan ({where}, ffmpeg {caps.ffmpeg or 'ontbreekt'})",
+                f"Media: on ({where}, ffmpeg {caps.ffmpeg or 'missing'})",
+            )
+        ]
         gpu = gpu_text(caps)
         if gpu != "geen":  # media gebruikt hem (nog) niet en heeft hem nooit nodig
-            lines.append(f"GPU: {gpu} (niet in gebruik)")
+            lines.append(
+                _t(
+                    f"GPU: {gpu} (niet in gebruik)",
+                    f"GPU: {gpu} (not in use)",
+                )
+            )
         if missing:
-            lines.append("Let op: de worker mist " + ", ".join(missing))
+            lines.append(
+                _t(
+                    "Let op: de worker mist ",
+                    "Note: the worker lacks ",
+                )
+                + ", ".join(missing)
+            )
         out = {
             "enabled": True,
             "worker": "ffmpeg_missing" if caps.ffmpeg is None or missing else "ok",

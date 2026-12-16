@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app import vertaal
 from app.arr.score import BUILTIN
 from app.config import Settings, get_settings
 from app.db import Session
@@ -36,7 +37,7 @@ from app.media.providers.secrets import load as load_tmdb
 from app.models import ArrGrab, ArrWanted, MediaLibrary
 from app.security import AdminUser
 
-router = APIRouter(prefix="/api/v1/arr", tags=["mediabeheer"])
+router = APIRouter(prefix="/api/v1/arr", tags=["mediabeheer"], dependencies=[Depends(vertaal.taal)])
 Config = Annotated[Settings, Depends(get_settings)]
 Kind = Literal["movie", "show"]
 LIBRARY_KIND = {"movie": "movies", "show": "shows"}
@@ -380,7 +381,7 @@ async def grabs(
                 size=grab.size,
                 quality=grab.quality,
                 state=grab.state,
-                reason=reason,
+                reason=vertaal.here(reason),
                 progress=grab.progress,
                 created_at=grab.created_at,
                 done_at=grab.done_at,

@@ -45,7 +45,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import ical
+from app import ical, vertaal
 from app.arr import settings as arr_settings
 from app.boeken import engine, lists, manage, usenet
 from app.config import Settings, get_settings
@@ -56,7 +56,7 @@ from app.media.providers.secrets import seal, unseal
 from app.models import Book, BookAuthor, MediaLibrary, Node, Setting, User
 from app.security import AdminUser, CurrentUser
 
-router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"])
+router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"], dependencies=[Depends(vertaal.taal)])
 Config = Annotated[Settings, Depends(get_settings)]
 Want = Literal["ebook", "audiobook", "both"]
 FEED_SETTING = "boeken_kalender"
@@ -361,7 +361,7 @@ async def organize(body: OrganizeIn, admin: AdminUser, session: Session, setting
             for s in plan.steps
         ],
         done=plan.done,
-        failed=[FailedOut(path=p, reason=r) for p, r in plan.failed],
+        failed=[FailedOut(path=p, reason=vertaal.here(r) or r) for p, r in plan.failed],
         truncated=plan.truncated,
     )
 

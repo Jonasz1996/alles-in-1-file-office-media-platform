@@ -36,7 +36,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import errors, notify
+from app import errors, notify, vertaal
 from app.arr import heartbeat, subfill, upscale, whisper
 from app.arr.subs import _once
 from app.config import Settings, get_settings
@@ -46,8 +46,12 @@ from app.models import ArrUpscale, ArrWhisper, MediaItem, Node, User
 from app.security import AdminUser
 from app.storage import BlobStore, TooLarge
 
-router = APIRouter(prefix="/api/v1/arr/whisper", tags=["mediabeheer"])
-admin_router = APIRouter(prefix="/api/v1/admin/arr/whisper", tags=["beheer"])
+router = APIRouter(
+    prefix="/api/v1/arr/whisper", tags=["mediabeheer"], dependencies=[Depends(vertaal.taal)]
+)
+admin_router = APIRouter(
+    prefix="/api/v1/admin/arr/whisper", tags=["beheer"], dependencies=[Depends(vertaal.taal)]
+)
 worker_router = APIRouter(prefix="/api/v1/whisper", tags=["ondertitelaar"])
 Config = Annotated[Settings, Depends(get_settings)]
 State = Literal["queued", "running", "done", "failed", "cancelled"]
@@ -151,7 +155,7 @@ async def _out(session, row: ArrWhisper) -> WhisperOut:
         detected=row.detected,
         chunks_done=row.chunks_done,
         chunks_total=row.chunks_total,
-        reason=row.reason,
+        reason=vertaal.here(row.reason),
         result_node_id=row.result_node_id,
         auto=row.auto,
         created_at=row.created_at,
