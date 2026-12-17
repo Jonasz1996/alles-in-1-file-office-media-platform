@@ -1,5 +1,7 @@
 # Security policy
 
+English · [Nederlands](SECURITY.nl.md)
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for security problems. Report them privately through

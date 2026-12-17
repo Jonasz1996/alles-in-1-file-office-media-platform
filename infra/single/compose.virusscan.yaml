@@ -14,7 +14,8 @@ services:
     networks: [default, virusscan]
 
   clamav:
-    image: clamav/clamav:1.4
+    # clamav-debian: de officiële multi-arch build (amd64, arm64); clamav/clamav is alleen amd64
+    image: ${CLAMAV_IMAGE:-clamav/clamav-debian:1.4}
     restart: unless-stopped
     environment:
       # Even groot als de standaardgrens van de plugin (max_mb 100)

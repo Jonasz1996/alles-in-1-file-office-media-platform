@@ -12,6 +12,9 @@
 #   $env:PLATFORM_RAW = "<url>"   another source for compose.yaml (testing)
 #   $env:VIRUSSCAN = "aan"        also run ClamAV for the plugin Virus scan (about 1 GB RAM extra);
 #                                 kept in .env, "uit" turns it off again
+#   $env:INSTALL_LANG = "nl"      Dutch output (default: Dutch when Windows is Dutch, else
+#                                 English); also "en". Only ASCII in this file: iex reads it
+#                                 without knowing the encoding.
 
 function Install-Platform {
     $ErrorActionPreference = 'Stop'
@@ -20,6 +23,11 @@ function Install-Platform {
     $docs = "https://docs.jbogaert.be/media/"
     $raw = if ($env:PLATFORM_RAW) { $env:PLATFORM_RAW } else { "https://raw.githubusercontent.com/$org/$repo/main" }
     $dir = if ($env:PLATFORM_DIR) { $env:PLATFORM_DIR } else { Join-Path $env:USERPROFILE $repo }
+    # Language of the messages: INSTALL_LANG, else the language of Windows
+    $lang = if ($env:INSTALL_LANG) { $env:INSTALL_LANG } else { (Get-Culture).TwoLetterISOLanguageName }
+    $nl = $lang -match '^nl'
+    # T "English" "Nederlands": the text in the chosen language
+    function T([string]$en, [string]$nlText) { if ($nl) { $nlText } else { $en } }
 
     # Minimum and recommended (the same values as in the README and docs/install.md). The platform
     # itself needs about 400 MB RAM and 2.5 GB disk at rest; Windows and Docker Desktop (WSL 2)
@@ -31,51 +39,51 @@ function Install-Platform {
     $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
     $drive = (Split-Path -Qualifier $env:USERPROFILE).TrimEnd(':')
     $diskGB = [math]::Floor((Get-PSDrive -Name $drive).Free / 1GB)
-    Write-Host "== Machine: $ramGB GB RAM, $diskGB GB free on ${drive}:"
-    if ($ramGB -lt $minRamGB) { Write-Host "Error: at least $minRamGB GB RAM needed (found $ramGB GB)." -ForegroundColor Red; return }
-    if ($diskGB -lt $minDiskGB) { Write-Host "Error: at least $minDiskGB GB free disk space needed (found $diskGB GB)." -ForegroundColor Red; return }
-    if ($ramGB -lt $recRamGB) { Write-Host "   Note: $recRamGB GB RAM is recommended." }
-    if ($diskGB -lt $recDiskGB) { Write-Host "   Note: $recDiskGB GB free disk space plus room for your files is recommended." }
+    Write-Host (T "== Machine: $ramGB GB RAM, $diskGB GB free on ${drive}:" "== Machine: $ramGB GB RAM, $diskGB GB vrij op ${drive}:")
+    if ($ramGB -lt $minRamGB) { Write-Host (T "Error: at least $minRamGB GB RAM needed (found $ramGB GB)." "Fout: minstens $minRamGB GB RAM nodig (gevonden: $ramGB GB).") -ForegroundColor Red; return }
+    if ($diskGB -lt $minDiskGB) { Write-Host (T "Error: at least $minDiskGB GB free disk space needed (found $diskGB GB)." "Fout: minstens $minDiskGB GB vrije schijfruimte nodig (gevonden: $diskGB GB).") -ForegroundColor Red; return }
+    if ($ramGB -lt $recRamGB) { Write-Host (T "   Note: $recRamGB GB RAM is recommended." "   Let op: $recRamGB GB RAM aangeraden.") }
+    if ($diskGB -lt $recDiskGB) { Write-Host (T "   Note: $recDiskGB GB free disk space plus room for your files is recommended." "   Let op: $recDiskGB GB vrije schijfruimte plus plaats voor je bestanden aangeraden.") }
 
     # Docker Desktop
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-        Write-Host "== Docker Desktop is not installed."
+        Write-Host (T "== Docker Desktop is not installed." "== Docker Desktop staat niet op deze computer.")
         if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-            Write-Host "Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and run this command again." -ForegroundColor Yellow
+            Write-Host (T "Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and run this command again." "Installeer Docker Desktop van https://www.docker.com/products/docker-desktop/ en voer dit commando opnieuw uit.") -ForegroundColor Yellow
             return
         }
-        $answer = Read-Host "Install Docker Desktop now with winget? [y/N]"
+        $answer = Read-Host (T "Install Docker Desktop now with winget? [y/N]" "Docker Desktop nu installeren met winget? [j/N]")
         if ($answer -match '^(y|yes|j|ja)$') {
             winget install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements
-            Write-Host "Docker Desktop is installed. Start it (and restart Windows if it asks), then run this command again." -ForegroundColor Yellow
+            Write-Host (T "Docker Desktop is installed. Start it (and restart Windows if it asks), then run this command again." "Docker Desktop is klaar. Start het (en herstart Windows als het dat vraagt) en voer dit commando daarna opnieuw uit.") -ForegroundColor Yellow
         } else {
-            Write-Host "Docker Desktop is needed. Install it and run this command again." -ForegroundColor Yellow
+            Write-Host (T "Docker Desktop is needed. Install it and run this command again." "Docker Desktop is nodig. Installeer het en voer dit commando opnieuw uit.") -ForegroundColor Yellow
         }
         return
     }
     docker info *> $null
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "Error: Docker is installed but not running. Start Docker Desktop, wait until it says 'Engine running', and run this command again." -ForegroundColor Red
+        Write-Host (T "Error: Docker is installed but not running. Start Docker Desktop, wait until it says 'Engine running', and run this command again." "Fout: Docker draait niet. Start Docker Desktop, wacht tot er 'Engine running' staat en voer dit commando opnieuw uit.") -ForegroundColor Red
         return
     }
     docker compose version *> $null
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "Error: Docker Compose v2 is missing ('docker compose version' must work). Update Docker Desktop." -ForegroundColor Red
+        Write-Host (T "Error: Docker Compose v2 is missing ('docker compose version' must work). Update Docker Desktop." "Fout: Docker Compose v2 ontbreekt ('docker compose version' moet werken). Werk Docker Desktop bij.") -ForegroundColor Red
         return
     }
 
     # compose.yaml and .env
-    Write-Host "== Files in $dir"
+    Write-Host (T "== Files in $dir" "== Bestanden in $dir")
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     try {
         Invoke-WebRequest -UseBasicParsing -Uri "$raw/deploy/compose.yaml" -OutFile (Join-Path $dir 'compose.yaml')
     } catch {
-        Write-Host "Error: could not download compose.yaml from $raw." -ForegroundColor Red
+        Write-Host (T "Error: could not download compose.yaml from $raw." "Fout: kon compose.yaml niet downloaden van $raw.") -ForegroundColor Red
         return
     }
     $envFile = Join-Path $dir '.env'
     if (Test-Path $envFile) {
-        Write-Host "   .env exists: kept as it is (update)."
+        Write-Host (T "   .env exists: kept as it is (update)." "   .env bestaat al: blijft zoals hij is (bijwerken).")
     } else {
         $bytes = New-Object byte[] 32
         $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -88,12 +96,13 @@ function Install-Platform {
             "PORT=$port",
             "HTTPS_PORT=8443",
             "JWT_SECRET=$secret",
-            "# DEFAULT_LOCALE=en"
+            # The language of the installer becomes the default of the app (users can still choose)
+            $(if ($nl) { "DEFAULT_LOCALE=nl" } else { "# DEFAULT_LOCALE=en" })
         )
         [System.IO.File]::WriteAllLines($envFile, $lines)
         # Only the current user may read it
         icacls $envFile /inheritance:r /grant:r "$($env:USERNAME):(R,W)" *> $null
-        Write-Host "   .env created with a random secret (readable only by you)."
+        Write-Host (T "   .env created with a random secret (readable only by you)." "   .env gemaakt met een willekeurig geheim (alleen jij kunt hem lezen).")
     }
 
     # Virus scan: ClamAV is the compose profile virusscan (deploy/compose.yaml). VIRUSSCAN from the
@@ -110,7 +119,7 @@ function Install-Platform {
     if ($env:VIRUSSCAN) {
         if ($env:VIRUSSCAN -match '^(aan|on|1|yes|ja|true)$') { Set-EnvKey 'VIRUSSCAN' 'aan' }
         elseif ($env:VIRUSSCAN -match '^(uit|off|0|no|nee|false)$') { Set-EnvKey 'VIRUSSCAN' 'uit' }
-        else { Write-Host "Error: VIRUSSCAN must be aan or uit (now: $($env:VIRUSSCAN))." -ForegroundColor Red; return }
+        else { Write-Host (T "Error: VIRUSSCAN must be aan or uit (now: $($env:VIRUSSCAN))." "Fout: VIRUSSCAN moet aan of uit zijn (nu: $($env:VIRUSSCAN)).") -ForegroundColor Red; return }
     }
     $virusscan = (Get-EnvKey 'VIRUSSCAN') -match '^(aan|on|1|yes|ja|true)$'
     $profiles = @((Get-EnvKey 'COMPOSE_PROFILES') -split ',' | Where-Object { $_ -and $_ -ne 'virusscan' })
@@ -118,17 +127,17 @@ function Install-Platform {
     if ($profiles.Count -gt 0 -or ($envLines -match '^COMPOSE_PROFILES=')) { Set-EnvKey 'COMPOSE_PROFILES' ($profiles -join ',') }
     [System.IO.File]::WriteAllLines($envFile, $envLines)
     if ($virusscan) {
-        Write-Host "   Virus scan: ClamAV is started as well (COMPOSE_PROFILES=virusscan in .env)."
+        Write-Host (T "   Virus scan: ClamAV is started as well (COMPOSE_PROFILES=virusscan in .env)." "   Virusscan: ClamAV start ook (COMPOSE_PROFILES=virusscan in .env).")
     }
 
     # Start
-    Write-Host "== Starting"
+    Write-Host (T "== Starting" "== Starten")
     Push-Location $dir
     try {
         docker compose pull
-        if ($LASTEXITCODE -ne 0) { Write-Host "Error: docker compose pull failed." -ForegroundColor Red; return }
+        if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: docker compose pull failed." "Fout: docker compose pull mislukte.") -ForegroundColor Red; return }
         docker compose up -d
-        if ($LASTEXITCODE -ne 0) { Write-Host "Error: docker compose up failed." -ForegroundColor Red; return }
+        if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: docker compose up failed." "Fout: docker compose up mislukte.") -ForegroundColor Red; return }
         # VIRUSSCAN=uit: stop a ClamAV container from before (naming it enables its profile once)
         if (-not $virusscan) { docker compose rm -s -f clamav *> $null }
     } finally {
@@ -143,13 +152,13 @@ function Install-Platform {
     }
     # The one-time setup code for the first admin account (none if an admin already exists)
     Push-Location $dir
-    try { $code = (docker compose exec -T platform python -m app.cli setup-code 2>$null) } finally { Pop-Location }
+    try { $code = (docker compose exec -T platform python -m app.cli setup-code 2>$null); $codeOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
     Write-Host ""
-    Write-Host "Done. Open $url and create the admin account (keep an authenticator app at hand)." -ForegroundColor Green
-    if ($LASTEXITCODE -eq 0 -and $code) { Write-Host "Setup code (needed once, for the admin account): $code" -ForegroundColor Yellow }
-    if ($virusscan) { Write-Host "Virus scan: ClamAV first downloads its virus definitions (a few minutes); then turn on the plugin in Admin -> Plugins -> Virus scan." }
-    Write-Host "Documentation: $docs"
-    Write-Host "Update later with the same command."
+    Write-Host (T "Done. Open $url and create the admin account (keep an authenticator app at hand)." "Klaar. Open $url en maak het beheerdersaccount (houd een authenticator-app bij de hand).") -ForegroundColor Green
+    if ($codeOk -and $code) { Write-Host (T "Setup code (needed once, for the admin account): $code" "Setupcode (eenmalig nodig, voor het beheerdersaccount): $code") -ForegroundColor Yellow }
+    if ($virusscan) { Write-Host (T "Virus scan: ClamAV first downloads its virus definitions (a few minutes); then turn on the plugin in Admin -> Plugins -> Virus scan." "Virusscan: ClamAV haalt eerst zijn virusdefinities op (enkele minuten); zet daarna de plugin aan in Beheer -> Plugins -> Virusscan.") }
+    Write-Host (T "Documentation: $docs" "Documentatie: $docs")
+    Write-Host (T "Update later with the same command." "Later bijwerken doe je met hetzelfde commando.")
     Start-Process $url
 }
 

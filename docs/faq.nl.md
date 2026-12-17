@@ -15,7 +15,8 @@ Accountmenu (rechtsboven) → Taal. De standaard voor de installatie staat in
 *Beheer → Overzicht → Huisstijl*.
 
 **Werkt het op een Raspberry Pi?**
-De kern draait op arm64, maar office, gezichten en media omzetten vragen een sterkere machine.
+Ja, het image bestaat voor arm64 (een Pi 4/5 met een 64-bit OS en minstens 4 GB). Office,
+gezichten en media omzetten vragen wel een sterkere machine, en *Vertalen (eigen motor)* voorlopig amd64.
 
 **Waarom zie ik geen knop om bij te werken?**
 Ofwel beheert ClusterForge de installatie (werk daar bij), ofwel gebruik je de snelle start

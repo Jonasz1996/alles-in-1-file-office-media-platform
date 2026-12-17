@@ -127,6 +127,10 @@ class Compose(Server):
             "  platform:\n"
             f"    image: {self.image}\n"
             "    pull_policy: never\n"
+            # De eerste beheerder zonder setup-code van de console (zoals conftest.py; sinds de
+            # installatietest van 14/12 gaf /auth/setup hier anders 403 setup_code_wrong)
+            "    environment:\n"
+            "      PLATFORM_SETUP_CODE: uit\n"
             "    volumes:\n"
             "      - platform-data:/data\n"
             "  analyse:\n"

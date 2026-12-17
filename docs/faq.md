@@ -14,7 +14,8 @@ Account menu (top right) → Language. The default for the installation is under
 *Admin → Overview → Branding*.
 
 **Does it work on a Raspberry Pi?**
-The core runs on arm64, but office, faces and media transcoding need a stronger machine.
+Yes, the image exists for arm64 (a Pi 4/5 with a 64-bit OS and at least 4 GB). Office, faces
+and media transcoding do need a stronger machine, and *Translate (own engine)* needs amd64 for now.
 
 **Why is the update button missing?**
 Either the installation is managed by ClusterForge (update there), the quick start is used
