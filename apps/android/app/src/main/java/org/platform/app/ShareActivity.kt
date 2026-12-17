@@ -6,9 +6,11 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import org.platform.app.api.appLanguage
 
-/** De map op het platform waar gedeelde bestanden komen (in de hoofdmap). */
-const val SHARE_FOLDER = "Gedeeld vanaf Android"
+/** De map op het platform waar gedeelde bestanden komen (in de hoofdmap), in de taal van de app. */
+val SHARE_FOLDER: String
+    get() = if (appLanguage() == "en") "Shared from Android" else "Gedeeld vanaf Android"
 
 /** De bestanden uit een deel-intent (één of meer, ACTION_SEND of ACTION_SEND_MULTIPLE). */
 fun sharedUris(intent: Intent?): List<Uri> {

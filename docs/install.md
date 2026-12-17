@@ -15,7 +15,7 @@ parts uses about **400 MB RAM** and **2.5 GB disk**, plus your files.
 | | Without optional parts | | With everything | |
 |---|---|---|---|---|
 | | **Minimum** | **Recommended** | **Minimum** | **Recommended** |
-| CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
+| CPU (amd64 or arm64) | 2 cores | 4 cores | 2 cores | 4 cores |
 | RAM | 1 GB | 4 GB | 4 GB | 8 GB |
 | Disk | 10 GB + your files | 20 GB + your files | 30 GB + your files | 50 GB + your files |
 
@@ -34,7 +34,7 @@ parts uses about **400 MB RAM** and **2.5 GB disk**, plus your files.
 
 ## One-line install (Linux and Windows)
 
-Linux (amd64, as root or a user with sudo):
+Linux (amd64 or arm64, as root or a user with sudo):
 
 ```bash
 curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
@@ -58,6 +58,11 @@ For the plugin *Virus scan* add ClamAV (about 1 GB RAM extra): `curl … | VIRUS
 (Windows: `$env:VIRUSSCAN = "aan"` before the command), or put `VIRUSSCAN=aan` in `.env` and run
 the command again. ClamAV first downloads its virus definitions (a few minutes); then turn on the
 plugin in *Admin → Plugins*. `VIRUSSCAN=uit` removes the container again.
+
+The messages follow the system language (Dutch on a Dutch system, English otherwise);
+`INSTALL_LANG=nl` or `INSTALL_LANG=en` chooses. With Dutch the new `.env` gets
+`DEFAULT_LOCALE=nl`. The image exists for amd64 and arm64 (Raspberry Pi 4/5 with a 64-bit OS);
+on arm64 the plugin *Translate (own engine)* is not available yet.
 
 For a full server, Debian 12/13 or Ubuntu 22.04+ (a VM, a bare-metal server, or an unprivileged
 Proxmox LXC with *nesting* and *keyctl* enabled). Data of the full install lives in

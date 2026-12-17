@@ -9,6 +9,8 @@ export default {
   media_probe_pending: { en: "This file is still being prepared; try again in a moment" },
   media_unavailable: { en: "This file cannot be played" },
   media_unsupported: { en: "This file cannot be played on this device" },
+  // Van de browser zelf (player/controller, direct, mse): geen code van de server
+  media_decode: { en: "Your browser cannot play this video" },
   media_hdr: { en: "This HDR video cannot be converted" },
   media_busy: { en: "The server is too busy to play this right now" },
   media_session_gone: { en: "This playback session no longer exists" },

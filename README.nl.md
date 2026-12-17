@@ -75,7 +75,7 @@ Open daarna het adres dat het toont en maak het eerste beheerdersaccount aan met
 | | Zonder optionele onderdelen | | Met alles | |
 |---|---|---|---|---|
 | | **Minimum** | **Aanbevolen** | **Minimum** | **Aanbevolen** |
-| CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
+| CPU (amd64 of arm64) | 2 cores | 4 cores | 2 cores | 4 cores |
 | RAM | 1 GB | 4 GB | 4 GB | 8 GB |
 | Schijf | 10 GB + je bestanden | 20 GB + je bestanden | 30 GB + je bestanden | 50 GB + je bestanden |
 | Software | Docker 24+ met Compose v2 | | | |

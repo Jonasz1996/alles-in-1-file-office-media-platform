@@ -1,5 +1,7 @@
 # Demo data, screenshots and the demo GIF
 
+English · [Nederlands](README.nl.md)
+
 The screenshots and the GIF in the README and on the documentation site come from an empty demo
 server with made-up data, never from a real installation: no real names, addresses, IPs or
 hostnames.

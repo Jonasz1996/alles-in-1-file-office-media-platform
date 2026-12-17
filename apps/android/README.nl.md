@@ -95,7 +95,7 @@ Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw
 
 - Mappen openen, downloaden (naar Downloads) en uploaden.
 - **Delen naar het platform** (0.2.32): in een andere app Delen → "Naar het platform"; het
-  bestand komt in de map "Gedeeld vanaf Android".
+  bestand komt in de map "Gedeeld vanaf Android" (op een Engelstalige telefoon: "Shared from Android").
 - **Synchroniseren** op de achtergrond (elk uur, standaard alleen via wifi): camera-upload naar
   "Camera-uploads", en één map van het toestel in twee richtingen gelijk met een map op het
   platform, met conflictkopieën en de prullenbak (`sync/FolderSync.kt`).

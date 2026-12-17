@@ -21,7 +21,7 @@ Kijkt nieuwe bestanden op de achtergrond na met ClamAV. Standaard **uit**.
 ## ClamAV
 
 - Single node: `VIRUSSCAN=aan` in `/opt/platform/.env`, dan het update-commando. install.sh
-  neemt `infra/single/compose.virusscan.yaml` mee (image `clamav/clamav:1.4`, 1,5 GB
+  neemt `infra/single/compose.virusscan.yaml` mee (image `clamav/clamav-debian:1.4`, amd64 en arm64, 1,5 GB
   geheugengrens, definities in volume `clamav-db`, poort 3310 alleen intern). Daarna de plugin
   aanzetten in Beheer → Plugins.
 - Cluster (ClusterForge): clamav-daemon 1.4 per node via apt, met `MemoryMax=1536M` in de

@@ -95,7 +95,8 @@ By topic; the version it arrived in is in brackets. What is new per version is i
 
 - Open folders, download (to Downloads) and upload.
 - **Share to the platform** (0.2.32): in another app Share → "To the platform"; the file lands
-  in the folder "Gedeeld vanaf Android" (Shared from Android).
+  in the folder "Shared from Android" (on a phone in another language than English: "Gedeeld
+  vanaf Android", the language of the app).
 - **Sync** in the background (every hour, Wi-Fi only by default): camera upload to
   "Camera-uploads", and one folder of the device kept equal in both directions with a folder on
   the platform, with conflict copies and the trash (`sync/FolderSync.kt`).

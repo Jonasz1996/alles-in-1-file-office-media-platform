@@ -9,6 +9,30 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **arm64 image**: `ghcr.io/jbogaert-labs/media` is now built for `linux/amd64` and
+  `linux/arm64` (native runners, one multi-arch tag), so it runs on a Raspberry Pi 4/5 with a
+  64-bit OS. The one-line installer accepts arm64. Not yet on arm64: the plugin *Translate (own
+  engine)*.
+- The one-line installers (`install.sh`, `install.ps1`) speak Dutch or English: the system
+  language, or `INSTALL_LANG=nl` / `en`. With Dutch, a new `.env` gets `DEFAULT_LOCALE=nl`.
+- Dutch versions of `SECURITY.md`, `CONTRIBUTING.md` and `tools/demo/README.md`.
+
+### Changed
+- Virus scan uses `clamav/clamav-debian:1.4`, the official multi-arch ClamAV image (the Alpine
+  `clamav/clamav` is amd64 only); `CLAMAV_IMAGE` in `.env` overrides it. If ClamAV does not get
+  ready after updating, remove its definitions once (`docker compose rm -sf clamav &&
+  docker volume rm media_clamav-db`, then the update command): it downloads them again.
+
+### Fixed
+- **Version number**: 0.9.1 and 0.9.2 still showed 0.9.0 under *Admin → About & updates*. The
+  release workflow now refuses a tag that differs from the version in the code.
+- The Android app sends its language with every request, so error messages and reasons from
+  the server are in the language of the app; the share folder is called "Shared from Android" on
+  an English phone.
+- English web app: "Your browser cannot play this video" instead of a Dutch text; the sample in
+  the HTML editor tool follows the language.
+
 ## [0.9.2] - 2026-12-16
 
 ### Fixed

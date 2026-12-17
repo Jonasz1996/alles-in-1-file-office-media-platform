@@ -231,6 +231,7 @@
 "media_bench_busy": "Measuring is only possible when nothing is being converted",
 "media_books_off": "Turn on the plugin Books first",
 "media_busy": "The server is too busy to play this right now",
+"media_decode": "Your browser cannot play this video",
 "media_ffmpeg_missing": "ffmpeg is missing or not working in the media worker",
 "media_games_off": "Turn on the Games plugin first",
 "media_hdr": "This HDR video cannot be converted",

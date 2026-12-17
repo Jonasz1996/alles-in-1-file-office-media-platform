@@ -75,7 +75,7 @@ Then open the URL it prints and create the first admin account with the one-time
 | | Without optional parts | | With everything | |
 |---|---|---|---|---|
 | | **Minimum** | **Recommended** | **Minimum** | **Recommended** |
-| CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
+| CPU (amd64 or arm64) | 2 cores | 4 cores | 2 cores | 4 cores |
 | RAM | 1 GB | 4 GB | 4 GB | 8 GB |
 | Disk | 10 GB + your files | 20 GB + your files | 30 GB + your files | 50 GB + your files |
 | Software | Docker 24+ with Compose v2 | | | |

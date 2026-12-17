@@ -639,7 +639,9 @@ const COMMANDS: [string, string][] = [
 
 export function HtmlEditor(): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
-  const [html, setHtml] = useState("<h2>Titel</h2><p>Typ hier je <strong>tekst</strong>.</p>");
+  const [html, setHtml] = useState(() =>
+    locale() === "en" ? "<h2>Title</h2><p>Type your <strong>text</strong> here.</p>" : "<h2>Titel</h2><p>Typ hier je <strong>tekst</strong>.</p>",
+  );
   useEffect(() => {
     if (box.current) box.current.innerHTML = html;
   }, []);

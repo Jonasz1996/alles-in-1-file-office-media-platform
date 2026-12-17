@@ -34,7 +34,8 @@ services:
   # and keeps them in the volume clamav-db. The first start downloads ±300 MB of definitions:
   # clamd answers only after that (a few minutes). Port 3310 stays inside this network.
   clamav:
-    image: clamav/clamav:1.4
+    # clamav-debian: the official multi-arch build (amd64, arm64); clamav/clamav is amd64 only
+    image: ${CLAMAV_IMAGE:-clamav/clamav-debian:1.4}
     profiles: [virusscan]
     restart: unless-stopped
     environment:

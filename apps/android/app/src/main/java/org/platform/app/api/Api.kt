@@ -17,7 +17,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+/** "en" als het toestel Engels is (dan toont Android values-en), anders "nl" (values). */
+fun appLanguage(): String = if (Locale.getDefault().language == "en") "en" else "nl"
 
 /** Een fout van het platform: de HTTP-status en de code uit {"detail": {"code", "message"}}. */
 class ApiException(val status: Int, val code: String?, message: String) : IOException(message)
@@ -30,6 +34,16 @@ class Api(private val session: Session) {
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 
     val http: OkHttpClient = OkHttpClient.Builder()
+        // De taal van de app (values = Nederlands, values-en = Engels): de server geeft foutmeldingen
+        // en redenen dan in dezelfde taal (errors.wants_english, vertaal.taal). Een eigen header
+        // van een verzoek (zeldzaam) blijft staan.
+        .addInterceptor { chain ->
+            val req = chain.request()
+            chain.proceed(
+                if (req.header("Accept-Language") != null) req
+                else req.newBuilder().header("Accept-Language", appLanguage()).build(),
+            )
+        }
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.MINUTES)
@@ -40,7 +54,7 @@ class Api(private val session: Session) {
 
     fun url(path: String): String {
         if (path.startsWith("http://") || path.startsWith("https://")) return path
-        val base = session.server ?: throw ApiException(0, "no_server", "Geen platform gekozen")
+        val base = session.server ?: throw ApiException(0, "no_server", if (appLanguage() == "en") "No platform chosen" else "Geen platform gekozen")
         return base.trimEnd('/') + path
     }
 

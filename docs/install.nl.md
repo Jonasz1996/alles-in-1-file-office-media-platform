@@ -16,7 +16,7 @@ optionele onderdelen ongeveer **400 MB RAM** en **2,5 GB schijf**, plus je besta
 | | Zonder optionele onderdelen | | Met alles | |
 |---|---|---|---|---|
 | | **Minimum** | **Aanbevolen** | **Minimum** | **Aanbevolen** |
-| CPU (amd64) | 2 cores | 4 cores | 2 cores | 4 cores |
+| CPU (amd64 of arm64) | 2 cores | 4 cores | 2 cores | 4 cores |
 | RAM | 1 GB | 4 GB | 4 GB | 8 GB |
 | Schijf | 10 GB + je bestanden | 20 GB + je bestanden | 30 GB + je bestanden | 50 GB + je bestanden |
 
@@ -36,7 +36,7 @@ optionele onderdelen ongeveer **400 MB RAM** en **2,5 GB schijf**, plus je besta
 
 ## Installeren met één regel (Linux en Windows)
 
-Linux (amd64, als root of een gebruiker met sudo):
+Linux (amd64 of arm64, als root of een gebruiker met sudo):
 
 ```bash
 curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
@@ -60,6 +60,11 @@ Voor de plugin *Virusscan* komt ClamAV erbij (ongeveer 1 GB RAM extra): `curl �
 (Windows: `$env:VIRUSSCAN = "aan"` vóór het commando), of zet `VIRUSSCAN=aan` in `.env` en voer
 het commando opnieuw uit. ClamAV haalt eerst zijn virusdefinities op (enkele minuten); zet daarna
 de plugin aan in *Beheer → Plugins*. `VIRUSSCAN=uit` haalt de container weer weg.
+
+De meldingen volgen de taal van het systeem (Nederlands op een Nederlandstalig systeem, anders
+Engels); `INSTALL_LANG=nl` of `INSTALL_LANG=en` kiest zelf. Met Nederlands krijgt de nieuwe
+`.env` meteen `DEFAULT_LOCALE=nl`. Het image bestaat voor amd64 en arm64 (Raspberry Pi 4/5 met
+een 64-bit OS); op arm64 is de plugin *Vertalen (eigen motor)* er nog niet.
 
 Voor een volledige server: Debian 12/13 of Ubuntu 22.04+ (een VM, een server, of een
 unprivileged Proxmox-LXC met *nesting* en *keyctl* aan). De data van de volledige installatie

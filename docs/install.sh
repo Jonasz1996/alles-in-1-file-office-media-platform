@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-line install (Linux, amd64), also the update command:
+# One-line install (Linux, amd64 or arm64), also the update command:
 #   curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 #
 # Checks the machine against the minimum requirements, installs Docker if you agree (or with
@@ -15,6 +15,8 @@
 #   VIRUSSCAN=aan                    also run ClamAV for the plugin Virus scan (±1 GB RAM extra);
 #                                    kept in .env, VIRUSSCAN=uit turns it off again
 #   PLATFORM_RAW=<raw base URL>      another source for compose.yaml (testing)
+#   INSTALL_LANG=nl                  Dutch output (default: Dutch when the system language is
+#                                    Dutch, else English); also INSTALL_LANG=en
 set -euo pipefail
 
 REPO=media
@@ -31,15 +33,24 @@ MIN_RAM_MB=900 REC_RAM_MB=3600
 MIN_RAM_GB=1 REC_RAM_GB=4
 MIN_DISK_GB=10 REC_DISK_GB=20
 
+# Language of the messages: INSTALL_LANG, else the system language (nl_BE, nl_NL: Dutch)
+case "${INSTALL_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
+  nl | nl[_-]* | NL) TAAL=nl ;;
+  *) TAAL=en ;;
+esac
+# en_nl "English" "Nederlands": the text in the chosen language
+en_nl() { if [ "$TAAL" = nl ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 say() { printf '%s\n' "$*"; }
+# zeg "English" "Nederlands": one line in the chosen language
+zeg() { say "$(en_nl "$1" "$2")"; }
 fail() {
-  printf 'Error: %s\n' "$*" >&2
+  printf '%s %s\n' "$(en_nl Error: Fout:)" "$*" >&2
   exit 1
 }
 
 SUDO=""
 if [ "$(id -u)" != 0 ]; then
-  command -v sudo >/dev/null 2>&1 || fail "run this as root (or install sudo)."
+  command -v sudo >/dev/null 2>&1 || fail "$(en_nl "run this as root (or install sudo)." "start dit als root (of installeer sudo).")"
   SUDO=sudo
 fi
 
@@ -48,9 +59,9 @@ ask() {
   local answer=""
   if [ "${NONINTERACTIVE:-0}" = 1 ]; then return 0; fi
   if ! { : </dev/tty; } 2>/dev/null; then
-    fail "$1 No terminal to ask on: run again with NONINTERACTIVE=1 to agree."
+    fail "$1 $(en_nl "No terminal to ask on: run again with NONINTERACTIVE=1 to agree." "Geen terminal om het te vragen: start opnieuw met NONINTERACTIVE=1 om akkoord te gaan.")"
   fi
-  printf '%s [y/N] ' "$1" >/dev/tty
+  printf '%s %s ' "$1" "$(en_nl '[y/N]' '[j/N]')" >/dev/tty
   read -r answer </dev/tty || true
   case $answer in y | Y | yes | Yes | j | J | ja | Ja) return 0 ;; *) return 1 ;; esac
 }
@@ -58,12 +69,10 @@ ask() {
 check_machine() {
   local arch cpus ram_kb ram_mb ram_gb disk_dir disk_gb
   arch=$(uname -m)
+  # The prebuilt image exists for amd64 and arm64 (since 0.9.3); docker pull takes the right one
   case $arch in
-    x86_64 | amd64) ;;
-    aarch64 | arm64)
-      fail "arm64 is not supported by the prebuilt image yet (amd64 only). See ${DOCS}install/ for building from source."
-      ;;
-    *) fail "unsupported CPU architecture $arch (amd64 needed)." ;;
+    x86_64 | amd64 | aarch64 | arm64) ;;
+    *) fail "$(en_nl "unsupported CPU architecture $arch (amd64 or arm64 needed)." "processorarchitectuur $arch wordt niet ondersteund (amd64 of arm64 nodig).")" ;;
   esac
   cpus=$(nproc 2>/dev/null || echo 1)
   ram_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || echo 0)
@@ -75,26 +84,37 @@ check_machine() {
   [ -d /var/lib/docker ] && disk_dir=/var/lib/docker
   disk_gb=$(df -Pk "$disk_dir" | awk 'NR == 2 { print int($4 / 1048576) }')
 
-  say "== Machine: $arch, $cpus CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free on $disk_dir"
-  [ "$cpus" -ge "$MIN_CPU" ] || fail "at least $MIN_CPU CPU cores needed (found $cpus)."
-  [ "$ram_mb" -ge "$MIN_RAM_MB" ] || fail "at least $MIN_RAM_GB GB RAM needed (found $ram_mb MB)."
-  [ "$disk_gb" -ge "$MIN_DISK_GB" ] || fail "at least $MIN_DISK_GB GB free disk space needed (found $disk_gb GB)."
-  [ "$cpus" -ge "$REC_CPU" ] || say "   Note: $REC_CPU CPU cores are recommended."
-  [ "$ram_mb" -ge "$REC_RAM_MB" ] || say "   Note: $REC_RAM_GB GB RAM is recommended (8 GB with office, media worker and faces: full install)."
-  [ "$disk_gb" -ge "$REC_DISK_GB" ] || say "   Note: $REC_DISK_GB GB free disk space plus room for your files is recommended."
+  zeg "== Machine: $arch, $cpus CPU cores, ${ram_gb} GB RAM, ${disk_gb} GB free on $disk_dir" \
+    "== Machine: $arch, $cpus processorkernen, ${ram_gb} GB RAM, ${disk_gb} GB vrij op $disk_dir"
+  [ "$cpus" -ge "$MIN_CPU" ] || fail "$(en_nl "at least $MIN_CPU CPU cores needed (found $cpus)." "minstens $MIN_CPU processorkernen nodig (gevonden: $cpus).")"
+  [ "$ram_mb" -ge "$MIN_RAM_MB" ] || fail "$(en_nl "at least $MIN_RAM_GB GB RAM needed (found $ram_mb MB)." "minstens $MIN_RAM_GB GB RAM nodig (gevonden: $ram_mb MB).")"
+  [ "$disk_gb" -ge "$MIN_DISK_GB" ] || fail "$(en_nl "at least $MIN_DISK_GB GB free disk space needed (found $disk_gb GB)." "minstens $MIN_DISK_GB GB vrije schijfruimte nodig (gevonden: $disk_gb GB).")"
+  [ "$cpus" -ge "$REC_CPU" ] || zeg "   Note: $REC_CPU CPU cores are recommended." "   Let op: $REC_CPU processorkernen aangeraden."
+  [ "$ram_mb" -ge "$REC_RAM_MB" ] || zeg "   Note: $REC_RAM_GB GB RAM is recommended (8 GB with office, media worker and faces: full install)." \
+    "   Let op: $REC_RAM_GB GB RAM aangeraden (8 GB met office, mediaworker en gezichten: volledige installatie)."
+  [ "$disk_gb" -ge "$REC_DISK_GB" ] || zeg "   Note: $REC_DISK_GB GB free disk space plus room for your files is recommended." \
+    "   Let op: $REC_DISK_GB GB vrije schijfruimte plus plaats voor je bestanden aangeraden."
+  case $arch in
+    aarch64 | arm64)
+      zeg "   Note: arm64 (Raspberry Pi and others). Office and faces want a strong machine; the" \
+        "   Let op: arm64 (Raspberry Pi en andere). Office en gezichten vragen een sterke machine;"
+      zeg "   plugin Translate (own engine) needs amd64 for now." \
+        "   de plugin Vertalen (eigen motor) vraagt voorlopig amd64."
+      ;;
+  esac
 }
 
 check_docker() {
   if ! command -v docker >/dev/null 2>&1; then
-    say "== Docker is not installed."
-    ask "Install Docker now with the official script from get.docker.com?" ||
-      fail "Docker is needed. Install it (https://docs.docker.com/engine/install/) and run this again."
-    command -v curl >/dev/null 2>&1 || fail "curl is needed."
+    zeg "== Docker is not installed." "== Docker is niet geïnstalleerd."
+    ask "$(en_nl "Install Docker now with the official script from get.docker.com?" "Docker nu installeren met het officiële script van get.docker.com?")" ||
+      fail "$(en_nl "Docker is needed. Install it (https://docs.docker.com/engine/install/) and run this again." "Docker is nodig. Installeer het (https://docs.docker.com/engine/install/) en start dit opnieuw.")"
+    command -v curl >/dev/null 2>&1 || fail "$(en_nl "curl is needed." "curl is nodig.")"
     curl -fsSL https://get.docker.com | $SUDO sh
   fi
-  $SUDO docker info >/dev/null 2>&1 || fail "Docker is installed but not running (try: ${SUDO:+sudo }systemctl start docker)."
+  $SUDO docker info >/dev/null 2>&1 || fail "$(en_nl "Docker is installed but not running" "Docker is geïnstalleerd maar draait niet") ($(en_nl try probeer): ${SUDO:+sudo }systemctl start docker)."
   $SUDO docker compose version >/dev/null 2>&1 ||
-    fail "Docker Compose v2 is missing (the docker-compose-plugin package; 'docker compose version' must work)."
+    fail "$(en_nl "Docker Compose v2 is missing (the docker-compose-plugin package; 'docker compose version' must work)." "Docker Compose v2 ontbreekt (het pakket docker-compose-plugin; 'docker compose version' moet werken).")"
 }
 
 random_secret() {
@@ -107,17 +127,17 @@ random_secret() {
 
 setup_files() {
   local tmp
-  say "== Files in $DIR"
+  zeg "== Files in $DIR" "== Bestanden in $DIR"
   $SUDO mkdir -p "$DIR"
   tmp=$(mktemp)
   curl -fsSL "$RAW/deploy/compose.yaml" -o "$tmp" || {
     rm -f "$tmp"
-    fail "could not download compose.yaml from $RAW."
+    fail "$(en_nl "could not download compose.yaml from $RAW." "kon compose.yaml niet downloaden van $RAW.")"
   }
   $SUDO install -m 644 "$tmp" "$DIR/compose.yaml"
   rm -f "$tmp"
   if $SUDO test -e "$DIR/.env"; then
-    say "   .env exists: kept as it is (update)."
+    zeg "   .env exists: kept as it is (update)." "   .env bestaat al: blijft zoals hij is (bijwerken)."
   else
     tmp=$(mktemp)
     chmod 600 "$tmp"
@@ -129,11 +149,12 @@ setup_files() {
       echo "# Behind a reverse proxy: its address(es), comma separated"
       echo "# TRUSTED_PROXIES="
       echo "# SECURE_COOKIES=true"
-      echo "# DEFAULT_LOCALE=en"
+      # The language of the installer becomes the default of the app (users can still choose)
+      if [ "$TAAL" = nl ]; then echo "DEFAULT_LOCALE=nl"; else echo "# DEFAULT_LOCALE=en"; fi
     } >"$tmp"
     $SUDO install -m 600 "$tmp" "$DIR/.env"
     rm -f "$tmp"
-    say "   .env created with a random secret (chmod 600)."
+    zeg "   .env created with a random secret (chmod 600)." "   .env gemaakt met een willekeurig geheim (chmod 600)."
   fi
   setup_virusscan
 }
@@ -159,7 +180,7 @@ setup_virusscan() {
     "") ;;
     aan | on | 1 | yes | ja | true) env_put VIRUSSCAN aan ;;
     uit | off | 0 | no | nee | false) env_put VIRUSSCAN uit ;;
-    *) fail "VIRUSSCAN must be aan or uit (now: $VIRUSSCAN)." ;;
+    *) fail "$(en_nl "VIRUSSCAN must be aan or uit (now: $VIRUSSCAN)." "VIRUSSCAN moet aan of uit zijn (nu: $VIRUSSCAN).")" ;;
   esac
   want=$(env_get VIRUSSCAN)
   profiles=$(env_get COMPOSE_PROFILES)
@@ -175,14 +196,16 @@ setup_virusscan() {
     env_put COMPOSE_PROFILES "$profiles"
   fi
   if [ "$VIRUSSCAN_ON" = 1 ]; then
-    say "   Virus scan: ClamAV is started as well (COMPOSE_PROFILES=virusscan in .env)."
+    zeg "   Virus scan: ClamAV is started as well (COMPOSE_PROFILES=virusscan in .env)." \
+      "   Virusscan: ClamAV start ook (COMPOSE_PROFILES=virusscan in .env)."
     [ "$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null || echo 0)" -ge 2500 ] ||
-      say "   Note: ClamAV needs about 1 GB RAM on top of the platform; 3 GB or more is advised."
+      zeg "   Note: ClamAV needs about 1 GB RAM on top of the platform; 3 GB or more is advised." \
+        "   Let op: ClamAV vraagt ongeveer 1 GB RAM bovenop het platform; 3 GB of meer aangeraden."
   fi
 }
 
 start_platform() {
-  say "== Starting"
+  zeg "== Starting" "== Starten"
   (cd "$DIR" && $SUDO docker compose pull && $SUDO docker compose up -d)
   # VIRUSSCAN=uit: a ClamAV container from before keeps running otherwise (naming the service
   # enables its profile for this one command)
@@ -208,19 +231,24 @@ show_result() {
     [ "$i" = 60 ] || sleep 2
   done
   say
-  say "Done. Open $url and create the admin account (keep an authenticator app at hand)."
-  [ -z "$code" ] || say "Setup code (needed once, for the admin account): $code"
-  [ -n "$code" ] || [ "$rc" = 3 ] || say "No setup code shown? It is in the log: cd $DIR && docker compose logs platform | grep -i setup"
+  zeg "Done. Open $url and create the admin account (keep an authenticator app at hand)." \
+    "Klaar. Open $url en maak het beheerdersaccount (houd een authenticator-app bij de hand)."
+  [ -z "$code" ] || zeg "Setup code (needed once, for the admin account): $code" \
+    "Setupcode (één keer nodig, voor het beheerdersaccount): $code"
+  [ -n "$code" ] || [ "$rc" = 3 ] || zeg "No setup code shown? It is in the log: cd $DIR && docker compose logs platform | grep -i setup" \
+    "Geen setupcode te zien? Hij staat in het log: cd $DIR && docker compose logs platform | grep -i setup"
   if [ "$VIRUSSCAN_ON" = 1 ]; then
-    say "Virus scan: ClamAV first downloads its virus definitions (a few minutes); then turn on"
-    say "the plugin in Admin → Plugins → Virus scan."
+    zeg "Virus scan: ClamAV first downloads its virus definitions (a few minutes); then turn on" \
+      "Virusscan: ClamAV haalt eerst zijn virusdefinities op (enkele minuten); zet daarna"
+    zeg "the plugin in Admin → Plugins → Virus scan." \
+      "de plugin aan in Beheer → Plugins → Virusscan."
   fi
-  say "Documentation: $DOCS"
-  say "Update later with the same command."
+  zeg "Documentation: $DOCS" "Documentatie: $DOCS"
+  zeg "Update later with the same command." "Later bijwerken doe je met hetzelfde commando."
 }
 
 main() {
-  command -v curl >/dev/null 2>&1 || fail "curl is needed (apt install -y curl)."
+  command -v curl >/dev/null 2>&1 || fail "$(en_nl "curl is needed (apt install -y curl)." "curl is nodig (apt install -y curl).")"
   check_machine
   check_docker
   setup_files
