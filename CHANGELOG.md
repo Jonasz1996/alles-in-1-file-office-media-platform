@@ -9,6 +9,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-17
+
 ### Added
 - **arm64 image**: `ghcr.io/jbogaert-labs/media` is now built for `linux/amd64` and
   `linux/arm64` (native runners, one multi-arch tag), so it runs on a Raspberry Pi 4/5 with a
