@@ -123,5 +123,11 @@ ansible-playbook -i inventory/hosts.example.yml tests/render.yml -e render_dir=/
 docker compose -f /tmp/render/node1/compose.yaml config -q
 ```
 
-Not yet in this step (phase 1 part 2): offsite backups (pgBackRest and restic), Redis and search,
-alerts by email or push, and the failover test itself.
+Redis and a separate search engine are not needed (decision B17). Search runs on PostgreSQL with
+its own index (`fts_node`, migration 0014, since 0.8.2). Live updates (SSE) and the WebDAV folder
+ETags reach every node through PostgreSQL `LISTEN/NOTIFY` (`api/app/livebridge.py`, on by
+default with PostgreSQL, `PLATFORM_LIVE_CLUSTER=false` turns it off): an upload on node 1 shows
+up live for someone connected through node 2.
+
+Not yet in this step (phase 1 part 2): offsite backups (pgBackRest and restic), alerts by email or
+push, and the failover test itself.

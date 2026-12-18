@@ -136,6 +136,9 @@ class Settings(BaseSettings):
     cluster_edge_port: int = 8082
     cluster_api_port: int = 8000
     cluster_app_one_node: bool = False
+    # Live gebeurtenissen (SSE) en de map-ETags van WebDAV ook naar de andere nodes en processen,
+    # via LISTEN/NOTIFY van PostgreSQL (app/livebridge.py). Alleen op PostgreSQL; op SQLite niets
+    live_cluster: bool = True
     # Waar toestellen in het LAN het platform rechtstreeks bereiken, zonder Nginx Proxy Manager:
     # in het cluster het VIP (ClusterForge: PLATFORM_LAN_ADDRESS={{ .params.vip }}). Plugins met
     # een eigen poort (Synchroniseren, NAS-shares) vullen er hun adres mee in (plugins.lan_host).

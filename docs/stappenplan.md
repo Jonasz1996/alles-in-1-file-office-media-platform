@@ -279,7 +279,8 @@ zonder applicatie.
 - [ ] SeaweedFS: 3 masters (Raft), volume server per node, filer +
   S3-gateway, replicatie 001, buckets vault/media/thumbs/cache
 
-- [ ] Redis Sentinel (3) en Typesense-cluster (3)
+- [x] ~~Redis Sentinel (3) en Typesense-cluster (3)~~ vervalt (B17): zoeken op PostgreSQL
+  (`fts_node`, 0.8.2), live updates tussen de nodes via LISTEN/NOTIFY (`app/livebridge.py`)
 
 - [ ] nginx ingress + TLS via cert-manager (Let's Encrypt, DNS-01
   wildcard)

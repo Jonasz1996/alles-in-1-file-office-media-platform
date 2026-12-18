@@ -32,6 +32,7 @@ from app import (
     errors,
     events,
     jobs,
+    livebridge,
     loopwatch,
     photometa,
     plugins,
@@ -666,6 +667,8 @@ async def lifespan(app: FastAPI):
     await analyse_pgcheck.check(settings)
     if events.hub.closed:  # een eerdere keer gestopt in hetzelfde proces (tests)
         events.hub = events.Hub()
+    # Op PostgreSQL: gebeurtenissen ook naar de andere nodes (LISTEN/NOTIFY, app/livebridge.py)
+    bridge = livebridge.maybe_start(settings)
     certs = CertManager(settings)
     await certs.start()
     # Plugins (docs/plugins.md): alleen wat aan staat, wordt geïmporteerd en gekoppeld
@@ -746,6 +749,8 @@ async def lifespan(app: FastAPI):
         yield
     watch.stop()
     media_runtime.begin_stop(app)  # na een signaal of serve.run al gebeurd
+    if bridge is not None:
+        await bridge.stop()
     events.hub.close()  # wat nog openstond afronden (na een signaal al gebeurd)
     events.hub = events.Hub()  # een volgende start in hetzelfde proces (tests) kan weer
     await _office_stop(app)
