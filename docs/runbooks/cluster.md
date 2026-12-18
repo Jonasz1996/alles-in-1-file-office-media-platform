@@ -459,6 +459,24 @@ PostgreSQL zijn verbinding en neemt een andere node de volgende ronde. Wie nu be
 het ophalen van de client-apps (`data/apps`) en het opruimen van afgebroken uploads; die doen
 geen dubbel werk dat kwaad kan.
 
+## Live updates op elke node
+
+Elke gebeurtenis (een bestand erbij, een preview klaar, een nieuwe deling) gaat met `pg_notify` op
+het kanaal `platform_live` naar elke node en elk proces (`app/livebridge.py`); elke node luistert
+met een eigen verbinding (`LISTEN`). Zo krijgt wie via een andere node verbonden is het ook live
+te zien, en blijven de map-ETags van WebDAV op elke node juist. Geen Redis (B17).
+
+- **Te groot** (meer dan ±8 KB, bv. een grote bulkactie): op de andere nodes haken de
+  verbindingen van die gebruikers af; de app verbindt opnieuw en laadt alles.
+- **Failover van de database**: de nodes verbinden opnieuw (wachten tot 30 s); daarna laadt
+  elke open verbinding één keer opnieuw. In het log: `Luisteren naar de andere nodes
+  onderbroken` en `Weer verbonden met de andere nodes`.
+- **Nakijken** op de primary: `SELECT pid, client_addr, query FROM pg_stat_activity WHERE
+  application_name = 'platform-live';` geeft per app-proces twee verbindingen: één die luistert
+  en één die verstuurt.
+- **Uit**: `PLATFORM_LIVE_CLUSTER=false` (dan weer alleen binnen het proces, zoals vóór deze
+  versie).
+
 ## Wat er op een node staat
 
 | Wat | Waar | Van wie |

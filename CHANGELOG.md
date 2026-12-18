@@ -9,6 +9,15 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **Live updates across cluster nodes**: on PostgreSQL every live event (SSE) also goes to the
+  other nodes and processes through `LISTEN/NOTIFY` (`app/livebridge.py`), so an upload on one
+  node shows up live for someone connected through another, and WebDAV folder ETags stay right
+  on every node. No Redis (B17). Events too large for `NOTIFY` (over ~8 KB, e.g. big bulk
+  actions) make those users' connections on the other nodes reconnect and reload; after a lost
+  database connection every connection reloads once. On by default with PostgreSQL;
+  `PLATFORM_LIVE_CLUSTER=false` turns it off. SQLite is unchanged.
+
 ## [0.9.3] - 2026-12-17
 
 ### Added

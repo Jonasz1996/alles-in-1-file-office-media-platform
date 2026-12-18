@@ -1,6 +1,7 @@
 """Gebeurtenissen live naar de web-app en apps: een bestand erbij, een preview klaar, een
-nieuwe deling. Eén proces, dus gewoon in het geheugen; in het cluster komt hier later een
-pub/sub tussen de nodes bij.
+nieuwe deling. In het geheugen van het proces; op PostgreSQL gaat elke gebeurtenis ook naar de
+andere nodes en processen (app/livebridge.py, LISTEN/NOTIFY), zodat een upload op node 1 ook
+live verschijnt bij wie via node 2 verbonden is.
 
 Publiceer pas na de commit, zodat wie de gebeurtenis ziet en opnieuw laadt, de wijziging
 ook echt vindt.
@@ -86,6 +87,14 @@ class Hub:
                 sub.end()
         self._subs.clear()
 
+    def drop(self, user_ids: Iterable[uuid.UUID] | None = None) -> None:
+        """Laat deze verbindingen (None: alle) afhaken. De client verbindt opnieuw en laadt
+        alles opnieuw, net als na achterlopen: voor gebeurtenissen die gemist kunnen zijn."""
+        for user_id in list(self._subs) if user_ids is None else set(user_ids):
+            for sub in list(self._subs.get(user_id, ())):
+                self._remove(sub)
+                sub.end()
+
     def listeners(self, user_id: uuid.UUID) -> int:
         return len(self._subs.get(user_id, ()))
 
@@ -93,10 +102,23 @@ class Hub:
 hub = Hub()
 # Wie elke gebeurtenis ook wil zien, synchroon en zonder I/O: (type, data). Nu de map-ETags
 # van WebDAV (app/nc/etags.py).
+# Een tap krijgt ook de gebeurtenissen van andere nodes, en RESET als er gemist kunnen zijn.
 taps: list[Callable[[str, dict[str, Any]], None]] = []
+# Naar de andere nodes (app/livebridge.py zet hem op PostgreSQL); None = alleen dit proces
+outbox: Callable[[set[uuid.UUID], str, dict[str, Any]], None] | None = None
+# Naar de taps als de brug gebeurtenissen van andere nodes gemist kan hebben
+RESET = "live.reset"
 
 
 def publish(user_ids: Iterable[uuid.UUID], type: str, data: dict[str, Any]) -> None:
+    ids = set(user_ids)
+    deliver(ids, type, data)
+    if outbox is not None:
+        outbox(ids, type, data)
+
+
+def deliver(user_ids: Iterable[uuid.UUID], type: str, data: dict[str, Any]) -> None:
+    """In dit proces: de taps en de open verbindingen. Ook voor wat van een andere node komt."""
     for tap in taps:
         tap(type, data)
     hub.publish(user_ids, type, data)

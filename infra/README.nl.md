@@ -121,5 +121,11 @@ ansible-playbook -i inventory/hosts.example.yml tests/render.yml -e render_dir=/
 docker compose -f /tmp/render/node1/compose.yaml config -q
 ```
 
-Nog niet in deze stap (fase 1 deel 2): offsite-backups (pgBackRest en restic), Redis en
-zoeken, alerts per e-mail of push, en de failover-test zelf.
+Redis en een aparte zoekmachine zijn niet nodig (beslissing B17). Zoeken draait op PostgreSQL met
+een eigen index (`fts_node`, migratie 0014, sinds 0.8.2). Live updates (SSE) en de map-ETags van
+WebDAV komen op elke node via `LISTEN/NOTIFY` van PostgreSQL (`api/app/livebridge.py`, standaard
+aan met PostgreSQL, uit met `PLATFORM_LIVE_CLUSTER=false`): een upload op node 1 verschijnt live
+bij wie via node 2 verbonden is.
+
+Nog niet in deze stap (fase 1 deel 2): offsite-backups (pgBackRest en restic), alerts per e-mail
+of push, en de failover-test zelf.

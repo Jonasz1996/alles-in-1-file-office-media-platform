@@ -11,6 +11,9 @@ PROPFIND gaan alle mappen in `_dirty` en al hun voorouders een versie omhoog (é
 query). In het geheugen, met een `BOOT` per start: na een herstart (of een import buiten de
 app om, met een herstart erna) zijn alle map-ETags één keer nieuw en vergelijkt de client
 alles opnieuw. Bestanden met dezelfde inhoud downloadt hij dan niet opnieuw.
+
+In het cluster komen de gebeurtenissen van de andere nodes hier ook binnen (app/livebridge.py).
+Kan de brug er gemist hebben (events.RESET), dan net als na een herstart een nieuwe `BOOT`.
 """
 
 import secrets
@@ -30,6 +33,12 @@ _seq = 0
 
 
 def _tap(type: str, data: dict[str, Any]) -> None:
+    global BOOT
+    if type == events.RESET:
+        BOOT = secrets.token_hex(4)
+        _dirty.clear()
+        _version.clear()
+        return
     if not type.startswith("node."):
         return
     for key in ("parent_id", "old_parent_id", "id"):
