@@ -559,6 +559,7 @@ PY
   UP_MEDIA_RC=0    # wat `compose up media` teruggeeft
   EXEC_RC=0        # wat `compose exec` teruggeeft
   EXEC_OUT=""      # wat `compose exec … media-status --sessions` print
+  # shellcheck disable=SC2032 # nep-docker voor de eenheidstests; timeout gebruikt de echte
   docker() {
     printf 'docker %s\n' "$*" >>"$LOG"
     local last=${!#}
@@ -1170,7 +1171,7 @@ SHIM
   env_value() { as_root sed -n "s/^$1=//p" "$ROOT/.env"; }
   src_head() { as_root git -c safe.directory='*' -C "$ROOT/src" rev-parse HEAD; }
   container_env() { docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n "s/^$2=//p"; }
-  has_env() { docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$1" | grep -q "^$2="; }
+  has_env() { grep -q "^$2=" < <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$1"); }
   same_key() { [ "$(container_env "$1" PLATFORM_MEDIA_WORKER_KEY | sha256sum)" = "$(env_value MEDIA_WORKER_KEY | sha256sum)" ]; }
   app_up() { curl -fs -o /dev/null -m 5 "http://127.0.0.1:$PORT/health"; }
   api() {
@@ -1217,6 +1218,7 @@ print(c.execute("select version_num from alembic_version").fetchone()[0])' </dev
     for kv in "$@"; do envs+=(-e "$kv"); done
     echo
     echo "== $name: install.sh $*"
+    # shellcheck disable=SC2033 # timeout start de echte docker, niet de nep-functie van de eenheidstests
     timeout 1800 docker run -i --rm --name "$RUNNER_NAME" --network host \
       -v /var/run/docker.sock:/var/run/docker.sock \
       -v "$(command -v docker)":/usr/bin/docker:ro \
@@ -1567,8 +1569,8 @@ stap_belastingtest() {
   # Uit de instellingen van de container, zonder exec: een exec in media krijgt de sleutel van
   # hello in zijn omgeving (het runbook: nooit zonder env -i). grep -q print niets, ook die niet.
   loadtest_in_media() {
-    docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(cid media)" \
-      </dev/null | grep -qx 'PLATFORM_MEDIA_LOADTEST=1'
+    grep -qx 'PLATFORM_MEDIA_LOADTEST=1' < <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' \
+      "$(cid media)" </dev/null)
   }
   check "2: de belastingtest staat aan in de worker (PLATFORM_MEDIA_LOADTEST in media)" loadtest_in_media
   check "2: de worker is weer gezond" wait_healthy "$(cid media)" 120
@@ -1577,6 +1579,7 @@ stap_belastingtest() {
     [ "$SECONDS" -lt "$end" ] || break
     sleep 2
   done
+  # shellcheck disable=SC2033 # timeout start de echte docker, niet de nep-functie van de eenheidstests
   timeout 900 docker exec "$(cid platform)" python -m app.cli media-loadtest --sessies 1 --duur 30 \
     --json /tmp/belastingtest.json </dev/null >"$WORK/logs/2-belastingtest.log" 2>&1 || rc=$?
   docker exec "$(cid platform)" cat /tmp/belastingtest.json </dev/null >"$WORK/logs/2-belastingtest.json" 2>/dev/null || true
@@ -1621,7 +1624,7 @@ stappen_opruimen() {
     if have platform:local; then docker image rm platform:local >/dev/null 2>&1; fi
   fi
   if [ -n "$LOGS_OUT" ] && [ -d "$WORK/logs" ]; then
-    mkdir -p "$LOGS_OUT" && cp -r "$WORK/logs/." "$LOGS_OUT/" && echo "Logs: $LOGS_OUT"
+    mkdir -p "$LOGS_OUT" && cp -R "$WORK/logs/." "$LOGS_OUT/" && echo "Logs: $LOGS_OUT"
   fi
   if [ -n "$WORK" ] && [ -d "$WORK" ]; then
     # De data van de app is van 10001 en de rest van root: als root weg (in CI met sudo)

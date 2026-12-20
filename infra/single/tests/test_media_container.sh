@@ -176,7 +176,7 @@ wait_for 90 health_ok || {
 }
 exit_code() { docker inspect --format '{{.State.ExitCode}}' "$(compose ps -aq media)"; }
 media_code_2() { [ "$(exit_code)" = 2 ]; }
-if wait_for 30 media_code_2 && compose logs --no-color media 2>&1 | grep -q "PLATFORM_MEDIA_WORKER_KEY ontbreekt"; then
+if wait_for 30 media_code_2 && grep -q "PLATFORM_MEDIA_WORKER_KEY ontbreekt" < <(compose logs --no-color media 2>&1); then
   goed "zonder sleutel stopt de worker met code 2, met de reden"
 else
   fout "zonder sleutel: de worker stopte met code $(exit_code)"
@@ -1152,7 +1152,7 @@ compose stop media > /dev/null 2>&1
 stopped="$(date +%s)"
 seen=""
 while [ $(($(date +%s) - stopped)) -le $((DOWN_LIMIT + 5)) ]; do
-  if compose logs --no-color --since "$since" platform 2>&1 | grep -q "mediaworker niet bereikbaar"; then
+  if grep -q "mediaworker niet bereikbaar" < <(compose logs --no-color --since "$since" platform 2>&1); then
     seen="$(($(date +%s) - stopped))"
     break
   fi

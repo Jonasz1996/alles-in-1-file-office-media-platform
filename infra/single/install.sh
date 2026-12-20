@@ -64,7 +64,7 @@ kies_taal() {
   local l=${INSTALL_LANG:-${DEFAULT_LOCALE:-}}
   [ -n "$l" ] || l=$(sed -n 's/^DEFAULT_LOCALE=//p' "$ENV_FILE" 2>/dev/null | tail -n 1 || true)
   [ -n "$l" ] || l=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
-  case "$l" in en | en[_-]* | EN) TAAL=en ;; *) TAAL=nl ;; esac
+  case "$l" in en | en[_-]* | EN) TAAL=en ;; *) TAAL='nl' ;; esac
 }
 kies_taal
 nl_en() { if [ "$TAAL" = nl ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
@@ -1356,7 +1356,7 @@ office_cleanup() {
     --filter "reference=$OFFICE_REPO" --filter "reference=mirror.gcr.io/$OFFICE_REPO" \
     | while read -r id repo tag digest; do
       case " $current $previous $pin " in *" $id "*) continue ;; esac
-      if printf '%s\n' "$used" | grep -qxF "$id"; then continue; fi
+      if grep -qxF "$id" <<<"$used"; then continue; fi
       if [ "$tag" = "<none>" ]; then ref="$repo@$digest"; else ref="$repo:$tag"; fi
       if docker image rm "$ref" >/dev/null 2>&1; then zeg "Oud image van DS weg: $ref" "Old DS image removed: $ref"; fi
     done

@@ -25,6 +25,7 @@ from alembic import command
 
 from app import backup
 from app.db import get_engine
+from app.migrate import head_revision
 from tests.search.gezichten import fill_beeld, fill_faces, marks
 from tests.search.migratie import fill_0009, migrate, settings_at
 
@@ -97,7 +98,7 @@ async def test_de_kopie_van_0012_zonder_gezichten_en_beeld(tmp_path, hoe):
             leeg.mkdir()
             target = _install(source, folder, leeg)
 
-    assert target.parent == folder and target.name.startswith("platform-0064-")
+    assert target.parent == folder and target.name.startswith(f"platform-{head_revision()}-")
     assert sorted(p.name for p in folder.iterdir()) == [target.name]  # geen .part of journaal
     data = target.read_bytes()
     assert b"MERKTEKEN" not in data  # geen vector, geen tekst, ook niet in vrije pagina's
@@ -109,8 +110,8 @@ async def test_de_kopie_van_0012_zonder_gezichten_en_beeld(tmp_path, hoe):
         assert kopie.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert kopie.execute("PRAGMA foreign_key_check").fetchall() == []
         assert kopie.execute("SELECT version_num FROM alembic_version").fetchall() == [
-            ("0064",)
-        ]  # de head
+            (head_revision(),)
+        ]
 
     # De database zelf: precies wat er was, met de merktekens
     assert _all(source) == before

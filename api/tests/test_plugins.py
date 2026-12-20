@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import os
@@ -347,3 +348,41 @@ def test_stable_ids_exist_and_new_plugins_are_experimental() -> None:
     assert catalog.STABLE <= ids
     assert not catalog.by_id()["agenda"].experimental
     assert catalog.by_id()["jarvis"].experimental
+
+
+async def test_een_lezer_van_voor_de_wijziging_zet_de_oude_stand_niet_terug(
+    rt, settings, monkeypatch
+):
+    """Een achtergrondtaak die de rij las net voor een store(), zette daarna de oude stand in het
+    geheugen tot CACHE_S later (CI 17/12: meldingen aan, maar current() zag ze nog uit)."""
+    from tests.factories import maker as maker_of
+
+    maker = maker_of(settings)
+    plugins.reset_cache()
+    async with maker() as s:
+        await plugins.store(s, "demo", enabled=True)
+    oud_get = None
+    gelezen = asyncio.Event()
+    verder = asyncio.Event()
+
+    async def trage_lezer() -> None:
+        async with maker() as s:
+            nonlocal oud_get
+            oud_get = s.get
+
+            async def get(*args, **kwargs):
+                row = await oud_get(*args, **kwargs)
+                gelezen.set()
+                await verder.wait()  # de store gebeurt nu
+                return row
+
+            monkeypatch.setattr(s, "get", get)
+            await plugins.read(s, fresh=True)
+
+    taak = asyncio.create_task(trage_lezer())
+    await gelezen.wait()
+    async with maker() as s:
+        await plugins.store(s, "demo", enabled=False)
+    verder.set()
+    await taak
+    assert plugins.current()["demo"]["enabled"] is False

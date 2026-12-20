@@ -73,7 +73,8 @@ async def test_de_vraag_van_070_is_een_422(client, admin, settings, monkeypatch,
         r = await client.get("/api/v1/search", params=params, headers=headers)
         assert r.status_code == 422, (params, r.text)
         detail = r.json()["detail"]
-        assert (detail["code"], detail["params"]) == ("invalid_input", {"field": veld}), params
+        # params: het veld, plus explain (de Engelse uitleg, errors.invalid_input)
+        assert (detail["code"], detail["params"]["field"]) == ("invalid_input", veld), params
         # De waarde komt niet terug (errors.invalid_input haalt input weg)
         assert all("input" not in e for e in detail["errors"]), params
     assert spion.vragen == []
@@ -115,7 +116,7 @@ async def test_wat_searchparams_afwijst_is_422_zonder_de_vraag(client, admin, mo
         r = await client.get("/api/v1/search", params={"q": geheim}, headers=headers)
     assert r.status_code == 422, r.text
     detail = r.json()["detail"]
-    assert (detail["code"], detail["params"]) == ("invalid_input", {"field": "query.q"})
+    assert (detail["code"], detail["params"]["field"]) == ("invalid_input", "query.q")
     assert "geheimewoord" not in r.text
     assert "geheimewoord" not in caplog.text
 

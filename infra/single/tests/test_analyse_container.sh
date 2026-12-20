@@ -234,7 +234,7 @@ wait_for 90 health_ok || {
 }
 exit_code() { docker inspect --format '{{.State.ExitCode}}' "$(compose ps -aq analyse)"; }
 analyse_code_2() { [ "$(exit_code)" = 2 ]; }
-if wait_for 30 analyse_code_2 && compose logs --no-color analyse 2>&1 | grep -q "PLATFORM_ANALYSE_WORKER_KEY ontbreekt of is te kort"; then
+if wait_for 30 analyse_code_2 && grep -q "PLATFORM_ANALYSE_WORKER_KEY ontbreekt of is te kort" < <(compose logs --no-color analyse 2>&1); then
   goed "zonder sleutel stopt de worker met code 2, met de reden"
 else
   fout "zonder sleutel: de worker stopte met code $(exit_code)"

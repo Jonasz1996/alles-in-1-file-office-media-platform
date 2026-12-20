@@ -25,6 +25,11 @@ V = "/api/v1/thuis/voertuigen"
 P = "/api/v1/thuis/planten"
 
 
+def dag(delta: int) -> str:
+    """Een dag ten opzichte van vandaag: de overzichten tellen vanaf nu terug."""
+    return (date.today() + timedelta(days=delta)).isoformat()
+
+
 @pytest.fixture
 async def rt(settings, client, monkeypatch):
     async def nothing(*_a, **_k):
@@ -804,9 +809,12 @@ async def test_verbruik_home_assistant(client, admin, settings, rt, monkeypatch)
                 200,
                 json=[
                     [
-                        {"state": "990", "last_changed": "2026-12-05T10:00:00+00:00"},
-                        {"state": "995", "last_changed": "2026-12-06T10:00:00+00:00"},
-                        {"state": "unavailable", "last_changed": "2026-12-06T11:00:00+00:00"},
+                        {"state": "990", "last_changed": f"{dag(-3)}T10:00:00+00:00"},
+                        {"state": "995", "last_changed": f"{dag(-2)}T10:00:00+00:00"},
+                        {
+                            "state": "unavailable",
+                            "last_changed": f"{dag(-2)}T11:00:00+00:00",
+                        },
                     ]
                 ],
             )

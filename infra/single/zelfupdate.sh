@@ -46,7 +46,7 @@ status() {
 taal() {
   case "${INSTALL_LANG:-$(env_value DEFAULT_LOCALE 2>/dev/null || true)}" in
     en | en[_-]*) TAAL=en ;;
-    *) TAAL=nl ;;
+    *) TAAL='nl' ;;
   esac
   export INSTALL_LANG=$TAAL
 }

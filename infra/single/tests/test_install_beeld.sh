@@ -186,7 +186,7 @@ make_src() {
   mkdir -p "$SRC/infra/single" "$SRC/api/app/analyse"
   cp "$top/infra/single/compose.yaml" "$top/infra/single/compose.analyse.yaml" \
     "$top/infra/single/compose.analyse-limits.yaml" "$SRC/infra/single/"
-  cp -r "$top/api/app/analyse/licenties" "$SRC/api/app/analyse/"
+  cp -R "$top/api/app/analyse/licenties" "$SRC/api/app/analyse/"
   write_lock
 }
 
@@ -251,7 +251,7 @@ omzetter() {
     printf 'al in uit: %s\n' "$(find "$OMZET_UIT" -mindepth 1 -printf . | wc -c)"
     in=$(cat)
     printf 'stdin: %s\n' "${#in}"
-    if [ -n "$key" ] && env | grep -qF -- "$key"; then echo "sleutel in de omgeving"; fi
+    if [ -n "$key" ] && grep -qF -- "$key" < <(env); then echo "sleutel in de omgeving"; fi
   } >>"$work/omzet.log" 2>&1
   if [ "$OMZET_RC" != 0 ]; then
     echo "omzetten: de bron klopt niet" >&2

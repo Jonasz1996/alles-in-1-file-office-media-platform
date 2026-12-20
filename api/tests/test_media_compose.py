@@ -105,7 +105,10 @@ def test_platform_krijgt_media_en_de_tijd_om_te_stoppen(media):
 def test_de_grenzen():
     limits = load("compose.media-limits.yaml")
     assert limits == {
-        "services": {"media": {"mem_limit": "3g", "memswap_limit": "3g", "cpus": 3.0}}
+        # cpus: install.sh zet MEDIA_CPUS op min(cores, 3) (installatietest 14/12)
+        "services": {
+            "media": {"mem_limit": "3g", "memswap_limit": "3g", "cpus": "${MEDIA_CPUS:-3}"}
+        }
     }
 
 

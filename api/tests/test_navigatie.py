@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import gzip
 import json
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -170,7 +171,8 @@ async def test_installeren_via_http_en_tegels_via_de_api(client, admin, rt, tmp_
     headers, _ = admin
     world = tmp_path / "wereld.pmtiles"
     make_world(world)
-    url = "https://build.example/20261207.pmtiles"
+    # De build van vandaag: resolve_source zoekt tot 8 dagen terug vanaf nu (geen vaste datum)
+    url = f"https://build.example/{datetime.now(UTC):%Y%m%d}.pmtiles"
     sprite = b'{"x": {}}'
     files = {
         url: world.read_bytes(),

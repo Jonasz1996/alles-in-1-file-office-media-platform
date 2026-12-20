@@ -98,7 +98,9 @@ def test_het_budget_past_bij_de_cores_van_de_container():
     yaml = pytest.importorskip("yaml")
     text = (ROOT / "infra" / "single" / "compose.media-limits.yaml").read_text(encoding="utf-8")
     media = yaml.safe_load(text)["services"]["media"]
-    assert media["cpus"] == MediaConfig().cpu_budget == 3.0
+    # install.sh zet MEDIA_CPUS op min(cores, 3); zonder is het de standaard van het budget
+    assert media["cpus"] == "${MEDIA_CPUS:-3}"
+    assert MediaConfig().cpu_budget == 3.0
     assert media["mem_limit"] == media["memswap_limit"] == "3g"
 
 

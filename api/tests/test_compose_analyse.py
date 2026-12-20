@@ -182,8 +182,17 @@ def test_de_omzetter_zonder_sleutel_socket_en_modellen(analyse):
 def test_de_grenzen_in_hun_eigen_bestand(analyse):
     limits = load("compose.analyse-limits.yaml")
     assert limits["services"] == {
-        "analyse": {"mem_limit": "3g", "memswap_limit": "3g", "cpus": 1.0, "cpu_shares": 256},
-        "analyse-omzetten": {"mem_limit": "3g", "memswap_limit": "3g", "cpus": 1.0},
+        "analyse": {
+            "mem_limit": "3g",
+            "memswap_limit": "3g",
+            "cpus": "${ANALYSE_CPUS:-1}",  # install.sh: min(cores, gewenst)
+            "cpu_shares": 256,
+        },
+        "analyse-omzetten": {
+            "mem_limit": "3g",
+            "memswap_limit": "3g",
+            "cpus": "${ANALYSE_CPUS:-1}",
+        },
     }
     for service in analyse["services"].values():
         assert not {"mem_limit", "memswap_limit", "cpus", "cpu_shares"} & set(service)

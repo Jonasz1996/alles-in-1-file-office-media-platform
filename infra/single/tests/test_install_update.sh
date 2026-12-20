@@ -227,7 +227,7 @@ opruimen() {
     docker image rm "${created[i]}" >/dev/null 2>&1 || echo "kon ${created[i]} niet weghalen"
   done
   if [ -n "$LOGS_OUT" ] && [ -d "$WORK/logs" ]; then
-    mkdir -p "$LOGS_OUT" && cp -r "$WORK/logs/." "$LOGS_OUT/" && echo "Logs: $LOGS_OUT"
+    mkdir -p "$LOGS_OUT" && cp -R "$WORK/logs/." "$LOGS_OUT/" && echo "Logs: $LOGS_OUT"
   fi
   if [ "$work_existed" = 1 ]; then
     find "$WORK" -mindepth 1 -delete

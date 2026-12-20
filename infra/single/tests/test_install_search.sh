@@ -417,7 +417,7 @@ print("ok" if got == want else "install.sh %r, haal.py %r" % (got, want))' "$top
   check "geen .part over" no_part
   check "met die regel" said_geo "Plaatsnamen: de bronnen staan klaar in $geo_dir; de app laadt ze bij de start (±1 minuut)."
   : >"$work/curl.log"
-  rm -f "$geo_dir"/*
+  rm -f "${geo_dir:?}"/*
   geo >/dev/null
   check "curl met -f, --max-filesize en de grootte van de bron" grep -qE -- "-fsSL --retry 2 --connect-timeout 20 --max-time 600 --max-filesize $(sed -n 's/^landen.geojson \([0-9]*\) .*/\1/p' "$work/bronnen") -o [^ ]+/landen.geojson https://bron.invalid/pad/landen.geojson$" "$work/curl.log"
   out=$(sed -n 's/.* -o \([^ ]*\)\/landen.geojson .*/\1/p' "$work/curl.log")
@@ -496,7 +496,7 @@ print("ok" if got == want else "install.sh %r, haal.py %r" % (got, want))' "$top
   check "de map geo is een symlink: geen curl, de map van de host blijft" eval '[ ! -s "$work/curl.log" ] && host_same'
   rm -f "$geo_dir"
   geo >/dev/null
-  rm -f "$geo_dir"/*
+  rm -f "${geo_dir:?}"/*
   ln -s "$host/ander" "$geo_dir/plaatsen.tar.gz"
   NET=race
   check "een symlink op de .part terwijl curl loopt, en een bron als symlink: nieuw" test "$(geo)" = nieuw
@@ -511,7 +511,7 @@ print("ok" if got == want else "install.sh %r, haal.py %r" % (got, want))' "$top
   # niets in die map
   NET=aan
   cp "$work/net/landen.geojson" "$host/landen-kopie"
-  rm -f "$geo_dir"/*
+  rm -f "${geo_dir:?}"/*
   ln -s "$host/landen-kopie" "$geo_dir/landen.geojson"
   ln -s "$host/map" "$geo_dir/plaatsen.tar.gz"
   check "een bron als symlink met de goede inhoud, een als symlink naar een map: nieuw" test "$(geo)" = nieuw
@@ -652,6 +652,7 @@ ALS_ROOT
   MIGRATE=""      # de head die de nieuwe app bij de start zet
   OFFICE_CT=""    # een container van DS die draait (0.7.1 met office aan, nu OFFICE=uit)
   GEOLOAD_RC=0
+  # shellcheck disable=SC2032 # nep-docker voor de eenheidstests; timeout gebruikt de echte
   docker() {
     local args=("$@") a shown=()
     for a in "${args[@]}"; do
@@ -1662,6 +1663,7 @@ print(f"{head[0][0] if len(head) == 1 else head} {ok} {users}")' "$BACKUP_DIR/$1
     for f in compose.log runs.log curl.log modellen.log; do echo "== $name" >>"$WORK/shim/log/$f"; done
     echo
     echo "== $name: $(basename "$script") $*"
+    # shellcheck disable=SC2033 # timeout start de echte docker, niet de nep-functie van de eenheidstests
     timeout 1800 docker run -i --rm --name "$RUNNER_NAME" --network host \
       -v /var/run/docker.sock:/var/run/docker.sock \
       -v "$(command -v docker)":/usr/bin/docker:ro \
@@ -2165,7 +2167,7 @@ stappen_opruimen() {
     for ref in "$WORK/logs/compose.log" "$WORK/logs/runs.log" "$WORK/logs/curl.log"; do
       [ ! -f "$ref" ] || mv "$ref" "${ref%.log}-shim.log"
     done
-    mkdir -p "$LOGS_OUT" && cp -r "$WORK/logs/." "$LOGS_OUT/" && echo "Logs: $LOGS_OUT"
+    mkdir -p "$LOGS_OUT" && cp -R "$WORK/logs/." "$LOGS_OUT/" && echo "Logs: $LOGS_OUT"
   fi
   if [ -n "$WORK" ] && [ -d "$WORK" ]; then
     # De data van de app is van 10001 en de rest van root: als root weg (in CI met sudo)

@@ -81,7 +81,7 @@ printf '#!/bin/sh\nexit 0\n' >"$bin/chown"
 chmod +x "$bin"/*
 
 setup() {
-  rm -rf "$work/root" "$work/data" "$work/installs.log" "$work/docker.log"
+  rm -rf "${work:?}/root" "${work:?}/data" "$work/installs.log" "$work/docker.log"
   export PLATFORM_ROOT=$work/root
   mkdir -p "$PLATFORM_ROOT" "$work/data/updates"
   git clone -q "$origin" "$PLATFORM_ROOT/src"

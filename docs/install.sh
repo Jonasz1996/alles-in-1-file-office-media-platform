@@ -35,7 +35,7 @@ MIN_DISK_GB=10 REC_DISK_GB=20
 
 # Language of the messages: INSTALL_LANG, else the system language (nl_BE, nl_NL: Dutch)
 case "${INSTALL_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
-  nl | nl[_-]* | NL) TAAL=nl ;;
+  nl | nl[_-]* | NL) TAAL='nl' ;;
   *) TAAL=en ;;
 esac
 # en_nl "English" "Nederlands": the text in the chosen language

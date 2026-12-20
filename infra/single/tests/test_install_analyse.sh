@@ -166,7 +166,7 @@ make_src() {
   mkdir -p "$SRC/infra/single" "$SRC/api/app/analyse"
   cp "$top/infra/single/compose.yaml" "$top/infra/single/compose.analyse.yaml" \
     "$top/infra/single/compose.analyse-limits.yaml" "$SRC/infra/single/"
-  cp -r "$top/api/app/analyse/licenties" "$SRC/api/app/analyse/"
+  cp -R "$top/api/app/analyse/licenties" "$SRC/api/app/analyse/"
   write_lock
 }
 without_analyse() { rm -f "$SRC/infra/single/compose.analyse.yaml" "$SRC/infra/single/compose.analyse-limits.yaml"; }

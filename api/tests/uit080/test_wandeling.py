@@ -157,6 +157,7 @@ NIEUW = {
     "food_meal_item": 0,
     "food_log": 0,
     "book_read": 0,  # 0065 boeken: lezen (Mijn boeken)
+    "transfer_link": 0,  # 0066 overdracht: publieke links
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -281,13 +282,27 @@ OPENAPI = "GET /api/openapi.json"
 # verandert: password_change_required (account resetten, 0018; hier altijd false) in elke
 # gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node;
 # app_one_node en https.proxy in /admin/status (testronde 13/12: API stand-by en HTTPS via NPM)
-NIEUWE_VELDEN = ("password_change_required", "comments", "app_one_node", "proxy", "beeld_available")
+NIEUWE_VELDEN = (
+    "password_change_required",
+    "comments",
+    "app_one_node",
+    "proxy",
+    "beeld_available",
+    "setup_code_required",  # auth/status, setup-code van de eerste beheerder (14/12, #432)
+    "explain",  # params van invalid_input: de Engelse uitleg (14/12, #432)
+)
+# invalid_input noemt sinds #432 het veld en de reden: "Ongeldige invoer bij 'x': ..."
+ONGELDIG = "Ongeldige invoer"
 
 
 def zonder_reset(waarde):
     """Zonder NIEUWE_VELDEN moet een antwoord gelijk zijn aan dat van 0.8.0."""
     if isinstance(waarde, dict):
-        return {k: zonder_reset(v) for k, v in waarde.items() if k not in NIEUWE_VELDEN}
+        uit = {k: zonder_reset(v) for k, v in waarde.items() if k not in NIEUWE_VELDEN}
+        bericht = uit.get("message")
+        if uit.get("code") == "invalid_input" and str(bericht).startswith(f"{ONGELDIG} bij '"):
+            uit["message"] = ONGELDIG
+        return uit
     if isinstance(waarde, list):
         return [zonder_reset(v) for v in waarde]
     # Een lijst bewaart elke vorm als tekst (wandel.vorm, json.dumps met sort_keys)

@@ -47,6 +47,10 @@ CACHE_S = 5.0
 force = ""
 _cache: dict[str, dict[str, Any]] | None = None
 _read_at = 0.0
+# Telt elke store(): een read() die al liep toen er geschreven werd, zet de oude rij niet meer
+# in het geheugen (een achtergrondtaak las net voor een wijziging en overschreef ze daarna tot
+# CACHE_S later met de oude stand)
+_stored = 0
 _lock = asyncio.Lock()
 
 
@@ -82,9 +86,12 @@ async def read(session: AsyncSession, *, fresh: bool = False) -> dict[str, dict[
     global _cache, _read_at
     if not fresh and _cache is not None and time.monotonic() - _read_at < CACHE_S:
         return effective(_cache)
+    before = _stored
     row = await session.get(Setting, KEY, populate_existing=True)
-    _cache = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
-    _read_at = time.monotonic()
+    value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    if before != _stored and _cache is not None:
+        return effective(_cache)  # intussen geschreven: die stand is nieuwer dan deze rij
+    _cache, _read_at = value, time.monotonic()
     return effective(_cache)
 
 
@@ -103,7 +110,7 @@ async def read_or_none(maker: Any) -> dict[str, dict[str, Any]] | None:
 
 async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[str, Any]:
     """Wijzigt de rij van één plugin (en commit). Geeft de nieuwe stand van die plugin."""
-    global _cache, _read_at
+    global _cache, _read_at, _stored
     async with _lock:
         row = await session.get(Setting, KEY, populate_existing=True)
         value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
@@ -117,6 +124,7 @@ async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[s
             row.value = value  # een nieuw dict: SQLAlchemy ziet de wijziging
         await session.commit()
         _cache, _read_at = value, time.monotonic()
+        _stored += 1
         return effective(value)[plugin_id]
 
 

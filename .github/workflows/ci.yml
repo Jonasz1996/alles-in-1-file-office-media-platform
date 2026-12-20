@@ -1147,7 +1147,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ansible ansible-lint yamllint shellcheck-py
+      - run: pip install ansible ansible-lint yamllint shellcheck-py==0.12.0.1
       - run: |
           shellcheck infra/single/install.sh infra/single/zelfupdate.sh deploy/quickstart.sh infra/single/tests/*.sh infra/scripts/*.sh infra/cluster/*.sh \
             tools/demo/demo.sh docs/install.sh tools/release/publiek-scan.sh infra/cluster/tests/*.sh api/tests/pebble/start.sh e2e/office_ds.sh e2e/slim.sh \
