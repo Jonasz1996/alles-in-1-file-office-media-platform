@@ -9,6 +9,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Fixed
+- A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
+  (up to 5 seconds) when a background task read the settings at the same moment.
+- `install.sh`: checks with `grep -q` at the end of a pipe could fail at random under
+  `pipefail`; they now read from a here-string or process substitution.
+- CI is green again on `main`: tests no longer depend on a fixed migration number or date.
+
 ## [0.9.3] - 2026-12-17
 
 ### Added
