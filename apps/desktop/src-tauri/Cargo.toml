@@ -23,7 +23,7 @@ futures-util = "0.3"
 sha2 = "0.10"
 # De handtekening van updates (0.4.2): minisign, zoals de updater van Tauri
 minisign-verify = "0.2"
-base64 = "0.22"
+base64 = "0.23"
 getrandom = "0.2"
 anyhow = "1"
 notify = "6"

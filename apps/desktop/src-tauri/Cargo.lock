@@ -2959,7 +2959,7 @@ name = "platform-desktop"
 version = "0.4.3"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "cloud-filter",
  "dirs 5.0.1",
  "futures-util",
