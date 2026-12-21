@@ -58,7 +58,7 @@ jobs:
         working-directory: apps/desktop
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Pakketten voor Linux
         if: runner.os == 'Linux'
         run: |
@@ -70,7 +70,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       # De tests (update, autostart, systeemvak, contract met de server), alleen op Linux amd64
@@ -118,7 +118,7 @@ jobs:
             "$py" -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag "$tag" \
               --version "$version" out/*
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.out }}
           path: apps/desktop/out/*
